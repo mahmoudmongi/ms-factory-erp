@@ -24,6 +24,7 @@ import AuthPage from "./modules/auth/AuthPage";
 import PasswordUpdateModal from "./modules/auth/PasswordUpdateModal";
 import { isSupabaseConfigured, supabase } from "./lib/supabase";
 import { installWesternDigits } from "./lib/westernDigits";
+import { getErpScope } from "./lib/erp";
 
 type BranchOption = { id:string; code:string; name_ar:string; name_en:string };
 
@@ -58,6 +59,7 @@ export default function App() {
   });
   const [touchStart, setTouchStart] = useState<{x:number;y:number}|null>(null);
   const [session, setSession] = useState<Session | null>(null);
+  const [companyLogo,setCompanyLogo]=useState("");
   const [branches, setBranches] = useState<BranchOption[]>([]);
   const [activeBranchId, setActiveBranchId] = useState(() => localStorage.getItem("ms-factory-active-branch") || "");
   const [authReady, setAuthReady] = useState(!isSupabaseConfigured);
@@ -79,6 +81,31 @@ export default function App() {
   useEffect(()=>{ document.documentElement.dataset.theme=darkMode?"dark":"light"; localStorage.setItem("ms-factory-theme",darkMode?"dark":"light"); },[darkMode]);
 
   useEffect(() => installWesternDigits(document.body), []);
+
+  useEffect(() => {
+    if(!supabase||!session){setCompanyLogo("");return;}
+    let alive=true;
+    void (async()=>{try{
+      const scope=await getErpScope();
+      const {data,error}=await supabase.from("organizations").select("logo_path").eq("id",scope.organizationId).maybeSingle();
+      if(error||!data?.logo_path){if(alive)setCompanyLogo("");return;}
+      const url=supabase.storage.from("ms-factory-branding").getPublicUrl(data.logo_path).data.publicUrl;
+      if(alive)setCompanyLogo(url);
+    }catch{if(alive)setCompanyLogo("");}})();
+    return ()=>{alive=false;};
+  },[session,activeBranchId]);
+
+  useEffect(()=>{
+    if(!companyLogo)return;
+    let favicon=document.querySelector<HTMLLinkElement>('link[rel~="icon"]');
+    if(!favicon){favicon=document.createElement("link");favicon.rel="icon";document.head.appendChild(favicon);}
+    favicon.href=companyLogo;
+    let apple=document.querySelector<HTMLLinkElement>('link[rel="apple-touch-icon"]');
+    if(!apple){apple=document.createElement("link");apple.rel="apple-touch-icon";document.head.appendChild(apple);}
+    apple.href=companyLogo;
+  },[companyLogo]);
+
+
 
   useEffect(() => {
     if (!supabase) return;
@@ -196,7 +223,7 @@ export default function App() {
     <div className="app" dir={isArabic ? "rtl" : "ltr"} lang={language}>
       <header className="topbar">
         <button className="menu-toggle" aria-label={isArabic ? "فتح القائمة" : "Open menu"} onClick={() => setSidebarOpen(true)}><Menu size={20}/></button>
-        <div className="brand-mark">MS</div>
+        <div className="brand-mark">{companyLogo?<img src={companyLogo} alt="Company logo"/>:"MS"}</div>
         <div className="brand-copy"><strong>{t.appName}</strong><span>{t.subtitle}</span></div>
         {branches.length>1&&<label className="branch-selector-wrap"><span>{isArabic?"الفرع":"Branch"}</span><select className="branch-selector" value={activeBranchId} onChange={e=>changeActiveBranch(e.target.value)}>{branches.map(branch=><option key={branch.id} value={branch.id}>{branch.code} · {isArabic?branch.name_ar:branch.name_en||branch.name_ar}</option>)}</select></label>}
         <div className="topbar-spacer" />
