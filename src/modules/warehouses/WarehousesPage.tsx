@@ -1,33 +1,59 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { Plus, Search, Warehouse, MapPin, RefreshCw, Power, X } from "lucide-react";
+import { MapPin, Plus, Search, Warehouse, X } from "lucide-react";
 import type { Language } from "../../i18n";
+import type { Tables } from "../../lib/database.types";
 import { supabase } from "../../lib/supabase";
-import { getErpScope, getDatabaseError } from "../../lib/erp";
 
-type WarehouseKind="raw_materials"|"work_in_progress"|"finished_goods"|"purchased_goods"|"scrap"|"subcontractor";
-type WarehouseRow={id:string;branch_id:string;code:string;name_ar:string;name_en:string;warehouse_type:WarehouseKind;is_active:boolean};
-const copy={
- ar:{title:"إدارة المخازن",subtitle:"مخازن الفرع الرئيسي المحفوظة في قاعدة البيانات",add:"إضافة مخزن",search:"ابحث بكود أو اسم المخزن...",total:"إجمالي المخازن",active:"مخازن نشطة",code:"كود المخزن",name:"اسم المخزن",kind:"نوع المخزن",status:"الحالة",raw:"خامات",wip:"تحت التشغيل",finished:"منتج تام",purchased:"بضاعة مشتراة",scrap:"هالك",sub:"عهدة لدى الغير",nameAr:"الاسم بالعربية",nameEn:"الاسم بالإنجليزية",save:"حفظ المخزن",cancel:"إلغاء",required:"أدخل كود المخزن والاسم العربي.",on:"نشط",off:"موقوف",loading:"جارٍ تحميل المخازن...",empty:"لا توجد مخازن مسجلة.",saved:"تم حفظ المخزن في قاعدة البيانات.",notConfigured:"إعداد الاتصال بقاعدة البيانات غير مكتمل.",noPermission:"قد لا تملك صلاحية عرض أو إدارة المخازن."},
- en:{title:"Warehouse Management",subtitle:"Main branch warehouses stored in the database",add:"Add Warehouse",search:"Search warehouse code or name...",total:"Total Warehouses",active:"Active Warehouses",code:"Warehouse Code",name:"Warehouse Name",kind:"Warehouse Type",status:"Status",raw:"Raw Materials",wip:"Work In Progress",finished:"Finished Goods",purchased:"Purchased Goods",scrap:"Scrap",sub:"Subcontractor Custody",nameAr:"Arabic Name",nameEn:"English Name",save:"Save Warehouse",cancel:"Cancel",required:"Enter warehouse code and Arabic name.",on:"Active",off:"Inactive",loading:"Loading warehouses...",empty:"No warehouses registered.",saved:"Warehouse saved to the database.",notConfigured:"Database connection is not configured.",noPermission:"You may not have permission to view or manage warehouses."}
+type WarehouseRow = Tables<"warehouses">;
+type WarehouseKind = "raw_materials"|"work_in_progress"|"finished_goods"|"purchased_goods"|"scrap"|"subcontractor";
+const words = {
+ ar:{title:"إدارة المخازن",subtitle:"مخازن الخامات وتحت التشغيل والمنتج التام والبضاعة المشتراة وعهدة الغير",add:"إضافة مخزن",search:"ابحث بكود أو اسم المخزن...",total:"إجمالي المخازن",active:"مخازن نشطة",code:"كود المخزن",name:"اسم المخزن",kind:"نوع المخزن",location:"الموقع",status:"الحالة",raw:"خامات",wip:"تحت التشغيل",finished:"منتج تام",purchased:"بضاعة مشتراة",scrap:"هالك",sub:"عهدة لدى الغير",create:"حفظ المخزن",cancel:"إلغاء",nameAr:"الاسم بالعربية",nameEn:"الاسم بالإنجليزية",required:"أدخل كود المخزن والاسم العربي.",duplicate:"كود المخزن مستخدم بالفعل.",saved:"تم حفظ المخزن في قاعدة البيانات.",empty:"لا توجد مخازن مطابقة.",loading:"جارٍ تحميل المخازن...",loadError:"تعذر تحميل المخازن. تحقق من صلاحيات الحساب.",config:"إعدادات الاتصال بقاعدة البيانات غير مكتملة.",on:"نشط",off:"موقوف"},
+ en:{title:"Warehouse Management",subtitle:"Raw material, WIP, finished goods, purchased goods, scrap and subcontractor custody",add:"Add Warehouse",search:"Search warehouse code or name...",total:"Total Warehouses",active:"Active Warehouses",code:"Warehouse Code",name:"Warehouse Name",kind:"Warehouse Type",location:"Location",status:"Status",raw:"Raw Materials",wip:"Work In Progress",finished:"Finished Goods",purchased:"Purchased Goods",scrap:"Scrap",sub:"Subcontractor Custody",create:"Save Warehouse",cancel:"Cancel",nameAr:"Arabic Name",nameEn:"English Name",required:"Enter warehouse code and Arabic name.",duplicate:"Warehouse code already exists.",saved:"Warehouse saved to the database.",empty:"No warehouses match your search.",loading:"Loading warehouses...",loadError:"Could not load warehouses. Check account permissions.",config:"Database connection is not configured.",on:"Active",off:"Inactive"}
 };
 export default function WarehousesPage({language}:{language:Language}){
- const ar=language==="ar",t=copy[language];
- const [rows,setRows]=useState<WarehouseRow[]>([]),[query,setQuery]=useState(""),[show,setShow]=useState(false),[loading,setLoading]=useState(true),[saving,setSaving]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState("");
- const [draft,setDraft]=useState({code:"",nameAr:"",nameEn:"",kind:"raw_materials" as WarehouseKind});
- async function load(){if(!supabase){setError(t.notConfigured);setLoading(false);return;}setLoading(true);setError("");try{const scope=await getErpScope();const {data,error}=await supabase.from("warehouses").select("id,branch_id,code,name_ar,name_en,warehouse_type,is_active").eq("branch_id",scope.branchId).order("code");if(error)throw error;setRows((data||[]) as WarehouseRow[]);}catch(e){setError(getDatabaseError(e,language));}finally{setLoading(false);}}
- useEffect(()=>{void load();},[language]);
- const filtered=useMemo(()=>rows.filter(w=>[w.code,w.name_ar,w.name_en].some(v=>v.toLowerCase().includes(query.trim().toLowerCase()))),[rows,query]);
- const kindName=(k:WarehouseKind)=>({raw_materials:t.raw,work_in_progress:t.wip,finished_goods:t.finished,purchased_goods:t.purchased,scrap:t.scrap,subcontractor:t.sub})[k];
- async function submit(e:FormEvent<HTMLFormElement>){e.preventDefault();if(!draft.code.trim()||!draft.nameAr.trim()){setError(t.required);return;}if(!supabase)return;setSaving(true);setError("");setNotice("");try{const scope=await getErpScope();const {data,error}=await supabase.from("warehouses").insert({branch_id:scope.branchId,code:draft.code.trim(),name_ar:draft.nameAr.trim(),name_en:draft.nameEn.trim()||draft.nameAr.trim(),warehouse_type:draft.kind}).select("id,branch_id,code,name_ar,name_en,warehouse_type,is_active").single();if(error)throw error;setRows(v=>[data as WarehouseRow,...v]);setDraft({code:"",nameAr:"",nameEn:"",kind:"raw_materials"});setShow(false);setNotice(t.saved);}catch(e){setError(getDatabaseError(e,language));}finally{setSaving(false);}}
- async function toggle(row:WarehouseRow){if(!supabase)return;const {data,error}=await supabase.from("warehouses").update({is_active:!row.is_active}).eq("id",row.id).select("id,branch_id,code,name_ar,name_en,warehouse_type,is_active").single();if(error){setError(getDatabaseError(error,language));return;}setRows(v=>v.map(w=>w.id===row.id?data as WarehouseRow:w));}
- return <section><div className="module-toolbar"><div><h2>{t.title}</h2><p>{t.subtitle}</p></div><div className="catalog-actions"><div style={{position:"relative",display:"flex",alignItems:"center"}}><Search size={16} style={{position:"absolute",insetInlineStart:11,color:"#8792a5"}}/><input className="catalog-search" style={{paddingInlineStart:34}} value={query} onChange={e=>setQuery(e.target.value)} placeholder={t.search}/></div><button className="catalog-button" onClick={()=>void load()}><RefreshCw size={15}/></button><button className="catalog-button primary" onClick={()=>{setShow(true);setError("");}}><Plus size={16}/>{t.add}</button></div></div>
- <div className="catalog-summary"><article><span>{t.total}</span><strong>{rows.length}</strong></article><article><span>{t.active}</span><strong>{rows.filter(w=>w.is_active).length}</strong></article></div>
- {notice&&<div className="auth-message success">{notice}</div>}{error&&<div className="auth-message error" role="alert">{error}</div>}
- <div className="warehouse-grid">{filtered.map(w=><article className="warehouse-card" key={w.id}><div className="warehouse-card-head"><strong>{ar?w.name_ar:w.name_en}</strong><Warehouse size={19} color="#5275c5"/></div><p>{w.code} · {kindName(w.warehouse_type)}</p><div className="warehouse-meta"><span><MapPin size={13} style={{verticalAlign:"middle",marginInlineEnd:4}}/>{kindName(w.warehouse_type)}</span><span className={`warehouse-status ${w.is_active?"":"inactive"}`}>{w.is_active?t.on:t.off}</span></div><div className="warehouse-meta"><span>{t.status}</span><button className="catalog-button" onClick={()=>void toggle(w)}><Power size={14}/></button></div></article>)}</div>
- {loading&&<div className="empty-state">{t.loading}</div>}{!loading&&filtered.length===0&&<div className="empty-state">{t.empty}</div>}
- {show&&<div className="modal-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget)setShow(false);}}><div className="catalog-modal" role="dialog" aria-modal="true"><div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}><h2>{t.add}</h2><button className="catalog-button" onClick={()=>setShow(false)}><X size={17}/></button></div><form onSubmit={submit}><div className="catalog-form">
- <label>{t.code}<input autoFocus value={draft.code} onChange={e=>setDraft({...draft,code:e.target.value})} required/></label><label>{t.kind}<select value={draft.kind} onChange={e=>setDraft({...draft,kind:e.target.value as WarehouseKind})}><option value="raw_materials">{t.raw}</option><option value="work_in_progress">{t.wip}</option><option value="finished_goods">{t.finished}</option><option value="purchased_goods">{t.purchased}</option><option value="scrap">{t.scrap}</option><option value="subcontractor">{t.sub}</option></select></label>
- <label>{t.nameAr}<input value={draft.nameAr} onChange={e=>setDraft({...draft,nameAr:e.target.value})} required/></label><label>{t.nameEn}<input value={draft.nameEn} onChange={e=>setDraft({...draft,nameEn:e.target.value})}/></label>
- </div>{error&&<div className="auth-message error">{error}</div>}<div className="catalog-form-actions"><button type="button" className="catalog-button" onClick={()=>setShow(false)}>{t.cancel}</button><button type="submit" className="catalog-button primary" disabled={saving}><Warehouse size={15}/>{saving?"…":t.save}</button></div></form></div></div>}
+ const ar=language==="ar",t=words[language];
+ const [rows,setRows]=useState<WarehouseRow[]>([]),[query,setQuery]=useState(""),[show,setShow]=useState(false),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState("");
+ const [branchId,setBranchId]=useState("");
+ const [draft,setDraft]=useState({code:"",nameAr:"",nameEn:"",kind:"raw_materials" as WarehouseKind,location:""});
+ const kinds:WarehouseKind[]=["raw_materials","work_in_progress","finished_goods","purchased_goods","subcontractor","scrap"];
+ const kindName=(k:string)=>({raw_materials:t.raw,work_in_progress:t.wip,finished_goods:t.finished,purchased_goods:t.purchased,subcontractor:t.sub,scrap:t.scrap}[k]??k);
+ async function load(){
+  if(!supabase){setError(t.config);setLoading(false);return;}
+  setLoading(true);setError("");
+  const [branch,warehouseRows]=await Promise.all([
+   supabase.from("branches").select("id").eq("code","MAIN").single(),
+   supabase.from("warehouses").select("*").order("code")
+  ]);
+  if(branch.error||warehouseRows.error){setError(branch.error?.message||warehouseRows.error?.message||t.loadError);}
+  else{setBranchId(branch.data.id);setRows(warehouseRows.data??[]);}
+  setLoading(false);
+ }
+ useEffect(()=>{void load();},[]);
+ const filtered=useMemo(()=>rows.filter(r=>[r.code,r.name_ar,r.name_en,r.location].some(v=>v.toLowerCase().includes(query.trim().toLowerCase()))),[rows,query]);
+ async function submit(e:FormEvent<HTMLFormElement>){
+  e.preventDefault();if(!supabase)return;
+  if(!draft.code.trim()||!draft.nameAr.trim()||!branchId){setError(t.required);return;}
+  setBusy(true);setError("");setNotice("");
+  const {error:saveError}=await supabase.from("warehouses").insert({branch_id:branchId,code:draft.code.trim().toUpperCase(),name_ar:draft.nameAr.trim(),name_en:draft.nameEn.trim()||draft.nameAr.trim(),warehouse_type:draft.kind,location:draft.location.trim()});
+  if(saveError)setError(saveError.code==="23505"?t.duplicate:saveError.message);
+  else{setNotice(t.saved);setShow(false);setDraft({code:"",nameAr:"",nameEn:"",kind:"raw_materials",location:""});await load();}
+  setBusy(false);
+ }
+ return <section>
+  <div className="module-toolbar"><div><h2>{t.title}</h2><p>{t.subtitle}</p></div><div className="catalog-actions"><div style={{position:"relative",display:"flex",alignItems:"center"}}><Search size={16} style={{position:"absolute",insetInlineStart:11,color:"#8792a5"}}/><input className="catalog-search" style={{paddingInlineStart:34}} value={query} onChange={e=>setQuery(e.target.value)} placeholder={t.search}/></div><button className="catalog-button primary" onClick={()=>{setShow(true);setError("");setNotice("");}}><Plus size={16}/>{t.add}</button></div></div>
+  <div className="catalog-summary"><article><span>{t.total}</span><strong>{rows.length}</strong></article><article><span>{t.active}</span><strong>{rows.filter(r=>r.is_active).length}</strong></article><article><span>{t.status}</span><strong>{rows.filter(r=>!r.is_active).length}</strong></article></div>
+  <div className="warehouse-grid">{filtered.map(w=><article className="warehouse-card" key={w.id}><div className="warehouse-card-head"><strong>{ar?w.name_ar:w.name_en||w.name_ar}</strong><Warehouse size={19} color="#5275c5"/></div><p>{w.code} · {kindName(w.warehouse_type)}</p><div className="warehouse-meta"><span><MapPin size={13} style={{verticalAlign:"middle",marginInlineEnd:4}}/>{w.location||"—"}</span><span className={`warehouse-status ${w.is_active?"":"inactive"}`}>{w.is_active?t.on:t.off}</span></div></article>)}</div>
+  {loading&&<div className="empty-state">{t.loading}</div>}{!loading&&!filtered.length&&<div className="empty-state">{t.empty}</div>}
+  {notice&&<div className="notice"><span className="notice-dot"/>{notice}</div>}{error&&<div className="auth-message error" role="alert">{error}</div>}
+  {show&&<div className="modal-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget)setShow(false);}}><div className="catalog-modal" role="dialog" aria-modal="true"><div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}><div><h2>{t.add}</h2><p>{t.subtitle}</p></div><button className="catalog-button" onClick={()=>setShow(false)} aria-label={t.cancel}><X size={17}/></button></div>
+   <form onSubmit={submit}><div className="catalog-form">
+    <label>{t.code}<input autoFocus dir="ltr" value={draft.code} onChange={e=>setDraft({...draft,code:e.target.value})}/></label>
+    <label>{t.kind}<select value={draft.kind} onChange={e=>setDraft({...draft,kind:e.target.value as WarehouseKind})}>{kinds.map(k=><option key={k} value={k}>{kindName(k)}</option>)}</select></label>
+    <label>{t.nameAr}<input value={draft.nameAr} onChange={e=>setDraft({...draft,nameAr:e.target.value})}/></label>
+    <label>{t.nameEn}<input dir="ltr" value={draft.nameEn} onChange={e=>setDraft({...draft,nameEn:e.target.value})}/></label>
+    <label className="full">{t.location}<input value={draft.location} onChange={e=>setDraft({...draft,location:e.target.value})}/></label>
+   </div>{error&&<div style={{marginTop:12,color:"#b23b46",fontSize:12}}>{error}</div>}
+   <div className="catalog-form-actions"><button type="button" className="catalog-button" onClick={()=>setShow(false)}>{t.cancel}</button><button type="submit" disabled={busy||!branchId} className="catalog-button primary"><Plus size={15}/>{busy?"…":t.create}</button></div></form>
+  </div></div>}
  </section>;
 }
