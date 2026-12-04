@@ -1460,42 +1460,155 @@ export type Database = {
           },
         ]
       }
+      production_operation_transactions: {
+        Row: {
+          contractor_party_id: string | null
+          cost_amount: number
+          created_at: string
+          created_by: string | null
+          currency_code: string
+          exchange_rate: number
+          id: string
+          notes: string | null
+          production_operation_id: string
+          quantity: number
+          rejected_quantity: number
+          transaction_date: string
+          transaction_type: string
+          warehouse_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          contractor_party_id?: string | null
+          cost_amount?: number
+          created_at?: string
+          created_by?: string | null
+          currency_code?: string
+          exchange_rate?: number
+          id?: string
+          notes?: string | null
+          production_operation_id: string
+          quantity: number
+          rejected_quantity?: number
+          transaction_date?: string
+          transaction_type: string
+          warehouse_id?: string | null
+        }
+        Update: {
+          contractor_party_id?: string | null
+          cost_amount?: number
+          created_at?: string
+          created_by?: string | null
+          currency_code?: string
+          exchange_rate?: number
+          id?: string
+          notes?: string | null
+          production_operation_id?: string
+          quantity?: number
+          rejected_quantity?: number
+          transaction_date?: string
+          transaction_type?: string
+          warehouse_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "production_operation_transactions_contractor_party_id_fkey"
+            columns: ["contractor_party_id"]
+            isOneToOne: false
+            referencedRelation: "parties"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "production_operation_transactions_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "production_operation_transactions_production_operation_id_fkey"
+            columns: ["production_operation_id"]
+            isOneToOne: false
+            referencedRelation: "production_operations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "production_operation_transactions_warehouse_id_fkey"
+            columns: ["warehouse_id"]
+            isOneToOne: false
+            referencedRelation: "warehouses"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       production_operations: {
         Row: {
           completed_quantity: number
+          contractor_party_id: string | null
+          dispatch_warehouse_id: string | null
           id: string
           name_ar: string
           name_en: string | null
           operation_code: string
+          operation_type: string
           planned_quantity: number
           production_order_id: string
+          rejected_quantity: number
+          sent_quantity: number
           sequence_no: number
+          service_notes: string | null
           status: string
         }
         ComputedFields: never
         Insert: {
           completed_quantity?: number
+          contractor_party_id?: string | null
+          dispatch_warehouse_id?: string | null
           id?: string
           name_ar: string
           name_en?: string | null
           operation_code: string
+          operation_type?: string
           planned_quantity?: number
           production_order_id: string
+          rejected_quantity?: number
+          sent_quantity?: number
           sequence_no: number
+          service_notes?: string | null
           status?: string
         }
         Update: {
           completed_quantity?: number
+          contractor_party_id?: string | null
+          dispatch_warehouse_id?: string | null
           id?: string
           name_ar?: string
           name_en?: string | null
           operation_code?: string
+          operation_type?: string
           planned_quantity?: number
           production_order_id?: string
+          rejected_quantity?: number
+          sent_quantity?: number
           sequence_no?: number
+          service_notes?: string | null
           status?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "production_operations_contractor_party_id_fkey"
+            columns: ["contractor_party_id"]
+            isOneToOne: false
+            referencedRelation: "parties"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "production_operations_dispatch_warehouse_id_fkey"
+            columns: ["dispatch_warehouse_id"]
+            isOneToOne: false
+            referencedRelation: "warehouses"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "production_operations_production_order_id_fkey"
             columns: ["production_order_id"]
@@ -1812,6 +1925,7 @@ export type Database = {
         Row: {
           created_at: string
           display_name: string
+          email: string | null
           id: string
           is_active: boolean
           preferred_language: string
@@ -1820,6 +1934,7 @@ export type Database = {
         Insert: {
           created_at?: string
           display_name: string
+          email?: string | null
           id: string
           is_active?: boolean
           preferred_language?: string
@@ -1827,6 +1942,7 @@ export type Database = {
         Update: {
           created_at?: string
           display_name?: string
+          email?: string | null
           id?: string
           is_active?: boolean
           preferred_language?: string
@@ -3377,6 +3493,45 @@ export type Database = {
           },
         ]
       }
+      user_module_access: {
+        Row: {
+          access_level: string
+          branch_id: string | null
+          created_at: string
+          id: string
+          module_code: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          access_level: string
+          branch_id?: string | null
+          created_at?: string
+          id?: string
+          module_code: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          access_level?: string
+          branch_id?: string | null
+          created_at?: string
+          id?: string
+          module_code?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "user_module_access_branch_id_fkey"
+            columns: ["branch_id"]
+            isOneToOne: false
+            referencedRelation: "branches"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       user_roles: {
         Row: {
           role_id: string
@@ -3522,6 +3677,19 @@ export type Database = {
         }
         Returns: string
       }
+      create_external_production_operation: {
+        Args: {
+          p_contractor_party_id: string
+          p_name_ar: string
+          p_name_en: string
+          p_operation_code: string
+          p_order_id: string
+          p_planned_quantity: number
+          p_sequence_no: number
+          p_service_notes?: string
+        }
+        Returns: string
+      }
       create_financial_period: {
         Args: {
           p_end_date: string
@@ -3624,6 +3792,16 @@ export type Database = {
         }
         Returns: string
       }
+      dispatch_external_production_operation: {
+        Args: {
+          p_notes?: string
+          p_operation_id: string
+          p_quantity: number
+          p_transaction_date?: string
+          p_warehouse_id: string
+        }
+        Returns: string
+      }
       dispatch_subcontract_materials: {
         Args: { p_job_id: string; p_warehouse_id: string }
         Returns: undefined
@@ -3649,6 +3827,20 @@ export type Database = {
       post_stock_transfer: {
         Args: { p_transfer_id: string }
         Returns: undefined
+      }
+      receive_external_production_operation: {
+        Args: {
+          p_cost_amount: number
+          p_currency_code?: string
+          p_exchange_rate?: number
+          p_notes?: string
+          p_operation_id: string
+          p_received_quantity: number
+          p_rejected_quantity: number
+          p_transaction_date?: string
+          p_warehouse_id: string
+        }
+        Returns: string
       }
       receive_production_output: {
         Args: {
