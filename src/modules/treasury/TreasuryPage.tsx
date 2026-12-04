@@ -22,7 +22,7 @@ const words={
 };
 export default function TreasuryPage({language,canWrite=true,canSetup=false}:{language:Language;canWrite?:boolean;canSetup?:boolean}){
  const ar=language==="ar",t=words[language],db=supabase as any;
- const [tab,setTab]=useState<"cash"|"banks"|"vouchers"|"reconciliation">("cash");
+ const [tab,setTab]=useState<"cash"|"banks"|"vouchers"|"transfers"|"reconciliation">("cash");
  const [cashBoxes,setCashBoxes]=useState<CashBox[]>([]),[banks,setBanks]=useState<BankAccount[]>([]),[vouchers,setVouchers]=useState<Voucher[]>([]),[transfers,setTransfers]=useState<Transfer[]>([]);
  const [parties,setParties]=useState<Party[]>([]),[currencies,setCurrencies]=useState<Currency[]>([]),[accounts,setAccounts]=useState<Account[]>([]);
  const [invoices,setInvoices]=useState<Invoice[]>([]);
