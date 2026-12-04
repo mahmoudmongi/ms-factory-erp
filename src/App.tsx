@@ -121,7 +121,7 @@ export default function App() {
         <button className="language-button" onClick={toggleLanguage}><Languages size={17} />{t.language}</button>
       </header>
 
-      <div className="layout" onTouchStart={e => { if (e.touches[0].clientX < 24) setTouchStart({x:e.touches[0].clientX,y:e.touches[0].clientY}); }} onTouchEnd={e => { if (touchStart) { const dx=e.changedTouches[0].clientX-touchStart.x; const dy=Math.abs(e.changedTouches[0].clientY-touchStart.y); if (dx>70 && dy<90) { setSidebarOpen(true); setSidebarCollapsed(false); } setTouchStart(null); } }}>
+      <div className="layout" onTouchStart={e => { const x=e.touches[0].clientX; if (isArabic ? x>window.innerWidth-24 : x<24) setTouchStart({x,y:e.touches[0].clientY}); }} onTouchEnd={e => { if (touchStart) { const dx=e.changedTouches[0].clientX-touchStart.x; const dy=Math.abs(e.changedTouches[0].clientY-touchStart.y); if ((isArabic?dx< -70:dx>70) && dy<90) { setSidebarOpen(true); setSidebarCollapsed(false); } setTouchStart(null); } }}>
         {sidebarOpen && <button className="sidebar-scrim" aria-label={isArabic?"إغلاق القائمة":"Close menu"} onClick={()=>setSidebarOpen(false)}/>}
         <aside className={`sidebar ${sidebarOpen?"mobile-open":""} ${sidebarCollapsed?"collapsed":""}`}>
           <div className="sidebar-caption">{isArabic ? "القائمة الرئيسية" : "MAIN MENU"}</div>
