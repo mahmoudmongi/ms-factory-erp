@@ -362,21 +362,24 @@ export type Database = {
           expected_waste_percent: number
           id: string
           material_product_id: string
-          variant_id: string | null\n          quantity: number
+          variant_id: string | null
+          quantity: number
         }
         Insert: {
           bom_id: string
           expected_waste_percent?: number
           id?: string
           material_product_id: string
-          variant_id?: string | null\n          quantity: number
+          variant_id?: string | null
+          quantity: number
         }
         Update: {
           bom_id?: string
           expected_waste_percent?: number
           id?: string
           material_product_id?: string
-          variant_id?: string | null\n          quantity?: number
+          variant_id?: string | null
+          quantity?: number
         }
         Relationships: [
           {
@@ -408,21 +411,24 @@ export type Database = {
           is_active: boolean
           output_quantity: number
           product_id: string
-          variant_id: string | null\n          version: number
+          variant_id: string | null
+          version: number
         }
         Insert: {
           id?: string
           is_active?: boolean
           output_quantity?: number
           product_id: string
-          variant_id?: string | null\n          version?: number
+          variant_id?: string | null
+          version?: number
         }
         Update: {
           id?: string
           is_active?: boolean
           output_quantity?: number
           product_id?: string
-          variant_id?: string | null\n          version?: number
+          variant_id?: string | null
+          version?: number
         }
         Relationships: [
           {
@@ -1903,7 +1909,8 @@ export type Database = {
           planned_start: string | null
           produced_quantity: number
           product_id: string
-          variant_id: string | null\n          status: string
+          variant_id: string | null
+          status: string
         }
         Insert: {
           bom_id?: string | null
@@ -1917,7 +1924,8 @@ export type Database = {
           planned_start?: string | null
           produced_quantity?: number
           product_id: string
-          variant_id?: string | null\n          status?: string
+          variant_id?: string | null
+          status?: string
         }
         Update: {
           bom_id?: string | null
@@ -1931,7 +1939,8 @@ export type Database = {
           planned_start?: string | null
           produced_quantity?: number
           product_id?: string
-          variant_id?: string | null\n          status?: string
+          variant_id?: string | null
+          status?: string
         }
         Relationships: [
           {
