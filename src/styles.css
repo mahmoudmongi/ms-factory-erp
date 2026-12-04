@@ -627,3 +627,10 @@ html[data-theme="dark"] .type-distribution-track { background:#2d3b50; }
 .user-active-toggle { display:flex !important; align-items:center; gap:9px; padding:10px 12px; border:1px solid #e7ebf1; border-radius:8px; color:#526078; background:#f8fafd; }
 .user-active-toggle input { width:17px; height:17px; accent-color:#2457c5; }
 html[data-theme="dark"] .user-active-toggle { color:#d6e0ef; border-color:#344258; background:#202d42; }
+
+.employee-user-setup { padding:12px; border:1px solid #dfe6f1; border-radius:10px; background:#f8fafd; }
+.employee-user-toggle { display:flex !important; flex-direction:row !important; align-items:center; gap:9px; color:#46556d; }
+.employee-user-toggle input { width:17px; height:17px; accent-color:#2457c5; }
+.employee-user-fields { margin-top:12px; padding:0; border:0; background:transparent; }
+html[data-theme="dark"] .employee-user-setup { border-color:#344258; background:#202d42; }
+html[data-theme="dark"] .employee-user-toggle { color:#d6e0ef; }
