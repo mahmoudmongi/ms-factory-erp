@@ -52,7 +52,7 @@ export default function App() {
     try { const v=JSON.parse(localStorage.getItem("ms-factory-bottom-keys")||"[]"); return Array.isArray(v)?v:[]; } catch { return []; }
   });
   const [dashboardWidgetKeys,setDashboardWidgetKeys] = useState<TranslationKey[]>(() => {
-    try { const v=JSON.parse(localStorage.getItem("ms-factory-dashboard-widgets")||'["products","warehouses","parties","documents"]'); return Array.isArray(v)?v:[]; } catch { return ["products","warehouses","parties","documents"]; }
+    try { const v=JSON.parse(localStorage.getItem("ms-factory-dashboard-widgets")||'["products","warehouses","parties","documents","salesInvoices","purchaseInvoices"]'); return Array.isArray(v)?v:[]; } catch { return ["products","warehouses","parties","documents","salesInvoices","purchaseInvoices"]; }
   });
   const [navigationOrder, setNavigationOrder] = useState<TranslationKey[]>(() => {
     try { const v=JSON.parse(localStorage.getItem("ms-factory-navigation-order")||"[]"); return Array.isArray(v)?v:[]; } catch { return []; }
