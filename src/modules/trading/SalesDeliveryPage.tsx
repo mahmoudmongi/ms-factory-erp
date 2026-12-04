@@ -16,7 +16,7 @@ const copy = {
  en:{title:"Customer Deliveries",subtitle:"Create separate delivery notes from approved sales orders. Stock is deducted only when posted.",new:"New Delivery Note",order:"Sales Order",warehouse:"Warehouse",line:"Item",qty:"Delivered Quantity",number:"Delivery No.",date:"Date",status:"Status",draft:"Draft",posted:"Posted",create:"Save Draft",post:"Post & Issue Stock",cancel:"Cancel",empty:"No delivery notes found.",loading:"Loading…",required:"Complete the delivery details and quantity.",saved:"Delivery note saved as draft.",postedMsg:"Delivery note posted and stock issued.",noOrders:"No approved sales orders are available.",noWarehouses:"No active warehouses found.",error:"The operation could not be completed.",refresh:"Refresh",selectOrder:"Select sales order",selectWarehouse:"Select warehouse",selectLine:"Select an order item",remaining:"Order remaining",choose:"Select",created:"Delivery note created",posting:"Posting…",cancelDraft:"Cancel Draft",cancelling:"Cancelling…",cancelled:"Cancelled",actions:"Actions"}
 };
 
-export default function SalesDeliveryPage({language}:{language:Language}){
+export default function SalesDeliveryPage({language,canWrite=true}:{language:Language;canWrite?:boolean}){
  const ar=language==="ar",t=copy[language];
  const [orders,setOrders]=useState<Order[]>([]),[lines,setLines]=useState<OrderLine[]>([]),[products,setProducts]=useState<Product[]>([]),[warehouses,setWarehouses]=useState<Warehouse[]>([]),[deliveries,setDeliveries]=useState<Delivery[]>([]),[reserved,setReserved]=useState<Record<string,number>>({});
  const [show,setShow]=useState(false),[loading,setLoading]=useState(true),[saving,setSaving]=useState(false),[posting,setPosting]=useState(""),[cancelling,setCancelling]=useState(""),[error,setError]=useState(""),[notice,setNotice]=useState("");
@@ -57,7 +57,7 @@ export default function SalesDeliveryPage({language}:{language:Language}){
  const warehouseName=(id:string)=>{const w=warehouses.find(x=>x.id===id);return w?(ar?w.name_ar:w.name_en):"—";};
  const remaining=(line:OrderLine)=>Math.max(0,Number(line.quantity)-(reserved[line.id]||0));
  async function create(e:FormEvent<HTMLFormElement>){
-  e.preventDefault();if(!supabase)return;
+  e.preventDefault();if(!supabase||!canWrite)return;
   const qty=Number(quantity);
   if(!selectedOrder||!warehouseId||!selectedLine||!Number.isFinite(qty)||qty<=0){setError(t.required);return;}
   setSaving(true);setError("");setNotice("");
@@ -68,26 +68,26 @@ export default function SalesDeliveryPage({language}:{language:Language}){
    setShow(false);setNotice(t.saved);setQuantity("1");setLineId("");await load();
   }catch(e){setError(getDatabaseError(e,language));}finally{setSaving(false);}
  }
- async function cancelDraft(id:string){
+ async function cancelDraft(id:string){if(!canWrite)return;
   if(!supabase)return;setCancelling(id);setError("");setNotice("");
   try{const {error}=await supabase.rpc("cancel_sales_delivery",{p_delivery_id:id});if(error)throw error;setNotice(ar?"تم إلغاء المسودة دون التأثير على المخزون.":"Draft cancelled without affecting stock.");await load();}
   catch(e){setError(getDatabaseError(e,language));}finally{setCancelling("");}
  }
- async function post(id:string){
+ async function post(id:string){if(!canWrite)return;
   if(!supabase)return;setPosting(id);setError("");setNotice("");
   try{const {error}=await supabase.rpc("post_sales_delivery",{p_delivery_id:id});if(error)throw error;setNotice(t.postedMsg);await load();}
   catch(e){setError(getDatabaseError(e,language));}finally{setPosting("");}
  }
  return <section>
-  <div className="module-toolbar"><div><h2>{t.title}</h2><p>{t.subtitle}</p></div><div className="catalog-actions"><button className="catalog-button" onClick={()=>void load()}><RefreshCw size={15}/>{t.refresh}</button><button className="catalog-button primary" onClick={()=>{setShow(true);setError("");setNotice("");}}><Plus size={16}/>{t.new}</button></div></div>
+  <div className="module-toolbar"><div><h2>{t.title}</h2><p>{t.subtitle}</p></div><div className="catalog-actions"><button className="catalog-button" onClick={()=>void load()}><RefreshCw size={15}/>{t.refresh}</button>{canWrite&&<button className="catalog-button primary" onClick={()=>{setShow(true);setError("");setNotice("");}}><Plus size={16}/>{t.new}</button>}</div></div>
   {notice&&<div className="auth-message success">{notice}</div>}{error&&<div className="auth-message error" role="alert">{error}</div>}
-  <div className="panel catalog-table-panel"><div className="table-wrap"><table><thead><tr><th>{t.number}</th><th>{t.date}</th><th>{t.order}</th><th>{t.warehouse}</th><th>{t.status}</th><th>{t.actions}</th></tr></thead><tbody>{deliveries.map(d=><tr key={d.id}><td className="document-number">{d.delivery_number}</td><td>{d.delivery_date}</td><td>{orderName(d.sales_order_id)}</td><td>{warehouseName(d.warehouse_id)}</td><td><span className={"status "+(d.status==="posted"?"status-completed":"status-open")}>{d.status==="posted"?t.posted:d.status==="cancelled"?t.cancelled:t.draft}</span></td><td>{d.status==="draft"?<div className="catalog-actions"><button className="catalog-button primary" disabled={posting===d.id||cancelling===d.id} onClick={()=>void post(d.id)}><CheckCircle2 size={14}/>{posting===d.id?t.posting:t.post}</button><button className="catalog-button" disabled={posting===d.id||cancelling===d.id} onClick={()=>void cancelDraft(d.id)}>{cancelling===d.id?t.cancelling:t.cancelDraft}</button></div>:"—"}</td></tr>)}</tbody></table>{loading&&<div className="empty-state">{t.loading}</div>}{!loading&&!deliveries.length&&<div className="empty-state">{t.empty}</div>}</div></div>
+  <div className="panel catalog-table-panel"><div className="table-wrap"><table><thead><tr><th>{t.number}</th><th>{t.date}</th><th>{t.order}</th><th>{t.warehouse}</th><th>{t.status}</th><th>{t.actions}</th></tr></thead><tbody>{deliveries.map(d=><tr key={d.id}><td className="document-number">{d.delivery_number}</td><td>{d.delivery_date}</td><td>{orderName(d.sales_order_id)}</td><td>{warehouseName(d.warehouse_id)}</td><td><span className={"status "+(d.status==="posted"?"status-completed":"status-open")}>{d.status==="posted"?t.posted:d.status==="cancelled"?t.cancelled:t.draft}</span></td><td>{d.status==="draft"&&canWrite?<div className="catalog-actions"><button className="catalog-button primary" disabled={posting===d.id||cancelling===d.id} onClick={()=>void post(d.id)}><CheckCircle2 size={14}/>{posting===d.id?t.posting:t.post}</button><button className="catalog-button" disabled={posting===d.id||cancelling===d.id} onClick={()=>void cancelDraft(d.id)}>{cancelling===d.id?t.cancelling:t.cancelDraft}</button></div>:"—"}</td></tr>)}</tbody></table>{loading&&<div className="empty-state">{t.loading}</div>}{!loading&&!deliveries.length&&<div className="empty-state">{t.empty}</div>}</div></div>
   {show&&<div className="modal-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget)setShow(false);}}><div className="catalog-modal" role="dialog" aria-modal="true"><div style={{display:"flex",alignItems:"center",justifyContent:"space-between"}}><h2><Truck size={18} style={{verticalAlign:"middle",marginInlineEnd:8}}/>{t.new}</h2><button className="catalog-button" type="button" onClick={()=>setShow(false)}>×</button></div><form onSubmit={create}><div className="catalog-form">
    <label className="full">{t.order}<select value={orderId} onChange={e=>{setOrderId(e.target.value);setLineId("");}} required><option value="">{t.selectOrder}</option>{orders.filter(o=>o.status!=="delivered").map(o=><option key={o.id} value={o.id}>{o.document_number} · {o.document_date}</option>)}</select></label>
    <label>{t.warehouse}<select value={warehouseId} onChange={e=>setWarehouseId(e.target.value)} required><option value="">{t.selectWarehouse}</option>{warehouses.map(w=><option key={w.id} value={w.id}>{w.code} · {ar?w.name_ar:w.name_en}</option>)}</select></label>
    <label className="full">{t.line}<select value={lineId} onChange={e=>setLineId(e.target.value)} required><option value="">{t.selectLine}</option>{orderLines.map(l=><option key={l.id} value={l.id}>{productName(l.product_id)} · {l.quantity} {products.find(p=>p.id===l.product_id)?.base_unit}</option>)}</select></label>
    <label>{t.qty}<input type="number" min="0.0001" step="0.0001" max={selectedLine?remaining(selectedLine):undefined} value={quantity} onChange={e=>setQuantity(e.target.value)} required/></label>
    <label>{t.remaining}<input readOnly value={selectedLine?remaining(selectedLine):"—"}/></label>
-  </div>{!orders.filter(o=>o.status!=="delivered").length&&<div className="auth-message error">{t.noOrders}</div>}{!warehouses.length&&<div className="auth-message error">{t.noWarehouses}</div>}<div className="catalog-form-actions"><button type="button" className="catalog-button" onClick={()=>setShow(false)}>{t.cancel}</button><button type="submit" className="catalog-button primary" disabled={saving||!orders.length||!warehouses.length}>{saving?"…":t.create}</button></div></form></div></div>}
+  </div>{!orders.filter(o=>o.status!=="delivered").length&&<div className="auth-message error">{t.noOrders}</div>}{!warehouses.length&&<div className="auth-message error">{t.noWarehouses}</div>}<div className="catalog-form-actions"><button type="button" className="catalog-button" onClick={()=>setShow(false)}>{t.cancel}</button><button type="submit" className="catalog-button primary" disabled={saving||!orders.length||!warehouses.length||!canWrite}>{saving?"…":t.create}</button></div></form></div></div>}
  </section>;
 }
