@@ -18,7 +18,7 @@ const copy = {
 
 export default function SalesDeliveryPage({language}:{language:Language}){
  const ar=language==="ar",t=copy[language];
- const [orders,setOrders]=useState<Order[]>([]),[lines,setLines]=useState<OrderLine[]>([]),[products,setProducts]=useState<Product[]>([]),[warehouses,setWarehouses]=useState<Warehouse[]>([]),[deliveries,setDeliveries]=useState<Delivery[]>([]);
+ const [orders,setOrders]=useState<Order[]>([]),[lines,setLines]=useState<OrderLine[]>([]),[products,setProducts]=useState<Product[]>([]),[warehouses,setWarehouses]=useState<Warehouse[]>([]),[deliveries,setDeliveries]=useState<Delivery[]>([]),[reserved,setReserved]=useState<Record<string,number>>({});
  const [show,setShow]=useState(false),[loading,setLoading]=useState(true),[saving,setSaving]=useState(false),[posting,setPosting]=useState(""),[error,setError]=useState(""),[notice,setNotice]=useState("");
  const [orderId,setOrderId]=useState(""),[warehouseId,setWarehouseId]=useState(""),[lineId,setLineId]=useState(""),[quantity,setQuantity]=useState("1");
  async function load(){
@@ -36,7 +36,7 @@ export default function SalesDeliveryPage({language}:{language:Language}){
    const ids=(o.data||[]).map(x=>x.id);
    const lineResult=ids.length?await supabase.from("document_lines").select("id,document_id,product_id,variant_id,quantity,unit_price").in("document_id",ids):{data:[],error:null};
    if(lineResult.error)throw lineResult.error;
-   setOrders((o.data||[]) as Order[]);setWarehouses((w.data||[]) as Warehouse[]);setProducts((p.data||[]) as Product[]);setLines((lineResult.data||[]) as OrderLine[]);setDeliveries((d.data||[]) as Delivery[]);
+   const deliveryRows=(d.data||[]) as Delivery[];\n   const deliveryIds=deliveryRows.map(x=>x.id);\n   const deliveryLineResult=deliveryIds.length?await supabase.from("sales_delivery_lines").select("sales_order_line_id,quantity").in("delivery_id",deliveryIds):{data:[],error:null};\n   if(deliveryLineResult.error)throw deliveryLineResult.error;\n   const reservedMap:Record<string,number>={};\n   for(const row of deliveryLineResult.data||[])reservedMap[row.sales_order_line_id]=(reservedMap[row.sales_order_line_id]||0)+Number(row.quantity);\n   setReserved(reservedMap);\n   setOrders((o.data||[]) as Order[]);setWarehouses((w.data||[]) as Warehouse[]);setProducts((p.data||[]) as Product[]);setLines((lineResult.data||[]) as OrderLine[]);setDeliveries(deliveryRows);
    if(!orderId&&o.data?.[0])setOrderId(o.data[0].id);
    if(!warehouseId&&w.data?.[0])setWarehouseId(w.data[0].id);
   }catch(e){setError(getDatabaseError(e,language));}finally{setLoading(false);}
@@ -48,7 +48,7 @@ export default function SalesDeliveryPage({language}:{language:Language}){
  const productName=(id:string)=>{const p=products.find(x=>x.id===id);return p?(ar?p.name_ar:(p.name_en||p.name_ar)):"—";};
  const orderName=(id:string)=>orders.find(x=>x.id===id)?.document_number||id.slice(0,8);
  const warehouseName=(id:string)=>{const w=warehouses.find(x=>x.id===id);return w?(ar?w.name_ar:w.name_en):"—";};
- const remaining=(line:OrderLine)=>Number(line.quantity);
+ const remaining=(line:OrderLine)=>Math.max(0,Number(line.quantity)-(reserved[line.id]||0));
  async function create(e:FormEvent<HTMLFormElement>){
   e.preventDefault();if(!supabase)return;
   const qty=Number(quantity);
