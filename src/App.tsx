@@ -114,39 +114,7 @@ export default function App() {
         </aside>
 
         <main className="content">
-          {active === "products" ? <ProductsPage language={language} /> : active === "warehouses" ? <WarehousesPage language={language} /> : active === "units" ? <UnitsPage language={language} /> : active === "inventory" ? <InventoryPage language={language} /> : active === "parties" ? <PartiesPage language={language} /> : active === "sales" || active === "purchases" ? <TradingPage language={language} kind={active} /> : active === "inHouse" || active === "subcontracting" ? <ProductionPage language={language} kind={active} /> : active === "accounting" ? <AccountingPage language={language} /> : active === "treasury" ? <TreasuryPage language={language} /> : active === "users" ? <UsersPage language={language} /> : active === "settings" ? <SettingsPage language={language} /> : active === "reports" ? <ReportsPage language={language} /> : <>
-          <div className="page-heading">
-            <div><div className="eyebrow">{t.appName}</div><h1>{t[active]}</h1><p>{t.welcome}</p></div>
-            <button className="primary-button" onClick={() => window.alert(t.demoNotice)}><FilePlus2 size={17} />{t.createDocument}</button>
-          </div>
-
-          <div className="notice"><span className="notice-dot" />{t.demoNotice}</div>
-
-          <section className="metrics">
-            {cards.map(({ title, value, note, icon: Icon }) => (
-              <article className="metric-card" key={title}>
-                <div className="metric-top"><span>{title}</span><div className="metric-icon"><Icon size={19} /></div></div>
-                <strong>{value}</strong><small>{note}</small>
-              </article>
-            ))}
-          </section>
-
-          <section className="lower-grid">
-            <article className="panel activity-panel">
-              <div className="panel-heading"><div><h2>{t.recentActivity}</h2><p>{isArabic ? "ملخص المستندات المسجلة في النظام التجريبي" : "A snapshot of sample ERP documents"}</p></div><ClipboardList size={20} /></div>
-              <div className="table-wrap"><table><thead><tr><th>{t.documentNo}</th><th>{t.type}</th><th>{t.date}</th><th>{t.status}</th></tr></thead>
-                <tbody>{sampleRows.map((row) => <tr key={row.no}><td className="document-number">{row.no}</td><td>{isArabic ? row.typeAr : row.typeEn}</td><td>{isArabic ? row.dateAr : row.dateEn}</td><td><span className={`status status-${row.status}`}>{t[row.status]}</span></td></tr>)}</tbody>
-              </table></div>
-            </article>
-            <article className="panel shortcuts-panel">
-              <div className="panel-heading"><div><h2>{t.quickActions}</h2><p>{isArabic ? "روابط سريعة للعمليات الأساسية" : "Shortcuts to common workflows"}</p></div><ArrowUpFromLine size={20} /></div>
-              <button className="shortcut" onClick={() => setActive("sales")}><ShoppingCart /><span>{t.sales}</span><ArrowDownToLine className="shortcut-arrow" /></button>
-              <button className="shortcut" onClick={() => setActive("purchases")}><ShoppingBag /><span>{t.purchases}</span><ArrowDownToLine className="shortcut-arrow" /></button>
-              <button className="shortcut" onClick={() => setActive("inHouse")}><Factory /><span>{t.inHouse}</span><ArrowDownToLine className="shortcut-arrow" /></button>
-              <button className="shortcut" onClick={() => setActive("subcontracting")}><Truck /><span>{t.subcontracting}</span><ArrowDownToLine className="shortcut-arrow" /></button>
-            </article>
-          </section>
-          </>}
+          {active === "products" ? <ProductsPage language={language} /> : active === "warehouses" ? <WarehousesPage language={language} /> : active === "units" ? <UnitsPage language={language} /> : active === "inventory" ? <InventoryPage language={language} /> : active === "parties" ? <PartiesPage language={language} /> : active === "sales" || active === "purchases" ? <TradingPage language={language} kind={active} /> : active === "inHouse" || active === "subcontracting" ? <ProductionPage language={language} kind={active} /> : active === "accounting" ? <AccountingPage language={language} /> : active === "treasury" ? <TreasuryPage language={language} /> : active === "users" ? <UsersPage language={language} /> : active === "settings" ? <SettingsPage language={language} /> : active === "reports" ? <ReportsPage language={language} /> : <DashboardPage language={language} />
         </main>
       </div>
     </div>
