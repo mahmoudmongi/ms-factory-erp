@@ -87,9 +87,11 @@ export default function PurchaseReceivingPage({ language,canWrite=true }: { lang
  }
  function updateEntry(id:string,key:keyof Entry,value:string) {
   setEntries(v=>{
-   const current=v[id]||{received:"",accepted:"",rejected:""};
-   const next=key==="received"?{...current,received:value,accepted:value,rejected:"0"}:{...current,[key]:value};
-   return {...v,[id]:next};
+   const line=lines.find(x=>x.id===id),product=products.find(x=>x.id===line?.product_id);
+   const current=v[id]||{received:"",accepted:"",rejected:"",unitCode:product?.base_unit||"",conversion:"1"};
+   if(key==="unitCode"){const mapping=product?.units.find(unit=>unit.unit_code===value);return {...v,[id]:{...current,unitCode:value,conversion:String(mapping?.conversion_to_base||1)}};}
+   const updated=key==="received"?{...current,received:value,accepted:value,rejected:"0"}:{...current,[key]:value};
+   return {...v,[id]:updated};
   });
  }
  async function submit(e:FormEvent<HTMLFormElement>) {
@@ -98,7 +100,9 @@ export default function PurchaseReceivingPage({ language,canWrite=true }: { lang
    purchase_order_line_id:x.id,
    received_quantity:Number(entries[x.id].received),
    accepted_quantity:Number(entries[x.id].accepted||0),
-   rejected_quantity:Number(entries[x.id].rejected||0)
+   rejected_quantity:Number(entries[x.id].rejected||0),
+   unit_code:entries[x.id].unitCode||products.find(p=>p.id===x.product_id)?.base_unit,
+   conversion_to_base:Number(entries[x.id].conversion||1)
   }));
   if(!selectedOrder||!selectedWarehouse||!payload.length||payload.some(x=>!Number.isFinite(x.received_quantity)||x.received_quantity<=0||x.accepted_quantity<0||x.rejected_quantity<0||x.accepted_quantity+x.rejected_quantity!==x.received_quantity||x.received_quantity*x.conversion_to_base>Number(selectedLines.find(line=>line.id===x.purchase_order_line_id)?.quantity||0)-(receivedMap[x.purchase_order_line_id]||0)+0.000001)) {setError(t.required);return;}
   setSaving(true);setError("");setNotice("");
