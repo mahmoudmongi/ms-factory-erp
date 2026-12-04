@@ -1,6 +1,7 @@
 import { useMemo, useState, type FormEvent } from "react";
 import { Plus, Search, X, Factory, Truck, ClipboardList } from "lucide-react";
 import type { Language } from "../../i18n";
+import InternalProductionPage from "./InternalProductionPage";
 
 type Kind="inHouse"|"subcontracting";
 type Order={number:string;product:string;productAr:string;productEn:string;planned:number;completed:number;due:string;status:"draft"|"inProgress"|"completed"};
@@ -19,7 +20,7 @@ const words={
 };
 const products=[{code:"FG-102",ar:"تريننج رجالي أسود",en:"Men's Black Tracksuit"},{code:"FG-115",ar:"سويت شيرت رمادي",en:"Grey Sweatshirt"}];
 const subcontractors=[{code:"SUB-002",ar:"ورشة الإتقان للتشغيل",en:"Al Etqan Workshop"}];
-export default function ProductionPage({language,kind}:{language:Language;kind:Kind}){
+function ProductionPreviewPage({language,kind}:{language:Language;kind:Kind}){
  const ar=language==="ar",t=words[language][kind] as Record<string,string>,isExternal=kind==="subcontracting";
  const [orders,setOrders]=useState(initialOrders),[jobs,setJobs]=useState(initialJobs),[query,setQuery]=useState(""),[show,setShow]=useState(false),[error,setError]=useState("");
  const [draft,setDraft]=useState({product:"FG-102",subcontractor:"SUB-002",quantity:"1",due:"2026-12-15",labor:"0"});
@@ -36,4 +37,10 @@ export default function ProductionPage({language,kind}:{language:Language;kind:K
   <div className="notice"><span className="notice-dot"/>{t.demo}</div>
   {show&&<div className="modal-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget)setShow(false);}}><div className="catalog-modal" role="dialog" aria-modal="true"><div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}><div><h2>{t.add}</h2><p>{t.subtitle}</p></div><button className="catalog-button" onClick={()=>setShow(false)} aria-label={t.cancel}><X size={17}/></button></div><form onSubmit={submit}><div className="catalog-form">{isExternal&&<label>{t.subcontractor}<select value={draft.subcontractor} onChange={e=>setDraft({...draft,subcontractor:e.target.value})}>{subcontractors.map(s=><option key={s.code} value={s.code}>{s.code} · {ar?s.ar:s.en}</option>)}</select></label>}<label>{t.product}<select value={draft.product} onChange={e=>setDraft({...draft,product:e.target.value})}>{products.map(p=><option key={p.code} value={p.code}>{p.code} · {ar?p.ar:p.en}</option>)}</select></label><label>{t.planned}<input type="number" min="0.0001" step="0.0001" value={draft.quantity} onChange={e=>setDraft({...draft,quantity:e.target.value})}/></label>{isExternal&&<label>{t.labor}<input type="number" min="0" step="0.01" value={draft.labor} onChange={e=>setDraft({...draft,labor:e.target.value})}/></label>}<label>{t.due}<input type="date" value={draft.due} onChange={e=>setDraft({...draft,due:e.target.value})}/></label></div>{error&&<div style={{marginTop:12,color:"#b23b46",fontSize:12}}>{error}</div>}<div className="catalog-form-actions"><button type="button" className="catalog-button" onClick={()=>setShow(false)}>{t.cancel}</button><button type="submit" className="catalog-button primary"><Plus size={15}/>{t.create}</button></div></form></div></div>}
  </section>;
+}
+
+
+export default function ProductionPage({language,kind}:{language:Language;kind:Kind}){
+ if(kind==="inHouse") return <InternalProductionPage language={language}/>;
+ return <ProductionPreviewPage language={language} kind={kind}/>;
 }
