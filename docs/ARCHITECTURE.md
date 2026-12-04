@@ -105,3 +105,6 @@ The seventeen migrations have been applied to the dedicated project `zscquwqjcjd
 - `0029_fix_sales_invoice_read_scope_and_integrity.sql`: fixes invoice allocation read scope and validates invoiced quantities against posted delivery quantities.
 - `0030_sales_invoice_cancellation_and_read_scope.sql`: allows cancellation of draft invoices only, releasing their delivery quantity reservations.
 - `0031_trade_document_read_scope.sql`: aligns document and line read policies with authorized sales/purchase roles.
+
+- `0032_purchase_invoice_and_ap_posting.sql`: creates supplier invoices only from posted goods receipts and accepted quantities; posts inventory debits and AP credit in a balanced journal, and restricts invoice document creation/editing to RPCs.
+- `0033_purchase_invoice_receipt_read_scope.sql`: grants purchasing invoice roles the RLS-scoped read access needed to match posted receipt lines.
