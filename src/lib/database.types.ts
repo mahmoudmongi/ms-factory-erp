@@ -362,24 +362,30 @@ export type Database = {
           expected_waste_percent: number
           id: string
           material_product_id: string
-          quantity: number
+          variant_id: string | null\n          quantity: number
         }
-        ComputedFields: never
         Insert: {
           bom_id: string
           expected_waste_percent?: number
           id?: string
           material_product_id: string
-          quantity: number
+          variant_id?: string | null\n          quantity: number
         }
         Update: {
           bom_id?: string
           expected_waste_percent?: number
           id?: string
           material_product_id?: string
-          quantity?: number
+          variant_id?: string | null\n          quantity?: number
         }
         Relationships: [
+          {
+            foreignKeyName: "bom_lines_variant_id_fkey"
+            columns: ["variant_id"]
+            isOneToOne: false
+            referencedRelation: "product_variants"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "bom_lines_bom_id_fkey"
             columns: ["bom_id"]
@@ -402,24 +408,30 @@ export type Database = {
           is_active: boolean
           output_quantity: number
           product_id: string
-          version: number
+          variant_id: string | null\n          version: number
         }
-        ComputedFields: never
         Insert: {
           id?: string
           is_active?: boolean
           output_quantity?: number
           product_id: string
-          version?: number
+          variant_id?: string | null\n          version?: number
         }
         Update: {
           id?: string
           is_active?: boolean
           output_quantity?: number
           product_id?: string
-          version?: number
+          variant_id?: string | null\n          version?: number
         }
         Relationships: [
+          {
+            foreignKeyName: "boms_variant_id_fkey"
+            columns: ["variant_id"]
+            isOneToOne: false
+            referencedRelation: "product_variants"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "boms_product_id_fkey"
             columns: ["product_id"]
@@ -1891,9 +1903,8 @@ export type Database = {
           planned_start: string | null
           produced_quantity: number
           product_id: string
-          status: string
+          variant_id: string | null\n          status: string
         }
-        ComputedFields: never
         Insert: {
           bom_id?: string | null
           branch_id: string
@@ -1906,7 +1917,7 @@ export type Database = {
           planned_start?: string | null
           produced_quantity?: number
           product_id: string
-          status?: string
+          variant_id?: string | null\n          status?: string
         }
         Update: {
           bom_id?: string | null
@@ -1920,9 +1931,16 @@ export type Database = {
           planned_start?: string | null
           produced_quantity?: number
           product_id?: string
-          status?: string
+          variant_id?: string | null\n          status?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "production_orders_variant_id_fkey"
+            columns: ["variant_id"]
+            isOneToOne: false
+            referencedRelation: "product_variants"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "production_orders_bom_id_fkey"
             columns: ["bom_id"]
@@ -4085,6 +4103,10 @@ export type Database = {
         Args: { p_lines: Json; p_output_quantity: number; p_product_id: string }
         Returns: string
       }
+      create_bom_with_variant: {
+        Args: { p_lines: Json; p_output_quantity: number; p_product_id: string; p_variant_id: string | null }
+        Returns: string
+      }
       create_cash_document_draft: {
         Args: {
           p_allocations: Json
@@ -4195,6 +4217,20 @@ export type Database = {
           p_planned_quantity: number
           p_planned_start?: string
           p_product_id: string
+        }
+        Returns: string
+      }
+      create_production_order_with_variant: {
+        Args: {
+          p_bom_id: string
+          p_branch_id: string
+          p_order_number: string
+          p_organization_id: string
+          p_planned_end?: string
+          p_planned_quantity: number
+          p_planned_start?: string
+          p_product_id: string
+          p_variant_id: string | null
         }
         Returns: string
       }
