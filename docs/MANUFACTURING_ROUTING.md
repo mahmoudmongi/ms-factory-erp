@@ -59,7 +59,7 @@ The owner explicitly approved using the existing project because its operational
 - `20261204211853_partial_internal_production_receipts.sql`
 - `20261204213407_return_credit_cash_settlement.sql`
 
-The configured Supabase test dataset currently has 86 applied migrations. A disposable three-stage subcontract test was executed and then fully cleaned:
+The configured Supabase test dataset currently has 87 applied migrations, including the HR foundation migration recorded as 20261204215938 (hr_foundation_and_workflows). A disposable three-stage subcontract test was executed and then fully cleaned:
 
 - Stage 1: 10 units dispatched from the primary subcontractor; 8 accepted and 2 rejected returned to WIP.
 - Stage 2: dispatched in two batches of 4; first return accepted 4, second return accepted 3 and rejected 1.
@@ -94,4 +94,46 @@ The custody ledger is a quantity/location subledger; it does **not** create `sto
 
 ## Deployment control
 
-The nine migrations above are applied to the configured Supabase test dataset. They are not a declaration that the ERP is production-ready: complete the remaining inventory-location/valuation work, variant-level tracking, and the broader acceptance cycle before live business use. Do not use a production `BEGIN/ROLLBACK` as a DDL dry-run.
+The nine manufacturing/returns migrations above, plus the HR foundation migration, are applied to the configured Supabase test dataset. They are not a declaration that the ERP is production-ready: complete the remaining inventory-location/valuation work, variant-level tracking, and the broader acceptance cycle before live business use. Do not use a production `BEGIN/ROLLBACK` as a DDL dry-run.
+
+
+## Direct sales and purchase invoice workflows
+
+Both invoice screens now support two independent entry paths:
+
+- **Direct invoice (default):** the user enters the customer/supplier, warehouse, items, quantities, prices, and currency directly on the invoice. The database workflow atomically creates and posts the underlying sales/purchase order and delivery/receipt, updates stock, posts the invoice, and creates the balanced journal. The user does not have to create a separate order or delivery/receipt first.
+- **Use an existing delivery/receipt:** the previous allocation-based workflow remains available when an order and posted delivery/receipt already exist.
+
+The New Invoice button remains available even when no delivery or receipt exists, and opening a new invoice resets the form to the direct path.
+
+A direct-flow acceptance test was executed on the configured test dataset after default account setup:
+
+- Direct purchase invoice created a purchase order and goods receipt automatically, received 10 units into the purchased-goods warehouse, posted the supplier invoice, and produced a balanced EGP 1,000 journal.
+- Direct sales invoice then created its sales order and delivery automatically, delivered 5 units from the same stock, posted the customer invoice, and produced a balanced EGP 1,250 journal (EGP 750 receivable/revenue plus EGP 500 cost of sales/inventory relief).
+- The stock ledger showed 10 units received and 5 units issued. Both invoices and their generated orders, receipts/delivery, movements, journals, audit entries, and test product were deleted after verification; zero-count checks passed.
+
+The Accounting screen's default-chart setup was corrected: it now repairs the type, normal balance, parent, posting flag, and active status of existing default leaf accounts instead of silently ignoring an existing archived account. It preserves account names, and the default chart now includes 2220 Payroll Payable and 6110 Salaries and Wages Expense. The configured test dataset was seeded with the default workflow accounts; required inventory, receivable/payable, revenue, cost-of-sales, subcontracting, and waste accounts are active and postable. This resolves the archived 1300/1310/1320/7300 and missing 4100/5100/2210 blockers encountered in earlier QA runs.
+
+## HR foundation validation and remaining work
+
+Migration 20261204190000_hr_foundation_and_workflows.sql was applied to the configured test dataset and recorded by Supabase as version 20261204215938. The 10 HR tables, 30 branch-scoped RLS policies, and five workflow RPCs were verified.
+
+A disposable HR workflow test passed:
+- Employee creation and profile edits.
+- Leave request approval through hr_review_leave.
+- EGP 1,000 employee advance and EGP 400 repayment; the remaining EGP 600 balance stayed open.
+- December payroll draft calculation and approval: EGP 30,000 base + 200 overtime + 100 bonus - 300 deductions - 500 advance deduction = EGP 29,500 net.
+- All test employee, leave, advance, repayment, payroll, and audit rows were deleted; zero-count checks passed.
+
+The HR screen now supports editing existing employee records as well as creating them. The following are still incomplete and must not be described as production-ready: payroll journal posting and actual cash/bank disbursement, payroll multi-currency conversion, and automated attendance/absence/overtime calculation from shift rules. These require their own accounting design and acceptance tests.
+
+## Current acceptance gaps
+
+- Complete raw-material issue, consumption, scrap, and return testing for subcontracting and in-house production, including stock valuation and balanced journals.
+- Complete sales/purchase returns and credit/cash settlement acceptance tests after the latest migrations.
+- Complete production and subcontracting cost allocation tests with the seeded default chart, not temporary accounts.
+- Complete payroll posting/disbursement and attendance calculation.
+- Complete financial reports and cross-module acceptance from purchase through production, sale, collection, and statements.
+- Complete branch-permission, backup/restore, browser end-to-end, and deployed-app verification.
+
+The direct invoice workflows are now implemented and verified at the database level. The remaining items above are open acceptance work, not claims of completed functionality.
