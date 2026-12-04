@@ -2112,6 +2112,7 @@ export type Database = {
           id: string
           is_active: boolean
           preferred_language: string
+          username: string | null
         }
         ComputedFields: never
         Insert: {
@@ -2122,6 +2123,7 @@ export type Database = {
           id: string
           is_active?: boolean
           preferred_language?: string
+          username?: string | null
         }
         Update: {
           created_at?: string
@@ -2131,6 +2133,7 @@ export type Database = {
           id?: string
           is_active?: boolean
           preferred_language?: string
+          username?: string | null
         }
         Relationships: []
       }
