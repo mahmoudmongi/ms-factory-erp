@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { Plus, RefreshCw, Users, ShieldCheck, X, Mail, Search } from "lucide-react";
+import { Plus, RefreshCw, ShieldCheck, X, Mail, Search } from "lucide-react";
 import type { Language } from "../../i18n";
 import { supabase } from "../../lib/supabase";
 import { getDatabaseError } from "../../lib/erp";
