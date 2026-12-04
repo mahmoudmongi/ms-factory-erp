@@ -43,6 +43,8 @@ export default function SalesInvoicePage({language}:{language:Language}){
     supabase.from("documents").select("id,document_number,document_date,status,party_id").eq("branch_id",scope.branchId).eq("document_type","sales_invoice").order("document_date",{ascending:false}).limit(250),
     supabase.from("sales_deliveries").select("id,delivery_number,sales_order_id,status").eq("branch_id",scope.branchId).eq("status","posted").order("created_at",{ascending:false}).limit(250),
     supabase.from("products").select("id,name_ar,name_en,sku").eq("is_active",true),
+    supabase.from("parties").select("id,party_code,name_ar,name_en,party_kind").eq("is_active",true).order("party_code"),
+    supabase.from("warehouses").select("id,code,name_ar,name_en").eq("branch_id",scope.branchId).eq("is_active",true).order("code"),
     supabase.from("chart_of_accounts").select("account_code",{count:"exact",head:true}).eq("organization_id",scope.organizationId).in("account_code",["1200","4100","5100","1300","1320","1330"]),
     supabase.from("financial_periods").select("id",{count:"exact",head:true}).eq("organization_id",scope.organizationId).eq("status","open")
    ]);
@@ -71,7 +73,7 @@ export default function SalesInvoicePage({language}:{language:Language}){
    }
    setInvoices(invoiceRows);setInvoiceMeta((meta.data||[]) as InvoiceMeta[]);setDeliveries(deliveryRows);
    setDeliveryLines((dl.data||[]) as DeliveryLine[]);setOrderLines((il.data||[]) as OrderLine[]);
-   setInvoiceLines(invoiceLineRows);setReserved(reservedMap);setProducts((p.data||[]) as Product[]);setParties((pa.data||[]) as Party[]);setWarehouses((w.data||[]) as Warehouse[]);
+   setInvoiceLines(invoiceLineRows);setReserved(reservedMap);setProducts((p.data||[]) as Product[]);setParties((pa.data||[]) as Party[]);setWarehouses((w.data||[]) as Warehouse[]);setOneStepDraft(v=>({...v,party_id:v.party_id||(pa.data?.find(x=>x.party_kind==="customer"||x.party_kind==="both")?.id||""),warehouse_id:v.warehouse_id||(w.data?.[0]?.id||""),product_id:v.product_id||(p.data?.[0]?.id||"")}));setParties((pa.data||[]) as Party[]);setWarehouses((w.data||[]) as Warehouse[]);
    setOneStepDraft(v=>({...v,party_id:v.party_id||(pa.data?.find(x=>x.party_kind==="customer"||x.party_kind==="both")?.id||""),warehouse_id:v.warehouse_id||(w.data?.[0]?.id||""),product_id:v.product_id||(p.data?.[0]?.id||"")}));
    if(!selected&&deliveryLines[0])setSelected(deliveryLines[0].id);
   }catch(e){setError(getDatabaseError(e,language));}finally{setLoading(false);}
