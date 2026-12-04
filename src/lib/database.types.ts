@@ -213,6 +213,7 @@ export type Database = {
       bank_reconciliation_lines: {
         Row: {
           cash_document_id: string | null
+          cash_transfer_id: string | null
           description: string | null
           id: string
           matched: boolean
@@ -227,6 +228,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           cash_document_id?: string | null
+          cash_transfer_id?: string | null
           description?: string | null
           id?: string
           matched?: boolean
@@ -240,6 +242,7 @@ export type Database = {
         }
         Update: {
           cash_document_id?: string | null
+          cash_transfer_id?: string | null
           description?: string | null
           id?: string
           matched?: boolean
@@ -257,6 +260,13 @@ export type Database = {
             columns: ["cash_document_id"]
             isOneToOne: false
             referencedRelation: "cash_documents"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "bank_reconciliation_lines_cash_transfer_id_fkey"
+            columns: ["cash_transfer_id"]
+            isOneToOne: false
+            referencedRelation: "cash_transfers"
             referencedColumns: ["id"]
           },
           {
@@ -4211,6 +4221,10 @@ export type Database = {
       }
       match_bank_reconciliation_line: {
         Args: { p_cash_document_id: string; p_line_id: string }
+        Returns: undefined
+      }
+      match_bank_reconciliation_transfer_line: {
+        Args: { p_cash_transfer_id: string; p_line_id: string }
         Returns: undefined
       }
       post_cash_document: {
