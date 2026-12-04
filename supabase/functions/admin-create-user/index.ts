@@ -1,0 +1,72 @@
+import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+const cors={"Access-Control-Allow-Origin":Deno.env.get("APP_ORIGIN")??"*","Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type","Access-Control-Allow-Methods":"POST, OPTIONS","Content-Type":"application/json"};
+const json=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers:cors});
+const modules=["dashboard","sales","purchases","parties","products","warehouses","inventory","production","subcontracting","accounting","treasury","reports","users","settings"];
+Deno.serve(async(req:Request)=>{
+ if(req.method==="OPTIONS")return new Response("ok",{headers:cors});
+ if(req.method!=="POST")return json({error:"Method not allowed"},405);
+ const url=Deno.env.get("SUPABASE_URL"),key=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY"),token=(req.headers.get("Authorization")??"").replace(/^Bearer\s+/i,"");
+ if(!url||!key||!token)return json({error:"Unauthorized"},401);
+ const admin=createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false}});
+ const {data:authData,error:authError}=await admin.auth.getUser(token);
+ if(authError||!authData.user)return json({error:"Invalid session"},401);
+ const callerId=authData.user.id;
+ try{
+  const {data:profile,error:profileErr}=await admin.from("profiles").select("is_active").eq("id",callerId).maybeSingle();
+  if(profileErr)throw profileErr;if(!profile?.is_active)return json({error:"Your account is inactive"},403);
+  const {data:roleRows,error:roleErr}=await admin.from("user_roles").select("role_id,roles(code)").eq("user_id",callerId);
+  if(roleErr)throw roleErr;
+  const roleIds=(roleRows??[]).map((x:any)=>x.role_id);
+  if(!roleIds.length)return json({error:"You do not have permission to manage users"},403);
+  const {data:grants,error:grantErr}=await admin.from("role_permissions").select("permission_id").in("role_id",roleIds);
+  if(grantErr)throw grantErr;
+  const {data:manage,error:manageErr}=await admin.from("permissions").select("id").eq("code","users.manage").maybeSingle();
+  if(manageErr)throw manageErr;
+  if(!manage||(grants??[]).every((x:any)=>x.permission_id!==manage.id))return json({error:"You do not have permission to manage users"},403);
+  const callerIsSuper=(roleRows??[]).some((x:any)=>x.roles?.code==="super_admin");
+  const body=await req.json();
+  const username=String(body.username??"").trim().toLowerCase();
+  const email=String(body.email??"").trim().toLowerCase();
+  const password=String(body.password??"");
+  const roleId=String(body.role_id??"");
+  const requestedBranchIds=Array.isArray(body.branch_ids)?body.branch_ids.map(String):[String(body.branch_id??"")];
+  const branchIds=[...new Set(requestedBranchIds.filter(Boolean))];
+  const moduleAccess=Array.isArray(body.module_access)?body.module_access:[];
+  if(!/^[a-z0-9][a-z0-9._-]{2,31}$/.test(username)||!roleId||!branchIds.length||branchIds.length>50||password.length<10)return json({error:"Use a 3–32 character username, an initial password of at least 10 characters, a role and 1–50 branches."},400);
+  if(email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return json({error:"Enter a valid email address or leave it empty."},400);
+  const {data:existing,error:existingErr}=await admin.from("profiles").select("id").ilike("username",username).maybeSingle();
+  if(existingErr)throw existingErr;if(existing)return json({error:"This username is already in use."},409);
+  const {data:overrides,error:overrideErr}=await admin.from("user_module_access").select("access_level,branch_id").eq("user_id",callerId).eq("module_code","users");
+  if(overrideErr)throw overrideErr;
+  for(const branchId of branchIds){
+   const scoped=(overrides??[]).find((x:any)=>x.branch_id===branchId)??(overrides??[]).find((x:any)=>x.branch_id===null);
+   if(scoped&&scoped.access_level!=="write")return json({error:"User administration is read-only for one or more selected branches"},403);
+  }
+  const {data:branchRows,error:branchErr}=await admin.from("branches").select("id,organization_id").in("id",branchIds).eq("is_active",true);
+  if(branchErr)throw branchErr;
+  if((branchRows??[]).length!==branchIds.length)return json({error:"One or more selected branches were not found or are inactive"},400);
+  if(new Set((branchRows??[]).map((x:any)=>x.organization_id)).size!==1)return json({error:"All selected branches must belong to the same organization"},400);
+  const {data:callerBranches,error:callerBranchErr}=await admin.from("user_branch_access").select("branch_id").eq("user_id",callerId).in("branch_id",branchIds);
+  if(callerBranchErr)throw callerBranchErr;
+  if(!callerIsSuper&&(callerBranches??[]).length!==branchIds.length)return json({error:"You do not have access to every selected branch"},403);
+  const {data:role,error:roleError}=await admin.from("roles").select("id,code").eq("id",roleId).maybeSingle();
+  if(roleError)throw roleError;if(!role)return json({error:"Selected role was not found"},400);
+  if(role.code==="super_admin"&&!callerIsSuper)return json({error:"Only a Super Admin can assign the Super Admin role."},403);
+  const validLevels=new Set(["none","read","write"]);
+  for(const item of moduleAccess)if(!modules.includes(String(item.module_code))||!validLevels.has(String(item.access_level)))return json({error:"Invalid module permission"},400);
+  const authEmail=email||`${username}@accounts.ms-factory.invalid`;
+  const {data:created,error:createError}=await admin.auth.admin.createUser({email:authEmail,password,email_confirm:true,user_metadata:{display_name:username,username,preferred_language:body.preferred_language==="en"?"en":"ar"}});
+  if(createError)throw createError;
+  const userId=created.user?.id;if(!userId)throw new Error("User creation did not return an ID");
+  try{
+   const {error:e1}=await admin.from("profiles").upsert({id:userId,username,display_name:username,email:email||null,preferred_language:body.preferred_language==="en"?"en":"ar",is_active:true,email_confirmed:true});
+   if(e1)throw e1;
+   const {error:e2}=await admin.from("user_roles").insert({user_id:userId,role_id:roleId});if(e2)throw e2;
+   const {error:e3}=await admin.from("user_branch_access").insert(branchIds.map(branch_id=>({user_id:userId,branch_id})));if(e3)throw e3;
+   const rows=branchIds.flatMap(branch_id=>modules.map(module_code=>({user_id:userId,branch_id,module_code,access_level:moduleAccess.find((x:any)=>x.module_code===module_code)?.access_level??"none"})));
+   const {error:e4}=await admin.from("user_module_access").insert(rows);if(e4)throw e4;
+  }catch(e){await admin.auth.admin.deleteUser(userId);throw e;}
+  return json({success:true,user_id:userId,username,branch_ids:branchIds,invited:false});
+ }catch(e){return json({error:e instanceof Error?e.message:"Unable to create user"},400);}
+});
