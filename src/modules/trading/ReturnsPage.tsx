@@ -1,3 +1,4 @@
+import { formatDate } from "../../lib/format";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { CheckCircle2, Plus, RefreshCw, X } from "lucide-react";
 import type { Language } from "../../i18n";
@@ -250,7 +251,7 @@ export default function ReturnsPage({language,kind,canWrite=true,canTreasuryView
   {notice&&<div className="auth-message success">{notice}</div>}{error&&<div className="auth-message error" role="alert">{error}</div>}
   <div className="panel catalog-table-panel"><div className="table-wrap"><table><thead><tr><th>{t.number}</th><th>{t.date}</th><th>{t.invoice}</th><th>{t.party}</th><th>{t.warehouse}</th><th>{t.total}</th>{canTreasuryView&&<><th>{t.settled}</th><th>{t.remaining}</th></>}<th>{t.status}</th><th>{t.actions}</th></tr></thead>
    <tbody>{headers.map(h=>{const invoiceId=isSales?h.sales_invoice_document_id:h.purchase_invoice_document_id;const invoice=invoiceId?invoiceMap.get(invoiceId):undefined;return <tr key={h.id}>
-    <td className="document-number">{h.return_number}</td><td>{h.return_date}</td><td>{invoice?.document_number||"—"}</td><td>{partyName(h.party_id)}</td><td>{warehouseName(h.warehouse_id)}</td>
+    <td className="document-number">{h.return_number}</td><td>{formatDate(h.return_date)}</td><td>{invoice?.document_number||"—"}</td><td>{partyName(h.party_id)}</td><td>{warehouseName(h.warehouse_id)}</td>
     <td>{Number(h.total_amount).toLocaleString("en-US")} {h.currency_code}</td>
     {canTreasuryView&&<><td>{settlementPosted(h).toLocaleString("en-US")} {h.currency_code}</td><td>{settlementRemaining(h).toLocaleString("en-US")} {h.currency_code}</td></>}
     <td><span className={"status "+(h.status==="posted"?"status-approved":h.status==="cancelled"?"status-closed":"status-open")}>{h.status==="posted"?t.posted:h.status==="cancelled"?t.cancelled:t.draft}</span></td>
@@ -258,7 +259,7 @@ export default function ReturnsPage({language,kind,canWrite=true,canTreasuryView
    </tr>;})}</tbody></table>{loading&&<div className="empty-state">{t.loading}</div>}{!loading&&headers.length===0&&<div className="empty-state">{t.empty}</div>}</div></div>
   {canTreasuryView&&<div className="panel catalog-table-panel"><h3>{t.settlement}</h3><div className="table-wrap"><table><thead><tr><th>{t.number}</th><th>{t.settlementNo}</th><th>{t.settlementDate}</th><th>{t.settlementType}</th><th>{t.settlementMethod}</th><th>{t.amount}</th><th>{t.status}</th><th>{t.journal}</th><th>{t.actions}</th></tr></thead><tbody>
    {settlements.map(s=>{const ret=headers.find(h=>h.id===s.return_id);const account=s.cash_box_id?cashBoxes.find(x=>x.id===s.cash_box_id):banks.find(x=>x.id===s.bank_account_id);const accountLabel=account?(s.cash_box_id?(ar?(account as CashBox).name_ar:(account as CashBox).name_en):(ar?(account as BankAccount).bank_name_ar:(account as BankAccount).bank_name_en)):"—";return <tr key={s.id}>
-    <td>{ret?.return_number||"—"}</td><td className="document-number">{s.document_number}</td><td>{s.document_date}</td>
+    <td>{ret?.return_number||"—"}</td><td className="document-number">{s.document_number}</td><td>{formatDate(s.document_date)}</td>
     <td>{s.document_type==="customer_refund"?t.customerRefund:t.supplierCollection}</td>
     <td>{s.payment_method==="cash"?t.cashMethod:s.payment_method==="bank"?t.bankMethod:s.payment_method==="check"?t.checkMethod:t.walletMethod} · {accountLabel}</td>
     <td>{Number(s.amount).toLocaleString("en-US")} {s.currency_code}</td>
