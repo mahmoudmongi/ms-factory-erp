@@ -91,7 +91,7 @@ export default function ReturnsPage({language,kind,canWrite=true,canTreasuryView
   setLoading(true);setError("");
   try{
    const scope=await getErpScope();
-   const [docResult,headerResult,partyResult,warehouseResult,orgResult]=await Promise.all([
+   const [docResult,headerResult,partyResult,warehouseResult,orgResult,cashResult,bankResult]=await Promise.all([
     db.from("documents").select("id,document_number,document_date,party_id,status")
       .eq("branch_id",scope.branchId).eq("document_type",isSales?"sales_invoice":"purchase_invoice").eq("status","posted")
       .order("document_date",{ascending:false}).limit(300),
@@ -99,22 +99,40 @@ export default function ReturnsPage({language,kind,canWrite=true,canTreasuryView
       .order("return_date",{ascending:false}).limit(300),
     db.from("parties").select("id,party_code,name_ar,name_en").eq("is_active",true).order("party_code"),
     db.from("warehouses").select("id,code,name_ar,name_en").eq("branch_id",scope.branchId).eq("is_active",true).order("code"),
-    db.from("organizations").select("base_currency").eq("id",scope.organizationId).single()
+    db.from("organizations").select("base_currency").eq("id",scope.organizationId).single(),
+    canTreasuryView?db.from("cash_boxes").select("id,account_code,name_ar,name_en,currency_code,gl_account_id,is_active").eq("branch_id",scope.branchId).eq("is_active",true).order("account_code"):{data:[],error:null},
+    canTreasuryView?db.from("bank_accounts").select("id,bank_code,bank_name_ar,bank_name_en,account_name,currency_code,gl_account_id,is_active").eq("branch_id",scope.branchId).eq("is_active",true).order("bank_code"):{data:[],error:null}
    ]);
    if(docResult.error)throw docResult.error;if(headerResult.error)throw headerResult.error;
    if(partyResult.error)throw partyResult.error;if(warehouseResult.error)throw warehouseResult.error;if(orgResult.error)throw orgResult.error;
+   if(cashResult.error)throw cashResult.error;if(bankResult.error)throw bankResult.error;
    const docs=(docResult.data||[]) as Document[],ids=docs.map(x=>x.id);
    const allocationResult=ids.length?await db.from(isSales?"sales_returnable_allocations":"purchase_returnable_allocations")
       .select("*").in("invoice_document_id",ids):{data:[],error:null};
    if(allocationResult.error)throw allocationResult.error;
+   const returnIds=((headerResult.data||[]) as ReturnHeader[]).map(x=>x.id);
+   const settlementAllocResult=canTreasuryView&&returnIds.length?await db.from("cash_document_return_allocations")
+      .select("cash_document_id,sales_return_id,purchase_return_id,allocated_amount").in(isSales?"sales_return_id":"purchase_return_id",returnIds):{data:[],error:null};
+   if(settlementAllocResult.error)throw settlementAllocResult.error;
+   const settlementDocIds=[...new Set((settlementAllocResult.data||[]).map((x:any)=>x.cash_document_id))];
+   const settlementDocResult=settlementDocIds.length?await db.from("cash_documents")
+      .select("id,document_number,document_date,document_type,payment_method,cash_box_id,bank_account_id,currency_code,amount,status,journal_id")
+      .in("id",settlementDocIds):{data:[],error:null};
+   if(settlementDocResult.error)throw settlementDocResult.error;
+   const settlementMap=new Map((settlementAllocResult.data||[]).map((x:any)=>[x.cash_document_id,x]));
+   const settlementRows=(settlementDocResult.data||[]).map((x:any)=>({
+    ...x,return_id:isSales?settlementMap.get(x.id)?.sales_return_id:settlementMap.get(x.id)?.purchase_return_id
+   })).filter((x:any)=>!!x.return_id) as Settlement[];
    setInvoices(docs);setHeaders((headerResult.data||[]) as ReturnHeader[]);
    setAllocations((allocationResult.data||[]) as ReturnableLine[]);
    setParties((partyResult.data||[]) as Party[]);setWarehouses((warehouseResult.data||[]) as Warehouse[]);
+   setCashBoxes((cashResult.data||[]) as CashBox[]);setBanks((bankResult.data||[]) as BankAccount[]);
+   setSettlements(settlementRows);
    setBaseCurrency(orgResult.data.base_currency||"EGP");
   }catch(e){setError(getDatabaseError(e,language));}
   finally{setLoading(false);}
  }
- useEffect(()=>{void load();},[language,kind]);
+ useEffect(()=>{void load();},[language,kind,canTreasuryView]);
 
  const invoiceMap=useMemo(()=>new Map(invoices.map(x=>[x.id,x])),[invoices]);
  const partyMap=useMemo(()=>new Map(parties.map(x=>[x.id,x])),[parties]);
