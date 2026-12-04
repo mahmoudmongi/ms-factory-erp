@@ -91,3 +91,5 @@ The seventeen migrations have been applied to the dedicated project `zscquwqjcjd
 - `0018_sales_delivery_workflow.sql`: adds sales order approval and customer delivery notes with controlled atomic inventory issue.
 - `0019_sales_delivery_posting_counts_only_posted.sql`: ensures only posted deliveries change sales order fulfilment status.
 - `0020_harden_sales_delivery_table_grants.sql`: revokes inherited/explicit anonymous and direct client write grants; authenticated users receive SELECT only under RLS.
+
+- `0021_sales_delivery_draft_cancellation.sql`: permits cancellation of unposted delivery drafts, releases their order-quantity reservation, and keeps the posting trigger limited to draft-to-posted transitions.
