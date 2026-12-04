@@ -3,7 +3,7 @@ import { Plus, RefreshCw, PackageCheck, ClipboardCheck, Hammer } from "lucide-re
 import type { Language } from "../../i18n";
 import type { Json, Tables } from "../../lib/database.types";
 import { supabase } from "../../lib/supabase";
-import { getErpScope, getDatabaseError } from "../../lib/erp";
+import { getErpScope, getDatabaseError, localDateString } from "../../lib/erp";
 
 type Product=Pick<Tables<"products">,"id"|"sku"|"name_ar"|"name_en"|"product_kind"|"base_unit">;
 type Warehouse=Pick<Tables<"warehouses">,"id"|"code"|"name_ar"|"name_en">;
@@ -26,12 +26,12 @@ export default function SubcontractingPage({language}:{language:Language}){
  const [materials,setMaterials]=useState<Material[]>([]),[receipts,setReceipts]=useState<Receipt[]>([]);
  const [query,setQuery]=useState(""),[loading,setLoading]=useState(true),[saving,setSaving]=useState(false);
  const [error,setError]=useState(""),[notice,setNotice]=useState(""),[modal,setModal]=useState<Modal>(null),[activeJob,setActiveJob]=useState("");
- const [draft,setDraft]=useState({job_number:"",subcontractor_id:"",product_id:"",planned_quantity:"1",expected_return_date:new Date(Date.now()+14*86400000).toISOString().slice(0,10)});
+ const [draft,setDraft]=useState({job_number:"",subcontractor_id:"",product_id:"",planned_quantity:"1",expected_return_date:localDateString(new Date(Date.now()+14*86400000))});
  const [draftLines,setDraftLines]=useState<DraftLine[]>([{material_product_id:"",quantity:"1"}]);
  const [warehouseId,setWarehouseId]=useState("");
  const [usageDraft,setUsageDraft]=useState<UsageLine[]>([]);
- const [costDraft,setCostDraft]=useState({cost_type:"labor",description:"",amount:"",currency_code:"EGP",exchange_rate:"1",cost_date:new Date().toISOString().slice(0,10)});
- const [receiveDraft,setReceiveDraft]=useState({received_quantity:"",accepted_quantity:"",rejected_quantity:"0",receipt_date:new Date().toISOString().slice(0,10)});
+ const [costDraft,setCostDraft]=useState({cost_type:"labor",description:"",amount:"",currency_code:"EGP",exchange_rate:"1",cost_date:localDateString()});
+ const [receiveDraft,setReceiveDraft]=useState({received_quantity:"",accepted_quantity:"",rejected_quantity:"0",receipt_date:localDateString()});
 
  async function load(){
   if(!supabase){setLoading(false);setError("Supabase is not configured.");return;}
@@ -70,15 +70,15 @@ export default function SubcontractingPage({language}:{language:Language}){
   const lines=draftLines.filter(x=>x.material_product_id&&Number(x.quantity)>0);
   if(!draft.job_number||!draft.subcontractor_id||!draft.product_id||Number(draft.planned_quantity)<=0||!lines.length){setError(t.required);return;}
   setSaving(true);setError("");
-  try{const scope=await getErpScope();const {error}=await supabase.rpc("create_subcontract_job",{p_organization_id:scope.organizationId,p_branch_id:scope.branchId,p_job_number:draft.job_number,p_subcontractor_id:draft.subcontractor_id,p_product_id:draft.product_id,p_planned_quantity:Number(draft.planned_quantity),p_expected_return_date:draft.expected_return_date||new Date().toISOString().slice(0,10),p_materials:lines.map(x=>({material_product_id:x.material_product_id,quantity:Number(x.quantity)})) as Json});if(error)throw error;setModal(null);setNotice(t.saved);await load();}
+  try{const scope=await getErpScope();const {error}=await supabase.rpc("create_subcontract_job",{p_organization_id:scope.organizationId,p_branch_id:scope.branchId,p_job_number:draft.job_number,p_subcontractor_id:draft.subcontractor_id,p_product_id:draft.product_id,p_planned_quantity:Number(draft.planned_quantity),p_expected_return_date:draft.expected_return_date||localDateString(),p_materials:lines.map(x=>({material_product_id:x.material_product_id,quantity:Number(x.quantity)})) as Json});if(error)throw error;setModal(null);setNotice(t.saved);await load();}
   catch(e){setError(getDatabaseError(e,language));}finally{setSaving(false);}
  }
  async function action(id:string,kind:"dispatch"|"usage"|"cost"|"receive"){
   setActiveJob(id);setError("");setNotice("");
   if(kind==="dispatch"){setWarehouseId(warehouses[0]?.id||"");setModal("dispatch");return;}
   if(kind==="usage"){setUsageDraft(jobMaterials(id).map(m=>({material_id:m.id,name:productName(m.material_product_id),unit:m.unit_code,remaining:Math.max(0,Number(m.sent_quantity)-Number(m.consumed_quantity)-Number(m.returned_quantity)-Number(m.waste_quantity)),consumed_quantity:"",returned_quantity:"",waste_quantity:"",warehouse_id:warehouses[0]?.id||""})));setModal("usage");return;}
-  if(kind==="cost"){setCostDraft({cost_type:"labor",description:"",amount:"",currency_code:"EGP",exchange_rate:"1",cost_date:new Date().toISOString().slice(0,10)});setModal("cost");return;}
-  const job=jobs.find(x=>x.id===id);setReceiveDraft({received_quantity:String(job?.planned_quantity||""),accepted_quantity:String(job?.planned_quantity||""),rejected_quantity:"0",receipt_date:new Date().toISOString().slice(0,10)});setWarehouseId(warehouses[0]?.id||"");setModal("receive");
+  if(kind==="cost"){setCostDraft({cost_type:"labor",description:"",amount:"",currency_code:"EGP",exchange_rate:"1",cost_date:localDateString()});setModal("cost");return;}
+  const job=jobs.find(x=>x.id===id);setReceiveDraft({received_quantity:String(job?.planned_quantity||""),accepted_quantity:String(job?.planned_quantity||""),rejected_quantity:"0",receipt_date:localDateString()});setWarehouseId(warehouses[0]?.id||"");setModal("receive");
  }
  async function dispatch(e:FormEvent<HTMLFormElement>){
   e.preventDefault();if(!supabase||!warehouseId){setError(t.required);return;}setSaving(true);setError("");
