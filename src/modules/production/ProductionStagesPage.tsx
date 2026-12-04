@@ -18,22 +18,24 @@ export default function ProductionStagesPage({language,canWrite=true}:{language:
  const ar=language==="ar",t=words[language],db=supabase as any;
  const [orders,setOrders]=useState<Order[]>([]),[parties,setParties]=useState<Party[]>([]),[warehouses,setWarehouses]=useState<Warehouse[]>([]);
  const [operations,setOperations]=useState<Operation[]>([]),[transactions,setTransactions]=useState<Tx[]>([]);
- const [loading,setLoading]=useState(true),[saving,setSaving]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState("");
+ const [loading,setLoading]=useState(true),[saving,setSaving]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState(""),[baseCurrency,setBaseCurrency]=useState("EGP");
  const [modal,setModal]=useState<Modal>(null),[active,setActive]=useState<Operation|null>(null),[expanded,setExpanded]=useState("");
  const [draft,setDraft]=useState({order_id:"",contractor_id:"",code:"",name:"",sequence:"1",quantity:"1",notes:""});
  const [sendDraft,setSendDraft]=useState({quantity:"",warehouse_id:"",date:localDateString(),notes:""});
- const [receiveDraft,setReceiveDraft]=useState({quantity:"",rejected:"0",warehouse_id:"",cost:"0",currency:"EGP",rate:"1",date:localDateString(),notes:""});
+ const [receiveDraft,setReceiveDraft]=useState({quantity:"",rejected:"0",warehouse_id:"",cost:"0",currency:"",rate:"1",date:localDateString(),notes:""});
  async function load(){
   if(!db){setError("Supabase is not configured");setLoading(false);return;}
   setLoading(true);setError("");
   try{
    const scope=await getErpScope();
-   const [o,p,w]=await Promise.all([
+   const [o,p,w,org]=await Promise.all([
     db.from("production_orders").select("id,order_number,product_id,planned_quantity,status").eq("branch_id",scope.branchId).order("created_at",{ascending:false}).limit(300),
     db.from("parties").select("id,party_code,name_ar,name_en,party_kind").eq("organization_id",scope.organizationId).eq("is_active",true),
-    db.from("warehouses").select("id,code,name_ar,name_en").eq("branch_id",scope.branchId).eq("is_active",true).order("code")
+    db.from("warehouses").select("id,code,name_ar,name_en").eq("branch_id",scope.branchId).eq("is_active",true).order("code"),
+    db.from("organizations").select("base_currency").eq("id",scope.organizationId).single()
    ]);
-   for(const x of [o,p,w])if(x.error)throw x.error;
+   for(const x of [o,p,w,org])if(x.error)throw x.error;
+   setBaseCurrency(org.data.base_currency||"EGP");setReceiveDraft(v=>({...v,currency:v.currency||org.data.base_currency||"EGP"}));
    const orderIds=(o.data||[]).map((x:Order)=>x.id);
    const op=orderIds.length?await db.from("production_operations").select("*").eq("operation_type","external").in("production_order_id",orderIds).order("sequence_no"):{data:[],error:null};
    if(op.error)throw op.error;
@@ -54,7 +56,7 @@ export default function ProductionStagesPage({language,canWrite=true}:{language:
  async function create(e:FormEvent<HTMLFormElement>){e.preventDefault();if(!db)return;if(!draft.order_id||!draft.contractor_id||!draft.code.trim()||!draft.name.trim()||Number(draft.sequence)<=0||Number(draft.quantity)<=0){setError(t.required);return;}setSaving(true);setError("");try{const {error}=await db.rpc("create_external_production_operation",{p_order_id:draft.order_id,p_operation_code:draft.code.trim(),p_name_ar:ar?draft.name.trim():draft.name.trim(),p_name_en:ar?null:draft.name.trim(),p_sequence_no:Number(draft.sequence),p_planned_quantity:Number(draft.quantity),p_contractor_party_id:draft.contractor_id,p_service_notes:draft.notes||null});if(error)throw error;setModal(null);setNotice(t.created);await load();}catch(e){setError(getDatabaseError(e,language));}finally{setSaving(false);}}
  function openSend(op:Operation){setActive(op);setSendDraft({quantity:String(Math.max(0,Number(op.planned_quantity)-Number(op.sent_quantity))),warehouse_id:warehouses[0]?.id||"",date:localDateString(),notes:""});setError("");setModal("send");}
  async function send(e:FormEvent<HTMLFormElement>){e.preventDefault();if(!db||!active)return;setSaving(true);setError("");try{const {error}=await db.rpc("dispatch_external_production_operation",{p_operation_id:active.id,p_quantity:Number(sendDraft.quantity),p_warehouse_id:sendDraft.warehouse_id,p_transaction_date:sendDraft.date,p_notes:sendDraft.notes||null});if(error)throw error;setModal(null);setNotice(t.sentMsg);await load();}catch(e){setError(getDatabaseError(e,language));}finally{setSaving(false);}}
- function openReceive(op:Operation){const sent=Number(op.sent_quantity),received=history(op.id).filter(x=>x.transaction_type==="received").reduce((n,x)=>n+Number(x.quantity),0);setActive(op);setReceiveDraft({quantity:String(Math.max(0,sent-received)),rejected:"0",warehouse_id:warehouses[0]?.id||"",cost:"0",currency:"EGP",rate:"1",date:localDateString(),notes:""});setError("");setModal("receive");}
+ function openReceive(op:Operation){const sent=Number(op.sent_quantity),received=history(op.id).filter(x=>x.transaction_type==="received").reduce((n,x)=>n+Number(x.quantity),0);setActive(op);setReceiveDraft({quantity:String(Math.max(0,sent-received)),rejected:"0",warehouse_id:warehouses[0]?.id||"",cost:"0",currency:baseCurrency,rate:"1",date:localDateString(),notes:""});setError("");setModal("receive");}
  async function receive(e:FormEvent<HTMLFormElement>){e.preventDefault();if(!db||!active)return;setSaving(true);setError("");try{const {error}=await db.rpc("receive_external_production_operation",{p_operation_id:active.id,p_received_quantity:Number(receiveDraft.quantity),p_rejected_quantity:Number(receiveDraft.rejected),p_warehouse_id:receiveDraft.warehouse_id,p_cost_amount:Number(receiveDraft.cost),p_currency_code:receiveDraft.currency,p_exchange_rate:Number(receiveDraft.rate),p_transaction_date:receiveDraft.date,p_notes:receiveDraft.notes||null});if(error)throw error;setModal(null);setNotice(t.receivedMsg);await load();}catch(e){setError(getDatabaseError(e,language));}finally{setSaving(false);}}
  const status=(s:string)=>s==="completed"?t.completed:s==="in_progress"?t.progress:t.pending;
  return <section>
