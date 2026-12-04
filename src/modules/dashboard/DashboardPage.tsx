@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
-import { Activity, Boxes, Package, Users, RefreshCw, ClipboardList, BarChart3, ArrowUpRight } from "lucide-react";
+import { Activity, Boxes, Package, Users, RefreshCw, ClipboardList, BarChart3, ArrowUpRight, X } from "lucide-react";
 import type { Language, TranslationKey } from "../../i18n";
 import { supabase } from "../../lib/supabase";
 import { getErpScope, getDatabaseError } from "../../lib/erp";
 
-type DocumentRow={id:string;document_number:string;document_type:string;document_date:string;status:string};
+type DocumentRow={id:string;document_number:string;document_type:string;document_date:string;status:string;party_id:string|null;currency_code:string};
 type Stats={products:number;warehouses:number;parties:number;documents:number};
 type Monthly={label:string;count:number};
 const copy={
@@ -13,7 +13,7 @@ const copy={
 };
 export default function DashboardPage({language,onNavigate,widgetKeys}:{language:Language;onNavigate?:(key:TranslationKey)=>void;widgetKeys?:string[]}){
  const ar=language==="ar",t=copy[language];
- const [stats,setStats]=useState<Stats>({products:0,warehouses:0,parties:0,documents:0}),[recent,setRecent]=useState<DocumentRow[]>([]),[trendRows,setTrendRows]=useState<{document_date:string}[]>([]),[loading,setLoading]=useState(true),[error,setError]=useState(""),[view,setView]=useState<"overview"|"analytics">("overview");
+ const [stats,setStats]=useState<Stats>({products:0,warehouses:0,parties:0,documents:0}),[recent,setRecent]=useState<DocumentRow[]>([]),[trendRows,setTrendRows]=useState<{document_date:string}[]>([]),[loading,setLoading]=useState(true),[error,setError]=useState(""),[view,setView]=useState<"overview"|"analytics">("overview"),[selectedDocument,setSelectedDocument]=useState<DocumentRow|null>(null),[documentDetail,setDocumentDetail]=useState<any>(null),[detailLoading,setDetailLoading]=useState(false),[detailError,setDetailError]=useState("");
  async function load(){
   if(!supabase){setError(t.notConfigured);setLoading(false);return;}
   setLoading(true);setError("");
@@ -25,13 +25,33 @@ export default function DashboardPage({language,onNavigate,widgetKeys}:{language
     supabase.from("products").select("id",{count:"exact",head:true}),
     supabase.from("warehouses").select("id",{count:"exact",head:true}).eq("branch_id",scope.branchId),
     supabase.from("parties").select("id",{count:"exact",head:true}),
-    supabase.from("documents").select("id,document_number,document_type,document_date,status",{count:"exact"}).eq("branch_id",scope.branchId).order("document_date",{ascending:false}).limit(8),
+    supabase.from("documents").select("id,document_number,document_type,document_date,status,party_id,currency_code",{count:"exact"}).eq("branch_id",scope.branchId).order("document_date",{ascending:false}).limit(8),
     supabase.from("documents").select("document_date").eq("branch_id",scope.branchId).gte("document_date",sinceDate).order("document_date",{ascending:true}).limit(5000)
    ]);
    for(const x of [p,w,pa,d,tr])if(x.error)throw x.error;
    setStats({products:p.count||0,warehouses:w.count||0,parties:pa.count||0,documents:d.count||0});
    setRecent((d.data||[]) as DocumentRow[]);setTrendRows((tr.data||[]) as {document_date:string}[]);
   }catch(e){setError(getDatabaseError(e,language));}finally{setLoading(false);}
+ }
+ async function openDocument(row:DocumentRow){
+  if(!supabase)return;setSelectedDocument(row);setDocumentDetail(null);setDetailError("");setDetailLoading(true);
+  try{
+   const [doc,lines]=await Promise.all([
+    supabase.from("documents").select("id,document_number,document_type,document_date,status,party_id,currency_code,notes").eq("id",row.id).single(),
+    supabase.from("document_lines").select("id,product_id,variant_id,quantity,unit_price,discount_amount,line_total").eq("document_id",row.id)
+   ]);
+   if(doc.error)throw doc.error;if(lines.error&&lines.error.code!=="42P01")throw lines.error;
+   let party:any=null;if(doc.data.party_id){const result=await supabase.from("parties").select("name_ar,name_en,party_code").eq("id",doc.data.party_id).maybeSingle();if(!result.error)party=result.data;}
+   const lineRows=lines.data||[],productIds=[...new Set(lineRows.map(x=>x.product_id))],variantIds=[...new Set(lineRows.map(x=>x.variant_id).filter(Boolean))];
+   const [products,variants]=await Promise.all([
+    productIds.length?supabase.from("products").select("id,sku,name_ar,name_en").in("id",productIds):Promise.resolve({data:[],error:null}),
+    variantIds.length?supabase.from("product_variants").select("id,size_code,color_code").in("id",variantIds as string[]):Promise.resolve({data:[],error:null})
+   ]);
+   if(products.error)throw products.error;if(variants.error)throw variants.error;
+   const productMap=new Map((products.data||[]).map(x=>[x.id,x])),variantMap=new Map((variants.data||[]).map(x=>[x.id,x]));
+   setDocumentDetail({...doc.data,party,lines:lineRows.map(line=>({...line,product:productMap.get(line.product_id),variant:variantMap.get(line.variant_id||"")}))});
+  }catch(e){setDetailError(getDatabaseError(e,language));}
+  finally{setDetailLoading(false);}
  }
  useEffect(()=>{void load();},[language]);
  const monthly=useMemo<Monthly[]>(()=>{
@@ -46,10 +66,11 @@ export default function DashboardPage({language,onNavigate,widgetKeys}:{language
  return <section>
   <div className="page-heading"><div><div className="eyebrow">MS Factory ERP</div><h1>{t.title}</h1><p>{t.subtitle}</p></div><div className="dashboard-actions"><div className="dashboard-tabs"><button className={view==="overview"?"selected":""} onClick={()=>setView("overview")}>{t.title}</button><button className={view==="analytics"?"selected":""} onClick={()=>setView("analytics")}><BarChart3 size={15}/>{t.analytics}</button></div><button className="catalog-button" onClick={()=>void load()} disabled={loading}><RefreshCw size={15}/>{t.refresh}</button></div></div>
   {error&&<div className="auth-message error" role="alert">{error}</div>}
+  {selectedDocument&&<div className="modal-backdrop document-detail-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget&&!detailLoading)setSelectedDocument(null);}}><div className="catalog-modal wide document-detail-modal" role="dialog" aria-modal="true"><div className="document-detail-heading"><div><span className="eyebrow">{ar?"تفاصيل المستند":"Document details"}</span><h2>{selectedDocument.document_number}</h2><p>{selectedDocument.document_date}</p></div><button className="catalog-button" onClick={()=>setSelectedDocument(null)} disabled={detailLoading}><X size={17}/></button></div>{detailLoading?<div className="empty-state">{t.loading}</div>:detailError?<div className="auth-message error">{detailError}</div>:documentDetail&&<><div className="document-detail-meta"><div><small>{t.type}</small><strong>{documentName(documentDetail.document_type)}</strong></div><div><small>{t.date}</small><strong>{new Date(documentDetail.document_date+"T00:00:00").toLocaleDateString("en-GB")}</strong></div><div><small>{ar?"الطرف":"Party"}</small><strong>{documentDetail.party?(ar?documentDetail.party.name_ar:(documentDetail.party.name_en||documentDetail.party.name_ar)):"—"}</strong></div><div><small>{t.status}</small><strong>{statusName(documentDetail.status)}</strong></div></div>{documentDetail.notes&&<p>{documentDetail.notes}</p>}<div className="table-wrap document-detail-lines"><table><thead><tr><th>{ar?"الصنف":"Item"}</th><th>{ar?"المقاس/اللون":"Variant"}</th><th>{ar?"الكمية":"Qty"}</th><th>{ar?"سعر الوحدة":"Unit price"}</th><th>{ar?"الخصم":"Discount"}</th><th>{t.volume}</th></tr></thead><tbody>{documentDetail.lines.map((line:any)=><tr key={line.id}><td>{ar?line.product?.name_ar:(line.product?.name_en||line.product?.name_ar)||line.product?.sku||"—"}</td><td>{[line.variant?.size_code,line.variant?.color_code].filter(Boolean).join(" / ")||"—"}</td><td>{Number(line.quantity).toLocaleString(ar?"ar-EG":"en-US")}</td><td>{Number(line.unit_price).toLocaleString(ar?"ar-EG":"en-US")}</td><td>{Number(line.discount_amount).toLocaleString(ar?"ar-EG":"en-US")}</td><td>{Number(line.line_total).toLocaleString(ar?"ar-EG":"en-US")}</td></tr>)}</tbody></table></div><div className="document-detail-total"><span>{ar?"إجمالي المستند":"Document total"}</span><strong>{documentDetail.lines.reduce((sum:number,line:any)=>sum+Number(line.line_total),0).toLocaleString(ar?"ar-EG":"en-US")} {documentDetail.currency_code}</strong></div></>}</div></div>}
   {view==="overview"?<>
    <section className="metrics">{visibleCards.map(({key,value,icon:Icon,dest})=><button type="button" className="metric-card metric-card-clickable" key={key} onClick={()=>onNavigate?.(dest)}><div className="metric-top"><span>{t[key as keyof typeof t]}</span><div className="metric-icon"><Icon size={19}/></div></div><strong>{value.toLocaleString(ar?"ar-EG":"en-US")}</strong><small>{t.open}<ArrowUpRight size={12}/></small></button>)}</section>
    <article className="panel activity-panel"><div className="panel-heading"><div><h2>{t.recent}</h2><p>{t.subtitle}</p></div><ClipboardList size={20}/></div>
-    <div className="table-wrap"><table><thead><tr><th>{t.number}</th><th>{t.type}</th><th>{t.date}</th><th>{t.status}</th></tr></thead><tbody>{recent.map(row=><tr key={row.id}><td className="document-number">{row.document_number}</td><td>{documentName(row.document_type)}</td><td>{new Date(row.document_date+"T00:00:00").toLocaleDateString("en-GB")}</td><td><span className={`status status-${row.status}`}>{statusName(row.status)}</span></td></tr>)}</tbody></table>{loading&&<div className="empty-state">{t.loading}</div>}{!loading&&recent.length===0&&<div className="empty-state">{t.empty}</div>}</div>
+    <div className="table-wrap"><table><thead><tr><th>{t.number}</th><th>{t.type}</th><th>{t.date}</th><th>{t.status}</th></tr></thead><tbody>{recent.map(row=><tr key={row.id} className="clickable-document-row" onClick={()=>void openDocument(row)} tabIndex={0} onKeyDown={e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();void openDocument(row);}}}><td className="document-number">{row.document_number}</td><td>{documentName(row.document_type)}</td><td>{new Date(row.document_date+"T00:00:00").toLocaleDateString("en-GB")}</td><td><span className={`status status-${row.status}`}>{statusName(row.status)}</span></td></tr>)}</tbody></table>{loading&&<div className="empty-state">{t.loading}</div>}{!loading&&recent.length===0&&<div className="empty-state">{t.empty}</div>}</div>
    </article>
   </>:<div className="analytics-grid">
     <article className="panel analytics-panel"><div className="panel-heading"><div><h2>{t.trend}</h2><p>{t.period}</p></div><BarChart3 size={20}/></div>
