@@ -3,7 +3,7 @@ import { Plus, BookOpen, Calculator, CalendarDays, RefreshCw, CheckCircle2 } fro
 import type { Language } from "../../i18n";
 import type { Json, Tables } from "../../lib/database.types";
 import { supabase } from "../../lib/supabase";
-import { getErpScope, getDatabaseError } from "../../lib/erp";
+import { getErpScope, getDatabaseError, localDateString } from "../../lib/erp";
 
 type Account=Pick<Tables<"chart_of_accounts">,"id"|"account_code"|"name_ar"|"name_en"|"account_type"|"normal_balance"|"allow_posting"|"is_active"|"parent_account_id">;
 type Period=Pick<Tables<"financial_periods">,"id"|"period_code"|"start_date"|"end_date"|"status">;
@@ -48,8 +48,8 @@ export default function AccountingPage({language,canWrite=true,canManageSettings
  const [error,setError]=useState(""),[notice,setNotice]=useState("");
  const [accountModal,setAccountModal]=useState(false),[journalModal,setJournalModal]=useState(false),[periodModal,setPeriodModal]=useState(false);
  const [accountDraft,setAccountDraft]=useState({code:"",nameAr:"",nameEn:"",type:"asset" as AccountType,normal:"debit" as "debit"|"credit",posting:true});
- const [journalDraft,setJournalDraft]=useState({date:new Date().toISOString().slice(0,10),description:"",debitAccount:"",creditAccount:"",amount:""});
- const [periodDraft,setPeriodDraft]=useState({code:String(new Date().getFullYear()),from:new Date(new Date().getFullYear(),0,1).toISOString().slice(0,10),to:new Date(new Date().getFullYear(),11,31).toISOString().slice(0,10)});
+ const [journalDraft,setJournalDraft]=useState({date:localDateString(),description:"",debitAccount:"",creditAccount:"",amount:""});
+ const [periodDraft,setPeriodDraft]=useState({code:String(new Date().getFullYear()),from:localDateString(new Date(new Date().getFullYear(),0,1)),to:localDateString(new Date(new Date().getFullYear(),11,31))});
 
  async function load(){
   if(!supabase){setError("Supabase is not configured.");setLoading(false);return;}
