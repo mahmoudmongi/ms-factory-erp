@@ -12,13 +12,13 @@ const purchases=[["PI-0107","2026-12-04","Al Nour Spinning","47,500"],["PO-0102"
 const stock=[["FAB-001","Melton Fabric","Raw Materials","1,250"],["FAB-002","Lycra Fabric","Raw Materials","85"],["FG-102","Men's Black Tracksuit","Finished Goods","74"],["BUY-021","Ready-made White T-shirt","Purchased Goods","0"]];
 const production=[["MO-0088","Men's Black Tracksuit","100","62","62%"],["MO-0087","Grey Sweatshirt","80","80","100%"]];
 const outsourcing=[["OS-0021","Al Etqan Workshop","200","150","120","20","10","100"],["OS-0020","Al Etqan Workshop","120","190","180","8","2","120"]];
-const trial=[["1010","Cash","500,000","0"],["1020","Banks","670,000","0"],["1100","Accounts Receivable","86,400","0"],["2000","Accounts Payable","0","92,000"],["3000","Capital","0","500,000"],["4000","Sales Revenue","0","245,800"],["6000","Operating Expenses","12,500","0"]];
+const trial=[{code:"1010",ar:"الخزينة",en:"Cash",debit:"500,000",credit:"0"},{code:"1020",ar:"البنوك",en:"Banks",debit:"670,000",credit:"0"},{code:"1100",ar:"العملاء",en:"Accounts Receivable",debit:"86,400",credit:"0"},{code:"2000",ar:"الموردون",en:"Accounts Payable",debit:"0",credit:"92,000"},{code:"3000",ar:"رأس المال",en:"Capital",debit:"0",credit:"500,000"},{code:"3900",ar:"أرصدة افتتاحية",en:"Opening Balances",debit:"0",credit:"431,100"},{code:"4000",ar:"إيرادات المبيعات",en:"Sales Revenue",debit:"0",credit:"245,800"},{code:"6000",ar:"مصروفات تشغيل",en:"Operating Expenses",debit:"12,500",credit:"0"}];
 export default function ReportsPage({language}:{language:Language}){
  const ar=language==="ar",t=words[language];
  const [report,setReport]=useState<Report>("sales"),[from,setFrom]=useState("2026-12-01"),[to,setTo]=useState("2026-12-31");
  const tabs:Report[]=["sales","purchases","inventory","production","subcontracting","trialBalance"];
  const heading=t[report];
- const total=report==="sales"?"31,900":report==="purchases"?"59,500":report==="inventory"?"4,631":report==="production"?"180":report==="subcontracting"?"320":"1,768,800";
+ const total=report==="sales"?"31,900":report==="purchases"?"59,500":report==="inventory"?"4,631":report==="production"?"180":report==="subcontracting"?"320":"1,268,900";
  const docs=report==="sales"||report==="purchases"?2:report==="inventory"?4:report==="production"?2:report==="subcontracting"?2:7;
  return <section>
   <div className="module-toolbar"><div><h2>{t.title}</h2><p>{t.subtitle}</p></div><div className="catalog-actions"><button className="catalog-button" onClick={()=>window.print()}><Printer size={15}/>{t.print}</button><button className="catalog-button" onClick={()=>window.alert(ar?"سيتم تفعيل التصدير بعد ربط التقارير بالبيانات الفعلية.":"Export will be enabled after reports are connected to live data.")}><FileSpreadsheet size={15}/>{t.export}</button></div></div>
@@ -31,7 +31,7 @@ export default function ReportsPage({language}:{language:Language}){
    {report==="inventory"&&<table><thead><tr><th>{t.item}</th><th>{t.warehouse}</th><th>{t.quantity}</th></tr></thead><tbody>{stock.map(r=><tr key={r[0]}><td>{r[0]} · {r[1]}</td><td>{r[2]}</td><td>{r[3]}</td></tr>)}</tbody></table>}
    {report==="production"&&<table><thead><tr><th>{t.document}</th><th>{t.item}</th><th>{t.planned}</th><th>{t.actual}</th><th>{t.variance}</th></tr></thead><tbody>{production.map(r=><tr key={r[0]}><td className="document-number">{r[0]}</td><td>{r[1]}</td><td>{r[2]}</td><td>{r[3]}</td><td>{r[4]}</td></tr>)}</tbody></table>}
    {report==="subcontracting"&&<table><thead><tr><th>{t.document}</th><th>{t.party}</th><th>{t.planned}</th><th>{ar?"مسلم":"Sent"}</th><th>{ar?"مستهلك":"Consumed"}</th><th>{ar?"مرتجع":"Returned"}</th><th>{ar?"هالك":"Waste"}</th><th>{ar?"مستلم":"Received"}</th></tr></thead><tbody>{outsourcing.map(r=><tr key={r[0]}><td className="document-number">{r[0]}</td><td>{r[1]}</td><td>{r[2]}</td><td>{r[3]}</td><td>{r[4]}</td><td>{r[5]}</td><td>{r[6]}</td><td>{r[7]}</td></tr>)}</tbody></table>}
-   {report==="trialBalance"&&<table><thead><tr><th>{t.account}</th><th>{t.item}</th><th>{t.debit}</th><th>{t.credit}</th></tr></thead><tbody>{trial.map(r=><tr key={r[0]}><td className="document-number">{r[0]}</td><td>{r[1]}</td><td>{r[2]}</td><td>{r[3]}</td></tr>)}</tbody><tfoot><tr><th colSpan={2}>{ar?"الإجمالي":"Total"}</th><th>1,268,900</th><th>837,800</th></tr></tfoot></table>}
+   {report==="trialBalance"&&<table><thead><tr><th>{t.account}</th><th>{t.item}</th><th>{t.debit}</th><th>{t.credit}</th></tr></thead><tbody>{trial.map(r=><tr key={r.code}><td className="document-number">{r.code}</td><td>{ar?r.ar:r.en}</td><td>{r.debit}</td><td>{r.credit}</td></tr>)}</tbody><tfoot><tr><th colSpan={2}>{ar?"الإجمالي":"Total"}</th><th>1,268,900</th><th>1,268,900</th></tr></tfoot></table>}
   </div></div>
   <div className="notice"><span className="notice-dot"/>{t.demo}</div>
  </section>;
