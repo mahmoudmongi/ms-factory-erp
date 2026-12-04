@@ -1688,6 +1688,93 @@ export type Database = {
         }
         Relationships: []
       }
+      purchase_invoice_allocations: {
+        Row: {
+          created_at: string
+          id: string
+          invoice_line_id: string
+          quantity: number
+          receipt_line_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          invoice_line_id: string
+          quantity: number
+          receipt_line_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          invoice_line_id?: string
+          quantity?: number
+          receipt_line_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "purchase_invoice_allocations_invoice_line_id_fkey"
+            columns: ["invoice_line_id"]
+            isOneToOne: false
+            referencedRelation: "document_lines"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "purchase_invoice_allocations_receipt_line_id_fkey"
+            columns: ["receipt_line_id"]
+            isOneToOne: false
+            referencedRelation: "purchase_receipt_lines"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      purchase_invoices: {
+        Row: {
+          created_at: string
+          document_id: string
+          journal_id: string | null
+          posted_at: string | null
+          purchase_order_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          document_id: string
+          journal_id?: string | null
+          posted_at?: string | null
+          purchase_order_id: string
+        }
+        Update: {
+          created_at?: string
+          document_id?: string
+          journal_id?: string | null
+          posted_at?: string | null
+          purchase_order_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "purchase_invoices_document_id_fkey"
+            columns: ["document_id"]
+            isOneToOne: true
+            referencedRelation: "documents"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "purchase_invoices_journal_id_fkey"
+            columns: ["journal_id"]
+            isOneToOne: false
+            referencedRelation: "journals"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "purchase_invoices_purchase_order_id_fkey"
+            columns: ["purchase_order_id"]
+            isOneToOne: false
+            referencedRelation: "documents"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       purchase_receipt_lines: {
         Row: {
           accepted_quantity: number
@@ -3079,6 +3166,10 @@ export type Database = {
         Args: { p_document_id: string }
         Returns: undefined
       }
+      cancel_purchase_invoice: {
+        Args: { p_invoice_id: string }
+        Returns: undefined
+      }
       cancel_sales_delivery: {
         Args: { p_delivery_id: string }
         Returns: undefined
@@ -3140,6 +3231,15 @@ export type Database = {
         }
         Returns: string
       }
+      create_purchase_invoice_draft: {
+        Args: {
+          p_allocations: Json
+          p_invoice_date: string
+          p_invoice_number: string
+          p_purchase_order_id: string
+        }
+        Returns: string
+      }
       create_purchase_receipt_draft: {
         Args: {
           p_branch_id: string
@@ -3174,6 +3274,10 @@ export type Database = {
         Returns: string
       }
       post_journal: { Args: { p_journal_id: string }; Returns: undefined }
+      post_purchase_invoice: {
+        Args: { p_invoice_id: string }
+        Returns: undefined
+      }
       post_purchase_receipt: {
         Args: { p_receipt_id: string }
         Returns: undefined
