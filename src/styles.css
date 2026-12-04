@@ -300,3 +300,11 @@ table { min-width:600px; }
   .content { padding-bottom:calc(86px + env(safe-area-inset-bottom)); }
   .warehouse-hub-tabs { top:64px; }
 }
+
+@media(max-width:760px) {
+  .sidebar.collapsed { width:76px; padding-inline:9px; }
+  .sidebar.collapsed .sidebar-caption, .sidebar.collapsed .nav-item span,
+  .sidebar.collapsed .sidebar-footer span, .sidebar.collapsed .sidebar-collapse span,
+  .sidebar.collapsed .sidebar-signout span { display:none; }
+  .sidebar.collapsed .nav-item, .sidebar.collapsed .sidebar-collapse { justify-content:center; padding-inline:7px; }
+}
