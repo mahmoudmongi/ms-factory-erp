@@ -20,10 +20,11 @@ export async function getErpScope(): Promise<ErpScope> {
     .from("user_branch_access")
     .select("branch_id")
     .eq("user_id", userId)
-    .order("branch_id")
-    .limit(1);
+    .order("branch_id");
   if (grantsError) throw grantsError;
-  const branchId = grants?.[0]?.branch_id;
+  const preferredBranchId = localStorage.getItem("ms-factory-active-branch");
+  const branchId = grants?.some(grant => grant.branch_id === preferredBranchId)
+    ? preferredBranchId : grants?.[0]?.branch_id;
   if (!branchId) throw new Error("No branch is assigned to this account.");
 
   const { data: branch, error: branchError } = await supabase
