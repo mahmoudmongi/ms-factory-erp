@@ -378,3 +378,11 @@ table { min-width:600px; }
 @media(max-width:650px) { .stock-count-toolbar select { width:100%; } .stock-count-add-line { align-items:stretch; flex-direction:column; } .stock-count-add-line label,.stock-count-add-line select,.stock-count-add-line input { width:100%; } }
 
 .content[data-readonly="true"] [data-write-action="true"] { display:none !important; }
+
+.branch-selector-wrap { display:flex; align-items:center; gap:7px; color:#dce6f8; font-size:12px; white-space:nowrap; }
+.branch-selector { max-width:220px; min-width:130px; padding:8px 10px; border:1px solid #ffffff55; border-radius:9px; color:#fff; background:#ffffff12; font:inherit; }
+.branch-selector option { color:#172033; background:#fff; }
+@media (max-width: 700px) {
+  .branch-selector-wrap { gap:4px; }
+  .branch-selector { max-width:145px; min-width:90px; padding:7px 6px; }
+}
