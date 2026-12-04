@@ -356,3 +356,12 @@ table { min-width:600px; }
 .one-step-line input,.one-step-line select { width:100%; min-width:0; }
 @media(max-width:800px) { .one-step-line { grid-template-columns:repeat(2,minmax(0,1fr)); } .one-step-line label:first-child { grid-column:1/-1; } .one-step-line button { justify-self:end; } }
 @media(max-width:440px) { .one-step-line { grid-template-columns:1fr; } .one-step-line label:first-child { grid-column:auto; } }
+
+/* Read-only permission mode */
+.read-only-banner { margin:0 0 14px; padding:10px 13px; border:1px solid #dfe6f1; border-radius:8px; background:#f7f9fc; color:#64718a; font-size:12px; }
+.content[data-readonly="true"] .catalog-button.primary,
+.content[data-readonly="true"] .catalog-form-actions,
+.content[data-readonly="true"] .catalog-table-panel .catalog-actions,
+.content[data-readonly="true"] button.danger,
+.content[data-readonly="true"] .danger-button,
+.content[data-readonly="true"] .primary-button { display:none !important; }
