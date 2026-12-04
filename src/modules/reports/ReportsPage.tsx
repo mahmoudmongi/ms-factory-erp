@@ -1,3 +1,4 @@
+import { formatDate } from "../../lib/format";
 import { useEffect, useMemo, useState } from "react";
 import { ChartNoAxesCombined, Printer, FileSpreadsheet, RefreshCw } from "lucide-react";
 import type { Language } from "../../i18n";
