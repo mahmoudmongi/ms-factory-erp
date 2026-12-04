@@ -75,9 +75,10 @@ export default function App() {
     void Promise.all([
       supabase.from("profiles").select("is_active").eq("id", session.user.id).maybeSingle(),
       supabase.from("user_roles").select("role_id").eq("user_id", session.user.id),
-    ]).then(([profileResult, roleResult]) => {
+      supabase.from("user_branch_access").select("branch_id").eq("user_id", session.user.id),
+     ]).then(([profileResult, roleResult, branchResult]) => {
       if (!alive) return;
-      setAccessState(profileResult.data?.is_active && (roleResult.data?.length ?? 0) > 0 ? "allowed" : "pending");
+      setAccessState(profileResult.data?.is_active && (roleResult.data?.length ?? 0) > 0 && (branchResult.data?.length ?? 0) > 0 ? "allowed" : "pending");
     });
     return () => { alive = false; };
   }, [session]);
