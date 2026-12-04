@@ -532,6 +532,8 @@ export type Database = {
       cash_documents: {
         Row: {
           amount: number
+          approved_at: string | null
+          approved_by: string | null
           bank_account_id: string | null
           branch_id: string
           cash_box_id: string | null
@@ -555,6 +557,8 @@ export type Database = {
         ComputedFields: never
         Insert: {
           amount: number
+          approved_at?: string | null
+          approved_by?: string | null
           bank_account_id?: string | null
           branch_id: string
           cash_box_id?: string | null
@@ -577,6 +581,8 @@ export type Database = {
         }
         Update: {
           amount?: number
+          approved_at?: string | null
+          approved_by?: string | null
           bank_account_id?: string | null
           branch_id?: string
           cash_box_id?: string | null
@@ -598,6 +604,13 @@ export type Database = {
           status?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "cash_documents_approved_by_fkey"
+            columns: ["approved_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "cash_documents_bank_account_id_fkey"
             columns: ["bank_account_id"]
@@ -3634,12 +3647,20 @@ export type Database = {
         }
         Returns: string
       }
+      approve_cash_document: {
+        Args: { p_cash_document_id: string }
+        Returns: undefined
+      }
       approve_purchase_order: {
         Args: { p_document_id: string }
         Returns: undefined
       }
       approve_sales_order: {
         Args: { p_document_id: string }
+        Returns: undefined
+      }
+      cancel_cash_document: {
+        Args: { p_cash_document_id: string }
         Returns: undefined
       }
       cancel_purchase_invoice: {
@@ -3660,6 +3681,26 @@ export type Database = {
       }
       create_bom: {
         Args: { p_lines: Json; p_output_quantity: number; p_product_id: string }
+        Returns: string
+      }
+      create_cash_document_draft: {
+        Args: {
+          p_allocations: Json
+          p_amount: number
+          p_bank_account_id: string
+          p_branch_id: string
+          p_cash_box_id: string
+          p_currency_code: string
+          p_document_date: string
+          p_document_number: string
+          p_document_type: string
+          p_exchange_rate: number
+          p_notes: string
+          p_organization_id: string
+          p_party_id: string
+          p_payment_method: string
+          p_reference_number: string
+        }
         Returns: string
       }
       create_draft_trade_document: {
@@ -3841,9 +3882,21 @@ export type Database = {
           module_code: string
         }[]
       }
+      get_treasury_balances: {
+        Args: { p_branch_id: string }
+        Returns: {
+          account_id: string
+          balance_base: number
+          balance_currency: number
+        }[]
+      }
       issue_production_materials: {
         Args: { p_order_id: string; p_warehouse_id: string }
         Returns: undefined
+      }
+      post_cash_document: {
+        Args: { p_cash_document_id: string }
+        Returns: string
       }
       post_journal: { Args: { p_journal_id: string }; Returns: undefined }
       post_purchase_invoice: {
