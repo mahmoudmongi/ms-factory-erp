@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { CheckCircle2, Plus, RefreshCw, Search, X } from "lucide-react";
 import type { Json, Tables } from "../../lib/database.types";
 import type { Language } from "../../i18n";
-import { getDatabaseError, getErpScope } from "../../lib/erp";
+import { getDatabaseError, getErpScope, localDateString } from "../../lib/erp";
 import { supabase } from "../../lib/supabase";
 
 type Order = Pick<Tables<"documents">, "id" | "document_number" | "document_date" | "party_id" | "status">;
@@ -97,10 +97,10 @@ export default function PurchaseReceivingPage({ language,canWrite=true }: { lang
   setSaving(true);setError("");setNotice("");
   try {
    const scope=await getErpScope();
-   const number="GR-"+new Date().toISOString().slice(0,10).replaceAll("-","")+"-"+crypto.randomUUID().slice(0,6).toUpperCase();
+   const number="GR-"+localDateString().replaceAll("-","")+"-"+crypto.randomUUID().slice(0,6).toUpperCase();
    const {error}=await supabase.rpc("create_purchase_receipt_draft",{
     p_organization_id:scope.organizationId,p_branch_id:scope.branchId,p_receipt_number:number,
-    p_receipt_date:new Date().toISOString().slice(0,10),p_purchase_order_id:selectedOrder,
+    p_receipt_date:localDateString(),p_purchase_order_id:selectedOrder,
     p_warehouse_id:selectedWarehouse,p_notes:"",p_lines:payload as Json
    });
    if(error) throw error;
