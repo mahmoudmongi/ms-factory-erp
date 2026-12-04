@@ -1338,6 +1338,118 @@ export type Database = {
           },
         ]
       }
+      production_material_transactions: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          id: string
+          movement_type: string
+          notes: string | null
+          product_id: string
+          production_order_id: string
+          production_order_material_id: string
+          quantity: number
+          stock_movement_id: string | null
+          transaction_date: string
+          unit_code: string
+          unit_cost: number
+          variant_id: string | null
+          warehouse_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          movement_type: string
+          notes?: string | null
+          product_id: string
+          production_order_id: string
+          production_order_material_id: string
+          quantity: number
+          stock_movement_id?: string | null
+          transaction_date?: string
+          unit_code: string
+          unit_cost?: number
+          variant_id?: string | null
+          warehouse_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          movement_type?: string
+          notes?: string | null
+          product_id?: string
+          production_order_id?: string
+          production_order_material_id?: string
+          quantity?: number
+          stock_movement_id?: string | null
+          transaction_date?: string
+          unit_code?: string
+          unit_cost?: number
+          variant_id?: string | null
+          warehouse_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "production_material_transacti_production_order_material_id_fkey"
+            columns: ["production_order_material_id"]
+            isOneToOne: false
+            referencedRelation: "production_order_materials"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "production_material_transactions_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "production_material_transactions_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "production_material_transactions_production_order_id_fkey"
+            columns: ["production_order_id"]
+            isOneToOne: false
+            referencedRelation: "production_orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "production_material_transactions_stock_movement_id_fkey"
+            columns: ["stock_movement_id"]
+            isOneToOne: false
+            referencedRelation: "stock_movements"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "production_material_transactions_unit_code_fkey"
+            columns: ["unit_code"]
+            isOneToOne: false
+            referencedRelation: "units_of_measure"
+            referencedColumns: ["code"]
+          },
+          {
+            foreignKeyName: "production_material_transactions_variant_id_fkey"
+            columns: ["variant_id"]
+            isOneToOne: false
+            referencedRelation: "product_variants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "production_material_transactions_warehouse_id_fkey"
+            columns: ["warehouse_id"]
+            isOneToOne: false
+            referencedRelation: "warehouses"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       production_operations: {
         Row: {
           completed_quantity: number
@@ -1542,6 +1654,8 @@ export type Database = {
           receipt_date: string
           received_quantity: number
           rejected_quantity: number
+          stock_movement_id: string | null
+          unit_cost: number
           variant_id: string | null
           warehouse_id: string
         }
@@ -1557,6 +1671,8 @@ export type Database = {
           receipt_date: string
           received_quantity: number
           rejected_quantity?: number
+          stock_movement_id?: string | null
+          unit_cost?: number
           variant_id?: string | null
           warehouse_id: string
         }
@@ -1571,6 +1687,8 @@ export type Database = {
           receipt_date?: string
           received_quantity?: number
           rejected_quantity?: number
+          stock_movement_id?: string | null
+          unit_cost?: number
           variant_id?: string | null
           warehouse_id?: string
         }
@@ -1594,6 +1712,13 @@ export type Database = {
             columns: ["production_order_id"]
             isOneToOne: false
             referencedRelation: "production_orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "production_receipts_stock_movement_id_fkey"
+            columns: ["stock_movement_id"]
+            isOneToOne: false
+            referencedRelation: "stock_movements"
             referencedColumns: ["id"]
           },
           {
@@ -2386,6 +2511,8 @@ export type Database = {
           movement_type: string
           organization_id: string
           product_id: string
+          production_order_id: string | null
+          production_order_material_id: string | null
           purchase_receipt_id: string | null
           purchase_receipt_line_id: string | null
           quantity_in: number
@@ -2409,6 +2536,8 @@ export type Database = {
           movement_type: string
           organization_id: string
           product_id: string
+          production_order_id?: string | null
+          production_order_material_id?: string | null
           purchase_receipt_id?: string | null
           purchase_receipt_line_id?: string | null
           quantity_in?: number
@@ -2431,6 +2560,8 @@ export type Database = {
           movement_type?: string
           organization_id?: string
           product_id?: string
+          production_order_id?: string | null
+          production_order_material_id?: string | null
           purchase_receipt_id?: string | null
           purchase_receipt_line_id?: string | null
           quantity_in?: number
@@ -2470,6 +2601,20 @@ export type Database = {
             columns: ["product_id"]
             isOneToOne: false
             referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stock_movements_production_order_id_fkey"
+            columns: ["production_order_id"]
+            isOneToOne: false
+            referencedRelation: "production_orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stock_movements_production_order_material_id_fkey"
+            columns: ["production_order_material_id"]
+            isOneToOne: false
+            referencedRelation: "production_order_materials"
             referencedColumns: ["id"]
           },
           {
@@ -3158,6 +3303,18 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      add_production_cost: {
+        Args: {
+          p_amount: number
+          p_cost_date: string
+          p_cost_type: string
+          p_currency_code: string
+          p_description: string
+          p_exchange_rate: number
+          p_order_id: string
+        }
+        Returns: string
+      }
       approve_purchase_order: {
         Args: { p_document_id: string }
         Returns: undefined
@@ -3181,6 +3338,10 @@ export type Database = {
       close_financial_period: {
         Args: { p_period_id: string }
         Returns: undefined
+      }
+      create_bom: {
+        Args: { p_lines: Json; p_output_quantity: number; p_product_id: string }
+        Returns: string
       }
       create_draft_trade_document: {
         Args: {
@@ -3231,6 +3392,19 @@ export type Database = {
         }
         Returns: string
       }
+      create_production_order: {
+        Args: {
+          p_bom_id: string
+          p_branch_id: string
+          p_order_number: string
+          p_organization_id: string
+          p_planned_end?: string
+          p_planned_quantity: number
+          p_planned_start?: string
+          p_product_id: string
+        }
+        Returns: string
+      }
       create_purchase_invoice_draft: {
         Args: {
           p_allocations: Json
@@ -3273,6 +3447,10 @@ export type Database = {
         }
         Returns: string
       }
+      issue_production_materials: {
+        Args: { p_order_id: string; p_warehouse_id: string }
+        Returns: undefined
+      }
       post_journal: { Args: { p_journal_id: string }; Returns: undefined }
       post_purchase_invoice: {
         Args: { p_invoice_id: string }
@@ -3289,6 +3467,26 @@ export type Database = {
       post_sales_invoice: { Args: { p_invoice_id: string }; Returns: undefined }
       post_stock_transfer: {
         Args: { p_transfer_id: string }
+        Returns: undefined
+      }
+      receive_production_output: {
+        Args: {
+          p_accepted_quantity: number
+          p_notes?: string
+          p_order_id: string
+          p_receipt_date: string
+          p_received_quantity: number
+          p_rejected_quantity: number
+          p_warehouse_id: string
+        }
+        Returns: string
+      }
+      record_production_material_usage: {
+        Args: { p_lines: Json; p_order_id: string }
+        Returns: undefined
+      }
+      release_production_order: {
+        Args: { p_order_id: string }
         Returns: undefined
       }
     }
