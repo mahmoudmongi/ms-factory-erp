@@ -5,8 +5,8 @@ export type ErpScope = { organizationId: string; branchId: string };
 /**
  * Resolve the operational scope from the authenticated user's branch grants.
  * Never assume that the organization or the MAIN branch is the user's scope.
- * The first granted branch is selected deterministically until the UI exposes
- * an explicit active-branch selector.
+ * Respect the UI's persisted branch selection only after validating it against
+ * the authenticated user's grants; otherwise fall back to the first grant.
  */
 export async function getErpScope(): Promise<ErpScope> {
   if (!supabase) throw new Error("Supabase is not configured.");
