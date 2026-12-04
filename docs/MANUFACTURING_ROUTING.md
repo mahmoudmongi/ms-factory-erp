@@ -137,3 +137,8 @@ The HR screen now supports editing existing employee records as well as creating
 - Complete branch-permission, backup/restore, browser end-to-end, and deployed-app verification.
 
 The direct invoice workflows are now implemented and verified at the database level. The remaining items above are open acceptance work, not claims of completed functionality.
+
+
+## Build and deployment verification
+
+The latest source commit on main is 2dd835feef503421f31c64e0ecc68f60524abd81. GitHub Actions CI run 674 completed successfully: the frontend typecheck/build and Supabase Edge Function typecheck both passed. The configured Cloudflare Worker ms-factory-erp is deployed at version 138 with 100% traffic. The application URL is https://ms-factory-erp.msfsys.workers.dev; a full authenticated browser login and multi-branch end-to-end session has not yet been verified, so that remains an acceptance gap.
