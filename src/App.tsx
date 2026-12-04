@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import {
-  Boxes, Building2, Calculator, ChartNoAxesCombined, Factory, Languages,
+  Banknote, Boxes, Building2, Calculator, ChartNoAxesCombined, Factory, Languages,
   LayoutDashboard, Package, Settings, ShieldCheck, ShoppingBag, ShoppingCart,
   Truck, Users, Ruler, ArrowLeftRight,
 } from "lucide-react";
