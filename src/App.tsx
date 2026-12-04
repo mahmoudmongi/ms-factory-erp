@@ -13,6 +13,7 @@ import InventoryPage from "./modules/inventory/InventoryPage";
 import PartiesPage from "./modules/parties/PartiesPage";
 import TradingPage from "./modules/trading/TradingPage";
 import ProductionPage from "./modules/production/ProductionPage";
+import ProductionStagesPage from "./modules/production/ProductionStagesPage";
 import AccountingPage from "./modules/accounting/AccountingPage";
 import TreasuryPage from "./modules/treasury/TreasuryPage";
 import UsersPage from "./modules/users/UsersPage";
@@ -37,7 +38,7 @@ export default function App() {
   const [language, setLanguage] = useState<Language>(getInitialLanguage);
   const [active, setActive] = useState<TranslationKey>("dashboard");
   const [warehouseTab, setWarehouseTab] = useState<"warehouses"|"products"|"units"|"inventory">("warehouses");
-  const [productionTab, setProductionTab] = useState<"inHouse"|"subcontracting">("inHouse");
+  const [productionTab, setProductionTab] = useState<"inHouse"|"subcontracting"|"externalStages">("inHouse");
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [bottomCount, setBottomCount] = useState<3|4>(() => localStorage.getItem("ms-factory-bottom-count")==="3"?3:4);
@@ -120,8 +121,8 @@ export default function App() {
             {warehouseTab==="warehouses"?<WarehousesPage language={language}/>:warehouseTab==="products"?<ProductsPage language={language}/>:warehouseTab==="units"?<UnitsPage language={language}/>:<InventoryPage language={language}/>}
           </section> : active==="manufacturing" ? <section>
             <div className="module-toolbar"><div><h2>{isArabic?"التصنيع":"Manufacturing"}</h2><p>{isArabic?"التصنيع الداخلي والتشغيل لدى الغير ومراحل التشغيل الخارجية":"In-house and outsourced manufacturing workflows"}</p></div></div>
-            <div className="inventory-tabs"><button className={productionTab==="inHouse"?"selected":""} onClick={()=>setProductionTab("inHouse")}>{isArabic?"التصنيع الداخلي":"In-house Manufacturing"}</button><button className={productionTab==="subcontracting"?"selected":""} onClick={()=>setProductionTab("subcontracting")}>{isArabic?"التصنيع لدى الغير":"Subcontracting"}</button></div>
-            <ProductionPage language={language} kind={productionTab}/>
+            <div className="inventory-tabs"><button className={productionTab==="inHouse"?"selected":""} onClick={()=>setProductionTab("inHouse")}>{isArabic?"التصنيع الداخلي":"In-house Manufacturing"}</button><button className={productionTab==="subcontracting"?"selected":""} onClick={()=>setProductionTab("subcontracting")}>{isArabic?"التصنيع لدى الغير":"Subcontracting"}</button><button className={productionTab==="externalStages"?"selected":""} onClick={()=>setProductionTab("externalStages")}>{isArabic?"مراحل التشغيل الخارجية":"External Operations"}</button></div>
+            {productionTab==="externalStages"?<ProductionStagesPage language={language}/>:<ProductionPage language={language} kind={productionTab}/>}
           </section> : active==="sales"||active==="purchases" ? <TradingPage language={language} kind={active}/> : active==="parties" ? <PartiesPage language={language}/> : active==="accounting" ? <AccountingPage language={language}/> : active==="treasury" ? <TreasuryPage language={language}/> : active==="users" ? <UsersPage language={language}/> : active==="settings" ? <SettingsPage language={language} onChangePassword={()=>setShowPasswordUpdate(true)}/> : active==="reports" ? <ReportsPage language={language}/> : <DashboardPage language={language}/>}
         </main>
       </div>
