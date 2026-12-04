@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Search, Ruler, RefreshCw, Pencil, X } from "lucide-react";
 import type { Language } from "../../i18n";
 import { supabase } from "../../lib/supabase";
@@ -17,7 +17,7 @@ export default function UnitsPage({language,canWrite=false}:{language:Language;c
  async function load(){if(!supabase){setError(t.notConfigured);setLoading(false);return;}setLoading(true);setError("");try{const {data,error}=await supabase.from("units_of_measure").select("code,name_ar,name_en,decimal_places,is_active").order("code");if(error)throw error;setRows((data||[]) as Unit[]);}catch(e){setError(getDatabaseError(e,language));}finally{setLoading(false);}}
  useEffect(()=>{void load();},[language]);
  function openEdit(unit:Unit){setEditing(unit);setDraft({name_ar:unit.name_ar,name_en:unit.name_en,decimal_places:String(unit.decimal_places)});setError("");setNotice("");}
- async function saveUnit(event:React.FormEvent<HTMLFormElement>){
+ async function saveUnit(event:FormEvent<HTMLFormElement>){
   event.preventDefault();if(!supabase||!editing)return;
   const decimals=Number(draft.decimal_places);
   if(!draft.name_ar.trim()||!draft.name_en.trim()||!Number.isInteger(decimals)||decimals<0||decimals>6){setError(t.required);return;}
@@ -30,7 +30,7 @@ export default function UnitsPage({language,canWrite=false}:{language:Language;c
  const filtered=useMemo(()=>rows.filter(u=>[u.code,u.name_ar,u.name_en].some(v=>v.toLowerCase().includes(query.trim().toLowerCase()))),[rows,query]);
  return <section>
   <div className="module-toolbar"><div><h2>{t.title}</h2><p>{t.subtitle}</p></div><div className="catalog-actions"><div style={{position:"relative",display:"flex",alignItems:"center"}}><Search size={16} style={{position:"absolute",insetInlineStart:11,color:"#8792a5"}}/><input className="catalog-search" style={{paddingInlineStart:34}} value={query} onChange={e=>setQuery(e.target.value)} placeholder={t.search}/></div><button className="catalog-button" onClick={()=>void load()}><RefreshCw size={15}/></button></div></div>
-  <div className="catalog-summary"><article><span>{t.total}</span><strong>{rows.length}</strong></article><article><span>{t.used}</span><strong>{rows.filter(u=>u.is_active).length}</strong></article><article><span>{t.decimals}</span><strong>0–4</strong></article></div>
+  <div className="catalog-summary"><article><span>{t.total}</span><strong>{rows.length}</strong></article><article><span>{t.used}</span><strong>{rows.filter(u=>u.is_active).length}</strong></article><article><span>{t.decimals}</span><strong>0–6</strong></article></div>
   {error&&<div className="auth-message error" role="alert">{error}</div>}
   <div className="panel catalog-table-panel"><div className="module-toolbar" style={{padding:"15px 18px 0",margin:"0"}}><div style={{display:"flex",alignItems:"center",gap:8,color:"#7e8ba2"}}><Ruler size={18}/><strong style={{color:"#26334a",fontSize:14}}>{ar?"دليل الوحدات":"Unit List"}</strong></div></div><div className="table-wrap"><table><thead><tr><th>{t.code}</th><th>{t.nameAr}</th><th>{t.nameEn}</th><th>{t.decimals}</th><th>{t.status}</th>{canWrite&&<th>{ar?"الإجراءات":"Actions"}</th>}</tr></thead><tbody>{filtered.map(u=><tr key={u.code}><td className="document-number">{u.code}</td><td>{u.name_ar}</td><td>{u.name_en}</td><td>{u.decimal_places}</td><td><span className={`stock-pill ${u.is_active?"":"out"}`}>{u.is_active?t.active:t.inactive}</span></td>{canWrite&&<td><button className="catalog-button" onClick={()=>openEdit(u)}><Pencil size={14}/>{t.edit}</button></td>}</tr>)}</tbody></table>{loading&&<div className="empty-state">{t.loading}</div>}{!loading&&filtered.length===0&&<div className="empty-state">{t.empty}</div>}</div></div>
   {notice&&<div className="notice"><span className="notice-dot"/>{notice}</div>}
