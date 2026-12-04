@@ -542,6 +542,56 @@ export type Database = {
           },
         ]
       }
+      cash_document_return_allocations: {
+        Row: {
+          allocated_amount: number
+          cash_document_id: string
+          created_at: string
+          id: string
+          purchase_return_id: string | null
+          sales_return_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          allocated_amount: number
+          cash_document_id: string
+          created_at?: string
+          id?: string
+          purchase_return_id?: string | null
+          sales_return_id?: string | null
+        }
+        Update: {
+          allocated_amount?: number
+          cash_document_id?: string
+          created_at?: string
+          id?: string
+          purchase_return_id?: string | null
+          sales_return_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "cash_document_return_allocations_cash_document_id_fkey"
+            columns: ["cash_document_id"]
+            isOneToOne: false
+            referencedRelation: "cash_documents"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cash_document_return_allocations_purchase_return_id_fkey"
+            columns: ["purchase_return_id"]
+            isOneToOne: false
+            referencedRelation: "purchase_returns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cash_document_return_allocations_sales_return_id_fkey"
+            columns: ["sales_return_id"]
+            isOneToOne: false
+            referencedRelation: "sales_returns"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       cash_document_allocations: {
         Row: {
           allocated_amount: number
@@ -4647,6 +4697,25 @@ export type Database = {
       }
       create_bom_with_variant: {
         Args: { p_lines: Json; p_output_quantity: number; p_product_id: string; p_variant_id: string | null }
+        Returns: string
+      }
+      create_return_cash_document_draft: {
+        Args: {
+          p_amount: number
+          p_bank_account_id: string | null
+          p_branch_id: string
+          p_cash_box_id: string | null
+          p_document_date: string
+          p_document_number: string
+          p_document_type: string
+          p_exchange_rate: number
+          p_notes?: string | null
+          p_organization_id: string
+          p_payment_method: string
+          p_reference_number?: string | null
+          p_return_id: string
+          p_currency_code: string
+        }
         Returns: string
       }
       create_cash_document_draft: {
