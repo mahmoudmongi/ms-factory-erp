@@ -35,8 +35,8 @@ export default function TreasuryPage({language,canWrite=true,canSetup=false}:{la
  const [openingDraft,setOpeningDraft]=useState({account_type:"cash",account_id:"",opening_date:localDateString(),currency_code:"",exchange_rate:"1",amount:"0",equity_account_id:""});
  const [query,setQuery]=useState(""),[loading,setLoading]=useState(true),[saving,setSaving]=useState(false),[modal,setModal]=useState<Modal>(null);
  const [kind,setKind]=useState<"receipt"|"payment">("receipt"),[error,setError]=useState(""),[notice,setNotice]=useState("");
- const [draft,setDraft]=useState({party_id:"",invoice_id:"",payment_method:"cash",account_id:"",currency_code:"EGP",exchange_rate:"1",amount:"0",document_date:localDateString(),reference_number:"",notes:""});
- const [cashDraft,setCashDraft]=useState({account_code:"CASH-01",name_ar:"",name_en:"",currency_code:"EGP",gl_account_id:""});
+ const [draft,setDraft]=useState({party_id:"",invoice_id:"",payment_method:"cash",account_id:"",currency_code:"",exchange_rate:"1",amount:"0",document_date:localDateString(),reference_number:"",notes:""});
+ const [cashDraft,setCashDraft]=useState({account_code:"CASH-01",name_ar:"",name_en:"",currency_code:"",gl_account_id:""});
  const [bankDraft,setBankDraft]=useState({bank_code:"BANK-01",bank_name_ar:"",bank_name_en:"",account_name:"",account_number:"",iban:"",currency_code:"EGP",gl_account_id:""});
  const [activeVoucher,setActiveVoucher]=useState("");
 
@@ -82,7 +82,8 @@ export default function TreasuryPage({language,canWrite=true,canSetup=false}:{la
    setBalances(balanceResult.data||[]);setBaseCurrency(organizationResult.data?.base_currency||"EGP");
    setReconciliations((reconResult.data||[]) as Reconciliation[]);setReconciliationLines((reconLineResult.data||[]) as ReconciliationLine[]);
    setSelectedReconId(v=>v||(reconResult.data?.[0]?.id||""));
-   const defaultCurrency=(currencyResult.data||[]).find((x:Currency)=>x.code==="EGP")?.code||(currencyResult.data||[])[0]?.code||"EGP";
+   const orgBaseCurrency=organizationResult.data?.base_currency||"EGP";
+   const defaultCurrency=(currencyResult.data||[]).some((x:Currency)=>x.code===orgBaseCurrency)?orgBaseCurrency:(currencyResult.data||[])[0]?.code||orgBaseCurrency;
    setDraft(v=>({...v,currency_code:v.currency_code||defaultCurrency,party_id:v.party_id||(partyResult.data?.[0]?.id||""),account_id:v.account_id||(cash.data?.[0]?.id||""),exchange_rate:v.exchange_rate||"1"}));
    setCashDraft(v=>({...v,currency_code:v.currency_code||defaultCurrency,gl_account_id:v.gl_account_id||(accountResult.data||[]).find((a:Account)=>a.account_code==="1100")?.id||""}));
    setTransferDraft(v=>({...v,currency_code:v.currency_code||defaultCurrency,source_id:v.source_id||(cash.data?.[0]?.id||""),destination_id:v.destination_id||(banksResult.data?.[0]?.id||"")}));
@@ -117,7 +118,7 @@ export default function TreasuryPage({language,canWrite=true,canSetup=false}:{la
   setKind(v);const p=parties.find(x=>v==="receipt"?(x.party_kind==="customer"||x.party_kind==="both"):(x.party_kind==="supplier"||x.party_kind==="both"));
   const inv=invoices.find(x=>x.party_id===p?.id&&x.document_type===(v==="receipt"?"sales_invoice":"purchase_invoice")&&x.total-x.reserved>0.005);
   const method="cash",account=cashBoxes.find(x=>x.currency_code===inv?.currency_code)||cashBoxes[0];
-  setDraft({party_id:p?.id||"",invoice_id:inv?.id||"",payment_method:method,account_id:account?.id||"",currency_code:inv?.currency_code||account?.currency_code||currencies[0]?.code||"EGP",exchange_rate:String(inv?.exchange_rate||1),amount:String(inv?Math.max(0,inv.total-inv.reserved):0),document_date:localDateString(),reference_number:"",notes:""});
+  setDraft({party_id:p?.id||"",invoice_id:inv?.id||"",payment_method:method,account_id:account?.id||"",currency_code:inv?.currency_code||account?.currency_code||baseCurrency,exchange_rate:String(inv?.exchange_rate||1),amount:String(inv?Math.max(0,inv.total-inv.reserved):0),document_date:localDateString(),reference_number:"",notes:""});
   setError("");setNotice("");setModal("voucher");
  }
  function changeParty(id:string){
