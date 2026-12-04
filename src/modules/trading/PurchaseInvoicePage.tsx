@@ -32,7 +32,8 @@ export default function PurchaseInvoicePage({language}:{language:Language}){
  const [error,setError]=useState(""),[notice,setNotice]=useState(""),[setupMissing,setSetupMissing]=useState(false);
  const [selected,setSelected]=useState(""),[quantity,setQuantity]=useState("1");
  const [mode,setMode]=useState<"receipt"|"oneStep">("receipt");
- const [oneStepDraft,setOneStepDraft]=useState({party_id:"",warehouse_id:"",product_id:"",quantity:"1",accepted:"1",rejected:"0",price:"0",discount:"0",currency_code:"EGP",exchange_rate:"1"});
+ const [oneStepDraft,setOneStepDraft]=useState({party_id:"",warehouse_id:"",currency_code:"EGP",exchange_rate:"1"});
+ const [oneStepLines,setOneStepLines]=useState<{id:string;product_id:string;quantity:string;accepted:string;rejected:string;price:string;discount:string}[]>([{id:"line-1",product_id:"",quantity:"1",accepted:"1",rejected:"0",price:"0",discount:"0"}]);
 
  async function load(){
   if(!supabase){setLoading(false);setError("Supabase is not configured.");return;}
@@ -73,7 +74,8 @@ export default function PurchaseInvoicePage({language}:{language:Language}){
    setReceiptLines((rl.data||[]) as ReceiptLine[]);
    setInvoiceLines(invoiceLineRows);setReserved(reservedMap);setProducts((p.data||[]) as Product[]);setParties((party.data||[]) as Party[]);setWarehouses((w.data||[]) as Warehouse[]);setCurrencies((cur.data||[]) as Currency[]);
    const baseCurrency=org.data?.base_currency||"EGP";
-   setOneStepDraft(v=>({...v,party_id:v.party_id||(party.data?.find(x=>x.party_kind==="supplier"||x.party_kind==="both")?.id||""),warehouse_id:v.warehouse_id||(w.data?.[0]?.id||""),product_id:v.product_id||(p.data?.[0]?.id||""),currency_code:v.currency_code||baseCurrency,exchange_rate:v.exchange_rate||"1"}));
+   setOneStepDraft(v=>({...v,party_id:v.party_id||(party.data?.find(x=>x.party_kind==="supplier"||x.party_kind==="both")?.id||""),warehouse_id:v.warehouse_id||(w.data?.[0]?.id||""),currency_code:v.currency_code||baseCurrency,exchange_rate:v.exchange_rate||"1"}));
+   setOneStepLines(v=>v.map((line,index)=>index===0&&!line.product_id?{...line,product_id:p.data?.[0]?.id||""}:line));
   }catch(e){setError(getDatabaseError(e,language));}finally{setLoading(false);}
  }
  useEffect(()=>{void load();},[language]);
@@ -92,13 +94,14 @@ export default function PurchaseInvoicePage({language}:{language:Language}){
   e.preventDefault();if(!supabase)return;
   const qty=Number(quantity);
   if(mode==="oneStep"){
-   const received=Number(oneStepDraft.quantity),accepted=Number(oneStepDraft.accepted),rejected=Number(oneStepDraft.rejected),price=Number(oneStepDraft.price),discount=Number(oneStepDraft.discount);
-   if(!oneStepDraft.party_id||!oneStepDraft.warehouse_id||!oneStepDraft.product_id||!Number.isFinite(received)||received<=0||accepted<0||rejected<0||accepted+rejected!==received||price<0||discount<0||discount>received*price||!Number.isFinite(Number(oneStepDraft.exchange_rate))||Number(oneStepDraft.exchange_rate)<=0){setError(t.required);return;}
+   const linePayload=oneStepLines.map(line=>({product_id:line.product_id,quantity:Number(line.quantity),unit_price:Number(line.price),discount_amount:Number(line.discount),received_quantity:Number(line.quantity),accepted_quantity:Number(line.accepted),rejected_quantity:Number(line.rejected)}));
+   const productIds=linePayload.map(line=>line.product_id);
+   if(!oneStepDraft.party_id||!oneStepDraft.warehouse_id||!linePayload.length||new Set(productIds).size!==productIds.length||linePayload.some(line=>!line.product_id||!Number.isFinite(line.quantity)||line.quantity<=0||!Number.isFinite(line.accepted_quantity)||line.accepted_quantity<0||!Number.isFinite(line.rejected_quantity)||line.rejected_quantity<0||line.accepted_quantity+line.rejected_quantity!==line.quantity||!Number.isFinite(line.unit_price)||line.unit_price<0||!Number.isFinite(line.discount_amount)||line.discount_amount<0||line.discount_amount>line.quantity*line.unit_price)||!Number.isFinite(Number(oneStepDraft.exchange_rate))||Number(oneStepDraft.exchange_rate)<=0){setError(t.required);return;}
    setSaving(true);setError("");setNotice("");
    try{
     const scope=await getErpScope();
     const number="PI-"+new Date().toISOString().slice(0,10).replaceAll("-","")+"-"+crypto.randomUUID().slice(0,6).toUpperCase();
-    const {error}=await supabase.rpc("create_purchase_invoice_one_step",{p_organization_id:scope.organizationId,p_branch_id:scope.branchId,p_party_id:oneStepDraft.party_id,p_warehouse_id:oneStepDraft.warehouse_id,p_invoice_number:number,p_invoice_date:new Date().toISOString().slice(0,10),p_currency_code:oneStepDraft.currency_code,p_exchange_rate:Number(oneStepDraft.exchange_rate),p_lines:[{product_id:oneStepDraft.product_id,quantity:received,unit_price:price,discount_amount:discount,received_quantity:received,accepted_quantity:accepted,rejected_quantity:rejected}] as Json});
+    const {error}=await supabase.rpc("create_purchase_invoice_one_step",{p_organization_id:scope.organizationId,p_branch_id:scope.branchId,p_party_id:oneStepDraft.party_id,p_warehouse_id:oneStepDraft.warehouse_id,p_invoice_number:number,p_invoice_date:new Date().toISOString().slice(0,10),p_currency_code:oneStepDraft.currency_code,p_exchange_rate:Number(oneStepDraft.exchange_rate),p_lines:linePayload as Json});
     if(error)throw error;setShow(false);setNotice(t.oneStepPosted);setMode("receipt");await load();
    }catch(e){setError(getDatabaseError(e,language));}finally{setSaving(false);}
    return;
@@ -132,12 +135,17 @@ export default function PurchaseInvoicePage({language}:{language:Language}){
   {mode==="oneStep"?<div className="catalog-form">
    <label>{t.supplier}<select value={oneStepDraft.party_id} onChange={e=>setOneStepDraft(v=>({...v,party_id:e.target.value}))} required><option value="">—</option>{parties.filter(p=>p.party_kind==="supplier"||p.party_kind==="both").map(p=><option key={p.id} value={p.id}>{p.party_code} · {ar?p.name_ar:(p.name_en||p.name_ar)}</option>)}</select></label>
    <label>{t.warehouse}<select value={oneStepDraft.warehouse_id} onChange={e=>setOneStepDraft(v=>({...v,warehouse_id:e.target.value}))} required><option value="">—</option>{warehouses.map(w=><option key={w.id} value={w.id}>{w.code} · {ar?w.name_ar:(w.name_en||w.name_ar)}</option>)}</select></label>
-   <label className="full">{t.product}<select value={oneStepDraft.product_id} onChange={e=>setOneStepDraft(v=>({...v,product_id:e.target.value}))} required><option value="">—</option>{products.map(p=><option key={p.id} value={p.id}>{p.sku} · {ar?p.name_ar:(p.name_en||p.name_ar)}</option>)}</select></label>
-   <label>{t.received}<input type="number" min="0.0001" step="0.0001" value={oneStepDraft.quantity} onChange={e=>setOneStepDraft(v=>({...v,quantity:e.target.value,accepted:e.target.value,rejected:"0"}))} required/></label>
-   <label>{t.accepted}<input type="number" min="0" step="0.0001" value={oneStepDraft.accepted} onChange={e=>setOneStepDraft(v=>({...v,accepted:e.target.value,rejected:String(Math.max(0,Number(v.quantity)-Number(e.target.value)))}))} required/></label>
-   <label>{t.rejected}<input type="number" min="0" step="0.0001" value={oneStepDraft.rejected} onChange={e=>setOneStepDraft(v=>({...v,rejected:e.target.value}))}/></label>
-   <label>{t.price}<input type="number" min="0" step="0.01" value={oneStepDraft.price} onChange={e=>setOneStepDraft(v=>({...v,price:e.target.value}))} required/></label>
-   <label>{t.discount}<input type="number" min="0" step="0.01" value={oneStepDraft.discount} onChange={e=>setOneStepDraft(v=>({...v,discount:e.target.value}))}/></label>
+   <div className="full one-step-lines"><div className="one-step-lines-head"><strong>{ar?"بنود الفاتورة":"Invoice Lines"}</strong><button type="button" className="catalog-button" onClick={()=>setOneStepLines(v=>[...v,{id:crypto.randomUUID(),product_id:products.find(p=>!v.some(x=>x.product_id===p.id))?.id||"",quantity:"1",accepted:"1",rejected:"0",price:"0",discount:"0"}])}><Plus size={14}/>{ar?"إضافة بند":"Add Line"}</button></div>
+    {oneStepLines.map(line=><div className="one-step-line" key={line.id}>
+     <label>{t.product}<select value={line.product_id} onChange={e=>setOneStepLines(v=>v.map(x=>x.id===line.id?{...x,product_id:e.target.value}:x))} required><option value="">—</option>{products.map(p=><option key={p.id} value={p.id} disabled={oneStepLines.some(x=>x.id!==line.id&&x.product_id===p.id)}>{p.sku} · {ar?p.name_ar:(p.name_en||p.name_ar)}</option>)}</select></label>
+     <label>{t.received}<input type="number" min="0.0001" step="0.0001" value={line.quantity} onChange={e=>setOneStepLines(v=>v.map(x=>x.id===line.id?{...x,quantity:e.target.value,accepted:e.target.value,rejected:"0"}:x))} required/></label>
+     <label>{t.accepted}<input type="number" min="0" step="0.0001" value={line.accepted} onChange={e=>setOneStepLines(v=>v.map(x=>x.id===line.id?{...x,accepted:e.target.value,rejected:String(Math.max(0,Number(x.quantity)-Number(e.target.value)))}:x))} required/></label>
+     <label>{t.rejected}<input type="number" min="0" step="0.0001" value={line.rejected} onChange={e=>setOneStepLines(v=>v.map(x=>x.id===line.id?{...x,rejected:e.target.value}:x))}/></label>
+     <label>{t.price}<input type="number" min="0" step="0.01" value={line.price} onChange={e=>setOneStepLines(v=>v.map(x=>x.id===line.id?{...x,price:e.target.value}:x))} required/></label>
+     <label>{t.discount}<input type="number" min="0" step="0.01" value={line.discount} onChange={e=>setOneStepLines(v=>v.map(x=>x.id===line.id?{...x,discount:e.target.value}:x))}/></label>
+     <button type="button" className="catalog-button" disabled={oneStepLines.length===1} onClick={()=>setOneStepLines(v=>v.filter(x=>x.id!==line.id))}><XCircle size={14}/></button>
+    </div>)}
+   </div>
    <label>{ar?"العملة":"Currency"}<select value={oneStepDraft.currency_code} onChange={e=>setOneStepDraft(v=>({...v,currency_code:e.target.value}))}>{currencies.map(x=><option key={x.code} value={x.code}>{x.code} · {ar?x.name_ar:x.name_en}</option>)}</select></label>
    <label>{ar?"سعر الصرف":"Exchange Rate"}<input type="number" min="0.000001" step="0.000001" value={oneStepDraft.exchange_rate} onChange={e=>setOneStepDraft(v=>({...v,exchange_rate:e.target.value}))} required/></label>
   </div>:<><div className="catalog-form"><label className="full">{t.receipt}<select value={selected} onChange={e=>setSelected(e.target.value)} required><option value="">{t.choose}</option>{receiptOptions.map(x=><option key={x.id} value={x.id}>{x.receipt} · {x.item} · {x.remaining}</option>)}</select></label><label>{t.qty}<input type="number" min="0.0001" max={selectedLine?.remaining} step="0.0001" value={quantity} onChange={e=>setQuantity(e.target.value)} required/></label><label>{t.remaining}<input readOnly value={selectedLine?.remaining??"—"}/></label></div>{!receiptOptions.length&&<div className="auth-message error">{t.noReceipts}</div>}</>}<div className="catalog-form-actions"><button type="button" className="catalog-button" onClick={()=>setShow(false)}>{t.cancel}</button><button type="submit" className="catalog-button primary" disabled={saving||(mode==="receipt"?!selectedLine:(!oneStepDraft.party_id||!oneStepDraft.product_id||!oneStepDraft.warehouse_id))}>{saving?"…":t.create}</button></div></form></div></div>}
