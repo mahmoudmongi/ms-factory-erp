@@ -267,4 +267,71 @@ grant execute on function public.create_external_subcontract_operation(uuid,text
 grant execute on function public.dispatch_subcontract_external_operation(uuid,numeric,uuid,date,text) to authenticated;
 grant execute on function public.receive_subcontract_external_operation(uuid,numeric,numeric,uuid,numeric,text,numeric,date,text) to authenticated;
 
+-- A subcontract job cannot be closed while any external operation stage is outstanding.
+create or replace function private.receive_subcontract_output_impl(
+  p_job_id uuid,p_warehouse_id uuid,p_received_quantity numeric,p_accepted_quantity numeric,
+  p_rejected_quantity numeric,p_receipt_date date,p_notes text
+) returns uuid
+language plpgsql security definer set search_path='public','private','pg_temp'
+as $function$
+declare
+  v_job public.subcontract_jobs%rowtype; v_total_cost numeric; v_unit_cost numeric;
+  v_receipt_id uuid; v_movement_id uuid;
+begin
+  if auth.uid() is null then raise exception 'Authentication required' using errcode='42501'; end if;
+  select * into v_job from public.subcontract_jobs where id=p_job_id for update;
+  if not found then raise exception 'Subcontract job not found' using errcode='P0002'; end if;
+  if not private.has_permission('subcontracting.manage',v_job.branch_id)
+     or not private.has_permission('inventory.move',v_job.branch_id) then
+    raise exception 'You do not have permission to receive subcontract output' using errcode='42501';
+  end if;
+  if v_job.status<>'ready_to_receive' then
+    raise exception 'All dispatched materials must be reconciled before receipt' using errcode='22023';
+  end if;
+  if exists(select 1 from public.production_operations
+    where subcontract_job_id=p_job_id and operation_type='external' and status<>'completed') then
+    raise exception 'Complete all external operation stages before receiving final subcontract output' using errcode='22023';
+  end if;
+  if exists(select 1 from public.subcontract_job_receipts where subcontract_job_id=p_job_id) then
+    raise exception 'Subcontract output has already been received' using errcode='22023';
+  end if;
+  if not exists(select 1 from public.warehouses where id=p_warehouse_id and branch_id=v_job.branch_id and is_active) then
+    raise exception 'Finished goods warehouse is invalid' using errcode='22023';
+  end if;
+  if p_received_quantity<>v_job.planned_quantity or p_received_quantity<=0 or p_accepted_quantity<=0
+     or p_rejected_quantity<0 or p_accepted_quantity+p_rejected_quantity<>p_received_quantity then
+    raise exception 'Final receipt must reconcile the full planned quantity into accepted and rejected quantities' using errcode='23514';
+  end if;
+  select coalesce(sum((consumed_quantity+waste_quantity)*unit_cost),0)
+    into v_total_cost from public.subcontract_job_materials where subcontract_job_id=p_job_id;
+  select v_total_cost+coalesce(sum(amount*exchange_rate),0)
+    into v_total_cost from public.subcontract_job_costs where subcontract_job_id=p_job_id;
+  v_unit_cost:=round(v_total_cost/p_accepted_quantity,6);
+  insert into public.subcontract_job_receipts(
+    subcontract_job_id,product_id,warehouse_id,receipt_date,received_quantity,
+    accepted_quantity,rejected_quantity,unit_cost,notes,received_by
+  ) values(p_job_id,v_job.product_id,p_warehouse_id,coalesce(p_receipt_date,current_date),
+    p_received_quantity,p_accepted_quantity,p_rejected_quantity,v_unit_cost,p_notes,auth.uid())
+  returning id into v_receipt_id;
+  insert into public.stock_movements(
+    organization_id,branch_id,warehouse_id,product_id,movement_date,movement_type,
+    quantity_in,quantity_out,unit_cost,created_by,entered_quantity,unit_code,conversion_to_base,subcontract_job_id
+  )
+  select v_job.organization_id,v_job.branch_id,p_warehouse_id,v_job.product_id,
+    coalesce(p_receipt_date,current_date)::timestamptz,'subcontract_receipt',
+    p_accepted_quantity,0,v_unit_cost,auth.uid(),p_accepted_quantity,p.base_unit,1,p_job_id
+  from public.products p where p.id=v_job.product_id returning id into v_movement_id;
+  update public.subcontract_job_receipts set stock_movement_id=v_movement_id where id=v_receipt_id;
+  update public.subcontract_jobs set received_quantity=p_accepted_quantity,status='completed' where id=p_job_id;
+  insert into public.audit_log(organization_id,branch_id,actor_id,action,entity_type,entity_id,before_data,after_data)
+  values(v_job.organization_id,v_job.branch_id,auth.uid(),'subcontract_job.completed','subcontract_jobs',p_job_id,
+    jsonb_build_object('status','ready_to_receive'),
+    jsonb_build_object('status','completed','accepted_quantity',p_accepted_quantity,'unit_cost',v_unit_cost));
+  return v_receipt_id;
+end;
+$function$;
+
+revoke all on function private.receive_subcontract_output_impl(uuid,uuid,numeric,numeric,numeric,date,text) from public,anon;
+grant execute on function private.receive_subcontract_output_impl(uuid,uuid,numeric,numeric,numeric,date,text) to authenticated;
+
 commit;
