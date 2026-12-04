@@ -44,7 +44,7 @@ export default function PartiesPage({language,canWrite=true}:{language:Language;
    const ids=(docs.data||[]).map(x=>x.id);let lineRows:any[]=[];
    if(ids.length){const lines=await supabase.from("document_lines").select("document_id,line_total").in("document_id",ids);if(lines.error)throw lines.error;lineRows=lines.data||[];}
    const totals=new Map<string,number>();for(const line of lineRows)totals.set(line.document_id,(totals.get(line.document_id)||0)+Number(line.line_total||0));
-   const docItems=(docs.data||[]).filter(d=>d.status==="posted"||["sales_invoice","purchase_invoice","sales_return","purchase_return"].includes(d.document_type)).map(d=>{
+   const docItems=(docs.data||[]).filter(d=>d.status==="posted").map(d=>{
     const amount=totals.get(d.id)||0;const type=d.document_type;
     const debit=type==="sales_invoice"||type==="sales"||type==="sales_return"&&party.party_kind!=="customer"?amount:type==="purchase_return"?amount:0;
     const credit=type==="purchase_invoice"||type==="purchase"||type==="sales_return"&&party.party_kind==="customer"?amount:0;
