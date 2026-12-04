@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { Plus, RefreshCw, ShieldCheck, X, Mail, Search, KeyRound } from "lucide-react";
+import { Plus, RefreshCw, ShieldCheck, X, Search, KeyRound } from "lucide-react";
 import type { Language } from "../../i18n";
 import { supabase } from "../../lib/supabase";
 import { getDatabaseError } from "../../lib/erp";
@@ -93,7 +93,7 @@ export default function UsersPage({language,canWrite=true}:{language:Language;ca
    <form onSubmit={submit}><div className="catalog-form"><label>{t.name}<input autoFocus dir="ltr" autoComplete="username" minLength={3} maxLength={32} pattern="[A-Za-z0-9][A-Za-z0-9._-]{2,31}" value={draft.username} onChange={e=>setDraft({...draft,username:e.target.value.toLowerCase()})} required/></label><label>{t.email}<input dir="ltr" type="email" autoComplete="email" value={draft.email} onChange={e=>setDraft({...draft,email:e.target.value})}/></label><label className="full">{t.password}<input dir="ltr" type="password" autoComplete="new-password" minLength={10} value={draft.password} onChange={e=>setDraft({...draft,password:e.target.value})} required/></label><label>{t.role}<select value={draft.role_id} onChange={e=>changeRole(e.target.value)} required>{roles.map(r=><option key={r.id} value={r.id}>{roleName(r)}</option>)}</select></label><label>{t.branch}<select value={draft.branch_id} onChange={e=>setDraft({...draft,branch_id:e.target.value})} required>{branches.map(b=><option key={b.id} value={b.id}>{b.code} · {ar?b.name_ar:b.name_en||b.name_ar}</option>)}</select></label></div>
     <div className="user-permissions-head"><div><h3>{t.defaults}</h3><p>{t.extra}</p></div><ShieldCheck size={20}/></div>
     <div className="user-permissions-grid">{modules.map(m=><label key={m.code}><span>{ar?m.ar:m.en}</span><select value={moduleAccess[m.code]||"none"} onChange={e=>setModuleAccess(v=>({...v,[m.code]:e.target.value as AccessLevel}))}><option value="none">{t.none}</option><option value="read">{t.read}</option><option value="write">{t.write}</option></select></label>)}</div>
-    {error&&<div className="auth-message error">{error}</div>}<div className="catalog-form-actions"><button type="button" className="catalog-button" onClick={()=>setShow(false)} disabled={saving}>{t.cancel}</button><button type="submit" className="catalog-button primary" disabled={saving||!roles.length||!branches.length}><Mail size={15}/>{saving?"…":t.create}</button></div>
+    {error&&<div className="auth-message error">{error}</div>}<div className="catalog-form-actions"><button type="button" className="catalog-button" onClick={()=>setShow(false)} disabled={saving}>{t.cancel}</button><button type="submit" className="catalog-button primary" disabled={saving||!roles.length||!branches.length}><KeyRound size={15}/>{saving?"…":t.create}</button></div>
    </form></div></div>}
  </section>;
 }
