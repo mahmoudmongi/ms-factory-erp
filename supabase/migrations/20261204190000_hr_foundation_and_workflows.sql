@@ -172,7 +172,7 @@ revoke delete on public.hr_departments, public.hr_positions, public.hr_shifts,
  public.hr_employees, public.hr_attendance, public.hr_leave_requests, public.hr_employee_advances,
  public.hr_payroll_periods, public.hr_payroll_items from authenticated;
 
-do $
+do $block$
 declare t text;
 begin
  foreach t in array array['hr_departments','hr_positions','hr_shifts','hr_employees','hr_attendance','hr_leave_requests','hr_employee_advances','hr_payroll_periods','hr_payroll_items'] loop
@@ -186,7 +186,7 @@ begin
    execute format('create policy %I on public.%I for update to authenticated using (private.has_permission(''hr.manage'', branch_id)) with check (private.has_permission(''hr.manage'', branch_id))', t||'_update', t);
   end if;
  end loop;
-end $;
+end $block$;
 
 alter table public.user_module_access drop constraint user_module_access_module_code_check;
 alter table public.user_module_access add constraint user_module_access_module_code_check
