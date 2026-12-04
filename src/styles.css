@@ -365,3 +365,14 @@ table { min-width:600px; }
 .content[data-readonly="true"] button.danger,
 .content[data-readonly="true"] .danger-button,
 .content[data-readonly="true"] .primary-button { display:none !important; }
+
+/* Physical stock count */
+.stock-count-workspace { display:flex; flex-direction:column; gap:13px; padding:12px; }
+.stock-count-toolbar,.stock-count-add-line { display:flex; align-items:center; flex-wrap:wrap; gap:10px; }
+.stock-count-toolbar select,.stock-count-add-line select,.stock-count-add-line input { min-width:150px; max-width:100%; padding:8px 10px; border:1px solid #dfe5ee; border-radius:8px; background:#fff; }
+.stock-count-add-line { padding:12px; border:1px solid #e7ebf1; border-radius:9px; background:#f8fafc; }
+.stock-count-add-line label { display:flex; flex-direction:column; gap:5px; color:#6d7890; font-size:11px; }
+.stock-count-workspace table input { width:100%; min-width:80px; padding:7px 8px; border:1px solid #dfe5ee; border-radius:7px; }
+.stock-count-workspace .positive-value { color:#16815d; font-weight:600; }
+.stock-count-workspace .negative-value { color:#c24a4a; font-weight:600; }
+@media(max-width:650px) { .stock-count-toolbar select { width:100%; } .stock-count-add-line { align-items:stretch; flex-direction:column; } .stock-count-add-line label,.stock-count-add-line select,.stock-count-add-line input { width:100%; } }
