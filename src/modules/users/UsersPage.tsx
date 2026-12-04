@@ -78,7 +78,7 @@ export default function UsersPage({language,canWrite=true}:{language:Language;ca
   if(!draft.username.trim()||draft.password.length<10||!draft.role_id||!draft.branch_ids.length){setError(t.required);return;}
   setSaving(true);setError("");setNotice("");
   try{
-   const payload={username:draft.username.trim().toLowerCase(),email:draft.email.trim(),password:draft.password,role_id:draft.role_id,branch_ids:draft.branch_ids,preferred_language:language,
+   const payload={username:draft.username.trim().toLowerCase(),email:draft.email.trim(),password:draft.password,role_id:draft.role_id,branch_id:draft.branch_ids[0],branch_ids:draft.branch_ids,preferred_language:language,
     module_access:modules.map(m=>({module_code:m.code,access_level:moduleAccess[m.code]||"none"}))};
    const {data,error}=await db.functions.invoke("admin-create-user",{body:payload});
    if(error)throw error;if(data?.error)throw new Error(data.error);
