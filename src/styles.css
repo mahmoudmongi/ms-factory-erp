@@ -132,3 +132,12 @@ button, input, select, textarea { font: inherit; }
 /* Role permission matrix */
 .permission-toggle { display:inline-grid; place-items:center; width:23px; height:23px; border:1px solid #dfe5ee; border-radius:6px; color:#fff; background:#fff; }
 .permission-toggle.allowed { border-color:#2457c5; background:#2457c5; }
+
+
+/* General settings layout */
+.settings-layout { display:grid; grid-template-columns:220px minmax(0,1fr); gap:14px; margin-top:16px; align-items:start; }
+.settings-nav { display:grid; gap:6px; }
+.settings-nav button { display:flex; align-items:center; gap:9px; padding:11px 12px; border:1px solid #e7ebf1; border-radius:9px; color:#59667c; background:#fff; text-align:start; }
+.settings-nav button.selected { border-color:#cbd8f5; color:#2457c5; background:#edf2ff; font-weight:bold; }
+.settings-panel { min-width:0; }
+@media(max-width:700px) { .settings-layout { grid-template-columns:1fr; } .settings-nav { display:flex; overflow-x:auto; } .settings-nav button { min-width:max-content; } }
