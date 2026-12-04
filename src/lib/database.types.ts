@@ -1289,6 +1289,7 @@ export type Database = {
           description: string
           exchange_rate: number
           id: string
+          journal_id: string | null
           production_order_id: string
         }
         ComputedFields: never
@@ -1301,6 +1302,7 @@ export type Database = {
           description: string
           exchange_rate?: number
           id?: string
+          journal_id?: string | null
           production_order_id: string
         }
         Update: {
@@ -1312,6 +1314,7 @@ export type Database = {
           description?: string
           exchange_rate?: number
           id?: string
+          journal_id?: string | null
           production_order_id?: string
         }
         Relationships: [
@@ -1328,6 +1331,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "currencies"
             referencedColumns: ["code"]
+          },
+          {
+            foreignKeyName: "production_cost_entries_journal_id_fkey"
+            columns: ["journal_id"]
+            isOneToOne: false
+            referencedRelation: "journals"
+            referencedColumns: ["id"]
           },
           {
             foreignKeyName: "production_cost_entries_production_order_id_fkey"
@@ -1648,6 +1658,7 @@ export type Database = {
           created_at: string
           created_by: string | null
           id: string
+          journal_id: string | null
           notes: string | null
           product_id: string
           production_order_id: string
@@ -1665,6 +1676,7 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           id?: string
+          journal_id?: string | null
           notes?: string | null
           product_id: string
           production_order_id: string
@@ -1681,6 +1693,7 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           id?: string
+          journal_id?: string | null
           notes?: string | null
           product_id?: string
           production_order_id?: string
@@ -1698,6 +1711,13 @@ export type Database = {
             columns: ["created_by"]
             isOneToOne: false
             referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "production_receipts_journal_id_fkey"
+            columns: ["journal_id"]
+            isOneToOne: false
+            referencedRelation: "journals"
             referencedColumns: ["id"]
           },
           {
@@ -2507,6 +2527,7 @@ export type Database = {
           created_by: string | null
           entered_quantity: number | null
           id: string
+          journal_id: string | null
           movement_date: string
           movement_type: string
           organization_id: string
@@ -2534,6 +2555,7 @@ export type Database = {
           created_by?: string | null
           entered_quantity?: number | null
           id?: string
+          journal_id?: string | null
           movement_date?: string
           movement_type: string
           organization_id: string
@@ -2560,6 +2582,7 @@ export type Database = {
           created_by?: string | null
           entered_quantity?: number | null
           id?: string
+          journal_id?: string | null
           movement_date?: string
           movement_type?: string
           organization_id?: string
@@ -2593,6 +2616,13 @@ export type Database = {
             columns: ["created_by"]
             isOneToOne: false
             referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stock_movements_journal_id_fkey"
+            columns: ["journal_id"]
+            isOneToOne: false
+            referencedRelation: "journals"
             referencedColumns: ["id"]
           },
           {
@@ -2863,6 +2893,7 @@ export type Database = {
           description: string
           exchange_rate: number
           id: string
+          journal_id: string | null
           subcontract_job_id: string
         }
         ComputedFields: never
@@ -2875,6 +2906,7 @@ export type Database = {
           description: string
           exchange_rate?: number
           id?: string
+          journal_id?: string | null
           subcontract_job_id: string
         }
         Update: {
@@ -2886,6 +2918,7 @@ export type Database = {
           description?: string
           exchange_rate?: number
           id?: string
+          journal_id?: string | null
           subcontract_job_id?: string
         }
         Relationships: [
@@ -2902,6 +2935,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "currencies"
             referencedColumns: ["code"]
+          },
+          {
+            foreignKeyName: "subcontract_job_costs_journal_id_fkey"
+            columns: ["journal_id"]
+            isOneToOne: false
+            referencedRelation: "journals"
+            referencedColumns: ["id"]
           },
           {
             foreignKeyName: "subcontract_job_costs_subcontract_job_id_fkey"
@@ -3094,6 +3134,7 @@ export type Database = {
           accepted_quantity: number
           created_at: string
           id: string
+          journal_id: string | null
           notes: string | null
           product_id: string
           receipt_date: string
@@ -3111,6 +3152,7 @@ export type Database = {
           accepted_quantity: number
           created_at?: string
           id?: string
+          journal_id?: string | null
           notes?: string | null
           product_id: string
           receipt_date: string
@@ -3127,6 +3169,7 @@ export type Database = {
           accepted_quantity?: number
           created_at?: string
           id?: string
+          journal_id?: string | null
           notes?: string | null
           product_id?: string
           receipt_date?: string
@@ -3140,6 +3183,13 @@ export type Database = {
           warehouse_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "subcontract_job_receipts_journal_id_fkey"
+            columns: ["journal_id"]
+            isOneToOne: false
+            referencedRelation: "journals"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "subcontract_job_receipts_product_id_fkey"
             columns: ["product_id"]
