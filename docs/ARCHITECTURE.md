@@ -112,3 +112,11 @@ The seventeen migrations have been applied to the dedicated project `zscquwqjcjd
 
 ## Production release control
 The PWA-only snapshot `45b230cefec8486ab59208e9f325ce207fe5c454` is the current production deployment (Worker version `338271e6-0da1-4401-9ca0-85af793d4ed4`). Cloudflare build trigger branch filtering is temporarily restricted to `manual-release-only`; main remains the development branch and no further automatic deployments will occur before the final consolidated release.
+
+
+## Manufacturing and WIP accounting (migrations 0034–0038)
+- Internal production: versioned BOM creation, production orders, release-time material requirements, locked stock issue, material consumption/return/waste reconciliation, additional cost capture, and final finished-goods receipt.
+- Outsourced manufacturing: contractor job creation, material dispatch, consumption/return/waste reconciliation, subcontract cost capture, and final accepted/rejected output receipt.
+- Stock movement and production/subcontract cost inserts automatically create balanced WIP journals: inventory to WIP, accrued manufacturing cost to WIP, and WIP to finished goods. The accrued manufacturing account is 2210.
+- Direct authenticated INSERT/UPDATE/DELETE on `stock_movements` is revoked; inventory changes must pass through transactional RPCs.
+- Current release limitation: internal and subcontract output is received as one final receipt covering the planned quantity; partial finished-output receipts and operation routing remain on the roadmap. Subcontract costs accrue to account 2210 but are not yet supplier-invoice/AP-subledger documents.
