@@ -99,6 +99,8 @@ export default function App() {
     return () => { alive = false; };
   }, [session]);
 
+  const activePermissionModule = active==="warehouses" ? (warehouseTab==="inventory"?"inventory":warehouseTab==="warehouses"?"warehouses":warehouseTab==="products"?"products":allowedModules.includes("products")?"products":"warehouses") : active==="manufacturing" ? (productionTab==="subcontracting"?"subcontracting":"production") : active;
+  const activeReadOnly = moduleAccessLevels[activePermissionModule]==="read";
   function toggleLanguage() {
     const next = isArabic ? "en" : "ar";
     localStorage.setItem("ms-factory-language", next);
@@ -130,7 +132,7 @@ export default function App() {
           <div className="sidebar-footer"><Building2 size={16}/><span>{isArabic?"الفرع الرئيسي":"Main Branch"}</span></div>
           {session&&<div className="sidebar-signout"><button className="nav-item" onClick={()=>void supabase?.auth.signOut()}><LogOut size={18}/><span>{isArabic?"تسجيل الخروج":"Sign out"}</span></button></div>}
         </aside>
-        <main className="content">
+        <main className="content" data-readonly={activeReadOnly?"true":"false"}>{activeReadOnly&&<div className="read-only-banner">{isArabic?"وضع القراءة فقط — يمكنك استعراض البيانات والبحث دون إجراء تعديلات":"Read-only mode — you can browse and search but cannot make changes"}</div>}
           {active==="warehouses" ? <section>
             <div className="module-toolbar"><div><h2>{isArabic?"إدارة المخازن":"Warehouse Management"}</h2><p>{isArabic?"المخازن والأصناف والوحدات وحركات وأرصدة المخزون في مكان واحد":"Warehouses, products, units and stock balances in one place"}</p></div></div>
             <div className="inventory-tabs warehouse-hub-tabs">
