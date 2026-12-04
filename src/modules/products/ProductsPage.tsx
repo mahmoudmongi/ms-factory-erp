@@ -1,5 +1,5 @@
 import { useMemo, useState, type FormEvent } from "react";
-import { Plus, Search, Package, Boxes, AlertTriangle, X } from "lucide-react";
+import { Plus, Search, Package, AlertTriangle, X } from "lucide-react";
 import type { Language } from "../../i18n";
 
 type ProductKind = "raw_material" | "accessory" | "finished_good" | "purchased_good";
