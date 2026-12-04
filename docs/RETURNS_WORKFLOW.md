@@ -2,6 +2,8 @@
 
 ## Scope
 
+Migration source: `supabase/migrations/20261204210440_sales_purchase_returns.sql`.
+
 The return workflow is linked to posted invoices and the original fulfillment records. It does not create an unreferenced stock adjustment.
 
 - A customer return is linked to a posted sales invoice allocation and the delivery line that fulfilled it.
