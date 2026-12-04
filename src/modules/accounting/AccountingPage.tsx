@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { Plus, Search, BookOpen, Calculator, CalendarDays, RefreshCw, CheckCircle2 } from "lucide-react";
+import { Plus, BookOpen, Calculator, CalendarDays, RefreshCw, CheckCircle2 } from "lucide-react";
 import type { Language } from "../../i18n";
 import type { Json, Tables } from "../../lib/database.types";
 import { supabase } from "../../lib/supabase";
@@ -73,7 +73,6 @@ export default function AccountingPage({language}:{language:Language}){
  const posted=journals.filter(j=>j.status==="posted");
  const totalDebit=lines.filter(l=>posted.some(j=>j.id===l.journal_id)).reduce((n,l)=>n+Number(l.debit),0);
  const totalCredit=lines.filter(l=>posted.some(j=>j.id===l.journal_id)).reduce((n,l)=>n+Number(l.credit),0);
- const name=(id:string|null)=>{const a=accounts.find(x=>x.id===id);return a?(ar?a.name_ar:(a.name_en||a.name_ar)):"—";};
  const typeLabel=(type:string)=>t[type as keyof typeof t]||type;
 
  async function seedChart(){
