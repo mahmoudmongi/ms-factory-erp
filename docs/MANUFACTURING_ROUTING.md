@@ -32,7 +32,7 @@ The same external-operation ledger (`production_operations` and `production_oper
 
 ## Inter-provider custody ledger
 
-The source migration `20261204210000_subcontract_operation_custody_ledger.sql` adds an append-only `subcontract_operation_custody_transactions` ledger for external stages inside subcontract jobs:
+Migration `20261204202540_subcontract_operation_custody_ledger.sql` adds an append-only `subcontract_operation_custody_transactions` ledger for external stages inside subcontract jobs. It depends on `20261204202536_subcontract_job_external_operations.sql` and is applied to the configured Supabase test dataset:
 
 - The first external stage records custody moving from the primary subcontractor to the first-stage service provider.
 - Every return records the source provider, destination warehouse, total returned quantity, accepted quantity, and rejected quantity.
@@ -44,6 +44,30 @@ The source migration `20261204210000_subcontract_operation_custody_ledger.sql` a
 
 The custody ledger is a quantity/location subledger; it does **not** create `stock_movements` or separate inventory valuation/accounting postings for every provider-to-provider handoff. It currently tracks the parent subcontract job's product, but does not yet carry product-variant identity. The existing subcontract material dispatch/usage/return ledger remains the source for raw-material inventory and the existing final receipt remains the finished-goods posting. Do not describe this as complete variant-level inventory valuation or a full warehouse stock ledger.
 
-## Deployment and validation control
+## Validation results — configured Supabase test dataset
 
-Migrations `20261204200000_subcontract_job_external_operations.sql` and `20261204210000_subcontract_operation_custody_ledger.sql` are source-controlled on `main`; neither has been applied to the production Supabase project. The custody migration depends on the external-operation parent migration. Both must be validated in an isolated disposable database, including sequential stages, partial dispatch/return batches, rejected quantities, wrong-warehouse rejection, insufficient available custody, RLS, and transaction atomicity. Do not use a production `BEGIN/ROLLBACK` as a dry-run. Apply to production only after isolated validation, CI passes, and the owner explicitly approves the production migration.
+The owner explicitly approved using the existing project because its operational dataset is for testing. The following migrations were applied with Supabase's migration operation and their recorded versions were aligned with the source filenames on `main`:
+
+- `20261204202536_subcontract_job_external_operations.sql`
+- `20261204202540_subcontract_operation_custody_ledger.sql`
+- `20261204202725_allow_outsourced_operation_cost_type.sql`
+
+A disposable three-stage subcontract test was executed and then fully cleaned:
+
+- Stage 1: 10 units dispatched from the primary subcontractor; 8 accepted and 2 rejected returned to WIP.
+- Stage 2: dispatched in two batches of 4; first return accepted 4, second return accepted 3 and rejected 1.
+- Stage 3: 7 accepted units dispatched and returned to finished goods; service cost EGP 100.
+- A later stage was blocked before the prior stage completed; a wrong warehouse was blocked with available quantity 0; final receipt was blocked while a later stage remained pending.
+- Final subcontract receipt succeeded only after all stages completed: planned/received 10, accepted 7, rejected 3. The service cost was included in final unit cost (EGP 14.2857 per accepted unit), and the cost and stock journals were posted balanced.
+- Authenticated clients have SELECT but no direct INSERT privilege on the custody ledger; anon has no SELECT. The branch-scoped SELECT policy is present.
+- A failed service-cost write left no partial receipt/custody transaction. All QA jobs, stages, transaction rows, receipt, stock movement, journals, test parties/products, temporary chart accounts, temporary financial period, and QA audit entries were removed. Follow-up count checks returned zero.
+
+The test dataset initially had no chart-of-accounts rows and no open financial period. Temporary QA accounts 1310, 1320, 2210 and an open QA period were created solely to exercise the automatic journals and then removed. **Before using live cost posting, configure the organization's real chart of accounts and an open financial period**. Inventory unit cost columns currently store four decimal places, so a division such as EGP 100 / 7 can produce a 0.0001 valuation rounding difference in the stock journal.
+
+## Remaining accounting and inventory boundary
+
+The custody ledger is a quantity/location subledger; it does **not** create `stock_movements` or separate inventory valuation/accounting postings for every provider-to-provider handoff. It currently tracks the parent subcontract job's product, but does not yet carry product-variant identity. The existing subcontract material dispatch/usage/return ledger remains the source for raw-material inventory and the existing final receipt remains the finished-goods posting. Do not describe this as complete variant-level inventory valuation or a full warehouse stock ledger.
+
+## Deployment control
+
+The three migrations above are applied to the configured Supabase test dataset. They are not a declaration that the ERP is production-ready: complete the remaining inventory-location/valuation work, variant-level tracking, and the broader acceptance cycle before live business use. Do not use a production `BEGIN/ROLLBACK` as a DDL dry-run.
