@@ -1610,6 +1610,7 @@ export type Database = {
           name_en: string | null
           organization_id: string
           product_kind: string
+          reorder_level: number
           sku: string
         }
         ComputedFields: never
@@ -1623,6 +1624,7 @@ export type Database = {
           name_en?: string | null
           organization_id: string
           product_kind: string
+          reorder_level?: number
           sku: string
         }
         Update: {
@@ -1635,6 +1637,7 @@ export type Database = {
           name_en?: string | null
           organization_id?: string
           product_kind?: string
+          reorder_level?: number
           sku?: string
         }
         Relationships: [
@@ -2585,6 +2588,7 @@ export type Database = {
           code: string
           id: string
           is_active: boolean
+          location: string
           name_ar: string
           name_en: string
           warehouse_type: string
@@ -2595,6 +2599,7 @@ export type Database = {
           code: string
           id?: string
           is_active?: boolean
+          location?: string
           name_ar: string
           name_en: string
           warehouse_type: string
@@ -2604,6 +2609,7 @@ export type Database = {
           code?: string
           id?: string
           is_active?: boolean
+          location?: string
           name_ar?: string
           name_en?: string
           warehouse_type?: string
@@ -2623,7 +2629,20 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      create_product_with_variants: {
+        Args: {
+          p_barcode?: string
+          p_base_unit: string
+          p_name_ar: string
+          p_name_en: string
+          p_organization_id: string
+          p_product_kind: string
+          p_reorder_level?: number
+          p_sku: string
+          p_variants?: Json
+        }
+        Returns: string
+      }
     }
     Enums: {
       [_ in never]: never
