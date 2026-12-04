@@ -563,3 +563,13 @@ html[data-theme="dark"] .catalog-modal,
 html[data-theme="dark"] .catalog-button,
 html[data-theme="dark"] .inventory-tabs,
 html[data-theme="dark"] .mobile-bottom-nav { transition:background-color .18s ease,color .18s ease,border-color .18s ease; }
+
+@media print {
+ body * { visibility:hidden !important; }
+ .invoice-print-modal,.invoice-print-modal * { visibility:visible !important; }
+ .invoice-print-modal { position:absolute !important; inset:0 !important; width:100% !important; max-width:none !important; max-height:none !important; overflow:visible !important; border:0 !important; box-shadow:none !important; border-radius:0 !important; background:#fff !important; color:#111 !important; }
+ .document-detail-backdrop { position:static !important; display:block !important; padding:0 !important; background:#fff !important; }
+ .invoice-print-actions { display:none !important; }
+ .invoice-print-modal .document-detail-lines { max-height:none !important; overflow:visible !important; }
+ .invoice-print-modal .document-detail-heading h2,.invoice-print-modal .document-detail-meta strong,.invoice-print-modal td,.invoice-print-modal th { color:#111 !important; }
+}
