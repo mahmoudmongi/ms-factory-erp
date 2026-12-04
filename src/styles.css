@@ -492,3 +492,10 @@ html[data-theme="dark"] .document-detail-total strong { color:#a9c3ff; }
 .party-statement-modal { width:min(980px,100%); }
 .party-statement-modal .document-detail-lines { max-height:48dvh; }
 @media(max-width:650px) { .party-statement-modal .document-detail-lines { max-height:38dvh; } }
+
+.period-filter-actions { display:flex; flex-wrap:wrap; align-items:center; gap:6px; flex:1 1 100%; padding-bottom:10px; border-bottom:1px solid #edf0f4; }
+.period-filter-actions button { min-height:32px; padding:6px 10px; border:1px solid #e1e6ee; border-radius:8px; color:#64718a; background:#fff; font-size:12px; }
+.period-filter-actions button.selected { border-color:#b9c9ed; color:#2457c5; background:#edf2ff; font-weight:bold; }
+html[data-theme="dark"] .period-filter-actions { border-color:#344258; }
+html[data-theme="dark"] .period-filter-actions button { border-color:#40516b; color:#c4d0e0; background:#1b2638; }
+html[data-theme="dark"] .period-filter-actions button.selected { color:#b5cbff; background:#263b5c; }
