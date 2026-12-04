@@ -94,6 +94,7 @@ export default function App() {
   return (
     <div className="app" dir={isArabic ? "rtl" : "ltr"} lang={language}>
       <header className="topbar">
+        <button className="menu-toggle" aria-label={isArabic ? "فتح القائمة" : "Open menu"} onClick={() => { if (sidebarOpen) setSidebarCollapsed(v => !v); else { setSidebarOpen(true); setSidebarCollapsed(false); } }}><Menu size={20}/></button>
         <div className="brand-mark">MS</div>
         <div className="brand-copy"><strong>{t.appName}</strong><span>{t.subtitle}</span></div>
         <div className="topbar-spacer" />
