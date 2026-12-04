@@ -573,3 +573,16 @@ html[data-theme="dark"] .mobile-bottom-nav { transition:background-color .18s ea
  .invoice-print-modal .document-detail-lines { max-height:none !important; overflow:visible !important; }
  .invoice-print-modal .document-detail-heading h2,.invoice-print-modal .document-detail-meta strong,.invoice-print-modal td,.invoice-print-modal th { color:#111 !important; }
 }
+
+.tender-lines { display:flex; flex-direction:column; gap:10px; margin-top:4px; }
+.tender-line { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)) auto; align-items:end; gap:9px; padding:10px; border:1px solid #e7ebf1; border-radius:9px; background:#f8fafd; }
+.tender-line label { min-width:0; display:grid; gap:5px; color:#64718a; font-size:11px; }
+.tender-line input,.tender-line select { width:100%; min-width:0; padding:8px; border:1px solid #dfe5ee; border-radius:7px; color:#27344c; background:#fff; font:inherit; }
+.tender-total { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:11px 13px; border:1px solid #dce6fb; border-radius:9px; background:#f6f8ff; color:#526078; }
+.tender-total strong { color:#2457c5; font-size:16px; }
+@media(max-width:700px) { .tender-line { grid-template-columns:repeat(2,minmax(0,1fr)); } .tender-line button { justify-self:end; } }
+html[data-theme="dark"] .tender-line { border-color:#344258; background:#202d42; }
+html[data-theme="dark"] .tender-line label { color:#c3cfdf; }
+html[data-theme="dark"] .tender-line input,html[data-theme="dark"] .tender-line select { color:#e6edf7; background:#111b2a; border-color:#40516b; }
+html[data-theme="dark"] .tender-total { border-color:#3b5274; background:#202f49; color:#dce4f1; }
+html[data-theme="dark"] .tender-total strong { color:#a9c3ff; }
