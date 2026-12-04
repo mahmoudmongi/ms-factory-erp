@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Plus, Search, X, FileText, RefreshCw } from "lucide-react";
 import type { Language } from "../../i18n";
-import type { Tables } from "../../lib/database.types";
+import type { Json, Tables } from "../../lib/database.types";
 import { supabase } from "../../lib/supabase";
 import { getErpScope, getDatabaseError } from "../../lib/erp";
 
@@ -52,10 +52,20 @@ export default function TradingPage({language,kind}:{language:Language;kind:Kind
   const product=products.find(p=>p.id===draft.product);if(!product){setError(t.noOptions);return;}
   setSaving(true);setError("");setNotice("");
   try{
-   const scope=await getErpScope();const {data:{user}}=await supabase.auth.getUser();
+   const scope=await getErpScope();
    const prefix=isSales?"SO":"PO",number=prefix+"-"+new Date().toISOString().slice(0,10).replaceAll("-","")+"-"+crypto.randomUUID().slice(0,6).toUpperCase();
-   const payload={organization_id:scope.organizationId,branch_id:scope.branchId,document_type:isSales?"sales_order":"purchase_order",document_number:number,document_date:new Date().toISOString().slice(0,10),party_id:draft.party,currency_code:"EGP",exchange_rate:1,status:"draft",created_by:user?.id??null,document_lines:[{product_id:product.id,quantity,unit_price:price,discount_amount:discount,line_total:total}]};
-   const {error}=await supabase.from("documents").insert(payload as never);if(error)throw error;
+   const {error}=await supabase.rpc("create_draft_trade_document",{
+    p_organization_id:scope.organizationId,
+    p_branch_id:scope.branchId,
+    p_document_type:isSales?"sales_order":"purchase_order",
+    p_document_number:number,
+    p_document_date:new Date().toISOString().slice(0,10),
+    p_party_id:draft.party,
+    p_currency_code:"EGP",
+    p_exchange_rate:1,
+    p_notes:"",
+    p_lines:[{product_id:product.id,quantity,unit_price:price,discount_amount:discount}] as Json
+   });if(error)throw error;
    setShow(false);setNotice(t.saved);setDraft(v=>({...v,quantity:"1",price:"0",discount:"0"}));await load();
   }catch(e){setError(getDatabaseError(e,language));}finally{setSaving(false);}
  }
