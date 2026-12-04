@@ -56,3 +56,10 @@ export function localDateString(date: Date = new Date()): string {
   const day = String(date.getDate()).padStart(2, "0");
   return `${year}-${month}-${day}`;
 }
+
+/** Convert a local calendar date to an ISO timestamp at the start/end of that local day. */
+export function localDateBoundaryIso(dateText: string, endOfDay = false): string {
+  const [year, month, day] = dateText.split("-").map(Number);
+  const date = new Date(year, month - 1, day, endOfDay ? 23 : 0, endOfDay ? 59 : 0, endOfDay ? 59 : 0, endOfDay ? 999 : 0);
+  return date.toISOString();
+}
