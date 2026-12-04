@@ -33,7 +33,7 @@ npm run build
 مشروع HR القديم خارج النطاق تماماً ولا يجوز استخدامه أو تعديله.
 
 ## قاعدة البيانات
-- توجد 74 migration مطبقة حتى 2026-12-04، مع 61 جدولاً عاماً و120 سياسة RLS و58 دالة عامة. تمت استعادة ملفات الترحيل الـ74 من سجل Supabase الحي ومطابقة أسماء النسخ معه؛ وتوجد 3 ترحيلات إضافية مُعدة في المستودع ولم تُطبق على الإنتاج بعد: تنظيف فهرس وسياسة RLS، دعم وحدات الشراء البديلة، وإصلاح ترحيل المخزون الذي كان يحدث عموداً محسوباً.
+- توجد 77 migration مطبقة حتى 2026-12-04، مع 61 جدولاً عاماً و120 سياسة RLS قبل إضافة وحدة الموارد البشرية. تمت مطابقة ملفات الترحيل مع سجل Supabase الحي؛ كما أُعد ترحيل HR جديد في main واختُبر داخل معاملات rollback فقط، ولم يُطبق على الإنتاج بعد.
 - توجد 61 public tables وجميعها عليها RLS، مع 120 سياسة وصول وقت آخر تدقيق (2026-12-04).
 - أرصدة المخزون يجب أن تُشتق من `stock_movements`؛ يمنع تعديل الأرصدة مباشرة.
 - لا يُسمح بترحيل مستند تشغيلي إلا عبر إجراء ذري يتحقق من الصلاحيات والكميات والفترة المحاسبية ويكتب كل الآثار المرتبطة في معاملة واحدة.
@@ -68,4 +68,4 @@ Cloudflare Workers Builds مرتبط بمستودع GitHub والفرع `main`،
 - الواجهة تتضمن قواعد responsive للموبايل والتابلت وسطح المكتب مع دعم safe areas واللمس.
 
 
-**PWA deployment:** The installable PWA shell is deployed at https://ms-factory-erp.msfsys.workers.dev. Additional ERP workflows remain in the main branch and are intentionally held from production until the final consolidated release.
+**PWA deployment:** The installable PWA shell is deployed at https://ms-factory-erp.msfsys.workers.dev. Cloudflare deployment of commit 3e21432234382f9c1963e8bccc5ab121d4aefdc3 was verified successful on 2026-12-04. Subsequent HR source changes are on main; their CI and Cloudflare build are being verified separately.
