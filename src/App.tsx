@@ -47,7 +47,6 @@ export default function App() {
   const [session, setSession] = useState<Session | null>(null);
   const [authReady, setAuthReady] = useState(!isSupabaseConfigured);
   const [accessState, setAccessState] = useState<"checking" | "allowed" | "pending" | "error">("checking");
-  const [accessError, setAccessError] = useState("");
   const [allowedModules, setAllowedModules] = useState<string[]>([]);
   const [moduleAccessLevels, setModuleAccessLevels] = useState<Record<string,string>>({});
   const [showPasswordUpdate, setShowPasswordUpdate] = useState(false);
@@ -84,7 +83,6 @@ export default function App() {
       const accessQueryError = profileResult.error || roleResult.error || branchResult.error;
       if (accessQueryError) {
         setAllowedModules([]); setModuleAccessLevels({});
-        setAccessError(accessQueryError.message || "Unable to verify account access");
         setAccessState("error");
         return;
       }
@@ -96,7 +94,6 @@ export default function App() {
       if (!alive) return;
       if (moduleError) {
         setAllowedModules([]); setModuleAccessLevels({});
-        setAccessError(moduleError.message || "Unable to load module permissions");
         setAccessState("error");
         return;
       }
