@@ -15,7 +15,7 @@ const words={
  en:{title:"General Settings",subtitle:"Company profile, branches, currencies and document numbering",company:"Company Profile",branches:"Branches",currencies:"Currencies & Exchange Rates",numbering:"Document Numbering",companyNameAr:"Company Name (Arabic)",companyNameEn:"Company Name (English)",tax:"Tax Number",base:"Base Currency",address:"Address",save:"Save Changes Locally",code:"Code",name:"Name",status:"Status",active:"Active",addBranch:"Add Branch",addCurrency:"Add Currency",decimals:"Decimal Places",rate:"Exchange Rate to Base Currency",effective:"Effective Date",document:"Document Type",prefix:"Number Prefix",next:"Next Number",cancel:"Cancel",create:"Save",required:"Complete the required fields.",saved:"Changes saved locally in preview.",demo:"Displayed settings are sample/local only. Company details and actual exchange rates are not changed until database integration and administrator permissions are implemented."}
 };
 export default function SettingsPage({language}:{language:Language}){
- const ar=language==="ar",t=words[language];
+ const ar=language==="ar",t=words[language] as Record<string,string>;
  const [tab,setTab]=useState<"company"|"branches"|"currencies"|"numbering">("company");
  const [company,setCompany]=useState({nameAr:"مصنع MS للملابس الجاهزة",nameEn:"MS Garments Factory",tax:"",base:"EGP",address:""});
  const [branches,setBranches]=useState(initialBranches),[currencies,setCurrencies]=useState(initialCurrencies);
