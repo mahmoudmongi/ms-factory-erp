@@ -1675,6 +1675,163 @@ export type Database = {
         }
         Relationships: []
       }
+      purchase_receipt_lines: {
+        Row: {
+          accepted_quantity: number
+          conversion_to_base: number
+          id: string
+          notes: string | null
+          product_id: string
+          purchase_order_line_id: string
+          receipt_id: string
+          received_quantity: number
+          rejected_quantity: number
+          unit_code: string
+          unit_cost: number
+          variant_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          accepted_quantity: number
+          conversion_to_base?: number
+          id?: string
+          notes?: string | null
+          product_id: string
+          purchase_order_line_id: string
+          receipt_id: string
+          received_quantity: number
+          rejected_quantity: number
+          unit_code: string
+          unit_cost: number
+          variant_id?: string | null
+        }
+        Update: {
+          accepted_quantity?: number
+          conversion_to_base?: number
+          id?: string
+          notes?: string | null
+          product_id?: string
+          purchase_order_line_id?: string
+          receipt_id?: string
+          received_quantity?: number
+          rejected_quantity?: number
+          unit_code?: string
+          unit_cost?: number
+          variant_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "purchase_receipt_lines_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "purchase_receipt_lines_purchase_order_line_id_fkey"
+            columns: ["purchase_order_line_id"]
+            isOneToOne: false
+            referencedRelation: "document_lines"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "purchase_receipt_lines_receipt_id_fkey"
+            columns: ["receipt_id"]
+            isOneToOne: false
+            referencedRelation: "purchase_receipts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "purchase_receipt_lines_variant_id_fkey"
+            columns: ["variant_id"]
+            isOneToOne: false
+            referencedRelation: "product_variants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      purchase_receipts: {
+        Row: {
+          branch_id: string
+          created_at: string
+          id: string
+          notes: string | null
+          organization_id: string
+          posted_at: string | null
+          purchase_order_id: string
+          receipt_date: string
+          receipt_number: string
+          received_by: string | null
+          status: string
+          warehouse_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          branch_id: string
+          created_at?: string
+          id?: string
+          notes?: string | null
+          organization_id: string
+          posted_at?: string | null
+          purchase_order_id: string
+          receipt_date: string
+          receipt_number: string
+          received_by?: string | null
+          status?: string
+          warehouse_id: string
+        }
+        Update: {
+          branch_id?: string
+          created_at?: string
+          id?: string
+          notes?: string | null
+          organization_id?: string
+          posted_at?: string | null
+          purchase_order_id?: string
+          receipt_date?: string
+          receipt_number?: string
+          received_by?: string | null
+          status?: string
+          warehouse_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "purchase_receipts_branch_id_fkey"
+            columns: ["branch_id"]
+            isOneToOne: false
+            referencedRelation: "branches"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "purchase_receipts_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "purchase_receipts_purchase_order_id_fkey"
+            columns: ["purchase_order_id"]
+            isOneToOne: false
+            referencedRelation: "documents"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "purchase_receipts_received_by_fkey"
+            columns: ["received_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "purchase_receipts_warehouse_id_fkey"
+            columns: ["warehouse_id"]
+            isOneToOne: false
+            referencedRelation: "warehouses"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       role_permissions: {
         Row: {
           permission_id: string
@@ -1877,6 +2034,8 @@ export type Database = {
           movement_type: string
           organization_id: string
           product_id: string
+          purchase_receipt_id: string | null
+          purchase_receipt_line_id: string | null
           quantity_in: number
           quantity_out: number
           source_document_id: string | null
@@ -1898,6 +2057,8 @@ export type Database = {
           movement_type: string
           organization_id: string
           product_id: string
+          purchase_receipt_id?: string | null
+          purchase_receipt_line_id?: string | null
           quantity_in?: number
           quantity_out?: number
           source_document_id?: string | null
@@ -1918,6 +2079,8 @@ export type Database = {
           movement_type?: string
           organization_id?: string
           product_id?: string
+          purchase_receipt_id?: string | null
+          purchase_receipt_line_id?: string | null
           quantity_in?: number
           quantity_out?: number
           source_document_id?: string | null
@@ -1955,6 +2118,20 @@ export type Database = {
             columns: ["product_id"]
             isOneToOne: false
             referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stock_movements_purchase_receipt_id_fkey"
+            columns: ["purchase_receipt_id"]
+            isOneToOne: false
+            referencedRelation: "purchase_receipts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stock_movements_purchase_receipt_line_id_fkey"
+            columns: ["purchase_receipt_line_id"]
+            isOneToOne: false
+            referencedRelation: "purchase_receipt_lines"
             referencedColumns: ["id"]
           },
           {
@@ -2629,6 +2806,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      approve_purchase_order: {
+        Args: { p_document_id: string }
+        Returns: undefined
+      }
       create_draft_trade_document: {
         Args: {
           p_branch_id: string
@@ -2657,6 +2838,23 @@ export type Database = {
           p_variants?: Json
         }
         Returns: string
+      }
+      create_purchase_receipt_draft: {
+        Args: {
+          p_branch_id: string
+          p_lines: Json
+          p_notes: string
+          p_organization_id: string
+          p_purchase_order_id: string
+          p_receipt_date: string
+          p_receipt_number: string
+          p_warehouse_id: string
+        }
+        Returns: string
+      }
+      post_purchase_receipt: {
+        Args: { p_receipt_id: string }
+        Returns: undefined
       }
       post_stock_transfer: {
         Args: { p_transfer_id: string }
