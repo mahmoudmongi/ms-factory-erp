@@ -48,7 +48,7 @@ const copy = {
   notePurchase:"لا يمكن رد كمية للمورد تتجاوز الرصيد المتاح فعلياً في المخزن. المردود ينشئ إشعاراً دائناً للمورد ولا ينفذ رد نقدي.",
   config:"إعداد الاتصال بقاعدة البيانات غير مكتمل.",noWarehouse:"لا يوجد مخزن نشط في الفرع.",
 settlement:"تسويات الإشعارات الدائنة",settle:"تسوية / رد نقدي",settled:"المُسوّى",remaining:"المتبقي",settlementNo:"رقم السند",settlementDate:"تاريخ السند",settlementType:"نوع التسوية",settlementMethod:"طريقة التسوية",settlementAccount:"الخزينة / البنك",cashMethod:"نقدي",bankMethod:"تحويل بنكي",checkMethod:"شيك",walletMethod:"محفظة إلكترونية",customerRefund:"رد نقدي للعميل",supplierCollection:"تحصيل رد المورد",settlementSaved:"تم إنشاء سند التسوية كمسودة في الخزينة.",settlementApproved:"تم اعتماد سند التسوية.",settlementPosted:"تم ترحيل سند التسوية والقيد المحاسبي.",settlementCancelled:"تم إلغاء سند التسوية.",noTreasuryAccounts:"لا توجد خزينة أو حساب بنكي نشط بنفس عملة المردود.",treasuryPermission:"تحتاج التسوية إلى صلاحية إدارة الخزينة.",
-approve:"اعتماد",postSettlement:"ترحيل السند",cancelSettlement:"إلغاء السند",journal:"القيد",method:"الطريقة",amount:"المبلغ",noSettlements:"لا توجد تسويات مرتبطة بالمردود."
+approve:"اعتماد",approved:"معتمد",reference:"المرجع",postSettlement:"ترحيل السند",cancelSettlement:"إلغاء السند",journal:"القيد",method:"الطريقة",amount:"المبلغ",noSettlements:"لا توجد تسويات مرتبطة بالمردود."
  },
  en:{
   titleSales:"Sales Returns",titlePurchases:"Purchase Returns",
@@ -71,7 +71,7 @@ approve:"اعتماد",postSettlement:"ترحيل السند",cancelSettlement:"
   notePurchase:"Supplier returns cannot exceed actual on-hand stock. Posting creates a supplier credit note; it does not issue a cash refund.",
   config:"Database connection is not configured.",noWarehouse:"No active warehouse in this branch.",
 settlement:"Credit Note Settlements",settle:"Settle / Refund",settled:"Settled",remaining:"Remaining",settlementNo:"Voucher No.",settlementDate:"Voucher Date",settlementType:"Settlement Type",settlementMethod:"Method",settlementAccount:"Cash Box / Bank",cashMethod:"Cash",bankMethod:"Bank Transfer",checkMethod:"Cheque",walletMethod:"E-wallet",customerRefund:"Customer Cash Refund",supplierCollection:"Supplier Refund Collection",settlementSaved:"Settlement voucher saved as a treasury draft.",settlementApproved:"Settlement voucher approved.",settlementPosted:"Settlement voucher and accounting journal posted.",settlementCancelled:"Settlement voucher cancelled.",noTreasuryAccounts:"No active cash box or bank account with the return currency.",treasuryPermission:"Treasury management permission is required to settle return credits.",
-approve:"Approve",postSettlement:"Post Voucher",cancelSettlement:"Cancel Voucher",journal:"Journal",method:"Method",amount:"Amount",noSettlements:"No settlements linked to this return."
+approve:"Approve",approved:"Approved",reference:"Reference",postSettlement:"Post Voucher",cancelSettlement:"Cancel Voucher",journal:"Journal",method:"Method",amount:"Amount",noSettlements:"No settlements linked to this return."
  }
 };
 
@@ -119,7 +119,7 @@ export default function ReturnsPage({language,kind,canWrite=true,canTreasuryView
       .select("id,document_number,document_date,document_type,payment_method,cash_box_id,bank_account_id,currency_code,amount,status,journal_id")
       .in("id",settlementDocIds):{data:[],error:null};
    if(settlementDocResult.error)throw settlementDocResult.error;
-   const settlementMap=new Map((settlementAllocResult.data||[]).map((x:any)=>[x.cash_document_id,x]));
+   const settlementMap=new Map<string,any>((settlementAllocResult.data||[]).map((x:any)=>[x.cash_document_id,x]));
    const settlementRows=(settlementDocResult.data||[]).map((x:any)=>({
     ...x,return_id:isSales?settlementMap.get(x.id)?.sales_return_id:settlementMap.get(x.id)?.purchase_return_id
    })).filter((x:any)=>!!x.return_id) as Settlement[];
