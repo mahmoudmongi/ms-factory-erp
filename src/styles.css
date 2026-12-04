@@ -467,3 +467,24 @@ html[data-theme="dark"] .mobile-bottom-nav button.active { color:#a9c3ff; backgr
 html[data-theme="dark"] .bar-track { background:#2d3b50; }
 html[data-theme="dark"] .settings-order-list>div,html[data-theme="dark"] .shortcut-picker-grid label { color:#dce4f1; border-color:#344258; }
 html[data-theme="dark"] .catalog-form-actions { background:#1b2638; }
+
+.clickable-document-row { cursor:pointer; }
+.clickable-document-row:hover { background:#f4f7fd; }
+.clickable-document-row:focus-visible { outline:2px solid #4778d6; outline-offset:-2px; }
+.document-detail-modal { width:min(900px,100%); }
+.document-detail-heading { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; margin-bottom:16px; }
+.document-detail-heading h2 { margin:2px 0 4px; color:#202b40; font-size:21px; }
+.document-detail-heading p { margin:0; color:#8792a5; font-size:12px; }
+.document-detail-meta { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; margin-bottom:16px; }
+.document-detail-meta>div { display:grid; gap:5px; padding:10px; border:1px solid #e7ebf1; border-radius:9px; background:#f8fafd; min-width:0; }
+.document-detail-meta small { color:#8792a5; font-size:11px; }
+.document-detail-meta strong { overflow-wrap:anywhere; color:#26334a; font-size:12px; }
+.document-detail-lines { max-height:42dvh; overflow:auto; overscroll-behavior:contain; }
+.document-detail-total { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-top:14px; padding:13px 14px; border:1px solid #dce6fb; border-radius:9px; color:#526078; background:#f6f8ff; }
+.document-detail-total strong { color:#2457c5; font-size:18px; }
+@media(max-width:650px) { .document-detail-meta { grid-template-columns:repeat(2,minmax(0,1fr)); } .document-detail-lines { max-height:36dvh; } }
+html[data-theme="dark"] .clickable-document-row:hover { background:#25354d; }
+html[data-theme="dark"] .document-detail-heading h2,html[data-theme="dark"] .document-detail-meta strong { color:#edf3fc; }
+html[data-theme="dark"] .document-detail-meta>div { border-color:#344258; background:#202d42; }
+html[data-theme="dark"] .document-detail-total { border-color:#3b5274; background:#202f49; color:#dce4f1; }
+html[data-theme="dark"] .document-detail-total strong { color:#a9c3ff; }
