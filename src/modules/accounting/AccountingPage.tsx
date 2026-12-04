@@ -33,10 +33,10 @@ const defaultLeaves:DefaultLeaf[]=[
  ["1200","العملاء","Accounts Receivable","asset","debit","1000"],["1300","مخزون خامات","Raw Materials Inventory","asset","debit","1000"],
  ["1310","مخزون تحت التشغيل","Work in Progress","asset","debit","1000"],["1320","مخزون إنتاج تام","Finished Goods Inventory","asset","debit","1000"],
  ["1330","مخزون بضاعة مشتراة","Purchased Goods Inventory","asset","debit","1000"],["2100","الموردون","Accounts Payable","liability","credit","2000"],
- ["2200","ضريبة قيمة مضافة مستحقة","VAT Payable","liability","credit","2000"],["2210","تكاليف تصنيع مستحقة","Accrued Manufacturing Costs","liability","credit","2000"],["3100","رأس المال","Capital","equity","credit","3000"],
+ ["2200","ضريبة قيمة مضافة مستحقة","VAT Payable","liability","credit","2000"],["2210","تكاليف تصنيع مستحقة","Accrued Manufacturing Costs","liability","credit","2000"],["2220","رواتب وأجور مستحقة","Payroll Payable","liability","credit","2000"],["3100","رأس المال","Capital","equity","credit","3000"],
  ["3200","الأرباح المحتجزة","Retained Earnings","equity","credit","3000"],["4100","إيرادات المبيعات","Sales Revenue","revenue","credit","4000"],
  ["4200","مردودات المبيعات","Sales Returns","revenue","debit","4000"],["5100","تكلفة البضاعة المباعة","Cost of Goods Sold","cost_of_sales","debit","5000"],
- ["6100","مصروفات تشغيل","Operating Expenses","expense","debit","6000"],["7100","تكاليف تصنيع مباشرة","Direct Manufacturing Costs","cost_of_sales","debit","7000"],
+ ["6100","مصروفات تشغيل","Operating Expenses","expense","debit","6000"],["6110","مصروفات الرواتب والأجور","Salaries and Wages Expense","expense","debit","6000"],["7100","تكاليف تصنيع مباشرة","Direct Manufacturing Costs","cost_of_sales","debit","7000"],
  ["7200","تكاليف تشغيل لدى الغير","Subcontracting Costs","cost_of_sales","debit","7000"],
  ["7300","هالك إنتاج","Manufacturing Waste","cost_of_sales","debit","7000"],
  ["4900","أرباح فروق الجرد","Inventory Count Gains","revenue","credit","4000"],["6400","خسائر فروق الجرد","Inventory Count Losses","expense","debit","6000"]
@@ -98,6 +98,8 @@ export default function AccountingPage({language,canWrite=true,canManageSettings
    const parent=new Map((headerRows||[]).map(x=>[x.account_code,x.id]));
    const leaves=defaultLeaves.map(([code,nameAr,nameEn,account_type,normal_balance,parentCode])=>({organization_id:scope.organizationId,account_code:code,name_ar:nameAr,name_en:nameEn,account_type,normal_balance,allow_posting:true,is_active:true,parent_account_id:parent.get(parentCode)||null}));
    const {error:le}=await supabase.from("chart_of_accounts").upsert(leaves,{onConflict:"organization_id,account_code",ignoreDuplicates:true});if(le)throw le;
+   const normalized=await Promise.all(defaultLeaves.map(([code,, ,account_type,normal_balance,parentCode])=>supabase.from("chart_of_accounts").update({account_type,normal_balance,allow_posting:true,is_active:true,parent_account_id:parent.get(parentCode)||null}).eq("organization_id",scope.organizationId).eq("account_code",code)));
+   const failed=normalized.find(result=>result.error);if(failed?.error)throw failed.error;
    setNotice(t.seeded);await load();
   }catch(e){setError(getDatabaseError(e,language));}finally{setSaving(false);}
  }
