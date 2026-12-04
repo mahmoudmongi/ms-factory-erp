@@ -56,3 +56,6 @@ Cloudflare Workers Builds مرتبط بمستودع GitHub والفرع `main`،
 - لا يتم تخزين استجابات Supabase أو بيانات العملاء والمخزون والحسابات في Cache API، ولا تُنفذ عمليات ترحيل دون اتصال.
 - التثبيت متاح من المتصفح المتوافق: Install App على Android/سطح المكتب، أو Add to Home Screen من Safari على iPhone.
 - الواجهة تتضمن قواعد responsive للموبايل والتابلت وسطح المكتب مع دعم safe areas واللمس.
+
+
+**PWA deployment:** The installable PWA shell is deployed at https://ms-factory-erp.msfsys.workers.dev. Additional ERP workflows remain in the main branch and are intentionally held from production until the final consolidated release.
