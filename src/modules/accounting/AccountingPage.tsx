@@ -36,7 +36,8 @@ const defaultLeaves:DefaultLeaf[]=[
  ["3200","الأرباح المحتجزة","Retained Earnings","equity","credit","3000"],["4100","إيرادات المبيعات","Sales Revenue","revenue","credit","4000"],
  ["4200","مردودات المبيعات","Sales Returns","revenue","debit","4000"],["5100","تكلفة البضاعة المباعة","Cost of Goods Sold","cost_of_sales","debit","5000"],
  ["6100","مصروفات تشغيل","Operating Expenses","expense","debit","6000"],["7100","تكاليف تصنيع مباشرة","Direct Manufacturing Costs","cost_of_sales","debit","7000"],
- ["7200","تكاليف تشغيل لدى الغير","Subcontracting Costs","cost_of_sales","debit","7000"]
+ ["7200","تكاليف تشغيل لدى الغير","Subcontracting Costs","cost_of_sales","debit","7000"],
+ ["4900","أرباح فروق الجرد","Inventory Count Gains","revenue","credit","4000"],["6400","خسائر فروق الجرد","Inventory Count Losses","expense","debit","6000"]
 ];
 
 export default function AccountingPage({language}:{language:Language}){
