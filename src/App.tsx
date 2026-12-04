@@ -3,12 +3,13 @@ import {
   Activity, ArrowDownToLine, ArrowUpFromLine, Banknote, Boxes, Building2,
   Calculator, ChartNoAxesCombined, ClipboardList, Factory, FilePlus2,
   Languages, LayoutDashboard, Package, Settings, ShieldCheck, ShoppingBag,
-  ShoppingCart, Truck, Users, Ruler,
+  ShoppingCart, Truck, Users, Ruler, ArrowLeftRight,
 } from "lucide-react";
 import { getInitialLanguage, translations, type Language, type TranslationKey } from "./i18n";
 import ProductsPage from "./modules/products/ProductsPage";
 import WarehousesPage from "./modules/warehouses/WarehousesPage";
 import UnitsPage from "./modules/units/UnitsPage";
+import InventoryPage from "./modules/inventory/InventoryPage";
 
 const navigation: { key: TranslationKey; icon: typeof LayoutDashboard }[] = [
   { key: "dashboard", icon: LayoutDashboard },
@@ -17,6 +18,7 @@ const navigation: { key: TranslationKey; icon: typeof LayoutDashboard }[] = [
   { key: "products", icon: Package },
   { key: "warehouses", icon: Boxes },
   { key: "units", icon: Ruler },
+  { key: "inventory", icon: ArrowLeftRight },
   { key: "inHouse", icon: Factory },
   { key: "subcontracting", icon: Truck },
   { key: "accounting", icon: Calculator },
@@ -78,7 +80,7 @@ export default function App() {
         </aside>
 
         <main className="content">
-          {active === "products" ? <ProductsPage language={language} /> : active === "warehouses" ? <WarehousesPage language={language} /> : active === "units" ? <UnitsPage language={language} /> : <>
+          {active === "products" ? <ProductsPage language={language} /> : active === "warehouses" ? <WarehousesPage language={language} /> : active === "units" ? <UnitsPage language={language} /> : active === "inventory" ? <InventoryPage language={language} /> : <>
           <div className="page-heading">
             <div><div className="eyebrow">{t.appName}</div><h1>{t[active]}</h1><p>{t.welcome}</p></div>
             <button className="primary-button" onClick={() => window.alert(t.demoNotice)}><FilePlus2 size={17} />{t.createDocument}</button>
