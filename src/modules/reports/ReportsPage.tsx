@@ -179,23 +179,6 @@ export default function ReportsPage({language}:{language:Language}){
      setRows(result);setMetrics({total:result.reduce((n,x)=>n+Number(x.opening||0),0),count:result.length,average:result.reduce((n,x)=>n+Number(x.outflow||0),0),secondary:result.reduce((n,x)=>n+Number(x.closing||0),0)});
     }
    }
-
-     fetchAll(supabase.from("journals").select("id,journal_date").eq("branch_id",scope.branchId).eq("status","posted").lte("journal_date",to).order("journal_date",{ascending:false}).order("id")),
-     fetchAll(supabase.from("chart_of_accounts").select("id,account_code,name_ar,name_en,account_type").eq("organization_id",scope.organizationId).order("account_code"))
-    ]);
-    if(journals.error)throw journals.error;if(accounts.error)throw accounts.error;
-    const ids=(journals.data||[]).map(x=>x.id);
-    const lines=ids.length?await fetchByIds("journal_lines","journal_id,account_id,debit,credit","journal_id",ids,"journal_id"):{data:[],error:null};
-    if(lines.error)throw lines.error;
-    const dateMap=new Map((journals.data||[]).map(x=>[x.id,x.journal_date]));
-    const accountMap=new Map((accounts.data||[]).map(x=>[x.id,x]));
-    const agg=new Map<string,{debit:number;credit:number;periodDebit:number;periodCredit:number}>();
-    for(const l of lines.data||[]){if(!l.account_id)continue;const a=agg.get(l.account_id)||{debit:0,credit:0,periodDebit:0,periodCredit:0};const d=Number(l.debit),cr=Number(l.credit);a.debit+=d;a.credit+=cr;const date=dateMap.get(l.journal_id)||"";if(date>=from){a.periodDebit+=d;a.periodCredit+=cr;}agg.set(l.account_id,a);}
-    const result:Row[]=[];for(const [id,a] of agg){const account=accountMap.get(id);if(!account)continue;result.push({id,accountCode:account.account_code,account:ar?account.name_ar:account.name_en,debit:a.periodDebit,credit:a.periodCredit,balance:a.debit-a.credit});}
-    result.sort((a,b)=>(a.accountCode||"").localeCompare(b.accountCode||""));
-    const debit=result.reduce((n,x)=>n+Number(x.debit||0),0),credit=result.reduce((n,x)=>n+Number(x.credit||0),0);
-    setRows(result);setMetrics({total:debit,count:result.length,average:0,secondary:credit});
-   }
   }catch(e){setError(getDatabaseError(e,language));setRows([]);setMetrics({total:0,count:0,average:0,secondary:0});}
   finally{setLoading(false);}
  }
