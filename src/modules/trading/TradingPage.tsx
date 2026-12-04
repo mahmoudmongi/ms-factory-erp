@@ -26,7 +26,7 @@ export default function TradingPage({language,kind}:{language:Language;kind:Kind
   try{
    const scope=await getErpScope();
    const [partyResult,productResult,documentResult]=await Promise.all([
-    supabase.from("parties").select("id,party_code,name_ar,name_en,party_kind").order("party_code"),
+    supabase.from("parties").select("id,party_code,name_ar,name_en,party_kind").eq("is_active",true).order("party_code"),
     supabase.from("products").select("id,sku,name_ar,name_en,base_unit,is_active").eq("is_active",true).order("sku"),
     supabase.from("documents").select("id,document_number,document_date,document_type,party_id,status").eq("branch_id",scope.branchId).eq("document_type",isSales?"sales_order":"purchase_order").order("document_date",{ascending:false}).limit(200)
    ]);
