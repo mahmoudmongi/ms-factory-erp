@@ -327,3 +327,13 @@ table { min-width:600px; }
 .operation-subtitle { display:block; margin-top:4px; color:#8792a5; font-size:11px; }
 .operation-history { margin-top:12px; }
 .operation-history h3 { margin:0 0 12px; color:#26334a; font-size:14px; }
+
+/* Live treasury screens */
+.treasury-tab-actions { display:flex; justify-content:flex-end; margin:0 0 10px; }
+.treasury-modal-head { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; margin-bottom:12px; }
+.treasury-modal-head h2 { margin:0; color:#202b40; font-size:19px; }
+.treasury-modal-head p { margin:5px 0 0; color:#8792a5; font-size:12px; }
+.treasury-invoice-balance { display:flex; justify-content:space-between; align-items:center; gap:12px; margin-top:12px; padding:12px 14px; border:1px solid #dce6fb; border-radius:9px; background:#f6f8ff; color:#526078; font-size:12px; }
+.treasury-invoice-balance strong { color:#2457c5; font-size:14px; }
+.treasury-modal .catalog-form { margin-top:12px; }
+.treasury-modal .catalog-form-actions { margin-top:18px; }
