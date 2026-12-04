@@ -1277,10 +1277,6 @@ export type Database = {
       }
       organizations: {
         Row: {
-          base_currency: string
-          code: string
-          created_at: string
-          id: string
           address: string | null
           base_currency: string
           code: string
