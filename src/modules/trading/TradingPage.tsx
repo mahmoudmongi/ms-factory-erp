@@ -49,7 +49,12 @@ export default function TradingPage({language,kind}:{language:Language;kind:Kind
  const quantity=Number(draft.quantity)||0,price=Number(draft.price)||0,discount=Number(draft.discount)||0,total=Math.max(0,quantity*price-discount);
  const filtered=useMemo(()=>rows.filter(r=>[r.document_number,r.party?.party_code||"",r.party?.name_ar||"",r.party?.name_en||""].some(v=>v.toLowerCase().includes(query.trim().toLowerCase()))),[rows,query]);
  const sum=rows.reduce((n,r)=>n+r.lines.reduce((m,l)=>m+Number(l.line_total),0),0);
- async function approveSalesOrder(id:string){\n  if(!supabase)return;setApprovingSalesId(id);setError("");setNotice("");\n  try{const {error}=await supabase.rpc("approve_sales_order",{p_document_id:id});if(error)throw error;setNotice(t.salesApproved);await load();}\n  catch(e){setError(getDatabaseError(e,language));}finally{setApprovingSalesId("");}\n }\n async function approvePurchaseOrder(id:string){
+ async function approveSalesOrder(id:string){
+  if(!supabase)return;setApprovingSalesId(id);setError("");setNotice("");
+  try{const {error}=await supabase.rpc("approve_sales_order",{p_document_id:id});if(error)throw error;setNotice(t.salesApproved);await load();}
+  catch(e){setError(getDatabaseError(e,language));}finally{setApprovingSalesId("");}
+ }
+ async function approvePurchaseOrder(id:string){
   if(!supabase)return;setApprovingId(id);setError("");setNotice("");
   try{const {error}=await supabase.rpc("approve_purchase_order",{p_document_id:id});if(error)throw error;setNotice(t.approvedNotice);await load();}
   catch(e){setError(getDatabaseError(e,language));}finally{setApprovingId("");}
@@ -77,7 +82,8 @@ export default function TradingPage({language,kind}:{language:Language;kind:Kind
    setShow(false);setNotice(t.saved);setDraft(v=>({...v,quantity:"1",price:"0",discount:"0"}));await load();
   }catch(e){setError(getDatabaseError(e,language));}finally{setSaving(false);}
  }
- if(kind==="sales"&&salesView==="deliveries")return <section><div className="inventory-tabs"><button onClick={()=>setSalesView("orders")}>{ar?"أوامر البيع":"Sales Orders"}</button><button className="selected">{t.deliveriesTab}</button></div><SalesDeliveryPage language={language}/></section>;\n if(kind==="purchases"&&purchaseView==="receipts")return <section><div className="inventory-tabs"><button onClick={()=>setPurchaseView("orders")}>{t.ordersTab}</button><button className="selected">{t.receiptsTab}</button></div><PurchaseReceivingPage language={language}/></section>;
+ if(kind==="sales"&&salesView==="deliveries")return <section><div className="inventory-tabs"><button onClick={()=>setSalesView("orders")}>{ar?"أوامر البيع":"Sales Orders"}</button><button className="selected">{t.deliveriesTab}</button></div><SalesDeliveryPage language={language}/></section>;
+ if(kind==="purchases"&&purchaseView==="receipts")return <section><div className="inventory-tabs"><button onClick={()=>setPurchaseView("orders")}>{t.ordersTab}</button><button className="selected">{t.receiptsTab}</button></div><PurchaseReceivingPage language={language}/></section>;
  const partyName=(p:Party|null)=>p?(ar?p.name_ar:(p.name_en||p.name_ar)):"—";
  const productName=(p:Product|null)=>p?(ar?p.name_ar:(p.name_en||p.name_ar)):"—";
  return <section>
