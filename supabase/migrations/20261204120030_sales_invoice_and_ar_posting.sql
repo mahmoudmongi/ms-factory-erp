@@ -18,7 +18,7 @@ grant select on table public.sales_invoices,public.sales_invoice_allocations to 
 drop policy if exists documents_insert on public.documents;
 create policy documents_insert on public.documents for insert to authenticated with check(status='draft' and (
  (document_type=any(array['sales'::text,'sales_order'::text,'sales_return'::text]) and private.has_permission('sales.create',branch_id))
- or (document_type=any(array['purchase'::text,'purchase_order'::text,'purchase_invoice'::text,'purchase_return'::text) and private.has_permission('purchases.create',branch_id))));
+ or (document_type=any(array['purchase'::text,'purchase_order'::text,'purchase_invoice'::text,'purchase_return'::text]) and private.has_permission('purchases.create',branch_id))));
 drop policy if exists document_lines_insert on public.document_lines;
 create policy document_lines_insert on public.document_lines for insert to authenticated with check(exists(select 1 from public.documents d where d.id=document_id and d.status='draft' and (
  (d.document_type=any(array['sales'::text,'sales_order'::text,'sales_return'::text]) and private.has_permission('sales.create',d.branch_id))
