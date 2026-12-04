@@ -99,3 +99,9 @@ The seventeen migrations have been applied to the dedicated project `zscquwqjcjd
 - `0024_atomic_journal_draft_creation.sql`: creates journal header and lines in one transaction and resolves account codes from organization-owned chart accounts.
 - `0025_secure_financial_period_management.sql`: moves period create/close operations behind permission-checked RPCs; blocks close while draft journals remain and restricts table access to SELECT.
 - `0026_serialize_financial_period_creation.sql`: serializes period creation per organization to prevent concurrent overlapping date ranges.
+
+- `0027_sales_delivery_cost_tracking.sql`: captures immutable unit cost per posted delivery line for later COGS recognition.
+- `0028_sales_invoice_and_ar_posting.sql`: creates invoices from posted delivery allocations and posts receivables, revenue, COGS and inventory credits atomically.
+- `0029_fix_sales_invoice_read_scope_and_integrity.sql`: fixes invoice allocation read scope and validates invoiced quantities against posted delivery quantities.
+- `0030_sales_invoice_cancellation_and_read_scope.sql`: allows cancellation of draft invoices only, releasing their delivery quantity reservations.
+- `0031_trade_document_read_scope.sql`: aligns document and line read policies with authorized sales/purchase roles.
