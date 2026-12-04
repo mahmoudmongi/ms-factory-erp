@@ -127,3 +127,8 @@ button, input, select, textarea { font: inherit; }
 .movement-type { display:inline-flex; align-items:center; gap:4px; padding:5px 8px; border-radius:20px; font-size:11px; }
 .movement-type.in { color:#16845b; background:#e8f7ef; }
 .movement-type.out { color:#a66b12; background:#fff4df; }
+
+
+/* Role permission matrix */
+.permission-toggle { display:inline-grid; place-items:center; width:23px; height:23px; border:1px solid #dfe5ee; border-radius:6px; color:#fff; background:#fff; }
+.permission-toggle.allowed { border-color:#2457c5; background:#2457c5; }
