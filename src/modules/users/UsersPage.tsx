@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { Plus, RefreshCw, ShieldCheck, X, Mail, Search } from "lucide-react";
+import { Plus, RefreshCw, ShieldCheck, X, Mail, Search, KeyRound } from "lucide-react";
 import type { Language } from "../../i18n";
 import { supabase } from "../../lib/supabase";
 import { getDatabaseError } from "../../lib/erp";
 
 type Role={id:string;code:string;name_ar:string;name_en:string};
 type Branch={id:string;code:string;name_ar:string;name_en:string};
-type Profile={id:string;display_name:string;email:string|null;is_active:boolean;email_confirmed:boolean};
+type Profile={id:string;username:string|null;display_name:string;email:string|null;is_active:boolean;email_confirmed:boolean};
 type UserRow=Profile & {role:Role|null;branch:Branch|null};
 type AccessLevel="none"|"read"|"write";
 const modules=[
@@ -26,8 +26,8 @@ const modules=[
  {code:"settings",ar:"الإعدادات",en:"Settings"},
 ] as const;
 const words={
- ar:{title:"المستخدمون والصلاحيات",subtitle:"إنشاء حسابات فعلية وإسناد الأدوار والصلاحيات حسب كل وحدة",users:"المستخدمون",add:"إضافة مستخدم",search:"ابحث بالاسم أو البريد الإلكتروني...",name:"اسم المستخدم",email:"البريد الإلكتروني",role:"الدور الافتراضي",branch:"الفرع",status:"الحالة",active:"نشط",pending:"دعوة مرسلة / بانتظار تفعيل البريد",inactive:"موقوف",create:"إرسال دعوة وحفظ الصلاحيات",cancel:"إلغاء",refresh:"تحديث",required:"أكمل الاسم والبريد والدور والفرع.",empty:"لا يوجد مستخدمون مطابقون.",loading:"جارٍ تحميل المستخدمين...",read:"قراءة فقط",write:"قراءة وكتابة",none:"بدون صلاحية",module:"الوحدة",level:"مستوى الصلاحية",defaults:"الصلاحيات الافتراضية للدور",extra:"يمكن تعديل صلاحية كل وحدة عن الافتراضي للدور.",sent:"تم إنشاء الحساب وإرسال دعوة تفعيل إلى البريد الإلكتروني.",error:"تعذر تنفيذ العملية.",noAccess:"لا تملك صلاحية إدارة المستخدمين.",invitation:"سيصل للمستخدم بريد دعوة ليحدد كلمة مروره بنفسه.",usersCount:"إجمالي المستخدمين",rolesCount:"الأدوار",requiredConfig:"اتصال قاعدة البيانات غير متاح."},
- en:{title:"Users & Permissions",subtitle:"Create real accounts and assign role defaults with per-module access",users:"Users",add:"Add User",search:"Search name or email...",name:"User name",email:"Email address",role:"Default role",branch:"Branch",status:"Status",active:"Active",pending:"Invitation sent / awaiting email confirmation",inactive:"Inactive",create:"Send invitation and save permissions",cancel:"Cancel",refresh:"Refresh",required:"Complete name, email, role and branch.",empty:"No matching users.",loading:"Loading users...",read:"Read only",write:"Read & write",none:"No access",module:"Module",level:"Access level",defaults:"Role default permissions",extra:"You can customize each module beyond the role defaults.",sent:"Account created and an activation invitation was sent by email.",error:"Unable to complete the operation.",noAccess:"You do not have permission to manage users.",invitation:"The user receives an invitation email and sets their own password.",usersCount:"Total users",rolesCount:"Roles",requiredConfig:"Database connection is unavailable."}
+ ar:{title:"المستخدمون والصلاحيات",subtitle:"إنشاء حسابات فعلية وإسناد الأدوار والصلاحيات حسب كل وحدة",users:"المستخدمون",add:"إضافة مستخدم",search:"ابحث باسم المستخدم أو البريد...",name:"اسم المستخدم",email:"بريد إلكتروني اختياري",password:"كلمة المرور المبدئية",role:"الدور الافتراضي",branch:"الفرع",status:"الحالة",active:"نشط",pending:"دعوة مرسلة / بانتظار تفعيل البريد",inactive:"موقوف",create:"إنشاء المستخدم وحفظ الصلاحيات",cancel:"إلغاء",refresh:"تحديث",required:"أكمل اسم المستخدم وكلمة المرور والدور والفرع.",empty:"لا يوجد مستخدمون مطابقون.",loading:"جارٍ تحميل المستخدمين...",read:"قراءة فقط",write:"قراءة وكتابة",none:"بدون صلاحية",module:"الوحدة",level:"مستوى الصلاحية",defaults:"الصلاحيات الافتراضية للدور",extra:"يمكن تعديل صلاحية كل وحدة عن الافتراضي للدور.",sent:"تم إنشاء المستخدم. يمكنه تسجيل الدخول باسم المستخدم وكلمة المرور.",error:"تعذر تنفيذ العملية.",noAccess:"لا تملك صلاحية إدارة المستخدمين.",invitation:"اسم المستخدم هو بيانات الدخول. البريد الإلكتروني اختياري، وكلمة المرور المبدئية يحددها المدير.",usersCount:"إجمالي المستخدمين",rolesCount:"الأدوار",requiredConfig:"اتصال قاعدة البيانات غير متاح."},
+ en:{title:"Users & Permissions",subtitle:"Create real accounts and assign role defaults with per-module access",users:"Users",add:"Add User",search:"Search username or email...",name:"Username",email:"Optional email",password:"Initial password",role:"Default role",branch:"Branch",status:"Status",active:"Active",pending:"Invitation sent / awaiting email confirmation",inactive:"Inactive",create:"Create user and save permissions",cancel:"Cancel",refresh:"Refresh",required:"Complete username, initial password, role and branch.",empty:"No matching users.",loading:"Loading users...",read:"Read only",write:"Read & write",none:"No access",module:"Module",level:"Access level",defaults:"Role default permissions",extra:"You can customize each module beyond the role defaults.",sent:"User created. They can sign in with their username and password.",error:"Unable to complete the operation.",noAccess:"You do not have permission to manage users.",invitation:"Username is the sign-in ID. Email is optional; the administrator sets an initial password.",usersCount:"Total users",rolesCount:"Roles",requiredConfig:"Database connection is unavailable."}
 };
 export default function UsersPage({language,canWrite=true}:{language:Language;canWrite?:boolean}){
  const ar=language==="ar",t=words[language],db=supabase as any;
@@ -35,14 +35,14 @@ export default function UsersPage({language,canWrite=true}:{language:Language;ca
  const [permissionRows,setPermissionRows]=useState<{id:string;code:string}[]>([]),[rolePermissionRows,setRolePermissionRows]=useState<{role_id:string;permission_id:string}[]>([]);
  const [query,setQuery]=useState(""),[show,setShow]=useState(false),[loading,setLoading]=useState(true),[saving,setSaving]=useState(false);
  const [error,setError]=useState(""),[notice,setNotice]=useState("");
- const [draft,setDraft]=useState({display_name:"",email:"",role_id:"",branch_id:""});
+ const [draft,setDraft]=useState({username:"",email:"",password:"",role_id:"",branch_id:""});
  const [moduleAccess,setModuleAccess]=useState<Record<string,AccessLevel>>({});
  async function load(){
   if(!db){setError(t.requiredConfig);setLoading(false);return;}
   setLoading(true);setError("");
   try{
    const [p,r,b,ur,uba,pe,rp,uma]=await Promise.all([
-    db.from("profiles").select("id,display_name,email,is_active,email_confirmed").order("created_at",{ascending:false}),
+    db.from("profiles").select("id,username,display_name,email,is_active,email_confirmed").order("created_at",{ascending:false}),
     db.from("roles").select("id,code,name_ar,name_en").order("code"),
     db.from("branches").select("id,code,name_ar,name_en").order("code"),
     db.from("user_roles").select("user_id,role_id"),
@@ -61,7 +61,7 @@ export default function UsersPage({language,canWrite=true}:{language:Language;ca
   }catch(e){setError(getDatabaseError(e,language));}finally{setLoading(false);}
  }
  useEffect(()=>{void load();},[language]);
- const filtered=useMemo(()=>users.filter(u=>[u.display_name,u.email||""].some(v=>v.toLowerCase().includes(query.trim().toLowerCase()))),[users,query]);
+ const filtered=useMemo(()=>users.filter(u=>[u.username||u.display_name,u.email||""].some(v=>v.toLowerCase().includes(query.trim().toLowerCase()))),[users,query]);
  function defaultsForRole(roleId:string):Record<string,AccessLevel>{
   const ids=rolePermissionRows.filter(x=>x.role_id===roleId).map(x=>x.permission_id);
   const codes=permissionRows.filter(x=>ids.includes(x.id)).map(x=>x.code);
@@ -69,14 +69,14 @@ export default function UsersPage({language,canWrite=true}:{language:Language;ca
   for(const m of modules){const grants=codes.filter(c=>c.startsWith(m.code+"."));result[m.code]=grants.length?(grants.some(c=>c!==m.code+".view")?"write":"read"):"none";}
   return result;
  }
- function openCreate(){const roleId=roles.find(r=>r.code==="sales")?.id||roles[0]?.id||"";setDraft({display_name:"",email:"",role_id:roleId,branch_id:branches[0]?.id||""});setModuleAccess(defaultsForRole(roleId));setError("");setNotice("");setShow(true);}
+ function openCreate(){const roleId=roles.find(r=>r.code==="sales")?.id||roles[0]?.id||"";setDraft({username:"",email:"",password:"",role_id:roleId,branch_id:branches[0]?.id||""});setModuleAccess(defaultsForRole(roleId));setError("");setNotice("");setShow(true);}
  function changeRole(roleId:string){setDraft(v=>({...v,role_id:roleId}));setModuleAccess(defaultsForRole(roleId));}
  async function submit(e:FormEvent<HTMLFormElement>){
   e.preventDefault();if(!db)return;
-  if(!draft.display_name.trim()||!draft.email.trim()||!draft.role_id||!draft.branch_id){setError(t.required);return;}
+  if(!draft.username.trim()||draft.password.length<10||!draft.role_id||!draft.branch_id){setError(t.required);return;}
   setSaving(true);setError("");setNotice("");
   try{
-   const payload={display_name:draft.display_name.trim(),email:draft.email.trim(),role_id:draft.role_id,branch_id:draft.branch_id,preferred_language:language,
+   const payload={username:draft.username.trim().toLowerCase(),email:draft.email.trim(),password:draft.password,role_id:draft.role_id,branch_id:draft.branch_id,preferred_language:language,
     module_access:modules.map(m=>({module_code:m.code,access_level:moduleAccess[m.code]||"none"}))};
    const {data,error}=await db.functions.invoke("admin-create-user",{body:payload});
    if(error)throw error;if(data?.error)throw new Error(data.error);
@@ -88,9 +88,9 @@ export default function UsersPage({language,canWrite=true}:{language:Language;ca
   <div className="module-toolbar"><div><h2>{t.title}</h2><p>{t.subtitle}</p></div><div className="catalog-actions"><div className="user-search"><Search size={16}/><input className="catalog-search" value={query} onChange={e=>setQuery(e.target.value)} placeholder={t.search}/></div><button className="catalog-button" onClick={()=>void load()}><RefreshCw size={15}/>{t.refresh}</button>{canWrite&&<button className="catalog-button primary" onClick={openCreate}><Plus size={16}/>{t.add}</button>}</div></div>
   <div className="catalog-summary"><article><span>{t.usersCount}</span><strong>{users.length}</strong></article><article><span>{t.rolesCount}</span><strong>{roles.length}</strong></article><article><span>{t.active}</span><strong>{users.filter(u=>u.is_active&&u.email_confirmed).length}</strong></article></div>
   {notice&&<div className="auth-message success">{notice}</div>}{error&&<div className="auth-message error" role="alert">{error}</div>}
-  <div className="panel catalog-table-panel"><div className="table-wrap"><table><thead><tr><th>{t.name}</th><th>{t.email}</th><th>{t.role}</th><th>{t.branch}</th><th>{t.status}</th></tr></thead><tbody>{filtered.map(u=><tr key={u.id}><td>{u.display_name}</td><td dir="ltr">{u.email||"—"}</td><td><span className="type-chip">{roleName(u.role)}</span></td><td>{u.branch?(ar?u.branch.name_ar:u.branch.name_en||u.branch.name_ar):"—"}</td><td><span className={u.is_active&&u.email_confirmed?"stock-pill":"stock-pill low"}>{!u.is_active?t.inactive:u.email_confirmed?t.active:t.pending}</span></td></tr>)}</tbody></table>{loading&&<div className="empty-state">{t.loading}</div>}{!loading&&!filtered.length&&<div className="empty-state">{t.empty}</div>}</div></div>
+  <div className="panel catalog-table-panel"><div className="table-wrap"><table><thead><tr><th>{t.name}</th><th>{t.email}</th><th>{t.role}</th><th>{t.branch}</th><th>{t.status}</th></tr></thead><tbody>{filtered.map(u=><tr key={u.id}><td>{u.username||u.display_name}</td><td dir="ltr">{u.email||"—"}</td><td><span className="type-chip">{roleName(u.role)}</span></td><td>{u.branch?(ar?u.branch.name_ar:u.branch.name_en||u.branch.name_ar):"—"}</td><td><span className={u.is_active&&u.email_confirmed?"stock-pill":"stock-pill low"}>{!u.is_active?t.inactive:u.email_confirmed?t.active:t.pending}</span></td></tr>)}</tbody></table>{loading&&<div className="empty-state">{t.loading}</div>}{!loading&&!filtered.length&&<div className="empty-state">{t.empty}</div>}</div></div>
   {show&&<div className="modal-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget&&!saving)setShow(false);}}><div className="catalog-modal wide user-modal" role="dialog" aria-modal="true"><div className="user-modal-head"><div><h2>{t.add}</h2><p>{t.invitation}</p></div><button className="catalog-button" onClick={()=>setShow(false)} disabled={saving}><X size={17}/></button></div>
-   <form onSubmit={submit}><div className="catalog-form"><label>{t.name}<input autoFocus value={draft.display_name} onChange={e=>setDraft({...draft,display_name:e.target.value})} required/></label><label>{t.email}<input dir="ltr" type="email" value={draft.email} onChange={e=>setDraft({...draft,email:e.target.value})} required/></label><label>{t.role}<select value={draft.role_id} onChange={e=>changeRole(e.target.value)} required>{roles.map(r=><option key={r.id} value={r.id}>{roleName(r)}</option>)}</select></label><label>{t.branch}<select value={draft.branch_id} onChange={e=>setDraft({...draft,branch_id:e.target.value})} required>{branches.map(b=><option key={b.id} value={b.id}>{b.code} · {ar?b.name_ar:b.name_en||b.name_ar}</option>)}</select></label></div>
+   <form onSubmit={submit}><div className="catalog-form"><label>{t.name}<input autoFocus dir="ltr" autoComplete="username" minLength={3} maxLength={32} pattern="[A-Za-z0-9][A-Za-z0-9._-]{2,31}" value={draft.username} onChange={e=>setDraft({...draft,username:e.target.value.toLowerCase()})} required/></label><label>{t.email}<input dir="ltr" type="email" autoComplete="email" value={draft.email} onChange={e=>setDraft({...draft,email:e.target.value})}/></label><label className="full">{t.password}<input dir="ltr" type="password" autoComplete="new-password" minLength={10} value={draft.password} onChange={e=>setDraft({...draft,password:e.target.value})} required/></label><label>{t.role}<select value={draft.role_id} onChange={e=>changeRole(e.target.value)} required>{roles.map(r=><option key={r.id} value={r.id}>{roleName(r)}</option>)}</select></label><label>{t.branch}<select value={draft.branch_id} onChange={e=>setDraft({...draft,branch_id:e.target.value})} required>{branches.map(b=><option key={b.id} value={b.id}>{b.code} · {ar?b.name_ar:b.name_en||b.name_ar}</option>)}</select></label></div>
     <div className="user-permissions-head"><div><h3>{t.defaults}</h3><p>{t.extra}</p></div><ShieldCheck size={20}/></div>
     <div className="user-permissions-grid">{modules.map(m=><label key={m.code}><span>{ar?m.ar:m.en}</span><select value={moduleAccess[m.code]||"none"} onChange={e=>setModuleAccess(v=>({...v,[m.code]:e.target.value as AccessLevel}))}><option value="none">{t.none}</option><option value="read">{t.read}</option><option value="write">{t.write}</option></select></label>)}</div>
     {error&&<div className="auth-message error">{error}</div>}<div className="catalog-form-actions"><button type="button" className="catalog-button" onClick={()=>setShow(false)} disabled={saving}>{t.cancel}</button><button type="submit" className="catalog-button primary" disabled={saving||!roles.length||!branches.length}><Mail size={15}/>{saving?"…":t.create}</button></div>
