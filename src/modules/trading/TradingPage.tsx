@@ -7,7 +7,7 @@ import PurchaseInvoicePage from "./PurchaseInvoicePage";
 import type { Language } from "../../i18n";
 import type { Json, Tables } from "../../lib/database.types";
 import { supabase } from "../../lib/supabase";
-import { getErpScope, getDatabaseError } from "../../lib/erp";
+import { getErpScope, getDatabaseError, localDateString } from "../../lib/erp";
 
 type Kind="sales"|"purchases";
 type Party=Pick<Tables<"parties">,"id"|"party_code"|"name_ar"|"name_en"|"party_kind">;
@@ -76,13 +76,13 @@ export default function TradingPage({language,kind,canWrite=true}:{language:Lang
   setSaving(true);setError("");setNotice("");
   try{
    const scope=await getErpScope();
-   const prefix=isSales?"SO":"PO",number=prefix+"-"+new Date().toISOString().slice(0,10).replaceAll("-","")+"-"+crypto.randomUUID().slice(0,6).toUpperCase();
+   const prefix=isSales?"SO":"PO",number=prefix+"-"+localDateString().replaceAll("-","")+"-"+crypto.randomUUID().slice(0,6).toUpperCase();
    const {error}=await supabase.rpc("create_draft_trade_document",{
     p_organization_id:scope.organizationId,
     p_branch_id:scope.branchId,
     p_document_type:isSales?"sales_order":"purchase_order",
     p_document_number:number,
-    p_document_date:new Date().toISOString().slice(0,10),
+    p_document_date:localDateString(),
     p_party_id:draftParty,
     p_currency_code:baseCurrency,
     p_exchange_rate:1,
