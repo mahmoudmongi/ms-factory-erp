@@ -1,87 +1,16 @@
-import { useEffect, useState, type FormEvent } from "react";
-import { Plus, RefreshCw, ReceiptText, CheckCircle2, XCircle } from "lucide-react";
-import type { Language } from "../../i18n";
-import type { Json, Tables } from "../../lib/database.types";
-import { supabase } from "../../lib/supabase";
-import { getErpScope, getDatabaseError } from "../../lib/erp";
-
-type Invoice=Pick<Tables<"documents">,"id"|"document_number"|"document_date"|"status"|"party_id">;
-type InvoiceMeta=Pick<Tables<"purchase_invoices">,"document_id"|"purchase_order_id"|"journal_id">;
-type Receipt=Pick<Tables<"purchase_receipts">,"id"|"receipt_number"|"purchase_order_id"|"status">;
-type ReceiptLine=Pick<Tables<"purchase_receipt_lines">,"id"|"receipt_id"|"purchase_order_line_id"|"product_id"|"accepted_quantity"|"unit_cost"|"conversion_to_base">;
-type InvoiceLine=Pick<Tables<"document_lines">,"id"|"document_id"|"line_total">;
-type Allocation=Pick<Tables<"purchase_invoice_allocations">,"invoice_line_id"|"receipt_line_id"|"quantity">;
-type Product=Pick<Tables<"products">,"id"|"name_ar"|"name_en"|"sku">;
-type Party=Pick<Tables<"parties">,"id"|"name_ar"|"name_en">;
-
-const copy={
- ar:{title:"فواتير الموردين",subtitle:"مطابقة فواتير الموردين مع الكميات المقبولة في أذون الاستلام وترحيل المخزون والدائنين.",new:"فاتورة مورد جديدة",number:"رقم الفاتورة",date:"التاريخ",order:"أمر الشراء",supplier:"المورد",receipt:"إذن الاستلام",item:"الصنف",qty:"الكمية المفوترة",remaining:"المتبقي للفوترة",total:"الإجمالي",status:"الحالة",draft:"مسودة",posted:"مرحلة",cancelled:"ملغاة",create:"حفظ الفاتورة",post:"ترحيل الفاتورة",cancel:"إلغاء المسودة",cancelledMsg:"تم إلغاء المسودة وتحرير كمية الاستلام للفوترة.",saved:"تم إنشاء الفاتورة كمسودة.",postedMsg:"تم ترحيل فاتورة المورد والقيد المحاسبي.",loading:"جارٍ التحميل…",empty:"لا توجد فواتير موردين.",refresh:"تحديث",choose:"اختر بند استلام مقبول",required:"اختر بند استلام وأدخل كمية صحيحة.",noReceipts:"لا توجد كميات مقبولة غير مفوترة.",actions:"الإجراءات",posting:"جارٍ الترحيل…",cancelling:"جارٍ الإلغاء…",journal:"رقم القيد",setup:"يلزم تهيئة دليل الحسابات والفترة المالية قبل الترحيل. راجع شاشة الحسابات العامة.",variance:"قيمة فاتورة المورد يجب أن تطابق تكلفة الاستلام المعتمدة؛ فروق الأسعار تحتاج مسار اعتماد مستقل."},
- en:{title:"Supplier Invoices",subtitle:"Match supplier invoices to accepted receipt quantities and post inventory and payables.",new:"New Supplier Invoice",number:"Invoice No.",date:"Date",order:"Purchase Order",supplier:"Supplier",receipt:"Goods Receipt",item:"Item",qty:"Invoiced Qty",remaining:"Remaining to Invoice",total:"Total",status:"Status",draft:"Draft",posted:"Posted",cancelled:"Cancelled",create:"Save Invoice",post:"Post Invoice",cancel:"Cancel Draft",cancelledMsg:"Draft cancelled and accepted receipt quantity released.",saved:"Supplier invoice saved as a draft.",postedMsg:"Supplier invoice and accounting journal posted.",loading:"Loading…",empty:"No supplier invoices found.",refresh:"Refresh",choose:"Select accepted receipt line",required:"Select a receipt line and enter a valid quantity.",noReceipts:"No uninvoiced accepted quantities are available.",actions:"Actions",posting:"Posting…",cancelling:"Cancelling…",journal:"Journal No.",setup:"Set up the chart of accounts and an open financial period before posting. See General Ledger.",variance:"Supplier invoice value must match accepted receipt cost; purchase price variance requires a separate approval workflow."}
-};
-
-export default function PurchaseInvoicePage({language}:{language:Language}){
- const ar=language==="ar",t=copy[language];
- const [invoices,setInvoices]=useState<Invoice[]>([]),[invoiceMeta,setInvoiceMeta]=useState<InvoiceMeta[]>([]);
- const [receipts,setReceipts]=useState<Receipt[]>([]),[receiptLines,setReceiptLines]=useState<ReceiptLine[]>([]);
- const [invoiceLines,setInvoiceLines]=useState<InvoiceLine[]>([]);
- const [products,setProducts]=useState<Product[]>([]),[parties,setParties]=useState<Party[]>([]);
- const [reserved,setReserved]=useState<Record<string,number>>({});
- const [loading,setLoading]=useState(true),[show,setShow]=useState(false),[saving,setSaving]=useState(false),[posting,setPosting]=useState(""),[cancelling,setCancelling]=useState("");
- const [error,setError]=useState(""),[notice,setNotice]=useState(""),[setupMissing,setSetupMissing]=useState(false);
- const [selected,setSelected]=useState(""),[quantity,setQuantity]=useState("1");
-
- async function load(){
-  if(!supabase){setLoading(false);setError("Supabase is not configured.");return;}
-  setLoading(true);setError("");
-  try{
-   const scope=await getErpScope();
-   const [i,r,p,party,coa,period]=await Promise.all([
-    supabase.from("documents").select("id,document_number,document_date,status,party_id").eq("branch_id",scope.branchId).eq("document_type","purchase_invoice").order("document_date",{ascending:false}).limit(250),
-    supabase.from("purchase_receipts").select("id,receipt_number,purchase_order_id,status").eq("branch_id",scope.branchId).eq("status","posted").order("receipt_date",{ascending:false}).limit(250),
-    supabase.from("products").select("id,name_ar,name_en,sku").eq("is_active",true),
-    supabase.from("parties").select("id,name_ar,name_en").eq("is_active",true),
-    supabase.from("chart_of_accounts").select("account_code",{count:"exact",head:true}).eq("organization_id",scope.organizationId).in("account_code",["2100","1300","1320","1330"]),
-    supabase.from("financial_periods").select("id",{count:"exact",head:true}).eq("organization_id",scope.organizationId).eq("status","open")
-   ]);
-   if(i.error)throw i.error;if(r.error)throw r.error;if(p.error)throw p.error;if(party.error)throw party.error;if(coa.error)throw coa.error;if(period.error)throw period.error;
-   setSetupMissing((coa.count||0)<4||(period.count||0)===0);
-   const invoiceRows=(i.data||[]) as Invoice[],receiptRows=(r.data||[]) as Receipt[];
-   const invoiceIds=invoiceRows.map(x=>x.id),receiptIds=receiptRows.map(x=>x.id);
-   const [meta,rl,il]=await Promise.all([
-    invoiceIds.length?supabase.from("purchase_invoices").select("document_id,purchase_order_id,journal_id").in("document_id",invoiceIds):{data:[],error:null},
-    receiptIds.length?supabase.from("purchase_receipt_lines").select("id,receipt_id,purchase_order_line_id,product_id,accepted_quantity,unit_cost,conversion_to_base").in("receipt_id",receiptIds):{data:[],error:null},
-    invoiceIds.length?supabase.from("document_lines").select("id,document_id,line_total").in("document_id",invoiceIds):{data:[],error:null}
-   ]);
-   if(meta.error)throw meta.error;if(rl.error)throw rl.error;if(il.error)throw il.error;
-   const invoiceLineRows=(il.data||[]) as InvoiceLine[],lineIds=invoiceLineRows.map(x=>x.id);
-   const al=lineIds.length?await supabase.from("purchase_invoice_allocations").select("invoice_line_id,receipt_line_id,quantity").in("invoice_line_id",lineIds):{data:[],error:null};
-   if(al.error)throw al.error;
-   const statusByInvoice=new Map(invoiceRows.map(x=>[x.id,x.status])),invoiceLineToDoc=new Map(invoiceLineRows.map(x=>[x.id,x.document_id]));
-   const reservedMap:Record<string,number>={};
-   for(const a of (al.data||[]) as Allocation[]){
-    const status=statusByInvoice.get(invoiceLineToDoc.get(a.invoice_line_id)||"");
-    if(status==="draft"||status==="posted")reservedMap[a.receipt_line_id]=(reservedMap[a.receipt_line_id]||0)+Number(a.quantity);
-   }
-   setInvoices(invoiceRows);setInvoiceMeta((meta.data||[]) as InvoiceMeta[]);setReceipts(receiptRows);
-   setReceiptLines((rl.data||[]) as ReceiptLine[]);
-   setInvoiceLines(invoiceLineRows);setReserved(reservedMap);setProducts((p.data||[]) as Product[]);setParties((party.data||[]) as Party[]);
-  }catch(e){setError(getDatabaseError(e,language));}finally{setLoading(false);}
- }
- useEffect(()=>{void load();},[language]);
- const receiptById=(id:string)=>receipts.find(x=>x.id===id);
- const partyName=(id:string|null)=>{const p=parties.find(x=>x.id===id);return p?(ar?p.name_ar:(p.name_en||p.name_ar)):"—";};
- const receiptOptions=receiptLines.map(line=>{
-  const receipt=receiptById(line.receipt_id),product=products.find(p=>p.id===line.product_id);
-  return {id:line.id,receipt:receipt?.receipt_number||"—",order:receipt?.purchase_order_id||"",item:product?(ar?product.name_ar:(product.name_en||product.name_ar)):line.product_id,
-   accepted:Number(line.accepted_quantity),remaining:Math.max(0,Number(line.accepted_quantity)-(reserved[line.id]||0))};
- }).filter(x=>x.remaining>0);
- const selectedLine=receiptOptions.find(x=>x.id===selected);
- const metaByInvoice=new Map(invoiceMeta.map(x=>[x.document_id,x]));
- const invoiceTotal=(id:string)=>invoiceLines.filter(x=>x.document_id===id).reduce((n,x)=>n+Number(x.line_total),0);
-
- async function create(e:FormEvent<HTMLFormElement>){
-  e.preventDefault();if(!supabase)return;
   const qty=Number(quantity);
+  if(mode==="oneStep"){
+   const received=Number(oneStepDraft.quantity),accepted=Number(oneStepDraft.accepted),rejected=Number(oneStepDraft.rejected),price=Number(oneStepDraft.price),discount=Number(oneStepDraft.discount);
+   if(!oneStepDraft.party_id||!oneStepDraft.warehouse_id||!oneStepDraft.product_id||!Number.isFinite(received)||received<=0||accepted<0||rejected<0||accepted+rejected!==received||price<0||discount<0||discount>received*price){setError(t.required);return;}
+   setSaving(true);setError("");setNotice("");
+   try{
+    const scope=await getErpScope();
+    const number="PI-"+new Date().toISOString().slice(0,10).replaceAll("-","")+"-"+crypto.randomUUID().slice(0,6).toUpperCase();
+    const {error}=await supabase.rpc("create_purchase_invoice_one_step",{p_organization_id:scope.organizationId,p_branch_id:scope.branchId,p_party_id:oneStepDraft.party_id,p_warehouse_id:oneStepDraft.warehouse_id,p_invoice_number:number,p_invoice_date:new Date().toISOString().slice(0,10),p_currency_code:"EGP",p_exchange_rate:1,p_lines:[{product_id:oneStepDraft.product_id,quantity:received,unit_price:price,discount_amount:discount,received_quantity:received,accepted_quantity:accepted,rejected_quantity:rejected}] as Json});
+    if(error)throw error;setShow(false);setNotice(t.oneStepPosted);setMode("receipt");await load();
+   }catch(e){setError(getDatabaseError(e,language));}finally{setSaving(false);}
+   return;
+  }
   if(!selectedLine||!Number.isFinite(qty)||qty<=0||qty>selectedLine.remaining){setError(t.required);return;}
   setSaving(true);setError("");setNotice("");
   try{
@@ -101,11 +30,22 @@ export default function PurchaseInvoicePage({language}:{language:Language}){
   catch(e){setError(getDatabaseError(e,language));}finally{setCancelling("");}
  }
  return <section>
-  <div className="module-toolbar"><div><h2>{t.title}</h2><p>{t.subtitle}</p></div><div className="catalog-actions"><button className="catalog-button" onClick={()=>void load()}><RefreshCw size={15}/>{t.refresh}</button><button className="catalog-button primary" onClick={()=>{setError("");setNotice("");setShow(true);}} disabled={!receiptOptions.length}><Plus size={15}/>{t.new}</button></div></div>
+  <div className="module-toolbar"><div><h2>{t.title}</h2><p>{t.subtitle}</p></div><div className="catalog-actions"><button className="catalog-button" onClick={()=>void load()}><RefreshCw size={15}/>{t.refresh}</button><button className="catalog-button primary" onClick={()=>{setError("");setNotice("");setShow(true);}} disabled={!receiptOptions.length&&(!parties.some(p=>p.party_kind==="supplier"||p.party_kind==="both")||!warehouses.length)}><Plus size={15}/>{t.new}</button></div></div>
   {notice&&<div className="auth-message success">{notice}</div>}{error&&<div className="auth-message error" role="alert">{error}</div>}
   <div className="panel catalog-table-panel"><div className="table-wrap"><table><thead><tr><th>{t.number}</th><th>{t.date}</th><th>{t.supplier}</th><th>{t.order}</th><th>{t.total}</th><th>{t.status}</th><th>{t.journal}</th><th>{t.actions}</th></tr></thead><tbody>{invoices.map(i=><tr key={i.id}><td className="document-number">{i.document_number}</td><td>{i.document_date}</td><td>{partyName(i.party_id)}</td><td>{metaByInvoice.get(i.id)?.purchase_order_id.slice(0,8)||"—"}</td><td>{invoiceTotal(i.id).toLocaleString(ar?"ar-EG":"en-US",{maximumFractionDigits:2})}</td><td><span className={"status "+(i.status==="posted"?"status-completed":"status-open")}>{i.status==="posted"?t.posted:i.status==="cancelled"?t.cancelled:t.draft}</span></td><td>{metaByInvoice.get(i.id)?.journal_id?.slice(0,8)||"—"}</td><td>{i.status==="draft"?<div className="catalog-actions"><button className="catalog-button primary" disabled={posting===i.id||cancelling===i.id} onClick={()=>void post(i.id)}><CheckCircle2 size={14}/>{posting===i.id?t.posting:t.post}</button><button className="catalog-button" disabled={posting===i.id||cancelling===i.id} onClick={()=>void cancel(i.id)}><XCircle size={14}/>{cancelling===i.id?t.cancelling:t.cancel}</button></div>:"—"}</td></tr>)}</tbody></table>{loading&&<div className="empty-state">{t.loading}</div>}{!loading&&!invoices.length&&<div className="empty-state">{t.empty}</div>}</div></div>
   {setupMissing&&<div className="notice"><span className="notice-dot"/>{t.setup}</div>}
   <div className="notice"><span className="notice-dot"/>{t.variance}</div>
-  {show&&<div className="modal-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget)setShow(false);}}><div className="catalog-modal" role="dialog" aria-modal="true"><div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}><h2><ReceiptText size={18} style={{verticalAlign:"middle",marginInlineEnd:8}}/>{t.new}</h2><button type="button" className="catalog-button" onClick={()=>setShow(false)}>×</button></div><form onSubmit={create}><div className="catalog-form"><label className="full">{t.receipt}<select value={selected} onChange={e=>setSelected(e.target.value)} required><option value="">{t.choose}</option>{receiptOptions.map(x=><option key={x.id} value={x.id}>{x.receipt} · {x.item} · {x.remaining}</option>)}</select></label><label>{t.qty}<input type="number" min="0.0001" max={selectedLine?.remaining} step="0.0001" value={quantity} onChange={e=>setQuantity(e.target.value)} required/></label><label>{t.remaining}<input readOnly value={selectedLine?.remaining??"—"}/></label></div>{!receiptOptions.length&&<div className="auth-message error">{t.noReceipts}</div>}<div className="catalog-form-actions"><button type="button" className="catalog-button" onClick={()=>setShow(false)}>{t.cancel}</button><button type="submit" className="catalog-button primary" disabled={saving||!selectedLine}>{saving?"…":t.create}</button></div></form></div></div>}
+  {show&&<div className="modal-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget)setShow(false);}}><div className="catalog-modal" role="dialog" aria-modal="true"><div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}><h2><ReceiptText size={18} style={{verticalAlign:"middle",marginInlineEnd:8}}/>{t.new}</h2><button type="button" className="catalog-button" onClick={()=>setShow(false)}>×</button></div><form onSubmit={create}>
+  <div className="inventory-tabs"><button type="button" className={mode==="receipt"?"selected":""} onClick={()=>setMode("receipt")}>{t.existingMode}</button><button type="button" className={mode==="oneStep"?"selected":""} onClick={()=>setMode("oneStep")}>{t.oneStepMode}</button></div>
+  {mode==="oneStep"?<div className="catalog-form">
+   <label>{t.supplier}<select value={oneStepDraft.party_id} onChange={e=>setOneStepDraft(v=>({...v,party_id:e.target.value}))} required><option value="">—</option>{parties.filter(p=>p.party_kind==="supplier"||p.party_kind==="both").map(p=><option key={p.id} value={p.id}>{p.party_code} · {ar?p.name_ar:(p.name_en||p.name_ar)}</option>)}</select></label>
+   <label>{t.warehouse}<select value={oneStepDraft.warehouse_id} onChange={e=>setOneStepDraft(v=>({...v,warehouse_id:e.target.value}))} required><option value="">—</option>{warehouses.map(w=><option key={w.id} value={w.id}>{w.code} · {ar?w.name_ar:(w.name_en||w.name_ar)}</option>)}</select></label>
+   <label className="full">{t.product}<select value={oneStepDraft.product_id} onChange={e=>setOneStepDraft(v=>({...v,product_id:e.target.value}))} required><option value="">—</option>{products.map(p=><option key={p.id} value={p.id}>{p.sku} · {ar?p.name_ar:(p.name_en||p.name_ar)}</option>)}</select></label>
+   <label>{t.received}<input type="number" min="0.0001" step="0.0001" value={oneStepDraft.quantity} onChange={e=>setOneStepDraft(v=>({...v,quantity:e.target.value,accepted:e.target.value,rejected:"0"}))} required/></label>
+   <label>{t.accepted}<input type="number" min="0" step="0.0001" value={oneStepDraft.accepted} onChange={e=>setOneStepDraft(v=>({...v,accepted:e.target.value,rejected:String(Math.max(0,Number(v.quantity)-Number(e.target.value)))}))} required/></label>
+   <label>{t.rejected}<input type="number" min="0" step="0.0001" value={oneStepDraft.rejected} onChange={e=>setOneStepDraft(v=>({...v,rejected:e.target.value}))}/></label>
+   <label>{t.price}<input type="number" min="0" step="0.01" value={oneStepDraft.price} onChange={e=>setOneStepDraft(v=>({...v,price:e.target.value}))} required/></label>
+   <label>{t.discount}<input type="number" min="0" step="0.01" value={oneStepDraft.discount} onChange={e=>setOneStepDraft(v=>({...v,discount:e.target.value}))}/></label>
+  </div>:<div className="catalog-form"><label className="full">{t.receipt}<select value={selected} onChange={e=>setSelected(e.target.value)} required><option value="">{t.choose}</option>{receiptOptions.map(x=><option key={x.id} value={x.id}>{x.receipt} · {x.item} · {x.remaining}</option>)}</select></label><label>{t.qty}<input type="number" min="0.0001" max={selectedLine?.remaining} step="0.0001" value={quantity} onChange={e=>setQuantity(e.target.value)} required/></label><label>{t.remaining}<input readOnly value={selectedLine?.remaining??"—"}/></label></div>{!receiptOptions.length&&<div className="auth-message error">{t.noReceipts}</div>}</div>}<div className="catalog-form-actions"><button type="button" className="catalog-button" onClick={()=>setShow(false)}>{t.cancel}</button><button type="submit" className="catalog-button primary" disabled={saving||(mode==="receipt"?!selectedLine:(!oneStepDraft.party_id||!oneStepDraft.product_id||!oneStepDraft.warehouse_id))}>{saving?"…":t.create}</button></div></form></div></div>}
  </section>;
 }
