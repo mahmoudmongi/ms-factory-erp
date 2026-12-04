@@ -87,5 +87,14 @@
 - التحقق من وجود Cloudflare Workers Builds متصل بمستودع GitHub الخاص، ومراقبة فرع `main`، مع إعداد بناء `npm run build` ونشر `npx wrangler deploy`.
 
 ### قيد الاستكمال
-- تم ضبط متغيري Supabase العامين في بيئة إنتاج Cloudflare Workers Builds كمعلومات عامة آمنة للواجهة، وبدأ بناء نشر يدوي للـ commit `28d35433de2cd31d0ec7c9a7d6fafffd5adf9042`؛ جارٍ التحقق من نتيجة البناء والنشر.
+- تم ضبط متغيري Supabase العامين في بيئة إنتاج Cloudflare Workers Builds كمعلومات عامة آمنة للواجهة.
+- نجح Cloudflare Workers Builds في بناء ونشر commit `78ed064f18e6d46aca9a29f40a46e2eb20dcecc7` إلى Worker `ms-factory-erp`، الإصدار `e2b1a85f-3a0a-4185-8c9c-07c2d0702e98`، بنسبة توزيع 100%.
+- نجح `npm run build` على Cloudflare ونجح فحص GitHub Actions بما فيه `npm audit` وTypeScript والبناء الإنتاجي؛ لم تظهر ثغرات npm.
+- ظهر تحذير أداء غير مانع: ملف JavaScript الرئيسي 523.95 kB بعد التصغير، وسيُراجع تقسيم الحزم في مرحلة تحسين الأداء.
 - لا يتم تعطيل حماية قاعدة البيانات أو استخدام مفتاح service_role في الواجهة.
+
+
+### نتيجة التحقق من النشر
+- رابط التطبيق: https://ms-factory-erp.msfsys.workers.dev
+- آخر نشر ناجح: `e2b1a85f-3a0a-4185-8c9c-07c2d0702e98`، وكل الحركة موجهة إليه بنسبة 100%.
+- تم التحقق من ربط مستودع GitHub والفرع `main`، ومن تشغيل البناء التلقائي والنشر عند الدفع إلى الفرع.
