@@ -37,7 +37,7 @@ export default function TreasuryPage({language,canWrite=true,canSetup=false}:{la
  const [kind,setKind]=useState<"receipt"|"payment">("receipt"),[error,setError]=useState(""),[notice,setNotice]=useState("");
  const [draft,setDraft]=useState({party_id:"",invoice_id:"",payment_method:"cash",account_id:"",currency_code:"",exchange_rate:"1",amount:"0",document_date:localDateString(),reference_number:"",notes:""});
  const [cashDraft,setCashDraft]=useState({account_code:"CASH-01",name_ar:"",name_en:"",currency_code:"",gl_account_id:""});
- const [bankDraft,setBankDraft]=useState({bank_code:"BANK-01",bank_name_ar:"",bank_name_en:"",account_name:"",account_number:"",iban:"",currency_code:"EGP",gl_account_id:""});
+ const [bankDraft,setBankDraft]=useState({bank_code:"BANK-01",bank_name_ar:"",bank_name_en:"",account_name:"",account_number:"",iban:"",currency_code:"",gl_account_id:""});
  const [activeVoucher,setActiveVoucher]=useState("");
 
  async function load(){
