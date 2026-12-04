@@ -30,10 +30,20 @@ The same external-operation ledger (`production_operations` and `production_oper
 - The transaction table's read policy resolves the parent order and checks the corresponding production or subcontracting view/manage permission.
 - Direct writes to the operation transaction ledger remain revoked from authenticated clients.
 
-## Important scope boundary
+## Inter-provider custody ledger
 
-This stage workflow tracks quantities, contractor custody transactions, accepted/rejected returns, and service costs. It does not yet create separate warehouse stock movements for every transfer between one external provider and another. The primary subcontract job's material dispatch/usage/return ledger remains the inventory source for the subcontract job, while external-stage transactions provide the routing and cost subledger. A dedicated inter-provider custody ledger / stock-location model should be completed before claiming end-to-end inventory traceability between multiple outside providers.
+The source migration `20261204210000_subcontract_operation_custody_ledger.sql` adds an append-only `subcontract_operation_custody_transactions` ledger for external stages inside subcontract jobs:
 
-## Deployment control
+- The first external stage records custody moving from the primary subcontractor to the first-stage service provider.
+- Every return records the source provider, destination warehouse, total returned quantity, accepted quantity, and rejected quantity.
+- A later stage can only dispatch from a warehouse that contains accepted output returned by the immediately preceding stage. Dispatch is serialized by locking the parent subcontract job, and warehouse-specific available quantity is checked before recording the transfer.
+- Each custody event is linked one-to-one to its existing `production_operation_transactions` event. Authenticated users receive read-only access under branch-scoped subcontracting RLS; writes occur only inside the protected RPCs.
+- The UI shows the custody path (party/warehouse from → party/warehouse to) beside the operation history. The first stage no longer asks for a warehouse when the custody migration is available.
 
-Migration `20261204200000_subcontract_job_external_operations.sql` is source-controlled on `main`. It has not been applied to the production Supabase project. Validate it in an isolated disposable database or Supabase branch before production, then apply only after CI passes and the owner explicitly approves the production migration.
+## Remaining accounting and inventory boundary
+
+The custody ledger is a quantity/location subledger; it does **not** create `stock_movements` or separate inventory valuation/accounting postings for every provider-to-provider handoff. It currently tracks the parent subcontract job's product, but does not yet carry product-variant identity. The existing subcontract material dispatch/usage/return ledger remains the source for raw-material inventory and the existing final receipt remains the finished-goods posting. Do not describe this as complete variant-level inventory valuation or a full warehouse stock ledger.
+
+## Deployment and validation control
+
+Migrations `20261204200000_subcontract_job_external_operations.sql` and `20261204210000_subcontract_operation_custody_ledger.sql` are source-controlled on `main`; neither has been applied to the production Supabase project. The custody migration depends on the external-operation parent migration. Both must be validated in an isolated disposable database, including sequential stages, partial dispatch/return batches, rejected quantities, wrong-warehouse rejection, insufficient available custody, RLS, and transaction atomicity. Do not use a production `BEGIN/ROLLBACK` as a dry-run. Apply to production only after isolated validation, CI passes, and the owner explicitly approves the production migration.
