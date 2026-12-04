@@ -127,3 +127,77 @@ drop trigger if exists organizations_guard_base_currency on public.organizations
 create trigger organizations_guard_base_currency
 before update of base_currency on public.organizations
 for each row execute function private.guard_organization_base_currency_change();
+
+-- Remove self-referential RLS subqueries on user_branch_access. The previous
+-- policies queried user_branch_access from its own SELECT policy and could
+-- recurse when reference-data screens loaded.
+create or replace function private.current_user_branch_id()
+returns uuid
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select uba.branch_id
+  from public.user_branch_access uba
+  where uba.user_id = (select auth.uid())
+  order by uba.branch_id
+  limit 1;
+$$;
+
+create or replace function private.has_any_permission_in_accessible_branch(p_codes text[])
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (
+    select 1
+    from public.user_branch_access uba
+    where uba.user_id = (select auth.uid())
+      and private.has_any_permission(p_codes, uba.branch_id)
+  );
+$$;
+
+revoke all on function private.current_user_branch_id() from public, anon;
+revoke all on function private.has_any_permission_in_accessible_branch(text[]) from public, anon;
+grant execute on function private.current_user_branch_id() to authenticated;
+grant execute on function private.has_any_permission_in_accessible_branch(text[]) to authenticated;
+
+drop policy if exists currencies_select on public.currencies;
+create policy currencies_select on public.currencies for select to authenticated
+using (private.has_any_permission_in_accessible_branch(
+  array['dashboard.view','sales.view','purchases.view','inventory.view','accounting.view','treasury.manage','settings.manage']::text[]
+));
+
+drop policy if exists permissions_select on public.permissions;
+create policy permissions_select on public.permissions for select to authenticated
+using (private.has_permission('users.view', private.current_user_branch_id()) or private.has_permission('users.manage'));
+
+drop policy if exists profiles_select on public.profiles;
+create policy profiles_select on public.profiles for select to authenticated
+using (id = (select auth.uid()) or private.has_permission('users.view', private.current_user_branch_id()) or private.has_permission('users.manage'));
+
+drop policy if exists role_permissions_select on public.role_permissions;
+create policy role_permissions_select on public.role_permissions for select to authenticated
+using (private.has_permission('users.view', private.current_user_branch_id()) or private.has_permission('users.manage'));
+
+drop policy if exists roles_select on public.roles;
+create policy roles_select on public.roles for select to authenticated
+using (private.has_permission('users.view', private.current_user_branch_id()) or private.has_permission('users.manage'));
+
+drop policy if exists user_branch_access_select on public.user_branch_access;
+create policy user_branch_access_select on public.user_branch_access for select to authenticated
+using (user_id = (select auth.uid()) or private.has_permission('users.view', private.current_user_branch_id()) or private.has_permission('users.manage'));
+
+drop policy if exists user_module_access_select on public.user_module_access;
+create policy user_module_access_select on public.user_module_access for select to authenticated
+using (
+  private.has_permission('users.view', coalesce(branch_id, private.current_user_branch_id()))
+  or private.has_permission('users.manage', coalesce(branch_id, private.current_user_branch_id()))
+);
+
+drop policy if exists user_roles_select on public.user_roles;
+create policy user_roles_select on public.user_roles for select to authenticated
+using (user_id = (select auth.uid()) or private.has_permission('users.view', private.current_user_branch_id()) or private.has_permission('users.manage'));
