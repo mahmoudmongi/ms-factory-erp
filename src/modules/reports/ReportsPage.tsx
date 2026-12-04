@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { ChartNoAxesCombined, Printer, FileSpreadsheet, RefreshCw } from "lucide-react";
 import type { Language } from "../../i18n";
 import { supabase } from "../../lib/supabase";
-import { getErpScope, getDatabaseError, localDateString } from "../../lib/erp";
+import { getErpScope, getDatabaseError, localDateString, localDateBoundaryIso } from "../../lib/erp";
 
 type Report="sales"|"purchases"|"inventory"|"production"|"subcontracting"|"trialBalance"|"balanceSheet"|"incomeStatement"|"cashFlow"|"arAging"|"apAging";
 type Row={id:string;document?:string;date?:string;party?:string;amount?:number;status?:string;sku?:string;item?:string;warehouse?:string;quantity?:number;value?:number;planned?:number;received?:number;accepted?:number;rejected?:number;cost?:number;accountCode?:string;account?:string;category?:string;bucket?:string;debit?:number;credit?:number;balance?:number;opening?:number;inflow?:number;outflow?:number;closing?:number};
@@ -56,7 +56,7 @@ export default function ReportsPage({language}:{language:Language}){
     const total=result.reduce((n,x)=>n+x.amount,0);setRows(result);setMetrics({total,count:result.length,average:result.length?total/result.length:0,secondary:0});
    }else if(report==="inventory"){
     const [moves,products,warehouses]=await Promise.all([
-     fetchAll(supabase.from("stock_movements").select("product_id,warehouse_id,movement_date,quantity_in,quantity_out,unit_cost").eq("branch_id",scope.branchId).lte("movement_date",to+"T23:59:59.999Z").order("movement_date").order("id")),
+     fetchAll(supabase.from("stock_movements").select("product_id,warehouse_id,movement_date,quantity_in,quantity_out,unit_cost").eq("branch_id",scope.branchId).lte("movement_date",localDateBoundaryIso(to,true)).order("movement_date").order("id")),
      fetchAll(supabase.from("products").select("id,sku,name_ar,name_en").eq("organization_id",scope.organizationId).order("sku")),
      fetchAll(supabase.from("warehouses").select("id,code,name_ar,name_en").eq("branch_id",scope.branchId).order("code"))
     ]);
@@ -69,7 +69,7 @@ export default function ReportsPage({language}:{language:Language}){
     setRows(result);setMetrics({total:totalValue,count:result.length,average:0,secondary:result.length});
    }else if(report==="production"){
     const [orders,products]=await Promise.all([
-     fetchAll(supabase.from("production_orders").select("id,order_number,product_id,planned_quantity,status,created_at").eq("branch_id",scope.branchId).gte("created_at",from+"T00:00:00").lte("created_at",to+"T23:59:59").order("created_at",{ascending:false}).order("id")),
+     fetchAll(supabase.from("production_orders").select("id,order_number,product_id,planned_quantity,status,created_at").eq("branch_id",scope.branchId).gte("created_at",localDateBoundaryIso(from)).lte("created_at",localDateBoundaryIso(to,true)).order("created_at",{ascending:false}).order("id")),
      supabase.from("products").select("id,sku,name_ar,name_en").eq("organization_id",scope.organizationId)
     ]);
     if(orders.error)throw orders.error;if(products.error)throw products.error;
