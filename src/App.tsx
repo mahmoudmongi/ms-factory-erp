@@ -46,7 +46,7 @@ export default function App() {
   const [touchStart, setTouchStart] = useState<{x:number;y:number}|null>(null);
   const [session, setSession] = useState<Session | null>(null);
   const [authReady, setAuthReady] = useState(!isSupabaseConfigured);
-  const [accessState, setAccessState] = useState<"checking" | "allowed" | "pending">("checking");
+  const [accessState, setAccessState] = useState<"checking" | "allowed" | "pending" | "error">("checking");
   const [allowedModules, setAllowedModules] = useState<string[]>([]);
   const [moduleAccessLevels, setModuleAccessLevels] = useState<Record<string,string>>({});
   const [showPasswordUpdate, setShowPasswordUpdate] = useState(false);
@@ -80,13 +80,23 @@ export default function App() {
       supabase.from("user_branch_access").select("branch_id").eq("user_id", session.user.id),
     ]).then(async ([profileResult, roleResult, branchResult]) => {
       if (!alive) return;
+      const accessQueryError = profileResult.error || roleResult.error || branchResult.error;
+      if (accessQueryError) {
+        setAllowedModules([]); setModuleAccessLevels({});
+        setAccessState("error");
+        return;
+      }
       const branchId = branchResult.data?.[0]?.branch_id;
       if (!profileResult.data?.is_active || !(roleResult.data?.length ?? 0) || !branchId) {
         setAllowedModules([]); setModuleAccessLevels({}); setAccessState("pending"); return;
       }
       const {data: moduleRows, error: moduleError} = await client.rpc("get_my_module_access", {p_branch_id: branchId});
       if (!alive) return;
-      if (moduleError) { setAllowedModules(["dashboard"]); setModuleAccessLevels({dashboard:"read"}); setAccessState("allowed"); return; }
+      if (moduleError) {
+        setAllowedModules([]); setModuleAccessLevels({});
+        setAccessState("error");
+        return;
+      }
       const moduleCodes = (moduleRows || []).map(row => row.module_code);
       setAllowedModules(moduleCodes);
       setModuleAccessLevels(Object.fromEntries((moduleRows || []).map(row => [row.module_code,row.access_level])));
@@ -110,6 +120,7 @@ export default function App() {
   if (isSupabaseConfigured && !authReady) return <main className="auth-screen"><section className="auth-card"><h1>MS Factory ERP</h1><p>{isArabic ? "جارٍ التحقق من جلسة الدخول…" : "Checking your session…"}</p></section></main>;
   if (isSupabaseConfigured && !session && supabase) return <AuthPage client={supabase} language={language} onLanguageChange={toggleLanguage} />;
   if (isSupabaseConfigured && session && accessState === "checking") return <main className="auth-screen"><section className="auth-card"><h1>MS Factory ERP</h1><p>{isArabic ? "جارٍ التحقق من صلاحيات الحساب…" : "Checking account permissions…"}</p></section></main>;
+  if (isSupabaseConfigured && session && accessState === "error") return <main className="auth-screen" dir={isArabic ? "rtl" : "ltr"}><section className="auth-card"><h1>MS Factory ERP</h1><h2>{isArabic ? "تعذر التحقق من صلاحيات الحساب" : "Unable to verify account permissions"}</h2><p>{isArabic ? "لم يتم فتح النظام حفاظاً على أمان البيانات. حدث خطأ أثناء قراءة صلاحيات الحساب أو الفرع. سجّل الخروج ثم حاول مرة أخرى، وإذا استمرت المشكلة أبلغ مدير النظام." : "The system remains locked to protect your data. An error occurred while reading account or branch permissions. Sign out and try again; contact the system administrator if the problem persists."}</p><button className="auth-submit" onClick={() => void supabase?.auth.signOut()}>{isArabic ? "تسجيل الخروج" : "Sign out"}</button></section></main>;
   if (isSupabaseConfigured && session && accessState === "pending") return <main className="auth-screen" dir={isArabic ? "rtl" : "ltr"}><section className="auth-card"><h1>MS Factory ERP</h1><h2>{isArabic ? "الحساب في انتظار اعتماد المدير" : "Account awaiting administrator approval"}</h2><p>{isArabic ? "تم تسجيل الدخول، لكن هذا الحساب لا يملك دوراً أو فرعاً مخصصاً بعد. تواصل مع مدير النظام لإسناد الصلاحيات." : "You are signed in, but this account has not been assigned a role or branch yet. Contact the system administrator to assign a role and branch."}</p><button className="auth-submit" onClick={() => void supabase?.auth.signOut()}>{isArabic ? "تسجيل الخروج" : "Sign out"}</button></section></main>;
 
   return (

@@ -1277,29 +1277,35 @@ export type Database = {
       }
       organizations: {
         Row: {
+          address: string | null
           base_currency: string
           code: string
           created_at: string
           id: string
           name_ar: string
           name_en: string
+          tax_number: string | null
         }
         ComputedFields: never
         Insert: {
+          address?: string | null
           base_currency?: string
           code: string
           created_at?: string
           id?: string
           name_ar: string
           name_en: string
+          tax_number?: string | null
         }
         Update: {
+          address?: string | null
           base_currency?: string
           code?: string
           created_at?: string
           id?: string
           name_ar?: string
           name_en?: string
+          tax_number?: string | null
         }
         Relationships: []
       }
@@ -4035,6 +4041,15 @@ export type Database = {
           p_notes?: string
           p_opening_balance: number
           p_statement_date: string
+        }
+        Returns: string
+      }
+      create_branch: {
+        Args: {
+          p_code: string
+          p_name_ar: string
+          p_name_en: string
+          p_organization_id: string
         }
         Returns: string
       }
