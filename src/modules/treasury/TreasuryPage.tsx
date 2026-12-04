@@ -1,5 +1,5 @@
 import { useMemo, useState, type FormEvent } from "react";
-import { Plus, Search, WalletCards, Banknote, ArrowDownLeft, ArrowUpRight, X } from "lucide-react";
+import { Plus, Search, ArrowDownLeft, ArrowUpRight, X } from "lucide-react";
 import type { Language } from "../../i18n";
 
 type Voucher={number:string;date:string;kind:"receipt"|"payment";party:string;partyAr:string;partyEn:string;method:"cash"|"bank";account:string;amount:number;reference:string;status:"draft"|"posted"};
