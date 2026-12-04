@@ -100,25 +100,37 @@ export default function ReportsPage({language}:{language:Language}){
     const result=(jobs.data||[]).map(j=>{const r=receiptMap.get(j.id)||{received:0,accepted:0,rejected:0};return {id:j.id,document:j.job_number,party:partyMap.get(j.subcontractor_id)||"—",item:productMap.get(j.product_id)||"—",planned:Number(j.planned_quantity),received:r.received,accepted:r.accepted,rejected:r.rejected,cost:Number(j.labor_cost)+Number(costMap.get(j.id)||0),status:j.status};});
     setRows(result);setMetrics({total:result.reduce((n,x)=>n+Number(x.cost||0),0),count:result.length,average:0,secondary:result.reduce((n,x)=>n+Number(x.accepted||0),0)});
    }else if(report==="arAging"||report==="apAging"){
-    const type=report==="arAging"?"sales_invoice":"purchase_invoice";
+    const isAr=report==="arAging",type=isAr?"sales_invoice":"purchase_invoice";
+    const returnTable=isAr?"sales_returns":"purchase_returns";
+    const returnInvoiceField=isAr?"sales_invoice_document_id":"purchase_invoice_document_id";
+    const returnIdField=isAr?"sales_return_id":"purchase_return_id";
     const [docs,parties]=await Promise.all([
      fetchAll(supabase.from("documents").select("id,document_number,document_date,party_id,currency_code,exchange_rate").eq("branch_id",scope.branchId).eq("document_type",type).eq("status","posted").lte("document_date",to).order("document_date").order("id")),
      fetchAll(supabase.from("parties").select("id,name_ar,name_en").eq("organization_id",scope.organizationId).order("id"))
     ]);
     if(docs.error)throw docs.error;if(parties.error)throw parties.error;
     const ids=(docs.data||[]).map(x=>x.id);
-    const [lines,allocations]=await Promise.all([
+    const [lines,allocations,returnDocs]=await Promise.all([
      fetchByIds("document_lines","document_id,line_total","document_id",ids,"document_id"),
-     fetchByIds("cash_document_allocations","cash_document_id,invoice_document_id,allocated_amount","invoice_document_id",ids,"invoice_document_id")
+     fetchByIds("cash_document_allocations","cash_document_id,invoice_document_id,allocated_amount","invoice_document_id",ids,"invoice_document_id"),
+     fetchByIds(returnTable,"id,"+returnInvoiceField+",total_amount",returnInvoiceField,ids,"id")
     ]);
-    const cashIds=[...new Set((allocations.data||[]).map((x:any)=>x.cash_document_id))];
+    const returnIds=(returnDocs.data||[]).map((x:any)=>x.id);
+    const returnAllocations=returnIds.length?await fetchByIds("cash_document_return_allocations","cash_document_id,sales_return_id,purchase_return_id,allocated_amount",returnIdField,returnIds,returnIdField):{data:[],error:null};
+    const cashIds=[...new Set([...(allocations.data||[]),...(returnAllocations.data||[])].map((x:any)=>x.cash_document_id))];
     const cashDocs=cashIds.length?await fetchByIds("cash_documents","id,status","id",cashIds,"id"):{data:[],error:null};
     const postedCash=new Set((cashDocs.data||[]).filter((x:any)=>x.status==="posted").map((x:any)=>x.id));
     const totals=new Map<string,number>();for(const x of lines.data||[])totals.set(x.document_id,(totals.get(x.document_id)||0)+Number(x.line_total));
     const paid=new Map<string,number>();for(const x of allocations.data||[])if(postedCash.has(x.cash_document_id))paid.set(x.invoice_document_id,(paid.get(x.invoice_document_id)||0)+Number(x.allocated_amount));
-    const partyMap=new Map((parties.data||[]).map(x=>[x.id,ar?x.name_ar:(x.name_en||x.name_ar)]));
+    const returnInvoiceMap=new Map<string,string>(),returned=new Map<string,number>(),refunded=new Map<string,number>();
+    for(const x of returnDocs.data||[]){returnInvoiceMap.set(x.id,x[returnInvoiceField]);returned.set(x[returnInvoiceField],(returned.get(x[returnInvoiceField])||0)+Number(x.total_amount));}
+    for(const x of returnAllocations.data||[])if(postedCash.has(x.cash_document_id)){
+     const returnId=x[returnIdField],invoiceId=returnInvoiceMap.get(returnId);
+     if(invoiceId)refunded.set(invoiceId,(refunded.get(invoiceId)||0)+Number(x.allocated_amount));
+    }
+    const partyMap=new Map((parties.data||[]).map(x=>[x.id,isAr?x.name_ar:(x.name_en||x.name_ar)]));
     const result:Row[]=[];
-    for(const d of docs.data||[]){const remaining=Math.max(0,(totals.get(d.id)||0)-(paid.get(d.id)||0));if(remaining<=0.005)continue;
+    for(const d of docs.data||[]){const remaining=Math.max(0,(totals.get(d.id)||0)-(paid.get(d.id)||0)-(returned.get(d.id)||0)+(refunded.get(d.id)||0));if(remaining<=0.005)continue;
      const age=Math.max(0,Math.floor((Date.parse(to+"T00:00:00")-Date.parse(d.document_date+"T00:00:00"))/86400000));
      const bucket=age<=30?t.current:age<=60?t.days31:age<=90?t.days61:t.days90;
      result.push({id:d.id,document:d.document_number,date:d.document_date,party:partyMap.get(d.party_id||"")||"—",amount:remaining*Number(d.exchange_rate||1),bucket,status:age>30?t.pending:t.open});
