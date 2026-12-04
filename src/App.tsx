@@ -2,8 +2,8 @@ import { useEffect, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import {
   Banknote, Boxes, Building2, Calculator, ChartNoAxesCombined, Factory, Languages,
-  LayoutDashboard, Package, Settings, ShieldCheck, ShoppingBag, ShoppingCart,
-  Truck, Users, Ruler, ArrowLeftRight, LogOut, Menu, MoreHorizontal, ChevronLeft,
+  LayoutDashboard, Settings, ShieldCheck, ShoppingBag, ShoppingCart,
+  Users, LogOut, Menu, MoreHorizontal, ChevronLeft,
 } from "lucide-react";
 import { getInitialLanguage, translations, type Language, type TranslationKey } from "./i18n";
 import ProductsPage from "./modules/products/ProductsPage";
