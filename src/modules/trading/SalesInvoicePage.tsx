@@ -27,7 +27,7 @@ export default function SalesInvoicePage({language}:{language:Language}){
  const [products,setProducts]=useState<Product[]>([]);
  const [reserved,setReserved]=useState<Record<string,number>>({});
  const [loading,setLoading]=useState(true),[show,setShow]=useState(false),[saving,setSaving]=useState(false),[posting,setPosting]=useState(""),[cancelling,setCancelling]=useState("");
- const [error,setError]=useState(""),[notice,setNotice]=useState("");
+ const [error,setError]=useState(""),[notice,setNotice]=useState(""),[setupMissing,setSetupMissing]=useState(false);
  const [selected,setSelected]=useState(""),[quantity,setQuantity]=useState("1");
 
  async function load(){
@@ -35,12 +35,15 @@ export default function SalesInvoicePage({language}:{language:Language}){
   setLoading(true);setError("");
   try{
    const scope=await getErpScope();
-   const [i,d,p]=await Promise.all([
+   const [i,d,p,coa,period]=await Promise.all([
     supabase.from("documents").select("id,document_number,document_date,status,party_id").eq("branch_id",scope.branchId).eq("document_type","sales_invoice").order("document_date",{ascending:false}).limit(250),
     supabase.from("sales_deliveries").select("id,delivery_number,sales_order_id,status").eq("branch_id",scope.branchId).eq("status","posted").order("created_at",{ascending:false}).limit(250),
-    supabase.from("products").select("id,name_ar,name_en,sku").eq("is_active",true)
+    supabase.from("products").select("id,name_ar,name_en,sku").eq("is_active",true),
+    supabase.from("chart_of_accounts").select("account_code",{count:"exact",head:true}).eq("organization_id",scope.organizationId).in("account_code",["1200","4100","5100","1300","1320","1330"]),
+    supabase.from("financial_periods").select("id",{count:"exact",head:true}).eq("organization_id",scope.organizationId).eq("status","open")
    ]);
-   if(i.error)throw i.error;if(d.error)throw d.error;if(p.error)throw p.error;
+   if(i.error)throw i.error;if(d.error)throw d.error;if(p.error)throw p.error;if(coa.error)throw coa.error;if(period.error)throw period.error;
+   setSetupMissing((coa.count||0)<6||(period.count||0)===0);
    const invoiceRows=(i.data||[]) as Invoice[],deliveryRows=(d.data||[]) as Delivery[];
    const invoiceIds=invoiceRows.map(x=>x.id),deliveryIds=deliveryRows.map(x=>x.id);
    const orderIds=[...new Set(deliveryRows.map(x=>x.sales_order_id))];
@@ -106,7 +109,7 @@ export default function SalesInvoicePage({language}:{language:Language}){
   <div className="module-toolbar"><div><h2>{t.title}</h2><p>{t.subtitle}</p></div><div className="catalog-actions"><button className="catalog-button" onClick={()=>void load()}><RefreshCw size={15}/>{t.refresh}</button><button className="catalog-button primary" onClick={()=>{setError("");setNotice("");setShow(true);}} disabled={!deliveryLineOptions.length}><Plus size={15}/>{t.new}</button></div></div>
   {notice&&<div className="auth-message success">{notice}</div>}{error&&<div className="auth-message error" role="alert">{error}</div>}
   <div className="panel catalog-table-panel"><div className="table-wrap"><table><thead><tr><th>{t.number}</th><th>{t.date}</th><th>{t.order}</th><th>{t.total}</th><th>{t.status}</th><th>{t.journal}</th><th>{t.actions}</th></tr></thead><tbody>{invoices.map(i=><tr key={i.id}><td className="document-number">{i.document_number}</td><td>{i.document_date}</td><td>{metaByInvoice.get(i.id)?.sales_order_id.slice(0,8)||"—"}</td><td>{invoiceTotal(i.id).toLocaleString(ar?"ar-EG":"en-US",{maximumFractionDigits:2})}</td><td><span className={"status "+(i.status==="posted"?"status-completed":"status-open")}>{i.status==="posted"?t.posted:i.status==="cancelled"?t.cancelled:t.draft}</span></td><td>{metaByInvoice.get(i.id)?.journal_id?.slice(0,8)||"—"}</td><td>{i.status==="draft"?<div className="catalog-actions"><button className="catalog-button primary" disabled={posting===i.id||cancelling===i.id} onClick={()=>void post(i.id)}><CheckCircle2 size={14}/>{posting===i.id?t.posting:t.post}</button><button className="catalog-button" disabled={posting===i.id||cancelling===i.id} onClick={()=>void cancel(i.id)}><XCircle size={14}/>{cancelling===i.id?t.cancelling:t.cancel}</button></div>:"—"}</td></tr>)}</tbody></table>{loading&&<div className="empty-state">{t.loading}</div>}{!loading&&!invoices.length&&<div className="empty-state">{t.empty}</div>}</div></div>
-  <div className="notice"><span className="notice-dot"/>{t.setup}</div>
+  {setupMissing&&<div className="notice"><span className="notice-dot"/>{t.setup}</div>}
   {show&&<div className="modal-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget)setShow(false);}}><div className="catalog-modal" role="dialog" aria-modal="true"><div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}><h2><ReceiptText size={18} style={{verticalAlign:"middle",marginInlineEnd:8}}/>{t.new}</h2><button type="button" className="catalog-button" onClick={()=>setShow(false)}>×</button></div><form onSubmit={create}><div className="catalog-form"><label className="full">{t.delivery}<select value={selected} onChange={e=>setSelected(e.target.value)} required><option value="">{t.choose}</option>{deliveryLineOptions.map(x=><option key={x.id} value={x.id}>{x.delivery} · {x.item} · {x.remaining}</option>)}</select></label><label>{t.qty}<input type="number" min="0.0001" max={selectedLine?.remaining} step="0.0001" value={quantity} onChange={e=>setQuantity(e.target.value)} required/></label><label>{t.remaining}<input readOnly value={selectedLine?.remaining??"—"}/></label></div>{!deliveryLineOptions.length&&<div className="auth-message error">{t.noDeliveries}</div>}<div className="catalog-form-actions"><button type="button" className="catalog-button" onClick={()=>setShow(false)}>{t.cancel}</button><button type="submit" className="catalog-button primary" disabled={saving||!selectedLine}>{saving?"…":t.create}</button></div></form></div></div>}
  </section>;
 }
