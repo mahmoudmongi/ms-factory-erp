@@ -6,6 +6,7 @@ import {
   ShoppingCart, Truck, Users,
 } from "lucide-react";
 import { getInitialLanguage, translations, type Language, type TranslationKey } from "./i18n";
+import ProductsPage from "./modules/products/ProductsPage";
 
 const navigation: { key: TranslationKey; icon: typeof LayoutDashboard }[] = [
   { key: "dashboard", icon: LayoutDashboard },
@@ -74,6 +75,7 @@ export default function App() {
         </aside>
 
         <main className="content">
+          {active === "products" ? <ProductsPage language={language} /> : <>
           <div className="page-heading">
             <div><div className="eyebrow">{t.appName}</div><h1>{t[active]}</h1><p>{t.welcome}</p></div>
             <button className="primary-button" onClick={() => window.alert(t.demoNotice)}><FilePlus2 size={17} />{t.createDocument}</button>
@@ -105,6 +107,7 @@ export default function App() {
               <button className="shortcut" onClick={() => setActive("subcontracting")}><Truck /><span>{t.subcontracting}</span><ArrowDownToLine className="shortcut-arrow" /></button>
             </article>
           </section>
+          </>}
         </main>
       </div>
     </div>
