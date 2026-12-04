@@ -3,7 +3,7 @@ import type { Session } from "@supabase/supabase-js";
 import {
   Banknote, Boxes, Building2, Calculator, ChartNoAxesCombined, Factory, Languages,
   LayoutDashboard, Package, Settings, ShieldCheck, ShoppingBag, ShoppingCart,
-  Truck, Users, Ruler, ArrowLeftRight, LogOut,
+  Truck, Users, Ruler, ArrowLeftRight, LogOut, Menu, MoreHorizontal, ChevronLeft,
 } from "lucide-react";
 import { getInitialLanguage, translations, type Language, type TranslationKey } from "./i18n";
 import ProductsPage from "./modules/products/ProductsPage";
@@ -25,26 +25,24 @@ import { isSupabaseConfigured, supabase } from "./lib/supabase";
 import { installWesternDigits } from "./lib/westernDigits";
 
 const navigation: { key: TranslationKey; icon: typeof LayoutDashboard }[] = [
-  { key: "dashboard", icon: LayoutDashboard },
-  { key: "sales", icon: ShoppingCart },
-  { key: "purchases", icon: ShoppingBag },
-  { key: "products", icon: Package },
-  { key: "warehouses", icon: Boxes },
-  { key: "units", icon: Ruler },
-  { key: "inventory", icon: ArrowLeftRight },
-  { key: "inHouse", icon: Factory },
-  { key: "subcontracting", icon: Truck },
-  { key: "accounting", icon: Calculator },
-  { key: "treasury", icon: Banknote },
-  { key: "parties", icon: Users },
-  { key: "reports", icon: ChartNoAxesCombined },
-  { key: "users", icon: ShieldCheck },
+  { key: "dashboard", icon: LayoutDashboard }, { key: "sales", icon: ShoppingCart },
+  { key: "purchases", icon: ShoppingBag }, { key: "warehouses", icon: Boxes },
+  { key: "manufacturing", icon: Factory }, { key: "parties", icon: Users },
+  { key: "accounting", icon: Calculator }, { key: "treasury", icon: Banknote },
+  { key: "reports", icon: ChartNoAxesCombined }, { key: "users", icon: ShieldCheck },
   { key: "settings", icon: Settings },
 ];
 
 export default function App() {
   const [language, setLanguage] = useState<Language>(getInitialLanguage);
   const [active, setActive] = useState<TranslationKey>("dashboard");
+  const [warehouseTab, setWarehouseTab] = useState<"warehouses"|"products"|"units"|"inventory">("warehouses");
+  const [productionTab, setProductionTab] = useState<"inHouse"|"subcontracting">("inHouse");
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [bottomCount, setBottomCount] = useState<3|4>(() => localStorage.getItem("ms-factory-bottom-count")==="3"?3:4);
+  const [showBottomSettings, setShowBottomSettings] = useState(false);
+  const [touchStart, setTouchStart] = useState<{x:number;y:number}|null>(null);
   const [session, setSession] = useState<Session | null>(null);
   const [authReady, setAuthReady] = useState(!isSupabaseConfigured);
   const [accessState, setAccessState] = useState<"checking" | "allowed" | "pending">("checking");
@@ -103,28 +101,37 @@ export default function App() {
         <button className="language-button" onClick={toggleLanguage}><Languages size={17} />{t.language}</button>
       </header>
 
-      <div className="layout">
-        <aside className="sidebar">
+      <div className="layout" onTouchStart={e => { if (e.touches[0].clientX < 24) setTouchStart({x:e.touches[0].clientX,y:e.touches[0].clientY}); }} onTouchEnd={e => { if (touchStart) { const dx=e.changedTouches[0].clientX-touchStart.x; const dy=Math.abs(e.changedTouches[0].clientY-touchStart.y); if (dx>70 && dy<90) { setSidebarOpen(true); setSidebarCollapsed(false); } setTouchStart(null); } }}>
+        {sidebarOpen && <button className="sidebar-scrim" aria-label={isArabic?"إغلاق القائمة":"Close menu"} onClick={()=>setSidebarOpen(false)}/>}
+        <aside className={`sidebar ${sidebarOpen?"mobile-open":""} ${sidebarCollapsed?"collapsed":""}`}>
           <div className="sidebar-caption">{isArabic ? "القائمة الرئيسية" : "MAIN MENU"}</div>
-          <nav>
-            {navigation.map(({ key, icon: Icon }) => (
-              <button key={key} className={`nav-item ${active === key ? "active" : ""}`} onClick={() => setActive(key)}>
-                <Icon size={18} strokeWidth={1.8} /><span>{t[key]}</span>
-              </button>
-            ))}
-          </nav>
-          <div className="sidebar-footer"><Building2 size={16} /><span>{isArabic ? "الفرع الرئيسي" : "Main Branch"}</span></div>
-          {session && <div style={{ marginTop: "auto", padding: "12px 10px", borderTop: "1px solid var(--border, #e5e7eb)" }}>
-            <button className="nav-item" style={{ width: "100%", color: "#b42318", justifyContent: "flex-start" }} onClick={() => void supabase?.auth.signOut()}>
-              <LogOut size={18} strokeWidth={1.8} /><span>{isArabic ? "تسجيل الخروج" : "Sign out"}</span>
-            </button>
-          </div>}
+          <nav>{navigation.map(({key,icon:Icon})=><button key={key} title={t[key]} className={`nav-item ${active===key?"active":""}`} onClick={()=>{setActive(key);setSidebarOpen(false);}}><Icon size={18} strokeWidth={1.8}/><span>{t[key]}</span></button>)}</nav>
+          <button className="sidebar-collapse" onClick={()=>setSidebarCollapsed(v=>!v)}><ChevronLeft size={16}/><span>{isArabic?"طي القائمة":"Collapse menu"}</span></button>
+          <div className="sidebar-footer"><Building2 size={16}/><span>{isArabic?"الفرع الرئيسي":"Main Branch"}</span></div>
+          {session&&<div className="sidebar-signout"><button className="nav-item" onClick={()=>void supabase?.auth.signOut()}><LogOut size={18}/><span>{isArabic?"تسجيل الخروج":"Sign out"}</span></button></div>}
         </aside>
-
         <main className="content">
-          {active === "products" ? <ProductsPage language={language} /> : active === "warehouses" ? <WarehousesPage language={language} /> : active === "units" ? <UnitsPage language={language} /> : active === "inventory" ? <InventoryPage language={language} /> : active === "parties" ? <PartiesPage language={language} /> : active === "sales" || active === "purchases" ? <TradingPage language={language} kind={active} /> : active === "inHouse" || active === "subcontracting" ? <ProductionPage language={language} kind={active} /> : active === "accounting" ? <AccountingPage language={language} /> : active === "treasury" ? <TreasuryPage language={language} /> : active === "users" ? <UsersPage language={language} /> : active === "settings" ? <SettingsPage language={language} onChangePassword={() => setShowPasswordUpdate(true)} /> : active === "reports" ? <ReportsPage language={language} /> : <DashboardPage language={language} />}
+          {active==="warehouses" ? <section>
+            <div className="module-toolbar"><div><h2>{isArabic?"إدارة المخازن":"Warehouse Management"}</h2><p>{isArabic?"المخازن والأصناف والوحدات وحركات وأرصدة المخزون في مكان واحد":"Warehouses, products, units and stock balances in one place"}</p></div></div>
+            <div className="inventory-tabs warehouse-hub-tabs">
+              {(["warehouses","products","units","inventory"] as const).map(k=><button key={k} className={warehouseTab===k?"selected":""} onClick={()=>setWarehouseTab(k)}>{({warehouses:isArabic?"المخازن":"Warehouses",products:isArabic?"الأصناف":"Items",units:isArabic?"وحدات القياس":"Units",inventory:isArabic?"الحركات والأرصدة":"Movements & Balances"})[k]}</button>)}
+            </div>
+            {warehouseTab==="warehouses"?<WarehousesPage language={language}/>:warehouseTab==="products"?<ProductsPage language={language}/>:warehouseTab==="units"?<UnitsPage language={language}/>:<InventoryPage language={language}/>}
+          </section> : active==="manufacturing" ? <section>
+            <div className="module-toolbar"><div><h2>{isArabic?"التصنيع":"Manufacturing"}</h2><p>{isArabic?"التصنيع الداخلي والتشغيل لدى الغير ومراحل التشغيل الخارجية":"In-house and outsourced manufacturing workflows"}</p></div></div>
+            <div className="inventory-tabs"><button className={productionTab==="inHouse"?"selected":""} onClick={()=>setProductionTab("inHouse")}>{isArabic?"التصنيع الداخلي":"In-house Manufacturing"}</button><button className={productionTab==="subcontracting"?"selected":""} onClick={()=>setProductionTab("subcontracting")}>{isArabic?"التصنيع لدى الغير":"Subcontracting"}</button></div>
+            <ProductionPage language={language} kind={productionTab}/>
+          </section> : active==="sales"||active==="purchases" ? <TradingPage language={language} kind={active}/> : active==="parties" ? <PartiesPage language={language}/> : active==="accounting" ? <AccountingPage language={language}/> : active==="treasury" ? <TreasuryPage language={language}/> : active==="users" ? <UsersPage language={language}/> : active==="settings" ? <SettingsPage language={language} onChangePassword={()=>setShowPasswordUpdate(true)}/> : active==="reports" ? <ReportsPage language={language}/> : <DashboardPage language={language}/>}
         </main>
       </div>
+      <nav className="mobile-bottom-nav">
+        {navigation.filter(n=>["dashboard","sales","purchases","warehouses"].includes(n.key)).slice(0,bottomCount).map(({key,icon:Icon})=><button key={key} className={active===key?"active":""} onClick={()=>setActive(key)}><Icon size={19}/><span>{t[key]}</span></button>)}
+        <div className="bottom-more-wrap">
+          <button className={sidebarOpen?"active":""} onClick={()=>{setSidebarOpen(v=>!v);setSidebarCollapsed(false);}}><MoreHorizontal size={21}/><span>{isArabic?"مزيد":"More"}</span></button>
+          {showBottomSettings&&<div className="bottom-settings"><label>{isArabic?"عدد الاختصارات":"Shortcut count"}<select value={bottomCount} onChange={e=>{const v=Number(e.target.value) as 3|4;setBottomCount(v);localStorage.setItem("ms-factory-bottom-count",String(v));}}><option value={3}>3</option><option value={4}>4</option></select></label></div>}
+        </div>
+        <button className="bottom-settings-toggle" aria-label={isArabic?"ضبط شريط الاختصارات":"Configure shortcuts"} onClick={()=>setShowBottomSettings(v=>!v)}><Settings size={16}/></button>
+      </nav>
       {showPasswordUpdate && supabase && session && <PasswordUpdateModal client={supabase} language={language} onClose={() => setShowPasswordUpdate(false)} />}
     </div>
   );
