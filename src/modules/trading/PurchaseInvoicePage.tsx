@@ -8,17 +8,18 @@ import { getErpScope, getDatabaseError, localDateString } from "../../lib/erp";
 type Invoice=Pick<Tables<"documents">,"id"|"document_number"|"document_date"|"status"|"party_id">;
 type InvoiceMeta=Pick<Tables<"purchase_invoices">,"document_id"|"purchase_order_id"|"journal_id">;
 type Receipt=Pick<Tables<"purchase_receipts">,"id"|"receipt_number"|"purchase_order_id"|"status">;
-type ReceiptLine=Pick<Tables<"purchase_receipt_lines">,"id"|"receipt_id"|"purchase_order_line_id"|"product_id"|"accepted_quantity"|"unit_cost"|"conversion_to_base">;
+type Variant=Pick<Tables<"product_variants">,"id"|"product_id"|"size_code"|"color_code"|"barcode">;
+type ReceiptLine=Pick<Tables<"purchase_receipt_lines">,"id"|"receipt_id"|"purchase_order_line_id"|"product_id"|"variant_id"|"accepted_quantity"|"unit_cost"|"conversion_to_base">;
 type InvoiceLine=Pick<Tables<"document_lines">,"id"|"document_id"|"line_total">;
 type Allocation=Pick<Tables<"purchase_invoice_allocations">,"invoice_line_id"|"receipt_line_id"|"quantity">;
-type Product=Pick<Tables<"products">,"id"|"name_ar"|"name_en"|"sku">;
+type Product=Pick<Tables<"products">,"id"|"name_ar"|"name_en"|"sku">&{variants:Variant[]};
 type Party=Pick<Tables<"parties">,"id"|"party_code"|"name_ar"|"name_en"|"party_kind">;
 type Warehouse=Pick<Tables<"warehouses">,"id"|"code"|"name_ar"|"name_en">;
 type Currency=Pick<Tables<"currencies">,"code"|"name_ar"|"name_en">;
 
 const copy={
- ar:{title:"فواتير الموردين",subtitle:"مطابقة فواتير الموردين مع الكميات المقبولة في أذون الاستلام وترحيل المخزون والدائنين.",new:"فاتورة مورد جديدة",number:"رقم الفاتورة",date:"التاريخ",order:"أمر الشراء",supplier:"المورد",receipt:"إذن الاستلام",item:"الصنف",qty:"الكمية المفوترة",remaining:"المتبقي للفوترة",total:"الإجمالي",status:"الحالة",draft:"مسودة",posted:"مرحلة",cancelled:"ملغاة",create:"حفظ الفاتورة",post:"ترحيل الفاتورة",cancel:"إلغاء المسودة",cancelledMsg:"تم إلغاء المسودة وتحرير كمية الاستلام للفوترة.",saved:"تم إنشاء الفاتورة كمسودة.",postedMsg:"تم ترحيل فاتورة المورد والقيد المحاسبي.",loading:"جارٍ التحميل…",empty:"لا توجد فواتير موردين.",refresh:"تحديث",choose:"اختر بند استلام مقبول",required:"اختر بند استلام وأدخل كمية صحيحة.",oneStepMode:"إنشاء كامل من الفاتورة",existingMode:"من إذن استلام موجود",product:"الصنف",warehouse:"مخزن الاستلام",price:"سعر الوحدة",discount:"الخصم",received:"الوارد",accepted:"المقبول",rejected:"المرفوض",oneStepPosted:"تم إنشاء واعتماد أمر الشراء وإذن الاستلام وإضافة المقبول للمخزون وترحيل الفاتورة والقيد.",noReceipts:"لا توجد كميات مقبولة غير مفوترة.",actions:"الإجراءات",posting:"جارٍ الترحيل…",cancelling:"جارٍ الإلغاء…",journal:"رقم القيد",setup:"يلزم تهيئة دليل الحسابات والفترة المالية قبل الترحيل. راجع شاشة الحسابات العامة.",variance:"قيمة فاتورة المورد يجب أن تطابق تكلفة الاستلام المعتمدة؛ فروق الأسعار تحتاج مسار اعتماد مستقل."},
- en:{title:"Supplier Invoices",subtitle:"Match supplier invoices to accepted receipt quantities and post inventory and payables.",new:"New Supplier Invoice",number:"Invoice No.",date:"Date",order:"Purchase Order",supplier:"Supplier",receipt:"Goods Receipt",item:"Item",qty:"Invoiced Qty",remaining:"Remaining to Invoice",total:"Total",status:"Status",draft:"Draft",posted:"Posted",cancelled:"Cancelled",create:"Save Invoice",post:"Post Invoice",cancel:"Cancel Draft",cancelledMsg:"Draft cancelled and accepted receipt quantity released.",saved:"Supplier invoice saved as a draft.",postedMsg:"Supplier invoice and accounting journal posted.",loading:"Loading…",empty:"No supplier invoices found.",refresh:"Refresh",choose:"Select accepted receipt line",required:"Select a receipt line and enter a valid quantity.",oneStepMode:"Create everything from invoice",existingMode:"From existing receipt",product:"Item",warehouse:"Receiving Warehouse",price:"Unit Price",discount:"Discount",received:"Received",accepted:"Accepted",rejected:"Rejected",oneStepPosted:"Purchase order, receipt, accepted stock, supplier invoice and journal were created and posted.",noReceipts:"No uninvoiced accepted quantities are available.",actions:"Actions",posting:"Posting…",cancelling:"Cancelling…",journal:"Journal No.",setup:"Set up the chart of accounts and an open financial period before posting. See General Ledger.",variance:"Supplier invoice value must match accepted receipt cost; purchase price variance requires a separate approval workflow."}
+ ar:{title:"فواتير الموردين",subtitle:"مطابقة فواتير الموردين مع الكميات المقبولة في أذون الاستلام وترحيل المخزون والدائنين.",new:"فاتورة مورد جديدة",number:"رقم الفاتورة",date:"التاريخ",order:"أمر الشراء",supplier:"المورد",receipt:"إذن الاستلام",item:"الصنف",qty:"الكمية المفوترة",remaining:"المتبقي للفوترة",total:"الإجمالي",status:"الحالة",draft:"مسودة",posted:"مرحلة",cancelled:"ملغاة",create:"حفظ الفاتورة",post:"ترحيل الفاتورة",cancel:"إلغاء المسودة",cancelledMsg:"تم إلغاء المسودة وتحرير كمية الاستلام للفوترة.",saved:"تم إنشاء الفاتورة كمسودة.",postedMsg:"تم ترحيل فاتورة المورد والقيد المحاسبي.",loading:"جارٍ التحميل…",empty:"لا توجد فواتير موردين.",refresh:"تحديث",choose:"اختر بند استلام مقبول",required:"اختر بند استلام وأدخل كمية صحيحة.",oneStepMode:"إنشاء كامل من الفاتورة",existingMode:"من إذن استلام موجود",product:"الصنف",variant:"المقاس / اللون",warehouse:"مخزن الاستلام",price:"سعر الوحدة",discount:"الخصم",received:"الوارد",accepted:"المقبول",rejected:"المرفوض",oneStepPosted:"تم إنشاء واعتماد أمر الشراء وإذن الاستلام وإضافة المقبول للمخزون وترحيل الفاتورة والقيد.",noReceipts:"لا توجد كميات مقبولة غير مفوترة.",actions:"الإجراءات",posting:"جارٍ الترحيل…",cancelling:"جارٍ الإلغاء…",journal:"رقم القيد",setup:"يلزم تهيئة دليل الحسابات والفترة المالية قبل الترحيل. راجع شاشة الحسابات العامة.",variance:"قيمة فاتورة المورد يجب أن تطابق تكلفة الاستلام المعتمدة؛ فروق الأسعار تحتاج مسار اعتماد مستقل."},
+ en:{title:"Supplier Invoices",subtitle:"Match supplier invoices to accepted receipt quantities and post inventory and payables.",new:"New Supplier Invoice",number:"Invoice No.",date:"Date",order:"Purchase Order",supplier:"Supplier",receipt:"Goods Receipt",item:"Item",qty:"Invoiced Qty",remaining:"Remaining to Invoice",total:"Total",status:"Status",draft:"Draft",posted:"Posted",cancelled:"Cancelled",create:"Save Invoice",post:"Post Invoice",cancel:"Cancel Draft",cancelledMsg:"Draft cancelled and accepted receipt quantity released.",saved:"Supplier invoice saved as a draft.",postedMsg:"Supplier invoice and accounting journal posted.",loading:"Loading…",empty:"No supplier invoices found.",refresh:"Refresh",choose:"Select accepted receipt line",required:"Select a receipt line and enter a valid quantity.",oneStepMode:"Create everything from invoice",existingMode:"From existing receipt",product:"Item",variant:"Size / Color",warehouse:"Receiving Warehouse",price:"Unit Price",discount:"Discount",received:"Received",accepted:"Accepted",rejected:"Rejected",oneStepPosted:"Purchase order, receipt, accepted stock, supplier invoice and journal were created and posted.",noReceipts:"No uninvoiced accepted quantities are available.",actions:"Actions",posting:"Posting…",cancelling:"Cancelling…",journal:"Journal No.",setup:"Set up the chart of accounts and an open financial period before posting. See General Ledger.",variance:"Supplier invoice value must match accepted receipt cost; purchase price variance requires a separate approval workflow."}
 };
 
 export default function PurchaseInvoicePage({language,canWrite=true}:{language:Language;canWrite?:boolean}){
@@ -33,7 +34,7 @@ export default function PurchaseInvoicePage({language,canWrite=true}:{language:L
  const [selected,setSelected]=useState(""),[quantity,setQuantity]=useState("1");
  const [mode,setMode]=useState<"receipt"|"oneStep">("receipt");
  const [oneStepDraft,setOneStepDraft]=useState({party_id:"",warehouse_id:"",currency_code:"",exchange_rate:"1"});
- const [oneStepLines,setOneStepLines]=useState<{id:string;product_id:string;quantity:string;accepted:string;rejected:string;price:string;discount:string}[]>([{id:"line-1",product_id:"",quantity:"1",accepted:"1",rejected:"0",price:"0",discount:"0"}]);
+ const [oneStepLines,setOneStepLines]=useState<{id:string;product_id:string;variant_id:string;quantity:string;accepted:string;rejected:string;price:string;discount:string}[]>([{id:"line-1",product_id:"",variant_id:"",quantity:"1",accepted:"1",rejected:"0",price:"0",discount:"0"}]);
 
  async function load(){
   if(!supabase){setLoading(false);setError("Supabase is not configured.");return;}
@@ -52,12 +53,18 @@ export default function PurchaseInvoicePage({language,canWrite=true}:{language:L
     supabase.from("financial_periods").select("id",{count:"exact",head:true}).eq("organization_id",scope.organizationId).eq("status","open")
    ]);
    if(i.error)throw i.error;if(r.error)throw r.error;if(p.error)throw p.error;if(party.error)throw party.error;if(w.error)throw w.error;if(cur.error)throw cur.error;if(org.error)throw org.error;if(coa.error)throw coa.error;if(period.error)throw period.error;
+   const productRows=p.data||[],productIds=productRows.map(x=>x.id);
+   const variantResult=productIds.length?await supabase.from("product_variants").select("id,product_id,size_code,color_code,barcode").in("product_id",productIds):{data:[],error:null};
+   if(variantResult.error)throw variantResult.error;
+   const variantRows=(variantResult.data||[]) as Variant[],variantMap=new Map<string,Variant[]>();
+   for(const variant of variantRows){const list=variantMap.get(variant.product_id)||[];list.push(variant);variantMap.set(variant.product_id,list);}
+   const productRowsWithVariants=productRows.map(product=>({...product,variants:variantMap.get(product.id)||[]})) as Product[];
    setSetupMissing((coa.count||0)<4||(period.count||0)===0);
    const invoiceRows=(i.data||[]) as Invoice[],receiptRows=(r.data||[]) as Receipt[];
    const invoiceIds=invoiceRows.map(x=>x.id),receiptIds=receiptRows.map(x=>x.id);
    const [meta,rl,il]=await Promise.all([
     invoiceIds.length?supabase.from("purchase_invoices").select("document_id,purchase_order_id,journal_id").in("document_id",invoiceIds):{data:[],error:null},
-    receiptIds.length?supabase.from("purchase_receipt_lines").select("id,receipt_id,purchase_order_line_id,product_id,accepted_quantity,unit_cost,conversion_to_base").in("receipt_id",receiptIds):{data:[],error:null},
+    receiptIds.length?supabase.from("purchase_receipt_lines").select("id,receipt_id,purchase_order_line_id,product_id,variant_id,accepted_quantity,unit_cost,conversion_to_base").in("receipt_id",receiptIds):{data:[],error:null},
     invoiceIds.length?supabase.from("document_lines").select("id,document_id,line_total").in("document_id",invoiceIds):{data:[],error:null}
    ]);
    if(meta.error)throw meta.error;if(rl.error)throw rl.error;if(il.error)throw il.error;
@@ -72,10 +79,10 @@ export default function PurchaseInvoicePage({language,canWrite=true}:{language:L
    }
    setInvoices(invoiceRows);setInvoiceMeta((meta.data||[]) as InvoiceMeta[]);setReceipts(receiptRows);
    setReceiptLines((rl.data||[]) as ReceiptLine[]);
-   setInvoiceLines(invoiceLineRows);setReserved(reservedMap);setProducts((p.data||[]) as Product[]);setParties((party.data||[]) as Party[]);setWarehouses((w.data||[]) as Warehouse[]);setCurrencies((cur.data||[]) as Currency[]);
+   setInvoiceLines(invoiceLineRows);setReserved(reservedMap);setProducts(productRowsWithVariants);setParties((party.data||[]) as Party[]);setWarehouses((w.data||[]) as Warehouse[]);setCurrencies((cur.data||[]) as Currency[]);
    const baseCurrency=org.data?.base_currency||"EGP";
    setOneStepDraft(v=>({...v,party_id:v.party_id||(party.data?.find(x=>x.party_kind==="supplier"||x.party_kind==="both")?.id||""),warehouse_id:v.warehouse_id||(w.data?.[0]?.id||""),currency_code:v.currency_code||baseCurrency,exchange_rate:v.exchange_rate||"1"}));
-   setOneStepLines(v=>v.map((line,index)=>index===0&&!line.product_id?{...line,product_id:p.data?.[0]?.id||""}:line));
+   setOneStepLines(v=>v.map((line,index)=>{const product=productRowsWithVariants.find(x=>x.id===line.product_id)||productRowsWithVariants[0];return index===0&&!line.product_id?{...line,product_id:product?.id||"",variant_id:product?.variants[0]?.id||""}:line;}));
   }catch(e){setError(getDatabaseError(e,language));}finally{setLoading(false);}
  }
  useEffect(()=>{void load();},[language]);
@@ -83,7 +90,7 @@ export default function PurchaseInvoicePage({language,canWrite=true}:{language:L
  const partyName=(id:string|null)=>{const p=parties.find(x=>x.id===id);return p?(ar?p.name_ar:(p.name_en||p.name_ar)):"—";};
  const receiptOptions=receiptLines.map(line=>{
   const receipt=receiptById(line.receipt_id),product=products.find(p=>p.id===line.product_id);
-  return {id:line.id,receipt:receipt?.receipt_number||"—",order:receipt?.purchase_order_id||"",item:product?(ar?product.name_ar:(product.name_en||product.name_ar)):line.product_id,
+  return {id:line.id,receipt:receipt?.receipt_number||"—",order:receipt?.purchase_order_id||"",item:product?(ar?product.name_ar:(product.name_en||product.name_ar))+(product.variants.find(v=>v.id===line.variant_id)?` · ${product.variants.find(v=>v.id===line.variant_id)?.size_code||""} ${product.variants.find(v=>v.id===line.variant_id)?.color_code||""}`:""):line.product_id,
    accepted:Number(line.accepted_quantity),remaining:Math.max(0,Number(line.accepted_quantity)-(reserved[line.id]||0))};
  }).filter(x=>x.remaining>0);
  const selectedLine=receiptOptions.find(x=>x.id===selected);
@@ -94,9 +101,9 @@ export default function PurchaseInvoicePage({language,canWrite=true}:{language:L
   e.preventDefault();if(!supabase||!canWrite)return;
   const qty=Number(quantity);
   if(mode==="oneStep"){
-   const linePayload=oneStepLines.map(line=>({product_id:line.product_id,quantity:Number(line.quantity),unit_price:Number(line.price),discount_amount:Number(line.discount),received_quantity:Number(line.quantity),accepted_quantity:Number(line.accepted),rejected_quantity:Number(line.rejected)}));
-   const productIds=linePayload.map(line=>line.product_id);
-   if(!oneStepDraft.party_id||!oneStepDraft.warehouse_id||!linePayload.length||new Set(productIds).size!==productIds.length||linePayload.some(line=>!line.product_id||!Number.isFinite(line.quantity)||line.quantity<=0||!Number.isFinite(line.accepted_quantity)||line.accepted_quantity<0||!Number.isFinite(line.rejected_quantity)||line.rejected_quantity<0||Math.abs(line.accepted_quantity+line.rejected_quantity-line.quantity)>0.000001||!Number.isFinite(line.unit_price)||line.unit_price<0||!Number.isFinite(line.discount_amount)||line.discount_amount<0||line.discount_amount>line.quantity*line.unit_price)||!Number.isFinite(Number(oneStepDraft.exchange_rate))||Number(oneStepDraft.exchange_rate)<=0){setError(t.required);return;}
+   const linePayload=oneStepLines.map(line=>({product_id:line.product_id,variant_id:line.variant_id||null,quantity:Number(line.quantity),unit_price:Number(line.price),discount_amount:Number(line.discount),received_quantity:Number(line.quantity),accepted_quantity:Number(line.accepted),rejected_quantity:Number(line.rejected)}));
+   const lineKeys=linePayload.map(line=>line.product_id+"|"+(line.variant_id||""));
+   if(!oneStepDraft.party_id||!oneStepDraft.warehouse_id||!linePayload.length||new Set(lineKeys).size!==lineKeys.length||linePayload.some(line=>!line.product_id||(!!products.find(p=>p.id===line.product_id)?.variants.length&&!line.variant_id)||!Number.isFinite(line.quantity)||line.quantity<=0||!Number.isFinite(line.accepted_quantity)||line.accepted_quantity<0||!Number.isFinite(line.rejected_quantity)||line.rejected_quantity<0||Math.abs(line.accepted_quantity+line.rejected_quantity-line.quantity)>0.000001||!Number.isFinite(line.unit_price)||line.unit_price<0||!Number.isFinite(line.discount_amount)||line.discount_amount<0||line.discount_amount>line.quantity*line.unit_price)||!Number.isFinite(Number(oneStepDraft.exchange_rate))||Number(oneStepDraft.exchange_rate)<=0){setError(t.required);return;}
    setSaving(true);setError("");setNotice("");
    try{
     const scope=await getErpScope();
@@ -135,9 +142,9 @@ export default function PurchaseInvoicePage({language,canWrite=true}:{language:L
   {mode==="oneStep"?<div className="catalog-form">
    <label>{t.supplier}<select value={oneStepDraft.party_id} onChange={e=>setOneStepDraft(v=>({...v,party_id:e.target.value}))} required><option value="">—</option>{parties.filter(p=>p.party_kind==="supplier"||p.party_kind==="both").map(p=><option key={p.id} value={p.id}>{p.party_code} · {ar?p.name_ar:(p.name_en||p.name_ar)}</option>)}</select></label>
    <label>{t.warehouse}<select value={oneStepDraft.warehouse_id} onChange={e=>setOneStepDraft(v=>({...v,warehouse_id:e.target.value}))} required><option value="">—</option>{warehouses.map(w=><option key={w.id} value={w.id}>{w.code} · {ar?w.name_ar:(w.name_en||w.name_ar)}</option>)}</select></label>
-   <div className="full one-step-lines"><div className="one-step-lines-head"><strong>{ar?"بنود الفاتورة":"Invoice Lines"}</strong><button type="button" className="catalog-button" onClick={()=>setOneStepLines(v=>[...v,{id:crypto.randomUUID(),product_id:products.find(p=>!v.some(x=>x.product_id===p.id))?.id||"",quantity:"1",accepted:"1",rejected:"0",price:"0",discount:"0"}])}><Plus size={14}/>{ar?"إضافة بند":"Add Line"}</button></div>
+   <div className="full one-step-lines"><div className="one-step-lines-head"><strong>{ar?"بنود الفاتورة":"Invoice Lines"}</strong><button type="button" className="catalog-button" onClick={()=>setOneStepLines(v=>[...v,{id:crypto.randomUUID(),product_id:products[0]?.id||"",variant_id:products[0]?.variants[0]?.id||"",quantity:"1",accepted:"1",rejected:"0",price:"0",discount:"0"}])}><Plus size={14}/>{ar?"إضافة بند":"Add Line"}</button></div>
     {oneStepLines.map(line=><div className="one-step-line" key={line.id}>
-     <label>{t.product}<select value={line.product_id} onChange={e=>setOneStepLines(v=>v.map(x=>x.id===line.id?{...x,product_id:e.target.value}:x))} required><option value="">—</option>{products.map(p=><option key={p.id} value={p.id} disabled={oneStepLines.some(x=>x.id!==line.id&&x.product_id===p.id)}>{p.sku} · {ar?p.name_ar:(p.name_en||p.name_ar)}</option>)}</select></label>
+     <label>{t.product}<select value={line.product_id} onChange={e=>setOneStepLines(v=>v.map(x=>{const product=products.find(p=>p.id===e.target.value);return x.id===line.id?{...x,product_id:e.target.value,variant_id:product?.variants[0]?.id||""}:x;}))} required><option value="">—</option>{products.map(p=><option key={p.id} value={p.id} >{p.sku} · {ar?p.name_ar:(p.name_en||p.name_ar)}</option>)}</select></label>{!!products.find(p=>p.id===line.product_id)?.variants.length&&<label>{t.variant}<select value={line.variant_id} onChange={e=>setOneStepLines(v=>v.map(x=>x.id===line.id?{...x,variant_id:e.target.value}:x))} required><option value="">—</option>{products.find(p=>p.id===line.product_id)?.variants.map(v=><option key={v.id} value={v.id}>{v.size_code} · {v.color_code}</option>)}</select></label>}
      <label>{t.received}<input type="number" min="0.0001" step="0.0001" value={line.quantity} onChange={e=>setOneStepLines(v=>v.map(x=>x.id===line.id?{...x,quantity:e.target.value,accepted:e.target.value,rejected:"0"}:x))} required/></label>
      <label>{t.accepted}<input type="number" min="0" step="0.0001" value={line.accepted} onChange={e=>setOneStepLines(v=>v.map(x=>x.id===line.id?{...x,accepted:e.target.value,rejected:Math.max(0,Number(x.quantity)-Number(e.target.value)).toFixed(4)}:x))} required/></label>
      <label>{t.rejected}<input type="number" min="0" step="0.0001" value={line.rejected} onChange={e=>setOneStepLines(v=>v.map(x=>x.id===line.id?{...x,rejected:e.target.value}:x))}/></label>
