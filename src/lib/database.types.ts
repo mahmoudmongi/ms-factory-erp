@@ -1,0 +1,2758 @@
+export type Json =
+  | string
+  | number
+  | boolean
+  | null
+  | { [key: string]: Json | undefined }
+  | Json[]
+
+export type Database = {
+  // Allows to automatically instantiate createClient with right options
+  // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
+  __InternalSupabase: {
+    PostgrestVersion: "17.1"
+  }
+  public: {
+    Tables: {
+      approval_requests: {
+        Row: {
+          approved_by: string | null
+          branch_id: string
+          decided_at: string | null
+          entity_id: string
+          entity_type: string
+          id: string
+          organization_id: string
+          requested_at: string
+          requested_by: string | null
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          approved_by?: string | null
+          branch_id: string
+          decided_at?: string | null
+          entity_id: string
+          entity_type: string
+          id?: string
+          organization_id: string
+          requested_at?: string
+          requested_by?: string | null
+          status?: string
+        }
+        Update: {
+          approved_by?: string | null
+          branch_id?: string
+          decided_at?: string | null
+          entity_id?: string
+          entity_type?: string
+          id?: string
+          organization_id?: string
+          requested_at?: string
+          requested_by?: string | null
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "approval_requests_approved_by_fkey"
+            columns: ["approved_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "approval_requests_branch_id_fkey"
+            columns: ["branch_id"]
+            isOneToOne: false
+            referencedRelation: "branches"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "approval_requests_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "approval_requests_requested_by_fkey"
+            columns: ["requested_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      audit_log: {
+        Row: {
+          action: string
+          actor_id: string | null
+          after_data: Json | null
+          before_data: Json | null
+          branch_id: string | null
+          created_at: string
+          entity_id: string | null
+          entity_type: string
+          id: string
+          organization_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          action: string
+          actor_id?: string | null
+          after_data?: Json | null
+          before_data?: Json | null
+          branch_id?: string | null
+          created_at?: string
+          entity_id?: string | null
+          entity_type: string
+          id?: string
+          organization_id?: string | null
+        }
+        Update: {
+          action?: string
+          actor_id?: string | null
+          after_data?: Json | null
+          before_data?: Json | null
+          branch_id?: string | null
+          created_at?: string
+          entity_id?: string | null
+          entity_type?: string
+          id?: string
+          organization_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "audit_log_actor_id_fkey"
+            columns: ["actor_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "audit_log_branch_id_fkey"
+            columns: ["branch_id"]
+            isOneToOne: false
+            referencedRelation: "branches"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "audit_log_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      bank_accounts: {
+        Row: {
+          account_name: string
+          account_number: string | null
+          bank_code: string
+          bank_name_ar: string
+          bank_name_en: string
+          branch_id: string
+          currency_code: string
+          gl_account_id: string
+          iban: string | null
+          id: string
+          is_active: boolean
+        }
+        ComputedFields: never
+        Insert: {
+          account_name: string
+          account_number?: string | null
+          bank_code: string
+          bank_name_ar: string
+          bank_name_en: string
+          branch_id: string
+          currency_code: string
+          gl_account_id: string
+          iban?: string | null
+          id?: string
+          is_active?: boolean
+        }
+        Update: {
+          account_name?: string
+          account_number?: string | null
+          bank_code?: string
+          bank_name_ar?: string
+          bank_name_en?: string
+          branch_id?: string
+          currency_code?: string
+          gl_account_id?: string
+          iban?: string | null
+          id?: string
+          is_active?: boolean
+        }
+        Relationships: [
+          {
+            foreignKeyName: "bank_accounts_branch_id_fkey"
+            columns: ["branch_id"]
+            isOneToOne: false
+            referencedRelation: "branches"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "bank_accounts_currency_code_fkey"
+            columns: ["currency_code"]
+            isOneToOne: false
+            referencedRelation: "currencies"
+            referencedColumns: ["code"]
+          },
+          {
+            foreignKeyName: "bank_accounts_gl_account_id_fkey"
+            columns: ["gl_account_id"]
+            isOneToOne: false
+            referencedRelation: "chart_of_accounts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      bank_reconciliation_lines: {
+        Row: {
+          cash_document_id: string | null
+          description: string | null
+          id: string
+          matched: boolean
+          reconciliation_id: string
+          statement_credit: number
+          statement_debit: number
+          transaction_date: string
+        }
+        ComputedFields: never
+        Insert: {
+          cash_document_id?: string | null
+          description?: string | null
+          id?: string
+          matched?: boolean
+          reconciliation_id: string
+          statement_credit?: number
+          statement_debit?: number
+          transaction_date: string
+        }
+        Update: {
+          cash_document_id?: string | null
+          description?: string | null
+          id?: string
+          matched?: boolean
+          reconciliation_id?: string
+          statement_credit?: number
+          statement_debit?: number
+          transaction_date?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "bank_reconciliation_lines_cash_document_id_fkey"
+            columns: ["cash_document_id"]
+            isOneToOne: false
+            referencedRelation: "cash_documents"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "bank_reconciliation_lines_reconciliation_id_fkey"
+            columns: ["reconciliation_id"]
+            isOneToOne: false
+            referencedRelation: "bank_reconciliations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      bank_reconciliations: {
+        Row: {
+          bank_account_id: string
+          completed_at: string | null
+          created_at: string
+          id: string
+          notes: string | null
+          prepared_by: string | null
+          reviewed_by: string | null
+          statement_closing_balance: number
+          statement_date: string
+          statement_opening_balance: number
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          bank_account_id: string
+          completed_at?: string | null
+          created_at?: string
+          id?: string
+          notes?: string | null
+          prepared_by?: string | null
+          reviewed_by?: string | null
+          statement_closing_balance: number
+          statement_date: string
+          statement_opening_balance?: number
+          status?: string
+        }
+        Update: {
+          bank_account_id?: string
+          completed_at?: string | null
+          created_at?: string
+          id?: string
+          notes?: string | null
+          prepared_by?: string | null
+          reviewed_by?: string | null
+          statement_closing_balance?: number
+          statement_date?: string
+          statement_opening_balance?: number
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "bank_reconciliations_bank_account_id_fkey"
+            columns: ["bank_account_id"]
+            isOneToOne: false
+            referencedRelation: "bank_accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "bank_reconciliations_prepared_by_fkey"
+            columns: ["prepared_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "bank_reconciliations_reviewed_by_fkey"
+            columns: ["reviewed_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      bom_lines: {
+        Row: {
+          bom_id: string
+          expected_waste_percent: number
+          id: string
+          material_product_id: string
+          quantity: number
+        }
+        ComputedFields: never
+        Insert: {
+          bom_id: string
+          expected_waste_percent?: number
+          id?: string
+          material_product_id: string
+          quantity: number
+        }
+        Update: {
+          bom_id?: string
+          expected_waste_percent?: number
+          id?: string
+          material_product_id?: string
+          quantity?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "bom_lines_bom_id_fkey"
+            columns: ["bom_id"]
+            isOneToOne: false
+            referencedRelation: "boms"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "bom_lines_material_product_id_fkey"
+            columns: ["material_product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      boms: {
+        Row: {
+          id: string
+          is_active: boolean
+          output_quantity: number
+          product_id: string
+          version: number
+        }
+        ComputedFields: never
+        Insert: {
+          id?: string
+          is_active?: boolean
+          output_quantity?: number
+          product_id: string
+          version?: number
+        }
+        Update: {
+          id?: string
+          is_active?: boolean
+          output_quantity?: number
+          product_id?: string
+          version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "boms_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      branches: {
+        Row: {
+          code: string
+          created_at: string
+          id: string
+          is_active: boolean
+          name_ar: string
+          name_en: string
+          organization_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          code: string
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          name_ar: string
+          name_en: string
+          organization_id: string
+        }
+        Update: {
+          code?: string
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          name_ar?: string
+          name_en?: string
+          organization_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "branches_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      cash_boxes: {
+        Row: {
+          account_code: string
+          branch_id: string
+          currency_code: string
+          gl_account_id: string
+          id: string
+          is_active: boolean
+          name_ar: string
+          name_en: string
+        }
+        ComputedFields: never
+        Insert: {
+          account_code: string
+          branch_id: string
+          currency_code: string
+          gl_account_id: string
+          id?: string
+          is_active?: boolean
+          name_ar: string
+          name_en: string
+        }
+        Update: {
+          account_code?: string
+          branch_id?: string
+          currency_code?: string
+          gl_account_id?: string
+          id?: string
+          is_active?: boolean
+          name_ar?: string
+          name_en?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "cash_boxes_branch_id_fkey"
+            columns: ["branch_id"]
+            isOneToOne: false
+            referencedRelation: "branches"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cash_boxes_currency_code_fkey"
+            columns: ["currency_code"]
+            isOneToOne: false
+            referencedRelation: "currencies"
+            referencedColumns: ["code"]
+          },
+          {
+            foreignKeyName: "cash_boxes_gl_account_id_fkey"
+            columns: ["gl_account_id"]
+            isOneToOne: false
+            referencedRelation: "chart_of_accounts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      cash_document_allocations: {
+        Row: {
+          allocated_amount: number
+          cash_document_id: string
+          id: string
+          invoice_document_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          allocated_amount: number
+          cash_document_id: string
+          id?: string
+          invoice_document_id: string
+        }
+        Update: {
+          allocated_amount?: number
+          cash_document_id?: string
+          id?: string
+          invoice_document_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "cash_document_allocations_cash_document_id_fkey"
+            columns: ["cash_document_id"]
+            isOneToOne: false
+            referencedRelation: "cash_documents"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cash_document_allocations_invoice_document_id_fkey"
+            columns: ["invoice_document_id"]
+            isOneToOne: false
+            referencedRelation: "documents"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      cash_documents: {
+        Row: {
+          amount: number
+          bank_account_id: string | null
+          branch_id: string
+          cash_box_id: string | null
+          created_at: string
+          created_by: string | null
+          currency_code: string
+          document_date: string
+          document_number: string
+          document_type: string
+          exchange_rate: number
+          id: string
+          journal_id: string | null
+          notes: string | null
+          organization_id: string
+          party_id: string | null
+          payment_method: string
+          posted_at: string | null
+          reference_number: string | null
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount: number
+          bank_account_id?: string | null
+          branch_id: string
+          cash_box_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          currency_code: string
+          document_date: string
+          document_number: string
+          document_type: string
+          exchange_rate?: number
+          id?: string
+          journal_id?: string | null
+          notes?: string | null
+          organization_id: string
+          party_id?: string | null
+          payment_method: string
+          posted_at?: string | null
+          reference_number?: string | null
+          status?: string
+        }
+        Update: {
+          amount?: number
+          bank_account_id?: string | null
+          branch_id?: string
+          cash_box_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          currency_code?: string
+          document_date?: string
+          document_number?: string
+          document_type?: string
+          exchange_rate?: number
+          id?: string
+          journal_id?: string | null
+          notes?: string | null
+          organization_id?: string
+          party_id?: string | null
+          payment_method?: string
+          posted_at?: string | null
+          reference_number?: string | null
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "cash_documents_bank_account_id_fkey"
+            columns: ["bank_account_id"]
+            isOneToOne: false
+            referencedRelation: "bank_accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cash_documents_branch_id_fkey"
+            columns: ["branch_id"]
+            isOneToOne: false
+            referencedRelation: "branches"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cash_documents_cash_box_id_fkey"
+            columns: ["cash_box_id"]
+            isOneToOne: false
+            referencedRelation: "cash_boxes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cash_documents_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cash_documents_currency_code_fkey"
+            columns: ["currency_code"]
+            isOneToOne: false
+            referencedRelation: "currencies"
+            referencedColumns: ["code"]
+          },
+          {
+            foreignKeyName: "cash_documents_journal_id_fkey"
+            columns: ["journal_id"]
+            isOneToOne: false
+            referencedRelation: "journals"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cash_documents_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cash_documents_party_id_fkey"
+            columns: ["party_id"]
+            isOneToOne: false
+            referencedRelation: "parties"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      chart_of_accounts: {
+        Row: {
+          account_code: string
+          account_type: string
+          allow_posting: boolean
+          created_at: string
+          id: string
+          is_active: boolean
+          name_ar: string
+          name_en: string
+          normal_balance: string
+          organization_id: string
+          parent_account_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          account_code: string
+          account_type: string
+          allow_posting?: boolean
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          name_ar: string
+          name_en: string
+          normal_balance: string
+          organization_id: string
+          parent_account_id?: string | null
+        }
+        Update: {
+          account_code?: string
+          account_type?: string
+          allow_posting?: boolean
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          name_ar?: string
+          name_en?: string
+          normal_balance?: string
+          organization_id?: string
+          parent_account_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "chart_of_accounts_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "chart_of_accounts_parent_account_id_fkey"
+            columns: ["parent_account_id"]
+            isOneToOne: false
+            referencedRelation: "chart_of_accounts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      currencies: {
+        Row: {
+          code: string
+          decimal_places: number
+          is_active: boolean
+          name_ar: string
+          name_en: string
+        }
+        ComputedFields: never
+        Insert: {
+          code: string
+          decimal_places?: number
+          is_active?: boolean
+          name_ar: string
+          name_en: string
+        }
+        Update: {
+          code?: string
+          decimal_places?: number
+          is_active?: boolean
+          name_ar?: string
+          name_en?: string
+        }
+        Relationships: []
+      }
+      document_lines: {
+        Row: {
+          discount_amount: number
+          document_id: string
+          id: string
+          line_total: number
+          product_id: string
+          quantity: number
+          unit_price: number
+          variant_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          discount_amount?: number
+          document_id: string
+          id?: string
+          line_total?: number
+          product_id: string
+          quantity: number
+          unit_price?: number
+          variant_id?: string | null
+        }
+        Update: {
+          discount_amount?: number
+          document_id?: string
+          id?: string
+          line_total?: number
+          product_id?: string
+          quantity?: number
+          unit_price?: number
+          variant_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "document_lines_document_id_fkey"
+            columns: ["document_id"]
+            isOneToOne: false
+            referencedRelation: "documents"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "document_lines_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "document_lines_variant_id_fkey"
+            columns: ["variant_id"]
+            isOneToOne: false
+            referencedRelation: "product_variants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      documents: {
+        Row: {
+          branch_id: string
+          created_at: string
+          created_by: string | null
+          currency_code: string
+          document_date: string
+          document_number: string
+          document_type: string
+          exchange_rate: number
+          id: string
+          notes: string | null
+          organization_id: string
+          party_id: string | null
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          branch_id: string
+          created_at?: string
+          created_by?: string | null
+          currency_code: string
+          document_date: string
+          document_number: string
+          document_type: string
+          exchange_rate?: number
+          id?: string
+          notes?: string | null
+          organization_id: string
+          party_id?: string | null
+          status?: string
+        }
+        Update: {
+          branch_id?: string
+          created_at?: string
+          created_by?: string | null
+          currency_code?: string
+          document_date?: string
+          document_number?: string
+          document_type?: string
+          exchange_rate?: number
+          id?: string
+          notes?: string | null
+          organization_id?: string
+          party_id?: string | null
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "documents_branch_id_fkey"
+            columns: ["branch_id"]
+            isOneToOne: false
+            referencedRelation: "branches"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "documents_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "documents_currency_code_fkey"
+            columns: ["currency_code"]
+            isOneToOne: false
+            referencedRelation: "currencies"
+            referencedColumns: ["code"]
+          },
+          {
+            foreignKeyName: "documents_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "documents_party_id_fkey"
+            columns: ["party_id"]
+            isOneToOne: false
+            referencedRelation: "parties"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      exchange_rates: {
+        Row: {
+          created_at: string
+          currency_code: string
+          id: string
+          rate_date: string
+          rate_to_base: number
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          currency_code: string
+          id?: string
+          rate_date: string
+          rate_to_base: number
+        }
+        Update: {
+          created_at?: string
+          currency_code?: string
+          id?: string
+          rate_date?: string
+          rate_to_base?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "exchange_rates_currency_code_fkey"
+            columns: ["currency_code"]
+            isOneToOne: false
+            referencedRelation: "currencies"
+            referencedColumns: ["code"]
+          },
+        ]
+      }
+      financial_periods: {
+        Row: {
+          closed_at: string | null
+          closed_by: string | null
+          end_date: string
+          id: string
+          organization_id: string
+          period_code: string
+          start_date: string
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          closed_at?: string | null
+          closed_by?: string | null
+          end_date: string
+          id?: string
+          organization_id: string
+          period_code: string
+          start_date: string
+          status?: string
+        }
+        Update: {
+          closed_at?: string | null
+          closed_by?: string | null
+          end_date?: string
+          id?: string
+          organization_id?: string
+          period_code?: string
+          start_date?: string
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "financial_periods_closed_by_fkey"
+            columns: ["closed_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "financial_periods_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      journal_lines: {
+        Row: {
+          account_code: string
+          account_id: string | null
+          credit: number
+          currency_code: string
+          debit: number
+          description: string | null
+          exchange_rate: number
+          id: string
+          journal_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          account_code: string
+          account_id?: string | null
+          credit?: number
+          currency_code: string
+          debit?: number
+          description?: string | null
+          exchange_rate?: number
+          id?: string
+          journal_id: string
+        }
+        Update: {
+          account_code?: string
+          account_id?: string | null
+          credit?: number
+          currency_code?: string
+          debit?: number
+          description?: string | null
+          exchange_rate?: number
+          id?: string
+          journal_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "journal_lines_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "chart_of_accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "journal_lines_currency_code_fkey"
+            columns: ["currency_code"]
+            isOneToOne: false
+            referencedRelation: "currencies"
+            referencedColumns: ["code"]
+          },
+          {
+            foreignKeyName: "journal_lines_journal_id_fkey"
+            columns: ["journal_id"]
+            isOneToOne: false
+            referencedRelation: "journals"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      journals: {
+        Row: {
+          branch_id: string
+          created_by: string | null
+          description: string | null
+          id: string
+          journal_date: string
+          journal_number: string
+          organization_id: string
+          posted_at: string | null
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          branch_id: string
+          created_by?: string | null
+          description?: string | null
+          id?: string
+          journal_date: string
+          journal_number: string
+          organization_id: string
+          posted_at?: string | null
+          status?: string
+        }
+        Update: {
+          branch_id?: string
+          created_by?: string | null
+          description?: string | null
+          id?: string
+          journal_date?: string
+          journal_number?: string
+          organization_id?: string
+          posted_at?: string | null
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "journals_branch_id_fkey"
+            columns: ["branch_id"]
+            isOneToOne: false
+            referencedRelation: "branches"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "journals_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "journals_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      organizations: {
+        Row: {
+          base_currency: string
+          code: string
+          created_at: string
+          id: string
+          name_ar: string
+          name_en: string
+        }
+        ComputedFields: never
+        Insert: {
+          base_currency?: string
+          code: string
+          created_at?: string
+          id?: string
+          name_ar: string
+          name_en: string
+        }
+        Update: {
+          base_currency?: string
+          code?: string
+          created_at?: string
+          id?: string
+          name_ar?: string
+          name_en?: string
+        }
+        Relationships: []
+      }
+      parties: {
+        Row: {
+          created_at: string
+          credit_limit: number
+          email: string | null
+          id: string
+          is_active: boolean
+          name_ar: string
+          name_en: string | null
+          organization_id: string
+          party_code: string
+          party_kind: string
+          phone: string | null
+          tax_number: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          credit_limit?: number
+          email?: string | null
+          id?: string
+          is_active?: boolean
+          name_ar: string
+          name_en?: string | null
+          organization_id: string
+          party_code: string
+          party_kind: string
+          phone?: string | null
+          tax_number?: string | null
+        }
+        Update: {
+          created_at?: string
+          credit_limit?: number
+          email?: string | null
+          id?: string
+          is_active?: boolean
+          name_ar?: string
+          name_en?: string | null
+          organization_id?: string
+          party_code?: string
+          party_kind?: string
+          phone?: string | null
+          tax_number?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "parties_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      permissions: {
+        Row: {
+          code: string
+          description_ar: string
+          description_en: string
+          id: string
+        }
+        ComputedFields: never
+        Insert: {
+          code: string
+          description_ar: string
+          description_en: string
+          id?: string
+        }
+        Update: {
+          code?: string
+          description_ar?: string
+          description_en?: string
+          id?: string
+        }
+        Relationships: []
+      }
+      product_units: {
+        Row: {
+          conversion_to_base: number
+          id: string
+          is_base: boolean
+          is_purchase_unit: boolean
+          is_sales_unit: boolean
+          product_id: string
+          unit_code: string
+        }
+        ComputedFields: never
+        Insert: {
+          conversion_to_base: number
+          id?: string
+          is_base?: boolean
+          is_purchase_unit?: boolean
+          is_sales_unit?: boolean
+          product_id: string
+          unit_code: string
+        }
+        Update: {
+          conversion_to_base?: number
+          id?: string
+          is_base?: boolean
+          is_purchase_unit?: boolean
+          is_sales_unit?: boolean
+          product_id?: string
+          unit_code?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "product_units_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "product_units_unit_code_fkey"
+            columns: ["unit_code"]
+            isOneToOne: false
+            referencedRelation: "units_of_measure"
+            referencedColumns: ["code"]
+          },
+        ]
+      }
+      product_variants: {
+        Row: {
+          attributes: NonNullable<Json>
+          barcode: string | null
+          color_code: string | null
+          id: string
+          product_id: string
+          size_code: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          attributes?: NonNullable<Json>
+          barcode?: string | null
+          color_code?: string | null
+          id?: string
+          product_id: string
+          size_code?: string | null
+        }
+        Update: {
+          attributes?: NonNullable<Json>
+          barcode?: string | null
+          color_code?: string | null
+          id?: string
+          product_id?: string
+          size_code?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "product_variants_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      production_cost_entries: {
+        Row: {
+          amount: number
+          cost_date: string
+          cost_type: string
+          created_by: string | null
+          currency_code: string
+          description: string
+          exchange_rate: number
+          id: string
+          production_order_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount: number
+          cost_date: string
+          cost_type: string
+          created_by?: string | null
+          currency_code: string
+          description: string
+          exchange_rate?: number
+          id?: string
+          production_order_id: string
+        }
+        Update: {
+          amount?: number
+          cost_date?: string
+          cost_type?: string
+          created_by?: string | null
+          currency_code?: string
+          description?: string
+          exchange_rate?: number
+          id?: string
+          production_order_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "production_cost_entries_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "production_cost_entries_currency_code_fkey"
+            columns: ["currency_code"]
+            isOneToOne: false
+            referencedRelation: "currencies"
+            referencedColumns: ["code"]
+          },
+          {
+            foreignKeyName: "production_cost_entries_production_order_id_fkey"
+            columns: ["production_order_id"]
+            isOneToOne: false
+            referencedRelation: "production_orders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      production_operations: {
+        Row: {
+          completed_quantity: number
+          id: string
+          name_ar: string
+          name_en: string | null
+          operation_code: string
+          planned_quantity: number
+          production_order_id: string
+          sequence_no: number
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          completed_quantity?: number
+          id?: string
+          name_ar: string
+          name_en?: string | null
+          operation_code: string
+          planned_quantity?: number
+          production_order_id: string
+          sequence_no: number
+          status?: string
+        }
+        Update: {
+          completed_quantity?: number
+          id?: string
+          name_ar?: string
+          name_en?: string | null
+          operation_code?: string
+          planned_quantity?: number
+          production_order_id?: string
+          sequence_no?: number
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "production_operations_production_order_id_fkey"
+            columns: ["production_order_id"]
+            isOneToOne: false
+            referencedRelation: "production_orders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      production_order_materials: {
+        Row: {
+          consumed_quantity: number
+          id: string
+          issued_quantity: number
+          material_product_id: string
+          planned_quantity: number
+          production_order_id: string
+          returned_quantity: number
+          unit_code: string
+          unit_cost: number
+          variant_id: string | null
+          waste_quantity: number
+        }
+        ComputedFields: never
+        Insert: {
+          consumed_quantity?: number
+          id?: string
+          issued_quantity?: number
+          material_product_id: string
+          planned_quantity: number
+          production_order_id: string
+          returned_quantity?: number
+          unit_code: string
+          unit_cost?: number
+          variant_id?: string | null
+          waste_quantity?: number
+        }
+        Update: {
+          consumed_quantity?: number
+          id?: string
+          issued_quantity?: number
+          material_product_id?: string
+          planned_quantity?: number
+          production_order_id?: string
+          returned_quantity?: number
+          unit_code?: string
+          unit_cost?: number
+          variant_id?: string | null
+          waste_quantity?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "production_order_materials_material_product_id_fkey"
+            columns: ["material_product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "production_order_materials_production_order_id_fkey"
+            columns: ["production_order_id"]
+            isOneToOne: false
+            referencedRelation: "production_orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "production_order_materials_unit_code_fkey"
+            columns: ["unit_code"]
+            isOneToOne: false
+            referencedRelation: "units_of_measure"
+            referencedColumns: ["code"]
+          },
+          {
+            foreignKeyName: "production_order_materials_variant_id_fkey"
+            columns: ["variant_id"]
+            isOneToOne: false
+            referencedRelation: "product_variants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      production_orders: {
+        Row: {
+          bom_id: string | null
+          branch_id: string
+          created_at: string
+          id: string
+          order_number: string
+          organization_id: string
+          planned_end: string | null
+          planned_quantity: number
+          planned_start: string | null
+          produced_quantity: number
+          product_id: string
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          bom_id?: string | null
+          branch_id: string
+          created_at?: string
+          id?: string
+          order_number: string
+          organization_id: string
+          planned_end?: string | null
+          planned_quantity: number
+          planned_start?: string | null
+          produced_quantity?: number
+          product_id: string
+          status?: string
+        }
+        Update: {
+          bom_id?: string | null
+          branch_id?: string
+          created_at?: string
+          id?: string
+          order_number?: string
+          organization_id?: string
+          planned_end?: string | null
+          planned_quantity?: number
+          planned_start?: string | null
+          produced_quantity?: number
+          product_id?: string
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "production_orders_bom_id_fkey"
+            columns: ["bom_id"]
+            isOneToOne: false
+            referencedRelation: "boms"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "production_orders_branch_id_fkey"
+            columns: ["branch_id"]
+            isOneToOne: false
+            referencedRelation: "branches"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "production_orders_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "production_orders_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      production_receipts: {
+        Row: {
+          accepted_quantity: number
+          created_at: string
+          created_by: string | null
+          id: string
+          notes: string | null
+          product_id: string
+          production_order_id: string
+          receipt_date: string
+          received_quantity: number
+          rejected_quantity: number
+          variant_id: string | null
+          warehouse_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          accepted_quantity: number
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          notes?: string | null
+          product_id: string
+          production_order_id: string
+          receipt_date: string
+          received_quantity: number
+          rejected_quantity?: number
+          variant_id?: string | null
+          warehouse_id: string
+        }
+        Update: {
+          accepted_quantity?: number
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          notes?: string | null
+          product_id?: string
+          production_order_id?: string
+          receipt_date?: string
+          received_quantity?: number
+          rejected_quantity?: number
+          variant_id?: string | null
+          warehouse_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "production_receipts_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "production_receipts_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "production_receipts_production_order_id_fkey"
+            columns: ["production_order_id"]
+            isOneToOne: false
+            referencedRelation: "production_orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "production_receipts_variant_id_fkey"
+            columns: ["variant_id"]
+            isOneToOne: false
+            referencedRelation: "product_variants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "production_receipts_warehouse_id_fkey"
+            columns: ["warehouse_id"]
+            isOneToOne: false
+            referencedRelation: "warehouses"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      products: {
+        Row: {
+          barcode: string | null
+          base_unit: string
+          created_at: string
+          id: string
+          is_active: boolean
+          name_ar: string
+          name_en: string | null
+          organization_id: string
+          product_kind: string
+          sku: string
+        }
+        ComputedFields: never
+        Insert: {
+          barcode?: string | null
+          base_unit: string
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          name_ar: string
+          name_en?: string | null
+          organization_id: string
+          product_kind: string
+          sku: string
+        }
+        Update: {
+          barcode?: string | null
+          base_unit?: string
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          name_ar?: string
+          name_en?: string | null
+          organization_id?: string
+          product_kind?: string
+          sku?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "products_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      profiles: {
+        Row: {
+          created_at: string
+          display_name: string
+          id: string
+          is_active: boolean
+          preferred_language: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          display_name: string
+          id: string
+          is_active?: boolean
+          preferred_language?: string
+        }
+        Update: {
+          created_at?: string
+          display_name?: string
+          id?: string
+          is_active?: boolean
+          preferred_language?: string
+        }
+        Relationships: []
+      }
+      role_permissions: {
+        Row: {
+          permission_id: string
+          role_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          permission_id: string
+          role_id: string
+        }
+        Update: {
+          permission_id?: string
+          role_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "role_permissions_permission_id_fkey"
+            columns: ["permission_id"]
+            isOneToOne: false
+            referencedRelation: "permissions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "role_permissions_role_id_fkey"
+            columns: ["role_id"]
+            isOneToOne: false
+            referencedRelation: "roles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      roles: {
+        Row: {
+          code: string
+          id: string
+          name_ar: string
+          name_en: string
+        }
+        ComputedFields: never
+        Insert: {
+          code: string
+          id?: string
+          name_ar: string
+          name_en: string
+        }
+        Update: {
+          code?: string
+          id?: string
+          name_ar?: string
+          name_en?: string
+        }
+        Relationships: []
+      }
+      stock_count_lines: {
+        Row: {
+          counted_quantity: number | null
+          id: string
+          notes: string | null
+          product_id: string
+          stock_count_id: string
+          system_quantity: number
+          variance_quantity: number | null
+          variant_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          counted_quantity?: number | null
+          id?: string
+          notes?: string | null
+          product_id: string
+          stock_count_id: string
+          system_quantity?: number
+          variance_quantity?: never
+          variant_id?: string | null
+        }
+        Update: {
+          counted_quantity?: number | null
+          id?: string
+          notes?: string | null
+          product_id?: string
+          stock_count_id?: string
+          system_quantity?: number
+          variance_quantity?: never
+          variant_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "stock_count_lines_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stock_count_lines_stock_count_id_fkey"
+            columns: ["stock_count_id"]
+            isOneToOne: false
+            referencedRelation: "stock_counts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stock_count_lines_variant_id_fkey"
+            columns: ["variant_id"]
+            isOneToOne: false
+            referencedRelation: "product_variants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      stock_counts: {
+        Row: {
+          approved_by: string | null
+          branch_id: string
+          count_date: string
+          count_number: string
+          counted_by: string | null
+          created_at: string
+          id: string
+          notes: string | null
+          organization_id: string
+          posted_at: string | null
+          status: string
+          warehouse_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          approved_by?: string | null
+          branch_id: string
+          count_date: string
+          count_number: string
+          counted_by?: string | null
+          created_at?: string
+          id?: string
+          notes?: string | null
+          organization_id: string
+          posted_at?: string | null
+          status?: string
+          warehouse_id: string
+        }
+        Update: {
+          approved_by?: string | null
+          branch_id?: string
+          count_date?: string
+          count_number?: string
+          counted_by?: string | null
+          created_at?: string
+          id?: string
+          notes?: string | null
+          organization_id?: string
+          posted_at?: string | null
+          status?: string
+          warehouse_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "stock_counts_approved_by_fkey"
+            columns: ["approved_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stock_counts_branch_id_fkey"
+            columns: ["branch_id"]
+            isOneToOne: false
+            referencedRelation: "branches"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stock_counts_counted_by_fkey"
+            columns: ["counted_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stock_counts_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stock_counts_warehouse_id_fkey"
+            columns: ["warehouse_id"]
+            isOneToOne: false
+            referencedRelation: "warehouses"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      stock_movements: {
+        Row: {
+          branch_id: string
+          conversion_to_base: number | null
+          created_by: string | null
+          entered_quantity: number | null
+          id: string
+          movement_date: string
+          movement_type: string
+          organization_id: string
+          product_id: string
+          quantity_in: number
+          quantity_out: number
+          source_document_id: string | null
+          transfer_id: string | null
+          transfer_line_id: string | null
+          unit_code: string | null
+          unit_cost: number
+          variant_id: string | null
+          warehouse_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          branch_id: string
+          conversion_to_base?: number | null
+          created_by?: string | null
+          entered_quantity?: number | null
+          id?: string
+          movement_date?: string
+          movement_type: string
+          organization_id: string
+          product_id: string
+          quantity_in?: number
+          quantity_out?: number
+          source_document_id?: string | null
+          transfer_id?: string | null
+          transfer_line_id?: string | null
+          unit_code?: string | null
+          unit_cost?: number
+          variant_id?: string | null
+          warehouse_id: string
+        }
+        Update: {
+          branch_id?: string
+          conversion_to_base?: number | null
+          created_by?: string | null
+          entered_quantity?: number | null
+          id?: string
+          movement_date?: string
+          movement_type?: string
+          organization_id?: string
+          product_id?: string
+          quantity_in?: number
+          quantity_out?: number
+          source_document_id?: string | null
+          transfer_id?: string | null
+          transfer_line_id?: string | null
+          unit_code?: string | null
+          unit_cost?: number
+          variant_id?: string | null
+          warehouse_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "stock_movements_branch_id_fkey"
+            columns: ["branch_id"]
+            isOneToOne: false
+            referencedRelation: "branches"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stock_movements_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stock_movements_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stock_movements_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stock_movements_source_document_id_fkey"
+            columns: ["source_document_id"]
+            isOneToOne: false
+            referencedRelation: "documents"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stock_movements_transfer_id_fkey"
+            columns: ["transfer_id"]
+            isOneToOne: false
+            referencedRelation: "stock_transfers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stock_movements_transfer_line_id_fkey"
+            columns: ["transfer_line_id"]
+            isOneToOne: false
+            referencedRelation: "stock_transfer_lines"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stock_movements_unit_code_fkey"
+            columns: ["unit_code"]
+            isOneToOne: false
+            referencedRelation: "units_of_measure"
+            referencedColumns: ["code"]
+          },
+          {
+            foreignKeyName: "stock_movements_variant_id_fkey"
+            columns: ["variant_id"]
+            isOneToOne: false
+            referencedRelation: "product_variants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stock_movements_warehouse_id_fkey"
+            columns: ["warehouse_id"]
+            isOneToOne: false
+            referencedRelation: "warehouses"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      stock_transfer_lines: {
+        Row: {
+          base_quantity: number | null
+          conversion_to_base: number
+          entered_quantity: number
+          id: string
+          notes: string | null
+          product_id: string
+          transfer_id: string
+          unit_code: string
+          variant_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          base_quantity?: never
+          conversion_to_base: number
+          entered_quantity: number
+          id?: string
+          notes?: string | null
+          product_id: string
+          transfer_id: string
+          unit_code: string
+          variant_id?: string | null
+        }
+        Update: {
+          base_quantity?: never
+          conversion_to_base?: number
+          entered_quantity?: number
+          id?: string
+          notes?: string | null
+          product_id?: string
+          transfer_id?: string
+          unit_code?: string
+          variant_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "stock_transfer_lines_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stock_transfer_lines_transfer_id_fkey"
+            columns: ["transfer_id"]
+            isOneToOne: false
+            referencedRelation: "stock_transfers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stock_transfer_lines_unit_code_fkey"
+            columns: ["unit_code"]
+            isOneToOne: false
+            referencedRelation: "units_of_measure"
+            referencedColumns: ["code"]
+          },
+          {
+            foreignKeyName: "stock_transfer_lines_variant_id_fkey"
+            columns: ["variant_id"]
+            isOneToOne: false
+            referencedRelation: "product_variants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      stock_transfers: {
+        Row: {
+          approved_by: string | null
+          branch_id: string
+          created_at: string
+          created_by: string | null
+          destination_warehouse_id: string
+          id: string
+          notes: string | null
+          organization_id: string
+          posted_at: string | null
+          source_warehouse_id: string
+          status: string
+          transfer_date: string
+          transfer_number: string
+        }
+        ComputedFields: never
+        Insert: {
+          approved_by?: string | null
+          branch_id: string
+          created_at?: string
+          created_by?: string | null
+          destination_warehouse_id: string
+          id?: string
+          notes?: string | null
+          organization_id: string
+          posted_at?: string | null
+          source_warehouse_id: string
+          status?: string
+          transfer_date: string
+          transfer_number: string
+        }
+        Update: {
+          approved_by?: string | null
+          branch_id?: string
+          created_at?: string
+          created_by?: string | null
+          destination_warehouse_id?: string
+          id?: string
+          notes?: string | null
+          organization_id?: string
+          posted_at?: string | null
+          source_warehouse_id?: string
+          status?: string
+          transfer_date?: string
+          transfer_number?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "stock_transfers_approved_by_fkey"
+            columns: ["approved_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stock_transfers_branch_id_fkey"
+            columns: ["branch_id"]
+            isOneToOne: false
+            referencedRelation: "branches"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stock_transfers_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stock_transfers_destination_warehouse_id_fkey"
+            columns: ["destination_warehouse_id"]
+            isOneToOne: false
+            referencedRelation: "warehouses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stock_transfers_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stock_transfers_source_warehouse_id_fkey"
+            columns: ["source_warehouse_id"]
+            isOneToOne: false
+            referencedRelation: "warehouses"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      subcontract_job_costs: {
+        Row: {
+          amount: number
+          cost_date: string
+          cost_type: string
+          created_by: string | null
+          currency_code: string
+          description: string
+          exchange_rate: number
+          id: string
+          subcontract_job_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount: number
+          cost_date: string
+          cost_type: string
+          created_by?: string | null
+          currency_code: string
+          description: string
+          exchange_rate?: number
+          id?: string
+          subcontract_job_id: string
+        }
+        Update: {
+          amount?: number
+          cost_date?: string
+          cost_type?: string
+          created_by?: string | null
+          currency_code?: string
+          description?: string
+          exchange_rate?: number
+          id?: string
+          subcontract_job_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "subcontract_job_costs_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "subcontract_job_costs_currency_code_fkey"
+            columns: ["currency_code"]
+            isOneToOne: false
+            referencedRelation: "currencies"
+            referencedColumns: ["code"]
+          },
+          {
+            foreignKeyName: "subcontract_job_costs_subcontract_job_id_fkey"
+            columns: ["subcontract_job_id"]
+            isOneToOne: false
+            referencedRelation: "subcontract_jobs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      subcontract_job_material_transactions: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          id: string
+          movement_type: string
+          notes: string | null
+          product_id: string
+          quantity: number
+          reference: string | null
+          stock_movement_id: string | null
+          subcontract_job_id: string
+          transaction_date: string
+          unit_code: string
+          unit_cost: number
+          variant_id: string | null
+          warehouse_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          movement_type: string
+          notes?: string | null
+          product_id: string
+          quantity: number
+          reference?: string | null
+          stock_movement_id?: string | null
+          subcontract_job_id: string
+          transaction_date: string
+          unit_code: string
+          unit_cost?: number
+          variant_id?: string | null
+          warehouse_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          movement_type?: string
+          notes?: string | null
+          product_id?: string
+          quantity?: number
+          reference?: string | null
+          stock_movement_id?: string | null
+          subcontract_job_id?: string
+          transaction_date?: string
+          unit_code?: string
+          unit_cost?: number
+          variant_id?: string | null
+          warehouse_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "subcontract_job_material_transactions_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "subcontract_job_material_transactions_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "subcontract_job_material_transactions_stock_movement_id_fkey"
+            columns: ["stock_movement_id"]
+            isOneToOne: false
+            referencedRelation: "stock_movements"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "subcontract_job_material_transactions_subcontract_job_id_fkey"
+            columns: ["subcontract_job_id"]
+            isOneToOne: false
+            referencedRelation: "subcontract_jobs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "subcontract_job_material_transactions_unit_code_fkey"
+            columns: ["unit_code"]
+            isOneToOne: false
+            referencedRelation: "units_of_measure"
+            referencedColumns: ["code"]
+          },
+          {
+            foreignKeyName: "subcontract_job_material_transactions_variant_id_fkey"
+            columns: ["variant_id"]
+            isOneToOne: false
+            referencedRelation: "product_variants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "subcontract_job_material_transactions_warehouse_id_fkey"
+            columns: ["warehouse_id"]
+            isOneToOne: false
+            referencedRelation: "warehouses"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      subcontract_job_receipts: {
+        Row: {
+          accepted_quantity: number
+          created_at: string
+          id: string
+          notes: string | null
+          product_id: string
+          receipt_date: string
+          received_by: string | null
+          received_quantity: number
+          rejected_quantity: number
+          subcontract_job_id: string
+          unit_cost: number
+          variant_id: string | null
+          warehouse_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          accepted_quantity: number
+          created_at?: string
+          id?: string
+          notes?: string | null
+          product_id: string
+          receipt_date: string
+          received_by?: string | null
+          received_quantity: number
+          rejected_quantity?: number
+          subcontract_job_id: string
+          unit_cost?: number
+          variant_id?: string | null
+          warehouse_id: string
+        }
+        Update: {
+          accepted_quantity?: number
+          created_at?: string
+          id?: string
+          notes?: string | null
+          product_id?: string
+          receipt_date?: string
+          received_by?: string | null
+          received_quantity?: number
+          rejected_quantity?: number
+          subcontract_job_id?: string
+          unit_cost?: number
+          variant_id?: string | null
+          warehouse_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "subcontract_job_receipts_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "subcontract_job_receipts_received_by_fkey"
+            columns: ["received_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "subcontract_job_receipts_subcontract_job_id_fkey"
+            columns: ["subcontract_job_id"]
+            isOneToOne: false
+            referencedRelation: "subcontract_jobs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "subcontract_job_receipts_variant_id_fkey"
+            columns: ["variant_id"]
+            isOneToOne: false
+            referencedRelation: "product_variants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "subcontract_job_receipts_warehouse_id_fkey"
+            columns: ["warehouse_id"]
+            isOneToOne: false
+            referencedRelation: "warehouses"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      subcontract_jobs: {
+        Row: {
+          branch_id: string
+          consumed_materials: NonNullable<Json>
+          created_at: string
+          expected_return_date: string | null
+          id: string
+          job_number: string
+          labor_cost: number
+          organization_id: string
+          planned_quantity: number
+          product_id: string
+          received_quantity: number
+          returned_materials: NonNullable<Json>
+          sent_at: string | null
+          status: string
+          subcontractor_id: string
+          waste_details: NonNullable<Json>
+        }
+        ComputedFields: never
+        Insert: {
+          branch_id: string
+          consumed_materials?: NonNullable<Json>
+          created_at?: string
+          expected_return_date?: string | null
+          id?: string
+          job_number: string
+          labor_cost?: number
+          organization_id: string
+          planned_quantity: number
+          product_id: string
+          received_quantity?: number
+          returned_materials?: NonNullable<Json>
+          sent_at?: string | null
+          status?: string
+          subcontractor_id: string
+          waste_details?: NonNullable<Json>
+        }
+        Update: {
+          branch_id?: string
+          consumed_materials?: NonNullable<Json>
+          created_at?: string
+          expected_return_date?: string | null
+          id?: string
+          job_number?: string
+          labor_cost?: number
+          organization_id?: string
+          planned_quantity?: number
+          product_id?: string
+          received_quantity?: number
+          returned_materials?: NonNullable<Json>
+          sent_at?: string | null
+          status?: string
+          subcontractor_id?: string
+          waste_details?: NonNullable<Json>
+        }
+        Relationships: [
+          {
+            foreignKeyName: "subcontract_jobs_branch_id_fkey"
+            columns: ["branch_id"]
+            isOneToOne: false
+            referencedRelation: "branches"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "subcontract_jobs_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "subcontract_jobs_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "subcontract_jobs_subcontractor_id_fkey"
+            columns: ["subcontractor_id"]
+            isOneToOne: false
+            referencedRelation: "parties"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      units_of_measure: {
+        Row: {
+          code: string
+          decimal_places: number
+          is_active: boolean
+          name_ar: string
+          name_en: string
+        }
+        ComputedFields: never
+        Insert: {
+          code: string
+          decimal_places?: number
+          is_active?: boolean
+          name_ar: string
+          name_en: string
+        }
+        Update: {
+          code?: string
+          decimal_places?: number
+          is_active?: boolean
+          name_ar?: string
+          name_en?: string
+        }
+        Relationships: []
+      }
+      user_branch_access: {
+        Row: {
+          branch_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          branch_id: string
+          user_id: string
+        }
+        Update: {
+          branch_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "user_branch_access_branch_id_fkey"
+            columns: ["branch_id"]
+            isOneToOne: false
+            referencedRelation: "branches"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "user_branch_access_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      user_roles: {
+        Row: {
+          role_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          role_id: string
+          user_id: string
+        }
+        Update: {
+          role_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "user_roles_role_id_fkey"
+            columns: ["role_id"]
+            isOneToOne: false
+            referencedRelation: "roles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "user_roles_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      warehouses: {
+        Row: {
+          branch_id: string
+          code: string
+          id: string
+          is_active: boolean
+          name_ar: string
+          name_en: string
+          warehouse_type: string
+        }
+        ComputedFields: never
+        Insert: {
+          branch_id: string
+          code: string
+          id?: string
+          is_active?: boolean
+          name_ar: string
+          name_en: string
+          warehouse_type: string
+        }
+        Update: {
+          branch_id?: string
+          code?: string
+          id?: string
+          is_active?: boolean
+          name_ar?: string
+          name_en?: string
+          warehouse_type?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "warehouses_branch_id_fkey"
+            columns: ["branch_id"]
+            isOneToOne: false
+            referencedRelation: "branches"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+    }
+    Views: {
+      [_ in never]: never
+    }
+    Functions: {
+      [_ in never]: never
+    }
+    Enums: {
+      [_ in never]: never
+    }
+    CompositeTypes: {
+      [_ in never]: never
+    }
+  }
+}
+
+type DatabaseWithoutInternals = Omit<Database, "__InternalSupabase">
+
+type DefaultSchema = DatabaseWithoutInternals[Extract<keyof Database, "public">]
+
+export type Tables<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+        DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+      DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])[TableName] extends {
+      Row: infer R
+    }
+    ? R
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof (DefaultSchema["Tables"] &
+        DefaultSchema["Views"])
+    ? (DefaultSchema["Tables"] &
+        DefaultSchema["Views"])[DefaultSchemaTableNameOrOptions] extends {
+        Row: infer R
+      }
+      ? R
+      : never
+    : never
+
+export type TablesInsert<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Insert: infer I
+    }
+    ? I
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+        Insert: infer I
+      }
+      ? I
+      : never
+    : never
+
+export type TablesUpdate<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Update: infer U
+    }
+    ? U
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+        Update: infer U
+      }
+      ? U
+      : never
+    : never
+
+export type Enums<
+  DefaultSchemaEnumNameOrOptions extends
+    | keyof DefaultSchema["Enums"]
+    | { schema: keyof DatabaseWithoutInternals },
+  EnumName extends (DefaultSchemaEnumNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
+    : never) = never,
+> = DefaultSchemaEnumNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"][EnumName]
+  : DefaultSchemaEnumNameOrOptions extends keyof DefaultSchema["Enums"]
+    ? DefaultSchema["Enums"][DefaultSchemaEnumNameOrOptions]
+    : never
+
+export type CompositeTypes<
+  PublicCompositeTypeNameOrOptions extends
+    | keyof DefaultSchema["CompositeTypes"]
+    | { schema: keyof DatabaseWithoutInternals },
+  CompositeTypeName extends (PublicCompositeTypeNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
+    : never) = never,
+> = PublicCompositeTypeNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"][CompositeTypeName]
+  : PublicCompositeTypeNameOrOptions extends keyof DefaultSchema["CompositeTypes"]
+    ? DefaultSchema["CompositeTypes"][PublicCompositeTypeNameOrOptions]
+    : never
+
+export const Constants = {
+  public: {
+    Enums: {},
+  },
+} as const
