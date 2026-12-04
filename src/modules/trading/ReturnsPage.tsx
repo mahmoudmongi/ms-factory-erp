@@ -22,6 +22,9 @@ type ReturnHeader = {
  status:"draft"|"posted"|"cancelled"; journal_id:string|null;
 };
 type DraftLine = { quantity:string; accepted:string };
+type CashBox = {id:string;account_code:string;name_ar:string;name_en:string;currency_code:string;gl_account_id:string;is_active:boolean};
+type BankAccount = {id:string;bank_code:string;bank_name_ar:string;bank_name_en:string;account_name:string;currency_code:string;gl_account_id:string;is_active:boolean};
+type Settlement = {id:string;cash_document_id:string;return_id:string;document_number:string;document_date:string;document_type:"customer_refund"|"supplier_refund";payment_method:string;cash_box_id:string|null;bank_account_id:string|null;currency_code:string;amount:number;status:string;journal_id:string|null};
 
 const copy = {
  ar:{
@@ -43,7 +46,9 @@ const copy = {
   salesCredit:"إشعار دائن للعميل",purchaseCredit:"إشعار دائن من المورد",
   noteSales:"الكمية الصالحة فقط تعود للمخزون؛ الكمية المرفوضة لا تُضاف للمخزون ولا يُعكس تكلفتها من تكلفة المبيعات.",
   notePurchase:"لا يمكن رد كمية للمورد تتجاوز الرصيد المتاح فعلياً في المخزن. المردود ينشئ إشعاراً دائناً للمورد ولا ينفذ رد نقدي.",
-  config:"إعداد الاتصال بقاعدة البيانات غير مكتمل.",noWarehouse:"لا يوجد مخزن نشط في الفرع."
+  config:"إعداد الاتصال بقاعدة البيانات غير مكتمل.",noWarehouse:"لا يوجد مخزن نشط في الفرع.",
+settlement:"تسويات الإشعارات الدائنة",settle:"تسوية / رد نقدي",settled:"المُسوّى",remaining:"المتبقي",settlementNo:"رقم السند",settlementDate:"تاريخ السند",settlementType:"نوع التسوية",settlementMethod:"طريقة التسوية",settlementAccount:"الخزينة / البنك",cashMethod:"نقدي",bankMethod:"تحويل بنكي",checkMethod:"شيك",walletMethod:"محفظة إلكترونية",customerRefund:"رد نقدي للعميل",supplierCollection:"تحصيل رد المورد",settlementSaved:"تم إنشاء سند التسوية كمسودة في الخزينة.",settlementApproved:"تم اعتماد سند التسوية.",settlementPosted:"تم ترحيل سند التسوية والقيد المحاسبي.",settlementCancelled:"تم إلغاء سند التسوية.",noTreasuryAccounts:"لا توجد خزينة أو حساب بنكي نشط بنفس عملة المردود.",treasuryPermission:"تحتاج التسوية إلى صلاحية إدارة الخزينة.",
+approve:"اعتماد",postSettlement:"ترحيل السند",cancelSettlement:"إلغاء السند",journal:"القيد",method:"الطريقة",amount:"المبلغ",noSettlements:"لا توجد تسويات مرتبطة بالمردود."
  },
  en:{
   titleSales:"Sales Returns",titlePurchases:"Purchase Returns",
@@ -64,18 +69,21 @@ const copy = {
   salesCredit:"Customer Credit Note",purchaseCredit:"Supplier Credit Note",
   noteSales:"Only accepted goods return to inventory. Rejected goods are not restocked and their original cost is not reversed.",
   notePurchase:"Supplier returns cannot exceed actual on-hand stock. Posting creates a supplier credit note; it does not issue a cash refund.",
-  config:"Database connection is not configured.",noWarehouse:"No active warehouse in this branch."
+  config:"Database connection is not configured.",noWarehouse:"No active warehouse in this branch.",
+settlement:"Credit Note Settlements",settle:"Settle / Refund",settled:"Settled",remaining:"Remaining",settlementNo:"Voucher No.",settlementDate:"Voucher Date",settlementType:"Settlement Type",settlementMethod:"Method",settlementAccount:"Cash Box / Bank",cashMethod:"Cash",bankMethod:"Bank Transfer",checkMethod:"Cheque",walletMethod:"E-wallet",customerRefund:"Customer Cash Refund",supplierCollection:"Supplier Refund Collection",settlementSaved:"Settlement voucher saved as a treasury draft.",settlementApproved:"Settlement voucher approved.",settlementPosted:"Settlement voucher and accounting journal posted.",settlementCancelled:"Settlement voucher cancelled.",noTreasuryAccounts:"No active cash box or bank account with the return currency.",treasuryPermission:"Treasury management permission is required to settle return credits.",
+approve:"Approve",postSettlement:"Post Voucher",cancelSettlement:"Cancel Voucher",journal:"Journal",method:"Method",amount:"Amount",noSettlements:"No settlements linked to this return."
  }
 };
 
-export default function ReturnsPage({language,kind,canWrite=true}:{language:Language;kind:Kind;canWrite?:boolean}){
+export default function ReturnsPage({language,kind,canWrite=true,canTreasuryView=false,canSettle=false}:{language:Language;kind:Kind;canWrite?:boolean;canTreasuryView?:boolean;canSettle?:boolean}){
  const ar=language==="ar",isSales=kind==="sales",t=copy[language];
  const [headers,setHeaders]=useState<ReturnHeader[]>([]),[invoices,setInvoices]=useState<Document[]>([]);
- const [allocations,setAllocations]=useState<ReturnableLine[]>([]),[parties,setParties]=useState<Party[]>([]),[warehouses,setWarehouses]=useState<Warehouse[]>([]);
+ const [allocations,setAllocations]=useState<ReturnableLine[]>([]),[parties,setParties]=useState<Party[]>([]),[warehouses,setWarehouses]=useState<Warehouse[]>([]),[cashBoxes,setCashBoxes]=useState<CashBox[]>([]),[banks,setBanks]=useState<BankAccount[]>([]),[settlements,setSettlements]=useState<Settlement[]>([]);
  const [baseCurrency,setBaseCurrency]=useState("EGP"),[loading,setLoading]=useState(true),[saving,setSaving]=useState(false);
  const [error,setError]=useState(""),[notice,setNotice]=useState(""),[show,setShow]=useState(false);
  const [invoiceId,setInvoiceId]=useState(""),[warehouseId,setWarehouseId]=useState(""),[returnDate,setReturnDate]=useState(localDateString());
  const [reason,setReason]=useState(""),[notes,setNotes]=useState(""),[lineDrafts,setLineDrafts]=useState<Record<string,DraftLine>>({});
+ const [settlementReturn,setSettlementReturn]=useState<ReturnHeader|null>(null),[settlementDraft,setSettlementDraft]=useState({payment_method:"cash",account_id:"",amount:"",date:localDateString(),reference:"",notes:""}),[settlementModal,setSettlementModal]=useState(false);
  const db=supabase as any;
 
  async function load(){
