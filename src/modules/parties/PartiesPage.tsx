@@ -1,5 +1,5 @@
 import { useMemo, useState, type FormEvent } from "react";
-import { Plus, Search, Users, Phone, Mail, X } from "lucide-react";
+import { Plus, Search, Phone, Mail, X } from "lucide-react";
 import type { Language } from "../../i18n";
 
 type PartyKind="customer"|"supplier"|"both"|"subcontractor";
