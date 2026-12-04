@@ -52,7 +52,7 @@ export default function ReportsPage({language}:{language:Language}){
     if(lines.error)throw lines.error;
     const totals=new Map<string,number>();for(const l of lines.data||[])totals.set(l.document_id,(totals.get(l.document_id)||0)+Number(l.line_total));
     const partyMap=new Map((parties.data||[]).map(x=>[x.id,ar?x.name_ar:(x.name_en||x.name_ar)]));
-    const result=(docs.data||[]).map(x=>({id:x.id,document:x.document_number,date:x.document_date,party:partyMap.get(x.party_id)||"—",amount:totals.get(x.id)||0,status:t.posted}));
+    const result=(docs.data||[]).map(x=>({id:x.id,document:x.document_number,date:x.document_date,party:partyMap.get(x.party_id||"")||"—",amount:totals.get(x.id)||0,status:t.posted}));
     const total=result.reduce((n,x)=>n+x.amount,0);setRows(result);setMetrics({total,count:result.length,average:result.length?total/result.length:0,secondary:0});
    }else if(report==="inventory"){
     const [moves,products,warehouses]=await Promise.all([
