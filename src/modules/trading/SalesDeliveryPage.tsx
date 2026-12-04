@@ -36,7 +36,14 @@ export default function SalesDeliveryPage({language}:{language:Language}){
    const ids=(o.data||[]).map(x=>x.id);
    const lineResult=ids.length?await supabase.from("document_lines").select("id,document_id,product_id,variant_id,quantity,unit_price").in("document_id",ids):{data:[],error:null};
    if(lineResult.error)throw lineResult.error;
-   const deliveryRows=(d.data||[]) as Delivery[];\n   const deliveryIds=deliveryRows.map(x=>x.id);\n   const deliveryLineResult=deliveryIds.length?await supabase.from("sales_delivery_lines").select("sales_order_line_id,quantity").in("delivery_id",deliveryIds):{data:[],error:null};\n   if(deliveryLineResult.error)throw deliveryLineResult.error;\n   const reservedMap:Record<string,number>={};\n   for(const row of deliveryLineResult.data||[])reservedMap[row.sales_order_line_id]=(reservedMap[row.sales_order_line_id]||0)+Number(row.quantity);\n   setReserved(reservedMap);\n   setOrders((o.data||[]) as Order[]);setWarehouses((w.data||[]) as Warehouse[]);setProducts((p.data||[]) as Product[]);setLines((lineResult.data||[]) as OrderLine[]);setDeliveries(deliveryRows);
+   const deliveryRows=(d.data||[]) as Delivery[];
+   const deliveryIds=deliveryRows.map(x=>x.id);
+   const deliveryLineResult=deliveryIds.length?await supabase.from("sales_delivery_lines").select("sales_order_line_id,quantity").in("delivery_id",deliveryIds):{data:[],error:null};
+   if(deliveryLineResult.error)throw deliveryLineResult.error;
+   const reservedMap:Record<string,number>={};
+   for(const row of deliveryLineResult.data||[])reservedMap[row.sales_order_line_id]=(reservedMap[row.sales_order_line_id]||0)+Number(row.quantity);
+   setReserved(reservedMap);
+   setOrders((o.data||[]) as Order[]);setWarehouses((w.data||[]) as Warehouse[]);setProducts((p.data||[]) as Product[]);setLines((lineResult.data||[]) as OrderLine[]);setDeliveries(deliveryRows);
    if(!orderId&&o.data?.[0])setOrderId(o.data[0].id);
    if(!warehouseId&&w.data?.[0])setWarehouseId(w.data[0].id);
   }catch(e){setError(getDatabaseError(e,language));}finally{setLoading(false);}
