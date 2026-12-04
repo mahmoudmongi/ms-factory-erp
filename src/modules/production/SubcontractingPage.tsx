@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { Plus, RefreshCw, Factory, PackageCheck, ClipboardCheck, Hammer } from "lucide-react";
+import { Plus, RefreshCw, PackageCheck, ClipboardCheck, Hammer } from "lucide-react";
 import type { Language } from "../../i18n";
 import type { Json, Tables } from "../../lib/database.types";
 import { supabase } from "../../lib/supabase";
@@ -11,7 +11,6 @@ type Party=Pick<Tables<"parties">,"id"|"party_code"|"name_ar"|"name_en"|"party_k
 type Job=Pick<Tables<"subcontract_jobs">,"id"|"job_number"|"subcontractor_id"|"product_id"|"planned_quantity"|"received_quantity"|"status"|"expected_return_date">;
 type Material=Pick<Tables<"subcontract_job_materials">,"id"|"subcontract_job_id"|"material_product_id"|"unit_code"|"planned_quantity"|"sent_quantity"|"consumed_quantity"|"returned_quantity"|"waste_quantity"|"unit_cost">;
 type Receipt=Pick<Tables<"subcontract_job_receipts">,"id"|"subcontract_job_id"|"received_quantity"|"accepted_quantity"|"rejected_quantity"|"unit_cost"|"receipt_date">;
-type Cost=Pick<Tables<"subcontract_job_costs">,"id"|"subcontract_job_id"|"cost_type"|"description"|"amount"|"currency_code"|"exchange_rate">;
 type DraftLine={material_product_id:string;quantity:string};
 type UsageLine={material_id:string;name:string;unit:string;remaining:number;consumed_quantity:string;returned_quantity:string;waste_quantity:string;warehouse_id:string};
 type Modal="create"|"dispatch"|"usage"|"cost"|"receive"|null;
@@ -24,8 +23,8 @@ const copy={
 export default function SubcontractingPage({language}:{language:Language}){
  const ar=language==="ar",t=copy[language];
  const [jobs,setJobs]=useState<Job[]>([]),[products,setProducts]=useState<Product[]>([]),[parties,setParties]=useState<Party[]>([]),[warehouses,setWarehouses]=useState<Warehouse[]>([]);
- const [materials,setMaterials]=useState<Material[]>([]),[receipts,setReceipts]=useState<Receipt[]>([]),[costs,setCosts]=useState<Cost[]>([]);
- const [query,setQuery]=useState(""),[loading,setLoading]=useState(true),[saving,setSaving]=useState(false),[actionId,setActionId]=useState("");
+ const [materials,setMaterials]=useState<Material[]>([]),[receipts,setReceipts]=useState<Receipt[]>([]);
+ const [query,setQuery]=useState(""),[loading,setLoading]=useState(true),[saving,setSaving]=useState(false);
  const [error,setError]=useState(""),[notice,setNotice]=useState(""),[modal,setModal]=useState<Modal>(null),[activeJob,setActiveJob]=useState("");
  const [draft,setDraft]=useState({job_number:"",subcontractor_id:"",product_id:"",planned_quantity:"1",expected_return_date:""});
  const [draftLines,setDraftLines]=useState<DraftLine[]>([{material_product_id:"",quantity:"1"}]);
@@ -47,14 +46,13 @@ export default function SubcontractingPage({language}:{language:Language}){
    ]);
    if(j.error)throw j.error;if(p.error)throw p.error;if(pa.error)throw pa.error;if(w.error)throw w.error;
    const jobRows=(j.data||[]) as Job[],ids=jobRows.map(x=>x.id);
-   const [m,r,c]=await Promise.all([
+   const [m,r]=await Promise.all([
     ids.length?supabase.from("subcontract_job_materials").select("id,subcontract_job_id,material_product_id,unit_code,planned_quantity,sent_quantity,consumed_quantity,returned_quantity,waste_quantity,unit_cost").in("subcontract_job_id",ids):{data:[],error:null},
     ids.length?supabase.from("subcontract_job_receipts").select("id,subcontract_job_id,received_quantity,accepted_quantity,rejected_quantity,unit_cost,receipt_date").in("subcontract_job_id",ids):{data:[],error:null},
-    ids.length?supabase.from("subcontract_job_costs").select("id,subcontract_job_id,cost_type,description,amount,currency_code,exchange_rate").in("subcontract_job_id",ids):{data:[],error:null}
    ]);
-   if(m.error)throw m.error;if(r.error)throw r.error;if(c.error)throw c.error;
+   if(m.error)throw m.error;if(r.error)throw r.error;
    setJobs(jobRows);setProducts((p.data||[]) as Product[]);setParties((pa.data||[]) as Party[]);setWarehouses((w.data||[]) as Warehouse[]);
-   setMaterials((m.data||[]) as Material[]);setReceipts((r.data||[]) as Receipt[]);setCosts((c.data||[]) as Cost[]);
+   setMaterials((m.data||[]) as Material[]);setReceipts((r.data||[]) as Receipt[]);
   }catch(e){setError(getDatabaseError(e,language));}finally{setLoading(false);}
  }
  useEffect(()=>{void load();},[language]);
@@ -72,7 +70,7 @@ export default function SubcontractingPage({language}:{language:Language}){
   const lines=draftLines.filter(x=>x.material_product_id&&Number(x.quantity)>0);
   if(!draft.job_number||!draft.subcontractor_id||!draft.product_id||Number(draft.planned_quantity)<=0||!lines.length){setError(t.required);return;}
   setSaving(true);setError("");
-  try{const scope=await getErpScope();const {error}=await supabase.rpc("create_subcontract_job",{p_organization_id:scope.organizationId,p_branch_id:scope.branchId,p_job_number:draft.job_number,p_subcontractor_id:draft.subcontractor_id,p_product_id:draft.product_id,p_planned_quantity:Number(draft.planned_quantity),p_expected_return_date:draft.expected_return_date||null,p_materials:lines.map(x=>({material_product_id:x.material_product_id,quantity:Number(x.quantity)})) as Json});if(error)throw error;setModal(null);setNotice(t.saved);await load();}
+  try{const scope=await getErpScope();const {error}=await supabase.rpc("create_subcontract_job",{p_organization_id:scope.organizationId,p_branch_id:scope.branchId,p_job_number:draft.job_number,p_subcontractor_id:draft.subcontractor_id,p_product_id:draft.product_id,p_planned_quantity:Number(draft.planned_quantity),p_expected_return_date:draft.expected_return_date||undefined,p_materials:lines.map(x=>({material_product_id:x.material_product_id,quantity:Number(x.quantity)})) as Json});if(error)throw error;setModal(null);setNotice(t.saved);await load();}
   catch(e){setError(getDatabaseError(e,language));}finally{setSaving(false);}
  }
  async function action(id:string,kind:"dispatch"|"usage"|"cost"|"receive"){
@@ -102,7 +100,7 @@ export default function SubcontractingPage({language}:{language:Language}){
  }
  async function receive(e:FormEvent<HTMLFormElement>){
   e.preventDefault();if(!supabase||!warehouseId){setError(t.required);return;}setSaving(true);setError("");
-  try{const {error}=await supabase.rpc("receive_subcontract_output",{p_job_id:activeJob,p_warehouse_id:warehouseId,p_received_quantity:Number(receiveDraft.received_quantity),p_accepted_quantity:Number(receiveDraft.accepted_quantity),p_rejected_quantity:Number(receiveDraft.rejected_quantity),p_receipt_date:receiveDraft.receipt_date,p_notes:null});if(error)throw error;setModal(null);setNotice(t.receivedMsg);await load();}
+  try{const {error}=await supabase.rpc("receive_subcontract_output",{p_job_id:activeJob,p_warehouse_id:warehouseId,p_received_quantity:Number(receiveDraft.received_quantity),p_accepted_quantity:Number(receiveDraft.accepted_quantity),p_rejected_quantity:Number(receiveDraft.rejected_quantity),p_receipt_date:receiveDraft.receipt_date,p_notes:undefined});if(error)throw error;setModal(null);setNotice(t.receivedMsg);await load();}
   catch(e){setError(getDatabaseError(e,language));}finally{setSaving(false);}
  }
 
