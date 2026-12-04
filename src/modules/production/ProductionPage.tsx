@@ -1,6 +1,6 @@
 import { useMemo, useState, type FormEvent } from "react";
 import { Plus, Search, X, Factory, Truck, ClipboardList } from "lucide-react";
-import type { Language, TranslationKey } from "../../i18n";
+import type { Language } from "../../i18n";
 
 type Kind="inHouse"|"subcontracting";
 type Order={number:string;product:string;productAr:string;productEn:string;planned:number;completed:number;due:string;status:"draft"|"inProgress"|"completed"};
