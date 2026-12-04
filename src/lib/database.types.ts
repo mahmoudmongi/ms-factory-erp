@@ -3615,6 +3615,7 @@ export type Database = {
           sent_at: string | null
           status: string
           subcontractor_id: string
+          variant_id: string | null
           waste_details: NonNullable<Json>
         }
         ComputedFields: never
@@ -3634,6 +3635,7 @@ export type Database = {
           sent_at?: string | null
           status?: string
           subcontractor_id: string
+          variant_id?: string | null
           waste_details?: NonNullable<Json>
         }
         Update: {
@@ -3667,6 +3669,13 @@ export type Database = {
             columns: ["organization_id"]
             isOneToOne: false
             referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "subcontract_jobs_variant_id_fkey"
+            columns: ["variant_id"]
+            isOneToOne: false
+            referencedRelation: "product_variants"
             referencedColumns: ["id"]
           },
           {
