@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { Plus, Search, ArrowDownLeft, ArrowUpRight, RefreshCw, Check, Ban, Landmark, Wallet, X } from "lucide-react";
+import { Plus, Search, ArrowDownLeft, ArrowUpRight, RefreshCw, Check, Ban, Landmark, X } from "lucide-react";
 import type { Language } from "../../i18n";
 import { supabase } from "../../lib/supabase";
 import { getErpScope, getDatabaseError } from "../../lib/erp";
@@ -61,7 +61,7 @@ export default function TreasuryPage({language,canWrite=true,canSetup=false}:{la
    setCashBoxes((cash.data||[]) as CashBox[]);setBanks((banksResult.data||[]) as BankAccount[]);setVouchers(voucherRows);
    setParties((partyResult.data||[]) as Party[]);setCurrencies((currencyResult.data||[]) as Currency[]);setAccounts((accountResult.data||[]) as Account[]);
    setInvoices((invoiceResult.data||[]).map((x:any)=>({...x,total:totalByInvoice.get(x.id)||0,reserved:reservedByInvoice.get(x.id)||0})));
-   setAllocations(allocationRows);setBalances(balanceResult.data||[]);setBaseCurrency(organizationResult.data?.base_currency||"EGP");
+   setBalances(balanceResult.data||[]);setBaseCurrency(organizationResult.data?.base_currency||"EGP");
    const defaultCurrency=(currencyResult.data||[]).find((x:Currency)=>x.code==="EGP")?.code||(currencyResult.data||[])[0]?.code||"EGP";
    setDraft(v=>({...v,currency_code:v.currency_code||defaultCurrency,party_id:v.party_id||(partyResult.data?.[0]?.id||""),account_id:v.account_id||(cash.data?.[0]?.id||""),exchange_rate:v.exchange_rate||"1"}));
    setCashDraft(v=>({...v,currency_code:v.currency_code||defaultCurrency,gl_account_id:v.gl_account_id||(accountResult.data||[]).find((a:Account)=>a.account_code==="1100")?.id||""}));
@@ -152,7 +152,7 @@ export default function TreasuryPage({language,canWrite=true,canSetup=false}:{la
     <label>{t.chooseAccount}<select value={draft.account_id} onChange={e=>setDraft(v=>({...v,account_id:e.target.value}))} required><option value="">{t.chooseAccount}</option>{eligibleAccounts.filter(a=>a.currency_code===draft.currency_code).map(a=><option key={a.id} value={a.id}>{("account_code" in a?a.account_code:a.bank_code)+" · "+("name_ar" in a?(ar?a.name_ar:a.name_en):(ar?a.bank_name_ar:a.bank_name_en))}</option>)}</select></label>
     <label>{t.amount}<input type="number" min="0.01" max={selectedInvoice?selectedInvoice.total-selectedInvoice.reserved:undefined} step="0.01" value={draft.amount} onChange={e=>setDraft(v=>({...v,amount:e.target.value}))} required/></label>
     <label>{t.currency}<input value={draft.currency_code} readOnly/></label>
-    <label>{t.exchangeRate}<input type="number" min="0.000001" step="0.000001" value={draft.exchange_rate} onChange={e=>setDraft(v=>({...v,exchange_rate:e.target.value}))} required/></label>
+    <label>{t.exchangeRate}<input type="number" min="0.000001" step="0.000001" value={draft.exchange_rate} readOnly required/></label>
     <label>{t.date}<input type="date" value={draft.document_date} onChange={e=>setDraft(v=>({...v,document_date:e.target.value}))} required/></label>
     <label>{t.paymentRef}<input value={draft.reference_number} onChange={e=>setDraft(v=>({...v,reference_number:e.target.value}))}/></label>
     <label className="full">{t.notes}<input value={draft.notes} onChange={e=>setDraft(v=>({...v,notes:e.target.value}))}/></label>
