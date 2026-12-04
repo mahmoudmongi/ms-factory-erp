@@ -294,6 +294,34 @@ create table if not exists public.audit_log (
   created_at timestamptz not null default now()
 );
 
--- RLS is intentionally not enabled by this foundation migration until the
--- final membership/branch authorization model and policies are implemented.
--- Do not expose these tables to client roles before that security work is complete.
+
+
+-- Security baseline: enable RLS on every exposed table immediately.
+-- No client policies are added yet, so anon/authenticated access remains denied
+-- until the verified organization/branch membership model is implemented.
+alter table public.organizations enable row level security;
+alter table public.branches enable row level security;
+alter table public.warehouses enable row level security;
+alter table public.profiles enable row level security;
+alter table public.roles enable row level security;
+alter table public.permissions enable row level security;
+alter table public.role_permissions enable row level security;
+alter table public.user_roles enable row level security;
+alter table public.user_branch_access enable row level security;
+alter table public.currencies enable row level security;
+alter table public.exchange_rates enable row level security;
+alter table public.parties enable row level security;
+alter table public.products enable row level security;
+alter table public.product_variants enable row level security;
+alter table public.boms enable row level security;
+alter table public.bom_lines enable row level security;
+alter table public.documents enable row level security;
+alter table public.document_lines enable row level security;
+alter table public.stock_movements enable row level security;
+alter table public.production_orders enable row level security;
+alter table public.production_operations enable row level security;
+alter table public.subcontract_jobs enable row level security;
+alter table public.journals enable row level security;
+alter table public.journal_lines enable row level security;
+alter table public.approval_requests enable row level security;
+alter table public.audit_log enable row level security;
