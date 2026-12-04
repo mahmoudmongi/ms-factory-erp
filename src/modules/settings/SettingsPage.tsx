@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Plus, Settings, Building2, Coins, FileText, X, KeyRound, ShieldCheck, RefreshCw } from "lucide-react";
 import type { Language } from "../../i18n";
 import { supabase } from "../../lib/supabase";
-import { getErpScope, getDatabaseError } from "../../lib/erp";
+import { getErpScope, getDatabaseError, localDateString } from "../../lib/erp";
 
 type Currency={code:string;name_ar:string;name_en:string;decimal_places:number;is_active:boolean};
 type Branch={id:string;code:string;name_ar:string;name_en:string;is_active:boolean};
@@ -22,7 +22,7 @@ export default function SettingsPage({language,onChangePassword}:{language:Langu
  const [modal,setModal]=useState<"branch"|"currency"|null>(null);
  const [branchDraft,setBranchDraft]=useState({code:"",name_ar:"",name_en:""});
  const [currencyDraft,setCurrencyDraft]=useState({code:"",name_ar:"",name_en:"",decimal_places:"2"});
- const [rateDraft,setRateDraft]=useState({currency_code:"",rate_date:new Date().toISOString().slice(0,10),rate_to_base:"1"});
+ const [rateDraft,setRateDraft]=useState({currency_code:"",rate_date:localDateString(),rate_to_base:"1"});
  async function load(){
   if(!db){setError(ar?"اتصال قاعدة البيانات غير متاح.":"Database connection is unavailable.");setLoading(false);return;}
   setLoading(true);setError("");
