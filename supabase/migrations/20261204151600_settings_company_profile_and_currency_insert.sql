@@ -77,3 +77,53 @@ $$;
 
 revoke all on function public.create_branch(uuid, text, text, text) from public, anon;
 grant execute on function public.create_branch(uuid, text, text, text) to authenticated;
+
+-- Base currency is a foundational accounting setting. It can only be changed
+-- before the organization has operational documents or ledger entries.
+do $$
+begin
+  if not exists (
+    select 1 from pg_constraint
+    where conname = 'organizations_base_currency_fkey'
+      and conrelid = 'public.organizations'::regclass
+  ) then
+    alter table public.organizations
+      add constraint organizations_base_currency_fkey
+      foreign key (base_currency) references public.currencies(code);
+  end if;
+end;
+$$;
+
+create or replace function private.guard_organization_base_currency_change()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if new.base_currency is distinct from old.base_currency then
+    if not exists (
+      select 1 from public.currencies c
+      where c.code = new.base_currency and c.is_active
+    ) then
+      raise exception 'The base currency must be an active currency';
+    end if;
+
+    if exists (select 1 from public.documents d where d.organization_id = old.id)
+       or exists (select 1 from public.journals j where j.organization_id = old.id)
+       or exists (select 1 from public.stock_movements sm where sm.organization_id = old.id)
+       or exists (select 1 from public.cash_documents cd where cd.organization_id = old.id)
+       or exists (select 1 from public.production_orders po where po.organization_id = old.id)
+       or exists (select 1 from public.subcontract_jobs sj where sj.organization_id = old.id) then
+      raise exception 'Base currency cannot be changed after operational activity exists';
+    end if;
+  end if;
+  return new;
+end;
+$$;
+
+revoke all on function private.guard_organization_base_currency_change() from public, anon, authenticated;
+drop trigger if exists organizations_guard_base_currency on public.organizations;
+create trigger organizations_guard_base_currency
+before update of base_currency on public.organizations
+for each row execute function private.guard_organization_base_currency_change();
