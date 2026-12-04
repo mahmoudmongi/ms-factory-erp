@@ -45,8 +45,7 @@ begin
   values(v_receipt_id,v_order_line.id,v_order_line.product_id,v_order_line.variant_id,v_received,v_accepted,v_rejected,v_unit_code,v_conversion,v_unit_cost,nullif(trim(v_line->>'notes'),''));
  end loop;
  return v_receipt_id;
-end; $function$
-
+end; $function$;
 
 CREATE OR REPLACE FUNCTION private.apply_purchase_receipt_posting()
  RETURNS trigger
@@ -86,5 +85,4 @@ begin
  insert into public.audit_log(organization_id,branch_id,actor_id,action,entity_type,entity_id,after_data)
  values(new.organization_id,new.branch_id,auth.uid(),'purchase_receipt.posted','purchase_receipts',new.id,jsonb_build_object('purchase_order_id',new.purchase_order_id,'warehouse_id',new.warehouse_id,'receipt_number',new.receipt_number));
  return new;
-end; $function$
-
+end; $function$;
