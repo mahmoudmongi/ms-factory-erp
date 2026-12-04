@@ -92,6 +92,6 @@ export default function DashboardPage({language,onNavigate,widgetKeys}:{language
      <article className="panel analytics-panel"><div className="panel-heading"><div><h2>{t.typeDistribution}</h2><p>{t.period}</p></div><ClipboardList size={20}/></div>
       <div className="type-distribution">{typeCounts.map(([type,count])=><div className="type-distribution-row" key={type}><div><span>{documentName(type)}</span><strong>{count.toLocaleString(ar?"ar-EG":"en-US")}</strong></div><div className="type-distribution-track"><span style={{width:`${count/maxType*100}%`}}/></div></div>)}</div>
      </article>
-    </div>}
+     </div></div>}
  </section>;
 }
