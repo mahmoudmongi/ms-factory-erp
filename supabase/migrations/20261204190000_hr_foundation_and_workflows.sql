@@ -115,6 +115,18 @@ create table public.hr_employee_advances (
   created_at timestamptz not null default now()
 );
 
+create table public.hr_advance_repayments (
+  id uuid primary key default gen_random_uuid(),
+  organization_id uuid not null references public.organizations(id),
+  branch_id uuid not null references public.branches(id),
+  advance_id uuid not null references public.hr_employee_advances(id),
+  repayment_date date not null default current_date,
+  amount numeric(20,4) not null check (amount > 0),
+  notes text,
+  created_by uuid references public.profiles(id),
+  created_at timestamptz not null default now()
+);
+
 create table public.hr_payroll_periods (
   id uuid primary key default gen_random_uuid(),
   organization_id uuid not null references public.organizations(id),
@@ -189,6 +201,8 @@ begin
   if new.shift_id is not null and not exists(select 1 from public.hr_shifts s where s.id=new.shift_id and s.branch_id=new.branch_id and s.organization_id=new.organization_id) then raise exception 'Employee shift must belong to the same branch' using errcode='23514'; end if;
  elsif tg_table_name in ('hr_attendance','hr_leave_requests','hr_employee_advances') then
   if not exists(select 1 from public.hr_employees e where e.id=new.employee_id and e.branch_id=new.branch_id and e.organization_id=new.organization_id) then raise exception 'Employee must belong to the same branch and organization' using errcode='23514'; end if;
+ elsif tg_table_name='hr_advance_repayments' then
+  if not exists(select 1 from public.hr_employee_advances a where a.id=new.advance_id and a.branch_id=new.branch_id and a.organization_id=new.organization_id) then raise exception 'Advance repayment must belong to the same branch and organization' using errcode='23514'; end if;
  elsif tg_table_name='hr_payroll_periods' then
   if exists(select 1 from public.hr_payroll_periods p where p.branch_id=new.branch_id and p.id<>new.id and p.status<>'cancelled' and daterange(p.period_start,p.period_end,'[]') && daterange(new.period_start,new.period_end,'[]')) then raise exception 'Payroll periods cannot overlap in the same branch' using errcode='23514'; end if;
  end if;
@@ -231,7 +245,7 @@ $function$;
 do $hr_audit$
 declare t text;
 begin
- foreach t in array array['hr_departments','hr_positions','hr_shifts','hr_employees','hr_attendance','hr_leave_requests','hr_employee_advances','hr_payroll_periods','hr_payroll_items'] loop
+ foreach t in array array['hr_departments','hr_positions','hr_shifts','hr_employees','hr_attendance','hr_leave_requests','hr_employee_advances','hr_advance_repayments','hr_payroll_periods','hr_payroll_items'] loop
   execute format('create trigger %I after insert or update or delete on public.%I for each row execute function private.audit_hr_change()',t||'_audit',t);
  end loop;
 end $hr_audit$;
@@ -243,14 +257,15 @@ alter table public.hr_employees enable row level security;
 alter table public.hr_attendance enable row level security;
 alter table public.hr_leave_requests enable row level security;
 alter table public.hr_employee_advances enable row level security;
+alter table public.hr_advance_repayments enable row level security;
 alter table public.hr_payroll_periods enable row level security;
 alter table public.hr_payroll_items enable row level security;
 
 grant select, insert, update on public.hr_departments, public.hr_positions, public.hr_shifts,
- public.hr_employees, public.hr_attendance, public.hr_leave_requests, public.hr_employee_advances,
+ public.hr_employees, public.hr_attendance, public.hr_leave_requests, public.hr_employee_advances, public.hr_advance_repayments,
  public.hr_payroll_periods, public.hr_payroll_items to authenticated;
 revoke delete on public.hr_departments, public.hr_positions, public.hr_shifts,
- public.hr_employees, public.hr_attendance, public.hr_leave_requests, public.hr_employee_advances,
+ public.hr_employees, public.hr_attendance, public.hr_leave_requests, public.hr_employee_advances, public.hr_advance_repayments,
  public.hr_payroll_periods, public.hr_payroll_items from authenticated;
 
 do $block$
@@ -346,6 +361,49 @@ begin
 end;
 $function$;
 
+create or replace function public.hr_repay_advance(p_advance_id uuid, p_amount numeric, p_repayment_date date default current_date, p_notes text default null)
+returns uuid
+language plpgsql
+security definer
+set search_path = 'public','private','pg_temp'
+as $function$
+declare v_advance public.hr_employee_advances%rowtype; v_repayment uuid;
+begin
+ if auth.uid() is null then raise exception 'Authentication required' using errcode='42501'; end if;
+ if p_amount is null or p_amount<=0 then raise exception 'Repayment amount must be positive' using errcode='22023'; end if;
+ select * into v_advance from public.hr_employee_advances where id=p_advance_id for update;
+ if not found or not private.has_permission('hr.manage',v_advance.branch_id) then raise exception 'You do not have permission to record this repayment' using errcode='42501'; end if;
+ if v_advance.status<>'open' or v_advance.repaid_amount+p_amount>v_advance.amount then raise exception 'Repayment exceeds the open advance balance' using errcode='23514'; end if;
+ insert into public.hr_advance_repayments(organization_id,branch_id,advance_id,repayment_date,amount,notes,created_by)
+ values(v_advance.organization_id,v_advance.branch_id,v_advance.id,coalesce(p_repayment_date,current_date),p_amount,nullif(trim(p_notes),''),auth.uid())
+ returning id into v_repayment;
+ update public.hr_employee_advances set repaid_amount=repaid_amount+p_amount,
+  status=case when repaid_amount+p_amount=amount then 'settled' else 'open' end
+ where id=p_advance_id;
+ return v_repayment;
+end;
+$function$;
+
+create or replace function public.hr_update_payroll_item(p_item_id uuid, p_overtime_amount numeric, p_bonus_amount numeric, p_deduction_amount numeric, p_advance_deduction numeric)
+returns void
+language plpgsql
+security definer
+set search_path = 'public','private','pg_temp'
+as $function$
+declare v_item public.hr_payroll_items%rowtype; v_branch uuid; v_status text;
+begin
+ if auth.uid() is null then raise exception 'Authentication required' using errcode='42501'; end if;
+ if least(coalesce(p_overtime_amount,-1),coalesce(p_bonus_amount,-1),coalesce(p_deduction_amount,-1),coalesce(p_advance_deduction,-1))<0 then raise exception 'Payroll adjustments cannot be negative' using errcode='22023'; end if;
+ select i.* into v_item from public.hr_payroll_items i where i.id=p_item_id for update;
+ if not found then raise exception 'Payroll item not found' using errcode='P0002'; end if;
+ select p.branch_id,p.status into v_branch,v_status from public.hr_payroll_periods p where p.id=v_item.payroll_period_id for update;
+ if not private.has_permission('hr.manage',v_branch) then raise exception 'You do not have permission to edit payroll' using errcode='42501'; end if;
+ if v_status<>'draft' then raise exception 'Only draft payroll items can be adjusted' using errcode='22023'; end if;
+ if v_item.base_salary+p_overtime_amount+p_bonus_amount<p_deduction_amount+p_advance_deduction then raise exception 'Payroll deductions exceed gross earnings' using errcode='23514'; end if;
+ update public.hr_payroll_items set overtime_amount=p_overtime_amount,bonus_amount=p_bonus_amount,deduction_amount=p_deduction_amount,advance_deduction=p_advance_deduction where id=p_item_id;
+end;
+$function$;
+
 create or replace function public.hr_create_payroll_draft(p_period_id uuid)
 returns uuid
 language plpgsql
@@ -392,8 +450,12 @@ end;
 $function$;
 
 revoke all on function public.hr_review_leave(uuid,text,text) from public,anon;
+revoke all on function public.hr_repay_advance(uuid,numeric,date,text) from public,anon;
+revoke all on function public.hr_update_payroll_item(uuid,numeric,numeric,numeric,numeric) from public,anon;
 revoke all on function public.hr_create_payroll_draft(uuid) from public,anon;
 revoke all on function public.hr_approve_payroll(uuid) from public,anon;
 grant execute on function public.hr_review_leave(uuid,text,text) to authenticated;
+grant execute on function public.hr_repay_advance(uuid,numeric,date,text) to authenticated;
+grant execute on function public.hr_update_payroll_item(uuid,numeric,numeric,numeric,numeric) to authenticated;
 grant execute on function public.hr_create_payroll_draft(uuid) to authenticated;
 grant execute on function public.hr_approve_payroll(uuid) to authenticated;
