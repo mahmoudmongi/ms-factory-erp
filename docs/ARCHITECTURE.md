@@ -93,3 +93,9 @@ The seventeen migrations have been applied to the dedicated project `zscquwqjcjd
 - `0020_harden_sales_delivery_table_grants.sql`: revokes inherited/explicit anonymous and direct client write grants; authenticated users receive SELECT only under RLS.
 
 - `0021_sales_delivery_draft_cancellation.sql`: permits cancellation of unposted delivery drafts, releases their order-quantity reservation, and keeps the posting trigger limited to draft-to-posted transitions.
+
+- `0022_atomic_journal_posting.sql`: posts journals only through a private SECURITY DEFINER implementation behind a public SECURITY INVOKER RPC; validates permissions, account ownership/postability, debit-credit balance and an open period.
+- `0023_fix_journal_period_locking.sql`: locks matching period rows before checking open status and validates branch/organization scope.
+- `0024_atomic_journal_draft_creation.sql`: creates journal header and lines in one transaction and resolves account codes from organization-owned chart accounts.
+- `0025_secure_financial_period_management.sql`: moves period create/close operations behind permission-checked RPCs; blocks close while draft journals remain and restricts table access to SELECT.
+- `0026_serialize_financial_period_creation.sql`: serializes period creation per organization to prevent concurrent overlapping date ranges.
