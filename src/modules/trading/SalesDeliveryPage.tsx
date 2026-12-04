@@ -3,7 +3,7 @@ import { Plus, RefreshCw, Truck, CheckCircle2 } from "lucide-react";
 import type { Language } from "../../i18n";
 import type { Json, Tables } from "../../lib/database.types";
 import { supabase } from "../../lib/supabase";
-import { getErpScope, getDatabaseError } from "../../lib/erp";
+import { getErpScope, getDatabaseError, localDateString } from "../../lib/erp";
 
 type Order = Pick<Tables<"documents">,"id"|"document_number"|"document_date"|"party_id"|"status">;
 type OrderLine = Pick<Tables<"document_lines">,"id"|"document_id"|"product_id"|"variant_id"|"quantity"|"unit_price">;
@@ -62,8 +62,8 @@ export default function SalesDeliveryPage({language,canWrite=true}:{language:Lan
   if(!selectedOrder||!warehouseId||!selectedLine||!Number.isFinite(qty)||qty<=0){setError(t.required);return;}
   setSaving(true);setError("");setNotice("");
   try{
-   const number="DN-"+new Date().toISOString().slice(0,10).replaceAll("-","")+"-"+crypto.randomUUID().slice(0,6).toUpperCase();
-   const {error}=await supabase.rpc("create_sales_delivery_draft",{p_sales_order_id:orderId,p_warehouse_id:warehouseId,p_delivery_number:number,p_delivery_date:new Date().toISOString().slice(0,10),p_notes:"",p_lines:[{sales_order_line_id:lineId,quantity:qty}] as Json});
+   const number="DN-"+localDateString().replaceAll("-","")+"-"+crypto.randomUUID().slice(0,6).toUpperCase();
+   const {error}=await supabase.rpc("create_sales_delivery_draft",{p_sales_order_id:orderId,p_warehouse_id:warehouseId,p_delivery_number:number,p_delivery_date:localDateString(),p_notes:"",p_lines:[{sales_order_line_id:lineId,quantity:qty}] as Json});
    if(error)throw error;
    setShow(false);setNotice(t.saved);setQuantity("1");setLineId("");await load();
   }catch(e){setError(getDatabaseError(e,language));}finally{setSaving(false);}
