@@ -2691,6 +2691,8 @@ export type Database = {
           product_id: string
           stock_count_id: string
           system_quantity: number
+          unit_code: string | null
+          unit_cost: number
           variance_quantity: number | null
           variant_id: string | null
         }
@@ -2702,6 +2704,8 @@ export type Database = {
           product_id: string
           stock_count_id: string
           system_quantity?: number
+          unit_code?: string | null
+          unit_cost?: number
           variance_quantity?: never
           variant_id?: string | null
         }
@@ -2712,6 +2716,8 @@ export type Database = {
           product_id?: string
           stock_count_id?: string
           system_quantity?: number
+          unit_code?: string | null
+          unit_cost?: number
           variance_quantity?: never
           variant_id?: string | null
         }
@@ -2748,6 +2754,7 @@ export type Database = {
           counted_by: string | null
           created_at: string
           id: string
+          journal_id: string | null
           notes: string | null
           organization_id: string
           posted_at: string | null
@@ -2763,6 +2770,7 @@ export type Database = {
           counted_by?: string | null
           created_at?: string
           id?: string
+          journal_id?: string | null
           notes?: string | null
           organization_id: string
           posted_at?: string | null
@@ -2777,6 +2785,7 @@ export type Database = {
           counted_by?: string | null
           created_at?: string
           id?: string
+          journal_id?: string | null
           notes?: string | null
           organization_id?: string
           posted_at?: string | null
@@ -2803,6 +2812,13 @@ export type Database = {
             columns: ["counted_by"]
             isOneToOne: false
             referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stock_counts_journal_id_fkey"
+            columns: ["journal_id"]
+            isOneToOne: false
+            referencedRelation: "journals"
             referencedColumns: ["id"]
           },
           {
@@ -2840,6 +2856,8 @@ export type Database = {
           quantity_in: number
           quantity_out: number
           source_document_id: string | null
+          stock_count_id: string | null
+          stock_count_line_id: string | null
           subcontract_job_id: string | null
           subcontract_job_material_id: string | null
           transfer_id: string | null
@@ -2868,6 +2886,8 @@ export type Database = {
           quantity_in?: number
           quantity_out?: number
           source_document_id?: string | null
+          stock_count_id?: string | null
+          stock_count_line_id?: string | null
           subcontract_job_id?: string | null
           subcontract_job_material_id?: string | null
           transfer_id?: string | null
@@ -2895,6 +2915,8 @@ export type Database = {
           quantity_in?: number
           quantity_out?: number
           source_document_id?: string | null
+          stock_count_id?: string | null
+          stock_count_line_id?: string | null
           subcontract_job_id?: string | null
           subcontract_job_material_id?: string | null
           transfer_id?: string | null
@@ -2973,6 +2995,20 @@ export type Database = {
             columns: ["source_document_id"]
             isOneToOne: false
             referencedRelation: "documents"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stock_movements_stock_count_id_fkey"
+            columns: ["stock_count_id"]
+            isOneToOne: false
+            referencedRelation: "stock_counts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stock_movements_stock_count_line_id_fkey"
+            columns: ["stock_count_line_id"]
+            isOneToOne: false
+            referencedRelation: "stock_count_lines"
             referencedColumns: ["id"]
           },
           {
@@ -3924,6 +3960,15 @@ export type Database = {
         }
         Returns: string
       }
+      add_stock_count_line: {
+        Args: {
+          p_product_id: string
+          p_stock_count_id: string
+          p_unit_cost?: number
+          p_variant_id?: string
+        }
+        Returns: string
+      }
       add_subcontract_job_cost: {
         Args: {
           p_amount: number
@@ -4173,6 +4218,17 @@ export type Database = {
         }
         Returns: string
       }
+      create_stock_count_draft: {
+        Args: {
+          p_branch_id: string
+          p_count_date: string
+          p_count_number: string
+          p_notes?: string
+          p_organization_id: string
+          p_warehouse_id: string
+        }
+        Returns: string
+      }
       create_subcontract_job: {
         Args: {
           p_branch_id: string
@@ -4246,6 +4302,7 @@ export type Database = {
         Returns: undefined
       }
       post_sales_invoice: { Args: { p_invoice_id: string }; Returns: undefined }
+      post_stock_count: { Args: { p_stock_count_id: string }; Returns: string }
       post_stock_transfer: {
         Args: { p_transfer_id: string }
         Returns: undefined
@@ -4311,6 +4368,15 @@ export type Database = {
       }
       release_production_order: {
         Args: { p_order_id: string }
+        Returns: undefined
+      }
+      update_stock_count_line: {
+        Args: {
+          p_counted_quantity: number
+          p_line_id: string
+          p_notes?: string
+          p_unit_cost?: number
+        }
         Returns: undefined
       }
     }
