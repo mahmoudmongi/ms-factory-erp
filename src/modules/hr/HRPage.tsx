@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { CalendarCheck, Clock3, Plus, RefreshCw, Users, Wallet, X, CheckCircle2 } from "lucide-react";
+import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
+import { Plus, RefreshCw, X } from "lucide-react";
 import type { Language } from "../../i18n";
 import { supabase } from "../../lib/supabase";
 import { getDatabaseError, localDateString } from "../../lib/erp";
@@ -95,7 +95,7 @@ export default function HRPage({language,branchId,canWrite=true}:{language:Langu
  const todayRows=attendance.filter(a=>a.work_date===today());
  const arStatus=(s:string)=>({active:t.active,on_leave:t.onLeave,suspended:t.suspended,terminated:t.terminated}[s]||s);
  const statusClass=(s:string)=>s==="approved"||s==="active"||s==="present"?"stock-pill":s==="rejected"||s==="terminated"?"stock-pill out":"stock-pill low";
- function Modal({title,close,children}:{title:string;close:()=>void;children:React.ReactNode}){return <div className="modal-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget&&!saving)close();}}><div className="catalog-modal wide" role="dialog" aria-modal="true"><div className="user-modal-head"><div><h2>{title}</h2></div><button type="button" className="catalog-button" onClick={close}><X size={17}/></button></div>{children}</div></div>;}
+ function Modal({title,close,children}:{title:string;close:()=>void;children:ReactNode}){return <div className="modal-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget&&!saving)close();}}><div className="catalog-modal wide" role="dialog" aria-modal="true"><div className="user-modal-head"><div><h2>{title}</h2></div><button type="button" className="catalog-button" onClick={close}><X size={17}/></button></div>{children}</div></div>;}
  return <section>
   <div className="module-toolbar"><div><h2>{t.title}</h2><p>{t.subtitle}</p></div><div className="catalog-actions"><button className="catalog-button" onClick={()=>void load()}><RefreshCw size={15}/>{t.refresh}</button>
    {canWrite&&<><button className="catalog-button primary" onClick={()=>setShowEmployee(true)}><Plus size={15}/>{t.addEmployee}</button>{tab==="leaves"&&<button className="catalog-button primary" onClick={()=>setShowLeave(true)}><Plus size={15}/>{t.requestLeave}</button>}{tab==="advances"&&<button className="catalog-button primary" onClick={()=>setShowAdvance(true)}><Plus size={15}/>{t.newAdvance}</button>}{tab==="payroll"&&<button className="catalog-button primary" onClick={()=>setShowPayroll(true)}><Plus size={15}/>{t.newPeriod}</button>}</>}
