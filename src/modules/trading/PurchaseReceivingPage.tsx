@@ -18,7 +18,7 @@ const words = {
  en: { title:"Purchase Receiving & Inspection", subtitle:"Receive partially or fully against a purchase order. Accepted goods enter inventory only after posting.", order:"Purchase Order", warehouse:"Receiving Warehouse", date:"Receipt Date", number:"Receipt No.", item:"Item", ordered:"Ordered", receivedBefore:"Received", remaining:"Remaining", receivedNow:"Received Now", accepted:"Accepted", rejected:"Rejected", unit:"Unit", create:"Save Receipt Draft", add:"New Goods Receipt", post:"Post & Add Accepted Stock", posted:"Posted", draft:"Draft", cancel:"Cancel", empty:"No approved purchase orders or receipts found.", loading:"Loading receiving data...", saved:"Receipt saved as draft. Inventory was not changed.", postedOk:"Receipt posted and accepted quantities added to stock.", required:"Choose an order and warehouse, then enter valid quantities.", noOptions:"Approve a purchase order and add a warehouse and products first.", chooseOrder:"Choose an approved purchase order", chooseWarehouse:"Choose receiving warehouse", search:"Search receipt or purchase order...", status:"Status", actions:"Action", error:"The operation could not be completed." }
 };
 
-export default function PurchaseReceivingPage({ language }: { language: Language }) {
+export default function PurchaseReceivingPage({ language,canWrite=true }: { language: Language; canWrite?:boolean }) {
  const ar = language === "ar", t = words[language];
  const [orders,setOrders] = useState<Order[]>([]);
  const [lines,setLines] = useState<OrderLine[]>([]);
@@ -108,7 +108,7 @@ export default function PurchaseReceivingPage({ language }: { language: Language
   } catch(e) {setError(getDatabaseError(e,language));}
   finally {setSaving(false);}
  }
- async function post(id:string) {
+ async function post(id:string) {\n  if(!canWrite)return;
   if(!supabase)return; setPosting(id);setError("");setNotice("");
   try {const {error}=await supabase.rpc("post_purchase_receipt",{p_receipt_id:id});if(error)throw error;setNotice(t.postedOk);await load();}
   catch(e){setError(getDatabaseError(e,language));}
@@ -119,11 +119,11 @@ export default function PurchaseReceivingPage({ language }: { language: Language
  return <section>
   <div className="module-toolbar"><div><h2>{t.title}</h2><p>{t.subtitle}</p></div><div className="catalog-actions">
    <div style={{position:"relative",display:"flex",alignItems:"center"}}><Search size={16} style={{position:"absolute",insetInlineStart:11,color:"#8792a5"}}/><input className="catalog-search" style={{paddingInlineStart:34}} value={query} onChange={e=>setQuery(e.target.value)} placeholder={t.search}/></div>
-   <button className="catalog-button" onClick={()=>void load()}><RefreshCw size={15}/></button><button className="catalog-button primary" onClick={openNew} disabled={!receivableOrders.length||!warehouses.length}><Plus size={16}/>{t.add}</button>
+   <button className="catalog-button" onClick={()=>void load()}><RefreshCw size={15}/></button>{canWrite&&<button className="catalog-button primary" onClick={openNew} disabled={!receivableOrders.length||!warehouses.length}><Plus size={16}/>{t.add}</button>}
   </div></div>
   {notice&&<div className="auth-message success">{notice}</div>}{error&&<div className="auth-message error" role="alert">{error}</div>}
   <div className="panel catalog-table-panel"><div className="table-wrap"><table><thead><tr><th>{t.number}</th><th>{t.date}</th><th>{t.order}</th><th>{t.warehouse}</th><th>{t.status}</th><th>{t.actions}</th></tr></thead><tbody>
-   {visibleReceipts.map(r=><tr key={r.id}><td className="document-number">{r.receipt_number}</td><td>{r.receipt_date}</td><td>{orderMap.get(r.purchase_order_id)?.document_number||"—"}</td><td>{warehouses.find(w=>w.id===r.warehouse_id)?.[ar?"name_ar":"name_en"]||"—"}</td><td><span className="status status-open">{r.status==="posted"?t.posted:t.draft}</span></td><td>{r.status==="draft"?<button className="catalog-button primary" disabled={posting===r.id} onClick={()=>void post(r.id)}><CheckCircle2 size={14}/>{posting===r.id?"…":t.post}</button>:"—"}</td></tr>)}
+   {visibleReceipts.map(r=><tr key={r.id}><td className="document-number">{r.receipt_number}</td><td>{r.receipt_date}</td><td>{orderMap.get(r.purchase_order_id)?.document_number||"—"}</td><td>{warehouses.find(w=>w.id===r.warehouse_id)?.[ar?"name_ar":"name_en"]||"—"}</td><td><span className="status status-open">{r.status==="posted"?t.posted:t.draft}</span></td><td>{r.status==="draft"&&canWrite?<button className="catalog-button primary" disabled={posting===r.id} onClick={()=>void post(r.id)}><CheckCircle2 size={14}/>{posting===r.id?"…":t.post}</button>:"—"}</td></tr>)}
   </tbody></table>{loading&&<div className="empty-state">{t.loading}</div>}{!loading&&!visibleReceipts.length&&<div className="empty-state">{t.empty}</div>}</div></div>
   {show&&<div className="modal-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget)setShow(false);}}><div className="catalog-modal" role="dialog" aria-modal="true" style={{maxWidth:900}}><div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}><h2>{t.add}</h2><button className="catalog-button" onClick={()=>setShow(false)}><X size={17}/></button></div>
    <form onSubmit={submit}><div className="catalog-form">
@@ -133,7 +133,7 @@ export default function PurchaseReceivingPage({ language }: { language: Language
    <div className="table-wrap" style={{marginTop:16}}><table><thead><tr><th>{t.item}</th><th>{t.ordered}</th><th>{t.receivedBefore}</th><th>{t.remaining}</th><th>{t.receivedNow}</th><th>{t.accepted}</th><th>{t.rejected}</th></tr></thead><tbody>
     {selectedLines.map(line=>{const p=productMap.get(line.product_id),remaining=Number(line.quantity)-(receivedMap[line.id]||0),entry=entries[line.id]||{received:"",accepted:"",rejected:""};return <tr key={line.id}><td>{p?.sku} · {name(p)}<small style={{display:"block",color:"#8792a5"}}>{p?.base_unit}</small></td><td>{Number(line.quantity).toLocaleString(ar?"ar-EG":"en-US")}</td><td>{(receivedMap[line.id]||0).toLocaleString(ar?"ar-EG":"en-US")}</td><td>{remaining.toLocaleString(ar?"ar-EG":"en-US")}</td><td><input aria-label={t.receivedNow} type="number" min="0" max={remaining} step="0.0001" value={entry.received} onChange={e=>updateEntry(line.id,"received",e.target.value)} /></td><td><input aria-label={t.accepted} type="number" min="0" max={Number(entry.received)||0} step="0.0001" value={entry.accepted} onChange={e=>updateEntry(line.id,"accepted",e.target.value)} /></td><td><input aria-label={t.rejected} type="number" min="0" max={Number(entry.received)||0} step="0.0001" value={entry.rejected} onChange={e=>updateEntry(line.id,"rejected",e.target.value)} /></td></tr>;})}
    </tbody></table>{!selectedLines.length&&<div className="empty-state">{t.empty}</div>}</div>
-   <div className="catalog-form-actions"><button type="button" className="catalog-button" onClick={()=>setShow(false)}>{t.cancel}</button><button type="submit" className="catalog-button primary" disabled={saving||!selectedLines.length}><Plus size={15}/>{saving?"…":t.create}</button></div>
+   <div className="catalog-form-actions"><button type="button" className="catalog-button" onClick={()=>setShow(false)}>{t.cancel}</button><button type="submit" className="catalog-button primary" disabled={saving||!selectedLines.length||!canWrite}><Plus size={15}/>{saving?"…":t.create}</button></div>
    </form></div></div>}
  </section>;
 }
