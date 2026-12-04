@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { AlertTriangle, Package, Plus, Search, X } from "lucide-react";
+import { AlertTriangle, Package, Plus, Search, X, Pencil, Power } from "lucide-react";
 import type { Language } from "../../i18n";
 import type { Json, Tables } from "../../lib/database.types";
 import { supabase } from "../../lib/supabase";
@@ -13,7 +13,7 @@ type ProductView = ProductRow & { variants: VariantRow[] };
 const copy = {
   ar: {
     title:"دليل الأصناف", subtitle:"إدارة الخامات والإكسسوارات والمنتجات المصنعة والبضاعة المشتراة",
-    add:"إضافة صنف", search:"ابحث بالكود أو الاسم أو الباركود...", all:"كل الأنواع",
+    add:"إضافة صنف", edit:"تعديل الصنف", actions:"الإجراءات", deactivate:"إيقاف", activate:"تفعيل", update:"حفظ التعديلات", search:"ابحث بالكود أو الاسم أو الباركود...", all:"كل الأنواع",
     raw:"خامة", accessory:"إكسسوار", finished:"منتج مصنع", purchased:"بضاعة مشتراة",
     sku:"كود الصنف", name:"اسم الصنف", kind:"النوع", unit:"الوحدة الأساسية", barcode:"الباركود",
     reorder:"حد إعادة الطلب", variants:"المقاسات والألوان", total:"إجمالي الأصناف", active:"أصناف نشطة",
@@ -29,7 +29,7 @@ const copy = {
   },
   en: {
     title:"Item Catalog", subtitle:"Manage raw materials, accessories, manufactured and purchased goods",
-    add:"Add Item", search:"Search code, name or barcode...", all:"All types",
+    add:"Add Item", edit:"Edit Item", actions:"Actions", deactivate:"Deactivate", activate:"Activate", update:"Save Changes", search:"Search code, name or barcode...", all:"All types",
     raw:"Raw material", accessory:"Accessory", finished:"Manufactured", purchased:"Purchased good",
     sku:"Item Code", name:"Item Name", kind:"Type", unit:"Base Unit", barcode:"Barcode",
     reorder:"Reorder Level", variants:"Size / Color Variants", total:"Total Items", active:"Active Items",
@@ -45,7 +45,7 @@ const copy = {
   }
 };
 
-export default function ProductsPage({ language }: { language: Language }) {
+export default function ProductsPage({ language,canWrite=true }: { language: Language; canWrite?:boolean }) {
   const ar = language === "ar", t = copy[language];
   const [products, setProducts] = useState<ProductView[]>([]);
   const [units, setUnits] = useState<UnitRow[]>([]);
@@ -53,6 +53,7 @@ export default function ProductsPage({ language }: { language: Language }) {
   const [filter, setFilter] = useState("all");
   const [showForm, setShowForm] = useState(false);
   const [selected, setSelected] = useState<ProductView | null>(null);
+  const [editingId,setEditingId]=useState("");
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -100,28 +101,37 @@ export default function ProductsPage({ language }: { language: Language }) {
       ? sizes.flatMap(size=>colors.length ? colors.map(color=>({size_code:size,color_code:color})) : [{size_code:size}])
       : [];
     setBusy(true); setError(""); setNotice("");
-    const { data: org, error: orgError } = await supabase.from("organizations").select("id").limit(1).single();
-    if (orgError || !org) { setError(orgError?.message || t.loadError); setBusy(false); return; }
-    const { error: saveError } = await supabase.rpc("create_product_with_variants", {
-      p_organization_id: org.id,
-      p_sku: draft.sku.trim().toUpperCase(),
-      p_name_ar: draft.nameAr.trim(),
-      p_name_en: draft.nameEn.trim(),
-      p_product_kind: draft.kind,
-      p_base_unit: draft.unit,
-      p_barcode: draft.barcode.trim(),
-      p_reorder_level: Math.max(0, Number(draft.reorder) || 0),
-      p_variants: variants as Json
-    });
+    let saveError: {code?:string;message:string}|null=null;
+    if(editingId){
+      const result=await supabase.from("products").update({
+        sku:draft.sku.trim().toUpperCase(),name_ar:draft.nameAr.trim(),name_en:draft.nameEn.trim()||null,
+        barcode:draft.barcode.trim()||null,reorder_level:Math.max(0,Number(draft.reorder)||0)
+      }).eq("id",editingId);
+      saveError=result.error;
+    }else{
+      const { data: org, error: orgError } = await supabase.from("organizations").select("id").limit(1).single();
+      if (orgError || !org) { setError(orgError?.message || t.loadError); setBusy(false); return; }
+      const result=await supabase.rpc("create_product_with_variants", {
+        p_organization_id: org.id,p_sku: draft.sku.trim().toUpperCase(),p_name_ar: draft.nameAr.trim(),
+        p_name_en: draft.nameEn.trim(),p_product_kind: draft.kind,p_base_unit: draft.unit,
+        p_barcode: draft.barcode.trim(),p_reorder_level: Math.max(0, Number(draft.reorder) || 0),
+        p_variants: variants as Json
+      });
+      saveError=result.error;
+    }
     if (saveError) {
       setError(saveError.code === "23505" ? t.duplicate : saveError.message);
     } else {
-      setNotice(t.saved); setShowForm(false);
+      setNotice(editingId?(ar?"تم تحديث بيانات الصنف.":"Item updated."):t.saved); setShowForm(false);setEditingId("");
       setDraft({ sku:"", nameAr:"", nameEn:"", kind:"raw_material", unit:units[0]?.code ?? "", barcode:"", reorder:"0", sizes:"", colors:"" });
       await load();
     }
     setBusy(false);
   }
+
+  function openCreate(){setEditingId("");setDraft({sku:"",nameAr:"",nameEn:"",kind:"raw_material",unit:units[0]?.code??"",barcode:"",reorder:"0",sizes:"",colors:""});setError("");setNotice("");setShowForm(true);}
+  function openEdit(item:ProductView){setEditingId(item.id);setDraft({sku:item.sku,nameAr:item.name_ar,nameEn:item.name_en||"",kind:item.product_kind as ProductKind,unit:item.base_unit,barcode:item.barcode||"",reorder:String(item.reorder_level),sizes:"",colors:""});setError("");setNotice("");setShowForm(true);}
+  async function toggleActive(item:ProductView){if(!supabase||!canWrite)return;setBusy(true);setError("");setNotice("");const {error}=await supabase.from("products").update({is_active:!item.is_active}).eq("id",item.id);if(error)setError(error.message);else{setNotice(ar?(item.is_active?"تم إيقاف الصنف.":"تم تفعيل الصنف."):(item.is_active?"Item deactivated.":"Item activated."));await load();}setBusy(false);}
 
   return <section>
     <div className="module-toolbar">
@@ -131,7 +141,7 @@ export default function ProductsPage({ language }: { language: Language }) {
           <Search size={16} style={{position:"absolute",insetInlineStart:11,color:"#8792a5"}}/>
           <input className="catalog-search" style={{paddingInlineStart:34}} value={query} onChange={e=>setQuery(e.target.value)} placeholder={t.search}/>
         </div>
-        <button className="catalog-button primary" onClick={()=>{setShowForm(true);setError("");setNotice("");}}><Plus size={16}/>{t.add}</button>
+        {canWrite&&<button className="catalog-button primary" onClick={openCreate}><Plus size={16}/>{t.add}</button>}
       </div>
     </div>
     <div className="catalog-summary">
@@ -146,7 +156,7 @@ export default function ProductsPage({ language }: { language: Language }) {
           <option value="all">{t.all}</option><option value="raw_material">{t.raw}</option><option value="accessory">{t.accessory}</option><option value="finished_good">{t.finished}</option><option value="purchased_good">{t.purchased}</option>
         </select>
       </div>
-      <div className="table-wrap"><table><thead><tr><th>{t.sku}</th><th>{t.name}</th><th>{t.kind}</th><th>{t.unit}</th><th>{t.barcode}</th><th>{t.reorder}</th><th>{t.variants}</th><th>{t.active}</th></tr></thead>
+      <div className="table-wrap"><table><thead><tr><th>{t.sku}</th><th>{t.name}</th><th>{t.kind}</th><th>{t.unit}</th><th>{t.barcode}</th><th>{t.reorder}</th><th>{t.variants}</th><th>{t.active}</th>{canWrite&&<th>{t.actions}</th>}</tr></thead>
         <tbody>{filtered.map(p=><tr key={p.id}>
           <td className="document-number">{p.sku}</td>
           <td className="product-name-cell"><strong>{ar?p.name_ar:(p.name_en||p.name_ar)}</strong><small>{ar?(p.name_en||""):p.name_ar}</small></td>
@@ -154,7 +164,7 @@ export default function ProductsPage({ language }: { language: Language }) {
           <td>{units.find(u=>u.code===p.base_unit)?.[ar?"name_ar":"name_en"] ?? p.base_unit}</td>
           <td>{p.barcode||"—"}</td><td>{Number(p.reorder_level).toLocaleString(ar?"ar-EG":"en-US")}</td>
           <td>{p.variants.length?<button className="catalog-button" style={{padding:"5px 8px",fontSize:11}} onClick={()=>setSelected(p)}>{p.variants.length} {t.variantCount}</button>: "—"}</td>
-          <td><span className={`stock-pill ${p.is_active?"":"low"}`}>{p.is_active?t.activeLabel:t.inactiveLabel}</span></td>
+          <td><span className={`stock-pill ${p.is_active?"":"low"}`}>{p.is_active?t.activeLabel:t.inactiveLabel}</span></td>{canWrite&&<td><div className="catalog-actions"><button className="catalog-button" disabled={busy} onClick={()=>openEdit(p)} title={t.edit}><Pencil size={13}/></button><button className="catalog-button" disabled={busy} onClick={()=>void toggleActive(p)} title={p.is_active?t.deactivate:t.activate}><Power size={13}/>{p.is_active?t.deactivate:t.activate}</button></div></td>}
         </tr>)}</tbody>
       </table>
       {loading&&<div className="empty-state">{t.loading}</div>}
@@ -168,21 +178,21 @@ export default function ProductsPage({ language }: { language: Language }) {
       {selected.variants.length?<div className="table-wrap"><table><thead><tr><th>{ar?"المقاس":"Size"}</th><th>{ar?"اللون":"Color"}</th><th>{t.barcode}</th></tr></thead><tbody>{selected.variants.map(v=><tr key={v.id}><td>{v.size_code||"—"}</td><td>{v.color_code||"—"}</td><td>{v.barcode||"—"}</td></tr>)}</tbody></table></div>:<div className="empty-state">{t.noVariants}</div>}
     </div></div>}
     {showForm&&<div className="modal-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget)setShowForm(false);}}><div className="catalog-modal" role="dialog" aria-modal="true" aria-labelledby="product-modal-title">
-      <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12}}><div><h2 id="product-modal-title">{t.add}</h2><p>{t.subtitle}</p></div><button className="catalog-button" onClick={()=>setShowForm(false)} aria-label={t.cancel}><X size={17}/></button></div>
+      <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12}}><div><h2 id="product-modal-title">{editingId?t.edit:t.add}</h2><p>{t.subtitle}</p></div><button className="catalog-button" onClick={()=>setShowForm(false)} aria-label={t.cancel}><X size={17}/></button></div>
       <form onSubmit={submit}><div className="catalog-form">
         <label>{t.sku}<input autoFocus dir="ltr" value={draft.sku} onChange={e=>setDraft({...draft,sku:e.target.value})}/></label>
-        <label>{t.kind}<select value={draft.kind} onChange={e=>setDraft({...draft,kind:e.target.value as ProductKind})}><option value="raw_material">{t.raw}</option><option value="accessory">{t.accessory}</option><option value="finished_good">{t.finished}</option><option value="purchased_good">{t.purchased}</option></select></label>
+        <label>{t.kind}<select disabled={!!editingId} value={draft.kind} onChange={e=>setDraft({...draft,kind:e.target.value as ProductKind})}><option value="raw_material">{t.raw}</option><option value="accessory">{t.accessory}</option><option value="finished_good">{t.finished}</option><option value="purchased_good">{t.purchased}</option></select></label>
         <label>{t.nameAr}<input value={draft.nameAr} onChange={e=>setDraft({...draft,nameAr:e.target.value})}/></label>
         <label>{t.nameEn}<input dir="ltr" value={draft.nameEn} onChange={e=>setDraft({...draft,nameEn:e.target.value})}/></label>
-        <label>{t.unit}<select value={draft.unit} onChange={e=>setDraft({...draft,unit:e.target.value})}><option value="">{t.unit}</option>{units.map(u=><option key={u.code} value={u.code}>{ar?u.name_ar:u.name_en} ({u.code})</option>)}</select></label>
+        <label>{t.unit}<select disabled={!!editingId} value={draft.unit} onChange={e=>setDraft({...draft,unit:e.target.value})}><option value="">{t.unit}</option>{units.map(u=><option key={u.code} value={u.code}>{ar?u.name_ar:u.name_en} ({u.code})</option>)}</select></label>
         <label>{t.reorder}<input type="number" min="0" step="0.0001" value={draft.reorder} onChange={e=>setDraft({...draft,reorder:e.target.value})}/></label>
         <label className="full">{t.barcode}<input dir="ltr" value={draft.barcode} onChange={e=>setDraft({...draft,barcode:e.target.value})}/></label>
-        {draft.kind==="finished_good"&&<><label>{t.sizes}<input value={draft.sizes} onChange={e=>setDraft({...draft,sizes:e.target.value})}/></label><label>{t.colors}<input value={draft.colors} onChange={e=>setDraft({...draft,colors:e.target.value})}/></label></>}
+        {!editingId&&draft.kind==="finished_good"&&<><label>{t.sizes}<input value={draft.sizes} onChange={e=>setDraft({...draft,sizes:e.target.value})}/></label><label>{t.colors}<input value={draft.colors} onChange={e=>setDraft({...draft,colors:e.target.value})}/></label></>}
       </div>
-      {draft.kind==="finished_good"&&<p style={{fontSize:11,color:"#8792a5"}}>{t.variantsHint}</p>}
+      {!editingId&&draft.kind==="finished_good"&&<p style={{fontSize:11,color:"#8792a5"}}>{t.variantsHint}</p>}
       {!units.length&&<p style={{fontSize:12,color:"#b23b46"}}>{t.noUnits}</p>}
       {error&&<div style={{marginTop:12,color:"#b23b46",fontSize:12}}>{error}</div>}
-      <div className="catalog-form-actions"><button type="button" className="catalog-button" onClick={()=>setShowForm(false)}>{t.cancel}</button><button type="submit" disabled={busy||!units.length} className="catalog-button primary"><Plus size={15}/>{busy?"…":t.create}</button></div>
+      <div className="catalog-form-actions"><button type="button" className="catalog-button" onClick={()=>setShowForm(false)}>{t.cancel}</button><button type="submit" disabled={busy||!units.length} className="catalog-button primary"><Plus size={15}/>{busy?"…":editingId?t.update:t.create}</button></div>
       </form>
     </div></div>}
   </section>;
