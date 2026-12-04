@@ -2632,6 +2632,421 @@ export type Database = {
           },
         ]
       }
+
+      sales_returns: {
+        Row: {
+          branch_id: string
+          created_at: string
+          created_by: string | null
+          currency_code: string
+          exchange_rate: number
+          id: string
+          journal_id: string | null
+          notes: string | null
+          organization_id: string
+          party_id: string
+          posted_at: string | null
+          reason: string | null
+          return_date: string
+          return_number: string
+          sales_invoice_document_id: string
+          status: string
+          total_amount: number
+          warehouse_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          branch_id: string
+          created_at?: string
+          created_by?: string | null
+          currency_code: string
+          exchange_rate?: number
+          id?: string
+          journal_id?: string | null
+          notes?: string | null
+          organization_id: string
+          party_id: string
+          posted_at?: string | null
+          reason?: string | null
+          return_date: string
+          return_number: string
+          sales_invoice_document_id: string
+          status?: string
+          total_amount?: number
+          warehouse_id: string
+        }
+        Update: {
+          branch_id?: string
+          created_at?: string
+          created_by?: string | null
+          currency_code?: string
+          exchange_rate?: number
+          id?: string
+          journal_id?: string | null
+          notes?: string | null
+          organization_id?: string
+          party_id?: string
+          posted_at?: string | null
+          reason?: string | null
+          return_date?: string
+          return_number?: string
+          sales_invoice_document_id?: string
+          status?: string
+          total_amount?: number
+          warehouse_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sales_returns_branch_id_fkey"
+            columns: ["branch_id"]
+            isOneToOne: false
+            referencedRelation: "branches"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sales_returns_journal_id_fkey"
+            columns: ["journal_id"]
+            isOneToOne: false
+            referencedRelation: "journals"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sales_returns_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sales_returns_party_id_fkey"
+            columns: ["party_id"]
+            isOneToOne: false
+            referencedRelation: "parties"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sales_returns_sales_invoice_document_id_fkey"
+            columns: ["sales_invoice_document_id"]
+            isOneToOne: false
+            referencedRelation: "sales_invoices"
+            referencedColumns: ["document_id"]
+          },
+          {
+            foreignKeyName: "sales_returns_warehouse_id_fkey"
+            columns: ["warehouse_id"]
+            isOneToOne: false
+            referencedRelation: "warehouses"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      sales_return_lines: {
+        Row: {
+          accepted_quantity: number
+          created_at: string
+          delivery_line_id: string
+          id: string
+          line_total: number
+          notes: string | null
+          product_id: string
+          rejected_quantity: number
+          returned_quantity: number
+          sales_invoice_allocation_id: string
+          sales_return_id: string
+          stock_movement_id: string | null
+          unit_cost: number
+          unit_price: number
+          variant_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          accepted_quantity: number
+          created_at?: string
+          delivery_line_id: string
+          id?: string
+          line_total: number
+          notes?: string | null
+          product_id: string
+          rejected_quantity: number
+          returned_quantity: number
+          sales_invoice_allocation_id: string
+          sales_return_id: string
+          stock_movement_id?: string | null
+          unit_cost: number
+          unit_price: number
+          variant_id?: string | null
+        }
+        Update: {
+          accepted_quantity?: number
+          created_at?: string
+          delivery_line_id?: string
+          id?: string
+          line_total?: number
+          notes?: string | null
+          product_id?: string
+          rejected_quantity?: number
+          returned_quantity?: number
+          sales_invoice_allocation_id?: string
+          sales_return_id?: string
+          stock_movement_id?: string | null
+          unit_cost?: number
+          unit_price?: number
+          variant_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sales_return_lines_delivery_line_id_fkey"
+            columns: ["delivery_line_id"]
+            isOneToOne: false
+            referencedRelation: "sales_delivery_lines"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sales_return_lines_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sales_return_lines_sales_invoice_allocation_id_fkey"
+            columns: ["sales_invoice_allocation_id"]
+            isOneToOne: false
+            referencedRelation: "sales_invoice_allocations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sales_return_lines_sales_return_id_fkey"
+            columns: ["sales_return_id"]
+            isOneToOne: false
+            referencedRelation: "sales_returns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sales_return_lines_stock_movement_id_fkey"
+            columns: ["stock_movement_id"]
+            isOneToOne: false
+            referencedRelation: "stock_movements"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sales_return_lines_variant_id_fkey"
+            columns: ["variant_id"]
+            isOneToOne: false
+            referencedRelation: "product_variants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      purchase_returns: {
+        Row: {
+          branch_id: string
+          created_at: string
+          created_by: string | null
+          currency_code: string
+          exchange_rate: number
+          id: string
+          journal_id: string | null
+          notes: string | null
+          organization_id: string
+          party_id: string
+          posted_at: string | null
+          purchase_invoice_document_id: string
+          reason: string | null
+          return_date: string
+          return_number: string
+          status: string
+          total_amount: number
+          warehouse_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          branch_id: string
+          created_at?: string
+          created_by?: string | null
+          currency_code: string
+          exchange_rate?: number
+          id?: string
+          journal_id?: string | null
+          notes?: string | null
+          organization_id: string
+          party_id: string
+          posted_at?: string | null
+          purchase_invoice_document_id: string
+          reason?: string | null
+          return_date: string
+          return_number: string
+          status?: string
+          total_amount?: number
+          warehouse_id: string
+        }
+        Update: {
+          branch_id?: string
+          created_at?: string
+          created_by?: string | null
+          currency_code?: string
+          exchange_rate?: number
+          id?: string
+          journal_id?: string | null
+          notes?: string | null
+          organization_id?: string
+          party_id?: string
+          posted_at?: string | null
+          purchase_invoice_document_id?: string
+          reason?: string | null
+          return_date?: string
+          return_number?: string
+          status?: string
+          total_amount?: number
+          warehouse_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "purchase_returns_branch_id_fkey"
+            columns: ["branch_id"]
+            isOneToOne: false
+            referencedRelation: "branches"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "purchase_returns_journal_id_fkey"
+            columns: ["journal_id"]
+            isOneToOne: false
+            referencedRelation: "journals"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "purchase_returns_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "purchase_returns_party_id_fkey"
+            columns: ["party_id"]
+            isOneToOne: false
+            referencedRelation: "parties"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "purchase_returns_purchase_invoice_document_id_fkey"
+            columns: ["purchase_invoice_document_id"]
+            isOneToOne: false
+            referencedRelation: "purchase_invoices"
+            referencedColumns: ["document_id"]
+          },
+          {
+            foreignKeyName: "purchase_returns_warehouse_id_fkey"
+            columns: ["warehouse_id"]
+            isOneToOne: false
+            referencedRelation: "warehouses"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      purchase_return_lines: {
+        Row: {
+          base_quantity: number
+          conversion_to_base: number
+          created_at: string
+          id: string
+          line_total: number
+          notes: string | null
+          product_id: string
+          purchase_invoice_allocation_id: string
+          purchase_return_id: string
+          receipt_line_id: string
+          returned_quantity: number
+          stock_movement_id: string | null
+          unit_code: string
+          unit_cost: number
+          unit_price: number
+          variant_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          base_quantity: number
+          conversion_to_base: number
+          created_at?: string
+          id?: string
+          line_total: number
+          notes?: string | null
+          product_id: string
+          purchase_invoice_allocation_id: string
+          purchase_return_id: string
+          receipt_line_id: string
+          returned_quantity: number
+          stock_movement_id?: string | null
+          unit_code: string
+          unit_cost: number
+          unit_price: number
+          variant_id?: string | null
+        }
+        Update: {
+          base_quantity?: number
+          conversion_to_base?: number
+          created_at?: string
+          id?: string
+          line_total?: number
+          notes?: string | null
+          product_id?: string
+          purchase_invoice_allocation_id?: string
+          purchase_return_id?: string
+          receipt_line_id?: string
+          returned_quantity?: number
+          stock_movement_id?: string | null
+          unit_code?: string
+          unit_cost?: number
+          unit_price?: number
+          variant_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "purchase_return_lines_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "purchase_return_lines_purchase_invoice_allocation_id_fkey"
+            columns: ["purchase_invoice_allocation_id"]
+            isOneToOne: false
+            referencedRelation: "purchase_invoice_allocations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "purchase_return_lines_purchase_return_id_fkey"
+            columns: ["purchase_return_id"]
+            isOneToOne: false
+            referencedRelation: "purchase_returns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "purchase_return_lines_receipt_line_id_fkey"
+            columns: ["receipt_line_id"]
+            isOneToOne: false
+            referencedRelation: "purchase_receipt_lines"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "purchase_return_lines_stock_movement_id_fkey"
+            columns: ["stock_movement_id"]
+            isOneToOne: false
+            referencedRelation: "stock_movements"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "purchase_return_lines_variant_id_fkey"
+            columns: ["variant_id"]
+            isOneToOne: false
+            referencedRelation: "product_variants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+
       sales_invoice_allocations: {
         Row: {
           created_at: string
@@ -2889,6 +3304,10 @@ export type Database = {
           production_order_material_id: string | null
           purchase_receipt_id: string | null
           purchase_receipt_line_id: string | null
+          purchase_return_id: string | null
+          purchase_return_line_id: string | null
+          sales_return_id: string | null
+          sales_return_line_id: string | null
           quantity_in: number
           quantity_out: number
           source_document_id: string | null
@@ -2920,6 +3339,10 @@ export type Database = {
           production_order_material_id?: string | null
           purchase_receipt_id?: string | null
           purchase_receipt_line_id?: string | null
+          purchase_return_id?: string | null
+          purchase_return_line_id?: string | null
+          sales_return_id?: string | null
+          sales_return_line_id?: string | null
           quantity_in?: number
           quantity_out?: number
           source_document_id?: string | null
@@ -2965,6 +3388,34 @@ export type Database = {
           warehouse_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "stock_movements_purchase_return_id_fkey"
+            columns: ["purchase_return_id"]
+            isOneToOne: false
+            referencedRelation: "purchase_returns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stock_movements_purchase_return_line_id_fkey"
+            columns: ["purchase_return_line_id"]
+            isOneToOne: false
+            referencedRelation: "purchase_return_lines"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stock_movements_sales_return_id_fkey"
+            columns: ["sales_return_id"]
+            isOneToOne: false
+            referencedRelation: "sales_returns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stock_movements_sales_return_line_id_fkey"
+            columns: ["sales_return_line_id"]
+            isOneToOne: false
+            referencedRelation: "sales_return_lines"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "stock_movements_branch_id_fkey"
             columns: ["branch_id"]
@@ -3998,7 +4449,62 @@ export type Database = {
       }
     }
     Views: {
-      [_ in never]: never
+      purchase_returnable_allocations: {
+        Row: {
+          allocation_id: string
+          allocated_quantity: number
+          available_quantity: number
+          color_code: string | null
+          conversion_to_base: number
+          invoice_date: string
+          invoice_document_id: string
+          invoice_number: string
+          party_code: string | null
+          party_id: string | null
+          party_name_ar: string | null
+          party_name_en: string | null
+          product_id: string
+          product_name_ar: string
+          product_name_en: string | null
+          receipt_line_id: string
+          returned_quantity: number
+          size_code: string | null
+          sku: string
+          unit_code: string
+          unit_cost: number
+          unit_price: number
+          variant_id: string | null
+          warehouse_id: string
+        }
+        Relationships: []
+      }
+      sales_returnable_allocations: {
+        Row: {
+          allocation_id: string
+          allocated_quantity: number
+          available_quantity: number
+          color_code: string | null
+          delivery_line_id: string
+          invoice_date: string
+          invoice_document_id: string
+          invoice_number: string
+          original_warehouse_id: string
+          party_code: string | null
+          party_id: string | null
+          party_name_ar: string | null
+          party_name_en: string | null
+          product_id: string
+          product_name_ar: string
+          product_name_en: string | null
+          returned_quantity: number
+          size_code: string | null
+          sku: string
+          unit_cost: number | null
+          unit_price: number
+          variant_id: string | null
+        }
+        Relationships: []
+      }
     }
     Functions: {
       add_bank_reconciliation_line: {
@@ -4336,6 +4842,46 @@ export type Database = {
           p_subcontractor_id: string
         }
         Returns: string
+      }
+      cancel_purchase_return_draft: {
+        Args: { p_return_id: string }
+        Returns: undefined
+      }
+      cancel_sales_return_draft: {
+        Args: { p_return_id: string }
+        Returns: undefined
+      }
+      create_purchase_return_draft: {
+        Args: {
+          p_invoice_document_id: string
+          p_lines: Json
+          p_notes?: string | null
+          p_reason?: string | null
+          p_return_date: string
+          p_return_number: string
+          p_warehouse_id: string
+        }
+        Returns: string
+      }
+      create_sales_return_draft: {
+        Args: {
+          p_invoice_document_id: string
+          p_lines: Json
+          p_notes?: string | null
+          p_reason?: string | null
+          p_return_date: string
+          p_return_number: string
+          p_warehouse_id: string
+        }
+        Returns: string
+      }
+      post_purchase_return: {
+        Args: { p_return_id: string }
+        Returns: undefined
+      }
+      post_sales_return: {
+        Args: { p_return_id: string }
+        Returns: undefined
       }
       create_subcontract_job_with_variant: {
         Args: {
