@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Plus, Search, ArrowDownLeft, ArrowUpRight, RefreshCw, X, CheckCircle2 } from "lucide-react";
 import type { Language } from "../../i18n";
+import type { Tables } from "../../lib/database.types";
 import { supabase } from "../../lib/supabase";
 import { getErpScope, getDatabaseError, localDateString } from "../../lib/erp";
 
 type Tab="balances"|"movements"|"transfers"|"counts";
-type Product={id:string;sku:string;name_ar:string;name_en:string|null;base_unit:string};
+type UnitMapping=Pick<Tables<"product_units">,"id"|"product_id"|"unit_code"|"conversion_to_base"|"is_purchase_unit"|"is_sales_unit">;
+type Product={id:string;sku:string;name_ar:string;name_en:string|null;base_unit:string;units:UnitMapping[]};
 type Warehouse={id:string;code:string;name_ar:string;name_en:string};
 type Movement={id:string;movement_date:string;movement_type:string;quantity_in:number;quantity_out:number;product_id:string;warehouse_id:string;unit_code:string|null};
 type Transfer={id:string;transfer_number:string;transfer_date:string;source_warehouse_id:string;destination_warehouse_id:string;status:string;product_id:string;entered_quantity:number;unit_code:string};
@@ -25,7 +27,7 @@ export default function InventoryPage({language}:{language:Language}){
  const [showCount,setShowCount]=useState(false),[showAddCountLine,setShowAddCountLine]=useState(false);
  const [countDraft,setCountDraft]=useState({warehouse:"",notes:""}),[newCountLine,setNewCountLine]=useState({product:"",variant:"",unitCost:"0"});
  const [loading,setLoading]=useState(true),[saving,setSaving]=useState(false),[postingId,setPostingId]=useState(""),[show,setShow]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState("");
- const [draft,setDraft]=useState({source:"",destination:"",product:"",quantity:""});
+ const [draft,setDraft]=useState({source:"",destination:"",product:"",quantity:"",unitCode:"",conversion:"1"});
  async function load(){
   if(!supabase){setError(t.notConfigured);setLoading(false);return;}
   setLoading(true);setError("");
@@ -40,11 +42,17 @@ export default function InventoryPage({language}:{language:Language}){
     fetchAll(supabase.from("product_variants").select("id,product_id,size_code,color_code,barcode").order("id"))
    ]);
    if(p.error)throw p.error;if(w.error)throw w.error;
+   const productRows=p.data||[],productIds=productRows.map(x=>x.id);
+   const unitResult=productIds.length?await supabase.from("product_units").select("id,product_id,unit_code,conversion_to_base,is_purchase_unit,is_sales_unit").in("product_id",productIds):{data:[],error:null};
+   if(unitResult.error)throw unitResult.error;
+   const unitMap=new Map<string,UnitMapping[]>();
+   for(const unit of (unitResult.data||[]) as UnitMapping[]){const list=unitMap.get(unit.product_id)||[];list.push(unit);unitMap.set(unit.product_id,list);}
+   const productRowsWithUnits=productRows.map(product=>({...product,units:unitMap.get(product.id)||[]})) as Product[];
    const transferIds=(tr||[]).map((x:any)=>x.id);
    const lineRows=transferIds.length?await fetchAll(supabase.from("stock_transfer_lines").select("transfer_id,product_id,entered_quantity,unit_code").in("transfer_id",transferIds).order("id")):[];
    const countIds=(sc||[]).map((x:any)=>x.id);
    const countLineRows=countIds.length?await fetchAll(supabase.from("stock_count_lines").select("id,stock_count_id,product_id,variant_id,system_quantity,counted_quantity,variance_quantity,unit_cost,unit_code,notes").in("stock_count_id",countIds).order("id")):[];
-   setProducts((p.data||[]) as Product[]);setWarehouses((w.data||[]) as Warehouse[]);setMovements((m||[]) as Movement[]);setVariants((v||[]) as Variant[]);
+   setProducts(productRowsWithUnits);setWarehouses((w.data||[]) as Warehouse[]);setMovements((m||[]) as Movement[]);setVariants((v||[]) as Variant[]);
    const productMap=new Map((p.data||[]).map(x=>[x.id,x]));const transferRows:Transfer[]=[];
    for(const header of tr||[]){const lines=lineRows.filter((x:any)=>x.transfer_id===header.id);for(const line of lines){if(productMap.has(line.product_id))transferRows.push({...header,...line});}}
    setTransfers(transferRows);setStockCounts((sc||[]) as StockCount[]);setCountLines((countLineRows||[]) as CountLine[]);
@@ -114,14 +122,14 @@ export default function InventoryPage({language}:{language:Language}){
   const product=productMap.get(draft.product);if(!product){setError(t.noProducts);return;}setSaving(true);setError("");setNotice("");
   try{
    const scope=await getErpScope();const number="TR-"+localDateString().replaceAll("-","")+"-"+crypto.randomUUID().slice(0,6).toUpperCase();
-   const payload={organization_id:scope.organizationId,branch_id:scope.branchId,transfer_number:number,transfer_date:localDateString(),source_warehouse_id:draft.source,destination_warehouse_id:draft.destination,status:"draft",stock_transfer_lines:[{product_id:product.id,entered_quantity:q,unit_code:product.base_unit,conversion_to_base:1}]};
+   const conversion=Number(draft.conversion)||1;if(!draft.unitCode||conversion<=0){setError(t.required);setSaving(false);return;}const payload={organization_id:scope.organizationId,branch_id:scope.branchId,transfer_number:number,transfer_date:localDateString(),source_warehouse_id:draft.source,destination_warehouse_id:draft.destination,status:"draft",stock_transfer_lines:[{product_id:product.id,entered_quantity:q,unit_code:draft.unitCode||product.base_unit,conversion_to_base:conversion}]};
    const {error}=await supabase.from("stock_transfers").insert(payload as never);if(error)throw error;
    setShow(false);setDraft(v=>({...v,quantity:""}));setNotice(t.saved);await load();
   }catch(e){setError(getDatabaseError(e,language));}finally{setSaving(false);}
  }
  const name=(p:Product)=>ar?p.name_ar:(p.name_en||p.name_ar),warehouseName=(w:Warehouse)=>ar?w.name_ar:w.name_en;
  return <section>
-  <div className="module-toolbar"><div><h2>{t.title}</h2><p>{t.subtitle}</p></div><div className="catalog-actions"><div style={{position:"relative",display:"flex",alignItems:"center"}}><Search size={16} style={{position:"absolute",insetInlineStart:11,color:"#8792a5"}}/><input className="catalog-search" style={{paddingInlineStart:34}} value={query} onChange={e=>setQuery(e.target.value)} placeholder={t.search}/></div><button className="catalog-button" onClick={()=>void load()}><RefreshCw size={15}/></button><button className="catalog-button primary" onClick={()=>{setError("");if(tab==="counts"){setCountDraft(v=>({...v,warehouse:v.warehouse||warehouses[0]?.id||""}));setShowCount(true);}else setShow(true);}}><Plus size={16}/>{tab==="counts"?t.newCount:t.newTransfer}</button></div></div>
+  <div className="module-toolbar"><div><h2>{t.title}</h2><p>{t.subtitle}</p></div><div className="catalog-actions"><div style={{position:"relative",display:"flex",alignItems:"center"}}><Search size={16} style={{position:"absolute",insetInlineStart:11,color:"#8792a5"}}/><input className="catalog-search" style={{paddingInlineStart:34}} value={query} onChange={e=>setQuery(e.target.value)} placeholder={t.search}/></div><button className="catalog-button" onClick={()=>void load()}><RefreshCw size={15}/></button><button className="catalog-button primary" onClick={()=>{setError("");if(tab==="counts"){setCountDraft(v=>({...v,warehouse:v.warehouse||warehouses[0]?.id||""}));setShowCount(true);}else{const product=products[0];setDraft(v=>({...v,source:v.source||warehouses[0]?.id||"",destination:v.destination||warehouses[1]?.id||"",product:v.product||product?.id||"",unitCode:v.unitCode||product?.base_unit||"",conversion:v.conversion||"1"}));setShow(true);}}}><Plus size={16}/>{tab==="counts"?t.newCount:t.newTransfer}</button></div></div>
   <div className="catalog-summary"><article><span>{t.totalItems}</span><strong>{balances.length}</strong></article><article><span>{t.units}</span><strong>{total.toLocaleString(ar?"ar-EG":"en-US")}</strong></article><article><span>{t.low}</span><strong>{movements.length}</strong></article></div>
   <div className="inventory-tabs">{(["balances","movements","transfers","counts"] as Tab[]).map(v=><button key={v} className={tab===v?"selected":""} onClick={()=>setTab(v)}>{t[v]}</button>)}</div>
   {notice&&<div className="auth-message success">{notice}</div>}{error&&<div className="auth-message error" role="alert">{error}</div>}
@@ -147,7 +155,8 @@ export default function InventoryPage({language}:{language:Language}){
   {show&&<div className="modal-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget)setShow(false);}}><div className="catalog-modal" role="dialog" aria-modal="true"><div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}><h2>{t.newTransfer}</h2><button className="catalog-button" onClick={()=>setShow(false)}><X size={17}/></button></div><form onSubmit={submit}><div className="catalog-form">
    <label>{t.from}<select value={draft.source} onChange={e=>setDraft({...draft,source:e.target.value})}>{warehouses.map(w=><option key={w.id} value={w.id}>{w.code} · {warehouseName(w)}</option>)}</select></label>
    <label>{t.to}<select value={draft.destination} onChange={e=>setDraft({...draft,destination:e.target.value})}>{warehouses.map(w=><option key={w.id} value={w.id}>{w.code} · {warehouseName(w)}</option>)}</select></label>
-   <label>{t.product}<select value={draft.product} onChange={e=>setDraft({...draft,product:e.target.value})}>{products.map(p=><option key={p.id} value={p.id}>{p.sku} · {name(p)}</option>)}</select></label>
+   <label>{t.product}<select value={draft.product} onChange={e=>{const product=products.find(p=>p.id===e.target.value);setDraft({...draft,product:e.target.value,unitCode:product?.base_unit||"",conversion:"1"});}}>{products.map(p=><option key={p.id} value={p.id}>{p.sku} · {name(p)}</option>)}</select></label>
+   <label>{t.unit}<select value={draft.unitCode} onChange={e=>{const product=products.find(p=>p.id===draft.product);const mapping=product?.units.find(unit=>unit.unit_code===e.target.value);setDraft({...draft,unitCode:e.target.value,conversion:String(mapping?.conversion_to_base||1)});}}>{(()=>{const product=products.find(p=>p.id===draft.product);return <><option value={product?.base_unit||""}>{product?.base_unit}</option>{product?.units.map(unit=><option key={unit.id} value={unit.unit_code}>{unit.unit_code} × {unit.conversion_to_base}</option>)}</>;})()}</select></label>
    <label>{t.quantity}<input type="number" min="0.0001" step="0.0001" value={draft.quantity} onChange={e=>setDraft({...draft,quantity:e.target.value})} required/></label>
   </div>{error&&<div className="auth-message error">{error}</div>}<div className="catalog-form-actions"><button type="button" className="catalog-button" onClick={()=>setShow(false)}>{t.cancel}</button><button type="submit" className="catalog-button primary" disabled={saving}><Plus size={15}/>{saving?"…":t.saveDraft}</button></div></form></div></div>}
  </section>;
