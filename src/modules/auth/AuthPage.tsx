@@ -19,6 +19,7 @@ const copy = {
     introLogin: "سجّل الدخول للمتابعة إلى نظام المصنع",
     introForgot: "أدخل بريدك الإلكتروني وسنرسل لك رابطاً آمناً لاختيار كلمة مرور جديدة.",
     email: "البريد الإلكتروني",
+    username: "اسم المستخدم",
     password: "كلمة المرور",
     submitLogin: "دخول",
     submitForgot: "إرسال رابط الاستعادة",
@@ -40,6 +41,7 @@ const copy = {
     introLogin: "Sign in to continue to the factory system",
     introForgot: "Enter your email and we will send a secure link to choose a new password.",
     email: "Email",
+    username: "Username",
     password: "Password",
     submitLogin: "Sign in",
     submitForgot: "Send recovery link",
@@ -57,7 +59,7 @@ const copy = {
 
 export default function AuthPage({ client, language, onLanguageChange }: Props) {
   const [mode, setMode] = useState<"login" | "forgot">("login");
-  const [email, setEmail] = useState("");
+  const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
   const [rememberMe, setRememberMe] = useState(true);
   const [showPassword, setShowPassword] = useState(false);
@@ -74,10 +76,13 @@ export default function AuthPage({ client, language, onLanguageChange }: Props) 
     try {
       if (mode === "login") {
         localStorage.setItem("ms-factory-remember-me", rememberMe ? "true" : "false");
-        const { error: authError } = await client.auth.signInWithPassword({ email: email.trim(), password });
-        if (authError) throw authError;
+        const { data, error: invokeError } = await client.functions.invoke("username-login", { body: { username: identifier.trim(), password } });
+        if (invokeError) throw invokeError;
+        if (!data?.access_token || !data?.refresh_token) throw new Error(data?.error || t.error);
+        const { error: sessionError } = await client.auth.setSession({ access_token: data.access_token, refresh_token: data.refresh_token });
+        if (sessionError) throw sessionError;
       } else {
-        const { error: authError } = await client.auth.resetPasswordForEmail(email.trim(), {
+        const { error: authError } = await client.auth.resetPasswordForEmail(identifier.trim(), {
           redirectTo: window.location.origin,
         });
         if (authError) throw authError;
@@ -112,7 +117,7 @@ export default function AuthPage({ client, language, onLanguageChange }: Props) 
           <button type="button" className="auth-language" onClick={onLanguageChange}>{t.language}</button>
         </div>
         <form className="auth-form" onSubmit={submit}>
-          <label>{t.email}<input type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} required /></label>
+          <label>{mode === "login" ? t.username : t.email}<input type={mode === "login" ? "text" : "email"} autoComplete={mode === "login" ? "username" : "email"} value={identifier} onChange={(event) => setIdentifier(event.target.value)} required /></label>
           {mode === "login" && (
             <>
               <label>{t.password}
