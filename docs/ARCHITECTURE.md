@@ -11,11 +11,11 @@
 
 ## Important environment boundary
 
-The unrelated HR Supabase project is intentionally not used and has not been modified. A dedicated MS Factory ERP project exists in the MS Factory organization (`zscquwqjcjdzswbwzvsc`, `eu-west-1`). Migrations `0001`–`0013` and the reference seed have been applied to that dedicated project only.
+The unrelated HR Supabase project is intentionally not used and has not been modified. A dedicated MS Factory ERP project exists in the MS Factory organization (`zscquwqjcjdzswbwzvsc`, `eu-west-1`). Migrations `0001`–`0017` and the reference seed have been applied to that dedicated project only.
 
 ## Current UI implementation status
 
-The item catalog (including size/color variants), parties, warehouses, units, dashboard, inventory read views, and sales/purchase order drafts are connected to the dedicated Supabase database. Sales and purchase drafts are created atomically with their lines. Inventory balances are calculated from stock movements; warehouse transfers support atomic posting with paired ledger movements. Sales/purchase documents currently create drafts only. In-house manufacturing and subcontracting screens still use local sample data; accounting, treasury, company settings and reports require live workflows. Goods receipt/delivery and financial posting remain incomplete. The application is not production-ready.
+The item catalog (including size/color variants), parties, warehouses, units, dashboard, inventory read views, and sales/purchase order drafts are connected to the dedicated Supabase database. Sales and purchase drafts are created atomically with their lines. Inventory balances are calculated from stock movements; warehouse transfers support atomic posting with paired ledger movements. Purchase orders can be approved; purchase receiving supports draft receipts, accepted/rejected inspection quantities, partial/full receipts and atomic accepted-stock posting. Sales documents still create drafts only. In-house manufacturing and subcontracting screens still use local sample data; accounting, treasury, company settings and reports require live workflows. Supplier invoices, customer delivery, returns and financial posting remain incomplete. The application is not production-ready.
 
 ## Inventory invariants
 
@@ -52,7 +52,7 @@ The item catalog (including size/color variants), parties, warehouses, units, da
 
 ## Security plan
 
-- RLS is enabled on all 46 public tables; current checks show 46/46 tables covered by policies and anonymous table access revoked.
+- RLS is enabled on all 48 public tables; current checks show all public tables covered by policies and anonymous table access revoked.
 - RLS policies are based on role permissions and branch membership. The first administrator role is granted only after the first account confirms its email. End-to-end tests with real user accounts are still required.
 - Never expose service-role keys in the browser.
 - Use authenticated profile/role/permission records, with branch-level access checks.
@@ -73,6 +73,6 @@ The item catalog (including size/color variants), parties, warehouses, units, da
 10. `0010_operational_scope_read_policies.sql`: allows operational roles to resolve organization/branch scope and read warehouses using their relevant permissions without requiring dashboard/settings access.
 11. `0011_atomic_stock_transfer_posting.sql`: posts warehouse transfers atomically, checks available source stock, preserves weighted-average unit cost, and writes paired outbound/inbound ledger movements under concurrency locks.
 12. `0012_stock_transfer_integrity_checks.sql`: validates organization/branch scope, product variant ownership, and product-specific unit conversion before transfer posting.
-13. `0013_private_stock_posting_trigger.sql`: keeps privileged stock ledger writes in a private trigger function; the public RPC runs as SECURITY INVOKER and the trigger validates the status transition and posts movements atomically.
+13. `0013_private_stock_posting_trigger.sql`: keeps privileged stock ledger writes in a private trigger function; the public RPC runs as SECURITY INVOKER and the trigger validates the status transition and posts movements atomically.\n14. `0014_purchase_receiving_workflow.sql`: adds purchase receipt headers/lines, order approval, inspection split, and atomic accepted-quantity inventory posting.\n15. `0015_harden_purchase_receiving_security.sql`: removes direct client write privileges from receipt tables and adds receiving staff read scope.\n16. `0016_private_purchase_receiving_rpcs.sql`: moves privileged receipt and approval writes to private SECURITY DEFINER implementations behind public SECURITY INVOKER RPCs.\n17. `0017_receiving_party_read_scope.sql`: permits receiving staff to read supplier names under the same organization permission check.
 
-The thirteen migrations have been applied to the dedicated project `zscquwqjcjdzswbwzvsc` and verified. RLS is enabled on all 46 public tables; every table has at least one policy; anonymous table access is revoked. Direct client writes to stock ledger and receipt ledgers are blocked until validated transactional posting functions are available. The initial account bootstrap grants the administrator role only when no administrator exists. The policies are a secure foundation and still require end-to-end tests with real user accounts before production use.
+The seventeen migrations have been applied to the dedicated project `zscquwqjcjdzswbwzvsc` and verified. RLS is enabled on all 48 public tables; every table has at least one policy; anonymous table access is revoked. Direct client writes to stock ledger, purchase receipt headers and purchase receipt lines are blocked; validated transactional RPCs post only accepted quantities to the stock ledger. The initial account bootstrap grants the administrator role only when no administrator exists. The policies are a secure foundation and still require end-to-end tests with real user accounts before production use.
