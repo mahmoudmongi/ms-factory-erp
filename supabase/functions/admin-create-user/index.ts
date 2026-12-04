@@ -31,6 +31,7 @@ Deno.serve(async(req:Request)=>{
   const password=String(body.password??"");
   const action=body.action==="update"?"update":"create";
   const targetUserId=String(body.user_id??"");
+  const employeeId=String(body.employee_id??"");
   const roleId=String(body.role_id??"");
   const requestedBranchIds=Array.isArray(body.branch_ids)?body.branch_ids.map(String):[String(body.branch_id??"")];
   const branchIds=[...new Set(requestedBranchIds.filter(Boolean))];
@@ -70,7 +71,15 @@ Deno.serve(async(req:Request)=>{
     const selectedOrganization=(branchRows??[])[0]?.organization_id;
     if((targetBranchRows??[]).some((x:any)=>x.organization_id!==selectedOrganization))return json({error:"You cannot edit a user assigned to another organization"},403);
    }
-   const callerBranchSet=new Set((callerBranches??[]).map((x:any)=>x.branch_id));
+   let employeeRecord:any=null;
+  if(employeeId){
+   const {data:employee,error:employeeError}=await admin.from("hr_employees").select("id,branch_id,user_id").eq("id",employeeId).maybeSingle();
+   if(employeeError)throw employeeError;
+   if(!employee||!branchIds.includes(employee.branch_id))return json({error:"Employee must belong to one of the selected branches"},400);
+   if(employee.user_id&&employee.user_id!==targetUserId)return json({error:"This employee is already linked to another login account"},409);
+   employeeRecord=employee;
+  }
+  const callerBranchSet=new Set((callerBranches??[]).map((x:any)=>x.branch_id));
    if(!callerIsSuper&&!targetBranchIds.some((id:string)=>callerBranchSet.has(id)))return json({error:"You do not have access to manage this user"},403);
    const authAttributes:any={email:authEmail,email_confirm:true,user_metadata:{display_name:username,username,preferred_language:body.preferred_language==="en"?"en":"ar"}};
    if(password)authAttributes.password=password;
@@ -85,6 +94,7 @@ Deno.serve(async(req:Request)=>{
    const {error:moduleDeleteError}=await admin.from("user_module_access").delete().eq("user_id",targetUserId);if(moduleDeleteError)throw moduleDeleteError;
    const rows=branchIds.flatMap(branch_id=>modules.map(module_code=>({user_id:targetUserId,branch_id,module_code,access_level:moduleAccess.find((x:any)=>x.module_code===module_code)?.access_level??"none"})));
    const {error:moduleInsertError}=await admin.from("user_module_access").insert(rows);if(moduleInsertError)throw moduleInsertError;
+   if(employeeRecord){const {error:employeeLinkError}=await admin.from("hr_employees").update({user_id:targetUserId}).eq("id",employeeId);if(employeeLinkError)throw employeeLinkError;}
    return json({success:true,user_id:targetUserId,username,branch_ids:branchIds,updated:true});
   }
   const {data:created,error:createError}=await admin.auth.admin.createUser({email:authEmail,password,email_confirm:true,user_metadata:{display_name:username,username,preferred_language:body.preferred_language==="en"?"en":"ar"}});
