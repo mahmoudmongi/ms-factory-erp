@@ -67,3 +67,38 @@ td { color: #4b5870; }
 @media (max-width: 1100px) { .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); } .lower-grid { grid-template-columns: 1fr; } }
 @media (max-width: 760px) { .topbar { padding: 0 15px; } .environment-label { display: none; } .layout { grid-template-columns: 1fr; } .sidebar { padding: 12px; border-inline-end: 0; border-bottom: 1px solid #e6eaf0; } .sidebar-caption, .sidebar-footer { display: none; } .sidebar nav { display: flex; overflow-x: auto; } .nav-item { width: auto; min-width: max-content; padding: 9px 11px; } .content { padding: 22px 15px 30px; } .page-heading { align-items: flex-start; flex-direction: column; } }
 @media (max-width: 430px) { .metrics { gap: 9px; } .metric-card { padding: 13px; } .metric-card strong { font-size: 22px; } .brand-copy span { display: none; } .brand-copy strong { font-size: 16px; } }
+
+
+/* Product catalog module */
+.module-toolbar { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; margin:20px 0 15px; }
+.module-toolbar h2 { margin:0; color:#202b40; font-size:19px; }
+.module-toolbar p { margin:5px 0 0; color:#8792a5; font-size:12px; }
+.catalog-actions { display:flex; align-items:center; gap:9px; }
+.catalog-search { min-width:220px; padding:10px 12px; border:1px solid #dfe5ee; border-radius:9px; outline:none; color:#27344c; background:#fff; }
+.catalog-search:focus, .catalog-form input:focus, .catalog-form select:focus { border-color:#7395df; box-shadow:0 0 0 3px #2457c51a; }
+.catalog-button { display:inline-flex; align-items:center; justify-content:center; gap:7px; padding:10px 13px; border:1px solid #dfe5ee; border-radius:9px; color:#42516a; background:#fff; }
+.catalog-button.primary { border-color:#2457c5; color:#fff; background:#2457c5; }
+.catalog-summary { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; margin-bottom:15px; }
+.catalog-summary article { padding:14px 16px; border:1px solid #e7ebf1; border-radius:11px; background:#fff; }
+.catalog-summary span { display:block; color:#8792a5; font-size:12px; }
+.catalog-summary strong { display:block; margin-top:5px; color:#202b40; font-size:22px; }
+.catalog-table-panel { overflow:hidden; padding:0; }
+.catalog-table-panel .table-wrap { padding:0 18px 12px; }
+.catalog-table-panel th, .catalog-table-panel td { padding:14px 10px; }
+.product-name-cell strong { display:block; color:#26334a; font-size:13px; }
+.product-name-cell small { display:block; margin-top:3px; color:#8a95a7; font-size:11px; }
+.stock-pill { display:inline-block; padding:5px 9px; border-radius:20px; color:#16845b; background:#e8f7ef; font-size:11px; }
+.stock-pill.low { color:#a66b12; background:#fff4df; }
+.stock-pill.out { color:#b23b46; background:#fff0f0; }
+.type-chip { display:inline-block; padding:5px 8px; border-radius:6px; color:#526a94; background:#edf2fb; font-size:11px; }
+.empty-state { padding:35px 15px; text-align:center; color:#8792a5; font-size:13px; }
+.modal-backdrop { position:fixed; inset:0; z-index:20; display:grid; place-items:center; padding:18px; background:#101a2c80; }
+.catalog-modal { width:min(520px,100%); max-height:90vh; overflow:auto; padding:22px; border-radius:15px; background:#fff; box-shadow:0 20px 70px #101a2c40; }
+.catalog-modal h2 { margin:0 0 5px; color:#202b40; font-size:20px; }
+.catalog-modal p { margin:0 0 18px; color:#8792a5; font-size:12px; }
+.catalog-form { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+.catalog-form label { display:grid; gap:6px; color:#59667c; font-size:12px; }
+.catalog-form input, .catalog-form select { width:100%; min-width:0; padding:10px; border:1px solid #dfe5ee; border-radius:8px; outline:none; color:#27344c; background:#fff; font:inherit; }
+.catalog-form .full { grid-column:1/-1; }
+.catalog-form-actions { display:flex; justify-content:flex-end; gap:9px; margin-top:18px; }
+@media(max-width:650px) { .catalog-summary { grid-template-columns:1fr; } .catalog-search { min-width:0; width:100%; } .catalog-actions { width:100%; } .catalog-actions .catalog-search { flex:1; } .catalog-form { grid-template-columns:1fr; } .catalog-form .full { grid-column:auto; } }
