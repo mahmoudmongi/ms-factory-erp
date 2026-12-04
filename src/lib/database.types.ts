@@ -1980,6 +1980,49 @@ export type Database = {
           },
         ]
       }
+      sales_delivery_costs: {
+        Row: {
+          created_at: string
+          quantity: number
+          sales_delivery_id: string
+          sales_delivery_line_id: string
+          total_cost: number
+          unit_cost: number
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          quantity: number
+          sales_delivery_id: string
+          sales_delivery_line_id: string
+          total_cost: number
+          unit_cost: number
+        }
+        Update: {
+          created_at?: string
+          quantity?: number
+          sales_delivery_id?: string
+          sales_delivery_line_id?: string
+          total_cost?: number
+          unit_cost?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sales_delivery_costs_sales_delivery_id_fkey"
+            columns: ["sales_delivery_id"]
+            isOneToOne: false
+            referencedRelation: "sales_deliveries"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sales_delivery_costs_sales_delivery_line_id_fkey"
+            columns: ["sales_delivery_line_id"]
+            isOneToOne: true
+            referencedRelation: "sales_delivery_lines"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       sales_delivery_lines: {
         Row: {
           created_at: string
@@ -2016,6 +2059,93 @@ export type Database = {
             columns: ["sales_order_line_id"]
             isOneToOne: false
             referencedRelation: "document_lines"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      sales_invoice_allocations: {
+        Row: {
+          created_at: string
+          delivery_line_id: string
+          id: string
+          invoice_line_id: string
+          quantity: number
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          delivery_line_id: string
+          id?: string
+          invoice_line_id: string
+          quantity: number
+        }
+        Update: {
+          created_at?: string
+          delivery_line_id?: string
+          id?: string
+          invoice_line_id?: string
+          quantity?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sales_invoice_allocations_delivery_line_id_fkey"
+            columns: ["delivery_line_id"]
+            isOneToOne: false
+            referencedRelation: "sales_delivery_lines"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sales_invoice_allocations_invoice_line_id_fkey"
+            columns: ["invoice_line_id"]
+            isOneToOne: false
+            referencedRelation: "document_lines"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      sales_invoices: {
+        Row: {
+          created_at: string
+          document_id: string
+          journal_id: string | null
+          posted_at: string | null
+          sales_order_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          document_id: string
+          journal_id?: string | null
+          posted_at?: string | null
+          sales_order_id: string
+        }
+        Update: {
+          created_at?: string
+          document_id?: string
+          journal_id?: string | null
+          posted_at?: string | null
+          sales_order_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sales_invoices_document_id_fkey"
+            columns: ["document_id"]
+            isOneToOne: true
+            referencedRelation: "documents"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sales_invoices_journal_id_fkey"
+            columns: ["journal_id"]
+            isOneToOne: false
+            referencedRelation: "journals"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sales_invoices_sales_order_id_fkey"
+            columns: ["sales_order_id"]
+            isOneToOne: false
+            referencedRelation: "documents"
             referencedColumns: ["id"]
           },
         ]
@@ -2953,6 +3083,10 @@ export type Database = {
         Args: { p_delivery_id: string }
         Returns: undefined
       }
+      cancel_sales_invoice: {
+        Args: { p_invoice_id: string }
+        Returns: undefined
+      }
       close_financial_period: {
         Args: { p_period_id: string }
         Returns: undefined
@@ -3030,6 +3164,15 @@ export type Database = {
         }
         Returns: string
       }
+      create_sales_invoice_draft: {
+        Args: {
+          p_allocations: Json
+          p_invoice_date: string
+          p_invoice_number: string
+          p_sales_order_id: string
+        }
+        Returns: string
+      }
       post_journal: { Args: { p_journal_id: string }; Returns: undefined }
       post_purchase_receipt: {
         Args: { p_receipt_id: string }
@@ -3039,6 +3182,7 @@ export type Database = {
         Args: { p_delivery_id: string }
         Returns: undefined
       }
+      post_sales_invoice: { Args: { p_invoice_id: string }; Returns: undefined }
       post_stock_transfer: {
         Args: { p_transfer_id: string }
         Returns: undefined
