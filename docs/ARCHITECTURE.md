@@ -11,11 +11,11 @@
 
 ## Important environment boundary
 
-The unrelated HR Supabase project is intentionally not used and has not been modified. A dedicated MS Factory ERP project exists in the MS Factory organization (`zscquwqjcjdzswbwzvsc`, `eu-west-1`). Migrations `0001`–`0008` and the reference seed have been applied to that dedicated project only.
+The unrelated HR Supabase project is intentionally not used and has not been modified. A dedicated MS Factory ERP project exists in the MS Factory organization (`zscquwqjcjdzswbwzvsc`, `eu-west-1`). Migrations `0001`–`0009` and the reference seed have been applied to that dedicated project only.
 
 ## Current UI implementation status
 
-The item catalog (including size/color variants), parties, warehouses, units, dashboard and inventory read views are connected to the dedicated Supabase database. Inventory balances are calculated from stock movements; transfers can be saved as drafts only and do not affect balances. Sales, purchases, manufacturing, subcontracting, accounting, treasury, users, settings and reports still require complete database workflows. The application is not production-ready.
+The item catalog (including size/color variants), parties, warehouses, units, dashboard, inventory read views, and sales/purchase order drafts are connected to the dedicated Supabase database. Sales and purchase drafts are created atomically with their lines. Inventory balances are calculated from stock movements; warehouse transfers can be saved as drafts only and do not affect balances. Approval, invoice posting, goods receipt/delivery, manufacturing, subcontracting, accounting, treasury, users, settings and reports still require complete workflows. The application is not production-ready.
 
 ## Inventory invariants
 
