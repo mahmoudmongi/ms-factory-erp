@@ -2,19 +2,39 @@ import { supabase } from "./supabase";
 
 export type ErpScope = { organizationId: string; branchId: string };
 
+/**
+ * Resolve the operational scope from the authenticated user's branch grants.
+ * Never assume that the organization or the MAIN branch is the user's scope.
+ * The first granted branch is selected deterministically until the UI exposes
+ * an explicit active-branch selector.
+ */
 export async function getErpScope(): Promise<ErpScope> {
   if (!supabase) throw new Error("Supabase is not configured.");
-  const { data: organization, error: organizationError } = await supabase
-    .from("organizations").select("id").limit(1).maybeSingle();
-  if (organizationError) throw organizationError;
-  if (!organization) throw new Error("No organization is available for this account.");
+
+  const { data: userResult, error: userError } = await supabase.auth.getUser();
+  if (userError) throw userError;
+  const userId = userResult.user?.id;
+  if (!userId) throw new Error("An authenticated user is required.");
+
+  const { data: grants, error: grantsError } = await supabase
+    .from("user_branch_access")
+    .select("branch_id")
+    .eq("user_id", userId)
+    .order("branch_id")
+    .limit(1);
+  if (grantsError) throw grantsError;
+  const branchId = grants?.[0]?.branch_id;
+  if (!branchId) throw new Error("No branch is assigned to this account.");
 
   const { data: branch, error: branchError } = await supabase
-    .from("branches").select("id").eq("organization_id", organization.id)
-    .eq("code", "MAIN").limit(1).maybeSingle();
+    .from("branches")
+    .select("id,organization_id,is_active")
+    .eq("id", branchId)
+    .maybeSingle();
   if (branchError) throw branchError;
-  if (!branch) throw new Error("The main branch is not available to this account.");
-  return { organizationId: organization.id, branchId: branch.id };
+  if (!branch?.is_active) throw new Error("The assigned branch is unavailable or inactive.");
+
+  return { organizationId: branch.organization_id, branchId: branch.id };
 }
 
 export function getDatabaseError(error: unknown, language: "ar" | "en"): string {
