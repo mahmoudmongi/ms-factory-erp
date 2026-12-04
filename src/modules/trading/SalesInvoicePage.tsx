@@ -9,17 +9,18 @@ type Invoice=Pick<Tables<"documents">,"id"|"document_number"|"document_date"|"st
 type InvoiceMeta=Pick<Tables<"sales_invoices">,"document_id"|"sales_order_id"|"journal_id">;
 type Delivery=Pick<Tables<"sales_deliveries">,"id"|"delivery_number"|"sales_order_id"|"status">;
 type DeliveryLine=Pick<Tables<"sales_delivery_lines">,"id"|"delivery_id"|"sales_order_line_id"|"quantity">;
-type OrderLine=Pick<Tables<"document_lines">,"id"|"document_id"|"product_id"|"quantity"|"unit_price"|"discount_amount">;
+type Variant=Pick<Tables<"product_variants">,"id"|"product_id"|"size_code"|"color_code"|"barcode">;
+type OrderLine=Pick<Tables<"document_lines">,"id"|"document_id"|"product_id"|"variant_id"|"quantity"|"unit_price"|"discount_amount">;
 type InvoiceLine=Pick<Tables<"document_lines">,"id"|"document_id"|"quantity"|"line_total">;
 type Allocation=Pick<Tables<"sales_invoice_allocations">,"invoice_line_id"|"delivery_line_id"|"quantity">;
-type Product=Pick<Tables<"products">,"id"|"name_ar"|"name_en"|"sku">;
+type Product=Pick<Tables<"products">,"id"|"name_ar"|"name_en"|"sku">&{variants:Variant[]};
 type Party=Pick<Tables<"parties">,"id"|"party_code"|"name_ar"|"name_en"|"party_kind">;
 type Warehouse=Pick<Tables<"warehouses">,"id"|"code"|"name_ar"|"name_en">;
 type Currency=Pick<Tables<"currencies">,"code"|"name_ar"|"name_en">;
 
 const copy={
- ar:{title:"فواتير العملاء",subtitle:"إنشاء فواتير من أذون التسليم المرحلة، وترحيل الذمم والإيراد وتكلفة المبيعات محاسبياً.",new:"فاتورة جديدة",number:"رقم الفاتورة",date:"التاريخ",order:"أمر البيع",delivery:"إذن التسليم",item:"الصنف",qty:"الكمية المفوترة",remaining:"المتبقي للفوترة",total:"الإجمالي",status:"الحالة",draft:"مسودة",posted:"مرحلة",cancelled:"ملغاة",create:"حفظ الفاتورة",post:"ترحيل الفاتورة",cancel:"إلغاء المسودة",cancelledMsg:"تم إلغاء المسودة وتحرير الكمية للفوترة.",saved:"تم إنشاء الفاتورة كمسودة.",postedMsg:"تم ترحيل الفاتورة والقيد المحاسبي.",loading:"جارٍ التحميل…",empty:"لا توجد فواتير.",refresh:"تحديث",choose:"اختر بند تسليم",required:"اختر بند تسليم وأدخل كمية صحيحة.",oneStepMode:"إنشاء كامل من الفاتورة",existingMode:"من إذن تسليم موجود",party:"العميل",warehouse:"مخزن التسليم",product:"الصنف",price:"سعر الوحدة",discount:"الخصم",oneStepPosted:"تم إنشاء واعتماد أمر البيع وإذن التسليم وترحيل الفاتورة والقيد المحاسبي.",noDeliveries:"لا توجد كميات مسلمة غير مفوترة.",actions:"الإجراءات",posting:"جارٍ الترحيل…",cancelling:"جارٍ الإلغاء…",journal:"رقم القيد",setup:"يلزم تهيئة دليل الحسابات والفترة المالية قبل ترحيل الفواتير. راجع شاشة الحسابات العامة."},
- en:{title:"Customer Invoices",subtitle:"Create invoices from posted delivery notes and post receivables, revenue and cost of sales.",new:"New Invoice",number:"Invoice No.",date:"Date",order:"Sales Order",delivery:"Delivery Note",item:"Item",qty:"Invoiced Qty",remaining:"Remaining to Invoice",total:"Total",status:"Status",draft:"Draft",posted:"Posted",cancelled:"Cancelled",create:"Save Invoice",post:"Post Invoice",cancel:"Cancel Draft",cancelledMsg:"Draft cancelled and delivery quantity released.",saved:"Invoice saved as a draft.",postedMsg:"Invoice and accounting journal posted.",loading:"Loading…",empty:"No invoices found.",refresh:"Refresh",choose:"Select delivery line",required:"Select a delivery line and enter a valid quantity.",oneStepMode:"Create everything from invoice",existingMode:"From existing delivery",party:"Customer",warehouse:"Delivery Warehouse",product:"Item",price:"Unit Price",discount:"Discount",oneStepPosted:"Sales order, delivery note, invoice and accounting journal were created and posted.",noDeliveries:"No uninvoiced delivered quantities are available.",actions:"Actions",posting:"Posting…",cancelling:"Cancelling…",journal:"Journal No.",setup:"Set up the chart of accounts and an open financial period before posting invoices. See General Ledger."}
+ ar:{title:"فواتير العملاء",subtitle:"إنشاء فواتير من أذون التسليم المرحلة، وترحيل الذمم والإيراد وتكلفة المبيعات محاسبياً.",new:"فاتورة جديدة",number:"رقم الفاتورة",date:"التاريخ",order:"أمر البيع",delivery:"إذن التسليم",item:"الصنف",qty:"الكمية المفوترة",remaining:"المتبقي للفوترة",total:"الإجمالي",status:"الحالة",draft:"مسودة",posted:"مرحلة",cancelled:"ملغاة",create:"حفظ الفاتورة",post:"ترحيل الفاتورة",cancel:"إلغاء المسودة",cancelledMsg:"تم إلغاء المسودة وتحرير الكمية للفوترة.",saved:"تم إنشاء الفاتورة كمسودة.",postedMsg:"تم ترحيل الفاتورة والقيد المحاسبي.",loading:"جارٍ التحميل…",empty:"لا توجد فواتير.",refresh:"تحديث",choose:"اختر بند تسليم",required:"اختر بند تسليم وأدخل كمية صحيحة.",oneStepMode:"إنشاء كامل من الفاتورة",existingMode:"من إذن تسليم موجود",party:"العميل",warehouse:"مخزن التسليم",product:"الصنف",variant:"المقاس / اللون",price:"سعر الوحدة",discount:"الخصم",oneStepPosted:"تم إنشاء واعتماد أمر البيع وإذن التسليم وترحيل الفاتورة والقيد المحاسبي.",noDeliveries:"لا توجد كميات مسلمة غير مفوترة.",actions:"الإجراءات",posting:"جارٍ الترحيل…",cancelling:"جارٍ الإلغاء…",journal:"رقم القيد",setup:"يلزم تهيئة دليل الحسابات والفترة المالية قبل ترحيل الفواتير. راجع شاشة الحسابات العامة."},
+ en:{title:"Customer Invoices",subtitle:"Create invoices from posted delivery notes and post receivables, revenue and cost of sales.",new:"New Invoice",number:"Invoice No.",date:"Date",order:"Sales Order",delivery:"Delivery Note",item:"Item",qty:"Invoiced Qty",remaining:"Remaining to Invoice",total:"Total",status:"Status",draft:"Draft",posted:"Posted",cancelled:"Cancelled",create:"Save Invoice",post:"Post Invoice",cancel:"Cancel Draft",cancelledMsg:"Draft cancelled and delivery quantity released.",saved:"Invoice saved as a draft.",postedMsg:"Invoice and accounting journal posted.",loading:"Loading…",empty:"No invoices found.",refresh:"Refresh",choose:"Select delivery line",required:"Select a delivery line and enter a valid quantity.",oneStepMode:"Create everything from invoice",existingMode:"From existing delivery",party:"Customer",warehouse:"Delivery Warehouse",product:"Item",variant:"Size / Color",price:"Unit Price",discount:"Discount",oneStepPosted:"Sales order, delivery note, invoice and accounting journal were created and posted.",noDeliveries:"No uninvoiced delivered quantities are available.",actions:"Actions",posting:"Posting…",cancelling:"Cancelling…",journal:"Journal No.",setup:"Set up the chart of accounts and an open financial period before posting invoices. See General Ledger."}
 };
 
 export default function SalesInvoicePage({language,canWrite=true}:{language:Language;canWrite?:boolean}){
@@ -34,7 +35,7 @@ export default function SalesInvoicePage({language,canWrite=true}:{language:Lang
  const [selected,setSelected]=useState(""),[quantity,setQuantity]=useState("1");
  const [mode,setMode]=useState<"delivery"|"oneStep">("delivery");
  const [oneStepDraft,setOneStepDraft]=useState({party_id:"",warehouse_id:"",currency_code:"",exchange_rate:"1"});
- const [oneStepLines,setOneStepLines]=useState<{id:string;product_id:string;quantity:string;price:string;discount:string}[]>([{id:"line-1",product_id:"",quantity:"1",price:"0",discount:"0"}]);
+ const [oneStepLines,setOneStepLines]=useState<{id:string;product_id:string;variant_id:string;quantity:string;price:string;discount:string}[]>([{id:"line-1",product_id:"",variant_id:"",quantity:"1",price:"0",discount:"0"}]);
 
  async function load(){
   if(!supabase){setLoading(false);setError("Supabase is not configured.");return;}
@@ -53,6 +54,12 @@ export default function SalesInvoicePage({language,canWrite=true}:{language:Lang
     supabase.from("financial_periods").select("id",{count:"exact",head:true}).eq("organization_id",scope.organizationId).eq("status","open")
    ]);
    if(i.error)throw i.error;if(d.error)throw d.error;if(p.error)throw p.error;if(pa.error)throw pa.error;if(w.error)throw w.error;if(cur.error)throw cur.error;if(org.error)throw org.error;if(coa.error)throw coa.error;if(period.error)throw period.error;
+   const productRows=p.data||[],productIds=productRows.map(x=>x.id);
+   const variantResult=productIds.length?await supabase.from("product_variants").select("id,product_id,size_code,color_code,barcode").in("product_id",productIds):{data:[],error:null};
+   if(variantResult.error)throw variantResult.error;
+   const variantRows=(variantResult.data||[]) as Variant[],variantMap=new Map<string,Variant[]>();
+   for(const variant of variantRows){const list=variantMap.get(variant.product_id)||[];list.push(variant);variantMap.set(variant.product_id,list);}
+   const productRowsWithVariants=productRows.map(product=>({...product,variants:variantMap.get(product.id)||[]})) as Product[];
    setSetupMissing((coa.count||0)<6||(period.count||0)===0);
    const invoiceRows=(i.data||[]) as Invoice[],deliveryRows=(d.data||[]) as Delivery[];
    const invoiceIds=invoiceRows.map(x=>x.id),deliveryIds=deliveryRows.map(x=>x.id);
@@ -60,7 +67,7 @@ export default function SalesInvoicePage({language,canWrite=true}:{language:Lang
    const [meta,dl,il,invLines]=await Promise.all([
     invoiceIds.length?supabase.from("sales_invoices").select("document_id,sales_order_id,journal_id").in("document_id",invoiceIds):{data:[],error:null},
     deliveryIds.length?supabase.from("sales_delivery_lines").select("id,delivery_id,sales_order_line_id,quantity").in("delivery_id",deliveryIds):{data:[],error:null},
-    orderIds.length?supabase.from("document_lines").select("id,document_id,product_id,quantity,unit_price,discount_amount").in("document_id",orderIds):{data:[],error:null},
+    orderIds.length?supabase.from("document_lines").select("id,document_id,product_id,variant_id,quantity,unit_price,discount_amount").in("document_id",orderIds):{data:[],error:null},
     invoiceIds.length?supabase.from("document_lines").select("id,document_id,quantity,line_total").in("document_id",invoiceIds):{data:[],error:null},
    ]);
    if(meta.error)throw meta.error;if(dl.error)throw dl.error;if(il.error)throw il.error;if(invLines.error)throw invLines.error;
@@ -77,10 +84,10 @@ export default function SalesInvoicePage({language,canWrite=true}:{language:Lang
    }
    setInvoices(invoiceRows);setInvoiceMeta((meta.data||[]) as InvoiceMeta[]);setDeliveries(deliveryRows);
    setDeliveryLines((dl.data||[]) as DeliveryLine[]);setOrderLines((il.data||[]) as OrderLine[]);
-   setInvoiceLines(invoiceLineRows);setReserved(reservedMap);setProducts((p.data||[]) as Product[]);setParties((pa.data||[]) as Party[]);setWarehouses((w.data||[]) as Warehouse[]);setCurrencies((cur.data||[]) as Currency[]);
+   setInvoiceLines(invoiceLineRows);setReserved(reservedMap);setProducts(productRowsWithVariants);setParties((pa.data||[]) as Party[]);setWarehouses((w.data||[]) as Warehouse[]);setCurrencies((cur.data||[]) as Currency[]);
    const baseCurrency=org.data?.base_currency||"EGP";
    setOneStepDraft(v=>({...v,party_id:v.party_id||(pa.data?.find(x=>x.party_kind==="customer"||x.party_kind==="both")?.id||""),warehouse_id:v.warehouse_id||(w.data?.[0]?.id||""),currency_code:v.currency_code||baseCurrency,exchange_rate:v.exchange_rate||"1"}));
-   setOneStepLines(v=>v.map((line,index)=>index===0&&!line.product_id?{...line,product_id:p.data?.[0]?.id||""}:line));
+   setOneStepLines(v=>v.map((line,index)=>{const product=productRowsWithVariants.find(x=>x.id===line.product_id)||productRowsWithVariants[0];return index===0&&!line.product_id?{...line,product_id:product?.id||"",variant_id:product?.variants[0]?.id||""}:line;}));
    if(!selected&&deliveryLines[0])setSelected(deliveryLines[0].id);
   }catch(e){setError(getDatabaseError(e,language));}finally{setLoading(false);}
  }
@@ -89,7 +96,7 @@ export default function SalesInvoicePage({language,canWrite=true}:{language:Lang
  const deliveryById=(id:string)=>deliveries.find(x=>x.id===id);
  const deliveryLineOptions=deliveryLines.map(dl=>{
   const orderLine=lineById(dl.sales_order_line_id),delivery=deliveryById(dl.delivery_id),product=products.find(p=>p.id===orderLine?.product_id);
-  return {id:dl.id,delivery:delivery?.delivery_number||"—",order:delivery?.sales_order_id||"",item:product?(ar?product.name_ar:(product.name_en||product.name_ar)):orderLine?.product_id||"—",
+  return {id:dl.id,delivery:delivery?.delivery_number||"—",order:delivery?.sales_order_id||"",item:product?(ar?product.name_ar:(product.name_en||product.name_ar))+(product.variants.find(v=>v.id===orderLine?.variant_id)?` · ${product.variants.find(v=>v.id===orderLine?.variant_id)?.size_code||""} ${product.variants.find(v=>v.id===orderLine?.variant_id)?.color_code||""}`:""):orderLine?.product_id||"—",
    quantity:Number(dl.quantity),remaining:Math.max(0,Number(dl.quantity)-(reserved[dl.id]||0)),price:Number(orderLine?.unit_price||0)};
  }).filter(x=>x.remaining>0);
  const selectedLine=deliveryLineOptions.find(x=>x.id===selected);
@@ -100,8 +107,8 @@ export default function SalesInvoicePage({language,canWrite=true}:{language:Lang
   e.preventDefault();if(!supabase||!canWrite)return;
   const qty=Number(quantity);
   if(mode==="oneStep"){
-   const linePayload=oneStepLines.map(line=>({product_id:line.product_id,quantity:Number(line.quantity),unit_price:Number(line.price),discount_amount:Number(line.discount)}));
-   if(!oneStepDraft.party_id||!oneStepDraft.warehouse_id||!linePayload.length||linePayload.some(line=>!line.product_id||!Number.isFinite(line.quantity)||line.quantity<=0||!Number.isFinite(line.unit_price)||line.unit_price<0||!Number.isFinite(line.discount_amount)||line.discount_amount<0||line.discount_amount>line.quantity*line.unit_price)||!Number.isFinite(Number(oneStepDraft.exchange_rate))||Number(oneStepDraft.exchange_rate)<=0){setError(t.required);return;}
+   const linePayload=oneStepLines.map(line=>({product_id:line.product_id,variant_id:line.variant_id||null,quantity:Number(line.quantity),unit_price:Number(line.price),discount_amount:Number(line.discount)}));
+   if(!oneStepDraft.party_id||!oneStepDraft.warehouse_id||!linePayload.length||linePayload.some(line=>!line.product_id||(!!products.find(p=>p.id===line.product_id)?.variants.length&&!line.variant_id)||!Number.isFinite(line.quantity)||line.quantity<=0||!Number.isFinite(line.unit_price)||line.unit_price<0||!Number.isFinite(line.discount_amount)||line.discount_amount<0||line.discount_amount>line.quantity*line.unit_price)||!Number.isFinite(Number(oneStepDraft.exchange_rate))||Number(oneStepDraft.exchange_rate)<=0){setError(t.required);return;}
    setSaving(true);setError("");setNotice("");
    try{
     const scope=await getErpScope();
@@ -140,9 +147,9 @@ export default function SalesInvoicePage({language,canWrite=true}:{language:Lang
   {mode==="oneStep"?<div className="catalog-form">
    <label>{t.party}<select value={oneStepDraft.party_id} onChange={e=>setOneStepDraft(v=>({...v,party_id:e.target.value}))} required><option value="">—</option>{parties.filter(p=>p.party_kind==="customer"||p.party_kind==="both").map(p=><option key={p.id} value={p.id}>{p.party_code} · {ar?p.name_ar:(p.name_en||p.name_ar)}</option>)}</select></label>
    <label>{t.warehouse}<select value={oneStepDraft.warehouse_id} onChange={e=>setOneStepDraft(v=>({...v,warehouse_id:e.target.value}))} required><option value="">—</option>{warehouses.map(w=><option key={w.id} value={w.id}>{w.code} · {ar?w.name_ar:(w.name_en||w.name_ar)}</option>)}</select></label>
-   <div className="full one-step-lines"><div className="one-step-lines-head"><strong>{ar?"بنود الفاتورة":"Invoice Lines"}</strong><button type="button" className="catalog-button" onClick={()=>setOneStepLines(v=>[...v,{id:crypto.randomUUID(),product_id:products[0]?.id||"",quantity:"1",price:"0",discount:"0"}])}><Plus size={14}/>{ar?"إضافة بند":"Add Line"}</button></div>
+   <div className="full one-step-lines"><div className="one-step-lines-head"><strong>{ar?"بنود الفاتورة":"Invoice Lines"}</strong><button type="button" className="catalog-button" onClick={()=>setOneStepLines(v=>[...v,{id:crypto.randomUUID(),product_id:products[0]?.id||"",variant_id:products[0]?.variants[0]?.id||"",quantity:"1",price:"0",discount:"0"}])}><Plus size={14}/>{ar?"إضافة بند":"Add Line"}</button></div>
     {oneStepLines.map(line=><div className="one-step-line" key={line.id}>
-     <label>{t.product}<select value={line.product_id} onChange={e=>setOneStepLines(v=>v.map(x=>x.id===line.id?{...x,product_id:e.target.value}:x))} required><option value="">—</option>{products.map(p=><option key={p.id} value={p.id}>{p.sku} · {ar?p.name_ar:(p.name_en||p.name_ar)}</option>)}</select></label>
+     <label>{t.product}<select value={line.product_id} onChange={e=>setOneStepLines(v=>v.map(x=>{const product=products.find(p=>p.id===e.target.value);return x.id===line.id?{...x,product_id:e.target.value,variant_id:product?.variants[0]?.id||""}:x;}))} required><option value="">—</option>{products.map(p=><option key={p.id} value={p.id}>{p.sku} · {ar?p.name_ar:(p.name_en||p.name_ar)}</option>)}</select></label>{!!products.find(p=>p.id===line.product_id)?.variants.length&&<label>{t.variant}<select value={line.variant_id} onChange={e=>setOneStepLines(v=>v.map(x=>x.id===line.id?{...x,variant_id:e.target.value}:x))} required><option value="">—</option>{products.find(p=>p.id===line.product_id)?.variants.map(v=><option key={v.id} value={v.id}>{v.size_code} · {v.color_code}</option>)}</select></label>}
      <label>{t.qty}<input type="number" min="0.0001" step="0.0001" value={line.quantity} onChange={e=>setOneStepLines(v=>v.map(x=>x.id===line.id?{...x,quantity:e.target.value}:x))} required/></label>
      <label>{t.price}<input type="number" min="0" step="0.01" value={line.price} onChange={e=>setOneStepLines(v=>v.map(x=>x.id===line.id?{...x,price:e.target.value}:x))} required/></label>
      <label>{t.discount}<input type="number" min="0" step="0.01" value={line.discount} onChange={e=>setOneStepLines(v=>v.map(x=>x.id===line.id?{...x,discount:e.target.value}:x))}/></label>
