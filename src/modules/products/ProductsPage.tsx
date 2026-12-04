@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { AlertTriangle, Package, Plus, Search, X, Pencil, Power } from "lucide-react";
+import { AlertTriangle, Package, Plus, Search, X, Pencil, Power, ArrowLeftRight } from "lucide-react";
 import type { Language } from "../../i18n";
 import type { Json, Tables } from "../../lib/database.types";
 import { supabase } from "../../lib/supabase";
@@ -7,6 +7,7 @@ import { supabase } from "../../lib/supabase";
 type ProductRow = Tables<"products">;
 type VariantRow = Tables<"product_variants">;
 type UnitRow = Tables<"units_of_measure">;
+type ProductUnitRow = Tables<"product_units">;
 type ProductKind = "raw_material" | "accessory" | "finished_good" | "purchased_good";
 type ProductView = ProductRow & { variants: VariantRow[] };
 
@@ -16,7 +17,7 @@ const copy = {
     add:"إضافة صنف", edit:"تعديل الصنف", actions:"الإجراءات", deactivate:"إيقاف", activate:"تفعيل", update:"حفظ التعديلات", search:"ابحث بالكود أو الاسم أو الباركود...", all:"كل الأنواع",
     raw:"خامة", accessory:"إكسسوار", finished:"منتج مصنع", purchased:"بضاعة مشتراة",
     sku:"كود الصنف", name:"اسم الصنف", kind:"النوع", unit:"الوحدة الأساسية", barcode:"الباركود",
-    reorder:"حد إعادة الطلب", variants:"المقاسات والألوان", total:"إجمالي الأصناف", active:"أصناف نشطة",
+    reorder:"حد إعادة الطلب", variants:"المقاسات والألوان", unitMappings:"وحدات التحويل", conversion:"معامل التحويل إلى الوحدة الأساسية",purchaseUnit:"وحدة شراء",salesUnit:"وحدة بيع",addUnit:"إضافة وحدة",saveUnit:"حفظ التحويل",noMappings:"لا توجد وحدات تحويل إضافية.", total:"إجمالي الأصناف", active:"أصناف نشطة",
     create:"حفظ الصنف", cancel:"إلغاء", nameAr:"الاسم بالعربية", nameEn:"الاسم بالإنجليزية",
     sizes:"المقاسات (افصل بفاصلة)", colors:"الألوان (افصل بفاصلة)", variantCount:"متغير",
     noVariants:"لا توجد متغيرات", required:"أدخل كود الصنف والاسم العربي والوحدة.",
@@ -32,7 +33,7 @@ const copy = {
     add:"Add Item", edit:"Edit Item", actions:"Actions", deactivate:"Deactivate", activate:"Activate", update:"Save Changes", search:"Search code, name or barcode...", all:"All types",
     raw:"Raw material", accessory:"Accessory", finished:"Manufactured", purchased:"Purchased good",
     sku:"Item Code", name:"Item Name", kind:"Type", unit:"Base Unit", barcode:"Barcode",
-    reorder:"Reorder Level", variants:"Size / Color Variants", total:"Total Items", active:"Active Items",
+    reorder:"Reorder Level", variants:"Size / Color Variants", unitMappings:"Unit Conversions", conversion:"Conversion to base unit",purchaseUnit:"Purchase unit",salesUnit:"Sales unit",addUnit:"Add Unit",saveUnit:"Save Conversion",noMappings:"No additional units configured.", total:"Total Items", active:"Active Items",
     create:"Save Item", cancel:"Cancel", nameAr:"Arabic Name", nameEn:"English Name",
     sizes:"Sizes (comma separated)", colors:"Colors (comma separated)", variantCount:"variant(s)",
     noVariants:"No variants", required:"Enter item code, Arabic name and base unit.",
@@ -53,6 +54,10 @@ export default function ProductsPage({ language,canWrite=true }: { language: Lan
   const [filter, setFilter] = useState("all");
   const [showForm, setShowForm] = useState(false);
   const [selected, setSelected] = useState<ProductView | null>(null);
+  const [unitProduct,setUnitProduct]=useState<ProductView|null>(null);
+  const [productUnits,setProductUnits]=useState<ProductUnitRow[]>([]);
+  const [unitDraft,setUnitDraft]=useState({unit_code:"",conversion:"1",purchase:true,sales:true});
+  const [unitSaving,setUnitSaving]=useState(false);
   const [editingId,setEditingId]=useState("");
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -132,6 +137,30 @@ export default function ProductsPage({ language,canWrite=true }: { language: Lan
   function openCreate(){setEditingId("");setDraft({sku:"",nameAr:"",nameEn:"",kind:"raw_material",unit:units[0]?.code??"",barcode:"",reorder:"0",sizes:"",colors:""});setError("");setNotice("");setShowForm(true);}
   function openEdit(item:ProductView){setEditingId(item.id);setDraft({sku:item.sku,nameAr:item.name_ar,nameEn:item.name_en||"",kind:item.product_kind as ProductKind,unit:item.base_unit,barcode:item.barcode||"",reorder:String(item.reorder_level),sizes:"",colors:""});setError("");setNotice("");setShowForm(true);}
   async function toggleActive(item:ProductView){if(!supabase||!canWrite)return;setBusy(true);setError("");setNotice("");const {error}=await supabase.from("products").update({is_active:!item.is_active}).eq("id",item.id);if(error)setError(error.message);else{setNotice(ar?(item.is_active?"تم إيقاف الصنف.":"تم تفعيل الصنف."):(item.is_active?"Item deactivated.":"Item activated."));await load();}setBusy(false);}
+  async function openUnitMappings(item:ProductView){
+    if(!supabase)return;setError("");setUnitProduct(item);setProductUnits([]);
+    const {data,error}=await supabase.from("product_units").select("*").eq("product_id",item.id).order("unit_code");
+    if(error){setError(error.message);return;}
+    const rows=(data||[]) as ProductUnitRow[];setProductUnits(rows);
+    const first=units.find(unit=>unit.code!==item.base_unit&&!rows.some(row=>row.unit_code===unit.code));
+    setUnitDraft({unit_code:first?.code||"",conversion:"1",purchase:true,sales:true});
+  }
+  async function addUnitMapping(event:FormEvent<HTMLFormElement>){
+    event.preventDefault();if(!supabase||!canWrite||!unitProduct)return;
+    const conversion=Number(unitDraft.conversion);
+    if(!unitDraft.unit_code||unitDraft.unit_code===unitProduct.base_unit||!Number.isFinite(conversion)||conversion<=0){setError(ar?"اختر وحدة مختلفة ومعامل تحويل أكبر من صفر.":"Choose a different unit and a conversion factor greater than zero.");return;}
+    setUnitSaving(true);setError("");
+    const {data,error}=await supabase.from("product_units").insert({product_id:unitProduct.id,unit_code:unitDraft.unit_code,conversion_to_base:conversion,is_base:false,is_purchase_unit:unitDraft.purchase,is_sales_unit:unitDraft.sales}).select("*").single();
+    if(error)setError(error.code==="23505"?(ar?"وحدة التحويل مضافة بالفعل.":"This unit is already configured."):error.message);
+    else{setProductUnits(rows=>[...rows,data as ProductUnitRow].sort((a,b)=>a.unit_code.localeCompare(b.unit_code)));const next=units.find(unit=>unit.code!==unitProduct.base_unit&&!productUnits.some(row=>row.unit_code===unit.code)&&unit.code!==unitDraft.unit_code);setUnitDraft({unit_code:next?.code||"",conversion:"1",purchase:true,sales:true});}
+    setUnitSaving(false);
+  }
+  async function saveUnitMapping(row:ProductUnitRow){
+    if(!supabase||!canWrite)return;setUnitSaving(true);setError("");
+    const {error}=await supabase.from("product_units").update({conversion_to_base:row.conversion_to_base,is_purchase_unit:row.is_purchase_unit,is_sales_unit:row.is_sales_unit}).eq("id",row.id);
+    if(error)setError(error.message);else setNotice(ar?"تم حفظ معامل التحويل.":"Conversion saved.");
+    setUnitSaving(false);
+  }
 
   return <section>
     <div className="module-toolbar">
@@ -156,7 +185,7 @@ export default function ProductsPage({ language,canWrite=true }: { language: Lan
           <option value="all">{t.all}</option><option value="raw_material">{t.raw}</option><option value="accessory">{t.accessory}</option><option value="finished_good">{t.finished}</option><option value="purchased_good">{t.purchased}</option>
         </select>
       </div>
-      <div className="table-wrap"><table><thead><tr><th>{t.sku}</th><th>{t.name}</th><th>{t.kind}</th><th>{t.unit}</th><th>{t.barcode}</th><th>{t.reorder}</th><th>{t.variants}</th><th>{t.active}</th>{canWrite&&<th>{t.actions}</th>}</tr></thead>
+      <div className="table-wrap"><table><thead><tr><th>{t.sku}</th><th>{t.name}</th><th>{t.kind}</th><th>{t.unit}</th><th>{t.barcode}</th><th>{t.reorder}</th><th>{t.variants}</th><th>{t.unitMappings}</th><th>{t.active}</th>{canWrite&&<th>{t.actions}</th>}</tr></thead>
         <tbody>{filtered.map(p=><tr key={p.id}>
           <td className="document-number">{p.sku}</td>
           <td className="product-name-cell"><strong>{ar?p.name_ar:(p.name_en||p.name_ar)}</strong><small>{ar?(p.name_en||""):p.name_ar}</small></td>
@@ -164,6 +193,7 @@ export default function ProductsPage({ language,canWrite=true }: { language: Lan
           <td>{units.find(u=>u.code===p.base_unit)?.[ar?"name_ar":"name_en"] ?? p.base_unit}</td>
           <td>{p.barcode||"—"}</td><td>{Number(p.reorder_level).toLocaleString(ar?"ar-EG":"en-US")}</td>
           <td>{p.variants.length?<button className="catalog-button" style={{padding:"5px 8px",fontSize:11}} onClick={()=>setSelected(p)}>{p.variants.length} {t.variantCount}</button>: "—"}</td>
+          <td><button className="catalog-button" style={{padding:"5px 8px",fontSize:11}} onClick={()=>void openUnitMappings(p)}><ArrowLeftRight size={13}/>{t.unitMappings}</button></td>
           <td><span className={`stock-pill ${p.is_active?"":"low"}`}>{p.is_active?t.activeLabel:t.inactiveLabel}</span></td>{canWrite&&<td><div className="catalog-actions"><button className="catalog-button" disabled={busy} onClick={()=>openEdit(p)} title={t.edit}><Pencil size={13}/></button><button className="catalog-button" disabled={busy} onClick={()=>void toggleActive(p)} title={p.is_active?t.deactivate:t.activate}><Power size={13}/>{p.is_active?t.deactivate:t.activate}</button></div></td>}
         </tr>)}</tbody>
       </table>
@@ -173,6 +203,11 @@ export default function ProductsPage({ language,canWrite=true }: { language: Lan
     </div>
     {notice&&<div className="notice"><span className="notice-dot"/>{notice}</div>}
     {error&&<div className="auth-message error" role="alert">{error}</div>}
+    {unitProduct&&<div className="modal-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget)setUnitProduct(null);}}><div className="catalog-modal wide" role="dialog" aria-modal="true"><div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12}}><div><h2>{t.unitMappings}</h2><p>{ar?unitProduct.name_ar:unitProduct.name_en||unitProduct.name_ar} · {unitProduct.sku} · {ar?"الوحدة الأساسية":"Base unit"}: {unitProduct.base_unit}</p></div><button className="catalog-button" onClick={()=>setUnitProduct(null)} aria-label={t.cancel}><X size={17}/></button></div>
+      {productUnits.length?<div className="table-wrap"><table><thead><tr><th>{t.unit}</th><th>{t.conversion}</th><th>{t.purchaseUnit}</th><th>{t.salesUnit}</th><th>{t.actions}</th></tr></thead><tbody>{productUnits.map(row=><tr key={row.id}><td>{units.find(unit=>unit.code===row.unit_code)?.[ar?"name_ar":"name_en"]||row.unit_code} ({row.unit_code})</td><td><input type="number" min="0.000001" step="0.000001" value={row.conversion_to_base} onChange={e=>setProductUnits(rows=>rows.map(x=>x.id===row.id?{...x,conversion_to_base:Number(e.target.value)}:x))}/></td><td><input type="checkbox" checked={row.is_purchase_unit} onChange={e=>setProductUnits(rows=>rows.map(x=>x.id===row.id?{...x,is_purchase_unit:e.target.checked}:x))}/></td><td><input type="checkbox" checked={row.is_sales_unit} onChange={e=>setProductUnits(rows=>rows.map(x=>x.id===row.id?{...x,is_sales_unit:e.target.checked}:x))}/></td><td><button className="catalog-button primary" disabled={unitSaving||!canWrite||Number(row.conversion_to_base)<=0} onClick={()=>void saveUnitMapping(row)}>{t.saveUnit}</button></td></tr>)}</tbody></table></div>:<div className="empty-state">{t.noMappings}</div>}
+      {canWrite&&<form onSubmit={addUnitMapping}><div className="catalog-form"><label>{t.unit}<select value={unitDraft.unit_code} onChange={e=>setUnitDraft(v=>({...v,unit_code:e.target.value}))} required><option value="">—</option>{units.filter(unit=>unit.code!==unitProduct.base_unit&&!productUnits.some(row=>row.unit_code===unit.code)).map(unit=><option key={unit.code} value={unit.code}>{ar?unit.name_ar:unit.name_en} ({unit.code})</option>)}</select></label><label>{t.conversion}<input type="number" min="0.000001" step="0.000001" value={unitDraft.conversion} onChange={e=>setUnitDraft(v=>({...v,conversion:e.target.value}))} required/></label><label><span>{t.purchaseUnit}</span><input type="checkbox" checked={unitDraft.purchase} onChange={e=>setUnitDraft(v=>({...v,purchase:e.target.checked}))}/></label><label><span>{t.salesUnit}</span><input type="checkbox" checked={unitDraft.sales} onChange={e=>setUnitDraft(v=>({...v,sales:e.target.checked}))}/></label></div><div className="catalog-form-actions"><button type="button" className="catalog-button" onClick={()=>setUnitProduct(null)}>{t.cancel}</button><button type="submit" className="catalog-button primary" disabled={unitSaving||!unitDraft.unit_code}>{unitSaving?"…":t.addUnit}</button></div></form>}
+      {!canWrite&&<div className="catalog-form-actions"><button className="catalog-button" onClick={()=>setUnitProduct(null)}>{t.cancel}</button></div>}
+    </div></div>}
     {selected&&<div className="modal-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget)setSelected(null);}}><div className="catalog-modal" role="dialog" aria-modal="true">
       <div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}><div><h2>{t.variants}</h2><p>{ar?selected.name_ar:selected.name_en||selected.name_ar} · {selected.sku}</p></div><button className="catalog-button" onClick={()=>setSelected(null)} aria-label={t.cancel}><X size={17}/></button></div>
       {selected.variants.length?<div className="table-wrap"><table><thead><tr><th>{ar?"المقاس":"Size"}</th><th>{ar?"اللون":"Color"}</th><th>{t.barcode}</th></tr></thead><tbody>{selected.variants.map(v=><tr key={v.id}><td>{v.size_code||"—"}</td><td>{v.color_code||"—"}</td><td>{v.barcode||"—"}</td></tr>)}</tbody></table></div>:<div className="empty-state">{t.noVariants}</div>}
