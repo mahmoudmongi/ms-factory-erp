@@ -11,7 +11,6 @@ type Product = Pick<Tables<"products">, "id" | "sku" | "name_ar" | "name_en" | "
 type Party = Pick<Tables<"parties">, "id" | "name_ar" | "name_en" | "party_code">;
 type Warehouse = Pick<Tables<"warehouses">, "id" | "code" | "name_ar" | "name_en" | "warehouse_type">;
 type Receipt = Pick<Tables<"purchase_receipts">, "id" | "receipt_number" | "receipt_date" | "purchase_order_id" | "warehouse_id" | "status">;
-type ReceiptLine = Pick<Tables<"purchase_receipt_lines">, "receipt_id" | "purchase_order_line_id" | "received_quantity" | "accepted_quantity" | "rejected_quantity">;
 type Entry = { received: string; accepted: string; rejected: string };
 
 const words = {
@@ -42,7 +41,7 @@ export default function PurchaseReceivingPage({ language }: { language: Language
   try {
    const scope = await getErpScope();
    const [o,l,p,pa,w,r] = await Promise.all([
-    supabase.from("documents").select("id,document_number,document_date,party_id,status").eq("branch_id",scope.branchId).eq("document_type","purchase_order").in("status",["approved","partially_received"]).order("document_date",{ascending:false}),
+    supabase.from("documents").select("id,document_number,document_date,party_id,status").eq("branch_id",scope.branchId).eq("document_type","purchase_order").in("status",["approved","partially_received","received"]).order("document_date",{ascending:false}),
     supabase.from("document_lines").select("id,document_id,product_id,variant_id,quantity,unit_price,discount_amount").limit(2000),
     supabase.from("products").select("id,sku,name_ar,name_en,base_unit").eq("is_active",true).order("sku"),
     supabase.from("parties").select("id,name_ar,name_en,party_code").order("party_code"),
@@ -56,7 +55,7 @@ export default function PurchaseReceivingPage({ language }: { language: Language
    if(postedIds.length) {
     const {data,error:lineError} = await supabase.from("purchase_receipt_lines").select("receipt_id,purchase_order_line_id,received_quantity").in("receipt_id",postedIds);
     if(lineError) throw lineError;
-    for(const row of lineError ? [] : (data || [])) sums[row.purchase_order_line_id] = (sums[row.purchase_order_line_id] || 0) + Number(row.received_quantity);
+    for(const row of (data || [])) sums[row.purchase_order_line_id] = (sums[row.purchase_order_line_id] || 0) + Number(row.received_quantity);
    }
    setOrders((o.data||[]) as Order[]); setLines((l.data||[]) as OrderLine[]);
    setProducts((p.data||[]) as Product[]); setParties((pa.data||[]) as Party[]);
@@ -70,12 +69,13 @@ export default function PurchaseReceivingPage({ language }: { language: Language
  const productMap = useMemo(()=>new Map(products.map(x=>[x.id,x])),[products]);
  const partyMap = useMemo(()=>new Map(parties.map(x=>[x.id,x])),[parties]);
  const orderMap = useMemo(()=>new Map(orders.map(x=>[x.id,x])),[orders]);
+ const receivableOrders = orders.filter(x=>x.status==="approved"||x.status==="partially_received");
  const selectedLines = lines.filter(x=>x.document_id===selectedOrder && Number(x.quantity)>(receivedMap[x.id]||0));
  const visibleReceipts = receipts.filter(r=>[r.receipt_number,orderMap.get(r.purchase_order_id)?.document_number||""].some(x=>x.toLowerCase().includes(query.trim().toLowerCase())));
 
  function openNew() {
   setEntries({}); setError(""); setNotice("");
-  setSelectedOrder(orders[0]?.id||""); setSelectedWarehouse(warehouses[0]?.id||"");
+  setSelectedOrder(receivableOrders[0]?.id||""); setSelectedWarehouse(warehouses[0]?.id||"");
   setShow(true);
  }
  function updateEntry(id:string,key:keyof Entry,value:string) {
@@ -115,7 +115,7 @@ export default function PurchaseReceivingPage({ language }: { language: Language
  return <section>
   <div className="module-toolbar"><div><h2>{t.title}</h2><p>{t.subtitle}</p></div><div className="catalog-actions">
    <div style={{position:"relative",display:"flex",alignItems:"center"}}><Search size={16} style={{position:"absolute",insetInlineStart:11,color:"#8792a5"}}/><input className="catalog-search" style={{paddingInlineStart:34}} value={query} onChange={e=>setQuery(e.target.value)} placeholder={t.search}/></div>
-   <button className="catalog-button" onClick={()=>void load()}><RefreshCw size={15}/></button><button className="catalog-button primary" onClick={openNew} disabled={!orders.length||!warehouses.length}><Plus size={16}/>{t.add}</button>
+   <button className="catalog-button" onClick={()=>void load()}><RefreshCw size={15}/></button><button className="catalog-button primary" onClick={openNew} disabled={!receivableOrders.length||!warehouses.length}><Plus size={16}/>{t.add}</button>
   </div></div>
   {notice&&<div className="auth-message success">{notice}</div>}{error&&<div className="auth-message error" role="alert">{error}</div>}
   <div className="panel catalog-table-panel"><div className="table-wrap"><table><thead><tr><th>{t.number}</th><th>{t.date}</th><th>{t.order}</th><th>{t.warehouse}</th><th>{t.status}</th><th>{t.actions}</th></tr></thead><tbody>
@@ -123,7 +123,7 @@ export default function PurchaseReceivingPage({ language }: { language: Language
   </tbody></table>{loading&&<div className="empty-state">{t.loading}</div>}{!loading&&!visibleReceipts.length&&<div className="empty-state">{t.empty}</div>}</div></div>
   {show&&<div className="modal-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget)setShow(false);}}><div className="catalog-modal" role="dialog" aria-modal="true" style={{maxWidth:900}}><div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}><h2>{t.add}</h2><button className="catalog-button" onClick={()=>setShow(false)}><X size={17}/></button></div>
    <form onSubmit={submit}><div className="catalog-form">
-    <label>{t.order}<select value={selectedOrder} onChange={e=>{setSelectedOrder(e.target.value);setEntries({});}} required><option value="">{t.chooseOrder}</option>{orders.map(o=><option key={o.id} value={o.id}>{o.document_number} · {partyName(o.party_id)}</option>)}</select></label>
+    <label>{t.order}<select value={selectedOrder} onChange={e=>{setSelectedOrder(e.target.value);setEntries({});}} required><option value="">{t.chooseOrder}</option>{receivableOrders.map(o=><option key={o.id} value={o.id}>{o.document_number} · {partyName(o.party_id)}</option>)}</select></label>
     <label>{t.warehouse}<select value={selectedWarehouse} onChange={e=>setSelectedWarehouse(e.target.value)} required><option value="">{t.chooseWarehouse}</option>{warehouses.map(w=><option key={w.id} value={w.id}>{w.code} · {ar?w.name_ar:w.name_en}</option>)}</select></label>
    </div>
    <div className="table-wrap" style={{marginTop:16}}><table><thead><tr><th>{t.item}</th><th>{t.ordered}</th><th>{t.receivedBefore}</th><th>{t.remaining}</th><th>{t.receivedNow}</th><th>{t.accepted}</th><th>{t.rejected}</th></tr></thead><tbody>
