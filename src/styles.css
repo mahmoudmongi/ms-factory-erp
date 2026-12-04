@@ -141,3 +141,11 @@ button, input, select, textarea { font: inherit; }
 .settings-nav button.selected { border-color:#cbd8f5; color:#2457c5; background:#edf2ff; font-weight:bold; }
 .settings-panel { min-width:0; }
 @media(max-width:700px) { .settings-layout { grid-template-columns:1fr; } .settings-nav { display:flex; overflow-x:auto; } .settings-nav button { min-width:max-content; } }
+
+
+/* Reports filters and print layout */
+.report-filters { display:flex; flex-wrap:wrap; gap:12px; margin:17px 0 10px; padding:14px; border:1px solid #e7ebf1; border-radius:11px; background:#fff; }
+.report-filters label { display:grid; gap:5px; color:#748097; font-size:12px; }
+.report-filters input, .report-filters select { min-width:160px; padding:8px 10px; border:1px solid #dfe5ee; border-radius:8px; color:#27344c; background:#fff; font:inherit; }
+.report-tabs { overflow-x:auto; }
+@media print { .topbar, .sidebar, .module-toolbar .catalog-actions, .inventory-tabs, .report-filters, .notice { display:none !important; } .content { padding:0 !important; } .panel { box-shadow:none !important; } }
