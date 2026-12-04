@@ -87,7 +87,7 @@ export default function InternalProductionPage({language}:{language:Language}){
   const bom=activeBoms.find(x=>x.id===orderDraft.bom_id);
   if(!orderDraft.product_id||!bom||Number(orderDraft.planned_quantity)<=0||!orderDraft.order_number){setError(t.required);return;}
   setSaving(true);setError("");setNotice("");
-  try{const scope=await getErpScope();const {error}=await supabase.rpc("create_production_order",{p_organization_id:scope.organizationId,p_branch_id:scope.branchId,p_order_number:orderDraft.order_number,p_product_id:orderDraft.product_id,p_bom_id:orderDraft.bom_id,p_planned_quantity:Number(orderDraft.planned_quantity),p_planned_start:orderDraft.planned_start||null,p_planned_end:orderDraft.planned_end||null});if(error)throw error;setModal(null);setNotice(t.saved);await load();}
+  try{const scope=await getErpScope();const {error}=await supabase.rpc("create_production_order",{p_organization_id:scope.organizationId,p_branch_id:scope.branchId,p_order_number:orderDraft.order_number,p_product_id:orderDraft.product_id,p_bom_id:orderDraft.bom_id,p_planned_quantity:Number(orderDraft.planned_quantity),p_planned_start:orderDraft.planned_start||undefined,p_planned_end:orderDraft.planned_end||undefined});if(error)throw error;setModal(null);setNotice(t.saved);await load();}
   catch(e){setError(getDatabaseError(e,language));}finally{setSaving(false);}
  }
  async function runAction(id:string,action:"release"|"issue"|"usage"|"cost"|"receive"){
@@ -121,7 +121,7 @@ export default function InternalProductionPage({language}:{language:Language}){
  }
  async function receiveOutput(e:FormEvent<HTMLFormElement>){
   e.preventDefault();if(!supabase||!warehouseId){setError(t.required);return;}setSaving(true);setError("");
-  try{const {error}=await supabase.rpc("receive_production_output",{p_order_id:activeOrder,p_warehouse_id:warehouseId,p_received_quantity:Number(receiveDraft.received_quantity),p_accepted_quantity:Number(receiveDraft.accepted_quantity),p_rejected_quantity:Number(receiveDraft.rejected_quantity),p_receipt_date:receiveDraft.receipt_date,p_notes:null});if(error)throw error;setModal(null);setNotice(t.receivedMsg);await load();}
+  try{const {error}=await supabase.rpc("receive_production_output",{p_order_id:activeOrder,p_warehouse_id:warehouseId,p_received_quantity:Number(receiveDraft.received_quantity),p_accepted_quantity:Number(receiveDraft.accepted_quantity),p_rejected_quantity:Number(receiveDraft.rejected_quantity),p_receipt_date:receiveDraft.receipt_date,p_notes:undefined});if(error)throw error;setModal(null);setNotice(t.receivedMsg);await load();}
   catch(e){setError(getDatabaseError(e,language));}finally{setSaving(false);}
  }
 
