@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { Plus, Settings, Building2, Coins, FileText, X, KeyRound, ShieldCheck, RefreshCw, Languages, ArrowUp, ArrowDown } from "lucide-react";
-import type { Language } from "../../i18n";
+import { Plus, Settings, Building2, Coins, X, KeyRound, ShieldCheck, RefreshCw, Languages, ArrowUp, ArrowDown } from "lucide-react";
+import { translations, type Language } from "../../i18n";
 import { supabase } from "../../lib/supabase";
 import { getErpScope, getDatabaseError, localDateString } from "../../lib/erp";
 
