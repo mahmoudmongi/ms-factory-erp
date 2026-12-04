@@ -81,6 +81,12 @@ export default function App() {
   useEffect(()=>{ document.documentElement.dataset.theme=darkMode?"dark":"light"; localStorage.setItem("ms-factory-theme",darkMode?"dark":"light"); },[darkMode]);
 
   useEffect(() => installWesternDigits(document.body), []);
+  useEffect(()=>{
+    const handleLogoUpdate=(event:Event)=>setCompanyLogo((event as CustomEvent<string>).detail||"");
+    window.addEventListener("ms-company-logo-updated",handleLogoUpdate);
+    return ()=>window.removeEventListener("ms-company-logo-updated",handleLogoUpdate);
+  },[]);
+
 
   useEffect(() => {
     if(!supabase||!session){setCompanyLogo("");return;}
