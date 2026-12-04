@@ -77,7 +77,7 @@ export default function App() {
     void Promise.all([
       supabase.from("profiles").select("is_active").eq("id", session.user.id).maybeSingle(),
       supabase.from("user_roles").select("role_id").eq("user_id", session.user.id),
-      supabase.from("user_branch_access").select("branch_id").eq("user_id", session.user.id),
+      supabase.from("user_branch_access").select("branch_id").eq("user_id", session.user.id).order("branch_id"),
     ]).then(async ([profileResult, roleResult, branchResult]) => {
       if (!alive) return;
       const accessQueryError = profileResult.error || roleResult.error || branchResult.error;
