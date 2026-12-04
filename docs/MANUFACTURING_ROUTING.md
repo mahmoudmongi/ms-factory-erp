@@ -134,12 +134,12 @@ The HR screen now supports editing existing employee records as well as creating
 - Validate all financial reports against a broader set of posted transactions; AR/AP aging now includes posted returns and return cash settlements.
 - Complete multi-branch permission isolation, backup/restore drills, and authenticated browser end-to-end testing.
 
-The direct invoice workflows are now implemented and verified at the database level. Purchase/sales returns, paid-credit refund controls, and both manufacturing material cycles are also tested on the configured QA database. The remaining items above are open acceptance work, not claims of completed functionality.
+The direct invoice workflows default to the one-step mode. The sales invoice automatically creates its linked sales order and delivery, while the purchase invoice automatically creates its purchase order and receipt, all in one transaction; the user does not need to open separate order or delivery/receipt screens. The existing order-first workflow remains available when desired. These workflows are verified at the database level. Purchase/sales returns, paid-credit refund controls, and both manufacturing material cycles are also tested on the configured QA database. The remaining items above are open acceptance work, not claims of completed functionality.
 
 
 ## Build and deployment verification
 
-The latest application-code commit on main is 4f33f0c48fe9291c71f46b663e0d35360d76d256. GitHub Actions CI run 686 passed for the return-aware AR/AP aging report; CI run 688 has completed the frontend typecheck/build and Supabase Edge Function typecheck successfully. The configured Cloudflare Worker ms-factory-erp is deployed at version 146 with 100% traffic. The application URL is https://ms-factory-erp.msfsys.workers.dev; a full authenticated browser login and multi-branch end-to-end session has not yet been verified, so that remains an acceptance gap.
+The latest application-code commit on main is 18e9a26d9295bd85956059d142281027f7cc374f. GitHub Actions CI run 693 passed both the frontend typecheck/build and Supabase Edge Function typecheck. The configured Cloudflare Worker ms-factory-erp is deployed at version 147 with 100% traffic. The application URL is https://ms-factory-erp.msfsys.workers.dev; a full authenticated browser login and multi-branch end-to-end session has not yet been verified, so that remains an acceptance gap.
 
 
 ## Manufacturing material-cost acceptance tests
