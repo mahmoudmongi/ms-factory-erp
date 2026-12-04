@@ -116,14 +116,14 @@ The Accounting screen's default-chart setup was corrected: it now repairs the ty
 
 ## HR foundation validation and remaining work
 
-Migration 20261204190000_hr_foundation_and_workflows.sql was applied to the configured test dataset and recorded by Supabase as version 20261204215938. The 10 HR tables, 30 branch-scoped RLS policies, and five workflow RPCs were verified.
+Migration 20261204215938_hr_foundation_and_workflows.sql is now aligned with the applied database version 20261204215938. The 10 HR tables, 30 branch-scoped RLS policies, and five workflow RPCs were verified.
 
 A disposable HR workflow test passed:
 - Employee creation and profile edits.
 - Leave request approval through hr_review_leave.
 - EGP 1,000 employee advance and EGP 400 repayment; the remaining EGP 600 balance stayed open.
 - December payroll draft calculation and approval: EGP 30,000 base + 200 overtime + 100 bonus - 300 deductions - 500 advance deduction = EGP 29,500 net.
-- All test employee, leave, advance, repayment, payroll, and audit rows were deleted; zero-count checks passed.
+- All test employee, leave, advance, repayment, and payroll business rows were deleted; zero-count checks passed. The corresponding immutable audit events were retained.
 
 The HR screen now supports editing existing employee records as well as creating them. The following are still incomplete and must not be described as production-ready: payroll journal posting and actual cash/bank disbursement, payroll multi-currency conversion, and automated attendance/absence/overtime calculation from shift rules. These require their own accounting design and acceptance tests.
 
@@ -141,7 +141,7 @@ The direct invoice workflows are now implemented and verified at the database le
 
 ## Build and deployment verification
 
-The latest source commit on main is 2dd835feef503421f31c64e0ecc68f60524abd81. GitHub Actions CI run 674 completed successfully: the frontend typecheck/build and Supabase Edge Function typecheck both passed. The configured Cloudflare Worker ms-factory-erp is deployed at version 138 with 100% traffic. The application URL is https://ms-factory-erp.msfsys.workers.dev; a full authenticated browser login and multi-branch end-to-end session has not yet been verified, so that remains an acceptance gap.
+The last application-code commit on main is 2dd835feef503421f31c64e0ecc68f60524abd81; subsequent commits only aligned the migration filename and updated documentation. GitHub Actions CI run 674 completed successfully: the frontend typecheck/build and Supabase Edge Function typecheck both passed. The configured Cloudflare Worker ms-factory-erp is deployed at version 138 with 100% traffic. The application URL is https://ms-factory-erp.msfsys.workers.dev; a full authenticated browser login and multi-branch end-to-end session has not yet been verified, so that remains an acceptance gap.
 
 
 ## Manufacturing material-cost acceptance tests
