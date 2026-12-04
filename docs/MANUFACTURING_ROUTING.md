@@ -43,7 +43,7 @@ Migration `20261204202540_subcontract_operation_custody_ledger.sql` adds an appe
 
 ## Remaining accounting and inventory boundary
 
-The custody ledger is a quantity/location subledger; it does **not** create `stock_movements` or separate inventory valuation/accounting postings for every provider-to-provider handoff. It currently tracks the parent subcontract job's product, but does not yet carry product-variant identity. The existing subcontract material dispatch/usage/return ledger remains the source for raw-material inventory. Each accepted final-output receipt batch creates its own finished-goods stock movement; rejected output is expensed separately. Do not describe this as complete variant-level inventory valuation or a full warehouse stock ledger.
+The custody ledger is a quantity/location subledger; it does **not** create `stock_movements` or separate inventory valuation/accounting postings for every provider-to-provider handoff. Each custody event carries the selected finished-product variant from its parent subcontract job, with a database trigger enforcing the match. The existing subcontract material dispatch/usage/return ledger remains the source for raw-material inventory. Each accepted final-output receipt batch creates its own finished-goods stock movement; rejected output is expensed separately. Do not describe this as complete variant-level inventory valuation or a full warehouse stock ledger.
 
 ## Validation results — configured Supabase test dataset
 
@@ -55,9 +55,11 @@ The owner explicitly approved using the existing project because its operational
 - `20261204203652_subcontract_partial_output_receipts.sql`
 - `20261204204407_subcontract_output_variant_tracking.sql`
 - `20261204205122_internal_production_variant_tracking.sql`
-- `20261204203652_subcontract_partial_output_receipts.sql`
+- `20261204210440_sales_purchase_returns.sql`
+- `20261204211853_partial_internal_production_receipts.sql`
+- `20261204213407_return_credit_cash_settlement.sql`
 
-A disposable three-stage subcontract test was executed and then fully cleaned:
+The configured Supabase test dataset currently has 86 applied migrations. A disposable three-stage subcontract test was executed and then fully cleaned:
 
 - Stage 1: 10 units dispatched from the primary subcontractor; 8 accepted and 2 rejected returned to WIP.
 - Stage 2: dispatched in two batches of 4; first return accepted 4, second return accepted 3 and rejected 1.
@@ -73,7 +75,17 @@ A variant traceability test created a finished-good variant (size M / blue) and 
 
 A separate partial-output test was executed and fully cleaned: a 10-unit subcontract job with EGP 100 cost was received in two batches (4 units: 3 accepted/1 rejected; 6 units: 4 accepted/2 rejected). Each batch retained its own stock movement and journal links; accepted inventory value totaled EGP 70, rejected-output manufacturing waste totaled EGP 30, and the original job cost journal totaled EGP 100. All five journals were posted and balanced. The job stayed ready after the first batch, completed after cumulative physical receipts reached 10, and an additional receipt was rejected. All QA receipts, movements, journals, costs, product/party/job, temporary accounts, period, and audit rows were deleted and zero-count checks passed.
 
-The test dataset initially had no chart-of-accounts rows and no open financial period. Temporary QA accounts 1310, 1320, 2210, 7300 and an open QA period were created solely to exercise the automatic journals and then removed. **Before using cost posting, run the existing «تهيئة دليل حسابات افتراضي» action in the Accounting screen (or configure the organization's own mapped accounts), then create an open financial period.** The default chart now includes 7300 (manufacturing waste). Inventory unit cost columns currently store four decimal places; partial subcontract receipts allocate planned cost across planned physical quantity, avoiding the previous accepted-only division that could create an avoidable valuation mismatch.
+
+A further regression pass was executed directly against the same configured test dataset using a separate, explicitly marked fixture (job `ZZ-TEST-JOB-001`, finished variant M/black). It verified two external stages with partial dispatch/return batches and variant propagation:
+
+- Stage 1 dispatched 60 + 40 units directly from the primary subcontractor; returns were 50 accepted/10 rejected and 38 accepted/2 rejected. The stage completed at 88 accepted and 12 rejected.
+- Stage 2 dispatched 50 + 38 units from the WIP warehouse; returns were 45 accepted/5 rejected and 38 accepted/0 rejected. The stage completed at 83 accepted and 5 rejected.
+- Dispatch from a different warehouse was rejected because its available accepted quantity was zero. A final receipt while a later stage was pending was rejected. A 51-unit final receipt against 50 units remaining was also rejected.
+- Final output was received in two 50-unit batches: 45 accepted/5 rejected, then 38 accepted/12 rejected. The job completed at 100 received, 83 accepted, and 17 rejected. Unit cost was EGP 4.3000; four outsourced-operation cost journals and four final-output inventory/waste journals were posted and each journal balanced.
+- The first cost-posting attempt correctly rolled back atomically when the test chart lacked active 1310 WIP and 2210 subcontractor-payable accounts. For the successful rerun, the pre-existing QA 1310/1320/7300 accounts were temporarily activated and a QA-only 2210 account was added; those changes were fully restored/removed after the test.
+- All fixture parties, products, variant, job, stages, transactions, custody rows, costs, receipts, stock movements, journals, and related audit rows were removed. Verification queries returned zero test rows; the pre-existing account states were restored. No migration was applied during this regression pass.
+
+The current test dataset contains archived QA entries for 1310 (WIP), 1320 (finished goods), and 7300 (manufacturing waste); 2210 (subcontractor payable) was not present. The regression pass temporarily enabled the three existing QA entries and added a QA-only 2210 account, then restored the three archived entries and deleted 2210. An existing open QA financial period was used and was not changed. **Before business use, run the existing «تهيئة دليل حسابات افتراضي» action in the Accounting screen (or configure the organization's mapped accounts) and ensure exactly one open financial period covers posting dates.** Inventory unit cost columns currently store four decimal places; partial subcontract receipts allocate planned cost across planned physical quantity. Temporary QA accounts 1310, 1320, 2210, 7300 and an open QA period were created solely to exercise the automatic journals and then removed. **Before using cost posting, run the existing «تهيئة دليل حسابات افتراضي» action in the Accounting screen (or configure the organization's own mapped accounts), then create an open financial period.** The default chart now includes 7300 (manufacturing waste). Inventory unit cost columns currently store four decimal places; partial subcontract receipts allocate planned cost across planned physical quantity, avoiding the previous accepted-only division that could create an avoidable valuation mismatch.
 
 
 ## Remaining accounting and inventory boundary
@@ -82,4 +94,4 @@ The custody ledger is a quantity/location subledger; it does **not** create `sto
 
 ## Deployment control
 
-The six migrations above are applied to the configured Supabase test dataset. They are not a declaration that the ERP is production-ready: complete the remaining inventory-location/valuation work, variant-level tracking, and the broader acceptance cycle before live business use. Do not use a production `BEGIN/ROLLBACK` as a DDL dry-run.
+The nine migrations above are applied to the configured Supabase test dataset. They are not a declaration that the ERP is production-ready: complete the remaining inventory-location/valuation work, variant-level tracking, and the broader acceptance cycle before live business use. Do not use a production `BEGIN/ROLLBACK` as a DDL dry-run.
