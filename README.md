@@ -87,4 +87,4 @@ npm run build
 - اسم Worker: `ms-factory-erp`.
 - ملف `wrangler.jsonc` يحدد `dist` كملفات ثابتة ويفعّل مسارات Single Page Application.
 - إعداد Workers Builds مرتبط بمستودع GitHub والفرع `main`، ويستخدم `npm run build` ثم `npx wrangler deploy`.
-- يجب ضبط متغيري البناء العامين `VITE_SUPABASE_URL` و`VITE_SUPABASE_PUBLISHABLE_KEY` في إعدادات بيئة الإنتاج في Cloudflare؛ لا تستخدم مفتاح `service_role` في البناء الأمامي.
+- تم ضبط متغيري البناء العامين `VITE_SUPABASE_URL` و`VITE_SUPABASE_PUBLISHABLE_KEY` في إعدادات بيئة الإنتاج في Cloudflare؛ لا تستخدم مفتاح `service_role` في البناء الأمامي.
