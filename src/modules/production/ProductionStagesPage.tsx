@@ -1,0 +1,101 @@
+import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { Plus, RefreshCw, Send, PackageCheck, Clock, ClipboardList } from "lucide-react";
+import type { Language } from "../../i18n";
+import { supabase } from "../../lib/supabase";
+import { getErpScope, getDatabaseError } from "../../lib/erp";
+
+type Order={id:string;order_number:string;product_id:string;planned_quantity:number;status:string};
+type Party={id:string;party_code:string;name_ar:string;name_en:string|null;party_kind:string};
+type Warehouse={id:string;code:string;name_ar:string;name_en:string};
+type Operation={id:string;production_order_id:string;operation_code:string;name_ar:string;name_en:string|null;sequence_no:number;planned_quantity:number;completed_quantity:number;status:string;operation_type:string;contractor_party_id:string|null;sent_quantity:number;rejected_quantity:number;service_notes:string|null};
+type Tx={id:string;production_operation_id:string;transaction_type:string;quantity:number;rejected_quantity:number;warehouse_id:string|null;cost_amount:number;currency_code:string;exchange_rate:number;transaction_date:string;notes:string|null};
+type Modal="create"|"send"|"receive"|null;
+const words={
+ ar:{title:"مراحل التشغيل الخارجية",subtitle:"تابع مراحل مثل التطريز والطباعة والغسيل لدى الغير داخل أمر التصنيع نفسه، مع الكميات والتكلفة ومكان التشغيل.",order:"أمر التصنيع",stage:"مرحلة التشغيل",contractor:"جهة التنفيذ",code:"كود المرحلة",name:"اسم المرحلة",sequence:"ترتيب المرحلة",planned:"الكمية المخططة",sent:"الكمية الخارجة",received:"المقبول الراجع",rejected:"المرفوض",status:"الحالة",actions:"الإجراءات",create:"إضافة مرحلة خارجية",send:"إرسال للتشغيل",receive:"تسجيل الاستلام",warehouse:"مخزن الصرف/الاستلام",quantity:"الكمية",cost:"تكلفة الخدمة",currency:"العملة",rate:"سعر الصرف",date:"التاريخ",notes:"ملاحظات",save:"حفظ",cancel:"إلغاء",refresh:"تحديث",pending:"لم تبدأ",progress:"قيد التشغيل",completed:"مكتملة",loading:"جارٍ تحميل مراحل التشغيل...",empty:"لا توجد مراحل تشغيل خارجية مسجلة.",required:"أكمل البيانات المطلوبة.",created:"تمت إضافة مرحلة التشغيل.",sentMsg:"تم تسجيل الكمية الخارجة لدى جهة التنفيذ.",receivedMsg:"تم تسجيل الاستلام والتكلفة وربطها بتكلفة أمر التصنيع.",history:"سجل الحركة",remaining:"المتبقي لدى جهة التنفيذ",noOrders:"لا توجد أوامر تصنيع متاحة.",noContractors:"أضف جهة تنفيذ خارجية من العملاء والموردين أولاً.",noWarehouse:"أضف مخزناً فعالاً أولاً.",hint:"يمكن تقسيم الإرسال والاستلام على دفعات. التكلفة تضاف إلى تكلفة تحت التشغيل وتدخل في قيد WIP تلقائياً."},
+ en:{title:"External Operation Stages",subtitle:"Track embroidery, printing, washing and other outsourced steps inside the same production order.",order:"Production Order",stage:"Operation Stage",contractor:"Service Provider",code:"Stage Code",name:"Stage Name",sequence:"Sequence",planned:"Planned Qty",sent:"Sent Qty",received:"Accepted Return",rejected:"Rejected",status:"Status",actions:"Actions",create:"Add External Stage",send:"Send for Processing",receive:"Record Return",warehouse:"Dispatch/Receipt Warehouse",quantity:"Quantity",cost:"Service Cost",currency:"Currency",rate:"Exchange Rate",date:"Date",notes:"Notes",save:"Save",cancel:"Cancel",refresh:"Refresh",pending:"Not Started",progress:"In Progress",completed:"Completed",loading:"Loading operation stages...",empty:"No external operation stages yet.",required:"Complete the required fields.",created:"External operation stage created.",sentMsg:"Dispatch to the service provider recorded.",receivedMsg:"Return and service cost recorded and linked to production WIP.",history:"Movement History",remaining:"Outstanding at provider",noOrders:"No production orders available.",noContractors:"Add an external service provider in Customers & Suppliers first.",noWarehouse:"Add an active warehouse first.",hint:"Dispatch and returns can be split into batches. Service cost is added to production WIP and its journal automatically."}
+};
+export default function ProductionStagesPage({language}:{language:Language}){
+ const ar=language==="ar",t=words[language],db=supabase as any;
+ const [orders,setOrders]=useState<Order[]>([]),[parties,setParties]=useState<Party[]>([]),[warehouses,setWarehouses]=useState<Warehouse[]>([]);
+ const [operations,setOperations]=useState<Operation[]>([]),[transactions,setTransactions]=useState<Tx[]>([]);
+ const [loading,setLoading]=useState(true),[saving,setSaving]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState("");
+ const [modal,setModal]=useState<Modal>(null),[active,setActive]=useState<Operation|null>(null),[expanded,setExpanded]=useState("");
+ const [draft,setDraft]=useState({order_id:"",contractor_id:"",code:"",name:"",sequence:"1",quantity:"1",notes:""});
+ const [sendDraft,setSendDraft]=useState({quantity:"",warehouse_id:"",date:new Date().toISOString().slice(0,10),notes:""});
+ const [receiveDraft,setReceiveDraft]=useState({quantity:"",rejected:"0",warehouse_id:"",cost:"0",currency:"EGP",rate:"1",date:new Date().toISOString().slice(0,10),notes:""});
+ async function load(){
+  if(!db){setError("Supabase is not configured");setLoading(false);return;}
+  setLoading(true);setError("");
+  try{
+   const scope=await getErpScope();
+   const [o,p,w,op]=await Promise.all([
+    db.from("production_orders").select("id,order_number,product_id,planned_quantity,status").eq("branch_id",scope.branchId).order("created_at",{ascending:false}).limit(300),
+    db.from("parties").select("id,party_code,name_ar,name_en,party_kind").eq("organization_id",scope.organizationId).eq("is_active",true),
+    db.from("warehouses").select("id,code,name_ar,name_en").eq("branch_id",scope.branchId).eq("is_active",true).order("code"),
+    db.from("production_operations").select("*").eq("operation_type","external").order("sequence_no")
+   ]);
+   for(const x of [o,p,w,op])if(x.error)throw x.error;
+   const opIds=(op.data||[]).map((x:Operation)=>x.id);
+   const tx=opIds.length?await db.from("production_operation_transactions").select("*").in("production_operation_id",opIds).order("transaction_date",{ascending:false}):{data:[],error:null};
+   if(tx.error)throw tx.error;
+   setOrders(o.data||[]);setParties(p.data||[]);setWarehouses(w.data||[]);setOperations(op.data||[]);setTransactions(tx.data||[]);
+   setDraft(v=>({...v,order_id:v.order_id||(o.data?.[0]?.id||""),contractor_id:v.contractor_id||(p.data?.find((x:Party)=>["subcontractor","supplier","both"].includes(x.party_kind))?.id||"")}));
+  }catch(e){setError(getDatabaseError(e,language));}finally{setLoading(false);}
+ }
+ useEffect(()=>{void load();},[language]);
+ const contractors=parties.filter(p=>["subcontractor","supplier","both"].includes(p.party_kind));
+ const orderMap=useMemo(()=>new Map(orders.map(o=>[o.id,o])),[orders]);
+ const partyName=(id:string|null)=>{const p=parties.find(x=>x.id===id);return p?(ar?p.name_ar:(p.name_en||p.name_ar)):"—";};
+ const warehouseName=(id:string|null)=>{const w=warehouses.find(x=>x.id===id);return w?(ar?w.name_ar:(w.name_en||w.name_ar)):"—";};
+ const history=(id:string)=>transactions.filter(x=>x.production_operation_id===id);
+ function openCreate(){setDraft({order_id:orders[0]?.id||"",contractor_id:contractors[0]?.id||"",code:"",name:"",sequence:String(operations.filter(x=>x.production_order_id===orders[0]?.id).length+1),quantity:String(orders[0]?.planned_quantity||1),notes:""});setError("");setModal("create");}
+ async function create(e:FormEvent<HTMLFormElement>){e.preventDefault();if(!db)return;if(!draft.order_id||!draft.contractor_id||!draft.code.trim()||!draft.name.trim()||Number(draft.sequence)<=0||Number(draft.quantity)<=0){setError(t.required);return;}setSaving(true);setError("");try{const {error}=await db.rpc("create_external_production_operation",{p_order_id:draft.order_id,p_operation_code:draft.code.trim(),p_name_ar:ar?draft.name.trim():draft.name.trim(),p_name_en:ar?null:draft.name.trim(),p_sequence_no:Number(draft.sequence),p_planned_quantity:Number(draft.quantity),p_contractor_party_id:draft.contractor_id,p_service_notes:draft.notes||null});if(error)throw error;setModal(null);setNotice(t.created);await load();}catch(e){setError(getDatabaseError(e,language));}finally{setSaving(false);}}
+ function openSend(op:Operation){setActive(op);setSendDraft({quantity:String(Math.max(0,Number(op.planned_quantity)-Number(op.sent_quantity))),warehouse_id:warehouses[0]?.id||"",date:new Date().toISOString().slice(0,10),notes:""});setError("");setModal("send");}
+ async function send(e:FormEvent<HTMLFormElement>){e.preventDefault();if(!db||!active)return;setSaving(true);setError("");try{const {error}=await db.rpc("dispatch_external_production_operation",{p_operation_id:active.id,p_quantity:Number(sendDraft.quantity),p_warehouse_id:sendDraft.warehouse_id,p_transaction_date:sendDraft.date,p_notes:sendDraft.notes||null});if(error)throw error;setModal(null);setNotice(t.sentMsg);await load();}catch(e){setError(getDatabaseError(e,language));}finally{setSaving(false);}}
+ function openReceive(op:Operation){const sent=Number(op.sent_quantity),received=history(op.id).filter(x=>x.transaction_type==="received").reduce((n,x)=>n+Number(x.quantity)+Number(x.rejected_quantity),0);setActive(op);setReceiveDraft({quantity:String(Math.max(0,sent-received)),rejected:"0",warehouse_id:warehouses[0]?.id||"",cost:"0",currency:"EGP",rate:"1",date:new Date().toISOString().slice(0,10),notes:""});setError("");setModal("receive");}
+ async function receive(e:FormEvent<HTMLFormElement>){e.preventDefault();if(!db||!active)return;setSaving(true);setError("");try{const {error}=await db.rpc("receive_external_production_operation",{p_operation_id:active.id,p_received_quantity:Number(receiveDraft.quantity),p_rejected_quantity:Number(receiveDraft.rejected),p_warehouse_id:receiveDraft.warehouse_id,p_cost_amount:Number(receiveDraft.cost),p_currency_code:receiveDraft.currency,p_exchange_rate:Number(receiveDraft.rate),p_transaction_date:receiveDraft.date,p_notes:receiveDraft.notes||null});if(error)throw error;setModal(null);setNotice(t.receivedMsg);await load();}catch(e){setError(getDatabaseError(e,language));}finally{setSaving(false);}}
+ const status=(s:string)=>s==="completed"?t.completed:s==="in_progress"?t.progress:t.pending;
+ return <section>
+  <div className="module-toolbar"><div><h2>{t.title}</h2><p>{t.subtitle}</p></div><div className="catalog-actions"><button className="catalog-button" onClick={()=>void load()}><RefreshCw size={15}/>{t.refresh}</button><button className="catalog-button primary" onClick={openCreate} disabled={!orders.length||!contractors.length}><Plus size={15}/>{t.create}</button></div></div>
+  {notice&&<div className="auth-message success">{notice}</div>}{error&&<div className="auth-message error" role="alert">{error}</div>}
+  {(!orders.length||!contractors.length||!warehouses.length)&&<div className="notice"><span className="notice-dot"/>{!orders.length?t.noOrders:!contractors.length?t.noContractors:t.noWarehouse}</div>}
+  <div className="panel catalog-table-panel"><div className="table-wrap"><table><thead><tr><th>{t.order}</th><th>{t.stage}</th><th>{t.contractor}</th><th>{t.planned}</th><th>{t.sent}</th><th>{t.received}</th><th>{t.rejected}</th><th>{t.status}</th><th>{t.actions}</th></tr></thead><tbody>
+   {operations.map(op=>{const order=orderMap.get(op.production_order_id),tx=history(op.id),totalRejected=tx.filter(x=>x.transaction_type==="received").reduce((n,x)=>n+Number(x.rejected_quantity),0),outstanding=Number(op.sent_quantity)-Number(op.completed_quantity)-totalRejected;return <tr key={op.id}>
+    <td className="document-number">{order?.order_number||"—"}</td><td><strong>{ar?op.name_ar:(op.name_en||op.name_ar)}</strong><small className="operation-subtitle">{op.operation_code} · #{op.sequence_no}</small></td><td>{partyName(op.contractor_party_id)}</td><td>{Number(op.planned_quantity).toLocaleString(ar?"ar-EG":"en-US")}</td><td>{Number(op.sent_quantity).toLocaleString(ar?"ar-EG":"en-US")}</td><td>{Number(op.completed_quantity).toLocaleString(ar?"ar-EG":"en-US")}</td><td>{totalRejected.toLocaleString(ar?"ar-EG":"en-US")}</td><td><span className={`status ${op.status==="completed"?"status-completed":op.status==="in_progress"?"status-inProgress":"status-open"}`}>{status(op.status)}</span></td>
+    <td><div className="catalog-actions">{op.status!=="completed"&&Number(op.sent_quantity)<Number(op.planned_quantity)&&<button className="catalog-button" onClick={()=>openSend(op)}><Send size={14}/>{t.send}</button>}{outstanding>0&&<button className="catalog-button primary" onClick={()=>openReceive(op)}><PackageCheck size={14}/>{t.receive}</button>}<button className="catalog-button" onClick={()=>setExpanded(v=>v===op.id?"":op.id)}><ClipboardList size={14}/>{t.history}</button></div></td>
+   </tr>;})}
+  </tbody></table>{loading&&<div className="empty-state">{t.loading}</div>}{!loading&&!operations.length&&<div className="empty-state">{t.empty}</div>}</div></div>
+  {operations.filter(op=>expanded===op.id).map(op=><div className="panel operation-history" key={op.id}><h3>{t.history} · {op.name_ar}</h3><div className="table-wrap"><table><thead><tr><th>{t.date}</th><th>{t.status}</th><th>{t.quantity}</th><th>{t.rejected}</th><th>{t.warehouse}</th><th>{t.cost}</th><th>{t.notes}</th></tr></thead><tbody>{history(op.id).map(tx=><tr key={tx.id}><td>{tx.transaction_date}</td><td>{tx.transaction_type==="sent"?t.send:t.receive}</td><td>{tx.quantity}</td><td>{tx.rejected_quantity}</td><td>{warehouseName(tx.warehouse_id)}</td><td>{tx.cost_amount} {tx.currency_code}</td><td>{tx.notes||"—"}</td></tr>)}</tbody></table></div></div>)}
+  <div className="notice"><span className="notice-dot"/>{t.hint}</div>
+  {modal&&<div className="modal-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget&&!saving)setModal(null);}}><div className="catalog-modal wide" role="dialog" aria-modal="true">
+   <h2>{modal==="create"?t.create:modal==="send"?t.send:t.receive}</h2>
+   <form onSubmit={modal==="create"?create:modal==="send"?send:receive}>
+    {modal==="create"?<div className="catalog-form">
+     <label className="full">{t.order}<select value={draft.order_id} onChange={e=>setDraft(v=>({...v,order_id:e.target.value,quantity:String(orders.find(o=>o.id===e.target.value)?.planned_quantity||1),sequence:String(operations.filter(o=>o.production_order_id===e.target.value).length+1)}))}>{orders.filter(o=>["draft","released","in_progress"].includes(o.status)).map(o=><option key={o.id} value={o.id}>{o.order_number} · {o.planned_quantity}</option>)}</select></label>
+     <label>{t.contractor}<select value={draft.contractor_id} onChange={e=>setDraft(v=>({...v,contractor_id:e.target.value}))}>{contractors.map(p=><option key={p.id} value={p.id}>{p.party_code} · {ar?p.name_ar:(p.name_en||p.name_ar)}</option>)}</select></label>
+     <label>{t.code}<input value={draft.code} onChange={e=>setDraft(v=>({...v,code:e.target.value.toUpperCase()}))} required/></label>
+     <label>{t.name}<input value={draft.name} onChange={e=>setDraft(v=>({...v,name:e.target.value}))} required/></label>
+     <label>{t.sequence}<input type="number" min="1" value={draft.sequence} onChange={e=>setDraft(v=>({...v,sequence:e.target.value}))} required/></label>
+     <label>{t.planned}<input type="number" min="0.0001" step="0.0001" value={draft.quantity} onChange={e=>setDraft(v=>({...v,quantity:e.target.value}))} required/></label>
+     <label className="full">{t.notes}<input value={draft.notes} onChange={e=>setDraft(v=>({...v,notes:e.target.value}))}/></label>
+    </div>:modal==="send"?<div className="catalog-form">
+     <label>{t.quantity}<input type="number" min="0.0001" max={Math.max(0,Number(active?.planned_quantity)-Number(active?.sent_quantity))} step="0.0001" value={sendDraft.quantity} onChange={e=>setSendDraft(v=>({...v,quantity:e.target.value}))} required/></label>
+     <label>{t.warehouse}<select value={sendDraft.warehouse_id} onChange={e=>setSendDraft(v=>({...v,warehouse_id:e.target.value}))}>{warehouses.map(w=><option key={w.id} value={w.id}>{w.code} · {ar?w.name_ar:(w.name_en||w.name_ar)}</option>)}</select></label>
+     <label>{t.date}<input type="date" value={sendDraft.date} onChange={e=>setSendDraft(v=>({...v,date:e.target.value}))}/></label>
+     <label>{t.notes}<input value={sendDraft.notes} onChange={e=>setSendDraft(v=>({...v,notes:e.target.value}))}/></label>
+    </div>:<div className="catalog-form">
+     <label>{t.quantity}<input type="number" min="0" step="0.0001" value={receiveDraft.quantity} onChange={e=>setReceiveDraft(v=>({...v,quantity:e.target.value}))} required/></label>
+     <label>{t.rejected}<input type="number" min="0" step="0.0001" value={receiveDraft.rejected} onChange={e=>setReceiveDraft(v=>({...v,rejected:e.target.value}))}/></label>
+     <label>{t.warehouse}<select value={receiveDraft.warehouse_id} onChange={e=>setReceiveDraft(v=>({...v,warehouse_id:e.target.value}))}>{warehouses.map(w=><option key={w.id} value={w.id}>{w.code} · {ar?w.name_ar:(w.name_en||w.name_ar)}</option>)}</select></label>
+     <label>{t.cost}<input type="number" min="0" step="0.01" value={receiveDraft.cost} onChange={e=>setReceiveDraft(v=>({...v,cost:e.target.value}))}/></label>
+     <label>{t.currency}<input maxLength={3} value={receiveDraft.currency} onChange={e=>setReceiveDraft(v=>({...v,currency:e.target.value.toUpperCase()}))}/></label>
+     <label>{t.rate}<input type="number" min="0.000001" step="0.000001" value={receiveDraft.rate} onChange={e=>setReceiveDraft(v=>({...v,rate:e.target.value}))}/></label>
+     <label>{t.date}<input type="date" value={receiveDraft.date} onChange={e=>setReceiveDraft(v=>({...v,date:e.target.value}))}/></label>
+     <label>{t.notes}<input value={receiveDraft.notes} onChange={e=>setReceiveDraft(v=>({...v,notes:e.target.value}))}/></label>
+    </div>}
+    {error&&<div className="auth-message error">{error}</div>}
+    <div className="catalog-form-actions"><button type="button" className="catalog-button" onClick={()=>setModal(null)} disabled={saving}>{t.cancel}</button><button className="catalog-button primary" disabled={saving||!warehouses.length&&modal!=="create"}>{saving?"…":t.save}</button></div>
+   </form>
+  </div></div>}
+ </section>;
+}
