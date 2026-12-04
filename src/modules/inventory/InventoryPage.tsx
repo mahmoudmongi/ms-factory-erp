@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Plus, Search, ArrowDownLeft, ArrowUpRight, RefreshCw, X, CheckCircle2 } from "lucide-react";
 import type { Language } from "../../i18n";
 import { supabase } from "../../lib/supabase";
-import { getErpScope, getDatabaseError } from "../../lib/erp";
+import { getErpScope, getDatabaseError, localDateString } from "../../lib/erp";
 
 type Tab="balances"|"movements"|"transfers"|"counts";
 type Product={id:string;sku:string;name_ar:string;name_en:string|null;base_unit:string};
@@ -73,7 +73,7 @@ export default function InventoryPage({language}:{language:Language}){
  const selectedProductVariants=variants.filter(v=>v.product_id===newCountLine.product);
  async function createCount(e:FormEvent<HTMLFormElement>){
   e.preventDefault();if(!supabase||!countDraft.warehouse)return;setSaving(true);setError("");setNotice("");
-  try{const scope=await getErpScope();const date=new Date().toISOString().slice(0,10);const number="SC-"+date.replaceAll("-","")+"-"+crypto.randomUUID().slice(0,6).toUpperCase();
+  try{const scope=await getErpScope();const date=localDateString();const number="SC-"+date.replaceAll("-","")+"-"+crypto.randomUUID().slice(0,6).toUpperCase();
    const {data,error}=await supabase.rpc("create_stock_count_draft",{p_organization_id:scope.organizationId,p_branch_id:scope.branchId,p_warehouse_id:countDraft.warehouse,p_count_number:number,p_count_date:date,p_notes:countDraft.notes||undefined});if(error)throw error;
    setSelectedCountId(data);setShowCount(false);setTab("counts");setNotice(t.counting);await load();
   }catch(e){setError(getDatabaseError(e,language));}finally{setSaving(false);}
@@ -113,8 +113,8 @@ export default function InventoryPage({language}:{language:Language}){
   e.preventDefault();const q=Number(draft.quantity);if(!draft.source||!draft.destination||!draft.product||!Number.isFinite(q)||q<=0){setError(t.required);return;}if(draft.source===draft.destination){setError(t.sameWarehouse);return;}if(!supabase)return;
   const product=productMap.get(draft.product);if(!product){setError(t.noProducts);return;}setSaving(true);setError("");setNotice("");
   try{
-   const scope=await getErpScope();const number="TR-"+new Date().toISOString().slice(0,10).replaceAll("-","")+"-"+crypto.randomUUID().slice(0,6).toUpperCase();
-   const payload={organization_id:scope.organizationId,branch_id:scope.branchId,transfer_number:number,transfer_date:new Date().toISOString().slice(0,10),source_warehouse_id:draft.source,destination_warehouse_id:draft.destination,status:"draft",stock_transfer_lines:[{product_id:product.id,entered_quantity:q,unit_code:product.base_unit,conversion_to_base:1}]};
+   const scope=await getErpScope();const number="TR-"+localDateString().replaceAll("-","")+"-"+crypto.randomUUID().slice(0,6).toUpperCase();
+   const payload={organization_id:scope.organizationId,branch_id:scope.branchId,transfer_number:number,transfer_date:localDateString(),source_warehouse_id:draft.source,destination_warehouse_id:draft.destination,status:"draft",stock_transfer_lines:[{product_id:product.id,entered_quantity:q,unit_code:product.base_unit,conversion_to_base:1}]};
    const {error}=await supabase.from("stock_transfers").insert(payload as never);if(error)throw error;
    setShow(false);setDraft(v=>({...v,quantity:""}));setNotice(t.saved);await load();
   }catch(e){setError(getDatabaseError(e,language));}finally{setSaving(false);}
