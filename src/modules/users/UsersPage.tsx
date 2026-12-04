@@ -1,45 +1,99 @@
-import { useMemo, useState, type FormEvent } from "react";
-import { Plus, Search, Users, ShieldCheck, X, Check } from "lucide-react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { Plus, RefreshCw, Users, ShieldCheck, X, Mail, Search } from "lucide-react";
 import type { Language } from "../../i18n";
+import { supabase } from "../../lib/supabase";
+import { getDatabaseError } from "../../lib/erp";
 
-type User={code:string;name:string;email:string;role:string;branch:string;active:boolean};
-type Role={code:string;nameAr:string;nameEn:string};
-const initialUsers:User[]=[
- {code:"USR-001",name:"مدير النظام",email:"admin@msfactory.local",role:"admin",branch:"BR-01",active:true},
- {code:"USR-002",name:"محاسب رئيسي",email:"accounting@msfactory.local",role:"accountant",branch:"BR-01",active:true},
- {code:"USR-003",name:"أمين المخزن",email:"store@msfactory.local",role:"storekeeper",branch:"BR-01",active:true},
- {code:"USR-004",name:"مسؤول المبيعات",email:"sales@msfactory.local",role:"sales",branch:"BR-01",active:true},
-];
-const roles:Role[]=[
- {code:"admin",nameAr:"مدير النظام",nameEn:"Administrator"},
- {code:"accountant",nameAr:"محاسب",nameEn:"Accountant"},
- {code:"sales",nameAr:"مبيعات",nameEn:"Sales"},
- {code:"storekeeper",nameAr:"أمين مخزن",nameEn:"Storekeeper"},
- {code:"production",nameAr:"مدير إنتاج",nameEn:"Production Manager"},
-];
-const permissionKeys=["dashboard","sales","purchases","parties","products","warehouses","inventory","production","subcontracting","accounting","treasury","reports","users","settings"] as const;
-type Permission=typeof permissionKeys[number];
-const initialPermissions:Record<string,Permission[]>={admin:[...permissionKeys],accountant:["dashboard","parties","sales","purchases","accounting","treasury","reports"],sales:["dashboard","sales","parties","products","reports"],storekeeper:["dashboard","products","warehouses","inventory","reports"],production:["dashboard","products","warehouses","inventory","production","subcontracting","reports"]};
+type Role={id:string;code:string;name_ar:string;name_en:string};
+type Branch={id:string;code:string;name_ar:string;name_en:string};
+type Profile={id:string;display_name:string;email:string|null;is_active:boolean};
+type UserRow=Profile & {role:Role|null;branch:Branch|null};
+type AccessLevel="none"|"read"|"write";
+const modules=[
+ {code:"dashboard",ar:"لوحة التحكم",en:"Dashboard"},
+ {code:"sales",ar:"المبيعات",en:"Sales"},
+ {code:"purchases",ar:"المشتريات",en:"Purchases"},
+ {code:"parties",ar:"العملاء والموردون",en:"Customers & Suppliers"},
+ {code:"products",ar:"الأصناف",en:"Products"},
+ {code:"warehouses",ar:"المخازن",en:"Warehouses"},
+ {code:"inventory",ar:"حركات وأرصدة المخزون",en:"Inventory"},
+ {code:"production",ar:"التصنيع الداخلي",en:"In-house Manufacturing"},
+ {code:"subcontracting",ar:"التصنيع لدى الغير",en:"Subcontracting"},
+ {code:"accounting",ar:"الحسابات",en:"Accounting"},
+ {code:"treasury",ar:"الخزينة والبنوك",en:"Treasury & Banks"},
+ {code:"reports",ar:"التقارير",en:"Reports"},
+ {code:"users",ar:"المستخدمون والصلاحيات",en:"Users & Permissions"},
+ {code:"settings",ar:"الإعدادات",en:"Settings"},
+] as const;
 const words={
- ar:{title:"المستخدمون والصلاحيات",subtitle:"إدارة حسابات المستخدمين والأدوار والصلاحيات حسب الوحدة",users:"المستخدمون",roles:"الأدوار والصلاحيات",add:"إضافة مستخدم",search:"ابحث بالاسم أو البريد أو الكود...",code:"كود المستخدم",name:"اسم المستخدم",email:"البريد الإلكتروني",role:"الدور",branch:"الفرع",status:"الحالة",active:"نشط",total:"إجمالي المستخدمين",activeUsers:"مستخدمون نشطون",rolesCount:"الأدوار",admin:"مدير النظام",accountant:"محاسب",sales:"مبيعات",storekeeper:"أمين مخزن",production:"مدير إنتاج",dashboard:"لوحة التحكم",purchases:"المشتريات",parties:"العملاء والموردون",products:"الأصناف",warehouses:"المخازن",inventory:"المخزون",subcontracting:"التصنيع لدى الغير",accounting:"الحسابات",treasury:"الخزينة",reports:"التقارير",usersPermission:"المستخدمون",settings:"الإعدادات",create:"حفظ المستخدم محلياً",cancel:"إلغاء",required:"أدخل اسم المستخدم وبريده الإلكتروني.",saved:"تمت إضافة المستخدم إلى القائمة التجريبية.",demo:"هذه إعدادات معاينة محلية فقط. لا يتم إنشاء حساب دخول أو إرسال دعوة فعلية أو تطبيق الصلاحيات على قاعدة البيانات قبل ربط نظام المصادقة وسياسات RLS."},
- en:{title:"Users & Permissions",subtitle:"Manage user accounts, roles and module-level permissions",users:"Users",roles:"Roles & Permissions",add:"Add User",search:"Search name, email or code...",code:"User Code",name:"User Name",email:"Email",role:"Role",branch:"Branch",status:"Status",active:"Active",total:"Total Users",activeUsers:"Active Users",rolesCount:"Roles",admin:"Administrator",accountant:"Accountant",sales:"Sales",storekeeper:"Storekeeper",production:"Production Manager",dashboard:"Dashboard",purchases:"Purchases",parties:"Customers & Suppliers",products:"Products",warehouses:"Warehouses",inventory:"Inventory",subcontracting:"Subcontracting",accounting:"Accounting",treasury:"Treasury",reports:"Reports",usersPermission:"Users",settings:"Settings",create:"Save User Locally",cancel:"Cancel",required:"Enter user name and email.",saved:"User added to the sample list.",demo:"These are local preview settings only. No login account is created, no invitation is sent and permissions are not enforced in the database until authentication and RLS policies are integrated."}
+ ar:{title:"المستخدمون والصلاحيات",subtitle:"إنشاء حسابات فعلية وإسناد الأدوار والصلاحيات حسب كل وحدة",users:"المستخدمون",add:"إضافة مستخدم",search:"ابحث بالاسم أو البريد الإلكتروني...",name:"اسم المستخدم",email:"البريد الإلكتروني",role:"الدور الافتراضي",branch:"الفرع",status:"الحالة",active:"نشط",pending:"دعوة مرسلة / بانتظار تفعيل البريد",create:"إرسال دعوة وحفظ الصلاحيات",cancel:"إلغاء",refresh:"تحديث",required:"أكمل الاسم والبريد والدور والفرع.",empty:"لا يوجد مستخدمون مطابقون.",loading:"جارٍ تحميل المستخدمين...",read:"قراءة فقط",write:"قراءة وكتابة",none:"بدون صلاحية",module:"الوحدة",level:"مستوى الصلاحية",defaults:"الصلاحيات الافتراضية للدور",extra:"يمكن تعديل صلاحية كل وحدة عن الافتراضي للدور.",sent:"تم إنشاء الحساب وإرسال دعوة تفعيل إلى البريد الإلكتروني.",error:"تعذر تنفيذ العملية.",noAccess:"لا تملك صلاحية إدارة المستخدمين.",invitation:"سيصل للمستخدم بريد دعوة ليحدد كلمة مروره بنفسه.",usersCount:"إجمالي المستخدمين",rolesCount:"الأدوار",requiredConfig:"اتصال قاعدة البيانات غير متاح."},
+ en:{title:"Users & Permissions",subtitle:"Create real accounts and assign role defaults with per-module access",users:"Users",add:"Add User",search:"Search name or email...",name:"User name",email:"Email address",role:"Default role",branch:"Branch",status:"Status",active:"Active",pending:"Invitation sent / awaiting email confirmation",create:"Send invitation and save permissions",cancel:"Cancel",refresh:"Refresh",required:"Complete name, email, role and branch.",empty:"No matching users.",loading:"Loading users...",read:"Read only",write:"Read & write",none:"No access",module:"Module",level:"Access level",defaults:"Role default permissions",extra:"You can customize each module beyond the role defaults.",sent:"Account created and an activation invitation was sent by email.",error:"Unable to complete the operation.",noAccess:"You do not have permission to manage users.",invitation:"The user receives an invitation email and sets their own password.",usersCount:"Total users",rolesCount:"Roles",requiredConfig:"Database connection is unavailable."}
 };
-const permissionName=(key:Permission,t:Record<string,string>)=>key==="users"?t.usersPermission:t[key]||key;
 export default function UsersPage({language}:{language:Language}){
- const ar=language==="ar",t=words[language];
- const [tab,setTab]=useState<"users"|"roles">("users"),[users,setUsers]=useState(initialUsers),[query,setQuery]=useState(""),[show,setShow]=useState(false),[error,setError]=useState("");
- const [permissions,setPermissions]=useState(initialPermissions);
- const [draft,setDraft]=useState({name:"",email:"",role:"sales"});
- const filtered=useMemo(()=>users.filter(u=>[u.code,u.name,u.email].some(v=>v.toLowerCase().includes(query.trim().toLowerCase()))),[users,query]);
- const roleName=(code:string)=>{const r=roles.find(x=>x.code===code);return r?(ar?r.nameAr:r.nameEn):code;};
- function submit(e:FormEvent<HTMLFormElement>){e.preventDefault();if(!draft.name.trim()||!draft.email.trim()){setError(t.required);return;}const user={code:"USR-"+String(users.length+1).padStart(3,"0"),name:draft.name.trim(),email:draft.email.trim(),role:draft.role,branch:"BR-01",active:true};setUsers(v=>[user,...v]);setDraft({name:"",email:"",role:"sales"});setError("");setShow(false);window.alert(t.saved);}
- function toggle(role:string,key:Permission){setPermissions(v=>({...v,[role]:v[role].includes(key)?v[role].filter(x=>x!==key):[...v[role],key]}));}
+ const ar=language==="ar",t=words[language],db=supabase as any;
+ const [users,setUsers]=useState<UserRow[]>([]),[roles,setRoles]=useState<Role[]>([]),[branches,setBranches]=useState<Branch[]>([]);
+ const [permissionRows,setPermissionRows]=useState<{id:string;code:string}[]>([]),[rolePermissionRows,setRolePermissionRows]=useState<{role_id:string;permission_id:string}[]>([]);
+ const [query,setQuery]=useState(""),[show,setShow]=useState(false),[loading,setLoading]=useState(true),[saving,setSaving]=useState(false);
+ const [error,setError]=useState(""),[notice,setNotice]=useState("");
+ const [draft,setDraft]=useState({display_name:"",email:"",role_id:"",branch_id:""});
+ const [moduleAccess,setModuleAccess]=useState<Record<string,AccessLevel>>({});
+ async function load(){
+  if(!db){setError(t.requiredConfig);setLoading(false);return;}
+  setLoading(true);setError("");
+  try{
+   const [p,r,b,ur,uba,pe,rp,uma]=await Promise.all([
+    db.from("profiles").select("id,display_name,email,is_active").order("created_at",{ascending:false}),
+    db.from("roles").select("id,code,name_ar,name_en").order("code"),
+    db.from("branches").select("id,code,name_ar,name_en").order("code"),
+    db.from("user_roles").select("user_id,role_id"),
+    db.from("user_branch_access").select("user_id,branch_id"),
+    db.from("permissions").select("id,code").order("code"),
+    db.from("role_permissions").select("role_id,permission_id"),
+    db.from("user_module_access").select("user_id,branch_id,module_code,access_level")
+   ]);
+   for(const x of [p,r,b,ur,uba,pe,rp,uma])if(x.error)throw x.error;
+   const roleMap=new Map((r.data||[]).map((x:Role)=>[x.id,x]));
+   const branchMap=new Map((b.data||[]).map((x:Branch)=>[x.id,x]));
+   const roleByUser=new Map((ur.data||[]).map((x:any)=>[x.user_id,x.role_id]));
+   const branchByUser=new Map((uba.data||[]).map((x:any)=>[x.user_id,x.branch_id]));
+   setUsers((p.data||[]).map((x:Profile)=>({...x,role:roleMap.get(roleByUser.get(x.id)||"")||null,branch:branchMap.get(branchByUser.get(x.id)||"")||null})));
+   setRoles(r.data||[]);setBranches(b.data||[]);setPermissionRows(pe.data||[]);setRolePermissionRows(rp.data||[]);
+  }catch(e){setError(getDatabaseError(e,language));}finally{setLoading(false);}
+ }
+ useEffect(()=>{void load();},[language]);
+ const filtered=useMemo(()=>users.filter(u=>[u.display_name,u.email||""].some(v=>v.toLowerCase().includes(query.trim().toLowerCase()))),[users,query]);
+ function defaultsForRole(roleId:string):Record<string,AccessLevel>{
+  const ids=rolePermissionRows.filter(x=>x.role_id===roleId).map(x=>x.permission_id);
+  const codes=permissionRows.filter(x=>ids.includes(x.id)).map(x=>x.code);
+  const result:Record<string,AccessLevel>={};
+  for(const m of modules){const grants=codes.filter(c=>c.startsWith(m.code+"."));result[m.code]=grants.length?(grants.some(c=>c!==m.code+".view")?"write":"read"):"none";}
+  return result;
+ }
+ function openCreate(){const roleId=roles.find(r=>r.code==="sales")?.id||roles[0]?.id||"";setDraft({display_name:"",email:"",role_id:roleId,branch_id:branches[0]?.id||""});setModuleAccess(defaultsForRole(roleId));setError("");setNotice("");setShow(true);}
+ function changeRole(roleId:string){setDraft(v=>({...v,role_id:roleId}));setModuleAccess(defaultsForRole(roleId));}
+ async function submit(e:FormEvent<HTMLFormElement>){
+  e.preventDefault();if(!db)return;
+  if(!draft.display_name.trim()||!draft.email.trim()||!draft.role_id||!draft.branch_id){setError(t.required);return;}
+  setSaving(true);setError("");setNotice("");
+  try{
+   const payload={display_name:draft.display_name.trim(),email:draft.email.trim(),role_id:draft.role_id,branch_id:draft.branch_id,preferred_language:language,
+    module_access:modules.map(m=>({module_code:m.code,access_level:moduleAccess[m.code]||"none"}))};
+   const {data,error}=await db.functions.invoke("admin-create-user",{body:payload});
+   if(error)throw error;if(data?.error)throw new Error(data.error);
+   setShow(false);setNotice(t.sent);await load();
+  }catch(e){setError(getDatabaseError(e,language)||t.error);}finally{setSaving(false);}
+ }
+ const roleName=(r:Role|null)=>r?(ar?r.name_ar:r.name_en||r.name_ar):"—";
  return <section>
-  <div className="module-toolbar"><div><h2>{t.title}</h2><p>{t.subtitle}</p></div><div className="catalog-actions">{tab==="users"&&<div style={{position:"relative",display:"flex",alignItems:"center"}}><Search size={16} style={{position:"absolute",insetInlineStart:11,color:"#8792a5"}}/><input className="catalog-search" style={{paddingInlineStart:34}} value={query} onChange={e=>setQuery(e.target.value)} placeholder={t.search}/></div>}{tab==="users"&&<button className="catalog-button primary" onClick={()=>{setShow(true);setError("");}}><Plus size={16}/>{t.add}</button>}</div></div>
-  <div className="catalog-summary"><article><span>{t.total}</span><strong>{users.length}</strong></article><article><span>{t.activeUsers}</span><strong>{users.filter(u=>u.active).length}</strong></article><article><span>{t.rolesCount}</span><strong>{roles.length}</strong></article></div>
-  <div className="inventory-tabs"><button className={tab==="users"?"selected":""} onClick={()=>setTab("users")}><Users size={14} style={{verticalAlign:"middle",marginInlineEnd:5}}/>{t.users}</button><button className={tab==="roles"?"selected":""} onClick={()=>setTab("roles")}><ShieldCheck size={14} style={{verticalAlign:"middle",marginInlineEnd:5}}/>{t.roles}</button></div>
-  <div className="panel catalog-table-panel">{tab==="users"?<div className="table-wrap"><table><thead><tr><th>{t.code}</th><th>{t.name}</th><th>{t.email}</th><th>{t.role}</th><th>{t.branch}</th><th>{t.status}</th></tr></thead><tbody>{filtered.map(u=><tr key={u.code}><td className="document-number">{u.code}</td><td>{u.name}</td><td>{u.email}</td><td><span className="type-chip">{roleName(u.role)}</span></td><td>{u.branch}</td><td><span className="stock-pill">{t.active}</span></td></tr>)}</tbody></table>{filtered.length===0&&<div className="empty-state">{ar?"لا يوجد مستخدمون مطابقون.":"No matching users."}</div>}</div>:<div className="table-wrap"><table><thead><tr><th>{t.role}</th>{permissionKeys.map(k=><th key={k}>{permissionName(k,t)}</th>)}</tr></thead><tbody>{roles.map(r=><tr key={r.code}><td><strong>{roleName(r.code)}</strong></td>{permissionKeys.map(k=><td key={k} style={{textAlign:"center"}}><button className={`permission-toggle ${permissions[r.code]?.includes(k)?"allowed":""}`} onClick={()=>toggle(r.code,k)} aria-label={permissionName(k,t)}>{permissions[r.code]?.includes(k)?<Check size={13}/>:null}</button></td>)}</tr>)}</tbody></table></div>}</div>
-  <div className="notice"><span className="notice-dot"/>{t.demo}</div>
-  {show&&<div className="modal-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget)setShow(false);}}><div className="catalog-modal" role="dialog" aria-modal="true"><div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}><div><h2>{t.add}</h2><p>{t.demo}</p></div><button className="catalog-button" onClick={()=>setShow(false)} aria-label={t.cancel}><X size={17}/></button></div><form onSubmit={submit}><div className="catalog-form"><label>{t.name}<input autoFocus value={draft.name} onChange={e=>setDraft({...draft,name:e.target.value})}/></label><label>{t.email}<input dir="ltr" type="email" value={draft.email} onChange={e=>setDraft({...draft,email:e.target.value})}/></label><label className="full">{t.role}<select value={draft.role} onChange={e=>setDraft({...draft,role:e.target.value})}>{roles.map(r=><option key={r.code} value={r.code}>{ar?r.nameAr:r.nameEn}</option>)}</select></label></div>{error&&<div style={{marginTop:12,color:"#b23b46",fontSize:12}}>{error}</div>}<div className="catalog-form-actions"><button type="button" className="catalog-button" onClick={()=>setShow(false)}>{t.cancel}</button><button type="submit" className="catalog-button primary">{t.create}</button></div></form></div></div>}
+  <div className="module-toolbar"><div><h2>{t.title}</h2><p>{t.subtitle}</p></div><div className="catalog-actions"><div className="user-search"><Search size={16}/><input className="catalog-search" value={query} onChange={e=>setQuery(e.target.value)} placeholder={t.search}/></div><button className="catalog-button" onClick={()=>void load()}><RefreshCw size={15}/>{t.refresh}</button><button className="catalog-button primary" onClick={openCreate}><Plus size={16}/>{t.add}</button></div></div>
+  <div className="catalog-summary"><article><span>{t.usersCount}</span><strong>{users.length}</strong></article><article><span>{t.rolesCount}</span><strong>{roles.length}</strong></article><article><span>{t.active}</span><strong>{users.filter(u=>u.is_active).length}</strong></article></div>
+  {notice&&<div className="auth-message success">{notice}</div>}{error&&<div className="auth-message error" role="alert">{error}</div>}
+  <div className="panel catalog-table-panel"><div className="table-wrap"><table><thead><tr><th>{t.name}</th><th>{t.email}</th><th>{t.role}</th><th>{t.branch}</th><th>{t.status}</th></tr></thead><tbody>{filtered.map(u=><tr key={u.id}><td>{u.display_name}</td><td dir="ltr">{u.email||"—"}</td><td><span className="type-chip">{roleName(u.role)}</span></td><td>{u.branch?(ar?u.branch.name_ar:u.branch.name_en||u.branch.name_ar):"—"}</td><td><span className={u.is_active?"stock-pill":"stock-pill low"}>{u.is_active?t.active:t.pending}</span></td></tr>)}</tbody></table>{loading&&<div className="empty-state">{t.loading}</div>}{!loading&&!filtered.length&&<div className="empty-state">{t.empty}</div>}</div></div>
+  {show&&<div className="modal-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget&&!saving)setShow(false);}}><div className="catalog-modal wide user-modal" role="dialog" aria-modal="true"><div className="user-modal-head"><div><h2>{t.add}</h2><p>{t.invitation}</p></div><button className="catalog-button" onClick={()=>setShow(false)} disabled={saving}><X size={17}/></button></div>
+   <form onSubmit={submit}><div className="catalog-form"><label>{t.name}<input autoFocus value={draft.display_name} onChange={e=>setDraft({...draft,display_name:e.target.value})} required/></label><label>{t.email}<input dir="ltr" type="email" value={draft.email} onChange={e=>setDraft({...draft,email:e.target.value})} required/></label><label>{t.role}<select value={draft.role_id} onChange={e=>changeRole(e.target.value)} required>{roles.map(r=><option key={r.id} value={r.id}>{roleName(r)}</option>)}</select></label><label>{t.branch}<select value={draft.branch_id} onChange={e=>setDraft({...draft,branch_id:e.target.value})} required>{branches.map(b=><option key={b.id} value={b.id}>{b.code} · {ar?b.name_ar:b.name_en||b.name_ar}</option>)}</select></label></div>
+    <div className="user-permissions-head"><div><h3>{t.defaults}</h3><p>{t.extra}</p></div><ShieldCheck size={20}/></div>
+    <div className="user-permissions-grid">{modules.map(m=><label key={m.code}><span>{ar?m.ar:m.en}</span><select value={moduleAccess[m.code]||"none"} onChange={e=>setModuleAccess(v=>({...v,[m.code]:e.target.value as AccessLevel}))}><option value="none">{t.none}</option><option value="read">{t.read}</option><option value="write">{t.write}</option></select></label>)}</div>
+    {error&&<div className="auth-message error">{error}</div>}<div className="catalog-form-actions"><button type="button" className="catalog-button" onClick={()=>setShow(false)} disabled={saving}>{t.cancel}</button><button type="submit" className="catalog-button primary" disabled={saving||!roles.length||!branches.length}><Mail size={15}/>{saving?"…":t.create}</button></div>
+   </form></div></div>}
  </section>;
 }
