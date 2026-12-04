@@ -109,9 +109,9 @@ export default function ProductsPage({ language }: { language: Language }) {
       p_name_en: draft.nameEn.trim(),
       p_product_kind: draft.kind,
       p_base_unit: draft.unit,
-      p_barcode: draft.barcode.trim() || null,
+      p_barcode: draft.barcode.trim(),
       p_reorder_level: Math.max(0, Number(draft.reorder) || 0),
-      p_variants: variants
+      p_variants: variants as Json
     });
     if (saveError) {
       setError(saveError.code === "23505" ? t.duplicate : saveError.message);
