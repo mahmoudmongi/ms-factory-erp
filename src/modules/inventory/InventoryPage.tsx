@@ -6,7 +6,7 @@ import { supabase } from "../../lib/supabase";
 import { getErpScope, getDatabaseError, localDateString } from "../../lib/erp";
 
 type Tab="balances"|"movements"|"transfers"|"counts";
-const stockTransferPostingEnabled=false; // Enable after the generated-column fix migration is applied.
+const stockTransferPostingEnabled=true;
 type UnitMapping=Pick<Tables<"product_units">,"id"|"product_id"|"unit_code"|"conversion_to_base"|"is_purchase_unit"|"is_sales_unit">;
 type Product={id:string;sku:string;name_ar:string;name_en:string|null;base_unit:string;units:UnitMapping[]};
 type Warehouse={id:string;code:string;name_ar:string;name_en:string};
