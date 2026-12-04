@@ -23,7 +23,7 @@ export default function HRPage({language,branchId,canWrite=true}:{language:Langu
  const ar=language==="ar",t=words[language],db=supabase as any;
  const [tab,setTab]=useState<Tab>("employees"),[loading,setLoading]=useState(true),[saving,setSaving]=useState(false);
  const [error,setError]=useState(""),[notice,setNotice]=useState("");
- const [organizationId,setOrganizationId]=useState(""),[baseCurrency,setBaseCurrency]=useState("EGP");
+ const [organizationId,setOrganizationId]=useState("");
  const [departments,setDepartments]=useState<Department[]>([]),[positions,setPositions]=useState<Position[]>([]),[shifts,setShifts]=useState<Shift[]>([]);
  const [employees,setEmployees]=useState<Employee[]>([]),[attendance,setAttendance]=useState<Attendance[]>([]),[leaves,setLeaves]=useState<Leave[]>([]),[advances,setAdvances]=useState<Advance[]>([]),[payrolls,setPayrolls]=useState<Payroll[]>([]);
  const [showEmployee,setShowEmployee]=useState(false),[showLeave,setShowLeave]=useState(false),[showAdvance,setShowAdvance]=useState(false),[showPayroll,setShowPayroll]=useState(false);
@@ -40,7 +40,7 @@ export default function HRPage({language,branchId,canWrite=true}:{language:Langu
    const b=await db.from("branches").select("organization_id").eq("id",branchId).single();if(b.error)throw b.error;
    setOrganizationId(b.data.organization_id);
    const org=await db.from("organizations").select("base_currency").eq("id",b.data.organization_id).single();if(org.error)throw org.error;
-   const currency=org.data.base_currency||"EGP";setBaseCurrency(currency);
+   const currency=org.data.base_currency||"EGP";
    setEmployeeDraft(v=>({...v,currency_code:currency}));setAdvanceDraft(v=>({...v,currency_code:currency}));
    const results=await Promise.all([
     db.from("hr_departments").select("*").eq("branch_id",branchId).eq("is_active",true).order("code"),
