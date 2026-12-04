@@ -23,14 +23,14 @@ const copy={
 export default function SubcontractingPage({language}:{language:Language}){
  const ar=language==="ar",t=copy[language];
  const [jobs,setJobs]=useState<Job[]>([]),[products,setProducts]=useState<Product[]>([]),[parties,setParties]=useState<Party[]>([]),[warehouses,setWarehouses]=useState<Warehouse[]>([]);
- const [materials,setMaterials]=useState<Material[]>([]),[receipts,setReceipts]=useState<Receipt[]>([]);
+ const [materials,setMaterials]=useState<Material[]>([]),[receipts,setReceipts]=useState<Receipt[]>([]),[baseCurrency,setBaseCurrency]=useState("EGP");
  const [query,setQuery]=useState(""),[loading,setLoading]=useState(true),[saving,setSaving]=useState(false);
  const [error,setError]=useState(""),[notice,setNotice]=useState(""),[modal,setModal]=useState<Modal>(null),[activeJob,setActiveJob]=useState("");
  const [draft,setDraft]=useState({job_number:"",subcontractor_id:"",product_id:"",planned_quantity:"1",expected_return_date:localDateString(new Date(Date.now()+14*86400000))});
  const [draftLines,setDraftLines]=useState<DraftLine[]>([{material_product_id:"",quantity:"1"}]);
  const [warehouseId,setWarehouseId]=useState("");
  const [usageDraft,setUsageDraft]=useState<UsageLine[]>([]);
- const [costDraft,setCostDraft]=useState({cost_type:"labor",description:"",amount:"",currency_code:"EGP",exchange_rate:"1",cost_date:localDateString()});
+ const [costDraft,setCostDraft]=useState({cost_type:"labor",description:"",amount:"",currency_code:"",exchange_rate:"1",cost_date:localDateString()});
  const [receiveDraft,setReceiveDraft]=useState({received_quantity:"",accepted_quantity:"",rejected_quantity:"0",receipt_date:localDateString()});
 
  async function load(){
@@ -38,13 +38,15 @@ export default function SubcontractingPage({language}:{language:Language}){
   setLoading(true);setError("");
   try{
    const scope=await getErpScope();
-   const [j,p,pa,w]=await Promise.all([
+   const [j,p,pa,w,org]=await Promise.all([
     supabase.from("subcontract_jobs").select("id,job_number,subcontractor_id,product_id,planned_quantity,received_quantity,status,expected_return_date").eq("branch_id",scope.branchId).order("created_at",{ascending:false}).limit(300),
     supabase.from("products").select("id,sku,name_ar,name_en,product_kind,base_unit").eq("organization_id",scope.organizationId).eq("is_active",true).order("sku"),
     supabase.from("parties").select("id,party_code,name_ar,name_en,party_kind").eq("organization_id",scope.organizationId).eq("is_active",true),
-    supabase.from("warehouses").select("id,code,name_ar,name_en").eq("branch_id",scope.branchId).eq("is_active",true).order("code")
+    supabase.from("warehouses").select("id,code,name_ar,name_en").eq("branch_id",scope.branchId).eq("is_active",true).order("code"),
+    supabase.from("organizations").select("base_currency").eq("id",scope.organizationId).single()
    ]);
-   if(j.error)throw j.error;if(p.error)throw p.error;if(pa.error)throw pa.error;if(w.error)throw w.error;
+   if(j.error)throw j.error;if(p.error)throw p.error;if(pa.error)throw pa.error;if(w.error)throw w.error;if(org.error)throw org.error;
+   setBaseCurrency(org.data.base_currency||"EGP");setCostDraft(v=>({...v,currency_code:v.currency_code||org.data.base_currency||"EGP"}));
    const jobRows=(j.data||[]) as Job[],ids=jobRows.map(x=>x.id);
    const [m,r]=await Promise.all([
     ids.length?supabase.from("subcontract_job_materials").select("id,subcontract_job_id,material_product_id,unit_code,planned_quantity,sent_quantity,consumed_quantity,returned_quantity,waste_quantity,unit_cost").in("subcontract_job_id",ids):{data:[],error:null},
@@ -77,7 +79,7 @@ export default function SubcontractingPage({language}:{language:Language}){
   setActiveJob(id);setError("");setNotice("");
   if(kind==="dispatch"){setWarehouseId(warehouses[0]?.id||"");setModal("dispatch");return;}
   if(kind==="usage"){setUsageDraft(jobMaterials(id).map(m=>({material_id:m.id,name:productName(m.material_product_id),unit:m.unit_code,remaining:Math.max(0,Number(m.sent_quantity)-Number(m.consumed_quantity)-Number(m.returned_quantity)-Number(m.waste_quantity)),consumed_quantity:"",returned_quantity:"",waste_quantity:"",warehouse_id:warehouses[0]?.id||""})));setModal("usage");return;}
-  if(kind==="cost"){setCostDraft({cost_type:"labor",description:"",amount:"",currency_code:"EGP",exchange_rate:"1",cost_date:localDateString()});setModal("cost");return;}
+  if(kind==="cost"){setCostDraft({cost_type:"labor",description:"",amount:"",currency_code:baseCurrency,exchange_rate:"1",cost_date:localDateString()});setModal("cost");return;}
   const job=jobs.find(x=>x.id===id);setReceiveDraft({received_quantity:String(job?.planned_quantity||""),accepted_quantity:String(job?.planned_quantity||""),rejected_quantity:"0",receipt_date:localDateString()});setWarehouseId(warehouses[0]?.id||"");setModal("receive");
  }
  async function dispatch(e:FormEvent<HTMLFormElement>){
