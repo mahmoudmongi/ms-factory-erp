@@ -172,15 +172,21 @@ revoke delete on public.hr_departments, public.hr_positions, public.hr_shifts,
  public.hr_employees, public.hr_attendance, public.hr_leave_requests, public.hr_employee_advances,
  public.hr_payroll_periods, public.hr_payroll_items from authenticated;
 
-do $$
+do $
 declare t text;
 begin
  foreach t in array array['hr_departments','hr_positions','hr_shifts','hr_employees','hr_attendance','hr_leave_requests','hr_employee_advances','hr_payroll_periods','hr_payroll_items'] loop
-  execute format('create policy %I on public.%I for select to authenticated using (private.has_any_permission(array[''hr.view'',''hr.manage''], branch_id))', t||'_select', t);
-  execute format('create policy %I on public.%I for insert to authenticated with check (private.has_permission(''hr.manage'', branch_id))', t||'_insert', t);
-  execute format('create policy %I on public.%I for update to authenticated using (private.has_permission(''hr.manage'', branch_id)) with check (private.has_permission(''hr.manage'', branch_id))', t||'_update', t);
+  if t='hr_payroll_items' then
+   execute 'create policy hr_payroll_items_select on public.hr_payroll_items for select to authenticated using (exists(select 1 from public.hr_payroll_periods p where p.id=payroll_period_id and private.has_any_permission(array[''hr.view'',''hr.manage''],p.branch_id)))';
+   execute 'create policy hr_payroll_items_insert on public.hr_payroll_items for insert to authenticated with check (exists(select 1 from public.hr_payroll_periods p where p.id=payroll_period_id and private.has_permission(''hr.manage'',p.branch_id)))';
+   execute 'create policy hr_payroll_items_update on public.hr_payroll_items for update to authenticated using (exists(select 1 from public.hr_payroll_periods p where p.id=payroll_period_id and private.has_permission(''hr.manage'',p.branch_id))) with check (exists(select 1 from public.hr_payroll_periods p where p.id=payroll_period_id and private.has_permission(''hr.manage'',p.branch_id)))';
+  else
+   execute format('create policy %I on public.%I for select to authenticated using (private.has_any_permission(array[''hr.view'',''hr.manage''], branch_id))', t||'_select', t);
+   execute format('create policy %I on public.%I for insert to authenticated with check (private.has_permission(''hr.manage'', branch_id))', t||'_insert', t);
+   execute format('create policy %I on public.%I for update to authenticated using (private.has_permission(''hr.manage'', branch_id)) with check (private.has_permission(''hr.manage'', branch_id))', t||'_update', t);
+  end if;
  end loop;
-end $$;
+end $;
 
 alter table public.user_module_access drop constraint user_module_access_module_code_check;
 alter table public.user_module_access add constraint user_module_access_module_code_check
