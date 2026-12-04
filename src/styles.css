@@ -598,3 +598,26 @@ html[data-theme="dark"] .company-logo-setting { border-color:#344258; background
 html[data-theme="dark"] .company-logo-preview { border-color:#40516b; background:#111b2a; }
 html[data-theme="dark"] .company-logo-setting p { color:#a7b4c8; }
 @media(max-width:480px) { .company-logo-setting { align-items:flex-start; } .company-logo-preview { width:62px; height:62px; flex-basis:62px; } }
+
+.analytics-grid-secondary { grid-template-columns:repeat(2,minmax(0,1fr)); margin-top:14px; }
+.comparison-chart { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:clamp(8px,3vw,22px); height:190px; align-items:end; padding:15px 8px 0; }
+.comparison-column { display:flex; height:100%; min-width:0; flex-direction:column; align-items:center; justify-content:flex-end; gap:8px; }
+.comparison-bars { display:flex; align-items:flex-end; justify-content:center; gap:5px; height:150px; width:100%; }
+.comparison-bar { display:block; width:min(22px,35%); min-height:0; border-radius:6px 6px 2px 2px; }
+.comparison-bar.sales { background:#3c78d8; }
+.comparison-bar.purchases { background:#16a085; }
+.comparison-column small { color:#7d899d; font-size:11px; }
+.chart-legend { display:flex; flex-wrap:wrap; gap:14px; margin-top:12px; color:#748097; font-size:11px; }
+.chart-legend span { display:inline-flex; align-items:center; gap:6px; }
+.chart-legend i { display:inline-block; width:9px; height:9px; border-radius:3px; }
+.legend-sales { background:#3c78d8; }
+.legend-purchases { background:#16a085; }
+.type-distribution { display:grid; gap:13px; padding-top:14px; }
+.type-distribution-row>div:first-child { display:flex; justify-content:space-between; gap:10px; margin-bottom:6px; color:#66738a; font-size:12px; }
+.type-distribution-row strong { color:#26334a; }
+.type-distribution-track { height:8px; overflow:hidden; border-radius:9px; background:#edf1f7; }
+.type-distribution-track span { display:block; height:100%; border-radius:inherit; background:linear-gradient(90deg,#5b8def,#2457c5); }
+@media(max-width:760px) { .analytics-grid-secondary { grid-template-columns:1fr; } .comparison-chart { height:170px; } .comparison-bars { height:130px; } }
+html[data-theme="dark"] .comparison-column small,html[data-theme="dark"] .type-distribution-row>div:first-child { color:#a7b4c8; }
+html[data-theme="dark"] .type-distribution-row strong { color:#edf3fc; }
+html[data-theme="dark"] .type-distribution-track { background:#2d3b50; }
