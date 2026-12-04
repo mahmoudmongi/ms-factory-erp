@@ -3,7 +3,7 @@ import type { Session } from "@supabase/supabase-js";
 import {
   Banknote, Boxes, Building2, Calculator, ChartNoAxesCombined, Factory, Languages,
   LayoutDashboard, Package, Settings, ShieldCheck, ShoppingBag, ShoppingCart,
-  Truck, Users, Ruler, ArrowLeftRight, KeyRound, LogOut,
+  Truck, Users, Ruler, ArrowLeftRight, LogOut,
 } from "lucide-react";
 import { getInitialLanguage, translations, type Language, type TranslationKey } from "./i18n";
 import ProductsPage from "./modules/products/ProductsPage";
@@ -100,8 +100,6 @@ export default function App() {
         <div className="brand-copy"><strong>{t.appName}</strong><span>{t.subtitle}</span></div>
         <div className="topbar-spacer" />
         <span className="environment-label">{isArabic ? "نسخة تأسيسية" : "Foundation build"}</span>
-        {session && <button className="account-action" onClick={() => setShowPasswordUpdate(true)}><KeyRound size={16} />{isArabic ? "تعيين كلمة المرور" : "Set password"}</button>}
-        {session && <button className="account-action signout-action" onClick={() => void supabase?.auth.signOut()}><LogOut size={16} />{isArabic ? "تسجيل الخروج" : "Sign out"}</button>}
         <button className="language-button" onClick={toggleLanguage}><Languages size={17} />{t.language}</button>
       </header>
 
@@ -116,10 +114,15 @@ export default function App() {
             ))}
           </nav>
           <div className="sidebar-footer"><Building2 size={16} /><span>{isArabic ? "الفرع الرئيسي" : "Main Branch"}</span></div>
+          {session && <div style={{ marginTop: "auto", padding: "12px 10px", borderTop: "1px solid var(--border, #e5e7eb)" }}>
+            <button className="nav-item" style={{ width: "100%", color: "#b42318", justifyContent: "flex-start" }} onClick={() => void supabase?.auth.signOut()}>
+              <LogOut size={18} strokeWidth={1.8} /><span>{isArabic ? "تسجيل الخروج" : "Sign out"}</span>
+            </button>
+          </div>}
         </aside>
 
         <main className="content">
-          {active === "products" ? <ProductsPage language={language} /> : active === "warehouses" ? <WarehousesPage language={language} /> : active === "units" ? <UnitsPage language={language} /> : active === "inventory" ? <InventoryPage language={language} /> : active === "parties" ? <PartiesPage language={language} /> : active === "sales" || active === "purchases" ? <TradingPage language={language} kind={active} /> : active === "inHouse" || active === "subcontracting" ? <ProductionPage language={language} kind={active} /> : active === "accounting" ? <AccountingPage language={language} /> : active === "treasury" ? <TreasuryPage language={language} /> : active === "users" ? <UsersPage language={language} /> : active === "settings" ? <SettingsPage language={language} /> : active === "reports" ? <ReportsPage language={language} /> : <DashboardPage language={language} />}
+          {active === "products" ? <ProductsPage language={language} /> : active === "warehouses" ? <WarehousesPage language={language} /> : active === "units" ? <UnitsPage language={language} /> : active === "inventory" ? <InventoryPage language={language} /> : active === "parties" ? <PartiesPage language={language} /> : active === "sales" || active === "purchases" ? <TradingPage language={language} kind={active} /> : active === "inHouse" || active === "subcontracting" ? <ProductionPage language={language} kind={active} /> : active === "accounting" ? <AccountingPage language={language} /> : active === "treasury" ? <TreasuryPage language={language} /> : active === "users" ? <UsersPage language={language} /> : active === "settings" ? <SettingsPage language={language} onChangePassword={() => setShowPasswordUpdate(true)} /> : active === "reports" ? <ReportsPage language={language} /> : <DashboardPage language={language} />}
         </main>
       </div>
       {showPasswordUpdate && supabase && session && <PasswordUpdateModal client={supabase} language={language} onClose={() => setShowPasswordUpdate(false)} />}
