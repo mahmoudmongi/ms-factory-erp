@@ -100,7 +100,7 @@ export default function TreasuryPage({language,canWrite=true,canSetup=false}:{la
  const baseBalanceFor=(accountId:string)=>Number(balances.find(x=>x.account_id===accountId)?.balance_base||0);
  const cashTotal=cashBoxes.reduce((n,x)=>n+baseBalanceFor(x.gl_account_id),0),bankTotal=banks.reduce((n,x)=>n+baseBalanceFor(x.gl_account_id),0);
  const filtered=useMemo(()=>vouchers.filter(v=>[v.document_number,v.reference_number||"",v.notes||"",v.currency_code,partyName(v.party_id)].some(x=>x.toLowerCase().includes(query.trim().toLowerCase()))),[vouchers,query,parties,language]);
- const eligibleParties=parties.filter(p=>kind==="receipt"?p.party_kind==="customer"||p.party_kind==="both":p.party_kind==="supplier"||p.party_kind==="both");
+ const eligibleParties=parties.filter(p=>kind==="receipt"?p.party_kind==="customer"||p.party_kind==="both":p.party_kind==="supplier"||p.party_kind==="both"||p.party_kind==="subcontractor");
  const eligibleInvoices=invoices.filter(i=>i.party_id===draft.party_id&&i.document_type===(kind==="receipt"?"sales_invoice":"purchase_invoice")&&i.total-i.reserved>0.005);
  const selectedInvoice=invoices.find(i=>i.id===draft.invoice_id);
  const activeRecon=reconciliations.find(x=>x.id===selectedReconId);
@@ -119,7 +119,7 @@ export default function TreasuryPage({language,canWrite=true,canSetup=false}:{la
  const hasOpening=(type:"cash"|"bank",id:string)=>openingBalances.some(x=>(type==="cash"?x.cash_box_id:x.bank_account_id)===id);
  const fmt=(n:number,currency:string)=>n.toLocaleString(ar?"ar-EG":"en-US",{minimumFractionDigits:2,maximumFractionDigits:2})+" "+currency;
  function openVoucher(v:"receipt"|"payment"){
-  setKind(v);const p=parties.find(x=>v==="receipt"?(x.party_kind==="customer"||x.party_kind==="both"):(x.party_kind==="supplier"||x.party_kind==="both"));
+  setKind(v);const p=parties.find(x=>v==="receipt"?(x.party_kind==="customer"||x.party_kind==="both"):(x.party_kind==="supplier"||x.party_kind==="both"||x.party_kind==="subcontractor"));
   const inv=invoices.find(x=>x.party_id===p?.id&&x.document_type===(v==="receipt"?"sales_invoice":"purchase_invoice")&&x.total-x.reserved>0.005);
   const method="cash",account=cashBoxes.find(x=>x.currency_code===inv?.currency_code)||cashBoxes[0];
   const amount=String(inv?Math.max(0,inv.total-inv.reserved):0),currency=inv?.currency_code||account?.currency_code||baseCurrency;
