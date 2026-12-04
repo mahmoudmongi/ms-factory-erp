@@ -21,6 +21,7 @@ import ReportsPage from "./modules/reports/ReportsPage";
 import DashboardPage from "./modules/dashboard/DashboardPage";
 import AuthPage from "./modules/auth/AuthPage";
 import { isSupabaseConfigured, supabase } from "./lib/supabase";
+import { installWesternDigits } from "./lib/westernDigits";
 
 const navigation: { key: TranslationKey; icon: typeof LayoutDashboard }[] = [
   { key: "dashboard", icon: LayoutDashboard },
@@ -50,6 +51,8 @@ export default function App() {
   const [accessState, setAccessState] = useState<"checking" | "allowed" | "pending">("checking");
   const t = translations[language];
   const isArabic = language === "ar";
+
+  useEffect(() => installWesternDigits(document.body), []);
 
   useEffect(() => {
     if (!supabase) return;
