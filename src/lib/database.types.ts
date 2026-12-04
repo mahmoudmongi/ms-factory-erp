@@ -4013,6 +4013,10 @@ export type Database = {
         Args: { p_invoice_id: string }
         Returns: undefined
       }
+      cancel_stock_count: {
+        Args: { p_stock_count_id: string }
+        Returns: undefined
+      }
       close_financial_period: {
         Args: { p_period_id: string }
         Returns: undefined
