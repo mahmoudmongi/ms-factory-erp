@@ -2518,6 +2518,8 @@ export type Database = {
           quantity_in: number
           quantity_out: number
           source_document_id: string | null
+          subcontract_job_id: string | null
+          subcontract_job_material_id: string | null
           transfer_id: string | null
           transfer_line_id: string | null
           unit_code: string | null
@@ -2543,6 +2545,8 @@ export type Database = {
           quantity_in?: number
           quantity_out?: number
           source_document_id?: string | null
+          subcontract_job_id?: string | null
+          subcontract_job_material_id?: string | null
           transfer_id?: string | null
           transfer_line_id?: string | null
           unit_code?: string | null
@@ -2567,6 +2571,8 @@ export type Database = {
           quantity_in?: number
           quantity_out?: number
           source_document_id?: string | null
+          subcontract_job_id?: string | null
+          subcontract_job_material_id?: string | null
           transfer_id?: string | null
           transfer_line_id?: string | null
           unit_code?: string | null
@@ -2636,6 +2642,20 @@ export type Database = {
             columns: ["source_document_id"]
             isOneToOne: false
             referencedRelation: "documents"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stock_movements_subcontract_job_id_fkey"
+            columns: ["subcontract_job_id"]
+            isOneToOne: false
+            referencedRelation: "subcontract_jobs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stock_movements_subcontract_job_material_id_fkey"
+            columns: ["subcontract_job_material_id"]
+            isOneToOne: false
+            referencedRelation: "subcontract_job_materials"
             referencedColumns: ["id"]
           },
           {
@@ -2997,6 +3017,78 @@ export type Database = {
           },
         ]
       }
+      subcontract_job_materials: {
+        Row: {
+          consumed_quantity: number
+          id: string
+          material_product_id: string
+          planned_quantity: number
+          returned_quantity: number
+          sent_quantity: number
+          subcontract_job_id: string
+          unit_code: string
+          unit_cost: number
+          variant_id: string | null
+          waste_quantity: number
+        }
+        ComputedFields: never
+        Insert: {
+          consumed_quantity?: number
+          id?: string
+          material_product_id: string
+          planned_quantity: number
+          returned_quantity?: number
+          sent_quantity?: number
+          subcontract_job_id: string
+          unit_code: string
+          unit_cost?: number
+          variant_id?: string | null
+          waste_quantity?: number
+        }
+        Update: {
+          consumed_quantity?: number
+          id?: string
+          material_product_id?: string
+          planned_quantity?: number
+          returned_quantity?: number
+          sent_quantity?: number
+          subcontract_job_id?: string
+          unit_code?: string
+          unit_cost?: number
+          variant_id?: string | null
+          waste_quantity?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "subcontract_job_materials_material_product_id_fkey"
+            columns: ["material_product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "subcontract_job_materials_subcontract_job_id_fkey"
+            columns: ["subcontract_job_id"]
+            isOneToOne: false
+            referencedRelation: "subcontract_jobs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "subcontract_job_materials_unit_code_fkey"
+            columns: ["unit_code"]
+            isOneToOne: false
+            referencedRelation: "units_of_measure"
+            referencedColumns: ["code"]
+          },
+          {
+            foreignKeyName: "subcontract_job_materials_variant_id_fkey"
+            columns: ["variant_id"]
+            isOneToOne: false
+            referencedRelation: "product_variants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       subcontract_job_receipts: {
         Row: {
           accepted_quantity: number
@@ -3008,6 +3100,7 @@ export type Database = {
           received_by: string | null
           received_quantity: number
           rejected_quantity: number
+          stock_movement_id: string | null
           subcontract_job_id: string
           unit_cost: number
           variant_id: string | null
@@ -3024,6 +3117,7 @@ export type Database = {
           received_by?: string | null
           received_quantity: number
           rejected_quantity?: number
+          stock_movement_id?: string | null
           subcontract_job_id: string
           unit_cost?: number
           variant_id?: string | null
@@ -3039,6 +3133,7 @@ export type Database = {
           received_by?: string | null
           received_quantity?: number
           rejected_quantity?: number
+          stock_movement_id?: string | null
           subcontract_job_id?: string
           unit_cost?: number
           variant_id?: string | null
@@ -3057,6 +3152,13 @@ export type Database = {
             columns: ["received_by"]
             isOneToOne: false
             referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "subcontract_job_receipts_stock_movement_id_fkey"
+            columns: ["stock_movement_id"]
+            isOneToOne: false
+            referencedRelation: "stock_movements"
             referencedColumns: ["id"]
           },
           {
@@ -3315,6 +3417,18 @@ export type Database = {
         }
         Returns: string
       }
+      add_subcontract_job_cost: {
+        Args: {
+          p_amount: number
+          p_cost_date: string
+          p_cost_type: string
+          p_currency_code: string
+          p_description: string
+          p_exchange_rate: number
+          p_job_id: string
+        }
+        Returns: string
+      }
       approve_purchase_order: {
         Args: { p_document_id: string }
         Returns: undefined
@@ -3447,6 +3561,23 @@ export type Database = {
         }
         Returns: string
       }
+      create_subcontract_job: {
+        Args: {
+          p_branch_id: string
+          p_expected_return_date: string
+          p_job_number: string
+          p_materials: Json
+          p_organization_id: string
+          p_planned_quantity: number
+          p_product_id: string
+          p_subcontractor_id: string
+        }
+        Returns: string
+      }
+      dispatch_subcontract_materials: {
+        Args: { p_job_id: string; p_warehouse_id: string }
+        Returns: undefined
+      }
       issue_production_materials: {
         Args: { p_order_id: string; p_warehouse_id: string }
         Returns: undefined
@@ -3481,8 +3612,24 @@ export type Database = {
         }
         Returns: string
       }
+      receive_subcontract_output: {
+        Args: {
+          p_accepted_quantity: number
+          p_job_id: string
+          p_notes?: string
+          p_receipt_date: string
+          p_received_quantity: number
+          p_rejected_quantity: number
+          p_warehouse_id: string
+        }
+        Returns: string
+      }
       record_production_material_usage: {
         Args: { p_lines: Json; p_order_id: string }
+        Returns: undefined
+      }
+      record_subcontract_material_usage: {
+        Args: { p_job_id: string; p_lines: Json }
         Returns: undefined
       }
       release_production_order: {
