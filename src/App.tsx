@@ -48,6 +48,7 @@ export default function App() {
   const [authReady, setAuthReady] = useState(!isSupabaseConfigured);
   const [accessState, setAccessState] = useState<"checking" | "allowed" | "pending">("checking");
   const [allowedModules, setAllowedModules] = useState<string[]>([]);
+  const [moduleAccessLevels, setModuleAccessLevels] = useState<Record<string,string>>({});
   const [showPasswordUpdate, setShowPasswordUpdate] = useState(false);
   const t = translations[language];
   const isArabic = language === "ar";
@@ -80,16 +81,17 @@ export default function App() {
       if (!alive) return;
       const branchId = branchResult.data?.[0]?.branch_id;
       if (!profileResult.data?.is_active || !(roleResult.data?.length ?? 0) || !branchId) {
-        setAllowedModules([]); setAccessState("pending"); return;
+        setAllowedModules([]); setModuleAccessLevels({}); setAccessState("pending"); return;
       }
       const {data: moduleRows, error: moduleError} = await supabase.rpc("get_my_module_access", {p_branch_id: branchId});
       if (!alive) return;
-      if (moduleError) { setAllowedModules(["dashboard"]); setAccessState("allowed"); return; }
+      if (moduleError) { setAllowedModules(["dashboard"]); setModuleAccessLevels({dashboard:"read"}); setAccessState("allowed"); return; }
       const moduleCodes = (moduleRows || []).map(row => row.module_code);
       setAllowedModules(moduleCodes);
+      setModuleAccessLevels(Object.fromEntries((moduleRows || []).map(row => [row.module_code,row.access_level])));
       if (!moduleCodes.length) { setAccessState("pending"); return; }
       if (!moduleCodes.includes("dashboard")) setActive(moduleCodes.includes("sales") ? "sales" : moduleCodes.includes("purchases") ? "purchases" : moduleCodes.includes("inventory") || moduleCodes.includes("warehouses") || moduleCodes.includes("products") ? "warehouses" : moduleCodes.includes("production") || moduleCodes.includes("subcontracting") ? "manufacturing" : moduleCodes.includes("parties") ? "parties" : "reports");
-      if (!moduleCodes.includes("warehouses") && !moduleCodes.includes("products") && moduleCodes.includes("inventory")) setWarehouseTab("inventory");
+      if (moduleCodes.includes("warehouses")) setWarehouseTab("warehouses"); else if (moduleCodes.includes("products")) setWarehouseTab("products"); else if (moduleCodes.includes("inventory")) setWarehouseTab("inventory");
       if (!moduleCodes.includes("production") && moduleCodes.includes("subcontracting")) setProductionTab("subcontracting");
       setAccessState("allowed");
     });
@@ -131,13 +133,13 @@ export default function App() {
           {active==="warehouses" ? <section>
             <div className="module-toolbar"><div><h2>{isArabic?"إدارة المخازن":"Warehouse Management"}</h2><p>{isArabic?"المخازن والأصناف والوحدات وحركات وأرصدة المخزون في مكان واحد":"Warehouses, products, units and stock balances in one place"}</p></div></div>
             <div className="inventory-tabs warehouse-hub-tabs">
-              {(["warehouses","products","units","inventory"] as const).map(k=><button key={k} className={warehouseTab===k?"selected":""} onClick={()=>setWarehouseTab(k)}>{({warehouses:isArabic?"المخازن":"Warehouses",products:isArabic?"الأصناف":"Items",units:isArabic?"وحدات القياس":"Units",inventory:isArabic?"الحركات والأرصدة":"Movements & Balances"})[k]}</button>)}
+              {(["warehouses","products","units","inventory"] as const).filter(k=>k==="warehouses"?allowedModules.includes("warehouses"):k==="products"?allowedModules.includes("products"):k==="units"?(allowedModules.includes("warehouses")||allowedModules.includes("products")):allowedModules.includes("inventory")).map(k=><button key={k} className={warehouseTab===k?"selected":""} onClick={()=>setWarehouseTab(k)}>{({warehouses:isArabic?"المخازن":"Warehouses",products:isArabic?"الأصناف":"Items",units:isArabic?"وحدات القياس":"Units",inventory:isArabic?"الحركات والأرصدة":"Movements & Balances"})[k]}</button>)}
             </div>
             {warehouseTab==="warehouses"?<WarehousesPage language={language}/>:warehouseTab==="products"?<ProductsPage language={language}/>:warehouseTab==="units"?<UnitsPage language={language}/>:<InventoryPage language={language}/>}
           </section> : active==="manufacturing" ? <section>
             <div className="module-toolbar"><div><h2>{isArabic?"التصنيع":"Manufacturing"}</h2><p>{isArabic?"التصنيع الداخلي والتشغيل لدى الغير ومراحل التشغيل الخارجية":"In-house and outsourced manufacturing workflows"}</p></div></div>
             <div className="inventory-tabs"><>{allowedModules.includes("production")&&<><button className={productionTab==="inHouse"?"selected":""} onClick={()=>setProductionTab("inHouse")}>{isArabic?"التصنيع الداخلي":"In-house Manufacturing"}</button><button className={productionTab==="externalStages"?"selected":""} onClick={()=>setProductionTab("externalStages")}>{isArabic?"مراحل التشغيل الخارجية":"External Operations"}</button></>}{allowedModules.includes("subcontracting")&&<button className={productionTab==="subcontracting"?"selected":""} onClick={()=>setProductionTab("subcontracting")}>{isArabic?"التصنيع لدى الغير":"Subcontracting"}</button>}</></div>
-            {productionTab==="externalStages"?<ProductionStagesPage language={language}/>:<ProductionPage language={language} kind={productionTab}/>}
+            {productionTab==="externalStages"?<ProductionStagesPage language={language} canWrite={moduleAccessLevels.production==="write"}/>:<ProductionPage language={language} kind={productionTab}/>}
           </section> : active==="sales"||active==="purchases" ? <TradingPage language={language} kind={active}/> : active==="parties" ? <PartiesPage language={language}/> : active==="accounting" ? <AccountingPage language={language}/> : active==="treasury" ? <TreasuryPage language={language}/> : active==="users" ? <UsersPage language={language}/> : active==="settings" ? <SettingsPage language={language} onChangePassword={()=>setShowPasswordUpdate(true)}/> : active==="reports" ? <ReportsPage language={language}/> : <DashboardPage language={language}/>}
         </main>
       </div>
