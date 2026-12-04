@@ -4,7 +4,8 @@ import type { Language } from "../../i18n";
 import { supabase } from "../../lib/supabase";
 import { getErpScope, getDatabaseError, localDateString } from "../../lib/erp";
 
-type Order={id:string;order_number:string;product_id:string;planned_quantity:number;status:string};\ntype SubcontractJob={id:string;job_number:string;product_id:string;planned_quantity:number;status:string};
+type Order={id:string;order_number:string;product_id:string;planned_quantity:number;status:string};
+type SubcontractJob={id:string;job_number:string;product_id:string;planned_quantity:number;status:string};
 type Party={id:string;party_code:string;name_ar:string;name_en:string|null;party_kind:string};
 type Warehouse={id:string;code:string;name_ar:string;name_en:string};
 type Operation={id:string;production_order_id:string|null;subcontract_job_id:string|null;operation_code:string;name_ar:string;name_en:string|null;sequence_no:number;planned_quantity:number;completed_quantity:number;status:string;operation_type:string;contractor_party_id:string|null;sent_quantity:number;rejected_quantity:number;service_notes:string|null};
@@ -29,7 +30,8 @@ export default function ProductionStagesPage({language,canWrite=true}:{language:
   try{
    const scope=await getErpScope();
    const [o,sj,p,w,org]=await Promise.all([
-    db.from("production_orders").select("id,order_number,product_id,planned_quantity,status").eq("branch_id",scope.branchId).order("created_at",{ascending:false}).limit(300),\n    db.from("subcontract_jobs").select("id,job_number,product_id,planned_quantity,status").eq("branch_id",scope.branchId).order("created_at",{ascending:false}).limit(300),
+    db.from("production_orders").select("id,order_number,product_id,planned_quantity,status").eq("branch_id",scope.branchId).order("created_at",{ascending:false}).limit(300),
+    db.from("subcontract_jobs").select("id,job_number,product_id,planned_quantity,status").eq("branch_id",scope.branchId).order("created_at",{ascending:false}).limit(300),
     db.from("parties").select("id,party_code,name_ar,name_en,party_kind").eq("organization_id",scope.organizationId).eq("is_active",true),
     db.from("warehouses").select("id,code,name_ar,name_en").eq("branch_id",scope.branchId).eq("is_active",true).order("code"),
     db.from("organizations").select("base_currency").eq("id",scope.organizationId).single()
