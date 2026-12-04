@@ -3746,6 +3746,20 @@ export type Database = {
         }
         Returns: string
       }
+      create_purchase_invoice_one_step: {
+        Args: {
+          p_branch_id: string
+          p_currency_code: string
+          p_exchange_rate: number
+          p_invoice_date: string
+          p_invoice_number: string
+          p_lines: Json
+          p_organization_id: string
+          p_party_id: string
+          p_warehouse_id: string
+        }
+        Returns: string
+      }
       create_purchase_receipt_draft: {
         Args: {
           p_branch_id: string
@@ -3779,6 +3793,20 @@ export type Database = {
         }
         Returns: string
       }
+      create_sales_invoice_one_step: {
+        Args: {
+          p_branch_id: string
+          p_currency_code: string
+          p_exchange_rate: number
+          p_invoice_date: string
+          p_invoice_number: string
+          p_lines: Json
+          p_organization_id: string
+          p_party_id: string
+          p_warehouse_id: string
+        }
+        Returns: string
+      }
       create_subcontract_job: {
         Args: {
           p_branch_id: string
@@ -3805,6 +3833,13 @@ export type Database = {
       dispatch_subcontract_materials: {
         Args: { p_job_id: string; p_warehouse_id: string }
         Returns: undefined
+      }
+      get_my_module_access: {
+        Args: { p_branch_id: string }
+        Returns: {
+          access_level: string
+          module_code: string
+        }[]
       }
       issue_production_materials: {
         Args: { p_order_id: string; p_warehouse_id: string }
