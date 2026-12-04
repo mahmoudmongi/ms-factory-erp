@@ -691,6 +691,143 @@ export type Database = {
           },
         ]
       }
+      cash_transfers: {
+        Row: {
+          amount: number
+          branch_id: string
+          created_at: string
+          created_by: string | null
+          currency_code: string
+          destination_bank_account_id: string | null
+          destination_cash_box_id: string | null
+          destination_type: string
+          exchange_rate: number
+          id: string
+          journal_id: string | null
+          notes: string | null
+          organization_id: string
+          posted_at: string | null
+          reference_number: string | null
+          source_bank_account_id: string | null
+          source_cash_box_id: string | null
+          source_type: string
+          status: string
+          transfer_date: string
+          transfer_number: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount: number
+          branch_id: string
+          created_at?: string
+          created_by?: string | null
+          currency_code: string
+          destination_bank_account_id?: string | null
+          destination_cash_box_id?: string | null
+          destination_type: string
+          exchange_rate: number
+          id?: string
+          journal_id?: string | null
+          notes?: string | null
+          organization_id: string
+          posted_at?: string | null
+          reference_number?: string | null
+          source_bank_account_id?: string | null
+          source_cash_box_id?: string | null
+          source_type: string
+          status?: string
+          transfer_date: string
+          transfer_number: string
+        }
+        Update: {
+          amount?: number
+          branch_id?: string
+          created_at?: string
+          created_by?: string | null
+          currency_code?: string
+          destination_bank_account_id?: string | null
+          destination_cash_box_id?: string | null
+          destination_type?: string
+          exchange_rate?: number
+          id?: string
+          journal_id?: string | null
+          notes?: string | null
+          organization_id?: string
+          posted_at?: string | null
+          reference_number?: string | null
+          source_bank_account_id?: string | null
+          source_cash_box_id?: string | null
+          source_type?: string
+          status?: string
+          transfer_date?: string
+          transfer_number?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "cash_transfers_branch_id_fkey"
+            columns: ["branch_id"]
+            isOneToOne: false
+            referencedRelation: "branches"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cash_transfers_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cash_transfers_currency_code_fkey"
+            columns: ["currency_code"]
+            isOneToOne: false
+            referencedRelation: "currencies"
+            referencedColumns: ["code"]
+          },
+          {
+            foreignKeyName: "cash_transfers_destination_bank_account_id_fkey"
+            columns: ["destination_bank_account_id"]
+            isOneToOne: false
+            referencedRelation: "bank_accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cash_transfers_destination_cash_box_id_fkey"
+            columns: ["destination_cash_box_id"]
+            isOneToOne: false
+            referencedRelation: "cash_boxes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cash_transfers_journal_id_fkey"
+            columns: ["journal_id"]
+            isOneToOne: false
+            referencedRelation: "journals"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cash_transfers_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cash_transfers_source_bank_account_id_fkey"
+            columns: ["source_bank_account_id"]
+            isOneToOne: false
+            referencedRelation: "bank_accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cash_transfers_source_cash_box_id_fkey"
+            columns: ["source_cash_box_id"]
+            isOneToOne: false
+            referencedRelation: "cash_boxes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       chart_of_accounts: {
         Row: {
           account_code: string
@@ -1961,6 +2098,7 @@ export type Database = {
           created_at: string
           display_name: string
           email: string | null
+          email_confirmed: boolean
           id: string
           is_active: boolean
           preferred_language: string
@@ -1970,6 +2108,7 @@ export type Database = {
           created_at?: string
           display_name: string
           email?: string | null
+          email_confirmed?: boolean
           id: string
           is_active?: boolean
           preferred_language?: string
@@ -1978,6 +2117,7 @@ export type Database = {
           created_at?: string
           display_name?: string
           email?: string | null
+          email_confirmed?: boolean
           id?: string
           is_active?: boolean
           preferred_language?: string
@@ -3472,6 +3612,112 @@ export type Database = {
           },
         ]
       }
+      treasury_opening_balances: {
+        Row: {
+          amount: number
+          bank_account_id: string | null
+          branch_id: string
+          cash_box_id: string | null
+          created_at: string
+          created_by: string | null
+          currency_code: string
+          equity_account_id: string
+          exchange_rate: number
+          id: string
+          journal_id: string
+          opening_date: string
+          organization_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount: number
+          bank_account_id?: string | null
+          branch_id: string
+          cash_box_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          currency_code: string
+          equity_account_id: string
+          exchange_rate: number
+          id?: string
+          journal_id: string
+          opening_date: string
+          organization_id: string
+        }
+        Update: {
+          amount?: number
+          bank_account_id?: string | null
+          branch_id?: string
+          cash_box_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          currency_code?: string
+          equity_account_id?: string
+          exchange_rate?: number
+          id?: string
+          journal_id?: string
+          opening_date?: string
+          organization_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "treasury_opening_balances_bank_account_id_fkey"
+            columns: ["bank_account_id"]
+            isOneToOne: false
+            referencedRelation: "bank_accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "treasury_opening_balances_branch_id_fkey"
+            columns: ["branch_id"]
+            isOneToOne: false
+            referencedRelation: "branches"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "treasury_opening_balances_cash_box_id_fkey"
+            columns: ["cash_box_id"]
+            isOneToOne: false
+            referencedRelation: "cash_boxes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "treasury_opening_balances_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "treasury_opening_balances_currency_code_fkey"
+            columns: ["currency_code"]
+            isOneToOne: false
+            referencedRelation: "currencies"
+            referencedColumns: ["code"]
+          },
+          {
+            foreignKeyName: "treasury_opening_balances_equity_account_id_fkey"
+            columns: ["equity_account_id"]
+            isOneToOne: false
+            referencedRelation: "chart_of_accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "treasury_opening_balances_journal_id_fkey"
+            columns: ["journal_id"]
+            isOneToOne: false
+            referencedRelation: "journals"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "treasury_opening_balances_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       units_of_measure: {
         Row: {
           code: string
@@ -3696,6 +3942,10 @@ export type Database = {
         Args: { p_cash_document_id: string }
         Returns: undefined
       }
+      cancel_cash_transfer: {
+        Args: { p_transfer_id: string }
+        Returns: undefined
+      }
       cancel_purchase_invoice: {
         Args: { p_invoice_id: string }
         Returns: undefined
@@ -3747,6 +3997,24 @@ export type Database = {
           p_party_id: string
           p_payment_method: string
           p_reference_number: string
+        }
+        Returns: string
+      }
+      create_cash_transfer_draft: {
+        Args: {
+          p_amount: number
+          p_branch_id: string
+          p_currency_code: string
+          p_destination_id: string
+          p_destination_type: string
+          p_exchange_rate: number
+          p_notes?: string
+          p_organization_id: string
+          p_reference_number?: string
+          p_source_id: string
+          p_source_type: string
+          p_transfer_date: string
+          p_transfer_number: string
         }
         Returns: string
       }
@@ -3949,6 +4217,7 @@ export type Database = {
         Args: { p_cash_document_id: string }
         Returns: string
       }
+      post_cash_transfer: { Args: { p_transfer_id: string }; Returns: string }
       post_journal: { Args: { p_journal_id: string }; Returns: undefined }
       post_purchase_invoice: {
         Args: { p_invoice_id: string }
@@ -3966,6 +4235,19 @@ export type Database = {
       post_stock_transfer: {
         Args: { p_transfer_id: string }
         Returns: undefined
+      }
+      post_treasury_opening_balance: {
+        Args: {
+          p_account_id: string
+          p_account_type: string
+          p_amount: number
+          p_branch_id: string
+          p_currency_code: string
+          p_equity_account_id: string
+          p_exchange_rate: number
+          p_opening_date: string
+        }
+        Returns: string
       }
       receive_external_production_operation: {
         Args: {
