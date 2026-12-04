@@ -337,3 +337,13 @@ table { min-width:600px; }
 .treasury-invoice-balance strong { color:#2457c5; font-size:14px; }
 .treasury-modal .catalog-form { margin-top:12px; }
 .treasury-modal .catalog-form-actions { margin-top:18px; }
+
+/* Bank reconciliation */
+.reconciliation-workspace { display:flex; flex-direction:column; gap:14px; padding:14px; }
+.reconciliation-toolbar { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; }
+.reconciliation-toolbar h3 { margin:0; font-size:14px; color:#26334a; }
+.reconciliation-toolbar select { min-width:220px; max-width:100%; padding:9px 11px; border:1px solid #dfe5ee; border-radius:8px; background:#fff; color:#27344c; }
+.reconciliation-summary { display:flex; flex-wrap:wrap; gap:10px 22px; padding:12px 14px; border:1px solid #e7ebf1; border-radius:9px; color:#748096; font-size:12px; }
+.reconciliation-summary strong { color:#27344c; margin-inline-start:5px; }
+.reconciliation-workspace .catalog-actions select { min-width:190px; max-width:220px; padding:7px 8px; border:1px solid #dfe5ee; border-radius:7px; background:#fff; }
+@media(max-width:650px) { .reconciliation-summary { display:grid; grid-template-columns:1fr 1fr; } .reconciliation-toolbar select { width:100%; } }
