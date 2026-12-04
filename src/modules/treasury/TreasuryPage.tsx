@@ -22,7 +22,7 @@ export default function TreasuryPage({language,canWrite=true,canSetup=false}:{la
  const [tab,setTab]=useState<"cash"|"banks"|"vouchers"|"reconciliation">("cash");
  const [cashBoxes,setCashBoxes]=useState<CashBox[]>([]),[banks,setBanks]=useState<BankAccount[]>([]),[vouchers,setVouchers]=useState<Voucher[]>([]);
  const [parties,setParties]=useState<Party[]>([]),[currencies,setCurrencies]=useState<Currency[]>([]),[accounts,setAccounts]=useState<Account[]>([]);
- const [invoices,setInvoices]=useState<Invoice[]>([]),[allocations,setAllocations]=useState<Allocation[]>([]);
+ const [invoices,setInvoices]=useState<Invoice[]>([]);
  const [balances,setBalances]=useState<{account_id:string;balance_base:number;balance_currency:number}[]>([]),[baseCurrency,setBaseCurrency]=useState("EGP");
  const [query,setQuery]=useState(""),[loading,setLoading]=useState(true),[saving,setSaving]=useState(false),[modal,setModal]=useState<Modal>(null);
  const [kind,setKind]=useState<"receipt"|"payment">("receipt"),[error,setError]=useState(""),[notice,setNotice]=useState("");
@@ -45,7 +45,8 @@ export default function TreasuryPage({language,canWrite=true,canSetup=false}:{la
     db.from("chart_of_accounts").select("id,account_code,name_ar,name_en,allow_posting,is_active").eq("organization_id",scope.organizationId).eq("is_active",true).eq("allow_posting",true).order("account_code"),
     db.from("documents").select("id,document_number,document_date,document_type,party_id,currency_code,exchange_rate").eq("branch_id",scope.branchId).eq("status","posted").in("document_type",["sales_invoice","purchase_invoice"]).order("document_date",{ascending:false}).limit(1000),
     db.from("cash_document_allocations").select("cash_document_id,invoice_document_id,allocated_amount"),
-    db.rpc("get_treasury_balances",{p_branch_id:scope.branchId})
+    db.rpc("get_treasury_balances",{p_branch_id:scope.branchId}),
+    db.from("organizations").select("base_currency").eq("id",scope.organizationId).single()
    ]);
    for(const r of [cash,banksResult,voucherResult,partyResult,currencyResult,accountResult,invoiceResult,allocationResult,balanceResult,organizationResult])if(r.error)throw r.error;
    const invoiceIds=(invoiceResult.data||[]).map((x:any)=>x.id);
