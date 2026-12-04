@@ -16,7 +16,8 @@ const words={
  en:{title:"General Ledger",subtitle:"Chart of accounts, financial periods and journal entries",accounts:"Chart of Accounts",journals:"Journal Entries",periods:"Financial Periods",addAccount:"Add Account",addJournal:"Create Journal",addPeriod:"Create Period",seed:"Set Up Default Chart",code:"Account Code",name:"Account Name",nameAr:"Arabic Name",nameEn:"English Name",type:"Account Type",normal:"Normal Balance",debit:"Debit",credit:"Credit",asset:"Assets",liability:"Liabilities",equity:"Equity",revenue:"Revenue",expense:"Expenses",cost_of_sales:"Cost of Sales",posting:"Allow Posting",number:"Journal No.",date:"Date",description:"Description",debitAccount:"Debit Account",creditAccount:"Credit Account",amount:"Amount",status:"Status",draft:"Draft",posted:"Posted",open:"Open",closed:"Closed",periodCode:"Period Code",from:"Start Date",to:"End Date",search:"Search account code or name...",create:"Save",cancel:"Cancel",post:"Post Journal",postingNow:"Posting…",refresh:"Refresh",countAccounts:"Accounts",countJournals:"Journals",countPeriods:"Financial Periods",balance:"Total Debit / Credit",required:"Complete the required fields and enter a valid amount and date.",sameAccount:"Select two different accounts.",saved:"Record saved successfully.",postedMsg:"Journal posted after balance, period and permission checks.",seeded:"Default chart of accounts created.",noAccounts:"Add accounts first or use the default chart setup.",empty:"No records found.",demo:"A journal can only be posted when balanced, all accounts are active and postable, and its date falls within exactly one open financial period.",header:"Control Account",account:"Posting Account"}
 };
 
-const defaultHeaders=[
+type DefaultHeader={code:string;ar:string;en:string;type:AccountType;normal:"debit"|"credit";posting:boolean};
+const defaultHeaders:DefaultHeader[]=[
  {code:"1000",ar:"الأصول",en:"Assets",type:"asset" as AccountType,normal:"debit",posting:false},
  {code:"2000",ar:"الالتزامات",en:"Liabilities",type:"liability" as AccountType,normal:"credit",posting:false},
  {code:"3000",ar:"حقوق الملكية",en:"Equity",type:"equity" as AccountType,normal:"credit",posting:false},
@@ -25,7 +26,8 @@ const defaultHeaders=[
  {code:"6000",ar:"المصروفات",en:"Expenses",type:"expense" as AccountType,normal:"debit",posting:false},
  {code:"7000",ar:"تكاليف التصنيع",en:"Manufacturing Costs",type:"cost_of_sales" as AccountType,normal:"debit",posting:false}
 ];
-const defaultLeaves=[
+type DefaultLeaf=[string,string,string,AccountType,"debit"|"credit",string];
+const defaultLeaves:DefaultLeaf[]=[
  ["1100","الخزينة","Cash","asset","debit","1000"],["1110","البنوك","Banks","asset","debit","1000"],
  ["1200","العملاء","Accounts Receivable","asset","debit","1000"],["1300","مخزون خامات","Raw Materials Inventory","asset","debit","1000"],
  ["1310","مخزون تحت التشغيل","Work in Progress","asset","debit","1000"],["1320","مخزون إنتاج تام","Finished Goods Inventory","asset","debit","1000"],
