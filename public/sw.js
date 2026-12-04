@@ -1,5 +1,5 @@
-const CACHE_NAME = "ms-factory-shell-v1";
-const APP_SHELL = ["/", "/manifest.webmanifest", "/icons/ms-factory.svg"];
+const CACHE_NAME = "ms-factory-shell-v2";
+const APP_SHELL = ["/", "/index.html", "/manifest.webmanifest", "/icons/ms-factory.svg"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_SHELL)));
