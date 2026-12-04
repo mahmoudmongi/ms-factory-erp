@@ -28,13 +28,15 @@ export default function ProductionStagesPage({language,canWrite=true}:{language:
   setLoading(true);setError("");
   try{
    const scope=await getErpScope();
-   const [o,p,w,op]=await Promise.all([
+   const [o,p,w]=await Promise.all([
     db.from("production_orders").select("id,order_number,product_id,planned_quantity,status").eq("branch_id",scope.branchId).order("created_at",{ascending:false}).limit(300),
     db.from("parties").select("id,party_code,name_ar,name_en,party_kind").eq("organization_id",scope.organizationId).eq("is_active",true),
-    db.from("warehouses").select("id,code,name_ar,name_en").eq("branch_id",scope.branchId).eq("is_active",true).order("code"),
-    db.from("production_operations").select("*").eq("operation_type","external").order("sequence_no")
+    db.from("warehouses").select("id,code,name_ar,name_en").eq("branch_id",scope.branchId).eq("is_active",true).order("code")
    ]);
-   for(const x of [o,p,w,op])if(x.error)throw x.error;
+   for(const x of [o,p,w])if(x.error)throw x.error;
+   const orderIds=(o.data||[]).map((x:Order)=>x.id);
+   const op=orderIds.length?await db.from("production_operations").select("*").eq("operation_type","external").in("production_order_id",orderIds).order("sequence_no"):{data:[],error:null};
+   if(op.error)throw op.error;
    const opIds=(op.data||[]).map((x:Operation)=>x.id);
    const tx=opIds.length?await db.from("production_operation_transactions").select("*").in("production_operation_id",opIds).order("transaction_date",{ascending:false}):{data:[],error:null};
    if(tx.error)throw tx.error;
