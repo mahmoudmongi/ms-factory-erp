@@ -12,7 +12,6 @@ type BomLine=Pick<Tables<"bom_lines">,"id"|"bom_id"|"material_product_id"|"quant
 type Order=Pick<Tables<"production_orders">,"id"|"order_number"|"product_id"|"bom_id"|"planned_quantity"|"produced_quantity"|"status"|"planned_start"|"planned_end">;
 type Material=Pick<Tables<"production_order_materials">,"id"|"production_order_id"|"material_product_id"|"unit_code"|"planned_quantity"|"issued_quantity"|"consumed_quantity"|"returned_quantity"|"waste_quantity"|"unit_cost">;
 type Receipt=Pick<Tables<"production_receipts">,"id"|"production_order_id"|"received_quantity"|"accepted_quantity"|"rejected_quantity"|"unit_cost"|"receipt_date">;
-type Cost=Pick<Tables<"production_cost_entries">,"id"|"production_order_id"|"cost_type"|"description"|"amount"|"currency_code"|"exchange_rate">;
 type Modal="bom"|"order"|"issue"|"usage"|"cost"|"receive"|null;
 type BomDraftLine={material_product_id:string;quantity:string;expected_waste_percent:string};
 type UsageDraft={material_id:string;name:string;unit:string;remaining:number;consumed_quantity:string;returned_quantity:string;waste_quantity:string;warehouse_id:string};
@@ -28,7 +27,7 @@ export default function InternalProductionPage({language}:{language:Language}){
  const [products,setProducts]=useState<Product[]>([]),[warehouses,setWarehouses]=useState<Warehouse[]>([]);
  const [boms,setBoms]=useState<Bom[]>([]),[bomLines,setBomLines]=useState<BomLine[]>([]);
  const [orders,setOrders]=useState<Order[]>([]),[materials,setMaterials]=useState<Material[]>([]);
- const [receipts,setReceipts]=useState<Receipt[]>([]),[costs,setCosts]=useState<Cost[]>([]);
+ const [receipts,setReceipts]=useState<Receipt[]>([]);
  const [query,setQuery]=useState(""),[loading,setLoading]=useState(true),[saving,setSaving]=useState(false),[actionId,setActionId]=useState("");
  const [error,setError]=useState(""),[notice,setNotice]=useState(""),[modal,setModal]=useState<Modal>(null),[activeOrder,setActiveOrder]=useState("");
  const [bomDraft,setBomDraft]=useState({product_id:"",output_quantity:"1"});
@@ -52,16 +51,15 @@ export default function InternalProductionPage({language}:{language:Language}){
    ]);
    if(p.error)throw p.error;if(w.error)throw w.error;if(b.error)throw b.error;if(o.error)throw o.error;
    const bomIds=(b.data||[]).map(x=>x.id),orderIds=(o.data||[]).map(x=>x.id);
-   const [bl,m,r,c]=await Promise.all([
+   const [bl,m,r]=await Promise.all([
     bomIds.length?supabase.from("bom_lines").select("id,bom_id,material_product_id,quantity,expected_waste_percent").in("bom_id",bomIds):{data:[],error:null},
     orderIds.length?supabase.from("production_order_materials").select("id,production_order_id,material_product_id,unit_code,planned_quantity,issued_quantity,consumed_quantity,returned_quantity,waste_quantity,unit_cost").in("production_order_id",orderIds):{data:[],error:null},
     orderIds.length?supabase.from("production_receipts").select("id,production_order_id,received_quantity,accepted_quantity,rejected_quantity,unit_cost,receipt_date").in("production_order_id",orderIds):{data:[],error:null},
-    orderIds.length?supabase.from("production_cost_entries").select("id,production_order_id,cost_type,description,amount,currency_code,exchange_rate").in("production_order_id",orderIds):{data:[],error:null}
    ]);
-   if(bl.error)throw bl.error;if(m.error)throw m.error;if(r.error)throw r.error;if(c.error)throw c.error;
+   if(bl.error)throw bl.error;if(m.error)throw m.error;if(r.error)throw r.error;
    setProducts((p.data||[]) as Product[]);setWarehouses((w.data||[]) as Warehouse[]);setBoms((b.data||[]) as Bom[]);
    setBomLines((bl.data||[]) as BomLine[]);setOrders((o.data||[]) as Order[]);setMaterials((m.data||[]) as Material[]);
-   setReceipts((r.data||[]) as Receipt[]);setCosts((c.data||[]) as Cost[]);
+   setReceipts((r.data||[]) as Receipt[]);
   }catch(e){setError(getDatabaseError(e,language));}finally{setLoading(false);}
  }
  useEffect(()=>{void load();},[language]);
