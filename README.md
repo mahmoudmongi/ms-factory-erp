@@ -80,3 +80,11 @@ npm run build
 ## قواعد المشروع
 
 راجع [PROJECT_RULES.md](./PROJECT_RULES.md) و[سجل التنفيذ](./PROJECT_LOG.md) و[ملاحظات المعمارية ودورات التشغيل](./docs/ARCHITECTURE.md).
+
+
+## النشر على Cloudflare Workers
+
+- اسم Worker: `ms-factory-erp`.
+- ملف `wrangler.jsonc` يحدد `dist` كملفات ثابتة ويفعّل مسارات Single Page Application.
+- إعداد Workers Builds مرتبط بمستودع GitHub والفرع `main`، ويستخدم `npm run build` ثم `npx wrangler deploy`.
+- يجب ضبط متغيري البناء العامين `VITE_SUPABASE_URL` و`VITE_SUPABASE_PUBLISHABLE_KEY` في إعدادات بيئة الإنتاج في Cloudflare؛ لا تستخدم مفتاح `service_role` في البناء الأمامي.
