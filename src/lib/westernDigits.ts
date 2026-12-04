@@ -14,7 +14,9 @@ function normalizeText(root: ParentNode) {
 }
 
 function normalizeNumericControls(root: ParentNode) {
-  root.querySelectorAll<HTMLInputElement>('input[type="number"],input[type="date"],input[type="datetime-local"],input[type="time"]').forEach((input) => {
+  const selector = 'input[type="number"],input[type="date"],input[type="datetime-local"],input[type="time"]';
+  if (root instanceof HTMLInputElement && root.matches(selector)) root.lang = "en";
+  root.querySelectorAll<HTMLInputElement>(selector).forEach((input) => {
     input.lang = "en";
   });
 }
