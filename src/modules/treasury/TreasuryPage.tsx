@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Plus, Search, ArrowDownLeft, ArrowUpRight, RefreshCw, Check, Ban, Landmark, X } from "lucide-react";
 import type { Language } from "../../i18n";
 import { supabase } from "../../lib/supabase";
-import { getErpScope, getDatabaseError } from "../../lib/erp";
+import { getErpScope, getDatabaseError, localDateString } from "../../lib/erp";
 
 type CashBox={id:string;account_code:string;name_ar:string;name_en:string;currency_code:string;gl_account_id:string;is_active:boolean};
 type BankAccount={id:string;bank_code:string;bank_name_ar:string;bank_name_en:string;account_name:string;account_number:string|null;iban:string|null;currency_code:string;gl_account_id:string;is_active:boolean};
@@ -29,13 +29,13 @@ export default function TreasuryPage({language,canWrite=true,canSetup=false}:{la
  const [balances,setBalances]=useState<{account_id:string;balance_base:number;balance_currency:number}[]>([]),[baseCurrency,setBaseCurrency]=useState("EGP");
  const [reconciliations,setReconciliations]=useState<Reconciliation[]>([]),[reconciliationLines,setReconciliationLines]=useState<ReconciliationLine[]>([]),[openingBalances,setOpeningBalances]=useState<{cash_box_id:string|null;bank_account_id:string|null;journal_id:string}[]>([]);
  const [selectedReconId,setSelectedReconId]=useState(""),[matching,setMatching]=useState<Record<string,string>>({});
- const [reconDraft,setReconDraft]=useState({bank_account_id:"",statement_date:new Date().toISOString().slice(0,10),opening:"0",closing:"0",notes:""});
- const [lineDraft,setLineDraft]=useState({date:new Date().toISOString().slice(0,10),description:"",debit:"0",credit:"0",reference:""});
- const [transferDraft,setTransferDraft]=useState({source_type:"cash",source_id:"",destination_type:"bank",destination_id:"",currency_code:"",exchange_rate:"1",amount:"0",date:new Date().toISOString().slice(0,10),reference:"",notes:""});
- const [openingDraft,setOpeningDraft]=useState({account_type:"cash",account_id:"",opening_date:new Date().toISOString().slice(0,10),currency_code:"",exchange_rate:"1",amount:"0",equity_account_id:""});
+ const [reconDraft,setReconDraft]=useState({bank_account_id:"",statement_date:localDateString(),opening:"0",closing:"0",notes:""});
+ const [lineDraft,setLineDraft]=useState({date:localDateString(),description:"",debit:"0",credit:"0",reference:""});
+ const [transferDraft,setTransferDraft]=useState({source_type:"cash",source_id:"",destination_type:"bank",destination_id:"",currency_code:"",exchange_rate:"1",amount:"0",date:localDateString(),reference:"",notes:""});
+ const [openingDraft,setOpeningDraft]=useState({account_type:"cash",account_id:"",opening_date:localDateString(),currency_code:"",exchange_rate:"1",amount:"0",equity_account_id:""});
  const [query,setQuery]=useState(""),[loading,setLoading]=useState(true),[saving,setSaving]=useState(false),[modal,setModal]=useState<Modal>(null);
  const [kind,setKind]=useState<"receipt"|"payment">("receipt"),[error,setError]=useState(""),[notice,setNotice]=useState("");
- const [draft,setDraft]=useState({party_id:"",invoice_id:"",payment_method:"cash",account_id:"",currency_code:"EGP",exchange_rate:"1",amount:"0",document_date:new Date().toISOString().slice(0,10),reference_number:"",notes:""});
+ const [draft,setDraft]=useState({party_id:"",invoice_id:"",payment_method:"cash",account_id:"",currency_code:"EGP",exchange_rate:"1",amount:"0",document_date:localDateString(),reference_number:"",notes:""});
  const [cashDraft,setCashDraft]=useState({account_code:"CASH-01",name_ar:"",name_en:"",currency_code:"EGP",gl_account_id:""});
  const [bankDraft,setBankDraft]=useState({bank_code:"BANK-01",bank_name_ar:"",bank_name_en:"",account_name:"",account_number:"",iban:"",currency_code:"EGP",gl_account_id:""});
  const [activeVoucher,setActiveVoucher]=useState("");
@@ -117,7 +117,7 @@ export default function TreasuryPage({language,canWrite=true,canSetup=false}:{la
   setKind(v);const p=parties.find(x=>v==="receipt"?(x.party_kind==="customer"||x.party_kind==="both"):(x.party_kind==="supplier"||x.party_kind==="both"));
   const inv=invoices.find(x=>x.party_id===p?.id&&x.document_type===(v==="receipt"?"sales_invoice":"purchase_invoice")&&x.total-x.reserved>0.005);
   const method="cash",account=cashBoxes.find(x=>x.currency_code===inv?.currency_code)||cashBoxes[0];
-  setDraft({party_id:p?.id||"",invoice_id:inv?.id||"",payment_method:method,account_id:account?.id||"",currency_code:inv?.currency_code||account?.currency_code||currencies[0]?.code||"EGP",exchange_rate:String(inv?.exchange_rate||1),amount:String(inv?Math.max(0,inv.total-inv.reserved):0),document_date:new Date().toISOString().slice(0,10),reference_number:"",notes:""});
+  setDraft({party_id:p?.id||"",invoice_id:inv?.id||"",payment_method:method,account_id:account?.id||"",currency_code:inv?.currency_code||account?.currency_code||currencies[0]?.code||"EGP",exchange_rate:String(inv?.exchange_rate||1),amount:String(inv?Math.max(0,inv.total-inv.reserved):0),document_date:localDateString(),reference_number:"",notes:""});
   setError("");setNotice("");setModal("voucher");
  }
  function changeParty(id:string){
@@ -151,7 +151,7 @@ export default function TreasuryPage({language,canWrite=true,canSetup=false}:{la
   catch(e){setError(getDatabaseError(e,language));}finally{setSaving(false);setActiveVoucher("");}
  }
  function openOpening(type:"cash"|"bank",id:string,currency:string){
-  setOpeningDraft({account_type:type,account_id:id,opening_date:new Date().toISOString().slice(0,10),currency_code:currency,exchange_rate:"1",amount:"0",equity_account_id:equityAccounts[0]?.id||""});
+  setOpeningDraft({account_type:type,account_id:id,opening_date:localDateString(),currency_code:currency,exchange_rate:"1",amount:"0",equity_account_id:equityAccounts[0]?.id||""});
   setError("");setModal("opening");
  }
  async function saveOpening(e:FormEvent<HTMLFormElement>){
