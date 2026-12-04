@@ -3654,6 +3654,7 @@ export type Database = {
           sent_at?: string | null
           status?: string
           subcontractor_id?: string
+          variant_id?: string | null
           waste_details?: NonNullable<Json>
         }
         Relationships: [
