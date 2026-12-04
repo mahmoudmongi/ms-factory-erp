@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Plus, RefreshCw, Send, PackageCheck, ClipboardList } from "lucide-react";
 import type { Language } from "../../i18n";
 import { supabase } from "../../lib/supabase";
-import { getErpScope, getDatabaseError } from "../../lib/erp";
+import { getErpScope, getDatabaseError, localDateString } from "../../lib/erp";
 
 type Order={id:string;order_number:string;product_id:string;planned_quantity:number;status:string};
 type Party={id:string;party_code:string;name_ar:string;name_en:string|null;party_kind:string};
@@ -21,8 +21,8 @@ export default function ProductionStagesPage({language,canWrite=true}:{language:
  const [loading,setLoading]=useState(true),[saving,setSaving]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState("");
  const [modal,setModal]=useState<Modal>(null),[active,setActive]=useState<Operation|null>(null),[expanded,setExpanded]=useState("");
  const [draft,setDraft]=useState({order_id:"",contractor_id:"",code:"",name:"",sequence:"1",quantity:"1",notes:""});
- const [sendDraft,setSendDraft]=useState({quantity:"",warehouse_id:"",date:new Date().toISOString().slice(0,10),notes:""});
- const [receiveDraft,setReceiveDraft]=useState({quantity:"",rejected:"0",warehouse_id:"",cost:"0",currency:"EGP",rate:"1",date:new Date().toISOString().slice(0,10),notes:""});
+ const [sendDraft,setSendDraft]=useState({quantity:"",warehouse_id:"",date:localDateString(),notes:""});
+ const [receiveDraft,setReceiveDraft]=useState({quantity:"",rejected:"0",warehouse_id:"",cost:"0",currency:"EGP",rate:"1",date:localDateString(),notes:""});
  async function load(){
   if(!db){setError("Supabase is not configured");setLoading(false);return;}
   setLoading(true);setError("");
@@ -52,9 +52,9 @@ export default function ProductionStagesPage({language,canWrite=true}:{language:
  const history=(id:string)=>transactions.filter(x=>x.production_operation_id===id);
  function openCreate(){setDraft({order_id:orders[0]?.id||"",contractor_id:contractors[0]?.id||"",code:"",name:"",sequence:String(operations.filter(x=>x.production_order_id===orders[0]?.id).length+1),quantity:String(orders[0]?.planned_quantity||1),notes:""});setError("");setModal("create");}
  async function create(e:FormEvent<HTMLFormElement>){e.preventDefault();if(!db)return;if(!draft.order_id||!draft.contractor_id||!draft.code.trim()||!draft.name.trim()||Number(draft.sequence)<=0||Number(draft.quantity)<=0){setError(t.required);return;}setSaving(true);setError("");try{const {error}=await db.rpc("create_external_production_operation",{p_order_id:draft.order_id,p_operation_code:draft.code.trim(),p_name_ar:ar?draft.name.trim():draft.name.trim(),p_name_en:ar?null:draft.name.trim(),p_sequence_no:Number(draft.sequence),p_planned_quantity:Number(draft.quantity),p_contractor_party_id:draft.contractor_id,p_service_notes:draft.notes||null});if(error)throw error;setModal(null);setNotice(t.created);await load();}catch(e){setError(getDatabaseError(e,language));}finally{setSaving(false);}}
- function openSend(op:Operation){setActive(op);setSendDraft({quantity:String(Math.max(0,Number(op.planned_quantity)-Number(op.sent_quantity))),warehouse_id:warehouses[0]?.id||"",date:new Date().toISOString().slice(0,10),notes:""});setError("");setModal("send");}
+ function openSend(op:Operation){setActive(op);setSendDraft({quantity:String(Math.max(0,Number(op.planned_quantity)-Number(op.sent_quantity))),warehouse_id:warehouses[0]?.id||"",date:localDateString(),notes:""});setError("");setModal("send");}
  async function send(e:FormEvent<HTMLFormElement>){e.preventDefault();if(!db||!active)return;setSaving(true);setError("");try{const {error}=await db.rpc("dispatch_external_production_operation",{p_operation_id:active.id,p_quantity:Number(sendDraft.quantity),p_warehouse_id:sendDraft.warehouse_id,p_transaction_date:sendDraft.date,p_notes:sendDraft.notes||null});if(error)throw error;setModal(null);setNotice(t.sentMsg);await load();}catch(e){setError(getDatabaseError(e,language));}finally{setSaving(false);}}
- function openReceive(op:Operation){const sent=Number(op.sent_quantity),received=history(op.id).filter(x=>x.transaction_type==="received").reduce((n,x)=>n+Number(x.quantity),0);setActive(op);setReceiveDraft({quantity:String(Math.max(0,sent-received)),rejected:"0",warehouse_id:warehouses[0]?.id||"",cost:"0",currency:"EGP",rate:"1",date:new Date().toISOString().slice(0,10),notes:""});setError("");setModal("receive");}
+ function openReceive(op:Operation){const sent=Number(op.sent_quantity),received=history(op.id).filter(x=>x.transaction_type==="received").reduce((n,x)=>n+Number(x.quantity),0);setActive(op);setReceiveDraft({quantity:String(Math.max(0,sent-received)),rejected:"0",warehouse_id:warehouses[0]?.id||"",cost:"0",currency:"EGP",rate:"1",date:localDateString(),notes:""});setError("");setModal("receive");}
  async function receive(e:FormEvent<HTMLFormElement>){e.preventDefault();if(!db||!active)return;setSaving(true);setError("");try{const {error}=await db.rpc("receive_external_production_operation",{p_operation_id:active.id,p_received_quantity:Number(receiveDraft.quantity),p_rejected_quantity:Number(receiveDraft.rejected),p_warehouse_id:receiveDraft.warehouse_id,p_cost_amount:Number(receiveDraft.cost),p_currency_code:receiveDraft.currency,p_exchange_rate:Number(receiveDraft.rate),p_transaction_date:receiveDraft.date,p_notes:receiveDraft.notes||null});if(error)throw error;setModal(null);setNotice(t.receivedMsg);await load();}catch(e){setError(getDatabaseError(e,language));}finally{setSaving(false);}}
  const status=(s:string)=>s==="completed"?t.completed:s==="in_progress"?t.progress:t.pending;
  return <section>
