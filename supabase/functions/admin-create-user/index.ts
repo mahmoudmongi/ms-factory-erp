@@ -61,12 +61,17 @@ Deno.serve(async(req:Request)=>{
   if(action==="update"){
    const {data:target,error:targetError}=await admin.from("profiles").select("id").eq("id",targetUserId).maybeSingle();
    if(targetError)throw targetError;if(!target)return json({error:"User account was not found"},404);
-   const {data:targetBranches,error:targetBranchesError}=await admin.from("user_branch_access").select("branch_id,branches(organization_id)").eq("user_id",targetUserId);
+   const {data:targetBranches,error:targetBranchesError}=await admin.from("user_branch_access").select("branch_id").eq("user_id",targetUserId);
    if(targetBranchesError)throw targetBranchesError;
-   const selectedOrganization=(branchRows??[])[0]?.organization_id;
-   if((targetBranches??[]).some((x:any)=>x.branches?.organization_id!==selectedOrganization))return json({error:"You cannot edit a user assigned to another organization"},403);
+   const targetBranchIds=(targetBranches??[]).map((x:any)=>x.branch_id);
+   if(targetBranchIds.length){
+    const {data:targetBranchRows,error:targetBranchRowsError}=await admin.from("branches").select("id,organization_id").in("id",targetBranchIds);
+    if(targetBranchRowsError)throw targetBranchRowsError;
+    const selectedOrganization=(branchRows??[])[0]?.organization_id;
+    if((targetBranchRows??[]).some((x:any)=>x.organization_id!==selectedOrganization))return json({error:"You cannot edit a user assigned to another organization"},403);
+   }
    const callerBranchSet=new Set((callerBranches??[]).map((x:any)=>x.branch_id));
-   if(!callerIsSuper&&(!(targetBranches??[]).some((x:any)=>callerBranchSet.has(x.branch_id))))return json({error:"You do not have access to manage this user"},403);
+   if(!callerIsSuper&&!targetBranchIds.some((id:string)=>callerBranchSet.has(id)))return json({error:"You do not have access to manage this user"},403);
    const authAttributes:any={email:authEmail,email_confirm:true,user_metadata:{display_name:username,username,preferred_language:body.preferred_language==="en"?"en":"ar"}};
    if(password)authAttributes.password=password;
    const {error:authUpdateError}=await admin.auth.admin.updateUserById(targetUserId,authAttributes);
