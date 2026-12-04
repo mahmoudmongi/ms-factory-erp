@@ -93,7 +93,7 @@ export default function App() {
     let alive=true;
     void (async()=>{try{
       const scope=await getErpScope();
-      const {data,error}=await supabase.from("organizations").select("logo_path").eq("id",scope.organizationId).maybeSingle();
+      const {data,error}=await (supabase as any).from("organizations").select("logo_path").eq("id",scope.organizationId).maybeSingle();
       if(error||!data?.logo_path){if(alive)setCompanyLogo("");return;}
       const url=supabase.storage.from("ms-factory-branding").getPublicUrl(data.logo_path).data.publicUrl;
       if(alive)setCompanyLogo(url);
