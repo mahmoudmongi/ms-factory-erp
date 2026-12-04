@@ -59,7 +59,7 @@ The owner explicitly approved using the existing project because its operational
 - `20261204211853_partial_internal_production_receipts.sql`
 - `20261204213407_return_credit_cash_settlement.sql`
 
-The configured Supabase test dataset currently has 87 applied migrations, including the HR foundation migration recorded as 20261204215938 (hr_foundation_and_workflows). A disposable three-stage subcontract test was executed and then fully cleaned:
+The configured Supabase test dataset currently has 88 applied migrations, including the HR foundation migration recorded as 20261204215938 (hr_foundation_and_workflows). A disposable three-stage subcontract test was executed and then fully cleaned:
 
 - Stage 1: 10 units dispatched from the primary subcontractor; 8 accepted and 2 rejected returned to WIP.
 - Stage 2: dispatched in two batches of 4; first return accepted 4, second return accepted 3 and rejected 1.
@@ -116,7 +116,7 @@ The Accounting screen's default-chart setup was corrected: it now repairs the ty
 
 ## HR foundation validation and remaining work
 
-Migration 20261204215938_hr_foundation_and_workflows.sql is now aligned with the applied database version 20261204215938. The 10 HR tables, 30 branch-scoped RLS policies, and five workflow RPCs were verified.
+Migration 20261204215938_hr_foundation_and_workflows.sql is aligned with database version 20261204215938. The 10 HR tables, 30 branch-scoped RLS policies, and five workflow RPCs were verified. Migration 20261204221553_hr_rpc_security_wrappers.sql moved the five SECURITY DEFINER implementations into the private schema and replaced the public RPCs with SECURITY INVOKER wrappers. The HR RPCs were retested successfully, and the authenticated SECURITY DEFINER linter warnings disappeared.
 
 A disposable HR workflow test passed:
 - Employee creation and profile edits.
@@ -170,3 +170,6 @@ All manufacturing test products, purchase documents, BOM, production/subcontract
 - Posted the matching EGP 300 customer cash refund and EGP 200 supplier cash refund. Both cash documents were approved and posted, and each settlement journal balanced.
 - Negative tests rejected a sales return above the remaining invoiced allocation, a supplier return exceeding available stock, and a cash refund above the remaining return credit.
 - Return, settlement, invoice, and stock fixtures were removed after the test; no ZZ-TEST business documents, returns, cash documents, products, movements, or journals remained.
+
+
+The current Supabase warning set contains only the leaked-password-protection warning. It remains disabled pending an explicit plan/cost decision; no paid security feature was enabled.
