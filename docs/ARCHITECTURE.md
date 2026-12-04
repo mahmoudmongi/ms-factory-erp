@@ -65,5 +65,6 @@ The catalog, warehouse, unit, inventory, parties, sales, purchases, manufacturin
 2. `0002_inventory_foundation.sql`: units of measure, product unit conversions, warehouse transfers and physical stock counts.
 3. `0003_manufacturing_subcontracting.sql`: production material issues, production receipts/costs, subcontract material reconciliation, receipts and costs.
 4. `0004_accounting_treasury_foundation.sql`: chart of accounts, financial periods, cash boxes, bank accounts, receipts/payments and bank reconciliation.
+5. `0005_access_control_and_first_admin_bootstrap.sql`: branch-aware permission helpers, 118 RLS policies, default organization/branch/warehouses, and first-account administrator bootstrap.
 
-These migrations must be reviewed and tested against the dedicated MS Factory database before production use.
+The five migrations have been applied to the dedicated project `zscquwqjcjdzswbwzvsc` and verified. RLS is enabled on all 46 public tables; anonymous table access is revoked. The initial account bootstrap grants the administrator role only when no administrator exists. The policies are a secure foundation and still require end-to-end tests with real user accounts before production use.
