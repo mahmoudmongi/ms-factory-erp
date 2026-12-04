@@ -29,14 +29,16 @@ Deno.serve(async(req:Request)=>{
   const username=String(body.username??"").trim().toLowerCase();
   const email=String(body.email??"").trim().toLowerCase();
   const password=String(body.password??"");
+  const action=body.action==="update"?"update":"create";
+  const targetUserId=String(body.user_id??"");
   const roleId=String(body.role_id??"");
   const requestedBranchIds=Array.isArray(body.branch_ids)?body.branch_ids.map(String):[String(body.branch_id??"")];
   const branchIds=[...new Set(requestedBranchIds.filter(Boolean))];
   const moduleAccess=Array.isArray(body.module_access)?body.module_access:[];
-  if(!/^[a-z0-9][a-z0-9._-]{2,31}$/.test(username)||!roleId||!branchIds.length||branchIds.length>50||password.length<10)return json({error:"Use a 3–32 character username, an initial password of at least 10 characters, a role and 1–50 branches."},400);
+  if(!/^[a-z0-9][a-z0-9._-]{2,31}$/.test(username)||!roleId||!branchIds.length||branchIds.length>50||(action==="create"&&password.length<10)||(action==="update"&&password.length>0&&password.length<10)||(action==="update"&&!targetUserId))return json({error:"Use a valid username, role, 1–50 branches, and a password of at least 10 characters when creating or changing a password."},400);
   if(email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return json({error:"Enter a valid email address or leave it empty."},400);
   const {data:existing,error:existingErr}=await admin.from("profiles").select("id").ilike("username",username).maybeSingle();
-  if(existingErr)throw existingErr;if(existing)return json({error:"This username is already in use."},409);
+  if(existingErr)throw existingErr;if(existing&&existing.id!==targetUserId)return json({error:"This username is already in use."},409);
   const {data:overrides,error:overrideErr}=await admin.from("user_module_access").select("access_level,branch_id").eq("user_id",callerId).eq("module_code","users");
   if(overrideErr)throw overrideErr;
   for(const branchId of branchIds){
@@ -56,6 +58,24 @@ Deno.serve(async(req:Request)=>{
   const validLevels=new Set(["none","read","write"]);
   for(const item of moduleAccess)if(!modules.includes(String(item.module_code))||!validLevels.has(String(item.access_level)))return json({error:"Invalid module permission"},400);
   const authEmail=email||`${username}@accounts.ms-factory.invalid`;
+  if(action==="update"){
+   const {data:target,error:targetError}=await admin.from("profiles").select("id").eq("id",targetUserId).maybeSingle();
+   if(targetError)throw targetError;if(!target)return json({error:"User account was not found"},404);
+   const authAttributes:any={email:authEmail,email_confirm:true,user_metadata:{display_name:username,username,preferred_language:body.preferred_language==="en"?"en":"ar"}};
+   if(password)authAttributes.password=password;
+   const {error:authUpdateError}=await admin.auth.admin.updateUserById(targetUserId,authAttributes);
+   if(authUpdateError)throw authUpdateError;
+   const {error:profileUpdateError}=await admin.from("profiles").update({username,display_name:username,email:email||null,preferred_language:body.preferred_language==="en"?"en":"ar",is_active:body.is_active!==false,email_confirmed:true}).eq("id",targetUserId);
+   if(profileUpdateError)throw profileUpdateError;
+   const {error:roleDeleteError}=await admin.from("user_roles").delete().eq("user_id",targetUserId);if(roleDeleteError)throw roleDeleteError;
+   const {error:roleInsertError}=await admin.from("user_roles").insert({user_id:targetUserId,role_id:roleId});if(roleInsertError)throw roleInsertError;
+   const {error:branchDeleteError}=await admin.from("user_branch_access").delete().eq("user_id",targetUserId);if(branchDeleteError)throw branchDeleteError;
+   const {error:branchInsertError}=await admin.from("user_branch_access").insert(branchIds.map(branch_id=>({user_id:targetUserId,branch_id})));if(branchInsertError)throw branchInsertError;
+   const {error:moduleDeleteError}=await admin.from("user_module_access").delete().eq("user_id",targetUserId);if(moduleDeleteError)throw moduleDeleteError;
+   const rows=branchIds.flatMap(branch_id=>modules.map(module_code=>({user_id:targetUserId,branch_id,module_code,access_level:moduleAccess.find((x:any)=>x.module_code===module_code)?.access_level??"none"})));
+   const {error:moduleInsertError}=await admin.from("user_module_access").insert(rows);if(moduleInsertError)throw moduleInsertError;
+   return json({success:true,user_id:targetUserId,username,branch_ids:branchIds,updated:true});
+  }
   const {data:created,error:createError}=await admin.auth.admin.createUser({email:authEmail,password,email_confirm:true,user_metadata:{display_name:username,username,preferred_language:body.preferred_language==="en"?"en":"ar"}});
   if(createError)throw createError;
   const userId=created.user?.id;if(!userId)throw new Error("User creation did not return an ID");
