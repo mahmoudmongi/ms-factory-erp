@@ -2,15 +2,23 @@ alter table public.production_receipts add column if not exists unit_cost numeri
 alter table public.production_receipts add column if not exists stock_movement_id uuid references public.stock_movements(id);
 alter table public.stock_movements add column if not exists production_order_id uuid references public.production_orders(id);
 alter table public.stock_movements add column if not exists production_order_material_id uuid references public.production_order_materials(id);
+
 create table public.production_material_transactions(
- id uuid primary key default gen_random_uuid(),production_order_id uuid not null references public.production_orders(id) on delete cascade,
+ id uuid primary key default gen_random_uuid(),
+ production_order_id uuid not null references public.production_orders(id) on delete cascade,
  production_order_material_id uuid not null references public.production_order_materials(id),
  movement_type text not null check(movement_type in ('issued','consumed','returned','waste')),
- product_id uuid not null references public.products(id),variant_id uuid references public.product_variants(id),
- quantity numeric not null check(quantity>0),unit_code text not null references public.units_of_measure(code),
- unit_cost numeric not null default 0 check(unit_cost>=0),warehouse_id uuid references public.warehouses(id),
- stock_movement_id uuid references public.stock_movements(id),transaction_date date not null default current_date,
- notes text,created_by uuid references public.profiles(id),created_at timestamptz not null default now(),
+ product_id uuid not null references public.products(id),
+ variant_id uuid references public.product_variants(id),
+ quantity numeric not null check(quantity>0),
+ unit_code text not null references public.units_of_measure(code),
+ unit_cost numeric not null default 0 check(unit_cost>=0),
+ warehouse_id uuid references public.warehouses(id),
+ stock_movement_id uuid references public.stock_movements(id),
+ transaction_date date not null default current_date,
+ notes text,
+ created_by uuid references public.profiles(id),
+ created_at timestamptz not null default now(),
  check((movement_type in ('issued','returned') and warehouse_id is not null and stock_movement_id is not null)
     or (movement_type in ('consumed','waste') and stock_movement_id is null))
 );
@@ -21,16 +29,15 @@ using(exists(select 1 from public.production_orders o where o.id=production_orde
  and private.has_any_permission(array['production.manage','accounting.view'],o.branch_id)));
 revoke all privileges on table public.production_material_transactions from public,anon,authenticated;
 grant select on table public.production_material_transactions to authenticated;
+
+-- Production definitions and stock-impacting rows are written only through validated RPCs.
 revoke insert,update,delete on public.boms,public.bom_lines,public.production_orders,public.production_order_materials,
  public.production_operations,public.production_cost_entries,public.production_receipts from public,anon,authenticated;
 grant select on public.boms,public.bom_lines,public.production_orders,public.production_order_materials,
  public.production_operations,public.production_cost_entries,public.production_receipts to authenticated;
-CREATE OR REPLACE FUNCTION private.create_bom_impl(p_product_id uuid, p_output_quantity numeric, p_lines jsonb)
- RETURNS uuid
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'private', 'pg_temp'
-AS $function$
+
+create or replace function private.create_bom_impl(p_product_id uuid,p_output_quantity numeric,p_lines jsonb)
+returns uuid language plpgsql security definer set search_path=public,private,pg_temp as $$
 declare v_product public.products%rowtype; v_bom_id uuid; v_line jsonb; v_material public.products%rowtype; v_version integer;
 begin
  if auth.uid() is null then raise exception 'Authentication required' using errcode='42501'; end if;
@@ -55,22 +62,14 @@ begin
  insert into public.audit_log(organization_id,actor_id,action,entity_type,entity_id,after_data)
  values(v_product.organization_id,auth.uid(),'bom.created','boms',v_bom_id,jsonb_build_object('product_id',p_product_id,'version',v_version));
  return v_bom_id;
-end $function$
+end $$;
+create or replace function public.create_bom(p_product_id uuid,p_output_quantity numeric,p_lines jsonb)
+returns uuid language sql set search_path=public,private,pg_temp as $$ select private.create_bom_impl(p_product_id,p_output_quantity,p_lines); $$;
 
-
-CREATE OR REPLACE FUNCTION public.create_bom(p_product_id uuid, p_output_quantity numeric, p_lines jsonb)
- RETURNS uuid
- LANGUAGE sql
- SET search_path TO 'public', 'private', 'pg_temp'
-AS $function$ select private.create_bom_impl(p_product_id,p_output_quantity,p_lines); $function$
-
-
-CREATE OR REPLACE FUNCTION private.create_production_order_impl(p_organization_id uuid, p_branch_id uuid, p_order_number text, p_product_id uuid, p_bom_id uuid, p_planned_quantity numeric, p_planned_start date, p_planned_end date)
- RETURNS uuid
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'private', 'pg_temp'
-AS $function$
+create or replace function private.create_production_order_impl(
+ p_organization_id uuid,p_branch_id uuid,p_order_number text,p_product_id uuid,p_bom_id uuid,
+ p_planned_quantity numeric,p_planned_start date,p_planned_end date
+) returns uuid language plpgsql security definer set search_path=public,private,pg_temp as $$
 declare v_product public.products%rowtype; v_bom public.boms%rowtype; v_id uuid;
 begin
  if auth.uid() is null then raise exception 'Authentication required' using errcode='42501'; end if;
@@ -88,24 +87,15 @@ begin
  insert into public.audit_log(organization_id,branch_id,actor_id,action,entity_type,entity_id,after_data)
  values(p_organization_id,p_branch_id,auth.uid(),'production_order.created','production_orders',v_id,jsonb_build_object('status','draft','planned_quantity',p_planned_quantity));
  return v_id;
-end $function$
-
-
-CREATE OR REPLACE FUNCTION public.create_production_order(p_organization_id uuid, p_branch_id uuid, p_order_number text, p_product_id uuid, p_bom_id uuid, p_planned_quantity numeric, p_planned_start date DEFAULT NULL::date, p_planned_end date DEFAULT NULL::date)
- RETURNS uuid
- LANGUAGE sql
- SET search_path TO 'public', 'private', 'pg_temp'
-AS $function$
+end $$;
+create or replace function public.create_production_order(p_organization_id uuid,p_branch_id uuid,p_order_number text,p_product_id uuid,p_bom_id uuid,
+ p_planned_quantity numeric,p_planned_start date default null,p_planned_end date default null)
+returns uuid language sql set search_path=public,private,pg_temp as $$
  select private.create_production_order_impl(p_organization_id,p_branch_id,p_order_number,p_product_id,p_bom_id,p_planned_quantity,p_planned_start,p_planned_end);
-$function$
+$$;
 
-
-CREATE OR REPLACE FUNCTION private.release_production_order_impl(p_order_id uuid)
- RETURNS void
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'private', 'pg_temp'
-AS $function$
+create or replace function private.release_production_order_impl(p_order_id uuid)
+returns void language plpgsql security definer set search_path=public,private,pg_temp as $$
 declare v_order public.production_orders%rowtype; v_bom public.boms%rowtype; v_line record; v_unit text; v_required numeric;
 begin
  if auth.uid() is null then raise exception 'Authentication required' using errcode='42501'; end if;
@@ -126,22 +116,12 @@ begin
  insert into public.audit_log(organization_id,branch_id,actor_id,action,entity_type,entity_id,before_data,after_data)
  values(v_order.organization_id,v_order.branch_id,auth.uid(),'production_order.released','production_orders',p_order_id,
  jsonb_build_object('status','draft'),jsonb_build_object('status','released'));
-end $function$
+end $$;
+create or replace function public.release_production_order(p_order_id uuid)
+returns void language sql set search_path=public,private,pg_temp as $$ select private.release_production_order_impl(p_order_id); $$;
 
-
-CREATE OR REPLACE FUNCTION public.release_production_order(p_order_id uuid)
- RETURNS void
- LANGUAGE sql
- SET search_path TO 'public', 'private', 'pg_temp'
-AS $function$ select private.release_production_order_impl(p_order_id); $function$
-
-
-CREATE OR REPLACE FUNCTION private.issue_production_materials_impl(p_order_id uuid, p_warehouse_id uuid)
- RETURNS void
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'private', 'pg_temp'
-AS $function$
+create or replace function private.issue_production_materials_impl(p_order_id uuid,p_warehouse_id uuid)
+returns void language plpgsql security definer set search_path=public,private,pg_temp as $$
 declare v_order public.production_orders%rowtype; v_mat public.production_order_materials%rowtype; v_qty numeric; v_available numeric; v_cost numeric; v_movement_id uuid; v_key text;
 begin
  if auth.uid() is null then raise exception 'Authentication required' using errcode='42501'; end if;
@@ -175,22 +155,12 @@ begin
  insert into public.audit_log(organization_id,branch_id,actor_id,action,entity_type,entity_id,after_data)
  values(v_order.organization_id,v_order.branch_id,auth.uid(),'production_materials.issued','production_orders',p_order_id,
  jsonb_build_object('warehouse_id',p_warehouse_id));
-end $function$
+end $$;
+create or replace function public.issue_production_materials(p_order_id uuid,p_warehouse_id uuid)
+returns void language sql set search_path=public,private,pg_temp as $$ select private.issue_production_materials_impl(p_order_id,p_warehouse_id); $$;
 
-
-CREATE OR REPLACE FUNCTION public.issue_production_materials(p_order_id uuid, p_warehouse_id uuid)
- RETURNS void
- LANGUAGE sql
- SET search_path TO 'public', 'private', 'pg_temp'
-AS $function$ select private.issue_production_materials_impl(p_order_id,p_warehouse_id); $function$
-
-
-CREATE OR REPLACE FUNCTION private.record_production_material_usage_impl(p_order_id uuid, p_lines jsonb)
- RETURNS void
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'private', 'pg_temp'
-AS $function$
+create or replace function private.record_production_material_usage_impl(p_order_id uuid,p_lines jsonb)
+returns void language plpgsql security definer set search_path=public,private,pg_temp as $$
 declare v_order public.production_orders%rowtype; v_line jsonb; v_mat public.production_order_materials%rowtype;
  v_consumed numeric; v_returned numeric; v_waste numeric; v_available numeric; v_wh uuid; v_movement_id uuid;
 begin
@@ -239,22 +209,13 @@ begin
  end if;
  insert into public.audit_log(organization_id,branch_id,actor_id,action,entity_type,entity_id,after_data)
  values(v_order.organization_id,v_order.branch_id,auth.uid(),'production_materials.reconciled','production_orders',p_order_id,jsonb_build_object('status','updated'));
-end $function$
+end $$;
+create or replace function public.record_production_material_usage(p_order_id uuid,p_lines jsonb)
+returns void language sql set search_path=public,private,pg_temp as $$ select private.record_production_material_usage_impl(p_order_id,p_lines); $$;
 
-
-CREATE OR REPLACE FUNCTION public.record_production_material_usage(p_order_id uuid, p_lines jsonb)
- RETURNS void
- LANGUAGE sql
- SET search_path TO 'public', 'private', 'pg_temp'
-AS $function$ select private.record_production_material_usage_impl(p_order_id,p_lines); $function$
-
-
-CREATE OR REPLACE FUNCTION private.add_production_cost_impl(p_order_id uuid, p_cost_type text, p_description text, p_amount numeric, p_currency_code text, p_exchange_rate numeric, p_cost_date date)
- RETURNS uuid
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'private', 'pg_temp'
-AS $function$
+create or replace function private.add_production_cost_impl(
+ p_order_id uuid,p_cost_type text,p_description text,p_amount numeric,p_currency_code text,p_exchange_rate numeric,p_cost_date date
+) returns uuid language plpgsql security definer set search_path=public,private,pg_temp as $$
 declare v_order public.production_orders%rowtype; v_id uuid;
 begin
  if auth.uid() is null then raise exception 'Authentication required' using errcode='42501'; end if;
@@ -268,22 +229,13 @@ begin
  insert into public.production_cost_entries(production_order_id,cost_type,description,amount,currency_code,exchange_rate,cost_date,created_by)
  values(p_order_id,p_cost_type,p_description,p_amount,p_currency_code,p_exchange_rate,p_cost_date,auth.uid()) returning id into v_id;
  return v_id;
-end $function$
+end $$;
+create or replace function public.add_production_cost(p_order_id uuid,p_cost_type text,p_description text,p_amount numeric,p_currency_code text,p_exchange_rate numeric,p_cost_date date)
+returns uuid language sql set search_path=public,private,pg_temp as $$ select private.add_production_cost_impl(p_order_id,p_cost_type,p_description,p_amount,p_currency_code,p_exchange_rate,p_cost_date); $$;
 
-
-CREATE OR REPLACE FUNCTION public.add_production_cost(p_order_id uuid, p_cost_type text, p_description text, p_amount numeric, p_currency_code text, p_exchange_rate numeric, p_cost_date date)
- RETURNS uuid
- LANGUAGE sql
- SET search_path TO 'public', 'private', 'pg_temp'
-AS $function$ select private.add_production_cost_impl(p_order_id,p_cost_type,p_description,p_amount,p_currency_code,p_exchange_rate,p_cost_date); $function$
-
-
-CREATE OR REPLACE FUNCTION private.receive_production_output_impl(p_order_id uuid, p_warehouse_id uuid, p_received_quantity numeric, p_accepted_quantity numeric, p_rejected_quantity numeric, p_receipt_date date, p_notes text)
- RETURNS uuid
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'private', 'pg_temp'
-AS $function$
+create or replace function private.receive_production_output_impl(
+ p_order_id uuid,p_warehouse_id uuid,p_received_quantity numeric,p_accepted_quantity numeric,p_rejected_quantity numeric,p_receipt_date date,p_notes text
+) returns uuid language plpgsql security definer set search_path=public,private,pg_temp as $$
 declare v_order public.production_orders%rowtype; v_total_cost numeric; v_unit_cost numeric; v_receipt_id uuid; v_movement_id uuid;
 begin
  if auth.uid() is null then raise exception 'Authentication required' using errcode='42501'; end if;
@@ -317,42 +269,37 @@ begin
  values(v_order.organization_id,v_order.branch_id,auth.uid(),'production_order.completed','production_orders',p_order_id,
  jsonb_build_object('status','ready_to_receive'),jsonb_build_object('status','completed','accepted_quantity',p_accepted_quantity,'unit_cost',v_unit_cost));
  return v_receipt_id;
-end $function$
-
-
-CREATE OR REPLACE FUNCTION public.receive_production_output(p_order_id uuid, p_warehouse_id uuid, p_received_quantity numeric, p_accepted_quantity numeric, p_rejected_quantity numeric, p_receipt_date date, p_notes text DEFAULT NULL::text)
- RETURNS uuid
- LANGUAGE sql
- SET search_path TO 'public', 'private', 'pg_temp'
-AS $function$
+end $$;
+create or replace function public.receive_production_output(p_order_id uuid,p_warehouse_id uuid,p_received_quantity numeric,p_accepted_quantity numeric,p_rejected_quantity numeric,p_receipt_date date,p_notes text default null)
+returns uuid language sql set search_path=public,private,pg_temp as $$
  select private.receive_production_output_impl(p_order_id,p_warehouse_id,p_received_quantity,p_accepted_quantity,p_rejected_quantity,p_receipt_date,p_notes);
-$function$
+$$;
 
 revoke all on function private.create_bom_impl(uuid,numeric,jsonb) from public,anon;
-grant execute on function private.create_bom_impl(uuid,numeric,jsonb) to authenticated;
 revoke all on function private.create_production_order_impl(uuid,uuid,text,uuid,uuid,numeric,date,date) from public,anon;
-grant execute on function private.create_production_order_impl(uuid,uuid,text,uuid,uuid,numeric,date,date) to authenticated;
 revoke all on function private.release_production_order_impl(uuid) from public,anon;
-grant execute on function private.release_production_order_impl(uuid) to authenticated;
 revoke all on function private.issue_production_materials_impl(uuid,uuid) from public,anon;
-grant execute on function private.issue_production_materials_impl(uuid,uuid) to authenticated;
 revoke all on function private.record_production_material_usage_impl(uuid,jsonb) from public,anon;
-grant execute on function private.record_production_material_usage_impl(uuid,jsonb) to authenticated;
 revoke all on function private.add_production_cost_impl(uuid,text,text,numeric,text,numeric,date) from public,anon;
-grant execute on function private.add_production_cost_impl(uuid,text,text,numeric,text,numeric,date) to authenticated;
 revoke all on function private.receive_production_output_impl(uuid,uuid,numeric,numeric,numeric,date,text) from public,anon;
+grant execute on function private.create_bom_impl(uuid,numeric,jsonb) to authenticated;
+grant execute on function private.create_production_order_impl(uuid,uuid,text,uuid,uuid,numeric,date,date) to authenticated;
+grant execute on function private.release_production_order_impl(uuid) to authenticated;
+grant execute on function private.issue_production_materials_impl(uuid,uuid) to authenticated;
+grant execute on function private.record_production_material_usage_impl(uuid,jsonb) to authenticated;
+grant execute on function private.add_production_cost_impl(uuid,text,text,numeric,text,numeric,date) to authenticated;
 grant execute on function private.receive_production_output_impl(uuid,uuid,numeric,numeric,numeric,date,text) to authenticated;
 revoke all on function public.create_bom(uuid,numeric,jsonb) from public,anon;
-grant execute on function public.create_bom(uuid,numeric,jsonb) to authenticated;
 revoke all on function public.create_production_order(uuid,uuid,text,uuid,uuid,numeric,date,date) from public,anon;
-grant execute on function public.create_production_order(uuid,uuid,text,uuid,uuid,numeric,date,date) to authenticated;
 revoke all on function public.release_production_order(uuid) from public,anon;
-grant execute on function public.release_production_order(uuid) to authenticated;
 revoke all on function public.issue_production_materials(uuid,uuid) from public,anon;
-grant execute on function public.issue_production_materials(uuid,uuid) to authenticated;
 revoke all on function public.record_production_material_usage(uuid,jsonb) from public,anon;
-grant execute on function public.record_production_material_usage(uuid,jsonb) to authenticated;
 revoke all on function public.add_production_cost(uuid,text,text,numeric,text,numeric,date) from public,anon;
-grant execute on function public.add_production_cost(uuid,text,text,numeric,text,numeric,date) to authenticated;
 revoke all on function public.receive_production_output(uuid,uuid,numeric,numeric,numeric,date,text) from public,anon;
+grant execute on function public.create_bom(uuid,numeric,jsonb) to authenticated;
+grant execute on function public.create_production_order(uuid,uuid,text,uuid,uuid,numeric,date,date) to authenticated;
+grant execute on function public.release_production_order(uuid) to authenticated;
+grant execute on function public.issue_production_materials(uuid,uuid) to authenticated;
+grant execute on function public.record_production_material_usage(uuid,jsonb) to authenticated;
+grant execute on function public.add_production_cost(uuid,text,text,numeric,text,numeric,date) to authenticated;
 grant execute on function public.receive_production_output(uuid,uuid,numeric,numeric,numeric,date,text) to authenticated;

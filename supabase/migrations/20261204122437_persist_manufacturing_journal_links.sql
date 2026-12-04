@@ -55,6 +55,7 @@ begin
  return new;
 end $function$
 ;
+
 CREATE OR REPLACE FUNCTION private.post_production_cost_journal()
  RETURNS trigger
  LANGUAGE plpgsql
@@ -76,6 +77,7 @@ begin
  return new;
 end $function$
 ;
+
 CREATE OR REPLACE FUNCTION private.post_subcontract_cost_journal()
  RETURNS trigger
  LANGUAGE plpgsql

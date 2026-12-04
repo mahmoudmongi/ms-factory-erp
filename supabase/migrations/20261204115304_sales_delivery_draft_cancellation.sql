@@ -1,4 +1,3 @@
--- Allow abandoned delivery drafts to be cancelled without stock impact or order reservation.
 alter table public.sales_deliveries drop constraint if exists sales_deliveries_status_check;
 alter table public.sales_deliveries add constraint sales_deliveries_status_check check(status in ('draft','posted','cancelled'));
 drop trigger if exists apply_sales_delivery_posting on public.sales_deliveries;

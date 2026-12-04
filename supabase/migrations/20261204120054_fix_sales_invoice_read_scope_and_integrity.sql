@@ -1,18 +1,17 @@
 drop policy if exists sales_invoice_allocations_select on public.sales_invoice_allocations;
 create policy sales_invoice_allocations_select on public.sales_invoice_allocations for select to authenticated using(
- exists(select 1 from public.document_lines il join public.documents d on d.id=il.document_id
- where il.id=sales_invoice_allocations.invoice_line_id and
- (private.has_permission('sales.view',d.branch_id) or private.has_permission('sales.create',d.branch_id) or private.has_permission('sales.post',d.branch_id))));
-drop policy if exists sales_invoices_select on public.sales_invoices;
-create policy sales_invoices_select on public.sales_invoices for select to authenticated using(
- exists(select 1 from public.documents d where d.id=sales_invoices.document_id and
- (private.has_permission('sales.view',d.branch_id) or private.has_permission('sales.create',d.branch_id) or private.has_permission('sales.post',d.branch_id))));
-CREATE OR REPLACE FUNCTION private.post_sales_invoice_impl(p_invoice_id uuid)
- RETURNS void
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'private', 'pg_temp'
-AS $function$
+ exists(
+  select 1 from public.sales_invoice_allocations a
+  join public.document_lines il on il.id=a.invoice_line_id
+  join public.documents d on d.id=il.document_id
+  where a.id=sales_invoice_allocations.id
+   and (private.has_permission('sales.view',d.branch_id) or private.has_permission('sales.create',d.branch_id)
+        or private.has_permission('sales.post',d.branch_id))
+ )
+);
+
+create or replace function private.post_sales_invoice_impl(p_invoice_id uuid)
+returns void language plpgsql security definer set search_path=public,private,pg_temp as $$
 declare
  v_invoice public.documents%rowtype; v_meta public.sales_invoices%rowtype; v_order public.documents%rowtype;
  v_total numeric; v_base_total numeric; v_cogs numeric; v_period_count integer; v_journal_id uuid; v_number text;
@@ -101,5 +100,4 @@ begin
  insert into public.audit_log(organization_id,branch_id,actor_id,action,entity_type,entity_id,before_data,after_data)
  values(v_invoice.organization_id,v_invoice.branch_id,auth.uid(),'sales_invoice.posted','documents',p_invoice_id,
  jsonb_build_object('status','draft'),jsonb_build_object('status','posted','journal_id',v_journal_id,'total',v_total));
-end $function$
-
+end $$;

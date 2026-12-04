@@ -3,12 +3,11 @@ alter table public.production_cost_entries add column if not exists journal_id u
 alter table public.production_receipts add column if not exists journal_id uuid references public.journals(id);
 alter table public.subcontract_job_costs add column if not exists journal_id uuid references public.journals(id);
 alter table public.subcontract_job_receipts add column if not exists journal_id uuid references public.journals(id);
-CREATE OR REPLACE FUNCTION private.create_manufacturing_journal(p_organization_id uuid, p_branch_id uuid, p_journal_date date, p_description text, p_debit_code text, p_credit_code text, p_amount numeric)
- RETURNS uuid
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'private', 'pg_temp'
-AS $function$
+
+create or replace function private.create_manufacturing_journal(
+ p_organization_id uuid,p_branch_id uuid,p_journal_date date,p_description text,
+ p_debit_code text,p_credit_code text,p_amount numeric
+) returns uuid language plpgsql security definer set search_path=public,private,pg_temp as $$
 declare v_debit public.chart_of_accounts%rowtype;v_credit public.chart_of_accounts%rowtype;
  v_currency text;v_id uuid;v_number text;
 begin
@@ -28,14 +27,10 @@ begin
        (v_id,v_credit.account_code,v_credit.id,p_description,0,p_amount,v_currency,1);
  perform private.post_journal_impl(v_id);
  return v_id;
-end $function$
-;
-CREATE OR REPLACE FUNCTION private.post_manufacturing_stock_movement()
- RETURNS trigger
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'private', 'pg_temp'
-AS $function$
+end $$;
+
+create or replace function private.post_manufacturing_stock_movement()
+returns trigger language plpgsql security definer set search_path=public,private,pg_temp as $$
 declare v_order public.production_orders%rowtype;v_job public.subcontract_jobs%rowtype;v_product public.products%rowtype;
  v_amount numeric;v_inventory_code text;v_debit text;v_credit text;v_description text;v_journal uuid;
 begin
@@ -84,14 +79,12 @@ begin
   values(new.organization_id,new.branch_id,auth.uid(),'subcontract.stock_journal_posted','stock_movements',new.id,jsonb_build_object('journal_id',v_journal,'amount',v_amount));
  end if;
  return new;
-end $function$
-;
-CREATE OR REPLACE FUNCTION private.post_production_cost_journal()
- RETURNS trigger
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'private', 'pg_temp'
-AS $function$
+end $$;
+create trigger post_manufacturing_stock_movement after insert on public.stock_movements
+for each row execute function private.post_manufacturing_stock_movement();
+
+create or replace function private.post_production_cost_journal()
+returns trigger language plpgsql security definer set search_path=public,private,pg_temp as $$
 declare v_order public.production_orders%rowtype;v_journal uuid;v_amount numeric;
 begin
  select * into v_order from public.production_orders where id=new.production_order_id;
@@ -104,14 +97,12 @@ begin
  values(v_order.organization_id,v_order.branch_id,auth.uid(),'production.cost_journal_posted','production_cost_entries',new.id,
  jsonb_build_object('journal_id',v_journal,'amount',v_amount));
  return new;
-end $function$
-;
-CREATE OR REPLACE FUNCTION private.post_subcontract_cost_journal()
- RETURNS trigger
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'private', 'pg_temp'
-AS $function$
+end $$;
+create trigger post_production_cost_journal after insert on public.production_cost_entries
+for each row execute function private.post_production_cost_journal();
+
+create or replace function private.post_subcontract_cost_journal()
+returns trigger language plpgsql security definer set search_path=public,private,pg_temp as $$
 declare v_job public.subcontract_jobs%rowtype;v_journal uuid;v_amount numeric;
 begin
  select * into v_job from public.subcontract_jobs where id=new.subcontract_job_id;
@@ -124,11 +115,10 @@ begin
  values(v_job.organization_id,v_job.branch_id,auth.uid(),'subcontract.cost_journal_posted','subcontract_job_costs',new.id,
  jsonb_build_object('journal_id',v_journal,'amount',v_amount));
  return new;
-end $function$
-;
-create trigger post_manufacturing_stock_movement after insert on public.stock_movements for each row execute function private.post_manufacturing_stock_movement();
-create trigger post_production_cost_journal after insert on public.production_cost_entries for each row execute function private.post_production_cost_journal();
-create trigger post_subcontract_cost_journal after insert on public.subcontract_job_costs for each row execute function private.post_subcontract_cost_journal();
+end $$;
+create trigger post_subcontract_cost_journal after insert on public.subcontract_job_costs
+for each row execute function private.post_subcontract_cost_journal();
+
 revoke all on function private.create_manufacturing_journal(uuid,uuid,date,text,text,text,numeric) from public,anon,authenticated;
 revoke all on function private.post_manufacturing_stock_movement() from public,anon,authenticated;
 revoke all on function private.post_production_cost_journal() from public,anon,authenticated;

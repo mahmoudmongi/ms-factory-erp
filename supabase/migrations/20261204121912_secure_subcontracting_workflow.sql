@@ -1,13 +1,20 @@
 alter table public.subcontract_job_receipts add column if not exists stock_movement_id uuid references public.stock_movements(id);
 alter table public.stock_movements add column if not exists subcontract_job_id uuid references public.subcontract_jobs(id);
 alter table public.stock_movements add column if not exists subcontract_job_material_id uuid;
+
 create table public.subcontract_job_materials(
- id uuid primary key default gen_random_uuid(),subcontract_job_id uuid not null references public.subcontract_jobs(id) on delete cascade,
- material_product_id uuid not null references public.products(id),variant_id uuid references public.product_variants(id),
- unit_code text not null references public.units_of_measure(code),planned_quantity numeric not null check(planned_quantity>0),
- sent_quantity numeric not null default 0 check(sent_quantity>=0),consumed_quantity numeric not null default 0 check(consumed_quantity>=0),
- returned_quantity numeric not null default 0 check(returned_quantity>=0),waste_quantity numeric not null default 0 check(waste_quantity>=0),
- unit_cost numeric not null default 0 check(unit_cost>=0),check(consumed_quantity+returned_quantity+waste_quantity<=sent_quantity)
+ id uuid primary key default gen_random_uuid(),
+ subcontract_job_id uuid not null references public.subcontract_jobs(id) on delete cascade,
+ material_product_id uuid not null references public.products(id),
+ variant_id uuid references public.product_variants(id),
+ unit_code text not null references public.units_of_measure(code),
+ planned_quantity numeric not null check(planned_quantity>0),
+ sent_quantity numeric not null default 0 check(sent_quantity>=0),
+ consumed_quantity numeric not null default 0 check(consumed_quantity>=0),
+ returned_quantity numeric not null default 0 check(returned_quantity>=0),
+ waste_quantity numeric not null default 0 check(waste_quantity>=0),
+ unit_cost numeric not null default 0 check(unit_cost>=0),
+ check(consumed_quantity+returned_quantity+waste_quantity<=sent_quantity)
 );
 alter table public.stock_movements add constraint stock_movements_subcontract_job_material_id_fkey
  foreign key(subcontract_job_material_id) references public.subcontract_job_materials(id);
@@ -18,16 +25,16 @@ using(exists(select 1 from public.subcontract_jobs j where j.id=subcontract_job_
  and private.has_any_permission(array['subcontracting.manage','accounting.view'],j.branch_id)));
 revoke all privileges on table public.subcontract_job_materials from public,anon,authenticated;
 grant select on table public.subcontract_job_materials to authenticated;
+
 revoke insert,update,delete on public.subcontract_jobs,public.subcontract_job_material_transactions,
  public.subcontract_job_receipts,public.subcontract_job_costs from public,anon,authenticated;
 grant select on public.subcontract_jobs,public.subcontract_job_material_transactions,
  public.subcontract_job_receipts,public.subcontract_job_costs to authenticated;
-CREATE OR REPLACE FUNCTION private.create_subcontract_job_impl(p_organization_id uuid, p_branch_id uuid, p_job_number text, p_subcontractor_id uuid, p_product_id uuid, p_planned_quantity numeric, p_expected_return_date date, p_materials jsonb)
- RETURNS uuid
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'private', 'pg_temp'
-AS $function$
+
+create or replace function private.create_subcontract_job_impl(
+ p_organization_id uuid,p_branch_id uuid,p_job_number text,p_subcontractor_id uuid,p_product_id uuid,
+ p_planned_quantity numeric,p_expected_return_date date,p_materials jsonb
+) returns uuid language plpgsql security definer set search_path=public,private,pg_temp as $$
 declare v_party public.parties%rowtype;v_product public.products%rowtype;v_id uuid;v_line jsonb;v_material public.products%rowtype;
 begin
  if auth.uid() is null then raise exception 'Authentication required' using errcode='42501'; end if;
@@ -54,24 +61,15 @@ begin
  values(p_organization_id,p_branch_id,auth.uid(),'subcontract_job.created','subcontract_jobs',v_id,
  jsonb_build_object('status','draft','planned_quantity',p_planned_quantity));
  return v_id;
-end $function$
-
-
-CREATE OR REPLACE FUNCTION public.create_subcontract_job(p_organization_id uuid, p_branch_id uuid, p_job_number text, p_subcontractor_id uuid, p_product_id uuid, p_planned_quantity numeric, p_expected_return_date date, p_materials jsonb)
- RETURNS uuid
- LANGUAGE sql
- SET search_path TO 'public', 'private', 'pg_temp'
-AS $function$
+end $$;
+create or replace function public.create_subcontract_job(p_organization_id uuid,p_branch_id uuid,p_job_number text,p_subcontractor_id uuid,p_product_id uuid,
+ p_planned_quantity numeric,p_expected_return_date date,p_materials jsonb)
+returns uuid language sql set search_path=public,private,pg_temp as $$
  select private.create_subcontract_job_impl(p_organization_id,p_branch_id,p_job_number,p_subcontractor_id,p_product_id,p_planned_quantity,p_expected_return_date,p_materials);
-$function$
+$$;
 
-
-CREATE OR REPLACE FUNCTION private.dispatch_subcontract_materials_impl(p_job_id uuid, p_warehouse_id uuid)
- RETURNS void
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'private', 'pg_temp'
-AS $function$
+create or replace function private.dispatch_subcontract_materials_impl(p_job_id uuid,p_warehouse_id uuid)
+returns void language plpgsql security definer set search_path=public,private,pg_temp as $$
 declare v_job public.subcontract_jobs%rowtype;v_mat public.subcontract_job_materials%rowtype;v_qty numeric;v_available numeric;v_cost numeric;v_movement_id uuid;v_key text;
 begin
  if auth.uid() is null then raise exception 'Authentication required' using errcode='42501'; end if;
@@ -105,22 +103,12 @@ begin
  insert into public.audit_log(organization_id,branch_id,actor_id,action,entity_type,entity_id,after_data)
  values(v_job.organization_id,v_job.branch_id,auth.uid(),'subcontract_materials.dispatched','subcontract_jobs',p_job_id,
  jsonb_build_object('warehouse_id',p_warehouse_id));
-end $function$
+end $$;
+create or replace function public.dispatch_subcontract_materials(p_job_id uuid,p_warehouse_id uuid)
+returns void language sql set search_path=public,private,pg_temp as $$ select private.dispatch_subcontract_materials_impl(p_job_id,p_warehouse_id); $$;
 
-
-CREATE OR REPLACE FUNCTION public.dispatch_subcontract_materials(p_job_id uuid, p_warehouse_id uuid)
- RETURNS void
- LANGUAGE sql
- SET search_path TO 'public', 'private', 'pg_temp'
-AS $function$ select private.dispatch_subcontract_materials_impl(p_job_id,p_warehouse_id); $function$
-
-
-CREATE OR REPLACE FUNCTION private.record_subcontract_material_usage_impl(p_job_id uuid, p_lines jsonb)
- RETURNS void
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'private', 'pg_temp'
-AS $function$
+create or replace function private.record_subcontract_material_usage_impl(p_job_id uuid,p_lines jsonb)
+returns void language plpgsql security definer set search_path=public,private,pg_temp as $$
 declare v_job public.subcontract_jobs%rowtype;v_line jsonb;v_mat public.subcontract_job_materials%rowtype;
  v_consumed numeric;v_returned numeric;v_waste numeric;v_wh uuid;v_movement_id uuid;
 begin
@@ -167,22 +155,12 @@ begin
  end if;
  insert into public.audit_log(organization_id,branch_id,actor_id,action,entity_type,entity_id,after_data)
  values(v_job.organization_id,v_job.branch_id,auth.uid(),'subcontract_materials.reconciled','subcontract_jobs',p_job_id,jsonb_build_object('status','updated'));
-end $function$
+end $$;
+create or replace function public.record_subcontract_material_usage(p_job_id uuid,p_lines jsonb)
+returns void language sql set search_path=public,private,pg_temp as $$ select private.record_subcontract_material_usage_impl(p_job_id,p_lines); $$;
 
-
-CREATE OR REPLACE FUNCTION public.record_subcontract_material_usage(p_job_id uuid, p_lines jsonb)
- RETURNS void
- LANGUAGE sql
- SET search_path TO 'public', 'private', 'pg_temp'
-AS $function$ select private.record_subcontract_material_usage_impl(p_job_id,p_lines); $function$
-
-
-CREATE OR REPLACE FUNCTION private.add_subcontract_job_cost_impl(p_job_id uuid, p_cost_type text, p_description text, p_amount numeric, p_currency_code text, p_exchange_rate numeric, p_cost_date date)
- RETURNS uuid
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'private', 'pg_temp'
-AS $function$
+create or replace function private.add_subcontract_job_cost_impl(p_job_id uuid,p_cost_type text,p_description text,p_amount numeric,p_currency_code text,p_exchange_rate numeric,p_cost_date date)
+returns uuid language plpgsql security definer set search_path=public,private,pg_temp as $$
 declare v_job public.subcontract_jobs%rowtype;v_id uuid;
 begin
  if auth.uid() is null then raise exception 'Authentication required' using errcode='42501'; end if;
@@ -197,22 +175,12 @@ begin
  values(p_job_id,p_cost_type,p_description,p_amount,p_currency_code,p_exchange_rate,p_cost_date,auth.uid()) returning id into v_id;
  if p_cost_type='labor' then update public.subcontract_jobs set labor_cost=labor_cost+(p_amount*p_exchange_rate) where id=p_job_id; end if;
  return v_id;
-end $function$
+end $$;
+create or replace function public.add_subcontract_job_cost(p_job_id uuid,p_cost_type text,p_description text,p_amount numeric,p_currency_code text,p_exchange_rate numeric,p_cost_date date)
+returns uuid language sql set search_path=public,private,pg_temp as $$ select private.add_subcontract_job_cost_impl(p_job_id,p_cost_type,p_description,p_amount,p_currency_code,p_exchange_rate,p_cost_date); $$;
 
-
-CREATE OR REPLACE FUNCTION public.add_subcontract_job_cost(p_job_id uuid, p_cost_type text, p_description text, p_amount numeric, p_currency_code text, p_exchange_rate numeric, p_cost_date date)
- RETURNS uuid
- LANGUAGE sql
- SET search_path TO 'public', 'private', 'pg_temp'
-AS $function$ select private.add_subcontract_job_cost_impl(p_job_id,p_cost_type,p_description,p_amount,p_currency_code,p_exchange_rate,p_cost_date); $function$
-
-
-CREATE OR REPLACE FUNCTION private.receive_subcontract_output_impl(p_job_id uuid, p_warehouse_id uuid, p_received_quantity numeric, p_accepted_quantity numeric, p_rejected_quantity numeric, p_receipt_date date, p_notes text)
- RETURNS uuid
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'private', 'pg_temp'
-AS $function$
+create or replace function private.receive_subcontract_output_impl(p_job_id uuid,p_warehouse_id uuid,p_received_quantity numeric,p_accepted_quantity numeric,p_rejected_quantity numeric,p_receipt_date date,p_notes text)
+returns uuid language plpgsql security definer set search_path=public,private,pg_temp as $$
 declare v_job public.subcontract_jobs%rowtype;v_total_cost numeric;v_unit_cost numeric;v_receipt_id uuid;v_movement_id uuid;
 begin
  if auth.uid() is null then raise exception 'Authentication required' using errcode='42501'; end if;
@@ -244,32 +212,27 @@ begin
  values(v_job.organization_id,v_job.branch_id,auth.uid(),'subcontract_job.completed','subcontract_jobs',p_job_id,
  jsonb_build_object('status','ready_to_receive'),jsonb_build_object('status','completed','accepted_quantity',p_accepted_quantity,'unit_cost',v_unit_cost));
  return v_receipt_id;
-end $function$
-
-
-CREATE OR REPLACE FUNCTION public.receive_subcontract_output(p_job_id uuid, p_warehouse_id uuid, p_received_quantity numeric, p_accepted_quantity numeric, p_rejected_quantity numeric, p_receipt_date date, p_notes text DEFAULT NULL::text)
- RETURNS uuid
- LANGUAGE sql
- SET search_path TO 'public', 'private', 'pg_temp'
-AS $function$ select private.receive_subcontract_output_impl(p_job_id,p_warehouse_id,p_received_quantity,p_accepted_quantity,p_rejected_quantity,p_receipt_date,p_notes); $function$
+end $$;
+create or replace function public.receive_subcontract_output(p_job_id uuid,p_warehouse_id uuid,p_received_quantity numeric,p_accepted_quantity numeric,p_rejected_quantity numeric,p_receipt_date date,p_notes text default null)
+returns uuid language sql set search_path=public,private,pg_temp as $$ select private.receive_subcontract_output_impl(p_job_id,p_warehouse_id,p_received_quantity,p_accepted_quantity,p_rejected_quantity,p_receipt_date,p_notes); $$;
 
 revoke all on function private.create_subcontract_job_impl(uuid,uuid,text,uuid,uuid,numeric,date,jsonb) from public,anon;
-grant execute on function private.create_subcontract_job_impl(uuid,uuid,text,uuid,uuid,numeric,date,jsonb) to authenticated;
 revoke all on function private.dispatch_subcontract_materials_impl(uuid,uuid) from public,anon;
-grant execute on function private.dispatch_subcontract_materials_impl(uuid,uuid) to authenticated;
 revoke all on function private.record_subcontract_material_usage_impl(uuid,jsonb) from public,anon;
-grant execute on function private.record_subcontract_material_usage_impl(uuid,jsonb) to authenticated;
 revoke all on function private.add_subcontract_job_cost_impl(uuid,text,text,numeric,text,numeric,date) from public,anon;
-grant execute on function private.add_subcontract_job_cost_impl(uuid,text,text,numeric,text,numeric,date) to authenticated;
 revoke all on function private.receive_subcontract_output_impl(uuid,uuid,numeric,numeric,numeric,date,text) from public,anon;
+grant execute on function private.create_subcontract_job_impl(uuid,uuid,text,uuid,uuid,numeric,date,jsonb) to authenticated;
+grant execute on function private.dispatch_subcontract_materials_impl(uuid,uuid) to authenticated;
+grant execute on function private.record_subcontract_material_usage_impl(uuid,jsonb) to authenticated;
+grant execute on function private.add_subcontract_job_cost_impl(uuid,text,text,numeric,text,numeric,date) to authenticated;
 grant execute on function private.receive_subcontract_output_impl(uuid,uuid,numeric,numeric,numeric,date,text) to authenticated;
 revoke all on function public.create_subcontract_job(uuid,uuid,text,uuid,uuid,numeric,date,jsonb) from public,anon;
-grant execute on function public.create_subcontract_job(uuid,uuid,text,uuid,uuid,numeric,date,jsonb) to authenticated;
 revoke all on function public.dispatch_subcontract_materials(uuid,uuid) from public,anon;
-grant execute on function public.dispatch_subcontract_materials(uuid,uuid) to authenticated;
 revoke all on function public.record_subcontract_material_usage(uuid,jsonb) from public,anon;
-grant execute on function public.record_subcontract_material_usage(uuid,jsonb) to authenticated;
 revoke all on function public.add_subcontract_job_cost(uuid,text,text,numeric,text,numeric,date) from public,anon;
-grant execute on function public.add_subcontract_job_cost(uuid,text,text,numeric,text,numeric,date) to authenticated;
 revoke all on function public.receive_subcontract_output(uuid,uuid,numeric,numeric,numeric,date,text) from public,anon;
+grant execute on function public.create_subcontract_job(uuid,uuid,text,uuid,uuid,numeric,date,jsonb) to authenticated;
+grant execute on function public.dispatch_subcontract_materials(uuid,uuid) to authenticated;
+grant execute on function public.record_subcontract_material_usage(uuid,jsonb) to authenticated;
+grant execute on function public.add_subcontract_job_cost(uuid,text,text,numeric,text,numeric,date) to authenticated;
 grant execute on function public.receive_subcontract_output(uuid,uuid,numeric,numeric,numeric,date,text) to authenticated;

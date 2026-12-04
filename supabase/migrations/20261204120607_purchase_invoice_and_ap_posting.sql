@@ -1,11 +1,15 @@
 create table public.purchase_invoices(
  document_id uuid primary key references public.documents(id) on delete cascade,
  purchase_order_id uuid not null references public.documents(id),
- journal_id uuid references public.journals(id),posted_at timestamptz,created_at timestamptz not null default now()
+ journal_id uuid references public.journals(id),
+ posted_at timestamptz,
+ created_at timestamptz not null default now()
 );
 create table public.purchase_invoice_allocations(
- id uuid primary key default gen_random_uuid(),invoice_line_id uuid not null references public.document_lines(id) on delete cascade,
- receipt_line_id uuid not null references public.purchase_receipt_lines(id),quantity numeric not null check(quantity>0),
+ id uuid primary key default gen_random_uuid(),
+ invoice_line_id uuid not null references public.document_lines(id) on delete cascade,
+ receipt_line_id uuid not null references public.purchase_receipt_lines(id),
+ quantity numeric not null check(quantity>0),
  created_at timestamptz not null default now()
 );
 create index purchase_invoices_order_idx on public.purchase_invoices(purchase_order_id);
@@ -14,13 +18,17 @@ alter table public.purchase_invoices enable row level security;
 alter table public.purchase_invoice_allocations enable row level security;
 create policy purchase_invoices_select on public.purchase_invoices for select to authenticated using(
  exists(select 1 from public.documents d where d.id=purchase_invoices.document_id and
- (private.has_permission('purchases.view',d.branch_id) or private.has_permission('purchases.create',d.branch_id) or private.has_permission('purchases.post',d.branch_id))));
+ (private.has_permission('purchases.view',d.branch_id) or private.has_permission('purchases.create',d.branch_id) or private.has_permission('purchases.post',d.branch_id)))
+);
 create policy purchase_invoice_allocations_select on public.purchase_invoice_allocations for select to authenticated using(
  exists(select 1 from public.document_lines il join public.documents d on d.id=il.document_id
  where il.id=purchase_invoice_allocations.invoice_line_id and
- (private.has_permission('purchases.view',d.branch_id) or private.has_permission('purchases.create',d.branch_id) or private.has_permission('purchases.post',d.branch_id))));
+ (private.has_permission('purchases.view',d.branch_id) or private.has_permission('purchases.create',d.branch_id) or private.has_permission('purchases.post',d.branch_id)))
+);
 revoke all privileges on table public.purchase_invoices,public.purchase_invoice_allocations from public,anon,authenticated;
 grant select on table public.purchase_invoices,public.purchase_invoice_allocations to authenticated;
+
+-- Supplier invoices are created and posted only through controlled RPCs.
 drop policy if exists documents_insert on public.documents;
 create policy documents_insert on public.documents for insert to authenticated with check(status='draft' and (
  (document_type=any(array['sales'::text,'sales_order'::text,'sales_return'::text]) and private.has_permission('sales.create',branch_id))
@@ -47,12 +55,10 @@ create policy document_lines_update on public.document_lines for update to authe
  (d.document_type=any(array['sales'::text,'sales_order'::text,'sales_return'::text]) and private.has_permission('sales.create',d.branch_id))
  or (d.document_type=any(array['purchase'::text,'purchase_order'::text,'purchase_return'::text]) and private.has_permission('purchases.create',d.branch_id))
 )));
-CREATE OR REPLACE FUNCTION private.create_purchase_invoice_draft_impl(p_purchase_order_id uuid, p_invoice_number text, p_invoice_date date, p_allocations jsonb)
- RETURNS uuid
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'private', 'pg_temp'
-AS $function$
+
+create or replace function private.create_purchase_invoice_draft_impl(
+ p_purchase_order_id uuid,p_invoice_number text,p_invoice_date date,p_allocations jsonb
+) returns uuid language plpgsql security definer set search_path=public,private,pg_temp as $$
 declare v_order public.documents%rowtype; v_invoice_id uuid; v_alloc jsonb; v_receipt_line public.purchase_receipt_lines%rowtype;
  v_receipt public.purchase_receipts%rowtype; v_order_line public.document_lines%rowtype;
  v_qty numeric; v_invoiced numeric; v_discount numeric; v_invoice_line_id uuid;
@@ -93,22 +99,14 @@ begin
   values(v_invoice_line_id,v_receipt_line.id,v_qty);
  end loop;
  return v_invoice_id;
-end $function$
-
-CREATE OR REPLACE FUNCTION public.create_purchase_invoice_draft(p_purchase_order_id uuid, p_invoice_number text, p_invoice_date date, p_allocations jsonb)
- RETURNS uuid
- LANGUAGE sql
- SET search_path TO 'public', 'private', 'pg_temp'
-AS $function$
+end $$;
+create or replace function public.create_purchase_invoice_draft(p_purchase_order_id uuid,p_invoice_number text,p_invoice_date date,p_allocations jsonb)
+returns uuid language sql set search_path=public,private,pg_temp as $$
  select private.create_purchase_invoice_draft_impl(p_purchase_order_id,p_invoice_number,p_invoice_date,p_allocations);
-$function$
+$$;
 
-CREATE OR REPLACE FUNCTION private.post_purchase_invoice_impl(p_invoice_id uuid)
- RETURNS void
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'private', 'pg_temp'
-AS $function$
+create or replace function private.post_purchase_invoice_impl(p_invoice_id uuid)
+returns void language plpgsql security definer set search_path=public,private,pg_temp as $$
 declare
  v_invoice public.documents%rowtype; v_meta public.purchase_invoices%rowtype; v_total numeric; v_base_total numeric;
  v_inventory_cost numeric; v_period_count integer; v_journal_id uuid; v_base_currency text; v_ap public.chart_of_accounts%rowtype;
@@ -173,20 +171,12 @@ begin
  insert into public.audit_log(organization_id,branch_id,actor_id,action,entity_type,entity_id,before_data,after_data)
  values(v_invoice.organization_id,v_invoice.branch_id,auth.uid(),'purchase_invoice.posted','documents',p_invoice_id,
  jsonb_build_object('status','draft'),jsonb_build_object('status','posted','journal_id',v_journal_id,'total',v_total));
-end $function$
+end $$;
+create or replace function public.post_purchase_invoice(p_invoice_id uuid)
+returns void language sql set search_path=public,private,pg_temp as $$ select private.post_purchase_invoice_impl(p_invoice_id); $$;
 
-CREATE OR REPLACE FUNCTION public.post_purchase_invoice(p_invoice_id uuid)
- RETURNS void
- LANGUAGE sql
- SET search_path TO 'public', 'private', 'pg_temp'
-AS $function$ select private.post_purchase_invoice_impl(p_invoice_id); $function$
-
-CREATE OR REPLACE FUNCTION private.cancel_purchase_invoice_impl(p_invoice_id uuid)
- RETURNS void
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'private', 'pg_temp'
-AS $function$
+create or replace function private.cancel_purchase_invoice_impl(p_invoice_id uuid)
+returns void language plpgsql security definer set search_path=public,private,pg_temp as $$
 declare v_invoice public.documents%rowtype; v_meta public.purchase_invoices%rowtype;
 begin
  if auth.uid() is null then raise exception 'Authentication required' using errcode='42501'; end if;
@@ -200,13 +190,9 @@ begin
  insert into public.audit_log(organization_id,branch_id,actor_id,action,entity_type,entity_id,before_data,after_data)
  values(v_invoice.organization_id,v_invoice.branch_id,auth.uid(),'purchase_invoice.cancelled','documents',p_invoice_id,
  jsonb_build_object('status','draft'),jsonb_build_object('status','cancelled'));
-end $function$
-
-CREATE OR REPLACE FUNCTION public.cancel_purchase_invoice(p_invoice_id uuid)
- RETURNS void
- LANGUAGE sql
- SET search_path TO 'public', 'private', 'pg_temp'
-AS $function$ select private.cancel_purchase_invoice_impl(p_invoice_id); $function$
+end $$;
+create or replace function public.cancel_purchase_invoice(p_invoice_id uuid)
+returns void language sql set search_path=public,private,pg_temp as $$ select private.cancel_purchase_invoice_impl(p_invoice_id); $$;
 
 revoke all on function private.create_purchase_invoice_draft_impl(uuid,text,date,jsonb) from public,anon;
 revoke all on function private.post_purchase_invoice_impl(uuid) from public,anon;

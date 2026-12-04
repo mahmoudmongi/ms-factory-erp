@@ -1,48 +1,74 @@
-create table public.sales_invoices(document_id uuid primary key references public.documents(id) on delete cascade,
- sales_order_id uuid not null references public.documents(id),journal_id uuid references public.journals(id),
- posted_at timestamptz,created_at timestamptz not null default now());
-create table public.sales_invoice_allocations(id uuid primary key default gen_random_uuid(),
+create table public.sales_invoices(
+ document_id uuid primary key references public.documents(id) on delete cascade,
+ sales_order_id uuid not null references public.documents(id),
+ journal_id uuid references public.journals(id),
+ posted_at timestamptz,
+ created_at timestamptz not null default now()
+);
+create table public.sales_invoice_allocations(
+ id uuid primary key default gen_random_uuid(),
  invoice_line_id uuid not null references public.document_lines(id) on delete cascade,
- delivery_line_id uuid not null references public.sales_delivery_lines(id),quantity numeric not null check(quantity>0),
- created_at timestamptz not null default now());
+ delivery_line_id uuid not null references public.sales_delivery_lines(id),
+ quantity numeric not null check(quantity>0),
+ created_at timestamptz not null default now()
+);
 create index sales_invoices_order_idx on public.sales_invoices(sales_order_id);
 create index sales_invoice_alloc_delivery_idx on public.sales_invoice_allocations(delivery_line_id);
 alter table public.sales_invoices enable row level security;
 alter table public.sales_invoice_allocations enable row level security;
 create policy sales_invoices_select on public.sales_invoices for select to authenticated using(
- exists(select 1 from public.documents d where d.id=document_id and private.has_permission('sales.view',d.branch_id)));
+ exists(select 1 from public.documents d where d.id=document_id and private.has_permission('sales.view',d.branch_id))
+);
 create policy sales_invoice_allocations_select on public.sales_invoice_allocations for select to authenticated using(
- exists(select 1 from public.documents d where d.id=invoice_line_id and private.has_permission('sales.view',d.branch_id)));
+ exists(select 1 from public.documents d join public.sales_invoices si on si.document_id=d.id
+  where d.id=invoice_line_id and private.has_permission('sales.view',d.branch_id))
+);
 revoke all privileges on table public.sales_invoices,public.sales_invoice_allocations from public,anon,authenticated;
 grant select on table public.sales_invoices,public.sales_invoice_allocations to authenticated;
+
+-- Sales invoices must be created and edited only through validated RPCs.
 drop policy if exists documents_insert on public.documents;
-create policy documents_insert on public.documents for insert to authenticated with check(status='draft' and (
- (document_type=any(array['sales'::text,'sales_order'::text,'sales_return'::text]) and private.has_permission('sales.create',branch_id))
- or (document_type=any(array['purchase'::text,'purchase_order'::text,'purchase_invoice'::text,'purchase_return'::text]) and private.has_permission('purchases.create',branch_id))));
+create policy documents_insert on public.documents for insert to authenticated with check(
+ status='draft' and (
+  (document_type=any(array['sales'::text,'sales_order'::text,'sales_return'::text]) and private.has_permission('sales.create',branch_id))
+  or (document_type=any(array['purchase'::text,'purchase_order'::text,'purchase_invoice'::text,'purchase_return'::text]) and private.has_permission('purchases.create',branch_id))
+ )
+);
 drop policy if exists document_lines_insert on public.document_lines;
-create policy document_lines_insert on public.document_lines for insert to authenticated with check(exists(select 1 from public.documents d where d.id=document_id and d.status='draft' and (
- (d.document_type=any(array['sales'::text,'sales_order'::text,'sales_return'::text]) and private.has_permission('sales.create',d.branch_id))
- or (d.document_type=any(array['purchase'::text,'purchase_order'::text,'purchase_invoice'::text,'purchase_return'::text]) and private.has_permission('purchases.create',d.branch_id)))));
+create policy document_lines_insert on public.document_lines for insert to authenticated with check(
+ exists(select 1 from public.documents d where d.id=document_id and d.status='draft' and (
+  (d.document_type=any(array['sales'::text,'sales_order'::text,'sales_return'::text]) and private.has_permission('sales.create',d.branch_id))
+  or (d.document_type=any(array['purchase'::text,'purchase_order'::text,'purchase_invoice'::text,'purchase_return'::text]) and private.has_permission('purchases.create',d.branch_id))
+ ))
+);
 drop policy if exists documents_update_draft on public.documents;
-create policy documents_update_draft on public.documents for update to authenticated using(status='draft' and (
- (document_type=any(array['sales'::text,'sales_order'::text,'sales_return'::text]) and private.has_permission('sales.create',branch_id))
- or (document_type=any(array['purchase'::text,'purchase_order'::text,'purchase_invoice'::text,'purchase_return'::text]) and private.has_permission('purchases.create',branch_id))))
-with check(status='draft' and (
- (document_type=any(array['sales'::text,'sales_order'::text,'sales_return'::text]) and private.has_permission('sales.create',branch_id))
- or (document_type=any(array['purchase'::text,'purchase_order'::text,'purchase_invoice'::text,'purchase_return'::text]) and private.has_permission('purchases.create',branch_id))));
+create policy documents_update_draft on public.documents for update to authenticated using(
+ status='draft' and (
+  (document_type=any(array['sales'::text,'sales_order'::text,'sales_return'::text]) and private.has_permission('sales.create',branch_id))
+  or (document_type=any(array['purchase'::text,'purchase_order'::text,'purchase_invoice'::text,'purchase_return'::text]) and private.has_permission('purchases.create',branch_id))
+ )
+) with check(
+ status='draft' and (
+  (document_type=any(array['sales'::text,'sales_order'::text,'sales_return'::text]) and private.has_permission('sales.create',branch_id))
+  or (document_type=any(array['purchase'::text,'purchase_order'::text,'purchase_invoice'::text,'purchase_return'::text]) and private.has_permission('purchases.create',branch_id))
+ )
+);
 drop policy if exists document_lines_update on public.document_lines;
-create policy document_lines_update on public.document_lines for update to authenticated using(exists(select 1 from public.documents d where d.id=document_id and d.status='draft' and (
- (d.document_type=any(array['sales'::text,'sales_order'::text,'sales_return'::text]) and private.has_permission('sales.create',d.branch_id))
- or (d.document_type=any(array['purchase'::text,'purchase_order'::text,'purchase_invoice'::text,'purchase_return'::text]) and private.has_permission('purchases.create',d.branch_id)))))
-with check(exists(select 1 from public.documents d where d.id=document_id and d.status='draft' and (
- (d.document_type=any(array['sales'::text,'sales_order'::text,'sales_return'::text]) and private.has_permission('sales.create',d.branch_id))
- or (d.document_type=any(array['purchase'::text,'purchase_order'::text,'purchase_invoice'::text,'purchase_return'::text]) and private.has_permission('purchases.create',d.branch_id)))));
-CREATE OR REPLACE FUNCTION private.create_sales_invoice_draft_impl(p_sales_order_id uuid, p_invoice_number text, p_invoice_date date, p_allocations jsonb)
- RETURNS uuid
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'private', 'pg_temp'
-AS $function$
+create policy document_lines_update on public.document_lines for update to authenticated using(
+ exists(select 1 from public.documents d where d.id=document_id and d.status='draft' and (
+  (d.document_type=any(array['sales'::text,'sales_order'::text,'sales_return'::text]) and private.has_permission('sales.create',d.branch_id))
+  or (d.document_type=any(array['purchase'::text,'purchase_order'::text,'purchase_invoice'::text,'purchase_return'::text]) and private.has_permission('purchases.create',d.branch_id))
+ ))
+) with check(
+ exists(select 1 from public.documents d where d.id=document_id and d.status='draft' and (
+  (d.document_type=any(array['sales'::text,'sales_order'::text,'sales_return'::text]) and private.has_permission('sales.create',d.branch_id))
+  or (d.document_type=any(array['purchase'::text,'purchase_order'::text,'purchase_invoice'::text,'purchase_return'::text]) and private.has_permission('purchases.create',d.branch_id))
+ ))
+);
+
+create or replace function private.create_sales_invoice_draft_impl(
+ p_sales_order_id uuid,p_invoice_number text,p_invoice_date date,p_allocations jsonb
+) returns uuid language plpgsql security definer set search_path=public,private,pg_temp as $$
 declare
  v_order public.documents%rowtype; v_invoice_id uuid; v_alloc jsonb; v_delivery_line public.sales_delivery_lines%rowtype;
  v_delivery public.sales_deliveries%rowtype; v_order_line public.document_lines%rowtype;
@@ -85,22 +111,15 @@ begin
   values(v_invoice_line_id,v_delivery_line.id,v_qty);
  end loop;
  return v_invoice_id;
-end $function$
+end $$;
 
-CREATE OR REPLACE FUNCTION public.create_sales_invoice_draft(p_sales_order_id uuid, p_invoice_number text, p_invoice_date date, p_allocations jsonb)
- RETURNS uuid
- LANGUAGE sql
- SET search_path TO 'public', 'private', 'pg_temp'
-AS $function$
+create or replace function public.create_sales_invoice_draft(p_sales_order_id uuid,p_invoice_number text,p_invoice_date date,p_allocations jsonb)
+returns uuid language sql set search_path=public,private,pg_temp as $$
  select private.create_sales_invoice_draft_impl(p_sales_order_id,p_invoice_number,p_invoice_date,p_allocations);
-$function$
+$$;
 
-CREATE OR REPLACE FUNCTION private.post_sales_invoice_impl(p_invoice_id uuid)
- RETURNS void
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'private', 'pg_temp'
-AS $function$
+create or replace function private.post_sales_invoice_impl(p_invoice_id uuid)
+returns void language plpgsql security definer set search_path=public,private,pg_temp as $$
 declare
  v_invoice public.documents%rowtype; v_meta public.sales_invoices%rowtype; v_order public.documents%rowtype;
  v_total numeric; v_base_total numeric; v_cogs numeric; v_period_count integer; v_journal_id uuid; v_number text;
@@ -114,27 +133,26 @@ begin
  if not private.has_permission('sales.post',v_invoice.branch_id) or not private.has_permission('accounting.journal.post',v_invoice.branch_id) then
   raise exception 'You do not have permission to post sales invoices' using errcode='42501'; end if;
  select * into v_meta from public.sales_invoices where document_id=p_invoice_id for update;
- if not found then raise exception 'Sales invoice metadata is missing' using errcode='23514'; end if;
- select * into v_order from public.documents where id=v_meta.sales_order_id and document_type='sales_order';
+ select * into v_order from public.documents where id=v_meta.sales_order_id;
  if not found then raise exception 'Source sales order not found' using errcode='P0002'; end if;
  if not exists(select 1 from public.sales_invoice_allocations a join public.document_lines il on il.id=a.invoice_line_id where il.document_id=p_invoice_id) then
   raise exception 'Sales invoice has no delivery allocations' using errcode='23514'; end if;
  if exists(
-  select 1 from public.sales_invoice_allocations a join public.document_lines il on il.id=a.invoice_line_id
-  join public.sales_delivery_lines dl on dl.id=a.delivery_line_id join public.sales_deliveries sd on sd.id=dl.delivery_id
+  select 1 from public.sales_invoice_allocations a
+  join public.document_lines il on il.id=a.invoice_line_id
+  join public.sales_delivery_lines dl on dl.id=a.delivery_line_id
+  join public.sales_deliveries sd on sd.id=dl.delivery_id
   where il.document_id=p_invoice_id and (sd.status<>'posted' or sd.sales_order_id<>v_meta.sales_order_id)
  ) then raise exception 'Invoice contains a non-posted or unrelated delivery allocation' using errcode='23514'; end if;
  if exists(
-  select 1 from (
-   select a.delivery_line_id,sum(a.quantity) as invoiced_quantity
-   from public.sales_invoice_allocations a
-   join public.document_lines il on il.id=a.invoice_line_id
-   join public.documents inv on inv.id=il.document_id
-   where inv.status in ('draft','posted')
-   group by a.delivery_line_id
-  ) totals
-  join public.sales_delivery_lines dl on dl.id=totals.delivery_line_id
-  where totals.invoiced_quantity>dl.quantity
+  select 1 from public.sales_invoice_allocations a
+  join public.document_lines il on il.id=a.invoice_line_id
+  join public.sales_invoice_allocations other on other.delivery_line_id=a.delivery_line_id
+  join public.document_lines oil on oil.id=other.invoice_line_id
+  join public.documents od on od.id=oil.document_id
+  where il.document_id=p_invoice_id and od.status in ('draft','posted')
+  group by a.delivery_line_id
+  having sum(other.quantity)>max((select quantity from public.sales_delivery_lines where id=a.delivery_line_id))
  ) then raise exception 'Invoiced quantity exceeds delivered quantity' using errcode='23514'; end if;
 
  select coalesce(sum(line_total),0) into v_total from public.document_lines where document_id=p_invoice_id;
@@ -165,6 +183,7 @@ begin
  insert into public.journal_lines(journal_id,account_code,account_id,description,debit,credit,currency_code,exchange_rate)
  values(v_journal_id,v_ar.account_code,v_ar.id,'Accounts receivable',v_base_total,0,v_base_currency,1),
        (v_journal_id,v_revenue.account_code,v_revenue.id,'Sales revenue',0,v_base_total,v_base_currency,1);
+
  if v_cogs>0 then
   insert into public.journal_lines(journal_id,account_code,account_id,description,debit,credit,currency_code,exchange_rate)
   values(v_journal_id,v_cogs_account.account_code,v_cogs_account.id,'Cost of goods sold',v_cogs,0,v_base_currency,1);
@@ -172,8 +191,10 @@ begin
    select case p.product_kind when 'finished_good' then '1320' when 'purchased_good' then '1330' else '1300' end as account_code,
     sum(a.quantity*c.unit_cost) as amount
    from public.sales_invoice_allocations a join public.document_lines il on il.id=a.invoice_line_id
-   join public.sales_delivery_lines dl on dl.id=a.delivery_line_id join public.document_lines ol on ol.id=dl.sales_order_line_id
-   join public.products p on p.id=ol.product_id join public.sales_delivery_costs c on c.sales_delivery_line_id=a.delivery_line_id
+   join public.sales_delivery_lines dl on dl.id=a.delivery_line_id
+   join public.document_lines ol on ol.id=dl.sales_order_line_id
+   join public.products p on p.id=ol.product_id
+   join public.sales_delivery_costs c on c.sales_delivery_line_id=a.delivery_line_id
    where il.document_id=p_invoice_id group by 1
   loop
    select * into v_inv_account from public.chart_of_accounts where organization_id=v_invoice.organization_id
@@ -183,19 +204,17 @@ begin
    values(v_journal_id,v_inv_account.account_code,v_inv_account.id,'Inventory issued',0,v_row.amount,v_base_currency,1);
   end loop;
  end if;
+
  perform private.post_journal_impl(v_journal_id);
  update public.documents set status='posted' where id=p_invoice_id;
  update public.sales_invoices set journal_id=v_journal_id,posted_at=now() where document_id=p_invoice_id;
  insert into public.audit_log(organization_id,branch_id,actor_id,action,entity_type,entity_id,before_data,after_data)
  values(v_invoice.organization_id,v_invoice.branch_id,auth.uid(),'sales_invoice.posted','documents',p_invoice_id,
  jsonb_build_object('status','draft'),jsonb_build_object('status','posted','journal_id',v_journal_id,'total',v_total));
-end $function$
+end $$;
 
-CREATE OR REPLACE FUNCTION public.post_sales_invoice(p_invoice_id uuid)
- RETURNS void
- LANGUAGE sql
- SET search_path TO 'public', 'private', 'pg_temp'
-AS $function$ select private.post_sales_invoice_impl(p_invoice_id); $function$
+create or replace function public.post_sales_invoice(p_invoice_id uuid)
+returns void language sql set search_path=public,private,pg_temp as $$ select private.post_sales_invoice_impl(p_invoice_id); $$;
 
 revoke all on function private.create_sales_invoice_draft_impl(uuid,text,date,jsonb) from public,anon;
 revoke all on function private.post_sales_invoice_impl(uuid) from public,anon;

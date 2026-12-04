@@ -1,20 +1,19 @@
 create table public.sales_delivery_costs(
  sales_delivery_line_id uuid primary key references public.sales_delivery_lines(id),
  sales_delivery_id uuid not null references public.sales_deliveries(id),
- quantity numeric not null check(quantity>0),unit_cost numeric not null check(unit_cost>=0),
- total_cost numeric not null check(total_cost>=0),created_at timestamptz not null default now()
+ quantity numeric not null check(quantity>0),
+ unit_cost numeric not null check(unit_cost>=0),
+ total_cost numeric not null check(total_cost>=0),
+ created_at timestamptz not null default now()
 );
 alter table public.sales_delivery_costs enable row level security;
 create policy sales_delivery_costs_select on public.sales_delivery_costs for select to authenticated
 using(exists(select 1 from public.sales_deliveries d where d.id=sales_delivery_id and private.has_permission('sales.view',d.branch_id)));
 revoke all privileges on table public.sales_delivery_costs from public,anon,authenticated;
 grant select on table public.sales_delivery_costs to authenticated;
-CREATE OR REPLACE FUNCTION private.apply_sales_delivery_posting()
- RETURNS trigger
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'private', 'pg_temp'
-AS $function$
+
+create or replace function private.apply_sales_delivery_posting()
+returns trigger language plpgsql security definer set search_path=public,private,pg_temp as $$
 declare
  v_line record; v_order public.documents%rowtype; v_available numeric; v_cost numeric;
  v_delivered numeric; v_ordered numeric; v_total_delivered numeric; v_lock_key text;
@@ -59,5 +58,4 @@ begin
  values(new.organization_id,new.branch_id,auth.uid(),'sales_delivery.posted','sales_deliveries',new.id,
  jsonb_build_object('status','draft'),jsonb_build_object('status','posted','sales_order_id',new.sales_order_id));
  return new;
-end $function$
-
+end $$;
