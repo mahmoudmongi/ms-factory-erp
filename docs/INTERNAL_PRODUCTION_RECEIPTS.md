@@ -1,6 +1,6 @@
 # Partial Internal Production Receipts
 
-Migration source: `supabase/migrations/20261204214500_partial_internal_production_receipts.sql`.
+Migration source: `supabase/migrations/20261204211853_partial_internal_production_receipts.sql`.
 
 ## Workflow
 
