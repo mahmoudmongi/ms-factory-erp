@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
-import { Activity, Boxes, Package, Users, RefreshCw, ClipboardList, BarChart3, ArrowUpRight, X } from "lucide-react";
+import { Activity, Boxes, Package, Users, RefreshCw, ClipboardList, BarChart3, ArrowUpRight, X, ShoppingCart, ShoppingBag } from "lucide-react";
 import type { Language, TranslationKey } from "../../i18n";
 import { supabase } from "../../lib/supabase";
 import { getErpScope, getDatabaseError } from "../../lib/erp";
 
 type DocumentRow={id:string;document_number:string;document_type:string;document_date:string;status:string;party_id:string|null;currency_code:string};
-type Stats={products:number;warehouses:number;parties:number;documents:number};
+type Stats={products:number;warehouses:number;parties:number;documents:number;salesInvoices:number;purchaseInvoices:number};
 type Monthly={label:string;count:number};
 const copy={
  ar:{title:"لوحة التحكم",subtitle:"ملخص مباشر للبيانات المسجلة في قاعدة بيانات الشركة",products:"الأصناف",warehouses:"المخازن",parties:"العملاء والموردون",documents:"المستندات",recent:"أحدث المستندات",number:"رقم المستند",type:"النوع",date:"التاريخ",status:"الحالة",empty:"لا توجد مستندات مسجلة حتى الآن.",loading:"جارٍ تحميل ملخص النظام...",refresh:"تحديث",error:"تعذر تحميل ملخص النظام.",sales:"بيع",sales_order:"أمر بيع",sales_invoice:"فاتورة بيع",purchase:"شراء",purchase_order:"أمر شراء",purchase_invoice:"فاتورة شراء",draft:"مسودة",posted:"مرحل",cancelled:"ملغي",other:"مستند",active:"مسجل",notConfigured:"إعداد الاتصال بقاعدة البيانات غير مكتمل.",analytics:"مركز التحليلات",trend:"حركة المستندات خلال آخر 6 أشهر",volume:"عدد المستندات",open:"فتح التفاصيل",noChart:"لا توجد بيانات كافية لعرض الرسم البياني.",period:"آخر 6 أشهر"},
@@ -13,7 +13,7 @@ const copy={
 };
 export default function DashboardPage({language,onNavigate,widgetKeys}:{language:Language;onNavigate?:(key:TranslationKey)=>void;widgetKeys?:string[]}){
  const ar=language==="ar",t=copy[language];
- const [stats,setStats]=useState<Stats>({products:0,warehouses:0,parties:0,documents:0}),[recent,setRecent]=useState<DocumentRow[]>([]),[trendRows,setTrendRows]=useState<{document_date:string}[]>([]),[loading,setLoading]=useState(true),[error,setError]=useState(""),[view,setView]=useState<"overview"|"analytics">("overview"),[selectedDocument,setSelectedDocument]=useState<DocumentRow|null>(null),[documentDetail,setDocumentDetail]=useState<any>(null),[detailLoading,setDetailLoading]=useState(false),[detailError,setDetailError]=useState("");
+ const [stats,setStats]=useState<Stats>({products:0,warehouses:0,parties:0,documents:0,salesInvoices:0,purchaseInvoices:0}),[recent,setRecent]=useState<DocumentRow[]>([]),[trendRows,setTrendRows]=useState<{document_date:string}[]>([]),[loading,setLoading]=useState(true),[error,setError]=useState(""),[view,setView]=useState<"overview"|"analytics">("overview"),[selectedDocument,setSelectedDocument]=useState<DocumentRow|null>(null),[documentDetail,setDocumentDetail]=useState<any>(null),[detailLoading,setDetailLoading]=useState(false),[detailError,setDetailError]=useState("");
  async function load(){
   if(!supabase){setError(t.notConfigured);setLoading(false);return;}
   setLoading(true);setError("");
@@ -21,15 +21,17 @@ export default function DashboardPage({language,onNavigate,widgetKeys}:{language
    const scope=await getErpScope();
    const since=new Date();since.setMonth(since.getMonth()-5);since.setDate(1);
    const sinceDate=`${since.getFullYear()}-${String(since.getMonth()+1).padStart(2,"0")}-01`;
-   const [p,w,pa,d,tr]=await Promise.all([
+   const [p,w,pa,d,tr,si,pi]=await Promise.all([
     supabase.from("products").select("id",{count:"exact",head:true}),
     supabase.from("warehouses").select("id",{count:"exact",head:true}).eq("branch_id",scope.branchId),
     supabase.from("parties").select("id",{count:"exact",head:true}),
     supabase.from("documents").select("id,document_number,document_type,document_date,status,party_id,currency_code",{count:"exact"}).eq("branch_id",scope.branchId).order("document_date",{ascending:false}).limit(8),
-    supabase.from("documents").select("document_date").eq("branch_id",scope.branchId).gte("document_date",sinceDate).order("document_date",{ascending:true}).limit(5000)
+    supabase.from("documents").select("document_date").eq("branch_id",scope.branchId).gte("document_date",sinceDate).order("document_date",{ascending:true}).limit(5000),
+    supabase.from("documents").select("id",{count:"exact",head:true}).eq("branch_id",scope.branchId).eq("document_type","sales_invoice").eq("status","posted"),
+    supabase.from("documents").select("id",{count:"exact",head:true}).eq("branch_id",scope.branchId).eq("document_type","purchase_invoice").eq("status","posted")
    ]);
-   for(const x of [p,w,pa,d,tr])if(x.error)throw x.error;
-   setStats({products:p.count||0,warehouses:w.count||0,parties:pa.count||0,documents:d.count||0});
+   for(const x of [p,w,pa,d,tr,si,pi])if(x.error)throw x.error;
+   setStats({products:p.count||0,warehouses:w.count||0,parties:pa.count||0,documents:d.count||0,salesInvoices:si.count||0,purchaseInvoices:pi.count||0});
    setRecent((d.data||[]) as DocumentRow[]);setTrendRows((tr.data||[]) as {document_date:string}[]);
   }catch(e){setError(getDatabaseError(e,language));}finally{setLoading(false);}
  }
@@ -60,7 +62,7 @@ export default function DashboardPage({language,onNavigate,widgetKeys}:{language
   return months;
  },[trendRows,ar]);
  const maxMonthly=Math.max(1,...monthly.map(m=>m.count));
- const cards=[{key:"products",value:stats.products,icon:Package,dest:"products" as TranslationKey},{key:"warehouses",value:stats.warehouses,icon:Boxes,dest:"warehouses" as TranslationKey},{key:"parties",value:stats.parties,icon:Users,dest:"parties" as TranslationKey},{key:"documents",value:stats.documents,icon:Activity,dest:"reports" as TranslationKey}];
+ const cards=[{key:"products",value:stats.products,icon:Package,dest:"products" as TranslationKey},{key:"warehouses",value:stats.warehouses,icon:Boxes,dest:"warehouses" as TranslationKey},{key:"parties",value:stats.parties,icon:Users,dest:"parties" as TranslationKey},{key:"documents",value:stats.documents,icon:Activity,dest:"reports" as TranslationKey},{key:"salesInvoices",value:stats.salesInvoices,icon:ShoppingCart,dest:"sales" as TranslationKey},{key:"purchaseInvoices",value:stats.purchaseInvoices,icon:ShoppingBag,dest:"purchases" as TranslationKey}];
  const visibleCards=cards.filter(card=>widgetKeys?widgetKeys.includes(card.key):true).sort((a,b)=>(widgetKeys||[]).indexOf(a.key)-(widgetKeys||[]).indexOf(b.key));
  const documentName=(v:string)=>t[v as keyof typeof t]||t.other,statusName=(v:string)=>t[v as keyof typeof t]||v;
  return <section>
