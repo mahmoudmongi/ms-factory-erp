@@ -1,5 +1,7 @@
 # Partial Internal Production Receipts
 
+Migration source: `supabase/migrations/20261204214500_partial_internal_production_receipts.sql`.
+
 ## Workflow
 
 Internal production orders can now receive finished output in multiple batches after all issued material has been reconciled.
