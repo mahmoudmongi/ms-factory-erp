@@ -267,6 +267,9 @@ grant select, insert, update on public.hr_departments, public.hr_positions, publ
 revoke delete on public.hr_departments, public.hr_positions, public.hr_shifts,
  public.hr_employees, public.hr_attendance, public.hr_leave_requests, public.hr_employee_advances, public.hr_advance_repayments,
  public.hr_payroll_periods, public.hr_payroll_items from authenticated;
+-- Status and balance transitions must go through guarded security-definer workflows.
+revoke update on public.hr_leave_requests, public.hr_employee_advances, public.hr_advance_repayments,
+ public.hr_payroll_periods, public.hr_payroll_items from authenticated;
 
 do $block$
 declare t text;
