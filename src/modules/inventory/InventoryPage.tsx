@@ -109,6 +109,7 @@ export default function InventoryPage({language}:{language:Language}){
   catch(e){setError(getDatabaseError(e,language));}finally{setSaving(false);}
  }
  async function postTransfer(id:string){
+  if(!stockTransferPostingEnabled){setError(t.transferPostingPending);return;}
   if(!supabase)return;
   setPostingId(id);setError("");setNotice("");
   try{
