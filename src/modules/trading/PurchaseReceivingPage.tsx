@@ -108,7 +108,8 @@ export default function PurchaseReceivingPage({ language,canWrite=true }: { lang
   } catch(e) {setError(getDatabaseError(e,language));}
   finally {setSaving(false);}
  }
- async function post(id:string) {\n  if(!canWrite)return;
+ async function post(id:string) {
+  if(!canWrite)return;
   if(!supabase)return; setPosting(id);setError("");setNotice("");
   try {const {error}=await supabase.rpc("post_purchase_receipt",{p_receipt_id:id});if(error)throw error;setNotice(t.postedOk);await load();}
   catch(e){setError(getDatabaseError(e,language));}
