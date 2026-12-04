@@ -60,7 +60,7 @@ export default function UsersPage({language,canWrite=true}:{language:Language;ca
    const branchByUser=new Map<string,string[]>();
    for(const row of uba.data||[]){const assigned=branchByUser.get(row.user_id)||[];assigned.push(row.branch_id);branchByUser.set(row.user_id,assigned);}
    setUsers((p.data||[]).map((x:Profile)=>({...x,role:roleMap.get(roleByUser.get(x.id)||"")||null,branches:(branchByUser.get(x.id)||[]).map(id=>branchMap.get(id)).filter(Boolean) as Branch[]})));
-   setRoles(r.data||[]);setBranches(b.data||[]);setPermissionRows(pe.data||[]);setRolePermissionRows(rp.data||[]);
+   setRoles(r.data||[]);setBranches(b.data||[]);setPermissionRows(pe.data||[]);setRolePermissionRows(rp.data||[]);setUserModuleAccessRows((uma.data||[]) as {user_id:string;branch_id:string;module_code:string;access_level:AccessLevel}[]);
   }catch(e){setError(getDatabaseError(e,language));}finally{setLoading(false);}
  }
  useEffect(()=>{void load();},[language]);
