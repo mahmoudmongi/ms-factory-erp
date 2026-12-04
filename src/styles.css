@@ -102,3 +102,17 @@ td { color: #4b5870; }
 .catalog-form .full { grid-column:1/-1; }
 .catalog-form-actions { display:flex; justify-content:flex-end; gap:9px; margin-top:18px; }
 @media(max-width:650px) { .catalog-summary { grid-template-columns:1fr; } .catalog-search { min-width:0; width:100%; } .catalog-actions { width:100%; } .catalog-actions .catalog-search { flex:1; } .catalog-form { grid-template-columns:1fr; } .catalog-form .full { grid-column:auto; } }
+
+
+/* Warehouse management module */
+.warehouse-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:13px; margin:17px 0; }
+.warehouse-card { padding:16px; border:1px solid #e7ebf1; border-radius:12px; background:#fff; }
+.warehouse-card-head { display:flex; align-items:center; justify-content:space-between; gap:10px; }
+.warehouse-card-head strong { color:#26334a; font-size:14px; }
+.warehouse-code { color:#2457c5; font-size:12px; font-weight:bold; }
+.warehouse-card p { margin:8px 0 13px; color:#8792a5; font-size:12px; }
+.warehouse-meta { display:flex; align-items:center; justify-content:space-between; gap:8px; padding-top:10px; border-top:1px solid #edf0f4; color:#8792a5; font-size:11px; }
+.warehouse-status { display:inline-flex; align-items:center; gap:5px; color:#16845b; }
+.warehouse-status.inactive { color:#a66b12; }
+@media(max-width:900px) { .warehouse-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media(max-width:560px) { .warehouse-grid { grid-template-columns:1fr; } }
