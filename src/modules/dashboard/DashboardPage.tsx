@@ -7,10 +7,10 @@ import { getErpScope, getDatabaseError } from "../../lib/erp";
 
 type DocumentRow={id:string;document_number:string;document_type:string;document_date:string;status:string;party_id:string|null;currency_code:string};
 type Stats={products:number;warehouses:number;parties:number;documents:number;salesInvoices:number;purchaseInvoices:number};
-type Monthly={label:string;count:number};
+type Monthly={label:string;count:number;sales:number;purchases:number};
 const copy={
- ar:{title:"لوحة التحكم",subtitle:"ملخص مباشر للبيانات المسجلة في قاعدة بيانات الشركة",products:"الأصناف",warehouses:"المخازن",parties:"العملاء والموردون",documents:"المستندات",salesInvoices:"فواتير المبيعات",purchaseInvoices:"فواتير المشتريات",recent:"أحدث المستندات",number:"رقم المستند",type:"النوع",date:"التاريخ",status:"الحالة",empty:"لا توجد مستندات مسجلة حتى الآن.",loading:"جارٍ تحميل ملخص النظام...",refresh:"تحديث",error:"تعذر تحميل ملخص النظام.",sales:"بيع",sales_order:"أمر بيع",sales_invoice:"فاتورة بيع",purchase:"شراء",purchase_order:"أمر شراء",purchase_invoice:"فاتورة شراء",draft:"مسودة",posted:"مرحل",cancelled:"ملغي",other:"مستند",active:"مسجل",notConfigured:"إعداد الاتصال بقاعدة البيانات غير مكتمل.",analytics:"مركز التحليلات",trend:"حركة المستندات خلال آخر 6 أشهر",volume:"عدد المستندات",open:"فتح التفاصيل",noChart:"لا توجد بيانات كافية لعرض الرسم البياني.",period:"آخر 6 أشهر"},
- en:{title:"Dashboard",subtitle:"Live summary of records stored in the company database",products:"Items",warehouses:"Warehouses",parties:"Customers & Suppliers",documents:"Documents",salesInvoices:"Sales invoices",purchaseInvoices:"Purchase invoices",recent:"Recent Documents",number:"Document No.",type:"Type",date:"Date",status:"Status",empty:"No documents have been recorded yet.",loading:"Loading system summary...",refresh:"Refresh",error:"Unable to load the dashboard.",sales:"Sales",sales_order:"Sales Order",sales_invoice:"Sales Invoice",purchase:"Purchase",purchase_order:"Purchase Order",purchase_invoice:"Purchase Invoice",draft:"Draft",posted:"Posted",cancelled:"Cancelled",other:"Document",active:"Recorded",notConfigured:"Database connection is not configured.",analytics:"Analytics Center",trend:"Document activity over the last 6 months",volume:"Documents",open:"Open details",noChart:"Not enough data to display this chart.",period:"Last 6 months"}
+ ar:{title:"لوحة التحكم",subtitle:"ملخص مباشر للبيانات المسجلة في قاعدة بيانات الشركة",products:"الأصناف",warehouses:"المخازن",parties:"العملاء والموردون",documents:"المستندات",salesInvoices:"فواتير المبيعات",purchaseInvoices:"فواتير المشتريات",recent:"أحدث المستندات",number:"رقم المستند",type:"النوع",date:"التاريخ",status:"الحالة",empty:"لا توجد مستندات مسجلة حتى الآن.",loading:"جارٍ تحميل ملخص النظام...",refresh:"تحديث",error:"تعذر تحميل ملخص النظام.",sales:"بيع",sales_order:"أمر بيع",sales_invoice:"فاتورة بيع",purchase:"شراء",purchase_order:"أمر شراء",purchase_invoice:"فاتورة شراء",draft:"مسودة",posted:"مرحل",cancelled:"ملغي",other:"مستند",active:"مسجل",notConfigured:"إعداد الاتصال بقاعدة البيانات غير مكتمل.",analytics:"مركز التحليلات",trend:"حركة المستندات خلال آخر 6 أشهر",volume:"عدد المستندات",open:"فتح التفاصيل",noChart:"لا توجد بيانات كافية لعرض الرسم البياني.",period:"آخر 6 أشهر",comparison:"مقارنة البيع والشراء",typeDistribution:"توزيع المستندات حسب النوع",sales:"مبيعات",purchases:"مشتريات"},
+ en:{title:"Dashboard",subtitle:"Live summary of records stored in the company database",products:"Items",warehouses:"Warehouses",parties:"Customers & Suppliers",documents:"Documents",salesInvoices:"Sales invoices",purchaseInvoices:"Purchase invoices",recent:"Recent Documents",number:"Document No.",type:"Type",date:"Date",status:"Status",empty:"No documents have been recorded yet.",loading:"Loading system summary...",refresh:"Refresh",error:"Unable to load the dashboard.",sales:"Sales",sales_order:"Sales Order",sales_invoice:"Sales Invoice",purchase:"Purchase",purchase_order:"Purchase Order",purchase_invoice:"Purchase Invoice",draft:"Draft",posted:"Posted",cancelled:"Cancelled",other:"Document",active:"Recorded",notConfigured:"Database connection is not configured.",analytics:"Analytics Center",trend:"Document activity over the last 6 months",volume:"Documents",open:"Open details",noChart:"Not enough data to display this chart.",period:"Last 6 months",comparison:"Sales vs Purchases",typeDistribution:"Documents by type",sales:"Sales",purchases:"Purchases"}
 };
 export default function DashboardPage({language,onNavigate,widgetKeys}:{language:Language;onNavigate?:(key:TranslationKey)=>void;widgetKeys?:string[]}){
  const ar=language==="ar",t=copy[language];
@@ -27,13 +27,13 @@ export default function DashboardPage({language,onNavigate,widgetKeys}:{language
     supabase.from("warehouses").select("id",{count:"exact",head:true}).eq("branch_id",scope.branchId),
     supabase.from("parties").select("id",{count:"exact",head:true}),
     supabase.from("documents").select("id,document_number,document_type,document_date,status,party_id,currency_code",{count:"exact"}).eq("branch_id",scope.branchId).order("document_date",{ascending:false}).limit(8),
-    supabase.from("documents").select("document_date").eq("branch_id",scope.branchId).gte("document_date",sinceDate).order("document_date",{ascending:true}).limit(5000),
+    supabase.from("documents").select("document_date,document_type,status").eq("branch_id",scope.branchId).gte("document_date",sinceDate).order("document_date",{ascending:true}).limit(5000),
     supabase.from("documents").select("id",{count:"exact",head:true}).eq("branch_id",scope.branchId).eq("document_type","sales_invoice").eq("status","posted"),
     supabase.from("documents").select("id",{count:"exact",head:true}).eq("branch_id",scope.branchId).eq("document_type","purchase_invoice").eq("status","posted")
    ]);
    for(const x of [p,w,pa,d,tr,si,pi])if(x.error)throw x.error;
    setStats({products:p.count||0,warehouses:w.count||0,parties:pa.count||0,documents:d.count||0,salesInvoices:si.count||0,purchaseInvoices:pi.count||0});
-   setRecent((d.data||[]) as DocumentRow[]);setTrendRows((tr.data||[]) as {document_date:string}[]);
+   setRecent((d.data||[]) as DocumentRow[]);setTrendRows((tr.data||[]) as {document_date:string;document_type:string;status:string}[]);
   }catch(e){setError(getDatabaseError(e,language));}finally{setLoading(false);}
  }
  async function openDocument(row:DocumentRow){
@@ -59,10 +59,13 @@ export default function DashboardPage({language,onNavigate,widgetKeys}:{language
  useEffect(()=>{void load();},[language]);
  const monthly=useMemo<Monthly[]>(()=>{
   const months:Monthly[]=[];const now=new Date();
-  for(let i=5;i>=0;i--){const d=new Date(now.getFullYear(),now.getMonth()-i,1);const key=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}`;const count=trendRows.filter(r=>r.document_date.slice(0,7)===key).length;months.push({label:d.toLocaleDateString(ar?"ar-EG":"en-GB",{month:"short"}),count});}
+  for(let i=5;i>=0;i--){const d=new Date(now.getFullYear(),now.getMonth()-i,1);const key=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}`;const rows=trendRows.filter(r=>r.document_date.slice(0,7)===key);const count=rows.length;const sales=rows.filter(r=>r.document_type.startsWith("sales")).length;const purchases=rows.filter(r=>r.document_type.startsWith("purchase")).length;months.push({label:d.toLocaleDateString(ar?"ar-EG":"en-GB",{month:"short"}),count,sales,purchases});}
   return months;
  },[trendRows,ar]);
  const maxMonthly=Math.max(1,...monthly.map(m=>m.count));
+ const typeCounts=useMemo(()=>{const map=new Map<string,number>();for(const row of trendRows)map.set(row.document_type,(map.get(row.document_type)||0)+1);return [...map.entries()].sort((a,b)=>b[1]-a[1]).slice(0,8);},[trendRows]);
+ const maxType=Math.max(1,...typeCounts.map(x=>x[1]));
+
  const cards=[{key:"products",value:stats.products,icon:Package,dest:"products" as TranslationKey},{key:"warehouses",value:stats.warehouses,icon:Boxes,dest:"warehouses" as TranslationKey},{key:"parties",value:stats.parties,icon:Users,dest:"parties" as TranslationKey},{key:"documents",value:stats.documents,icon:Activity,dest:"reports" as TranslationKey},{key:"salesInvoices",value:stats.salesInvoices,icon:ShoppingCart,dest:"sales" as TranslationKey},{key:"purchaseInvoices",value:stats.purchaseInvoices,icon:ShoppingBag,dest:"purchases" as TranslationKey}];
  const visibleCards=cards.filter(card=>widgetKeys?widgetKeys.includes(card.key):true).sort((a,b)=>(widgetKeys||[]).indexOf(a.key)-(widgetKeys||[]).indexOf(b.key));
  const documentName=(v:string)=>t[v as keyof typeof t]||t.other,statusName=(v:string)=>t[v as keyof typeof t]||v;
@@ -80,6 +83,15 @@ export default function DashboardPage({language,onNavigate,widgetKeys}:{language
       {trendRows.length===0?<div className="empty-state">{t.noChart}</div>:<div className="bar-chart" role="img" aria-label={t.trend}>{monthly.map((m,i)=><div className="bar-column" key={i}><strong>{m.count.toLocaleString(ar?"ar-EG":"en-US")}</strong><div className="bar-track"><span style={{height:`${Math.max(m.count?8:0,m.count/maxMonthly*100)}%`}}/></div><small>{m.label}</small></div>)}</div>}
       <div className="analytics-footnote">{t.volume}: <strong>{trendRows.length.toLocaleString(ar?"ar-EG":"en-US")}</strong></div>
     </article>
-   </div>}
+   </div>
+    <div className="analytics-grid analytics-grid-secondary">
+     <article className="panel analytics-panel"><div className="panel-heading"><div><h2>{t.comparison}</h2><p>{t.period}</p></div><ShoppingCart size={20}/></div>
+      <div className="comparison-chart">{monthly.map((m,i)=><div className="comparison-column" key={i}><div className="comparison-bars"><span className="comparison-bar sales" style={{height:`${Math.max(m.sales?6:0,m.sales/Math.max(1,...monthly.map(x=>x.sales))*100)}%`}}/><span className="comparison-bar purchases" style={{height:`${Math.max(m.purchases?6:0,m.purchases/Math.max(1,...monthly.map(x=>x.purchases))*100)}%`}}/></div><small>{m.label}</small></div>)}</div>
+      <div className="chart-legend"><span><i className="legend-sales"/>{t.sales}</span><span><i className="legend-purchases"/>{t.purchases}</span></div>
+     </article>
+     <article className="panel analytics-panel"><div className="panel-heading"><div><h2>{t.typeDistribution}</h2><p>{t.period}</p></div><ClipboardList size={20}/></div>
+      <div className="type-distribution">{typeCounts.map(([type,count])=><div className="type-distribution-row" key={type}><div><span>{documentName(type)}</span><strong>{count.toLocaleString(ar?"ar-EG":"en-US")}</strong></div><div className="type-distribution-track"><span style={{width:`${count/maxType*100}%`}}/></div></div>)}</div>
+     </article>
+    </div>}
  </section>;
 }
