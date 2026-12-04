@@ -1,38 +1,135 @@
-import { useState } from "react";
-import { ChartNoAxesCombined, Printer, FileSpreadsheet } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { ChartNoAxesCombined, Printer, FileSpreadsheet, RefreshCw } from "lucide-react";
 import type { Language } from "../../i18n";
+import { supabase } from "../../lib/supabase";
+import { getErpScope, getDatabaseError } from "../../lib/erp";
 
 type Report="sales"|"purchases"|"inventory"|"production"|"subcontracting"|"trialBalance";
+type Row={id:string;document?:string;date?:string;party?:string;amount?:number;status?:string;sku?:string;item?:string;warehouse?:string;quantity?:number;value?:number;planned?:number;received?:number;accepted?:number;rejected?:number;cost?:number;accountCode?:string;account?:string;debit?:number;credit?:number;balance?:number};
+type Metrics={total:number;count:number;average:number;secondary:number};
 const words={
- ar:{title:"التقارير",subtitle:"تقارير تشغيلية ومالية لمتابعة الأداء والمخزون والتصنيع والحسابات",sales:"المبيعات",purchases:"المشتريات",inventory:"المخزون",production:"التصنيع الداخلي",subcontracting:"التصنيع لدى الغير",trialBalance:"ميزان المراجعة",period:"الفترة",from:"من تاريخ",to:"إلى تاريخ",branch:"الفرع",metric1:"إجمالي القيمة",metric2:"عدد المستندات",metric3:"متوسط المستند",metric4:"قيمة الفترة السابقة",document:"المستند",date:"التاريخ",party:"الطرف",amount:"القيمة",status:"الحالة",item:"الصنف",warehouse:"المخزن",quantity:"الكمية",planned:"المخطط",actual:"الفعلي",variance:"الفرق",account:"الحساب",debit:"مدين",credit:"دائن",print:"طباعة التقرير",export:"تصدير",demo:"هذه التقارير تعرض بيانات تجريبية فقط. التقارير المالية الفعلية ستعتمد على القيود المرحلة وحركات المخزون المعتمدة بعد ربط قاعدة البيانات."},
- en:{title:"Reports",subtitle:"Operational and financial reports for sales, stock, manufacturing and accounting",sales:"Sales",purchases:"Purchases",inventory:"Inventory",production:"In-house Production",subcontracting:"Subcontracting",trialBalance:"Trial Balance",period:"Period",from:"From Date",to:"To Date",branch:"Branch",metric1:"Total Value",metric2:"Documents",metric3:"Average Document",metric4:"Previous Period",document:"Document",date:"Date",party:"Party",amount:"Amount",status:"Status",item:"Item",warehouse:"Warehouse",quantity:"Quantity",planned:"Planned",actual:"Actual",variance:"Variance",account:"Account",debit:"Debit",credit:"Credit",print:"Print Report",export:"Export",demo:"These reports display sample data only. Actual financial reports will be calculated from posted journals and approved stock movements after database integration."}
+ ar:{title:"التقارير",subtitle:"تقارير تشغيلية ومالية مستخرجة مباشرة من المستندات والقيود وحركات المخزون المرحلة.",sales:"المبيعات",purchases:"المشتريات",inventory:"المخزون",production:"التصنيع الداخلي",subcontracting:"التصنيع لدى الغير",trialBalance:"ميزان المراجعة",from:"من تاريخ",to:"حتى تاريخ",branch:"الفرع",metric1:"إجمالي القيمة",metric2:"عدد السجلات",metric3:"متوسط القيمة",metric4:"قيمة/رصيد إضافي",document:"المستند",date:"التاريخ",party:"الطرف",amount:"القيمة",status:"الحالة",item:"الصنف",warehouse:"المخزن",quantity:"الرصيد",value:"قيمة المخزون",planned:"المخطط",received:"المستلم",accepted:"المقبول",rejected:"المرفوض",cost:"التكلفة",account:"الحساب",debit:"مدين خلال الفترة",credit:"دائن خلال الفترة",balance:"الرصيد حتى التاريخ",print:"طباعة",export:"تصدير Excel/CSV",refresh:"تحديث",empty:"لا توجد بيانات في الفترة المحددة.",loading:"جارٍ استخراج التقرير من قاعدة البيانات...",error:"تعذر تحميل التقرير.",posted:"مرحل",open:"مفتوح",inProgress:"تحت التشغيل",completed:"مكتمل",totalDebit:"إجمالي المدين",totalCredit:"إجمالي الدائن",balanced:"الفرق بين المدين والدائن",noCurrency:"لا توجد عملة أساسية محددة"},
+ en:{title:"Reports",subtitle:"Live operational and financial reports sourced from posted documents, journals and stock movements.",sales:"Sales",purchases:"Purchases",inventory:"Inventory",production:"In-house Production",subcontracting:"Subcontracting",trialBalance:"Trial Balance",from:"From Date",to:"Through Date",branch:"Branch",metric1:"Total Value",metric2:"Records",metric3:"Average Value",metric4:"Additional Value / Balance",document:"Document",date:"Date",party:"Party",amount:"Value",status:"Status",item:"Item",warehouse:"Warehouse",quantity:"On Hand",value:"Inventory Value",planned:"Planned",received:"Received",accepted:"Accepted",rejected:"Rejected",cost:"Cost",account:"Account",debit:"Period Debit",credit:"Period Credit",balance:"Balance to Date",print:"Print",export:"Export CSV",refresh:"Refresh",empty:"No data for the selected period.",loading:"Building report from live database records...",error:"Unable to load report.",posted:"Posted",open:"Open",inProgress:"In Progress",completed:"Completed",totalDebit:"Total Debit",totalCredit:"Total Credit",balanced:"Debit / Credit Difference",noCurrency:"No organization base currency is configured"}
 };
-const sales=[["SI-0142","2026-12-04","Al Amal Garments","15,600"],["SI-0138","2026-12-03","United Trading","16,300"]];
-const purchases=[["PI-0107","2026-12-04","Al Nour Spinning","47,500"],["PO-0102","2026-12-02","United Trading","12,000"]];
-const stock=[["FAB-001","Melton Fabric","Raw Materials","1,250"],["FAB-002","Lycra Fabric","Raw Materials","85"],["FG-102","Men's Black Tracksuit","Finished Goods","74"],["BUY-021","Ready-made White T-shirt","Purchased Goods","0"]];
-const production=[["MO-0088","Men's Black Tracksuit","100","62","62%"],["MO-0087","Grey Sweatshirt","80","80","100%"]];
-const outsourcing=[["OS-0021","Al Etqan Workshop","200","150","120","20","10","100"],["OS-0020","Al Etqan Workshop","120","190","180","8","2","120"]];
-const trial=[{code:"1010",ar:"الخزينة",en:"Cash",debit:"500,000",credit:"0"},{code:"1020",ar:"البنوك",en:"Banks",debit:"670,000",credit:"0"},{code:"1100",ar:"العملاء",en:"Accounts Receivable",debit:"86,400",credit:"0"},{code:"2000",ar:"الموردون",en:"Accounts Payable",debit:"0",credit:"92,000"},{code:"3000",ar:"رأس المال",en:"Capital",debit:"0",credit:"500,000"},{code:"3900",ar:"أرصدة افتتاحية",en:"Opening Balances",debit:"0",credit:"431,100"},{code:"4000",ar:"إيرادات المبيعات",en:"Sales Revenue",debit:"0",credit:"245,800"},{code:"6000",ar:"مصروفات تشغيل",en:"Operating Expenses",debit:"12,500",credit:"0"}];
 export default function ReportsPage({language}:{language:Language}){
  const ar=language==="ar",t=words[language];
- const [report,setReport]=useState<Report>("sales"),[from,setFrom]=useState("2026-12-01"),[to,setTo]=useState("2026-12-31");
+ const today=new Date(),todayText=today.toISOString().slice(0,10),monthStart=new Date(today.getFullYear(),today.getMonth(),1).toISOString().slice(0,10);
+ const [report,setReport]=useState<Report>("sales"),[from,setFrom]=useState(monthStart),[to,setTo]=useState(todayText);
+ const [rows,setRows]=useState<Row[]>([]),[metrics,setMetrics]=useState<Metrics>({total:0,count:0,average:0,secondary:0});
+ const [baseCurrency,setBaseCurrency]=useState("EGP"),[branchName,setBranchName]=useState(""),[loading,setLoading]=useState(true),[error,setError]=useState("");
  const tabs:Report[]=["sales","purchases","inventory","production","subcontracting","trialBalance"];
+ async function load(){
+  if(!supabase){setError("Supabase is not configured");setLoading(false);return;}
+  setLoading(true);setError("");
+  try{
+   const scope=await getErpScope();
+   const [org,branch]=await Promise.all([
+    supabase.from("organizations").select("base_currency").eq("id",scope.organizationId).single(),
+    supabase.from("branches").select("code,name_ar,name_en").eq("id",scope.branchId).single()
+   ]);
+   if(org.error)throw org.error;if(branch.error)throw branch.error;
+   const currency=org.data?.base_currency||"EGP";setBaseCurrency(currency);setBranchName(ar?(branch.data?.name_ar||branch.data?.code):(branch.data?.name_en||branch.data?.code));
+   if(report==="sales"||report==="purchases"){
+    const type=report==="sales"?"sales_invoice":"purchase_invoice";
+    const [docs,parties]=await Promise.all([
+     supabase.from("documents").select("id,document_number,document_date,party_id,currency_code,status").eq("branch_id",scope.branchId).eq("document_type",type).eq("status","posted").gte("document_date",from).lte("document_date",to).order("document_date",{ascending:false}).limit(2000),
+     supabase.from("parties").select("id,name_ar,name_en").eq("organization_id",scope.organizationId)
+    ]);
+    if(docs.error)throw docs.error;if(parties.error)throw parties.error;
+    const ids=(docs.data||[]).map(x=>x.id);
+    const lines=ids.length?await supabase.from("document_lines").select("document_id,line_total").in("document_id",ids):{data:[],error:null};
+    if(lines.error)throw lines.error;
+    const totals=new Map<string,number>();for(const l of lines.data||[])totals.set(l.document_id,(totals.get(l.document_id)||0)+Number(l.line_total));
+    const partyMap=new Map((parties.data||[]).map(x=>[x.id,ar?x.name_ar:(x.name_en||x.name_ar)]));
+    const result=(docs.data||[]).map(x=>({id:x.id,document:x.document_number,date:x.document_date,party:partyMap.get(x.party_id)||"—",amount:totals.get(x.id)||0,status:t.posted}));
+    const total=result.reduce((n,x)=>n+x.amount,0);setRows(result);setMetrics({total,count:result.length,average:result.length?total/result.length:0,secondary:0});
+   }else if(report==="inventory"){
+    const [moves,products,warehouses]=await Promise.all([
+     supabase.from("stock_movements").select("product_id,warehouse_id,movement_date,quantity_in,quantity_out,unit_cost").eq("branch_id",scope.branchId).lte("movement_date",to+"T23:59:59.999Z").limit(20000),
+     supabase.from("products").select("id,sku,name_ar,name_en").eq("organization_id",scope.organizationId),
+     supabase.from("warehouses").select("id,code,name_ar,name_en").eq("branch_id",scope.branchId)
+    ]);
+    if(moves.error)throw moves.error;if(products.error)throw products.error;if(warehouses.error)throw warehouses.error;
+    const productMap=new Map((products.data||[]).map(x=>[x.id,x])),warehouseMap=new Map((warehouses.data||[]).map(x=>[x.id,x]));
+    const aggregate=new Map<string,{quantity:number;value:number}>();
+    for(const m of moves.data||[]){const key=m.product_id+"|"+m.warehouse_id;const row=aggregate.get(key)||{quantity:0,value:0};const net=Number(m.quantity_in)-Number(m.quantity_out);row.quantity+=net;row.value+=net*Number(m.unit_cost);aggregate.set(key,row);}
+    const result:Row[]=[];for(const [key,v] of aggregate){if(Math.abs(v.quantity)<0.000001)continue;const [pid,wid]=key.split("|");const p=productMap.get(pid),w=warehouseMap.get(wid);if(!p||!w)continue;result.push({id:key,sku:p.sku,item:ar?p.name_ar:(p.name_en||p.name_ar),warehouse:ar?w.name_ar:w.name_en,quantity:v.quantity,value:v.value});}
+    result.sort((a,b)=>(a.sku||"").localeCompare(b.sku||""));const totalValue=result.reduce((n,x)=>n+Number(x.value||0),0);
+    setRows(result);setMetrics({total:totalValue,count:result.length,average:0,secondary:result.reduce((n,x)=>n+Number(x.quantity||0),0)});
+   }else if(report==="production"){
+    const [orders,products]=await Promise.all([
+     supabase.from("production_orders").select("id,order_number,product_id,planned_quantity,status,created_at").eq("branch_id",scope.branchId).gte("created_at",from+"T00:00:00").lte("created_at",to+"T23:59:59").order("created_at",{ascending:false}).limit(2000),
+     supabase.from("products").select("id,sku,name_ar,name_en").eq("organization_id",scope.organizationId)
+    ]);
+    if(orders.error)throw orders.error;if(products.error)throw products.error;
+    const ids=(orders.data||[]).map(x=>x.id);
+    const receipts=ids.length?await supabase.from("production_receipts").select("production_order_id,received_quantity,accepted_quantity,rejected_quantity").in("production_order_id",ids):{data:[],error:null};
+    if(receipts.error)throw receipts.error;
+    const productMap=new Map((products.data||[]).map(x=>[x.id,x]));const receiptMap=new Map<string,{received:number;accepted:number;rejected:number}>();
+    for(const r of receipts.data||[]){const a=receiptMap.get(r.production_order_id)||{received:0,accepted:0,rejected:0};a.received+=Number(r.received_quantity);a.accepted+=Number(r.accepted_quantity);a.rejected+=Number(r.rejected_quantity);receiptMap.set(r.production_order_id,a);}
+    const result=(orders.data||[]).map(o=>{const p=productMap.get(o.product_id),r=receiptMap.get(o.id)||{received:0,accepted:0,rejected:0};return {id:o.id,document:o.order_number,item:p?(ar?p.name_ar:(p.name_en||p.name_ar)):"—",planned:Number(o.planned_quantity),received:r.received,accepted:r.accepted,rejected:r.rejected,status:o.status};});
+    const planned=result.reduce((n,x)=>n+Number(x.planned||0),0),accepted=result.reduce((n,x)=>n+Number(x.accepted||0),0);
+    setRows(result);setMetrics({total:planned,count:result.length,average:0,secondary:accepted});
+   }else if(report==="subcontracting"){
+    const [jobs,parties,products]=await Promise.all([
+     supabase.from("subcontract_jobs").select("id,job_number,subcontractor_id,product_id,planned_quantity,received_quantity,labor_cost,status,created_at").eq("branch_id",scope.branchId).gte("created_at",from+"T00:00:00").lte("created_at",to+"T23:59:59").order("created_at",{ascending:false}).limit(2000),
+     supabase.from("parties").select("id,name_ar,name_en").eq("organization_id",scope.organizationId),
+     supabase.from("products").select("id,name_ar,name_en").eq("organization_id",scope.organizationId)
+    ]);
+    if(jobs.error)throw jobs.error;if(parties.error)throw parties.error;if(products.error)throw products.error;
+    const ids=(jobs.data||[]).map(x=>x.id);
+    const [receipts,costs]=await Promise.all([
+     ids.length?supabase.from("subcontract_job_receipts").select("subcontract_job_id,received_quantity,accepted_quantity,rejected_quantity").in("subcontract_job_id",ids):{data:[],error:null},
+     ids.length?supabase.from("subcontract_job_costs").select("subcontract_job_id,amount").in("subcontract_job_id",ids):{data:[],error:null}
+    ]);
+    if(receipts.error)throw receipts.error;if(costs.error)throw costs.error;
+    const partyMap=new Map((parties.data||[]).map(x=>[x.id,ar?x.name_ar:(x.name_en||x.name_ar)])),productMap=new Map((products.data||[]).map(x=>[x.id,ar?x.name_ar:(x.name_en||x.name_ar)]));
+    const receiptMap=new Map<string,{received:number;accepted:number;rejected:number}>();for(const r of receipts.data||[]){const a=receiptMap.get(r.subcontract_job_id)||{received:0,accepted:0,rejected:0};a.received+=Number(r.received_quantity);a.accepted+=Number(r.accepted_quantity);a.rejected+=Number(r.rejected_quantity);receiptMap.set(r.subcontract_job_id,a);}
+    const costMap=new Map<string,number>();for(const x of costs.data||[])costMap.set(x.subcontract_job_id,(costMap.get(x.subcontract_job_id)||0)+Number(x.amount));
+    const result=(jobs.data||[]).map(j=>{const r=receiptMap.get(j.id)||{received:0,accepted:0,rejected:0};return {id:j.id,document:j.job_number,party:partyMap.get(j.subcontractor_id)||"—",item:productMap.get(j.product_id)||"—",planned:Number(j.planned_quantity),received:r.received,accepted:r.accepted,rejected:r.rejected,cost:Number(j.labor_cost)+Number(costMap.get(j.id)||0),status:j.status};});
+    setRows(result);setMetrics({total:result.reduce((n,x)=>n+Number(x.cost||0),0),count:result.length,average:0,secondary:result.reduce((n,x)=>n+Number(x.accepted||0),0)});
+   }else{
+    const [journals,accounts]=await Promise.all([
+     supabase.from("journals").select("id,journal_date").eq("branch_id",scope.branchId).eq("status","posted").lte("journal_date",to).order("journal_date",{ascending:false}).limit(10000),
+     supabase.from("chart_of_accounts").select("id,account_code,name_ar,name_en").eq("organization_id",scope.organizationId).order("account_code")
+    ]);
+    if(journals.error)throw journals.error;if(accounts.error)throw accounts.error;
+    const ids=(journals.data||[]).map(x=>x.id);
+    const lines=ids.length?await supabase.from("journal_lines").select("journal_id,account_id,debit,credit").in("journal_id",ids):{data:[],error:null};
+    if(lines.error)throw lines.error;
+    const dateMap=new Map((journals.data||[]).map(x=>[x.id,x.journal_date]));
+    const accountMap=new Map((accounts.data||[]).map(x=>[x.id,x]));
+    const agg=new Map<string,{debit:number;credit:number;periodDebit:number;periodCredit:number}>();
+    for(const l of lines.data||[]){if(!l.account_id)continue;const a=agg.get(l.account_id)||{debit:0,credit:0,periodDebit:0,periodCredit:0};const d=Number(l.debit),cr=Number(l.credit);a.debit+=d;a.credit+=cr;const date=dateMap.get(l.journal_id)||"";if(date>=from){a.periodDebit+=d;a.periodCredit+=cr;}agg.set(l.account_id,a);}
+    const result:Row[]=[];for(const [id,a] of agg){const account=accountMap.get(id);if(!account)continue;result.push({id,accountCode:account.account_code,account:ar?account.name_ar:account.name_en,debit:a.periodDebit,credit:a.periodCredit,balance:a.debit-a.credit});}
+    result.sort((a,b)=>(a.accountCode||"").localeCompare(b.accountCode||""));
+    const debit=result.reduce((n,x)=>n+Number(x.debit||0),0),credit=result.reduce((n,x)=>n+Number(x.credit||0),0);
+    setRows(result);setMetrics({total:debit,count:result.length,average:0,secondary:credit});
+   }
+  }catch(e){setError(getDatabaseError(e,language));setRows([]);setMetrics({total:0,count:0,average:0,secondary:0});}
+  finally{setLoading(false);}
+ }
+ useEffect(()=>{void load();},[report,from,to,language]);
+ const filtered=useMemo(()=>rows,[rows]);
+ const fmt=(n:number)=>n.toLocaleString(ar?"ar-EG":"en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
+ const money=(n:number)=>fmt(n)+" "+baseCurrency;
  const heading=t[report];
- const total=report==="sales"?"31,900":report==="purchases"?"59,500":report==="inventory"?"4,631":report==="production"?"180":report==="subcontracting"?"320":"1,268,900";
- const docs=report==="sales"||report==="purchases"?2:report==="inventory"?4:report==="production"?2:report==="subcontracting"?2:7;
+ const metricLabels=report==="trialBalance"?[t.totalDebit,t.metric2,t.totalCredit,t.balanced]:report==="inventory"?[t.value,t.metric2,t.metric3,t.quantity]:report==="production"?[t.planned,t.metric2,t.accepted,t.metric4]:report==="subcontracting"?[t.cost,t.metric2,t.accepted,t.metric4]:[t.metric1,t.metric2,t.metric3,t.metric4];
+ const metricValues=report==="trialBalance"?[money(metrics.total),String(metrics.count),money(metrics.secondary),money(metrics.total-metrics.secondary)]:report==="inventory"?[money(metrics.total),String(metrics.count),"—",fmt(metrics.secondary)]:report==="production"?[fmt(metrics.total),String(metrics.count),fmt(metrics.secondary),"—"]:report==="subcontracting"?[money(metrics.total),String(metrics.count),"—",fmt(metrics.secondary)]:[money(metrics.total),String(metrics.count),money(metrics.average),"—"];
+ const headers=report==="sales"||report==="purchases"?[t.document,t.date,t.party,t.amount,t.status]:report==="inventory"?[t.item,t.warehouse,t.quantity,t.value]:report==="production"?[t.document,t.item,t.planned,t.received,t.accepted,t.rejected,t.status]:report==="subcontracting"?[t.document,t.party,t.item,t.planned,t.received,t.accepted,t.rejected,t.cost,t.status]:[t.account,t.debit,t.credit,t.balance];
+ function cells(row:Row):(string|number)[]{return report==="sales"||report==="purchases"?[row.document||"",row.date||"",row.party||"",money(Number(row.amount||0)),row.status||""]:report==="inventory"?[row.sku+" · "+(row.item||""),row.warehouse||"",fmt(Number(row.quantity||0)),money(Number(row.value||0))]:report==="production"?[row.document||"",row.item||"",fmt(Number(row.planned||0)),fmt(Number(row.received||0)),fmt(Number(row.accepted||0)),fmt(Number(row.rejected||0)),row.status||""]:report==="subcontracting"?[row.document||"",row.party||"",row.item||"",fmt(Number(row.planned||0)),fmt(Number(row.received||0)),fmt(Number(row.accepted||0)),fmt(Number(row.rejected||0)),money(Number(row.cost||0)),row.status||""]:[(row.accountCode||"")+" · "+(row.account||""),money(Number(row.debit||0)),money(Number(row.credit||0)),money(Number(row.balance||0))];}
+ function exportCsv(){
+  const csv=[headers,...filtered.map(cells)].map(r=>r.map(v=>'"'+String(v).replaceAll('"','""')+'"').join(",")).join("\r\n");
+  const blob=new Blob(["\ufeff",csv],{type:"text/csv;charset=utf-8"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="ms-factory-"+report+"-"+from+"-"+to+".csv";a.click();URL.revokeObjectURL(url);
+ }
  return <section>
-  <div className="module-toolbar"><div><h2>{t.title}</h2><p>{t.subtitle}</p></div><div className="catalog-actions"><button className="catalog-button" onClick={()=>window.print()}><Printer size={15}/>{t.print}</button><button className="catalog-button" onClick={()=>window.alert(ar?"سيتم تفعيل التصدير بعد ربط التقارير بالبيانات الفعلية.":"Export will be enabled after reports are connected to live data.")}><FileSpreadsheet size={15}/>{t.export}</button></div></div>
-  <div className="report-filters"><label>{t.from}<input type="date" value={from} onChange={e=>setFrom(e.target.value)}/></label><label>{t.to}<input type="date" value={to} onChange={e=>setTo(e.target.value)}/></label><label>{t.branch}<select><option>{ar?"الفرع الرئيسي":"Main Branch"}</option></select></label></div>
+  <div className="module-toolbar"><div><h2>{t.title}</h2><p>{t.subtitle}</p></div><div className="catalog-actions"><button className="catalog-button" onClick={()=>window.print()}><Printer size={15}/>{t.print}</button><button className="catalog-button" onClick={exportCsv}><FileSpreadsheet size={15}/>{t.export}</button><button className="catalog-button" onClick={()=>void load()}><RefreshCw size={15}/>{t.refresh}</button></div></div>
+  <div className="report-filters"><label>{t.from}<input type="date" value={from} max={to} onChange={e=>setFrom(e.target.value)}/></label><label>{t.to}<input type="date" value={to} min={from} onChange={e=>setTo(e.target.value)}/></label><label>{t.branch}<input value={branchName} readOnly/></label></div>
   <div className="inventory-tabs report-tabs">{tabs.map(v=><button key={v} className={report===v?"selected":""} onClick={()=>setReport(v)}>{t[v]}</button>)}</div>
-  <div className="module-toolbar"><div><h2>{heading}</h2><p>{from} — {to}</p></div><ChartNoAxesCombined size={21} color="#7e8ba2"/></div>
-  <div className="catalog-summary"><article><span>{t.metric1}</span><strong>{total} {ar?"ج.م":"EGP"}</strong></article><article><span>{t.metric2}</span><strong>{docs}</strong></article><article><span>{t.metric3}</span><strong>{report==="inventory"?"—":report==="trialBalance"?"—":"15,950"}</strong></article></div>
-  <div className="panel catalog-table-panel"><div className="table-wrap">
-   {(report==="sales"||report==="purchases")&&<table><thead><tr><th>{t.document}</th><th>{t.date}</th><th>{t.party}</th><th>{t.amount}</th></tr></thead><tbody>{(report==="sales"?sales:purchases).map(r=><tr key={r[0]}><td className="document-number">{r[0]}</td><td>{r[1]}</td><td>{r[2]}</td><td>{r[3]} EGP</td></tr>)}</tbody></table>}
-   {report==="inventory"&&<table><thead><tr><th>{t.item}</th><th>{t.warehouse}</th><th>{t.quantity}</th></tr></thead><tbody>{stock.map(r=><tr key={r[0]}><td>{r[0]} · {r[1]}</td><td>{r[2]}</td><td>{r[3]}</td></tr>)}</tbody></table>}
-   {report==="production"&&<table><thead><tr><th>{t.document}</th><th>{t.item}</th><th>{t.planned}</th><th>{t.actual}</th><th>{t.variance}</th></tr></thead><tbody>{production.map(r=><tr key={r[0]}><td className="document-number">{r[0]}</td><td>{r[1]}</td><td>{r[2]}</td><td>{r[3]}</td><td>{r[4]}</td></tr>)}</tbody></table>}
-   {report==="subcontracting"&&<table><thead><tr><th>{t.document}</th><th>{t.party}</th><th>{t.planned}</th><th>{ar?"مسلم":"Sent"}</th><th>{ar?"مستهلك":"Consumed"}</th><th>{ar?"مرتجع":"Returned"}</th><th>{ar?"هالك":"Waste"}</th><th>{ar?"مستلم":"Received"}</th></tr></thead><tbody>{outsourcing.map(r=><tr key={r[0]}><td className="document-number">{r[0]}</td><td>{r[1]}</td><td>{r[2]}</td><td>{r[3]}</td><td>{r[4]}</td><td>{r[5]}</td><td>{r[6]}</td><td>{r[7]}</td></tr>)}</tbody></table>}
-   {report==="trialBalance"&&<table><thead><tr><th>{t.account}</th><th>{t.item}</th><th>{t.debit}</th><th>{t.credit}</th></tr></thead><tbody>{trial.map(r=><tr key={r.code}><td className="document-number">{r.code}</td><td>{ar?r.ar:r.en}</td><td>{r.debit}</td><td>{r.credit}</td></tr>)}</tbody><tfoot><tr><th colSpan={2}>{ar?"الإجمالي":"Total"}</th><th>1,268,900</th><th>1,268,900</th></tr></tfoot></table>}
-  </div></div>
-  <div className="notice"><span className="notice-dot"/>{t.demo}</div>
+  <div className="module-toolbar"><div><h2>{heading}</h2><p>{branchName} · {from} — {to}</p></div><ChartNoAxesCombined size={21} color="#7e8ba2"/></div>
+  <div className="catalog-summary">{metricLabels.map((label,i)=><article key={label}><span>{label}</span><strong>{metricValues[i]}</strong></article>)}</div>
+  {report==="trialBalance"&&<div className="notice"><span className="notice-dot"/>{t.balanced}: {money(metrics.total-metrics.secondary)}</div>}
+  {error&&<div className="auth-message error" role="alert">{error}</div>}
+  <div className="panel catalog-table-panel"><div className="table-wrap"><table><thead><tr>{headers.map(h=><th key={h}>{h}</th>)}</tr></thead><tbody>{filtered.map(row=><tr key={row.id}>{cells(row).map((v,i)=><td key={i}>{v}</td>)}</tr>)}</tbody>{report==="trialBalance"&&<tfoot><tr><th>{ar?"الإجمالي":"Total"}</th><th>{money(metrics.total)}</th><th>{money(metrics.secondary)}</th><th>{money(metrics.total-metrics.secondary)}</th></tr></tfoot>}</table>{loading&&<div className="empty-state">{t.loading}</div>}{!loading&&!filtered.length&&<div className="empty-state">{t.empty}</div>}</div></div>
  </section>;
 }
