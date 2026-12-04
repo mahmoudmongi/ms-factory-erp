@@ -112,11 +112,11 @@ A direct-flow acceptance test was executed on the configured test dataset after 
 - Direct sales invoice then created its sales order and delivery automatically, delivered 5 units from the same stock, posted the customer invoice, and produced a balanced EGP 1,250 journal (EGP 750 receivable/revenue plus EGP 500 cost of sales/inventory relief).
 - The stock ledger showed 10 units received and 5 units issued. Both invoices and their generated orders, receipts/delivery, movements, journals, audit entries, and test product were deleted after verification; zero-count checks passed.
 
-The Accounting screen's default-chart setup was corrected: it now repairs the type, normal balance, parent, posting flag, and active status of existing default leaf accounts instead of silently ignoring an existing archived account. It preserves account names, and the default chart now includes 2220 Payroll Payable and 6110 Salaries and Wages Expense. The configured test dataset was seeded with the default workflow accounts; required inventory, receivable/payable, revenue, cost-of-sales, subcontracting, and waste accounts are active and postable. This resolves the archived 1300/1310/1320/7300 and missing 4100/5100/2210 blockers encountered in earlier QA runs.
+The Accounting screen's default-chart setup now repairs account names, type, normal balance, parent, posting flag, and active status for existing default leaves instead of silently ignoring archived or misnamed accounts. The default chart includes 1250 Employee Advances Receivable, 1300 Raw Materials, 1310 WIP, 1320 Finished Goods, 1330 Purchased Goods, 2210 Subcontractor Payables, 2220 Payroll Payable, 2230 Payroll Deductions Payable, 6110 Salaries and Wages Expense, and 7300 Manufacturing Waste. These workflow accounts are active and postable in the configured test dataset.
 
 ## HR foundation validation and remaining work
 
-Migration 20261204215938_hr_foundation_and_workflows.sql is aligned with database version 20261204215938. The 10 HR tables, 30 branch-scoped RLS policies, and five workflow RPCs were verified. Migration 20261204221553_hr_rpc_security_wrappers.sql moved the five SECURITY DEFINER implementations into the private schema and replaced the public RPCs with SECURITY INVOKER wrappers. The HR RPCs were retested successfully, and the authenticated SECURITY DEFINER linter warnings disappeared.
+Migration 20261204215938_hr_foundation_and_workflows.sql is aligned with database version 20261204215938. The 10 HR tables, 30 branch-scoped RLS policies, and five workflow RPCs were verified. The database currently has 92 applied migrations, including the return settlement guard, cash-draft revalidation, return-report read scope, and merged return read policies. Migration 20261204221553_hr_rpc_security_wrappers.sql moved the five SECURITY DEFINER implementations into the private schema and replaced the public RPCs with SECURITY INVOKER wrappers. The HR RPCs were retested successfully, and the authenticated SECURITY DEFINER linter warnings disappeared.
 
 A disposable HR workflow test passed:
 - Employee creation and profile edits.
@@ -129,19 +129,17 @@ The HR screen now supports editing existing employee records as well as creating
 
 ## Current acceptance gaps
 
-- Complete raw-material issue, consumption, scrap, and return testing for subcontracting and in-house production, including stock valuation and balanced journals.
-- Complete sales/purchase returns and credit/cash settlement acceptance tests after the latest migrations.
-- Complete production and subcontracting cost allocation tests with the seeded default chart, not temporary accounts.
-- Complete payroll posting/disbursement and attendance calculation.
-- Complete financial reports and cross-module acceptance from purchase through production, sale, collection, and statements.
-- Complete branch-permission, backup/restore, browser end-to-end, and deployed-app verification.
+- Complete payroll journal posting, actual cash/bank disbursement, multi-currency payroll conversion, and automated attendance/absence/overtime calculations.
+- Complete a single integrated acceptance run from purchase through production/subcontracting, direct invoice, collection/payment, returns, and financial statements using the same linked transaction chain.
+- Validate all financial reports against a broader set of posted transactions; AR/AP aging now includes posted returns and return cash settlements.
+- Complete multi-branch permission isolation, backup/restore drills, and authenticated browser end-to-end testing.
 
-The direct invoice workflows are now implemented and verified at the database level. The remaining items above are open acceptance work, not claims of completed functionality.
+The direct invoice workflows are now implemented and verified at the database level. Purchase/sales returns, paid-credit refund controls, and both manufacturing material cycles are also tested on the configured QA database. The remaining items above are open acceptance work, not claims of completed functionality.
 
 
 ## Build and deployment verification
 
-The last application-code commit on main is 2dd835feef503421f31c64e0ecc68f60524abd81; subsequent commits only aligned the migration filename and updated documentation. GitHub Actions CI run 674 completed successfully: the frontend typecheck/build and Supabase Edge Function typecheck both passed. The configured Cloudflare Worker ms-factory-erp is deployed at version 138 with 100% traffic. The application URL is https://ms-factory-erp.msfsys.workers.dev; a full authenticated browser login and multi-branch end-to-end session has not yet been verified, so that remains an acceptance gap.
+The latest application-code commit on main is 4f33f0c48fe9291c71f46b663e0d35360d76d256. GitHub Actions CI run 686 passed for the return-aware AR/AP aging report; CI run 688 has completed the frontend typecheck/build and Supabase Edge Function typecheck successfully. The configured Cloudflare Worker ms-factory-erp is deployed at version 146 with 100% traffic. The application URL is https://ms-factory-erp.msfsys.workers.dev; a full authenticated browser login and multi-branch end-to-end session has not yet been verified, so that remains an acceptance gap.
 
 
 ## Manufacturing material-cost acceptance tests
@@ -169,6 +167,8 @@ All manufacturing test products, purchase documents, BOM, production/subcontract
 - Posted a supplier return for 2 units from a 10-unit purchase invoice. The EGP 200 supplier credit journal balanced and stock was reduced by 2 units.
 - Posted the matching EGP 300 customer cash refund and EGP 200 supplier cash refund. Both cash documents were approved and posted, and each settlement journal balanced.
 - Negative tests rejected a sales return above the remaining invoiced allocation, a supplier return exceeding available stock, and a cash refund above the remaining return credit.
+- A second acceptance run verified paid-credit controls: when the original sales/purchase invoices were fully paid, the EGP 300 customer refund and EGP 200 supplier refund were allowed and the AR/AP control balances returned to zero. When invoices were unpaid, those refunds were rejected; the invoice settlement workflow then accepted only the remaining EGP 450 customer balance and EGP 800 supplier balance, and rejected attempts to collect/pay the original gross totals.
+- All 14 journals in that run were balanced. Cash-draft creation and approval both revalidate return-adjusted invoice balances. AR/AP aging reports now subtract posted returns and add posted return cash settlements.
 - Return, settlement, invoice, and stock fixtures were removed after the test; no ZZ-TEST business documents, returns, cash documents, products, movements, or journals remained.
 
 
