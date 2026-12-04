@@ -108,3 +108,7 @@ The seventeen migrations have been applied to the dedicated project `zscquwqjcjd
 
 - `0032_purchase_invoice_and_ap_posting.sql`: creates supplier invoices only from posted goods receipts and accepted quantities; posts inventory debits and AP credit in a balanced journal, and restricts invoice document creation/editing to RPCs.
 - `0033_purchase_invoice_receipt_read_scope.sql`: grants purchasing invoice roles the RLS-scoped read access needed to match posted receipt lines.
+
+
+## Production release control
+The PWA-only snapshot `45b230cefec8486ab59208e9f325ce207fe5c454` is the current production deployment (Worker version `338271e6-0da1-4401-9ca0-85af793d4ed4`). Cloudflare build trigger branch filtering is temporarily restricted to `manual-release-only`; main remains the development branch and no further automatic deployments will occur before the final consolidated release.
