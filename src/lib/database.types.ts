@@ -216,9 +216,12 @@ export type Database = {
           description: string | null
           id: string
           matched: boolean
+          matched_at: string | null
+          matched_by: string | null
           reconciliation_id: string
           statement_credit: number
           statement_debit: number
+          statement_reference: string | null
           transaction_date: string
         }
         ComputedFields: never
@@ -227,9 +230,12 @@ export type Database = {
           description?: string | null
           id?: string
           matched?: boolean
+          matched_at?: string | null
+          matched_by?: string | null
           reconciliation_id: string
           statement_credit?: number
           statement_debit?: number
+          statement_reference?: string | null
           transaction_date: string
         }
         Update: {
@@ -237,9 +243,12 @@ export type Database = {
           description?: string | null
           id?: string
           matched?: boolean
+          matched_at?: string | null
+          matched_by?: string | null
           reconciliation_id?: string
           statement_credit?: number
           statement_debit?: number
+          statement_reference?: string | null
           transaction_date?: string
         }
         Relationships: [
@@ -248,6 +257,13 @@ export type Database = {
             columns: ["cash_document_id"]
             isOneToOne: false
             referencedRelation: "cash_documents"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "bank_reconciliation_lines_matched_by_fkey"
+            columns: ["matched_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
             referencedColumns: ["id"]
           },
           {
@@ -262,11 +278,13 @@ export type Database = {
       bank_reconciliations: {
         Row: {
           bank_account_id: string
+          book_closing_balance: number | null
           completed_at: string | null
           created_at: string
           id: string
           notes: string | null
           prepared_by: string | null
+          reconciliation_difference: number | null
           reviewed_by: string | null
           statement_closing_balance: number
           statement_date: string
@@ -276,11 +294,13 @@ export type Database = {
         ComputedFields: never
         Insert: {
           bank_account_id: string
+          book_closing_balance?: number | null
           completed_at?: string | null
           created_at?: string
           id?: string
           notes?: string | null
           prepared_by?: string | null
+          reconciliation_difference?: number | null
           reviewed_by?: string | null
           statement_closing_balance: number
           statement_date: string
@@ -289,11 +309,13 @@ export type Database = {
         }
         Update: {
           bank_account_id?: string
+          book_closing_balance?: number | null
           completed_at?: string | null
           created_at?: string
           id?: string
           notes?: string | null
           prepared_by?: string | null
+          reconciliation_difference?: number | null
           reviewed_by?: string | null
           statement_closing_balance?: number
           statement_date?: string
@@ -3623,6 +3645,17 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      add_bank_reconciliation_line: {
+        Args: {
+          p_description: string
+          p_reconciliation_id: string
+          p_reference?: string
+          p_statement_credit: number
+          p_statement_debit: number
+          p_transaction_date: string
+        }
+        Returns: string
+      }
       add_production_cost: {
         Args: {
           p_amount: number
@@ -3678,6 +3711,20 @@ export type Database = {
       close_financial_period: {
         Args: { p_period_id: string }
         Returns: undefined
+      }
+      complete_bank_reconciliation: {
+        Args: { p_reconciliation_id: string }
+        Returns: undefined
+      }
+      create_bank_reconciliation: {
+        Args: {
+          p_bank_account_id: string
+          p_closing_balance: number
+          p_notes?: string
+          p_opening_balance: number
+          p_statement_date: string
+        }
+        Returns: string
       }
       create_bom: {
         Args: { p_lines: Json; p_output_quantity: number; p_product_id: string }
@@ -3892,6 +3939,10 @@ export type Database = {
       }
       issue_production_materials: {
         Args: { p_order_id: string; p_warehouse_id: string }
+        Returns: undefined
+      }
+      match_bank_reconciliation_line: {
+        Args: { p_cash_document_id: string; p_line_id: string }
         Returns: undefined
       }
       post_cash_document: {
