@@ -163,9 +163,16 @@ button, input, select, textarea { font: inherit; }
 .auth-language { padding:7px 10px; border:1px solid #dfe5ee; border-radius:8px; color:#526078; background:#fff; white-space:nowrap; }
 .auth-form { display:grid; gap:13px; text-align:start; }
 .auth-form label { display:grid; gap:6px; color:#59667c; font-size:13px; }
-.auth-form input { width:100%; padding:11px 12px; border:1px solid #dfe5ee; border-radius:9px; outline:none; color:#27344c; background:#fff; font:inherit; }
+.auth-form input:not([type="checkbox"]) { width:100%; padding:11px 12px; border:1px solid #dfe5ee; border-radius:9px; outline:none; color:#27344c; background:#fff; font:inherit; }
 .auth-form input:focus { border-color:#7395df; box-shadow:0 0 0 3px #2457c51a; }
-.auth-submit { width:100%; margin-top:4px; padding:12px 15px; border:0; border-radius:9px; color:#fff; background:#2457c5; font-weight:bold; }
+.auth-password-field { position:relative; display:flex; align-items:center; }
+.auth-password-field input { padding-inline-end:44px !important; }
+.auth-password-toggle { position:absolute; inset-inline-end:9px; display:grid; place-items:center; padding:5px; border:0; color:#69778d; background:transparent; cursor:pointer; }
+.auth-options { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.auth-remember { display:inline-flex !important; grid-auto-flow:column; align-items:center; justify-content:start; gap:8px !important; cursor:pointer; }
+.auth-form .auth-remember input[type="checkbox"] { width:16px; height:16px; margin:0; padding:0; accent-color:#2457c5; }
+.auth-forgot-link { padding:0; border:0; color:#2457c5; background:transparent; font:inherit; font-size:13px; cursor:pointer; }
+.auth-submit { width:100%; margin-top:4px; padding:12px 15px; border:0; border-radius:9px; color:#fff; background:#2457c5; font-weight:bold; cursor:pointer; }
 .auth-submit:disabled { opacity:.65; cursor:wait; }
 .auth-switch { margin:17px 0 0; padding:0; border:0; color:#2457c5; background:transparent; font:inherit; font-size:13px; }
 .auth-security { margin:20px 0 0; padding-top:15px; border-top:1px solid #edf0f4; color:#8792a5; font-size:11px; line-height:1.8; }
