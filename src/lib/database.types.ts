@@ -2658,6 +2658,10 @@ export type Database = {
         }
         Returns: string
       }
+      post_stock_transfer: {
+        Args: { p_transfer_id: string }
+        Returns: undefined
+      }
     }
     Enums: {
       [_ in never]: never
