@@ -35,7 +35,7 @@ const copy = {
     sku:"Item Code", name:"Item Name", kind:"Type", unit:"Base Unit", barcode:"Barcode",
     reorder:"Reorder Level", variants:"Size / Color Variants", unitMappings:"Unit Conversions", conversion:"Conversion to base unit",purchaseUnit:"Purchase unit",salesUnit:"Sales unit",addUnit:"Add Unit",saveUnit:"Save Conversion",noMappings:"No additional units configured.", total:"Total Items", active:"Active Items",
     create:"Save Item", cancel:"Cancel", nameAr:"Arabic Name", nameEn:"English Name",
-    sizes:"Sizes (comma separated)", colors:"Colors (comma separated)", variantCount:"variant(s)",
+    sizes:"Sizes (comma separated)", colors:"Colors (comma separated)", variantCount:"variant(s)",size:"Size",color:"Color",addVariant:"Add Variant",saveBarcode:"Save Barcode",
     noVariants:"No variants", required:"Enter item code, Arabic name and base unit.",
     duplicate:"Item code already exists.", saved:"Item saved to the database.",
     empty:"No items match your search.", loading:"Loading items...",
