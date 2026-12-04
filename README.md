@@ -61,7 +61,7 @@ npm run build
 1. انسخ `.env.example` إلى `.env.local`.
 2. شغّل `npm ci` ثم `npm run dev`.
 3. استخدم شاشة إنشاء الحساب لتسجيل أول مدير للنظام. أول حساب يتم إنشاؤه يحصل على دور المدير وإسناد الفرع الرئيسي؛ الحسابات اللاحقة تنتظر إسناد دور وفرع من المدير.
-4. اضبط رابط الموقع المسموح به في Authentication URL Configuration بعد تحديد نطاق النشر النهائي.
+4. في Supabase Dashboard ← Authentication ← URL Configuration، أضف `http://localhost:5173/**` إلى Redirect URLs للتطوير المحلي. بعد النشر، أضف نطاق التطبيق واضبط Site URL عليه.
 
 عنوان المشروع: `https://zscquwqjcjdzswbwzvsc.supabase.co` (منطقة `eu-west-1`).
 
