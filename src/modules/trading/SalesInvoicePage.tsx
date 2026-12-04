@@ -12,11 +12,11 @@ type DeliveryLine=Pick<Tables<"sales_delivery_lines">,"id"|"delivery_id"|"sales_
 type OrderLine=Pick<Tables<"document_lines">,"id"|"document_id"|"product_id"|"quantity"|"unit_price"|"discount_amount">;
 type InvoiceLine=Pick<Tables<"document_lines">,"id"|"document_id"|"quantity"|"line_total">;
 type Allocation=Pick<Tables<"sales_invoice_allocations">,"invoice_line_id"|"delivery_line_id"|"quantity">;
-type Product=Pick<Tables<"products">,"id"|"name_ar"|"name_en"|"sku">;
+type Product=Pick<Tables<"products">,"id"|"name_ar"|"name_en"|"sku">;\ntype Party=Pick<Tables<"parties">,"id"|"party_code"|"name_ar"|"name_en"|"party_kind">;\ntype Warehouse=Pick<Tables<"warehouses">,"id"|"code"|"name_ar"|"name_en">;
 
 const copy={
- ar:{title:"فواتير العملاء",subtitle:"إنشاء فواتير من أذون التسليم المرحلة، وترحيل الذمم والإيراد وتكلفة المبيعات محاسبياً.",new:"فاتورة جديدة",number:"رقم الفاتورة",date:"التاريخ",order:"أمر البيع",delivery:"إذن التسليم",item:"الصنف",qty:"الكمية المفوترة",remaining:"المتبقي للفوترة",total:"الإجمالي",status:"الحالة",draft:"مسودة",posted:"مرحلة",cancelled:"ملغاة",create:"حفظ الفاتورة",post:"ترحيل الفاتورة",cancel:"إلغاء المسودة",cancelledMsg:"تم إلغاء المسودة وتحرير الكمية للفوترة.",saved:"تم إنشاء الفاتورة كمسودة.",postedMsg:"تم ترحيل الفاتورة والقيد المحاسبي.",loading:"جارٍ التحميل…",empty:"لا توجد فواتير.",refresh:"تحديث",choose:"اختر بند تسليم",required:"اختر بند تسليم وأدخل كمية صحيحة.",noDeliveries:"لا توجد كميات مسلمة غير مفوترة.",actions:"الإجراءات",posting:"جارٍ الترحيل…",cancelling:"جارٍ الإلغاء…",journal:"رقم القيد",setup:"يلزم تهيئة دليل الحسابات والفترة المالية قبل ترحيل الفواتير. راجع شاشة الحسابات العامة."},
- en:{title:"Customer Invoices",subtitle:"Create invoices from posted delivery notes and post receivables, revenue and cost of sales.",new:"New Invoice",number:"Invoice No.",date:"Date",order:"Sales Order",delivery:"Delivery Note",item:"Item",qty:"Invoiced Qty",remaining:"Remaining to Invoice",total:"Total",status:"Status",draft:"Draft",posted:"Posted",cancelled:"Cancelled",create:"Save Invoice",post:"Post Invoice",cancel:"Cancel Draft",cancelledMsg:"Draft cancelled and delivery quantity released.",saved:"Invoice saved as a draft.",postedMsg:"Invoice and accounting journal posted.",loading:"Loading…",empty:"No invoices found.",refresh:"Refresh",choose:"Select delivery line",required:"Select a delivery line and enter a valid quantity.",noDeliveries:"No uninvoiced delivered quantities are available.",actions:"Actions",posting:"Posting…",cancelling:"Cancelling…",journal:"Journal No.",setup:"Set up the chart of accounts and an open financial period before posting invoices. See General Ledger."}
+ ar:{title:"فواتير العملاء",subtitle:"إنشاء فواتير من أذون التسليم المرحلة، وترحيل الذمم والإيراد وتكلفة المبيعات محاسبياً.",new:"فاتورة جديدة",number:"رقم الفاتورة",date:"التاريخ",order:"أمر البيع",delivery:"إذن التسليم",item:"الصنف",qty:"الكمية المفوترة",remaining:"المتبقي للفوترة",total:"الإجمالي",status:"الحالة",draft:"مسودة",posted:"مرحلة",cancelled:"ملغاة",create:"حفظ الفاتورة",post:"ترحيل الفاتورة",cancel:"إلغاء المسودة",cancelledMsg:"تم إلغاء المسودة وتحرير الكمية للفوترة.",saved:"تم إنشاء الفاتورة كمسودة.",postedMsg:"تم ترحيل الفاتورة والقيد المحاسبي.",loading:"جارٍ التحميل…",empty:"لا توجد فواتير.",refresh:"تحديث",choose:"اختر بند تسليم",required:"اختر بند تسليم وأدخل كمية صحيحة.",oneStepMode:"إنشاء كامل من الفاتورة",existingMode:"من إذن تسليم موجود",party:"العميل",warehouse:"مخزن التسليم",product:"الصنف",price:"سعر الوحدة",discount:"الخصم",oneStepPosted:"تم إنشاء واعتماد أمر البيع وإذن التسليم وترحيل الفاتورة والقيد المحاسبي.",noDeliveries:"لا توجد كميات مسلمة غير مفوترة.",actions:"الإجراءات",posting:"جارٍ الترحيل…",cancelling:"جارٍ الإلغاء…",journal:"رقم القيد",setup:"يلزم تهيئة دليل الحسابات والفترة المالية قبل ترحيل الفواتير. راجع شاشة الحسابات العامة."},
+ en:{title:"Customer Invoices",subtitle:"Create invoices from posted delivery notes and post receivables, revenue and cost of sales.",new:"New Invoice",number:"Invoice No.",date:"Date",order:"Sales Order",delivery:"Delivery Note",item:"Item",qty:"Invoiced Qty",remaining:"Remaining to Invoice",total:"Total",status:"Status",draft:"Draft",posted:"Posted",cancelled:"Cancelled",create:"Save Invoice",post:"Post Invoice",cancel:"Cancel Draft",cancelledMsg:"Draft cancelled and delivery quantity released.",saved:"Invoice saved as a draft.",postedMsg:"Invoice and accounting journal posted.",loading:"Loading…",empty:"No invoices found.",refresh:"Refresh",choose:"Select delivery line",required:"Select a delivery line and enter a valid quantity.",oneStepMode:"Create everything from invoice",existingMode:"From existing delivery",party:"Customer",warehouse:"Delivery Warehouse",product:"Item",price:"Unit Price",discount:"Discount",oneStepPosted:"Sales order, delivery note, invoice and accounting journal were created and posted.",noDeliveries:"No uninvoiced delivered quantities are available.",actions:"Actions",posting:"Posting…",cancelling:"Cancelling…",journal:"Journal No.",setup:"Set up the chart of accounts and an open financial period before posting invoices. See General Ledger."}
 };
 
 export default function SalesInvoicePage({language}:{language:Language}){
@@ -24,25 +24,25 @@ export default function SalesInvoicePage({language}:{language:Language}){
  const [invoices,setInvoices]=useState<Invoice[]>([]),[invoiceMeta,setInvoiceMeta]=useState<InvoiceMeta[]>([]);
  const [deliveries,setDeliveries]=useState<Delivery[]>([]),[deliveryLines,setDeliveryLines]=useState<DeliveryLine[]>([]);
  const [orderLines,setOrderLines]=useState<OrderLine[]>([]),[invoiceLines,setInvoiceLines]=useState<InvoiceLine[]>([]);
- const [products,setProducts]=useState<Product[]>([]);
+ const [products,setProducts]=useState<Product[]>([]),[parties,setParties]=useState<Party[]>([]),[warehouses,setWarehouses]=useState<Warehouse[]>([]);
  const [reserved,setReserved]=useState<Record<string,number>>({});
  const [loading,setLoading]=useState(true),[show,setShow]=useState(false),[saving,setSaving]=useState(false),[posting,setPosting]=useState(""),[cancelling,setCancelling]=useState("");
  const [error,setError]=useState(""),[notice,setNotice]=useState(""),[setupMissing,setSetupMissing]=useState(false);
- const [selected,setSelected]=useState(""),[quantity,setQuantity]=useState("1");
+ const [selected,setSelected]=useState(""),[quantity,setQuantity]=useState("1");\n const [mode,setMode]=useState<"delivery"|"oneStep">("delivery");\n const [oneStepDraft,setOneStepDraft]=useState({party_id:"",warehouse_id:"",product_id:"",quantity:"1",price:"0",discount:"0"});
 
  async function load(){
   if(!supabase){setLoading(false);setError("Supabase is not configured.");return;}
   setLoading(true);setError("");
   try{
    const scope=await getErpScope();
-   const [i,d,p,coa,period]=await Promise.all([
+   const [i,d,p,pa,w,coa,period]=await Promise.all([
     supabase.from("documents").select("id,document_number,document_date,status,party_id").eq("branch_id",scope.branchId).eq("document_type","sales_invoice").order("document_date",{ascending:false}).limit(250),
     supabase.from("sales_deliveries").select("id,delivery_number,sales_order_id,status").eq("branch_id",scope.branchId).eq("status","posted").order("created_at",{ascending:false}).limit(250),
     supabase.from("products").select("id,name_ar,name_en,sku").eq("is_active",true),
     supabase.from("chart_of_accounts").select("account_code",{count:"exact",head:true}).eq("organization_id",scope.organizationId).in("account_code",["1200","4100","5100","1300","1320","1330"]),
     supabase.from("financial_periods").select("id",{count:"exact",head:true}).eq("organization_id",scope.organizationId).eq("status","open")
    ]);
-   if(i.error)throw i.error;if(d.error)throw d.error;if(p.error)throw p.error;if(coa.error)throw coa.error;if(period.error)throw period.error;
+   if(i.error)throw i.error;if(d.error)throw d.error;if(p.error)throw p.error;if(pa.error)throw pa.error;if(w.error)throw w.error;if(coa.error)throw coa.error;if(period.error)throw period.error;
    setSetupMissing((coa.count||0)<6||(period.count||0)===0);
    const invoiceRows=(i.data||[]) as Invoice[],deliveryRows=(d.data||[]) as Delivery[];
    const invoiceIds=invoiceRows.map(x=>x.id),deliveryIds=deliveryRows.map(x=>x.id);
@@ -67,7 +67,7 @@ export default function SalesInvoicePage({language}:{language:Language}){
    }
    setInvoices(invoiceRows);setInvoiceMeta((meta.data||[]) as InvoiceMeta[]);setDeliveries(deliveryRows);
    setDeliveryLines((dl.data||[]) as DeliveryLine[]);setOrderLines((il.data||[]) as OrderLine[]);
-   setInvoiceLines(invoiceLineRows);setReserved(reservedMap);setProducts((p.data||[]) as Product[]);
+   setInvoiceLines(invoiceLineRows);setReserved(reservedMap);setProducts((p.data||[]) as Product[]);setParties((pa.data||[]) as Party[]);setWarehouses((w.data||[]) as Warehouse[]);\n   setOneStepDraft(v=>({...v,party_id:v.party_id||(pa.data?.find(x=>x.party_kind==="customer"||x.party_kind==="both")?.id||""),warehouse_id:v.warehouse_id||(w.data?.[0]?.id||""),product_id:v.product_id||(p.data?.[0]?.id||"")}));
    if(!selected&&deliveryLines[0])setSelected(deliveryLines[0].id);
   }catch(e){setError(getDatabaseError(e,language));}finally{setLoading(false);}
  }
@@ -86,6 +86,18 @@ export default function SalesInvoicePage({language}:{language:Language}){
  async function create(e:FormEvent<HTMLFormElement>){
   e.preventDefault();if(!supabase)return;
   const qty=Number(quantity);
+  if(mode==="oneStep"){
+   const oneQty=Number(oneStepDraft.quantity),price=Number(oneStepDraft.price),discount=Number(oneStepDraft.discount);
+   if(!oneStepDraft.party_id||!oneStepDraft.warehouse_id||!oneStepDraft.product_id||!Number.isFinite(oneQty)||oneQty<=0||price<0||discount<0||discount>oneQty*price){setError(t.required);return;}
+   setSaving(true);setError("");setNotice("");
+   try{
+    const scope=await getErpScope();
+    const number="SI-"+new Date().toISOString().slice(0,10).replaceAll("-","")+"-"+crypto.randomUUID().slice(0,6).toUpperCase();
+    const {error}=await supabase.rpc("create_sales_invoice_one_step",{p_organization_id:scope.organizationId,p_branch_id:scope.branchId,p_party_id:oneStepDraft.party_id,p_warehouse_id:oneStepDraft.warehouse_id,p_invoice_number:number,p_invoice_date:new Date().toISOString().slice(0,10),p_currency_code:"EGP",p_exchange_rate:1,p_lines:[{product_id:oneStepDraft.product_id,quantity:oneQty,unit_price:price,discount_amount:discount}] as Json});
+    if(error)throw error;setShow(false);setNotice(t.oneStepPosted);setMode("delivery");await load();
+   }catch(e){setError(getDatabaseError(e,language));}finally{setSaving(false);}
+   return;
+  }
   if(!selectedLine||!Number.isFinite(qty)||qty<=0||qty>selectedLine.remaining){setError(t.required);return;}
   setSaving(true);setError("");setNotice("");
   try{
@@ -110,7 +122,16 @@ export default function SalesInvoicePage({language}:{language:Language}){
   {notice&&<div className="auth-message success">{notice}</div>}{error&&<div className="auth-message error" role="alert">{error}</div>}
   <div className="panel catalog-table-panel"><div className="table-wrap"><table><thead><tr><th>{t.number}</th><th>{t.date}</th><th>{t.order}</th><th>{t.total}</th><th>{t.status}</th><th>{t.journal}</th><th>{t.actions}</th></tr></thead><tbody>{invoices.map(i=><tr key={i.id}><td className="document-number">{i.document_number}</td><td>{i.document_date}</td><td>{metaByInvoice.get(i.id)?.sales_order_id.slice(0,8)||"—"}</td><td>{invoiceTotal(i.id).toLocaleString(ar?"ar-EG":"en-US",{maximumFractionDigits:2})}</td><td><span className={"status "+(i.status==="posted"?"status-completed":"status-open")}>{i.status==="posted"?t.posted:i.status==="cancelled"?t.cancelled:t.draft}</span></td><td>{metaByInvoice.get(i.id)?.journal_id?.slice(0,8)||"—"}</td><td>{i.status==="draft"?<div className="catalog-actions"><button className="catalog-button primary" disabled={posting===i.id||cancelling===i.id} onClick={()=>void post(i.id)}><CheckCircle2 size={14}/>{posting===i.id?t.posting:t.post}</button><button className="catalog-button" disabled={posting===i.id||cancelling===i.id} onClick={()=>void cancel(i.id)}><XCircle size={14}/>{cancelling===i.id?t.cancelling:t.cancel}</button></div>:"—"}</td></tr>)}</tbody></table>{loading&&<div className="empty-state">{t.loading}</div>}{!loading&&!invoices.length&&<div className="empty-state">{t.empty}</div>}</div></div>
   {setupMissing&&<div className="notice"><span className="notice-dot"/>{t.setup}</div>}
-  {show&&<div className="modal-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget)setShow(false);}}><div className="catalog-modal" role="dialog" aria-modal="true"><div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}><h2><ReceiptText size={18} style={{verticalAlign:"middle",marginInlineEnd:8}}/>{t.new}</h2><button type="button" className="catalog-button" onClick={()=>setShow(false)}>×</button></div><form onSubmit={create}><div className="catalog-form"><label className="full">{t.delivery}<select value={selected} onChange={e=>setSelected(e.target.value)} required><option value="">{t.choose}</option>{deliveryLineOptions.map(x=><option key={x.id} value={x.id}>{x.delivery} · {x.item} · {x.remaining}</option>)}</select></label><label>{t.qty}<input type="number" min="0.0001" max={selectedLine?.remaining} step="0.0001" value={quantity} onChange={e=>setQuantity(e.target.value)} required/></label><label>{t.remaining}<input readOnly value={selectedLine?.remaining??"—"}/></label></div>{!deliveryLineOptions.length&&<div className="auth-message error">{t.noDeliveries}</div>}<div className="catalog-form-actions"><button type="button" className="catalog-button" onClick={()=>setShow(false)}>{t.cancel}</button><button type="submit" className="catalog-button primary" disabled={saving||!selectedLine}>{saving?"…":t.create}</button></div></form></div></div>}
+  {show&&<div className="modal-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget)setShow(false);}}><div className="catalog-modal" role="dialog" aria-modal="true"><div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}><h2><ReceiptText size={18} style={{verticalAlign:"middle",marginInlineEnd:8}}/>{t.new}</h2><button type="button" className="catalog-button" onClick={()=>setShow(false)}>×</button></div><form onSubmit={create}>
+  <div className="inventory-tabs"><button type="button" className={mode==="delivery"?"selected":""} onClick={()=>setMode("delivery")}>{t.existingMode}</button><button type="button" className={mode==="oneStep"?"selected":""} onClick={()=>setMode("oneStep")}>{t.oneStepMode}</button></div>
+  {mode==="oneStep"?<div className="catalog-form">
+   <label>{t.party}<select value={oneStepDraft.party_id} onChange={e=>setOneStepDraft(v=>({...v,party_id:e.target.value}))} required><option value="">—</option>{parties.filter(p=>p.party_kind==="customer"||p.party_kind==="both").map(p=><option key={p.id} value={p.id}>{p.party_code} · {ar?p.name_ar:(p.name_en||p.name_ar)}</option>)}</select></label>
+   <label>{t.warehouse}<select value={oneStepDraft.warehouse_id} onChange={e=>setOneStepDraft(v=>({...v,warehouse_id:e.target.value}))} required><option value="">—</option>{warehouses.map(w=><option key={w.id} value={w.id}>{w.code} · {ar?w.name_ar:(w.name_en||w.name_ar)}</option>)}</select></label>
+   <label className="full">{t.product}<select value={oneStepDraft.product_id} onChange={e=>setOneStepDraft(v=>({...v,product_id:e.target.value}))} required><option value="">—</option>{products.map(p=><option key={p.id} value={p.id}>{p.sku} · {ar?p.name_ar:(p.name_en||p.name_ar)}</option>)}</select></label>
+   <label>{t.qty}<input type="number" min="0.0001" step="0.0001" value={oneStepDraft.quantity} onChange={e=>setOneStepDraft(v=>({...v,quantity:e.target.value}))} required/></label>
+   <label>{t.price}<input type="number" min="0" step="0.01" value={oneStepDraft.price} onChange={e=>setOneStepDraft(v=>({...v,price:e.target.value}))} required/></label>
+   <label>{t.discount}<input type="number" min="0" step="0.01" value={oneStepDraft.discount} onChange={e=>setOneStepDraft(v=>({...v,discount:e.target.value}))}/></label>
+  </div>:<div className="catalog-form"><label className="full">{t.delivery}<select value={selected} onChange={e=>setSelected(e.target.value)} required><option value="">{t.choose}</option>{deliveryLineOptions.map(x=><option key={x.id} value={x.id}>{x.delivery} · {x.item} · {x.remaining}</option>)}</select></label><label>{t.qty}<input type="number" min="0.0001" max={selectedLine?.remaining} step="0.0001" value={quantity} onChange={e=>setQuantity(e.target.value)} required/></label><label>{t.remaining}<input readOnly value={selectedLine?.remaining??"—"}/></label></div>{!deliveryLineOptions.length&&<div className="auth-message error">{t.noDeliveries}</div>}</div>}<div className="catalog-form-actions"><button type="button" className="catalog-button" onClick={()=>setShow(false)}>{t.cancel}</button><button type="submit" className="catalog-button primary" disabled={saving||(mode==="delivery"?!selectedLine:(!oneStepDraft.party_id||!oneStepDraft.product_id||!oneStepDraft.warehouse_id))}>{saving?"…":t.create}</button></div></form></div></div>}
  </section>;
 }
 
