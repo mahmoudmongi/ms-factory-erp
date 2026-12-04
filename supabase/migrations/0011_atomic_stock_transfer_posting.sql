@@ -74,10 +74,17 @@ begin
       raise exception 'Transfer variant does not belong to its product' using errcode = '22023';
     end if;
 
-    v_lock_key := v_transfer.source_warehouse_id::text || ':' || v_line.product_id::text || ':' || coalesce(v_line.variant_id::text,'');
-    perform pg_advisory_xact_lock(hashtextextended(v_lock_key, 0));
-    v_lock_key := v_transfer.destination_warehouse_id::text || ':' || v_line.product_id::text || ':' || coalesce(v_line.variant_id::text,'');
-    perform pg_advisory_xact_lock(hashtextextended(v_lock_key, 0));
+    if v_transfer.source_warehouse_id::text < v_transfer.destination_warehouse_id::text then
+      v_lock_key := v_transfer.source_warehouse_id::text || ':' || v_line.product_id::text || ':' || coalesce(v_line.variant_id::text,'');
+      perform pg_advisory_xact_lock(hashtextextended(v_lock_key, 0));
+      v_lock_key := v_transfer.destination_warehouse_id::text || ':' || v_line.product_id::text || ':' || coalesce(v_line.variant_id::text,'');
+      perform pg_advisory_xact_lock(hashtextextended(v_lock_key, 0));
+    else
+      v_lock_key := v_transfer.destination_warehouse_id::text || ':' || v_line.product_id::text || ':' || coalesce(v_line.variant_id::text,'');
+      perform pg_advisory_xact_lock(hashtextextended(v_lock_key, 0));
+      v_lock_key := v_transfer.source_warehouse_id::text || ':' || v_line.product_id::text || ':' || coalesce(v_line.variant_id::text,'');
+      perform pg_advisory_xact_lock(hashtextextended(v_lock_key, 0));
+    end if;
 
     v_base_quantity := v_line.entered_quantity * v_line.conversion_to_base;
 
