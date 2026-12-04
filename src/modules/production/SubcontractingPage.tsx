@@ -6,28 +6,29 @@ import { supabase } from "../../lib/supabase";
 import { getErpScope, getDatabaseError, localDateString } from "../../lib/erp";
 
 type Product=Pick<Tables<"products">,"id"|"sku"|"name_ar"|"name_en"|"product_kind"|"base_unit">;
+type ProductVariant=Pick<Tables<"product_variants">,"id"|"product_id"|"size_code"|"color_code"|"barcode">;
 type Warehouse=Pick<Tables<"warehouses">,"id"|"code"|"name_ar"|"name_en">;
 type Party=Pick<Tables<"parties">,"id"|"party_code"|"name_ar"|"name_en"|"party_kind">;
-type Job=Pick<Tables<"subcontract_jobs">,"id"|"job_number"|"subcontractor_id"|"product_id"|"planned_quantity"|"received_quantity"|"status"|"expected_return_date">;
-type Material=Pick<Tables<"subcontract_job_materials">,"id"|"subcontract_job_id"|"material_product_id"|"unit_code"|"planned_quantity"|"sent_quantity"|"consumed_quantity"|"returned_quantity"|"waste_quantity"|"unit_cost">;
-type Receipt=Pick<Tables<"subcontract_job_receipts">,"id"|"subcontract_job_id"|"received_quantity"|"accepted_quantity"|"rejected_quantity"|"unit_cost"|"receipt_date"|"stock_movement_id"|"journal_id"|"waste_journal_id">;
-type DraftLine={material_product_id:string;quantity:string};
+type Job=Pick<Tables<"subcontract_jobs">,"id"|"job_number"|"subcontractor_id"|"product_id"|"variant_id"|"planned_quantity"|"received_quantity"|"status"|"expected_return_date">;
+type Material=Pick<Tables<"subcontract_job_materials">,"id"|"subcontract_job_id"|"material_product_id"|"variant_id"|"unit_code"|"planned_quantity"|"sent_quantity"|"consumed_quantity"|"returned_quantity"|"waste_quantity"|"unit_cost">;
+type Receipt=Pick<Tables<"subcontract_job_receipts">,"id"|"subcontract_job_id"|"variant_id"|"received_quantity"|"accepted_quantity"|"rejected_quantity"|"unit_cost"|"receipt_date"|"stock_movement_id"|"journal_id"|"waste_journal_id">;
+type DraftLine={material_product_id:string;variant_id:string;quantity:string};
 type UsageLine={material_id:string;name:string;unit:string;remaining:number;consumed_quantity:string;returned_quantity:string;waste_quantity:string;warehouse_id:string};
 type Modal="create"|"dispatch"|"usage"|"cost"|"receive"|null;
 
 const copy={
- ar:{title:"التصنيع لدى الغير",subtitle:"إرسال الخامات للمصنع المتعاقد، متابعة الاستهلاك والمرتجع والهالك، ثم استلام الإنتاج بالتكلفة.",new:"أمر تعهيد جديد",number:"رقم الأمر",factory:"المصنع المتعاقد",product:"المنتج التام",planned:"الكمية المخططة",received:"المقبول",status:"الحالة",draft:"مسودة",progress:"جارٍ التصنيع",ready:"جاهز للاستلام",completed:"مكتمل",materials:"الخامات",material:"الخامة",qty:"الكمية",addMaterial:"إضافة خامة",warehouse:"المخزن",dispatch:"إرسال الخامات",usage:"تسجيل الاستهلاك",consumed:"مستهلك",returned:"مرتجع",waste:"هالك",cost:"إضافة تكلفة",costType:"نوع التكلفة",description:"البيان",amount:"القيمة",currency:"العملة",rate:"سعر الصرف",date:"التاريخ",receive:"استلام الإنتاج",accepted:"المقبول",rejected:"المرفوض",batchReceived:"كمية الدفعة المستلمة",totalReceived:"إجمالي المستلم فعلياً",remaining:"المتبقي",due:"تاريخ العودة المتوقع",save:"حفظ",cancel:"إلغاء",refresh:"تحديث",loading:"جارٍ التحميل…",empty:"لا توجد أوامر تعهيد.",required:"أكمل البيانات المطلوبة.",saved:"تم إنشاء أمر التعهيد.",dispatched:"تم إرسال الخامات وتسجيل خروج المخزون.",usageSaved:"تم تسجيل الاستهلاك والمرتجع والهالك.",costSaved:"تم تسجيل تكلفة التصنيع لدى الغير.",receivedMsg:"تم استلام الإنتاج المقبول وإضافته للمخزون بالتكلفة المحسوبة.",actions:"الإجراءات",search:"ابحث برقم الأمر أو المصنع...",costNote:"يتم استلام الإنتاج على دفعات بعد تسوية الخامات واكتمال مراحل التشغيل. يظل الأمر جاهزاً حتى استلام كامل الكمية المخططة، وتوزع التكلفة على الكمية المخططة ويُحمّل المرفوض على هالك التصنيع.",progressLabel:"الإنجاز"},
- en:{title:"Subcontract Manufacturing",subtitle:"Dispatch materials to the contractor, record consumption, returns and waste, then receive output at calculated cost.",new:"New Subcontract Job",number:"Job No.",factory:"Contract Manufacturer",product:"Finished Product",planned:"Planned Qty",received:"Accepted",status:"Status",draft:"Draft",progress:"In Production",ready:"Ready to Receive",completed:"Completed",materials:"Materials",material:"Material",qty:"Quantity",addMaterial:"Add Material",warehouse:"Warehouse",dispatch:"Dispatch Materials",usage:"Record Usage",consumed:"Consumed",returned:"Returned",waste:"Waste",cost:"Add Cost",costType:"Cost Type",description:"Description",amount:"Amount",currency:"Currency",rate:"Exchange Rate",date:"Date",receive:"Receive Output",accepted:"Accepted",rejected:"Rejected",batchReceived:"Received This Batch",totalReceived:"Total Physically Received",remaining:"Remaining",due:"Expected Return",save:"Save",cancel:"Cancel",refresh:"Refresh",loading:"Loading…",empty:"No subcontract jobs found.",required:"Complete the required fields.",saved:"Subcontract job created.",dispatched:"Materials dispatched and stock issue recorded.",usageSaved:"Consumption, returns and waste recorded.",costSaved:"Subcontract cost recorded.",receivedMsg:"Accepted subcontract output received into inventory at calculated cost.",actions:"Actions",search:"Search job number or contractor...",costNote:"Output can be received in batches after material reconciliation and completion of all external stages. The job stays ready until the full planned quantity is received; planned cost is allocated across planned output and rejected units are charged to manufacturing waste.",progressLabel:"Progress"}
+ ar:{title:"التصنيع لدى الغير",subtitle:"إرسال الخامات للمصنع المتعاقد، متابعة الاستهلاك والمرتجع والهالك، ثم استلام الإنتاج بالتكلفة.",new:"أمر تعهيد جديد",number:"رقم الأمر",factory:"المصنع المتعاقد",product:"المنتج التام",variant:"المقاس/اللون",planned:"الكمية المخططة",received:"المقبول",status:"الحالة",draft:"مسودة",progress:"جارٍ التصنيع",ready:"جاهز للاستلام",completed:"مكتمل",materials:"الخامات",material:"الخامة",qty:"الكمية",addMaterial:"إضافة خامة",warehouse:"المخزن",dispatch:"إرسال الخامات",usage:"تسجيل الاستهلاك",consumed:"مستهلك",returned:"مرتجع",waste:"هالك",cost:"إضافة تكلفة",costType:"نوع التكلفة",description:"البيان",amount:"القيمة",currency:"العملة",rate:"سعر الصرف",date:"التاريخ",receive:"استلام الإنتاج",accepted:"المقبول",rejected:"المرفوض",batchReceived:"كمية الدفعة المستلمة",totalReceived:"إجمالي المستلم فعلياً",remaining:"المتبقي",due:"تاريخ العودة المتوقع",save:"حفظ",cancel:"إلغاء",refresh:"تحديث",loading:"جارٍ التحميل…",empty:"لا توجد أوامر تعهيد.",required:"أكمل البيانات المطلوبة.",saved:"تم إنشاء أمر التعهيد.",dispatched:"تم إرسال الخامات وتسجيل خروج المخزون.",usageSaved:"تم تسجيل الاستهلاك والمرتجع والهالك.",costSaved:"تم تسجيل تكلفة التصنيع لدى الغير.",receivedMsg:"تم استلام الإنتاج المقبول وإضافته للمخزون بالتكلفة المحسوبة.",actions:"الإجراءات",search:"ابحث برقم الأمر أو المصنع...",costNote:"يتم استلام الإنتاج على دفعات بعد تسوية الخامات واكتمال مراحل التشغيل. يظل الأمر جاهزاً حتى استلام كامل الكمية المخططة، وتوزع التكلفة على الكمية المخططة ويُحمّل المرفوض على هالك التصنيع.",progressLabel:"الإنجاز"},
+ en:{title:"Subcontract Manufacturing",subtitle:"Dispatch materials to the contractor, record consumption, returns and waste, then receive output at calculated cost.",new:"New Subcontract Job",number:"Job No.",factory:"Contract Manufacturer",product:"Finished Product",variant:"Variant (Size/Color)",planned:"Planned Qty",received:"Accepted",status:"Status",draft:"Draft",progress:"In Production",ready:"Ready to Receive",completed:"Completed",materials:"Materials",material:"Material",qty:"Quantity",addMaterial:"Add Material",warehouse:"Warehouse",dispatch:"Dispatch Materials",usage:"Record Usage",consumed:"Consumed",returned:"Returned",waste:"Waste",cost:"Add Cost",costType:"Cost Type",description:"Description",amount:"Amount",currency:"Currency",rate:"Exchange Rate",date:"Date",receive:"Receive Output",accepted:"Accepted",rejected:"Rejected",batchReceived:"Received This Batch",totalReceived:"Total Physically Received",remaining:"Remaining",due:"Expected Return",save:"Save",cancel:"Cancel",refresh:"Refresh",loading:"Loading…",empty:"No subcontract jobs found.",required:"Complete the required fields.",saved:"Subcontract job created.",dispatched:"Materials dispatched and stock issue recorded.",usageSaved:"Consumption, returns and waste recorded.",costSaved:"Subcontract cost recorded.",receivedMsg:"Accepted subcontract output received into inventory at calculated cost.",actions:"Actions",search:"Search job number or contractor...",costNote:"Output can be received in batches after material reconciliation and completion of all external stages. The job stays ready until the full planned quantity is received; planned cost is allocated across planned output and rejected units are charged to manufacturing waste.",progressLabel:"Progress"}
 };
 
 export default function SubcontractingPage({language}:{language:Language}){
  const ar=language==="ar",t=copy[language];
- const [jobs,setJobs]=useState<Job[]>([]),[products,setProducts]=useState<Product[]>([]),[parties,setParties]=useState<Party[]>([]),[warehouses,setWarehouses]=useState<Warehouse[]>([]);
+ const [jobs,setJobs]=useState<Job[]>([]),[products,setProducts]=useState<Product[]>([]),[variants,setVariants]=useState<ProductVariant[]>([]),[parties,setParties]=useState<Party[]>([]),[warehouses,setWarehouses]=useState<Warehouse[]>([]);
  const [materials,setMaterials]=useState<Material[]>([]),[receipts,setReceipts]=useState<Receipt[]>([]),[baseCurrency,setBaseCurrency]=useState("EGP");
  const [query,setQuery]=useState(""),[loading,setLoading]=useState(true),[saving,setSaving]=useState(false);
  const [error,setError]=useState(""),[notice,setNotice]=useState(""),[modal,setModal]=useState<Modal>(null),[activeJob,setActiveJob]=useState("");
- const [draft,setDraft]=useState({job_number:"",subcontractor_id:"",product_id:"",planned_quantity:"1",expected_return_date:localDateString(new Date(Date.now()+14*86400000))});
- const [draftLines,setDraftLines]=useState<DraftLine[]>([{material_product_id:"",quantity:"1"}]);
+ const [draft,setDraft]=useState({job_number:"",subcontractor_id:"",product_id:"",variant_id:"",planned_quantity:"1",expected_return_date:localDateString(new Date(Date.now()+14*86400000))});
+ const [draftLines,setDraftLines]=useState<DraftLine[]>([{material_product_id:"",variant_id:"",quantity:"1"}]);
  const [warehouseId,setWarehouseId]=useState("");
  const [usageDraft,setUsageDraft]=useState<UsageLine[]>([]);
  const [costDraft,setCostDraft]=useState({cost_type:"labor",description:"",amount:"",currency_code:"",exchange_rate:"1",cost_date:localDateString()});
@@ -39,7 +40,7 @@ export default function SubcontractingPage({language}:{language:Language}){
   try{
    const scope=await getErpScope();
    const [j,p,pa,w,org]=await Promise.all([
-    supabase.from("subcontract_jobs").select("id,job_number,subcontractor_id,product_id,planned_quantity,received_quantity,status,expected_return_date").eq("branch_id",scope.branchId).order("created_at",{ascending:false}).limit(300),
+    supabase.from("subcontract_jobs").select("id,job_number,subcontractor_id,product_id,variant_id,planned_quantity,received_quantity,status,expected_return_date").eq("branch_id",scope.branchId).order("created_at",{ascending:false}).limit(300),
     supabase.from("products").select("id,sku,name_ar,name_en,product_kind,base_unit").eq("organization_id",scope.organizationId).eq("is_active",true).order("sku"),
     supabase.from("parties").select("id,party_code,name_ar,name_en,party_kind").eq("organization_id",scope.organizationId).eq("is_active",true),
     supabase.from("warehouses").select("id,code,name_ar,name_en").eq("branch_id",scope.branchId).eq("is_active",true).order("code"),
@@ -47,18 +48,22 @@ export default function SubcontractingPage({language}:{language:Language}){
    ]);
    if(j.error)throw j.error;if(p.error)throw p.error;if(pa.error)throw pa.error;if(w.error)throw w.error;if(org.error)throw org.error;
    setBaseCurrency(org.data.base_currency||"EGP");setCostDraft(v=>({...v,currency_code:v.currency_code||org.data.base_currency||"EGP"}));
-   const jobRows=(j.data||[]) as Job[],ids=jobRows.map(x=>x.id);
+   const jobRows=(j.data||[]) as Job[],ids=jobRows.map(x=>x.id),productIds=(p.data||[]).map(x=>x.id);
+   const vr=productIds.length?await supabase.from("product_variants").select("id,product_id,size_code,color_code,barcode").in("product_id",productIds):{data:[],error:null};
+   if(vr.error)throw vr.error;
    const [m,r]=await Promise.all([
-    ids.length?supabase.from("subcontract_job_materials").select("id,subcontract_job_id,material_product_id,unit_code,planned_quantity,sent_quantity,consumed_quantity,returned_quantity,waste_quantity,unit_cost").in("subcontract_job_id",ids):{data:[],error:null},
-    ids.length?supabase.from("subcontract_job_receipts").select("id,subcontract_job_id,received_quantity,accepted_quantity,rejected_quantity,unit_cost,receipt_date,stock_movement_id,journal_id,waste_journal_id").in("subcontract_job_id",ids):{data:[],error:null},
+    ids.length?supabase.from("subcontract_job_materials").select("id,subcontract_job_id,material_product_id,variant_id,unit_code,planned_quantity,sent_quantity,consumed_quantity,returned_quantity,waste_quantity,unit_cost").in("subcontract_job_id",ids):{data:[],error:null},
+    ids.length?supabase.from("subcontract_job_receipts").select("id,subcontract_job_id,variant_id,received_quantity,accepted_quantity,rejected_quantity,unit_cost,receipt_date,stock_movement_id,journal_id,waste_journal_id").in("subcontract_job_id",ids):{data:[],error:null},
    ]);
    if(m.error)throw m.error;if(r.error)throw r.error;
-   setJobs(jobRows);setProducts((p.data||[]) as Product[]);setParties((pa.data||[]) as Party[]);setWarehouses((w.data||[]) as Warehouse[]);
+   setJobs(jobRows);setProducts((p.data||[]) as Product[]);setVariants((vr.data||[]) as ProductVariant[]);setParties((pa.data||[]) as Party[]);setWarehouses((w.data||[]) as Warehouse[]);
    setMaterials((m.data||[]) as Material[]);setReceipts((r.data||[]) as Receipt[]);
   }catch(e){setError(getDatabaseError(e,language));}finally{setLoading(false);}
  }
  useEffect(()=>{void load();},[language]);
  const productName=(id:string)=>{const p=products.find(x=>x.id===id);return p?(ar?p.name_ar:(p.name_en||p.name_ar)):id.slice(0,8);};
+ const variantName=(id:string)=>{const v=variants.find(x=>x.id===id);return v?[v.size_code,v.color_code].filter(Boolean).join(" · ")||v.barcode||id.slice(0,8):id.slice(0,8);};
+ const productVariants=(id:string)=>variants.filter(v=>v.product_id===id);
  const partyName=(id:string)=>{const p=parties.find(x=>x.id===id);return p?(ar?p.name_ar:(p.name_en||p.name_ar)):id.slice(0,8);};
  const warehouseName=(id:string)=>{const w=warehouses.find(x=>x.id===id);return w?(ar?w.name_ar:(w.name_en||w.name_ar)):id;};
  const filtered=useMemo(()=>jobs.filter(j=>[j.job_number,partyName(j.subcontractor_id)].some(x=>x.toLowerCase().includes(query.toLowerCase()))),[jobs,query,parties]);
@@ -66,7 +71,7 @@ export default function SubcontractingPage({language}:{language:Language}){
  const jobReceipts=(id:string)=>receipts.filter(x=>x.subcontract_job_id===id);
  const statusText=(s:string)=>s==="draft"?t.draft:s==="in_progress"?t.progress:s==="ready_to_receive"?t.ready:s==="completed"?t.completed:s;
 
- function openCreate(){setDraft({job_number:"SC-"+new Date().getFullYear()+"-"+String(jobs.length+1).padStart(4,"0"),subcontractor_id:"",product_id:"",planned_quantity:"1",expected_return_date:""});setDraftLines([{material_product_id:"",quantity:"1"}]);setError("");setModal("create");}
+ function openCreate(){setDraft({job_number:"SC-"+new Date().getFullYear()+"-"+String(jobs.length+1).padStart(4,"0"),subcontractor_id:"",product_id:"",variant_id:"",planned_quantity:"1",expected_return_date:""});setDraftLines([{material_product_id:"",variant_id:"",quantity:"1"}]);setError("");setModal("create");}
  async function createJob(e:FormEvent<HTMLFormElement>){
   e.preventDefault();if(!supabase)return;
   const lines=draftLines.filter(x=>x.material_product_id&&Number(x.quantity)>0);
@@ -78,7 +83,7 @@ export default function SubcontractingPage({language}:{language:Language}){
  async function action(id:string,kind:"dispatch"|"usage"|"cost"|"receive"){
   setActiveJob(id);setError("");setNotice("");
   if(kind==="dispatch"){setWarehouseId(warehouses[0]?.id||"");setModal("dispatch");return;}
-  if(kind==="usage"){setUsageDraft(jobMaterials(id).map(m=>({material_id:m.id,name:productName(m.material_product_id),unit:m.unit_code,remaining:Math.max(0,Number(m.sent_quantity)-Number(m.consumed_quantity)-Number(m.returned_quantity)-Number(m.waste_quantity)),consumed_quantity:"",returned_quantity:"",waste_quantity:"",warehouse_id:warehouses[0]?.id||""})));setModal("usage");return;}
+  if(kind==="usage"){setUsageDraft(jobMaterials(id).map(m=>({material_id:m.id,name:productName(m.material_product_id)+(m.variant_id?" · "+variantName(m.variant_id):""),unit:m.unit_code,remaining:Math.max(0,Number(m.sent_quantity)-Number(m.consumed_quantity)-Number(m.returned_quantity)-Number(m.waste_quantity)),consumed_quantity:"",returned_quantity:"",waste_quantity:"",warehouse_id:warehouses[0]?.id||""})));setModal("usage");return;}
   if(kind==="cost"){setCostDraft({cost_type:"labor",description:"",amount:"",currency_code:baseCurrency,exchange_rate:"1",cost_date:localDateString()});setModal("cost");return;}
   const job=jobs.find(x=>x.id===id);const alreadyReceived=jobReceipts(id).reduce((sum,r)=>sum+Number(r.received_quantity),0);const remaining=Math.max(0,Number(job?.planned_quantity||0)-alreadyReceived);setReceiveDraft({received_quantity:String(remaining),accepted_quantity:String(remaining),rejected_quantity:"0",receipt_date:localDateString()});setWarehouseId(warehouses[0]?.id||"");setModal("receive");
  }
