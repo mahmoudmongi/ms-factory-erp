@@ -91,10 +91,12 @@ create table if not exists public.stock_count_lines (
   variant_id uuid references public.product_variants(id),
   system_quantity numeric(20,4) not null default 0,
   counted_quantity numeric(20,4),
-  variance_quantity numeric(20,4) generated always as (coalesce(counted_quantity,0) - system_quantity) stored,
-  notes text,
-  unique (stock_count_id, product_id, variant_id)
+  variance_quantity numeric(20,4) generated always as (case when counted_quantity is null then null else counted_quantity - system_quantity end) stored,
+  notes text
 );
+
+create unique index if not exists stock_count_lines_unique_variant_idx
+  on public.stock_count_lines(stock_count_id, product_id, coalesce(variant_id, '00000000-0000-0000-0000-000000000000'::uuid));
 
 alter table public.units_of_measure enable row level security;
 alter table public.product_units enable row level security;
