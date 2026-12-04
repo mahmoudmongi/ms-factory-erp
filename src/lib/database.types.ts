@@ -2629,6 +2629,21 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      create_draft_trade_document: {
+        Args: {
+          p_branch_id: string
+          p_currency_code: string
+          p_document_date: string
+          p_document_number: string
+          p_document_type: string
+          p_exchange_rate: number
+          p_lines: Json
+          p_notes: string
+          p_organization_id: string
+          p_party_id: string
+        }
+        Returns: string
+      }
       create_product_with_variants: {
         Args: {
           p_barcode?: string
