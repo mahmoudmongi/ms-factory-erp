@@ -488,3 +488,7 @@ html[data-theme="dark"] .document-detail-heading h2,html[data-theme="dark"] .doc
 html[data-theme="dark"] .document-detail-meta>div { border-color:#344258; background:#202d42; }
 html[data-theme="dark"] .document-detail-total { border-color:#3b5274; background:#202f49; color:#dce4f1; }
 html[data-theme="dark"] .document-detail-total strong { color:#a9c3ff; }
+
+.party-statement-modal { width:min(980px,100%); }
+.party-statement-modal .document-detail-lines { max-height:48dvh; }
+@media(max-width:650px) { .party-statement-modal .document-detail-lines { max-height:38dvh; } }
