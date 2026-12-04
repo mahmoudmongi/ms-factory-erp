@@ -797,6 +797,8 @@ export type Database = {
       }
       documents: {
         Row: {
+          approved_at: string | null
+          approved_by: string | null
           branch_id: string
           created_at: string
           created_by: string | null
@@ -813,6 +815,8 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          approved_at?: string | null
+          approved_by?: string | null
           branch_id: string
           created_at?: string
           created_by?: string | null
@@ -828,6 +832,8 @@ export type Database = {
           status?: string
         }
         Update: {
+          approved_at?: string | null
+          approved_by?: string | null
           branch_id?: string
           created_at?: string
           created_by?: string | null
@@ -843,6 +849,13 @@ export type Database = {
           status?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "documents_approved_by_fkey"
+            columns: ["approved_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "documents_branch_id_fkey"
             columns: ["branch_id"]
@@ -1885,6 +1898,128 @@ export type Database = {
         }
         Relationships: []
       }
+      sales_deliveries: {
+        Row: {
+          branch_id: string
+          created_at: string
+          created_by: string | null
+          delivery_date: string
+          delivery_number: string
+          id: string
+          notes: string | null
+          organization_id: string
+          posted_at: string | null
+          sales_order_id: string
+          status: string
+          warehouse_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          branch_id: string
+          created_at?: string
+          created_by?: string | null
+          delivery_date: string
+          delivery_number: string
+          id?: string
+          notes?: string | null
+          organization_id: string
+          posted_at?: string | null
+          sales_order_id: string
+          status?: string
+          warehouse_id: string
+        }
+        Update: {
+          branch_id?: string
+          created_at?: string
+          created_by?: string | null
+          delivery_date?: string
+          delivery_number?: string
+          id?: string
+          notes?: string | null
+          organization_id?: string
+          posted_at?: string | null
+          sales_order_id?: string
+          status?: string
+          warehouse_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sales_deliveries_branch_id_fkey"
+            columns: ["branch_id"]
+            isOneToOne: false
+            referencedRelation: "branches"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sales_deliveries_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sales_deliveries_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sales_deliveries_sales_order_id_fkey"
+            columns: ["sales_order_id"]
+            isOneToOne: false
+            referencedRelation: "documents"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sales_deliveries_warehouse_id_fkey"
+            columns: ["warehouse_id"]
+            isOneToOne: false
+            referencedRelation: "warehouses"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      sales_delivery_lines: {
+        Row: {
+          created_at: string
+          delivery_id: string
+          id: string
+          quantity: number
+          sales_order_line_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          delivery_id: string
+          id?: string
+          quantity: number
+          sales_order_line_id: string
+        }
+        Update: {
+          created_at?: string
+          delivery_id?: string
+          id?: string
+          quantity?: number
+          sales_order_line_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sales_delivery_lines_delivery_id_fkey"
+            columns: ["delivery_id"]
+            isOneToOne: false
+            referencedRelation: "sales_deliveries"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sales_delivery_lines_sales_order_line_id_fkey"
+            columns: ["sales_order_line_id"]
+            isOneToOne: false
+            referencedRelation: "document_lines"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       stock_count_lines: {
         Row: {
           counted_quantity: number | null
@@ -2810,6 +2945,10 @@ export type Database = {
         Args: { p_document_id: string }
         Returns: undefined
       }
+      approve_sales_order: {
+        Args: { p_document_id: string }
+        Returns: undefined
+      }
       create_draft_trade_document: {
         Args: {
           p_branch_id: string
@@ -2852,8 +2991,23 @@ export type Database = {
         }
         Returns: string
       }
+      create_sales_delivery_draft: {
+        Args: {
+          p_delivery_date: string
+          p_delivery_number: string
+          p_lines: Json
+          p_notes?: string
+          p_sales_order_id: string
+          p_warehouse_id: string
+        }
+        Returns: string
+      }
       post_purchase_receipt: {
         Args: { p_receipt_id: string }
+        Returns: undefined
+      }
+      post_sales_delivery: {
+        Args: { p_delivery_id: string }
         Returns: undefined
       }
       post_stock_transfer: {
