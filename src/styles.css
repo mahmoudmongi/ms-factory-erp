@@ -623,3 +623,7 @@ html[data-theme="dark"] .type-distribution-row strong { color:#edf3fc; }
 html[data-theme="dark"] .type-distribution-track { background:#2d3b50; }
 
 .analytics-workspace { display:flex; flex-direction:column; gap:14px; }
+
+.user-active-toggle { display:flex !important; align-items:center; gap:9px; padding:10px 12px; border:1px solid #e7ebf1; border-radius:8px; color:#526078; background:#f8fafd; }
+.user-active-toggle input { width:17px; height:17px; accent-color:#2457c5; }
+html[data-theme="dark"] .user-active-toggle { color:#d6e0ef; border-color:#344258; background:#202d42; }
