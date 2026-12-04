@@ -11,11 +11,11 @@
 
 ## Important environment boundary
 
-The unrelated Supabase project previously discovered is intentionally not used. No migration has been applied to it. The SQL files in this repository are prepared migrations only. A dedicated MS Factory project and its organization must be confirmed before database provisioning or applying any migration.
+The unrelated HR Supabase project is intentionally not used and has not been modified. A dedicated MS Factory ERP project exists in the MS Factory organization (`zscquwqjcjdzswbwzvsc`, `eu-west-1`). Migrations `0001`–`0008` and the reference seed have been applied to that dedicated project only.
 
 ## Current UI implementation status
 
-The catalog, warehouse, unit, inventory, parties, sales, purchases, manufacturing, subcontracting, accounting, treasury, users, settings and reports screens currently use local sample state. They demonstrate the intended workflows but do not persist data, post stock, issue accounting entries, invite users or enforce permissions. The interface labels this clearly.
+The item catalog (including size/color variants), parties, warehouses, units, dashboard and inventory read views are connected to the dedicated Supabase database. Inventory balances are calculated from stock movements; transfers can be saved as drafts only and do not affect balances. Sales, purchases, manufacturing, subcontracting, accounting, treasury, users, settings and reports still require complete database workflows. The application is not production-ready.
 
 ## Inventory invariants
 
@@ -52,8 +52,8 @@ The catalog, warehouse, unit, inventory, parties, sales, purchases, manufacturin
 
 ## Security plan
 
-- Enable RLS on all exposed tables (already enabled in the prepared migrations).
-- Keep policies closed by default until organization and branch membership rules are implemented.
+- RLS is enabled on all 46 public tables; current checks show 46/46 tables covered by policies and anonymous table access revoked.
+- RLS policies are based on role permissions and branch membership. The first administrator role is granted only after the first account confirms its email. End-to-end tests with real user accounts are still required.
 - Never expose service-role keys in the browser.
 - Use authenticated profile/role/permission records, with branch-level access checks.
 - Audit sensitive changes and posting/approval actions.
