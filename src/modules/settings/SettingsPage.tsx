@@ -46,7 +46,7 @@ export default function SettingsPage({language,onChangePassword,onChangeLanguage
  }
  useEffect(()=>{void load();},[language]);
  const latestRates=useMemo(()=>{const m=new Map<string,Rate>();for(const r of rates)if(!m.has(r.currency_code))m.set(r.currency_code,r);return m;},[rates]);
-const companyLogoUrl=company.logo_path?db.storage.from("ms-factory-branding").getPublicUrl(company.logo_path).data.publicUrl:"";
+const companyLogoUrl=company.logo_path&&db?db.storage.from("ms-factory-branding").getPublicUrl(company.logo_path).data.publicUrl:"";
  
  async function saveCompany(e:FormEvent<HTMLFormElement>){
   e.preventDefault();if(!db||!organizationId)return;
@@ -69,7 +69,7 @@ const companyLogoUrl=company.logo_path?db.storage.from("ms-factory-branding").ge
    const {error:updateError}=await db.from("organizations").update({logo_path:path}).eq("id",organizationId);
    if(updateError)throw updateError;
    if(company.logo_path)await db.storage.from("ms-factory-branding").remove([company.logo_path]);
-   setCompany(v=>({...v,logo_path:path}));setNotice(ar?"تم تحديث شعار الشركة.":"Company logo updated.");
+   const publicUrl=db.storage.from("ms-factory-branding").getPublicUrl(path).data.publicUrl;window.dispatchEvent(new CustomEvent("ms-company-logo-updated",{detail:publicUrl}));setCompany(v=>({...v,logo_path:path}));setNotice(ar?"تم تحديث شعار الشركة.":"Company logo updated.");
   }catch(e){setError(getDatabaseError(e,language));}finally{setSaving(false);}
  }
  async function submitModal(e:FormEvent<HTMLFormElement>){
