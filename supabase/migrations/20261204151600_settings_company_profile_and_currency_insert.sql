@@ -13,3 +13,67 @@ comment on column public.organizations.tax_number is
   'Optional legal/tax registration number for the organization.';
 comment on column public.organizations.address is
   'Optional registered address for the organization.';
+
+-- Create a branch and grant the creating administrator access atomically.
+create or replace function private.create_branch(
+  p_organization_id uuid,
+  p_code text,
+  p_name_ar text,
+  p_name_en text
+)
+returns uuid
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_branch_id uuid;
+begin
+  if auth.uid() is null
+     or not private.has_org_permission(array['settings.manage']::text[], p_organization_id) then
+    raise exception 'Not authorized to manage branches for this organization';
+  end if;
+
+  if nullif(btrim(p_code), '') is null
+     or nullif(btrim(p_name_ar), '') is null
+     or nullif(btrim(p_name_en), '') is null then
+    raise exception 'Branch code and names are required';
+  end if;
+
+  insert into public.branches (organization_id, code, name_ar, name_en)
+  values (p_organization_id, upper(btrim(p_code)), btrim(p_name_ar), btrim(p_name_en))
+  returning id into v_branch_id;
+
+  insert into public.user_branch_access (user_id, branch_id)
+  values (auth.uid(), v_branch_id)
+  on conflict (user_id, branch_id) do nothing;
+
+  insert into public.audit_log (organization_id, branch_id, actor_id, action, entity_type, entity_id, after_data)
+  values (
+    p_organization_id, v_branch_id, auth.uid(), 'create', 'branch', v_branch_id,
+    jsonb_build_object('code', upper(btrim(p_code)), 'name_ar', btrim(p_name_ar), 'name_en', btrim(p_name_en))
+  );
+
+  return v_branch_id;
+end;
+$$;
+
+revoke all on function private.create_branch(uuid, text, text, text) from public, anon;
+grant execute on function private.create_branch(uuid, text, text, text) to authenticated;
+
+create or replace function public.create_branch(
+  p_organization_id uuid,
+  p_code text,
+  p_name_ar text,
+  p_name_en text
+)
+returns uuid
+language sql
+security invoker
+set search_path = ''
+as $$
+  select private.create_branch(p_organization_id, p_code, p_name_ar, p_name_en);
+$$;
+
+revoke all on function public.create_branch(uuid, text, text, text) from public, anon;
+grant execute on function public.create_branch(uuid, text, text, text) to authenticated;
