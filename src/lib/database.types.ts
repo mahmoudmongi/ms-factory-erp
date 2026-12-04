@@ -2968,6 +2968,17 @@ export type Database = {
         }
         Returns: string
       }
+      create_journal_draft: {
+        Args: {
+          p_branch_id: string
+          p_description: string
+          p_journal_date: string
+          p_journal_number: string
+          p_lines: Json
+          p_organization_id: string
+        }
+        Returns: string
+      }
       create_product_with_variants: {
         Args: {
           p_barcode?: string
