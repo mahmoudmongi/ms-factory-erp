@@ -3,7 +3,7 @@ import { Plus, RefreshCw, ReceiptText, CheckCircle2, XCircle } from "lucide-reac
 import type { Language } from "../../i18n";
 import type { Json, Tables } from "../../lib/database.types";
 import { supabase } from "../../lib/supabase";
-import { getErpScope, getDatabaseError } from "../../lib/erp";
+import { getErpScope, getDatabaseError, localDateString } from "../../lib/erp";
 
 type Invoice=Pick<Tables<"documents">,"id"|"document_number"|"document_date"|"status"|"party_id">;
 type InvoiceMeta=Pick<Tables<"purchase_invoices">,"document_id"|"purchase_order_id"|"journal_id">;
@@ -100,8 +100,8 @@ export default function PurchaseInvoicePage({language,canWrite=true}:{language:L
    setSaving(true);setError("");setNotice("");
    try{
     const scope=await getErpScope();
-    const number="PI-"+new Date().toISOString().slice(0,10).replaceAll("-","")+"-"+crypto.randomUUID().slice(0,6).toUpperCase();
-    const {error}=await supabase.rpc("create_purchase_invoice_one_step",{p_organization_id:scope.organizationId,p_branch_id:scope.branchId,p_party_id:oneStepDraft.party_id,p_warehouse_id:oneStepDraft.warehouse_id,p_invoice_number:number,p_invoice_date:new Date().toISOString().slice(0,10),p_currency_code:oneStepDraft.currency_code,p_exchange_rate:Number(oneStepDraft.exchange_rate),p_lines:linePayload as Json});
+    const number="PI-"+localDateString().replaceAll("-","")+"-"+crypto.randomUUID().slice(0,6).toUpperCase();
+    const {error}=await supabase.rpc("create_purchase_invoice_one_step",{p_organization_id:scope.organizationId,p_branch_id:scope.branchId,p_party_id:oneStepDraft.party_id,p_warehouse_id:oneStepDraft.warehouse_id,p_invoice_number:number,p_invoice_date:localDateString(),p_currency_code:oneStepDraft.currency_code,p_exchange_rate:Number(oneStepDraft.exchange_rate),p_lines:linePayload as Json});
     if(error)throw error;setShow(false);setNotice(t.oneStepPosted);setMode("receipt");await load();
    }catch(e){setError(getDatabaseError(e,language));}finally{setSaving(false);}
    return;
@@ -109,8 +109,8 @@ export default function PurchaseInvoicePage({language,canWrite=true}:{language:L
   if(!selectedLine||!Number.isFinite(qty)||qty<=0||qty>selectedLine.remaining){setError(t.required);return;}
   setSaving(true);setError("");setNotice("");
   try{
-   const number="PI-"+new Date().toISOString().slice(0,10).replaceAll("-","")+"-"+crypto.randomUUID().slice(0,6).toUpperCase();
-   const {error}=await supabase.rpc("create_purchase_invoice_draft",{p_purchase_order_id:selectedLine.order,p_invoice_number:number,p_invoice_date:new Date().toISOString().slice(0,10),p_allocations:[{receipt_line_id:selected,quantity:qty}] as Json});
+   const number="PI-"+localDateString().replaceAll("-","")+"-"+crypto.randomUUID().slice(0,6).toUpperCase();
+   const {error}=await supabase.rpc("create_purchase_invoice_draft",{p_purchase_order_id:selectedLine.order,p_invoice_number:number,p_invoice_date:localDateString(),p_allocations:[{receipt_line_id:selected,quantity:qty}] as Json});
    if(error)throw error;setShow(false);setNotice(t.saved);setSelected("");setQuantity("1");await load();
   }catch(e){setError(getDatabaseError(e,language));}finally{setSaving(false);}
  }
