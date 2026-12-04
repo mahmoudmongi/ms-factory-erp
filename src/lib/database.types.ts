@@ -1908,6 +1908,7 @@ export type Database = {
           planned_quantity: number
           planned_start: string | null
           produced_quantity: number
+          rejected_quantity: number
           product_id: string
           variant_id: string | null
           status: string
@@ -1923,6 +1924,7 @@ export type Database = {
           planned_quantity: number
           planned_start?: string | null
           produced_quantity?: number
+          rejected_quantity?: number
           product_id: string
           variant_id?: string | null
           status?: string
@@ -1938,6 +1940,7 @@ export type Database = {
           planned_quantity?: number
           planned_start?: string | null
           produced_quantity?: number
+          rejected_quantity?: number
           product_id?: string
           variant_id?: string | null
           status?: string
@@ -1994,6 +1997,7 @@ export type Database = {
           received_quantity: number
           rejected_quantity: number
           stock_movement_id: string | null
+          scrap_journal_id: string | null
           unit_cost: number
           variant_id: string | null
           warehouse_id: string
@@ -2012,6 +2016,7 @@ export type Database = {
           received_quantity: number
           rejected_quantity?: number
           stock_movement_id?: string | null
+          scrap_journal_id?: string | null
           unit_cost?: number
           variant_id?: string | null
           warehouse_id: string
@@ -2029,11 +2034,19 @@ export type Database = {
           received_quantity?: number
           rejected_quantity?: number
           stock_movement_id?: string | null
+          scrap_journal_id?: string | null
           unit_cost?: number
           variant_id?: string | null
           warehouse_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "production_receipts_scrap_journal_id_fkey"
+            columns: ["scrap_journal_id"]
+            isOneToOne: false
+            referencedRelation: "journals"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "production_receipts_created_by_fkey"
             columns: ["created_by"]
@@ -3302,6 +3315,7 @@ export type Database = {
           product_id: string
           production_order_id: string | null
           production_order_material_id: string | null
+          production_receipt_id: string | null
           purchase_receipt_id: string | null
           purchase_receipt_line_id: string | null
           purchase_return_id: string | null
@@ -3337,6 +3351,7 @@ export type Database = {
           product_id: string
           production_order_id?: string | null
           production_order_material_id?: string | null
+          production_receipt_id?: string | null
           purchase_receipt_id?: string | null
           purchase_receipt_line_id?: string | null
           purchase_return_id?: string | null
@@ -3373,6 +3388,11 @@ export type Database = {
           production_order_material_id?: string | null
           purchase_receipt_id?: string | null
           purchase_receipt_line_id?: string | null
+          production_receipt_id?: string | null
+          purchase_return_id?: string | null
+          purchase_return_line_id?: string | null
+          sales_return_id?: string | null
+          sales_return_line_id?: string | null
           quantity_in?: number
           quantity_out?: number
           source_document_id?: string | null
@@ -3388,6 +3408,13 @@ export type Database = {
           warehouse_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "stock_movements_production_receipt_id_fkey"
+            columns: ["production_receipt_id"]
+            isOneToOne: false
+            referencedRelation: "production_receipts"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "stock_movements_purchase_return_id_fkey"
             columns: ["purchase_return_id"]
