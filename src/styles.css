@@ -323,3 +323,7 @@ table { min-width:600px; }
 .user-permissions-grid label { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:9px 10px; border:1px solid #e7ebf1; border-radius:8px; color:#59667c; font-size:12px; }
 .user-permissions-grid select { max-width:125px; min-width:100px; padding:7px 8px; border:1px solid #dfe5ee; border-radius:7px; background:#fff; color:#27344c; }
 @media(max-width:650px) { .user-permissions-grid { grid-template-columns:1fr; } .user-search { flex:1 1 100%; } }
+
+.operation-subtitle { display:block; margin-top:4px; color:#8792a5; font-size:11px; }
+.operation-history { margin-top:12px; }
+.operation-history h3 { margin:0 0 12px; color:#26334a; font-size:14px; }
