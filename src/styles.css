@@ -116,3 +116,5 @@ td { color: #4b5870; }
 .warehouse-status.inactive { color:#a66b12; }
 @media(max-width:900px) { .warehouse-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 @media(max-width:560px) { .warehouse-grid { grid-template-columns:1fr; } }
+
+button, input, select, textarea { font: inherit; }
