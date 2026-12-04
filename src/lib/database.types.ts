@@ -2869,6 +2869,7 @@ export type Database = {
           stock_count_line_id: string | null
           subcontract_job_id: string | null
           subcontract_job_material_id: string | null
+          subcontract_job_receipt_id: string | null
           transfer_id: string | null
           transfer_line_id: string | null
           unit_code: string | null
@@ -2899,6 +2900,7 @@ export type Database = {
           stock_count_line_id?: string | null
           subcontract_job_id?: string | null
           subcontract_job_material_id?: string | null
+          subcontract_job_receipt_id?: string | null
           transfer_id?: string | null
           transfer_line_id?: string | null
           unit_code?: string | null
@@ -3032,6 +3034,13 @@ export type Database = {
             columns: ["subcontract_job_material_id"]
             isOneToOne: false
             referencedRelation: "subcontract_job_materials"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stock_movements_subcontract_job_receipt_id_fkey"
+            columns: ["subcontract_job_receipt_id"]
+            isOneToOne: false
+            referencedRelation: "subcontract_job_receipts"
             referencedColumns: ["id"]
           },
           {
@@ -3488,6 +3497,7 @@ export type Database = {
           received_quantity: number
           rejected_quantity: number
           stock_movement_id: string | null
+          waste_journal_id: string | null
           subcontract_job_id: string
           unit_cost: number
           variant_id: string | null
@@ -3506,6 +3516,7 @@ export type Database = {
           received_quantity: number
           rejected_quantity?: number
           stock_movement_id?: string | null
+          waste_journal_id?: string | null
           subcontract_job_id: string
           unit_cost?: number
           variant_id?: string | null
@@ -3532,6 +3543,13 @@ export type Database = {
           {
             foreignKeyName: "subcontract_job_receipts_journal_id_fkey"
             columns: ["journal_id"]
+            isOneToOne: false
+            referencedRelation: "journals"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "subcontract_job_receipts_waste_journal_id_fkey"
+            columns: ["waste_journal_id"]
             isOneToOne: false
             referencedRelation: "journals"
             referencedColumns: ["id"]
