@@ -18,7 +18,7 @@ type ReturnableLine = {
 };
 type ReturnHeader = {
  id:string; return_number:string; sales_invoice_document_id?:string; purchase_invoice_document_id?:string;
- party_id:string; warehouse_id:string; return_date:string; currency_code:string; total_amount:number;
+ party_id:string; warehouse_id:string; return_date:string; currency_code:string; exchange_rate:number; total_amount:number;
  status:"draft"|"posted"|"cancelled"; journal_id:string|null;
 };
 type DraftLine = { quantity:string; accepted:string };
@@ -122,7 +122,7 @@ export default function ReturnsPage({language,kind,canWrite=true}:{language:Lang
  const warehouseName=(id:string)=>{const w=warehouseMap.get(id);return w?(w.code+" · "+(ar?w.name_ar:(w.name_en||w.name_ar))):"—";};
  const productName=(line:ReturnableLine)=>ar?line.product_name_ar:(line.product_name_en||line.product_name_ar);
  const variantName=(line:ReturnableLine)=>[line.size_code,line.color_code].filter(Boolean).join(" · ");
- const total=useMemo(()=>headers.reduce((n,h)=>n+Number(h.total_amount||0),0),[headers]);
+ const total=useMemo(()=>headers.reduce((n,h)=>n+Number(h.total_amount||0)*Number(h.exchange_rate||1),0),[headers]);
 
  function openCreate(){
   const firstInvoice=invoiceOptions[0]?.id||"";
