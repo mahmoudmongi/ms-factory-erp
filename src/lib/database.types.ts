@@ -2953,6 +2953,10 @@ export type Database = {
         Args: { p_delivery_id: string }
         Returns: undefined
       }
+      close_financial_period: {
+        Args: { p_period_id: string }
+        Returns: undefined
+      }
       create_draft_trade_document: {
         Args: {
           p_branch_id: string
@@ -2965,6 +2969,15 @@ export type Database = {
           p_notes: string
           p_organization_id: string
           p_party_id: string
+        }
+        Returns: string
+      }
+      create_financial_period: {
+        Args: {
+          p_end_date: string
+          p_organization_id: string
+          p_period_code: string
+          p_start_date: string
         }
         Returns: string
       }
