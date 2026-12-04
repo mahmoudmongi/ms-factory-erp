@@ -87,5 +87,5 @@
 - التحقق من وجود Cloudflare Workers Builds متصل بمستودع GitHub الخاص، ومراقبة فرع `main`، مع إعداد بناء `npm run build` ونشر `npx wrangler deploy`.
 
 ### قيد الاستكمال
-- يلزم ضبط متغيرات Supabase العامة في إعدادات Cloudflare Workers Builds ثم تشغيل بناء نشر جديد والتحقق من نجاحه على رابط workers.dev.
+- تم ضبط متغيري Supabase العامين في بيئة إنتاج Cloudflare Workers Builds كمعلومات عامة آمنة للواجهة، وبدأ بناء نشر يدوي للـ commit `28d35433de2cd31d0ec7c9a7d6fafffd5adf9042`؛ جارٍ التحقق من نتيجة البناء والنشر.
 - لا يتم تعطيل حماية قاعدة البيانات أو استخدام مفتاح service_role في الواجهة.
