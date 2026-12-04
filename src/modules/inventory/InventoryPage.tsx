@@ -52,7 +52,7 @@ export default function InventoryPage({language}:{language:Language}){
    setLineEdits(prev=>{const next={...prev};for(const line of countLineRows||[])if(!next[line.id])next[line.id]={quantity:line.counted_quantity===null?"":String(line.counted_quantity),unitCost:String(line.unit_cost||0),notes:line.notes||""};return next;});
    setDraft(v=>({...v,source:v.source||(w.data?.[0]?.id||""),destination:v.destination||(w.data?.[1]?.id||""),product:v.product||(p.data?.[0]?.id||"")}));
    setCountDraft(v=>({...v,warehouse:v.warehouse||(w.data?.[0]?.id||"")}));
-   setNewCountLine(v=>({...v,product:v.product||(p.data?.find(x=>!(v.data?.length))?.id||"")}));
+   setNewCountLine(current=>({...current,product:current.product||(p.data?.find(x=>!(v||[]).some((variant:any)=>variant.product_id===x.id))?.id||"")}));
   }catch(e){setError(getDatabaseError(e,language));}finally{setLoading(false);}
  }
  useEffect(()=>{void load();},[language]);
