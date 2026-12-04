@@ -6,33 +6,34 @@ import { supabase } from "../../lib/supabase";
 import { getErpScope, getDatabaseError, localDateString } from "../../lib/erp";
 
 type Product=Pick<Tables<"products">,"id"|"sku"|"name_ar"|"name_en"|"product_kind"|"base_unit">;
+type ProductVariant=Pick<Tables<"product_variants">,"id"|"product_id"|"size_code"|"color_code"|"barcode">;
 type Warehouse=Pick<Tables<"warehouses">,"id"|"code"|"name_ar"|"name_en">;
-type Bom=Pick<Tables<"boms">,"id"|"product_id"|"version"|"output_quantity"|"is_active">;
-type BomLine=Pick<Tables<"bom_lines">,"id"|"bom_id"|"material_product_id"|"quantity"|"expected_waste_percent">;
-type Order=Pick<Tables<"production_orders">,"id"|"order_number"|"product_id"|"bom_id"|"planned_quantity"|"produced_quantity"|"status"|"planned_start"|"planned_end">;
-type Material=Pick<Tables<"production_order_materials">,"id"|"production_order_id"|"material_product_id"|"unit_code"|"planned_quantity"|"issued_quantity"|"consumed_quantity"|"returned_quantity"|"waste_quantity"|"unit_cost">;
-type Receipt=Pick<Tables<"production_receipts">,"id"|"production_order_id"|"received_quantity"|"accepted_quantity"|"rejected_quantity"|"unit_cost"|"receipt_date">;
+type Bom=Pick<Tables<"boms">,"id"|"product_id"|"variant_id"|"version"|"output_quantity"|"is_active">;
+type BomLine=Pick<Tables<"bom_lines">,"id"|"bom_id"|"material_product_id"|"variant_id"|"quantity"|"expected_waste_percent">;
+type Order=Pick<Tables<"production_orders">,"id"|"order_number"|"product_id"|"variant_id"|"bom_id"|"planned_quantity"|"produced_quantity"|"status"|"planned_start"|"planned_end">;
+type Material=Pick<Tables<"production_order_materials">,"id"|"production_order_id"|"material_product_id"|"variant_id"|"unit_code"|"planned_quantity"|"issued_quantity"|"consumed_quantity"|"returned_quantity"|"waste_quantity"|"unit_cost">;
+type Receipt=Pick<Tables<"production_receipts">,"id"|"production_order_id"|"variant_id"|"received_quantity"|"accepted_quantity"|"rejected_quantity"|"unit_cost"|"receipt_date">;
 type Modal="bom"|"order"|"issue"|"usage"|"cost"|"receive"|null;
-type BomDraftLine={material_product_id:string;quantity:string;expected_waste_percent:string};
+type BomDraftLine={material_product_id:string;variant_id:string;quantity:string;expected_waste_percent:string};
 type UsageDraft={material_id:string;name:string;unit:string;remaining:number;consumed_quantity:string;returned_quantity:string;waste_quantity:string;warehouse_id:string};
 
 const copy={
- ar:{title:"التصنيع الداخلي",subtitle:"قوائم الخامات، أوامر الإنتاج، صرف الخامات، الاستهلاك والهالك والمرتجع واستلام الإنتاج.",boms:"قوائم الخامات",orders:"أوامر الإنتاج",newBom:"قائمة خامات جديدة",newOrder:"أمر إنتاج جديد",product:"المنتج التام",outputQty:"كمية الإنتاج المرجعية",material:"الخامة",qty:"الكمية",waste:"هالك متوقع %",addMaterial:"إضافة خامة",bomVersion:"الإصدار",active:"نشطة",inactive:"غير نشطة",number:"رقم الأمر",planned:"المخطط",produced:"المقبول المنتج",due:"تاريخ الانتهاء",status:"الحالة",draft:"مسودة",released:"معتمد للصرف",inProgress:"جارٍ التشغيل",ready:"جاهز للاستلام",completed:"مكتمل",release:"اعتماد",issue:"صرف الخامات",usage:"تسجيل الاستهلاك",cost:"إضافة تكلفة",receive:"استلام الإنتاج",warehouse:"المخزن",consumed:"مستهلك",returned:"مرتجع",wasteQty:"هالك فعلي",costType:"نوع التكلفة",description:"البيان",amount:"القيمة",currency:"العملة",rate:"سعر الصرف",date:"التاريخ",received:"المستلم",accepted:"المقبول",rejected:"المرفوض",save:"حفظ",cancel:"إلغاء",refresh:"تحديث",loading:"جارٍ التحميل…",empty:"لا توجد بيانات.",required:"أكمل البيانات المطلوبة.",saved:"تم الحفظ بنجاح.",releasedMsg:"تم اعتماد أمر الإنتاج وتوليد احتياجات الخامات من قائمة الخامات.",issuedMsg:"تم صرف الخامات وتسجيل حركات المخزون.",usageMsg:"تم تسجيل الاستهلاك والهالك والمرتجع.",costMsg:"تم تسجيل تكلفة الإنتاج.",receivedMsg:"تم استلام الإنتاج وإضافة المقبول للمخزون بالتكلفة المحسوبة.",noBom:"لا توجد قائمة خامات نشطة لهذا المنتج.",costNote:"يجب تسوية كامل الخامات المصروفة (مستهلك/مرتجع/هالك) قبل الاستلام النهائي. الاستلام الحالي نهائي لكل الكمية المخططة.",actions:"الإجراءات",search:"ابحث برقم الأمر أو كود المنتج...",materials:"الخامات",issued:"مصروف",progress:"الإنجاز"},
- en:{title:"In-house Manufacturing",subtitle:"Bills of materials, production orders, material issue, consumption, waste, returns and finished output.",boms:"Bills of Materials",orders:"Production Orders",newBom:"New BOM",newOrder:"New Production Order",product:"Finished Product",outputQty:"BOM Output Quantity",material:"Material",qty:"Quantity",waste:"Expected Waste %",addMaterial:"Add Material",bomVersion:"Version",active:"Active",inactive:"Inactive",number:"Order No.",planned:"Planned",produced:"Accepted Output",due:"Due Date",status:"Status",draft:"Draft",released:"Released",inProgress:"In Progress",ready:"Ready to Receive",completed:"Completed",release:"Release",issue:"Issue Materials",usage:"Record Usage",cost:"Add Cost",receive:"Receive Output",warehouse:"Warehouse",consumed:"Consumed",returned:"Returned",wasteQty:"Actual Waste",costType:"Cost Type",description:"Description",amount:"Amount",currency:"Currency",rate:"Exchange Rate",date:"Date",received:"Received",accepted:"Accepted",rejected:"Rejected",save:"Save",cancel:"Cancel",refresh:"Refresh",loading:"Loading…",empty:"No records found.",required:"Complete the required fields.",saved:"Saved successfully.",releasedMsg:"Production order released and material requirements generated from its BOM.",issuedMsg:"Materials issued and stock movements recorded.",usageMsg:"Consumption, waste and returns recorded.",costMsg:"Production cost recorded.",receivedMsg:"Production received and accepted output added to stock at calculated cost.",noBom:"No active BOM exists for this product.",costNote:"All issued materials must be reconciled (consumed/returned/waste) before final receipt. This receipt closes the full planned quantity.",actions:"Actions",search:"Search order number or product code...",materials:"Materials",issued:"Issued",progress:"Progress"}
+ ar:{title:"التصنيع الداخلي",subtitle:"قوائم الخامات، أوامر الإنتاج، صرف الخامات، الاستهلاك والهالك والمرتجع واستلام الإنتاج.",boms:"قوائم الخامات",orders:"أوامر الإنتاج",newBom:"قائمة خامات جديدة",newOrder:"أمر إنتاج جديد",product:"المنتج التام",variant:"المقاس/اللون",outputQty:"كمية الإنتاج المرجعية",material:"الخامة",qty:"الكمية",waste:"هالك متوقع %",addMaterial:"إضافة خامة",bomVersion:"الإصدار",active:"نشطة",inactive:"غير نشطة",number:"رقم الأمر",planned:"المخطط",produced:"المقبول المنتج",due:"تاريخ الانتهاء",status:"الحالة",draft:"مسودة",released:"معتمد للصرف",inProgress:"جارٍ التشغيل",ready:"جاهز للاستلام",completed:"مكتمل",release:"اعتماد",issue:"صرف الخامات",usage:"تسجيل الاستهلاك",cost:"إضافة تكلفة",receive:"استلام الإنتاج",warehouse:"المخزن",consumed:"مستهلك",returned:"مرتجع",wasteQty:"هالك فعلي",costType:"نوع التكلفة",description:"البيان",amount:"القيمة",currency:"العملة",rate:"سعر الصرف",date:"التاريخ",received:"المستلم",accepted:"المقبول",rejected:"المرفوض",save:"حفظ",cancel:"إلغاء",refresh:"تحديث",loading:"جارٍ التحميل…",empty:"لا توجد بيانات.",required:"أكمل البيانات المطلوبة.",saved:"تم الحفظ بنجاح.",releasedMsg:"تم اعتماد أمر الإنتاج وتوليد احتياجات الخامات من قائمة الخامات.",issuedMsg:"تم صرف الخامات وتسجيل حركات المخزون.",usageMsg:"تم تسجيل الاستهلاك والهالك والمرتجع.",costMsg:"تم تسجيل تكلفة الإنتاج.",receivedMsg:"تم استلام الإنتاج وإضافة المقبول للمخزون بالتكلفة المحسوبة.",noBom:"لا توجد قائمة خامات نشطة لهذا المنتج.",costNote:"يجب تسوية كامل الخامات المصروفة (مستهلك/مرتجع/هالك) قبل الاستلام النهائي. الاستلام الحالي نهائي لكل الكمية المخططة.",actions:"الإجراءات",search:"ابحث برقم الأمر أو كود المنتج...",materials:"الخامات",issued:"مصروف",progress:"الإنجاز"},
+ en:{title:"In-house Manufacturing",subtitle:"Bills of materials, production orders, material issue, consumption, waste, returns and finished output.",boms:"Bills of Materials",orders:"Production Orders",newBom:"New BOM",newOrder:"New Production Order",product:"Finished Product",variant:"Variant (Size/Color)",outputQty:"BOM Output Quantity",material:"Material",qty:"Quantity",waste:"Expected Waste %",addMaterial:"Add Material",bomVersion:"Version",active:"Active",inactive:"Inactive",number:"Order No.",planned:"Planned",produced:"Accepted Output",due:"Due Date",status:"Status",draft:"Draft",released:"Released",inProgress:"In Progress",ready:"Ready to Receive",completed:"Completed",release:"Release",issue:"Issue Materials",usage:"Record Usage",cost:"Add Cost",receive:"Receive Output",warehouse:"Warehouse",consumed:"Consumed",returned:"Returned",wasteQty:"Actual Waste",costType:"Cost Type",description:"Description",amount:"Amount",currency:"Currency",rate:"Exchange Rate",date:"Date",received:"Received",accepted:"Accepted",rejected:"Rejected",save:"Save",cancel:"Cancel",refresh:"Refresh",loading:"Loading…",empty:"No records found.",required:"Complete the required fields.",saved:"Saved successfully.",releasedMsg:"Production order released and material requirements generated from its BOM.",issuedMsg:"Materials issued and stock movements recorded.",usageMsg:"Consumption, waste and returns recorded.",costMsg:"Production cost recorded.",receivedMsg:"Production received and accepted output added to stock at calculated cost.",noBom:"No active BOM exists for this product.",costNote:"All issued materials must be reconciled (consumed/returned/waste) before final receipt. This receipt closes the full planned quantity.",actions:"Actions",search:"Search order number or product code...",materials:"Materials",issued:"Issued",progress:"Progress"}
 };
 
 export default function InternalProductionPage({language}:{language:Language}){
  const ar=language==="ar",t=copy[language];
  const [tab,setTab]=useState<"boms"|"orders">("orders");
- const [products,setProducts]=useState<Product[]>([]),[warehouses,setWarehouses]=useState<Warehouse[]>([]);
+ const [products,setProducts]=useState<Product[]>([]),[variants,setVariants]=useState<ProductVariant[]>([]),[warehouses,setWarehouses]=useState<Warehouse[]>([]);
  const [boms,setBoms]=useState<Bom[]>([]),[bomLines,setBomLines]=useState<BomLine[]>([]);
  const [orders,setOrders]=useState<Order[]>([]),[materials,setMaterials]=useState<Material[]>([]);
  const [receipts,setReceipts]=useState<Receipt[]>([]),[baseCurrency,setBaseCurrency]=useState("EGP");
  const [query,setQuery]=useState(""),[loading,setLoading]=useState(true),[saving,setSaving]=useState(false),[actionId,setActionId]=useState("");
  const [error,setError]=useState(""),[notice,setNotice]=useState(""),[modal,setModal]=useState<Modal>(null),[activeOrder,setActiveOrder]=useState("");
- const [bomDraft,setBomDraft]=useState({product_id:"",output_quantity:"1"});
- const [bomDraftLines,setBomDraftLines]=useState<BomDraftLine[]>([{material_product_id:"",quantity:"1",expected_waste_percent:"0"}]);
- const [orderDraft,setOrderDraft]=useState({product_id:"",bom_id:"",order_number:"",planned_quantity:"1",planned_start:localDateString(),planned_end:""});
+ const [bomDraft,setBomDraft]=useState({product_id:"",variant_id:"",output_quantity:"1"});
+ const [bomDraftLines,setBomDraftLines]=useState<BomDraftLine[]>([{material_product_id:"",variant_id:"",quantity:"1",expected_waste_percent:"0"}]);
+ const [orderDraft,setOrderDraft]=useState({product_id:"",variant_id:"",bom_id:"",order_number:"",planned_quantity:"1",planned_start:localDateString(),planned_end:""});
  const [warehouseId,setWarehouseId]=useState("");
  const [usageDraft,setUsageDraft]=useState<UsageDraft[]>([]);
  const [costDraft,setCostDraft]=useState({cost_type:"labor",description:"",amount:"",currency_code:"",exchange_rate:"1",cost_date:localDateString()});
@@ -46,20 +47,22 @@ export default function InternalProductionPage({language}:{language:Language}){
    const [p,w,b,o,org]=await Promise.all([
     supabase.from("products").select("id,sku,name_ar,name_en,product_kind,base_unit").eq("organization_id",scope.organizationId).eq("is_active",true).order("sku"),
     supabase.from("warehouses").select("id,code,name_ar,name_en").eq("branch_id",scope.branchId).eq("is_active",true).order("code"),
-    supabase.from("boms").select("id,product_id,version,output_quantity,is_active"),
-    supabase.from("production_orders").select("id,order_number,product_id,bom_id,planned_quantity,produced_quantity,status,planned_start,planned_end").eq("branch_id",scope.branchId).order("created_at",{ascending:false}).limit(300),
+    supabase.from("boms").select("id,product_id,variant_id,version,output_quantity,is_active"),
+    supabase.from("production_orders").select("id,order_number,product_id,variant_id,bom_id,planned_quantity,produced_quantity,status,planned_start,planned_end").eq("branch_id",scope.branchId).order("created_at",{ascending:false}).limit(300),
     supabase.from("organizations").select("base_currency").eq("id",scope.organizationId).single()
    ]);
    if(p.error)throw p.error;if(w.error)throw w.error;if(b.error)throw b.error;if(o.error)throw o.error;if(org.error)throw org.error;
    setBaseCurrency(org.data.base_currency||"EGP");setCostDraft(v=>({...v,currency_code:v.currency_code||org.data.base_currency||"EGP"}));
-   const bomIds=(b.data||[]).map(x=>x.id),orderIds=(o.data||[]).map(x=>x.id);
+   const bomIds=(b.data||[]).map(x=>x.id),orderIds=(o.data||[]).map(x=>x.id),productIds=(p.data||[]).map(x=>x.id);
+   const vr=productIds.length?await supabase.from("product_variants").select("id,product_id,size_code,color_code,barcode").in("product_id",productIds):{data:[],error:null};
+   if(vr.error)throw vr.error;
    const [bl,m,r]=await Promise.all([
-    bomIds.length?supabase.from("bom_lines").select("id,bom_id,material_product_id,quantity,expected_waste_percent").in("bom_id",bomIds):{data:[],error:null},
-    orderIds.length?supabase.from("production_order_materials").select("id,production_order_id,material_product_id,unit_code,planned_quantity,issued_quantity,consumed_quantity,returned_quantity,waste_quantity,unit_cost").in("production_order_id",orderIds):{data:[],error:null},
-    orderIds.length?supabase.from("production_receipts").select("id,production_order_id,received_quantity,accepted_quantity,rejected_quantity,unit_cost,receipt_date").in("production_order_id",orderIds):{data:[],error:null},
+    bomIds.length?supabase.from("bom_lines").select("id,bom_id,material_product_id,variant_id,quantity,expected_waste_percent").in("bom_id",bomIds):{data:[],error:null},
+    orderIds.length?supabase.from("production_order_materials").select("id,production_order_id,material_product_id,variant_id,unit_code,planned_quantity,issued_quantity,consumed_quantity,returned_quantity,waste_quantity,unit_cost").in("production_order_id",orderIds):{data:[],error:null},
+    orderIds.length?supabase.from("production_receipts").select("id,production_order_id,variant_id,received_quantity,accepted_quantity,rejected_quantity,unit_cost,receipt_date").in("production_order_id",orderIds):{data:[],error:null},
    ]);
    if(bl.error)throw bl.error;if(m.error)throw m.error;if(r.error)throw r.error;
-   setProducts((p.data||[]) as Product[]);setWarehouses((w.data||[]) as Warehouse[]);setBoms((b.data||[]) as Bom[]);
+   setProducts((p.data||[]) as Product[]);setVariants((vr.data||[]) as ProductVariant[]);setWarehouses((w.data||[]) as Warehouse[]);setBoms((b.data||[]) as Bom[]);
    setBomLines((bl.data||[]) as BomLine[]);setOrders((o.data||[]) as Order[]);setMaterials((m.data||[]) as Material[]);
    setReceipts((r.data||[]) as Receipt[]);
   }catch(e){setError(getDatabaseError(e,language));}finally{setLoading(false);}
@@ -67,6 +70,8 @@ export default function InternalProductionPage({language}:{language:Language}){
  useEffect(()=>{void load();},[language]);
  const productName=(id:string)=>{const p=products.find(x=>x.id===id);return p?(ar?p.name_ar:(p.name_en||p.name_ar)):id.slice(0,8);};
  const productCode=(id:string)=>products.find(x=>x.id===id)?.sku||id.slice(0,8);
+ const variantName=(id:string)=>{const v=variants.find(x=>x.id===id);return v?[v.size_code,v.color_code].filter(Boolean).join(" · ")||v.barcode||id.slice(0,8):id.slice(0,8);};
+ const productVariants=(id:string)=>variants.filter(v=>v.product_id===id);
  const warehouseName=(id:string)=>{const w=warehouses.find(x=>x.id===id);return w?(ar?w.name_ar:(w.name_en||w.name_ar)):id;};
  const activeBoms=boms.filter(x=>x.is_active);
  const filteredOrders=useMemo(()=>orders.filter(o=>[o.order_number,productCode(o.product_id)].some(x=>x.toLowerCase().includes(query.toLowerCase()))),[orders,query,products]);
@@ -74,8 +79,8 @@ export default function InternalProductionPage({language}:{language:Language}){
  const orderReceipts=(id:string)=>receipts.filter(x=>x.production_order_id===id);
  const statusText=(s:string)=>s==="draft"?t.draft:s==="released"?t.released:s==="in_progress"?t.inProgress:s==="ready_to_receive"?t.ready:s==="completed"?t.completed:s;
 
- function openBom(){setBomDraft({product_id:"",output_quantity:"1"});setBomDraftLines([{material_product_id:"",quantity:"1",expected_waste_percent:"0"}]);setError("");setModal("bom");}
- function openOrder(){setOrderDraft({product_id:"",bom_id:"",order_number:"MO-"+new Date().getFullYear()+"-"+String(orders.length+1).padStart(4,"0"),planned_quantity:"1",planned_start:localDateString(),planned_end:""});setError("");setModal("order");}
+ function openBom(){setBomDraft({product_id:"",variant_id:"",output_quantity:"1"});setBomDraftLines([{material_product_id:"",variant_id:"",quantity:"1",expected_waste_percent:"0"}]);setError("");setModal("bom");}
+ function openOrder(){setOrderDraft({product_id:"",variant_id:"",bom_id:"",order_number:"MO-"+new Date().getFullYear()+"-"+String(orders.length+1).padStart(4,"0"),planned_quantity:"1",planned_start:localDateString(),planned_end:""});setError("");setModal("order");}
  async function saveBom(e:FormEvent<HTMLFormElement>){
   e.preventDefault();if(!supabase)return;
   const lines=bomDraftLines.filter(x=>x.material_product_id&&Number(x.quantity)>0);
