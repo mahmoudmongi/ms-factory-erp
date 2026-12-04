@@ -37,7 +37,7 @@ export default function SalesDeliveryPage({language}:{language:Language}){
    const lineResult=ids.length?await supabase.from("document_lines").select("id,document_id,product_id,variant_id,quantity,unit_price").in("document_id",ids):{data:[],error:null};
    if(lineResult.error)throw lineResult.error;
    const deliveryRows=(d.data||[]) as Delivery[];
-   const deliveryIds=deliveryRows.map(x=>x.id);
+   const deliveryIds=deliveryRows.filter(x=>x.status!=="cancelled").map(x=>x.id);
    const deliveryLineResult=deliveryIds.length?await supabase.from("sales_delivery_lines").select("sales_order_line_id,quantity").in("delivery_id",deliveryIds):{data:[],error:null};
    if(deliveryLineResult.error)throw deliveryLineResult.error;
    const reservedMap:Record<string,number>={};
