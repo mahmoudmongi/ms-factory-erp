@@ -38,7 +38,7 @@ Each production receipt has its own stock movement, inventory journal, and optio
 - Both receipt batches retained their own stock movement and journal IDs. All four manufacturing journals (material issue, two accepted receipts, and scrap) balanced.
 - An attempted receipt of 7 units when only 6 remained was rejected.
 - A second variant-specific order was received in two batches; the same size/color variant ID was preserved in both receipt records and stock movements.
-- QA production orders, BOMs, BOM lines, products, variants, material movements, receipt movements, journals, temporary accounts, financial period, and audit rows are removed after testing.
+- QA production orders, BOMs, BOM lines, products, variants, material transactions, and stock movements were removed. The immutable audit trail remains. One posted QA receipt journal could not be deleted through the protected accounting ledger; a compensating reversal was posted, leaving the QA inventory/WIP accounts net zero. The four QA accounts were marked inactive and the QA financial period was closed.
 
 ## Current boundary
 
