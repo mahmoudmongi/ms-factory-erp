@@ -30,10 +30,10 @@ const defaultHeaders:DefaultHeader[]=[
 type DefaultLeaf=[string,string,string,AccountType,"debit"|"credit",string];
 const defaultLeaves:DefaultLeaf[]=[
  ["1100","الخزينة","Cash","asset","debit","1000"],["1110","البنوك","Banks","asset","debit","1000"],
- ["1200","العملاء","Accounts Receivable","asset","debit","1000"],["1300","مخزون خامات","Raw Materials Inventory","asset","debit","1000"],
+ ["1200","العملاء","Accounts Receivable","asset","debit","1000"],["1250","سلف العاملين","Employee Advances Receivable","asset","debit","1000"],["1300","مخزون خامات","Raw Materials Inventory","asset","debit","1000"],
  ["1310","مخزون تحت التشغيل","Work in Progress","asset","debit","1000"],["1320","مخزون إنتاج تام","Finished Goods Inventory","asset","debit","1000"],
  ["1330","مخزون بضاعة مشتراة","Purchased Goods Inventory","asset","debit","1000"],["2100","الموردون","Accounts Payable","liability","credit","2000"],
- ["2200","ضريبة قيمة مضافة مستحقة","VAT Payable","liability","credit","2000"],["2210","تكاليف تصنيع مستحقة","Accrued Manufacturing Costs","liability","credit","2000"],["2220","رواتب وأجور مستحقة","Payroll Payable","liability","credit","2000"],["3100","رأس المال","Capital","equity","credit","3000"],
+ ["2200","ضريبة قيمة مضافة مستحقة","VAT Payable","liability","credit","2000"],["2210","تكاليف تصنيع مستحقة","Accrued Manufacturing Costs","liability","credit","2000"],["2220","رواتب وأجور مستحقة","Payroll Payable","liability","credit","2000"],["2230","استقطاعات رواتب مستحقة","Payroll Deductions Payable","liability","credit","2000"],["3100","رأس المال","Capital","equity","credit","3000"],
  ["3200","الأرباح المحتجزة","Retained Earnings","equity","credit","3000"],["4100","إيرادات المبيعات","Sales Revenue","revenue","credit","4000"],
  ["4200","مردودات المبيعات","Sales Returns","revenue","debit","4000"],["5100","تكلفة البضاعة المباعة","Cost of Goods Sold","cost_of_sales","debit","5000"],
  ["6100","مصروفات تشغيل","Operating Expenses","expense","debit","6000"],["6110","مصروفات الرواتب والأجور","Salaries and Wages Expense","expense","debit","6000"],["7100","تكاليف تصنيع مباشرة","Direct Manufacturing Costs","cost_of_sales","debit","7000"],
