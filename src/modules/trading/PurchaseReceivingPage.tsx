@@ -79,7 +79,7 @@ export default function PurchaseReceivingPage({ language }: { language: Language
   setShow(true);
  }
  function updateEntry(id:string,key:keyof Entry,value:string) {
-  setEntries(v=>({...v,[id]:{received:"",accepted:"",rejected:"",...v[id],[key]:value}}));
+  setEntries(v=>({...v,[id]:{...(v[id]||{received:"",accepted:"",rejected:""}),[key]:value}}));
  }
  async function submit(e:FormEvent<HTMLFormElement>) {
   e.preventDefault(); if(!supabase) return;
