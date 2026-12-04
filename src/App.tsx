@@ -3,7 +3,7 @@ import type { Session } from "@supabase/supabase-js";
 import {
   Banknote, Boxes, Building2, Calculator, ChartNoAxesCombined, Factory, Languages,
   LayoutDashboard, Package, Settings, ShieldCheck, ShoppingBag, ShoppingCart,
-  Truck, Users, Ruler, ArrowLeftRight,
+  Truck, Users, Ruler, ArrowLeftRight, KeyRound, LogOut,
 } from "lucide-react";
 import { getInitialLanguage, translations, type Language, type TranslationKey } from "./i18n";
 import ProductsPage from "./modules/products/ProductsPage";
@@ -20,6 +20,7 @@ import SettingsPage from "./modules/settings/SettingsPage";
 import ReportsPage from "./modules/reports/ReportsPage";
 import DashboardPage from "./modules/dashboard/DashboardPage";
 import AuthPage from "./modules/auth/AuthPage";
+import PasswordUpdateModal from "./modules/auth/PasswordUpdateModal";
 import { isSupabaseConfigured, supabase } from "./lib/supabase";
 import { installWesternDigits } from "./lib/westernDigits";
 
@@ -41,14 +42,13 @@ const navigation: { key: TranslationKey; icon: typeof LayoutDashboard }[] = [
   { key: "settings", icon: Settings },
 ];
 
-
-
 export default function App() {
   const [language, setLanguage] = useState<Language>(getInitialLanguage);
   const [active, setActive] = useState<TranslationKey>("dashboard");
   const [session, setSession] = useState<Session | null>(null);
   const [authReady, setAuthReady] = useState(!isSupabaseConfigured);
   const [accessState, setAccessState] = useState<"checking" | "allowed" | "pending">("checking");
+  const [showPasswordUpdate, setShowPasswordUpdate] = useState(false);
   const t = translations[language];
   const isArabic = language === "ar";
 
@@ -60,9 +60,10 @@ export default function App() {
     void supabase.auth.getSession().then(({ data }) => {
       if (alive) { setSession(data.session); setAuthReady(true); }
     });
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, nextSession) => {
       setSession(nextSession);
       setAuthReady(true);
+      if (event === "PASSWORD_RECOVERY") setShowPasswordUpdate(true);
     });
     return () => { alive = false; subscription.unsubscribe(); };
   }, []);
@@ -74,7 +75,7 @@ export default function App() {
       supabase.from("profiles").select("is_active").eq("id", session.user.id).maybeSingle(),
       supabase.from("user_roles").select("role_id").eq("user_id", session.user.id),
       supabase.from("user_branch_access").select("branch_id").eq("user_id", session.user.id),
-     ]).then(([profileResult, roleResult, branchResult]) => {
+    ]).then(([profileResult, roleResult, branchResult]) => {
       if (!alive) return;
       setAccessState(profileResult.data?.is_active && (roleResult.data?.length ?? 0) > 0 && (branchResult.data?.length ?? 0) > 0 ? "allowed" : "pending");
     });
@@ -90,8 +91,7 @@ export default function App() {
   if (isSupabaseConfigured && !authReady) return <main className="auth-screen"><section className="auth-card"><h1>MS Factory ERP</h1><p>{isArabic ? "جارٍ التحقق من جلسة الدخول…" : "Checking your session…"}</p></section></main>;
   if (isSupabaseConfigured && !session && supabase) return <AuthPage client={supabase} language={language} onLanguageChange={toggleLanguage} />;
   if (isSupabaseConfigured && session && accessState === "checking") return <main className="auth-screen"><section className="auth-card"><h1>MS Factory ERP</h1><p>{isArabic ? "جارٍ التحقق من صلاحيات الحساب…" : "Checking account permissions…"}</p></section></main>;
-  if (isSupabaseConfigured && session && accessState === "pending") return <main className="auth-screen" dir={isArabic ? "rtl" : "ltr"}><section className="auth-card"><h1>MS Factory ERP</h1><h2>{isArabic ? "الحساب في انتظار اعتماد المدير" : "Account awaiting administrator approval"}</h2><p>{isArabic ? "تم تسجيل الدخول، لكن هذا الحساب لا يملك دوراً أو فرعاً مخصصاً بعد. تواصل مع مدير النظام لإسناد الصلاحيات." : "You are signed in, but this account has not been assigned a role or branch yet. Contact the system administrator."}</p><button className="auth-submit" onClick={() => void supabase?.auth.signOut()}>{isArabic ? "تسجيل الخروج" : "Sign out"}</button></section></main>;
-
+  if (isSupabaseConfigured && session && accessState === "pending") return <main className="auth-screen" dir={isArabic ? "rtl" : "ltr"}><section className="auth-card"><h1>MS Factory ERP</h1><h2>{isArabic ? "الحساب في انتظار اعتماد المدير" : "Account awaiting administrator approval"}</h2><p>{isArabic ? "تم تسجيل الدخول، لكن هذا الحساب لا يملك دوراً أو فرعاً مخصصاً بعد. تواصل مع مدير النظام لإسناد الصلاحيات." : "You are signed in, but this account has not been assigned a role or branch yet. Contact the system administrator to assign a role and branch."}</p><button className="auth-submit" onClick={() => void supabase?.auth.signOut()}>{isArabic ? "تسجيل الخروج" : "Sign out"}</button></section></main>;
 
   return (
     <div className="app" dir={isArabic ? "rtl" : "ltr"} lang={language}>
@@ -100,6 +100,8 @@ export default function App() {
         <div className="brand-copy"><strong>{t.appName}</strong><span>{t.subtitle}</span></div>
         <div className="topbar-spacer" />
         <span className="environment-label">{isArabic ? "نسخة تأسيسية" : "Foundation build"}</span>
+        {session && <button className="account-action" onClick={() => setShowPasswordUpdate(true)}><KeyRound size={16} />{isArabic ? "تعيين كلمة المرور" : "Set password"}</button>}
+        {session && <button className="account-action signout-action" onClick={() => void supabase?.auth.signOut()}><LogOut size={16} />{isArabic ? "تسجيل الخروج" : "Sign out"}</button>}
         <button className="language-button" onClick={toggleLanguage}><Languages size={17} />{t.language}</button>
       </header>
 
@@ -120,6 +122,7 @@ export default function App() {
           {active === "products" ? <ProductsPage language={language} /> : active === "warehouses" ? <WarehousesPage language={language} /> : active === "units" ? <UnitsPage language={language} /> : active === "inventory" ? <InventoryPage language={language} /> : active === "parties" ? <PartiesPage language={language} /> : active === "sales" || active === "purchases" ? <TradingPage language={language} kind={active} /> : active === "inHouse" || active === "subcontracting" ? <ProductionPage language={language} kind={active} /> : active === "accounting" ? <AccountingPage language={language} /> : active === "treasury" ? <TreasuryPage language={language} /> : active === "users" ? <UsersPage language={language} /> : active === "settings" ? <SettingsPage language={language} /> : active === "reports" ? <ReportsPage language={language} /> : <DashboardPage language={language} />}
         </main>
       </div>
+      {showPasswordUpdate && supabase && session && <PasswordUpdateModal client={supabase} language={language} onClose={() => setShowPasswordUpdate(false)} />}
     </div>
   );
 }
