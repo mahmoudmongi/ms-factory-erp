@@ -98,7 +98,7 @@ export default function AccountingPage({language,canWrite=true,canManageSettings
    const parent=new Map((headerRows||[]).map(x=>[x.account_code,x.id]));
    const leaves=defaultLeaves.map(([code,nameAr,nameEn,account_type,normal_balance,parentCode])=>({organization_id:scope.organizationId,account_code:code,name_ar:nameAr,name_en:nameEn,account_type,normal_balance,allow_posting:true,is_active:true,parent_account_id:parent.get(parentCode)||null}));
    const {error:le}=await supabase.from("chart_of_accounts").upsert(leaves,{onConflict:"organization_id,account_code",ignoreDuplicates:true});if(le)throw le;
-   const normalized=await Promise.all(defaultLeaves.map(([code,, ,account_type,normal_balance,parentCode])=>supabase!.from("chart_of_accounts").update({account_type,normal_balance,allow_posting:true,is_active:true,parent_account_id:parent.get(parentCode)||null}).eq("organization_id",scope.organizationId).eq("account_code",code)));
+   const normalized=await Promise.all(defaultLeaves.map(([code,name_ar,name_en,account_type,normal_balance,parentCode])=>supabase!.from("chart_of_accounts").update({name_ar,name_en,account_type,normal_balance,allow_posting:true,is_active:true,parent_account_id:parent.get(parentCode)||null}).eq("organization_id",scope.organizationId).eq("account_code",code)));
    const failed=normalized.find(result=>result.error);if(failed?.error)throw failed.error;
    setNotice(t.seeded);await load();
   }catch(e){setError(getDatabaseError(e,language));}finally{setSaving(false);}
