@@ -120,7 +120,7 @@ begin
  if not private.has_permission('accounting.journal.create',v_doc.branch_id) or not private.has_permission('accounting.journal.post',v_doc.branch_id) then
   raise exception 'Accounting journal create and post permissions are required' using errcode='42501'; end if;
  if v_doc.status<>'approved' then raise exception 'Only approved cash vouchers can be posted' using errcode='22023'; end if;
- v_account_code:=case when v_doc.document_type='receipt' then '1200' else '2100' end;
+ v_account_code:=case when v_doc.document_type in ('receipt','customer_refund') then '1200' else '2100' end;
  select id into v_control_account from public.chart_of_accounts where organization_id=v_doc.organization_id and account_code=v_account_code and is_active and allow_posting;
  if v_control_account is null then raise exception 'Control account % is not configured',v_account_code using errcode='22023'; end if;
  select count(*) into v_tender_count from public.cash_document_tenders where cash_document_id=v_doc.id;
@@ -139,8 +139,8 @@ begin
    v_base_amount:=v_base_amount+v_tender_base;
    v_lines:=v_lines||jsonb_build_array(jsonb_build_object(
     'account_id',v_tender.tender_gl_account,
-    'debit',case when v_doc.document_type='receipt' then v_tender_base else 0 end,
-    'credit',case when v_doc.document_type='payment' then v_tender_base else 0 end,
+    'debit',case when v_doc.document_type in ('receipt','supplier_refund') then v_tender_base else 0 end,
+    'credit',case when v_doc.document_type in ('payment','customer_refund') then v_tender_base else 0 end,
     'currency_code',v_tender.currency_code,'exchange_rate',v_tender.exchange_rate,
     'description',coalesce(v_tender.reference_number,v_doc.document_number)
    ));
@@ -157,20 +157,20 @@ begin
   v_base_amount:=round(v_doc.amount*v_doc.exchange_rate,2);
   v_lines:=jsonb_build_array(jsonb_build_object(
    'account_id',v_gl_account,
-   'debit',case when v_doc.document_type='receipt' then v_base_amount else 0 end,
-   'credit',case when v_doc.document_type='payment' then v_base_amount else 0 end,
+   'debit',case when v_doc.document_type in ('receipt','supplier_refund') then v_base_amount else 0 end,
+   'credit',case when v_doc.document_type in ('payment','customer_refund') then v_base_amount else 0 end,
    'currency_code',v_doc.currency_code,'exchange_rate',v_doc.exchange_rate,'description',v_doc.document_number
   ));
  end if;
  v_lines:=v_lines||jsonb_build_array(jsonb_build_object(
   'account_id',v_control_account,
-  'debit',case when v_doc.document_type='payment' then v_base_amount else 0 end,
-  'credit',case when v_doc.document_type='receipt' then v_base_amount else 0 end,
+  'debit',case when v_doc.document_type in ('payment','supplier_refund') then v_base_amount else 0 end,
+  'credit',case when v_doc.document_type in ('receipt','customer_refund') then v_base_amount else 0 end,
   'currency_code',v_doc.currency_code,'exchange_rate',v_doc.exchange_rate,'description',v_doc.document_number
  ));
  v_journal:=private.create_journal_draft_impl(v_doc.organization_id,v_doc.branch_id,
   'JV-'||v_doc.document_number,v_doc.document_date,
-  case when v_doc.document_type='receipt' then 'Cash receipt ' else 'Cash payment ' end||v_doc.document_number,v_lines);
+  case when v_doc.document_type in ('receipt','supplier_refund') then 'Cash receipt ' else 'Cash payment ' end||v_doc.document_number,v_lines);
  perform private.post_journal_impl(v_journal);
  update public.cash_documents set status='posted',journal_id=v_journal,posted_at=now() where id=v_doc.id;
  insert into public.audit_log(organization_id,branch_id,actor_id,action,entity_type,entity_id,before_data,after_data)
