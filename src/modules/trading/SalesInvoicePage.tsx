@@ -24,7 +24,7 @@ export default function SalesInvoicePage({language}:{language:Language}){
  const [invoices,setInvoices]=useState<Invoice[]>([]),[invoiceMeta,setInvoiceMeta]=useState<InvoiceMeta[]>([]);
  const [deliveries,setDeliveries]=useState<Delivery[]>([]),[deliveryLines,setDeliveryLines]=useState<DeliveryLine[]>([]);
  const [orderLines,setOrderLines]=useState<OrderLine[]>([]),[invoiceLines,setInvoiceLines]=useState<InvoiceLine[]>([]);
- const [allocations,setAllocations]=useState<Allocation[]>([]),[products,setProducts]=useState<Product[]>([]);
+ const [products,setProducts]=useState<Product[]>([]);
  const [reserved,setReserved]=useState<Record<string,number>>({});
  const [loading,setLoading]=useState(true),[show,setShow]=useState(false),[saving,setSaving]=useState(false),[posting,setPosting]=useState(""),[cancelling,setCancelling]=useState("");
  const [error,setError]=useState(""),[notice,setNotice]=useState("");
@@ -44,14 +44,12 @@ export default function SalesInvoicePage({language}:{language:Language}){
    const invoiceRows=(i.data||[]) as Invoice[],deliveryRows=(d.data||[]) as Delivery[];
    const invoiceIds=invoiceRows.map(x=>x.id),deliveryIds=deliveryRows.map(x=>x.id);
    const orderIds=[...new Set(deliveryRows.map(x=>x.sales_order_id))];
-   const [meta,dl,il,invLines,productOrderLines]=await Promise.all([
+   const [meta,dl,il,invLines]=await Promise.all([
     invoiceIds.length?supabase.from("sales_invoices").select("document_id,sales_order_id,journal_id").in("document_id",invoiceIds):{data:[],error:null},
     deliveryIds.length?supabase.from("sales_delivery_lines").select("id,delivery_id,sales_order_line_id,quantity").in("delivery_id",deliveryIds):{data:[],error:null},
     orderIds.length?supabase.from("document_lines").select("id,document_id,product_id,quantity,unit_price,discount_amount").in("document_id",orderIds):{data:[],error:null},
     invoiceIds.length?supabase.from("document_lines").select("id,document_id,quantity,line_total").in("document_id",invoiceIds):{data:[],error:null},
-    Promise.resolve({data:[],error:null})
    ]);
-   void productOrderLines;
    if(meta.error)throw meta.error;if(dl.error)throw dl.error;if(il.error)throw il.error;if(invLines.error)throw invLines.error;
    const invoiceLineRows=(invLines.data||[]) as InvoiceLine[],invoiceLineIds=invoiceLineRows.map(x=>x.id);
    const al=invoiceLineIds.length?await supabase.from("sales_invoice_allocations").select("invoice_line_id,delivery_line_id,quantity").in("invoice_line_id",invoiceLineIds):{data:[],error:null};
@@ -66,7 +64,7 @@ export default function SalesInvoicePage({language}:{language:Language}){
    }
    setInvoices(invoiceRows);setInvoiceMeta((meta.data||[]) as InvoiceMeta[]);setDeliveries(deliveryRows);
    setDeliveryLines((dl.data||[]) as DeliveryLine[]);setOrderLines((il.data||[]) as OrderLine[]);
-   setInvoiceLines(invoiceLineRows);setAllocations(allocationRows);setReserved(reservedMap);setProducts((p.data||[]) as Product[]);
+   setInvoiceLines(invoiceLineRows);setReserved(reservedMap);setProducts((p.data||[]) as Product[]);
    if(!selected&&deliveryLines[0])setSelected(deliveryLines[0].id);
   }catch(e){setError(getDatabaseError(e,language));}finally{setLoading(false);}
  }
@@ -81,7 +79,6 @@ export default function SalesInvoicePage({language}:{language:Language}){
  const selectedLine=deliveryLineOptions.find(x=>x.id===selected);
  const metaByInvoice=new Map(invoiceMeta.map(x=>[x.document_id,x]));
  const invoiceTotal=(id:string)=>invoiceLines.filter(x=>x.document_id===id).reduce((n,x)=>n+Number(x.line_total),0);
- const orderNumber=(id:string)=>deliveries.find(x=>x.sales_order_id===id)?.sales_order_id?.slice(0,8)||id.slice(0,8);
 
  async function create(e:FormEvent<HTMLFormElement>){
   e.preventDefault();if(!supabase)return;
@@ -109,9 +106,8 @@ export default function SalesInvoicePage({language}:{language:Language}){
   <div className="module-toolbar"><div><h2>{t.title}</h2><p>{t.subtitle}</p></div><div className="catalog-actions"><button className="catalog-button" onClick={()=>void load()}><RefreshCw size={15}/>{t.refresh}</button><button className="catalog-button primary" onClick={()=>{setError("");setNotice("");setShow(true);}} disabled={!deliveryLineOptions.length}><Plus size={15}/>{t.new}</button></div></div>
   {notice&&<div className="auth-message success">{notice}</div>}{error&&<div className="auth-message error" role="alert">{error}</div>}
   <div className="panel catalog-table-panel"><div className="table-wrap"><table><thead><tr><th>{t.number}</th><th>{t.date}</th><th>{t.order}</th><th>{t.total}</th><th>{t.status}</th><th>{t.journal}</th><th>{t.actions}</th></tr></thead><tbody>{invoices.map(i=><tr key={i.id}><td className="document-number">{i.document_number}</td><td>{i.document_date}</td><td>{metaByInvoice.get(i.id)?.sales_order_id.slice(0,8)||"—"}</td><td>{invoiceTotal(i.id).toLocaleString(ar?"ar-EG":"en-US",{maximumFractionDigits:2})}</td><td><span className={"status "+(i.status==="posted"?"status-completed":"status-open")}>{i.status==="posted"?t.posted:i.status==="cancelled"?t.cancelled:t.draft}</span></td><td>{metaByInvoice.get(i.id)?.journal_id?.slice(0,8)||"—"}</td><td>{i.status==="draft"?<div className="catalog-actions"><button className="catalog-button primary" disabled={posting===i.id||cancelling===i.id} onClick={()=>void post(i.id)}><CheckCircle2 size={14}/>{posting===i.id?t.posting:t.post}</button><button className="catalog-button" disabled={posting===i.id||cancelling===i.id} onClick={()=>void cancel(i.id)}><XCircle size={14}/>{cancelling===i.id?t.cancelling:t.cancel}</button></div>:"—"}</td></tr>)}</tbody></table>{loading&&<div className="empty-state">{t.loading}</div>}{!loading&&!invoices.length&&<div className="empty-state">{t.empty}</div>}</div></div>
-  {!accountsConfiguredPlaceholder()&&<div className="notice"><span className="notice-dot"/>{t.setup}</div>}
+  <div className="notice"><span className="notice-dot"/>{t.setup}</div>
   {show&&<div className="modal-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget)setShow(false);}}><div className="catalog-modal" role="dialog" aria-modal="true"><div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}><h2><ReceiptText size={18} style={{verticalAlign:"middle",marginInlineEnd:8}}/>{t.new}</h2><button type="button" className="catalog-button" onClick={()=>setShow(false)}>×</button></div><form onSubmit={create}><div className="catalog-form"><label className="full">{t.delivery}<select value={selected} onChange={e=>setSelected(e.target.value)} required><option value="">{t.choose}</option>{deliveryLineOptions.map(x=><option key={x.id} value={x.id}>{x.delivery} · {x.item} · {x.remaining}</option>)}</select></label><label>{t.qty}<input type="number" min="0.0001" max={selectedLine?.remaining} step="0.0001" value={quantity} onChange={e=>setQuantity(e.target.value)} required/></label><label>{t.remaining}<input readOnly value={selectedLine?.remaining??"—"}/></label></div>{!deliveryLineOptions.length&&<div className="auth-message error">{t.noDeliveries}</div>}<div className="catalog-form-actions"><button type="button" className="catalog-button" onClick={()=>setShow(false)}>{t.cancel}</button><button type="submit" className="catalog-button primary" disabled={saving||!selectedLine}>{saving?"…":t.create}</button></div></form></div></div>}
  </section>;
 }
 
-function accountsConfiguredPlaceholder(){return false;}
