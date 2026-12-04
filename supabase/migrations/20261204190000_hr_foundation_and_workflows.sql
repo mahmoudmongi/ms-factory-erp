@@ -155,6 +155,85 @@ create index hr_advances_employee_idx on public.hr_employee_advances(employee_id
 create index hr_payroll_period_branch_idx on public.hr_payroll_periods(branch_id, period_start desc);
 create index hr_payroll_items_period_idx on public.hr_payroll_items(payroll_period_id);
 
+
+create or replace function private.validate_hr_branch_scope()
+returns trigger
+language plpgsql
+set search_path = ''
+as $function$
+declare v_branch_org uuid; v_ref_branch uuid; v_ref_org uuid; v_ref_department uuid;
+begin
+ if tg_table_name='hr_payroll_items' then
+  if not exists(
+   select 1 from public.hr_payroll_periods p join public.hr_employees e on e.id=new.employee_id
+   where p.id=new.payroll_period_id and p.branch_id=e.branch_id and p.organization_id=e.organization_id
+  ) then raise exception 'Payroll item employee and period must belong to the same branch and organization' using errcode='23514'; end if;
+  return new;
+ end if;
+ select b.organization_id into v_branch_org from public.branches b where b.id=new.branch_id;
+ if v_branch_org is null or v_branch_org<>new.organization_id then
+  raise exception 'HR record organization and branch do not match' using errcode='23514';
+ end if;
+ if tg_table_name='hr_positions' and new.department_id is not null then
+  select d.branch_id,d.organization_id into v_ref_branch,v_ref_org from public.hr_departments d where d.id=new.department_id;
+  if v_ref_branch is distinct from new.branch_id or v_ref_org is distinct from new.organization_id then raise exception 'Position department must belong to the same branch' using errcode='23514'; end if;
+ elsif tg_table_name='hr_employees' then
+  if new.department_id is not null and not exists(select 1 from public.hr_departments d where d.id=new.department_id and d.branch_id=new.branch_id and d.organization_id=new.organization_id) then raise exception 'Employee department must belong to the same branch' using errcode='23514'; end if;
+  if new.position_id is not null then
+   select p.branch_id,p.organization_id,p.department_id into v_ref_branch,v_ref_org,v_ref_department from public.hr_positions p where p.id=new.position_id;
+   if v_ref_branch is distinct from new.branch_id or v_ref_org is distinct from new.organization_id then raise exception 'Employee position must belong to the same branch' using errcode='23514'; end if;
+   if v_ref_department is not null and new.department_id is distinct from v_ref_department then raise exception 'Employee department must match the position department' using errcode='23514'; end if;
+  end if;
+  if new.shift_id is not null and not exists(select 1 from public.hr_shifts s where s.id=new.shift_id and s.branch_id=new.branch_id and s.organization_id=new.organization_id) then raise exception 'Employee shift must belong to the same branch' using errcode='23514'; end if;
+ elsif tg_table_name in ('hr_attendance','hr_leave_requests','hr_employee_advances') then
+  if not exists(select 1 from public.hr_employees e where e.id=new.employee_id and e.branch_id=new.branch_id and e.organization_id=new.organization_id) then raise exception 'Employee must belong to the same branch and organization' using errcode='23514'; end if;
+ elsif tg_table_name='hr_payroll_periods' then
+  if exists(select 1 from public.hr_payroll_periods p where p.branch_id=new.branch_id and p.id<>new.id and p.status<>'cancelled' and daterange(p.period_start,p.period_end,'[]') && daterange(new.period_start,new.period_end,'[]')) then raise exception 'Payroll periods cannot overlap in the same branch' using errcode='23514'; end if;
+ end if;
+ return new;
+end;
+$function$;
+
+create trigger hr_departments_scope before insert or update on public.hr_departments for each row execute function private.validate_hr_branch_scope();
+create trigger hr_positions_scope before insert or update on public.hr_positions for each row execute function private.validate_hr_branch_scope();
+create trigger hr_shifts_scope before insert or update on public.hr_shifts for each row execute function private.validate_hr_branch_scope();
+create trigger hr_employees_scope before insert or update on public.hr_employees for each row execute function private.validate_hr_branch_scope();
+create trigger hr_attendance_scope before insert or update on public.hr_attendance for each row execute function private.validate_hr_branch_scope();
+create trigger hr_leave_requests_scope before insert or update on public.hr_leave_requests for each row execute function private.validate_hr_branch_scope();
+create trigger hr_employee_advances_scope before insert or update on public.hr_employee_advances for each row execute function private.validate_hr_branch_scope();
+create trigger hr_payroll_periods_scope before insert or update on public.hr_payroll_periods for each row execute function private.validate_hr_branch_scope();
+create trigger hr_payroll_items_scope before insert or update on public.hr_payroll_items for each row execute function private.validate_hr_branch_scope();
+
+create or replace function private.audit_hr_change()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare v_org uuid; v_branch uuid; v_entity uuid; v_before jsonb; v_after jsonb; v_period uuid;
+begin
+ if tg_op='DELETE' then v_entity:=old.id; v_before:=to_jsonb(old); else v_entity:=new.id; v_after:=to_jsonb(new); if tg_op='UPDATE' then v_before:=to_jsonb(old); end if; end if;
+ if tg_table_name='hr_payroll_items' then
+  v_period:=case when tg_op='DELETE' then old.payroll_period_id else new.payroll_period_id end;
+  select p.organization_id,p.branch_id into v_org,v_branch from public.hr_payroll_periods p where p.id=v_period;
+ else
+  v_org:=case when tg_op='DELETE' then old.organization_id else new.organization_id end;
+  v_branch:=case when tg_op='DELETE' then old.branch_id else new.branch_id end;
+ end if;
+ insert into public.audit_log(organization_id,branch_id,actor_id,action,entity_type,entity_id,before_data,after_data)
+ values(v_org,v_branch,auth.uid(),'hr.'||tg_table_name||'.'||lower(tg_op),tg_table_name,v_entity,v_before,v_after);
+ return case when tg_op='DELETE' then old else new end;
+end;
+$function$;
+
+do $hr_audit$
+declare t text;
+begin
+ foreach t in array array['hr_departments','hr_positions','hr_shifts','hr_employees','hr_attendance','hr_leave_requests','hr_employee_advances','hr_payroll_periods','hr_payroll_items'] loop
+  execute format('create trigger %I after insert or update or delete on public.%I for each row execute function private.audit_hr_change()',t||'_audit',t);
+ end loop;
+end $hr_audit$;
+
 alter table public.hr_departments enable row level security;
 alter table public.hr_positions enable row level security;
 alter table public.hr_shifts enable row level security;
