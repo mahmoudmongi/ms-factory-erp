@@ -271,7 +271,7 @@ revoke delete on public.hr_departments, public.hr_positions, public.hr_shifts,
 do $block$
 declare t text;
 begin
- foreach t in array array['hr_departments','hr_positions','hr_shifts','hr_employees','hr_attendance','hr_leave_requests','hr_employee_advances','hr_payroll_periods','hr_payroll_items'] loop
+ foreach t in array array['hr_departments','hr_positions','hr_shifts','hr_employees','hr_attendance','hr_leave_requests','hr_employee_advances','hr_advance_repayments','hr_payroll_periods','hr_payroll_items'] loop
   if t='hr_payroll_items' then
    execute 'create policy hr_payroll_items_select on public.hr_payroll_items for select to authenticated using (exists(select 1 from public.hr_payroll_periods p where p.id=payroll_period_id and private.has_any_permission(array[''hr.view'',''hr.manage''],p.branch_id)))';
    execute 'create policy hr_payroll_items_insert on public.hr_payroll_items for insert to authenticated with check (exists(select 1 from public.hr_payroll_periods p where p.id=payroll_period_id and private.has_permission(''hr.manage'',p.branch_id)))';
