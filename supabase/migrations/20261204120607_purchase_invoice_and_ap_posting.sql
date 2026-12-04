@@ -42,7 +42,7 @@ create policy documents_update_draft on public.documents for update to authentic
 drop policy if exists document_lines_update on public.document_lines;
 create policy document_lines_update on public.document_lines for update to authenticated using(exists(select 1 from public.documents d where d.id=document_id and d.status='draft' and (
  (d.document_type=any(array['sales'::text,'sales_order'::text,'sales_return'::text]) and private.has_permission('sales.create',d.branch_id))
- or (d.document_type=any(array['purchase'::text,'purchase_order'::text,'purchase_return'::text) and private.has_permission('purchases.create',d.branch_id))
+ or (d.document_type=any(array['purchase'::text,'purchase_order'::text,'purchase_return'::text]) and private.has_permission('purchases.create',d.branch_id))
 ))) with check(exists(select 1 from public.documents d where d.id=document_id and d.status='draft' and (
  (d.document_type=any(array['sales'::text,'sales_order'::text,'sales_return'::text]) and private.has_permission('sales.create',d.branch_id))
  or (d.document_type=any(array['purchase'::text,'purchase_order'::text,'purchase_return'::text]) and private.has_permission('purchases.create',d.branch_id))
