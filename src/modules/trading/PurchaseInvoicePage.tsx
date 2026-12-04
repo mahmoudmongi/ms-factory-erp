@@ -14,6 +14,7 @@ type Allocation=Pick<Tables<"purchase_invoice_allocations">,"invoice_line_id"|"r
 type Product=Pick<Tables<"products">,"id"|"name_ar"|"name_en"|"sku">;
 type Party=Pick<Tables<"parties">,"id"|"party_code"|"name_ar"|"name_en"|"party_kind">;
 type Warehouse=Pick<Tables<"warehouses">,"id"|"code"|"name_ar"|"name_en">;
+type Currency=Pick<Tables<"currencies">,"code"|"name_ar"|"name_en">;
 
 const copy={
  ar:{title:"فواتير الموردين",subtitle:"مطابقة فواتير الموردين مع الكميات المقبولة في أذون الاستلام وترحيل المخزون والدائنين.",new:"فاتورة مورد جديدة",number:"رقم الفاتورة",date:"التاريخ",order:"أمر الشراء",supplier:"المورد",receipt:"إذن الاستلام",item:"الصنف",qty:"الكمية المفوترة",remaining:"المتبقي للفوترة",total:"الإجمالي",status:"الحالة",draft:"مسودة",posted:"مرحلة",cancelled:"ملغاة",create:"حفظ الفاتورة",post:"ترحيل الفاتورة",cancel:"إلغاء المسودة",cancelledMsg:"تم إلغاء المسودة وتحرير كمية الاستلام للفوترة.",saved:"تم إنشاء الفاتورة كمسودة.",postedMsg:"تم ترحيل فاتورة المورد والقيد المحاسبي.",loading:"جارٍ التحميل…",empty:"لا توجد فواتير موردين.",refresh:"تحديث",choose:"اختر بند استلام مقبول",required:"اختر بند استلام وأدخل كمية صحيحة.",oneStepMode:"إنشاء كامل من الفاتورة",existingMode:"من إذن استلام موجود",product:"الصنف",warehouse:"مخزن الاستلام",price:"سعر الوحدة",discount:"الخصم",received:"الوارد",accepted:"المقبول",rejected:"المرفوض",oneStepPosted:"تم إنشاء واعتماد أمر الشراء وإذن الاستلام وإضافة المقبول للمخزون وترحيل الفاتورة والقيد.",noReceipts:"لا توجد كميات مقبولة غير مفوترة.",actions:"الإجراءات",posting:"جارٍ الترحيل…",cancelling:"جارٍ الإلغاء…",journal:"رقم القيد",setup:"يلزم تهيئة دليل الحسابات والفترة المالية قبل الترحيل. راجع شاشة الحسابات العامة.",variance:"قيمة فاتورة المورد يجب أن تطابق تكلفة الاستلام المعتمدة؛ فروق الأسعار تحتاج مسار اعتماد مستقل."},
@@ -25,29 +26,31 @@ export default function PurchaseInvoicePage({language}:{language:Language}){
  const [invoices,setInvoices]=useState<Invoice[]>([]),[invoiceMeta,setInvoiceMeta]=useState<InvoiceMeta[]>([]);
  const [receipts,setReceipts]=useState<Receipt[]>([]),[receiptLines,setReceiptLines]=useState<ReceiptLine[]>([]);
  const [invoiceLines,setInvoiceLines]=useState<InvoiceLine[]>([]);
- const [products,setProducts]=useState<Product[]>([]),[parties,setParties]=useState<Party[]>([]),[warehouses,setWarehouses]=useState<Warehouse[]>([]);
+ const [products,setProducts]=useState<Product[]>([]),[parties,setParties]=useState<Party[]>([]),[warehouses,setWarehouses]=useState<Warehouse[]>([]),[currencies,setCurrencies]=useState<Currency[]>([]);
  const [reserved,setReserved]=useState<Record<string,number>>({});
  const [loading,setLoading]=useState(true),[show,setShow]=useState(false),[saving,setSaving]=useState(false),[posting,setPosting]=useState(""),[cancelling,setCancelling]=useState("");
  const [error,setError]=useState(""),[notice,setNotice]=useState(""),[setupMissing,setSetupMissing]=useState(false);
  const [selected,setSelected]=useState(""),[quantity,setQuantity]=useState("1");
  const [mode,setMode]=useState<"receipt"|"oneStep">("receipt");
- const [oneStepDraft,setOneStepDraft]=useState({party_id:"",warehouse_id:"",product_id:"",quantity:"1",accepted:"1",rejected:"0",price:"0",discount:"0"});
+ const [oneStepDraft,setOneStepDraft]=useState({party_id:"",warehouse_id:"",product_id:"",quantity:"1",accepted:"1",rejected:"0",price:"0",discount:"0",currency_code:"EGP",exchange_rate:"1"});
 
  async function load(){
   if(!supabase){setLoading(false);setError("Supabase is not configured.");return;}
   setLoading(true);setError("");
   try{
    const scope=await getErpScope();
-   const [i,r,p,party,w,coa,period]=await Promise.all([
+   const [i,r,p,party,w,cur,org,coa,period]=await Promise.all([
     supabase.from("documents").select("id,document_number,document_date,status,party_id").eq("branch_id",scope.branchId).eq("document_type","purchase_invoice").order("document_date",{ascending:false}).limit(250),
     supabase.from("purchase_receipts").select("id,receipt_number,purchase_order_id,status").eq("branch_id",scope.branchId).eq("status","posted").order("receipt_date",{ascending:false}).limit(250),
     supabase.from("products").select("id,name_ar,name_en,sku").eq("is_active",true),
     supabase.from("parties").select("id,party_code,name_ar,name_en,party_kind").eq("is_active",true).order("party_code"),
     supabase.from("warehouses").select("id,code,name_ar,name_en").eq("branch_id",scope.branchId).eq("is_active",true).order("code"),
+    supabase.from("currencies").select("code,name_ar,name_en").eq("is_active",true).order("code"),
+    supabase.from("organizations").select("base_currency").eq("id",scope.organizationId).single(),
     supabase.from("chart_of_accounts").select("account_code",{count:"exact",head:true}).eq("organization_id",scope.organizationId).in("account_code",["2100","1300","1320","1330"]),
     supabase.from("financial_periods").select("id",{count:"exact",head:true}).eq("organization_id",scope.organizationId).eq("status","open")
    ]);
-   if(i.error)throw i.error;if(r.error)throw r.error;if(p.error)throw p.error;if(party.error)throw party.error;if(w.error)throw w.error;if(coa.error)throw coa.error;if(period.error)throw period.error;
+   if(i.error)throw i.error;if(r.error)throw r.error;if(p.error)throw p.error;if(party.error)throw party.error;if(w.error)throw w.error;if(cur.error)throw cur.error;if(org.error)throw org.error;if(coa.error)throw coa.error;if(period.error)throw period.error;
    setSetupMissing((coa.count||0)<4||(period.count||0)===0);
    const invoiceRows=(i.data||[]) as Invoice[],receiptRows=(r.data||[]) as Receipt[];
    const invoiceIds=invoiceRows.map(x=>x.id),receiptIds=receiptRows.map(x=>x.id);
@@ -68,7 +71,9 @@ export default function PurchaseInvoicePage({language}:{language:Language}){
    }
    setInvoices(invoiceRows);setInvoiceMeta((meta.data||[]) as InvoiceMeta[]);setReceipts(receiptRows);
    setReceiptLines((rl.data||[]) as ReceiptLine[]);
-   setInvoiceLines(invoiceLineRows);setReserved(reservedMap);setProducts((p.data||[]) as Product[]);setParties((party.data||[]) as Party[]);setWarehouses((w.data||[]) as Warehouse[]);setOneStepDraft(v=>({...v,party_id:v.party_id||(party.data?.find(x=>x.party_kind==="supplier"||x.party_kind==="both")?.id||""),warehouse_id:v.warehouse_id||(w.data?.[0]?.id||""),product_id:v.product_id||(p.data?.[0]?.id||"")}));
+   setInvoiceLines(invoiceLineRows);setReserved(reservedMap);setProducts((p.data||[]) as Product[]);setParties((party.data||[]) as Party[]);setWarehouses((w.data||[]) as Warehouse[]);setCurrencies((cur.data||[]) as Currency[]);
+   const baseCurrency=org.data?.base_currency||"EGP";
+   setOneStepDraft(v=>({...v,party_id:v.party_id||(party.data?.find(x=>x.party_kind==="supplier"||x.party_kind==="both")?.id||""),warehouse_id:v.warehouse_id||(w.data?.[0]?.id||""),product_id:v.product_id||(p.data?.[0]?.id||""),currency_code:v.currency_code||baseCurrency,exchange_rate:v.exchange_rate||"1"}));
   }catch(e){setError(getDatabaseError(e,language));}finally{setLoading(false);}
  }
  useEffect(()=>{void load();},[language]);
@@ -88,12 +93,12 @@ export default function PurchaseInvoicePage({language}:{language:Language}){
   const qty=Number(quantity);
   if(mode==="oneStep"){
    const received=Number(oneStepDraft.quantity),accepted=Number(oneStepDraft.accepted),rejected=Number(oneStepDraft.rejected),price=Number(oneStepDraft.price),discount=Number(oneStepDraft.discount);
-   if(!oneStepDraft.party_id||!oneStepDraft.warehouse_id||!oneStepDraft.product_id||!Number.isFinite(received)||received<=0||accepted<0||rejected<0||accepted+rejected!==received||price<0||discount<0||discount>received*price){setError(t.required);return;}
+   if(!oneStepDraft.party_id||!oneStepDraft.warehouse_id||!oneStepDraft.product_id||!Number.isFinite(received)||received<=0||accepted<0||rejected<0||accepted+rejected!==received||price<0||discount<0||discount>received*price||!Number.isFinite(Number(oneStepDraft.exchange_rate))||Number(oneStepDraft.exchange_rate)<=0){setError(t.required);return;}
    setSaving(true);setError("");setNotice("");
    try{
     const scope=await getErpScope();
     const number="PI-"+new Date().toISOString().slice(0,10).replaceAll("-","")+"-"+crypto.randomUUID().slice(0,6).toUpperCase();
-    const {error}=await supabase.rpc("create_purchase_invoice_one_step",{p_organization_id:scope.organizationId,p_branch_id:scope.branchId,p_party_id:oneStepDraft.party_id,p_warehouse_id:oneStepDraft.warehouse_id,p_invoice_number:number,p_invoice_date:new Date().toISOString().slice(0,10),p_currency_code:"EGP",p_exchange_rate:1,p_lines:[{product_id:oneStepDraft.product_id,quantity:received,unit_price:price,discount_amount:discount,received_quantity:received,accepted_quantity:accepted,rejected_quantity:rejected}] as Json});
+    const {error}=await supabase.rpc("create_purchase_invoice_one_step",{p_organization_id:scope.organizationId,p_branch_id:scope.branchId,p_party_id:oneStepDraft.party_id,p_warehouse_id:oneStepDraft.warehouse_id,p_invoice_number:number,p_invoice_date:new Date().toISOString().slice(0,10),p_currency_code:oneStepDraft.currency_code,p_exchange_rate:Number(oneStepDraft.exchange_rate),p_lines:[{product_id:oneStepDraft.product_id,quantity:received,unit_price:price,discount_amount:discount,received_quantity:received,accepted_quantity:accepted,rejected_quantity:rejected}] as Json});
     if(error)throw error;setShow(false);setNotice(t.oneStepPosted);setMode("receipt");await load();
    }catch(e){setError(getDatabaseError(e,language));}finally{setSaving(false);}
    return;
@@ -133,6 +138,8 @@ export default function PurchaseInvoicePage({language}:{language:Language}){
    <label>{t.rejected}<input type="number" min="0" step="0.0001" value={oneStepDraft.rejected} onChange={e=>setOneStepDraft(v=>({...v,rejected:e.target.value}))}/></label>
    <label>{t.price}<input type="number" min="0" step="0.01" value={oneStepDraft.price} onChange={e=>setOneStepDraft(v=>({...v,price:e.target.value}))} required/></label>
    <label>{t.discount}<input type="number" min="0" step="0.01" value={oneStepDraft.discount} onChange={e=>setOneStepDraft(v=>({...v,discount:e.target.value}))}/></label>
+   <label>{ar?"العملة":"Currency"}<select value={oneStepDraft.currency_code} onChange={e=>setOneStepDraft(v=>({...v,currency_code:e.target.value}))}>{currencies.map(x=><option key={x.code} value={x.code}>{x.code} · {ar?x.name_ar:x.name_en}</option>)}</select></label>
+   <label>{ar?"سعر الصرف":"Exchange Rate"}<input type="number" min="0.000001" step="0.000001" value={oneStepDraft.exchange_rate} onChange={e=>setOneStepDraft(v=>({...v,exchange_rate:e.target.value}))} required/></label>
   </div>:<><div className="catalog-form"><label className="full">{t.receipt}<select value={selected} onChange={e=>setSelected(e.target.value)} required><option value="">{t.choose}</option>{receiptOptions.map(x=><option key={x.id} value={x.id}>{x.receipt} · {x.item} · {x.remaining}</option>)}</select></label><label>{t.qty}<input type="number" min="0.0001" max={selectedLine?.remaining} step="0.0001" value={quantity} onChange={e=>setQuantity(e.target.value)} required/></label><label>{t.remaining}<input readOnly value={selectedLine?.remaining??"—"}/></label></div>{!receiptOptions.length&&<div className="auth-message error">{t.noReceipts}</div>}</>}<div className="catalog-form-actions"><button type="button" className="catalog-button" onClick={()=>setShow(false)}>{t.cancel}</button><button type="submit" className="catalog-button primary" disabled={saving||(mode==="receipt"?!selectedLine:(!oneStepDraft.party_id||!oneStepDraft.product_id||!oneStepDraft.warehouse_id))}>{saving?"…":t.create}</button></div></form></div></div>}
  </section>;
 }
