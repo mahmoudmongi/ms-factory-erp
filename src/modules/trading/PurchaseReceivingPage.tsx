@@ -7,11 +7,12 @@ import { supabase } from "../../lib/supabase";
 
 type Order = Pick<Tables<"documents">, "id" | "document_number" | "document_date" | "party_id" | "status">;
 type OrderLine = Pick<Tables<"document_lines">, "id" | "document_id" | "product_id" | "variant_id" | "quantity" | "unit_price" | "discount_amount">;
-type Product = Pick<Tables<"products">, "id" | "sku" | "name_ar" | "name_en" | "base_unit">;
+type UnitMapping=Pick<Tables<"product_units">,"id"|"product_id"|"unit_code"|"conversion_to_base"|"is_purchase_unit"|"is_sales_unit">;
+type Product = Pick<Tables<"products">, "id" | "sku" | "name_ar" | "name_en" | "base_unit">&{units:UnitMapping[]};
 type Party = Pick<Tables<"parties">, "id" | "name_ar" | "name_en" | "party_code">;
 type Warehouse = Pick<Tables<"warehouses">, "id" | "code" | "name_ar" | "name_en" | "warehouse_type">;
 type Receipt = Pick<Tables<"purchase_receipts">, "id" | "receipt_number" | "receipt_date" | "purchase_order_id" | "warehouse_id" | "status">;
-type Entry = { received: string; accepted: string; rejected: string };
+type Entry = { received: string; accepted: string; rejected: string; unitCode:string; conversion:string };
 
 const words = {
  ar: { title:"استلام وفحص المشتريات", subtitle:"استلام جزئي أو كامل من أمر شراء مع فصل المقبول عن المرفوض. لا يدخل المخزون إلا المقبول بعد الترحيل.", order:"أمر الشراء", warehouse:"مخزن الاستلام", date:"تاريخ الاستلام", number:"رقم إذن الاستلام", item:"الصنف", ordered:"المطلوب", receivedBefore:"تم استلامه", remaining:"المتبقي", receivedNow:"الوارد الآن", accepted:"المقبول", rejected:"المرفوض", unit:"الوحدة", create:"حفظ إذن الاستلام كمسودة", add:"إذن استلام جديد", post:"ترحيل وإضافة المقبول للمخزون", posted:"مرحل", draft:"مسودة", cancel:"إلغاء", empty:"لا توجد أوامر شراء معتمدة أو أذون استلام.", loading:"جارٍ تحميل بيانات الاستلام...", saved:"تم حفظ إذن الاستلام كمسودة دون تغيير المخزون.", postedOk:"تم الترحيل وإضافة الكميات المقبولة إلى المخزون.", required:"اختر أمر شراء ومخزن استلام وأدخل كميات صحيحة.", noOptions:"يجب اعتماد أمر الشراء أولاً وإضافة مخزن وأصناف.", chooseOrder:"اختر أمر شراء معتمداً", chooseWarehouse:"اختر مخزن الاستلام", search:"ابحث برقم الإذن أو أمر الشراء...", status:"الحالة", actions:"الإجراء", error:"تعذر إتمام العملية." },
@@ -49,16 +50,22 @@ export default function PurchaseReceivingPage({ language,canWrite=true }: { lang
     supabase.from("purchase_receipts").select("id,receipt_number,receipt_date,purchase_order_id,warehouse_id,status").eq("branch_id",scope.branchId).order("created_at",{ascending:false}).limit(300)
    ]);
    if(o.error) throw o.error; if(l.error) throw l.error; if(p.error) throw p.error; if(pa.error) throw pa.error; if(w.error) throw w.error; if(r.error) throw r.error;
+   const productRows=p.data||[],productIds=productRows.map(x=>x.id);
+   const unitResult=productIds.length?await supabase.from("product_units").select("id,product_id,unit_code,conversion_to_base,is_purchase_unit,is_sales_unit").in("product_id",productIds):{data:[],error:null};
+   if(unitResult.error)throw unitResult.error;
+   const unitMap=new Map<string,UnitMapping[]>();
+   for(const unit of (unitResult.data||[]) as UnitMapping[]){const list=unitMap.get(unit.product_id)||[];list.push(unit);unitMap.set(unit.product_id,list);}
+   const productRowsWithUnits=productRows.map(product=>({...product,units:unitMap.get(product.id)||[]})) as Product[];
    const receiptRows = (r.data || []) as Receipt[];
    const postedIds = receiptRows.filter(x=>x.status==="posted").map(x=>x.id);
    let sums:Record<string,number> = {};
    if(postedIds.length) {
-    const {data,error:lineError} = await supabase.from("purchase_receipt_lines").select("receipt_id,purchase_order_line_id,received_quantity").in("receipt_id",postedIds);
+    const {data,error:lineError} = await supabase.from("purchase_receipt_lines").select("receipt_id,purchase_order_line_id,received_quantity,conversion_to_base").in("receipt_id",postedIds);
     if(lineError) throw lineError;
-    for(const row of (data || [])) sums[row.purchase_order_line_id] = (sums[row.purchase_order_line_id] || 0) + Number(row.received_quantity);
+    for(const row of (data || [])) sums[row.purchase_order_line_id] = (sums[row.purchase_order_line_id] || 0) + Number(row.received_quantity)*Number(row.conversion_to_base||1);
    }
    setOrders((o.data||[]) as Order[]); setLines((l.data||[]) as OrderLine[]);
-   setProducts((p.data||[]) as Product[]); setParties((pa.data||[]) as Party[]);
+   setProducts(productRowsWithUnits); setParties((pa.data||[]) as Party[]);
    setWarehouses((w.data||[]) as Warehouse[]); setReceipts(receiptRows); setReceivedMap(sums);
    setSelectedOrder(v=>v || o.data?.[0]?.id || ""); setSelectedWarehouse(v=>v || w.data?.[0]?.id || "");
   } catch(e) { setError(getDatabaseError(e,language)); }
@@ -93,7 +100,7 @@ export default function PurchaseReceivingPage({ language,canWrite=true }: { lang
    accepted_quantity:Number(entries[x.id].accepted||0),
    rejected_quantity:Number(entries[x.id].rejected||0)
   }));
-  if(!selectedOrder||!selectedWarehouse||!payload.length||payload.some(x=>!Number.isFinite(x.received_quantity)||x.received_quantity<=0||x.accepted_quantity<0||x.rejected_quantity<0||x.accepted_quantity+x.rejected_quantity!==x.received_quantity)) {setError(t.required);return;}
+  if(!selectedOrder||!selectedWarehouse||!payload.length||payload.some(x=>!Number.isFinite(x.received_quantity)||x.received_quantity<=0||x.accepted_quantity<0||x.rejected_quantity<0||x.accepted_quantity+x.rejected_quantity!==x.received_quantity||x.received_quantity*x.conversion_to_base>Number(selectedLines.find(line=>line.id===x.purchase_order_line_id)?.quantity||0)-(receivedMap[x.purchase_order_line_id]||0)+0.000001)) {setError(t.required);return;}
   setSaving(true);setError("");setNotice("");
   try {
    const scope=await getErpScope();
@@ -131,8 +138,8 @@ export default function PurchaseReceivingPage({ language,canWrite=true }: { lang
     <label>{t.order}<select value={selectedOrder} onChange={e=>{setSelectedOrder(e.target.value);setEntries({});}} required><option value="">{t.chooseOrder}</option>{receivableOrders.map(o=><option key={o.id} value={o.id}>{o.document_number} · {partyName(o.party_id)}</option>)}</select></label>
     <label>{t.warehouse}<select value={selectedWarehouse} onChange={e=>setSelectedWarehouse(e.target.value)} required><option value="">{t.chooseWarehouse}</option>{warehouses.map(w=><option key={w.id} value={w.id}>{w.code} · {ar?w.name_ar:w.name_en}</option>)}</select></label>
    </div>
-   <div className="table-wrap" style={{marginTop:16}}><table><thead><tr><th>{t.item}</th><th>{t.ordered}</th><th>{t.receivedBefore}</th><th>{t.remaining}</th><th>{t.receivedNow}</th><th>{t.accepted}</th><th>{t.rejected}</th></tr></thead><tbody>
-    {selectedLines.map(line=>{const p=productMap.get(line.product_id),remaining=Number(line.quantity)-(receivedMap[line.id]||0),entry=entries[line.id]||{received:"",accepted:"",rejected:""};return <tr key={line.id}><td>{p?.sku} · {name(p)}<small style={{display:"block",color:"#8792a5"}}>{p?.base_unit}</small></td><td>{Number(line.quantity).toLocaleString(ar?"ar-EG":"en-US")}</td><td>{(receivedMap[line.id]||0).toLocaleString(ar?"ar-EG":"en-US")}</td><td>{remaining.toLocaleString(ar?"ar-EG":"en-US")}</td><td><input aria-label={t.receivedNow} type="number" min="0" max={remaining} step="0.0001" value={entry.received} onChange={e=>updateEntry(line.id,"received",e.target.value)} /></td><td><input aria-label={t.accepted} type="number" min="0" max={Number(entry.received)||0} step="0.0001" value={entry.accepted} onChange={e=>updateEntry(line.id,"accepted",e.target.value)} /></td><td><input aria-label={t.rejected} type="number" min="0" max={Number(entry.received)||0} step="0.0001" value={entry.rejected} onChange={e=>updateEntry(line.id,"rejected",e.target.value)} /></td></tr>;})}
+   <div className="table-wrap" style={{marginTop:16}}><table><thead><tr><th>{t.item}</th><th>{t.ordered}</th><th>{t.receivedBefore}</th><th>{t.remaining}</th><th>{t.unit}</th><th>{t.receivedNow}</th><th>{t.accepted}</th><th>{t.rejected}</th></tr></thead><tbody>
+    {selectedLines.map(line=>{const p=productMap.get(line.product_id),remaining=Number(line.quantity)-(receivedMap[line.id]||0),entry=entries[line.id]||{received:"",accepted:"",rejected:"",unitCode:p?.base_unit||"",conversion:"1"},conversion=Number(entry.conversion)||1;return <tr key={line.id}><td>{p?.sku} · {name(p)}<small style={{display:"block",color:"#8792a5"}}>{p?.base_unit}</small></td><td>{Number(line.quantity).toLocaleString(ar?"ar-EG":"en-US")}</td><td>{(receivedMap[line.id]||0).toLocaleString(ar?"ar-EG":"en-US")}</td><td>{remaining.toLocaleString(ar?"ar-EG":"en-US")}</td><td><select value={entry.unitCode} onChange={e=>updateEntry(line.id,"unitCode",e.target.value)}><option value={p?.base_unit||""}>{p?.base_unit}</option>{p?.units.filter(unit=>unit.is_purchase_unit).map(unit=><option key={unit.id} value={unit.unit_code}>{unit.unit_code} × {unit.conversion_to_base}</option>)}</select></td><td><input aria-label={t.receivedNow} type="number" min="0" max={remaining/conversion} step="0.0001" value={entry.received} onChange={e=>updateEntry(line.id,"received",e.target.value)} /></td><td><input aria-label={t.accepted} type="number" min="0" max={Number(entry.received)||0} step="0.0001" value={entry.accepted} onChange={e=>updateEntry(line.id,"accepted",e.target.value)} /></td><td><input aria-label={t.rejected} type="number" min="0" max={Number(entry.received)||0} step="0.0001" value={entry.rejected} onChange={e=>updateEntry(line.id,"rejected",e.target.value)} /></td></tr>;})}
    </tbody></table>{!selectedLines.length&&<div className="empty-state">{t.empty}</div>}</div>
    <div className="catalog-form-actions"><button type="button" className="catalog-button" onClick={()=>setShow(false)}>{t.cancel}</button><button type="submit" className="catalog-button primary" disabled={saving||!selectedLines.length||!canWrite}><Plus size={15}/>{saving?"…":t.create}</button></div>
    </form></div></div>}
