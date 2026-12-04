@@ -73,7 +73,7 @@ export default function AuthPage({ client, language, onLanguageChange }: Props) 
         const { data, error: authError } = await client.auth.signUp({
           email: email.trim(),
           password,
-          options: { data: { display_name: displayName.trim(), preferred_language: language } },
+          options: { data: { display_name: displayName.trim(), preferred_language: language }, emailRedirectTo: window.location.origin },
         });
         if (authError) throw authError;
         if (!data.session) setNotice(t.checkEmail);
