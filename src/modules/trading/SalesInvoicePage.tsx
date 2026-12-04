@@ -13,14 +13,14 @@ type Variant=Pick<Tables<"product_variants">,"id"|"product_id"|"size_code"|"colo
 type OrderLine=Pick<Tables<"document_lines">,"id"|"document_id"|"product_id"|"variant_id"|"quantity"|"unit_price"|"discount_amount">;
 type InvoiceLine=Pick<Tables<"document_lines">,"id"|"document_id"|"quantity"|"line_total">;
 type Allocation=Pick<Tables<"sales_invoice_allocations">,"invoice_line_id"|"delivery_line_id"|"quantity">;
-type Product=Pick<Tables<"products">,"id"|"name_ar"|"name_en"|"sku">&{variants:Variant[]};
+type Product=Pick<Tables<"products">,"id"|"name_ar"|"name_en"|"sku"|"barcode">&{variants:Variant[]};
 type Party=Pick<Tables<"parties">,"id"|"party_code"|"name_ar"|"name_en"|"party_kind">;
 type Warehouse=Pick<Tables<"warehouses">,"id"|"code"|"name_ar"|"name_en">;
 type Currency=Pick<Tables<"currencies">,"code"|"name_ar"|"name_en">;
 
 const copy={
- ar:{title:"فواتير العملاء",subtitle:"أنشئ فاتورة مباشرة؛ ويمكن ربطها بإذن تسليم قائم أو إنشاء أمر البيع وإذن التسليم تلقائياً ضمن الفاتورة.",new:"فاتورة جديدة",number:"رقم الفاتورة",date:"التاريخ",order:"أمر البيع",delivery:"إذن التسليم",item:"الصنف",qty:"الكمية المفوترة",remaining:"المتبقي للفوترة",total:"الإجمالي",status:"الحالة",draft:"مسودة",posted:"مرحلة",cancelled:"ملغاة",create:"حفظ الفاتورة",post:"ترحيل الفاتورة",cancel:"إلغاء المسودة",cancelledMsg:"تم إلغاء المسودة وتحرير الكمية للفوترة.",saved:"تم إنشاء الفاتورة كمسودة.",postedMsg:"تم ترحيل الفاتورة والقيد المحاسبي.",loading:"جارٍ التحميل…",empty:"لا توجد فواتير.",refresh:"تحديث",choose:"اختر بند تسليم",required:"اختر بند تسليم وأدخل كمية صحيحة.",oneStepMode:"إنشاء كامل من الفاتورة",existingMode:"من إذن تسليم موجود",party:"العميل",warehouse:"مخزن التسليم",product:"الصنف",variant:"المقاس / اللون",price:"سعر الوحدة",discount:"الخصم",oneStepPosted:"تم إنشاء واعتماد أمر البيع وإذن التسليم وترحيل الفاتورة والقيد المحاسبي.",noDeliveries:"لا توجد كميات مسلمة غير مفوترة.",actions:"الإجراءات",posting:"جارٍ الترحيل…",cancelling:"جارٍ الإلغاء…",journal:"رقم القيد",setup:"يلزم تهيئة دليل الحسابات والفترة المالية قبل ترحيل الفواتير. راجع شاشة الحسابات العامة."},
- en:{title:"Customer Invoices",subtitle:"Create an invoice directly, use an existing delivery note, or automatically create the sales order and delivery note from the invoice.",new:"New Invoice",number:"Invoice No.",date:"Date",order:"Sales Order",delivery:"Delivery Note",item:"Item",qty:"Invoiced Qty",remaining:"Remaining to Invoice",total:"Total",status:"Status",draft:"Draft",posted:"Posted",cancelled:"Cancelled",create:"Save Invoice",post:"Post Invoice",cancel:"Cancel Draft",cancelledMsg:"Draft cancelled and delivery quantity released.",saved:"Invoice saved as a draft.",postedMsg:"Invoice and accounting journal posted.",loading:"Loading…",empty:"No invoices found.",refresh:"Refresh",choose:"Select delivery line",required:"Select a delivery line and enter a valid quantity.",oneStepMode:"Create everything from invoice",existingMode:"From existing delivery",party:"Customer",warehouse:"Delivery Warehouse",product:"Item",variant:"Size / Color",price:"Unit Price",discount:"Discount",oneStepPosted:"Sales order, delivery note, invoice and accounting journal were created and posted.",noDeliveries:"No uninvoiced delivered quantities are available.",actions:"Actions",posting:"Posting…",cancelling:"Cancelling…",journal:"Journal No.",setup:"Set up the chart of accounts and an open financial period before posting invoices. See General Ledger."}
+ ar:{title:"فواتير العملاء",subtitle:"أنشئ فاتورة مباشرة؛ ويمكن ربطها بإذن تسليم قائم أو إنشاء أمر البيع وإذن التسليم تلقائياً ضمن الفاتورة.",new:"فاتورة جديدة",number:"رقم الفاتورة",date:"التاريخ",order:"أمر البيع",delivery:"إذن التسليم",item:"الصنف",qty:"الكمية المفوترة",remaining:"المتبقي للفوترة",total:"الإجمالي",status:"الحالة",draft:"مسودة",posted:"مرحلة",cancelled:"ملغاة",create:"حفظ الفاتورة",post:"ترحيل الفاتورة",cancel:"إلغاء المسودة",cancelledMsg:"تم إلغاء المسودة وتحرير الكمية للفوترة.",saved:"تم إنشاء الفاتورة كمسودة.",postedMsg:"تم ترحيل الفاتورة والقيد المحاسبي.",loading:"جارٍ التحميل…",empty:"لا توجد فواتير.",refresh:"تحديث",choose:"اختر بند تسليم",required:"اختر بند تسليم وأدخل كمية صحيحة.",oneStepMode:"إنشاء كامل من الفاتورة",existingMode:"من إذن تسليم موجود",party:"العميل",warehouse:"مخزن التسليم",product:"الصنف",variant:"المقاس / اللون",barcodeScan:"مسح باركود الصنف ثم اضغط Enter",price:"سعر الوحدة",discount:"الخصم",oneStepPosted:"تم إنشاء واعتماد أمر البيع وإذن التسليم وترحيل الفاتورة والقيد المحاسبي.",noDeliveries:"لا توجد كميات مسلمة غير مفوترة.",actions:"الإجراءات",posting:"جارٍ الترحيل…",cancelling:"جارٍ الإلغاء…",journal:"رقم القيد",setup:"يلزم تهيئة دليل الحسابات والفترة المالية قبل ترحيل الفواتير. راجع شاشة الحسابات العامة."},
+ en:{title:"Customer Invoices",subtitle:"Create an invoice directly, use an existing delivery note, or automatically create the sales order and delivery note from the invoice.",new:"New Invoice",number:"Invoice No.",date:"Date",order:"Sales Order",delivery:"Delivery Note",item:"Item",qty:"Invoiced Qty",remaining:"Remaining to Invoice",total:"Total",status:"Status",draft:"Draft",posted:"Posted",cancelled:"Cancelled",create:"Save Invoice",post:"Post Invoice",cancel:"Cancel Draft",cancelledMsg:"Draft cancelled and delivery quantity released.",saved:"Invoice saved as a draft.",postedMsg:"Invoice and accounting journal posted.",loading:"Loading…",empty:"No invoices found.",refresh:"Refresh",choose:"Select delivery line",required:"Select a delivery line and enter a valid quantity.",oneStepMode:"Create everything from invoice",existingMode:"From existing delivery",party:"Customer",warehouse:"Delivery Warehouse",product:"Item",variant:"Size / Color",barcodeScan:"Scan item barcode and press Enter",price:"Unit Price",discount:"Discount",oneStepPosted:"Sales order, delivery note, invoice and accounting journal were created and posted.",noDeliveries:"No uninvoiced delivered quantities are available.",actions:"Actions",posting:"Posting…",cancelling:"Cancelling…",journal:"Journal No.",setup:"Set up the chart of accounts and an open financial period before posting invoices. See General Ledger."}
 };
 
 export default function SalesInvoicePage({language,canWrite=true}:{language:Language;canWrite?:boolean}){
@@ -34,6 +34,7 @@ export default function SalesInvoicePage({language,canWrite=true}:{language:Lang
  const [error,setError]=useState(""),[notice,setNotice]=useState(""),[setupMissing,setSetupMissing]=useState(false);
  const [selected,setSelected]=useState(""),[quantity,setQuantity]=useState("1");
  const [mode,setMode]=useState<"delivery"|"oneStep">("oneStep");
+ const [barcodeInput,setBarcodeInput]=useState("");
  const [oneStepDraft,setOneStepDraft]=useState({party_id:"",warehouse_id:"",currency_code:"",exchange_rate:"1"});
  const [oneStepLines,setOneStepLines]=useState<{id:string;product_id:string;variant_id:string;quantity:string;price:string;discount:string}[]>([{id:"line-1",product_id:"",variant_id:"",quantity:"1",price:"0",discount:"0"}]);
 
@@ -45,7 +46,7 @@ export default function SalesInvoicePage({language,canWrite=true}:{language:Lang
    const [i,d,p,pa,w,cur,org,coa,period]=await Promise.all([
     supabase.from("documents").select("id,document_number,document_date,status,party_id").eq("branch_id",scope.branchId).eq("document_type","sales_invoice").order("document_date",{ascending:false}).limit(250),
     supabase.from("sales_deliveries").select("id,delivery_number,sales_order_id,status").eq("branch_id",scope.branchId).eq("status","posted").order("created_at",{ascending:false}).limit(250),
-    supabase.from("products").select("id,name_ar,name_en,sku").eq("is_active",true),
+    supabase.from("products").select("id,name_ar,name_en,sku,barcode").eq("is_active",true),
     supabase.from("parties").select("id,party_code,name_ar,name_en,party_kind").eq("is_active",true).order("party_code"),
     supabase.from("warehouses").select("id,code,name_ar,name_en").eq("branch_id",scope.branchId).eq("is_active",true).order("code"),
     supabase.from("currencies").select("code,name_ar,name_en").eq("is_active",true).order("code"),
@@ -100,6 +101,21 @@ export default function SalesInvoicePage({language,canWrite=true}:{language:Lang
    quantity:Number(dl.quantity),remaining:Math.max(0,Number(dl.quantity)-(reserved[dl.id]||0)),price:Number(orderLine?.unit_price||0)};
  }).filter(x=>x.remaining>0);
  const selectedLine=deliveryLineOptions.find(x=>x.id===selected);
+ function scanBarcode(){
+  const code=barcodeInput.trim();if(!code)return;
+  const product=products.find(p=>p.barcode===code||p.variants.some(v=>v.barcode===code));
+  if(!product){setError(ar?"الباركود غير مسجل في دليل الأصناف.":"Barcode was not found in the item catalog.");return;}
+  const variant=product.variants.find(v=>v.barcode===code);
+  setOneStepLines(lines=>{
+   const variantId=variant?.id||"";
+   const existing=lines.find(line=>line.product_id===product.id&&line.variant_id===variantId);
+   if(existing)return lines.map(line=>line.id===existing.id?{...line,quantity:String(Number(line.quantity||0)+1)}:line);
+   const next={id:crypto.randomUUID(),product_id:product.id,variant_id:variantId,quantity:"1",price:"0",discount:"0"};
+   return lines.length===1&&!lines[0].product_id?[next]:[...lines,next];
+  });
+  setBarcodeInput("");setError("");
+ }
+
  const metaByInvoice=new Map(invoiceMeta.map(x=>[x.document_id,x]));
  const invoiceTotal=(id:string)=>invoiceLines.filter(x=>x.document_id===id).reduce((n,x)=>n+Number(x.line_total),0);
 
@@ -147,7 +163,7 @@ export default function SalesInvoicePage({language,canWrite=true}:{language:Lang
   {mode==="oneStep"?<div className="catalog-form">
    <label>{t.party}<select value={oneStepDraft.party_id} onChange={e=>setOneStepDraft(v=>({...v,party_id:e.target.value}))} required><option value="">—</option>{parties.filter(p=>p.party_kind==="customer"||p.party_kind==="both").map(p=><option key={p.id} value={p.id}>{p.party_code} · {ar?p.name_ar:(p.name_en||p.name_ar)}</option>)}</select></label>
    <label>{t.warehouse}<select value={oneStepDraft.warehouse_id} onChange={e=>setOneStepDraft(v=>({...v,warehouse_id:e.target.value}))} required><option value="">—</option>{warehouses.map(w=><option key={w.id} value={w.id}>{w.code} · {ar?w.name_ar:(w.name_en||w.name_ar)}</option>)}</select></label>
-   <div className="full one-step-lines"><div className="one-step-lines-head"><strong>{ar?"بنود الفاتورة":"Invoice Lines"}</strong><button type="button" className="catalog-button" onClick={()=>setOneStepLines(v=>[...v,{id:crypto.randomUUID(),product_id:products[0]?.id||"",variant_id:products[0]?.variants[0]?.id||"",quantity:"1",price:"0",discount:"0"}])}><Plus size={14}/>{ar?"إضافة بند":"Add Line"}</button></div>
+   <label className="full">{t.barcodeScan}<input dir="ltr" autoFocus value={barcodeInput} onChange={e=>setBarcodeInput(e.target.value)} onKeyDown={e=>{if(e.key==="Enter"){e.preventDefault();scanBarcode();}}} placeholder="EAN / UPC / SKU"/></label><div className="full one-step-lines"><div className="one-step-lines-head"><strong>{ar?"بنود الفاتورة":"Invoice Lines"}</strong><button type="button" className="catalog-button" onClick={()=>setOneStepLines(v=>[...v,{id:crypto.randomUUID(),product_id:products[0]?.id||"",variant_id:products[0]?.variants[0]?.id||"",quantity:"1",price:"0",discount:"0"}])}><Plus size={14}/>{ar?"إضافة بند":"Add Line"}</button></div>
     {oneStepLines.map(line=><div className="one-step-line" key={line.id}>
      <label>{t.product}<select value={line.product_id} onChange={e=>setOneStepLines(v=>v.map(x=>{const product=products.find(p=>p.id===e.target.value);return x.id===line.id?{...x,product_id:e.target.value,variant_id:product?.variants[0]?.id||""}:x;}))} required><option value="">—</option>{products.map(p=><option key={p.id} value={p.id}>{p.sku} · {ar?p.name_ar:(p.name_en||p.name_ar)}</option>)}</select></label>{!!products.find(p=>p.id===line.product_id)?.variants.length&&<label>{t.variant}<select value={line.variant_id} onChange={e=>setOneStepLines(v=>v.map(x=>x.id===line.id?{...x,variant_id:e.target.value}:x))} required><option value="">—</option>{products.find(p=>p.id===line.product_id)?.variants.map(v=><option key={v.id} value={v.id}>{v.size_code} · {v.color_code}</option>)}</select></label>}
      <label>{t.qty}<input type="number" min="0.0001" step="0.0001" value={line.quantity} onChange={e=>setOneStepLines(v=>v.map(x=>x.id===line.id?{...x,quantity:e.target.value}:x))} required/></label>
