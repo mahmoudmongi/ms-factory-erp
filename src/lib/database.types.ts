@@ -4292,6 +4292,20 @@ export type Database = {
         }
         Returns: string
       }
+      create_subcontract_job_with_variant: {
+        Args: {
+          p_branch_id: string
+          p_expected_return_date: string
+          p_job_number: string
+          p_materials: Json
+          p_organization_id: string
+          p_planned_quantity: number
+          p_product_id: string
+          p_subcontractor_id: string
+          p_variant_id: string | null
+        }
+        Returns: string
+      }
       dispatch_external_production_operation: {
         Args: {
           p_notes?: string
