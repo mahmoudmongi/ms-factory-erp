@@ -19,7 +19,7 @@ export default function ProductionStagesPage({language,canWrite=true}:{language:
  const ar=language==="ar",t=words[language],db=supabase as any;
  const [orders,setOrders]=useState<Order[]>([]),[subcontractJobs,setSubcontractJobs]=useState<SubcontractJob[]>([]),[parties,setParties]=useState<Party[]>([]),[warehouses,setWarehouses]=useState<Warehouse[]>([]);
  const [operations,setOperations]=useState<Operation[]>([]),[transactions,setTransactions]=useState<Tx[]>([]);
- const [loading,setLoading]=useState(true),[saving,setSaving]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState(""),[baseCurrency,setBaseCurrency]=useState("EGP");
+ const [loading,setLoading]=useState(true),[saving,setSaving]=useState(false),[externalStagesSchemaReady,setExternalStagesSchemaReady]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState(""),[baseCurrency,setBaseCurrency]=useState("EGP");
  const [modal,setModal]=useState<Modal>(null),[active,setActive]=useState<Operation|null>(null),[expanded,setExpanded]=useState("");
  const [draft,setDraft]=useState({parent_type:"production",order_id:"",contractor_id:"",code:"",name:"",sequence:"1",quantity:"1",notes:""});
  const [sendDraft,setSendDraft]=useState({quantity:"",warehouse_id:"",date:localDateString(),notes:""});
@@ -38,8 +38,16 @@ export default function ProductionStagesPage({language,canWrite=true}:{language:
    ]);
    for(const x of [o,sj,p,w,org])if(x.error)throw x.error;
    setBaseCurrency(org.data.base_currency||"EGP");setReceiveDraft(v=>({...v,currency:v.currency||org.data.base_currency||"EGP"}));
-   const orderIds=(o.data||[]).map((x:Order)=>x.id);
-   const op=orderIds.length?await db.from("production_operations").select("*").eq("operation_type","external").in("production_order_id",orderIds).order("sequence_no"):{data:[],error:null};
+   const orderIds=(o.data||[]).map((x:Order)=>x.id),jobIds=(sj.data||[]).map((x:SubcontractJob)=>x.id);
+   let op:any={data:[],error:null};
+   if(orderIds.length||jobIds.length){
+    const filters=[orderIds.length?`production_order_id.in.(${orderIds.join(",")})`:null,jobIds.length?`subcontract_job_id.in.(${jobIds.join(",")})`:null].filter(Boolean).join(",");
+    op=await db.from("production_operations").select("*").eq("operation_type","external").or(filters).order("sequence_no");
+    if(op.error&&jobIds.length){
+     setExternalStagesSchemaReady(false);
+     op=orderIds.length?await db.from("production_operations").select("*").eq("operation_type","external").in("production_order_id",orderIds).order("sequence_no"):{data:[],error:null};
+    }else if(!op.error){setExternalStagesSchemaReady(true);}
+   }else{setExternalStagesSchemaReady(true);}
    if(op.error)throw op.error;
    const opIds=(op.data||[]).map((x:Operation)=>x.id);
    const tx=opIds.length?await db.from("production_operation_transactions").select("*").in("production_operation_id",opIds).order("transaction_date",{ascending:false}):{data:[],error:null};
@@ -77,7 +85,7 @@ export default function ProductionStagesPage({language,canWrite=true}:{language:
    <h2>{modal==="create"?t.create:modal==="send"?t.send:t.receive}</h2>
    <form onSubmit={modal==="create"?create:modal==="send"?send:receive}>
     {modal==="create"?<div className="catalog-form">
-     <label>{ar?"نوع أمر التصنيع":"Manufacturing Type"}<select value={draft.parent_type} onChange={e=>{const kind=e.target.value as "production"|"subcontract";const rows=kind==="production"?orders:subcontractJobs;const first=rows[0];setDraft(v=>({...v,parent_type:kind,order_id:first?.id||"",quantity:String(first?.planned_quantity||1),sequence:String(operations.filter(o=>kind==="production"?o.production_order_id===first?.id:o.subcontract_job_id===first?.id).length+1)}));}}><option value="production">{ar?"تصنيع داخلي":"In-house Production"}</option><option value="subcontract">{ar?"تصنيع لدى الغير":"Subcontract Manufacturing"}</option></select></label><label className="full">{t.order}<select value={draft.order_id} onChange={e=>{const rows=draft.parent_type==="production"?orders:subcontractJobs;const row=rows.find(o=>o.id===e.target.value);setDraft(v=>({...v,order_id:e.target.value,quantity:String(row?.planned_quantity||1),sequence:String(operations.filter(o=>draft.parent_type==="production"?o.production_order_id===e.target.value:o.subcontract_job_id===e.target.value).length+1)}));}}>{(draft.parent_type==="production"?orders.filter(o=>["draft","released","in_progress"].includes(o.status)):subcontractJobs.filter(o=>["draft","in_progress"].includes(o.status))).map(o=><option key={o.id} value={o.id}>{("order_number" in o?o.order_number:o.job_number)} · {o.planned_quantity}</option>)}</select></label>
+     <label>{ar?"نوع أمر التصنيع":"Manufacturing Type"}<select value={draft.parent_type} onChange={e=>{const kind=e.target.value as "production"|"subcontract";const rows=kind==="production"?orders:subcontractJobs;const first=rows[0];setDraft(v=>({...v,parent_type:kind,order_id:first?.id||"",quantity:String(first?.planned_quantity||1),sequence:String(operations.filter(o=>kind==="production"?o.production_order_id===first?.id:o.subcontract_job_id===first?.id).length+1)}));}}><option value="production">{ar?"تصنيع داخلي":"In-house Production"}</option><option value="subcontract" disabled={!externalStagesSchemaReady}>{ar?"تصنيع لدى الغير":"Subcontract Manufacturing"}{!externalStagesSchemaReady?(ar?" (يتطلب تحديث قاعدة البيانات)":" (database update required)"):""}</option></select></label><label className="full">{t.order}<select value={draft.order_id} onChange={e=>{const rows=draft.parent_type==="production"?orders:subcontractJobs;const row=rows.find(o=>o.id===e.target.value);setDraft(v=>({...v,order_id:e.target.value,quantity:String(row?.planned_quantity||1),sequence:String(operations.filter(o=>draft.parent_type==="production"?o.production_order_id===e.target.value:o.subcontract_job_id===e.target.value).length+1)}));}}>{(draft.parent_type==="production"?orders.filter(o=>["draft","released","in_progress"].includes(o.status)):subcontractJobs.filter(o=>["draft","in_progress"].includes(o.status))).map(o=><option key={o.id} value={o.id}>{("order_number" in o?o.order_number:o.job_number)} · {o.planned_quantity}</option>)}</select></label>
      <label>{t.contractor}<select value={draft.contractor_id} onChange={e=>setDraft(v=>({...v,contractor_id:e.target.value}))}>{contractors.map(p=><option key={p.id} value={p.id}>{p.party_code} · {ar?p.name_ar:(p.name_en||p.name_ar)}</option>)}</select></label>
      <label>{t.code}<input value={draft.code} onChange={e=>setDraft(v=>({...v,code:e.target.value.toUpperCase()}))} required/></label>
      <label>{t.name}<input value={draft.name} onChange={e=>setDraft(v=>({...v,name:e.target.value}))} required/></label>
