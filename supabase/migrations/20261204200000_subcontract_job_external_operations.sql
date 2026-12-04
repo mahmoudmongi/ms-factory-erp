@@ -20,6 +20,41 @@ begin
   end if;
 end $$;
 
+drop policy if exists production_operations_select on public.production_operations;
+create policy production_operations_select on public.production_operations
+for select to authenticated using (
+ exists(select 1 from public.production_orders po
+   where po.id=production_operations.production_order_id
+     and private.has_any_permission(array['production.view','production.manage'],po.branch_id))
+ or exists(select 1 from public.subcontract_jobs sj
+   where sj.id=production_operations.subcontract_job_id
+     and private.has_any_permission(array['subcontracting.view','subcontracting.manage'],sj.branch_id))
+);
+drop policy if exists production_operations_insert on public.production_operations;
+create policy production_operations_insert on public.production_operations
+for insert to authenticated with check (
+ (exists(select 1 from public.production_orders po where po.id=production_operations.production_order_id
+   and po.status='draft' and private.has_permission('production.manage',po.branch_id)))
+ or
+ (exists(select 1 from public.subcontract_jobs sj where sj.id=production_operations.subcontract_job_id
+   and sj.status='draft' and private.has_permission('subcontracting.manage',sj.branch_id)))
+);
+drop policy if exists production_operations_update on public.production_operations;
+create policy production_operations_update on public.production_operations
+for update to authenticated using (
+ (exists(select 1 from public.production_orders po where po.id=production_operations.production_order_id
+   and po.status='draft' and private.has_permission('production.manage',po.branch_id)))
+ or
+ (exists(select 1 from public.subcontract_jobs sj where sj.id=production_operations.subcontract_job_id
+   and sj.status='draft' and private.has_permission('subcontracting.manage',sj.branch_id)))
+) with check (
+ (exists(select 1 from public.production_orders po where po.id=production_operations.production_order_id
+   and po.status='draft' and private.has_permission('production.manage',po.branch_id)))
+ or
+ (exists(select 1 from public.subcontract_jobs sj where sj.id=production_operations.subcontract_job_id
+   and sj.status='draft' and private.has_permission('subcontracting.manage',sj.branch_id)))
+);
+
 create unique index if not exists production_operations_subcontract_job_sequence_uidx
   on public.production_operations(subcontract_job_id, sequence_no)
   where subcontract_job_id is not null;
@@ -107,6 +142,11 @@ begin
   if not private.has_permission('subcontracting.manage',v_job.branch_id) then
     raise exception 'Subcontracting management permission required' using errcode='42501';
   end if;
+  if exists(
+    select 1 from public.production_operations prior
+    where prior.subcontract_job_id=v_job.id and prior.sequence_no<v_op.sequence_no
+      and prior.status<>'completed'
+  ) then raise exception 'Complete the previous external operation stage before dispatching this stage' using errcode='22023'; end if;
   if v_job.status not in ('in_progress','ready_to_receive') then
     raise exception 'Subcontract job is not open for external processing' using errcode='22023';
   end if;
