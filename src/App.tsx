@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import {
   Banknote, Boxes, Building2, Calculator, ChartNoAxesCombined, Factory, Languages,
@@ -6,20 +6,20 @@ import {
   Users, LogOut, Menu, MoreHorizontal, ChevronLeft,
 } from "lucide-react";
 import { getInitialLanguage, translations, type Language, type TranslationKey } from "./i18n";
-import ProductsPage from "./modules/products/ProductsPage";
-import WarehousesPage from "./modules/warehouses/WarehousesPage";
-import UnitsPage from "./modules/units/UnitsPage";
-import InventoryPage from "./modules/inventory/InventoryPage";
-import PartiesPage from "./modules/parties/PartiesPage";
-import TradingPage from "./modules/trading/TradingPage";
-import ProductionPage from "./modules/production/ProductionPage";
-import ProductionStagesPage from "./modules/production/ProductionStagesPage";
-import AccountingPage from "./modules/accounting/AccountingPage";
-import TreasuryPage from "./modules/treasury/TreasuryPage";
-import UsersPage from "./modules/users/UsersPage";
-import SettingsPage from "./modules/settings/SettingsPage";
-import ReportsPage from "./modules/reports/ReportsPage";
-import DashboardPage from "./modules/dashboard/DashboardPage";
+const ProductsPage = lazy(() => import("./modules/products/ProductsPage"));
+const WarehousesPage = lazy(() => import("./modules/warehouses/WarehousesPage"));
+const UnitsPage = lazy(() => import("./modules/units/UnitsPage"));
+const InventoryPage = lazy(() => import("./modules/inventory/InventoryPage"));
+const PartiesPage = lazy(() => import("./modules/parties/PartiesPage"));
+const TradingPage = lazy(() => import("./modules/trading/TradingPage"));
+const ProductionPage = lazy(() => import("./modules/production/ProductionPage"));
+const ProductionStagesPage = lazy(() => import("./modules/production/ProductionStagesPage"));
+const AccountingPage = lazy(() => import("./modules/accounting/AccountingPage"));
+const TreasuryPage = lazy(() => import("./modules/treasury/TreasuryPage"));
+const UsersPage = lazy(() => import("./modules/users/UsersPage"));
+const SettingsPage = lazy(() => import("./modules/settings/SettingsPage"));
+const ReportsPage = lazy(() => import("./modules/reports/ReportsPage"));
+const DashboardPage = lazy(() => import("./modules/dashboard/DashboardPage"));
 import AuthPage from "./modules/auth/AuthPage";
 import PasswordUpdateModal from "./modules/auth/PasswordUpdateModal";
 import { isSupabaseConfigured, supabase } from "./lib/supabase";
@@ -187,6 +187,7 @@ export default function App() {
           {session&&<div className="sidebar-signout"><button className="nav-item" onClick={()=>void supabase?.auth.signOut()}><LogOut size={18}/><span>{isArabic?"تسجيل الخروج":"Sign out"}</span></button></div>}
         </aside>
         <main key={activeBranchId} className="content" data-readonly={activeReadOnly?"true":"false"}>{activeReadOnly&&<div className="read-only-banner">{isArabic?"وضع القراءة فقط — يمكنك استعراض البيانات والبحث دون إجراء تعديلات":"Read-only mode — you can browse and search but cannot make changes"}</div>}
+          <Suspense fallback={<div className="empty-state">{isArabic?"جارٍ تحميل الوحدة…":"Loading module…"}</div>}>
           {active==="warehouses" ? <section>
             <div className="module-toolbar"><div><h2>{isArabic?"إدارة المخازن":"Warehouse Management"}</h2><p>{isArabic?"المخازن والأصناف والوحدات وحركات وأرصدة المخزون في مكان واحد":"Warehouses, products, units and stock balances in one place"}</p></div></div>
             <div className="inventory-tabs warehouse-hub-tabs">
@@ -198,6 +199,7 @@ export default function App() {
             <div className="inventory-tabs"><>{allowedModules.includes("production")&&<><button className={productionTab==="inHouse"?"selected":""} onClick={()=>setProductionTab("inHouse")}>{isArabic?"التصنيع الداخلي":"In-house Manufacturing"}</button><button className={productionTab==="externalStages"?"selected":""} onClick={()=>setProductionTab("externalStages")}>{isArabic?"مراحل التشغيل الخارجية":"External Operations"}</button></>}{allowedModules.includes("subcontracting")&&<button className={productionTab==="subcontracting"?"selected":""} onClick={()=>setProductionTab("subcontracting")}>{isArabic?"التصنيع لدى الغير":"Subcontracting"}</button>}</></div>
             {productionTab==="externalStages"?<ProductionStagesPage language={language} canWrite={moduleAccessLevels.production==="write"}/>:<ProductionPage language={language} kind={productionTab}/>}
           </section> : active==="sales"||active==="purchases" ? <TradingPage language={language} kind={active} canWrite={active==="sales"?moduleAccessLevels.sales==="write":moduleAccessLevels.purchases==="write"}/> : active==="parties" ? <PartiesPage language={language} canWrite={moduleAccessLevels.parties==="write"}/> : active==="accounting" ? <AccountingPage language={language} canWrite={moduleAccessLevels.accounting==="write"} canManageSettings={moduleAccessLevels.settings==="write"}/> : active==="treasury" ? <TreasuryPage language={language} canWrite={moduleAccessLevels.treasury==="write"} canSetup={moduleAccessLevels.settings==="write"}/> : active==="users" ? <UsersPage language={language} canWrite={moduleAccessLevels.users==="write"}/> : active==="settings" ? <SettingsPage language={language} onChangePassword={()=>setShowPasswordUpdate(true)}/> : active==="reports" ? <ReportsPage language={language}/> : <DashboardPage language={language}/>}
+          </Suspense>
         </main>
       </div>
       <nav className="mobile-bottom-nav">
