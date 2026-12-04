@@ -67,6 +67,33 @@ export default function InventoryPage({language}:{language:Language}){
  const filteredMoves=movements.filter(m=>{const p=productMap.get(m.product_id),w=warehouseMap.get(m.warehouse_id);return [p?.sku||"",p?.name_ar||"",p?.name_en||"",w?.code||"",w?.name_ar||"",m.movement_type].some(v=>v.toLowerCase().includes(query.trim().toLowerCase()));});
  const filteredTransfers=transfers.filter(x=>{const p=productMap.get(x.product_id),s=warehouseMap.get(x.source_warehouse_id),d=warehouseMap.get(x.destination_warehouse_id);return [x.transfer_number,p?.sku||"",p?.name_ar||"",s?.name_ar||"",d?.name_ar||""].some(v=>v.toLowerCase().includes(query.trim().toLowerCase()));});
  const total=balances.reduce((n,x)=>n+x.quantity,0);
+ const variantMap=useMemo(()=>new Map(variants.map(v=>[v.id,v])),[variants]);
+ const activeCount=stockCounts.find(x=>x.id===selectedCountId);
+ const activeCountLines=countLines.filter(x=>x.stock_count_id===selectedCountId);
+ const selectedProductVariants=variants.filter(v=>v.product_id===newCountLine.product);
+ async function createCount(e:FormEvent<HTMLFormElement>){
+  e.preventDefault();if(!supabase||!countDraft.warehouse)return;setSaving(true);setError("");setNotice("");
+  try{const scope=await getErpScope();const date=new Date().toISOString().slice(0,10);const number="SC-"+date.replaceAll("-","")+"-"+crypto.randomUUID().slice(0,6).toUpperCase();
+   const {data,error}=await supabase.rpc("create_stock_count_draft",{p_organization_id:scope.organizationId,p_branch_id:scope.branchId,p_warehouse_id:countDraft.warehouse,p_count_number:number,p_count_date:date,p_notes:countDraft.notes||null});if(error)throw error;
+   setSelectedCountId(data);setShowCount(false);setTab("counts");setNotice(t.counting);await load();
+  }catch(e){setError(getDatabaseError(e,language));}finally{setSaving(false);}
+ }
+ async function addCountLine(){
+  if(!supabase||!selectedCountId||!newCountLine.product)return;setSaving(true);setError("");
+  try{const {error}=await supabase.rpc("add_stock_count_line",{p_stock_count_id:selectedCountId,p_product_id:newCountLine.product,p_variant_id:newCountLine.variant||null,p_unit_cost:Number(newCountLine.unitCost)});if(error)throw error;
+   setShowAddCountLine(false);setNewCountLine({product:"",variant:"",unitCost:"0"});await load();
+  }catch(e){setError(getDatabaseError(e,language));}finally{setSaving(false);}
+ }
+ async function saveCountLine(line:CountLine){
+  if(!supabase)return;const edit=lineEdits[line.id];if(!edit||edit.quantity.trim()==="")return;setSaving(true);setError("");
+  try{const {error}=await supabase.rpc("update_stock_count_line",{p_line_id:line.id,p_counted_quantity:Number(edit.quantity),p_unit_cost:Number(edit.unitCost),p_notes:edit.notes||null});if(error)throw error;setNotice(t.saveLine);await load();}
+  catch(e){setError(getDatabaseError(e,language));}finally{setSaving(false);}
+ }
+ async function postCount(){
+  if(!supabase||!selectedCountId)return;setSaving(true);setError("");setNotice("");
+  try{const {error}=await supabase.rpc("post_stock_count",{p_stock_count_id:selectedCountId});if(error)throw error;setNotice(t.countPosted);await load();}
+  catch(e){setError(getDatabaseError(e,language));}finally{setSaving(false);}
+ }
  async function postTransfer(id:string){
   if(!supabase)return;
   setPostingId(id);setError("");setNotice("");
