@@ -53,6 +53,7 @@ The owner explicitly approved using the existing project because its operational
 - `20261204202540_subcontract_operation_custody_ledger.sql`
 - `20261204202725_allow_outsourced_operation_cost_type.sql`
 - `20261204203652_subcontract_partial_output_receipts.sql`
+- `20261204204407_subcontract_output_variant_tracking.sql`
 - `20261204203652_subcontract_partial_output_receipts.sql`
 
 A disposable three-stage subcontract test was executed and then fully cleaned:
@@ -65,6 +66,8 @@ A disposable three-stage subcontract test was executed and then fully cleaned:
 - Authenticated clients have SELECT but no direct INSERT privilege on the custody ledger; anon has no SELECT. The branch-scoped SELECT policy is present.
 - A failed service-cost write left no partial receipt/custody transaction. All QA jobs, stages, transaction rows, receipt, stock movement, journals, test parties/products, temporary chart accounts, temporary financial period, and QA audit entries were removed. Follow-up count checks returned zero.
 
+A variant traceability test created a finished-good variant (size M / blue) and a blue material variant. The variant-aware subcontract creation RPC accepted matching product/material variants and rejected cross-product variant IDs. The selected output variant was automatically carried into both custody events, the final receipt, and its stock movement; the material line retained its own variant. All variant QA rows and related transactions were removed and zero-count checks passed.
+
 A separate partial-output test was executed and fully cleaned: a 10-unit subcontract job with EGP 100 cost was received in two batches (4 units: 3 accepted/1 rejected; 6 units: 4 accepted/2 rejected). Each batch retained its own stock movement and journal links; accepted inventory value totaled EGP 70, rejected-output manufacturing waste totaled EGP 30, and the original job cost journal totaled EGP 100. All five journals were posted and balanced. The job stayed ready after the first batch, completed after cumulative physical receipts reached 10, and an additional receipt was rejected. All QA receipts, movements, journals, costs, product/party/job, temporary accounts, period, and audit rows were deleted and zero-count checks passed.
 
 The test dataset initially had no chart-of-accounts rows and no open financial period. Temporary QA accounts 1310, 1320, 2210, 7300 and an open QA period were created solely to exercise the automatic journals and then removed. **Before using cost posting, run the existing «تهيئة دليل حسابات افتراضي» action in the Accounting screen (or configure the organization's own mapped accounts), then create an open financial period.** The default chart now includes 7300 (manufacturing waste). Inventory unit cost columns currently store four decimal places; partial subcontract receipts allocate planned cost across planned physical quantity, avoiding the previous accepted-only division that could create an avoidable valuation mismatch.
@@ -72,8 +75,8 @@ The test dataset initially had no chart-of-accounts rows and no open financial p
 
 ## Remaining accounting and inventory boundary
 
-The custody ledger is a quantity/location subledger; it does **not** create `stock_movements` or separate inventory valuation/accounting postings for every provider-to-provider handoff. It currently tracks the parent subcontract job's product, but does not yet carry product-variant identity. The existing subcontract material dispatch/usage/return ledger remains the source for raw-material inventory, while each partial final-output receipt batch posts its accepted quantity to finished-goods inventory. Do not describe this as complete variant-level inventory valuation or a full warehouse stock ledger.
+The custody ledger is a quantity/location subledger; it does **not** create `stock_movements` or separate inventory valuation/accounting postings for every provider-to-provider handoff. Subcontract jobs now carry a selected finished-product variant, material lines already carry their own variants, and the selected output variant is propagated through external-stage custody, partial receipts, and finished-goods stock movements. Internal production-order output variant selection and variant-level BOM explosion remain separate work. Do not describe this as complete variant-level inventory valuation or a full warehouse stock ledger.
 
 ## Deployment control
 
-The four migrations above are applied to the configured Supabase test dataset. They are not a declaration that the ERP is production-ready: complete the remaining inventory-location/valuation work, variant-level tracking, and the broader acceptance cycle before live business use. Do not use a production `BEGIN/ROLLBACK` as a DDL dry-run.
+The five migrations above are applied to the configured Supabase test dataset. They are not a declaration that the ERP is production-ready: complete the remaining inventory-location/valuation work, variant-level tracking, and the broader acceptance cycle before live business use. Do not use a production `BEGIN/ROLLBACK` as a DDL dry-run.
