@@ -62,7 +62,7 @@ A disposable three-stage subcontract test was executed and then fully cleaned:
 - Authenticated clients have SELECT but no direct INSERT privilege on the custody ledger; anon has no SELECT. The branch-scoped SELECT policy is present.
 - A failed service-cost write left no partial receipt/custody transaction. All QA jobs, stages, transaction rows, receipt, stock movement, journals, test parties/products, temporary chart accounts, temporary financial period, and QA audit entries were removed. Follow-up count checks returned zero.
 
-The test dataset initially had no chart-of-accounts rows and no open financial period. Temporary QA accounts 1310, 1320, 2210 and an open QA period were created solely to exercise the automatic journals and then removed. **Before using live cost posting, configure the organization's real chart of accounts and an open financial period**. Inventory unit cost columns currently store four decimal places, so a division such as EGP 100 / 7 can produce a 0.0001 valuation rounding difference in the stock journal.
+The test dataset initially had no chart-of-accounts rows and no open financial period. Temporary QA accounts 1310, 1320, 2210 and an open QA period were created solely to exercise the automatic journals and then removed. **Before using cost posting, run the existing «تهيئة دليل حسابات افتراضي» action in the Accounting screen (or configure the organization's own mapped accounts), then create an open financial period.** Inventory unit cost columns currently store four decimal places, so a division such as EGP 100 / 7 can produce a 0.0001 valuation rounding difference in the stock journal.
 
 ## Remaining accounting and inventory boundary
 
