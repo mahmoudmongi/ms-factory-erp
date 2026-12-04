@@ -256,6 +256,17 @@ export default function ReturnsPage({language,kind,canWrite=true,canTreasuryView
     <td><span className={"status "+(h.status==="posted"?"status-approved":h.status==="cancelled"?"status-closed":"status-open")}>{h.status==="posted"?t.posted:h.status==="cancelled"?t.cancelled:t.draft}</span></td>
     <td><div style={{display:"flex",gap:6,flexWrap:"wrap"}}>{h.status==="draft"&&canWrite&&<><button className="catalog-button primary" disabled={saving} onClick={()=>void runAction(h.id,"post")}><CheckCircle2 size={14}/>{t.post}</button><button className="catalog-button" disabled={saving} onClick={()=>void runAction(h.id,"cancel")}>{t.cancelDraft}</button></>}{h.status==="posted"&&canSettle&&settlementRemaining(h)>0.005&&<button className="catalog-button primary" disabled={saving} onClick={()=>openSettlement(h)}>{t.settle}</button>}{h.status==="posted"&&canSettle&&settlementRemaining(h)<=0.005&&<span className="status status-approved">{t.settled}</span>}{h.status!=="draft"&&(!canSettle||settlementRemaining(h)<=0.005)?"—":null}</div></td>
    </tr>;})}</tbody></table>{loading&&<div className="empty-state">{t.loading}</div>}{!loading&&headers.length===0&&<div className="empty-state">{t.empty}</div>}</div></div>
+  {canTreasuryView&&<div className="panel catalog-table-panel"><h3>{t.settlement}</h3><div className="table-wrap"><table><thead><tr><th>{t.number}</th><th>{t.settlementNo}</th><th>{t.settlementDate}</th><th>{t.settlementType}</th><th>{t.settlementMethod}</th><th>{t.amount}</th><th>{t.status}</th><th>{t.journal}</th><th>{t.actions}</th></tr></thead><tbody>
+   {settlements.map(s=>{const ret=headers.find(h=>h.id===s.return_id);const account=s.cash_box_id?cashBoxes.find(x=>x.id===s.cash_box_id):banks.find(x=>x.id===s.bank_account_id);const accountLabel=account?(s.cash_box_id?(ar?(account as CashBox).name_ar:(account as CashBox).name_en):(ar?(account as BankAccount).bank_name_ar:(account as BankAccount).bank_name_en)):"—";return <tr key={s.id}>
+    <td>{ret?.return_number||"—"}</td><td className="document-number">{s.document_number}</td><td>{s.document_date}</td>
+    <td>{s.document_type==="customer_refund"?t.customerRefund:t.supplierCollection}</td>
+    <td>{s.payment_method==="cash"?t.cashMethod:s.payment_method==="bank"?t.bankMethod:s.payment_method==="check"?t.checkMethod:t.walletMethod} · {accountLabel}</td>
+    <td>{Number(s.amount).toLocaleString("en-US")} {s.currency_code}</td>
+    <td><span className={"status "+(s.status==="posted"?"status-approved":s.status==="cancelled"?"status-closed":"status-open")}>{s.status==="posted"?t.posted:s.status==="approved"?t.approved:s.status==="cancelled"?t.cancelled:t.draft}</span></td>
+    <td>{s.journal_id?s.journal_id.slice(0,8):"—"}</td>
+    <td><div style={{display:"flex",gap:6,flexWrap:"wrap"}}>{canSettle&&s.status==="draft"&&<><button className="catalog-button primary" disabled={saving} onClick={()=>void runSettlementAction(s.cash_document_id,"approve")}>{t.approve}</button><button className="catalog-button" disabled={saving} onClick={()=>void runSettlementAction(s.cash_document_id,"cancel")}>{t.cancelSettlement}</button></>}{canSettle&&s.status==="approved"&&<><button className="catalog-button primary" disabled={saving} onClick={()=>void runSettlementAction(s.cash_document_id,"post")}>{t.postSettlement}</button><button className="catalog-button" disabled={saving} onClick={()=>void runSettlementAction(s.cash_document_id,"cancel")}>{t.cancelSettlement}</button></>}</div></td>
+   </tr>;})}
+  </tbody></table>{settlements.length===0&&<div className="empty-state">{t.noSettlements}</div>}</div></div>}
   <div className="notice"><span className="notice-dot"/>{isSales?t.noteSales:t.notePurchase}</div>
   {show&&<div className="modal-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget)setShow(false);}}>
    <div className="catalog-modal" role="dialog" aria-modal="true"><div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}><h2>{t.create}</h2><button className="catalog-button" onClick={()=>setShow(false)}><X size={17}/></button></div>
@@ -276,6 +287,23 @@ export default function ReturnsPage({language,kind,canWrite=true,canTreasuryView
     {error&&<div className="auth-message error">{error}</div>}
     {!invoiceOptions.length&&<div className="auth-message error">{t.noInvoices}</div>}
     <div className="catalog-form-actions"><button type="button" className="catalog-button" onClick={()=>setShow(false)}>{t.cancel}</button><button type="submit" className="catalog-button primary" disabled={saving||!canWrite||!invoiceOptions.length||!warehouseId||!linesForInvoice.length}><Plus size={15}/>{saving?"…":t.save}</button></div>
+    </form></div></div>}
+  {settlementModal&&settlementReturn&&<div className="modal-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget)setSettlementModal(false);}}>
+   <div className="catalog-modal" role="dialog" aria-modal="true"><div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}><h2>{isSales?t.customerRefund:t.supplierCollection}</h2><button className="catalog-button" onClick={()=>setSettlementModal(false)}><X size={17}/></button></div>
+    <form onSubmit={submitSettlement}><div className="catalog-form">
+     <label>{t.number}<input value={settlementReturn.return_number} readOnly/></label>
+     <label>{t.party}<input value={partyName(settlementReturn.party_id)} readOnly/></label>
+     <label>{t.settled}<input value={settlementPosted(settlementReturn).toLocaleString("en-US")+" "+settlementReturn.currency_code} readOnly/></label>
+     <label>{t.remaining}<input value={settlementRemaining(settlementReturn).toLocaleString("en-US")+" "+settlementReturn.currency_code} readOnly/></label>
+     <label>{t.amount}<input type="number" min="0.01" max={settlementRemaining(settlementReturn)} step="0.01" value={settlementDraft.amount} onChange={e=>setSettlementDraft({...settlementDraft,amount:e.target.value})} required/></label>
+     <label>{t.settlementMethod}<select value={settlementDraft.payment_method} onChange={e=>{const method=e.target.value;const options=method==="cash"?cashBoxes.filter(x=>x.currency_code===settlementReturn.currency_code):banks.filter(x=>x.currency_code===settlementReturn.currency_code);setSettlementDraft(v=>({...v,payment_method:method,account_id:options[0]?.id||""}));}}><option value="cash">{t.cashMethod}</option><option value="bank">{t.bankMethod}</option><option value="check">{t.checkMethod}</option><option value="wallet">{t.walletMethod}</option></select></label>
+     <label className="full">{t.settlementAccount}<select value={settlementDraft.account_id} onChange={e=>setSettlementDraft({...settlementDraft,account_id:e.target.value})} required><option value="">{t.settlementAccount}</option>{settlementAccountOptions.map(a=><option key={a.id} value={a.id}>{settlementDraft.payment_method==="cash"?(a as CashBox).account_code+" · "+(ar?(a as CashBox).name_ar:(a as CashBox).name_en):(a as BankAccount).bank_code+" · "+(ar?(a as BankAccount).bank_name_ar:(a as BankAccount).bank_name_en)+" · "+(a as BankAccount).account_name}</option>)}</select></label>
+     <label>{t.settlementDate}<input type="date" value={settlementDraft.date} onChange={e=>setSettlementDraft({...settlementDraft,date:e.target.value})} required/></label>
+     <label>{t.reference}<input value={settlementDraft.reference} onChange={e=>setSettlementDraft({...settlementDraft,reference:e.target.value})}/></label>
+     <label className="full">{t.notes}<textarea rows={2} value={settlementDraft.notes} onChange={e=>setSettlementDraft({...settlementDraft,notes:e.target.value})}/></label>
+    </div>
+    {settlementAccountOptions.length===0&&<div className="notice"><span className="notice-dot"/>{t.noTreasuryAccounts}</div>}
+    <div className="catalog-form-actions"><button type="button" className="catalog-button" onClick={()=>setSettlementModal(false)}>{t.cancel}</button><button type="submit" className="catalog-button primary" disabled={saving||!canSettle||!settlementAccountOptions.length||!settlementDraft.account_id||Number(settlementDraft.amount)<=0||Number(settlementDraft.amount)>settlementRemaining(settlementReturn)}>{saving?"…":t.settle}</button></div>
     </form></div></div>}
  </section>;
 }
