@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { AlertTriangle, Package, Plus, Search, X } from "lucide-react";
 import type { Language } from "../../i18n";
-import type { Tables } from "../../lib/database.types";
+import type { Json, Tables } from "../../lib/database.types";
 import { supabase } from "../../lib/supabase";
 
 type ProductRow = Tables<"products">;
@@ -96,8 +96,8 @@ export default function ProductsPage({ language }: { language: Language }) {
     if (!draft.sku.trim() || !draft.nameAr.trim() || !draft.unit) { setError(t.required); return; }
     const sizes = draft.sizes.split(",").map(v=>v.trim()).filter(Boolean);
     const colors = draft.colors.split(",").map(v=>v.trim()).filter(Boolean);
-    const variants = draft.kind === "finished_good"
-      ? sizes.flatMap(size=>colors.length ? colors.map(color=>({size_code:size,color_code:color})) : [{size_code:size,color_code:null}])
+    const variants: Json[] = draft.kind === "finished_good"
+      ? sizes.flatMap(size=>colors.length ? colors.map(color=>({size_code:size,color_code:color})) : [{size_code:size}])
       : [];
     setBusy(true); setError(""); setNotice("");
     const { data: org, error: orgError } = await supabase.from("organizations").select("id").limit(1).single();
