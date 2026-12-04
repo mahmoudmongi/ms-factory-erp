@@ -3006,6 +3006,7 @@ export type Database = {
         }
         Returns: string
       }
+      post_journal: { Args: { p_journal_id: string }; Returns: undefined }
       post_purchase_receipt: {
         Args: { p_receipt_id: string }
         Returns: undefined
