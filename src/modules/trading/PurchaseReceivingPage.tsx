@@ -1,0 +1,135 @@
+import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { CheckCircle2, Plus, RefreshCw, Search, X } from "lucide-react";
+import type { Json, Tables } from "../../lib/database.types";
+import type { Language } from "../../i18n";
+import { getDatabaseError, getErpScope } from "../../lib/erp";
+import { supabase } from "../../lib/supabase";
+
+type Order = Pick<Tables<"documents">, "id" | "document_number" | "document_date" | "party_id" | "status">;
+type OrderLine = Pick<Tables<"document_lines">, "id" | "document_id" | "product_id" | "variant_id" | "quantity" | "unit_price" | "discount_amount">;
+type Product = Pick<Tables<"products">, "id" | "sku" | "name_ar" | "name_en" | "base_unit">;
+type Party = Pick<Tables<"parties">, "id" | "name_ar" | "name_en" | "party_code">;
+type Warehouse = Pick<Tables<"warehouses">, "id" | "code" | "name_ar" | "name_en" | "warehouse_type">;
+type Receipt = Pick<Tables<"purchase_receipts">, "id" | "receipt_number" | "receipt_date" | "purchase_order_id" | "warehouse_id" | "status">;
+type ReceiptLine = Pick<Tables<"purchase_receipt_lines">, "receipt_id" | "purchase_order_line_id" | "received_quantity" | "accepted_quantity" | "rejected_quantity">;
+type Entry = { received: string; accepted: string; rejected: string };
+
+const words = {
+ ar: { title:"استلام وفحص المشتريات", subtitle:"استلام جزئي أو كامل من أمر شراء مع فصل المقبول عن المرفوض. لا يدخل المخزون إلا المقبول بعد الترحيل.", order:"أمر الشراء", warehouse:"مخزن الاستلام", date:"تاريخ الاستلام", number:"رقم إذن الاستلام", item:"الصنف", ordered:"المطلوب", receivedBefore:"تم استلامه", remaining:"المتبقي", receivedNow:"الوارد الآن", accepted:"المقبول", rejected:"المرفوض", unit:"الوحدة", create:"حفظ إذن الاستلام كمسودة", add:"إذن استلام جديد", post:"ترحيل وإضافة المقبول للمخزون", posted:"مرحل", draft:"مسودة", cancel:"إلغاء", empty:"لا توجد أوامر شراء معتمدة أو أذون استلام.", loading:"جارٍ تحميل بيانات الاستلام...", saved:"تم حفظ إذن الاستلام كمسودة دون تغيير المخزون.", postedOk:"تم الترحيل وإضافة الكميات المقبولة إلى المخزون.", required:"اختر أمر شراء ومخزن استلام وأدخل كميات صحيحة.", noOptions:"يجب اعتماد أمر الشراء أولاً وإضافة مخزن وأصناف.", chooseOrder:"اختر أمر شراء معتمداً", chooseWarehouse:"اختر مخزن الاستلام", search:"ابحث برقم الإذن أو أمر الشراء...", status:"الحالة", actions:"الإجراء", error:"تعذر إتمام العملية." },
+ en: { title:"Purchase Receiving & Inspection", subtitle:"Receive partially or fully against a purchase order. Accepted goods enter inventory only after posting.", order:"Purchase Order", warehouse:"Receiving Warehouse", date:"Receipt Date", number:"Receipt No.", item:"Item", ordered:"Ordered", receivedBefore:"Received", remaining:"Remaining", receivedNow:"Received Now", accepted:"Accepted", rejected:"Rejected", unit:"Unit", create:"Save Receipt Draft", add:"New Goods Receipt", post:"Post & Add Accepted Stock", posted:"Posted", draft:"Draft", cancel:"Cancel", empty:"No approved purchase orders or receipts found.", loading:"Loading receiving data...", saved:"Receipt saved as draft. Inventory was not changed.", postedOk:"Receipt posted and accepted quantities added to stock.", required:"Choose an order and warehouse, then enter valid quantities.", noOptions:"Approve a purchase order and add a warehouse and products first.", chooseOrder:"Choose an approved purchase order", chooseWarehouse:"Choose receiving warehouse", search:"Search receipt or purchase order...", status:"Status", actions:"Action", error:"The operation could not be completed." }
+};
+
+export default function PurchaseReceivingPage({ language }: { language: Language }) {
+ const ar = language === "ar", t = words[language];
+ const [orders,setOrders] = useState<Order[]>([]);
+ const [lines,setLines] = useState<OrderLine[]>([]);
+ const [products,setProducts] = useState<Product[]>([]);
+ const [parties,setParties] = useState<Party[]>([]);
+ const [warehouses,setWarehouses] = useState<Warehouse[]>([]);
+ const [receipts,setReceipts] = useState<Receipt[]>([]);
+ const [receivedMap,setReceivedMap] = useState<Record<string,number>>({});
+ const [query,setQuery] = useState("");
+ const [show,setShow] = useState(false);
+ const [selectedOrder,setSelectedOrder] = useState("");
+ const [selectedWarehouse,setSelectedWarehouse] = useState("");
+ const [entries,setEntries] = useState<Record<string,Entry>>({});
+ const [loading,setLoading] = useState(true),[saving,setSaving] = useState(false),[posting,setPosting] = useState("");
+ const [error,setError] = useState(""),[notice,setNotice] = useState("");
+
+ async function load() {
+  if (!supabase) { setLoading(false); setError(t.error); return; }
+  setLoading(true); setError("");
+  try {
+   const scope = await getErpScope();
+   const [o,l,p,pa,w,r] = await Promise.all([
+    supabase.from("documents").select("id,document_number,document_date,party_id,status").eq("branch_id",scope.branchId).eq("document_type","purchase_order").in("status",["approved","partially_received"]).order("document_date",{ascending:false}),
+    supabase.from("document_lines").select("id,document_id,product_id,variant_id,quantity,unit_price,discount_amount").limit(2000),
+    supabase.from("products").select("id,sku,name_ar,name_en,base_unit").eq("is_active",true).order("sku"),
+    supabase.from("parties").select("id,name_ar,name_en,party_code").order("party_code"),
+    supabase.from("warehouses").select("id,code,name_ar,name_en,warehouse_type").eq("branch_id",scope.branchId).eq("is_active",true).order("code"),
+    supabase.from("purchase_receipts").select("id,receipt_number,receipt_date,purchase_order_id,warehouse_id,status").eq("branch_id",scope.branchId).order("created_at",{ascending:false}).limit(300)
+   ]);
+   if(o.error) throw o.error; if(l.error) throw l.error; if(p.error) throw p.error; if(pa.error) throw pa.error; if(w.error) throw w.error; if(r.error) throw r.error;
+   const receiptRows = (r.data || []) as Receipt[];
+   const postedIds = receiptRows.filter(x=>x.status==="posted").map(x=>x.id);
+   let sums:Record<string,number> = {};
+   if(postedIds.length) {
+    const {data,error:lineError} = await supabase.from("purchase_receipt_lines").select("receipt_id,purchase_order_line_id,received_quantity").in("receipt_id",postedIds);
+    if(lineError) throw lineError;
+    for(const row of lineError ? [] : (data || [])) sums[row.purchase_order_line_id] = (sums[row.purchase_order_line_id] || 0) + Number(row.received_quantity);
+   }
+   setOrders((o.data||[]) as Order[]); setLines((l.data||[]) as OrderLine[]);
+   setProducts((p.data||[]) as Product[]); setParties((pa.data||[]) as Party[]);
+   setWarehouses((w.data||[]) as Warehouse[]); setReceipts(receiptRows); setReceivedMap(sums);
+   setSelectedOrder(v=>v || o.data?.[0]?.id || ""); setSelectedWarehouse(v=>v || w.data?.[0]?.id || "");
+  } catch(e) { setError(getDatabaseError(e,language)); }
+  finally { setLoading(false); }
+ }
+ useEffect(()=>{ void load(); },[language]);
+
+ const productMap = useMemo(()=>new Map(products.map(x=>[x.id,x])),[products]);
+ const partyMap = useMemo(()=>new Map(parties.map(x=>[x.id,x])),[parties]);
+ const orderMap = useMemo(()=>new Map(orders.map(x=>[x.id,x])),[orders]);
+ const selectedLines = lines.filter(x=>x.document_id===selectedOrder && Number(x.quantity)>(receivedMap[x.id]||0));
+ const visibleReceipts = receipts.filter(r=>[r.receipt_number,orderMap.get(r.purchase_order_id)?.document_number||""].some(x=>x.toLowerCase().includes(query.trim().toLowerCase())));
+
+ function openNew() {
+  setEntries({}); setError(""); setNotice("");
+  setSelectedOrder(orders[0]?.id||""); setSelectedWarehouse(warehouses[0]?.id||"");
+  setShow(true);
+ }
+ function updateEntry(id:string,key:keyof Entry,value:string) {
+  setEntries(v=>({...v,[id]:{received:"",accepted:"",rejected:"",...v[id],[key]:value}}));
+ }
+ async function submit(e:FormEvent<HTMLFormElement>) {
+  e.preventDefault(); if(!supabase) return;
+  const payload = selectedLines.filter(x=>Number(entries[x.id]?.received||0)>0).map(x=>({
+   purchase_order_line_id:x.id,
+   received_quantity:Number(entries[x.id].received),
+   accepted_quantity:Number(entries[x.id].accepted||0),
+   rejected_quantity:Number(entries[x.id].rejected||0)
+  }));
+  if(!selectedOrder||!selectedWarehouse||!payload.length||payload.some(x=>!Number.isFinite(x.received_quantity)||x.received_quantity<=0||x.accepted_quantity<0||x.rejected_quantity<0||x.accepted_quantity+x.rejected_quantity!==x.received_quantity)) {setError(t.required);return;}
+  setSaving(true);setError("");setNotice("");
+  try {
+   const scope=await getErpScope();
+   const number="GR-"+new Date().toISOString().slice(0,10).replaceAll("-","")+"-"+crypto.randomUUID().slice(0,6).toUpperCase();
+   const {error}=await supabase.rpc("create_purchase_receipt_draft",{
+    p_organization_id:scope.organizationId,p_branch_id:scope.branchId,p_receipt_number:number,
+    p_receipt_date:new Date().toISOString().slice(0,10),p_purchase_order_id:selectedOrder,
+    p_warehouse_id:selectedWarehouse,p_notes:"",p_lines:payload as Json
+   });
+   if(error) throw error;
+   setShow(false);setNotice(t.saved);await load();
+  } catch(e) {setError(getDatabaseError(e,language));}
+  finally {setSaving(false);}
+ }
+ async function post(id:string) {
+  if(!supabase)return; setPosting(id);setError("");setNotice("");
+  try {const {error}=await supabase.rpc("post_purchase_receipt",{p_receipt_id:id});if(error)throw error;setNotice(t.postedOk);await load();}
+  catch(e){setError(getDatabaseError(e,language));}
+  finally{setPosting("");}
+ }
+ const name=(p:Product|undefined)=>p?(ar?p.name_ar:(p.name_en||p.name_ar)):"—";
+ const partyName=(id:string|null)=>{const p=partyMap.get(id||"");return p?(ar?p.name_ar:(p.name_en||p.name_ar)):"—";};
+ return <section>
+  <div className="module-toolbar"><div><h2>{t.title}</h2><p>{t.subtitle}</p></div><div className="catalog-actions">
+   <div style={{position:"relative",display:"flex",alignItems:"center"}}><Search size={16} style={{position:"absolute",insetInlineStart:11,color:"#8792a5"}}/><input className="catalog-search" style={{paddingInlineStart:34}} value={query} onChange={e=>setQuery(e.target.value)} placeholder={t.search}/></div>
+   <button className="catalog-button" onClick={()=>void load()}><RefreshCw size={15}/></button><button className="catalog-button primary" onClick={openNew} disabled={!orders.length||!warehouses.length}><Plus size={16}/>{t.add}</button>
+  </div></div>
+  {notice&&<div className="auth-message success">{notice}</div>}{error&&<div className="auth-message error" role="alert">{error}</div>}
+  <div className="panel catalog-table-panel"><div className="table-wrap"><table><thead><tr><th>{t.number}</th><th>{t.date}</th><th>{t.order}</th><th>{t.warehouse}</th><th>{t.status}</th><th>{t.actions}</th></tr></thead><tbody>
+   {visibleReceipts.map(r=><tr key={r.id}><td className="document-number">{r.receipt_number}</td><td>{r.receipt_date}</td><td>{orderMap.get(r.purchase_order_id)?.document_number||"—"}</td><td>{warehouses.find(w=>w.id===r.warehouse_id)?.[ar?"name_ar":"name_en"]||"—"}</td><td><span className="status status-open">{r.status==="posted"?t.posted:t.draft}</span></td><td>{r.status==="draft"?<button className="catalog-button primary" disabled={posting===r.id} onClick={()=>void post(r.id)}><CheckCircle2 size={14}/>{posting===r.id?"…":t.post}</button>:"—"}</td></tr>)}
+  </tbody></table>{loading&&<div className="empty-state">{t.loading}</div>}{!loading&&!visibleReceipts.length&&<div className="empty-state">{t.empty}</div>}</div></div>
+  {show&&<div className="modal-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget)setShow(false);}}><div className="catalog-modal" role="dialog" aria-modal="true" style={{maxWidth:900}}><div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}><h2>{t.add}</h2><button className="catalog-button" onClick={()=>setShow(false)}><X size={17}/></button></div>
+   <form onSubmit={submit}><div className="catalog-form">
+    <label>{t.order}<select value={selectedOrder} onChange={e=>{setSelectedOrder(e.target.value);setEntries({});}} required><option value="">{t.chooseOrder}</option>{orders.map(o=><option key={o.id} value={o.id}>{o.document_number} · {partyName(o.party_id)}</option>)}</select></label>
+    <label>{t.warehouse}<select value={selectedWarehouse} onChange={e=>setSelectedWarehouse(e.target.value)} required><option value="">{t.chooseWarehouse}</option>{warehouses.map(w=><option key={w.id} value={w.id}>{w.code} · {ar?w.name_ar:w.name_en}</option>)}</select></label>
+   </div>
+   <div className="table-wrap" style={{marginTop:16}}><table><thead><tr><th>{t.item}</th><th>{t.ordered}</th><th>{t.receivedBefore}</th><th>{t.remaining}</th><th>{t.receivedNow}</th><th>{t.accepted}</th><th>{t.rejected}</th></tr></thead><tbody>
+    {selectedLines.map(line=>{const p=productMap.get(line.product_id),remaining=Number(line.quantity)-(receivedMap[line.id]||0),entry=entries[line.id]||{received:"",accepted:"",rejected:""};return <tr key={line.id}><td>{p?.sku} · {name(p)}<small style={{display:"block",color:"#8792a5"}}>{p?.base_unit}</small></td><td>{Number(line.quantity).toLocaleString(ar?"ar-EG":"en-US")}</td><td>{(receivedMap[line.id]||0).toLocaleString(ar?"ar-EG":"en-US")}</td><td>{remaining.toLocaleString(ar?"ar-EG":"en-US")}</td><td><input aria-label={t.receivedNow} type="number" min="0" max={remaining} step="0.0001" value={entry.received} onChange={e=>updateEntry(line.id,"received",e.target.value)} /></td><td><input aria-label={t.accepted} type="number" min="0" max={Number(entry.received)||0} step="0.0001" value={entry.accepted} onChange={e=>updateEntry(line.id,"accepted",e.target.value)} /></td><td><input aria-label={t.rejected} type="number" min="0" max={Number(entry.received)||0} step="0.0001" value={entry.rejected} onChange={e=>updateEntry(line.id,"rejected",e.target.value)} /></td></tr>;})}
+   </tbody></table>{!selectedLines.length&&<div className="empty-state">{t.empty}</div>}</div>
+   <div className="catalog-form-actions"><button type="button" className="catalog-button" onClick={()=>setShow(false)}>{t.cancel}</button><button type="submit" className="catalog-button primary" disabled={saving||!selectedLines.length}><Plus size={15}/>{saving?"…":t.create}</button></div>
+   </form></div></div>}
+ </section>;
+}
