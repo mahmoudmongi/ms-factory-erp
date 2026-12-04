@@ -62,4 +62,4 @@ npm run build
 
 ## قواعد المشروع
 
-راجع [PROJECT_RULES.md](./PROJECT_RULES.md).
+راجع [PROJECT_RULES.md](./PROJECT_RULES.md) و[سجل التنفيذ](./PROJECT_LOG.md) و[ملاحظات المعمارية ودورات التشغيل](./docs/ARCHITECTURE.md).
