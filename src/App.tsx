@@ -47,9 +47,11 @@ export default function App() {
   const [session, setSession] = useState<Session | null>(null);
   const [authReady, setAuthReady] = useState(!isSupabaseConfigured);
   const [accessState, setAccessState] = useState<"checking" | "allowed" | "pending">("checking");
+  const [allowedModules, setAllowedModules] = useState<string[]>([]);
   const [showPasswordUpdate, setShowPasswordUpdate] = useState(false);
   const t = translations[language];
   const isArabic = language === "ar";
+  const visibleNavigation = navigation.filter(({key}) => key === "warehouses" ? ["warehouses","products","inventory"].some(x=>allowedModules.includes(x)) : key === "manufacturing" ? ["production","subcontracting"].some(x=>allowedModules.includes(x)) : allowedModules.includes(key));
 
   useEffect(() => installWesternDigits(document.body), []);
 
@@ -74,9 +76,22 @@ export default function App() {
       supabase.from("profiles").select("is_active").eq("id", session.user.id).maybeSingle(),
       supabase.from("user_roles").select("role_id").eq("user_id", session.user.id),
       supabase.from("user_branch_access").select("branch_id").eq("user_id", session.user.id),
-    ]).then(([profileResult, roleResult, branchResult]) => {
+    ]).then(async ([profileResult, roleResult, branchResult]) => {
       if (!alive) return;
-      setAccessState(profileResult.data?.is_active && (roleResult.data?.length ?? 0) > 0 && (branchResult.data?.length ?? 0) > 0 ? "allowed" : "pending");
+      const branchId = branchResult.data?.[0]?.branch_id;
+      if (!profileResult.data?.is_active || !(roleResult.data?.length ?? 0) || !branchId) {
+        setAllowedModules([]); setAccessState("pending"); return;
+      }
+      const {data: moduleRows, error: moduleError} = await supabase.rpc("get_my_module_access", {p_branch_id: branchId});
+      if (!alive) return;
+      if (moduleError) { setAllowedModules(["dashboard"]); setAccessState("allowed"); return; }
+      const moduleCodes = (moduleRows || []).map(row => row.module_code);
+      setAllowedModules(moduleCodes);
+      if (!moduleCodes.length) { setAccessState("pending"); return; }
+      if (!moduleCodes.includes("dashboard")) setActive(moduleCodes.includes("sales") ? "sales" : moduleCodes.includes("purchases") ? "purchases" : moduleCodes.includes("inventory") || moduleCodes.includes("warehouses") || moduleCodes.includes("products") ? "warehouses" : moduleCodes.includes("production") || moduleCodes.includes("subcontracting") ? "manufacturing" : moduleCodes.includes("parties") ? "parties" : "reports");
+      if (!moduleCodes.includes("warehouses") && !moduleCodes.includes("products") && moduleCodes.includes("inventory")) setWarehouseTab("inventory");
+      if (!moduleCodes.includes("production") && moduleCodes.includes("subcontracting")) setProductionTab("subcontracting");
+      setAccessState("allowed");
     });
     return () => { alive = false; };
   }, [session]);
@@ -107,7 +122,7 @@ export default function App() {
         {sidebarOpen && <button className="sidebar-scrim" aria-label={isArabic?"إغلاق القائمة":"Close menu"} onClick={()=>setSidebarOpen(false)}/>}
         <aside className={`sidebar ${sidebarOpen?"mobile-open":""} ${sidebarCollapsed?"collapsed":""}`}>
           <div className="sidebar-caption">{isArabic ? "القائمة الرئيسية" : "MAIN MENU"}</div>
-          <nav>{navigation.map(({key,icon:Icon})=><button key={key} title={t[key]} className={`nav-item ${active===key?"active":""}`} onClick={()=>{setActive(key);setSidebarOpen(false);}}><Icon size={18} strokeWidth={1.8}/><span>{t[key]}</span></button>)}</nav>
+          <nav>{visibleNavigation.map(({key,icon:Icon})=><button key={key} title={t[key]} className={`nav-item ${active===key?"active":""}`} onClick={()=>{setActive(key);setSidebarOpen(false);}}><Icon size={18} strokeWidth={1.8}/><span>{t[key]}</span></button>)}</nav>
           <button className="sidebar-collapse" onClick={()=>setSidebarCollapsed(v=>!v)}><ChevronLeft size={16}/><span>{isArabic?"طي القائمة":"Collapse menu"}</span></button>
           <div className="sidebar-footer"><Building2 size={16}/><span>{isArabic?"الفرع الرئيسي":"Main Branch"}</span></div>
           {session&&<div className="sidebar-signout"><button className="nav-item" onClick={()=>void supabase?.auth.signOut()}><LogOut size={18}/><span>{isArabic?"تسجيل الخروج":"Sign out"}</span></button></div>}
@@ -121,13 +136,13 @@ export default function App() {
             {warehouseTab==="warehouses"?<WarehousesPage language={language}/>:warehouseTab==="products"?<ProductsPage language={language}/>:warehouseTab==="units"?<UnitsPage language={language}/>:<InventoryPage language={language}/>}
           </section> : active==="manufacturing" ? <section>
             <div className="module-toolbar"><div><h2>{isArabic?"التصنيع":"Manufacturing"}</h2><p>{isArabic?"التصنيع الداخلي والتشغيل لدى الغير ومراحل التشغيل الخارجية":"In-house and outsourced manufacturing workflows"}</p></div></div>
-            <div className="inventory-tabs"><button className={productionTab==="inHouse"?"selected":""} onClick={()=>setProductionTab("inHouse")}>{isArabic?"التصنيع الداخلي":"In-house Manufacturing"}</button><button className={productionTab==="subcontracting"?"selected":""} onClick={()=>setProductionTab("subcontracting")}>{isArabic?"التصنيع لدى الغير":"Subcontracting"}</button><button className={productionTab==="externalStages"?"selected":""} onClick={()=>setProductionTab("externalStages")}>{isArabic?"مراحل التشغيل الخارجية":"External Operations"}</button></div>
+            <div className="inventory-tabs"><>{allowedModules.includes("production")&&<><button className={productionTab==="inHouse"?"selected":""} onClick={()=>setProductionTab("inHouse")}>{isArabic?"التصنيع الداخلي":"In-house Manufacturing"}</button><button className={productionTab==="externalStages"?"selected":""} onClick={()=>setProductionTab("externalStages")}>{isArabic?"مراحل التشغيل الخارجية":"External Operations"}</button></>}{allowedModules.includes("subcontracting")&&<button className={productionTab==="subcontracting"?"selected":""} onClick={()=>setProductionTab("subcontracting")}>{isArabic?"التصنيع لدى الغير":"Subcontracting"}</button>}</></div>
             {productionTab==="externalStages"?<ProductionStagesPage language={language}/>:<ProductionPage language={language} kind={productionTab}/>}
           </section> : active==="sales"||active==="purchases" ? <TradingPage language={language} kind={active}/> : active==="parties" ? <PartiesPage language={language}/> : active==="accounting" ? <AccountingPage language={language}/> : active==="treasury" ? <TreasuryPage language={language}/> : active==="users" ? <UsersPage language={language}/> : active==="settings" ? <SettingsPage language={language} onChangePassword={()=>setShowPasswordUpdate(true)}/> : active==="reports" ? <ReportsPage language={language}/> : <DashboardPage language={language}/>}
         </main>
       </div>
       <nav className="mobile-bottom-nav">
-        {navigation.filter(n=>["dashboard","sales","purchases","warehouses"].includes(n.key)).slice(0,bottomCount).map(({key,icon:Icon})=><button key={key} className={active===key?"active":""} onClick={()=>setActive(key)}><Icon size={19}/><span>{t[key]}</span></button>)}
+        {visibleNavigation.filter(n=>["dashboard","sales","purchases","warehouses"].includes(n.key)).slice(0,bottomCount).map(({key,icon:Icon})=><button key={key} className={active===key?"active":""} onClick={()=>setActive(key)}><Icon size={19}/><span>{t[key]}</span></button>)}
         <div className="bottom-more-wrap">
           <button className={sidebarOpen?"active":""} onClick={()=>{setSidebarOpen(v=>!v);setSidebarCollapsed(false);}}><MoreHorizontal size={21}/><span>{isArabic?"مزيد":"More"}</span></button>
           {showBottomSettings&&<div className="bottom-settings"><label>{isArabic?"عدد الاختصارات":"Shortcut count"}<select value={bottomCount} onChange={e=>{const v=Number(e.target.value) as 3|4;setBottomCount(v);localStorage.setItem("ms-factory-bottom-count",String(v));}}><option value={3}>3</option><option value={4}>4</option></select></label></div>}
