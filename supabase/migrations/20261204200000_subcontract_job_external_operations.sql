@@ -147,6 +147,16 @@ begin
     where prior.subcontract_job_id=v_job.id and prior.sequence_no<v_op.sequence_no
       and prior.status<>'completed'
   ) then raise exception 'Complete the previous external operation stage before dispatching this stage' using errcode='22023'; end if;
+  if exists(
+    select 1 from public.production_operations prior
+    where prior.subcontract_job_id=v_job.id and prior.sequence_no=(
+      select max(p2.sequence_no) from public.production_operations p2
+      where p2.subcontract_job_id=v_job.id and p2.sequence_no<v_op.sequence_no
+    )
+      and v_op.sent_quantity+p_quantity>prior.completed_quantity
+  ) then
+    raise exception 'Dispatch quantity exceeds accepted output from the previous stage' using errcode='23514';
+  end if;
   if v_job.status not in ('in_progress','ready_to_receive') then
     raise exception 'Subcontract job is not open for external processing' using errcode='22023';
   end if;
