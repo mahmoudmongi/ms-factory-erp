@@ -173,3 +173,20 @@ button, input, select, textarea { font: inherit; }
 .auth-message.error { color:#a52e3b; background:#fff0f0; }
 .auth-message.success { color:#18764f; background:#eaf8f0; }
 @media(max-width:500px) { .auth-card { padding:25px 19px; } }
+
+
+/* Account actions and password recovery */
+.account-action { display:inline-flex; align-items:center; justify-content:center; gap:7px; padding:9px 11px; border:1px solid #ffffff55; border-radius:9px; color:#fff; background:transparent; white-space:nowrap; }
+.account-action:hover { background:#ffffff14; }
+.signout-action { border-color:#e6a5a5aa; }
+.auth-forgot { display:block; margin:13px auto 0; }
+.password-modal { text-align:start; }
+.password-update-form { margin-top:16px; }
+.password-update-form input { width:100%; min-width:0; padding:10px; border:1px solid #dfe5ee; border-radius:8px; color:#27344c; background:#fff; font:inherit; }
+.password-update-form input:focus { outline:none; border-color:#7395df; box-shadow:0 0 0 3px #2457c51a; }
+@media(max-width:760px) {
+  .topbar { height:auto; min-height:76px; flex-wrap:wrap; padding:12px 15px; }
+  .topbar-spacer { flex:1; }
+  .account-action { padding:8px; font-size:12px; }
+  .account-action svg { width:14px; height:14px; }
+}
