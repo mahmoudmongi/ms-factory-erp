@@ -134,7 +134,7 @@ join public.sales_invoices si on si.document_id=inv.id
 join public.sales_delivery_lines dl on dl.id=a.delivery_line_id
 join public.sales_deliveries sd on sd.id=dl.delivery_id and sd.status='posted' and sd.sales_order_id=si.sales_order_id
 join public.document_lines ol on ol.id=dl.sales_order_line_id and ol.product_id=il.product_id and ol.variant_id is not distinct from il.variant_id
-join public.sales_delivery_costs c on c.sales_delivery_line_id=dl.id
+left join public.sales_delivery_costs c on c.sales_delivery_line_id=dl.id
 join public.products pr on pr.id=il.product_id
 left join public.parties p on p.id=inv.party_id
 left join public.product_variants v on v.id=il.variant_id
@@ -188,6 +188,7 @@ begin
   raise exception 'Sales and inventory permissions are required to create a return' using errcode='42501'; end if;
  select * into v_meta from public.sales_invoices where document_id=p_invoice_document_id;
  if not found then raise exception 'Sales invoice metadata is missing' using errcode='23514'; end if;
+ if v_invoice.party_id is null then raise exception 'Sales return requires an identified customer on the original invoice' using errcode='23514'; end if;
  if not exists(select 1 from public.warehouses where id=p_warehouse_id and branch_id=v_invoice.branch_id and is_active) then
   raise exception 'Return warehouse must be active in the invoice branch' using errcode='22023'; end if;
  if nullif(trim(p_return_number),'') is null or jsonb_typeof(coalesce(p_lines,'[]'::jsonb))<>'array'
@@ -208,7 +209,7 @@ begin
   join public.sales_delivery_lines dl on dl.id=a.delivery_line_id
   join public.sales_deliveries sd on sd.id=dl.delivery_id
   join public.document_lines ol on ol.id=dl.sales_order_line_id and ol.product_id=il.product_id and ol.variant_id is not distinct from il.variant_id
-  join public.sales_delivery_costs c on c.sales_delivery_line_id=dl.id
+  left join public.sales_delivery_costs c on c.sales_delivery_line_id=dl.id
   where a.id=(v_line->>'allocation_id')::uuid and il.document_id=p_invoice_document_id
     and sd.status='posted' and sd.sales_order_id=v_meta.sales_order_id
   for update of a;
@@ -219,6 +220,7 @@ begin
   v_rejected:=coalesce((v_line->>'rejected_quantity')::numeric,0);
   if v_qty<=0 or v_accepted<0 or v_rejected<0 or v_accepted+v_rejected<>v_qty then
    raise exception 'Returned quantity must equal accepted plus rejected quantities' using errcode='23514'; end if;
+  if v_accepted>0 and v_alloc.unit_cost is null then raise exception 'Original delivery cost is unavailable for accepted returned goods' using errcode='23514'; end if;
   select coalesce(sum(rl.returned_quantity),0) into v_reserved
   from public.sales_return_lines rl join public.sales_returns rh on rh.id=rl.sales_return_id
   where rl.sales_invoice_allocation_id=(v_line->>'allocation_id')::uuid and rh.status in ('draft','posted');
@@ -231,7 +233,7 @@ begin
   insert into public.sales_return_lines(sales_return_id,sales_invoice_allocation_id,delivery_line_id,
    product_id,variant_id,returned_quantity,accepted_quantity,rejected_quantity,unit_price,unit_cost,line_total,notes)
   values(v_id,(v_line->>'allocation_id')::uuid,v_alloc.delivery_line_id,v_alloc.product_id,v_alloc.variant_id,
-   v_qty,v_accepted,v_rejected,v_unit_price,v_alloc.unit_cost,v_line_total,v_line->>'notes');
+   v_qty,v_accepted,v_rejected,v_unit_price,coalesce(v_alloc.unit_cost,0),v_line_total,v_line->>'notes');
  end loop;
 
  update public.sales_returns set total_amount=(select coalesce(sum(line_total),0) from public.sales_return_lines where sales_return_id=v_id)
@@ -330,11 +332,11 @@ begin
   insert into public.stock_movements(
    organization_id,branch_id,warehouse_id,product_id,variant_id,movement_date,movement_type,
    quantity_in,quantity_out,unit_cost,source_document_id,created_by,entered_quantity,unit_code,
-   conversion_to_base,sales_return_id,sales_return_line_id
+   conversion_to_base,sales_return_id,sales_return_line_id,journal_id
   ) values(
    v_return.organization_id,v_return.branch_id,v_return.warehouse_id,v_line.product_id,v_line.variant_id,
    v_return.return_date::timestamptz,'sales_return',v_line.accepted_quantity,0,v_line.unit_cost,
-   v_return.sales_invoice_document_id,auth.uid(),v_line.accepted_quantity,v_line.base_unit,1,p_return_id,v_line.id
+   v_return.sales_invoice_document_id,auth.uid(),v_line.accepted_quantity,v_line.base_unit,1,p_return_id,v_line.id,v_journal_id
   ) returning id into v_movement_id;
   update public.sales_return_lines set stock_movement_id=v_movement_id where id=v_line.id;
  end loop;
@@ -361,6 +363,7 @@ begin
   raise exception 'Purchasing and inventory permissions are required to create a return' using errcode='42501'; end if;
  select * into v_meta from public.purchase_invoices where document_id=p_invoice_document_id;
  if not found then raise exception 'Supplier invoice metadata is missing' using errcode='23514'; end if;
+ if v_invoice.party_id is null then raise exception 'Purchase return requires an identified supplier on the original invoice' using errcode='23514'; end if;
  if not exists(select 1 from public.warehouses where id=p_warehouse_id and branch_id=v_invoice.branch_id and is_active) then
   raise exception 'Return warehouse must be active in the invoice branch' using errcode='22023'; end if;
  if nullif(trim(p_return_number),'') is null or jsonb_typeof(coalesce(p_lines,'[]'::jsonb))<>'array'
@@ -501,6 +504,7 @@ begin
   perform private.post_journal_impl(v_journal_id);
  end if;
 
+ if v_journal_id is not null then update public.stock_movements set journal_id=v_journal_id where purchase_return_id=p_return_id; end if;
  update public.purchase_returns set status='posted',journal_id=v_journal_id,posted_at=now(),total_amount=v_total where id=p_return_id;
  insert into public.audit_log(organization_id,branch_id,actor_id,action,entity_type,entity_id,before_data,after_data)
  values(v_return.organization_id,v_return.branch_id,auth.uid(),'purchase_return.posted','purchase_returns',p_return_id,
