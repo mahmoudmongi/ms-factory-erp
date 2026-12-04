@@ -48,7 +48,7 @@ export default function ProductsPage({ language }: { language: Language }) {
     const colors = draft.colors.split(",").map(v=>v.trim()).filter(Boolean);
     const variants = draft.kind === "finished_good" ? sizes.flatMap(size=>colors.map(color=>({size,color}))) : [];
     setProducts(current => [{ sku:draft.sku.trim(), nameAr:draft.nameAr.trim(), nameEn:draft.nameEn.trim(), kind:draft.kind, unit:draft.unit.trim(), barcode:draft.barcode.trim(), stock:0, minStock:Math.max(0, Number(draft.minStock)||0), variants }, ...current]);
-    setDraft({ sku:"", nameAr:"", nameEn:"", kind:"raw_material", unit:ar ? "قطعة" : "Piece", barcode:"", minStock:"0" });
+    setDraft({ sku:"", nameAr:"", nameEn:"", kind:"raw_material", unit:ar ? "قطعة" : "Piece", barcode:"", minStock:"0", sizes:"", colors:"" });
     setFormError("");
     setShowForm(false);
     window.alert(t.saved);
