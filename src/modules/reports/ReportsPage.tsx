@@ -99,8 +99,87 @@ export default function ReportsPage({language}:{language:Language}){
     const costMap=new Map<string,number>();for(const x of costs.data||[])costMap.set(x.subcontract_job_id,(costMap.get(x.subcontract_job_id)||0)+Number(x.amount)*Number(x.exchange_rate));
     const result=(jobs.data||[]).map(j=>{const r=receiptMap.get(j.id)||{received:0,accepted:0,rejected:0};return {id:j.id,document:j.job_number,party:partyMap.get(j.subcontractor_id)||"—",item:productMap.get(j.product_id)||"—",planned:Number(j.planned_quantity),received:r.received,accepted:r.accepted,rejected:r.rejected,cost:Number(j.labor_cost)+Number(costMap.get(j.id)||0),status:j.status};});
     setRows(result);setMetrics({total:result.reduce((n,x)=>n+Number(x.cost||0),0),count:result.length,average:0,secondary:result.reduce((n,x)=>n+Number(x.accepted||0),0)});
+   }else if(report==="arAging"||report==="apAging"){
+    const type=report==="arAging"?"sales_invoice":"purchase_invoice";
+    const [docs,parties]=await Promise.all([
+     fetchAll(supabase.from("documents").select("id,document_number,document_date,party_id,currency_code,exchange_rate").eq("branch_id",scope.branchId).eq("document_type",type).eq("status","posted").lte("document_date",to).order("document_date").order("id")),
+     fetchAll(supabase.from("parties").select("id,name_ar,name_en").eq("organization_id",scope.organizationId).order("id"))
+    ]);
+    if(docs.error)throw docs.error;if(parties.error)throw parties.error;
+    const ids=(docs.data||[]).map(x=>x.id);
+    const [lines,allocations]=await Promise.all([
+     fetchByIds("document_lines","document_id,line_total","document_id",ids,"document_id"),
+     fetchByIds("cash_document_allocations","cash_document_id,invoice_document_id,allocated_amount","invoice_document_id",ids,"invoice_document_id")
+    ]);
+    const cashIds=[...new Set((allocations.data||[]).map((x:any)=>x.cash_document_id))];
+    const cashDocs=cashIds.length?await fetchByIds("cash_documents","id,status","id",cashIds,"id"):{data:[],error:null};
+    const postedCash=new Set((cashDocs.data||[]).filter((x:any)=>x.status==="posted").map((x:any)=>x.id));
+    const totals=new Map<string,number>();for(const x of lines.data||[])totals.set(x.document_id,(totals.get(x.document_id)||0)+Number(x.line_total));
+    const paid=new Map<string,number>();for(const x of allocations.data||[])if(postedCash.has(x.cash_document_id))paid.set(x.invoice_document_id,(paid.get(x.invoice_document_id)||0)+Number(x.allocated_amount));
+    const partyMap=new Map((parties.data||[]).map(x=>[x.id,ar?x.name_ar:(x.name_en||x.name_ar)]));
+    const result:Row[]=[];
+    for(const d of docs.data||[]){const remaining=Math.max(0,(totals.get(d.id)||0)-(paid.get(d.id)||0));if(remaining<=0.005)continue;
+     const age=Math.max(0,Math.floor((Date.parse(to+"T00:00:00")-Date.parse(d.document_date+"T00:00:00"))/86400000));
+     const bucket=age<=30?t.current:age<=60?t.days31:age<=90?t.days61:t.days90;
+     result.push({id:d.id,document:d.document_number,date:d.document_date,party:partyMap.get(d.party_id||"")||"—",amount:remaining*Number(d.exchange_rate||1),bucket,status:age>30?t.pending:t.open});
+    }
+    const total=result.reduce((n,x)=>n+Number(x.amount||0),0);setRows(result);setMetrics({total,count:result.length,average:result.length?total/result.length:0,secondary:result.filter(x=>x.bucket!==t.current).reduce((n,x)=>n+Number(x.amount||0),0)});
    }else{
     const [journals,accounts]=await Promise.all([
+     fetchAll(supabase.from("journals").select("id,journal_date").eq("branch_id",scope.branchId).eq("status","posted").lte("journal_date",to).order("journal_date",{ascending:false}).order("id")),
+     fetchAll(supabase.from("chart_of_accounts").select("id,account_code,name_ar,name_en,account_type").eq("organization_id",scope.organizationId).order("account_code"))
+    ]);
+    if(journals.error)throw journals.error;if(accounts.error)throw accounts.error;
+    const ids=(journals.data||[]).map(x=>x.id);
+    const lines=ids.length?await fetchByIds("journal_lines","journal_id,account_id,debit,credit","journal_id",ids,"journal_id"):{data:[],error:null};
+    if(lines.error)throw lines.error;
+    const dateMap=new Map((journals.data||[]).map(x=>[x.id,x.journal_date]));
+    const accountMap=new Map((accounts.data||[]).map(x=>[x.id,x]));
+    const agg=new Map<string,{debit:number;credit:number;periodDebit:number;periodCredit:number;opening:number;inflow:number;outflow:number}>();
+    for(const l of lines.data||[]){if(!l.account_id)continue;const a=agg.get(l.account_id)||{debit:0,credit:0,periodDebit:0,periodCredit:0,opening:0,inflow:0,outflow:0};const d=Number(l.debit),cr=Number(l.credit),date=dateMap.get(l.journal_id)||"";
+     a.debit+=d;a.credit+=cr;
+     if(date>=from){a.periodDebit+=d;a.periodCredit+=cr;a.inflow+=d;a.outflow+=cr;}else a.opening+=d-cr;
+     agg.set(l.account_id,a);
+    }
+    const accountRows=[...agg.entries()].map(([id,a])=>({account:accountMap.get(id),...a})).filter(x=>x.account);
+    if(report==="trialBalance"){
+     const result:Row[]=accountRows.map(x=>({id:x.account!.id,accountCode:x.account!.account_code,account:ar?x.account!.name_ar:x.account!.name_en,debit:x.periodDebit,credit:x.periodCredit,balance:x.debit-x.credit}));
+     result.sort((a,b)=>(a.accountCode||"").localeCompare(b.accountCode||""));
+     const debit=result.reduce((n,x)=>n+Number(x.debit||0),0),credit=result.reduce((n,x)=>n+Number(x.credit||0),0);
+     setRows(result);setMetrics({total:debit,count:result.length,average:0,secondary:credit});
+    }else if(report==="balanceSheet"){
+     const result:Row[]=[];let assets=0,liabilitiesEquity=0,netIncome=0;
+     for(const x of accountRows){const a=x.account!;const type=a.account_type;const balance=type==="asset"?x.debit-x.credit:type==="liability"||type==="equity"?x.credit-x.debit:0;
+      if(type==="asset"||type==="liability"||type==="equity"){if(Math.abs(balance)>0.005)result.push({id:a.id,accountCode:a.account_code,account:ar?a.name_ar:a.name_en,category:type==="asset"?t.assets:type==="liability"?t.liabilitiesEquity:t.equity,debit:x.debit,credit:x.credit,balance});if(type==="asset")assets+=balance;else liabilitiesEquity+=balance;}
+      if(type==="revenue")netIncome+=x.credit-x.debit;else if(type==="expense"||type==="cost_of_sales")netIncome-=x.debit-x.credit;
+     }
+     if(Math.abs(netIncome)>0.005){result.push({id:"current-profit",accountCode:"—",account:t.currentProfit,category:t.equity,debit:netIncome<0?Math.abs(netIncome):0,credit:netIncome>0?netIncome:0,balance:netIncome});liabilitiesEquity+=netIncome;}
+     result.sort((a,b)=>(a.accountCode||"").localeCompare(b.accountCode||""));
+     setRows(result);setMetrics({total:assets,count:result.length,average:assets-liabilitiesEquity,secondary:liabilitiesEquity});
+    }else if(report==="incomeStatement"){
+     const result:Row[]=[];let revenue=0,costs=0,expenses=0;
+     for(const x of accountRows){const a=x.account!;const type=a.account_type;let amount=0;
+      if(type==="revenue")amount=x.periodCredit-x.periodDebit;
+      else if(type==="cost_of_sales")amount=x.periodDebit-x.periodCredit;
+      else if(type==="expense")amount=x.periodDebit-x.periodCredit;
+      else continue;
+      if(Math.abs(amount)>0.005)result.push({id:a.id,accountCode:a.account_code,account:ar?a.name_ar:a.name_en,category:type==="revenue"?t.revenue:type==="cost_of_sales"?t.cost:t.expenses,amount});
+      if(type==="revenue")revenue+=amount;else if(type==="cost_of_sales")costs+=amount;else expenses+=amount;
+     }
+     result.sort((a,b)=>(a.accountCode||"").localeCompare(b.accountCode||""));
+     setRows(result);setMetrics({total:revenue,count:result.length,average:revenue-costs-expenses,secondary:costs+expenses});
+    }else if(report==="cashFlow"){
+     const result:Row[]=[];
+     for(const x of accountRows){const a=x.account!;if(!(a.account_code.startsWith("10")||a.account_code.startsWith("11")))continue;
+      const closing=x.opening+x.periodDebit-x.periodCredit;
+      if(Math.abs(closing)+Math.abs(x.periodDebit)+Math.abs(x.periodCredit)<0.005)continue;
+      result.push({id:a.id,accountCode:a.account_code,account:ar?a.name_ar:a.name_en,opening:x.opening,inflow:x.periodDebit,outflow:x.periodCredit,closing});
+     }
+     result.sort((a,b)=>(a.accountCode||"").localeCompare(b.accountCode||""));
+     setRows(result);setMetrics({total:result.reduce((n,x)=>n+Number(x.opening||0),0),count:result.length,average:result.reduce((n,x)=>n+Number(x.outflow||0),0),secondary:result.reduce((n,x)=>n+Number(x.closing||0),0)});
+    }
+   }
+
      fetchAll(supabase.from("journals").select("id,journal_date").eq("branch_id",scope.branchId).eq("status","posted").lte("journal_date",to).order("journal_date",{ascending:false}).order("id")),
      fetchAll(supabase.from("chart_of_accounts").select("id,account_code,name_ar,name_en,account_type").eq("organization_id",scope.organizationId).order("account_code"))
     ]);
