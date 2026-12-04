@@ -131,7 +131,7 @@ export default function InternalProductionPage({language}:{language:Language}){
  }
  async function receiveOutput(e:FormEvent<HTMLFormElement>){
   e.preventDefault();const order=orders.find(x=>x.id===activeOrder);const receivedBefore=orderReceipts(activeOrder).reduce((n,r)=>n+Number(r.received_quantity),0);const remaining=Math.max(0,Number(order?.planned_quantity||0)-receivedBefore);const received=Number(receiveDraft.received_quantity),accepted=Number(receiveDraft.accepted_quantity),rejected=Number(receiveDraft.rejected_quantity);if(!supabase||!warehouseId||!order||received<=0||received>remaining||accepted<0||rejected<0||Math.abs(accepted+rejected-received)>0.0001){setError(t.required);return;}setSaving(true);setError("");
-  try{const {error}=await supabase.rpc("receive_production_output",{p_order_id:activeOrder,p_warehouse_id:warehouseId,p_received_quantity:Number(receiveDraft.received_quantity),p_accepted_quantity:Number(receiveDraft.accepted_quantity),p_rejected_quantity:Number(receiveDraft.rejected_quantity),p_receipt_date:receiveDraft.receipt_date,p_notes:receiveDraft.notes||null});if(error)throw error;setModal(null);setNotice(t.receivedMsg);await load();}
+  try{const {error}=await supabase.rpc("receive_production_output",{p_order_id:activeOrder,p_warehouse_id:warehouseId,p_received_quantity:Number(receiveDraft.received_quantity),p_accepted_quantity:Number(receiveDraft.accepted_quantity),p_rejected_quantity:Number(receiveDraft.rejected_quantity),p_receipt_date:receiveDraft.receipt_date,p_notes:receiveDraft.notes||undefined});if(error)throw error;setModal(null);setNotice(t.receivedMsg);await load();}
   catch(e){setError(getDatabaseError(e,language));}finally{setSaving(false);}
  }
 
