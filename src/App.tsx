@@ -72,6 +72,7 @@ export default function App() {
 
   useEffect(() => {
     if (!supabase || !session) { setAccessState("checking"); return; }
+    const client = supabase;
     let alive = true;
     void Promise.all([
       supabase.from("profiles").select("is_active").eq("id", session.user.id).maybeSingle(),
@@ -83,7 +84,7 @@ export default function App() {
       if (!profileResult.data?.is_active || !(roleResult.data?.length ?? 0) || !branchId) {
         setAllowedModules([]); setModuleAccessLevels({}); setAccessState("pending"); return;
       }
-      const {data: moduleRows, error: moduleError} = await supabase.rpc("get_my_module_access", {p_branch_id: branchId});
+      const {data: moduleRows, error: moduleError} = await client.rpc("get_my_module_access", {p_branch_id: branchId});
       if (!alive) return;
       if (moduleError) { setAllowedModules(["dashboard"]); setModuleAccessLevels({dashboard:"read"}); setAccessState("allowed"); return; }
       const moduleCodes = (moduleRows || []).map(row => row.module_code);
