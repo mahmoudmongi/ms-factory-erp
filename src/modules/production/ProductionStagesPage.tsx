@@ -4,7 +4,7 @@ import type { Language } from "../../i18n";
 import { supabase } from "../../lib/supabase";
 import { getErpScope, getDatabaseError, localDateString } from "../../lib/erp";
 
-type Order={id:string;order_number:string;product_id:string;planned_quantity:number;status:string};
+type Order={id:string;order_number:string;product_id:string;variant_id:string|null;planned_quantity:number;status:string};
 type SubcontractJob={id:string;job_number:string;product_id:string;variant_id:string|null;planned_quantity:number;status:string};
 type ProductVariant={id:string;product_id:string;size_code:string|null;color_code:string|null;barcode:string|null};
 type Party={id:string;party_code:string;name_ar:string;name_en:string|null;party_kind:string};
@@ -32,7 +32,7 @@ export default function ProductionStagesPage({language,canWrite=true}:{language:
   try{
    const scope=await getErpScope();
    const [o,sj,p,w,org]=await Promise.all([
-    db.from("production_orders").select("id,order_number,product_id,planned_quantity,status").eq("branch_id",scope.branchId).order("created_at",{ascending:false}).limit(300),
+    db.from("production_orders").select("id,order_number,product_id,variant_id,planned_quantity,status").eq("branch_id",scope.branchId).order("created_at",{ascending:false}).limit(300),
     db.from("subcontract_jobs").select("id,job_number,product_id,variant_id,planned_quantity,status").eq("branch_id",scope.branchId).order("created_at",{ascending:false}).limit(300),
     db.from("parties").select("id,party_code,name_ar,name_en,party_kind").eq("organization_id",scope.organizationId).eq("is_active",true),
     db.from("warehouses").select("id,code,name_ar,name_en").eq("branch_id",scope.branchId).eq("is_active",true).order("code"),
@@ -93,7 +93,7 @@ export default function ProductionStagesPage({language,canWrite=true}:{language:
   {notice&&<div className="auth-message success">{notice}</div>}{error&&<div className="auth-message error" role="alert">{error}</div>}{operations.some(op=>op.subcontract_job_id)&&!custodySchemaReady&&<div className="notice"><span className="notice-dot"/>{t.custodyUnavailable}</div>}
   {(!orders.length||!contractors.length||!warehouses.length)&&<div className="notice"><span className="notice-dot"/>{(!orders.length&&!subcontractJobs.length)?t.noOrders:!contractors.length?t.noContractors:t.noWarehouse}</div>}
   <div className="panel catalog-table-panel"><div className="table-wrap"><table><thead><tr><th>{t.order}</th><th>{t.stage}</th><th>{t.contractor}</th><th>{t.planned}</th><th>{t.sent}</th><th>{t.received}</th><th>{t.rejected}</th><th>{t.remaining}</th><th>{t.status}</th><th>{t.actions}</th></tr></thead><tbody>
-   {operations.map(op=>{const order=op.production_order_id?orderMap.get(op.production_order_id):undefined,job=op.subcontract_job_id?jobMap.get(op.subcontract_job_id):undefined,parentLabel=order?.order_number||job?.job_number||"—",parentVariant=job?.variant_id?variantName(job.variant_id):"",tx=history(op.id),totalRejected=tx.filter(x=>x.transaction_type==="received").reduce((n,x)=>n+Number(x.rejected_quantity),0),outstanding=Number(op.sent_quantity)-Number(op.completed_quantity)-totalRejected;return <tr key={op.id}>
+   {operations.map(op=>{const order=op.production_order_id?orderMap.get(op.production_order_id):undefined,job=op.subcontract_job_id?jobMap.get(op.subcontract_job_id):undefined,parentLabel=order?.order_number||job?.job_number||"—",parentVariant=job?.variant_id?variantName(job.variant_id):(order?.variant_id?variantName(order.variant_id):""),tx=history(op.id),totalRejected=tx.filter(x=>x.transaction_type==="received").reduce((n,x)=>n+Number(x.rejected_quantity),0),outstanding=Number(op.sent_quantity)-Number(op.completed_quantity)-totalRejected;return <tr key={op.id}>
     <td className="document-number">{parentLabel}{job&&<small className="operation-subtitle"> · {ar?"تعهيد":"Subcontract"}</small>}{parentVariant&&<small className="operation-subtitle"> · {parentVariant}</small>}</td><td><strong>{ar?op.name_ar:(op.name_en||op.name_ar)}</strong><small className="operation-subtitle">{op.operation_code} · #{op.sequence_no}</small></td><td>{partyName(op.contractor_party_id)}</td><td>{Number(op.planned_quantity).toLocaleString("en-US")}</td><td>{Number(op.sent_quantity).toLocaleString("en-US")}</td><td>{Number(op.completed_quantity).toLocaleString("en-US")}</td><td>{totalRejected.toLocaleString("en-US")}</td><td>{Math.max(0,outstanding).toLocaleString("en-US")}</td><td><span className={`status ${op.status==="completed"?"status-completed":op.status==="in_progress"?"status-inProgress":"status-open"}`}>{status(op.status)}</span></td>
     <td><div className="catalog-actions">{canWrite&&(!op.subcontract_job_id||custodySchemaReady)&&op.status!=="completed"&&Number(op.sent_quantity)<Number(op.planned_quantity)&&<button className="catalog-button" onClick={()=>openSend(op)}><Send size={14}/>{t.send}</button>}{canWrite&&(!op.subcontract_job_id||custodySchemaReady)&&outstanding>0&&<button className="catalog-button primary" onClick={()=>openReceive(op)}><PackageCheck size={14}/>{t.receive}</button>}<button className="catalog-button" onClick={()=>setExpanded(v=>v===op.id?"":op.id)}><ClipboardList size={14}/>{t.history}</button></div></td>
    </tr>;})}
