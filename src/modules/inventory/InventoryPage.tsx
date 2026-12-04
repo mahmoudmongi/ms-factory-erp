@@ -31,21 +31,28 @@ export default function InventoryPage({language}:{language:Language}){
   setLoading(true);setError("");
   try{
    const scope=await getErpScope();
-   const [p,w,m,tr]=await Promise.all([
-    supabase.from("products").select("id,sku,name_ar,name_en,base_unit").eq("is_active",true).order("sku"),
+   const [p,w,m,tr,sc,v]=await Promise.all([
+    supabase.from("products").select("id,sku,name_ar,name_en,base_unit").eq("organization_id",scope.organizationId).eq("is_active",true).order("sku"),
     supabase.from("warehouses").select("id,code,name_ar,name_en").eq("branch_id",scope.branchId).eq("is_active",true).order("code"),
-    supabase.from("stock_movements").select("id,movement_date,movement_type,quantity_in,quantity_out,product_id,warehouse_id,unit_code").eq("branch_id",scope.branchId).order("movement_date",{ascending:false}).limit(1000),
-    supabase.from("stock_transfers").select("id,transfer_number,transfer_date,source_warehouse_id,destination_warehouse_id,status").eq("branch_id",scope.branchId).order("created_at",{ascending:false}).limit(200)
+    fetchAll(supabase.from("stock_movements").select("id,movement_date,movement_type,quantity_in,quantity_out,product_id,warehouse_id,unit_code").eq("branch_id",scope.branchId).order("movement_date",{ascending:false}).order("id")),
+    fetchAll(supabase.from("stock_transfers").select("id,transfer_number,transfer_date,source_warehouse_id,destination_warehouse_id,status").eq("branch_id",scope.branchId).order("created_at",{ascending:false}).order("id")),
+    fetchAll(supabase.from("stock_counts").select("id,count_number,count_date,warehouse_id,status,notes,journal_id").eq("branch_id",scope.branchId).order("created_at",{ascending:false}).order("id")),
+    fetchAll(supabase.from("product_variants").select("id,product_id,size_code,color_code,barcode").order("id"))
    ]);
-   if(p.error)throw p.error;if(w.error)throw w.error;if(m.error)throw m.error;if(tr.error)throw tr.error;
-   const transferIds=(tr.data||[]).map(x=>x.id);
-   let lineRows: {transfer_id:string;product_id:string;entered_quantity:number;unit_code:string}[]=[];
-   if(transferIds.length){const {data,error}=await supabase.from("stock_transfer_lines").select("transfer_id,product_id,entered_quantity,unit_code").in("transfer_id",transferIds);if(error)throw error;lineRows=(data||[]) as typeof lineRows;}
-   setProducts((p.data||[]) as Product[]);setWarehouses((w.data||[]) as Warehouse[]);setMovements((m.data||[]) as Movement[]);
+   if(p.error)throw p.error;if(w.error)throw w.error;
+   const transferIds=(tr||[]).map((x:any)=>x.id);
+   const lineRows=transferIds.length?await fetchAll(supabase.from("stock_transfer_lines").select("transfer_id,product_id,entered_quantity,unit_code").in("transfer_id",transferIds).order("id")):[];
+   const countIds=(sc||[]).map((x:any)=>x.id);
+   const countLineRows=countIds.length?await fetchAll(supabase.from("stock_count_lines").select("id,stock_count_id,product_id,variant_id,system_quantity,counted_quantity,variance_quantity,unit_cost,unit_code,notes").in("stock_count_id",countIds).order("id")):[];
+   setProducts((p.data||[]) as Product[]);setWarehouses((w.data||[]) as Warehouse[]);setMovements((m||[]) as Movement[]);setVariants((v||[]) as Variant[]);
    const productMap=new Map((p.data||[]).map(x=>[x.id,x]));const transferRows:Transfer[]=[];
-   for(const header of tr.data||[]){const lines=lineRows.filter(x=>x.transfer_id===header.id);for(const line of lines){if(productMap.has(line.product_id))transferRows.push({...header,...line});}}
-   setTransfers(transferRows);
+   for(const header of tr||[]){const lines=lineRows.filter((x:any)=>x.transfer_id===header.id);for(const line of lines){if(productMap.has(line.product_id))transferRows.push({...header,...line});}}
+   setTransfers(transferRows);setStockCounts((sc||[]) as StockCount[]);setCountLines((countLineRows||[]) as CountLine[]);
+   setSelectedCountId(v=>v||(sc?.[0]?.id||""));
+   setLineEdits(prev=>{const next={...prev};for(const line of countLineRows||[])if(!next[line.id])next[line.id]={quantity:line.counted_quantity===null?"":String(line.counted_quantity),unitCost:String(line.unit_cost||0),notes:line.notes||""};return next;});
    setDraft(v=>({...v,source:v.source||(w.data?.[0]?.id||""),destination:v.destination||(w.data?.[1]?.id||""),product:v.product||(p.data?.[0]?.id||"")}));
+   setCountDraft(v=>({...v,warehouse:v.warehouse||(w.data?.[0]?.id||"")}));
+   setNewCountLine(v=>({...v,product:v.product||(p.data?.find(x=>!(v.data?.length))?.id||"")}));
   }catch(e){setError(getDatabaseError(e,language));}finally{setLoading(false);}
  }
  useEffect(()=>{void load();},[language]);
