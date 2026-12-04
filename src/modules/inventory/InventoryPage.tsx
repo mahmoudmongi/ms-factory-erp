@@ -1,5 +1,5 @@
 import { useMemo, useState, type FormEvent } from "react";
-import { ArrowDownLeft, ArrowUpRight, ArrowLeftRight, ClipboardList, Package, Plus, Search, X } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, Plus, Search, X } from "lucide-react";
 import type { Language } from "../../i18n";
 
 type Tab="balances"|"movements"|"transfers";
