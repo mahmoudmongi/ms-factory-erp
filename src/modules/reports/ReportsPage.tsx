@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { ChartNoAxesCombined, Printer, FileSpreadsheet, RefreshCw } from "lucide-react";
 import type { Language } from "../../i18n";
 import { supabase } from "../../lib/supabase";
-import { getErpScope, getDatabaseError } from "../../lib/erp";
+import { getErpScope, getDatabaseError, localDateString } from "../../lib/erp";
 
 type Report="sales"|"purchases"|"inventory"|"production"|"subcontracting"|"trialBalance"|"balanceSheet"|"incomeStatement"|"cashFlow"|"arAging"|"apAging";
 type Row={id:string;document?:string;date?:string;party?:string;amount?:number;status?:string;sku?:string;item?:string;warehouse?:string;quantity?:number;value?:number;planned?:number;received?:number;accepted?:number;rejected?:number;cost?:number;accountCode?:string;account?:string;category?:string;bucket?:string;debit?:number;credit?:number;balance?:number;opening?:number;inflow?:number;outflow?:number;closing?:number};
@@ -24,7 +24,7 @@ async function fetchAll(query:any){
 }
 export default function ReportsPage({language}:{language:Language}){
  const ar=language==="ar",t=words[language];
- const today=new Date(),todayText=today.toISOString().slice(0,10),monthStart=new Date(today.getFullYear(),today.getMonth(),1).toISOString().slice(0,10);
+ const today=new Date(),todayText=today.toISOString().slice(0,10),monthStart=localDateString(new Date(today.getFullYear(),today.getMonth(),1));
  const [report,setReport]=useState<Report>("sales"),[from,setFrom]=useState(monthStart),[to,setTo]=useState(todayText);
  const [rows,setRows]=useState<Row[]>([]),[metrics,setMetrics]=useState<Metrics>({total:0,count:0,average:0,secondary:0});
  const [baseCurrency,setBaseCurrency]=useState("EGP"),[branchName,setBranchName]=useState(""),[loading,setLoading]=useState(true),[error,setError]=useState("");
