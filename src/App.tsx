@@ -1,0 +1,112 @@
+import { useMemo, useState } from "react";
+import {
+  Activity, ArrowDownToLine, ArrowUpFromLine, Banknote, Boxes, Building2,
+  Calculator, ChartNoAxesCombined, ClipboardList, Factory, FilePlus2,
+  Languages, LayoutDashboard, Package, Settings, ShieldCheck, ShoppingBag,
+  ShoppingCart, Truck, Users,
+} from "lucide-react";
+import { getInitialLanguage, translations, type Language, type TranslationKey } from "./i18n";
+
+const navigation: { key: TranslationKey; icon: typeof LayoutDashboard }[] = [
+  { key: "dashboard", icon: LayoutDashboard },
+  { key: "sales", icon: ShoppingCart },
+  { key: "purchases", icon: ShoppingBag },
+  { key: "products", icon: Package },
+  { key: "warehouses", icon: Boxes },
+  { key: "inHouse", icon: Factory },
+  { key: "subcontracting", icon: Truck },
+  { key: "accounting", icon: Calculator },
+  { key: "treasury", icon: Banknote },
+  { key: "parties", icon: Users },
+  { key: "reports", icon: ChartNoAxesCombined },
+  { key: "users", icon: ShieldCheck },
+  { key: "settings", icon: Settings },
+];
+
+const sampleRows = [
+  { no: "SO-2026-0142", typeAr: "أمر بيع", typeEn: "Sales Order", dateAr: "04 ديسمبر 2026", dateEn: "04 Dec 2026", status: "completed" },
+  { no: "MO-2026-0088", typeAr: "أمر تصنيع داخلي", typeEn: "In-house Production", dateAr: "03 ديسمبر 2026", dateEn: "03 Dec 2026", status: "inProgress" },
+  { no: "OS-2026-0021", typeAr: "تشغيل لدى الغير", typeEn: "Subcontract Job", dateAr: "02 ديسمبر 2026", dateEn: "02 Dec 2026", status: "open" },
+  { no: "PO-2026-0107", typeAr: "أمر شراء", typeEn: "Purchase Order", dateAr: "01 ديسمبر 2026", dateEn: "01 Dec 2026", status: "completed" },
+] as const;
+
+export default function App() {
+  const [language, setLanguage] = useState<Language>(getInitialLanguage);
+  const [active, setActive] = useState<TranslationKey>("dashboard");
+  const t = translations[language];
+  const isArabic = language === "ar";
+  const formatter = useMemo(() => new Intl.NumberFormat(isArabic ? "ar-EG" : "en-US"), [isArabic]);
+
+  function toggleLanguage() {
+    const next = isArabic ? "en" : "ar";
+    localStorage.setItem("ms-factory-language", next);
+    setLanguage(next);
+  }
+
+  const cards = [
+    { title: t.totalSales, value: formatter.format(245800), note: isArabic ? "هذا الشهر" : "This month", icon: Banknote },
+    { title: t.productionOrders, value: formatter.format(38), note: isArabic ? "12 قيد التشغيل" : "12 in progress", icon: Factory },
+    { title: t.inventoryValue, value: formatter.format(1280000), note: isArabic ? "جنيه مصري" : "EGP", icon: Boxes },
+    { title: t.receivables, value: formatter.format(86400), note: isArabic ? "12 فاتورة مفتوحة" : "12 open invoices", icon: Activity },
+  ];
+
+  return (
+    <div className="app" dir={isArabic ? "rtl" : "ltr"} lang={language}>
+      <header className="topbar">
+        <div className="brand-mark">MS</div>
+        <div className="brand-copy"><strong>{t.appName}</strong><span>{t.subtitle}</span></div>
+        <div className="topbar-spacer" />
+        <span className="environment-label">{isArabic ? "نسخة تأسيسية" : "Foundation build"}</span>
+        <button className="language-button" onClick={toggleLanguage}><Languages size={17} />{t.language}</button>
+      </header>
+
+      <div className="layout">
+        <aside className="sidebar">
+          <div className="sidebar-caption">{isArabic ? "القائمة الرئيسية" : "MAIN MENU"}</div>
+          <nav>
+            {navigation.map(({ key, icon: Icon }) => (
+              <button key={key} className={`nav-item ${active === key ? "active" : ""}`} onClick={() => setActive(key)}>
+                <Icon size={18} strokeWidth={1.8} /><span>{t[key]}</span>
+              </button>
+            ))}
+          </nav>
+          <div className="sidebar-footer"><Building2 size={16} /><span>{isArabic ? "الفرع الرئيسي" : "Main Branch"}</span></div>
+        </aside>
+
+        <main className="content">
+          <div className="page-heading">
+            <div><div className="eyebrow">{t.appName}</div><h1>{t[active]}</h1><p>{t.welcome}</p></div>
+            <button className="primary-button" onClick={() => window.alert(t.demoNotice)}><FilePlus2 size={17} />{t.createDocument}</button>
+          </div>
+
+          <div className="notice"><span className="notice-dot" />{t.demoNotice}</div>
+
+          <section className="metrics">
+            {cards.map(({ title, value, note, icon: Icon }) => (
+              <article className="metric-card" key={title}>
+                <div className="metric-top"><span>{title}</span><div className="metric-icon"><Icon size={19} /></div></div>
+                <strong>{value}</strong><small>{note}</small>
+              </article>
+            ))}
+          </section>
+
+          <section className="lower-grid">
+            <article className="panel activity-panel">
+              <div className="panel-heading"><div><h2>{t.recentActivity}</h2><p>{isArabic ? "ملخص المستندات المسجلة في النظام التجريبي" : "A snapshot of sample ERP documents"}</p></div><ClipboardList size={20} /></div>
+              <div className="table-wrap"><table><thead><tr><th>{t.documentNo}</th><th>{t.type}</th><th>{t.date}</th><th>{t.status}</th></tr></thead>
+                <tbody>{sampleRows.map((row) => <tr key={row.no}><td className="document-number">{row.no}</td><td>{isArabic ? row.typeAr : row.typeEn}</td><td>{isArabic ? row.dateAr : row.dateEn}</td><td><span className={`status status-${row.status}`}>{t[row.status]}</span></td></tr>)}</tbody>
+              </table></div>
+            </article>
+            <article className="panel shortcuts-panel">
+              <div className="panel-heading"><div><h2>{t.quickActions}</h2><p>{isArabic ? "روابط سريعة للعمليات الأساسية" : "Shortcuts to common workflows"}</p></div><ArrowUpFromLine size={20} /></div>
+              <button className="shortcut" onClick={() => setActive("sales")}><ShoppingCart /><span>{t.sales}</span><ArrowDownToLine className="shortcut-arrow" /></button>
+              <button className="shortcut" onClick={() => setActive("purchases")}><ShoppingBag /><span>{t.purchases}</span><ArrowDownToLine className="shortcut-arrow" /></button>
+              <button className="shortcut" onClick={() => setActive("inHouse")}><Factory /><span>{t.inHouse}</span><ArrowDownToLine className="shortcut-arrow" /></button>
+              <button className="shortcut" onClick={() => setActive("subcontracting")}><Truck /><span>{t.subcontracting}</span><ArrowDownToLine className="shortcut-arrow" /></button>
+            </article>
+          </section>
+        </main>
+      </div>
+    </div>
+  );
+}
