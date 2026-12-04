@@ -195,6 +195,53 @@ export default function ReturnsPage({language,kind,canWrite=true,canTreasuryView
   }catch(e){setError(getDatabaseError(e,language));}
   finally{setSaving(false);}
  }
+ const settlementReserved=(h:ReturnHeader)=>settlements.filter(s=>s.return_id===h.id&&["draft","approved","posted"].includes(s.status)).reduce((n,s)=>n+Number(s.amount),0);
+ const settlementPosted=(h:ReturnHeader)=>settlements.filter(s=>s.return_id===h.id&&s.status==="posted").reduce((n,s)=>n+Number(s.amount),0);
+ const settlementRemaining=(h:ReturnHeader)=>Math.max(0,Number(h.total_amount)-settlementReserved(h));
+ const settlementAccountOptions=settlementReturn?(settlementDraft.payment_method==="cash"
+  ?cashBoxes.filter(x=>x.currency_code===settlementReturn.currency_code)
+  :banks.filter(x=>x.currency_code===settlementReturn.currency_code)):[];
+ function openSettlement(h:ReturnHeader){
+  const cash=cashBoxes.filter(x=>x.currency_code===h.currency_code),bank=banks.filter(x=>x.currency_code===h.currency_code);
+  const method=cash.length?"cash":"bank";
+  const account_id=method==="cash"?(cash[0]?.id||""):(bank[0]?.id||"");
+  setSettlementReturn(h);
+  setSettlementDraft({payment_method:method,account_id,amount:String(settlementRemaining(h)),date:localDateString(),reference:"",notes:""});
+  setError("");setNotice("");setSettlementModal(true);
+ }
+ async function submitSettlement(e:FormEvent<HTMLFormElement>){
+  e.preventDefault();
+  if(!canSettle||!settlementReturn){setError(t.treasuryPermission);return;}
+  const amount=Number(settlementDraft.amount),remaining=settlementRemaining(settlementReturn);
+  if(!amount||amount<=0||amount>remaining||!settlementDraft.account_id||!settlementAccountOptions.some(x=>x.id===settlementDraft.account_id)){setError(t.required);return;}
+  setSaving(true);setError("");setNotice("");
+  try{
+   const scope=await getErpScope();
+   const number=(isSales?"CRF":"SRF")+"-"+settlementDraft.date.replaceAll("-","")+"-"+crypto.randomUUID().slice(0,6).toUpperCase();
+   const {error}=await db.rpc("create_return_cash_document_draft",{
+    p_organization_id:scope.organizationId,p_branch_id:scope.branchId,
+    p_document_type:isSales?"customer_refund":"supplier_refund",
+    p_document_number:number,p_document_date:settlementDraft.date,p_return_id:settlementReturn.id,
+    p_payment_method:settlementDraft.payment_method,
+    p_cash_box_id:settlementDraft.payment_method==="cash"?settlementDraft.account_id:null,
+    p_bank_account_id:settlementDraft.payment_method==="cash"?null:settlementDraft.account_id,
+    p_currency_code:settlementReturn.currency_code,p_exchange_rate:Number(settlementReturn.exchange_rate),
+    p_amount:amount,p_reference_number:settlementDraft.reference||undefined,p_notes:settlementDraft.notes||undefined
+   });
+   if(error)throw error;
+   setSettlementModal(false);setSettlementReturn(null);setNotice(t.settlementSaved);await load();
+  }catch(e){setError(getDatabaseError(e,language));}
+  finally{setSaving(false);}
+ }
+ async function runSettlementAction(id:string,action:"approve"|"post"|"cancel"){
+  if(!canSettle)return;setSaving(true);setError("");setNotice("");
+  try{
+   const fn=action==="approve"?"approve_cash_document":action==="post"?"post_cash_document":"cancel_cash_document";
+   const {error}=await db.rpc(fn,{p_cash_document_id:id});if(error)throw error;
+   setNotice(action==="approve"?t.settlementApproved:action==="post"?t.settlementPosted:t.settlementCancelled);await load();
+  }catch(e){setError(getDatabaseError(e,language));}
+  finally{setSaving(false);}
+ }
  return <section>
   <div className="module-toolbar"><div><h2>{isSales?t.titleSales:t.titlePurchases}</h2><p>{isSales?t.subtitleSales:t.subtitlePurchases}</p></div>
    <div className="catalog-actions"><button className="catalog-button" onClick={()=>void load()}><RefreshCw size={15}/></button>{canWrite&&<button className="catalog-button primary" onClick={openCreate}><Plus size={16}/>{t.create}</button>}</div>
