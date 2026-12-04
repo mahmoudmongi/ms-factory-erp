@@ -586,3 +586,15 @@ html[data-theme="dark"] .tender-line label { color:#c3cfdf; }
 html[data-theme="dark"] .tender-line input,html[data-theme="dark"] .tender-line select { color:#e6edf7; background:#111b2a; border-color:#40516b; }
 html[data-theme="dark"] .tender-total { border-color:#3b5274; background:#202f49; color:#dce4f1; }
 html[data-theme="dark"] .tender-total strong { color:#a9c3ff; }
+
+.company-logo-setting { display:flex; align-items:center; gap:14px; padding:13px; border:1px solid #e7ebf1; border-radius:11px; background:#f8fafd; }
+.company-logo-preview { display:grid; place-items:center; width:76px; height:76px; flex:0 0 76px; overflow:hidden; border:1px solid #e2e7ef; border-radius:12px; color:#8190a5; background:#fff; }
+.company-logo-preview img { width:100%; height:100%; object-fit:contain; }
+.company-logo-setting p { margin:5px 0 9px; color:#8792a5; font-size:11px; }
+.company-logo-upload { position:relative; display:inline-flex; align-items:center; justify-content:center; min-height:34px; padding:7px 11px; cursor:pointer; }
+.company-logo-upload input { position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer; }
+.brand-mark img { display:block; width:100%; height:100%; object-fit:contain; border-radius:inherit; background:#fff; }
+html[data-theme="dark"] .company-logo-setting { border-color:#344258; background:#202d42; }
+html[data-theme="dark"] .company-logo-preview { border-color:#40516b; background:#111b2a; }
+html[data-theme="dark"] .company-logo-setting p { color:#a7b4c8; }
+@media(max-width:480px) { .company-logo-setting { align-items:flex-start; } .company-logo-preview { width:62px; height:62px; flex-basis:62px; } }
