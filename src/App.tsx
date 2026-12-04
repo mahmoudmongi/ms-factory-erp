@@ -124,7 +124,17 @@ export default function App() {
       setAllowedModules(moduleCodes);
       setModuleAccessLevels(Object.fromEntries((moduleRows || []).map(row => [row.module_code,row.access_level])));
       if (!moduleCodes.length) { setAccessState("pending"); return; }
-      if (!moduleCodes.includes("dashboard")) setActive(moduleCodes.includes("sales") ? "sales" : moduleCodes.includes("purchases") ? "purchases" : moduleCodes.includes("inventory") || moduleCodes.includes("warehouses") || moduleCodes.includes("products") ? "warehouses" : moduleCodes.includes("production") || moduleCodes.includes("subcontracting") ? "manufacturing" : moduleCodes.includes("parties") ? "parties" : "reports");
+      const nextActive:TranslationKey = moduleCodes.includes("dashboard") ? "dashboard"
+        : moduleCodes.includes("sales") ? "sales"
+        : moduleCodes.includes("purchases") ? "purchases"
+        : ["warehouses","products","inventory"].some(code=>moduleCodes.includes(code)) ? "warehouses"
+        : ["production","subcontracting"].some(code=>moduleCodes.includes(code)) ? "manufacturing"
+        : moduleCodes.includes("parties") ? "parties"
+        : moduleCodes.includes("accounting") ? "accounting"
+        : moduleCodes.includes("treasury") ? "treasury"
+        : moduleCodes.includes("reports") ? "reports"
+        : moduleCodes.includes("users") ? "users" : "settings";
+      setActive(nextActive);
       if (moduleCodes.includes("warehouses")) setWarehouseTab("warehouses"); else if (moduleCodes.includes("products")) setWarehouseTab("products"); else if (moduleCodes.includes("inventory")) setWarehouseTab("inventory");
       if (!moduleCodes.includes("production") && moduleCodes.includes("subcontracting")) setProductionTab("subcontracting");
       setAccessState("allowed");
@@ -135,6 +145,10 @@ export default function App() {
   const activePermissionModule = active==="warehouses" ? (warehouseTab==="inventory"?"inventory":warehouseTab==="warehouses"?"warehouses":warehouseTab==="products"?"products":allowedModules.includes("products")?"products":"warehouses") : active==="manufacturing" ? (productionTab==="subcontracting"?"subcontracting":"production") : active;
   const activeReadOnly = moduleAccessLevels[activePermissionModule]==="read";
   function changeActiveBranch(branchId:string) {
+    if(branchId===activeBranchId)return;
+    setAccessState("checking");
+    setAllowedModules([]);
+    setModuleAccessLevels({});
     localStorage.setItem("ms-factory-active-branch", branchId);
     setActiveBranchId(branchId);
   }
