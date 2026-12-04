@@ -118,3 +118,12 @@ td { color: #4b5870; }
 @media(max-width:560px) { .warehouse-grid { grid-template-columns:1fr; } }
 
 button, input, select, textarea { font: inherit; }
+
+
+/* Inventory ledger module */
+.inventory-tabs { display:flex; flex-wrap:wrap; gap:7px; margin:18px 0 12px; }
+.inventory-tabs button { padding:9px 14px; border:1px solid #e1e7f0; border-radius:8px; color:#5c6a81; background:#fff; }
+.inventory-tabs button.selected { border-color:#cbd8f5; color:#2457c5; background:#edf2ff; font-weight:bold; }
+.movement-type { display:inline-flex; align-items:center; gap:4px; padding:5px 8px; border-radius:20px; font-size:11px; }
+.movement-type.in { color:#16845b; background:#e8f7ef; }
+.movement-type.out { color:#a66b12; background:#fff4df; }
