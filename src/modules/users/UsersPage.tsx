@@ -1,0 +1,45 @@
+import { useMemo, useState, type FormEvent } from "react";
+import { Plus, Search, Users, ShieldCheck, X, Check } from "lucide-react";
+import type { Language } from "../../i18n";
+
+type User={code:string;name:string;email:string;role:string;branch:string;active:boolean};
+type Role={code:string;nameAr:string;nameEn:string};
+const initialUsers:User[]=[
+ {code:"USR-001",name:"مدير النظام",email:"admin@msfactory.local",role:"admin",branch:"BR-01",active:true},
+ {code:"USR-002",name:"محاسب رئيسي",email:"accounting@msfactory.local",role:"accountant",branch:"BR-01",active:true},
+ {code:"USR-003",name:"أمين المخزن",email:"store@msfactory.local",role:"storekeeper",branch:"BR-01",active:true},
+ {code:"USR-004",name:"مسؤول المبيعات",email:"sales@msfactory.local",role:"sales",branch:"BR-01",active:true},
+];
+const roles:Role[]=[
+ {code:"admin",nameAr:"مدير النظام",nameEn:"Administrator"},
+ {code:"accountant",nameAr:"محاسب",nameEn:"Accountant"},
+ {code:"sales",nameAr:"مبيعات",nameEn:"Sales"},
+ {code:"storekeeper",nameAr:"أمين مخزن",nameEn:"Storekeeper"},
+ {code:"production",nameAr:"مدير إنتاج",nameEn:"Production Manager"},
+];
+const permissionKeys=["dashboard","sales","purchases","parties","products","warehouses","inventory","production","subcontracting","accounting","treasury","reports","users","settings"] as const;
+type Permission=typeof permissionKeys[number];
+const initialPermissions:Record<string,Permission[]>={admin:[...permissionKeys],accountant:["dashboard","parties","sales","purchases","accounting","treasury","reports"],sales:["dashboard","sales","parties","products","reports"],storekeeper:["dashboard","products","warehouses","inventory","reports"],production:["dashboard","products","warehouses","inventory","production","subcontracting","reports"]};
+const words={
+ ar:{title:"المستخدمون والصلاحيات",subtitle:"إدارة حسابات المستخدمين والأدوار والصلاحيات حسب الوحدة",users:"المستخدمون",roles:"الأدوار والصلاحيات",add:"إضافة مستخدم",search:"ابحث بالاسم أو البريد أو الكود...",code:"كود المستخدم",name:"اسم المستخدم",email:"البريد الإلكتروني",role:"الدور",branch:"الفرع",status:"الحالة",active:"نشط",total:"إجمالي المستخدمين",activeUsers:"مستخدمون نشطون",rolesCount:"الأدوار",admin:"مدير النظام",accountant:"محاسب",sales:"مبيعات",storekeeper:"أمين مخزن",production:"مدير إنتاج",dashboard:"لوحة التحكم",purchases:"المشتريات",parties:"العملاء والموردون",products:"الأصناف",warehouses:"المخازن",inventory:"المخزون",subcontracting:"التصنيع لدى الغير",accounting:"الحسابات",treasury:"الخزينة",reports:"التقارير",usersPermission:"المستخدمون",settings:"الإعدادات",create:"حفظ المستخدم محلياً",cancel:"إلغاء",required:"أدخل اسم المستخدم وبريده الإلكتروني.",saved:"تمت إضافة المستخدم إلى القائمة التجريبية.",demo:"هذه إعدادات معاينة محلية فقط. لا يتم إنشاء حساب دخول أو إرسال دعوة فعلية أو تطبيق الصلاحيات على قاعدة البيانات قبل ربط نظام المصادقة وسياسات RLS."},
+ en:{title:"Users & Permissions",subtitle:"Manage user accounts, roles and module-level permissions",users:"Users",roles:"Roles & Permissions",add:"Add User",search:"Search name, email or code...",code:"User Code",name:"User Name",email:"Email",role:"Role",branch:"Branch",status:"Status",active:"Active",total:"Total Users",activeUsers:"Active Users",rolesCount:"Roles",admin:"Administrator",accountant:"Accountant",sales:"Sales",storekeeper:"Storekeeper",production:"Production Manager",dashboard:"Dashboard",purchases:"Purchases",parties:"Customers & Suppliers",products:"Products",warehouses:"Warehouses",inventory:"Inventory",subcontracting:"Subcontracting",accounting:"Accounting",treasury:"Treasury",reports:"Reports",usersPermission:"Users",settings:"Settings",create:"Save User Locally",cancel:"Cancel",required:"Enter user name and email.",saved:"User added to the sample list.",demo:"These are local preview settings only. No login account is created, no invitation is sent and permissions are not enforced in the database until authentication and RLS policies are integrated."}
+};
+const permissionName=(key:Permission,t:Record<string,string>)=>key==="users"?t.usersPermission:t[key]||key;
+export default function UsersPage({language}:{language:Language}){
+ const ar=language==="ar",t=words[language];
+ const [tab,setTab]=useState<"users"|"roles">("users"),[users,setUsers]=useState(initialUsers),[query,setQuery]=useState(""),[show,setShow]=useState(false),[error,setError]=useState("");
+ const [permissions,setPermissions]=useState(initialPermissions);
+ const [draft,setDraft]=useState({name:"",email:"",role:"sales"});
+ const filtered=useMemo(()=>users.filter(u=>[u.code,u.name,u.email].some(v=>v.toLowerCase().includes(query.trim().toLowerCase()))),[users,query]);
+ const roleName=(code:string)=>{const r=roles.find(x=>x.code===code);return r?(ar?r.nameAr:r.nameEn):code;};
+ function submit(e:FormEvent<HTMLFormElement>){e.preventDefault();if(!draft.name.trim()||!draft.email.trim()){setError(t.required);return;}const user={code:"USR-"+String(users.length+1).padStart(3,"0"),name:draft.name.trim(),email:draft.email.trim(),role:draft.role,branch:"BR-01",active:true};setUsers(v=>[user,...v]);setDraft({name:"",email:"",role:"sales"});setError("");setShow(false);window.alert(t.saved);}
+ function toggle(role:string,key:Permission){setPermissions(v=>({...v,[role]:v[role].includes(key)?v[role].filter(x=>x!==key):[...v[role],key]}));}
+ return <section>
+  <div className="module-toolbar"><div><h2>{t.title}</h2><p>{t.subtitle}</p></div><div className="catalog-actions">{tab==="users"&&<div style={{position:"relative",display:"flex",alignItems:"center"}}><Search size={16} style={{position:"absolute",insetInlineStart:11,color:"#8792a5"}}/><input className="catalog-search" style={{paddingInlineStart:34}} value={query} onChange={e=>setQuery(e.target.value)} placeholder={t.search}/></div>}{tab==="users"&&<button className="catalog-button primary" onClick={()=>{setShow(true);setError("");}}><Plus size={16}/>{t.add}</button>}</div></div>
+  <div className="catalog-summary"><article><span>{t.total}</span><strong>{users.length}</strong></article><article><span>{t.activeUsers}</span><strong>{users.filter(u=>u.active).length}</strong></article><article><span>{t.rolesCount}</span><strong>{roles.length}</strong></article></div>
+  <div className="inventory-tabs"><button className={tab==="users"?"selected":""} onClick={()=>setTab("users")}><Users size={14} style={{verticalAlign:"middle",marginInlineEnd:5}}/>{t.users}</button><button className={tab==="roles"?"selected":""} onClick={()=>setTab("roles")}><ShieldCheck size={14} style={{verticalAlign:"middle",marginInlineEnd:5}}/>{t.roles}</button></div>
+  <div className="panel catalog-table-panel">{tab==="users"?<div className="table-wrap"><table><thead><tr><th>{t.code}</th><th>{t.name}</th><th>{t.email}</th><th>{t.role}</th><th>{t.branch}</th><th>{t.status}</th></tr></thead><tbody>{filtered.map(u=><tr key={u.code}><td className="document-number">{u.code}</td><td>{u.name}</td><td>{u.email}</td><td><span className="type-chip">{roleName(u.role)}</span></td><td>{u.branch}</td><td><span className="stock-pill">{t.active}</span></td></tr>)}</tbody></table>{filtered.length===0&&<div className="empty-state">{ar?"لا يوجد مستخدمون مطابقون.":"No matching users."}</div>}</div>:<div className="table-wrap"><table><thead><tr><th>{t.role}</th>{permissionKeys.map(k=><th key={k}>{permissionName(k,t)}</th>)}</tr></thead><tbody>{roles.map(r=><tr key={r.code}><td><strong>{roleName(r.code)}</strong></td>{permissionKeys.map(k=><td key={k} style={{textAlign:"center"}}><button className={`permission-toggle ${permissions[r.code]?.includes(k)?"allowed":""}`} onClick={()=>toggle(r.code,k)} aria-label={permissionName(k,t)}>{permissions[r.code]?.includes(k)?<Check size={13}/>:null}</button></td>)}</tr>)}</tbody></table></div>}</div>
+  <div className="notice"><span className="notice-dot"/>{t.demo}</div>
+  {show&&<div className="modal-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget)setShow(false);}}><div className="catalog-modal" role="dialog" aria-modal="true"><div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}><div><h2>{t.add}</h2><p>{t.demo}</p></div><button className="catalog-button" onClick={()=>setShow(false)} aria-label={t.cancel}><X size={17}/></button></div><form onSubmit={submit}><div className="catalog-form"><label>{t.name}<input autoFocus value={draft.name} onChange={e=>setDraft({...draft,name:e.target.value})}/></label><label>{t.email}<input dir="ltr" type="email" value={draft.email} onChange={e=>setDraft({...draft,email:e.target.value})}/></label><label className="full">{t.role}<select value={draft.role} onChange={e=>setDraft({...draft,role:e.target.value})}>{roles.map(r=><option key={r.code} value={r.code}>{ar?r.nameAr:r.nameEn}</option>)}</select></label></div>{error&&<div style={{marginTop:12,color:"#b23b46",fontSize:12}}>{error}</div>}<div className="catalog-form-actions"><button type="button" className="catalog-button" onClick={()=>setShow(false)}>{t.cancel}</button><button type="submit" className="catalog-button primary">{t.create}</button></div></form></div></div>}
+ </section>;
+}
