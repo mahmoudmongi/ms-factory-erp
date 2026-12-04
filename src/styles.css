@@ -499,3 +499,12 @@ html[data-theme="dark"] .document-detail-total strong { color:#a9c3ff; }
 html[data-theme="dark"] .period-filter-actions { border-color:#344258; }
 html[data-theme="dark"] .period-filter-actions button { border-color:#40516b; color:#c4d0e0; background:#1b2638; }
 html[data-theme="dark"] .period-filter-actions button.selected { color:#b5cbff; background:#263b5c; }
+
+.metrics .metric-card:nth-child(1) .metric-icon { color:#2563eb; background:#eaf1ff; }
+.metrics .metric-card:nth-child(2) .metric-icon { color:#0f8a70; background:#e6f7f1; }
+.metrics .metric-card:nth-child(3) .metric-icon { color:#9a5a13; background:#fff3df; }
+.metrics .metric-card:nth-child(4) .metric-icon { color:#7c4fc4; background:#f2eaff; }
+html[data-theme="dark"] .metrics .metric-card:nth-child(1) .metric-icon { color:#a9c3ff; background:#253b5f; }
+html[data-theme="dark"] .metrics .metric-card:nth-child(2) .metric-icon { color:#8ce0c7; background:#1d493f; }
+html[data-theme="dark"] .metrics .metric-card:nth-child(3) .metric-icon { color:#ffd49a; background:#4a3824; }
+html[data-theme="dark"] .metrics .metric-card:nth-child(4) .metric-icon { color:#d2b4ff; background:#3b2b54; }
