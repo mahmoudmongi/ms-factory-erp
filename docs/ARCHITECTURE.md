@@ -87,3 +87,7 @@ The seventeen migrations have been applied to the dedicated project `zscquwqjcjd
 
 ## دورة تسليم العميل — الأساس الخلفي
 أضيفت جداول `sales_deliveries` و`sales_delivery_lines` مع RLS وقراءة فقط للعميل. الاعتماد وإنشاء إذن التسليم وترحيله يتم عبر واجهات RPC عامة SECURITY INVOKER وتنفيذ خاص SECURITY DEFINER. الترحيل يتحقق من صلاحية البيع وصلاحية حركة المخزون، حالة أمر البيع، الكميات المتبقية، توافر المخزون، ويستخدم advisory transaction locks متوافقة مع آلية تحويل المخزون. لا تخصم الكمية إلا عند ترحيل الإذن، ويحدث أمر البيع إلى partially_delivered أو delivered. تم اختبار سيناريو تسليم جزئي ثم كامل مع rollback وعدم بقاء بيانات الاختبار.
+
+- `0018_sales_delivery_workflow.sql`: adds sales order approval and customer delivery notes with controlled atomic inventory issue.
+- `0019_sales_delivery_posting_counts_only_posted.sql`: ensures only posted deliveries change sales order fulfilment status.
+- `0020_harden_sales_delivery_table_grants.sql`: revokes inherited/explicit anonymous and direct client write grants; authenticated users receive SELECT only under RLS.
