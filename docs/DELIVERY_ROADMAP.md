@@ -138,7 +138,7 @@
 - [ ] اختبار تثبيت فعلي على Android وiOS وWindows/macOS.
 - [ ] اختبارات واجهة فعلية على عروض 320px و375px و768px و1024px و1440px، وإصلاح أي overflow أو تداخل في كل الوحدات.
 
-- [x] نشر إصدار PWA مستقل على Cloudflare؛ إيقاف auto-deploy من main إلى حين اكتمال الإصدار النهائي المجمع.
+- [ ] نشر الإصدار النهائي PWA على Cloudflare. إعداد Cloudflare Build Trigger يستمع إلى `main` ويشغّل `npm run build` ثم `wrangler deploy`، لكن أحدث Build ما زال `queued` ولم يظهر إصدار منشور جديد؛ لا يُعتبر النشر مكتملاً.
 
 
 ## نتائج تحقق إضافية — 2026-12-04
