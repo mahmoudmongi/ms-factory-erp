@@ -139,7 +139,7 @@ The direct invoice workflows default to the one-step mode. The sales invoice aut
 
 ## Build and deployment verification
 
-The latest application-code commit on main is 18e9a26d9295bd85956059d142281027f7cc374f. GitHub Actions CI run 693 passed both the frontend typecheck/build and Supabase Edge Function typecheck. The configured Cloudflare Worker ms-factory-erp is deployed at version 148 with 100% traffic. The application URL is https://ms-factory-erp.msfsys.workers.dev; a full authenticated browser login and multi-branch end-to-end session has not yet been verified, so that remains an acceptance gap.
+The latest application-code commit on main is 18e9a26d9295bd85956059d142281027f7cc374f. GitHub Actions CI run 693 passed both the frontend typecheck/build and Supabase Edge Function typecheck. The configured Cloudflare Worker ms-factory-erp is deployed with 100% traffic. The application URL is https://ms-factory-erp.msfsys.workers.dev; a full authenticated browser login and multi-branch end-to-end session has not yet been verified, so that remains an acceptance gap.
 
 
 ## Manufacturing material-cost acceptance tests
