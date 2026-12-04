@@ -25,6 +25,8 @@ import PasswordUpdateModal from "./modules/auth/PasswordUpdateModal";
 import { isSupabaseConfigured, supabase } from "./lib/supabase";
 import { installWesternDigits } from "./lib/westernDigits";
 
+type BranchOption = { id:string; code:string; name_ar:string; name_en:string };
+
 const navigation: { key: TranslationKey; icon: typeof LayoutDashboard }[] = [
   { key: "dashboard", icon: LayoutDashboard }, { key: "sales", icon: ShoppingCart },
   { key: "purchases", icon: ShoppingBag }, { key: "warehouses", icon: Boxes },
@@ -45,6 +47,8 @@ export default function App() {
   const [showBottomSettings, setShowBottomSettings] = useState(false);
   const [touchStart, setTouchStart] = useState<{x:number;y:number}|null>(null);
   const [session, setSession] = useState<Session | null>(null);
+  const [branches, setBranches] = useState<BranchOption[]>([]);
+  const [activeBranchId, setActiveBranchId] = useState(() => localStorage.getItem("ms-factory-active-branch") || "");
   const [authReady, setAuthReady] = useState(!isSupabaseConfigured);
   const [accessState, setAccessState] = useState<"checking" | "allowed" | "pending" | "error">("checking");
   const [allowedModules, setAllowedModules] = useState<string[]>([]);
@@ -71,31 +75,50 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (!supabase || !session) { setAccessState("checking"); return; }
+    if (!supabase || !session) {
+      setAccessState("checking"); setBranches([]); setAllowedModules([]); setModuleAccessLevels({});
+      return;
+    }
     const client = supabase;
     let alive = true;
+    setAccessState("checking");
     void Promise.all([
-      supabase.from("profiles").select("is_active").eq("id", session.user.id).maybeSingle(),
-      supabase.from("user_roles").select("role_id").eq("user_id", session.user.id),
-      supabase.from("user_branch_access").select("branch_id").eq("user_id", session.user.id).order("branch_id"),
+      client.from("profiles").select("is_active").eq("id", session.user.id).maybeSingle(),
+      client.from("user_roles").select("role_id").eq("user_id", session.user.id),
+      client.from("user_branch_access").select("branch_id").eq("user_id", session.user.id).order("branch_id"),
     ]).then(async ([profileResult, roleResult, branchResult]) => {
       if (!alive) return;
       const accessQueryError = profileResult.error || roleResult.error || branchResult.error;
       if (accessQueryError) {
-        setAllowedModules([]); setModuleAccessLevels({});
+        setAllowedModules([]); setModuleAccessLevels({}); setBranches([]);
         setAccessState("error");
         return;
       }
-      const branchId = branchResult.data?.[0]?.branch_id;
-      if (!profileResult.data?.is_active || !(roleResult.data?.length ?? 0) || !branchId) {
+      const branchIds = (branchResult.data || []).map(row => row.branch_id);
+      if (!profileResult.data?.is_active || !(roleResult.data?.length ?? 0) || !branchIds.length) {
+        setAllowedModules([]); setModuleAccessLevels({}); setBranches([]); setAccessState("pending"); return;
+      }
+      const {data: branchRows, error: branchLookupError} = await client.from("branches")
+        .select("id,code,name_ar,name_en").in("id", branchIds).eq("is_active", true).order("code");
+      if (!alive) return;
+      if (branchLookupError) {
+        setAllowedModules([]); setModuleAccessLevels({}); setBranches([]); setAccessState("error"); return;
+      }
+      const availableBranches = (branchRows || []) as BranchOption[];
+      setBranches(availableBranches);
+      const selectedBranchId = availableBranches.some(branch => branch.id === activeBranchId)
+        ? activeBranchId : availableBranches[0]?.id;
+      if (!selectedBranchId) {
         setAllowedModules([]); setModuleAccessLevels({}); setAccessState("pending"); return;
       }
-      const {data: moduleRows, error: moduleError} = await client.rpc("get_my_module_access", {p_branch_id: branchId});
+      if (selectedBranchId !== activeBranchId) {
+        localStorage.setItem("ms-factory-active-branch", selectedBranchId);
+        setActiveBranchId(selectedBranchId);
+      }
+      const {data: moduleRows, error: moduleError} = await client.rpc("get_my_module_access", {p_branch_id: selectedBranchId});
       if (!alive) return;
       if (moduleError) {
-        setAllowedModules([]); setModuleAccessLevels({});
-        setAccessState("error");
-        return;
+        setAllowedModules([]); setModuleAccessLevels({}); setAccessState("error"); return;
       }
       const moduleCodes = (moduleRows || []).map(row => row.module_code);
       setAllowedModules(moduleCodes);
@@ -107,10 +130,15 @@ export default function App() {
       setAccessState("allowed");
     });
     return () => { alive = false; };
-  }, [session]);
+  }, [session, activeBranchId]);
 
   const activePermissionModule = active==="warehouses" ? (warehouseTab==="inventory"?"inventory":warehouseTab==="warehouses"?"warehouses":warehouseTab==="products"?"products":allowedModules.includes("products")?"products":"warehouses") : active==="manufacturing" ? (productionTab==="subcontracting"?"subcontracting":"production") : active;
   const activeReadOnly = moduleAccessLevels[activePermissionModule]==="read";
+  function changeActiveBranch(branchId:string) {
+    localStorage.setItem("ms-factory-active-branch", branchId);
+    setActiveBranchId(branchId);
+  }
+  const activeBranch = branches.find(branch => branch.id === activeBranchId);
   function toggleLanguage() {
     const next = isArabic ? "en" : "ar";
     localStorage.setItem("ms-factory-language", next);
@@ -129,6 +157,7 @@ export default function App() {
         <button className="menu-toggle" aria-label={isArabic ? "فتح القائمة" : "Open menu"} onClick={() => { if (sidebarOpen) setSidebarCollapsed(v => !v); else { setSidebarOpen(true); setSidebarCollapsed(false); } }}><Menu size={20}/></button>
         <div className="brand-mark">MS</div>
         <div className="brand-copy"><strong>{t.appName}</strong><span>{t.subtitle}</span></div>
+        {branches.length>1&&<label className="branch-selector-wrap"><span>{isArabic?"الفرع":"Branch"}</span><select className="branch-selector" value={activeBranchId} onChange={e=>changeActiveBranch(e.target.value)}>{branches.map(branch=><option key={branch.id} value={branch.id}>{branch.code} · {isArabic?branch.name_ar:branch.name_en||branch.name_ar}</option>)}</select></label>}
         <div className="topbar-spacer" />
         <span className="environment-label">{isArabic ? "نسخة تأسيسية" : "Foundation build"}</span>
         <button className="language-button" onClick={toggleLanguage}><Languages size={17} />{t.language}</button>
@@ -140,10 +169,10 @@ export default function App() {
           <div className="sidebar-caption">{isArabic ? "القائمة الرئيسية" : "MAIN MENU"}</div>
           <nav>{visibleNavigation.map(({key,icon:Icon})=><button key={key} title={t[key]} className={`nav-item ${active===key?"active":""}`} onClick={()=>{setActive(key);setSidebarOpen(false);}}><Icon size={18} strokeWidth={1.8}/><span>{t[key]}</span></button>)}</nav>
           <button className="sidebar-collapse" onClick={()=>setSidebarCollapsed(v=>!v)}><ChevronLeft size={16}/><span>{isArabic?"طي القائمة":"Collapse menu"}</span></button>
-          <div className="sidebar-footer"><Building2 size={16}/><span>{isArabic?"الفرع الرئيسي":"Main Branch"}</span></div>
+          <div className="sidebar-footer"><Building2 size={16}/><span>{activeBranch?(isArabic?activeBranch.name_ar:activeBranch.name_en||activeBranch.name_ar):(isArabic?"الفرع":"Branch")}</span></div>
           {session&&<div className="sidebar-signout"><button className="nav-item" onClick={()=>void supabase?.auth.signOut()}><LogOut size={18}/><span>{isArabic?"تسجيل الخروج":"Sign out"}</span></button></div>}
         </aside>
-        <main className="content" data-readonly={activeReadOnly?"true":"false"}>{activeReadOnly&&<div className="read-only-banner">{isArabic?"وضع القراءة فقط — يمكنك استعراض البيانات والبحث دون إجراء تعديلات":"Read-only mode — you can browse and search but cannot make changes"}</div>}
+        <main key={activeBranchId} className="content" data-readonly={activeReadOnly?"true":"false"}>{activeReadOnly&&<div className="read-only-banner">{isArabic?"وضع القراءة فقط — يمكنك استعراض البيانات والبحث دون إجراء تعديلات":"Read-only mode — you can browse and search but cannot make changes"}</div>}
           {active==="warehouses" ? <section>
             <div className="module-toolbar"><div><h2>{isArabic?"إدارة المخازن":"Warehouse Management"}</h2><p>{isArabic?"المخازن والأصناف والوحدات وحركات وأرصدة المخزون في مكان واحد":"Warehouses, products, units and stock balances in one place"}</p></div></div>
             <div className="inventory-tabs warehouse-hub-tabs">
