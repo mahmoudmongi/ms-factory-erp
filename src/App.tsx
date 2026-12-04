@@ -3,7 +3,7 @@ import type { Session } from "@supabase/supabase-js";
 import {
   Banknote, Boxes, Building2, Calculator, ChartNoAxesCombined, Factory, Languages,
   LayoutDashboard, Settings, ShieldCheck, ShoppingBag, ShoppingCart,
-  Users, LogOut, Menu, MoreHorizontal, ChevronLeft,
+  Users, UserRound, LogOut, Menu, MoreHorizontal, ChevronLeft,
 } from "lucide-react";
 import { getInitialLanguage, translations, type Language, type TranslationKey } from "./i18n";
 const ProductsPage = lazy(() => import("./modules/products/ProductsPage"));
@@ -17,6 +17,7 @@ const ProductionStagesPage = lazy(() => import("./modules/production/ProductionS
 const AccountingPage = lazy(() => import("./modules/accounting/AccountingPage"));
 const TreasuryPage = lazy(() => import("./modules/treasury/TreasuryPage"));
 const UsersPage = lazy(() => import("./modules/users/UsersPage"));
+const HRPage = lazy(() => import("./modules/hr/HRPage"));
 const SettingsPage = lazy(() => import("./modules/settings/SettingsPage"));
 const ReportsPage = lazy(() => import("./modules/reports/ReportsPage"));
 const DashboardPage = lazy(() => import("./modules/dashboard/DashboardPage"));
@@ -32,7 +33,7 @@ const navigation: { key: TranslationKey; icon: typeof LayoutDashboard }[] = [
   { key: "purchases", icon: ShoppingBag }, { key: "warehouses", icon: Boxes },
   { key: "manufacturing", icon: Factory }, { key: "parties", icon: Users },
   { key: "accounting", icon: Calculator }, { key: "treasury", icon: Banknote },
-  { key: "reports", icon: ChartNoAxesCombined }, { key: "users", icon: ShieldCheck },
+  { key: "reports", icon: ChartNoAxesCombined }, { key: "hr", icon: UserRound }, { key: "users", icon: ShieldCheck },
   { key: "settings", icon: Settings },
 ];
 
@@ -133,7 +134,7 @@ export default function App() {
         : moduleCodes.includes("accounting") ? "accounting"
         : moduleCodes.includes("treasury") ? "treasury"
         : moduleCodes.includes("reports") ? "reports"
-        : moduleCodes.includes("users") ? "users" : "settings";
+        : moduleCodes.includes("users") ? "users" : moduleCodes.includes("hr") ? "hr" : "settings";
       setActive(nextActive);
       if (moduleCodes.includes("warehouses")) setWarehouseTab("warehouses"); else if (moduleCodes.includes("products")) setWarehouseTab("products"); else if (moduleCodes.includes("inventory")) setWarehouseTab("inventory");
       if (!moduleCodes.includes("production") && moduleCodes.includes("subcontracting")) setProductionTab("subcontracting");
@@ -198,7 +199,7 @@ export default function App() {
             <div className="module-toolbar"><div><h2>{isArabic?"التصنيع":"Manufacturing"}</h2><p>{isArabic?"التصنيع الداخلي والتشغيل لدى الغير ومراحل التشغيل الخارجية":"In-house and outsourced manufacturing workflows"}</p></div></div>
             <div className="inventory-tabs"><>{allowedModules.includes("production")&&<><button className={productionTab==="inHouse"?"selected":""} onClick={()=>setProductionTab("inHouse")}>{isArabic?"التصنيع الداخلي":"In-house Manufacturing"}</button><button className={productionTab==="externalStages"?"selected":""} onClick={()=>setProductionTab("externalStages")}>{isArabic?"مراحل التشغيل الخارجية":"External Operations"}</button></>}{allowedModules.includes("subcontracting")&&<button className={productionTab==="subcontracting"?"selected":""} onClick={()=>setProductionTab("subcontracting")}>{isArabic?"التصنيع لدى الغير":"Subcontracting"}</button>}</></div>
             {productionTab==="externalStages"?<ProductionStagesPage language={language} canWrite={moduleAccessLevels.production==="write"}/>:<ProductionPage language={language} kind={productionTab}/>}
-          </section> : active==="sales"||active==="purchases" ? <TradingPage language={language} kind={active} canWrite={active==="sales"?moduleAccessLevels.sales==="write":moduleAccessLevels.purchases==="write"}/> : active==="parties" ? <PartiesPage language={language} canWrite={moduleAccessLevels.parties==="write"}/> : active==="accounting" ? <AccountingPage language={language} canWrite={moduleAccessLevels.accounting==="write"} canManageSettings={moduleAccessLevels.settings==="write"}/> : active==="treasury" ? <TreasuryPage language={language} canWrite={moduleAccessLevels.treasury==="write"} canSetup={moduleAccessLevels.settings==="write"}/> : active==="users" ? <UsersPage language={language} canWrite={moduleAccessLevels.users==="write"}/> : active==="settings" ? <SettingsPage language={language} onChangePassword={()=>setShowPasswordUpdate(true)}/> : active==="reports" ? <ReportsPage language={language}/> : <DashboardPage language={language}/>}
+          </section> : active==="sales"||active==="purchases" ? <TradingPage language={language} kind={active} canWrite={active==="sales"?moduleAccessLevels.sales==="write":moduleAccessLevels.purchases==="write"}/> : active==="parties" ? <PartiesPage language={language} canWrite={moduleAccessLevels.parties==="write"}/> : active==="accounting" ? <AccountingPage language={language} canWrite={moduleAccessLevels.accounting==="write"} canManageSettings={moduleAccessLevels.settings==="write"}/> : active==="treasury" ? <TreasuryPage language={language} canWrite={moduleAccessLevels.treasury==="write"} canSetup={moduleAccessLevels.settings==="write"}/> : active==="hr" ? <HRPage language={language} branchId={activeBranchId} canWrite={moduleAccessLevels.hr==="write"}/> : active==="users" ? <UsersPage language={language} canWrite={moduleAccessLevels.users==="write"}/> : active==="settings" ? <SettingsPage language={language} onChangePassword={()=>setShowPasswordUpdate(true)}/> : active==="reports" ? <ReportsPage language={language}/> : <DashboardPage language={language}/>}
           </Suspense>
         </main>
       </div>
