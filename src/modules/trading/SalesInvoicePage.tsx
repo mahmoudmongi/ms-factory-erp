@@ -33,7 +33,7 @@ export default function SalesInvoicePage({language}:{language:Language}){
  const [error,setError]=useState(""),[notice,setNotice]=useState(""),[setupMissing,setSetupMissing]=useState(false);
  const [selected,setSelected]=useState(""),[quantity,setQuantity]=useState("1");
  const [mode,setMode]=useState<"delivery"|"oneStep">("delivery");
- const [oneStepDraft,setOneStepDraft]=useState({party_id:"",warehouse_id:"",currency_code:"EGP",exchange_rate:"1"});
+ const [oneStepDraft,setOneStepDraft]=useState({party_id:"",warehouse_id:"",currency_code:"",exchange_rate:"1"});
  const [oneStepLines,setOneStepLines]=useState<{id:string;product_id:string;quantity:string;price:string;discount:string}[]>([{id:"line-1",product_id:"",quantity:"1",price:"0",discount:"0"}]);
 
  async function load(){
