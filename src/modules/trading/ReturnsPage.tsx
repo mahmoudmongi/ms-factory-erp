@@ -145,7 +145,7 @@ export default function ReturnsPage({language,kind,canWrite=true}:{language:Lang
   const lines=chosen.map(({line,draft})=>{
     const quantity=Number(draft.quantity),accepted=isSales?Number(draft.accepted||0):0;
     return isSales
-      ?{allocation_id:line.allocation_id,returned_quantity:quantity,accepted_quantity:accepted,rejected_quantity:quantity-accepted}
+      ?{allocation_id:line.allocation_id,returned_quantity:quantity,accepted_quantity:accepted,rejected_quantity:Number((quantity-accepted).toFixed(4))}
       :{allocation_id:line.allocation_id,returned_quantity:quantity};
   });
   setSaving(true);setError("");setNotice("");
