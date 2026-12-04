@@ -174,9 +174,11 @@ begin
  if v_branch_org is null or v_branch_org<>new.organization_id then
   raise exception 'HR record organization and branch do not match' using errcode='23514';
  end if;
- if tg_table_name='hr_positions' and new.department_id is not null then
-  select d.branch_id,d.organization_id into v_ref_branch,v_ref_org from public.hr_departments d where d.id=new.department_id;
-  if v_ref_branch is distinct from new.branch_id or v_ref_org is distinct from new.organization_id then raise exception 'Position department must belong to the same branch' using errcode='23514'; end if;
+ if tg_table_name='hr_positions' then
+  if new.department_id is not null then
+   select d.branch_id,d.organization_id into v_ref_branch,v_ref_org from public.hr_departments d where d.id=new.department_id;
+   if v_ref_branch is distinct from new.branch_id or v_ref_org is distinct from new.organization_id then raise exception 'Position department must belong to the same branch' using errcode='23514'; end if;
+  end if;
  elsif tg_table_name='hr_employees' then
   if new.department_id is not null and not exists(select 1 from public.hr_departments d where d.id=new.department_id and d.branch_id=new.branch_id and d.organization_id=new.organization_id) then raise exception 'Employee department must belong to the same branch' using errcode='23514'; end if;
   if new.position_id is not null then
