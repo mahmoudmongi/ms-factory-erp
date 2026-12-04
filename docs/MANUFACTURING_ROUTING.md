@@ -36,4 +36,4 @@ This stage workflow tracks quantities, contractor custody transactions, accepted
 
 ## Deployment control
 
-Migration `20261204200000_subcontract_job_external_operations.sql` is source-controlled on `main` and has been dry-run inside a transaction followed by rollback. It has not been applied to the production Supabase project. Apply only after CI passes and the owner explicitly approves the production migration.
+Migration `20261204200000_subcontract_job_external_operations.sql` is source-controlled on `main`. It has not been applied to the production Supabase project. Validate it in an isolated disposable database or Supabase branch before production, then apply only after CI passes and the owner explicitly approves the production migration.
