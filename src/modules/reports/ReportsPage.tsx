@@ -11,6 +11,11 @@ const words={
  ar:{title:"التقارير",subtitle:"تقارير تشغيلية ومالية مستخرجة مباشرة من المستندات والقيود وحركات المخزون المرحلة.",sales:"المبيعات",purchases:"المشتريات",inventory:"المخزون",production:"التصنيع الداخلي",subcontracting:"التصنيع لدى الغير",trialBalance:"ميزان المراجعة",from:"من تاريخ",to:"حتى تاريخ",branch:"الفرع",metric1:"إجمالي القيمة",metric2:"عدد السجلات",metric3:"متوسط القيمة",metric4:"قيمة/رصيد إضافي",document:"المستند",date:"التاريخ",party:"الطرف",amount:"القيمة",status:"الحالة",item:"الصنف",warehouse:"المخزن",quantity:"الرصيد",value:"قيمة المخزون",planned:"المخطط",received:"المستلم",accepted:"المقبول",rejected:"المرفوض",cost:"التكلفة",account:"الحساب",debit:"مدين خلال الفترة",credit:"دائن خلال الفترة",balance:"الرصيد حتى التاريخ",print:"طباعة",export:"تصدير Excel/CSV",refresh:"تحديث",empty:"لا توجد بيانات في الفترة المحددة.",loading:"جارٍ استخراج التقرير من قاعدة البيانات...",error:"تعذر تحميل التقرير.",posted:"مرحل",open:"مفتوح",inProgress:"تحت التشغيل",completed:"مكتمل",totalDebit:"إجمالي المدين",totalCredit:"إجمالي الدائن",balanced:"الفرق بين المدين والدائن",noCurrency:"لا توجد عملة أساسية محددة"},
  en:{title:"Reports",subtitle:"Live operational and financial reports sourced from posted documents, journals and stock movements.",sales:"Sales",purchases:"Purchases",inventory:"Inventory",production:"In-house Production",subcontracting:"Subcontracting",trialBalance:"Trial Balance",from:"From Date",to:"Through Date",branch:"Branch",metric1:"Total Value",metric2:"Records",metric3:"Average Value",metric4:"Additional Value / Balance",document:"Document",date:"Date",party:"Party",amount:"Value",status:"Status",item:"Item",warehouse:"Warehouse",quantity:"On Hand",value:"Inventory Value",planned:"Planned",received:"Received",accepted:"Accepted",rejected:"Rejected",cost:"Cost",account:"Account",debit:"Period Debit",credit:"Period Credit",balance:"Balance to Date",print:"Print",export:"Export CSV",refresh:"Refresh",empty:"No data for the selected period.",loading:"Building report from live database records...",error:"Unable to load report.",posted:"Posted",open:"Open",inProgress:"In Progress",completed:"Completed",totalDebit:"Total Debit",totalCredit:"Total Credit",balanced:"Debit / Credit Difference",noCurrency:"No organization base currency is configured"}
 };
+async function fetchAll(query:any){
+ const rows:any[]=[];let offset=0;
+ while(true){const {data,error}=await query.range(offset,offset+999);if(error)throw error;const page=data||[];rows.push(...page);if(page.length<1000)break;offset+=1000;}
+ return {data:rows,error:null};
+}
 export default function ReportsPage({language}:{language:Language}){
  const ar=language==="ar",t=words[language];
  const today=new Date(),todayText=today.toISOString().slice(0,10),monthStart=new Date(today.getFullYear(),today.getMonth(),1).toISOString().slice(0,10);
@@ -32,12 +37,12 @@ export default function ReportsPage({language}:{language:Language}){
    if(report==="sales"||report==="purchases"){
     const type=report==="sales"?"sales_invoice":"purchase_invoice";
     const [docs,parties]=await Promise.all([
-     supabase.from("documents").select("id,document_number,document_date,party_id,currency_code,status").eq("branch_id",scope.branchId).eq("document_type",type).eq("status","posted").gte("document_date",from).lte("document_date",to).order("document_date",{ascending:false}).limit(2000),
-     supabase.from("parties").select("id,name_ar,name_en").eq("organization_id",scope.organizationId)
+     fetchAll(supabase.from("documents").select("id,document_number,document_date,party_id,currency_code,status").eq("branch_id",scope.branchId).eq("document_type",type).eq("status","posted").gte("document_date",from).lte("document_date",to).order("document_date",{ascending:false}).order("id")),
+     fetchAll(supabase.from("parties").select("id,name_ar,name_en").eq("organization_id",scope.organizationId).order("id"))
     ]);
     if(docs.error)throw docs.error;if(parties.error)throw parties.error;
     const ids=(docs.data||[]).map(x=>x.id);
-    const lines=ids.length?await supabase.from("document_lines").select("document_id,line_total").in("document_id",ids):{data:[],error:null};
+    const lines=ids.length?await fetchAll(supabase.from("document_lines").select("document_id,line_total").in("document_id",ids).order("document_id")):{data:[],error:null};
     if(lines.error)throw lines.error;
     const totals=new Map<string,number>();for(const l of lines.data||[])totals.set(l.document_id,(totals.get(l.document_id)||0)+Number(l.line_total));
     const partyMap=new Map((parties.data||[]).map(x=>[x.id,ar?x.name_ar:(x.name_en||x.name_ar)]));
@@ -45,9 +50,9 @@ export default function ReportsPage({language}:{language:Language}){
     const total=result.reduce((n,x)=>n+x.amount,0);setRows(result);setMetrics({total,count:result.length,average:result.length?total/result.length:0,secondary:0});
    }else if(report==="inventory"){
     const [moves,products,warehouses]=await Promise.all([
-     supabase.from("stock_movements").select("product_id,warehouse_id,movement_date,quantity_in,quantity_out,unit_cost").eq("branch_id",scope.branchId).lte("movement_date",to+"T23:59:59.999Z").limit(20000),
-     supabase.from("products").select("id,sku,name_ar,name_en").eq("organization_id",scope.organizationId),
-     supabase.from("warehouses").select("id,code,name_ar,name_en").eq("branch_id",scope.branchId)
+     fetchAll(supabase.from("stock_movements").select("product_id,warehouse_id,movement_date,quantity_in,quantity_out,unit_cost").eq("branch_id",scope.branchId).lte("movement_date",to+"T23:59:59.999Z").order("movement_date").order("id")),
+     fetchAll(supabase.from("products").select("id,sku,name_ar,name_en").eq("organization_id",scope.organizationId).order("sku")),
+     fetchAll(supabase.from("warehouses").select("id,code,name_ar,name_en").eq("branch_id",scope.branchId).order("code"))
     ]);
     if(moves.error)throw moves.error;if(products.error)throw products.error;if(warehouses.error)throw warehouses.error;
     const productMap=new Map((products.data||[]).map(x=>[x.id,x])),warehouseMap=new Map((warehouses.data||[]).map(x=>[x.id,x]));
@@ -58,12 +63,12 @@ export default function ReportsPage({language}:{language:Language}){
     setRows(result);setMetrics({total:totalValue,count:result.length,average:0,secondary:result.reduce((n,x)=>n+Number(x.quantity||0),0)});
    }else if(report==="production"){
     const [orders,products]=await Promise.all([
-     supabase.from("production_orders").select("id,order_number,product_id,planned_quantity,status,created_at").eq("branch_id",scope.branchId).gte("created_at",from+"T00:00:00").lte("created_at",to+"T23:59:59").order("created_at",{ascending:false}).limit(2000),
+     fetchAll(supabase.from("production_orders").select("id,order_number,product_id,planned_quantity,status,created_at").eq("branch_id",scope.branchId).gte("created_at",from+"T00:00:00").lte("created_at",to+"T23:59:59").order("created_at",{ascending:false}).order("id")),
      supabase.from("products").select("id,sku,name_ar,name_en").eq("organization_id",scope.organizationId)
     ]);
     if(orders.error)throw orders.error;if(products.error)throw products.error;
     const ids=(orders.data||[]).map(x=>x.id);
-    const receipts=ids.length?await supabase.from("production_receipts").select("production_order_id,received_quantity,accepted_quantity,rejected_quantity").in("production_order_id",ids):{data:[],error:null};
+    const receipts=ids.length?await fetchAll(supabase.from("production_receipts").select("production_order_id,received_quantity,accepted_quantity,rejected_quantity").in("production_order_id",ids).order("production_order_id")):{data:[],error:null};
     if(receipts.error)throw receipts.error;
     const productMap=new Map((products.data||[]).map(x=>[x.id,x]));const receiptMap=new Map<string,{received:number;accepted:number;rejected:number}>();
     for(const r of receipts.data||[]){const a=receiptMap.get(r.production_order_id)||{received:0,accepted:0,rejected:0};a.received+=Number(r.received_quantity);a.accepted+=Number(r.accepted_quantity);a.rejected+=Number(r.rejected_quantity);receiptMap.set(r.production_order_id,a);}
@@ -72,30 +77,30 @@ export default function ReportsPage({language}:{language:Language}){
     setRows(result);setMetrics({total:planned,count:result.length,average:0,secondary:accepted});
    }else if(report==="subcontracting"){
     const [jobs,parties,products]=await Promise.all([
-     supabase.from("subcontract_jobs").select("id,job_number,subcontractor_id,product_id,planned_quantity,received_quantity,labor_cost,status,created_at").eq("branch_id",scope.branchId).gte("created_at",from+"T00:00:00").lte("created_at",to+"T23:59:59").order("created_at",{ascending:false}).limit(2000),
+     fetchAll(supabase.from("subcontract_jobs").select("id,job_number,subcontractor_id,product_id,planned_quantity,received_quantity,labor_cost,status,created_at").eq("branch_id",scope.branchId).gte("created_at",from+"T00:00:00").lte("created_at",to+"T23:59:59").order("created_at",{ascending:false}).order("id")),
      supabase.from("parties").select("id,name_ar,name_en").eq("organization_id",scope.organizationId),
-     supabase.from("products").select("id,name_ar,name_en").eq("organization_id",scope.organizationId)
+     fetchAll(supabase.from("products").select("id,name_ar,name_en").eq("organization_id",scope.organizationId).order("id"))
     ]);
     if(jobs.error)throw jobs.error;if(parties.error)throw parties.error;if(products.error)throw products.error;
     const ids=(jobs.data||[]).map(x=>x.id);
     const [receipts,costs]=await Promise.all([
-     ids.length?supabase.from("subcontract_job_receipts").select("subcontract_job_id,received_quantity,accepted_quantity,rejected_quantity").in("subcontract_job_id",ids):{data:[],error:null},
-     ids.length?supabase.from("subcontract_job_costs").select("subcontract_job_id,amount").in("subcontract_job_id",ids):{data:[],error:null}
+     ids.length?fetchAll(supabase.from("subcontract_job_receipts").select("subcontract_job_id,received_quantity,accepted_quantity,rejected_quantity").in("subcontract_job_id",ids).order("subcontract_job_id")):{data:[],error:null},
+     ids.length?fetchAll(supabase.from("subcontract_job_costs").select("subcontract_job_id,amount,exchange_rate").in("subcontract_job_id",ids).order("subcontract_job_id")):{data:[],error:null}
     ]);
     if(receipts.error)throw receipts.error;if(costs.error)throw costs.error;
     const partyMap=new Map((parties.data||[]).map(x=>[x.id,ar?x.name_ar:(x.name_en||x.name_ar)])),productMap=new Map((products.data||[]).map(x=>[x.id,ar?x.name_ar:(x.name_en||x.name_ar)]));
     const receiptMap=new Map<string,{received:number;accepted:number;rejected:number}>();for(const r of receipts.data||[]){const a=receiptMap.get(r.subcontract_job_id)||{received:0,accepted:0,rejected:0};a.received+=Number(r.received_quantity);a.accepted+=Number(r.accepted_quantity);a.rejected+=Number(r.rejected_quantity);receiptMap.set(r.subcontract_job_id,a);}
-    const costMap=new Map<string,number>();for(const x of costs.data||[])costMap.set(x.subcontract_job_id,(costMap.get(x.subcontract_job_id)||0)+Number(x.amount));
+    const costMap=new Map<string,number>();for(const x of costs.data||[])costMap.set(x.subcontract_job_id,(costMap.get(x.subcontract_job_id)||0)+Number(x.amount)*Number(x.exchange_rate));
     const result=(jobs.data||[]).map(j=>{const r=receiptMap.get(j.id)||{received:0,accepted:0,rejected:0};return {id:j.id,document:j.job_number,party:partyMap.get(j.subcontractor_id)||"—",item:productMap.get(j.product_id)||"—",planned:Number(j.planned_quantity),received:r.received,accepted:r.accepted,rejected:r.rejected,cost:Number(j.labor_cost)+Number(costMap.get(j.id)||0),status:j.status};});
     setRows(result);setMetrics({total:result.reduce((n,x)=>n+Number(x.cost||0),0),count:result.length,average:0,secondary:result.reduce((n,x)=>n+Number(x.accepted||0),0)});
    }else{
     const [journals,accounts]=await Promise.all([
-     supabase.from("journals").select("id,journal_date").eq("branch_id",scope.branchId).eq("status","posted").lte("journal_date",to).order("journal_date",{ascending:false}).limit(10000),
-     supabase.from("chart_of_accounts").select("id,account_code,name_ar,name_en").eq("organization_id",scope.organizationId).order("account_code")
+     fetchAll(supabase.from("journals").select("id,journal_date").eq("branch_id",scope.branchId).eq("status","posted").lte("journal_date",to).order("journal_date",{ascending:false}).order("id")),
+     fetchAll(supabase.from("chart_of_accounts").select("id,account_code,name_ar,name_en").eq("organization_id",scope.organizationId).order("account_code"))
     ]);
     if(journals.error)throw journals.error;if(accounts.error)throw accounts.error;
     const ids=(journals.data||[]).map(x=>x.id);
-    const lines=ids.length?await supabase.from("journal_lines").select("journal_id,account_id,debit,credit").in("journal_id",ids):{data:[],error:null};
+    const lines=ids.length?await fetchAll(supabase.from("journal_lines").select("journal_id,account_id,debit,credit").in("journal_id",ids).order("journal_id")):{data:[],error:null};
     if(lines.error)throw lines.error;
     const dateMap=new Map((journals.data||[]).map(x=>[x.id,x.journal_date]));
     const accountMap=new Map((accounts.data||[]).map(x=>[x.id,x]));
