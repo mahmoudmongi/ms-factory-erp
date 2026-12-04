@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { MapPin, Plus, Search, Warehouse, X } from "lucide-react";
 import type { Language } from "../../i18n";
 import type { Tables } from "../../lib/database.types";
+import { getErpScope } from "../../lib/erp";
 import { supabase } from "../../lib/supabase";
 
 type WarehouseRow = Tables<"warehouses">;
@@ -20,12 +21,14 @@ export default function WarehousesPage({language}:{language:Language}){
  async function load(){
   if(!supabase){setError(t.config);setLoading(false);return;}
   setLoading(true);setError("");
-  const [branch,warehouseRows]=await Promise.all([
-   supabase.from("branches").select("id").eq("code","MAIN").single(),
-   supabase.from("warehouses").select("*").order("code")
-  ]);
-  if(branch.error||warehouseRows.error){setError(branch.error?.message||warehouseRows.error?.message||t.loadError);}
-  else{setBranchId(branch.data.id);setRows(warehouseRows.data??[]);}
+  try {
+   const scope=await getErpScope();
+   const {data:warehouseRows,error:warehouseError}=await supabase.from("warehouses").select("*").eq("branch_id",scope.branchId).order("code");
+   if(warehouseError)throw warehouseError;
+   setBranchId(scope.branchId);setRows(warehouseRows??[]);
+  } catch (loadError) {
+   setError(loadError instanceof Error?loadError.message:t.loadError);
+  }
   setLoading(false);
  }
  useEffect(()=>{void load();},[]);
