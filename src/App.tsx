@@ -1,10 +1,9 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import {
-  Activity, ArrowDownToLine, ArrowUpFromLine, Banknote, Boxes, Building2,
-  Calculator, ChartNoAxesCombined, ClipboardList, Factory, FilePlus2,
-  Languages, LayoutDashboard, Package, Settings, ShieldCheck, ShoppingBag,
-  ShoppingCart, Truck, Users, Ruler, ArrowLeftRight,
+  Boxes, Building2, Calculator, ChartNoAxesCombined, Factory, Languages,
+  LayoutDashboard, Package, Settings, ShieldCheck, ShoppingBag, ShoppingCart,
+  Truck, Users, Ruler, ArrowLeftRight,
 } from "lucide-react";
 import { getInitialLanguage, translations, type Language, type TranslationKey } from "./i18n";
 import ProductsPage from "./modules/products/ProductsPage";
@@ -19,6 +18,7 @@ import TreasuryPage from "./modules/treasury/TreasuryPage";
 import UsersPage from "./modules/users/UsersPage";
 import SettingsPage from "./modules/settings/SettingsPage";
 import ReportsPage from "./modules/reports/ReportsPage";
+import DashboardPage from "./modules/dashboard/DashboardPage";
 import AuthPage from "./modules/auth/AuthPage";
 import { isSupabaseConfigured, supabase } from "./lib/supabase";
 
@@ -40,12 +40,7 @@ const navigation: { key: TranslationKey; icon: typeof LayoutDashboard }[] = [
   { key: "settings", icon: Settings },
 ];
 
-const sampleRows = [
-  { no: "SO-2026-0142", typeAr: "أمر بيع", typeEn: "Sales Order", dateAr: "04 ديسمبر 2026", dateEn: "04 Dec 2026", status: "completed" },
-  { no: "MO-2026-0088", typeAr: "أمر تصنيع داخلي", typeEn: "In-house Production", dateAr: "03 ديسمبر 2026", dateEn: "03 Dec 2026", status: "inProgress" },
-  { no: "OS-2026-0021", typeAr: "تشغيل لدى الغير", typeEn: "Subcontract Job", dateAr: "02 ديسمبر 2026", dateEn: "02 Dec 2026", status: "open" },
-  { no: "PO-2026-0107", typeAr: "أمر شراء", typeEn: "Purchase Order", dateAr: "01 ديسمبر 2026", dateEn: "01 Dec 2026", status: "completed" },
-] as const;
+
 
 export default function App() {
   const [language, setLanguage] = useState<Language>(getInitialLanguage);
@@ -82,7 +77,6 @@ export default function App() {
     });
     return () => { alive = false; };
   }, [session]);
-  const formatter = useMemo(() => new Intl.NumberFormat(isArabic ? "ar-EG" : "en-US"), [isArabic]);
 
   function toggleLanguage() {
     const next = isArabic ? "en" : "ar";
@@ -95,12 +89,6 @@ export default function App() {
   if (isSupabaseConfigured && session && accessState === "checking") return <main className="auth-screen"><section className="auth-card"><h1>MS Factory ERP</h1><p>{isArabic ? "جارٍ التحقق من صلاحيات الحساب…" : "Checking account permissions…"}</p></section></main>;
   if (isSupabaseConfigured && session && accessState === "pending") return <main className="auth-screen" dir={isArabic ? "rtl" : "ltr"}><section className="auth-card"><h1>MS Factory ERP</h1><h2>{isArabic ? "الحساب في انتظار اعتماد المدير" : "Account awaiting administrator approval"}</h2><p>{isArabic ? "تم تسجيل الدخول، لكن هذا الحساب لا يملك دوراً أو فرعاً مخصصاً بعد. تواصل مع مدير النظام لإسناد الصلاحيات." : "You are signed in, but this account has not been assigned a role or branch yet. Contact the system administrator."}</p><button className="auth-submit" onClick={() => void supabase?.auth.signOut()}>{isArabic ? "تسجيل الخروج" : "Sign out"}</button></section></main>;
 
-  const cards = [
-    { title: t.totalSales, value: formatter.format(245800), note: isArabic ? "هذا الشهر" : "This month", icon: Banknote },
-    { title: t.productionOrders, value: formatter.format(38), note: isArabic ? "12 قيد التشغيل" : "12 in progress", icon: Factory },
-    { title: t.inventoryValue, value: formatter.format(1280000), note: isArabic ? "جنيه مصري" : "EGP", icon: Boxes },
-    { title: t.receivables, value: formatter.format(86400), note: isArabic ? "12 فاتورة مفتوحة" : "12 open invoices", icon: Activity },
-  ];
 
   return (
     <div className="app" dir={isArabic ? "rtl" : "ltr"} lang={language}>
