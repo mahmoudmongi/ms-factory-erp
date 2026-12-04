@@ -2949,6 +2949,10 @@ export type Database = {
         Args: { p_document_id: string }
         Returns: undefined
       }
+      cancel_sales_delivery: {
+        Args: { p_delivery_id: string }
+        Returns: undefined
+      }
       create_draft_trade_document: {
         Args: {
           p_branch_id: string
