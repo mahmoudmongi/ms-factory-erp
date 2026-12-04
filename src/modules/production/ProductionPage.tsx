@@ -20,7 +20,7 @@ const words={
 const products=[{code:"FG-102",ar:"تريننج رجالي أسود",en:"Men's Black Tracksuit"},{code:"FG-115",ar:"سويت شيرت رمادي",en:"Grey Sweatshirt"}];
 const subcontractors=[{code:"SUB-002",ar:"ورشة الإتقان للتشغيل",en:"Al Etqan Workshop"}];
 export default function ProductionPage({language,kind}:{language:Language;kind:Kind}){
- const ar=language==="ar",t=words[language][kind],isExternal=kind==="subcontracting";
+ const ar=language==="ar",t=words[language][kind] as Record<string,string>,isExternal=kind==="subcontracting";
  const [orders,setOrders]=useState(initialOrders),[jobs,setJobs]=useState(initialJobs),[query,setQuery]=useState(""),[show,setShow]=useState(false),[error,setError]=useState("");
  const [draft,setDraft]=useState({product:"FG-102",subcontractor:"SUB-002",quantity:"1",due:"2026-12-15",labor:"0"});
  const rows=useMemo(()=>isExternal?jobs.filter(r=>[r.number,r.subcontractor,r.subcontractorAr,r.subcontractorEn,r.product,r.productAr,r.productEn].some(v=>v.toLowerCase().includes(query.trim().toLowerCase()))):orders.filter(r=>[r.number,r.product,r.productAr,r.productEn].some(v=>v.toLowerCase().includes(query.trim().toLowerCase()))),[isExternal,jobs,orders,query]);
