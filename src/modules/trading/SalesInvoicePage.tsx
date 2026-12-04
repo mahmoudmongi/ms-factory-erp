@@ -12,7 +12,9 @@ type DeliveryLine=Pick<Tables<"sales_delivery_lines">,"id"|"delivery_id"|"sales_
 type OrderLine=Pick<Tables<"document_lines">,"id"|"document_id"|"product_id"|"quantity"|"unit_price"|"discount_amount">;
 type InvoiceLine=Pick<Tables<"document_lines">,"id"|"document_id"|"quantity"|"line_total">;
 type Allocation=Pick<Tables<"sales_invoice_allocations">,"invoice_line_id"|"delivery_line_id"|"quantity">;
-type Product=Pick<Tables<"products">,"id"|"name_ar"|"name_en"|"sku">;\ntype Party=Pick<Tables<"parties">,"id"|"party_code"|"name_ar"|"name_en"|"party_kind">;\ntype Warehouse=Pick<Tables<"warehouses">,"id"|"code"|"name_ar"|"name_en">;
+type Product=Pick<Tables<"products">,"id"|"name_ar"|"name_en"|"sku">;
+type Party=Pick<Tables<"parties">,"id"|"party_code"|"name_ar"|"name_en"|"party_kind">;
+type Warehouse=Pick<Tables<"warehouses">,"id"|"code"|"name_ar"|"name_en">;
 
 const copy={
  ar:{title:"فواتير العملاء",subtitle:"إنشاء فواتير من أذون التسليم المرحلة، وترحيل الذمم والإيراد وتكلفة المبيعات محاسبياً.",new:"فاتورة جديدة",number:"رقم الفاتورة",date:"التاريخ",order:"أمر البيع",delivery:"إذن التسليم",item:"الصنف",qty:"الكمية المفوترة",remaining:"المتبقي للفوترة",total:"الإجمالي",status:"الحالة",draft:"مسودة",posted:"مرحلة",cancelled:"ملغاة",create:"حفظ الفاتورة",post:"ترحيل الفاتورة",cancel:"إلغاء المسودة",cancelledMsg:"تم إلغاء المسودة وتحرير الكمية للفوترة.",saved:"تم إنشاء الفاتورة كمسودة.",postedMsg:"تم ترحيل الفاتورة والقيد المحاسبي.",loading:"جارٍ التحميل…",empty:"لا توجد فواتير.",refresh:"تحديث",choose:"اختر بند تسليم",required:"اختر بند تسليم وأدخل كمية صحيحة.",oneStepMode:"إنشاء كامل من الفاتورة",existingMode:"من إذن تسليم موجود",party:"العميل",warehouse:"مخزن التسليم",product:"الصنف",price:"سعر الوحدة",discount:"الخصم",oneStepPosted:"تم إنشاء واعتماد أمر البيع وإذن التسليم وترحيل الفاتورة والقيد المحاسبي.",noDeliveries:"لا توجد كميات مسلمة غير مفوترة.",actions:"الإجراءات",posting:"جارٍ الترحيل…",cancelling:"جارٍ الإلغاء…",journal:"رقم القيد",setup:"يلزم تهيئة دليل الحسابات والفترة المالية قبل ترحيل الفواتير. راجع شاشة الحسابات العامة."},
@@ -28,7 +30,9 @@ export default function SalesInvoicePage({language}:{language:Language}){
  const [reserved,setReserved]=useState<Record<string,number>>({});
  const [loading,setLoading]=useState(true),[show,setShow]=useState(false),[saving,setSaving]=useState(false),[posting,setPosting]=useState(""),[cancelling,setCancelling]=useState("");
  const [error,setError]=useState(""),[notice,setNotice]=useState(""),[setupMissing,setSetupMissing]=useState(false);
- const [selected,setSelected]=useState(""),[quantity,setQuantity]=useState("1");\n const [mode,setMode]=useState<"delivery"|"oneStep">("delivery");\n const [oneStepDraft,setOneStepDraft]=useState({party_id:"",warehouse_id:"",product_id:"",quantity:"1",price:"0",discount:"0"});
+ const [selected,setSelected]=useState(""),[quantity,setQuantity]=useState("1");
+ const [mode,setMode]=useState<"delivery"|"oneStep">("delivery");
+ const [oneStepDraft,setOneStepDraft]=useState({party_id:"",warehouse_id:"",product_id:"",quantity:"1",price:"0",discount:"0"});
 
  async function load(){
   if(!supabase){setLoading(false);setError("Supabase is not configured.");return;}
@@ -67,7 +71,8 @@ export default function SalesInvoicePage({language}:{language:Language}){
    }
    setInvoices(invoiceRows);setInvoiceMeta((meta.data||[]) as InvoiceMeta[]);setDeliveries(deliveryRows);
    setDeliveryLines((dl.data||[]) as DeliveryLine[]);setOrderLines((il.data||[]) as OrderLine[]);
-   setInvoiceLines(invoiceLineRows);setReserved(reservedMap);setProducts((p.data||[]) as Product[]);setParties((pa.data||[]) as Party[]);setWarehouses((w.data||[]) as Warehouse[]);\n   setOneStepDraft(v=>({...v,party_id:v.party_id||(pa.data?.find(x=>x.party_kind==="customer"||x.party_kind==="both")?.id||""),warehouse_id:v.warehouse_id||(w.data?.[0]?.id||""),product_id:v.product_id||(p.data?.[0]?.id||"")}));
+   setInvoiceLines(invoiceLineRows);setReserved(reservedMap);setProducts((p.data||[]) as Product[]);setParties((pa.data||[]) as Party[]);setWarehouses((w.data||[]) as Warehouse[]);
+   setOneStepDraft(v=>({...v,party_id:v.party_id||(pa.data?.find(x=>x.party_kind==="customer"||x.party_kind==="both")?.id||""),warehouse_id:v.warehouse_id||(w.data?.[0]?.id||""),product_id:v.product_id||(p.data?.[0]?.id||"")}));
    if(!selected&&deliveryLines[0])setSelected(deliveryLines[0].id);
   }catch(e){setError(getDatabaseError(e,language));}finally{setLoading(false);}
  }
