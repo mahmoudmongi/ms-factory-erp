@@ -4,6 +4,7 @@ import { CheckCircle2, Plus, RefreshCw, X } from "lucide-react";
 import type { Language } from "../../i18n";
 import DateRangeFilter from "../../components/DateRangeFilter";
 import { getDatabaseError, getErpScope, localDateString } from "../../lib/erp";
+import { useErpRealtimeRefresh } from "../../lib/realtime";
 import { supabase } from "../../lib/supabase";
 
 type Kind = "sales" | "purchases";
@@ -155,6 +156,7 @@ export default function ReturnsPage({language,kind,canWrite=true,canTreasuryView
   finally{setReturnDetailLoading(false);}
  }
  function printReturn(){if(!selectedReturn)return;document.title=selectedReturn.return_number+"_"+partyName(selectedReturn.party_id)+"_"+selectedReturn.return_date;window.print();}
+ useErpRealtimeRefresh(() => { void load(); }, ["documents","stock_movements","journals","sales_returns","purchase_returns","cash_documents"]);
  useEffect(()=>{void load();},[language,kind,canTreasuryView]);
 
  const invoiceMap=useMemo(()=>new Map(invoices.map(x=>[x.id,x])),[invoices]);
