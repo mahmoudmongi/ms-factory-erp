@@ -303,3 +303,7 @@ for (const path of ["src/modules/trading/SalesInvoicePage.tsx", "src/modules/tra
   assert.ok(page.includes("invoicePdfRef") || page.includes("voucherPdfRef"), `Document screen must bind the document preview for PDF generation: ${path}`);
 }
 console.log("PDF file-sharing contracts passed: generated PDF Blob/File, Web Share file support and download fallback on sales, purchase and treasury screens.");
+
+const wranglerConfig = readFileSync("wrangler.jsonc", "utf8");
+assert.ok(/"previews"\s*:\s*\{\s*\}/.test(wranglerConfig), "Workers preview command requires a previews block in wrangler.jsonc");
+console.log("Cloudflare preview configuration contract passed.");
