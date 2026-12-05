@@ -740,3 +740,9 @@ Added date-range controls to subcontractor custody valuation and the detailed cu
 - وسعت فلترة أصناف فاتورة الشراء لتشمل الصنف الافتراضي للمخزن أو الأصناف ذات الرصيد الموجب فعلياً في المخزن المحدد من view التقييم المعتمد على دفتر الحركات. إضافة الخامة الجديدة تظل مرتبطة بالمخزن المحدد.
 - أضفت فلاتر تاريخ الإنشاء لدليل الأصناف والأطراف، وحسنت شاشة التقارير، وأضفت تخطيط موبايل منفصلاً في الترتيب والسلوك (قائمة جانبية منزلقة، شريط سفلي، نماذج متراصة، جداول قابلة للتمرير).
 - أضيفت فحوصات عقدية للفاتورة الإيجابية واختيار المخزن. لا أدعي نجاح CI جديد حتى يظهر run مرتبط بأحدث commit؛ آخر CI موثق سابق لهذه التعديلات هو run 1223.
+
+
+## 2026-12-05 — Arabic report filter order correction
+- Corrected the reports toolbar so its controls are laid out explicitly left-to-right, independent of the page RTL direction: Export Excel/CSV, Clear filters, Select period, Year, Month, Week, Today.
+- Moved the export action into the period action row to match the requested order; print and refresh remain in the report header.
+- This is a presentation/order correction only; no database schema or data changes.
