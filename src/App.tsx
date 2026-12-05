@@ -42,7 +42,8 @@ export default function App() {
   const [active, setActive] = useState<TranslationKey>("dashboard");
   const [warehouseTab, setWarehouseTab] = useState<"warehouses"|"products"|"inventory">("warehouses");
   const [productionTab, setProductionTab] = useState<"inHouse"|"subcontracting"|"externalStages">("inHouse");
-  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(() => window.matchMedia("(min-width: 761px)").matches);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [darkMode, setDarkMode] = useState(() => localStorage.getItem("ms-factory-theme") === "dark");
   const [bottomCount, setBottomCount] = useState<3|4|5|6>(() => {
     const n=Number(localStorage.getItem("ms-factory-bottom-count")||4);
@@ -60,6 +61,9 @@ export default function App() {
   const [navigationOrder, setNavigationOrder] = useState<TranslationKey[]>(() => {
     try { const v=JSON.parse(localStorage.getItem("ms-factory-navigation-order")||"[]"); return Array.isArray(v)?v:[]; } catch { return []; }
   });
+  const [navigationVisibleKeys, setNavigationVisibleKeys] = useState<TranslationKey[]|null>(() => {
+    try { const raw=localStorage.getItem("ms-factory-navigation-visible"); return raw===null?null:JSON.parse(raw); } catch { return null; }
+  });
   const [touchStart, setTouchStart] = useState<{x:number;y:number}|null>(null);
   const [session, setSession] = useState<Session | null>(null);
   const [companyLogo,setCompanyLogo]=useState("");
@@ -72,13 +76,14 @@ export default function App() {
   const [showPasswordUpdate, setShowPasswordUpdate] = useState(false);
   const t = translations[language];
   const isArabic = language === "ar";
-  const visibleNavigation = navigation
+  const authorizedNavigation = navigation
     .filter(({key}) => key === "warehouses" ? ["warehouses","products","inventory"].some(x=>allowedModules.includes(x)) : key === "manufacturing" ? ["production","subcontracting"].some(x=>allowedModules.includes(x)) : allowedModules.includes(key))
     .sort((a,b) => {
       const ai=navigationOrder.indexOf(a.key), bi=navigationOrder.indexOf(b.key);
       return (ai<0?999:ai)-(bi<0?999:bi);
     });
-  const shortcutCandidates = visibleNavigation.filter(({key})=>key!=="settings");
+  const visibleNavigation = authorizedNavigation.filter(({key})=>navigationVisibleKeys===null||navigationVisibleKeys.includes(key));
+  const shortcutCandidates = authorizedNavigation.filter(({key})=>key!=="settings");
   const selectedBottomKeys = bottomKeys.filter(key=>shortcutCandidates.some(item=>item.key===key)).slice(0,bottomCount);
   const effectiveBottomKeys = selectedBottomKeys.length ? selectedBottomKeys : shortcutCandidates.slice(0,bottomCount).map(item=>item.key);
   useEffect(()=>{ document.documentElement.dataset.theme=darkMode?"dark":"light"; localStorage.setItem("ms-factory-theme",darkMode?"dark":"light"); },[darkMode]);
@@ -210,7 +215,7 @@ export default function App() {
   }
   const activeBranch = branches.find(branch => branch.id === activeBranchId);
   function moveNavigation(key:TranslationKey, direction:-1|1) {
-    const keys=visibleNavigation.map(item=>item.key);
+    const keys=authorizedNavigation.map(item=>item.key);
     const index=keys.indexOf(key), target=index+direction;
     if(index<0||target<0||target>=keys.length)return;
     [keys[index],keys[target]]=[keys[target],keys[index]];
@@ -231,7 +236,7 @@ export default function App() {
   return (
     <div className="app" dir={isArabic ? "rtl" : "ltr"} lang={language}>
       <header className="topbar">
-        <button className="menu-toggle" aria-label={isArabic ? "فتح القائمة" : "Open menu"} onClick={() => setSidebarOpen(true)}><Menu size={20}/></button>
+        <button className="menu-toggle" aria-label={isArabic ? "إظهار أو إخفاء القائمة" : "Show or hide navigation"} title={isArabic?"ضغطة: إظهار/إخفاء · ضغطتان: طي/توسيع":"Click: show/hide · Double-click: collapse/expand"} onClick={() => setSidebarOpen(v=>!v)} onDoubleClick={() => {if(window.matchMedia("(min-width: 761px)").matches){setSidebarOpen(true);setSidebarCollapsed(v=>!v);}}}><Menu size={20}/></button>
         <div className="brand-mark">{companyLogo?<img src={companyLogo} alt="Company logo"/>:"MS"}</div>
         <div className="brand-copy"><strong>{t.appName}</strong><span>{t.subtitle}</span></div>
         {branches.length>1&&<label className="branch-selector-wrap"><span>{isArabic?"الفرع":"Branch"}</span><select className="branch-selector" value={activeBranchId} onChange={e=>changeActiveBranch(e.target.value)}>{branches.map(branch=><option key={branch.id} value={branch.id}>{branch.code} · {isArabic?branch.name_ar:branch.name_en||branch.name_ar}</option>)}</select></label>}
@@ -240,11 +245,11 @@ export default function App() {
         <button className="theme-toggle" aria-label={darkMode?(isArabic?"الوضع الفاتح":"Light mode"):(isArabic?"الوضع الليلي":"Dark mode")} title={darkMode?(isArabic?"الوضع الفاتح":"Light mode"):(isArabic?"الوضع الليلي":"Dark mode")} onClick={()=>setDarkMode(v=>!v)}>{darkMode?<Sun size={18}/>:<Moon size={18}/>}</button>
       </header>
 
-      <div className="layout" onTouchStart={e => { const x=e.touches[0].clientX; if (isArabic ? x>window.innerWidth-24 : x<24) setTouchStart({x,y:e.touches[0].clientY}); }} onTouchEnd={e => { if (touchStart) { const dx=e.changedTouches[0].clientX-touchStart.x; const dy=Math.abs(e.changedTouches[0].clientY-touchStart.y); if ((isArabic?dx< -70:dx>70) && dy<90) { setSidebarOpen(true); } setTouchStart(null); } }}>
+      <div className={`layout ${sidebarOpen?"sidebar-visible":"sidebar-hidden"} ${sidebarCollapsed?"sidebar-collapsed":""}`} onTouchStart={e => { const x=e.touches[0].clientX; if (isArabic ? x>window.innerWidth-24 : x<24) setTouchStart({x,y:e.touches[0].clientY}); }} onTouchEnd={e => { if (touchStart) { const dx=e.changedTouches[0].clientX-touchStart.x; const dy=Math.abs(e.changedTouches[0].clientY-touchStart.y); if ((isArabic?dx< -70:dx>70) && dy<90) { setSidebarOpen(true); } setTouchStart(null); } }}>
         {sidebarOpen && <button className="sidebar-scrim" aria-label={isArabic?"إغلاق القائمة":"Close menu"} onClick={()=>setSidebarOpen(false)}/>}
         <aside className={`sidebar ${sidebarOpen?"mobile-open":""}`}>
           <div className="sidebar-caption">{isArabic ? "القائمة الرئيسية" : "MAIN MENU"}</div>
-          <nav>{visibleNavigation.map(({key,icon:Icon},index)=><div className="nav-row" key={key}><button title={t[key]} className={`nav-item ${active===key?"active":""}`} onClick={()=>{setActive(key);setSidebarOpen(false);}}><Icon size={18} strokeWidth={1.9}/><span>{t[key]}</span></button><div className="nav-order-actions"><button type="button" aria-label={isArabic?"تحريك لأعلى":"Move up"} disabled={index===0} onClick={()=>moveNavigation(key,-1)}>↑</button><button type="button" aria-label={isArabic?"تحريك لأسفل":"Move down"} disabled={index===visibleNavigation.length-1} onClick={()=>moveNavigation(key,1)}>↓</button></div></div>)}</nav>
+          <nav>{visibleNavigation.map(({key,icon:Icon})=><button key={key} title={t[key]} aria-current={active===key?"page":undefined} className={`nav-item ${active===key?"active":""}`} onClick={()=>{setActive(key);setSidebarOpen(false);}}><Icon size={18} strokeWidth={1.9}/><span>{t[key]}</span></button>)}</nav>
           <div className="sidebar-footer"><Building2 size={16}/><span>{activeBranch?(isArabic?activeBranch.name_ar:activeBranch.name_en||activeBranch.name_ar):(isArabic?"الفرع":"Branch")}</span></div>
           {session&&<div className="sidebar-signout"><button className="nav-item" onClick={()=>void supabase?.auth.signOut()}><LogOut size={18}/><span>{isArabic?"تسجيل الخروج":"Sign out"}</span></button></div>}
         </aside>
@@ -260,7 +265,7 @@ export default function App() {
             <div className="module-toolbar"><div><h2>{isArabic?"التصنيع":"Manufacturing"}</h2><p>{isArabic?"التصنيع الداخلي والتشغيل لدى الغير ومراحل التشغيل الخارجية":"In-house and outsourced manufacturing workflows"}</p></div></div>
             <div className="inventory-tabs"><>{allowedModules.includes("production")&&<><button className={productionTab==="inHouse"?"selected":""} onClick={()=>setProductionTab("inHouse")}>{isArabic?"التصنيع الداخلي":"In-house Manufacturing"}</button><button className={productionTab==="externalStages"?"selected":""} onClick={()=>setProductionTab("externalStages")}>{isArabic?"مراحل التشغيل الخارجية":"External Operations"}</button></>}{allowedModules.includes("subcontracting")&&<button className={productionTab==="subcontracting"?"selected":""} onClick={()=>setProductionTab("subcontracting")}>{isArabic?"التصنيع لدى الغير":"Subcontracting"}</button>}</></div>
             {productionTab==="externalStages"?<ProductionStagesPage language={language} canWrite={moduleAccessLevels.production==="write"}/>:<ProductionPage language={language} kind={productionTab}/>}
-          </section> : active==="sales"||active==="purchases" ? <TradingPage language={language} kind={active} canWrite={active==="sales"?moduleAccessLevels.sales==="write":moduleAccessLevels.purchases==="write"} canTreasuryView={!!moduleAccessLevels.treasury} canSettle={moduleAccessLevels.treasury==="write"}/> : active==="parties" ? <PartiesPage language={language} canWrite={moduleAccessLevels.parties==="write"}/> : active==="accounting" ? <AccountingPage language={language} canWrite={moduleAccessLevels.accounting==="write"} canManageSettings={moduleAccessLevels.settings==="write"}/> : active==="treasury" ? <TreasuryPage language={language} canWrite={moduleAccessLevels.treasury==="write"} canSetup={moduleAccessLevels.settings==="write"}/> : active==="hr" ? <HRPage language={language} branchId={activeBranchId} canWrite={moduleAccessLevels.hr==="write"} canCreateUsers={moduleAccessLevels.users==="write"}/> : active==="users" ? <UsersPage language={language} canWrite={moduleAccessLevels.users==="write"}/> : active==="settings" ? <SettingsPage canManageSettings={moduleAccessLevels.settings==="write"} language={language} onChangePassword={()=>setShowPasswordUpdate(true)} onChangeLanguage={toggleLanguage} bottomCount={bottomCount} onBottomCountChange={value=>{setBottomCount(value);localStorage.setItem("ms-factory-bottom-count",String(value));}} bottomKeys={effectiveBottomKeys} onBottomKeysChange={keys=>{setBottomKeys(keys);localStorage.setItem("ms-factory-bottom-keys",JSON.stringify(keys));}} navigationKeys={visibleNavigation.map(item=>item.key)} onMoveNavigation={moveNavigation} dashboardWidgetKeys={dashboardWidgetKeys} onDashboardWidgetKeysChange={keys=>{setDashboardWidgetKeys(keys);localStorage.setItem("ms-factory-dashboard-widgets",JSON.stringify(keys));}} dashboardChartKeys={dashboardChartKeys} onDashboardChartKeysChange={keys=>{setDashboardChartKeys(keys);localStorage.setItem("ms-factory-dashboard-charts",JSON.stringify(keys));}}/> : active==="reports" ? <ReportsPage language={language}/> : <DashboardPage language={language} widgetKeys={dashboardWidgetKeys} chartKeys={dashboardChartKeys} onNavigate={key=>{if(key==="products"){setWarehouseTab("products");setActive("warehouses");}else if(key==="warehouses"){setWarehouseTab("warehouses");setActive("warehouses");}else setActive(key);}}/>}
+          </section> : active==="sales"||active==="purchases" ? <TradingPage language={language} kind={active} canWrite={active==="sales"?moduleAccessLevels.sales==="write":moduleAccessLevels.purchases==="write"} canTreasuryView={!!moduleAccessLevels.treasury} canSettle={moduleAccessLevels.treasury==="write"}/> : active==="parties" ? <PartiesPage language={language} canWrite={moduleAccessLevels.parties==="write"}/> : active==="accounting" ? <AccountingPage language={language} canWrite={moduleAccessLevels.accounting==="write"} canManageSettings={moduleAccessLevels.settings==="write"}/> : active==="treasury" ? <TreasuryPage language={language} canWrite={moduleAccessLevels.treasury==="write"} canSetup={moduleAccessLevels.settings==="write"}/> : active==="hr" ? <HRPage language={language} branchId={activeBranchId} canWrite={moduleAccessLevels.hr==="write"} canCreateUsers={moduleAccessLevels.users==="write"}/> : active==="users" ? <UsersPage language={language} canWrite={moduleAccessLevels.users==="write"}/> : active==="settings" ? <SettingsPage canManageSettings={moduleAccessLevels.settings==="write"} language={language} onChangePassword={()=>setShowPasswordUpdate(true)} onChangeLanguage={toggleLanguage} bottomCount={bottomCount} onBottomCountChange={value=>{setBottomCount(value);localStorage.setItem("ms-factory-bottom-count",String(value));}} bottomKeys={effectiveBottomKeys} onBottomKeysChange={keys=>{setBottomKeys(keys);localStorage.setItem("ms-factory-bottom-keys",JSON.stringify(keys));}} navigationKeys={authorizedNavigation.map(item=>item.key)} navigationVisibleKeys={navigationVisibleKeys??authorizedNavigation.map(item=>item.key)} onNavigationVisibleKeysChange={keys=>{const next=keys as TranslationKey[];setNavigationVisibleKeys(next);localStorage.setItem("ms-factory-navigation-visible",JSON.stringify(next));}} onMoveNavigation={moveNavigation} dashboardWidgetKeys={dashboardWidgetKeys} onDashboardWidgetKeysChange={keys=>{setDashboardWidgetKeys(keys);localStorage.setItem("ms-factory-dashboard-widgets",JSON.stringify(keys));}} dashboardChartKeys={dashboardChartKeys} onDashboardChartKeysChange={keys=>{setDashboardChartKeys(keys);localStorage.setItem("ms-factory-dashboard-charts",JSON.stringify(keys));}}/> : active==="reports" ? <ReportsPage language={language}/> : <DashboardPage language={language} widgetKeys={dashboardWidgetKeys} chartKeys={dashboardChartKeys} onNavigate={key=>{if(key==="products"){setWarehouseTab("products");setActive("warehouses");}else if(key==="warehouses"){setWarehouseTab("warehouses");setActive("warehouses");}else setActive(key);}}/>}
           </Suspense>
         </main>
       </div>
