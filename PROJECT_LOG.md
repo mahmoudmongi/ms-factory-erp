@@ -687,3 +687,9 @@
 - Added migration `20261205174615_validate_treasury_gl_account_mapping.sql` with a private trigger that rejects new/changed cash/bank mappings to cross-organization, inactive, non-asset, non-posting or out-of-range GL accounts.
 - Treasury UI now filters to active posting asset accounts and warns/disables opening-balance action for legacy invalid mappings.
 - Authenticated cash opening test (temporary map to 1100): EGP 1,000 balanced journal; duplicate blocked. Authenticated bank opening test (account 1010): EGP 5,000 balanced journal; duplicate blocked. Invalid aggregate mapping insert rejected. All tests used rollback; no opening records or invalid bank rows remain.
+
+
+## Treasury GL mapping guard CI verification
+- The first CI attempt on the guard/UI patch exposed a literal escaped newline in `TreasuryPage.tsx`; all contract checks passed, but TypeScript correctly failed compilation.
+- Fixed the source formatting in commit `567f4d1664155c6eb5cc4bb422d10ca0e281f311`.
+- GitHub Actions CI run [47549997089](https://github.com/mahmoudmongi/ms-factory-erp/actions/runs/47549997089) (run 1166) passed on the corrected code commit: migration filename validation, mobile/UI contracts, payroll contracts, operational and treasury mapping contracts, inventory contracts, npm audit, TypeScript/Vite production build, artifact upload and Edge Function typecheck.
