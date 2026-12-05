@@ -37,7 +37,7 @@ Under the `authenticated` database role, using a non-existent identity with no g
 
 Result: PASS. The financial report returned no branch data to the unauthorized identity; payroll and policy writes were denied.
 
-The three Supabase linter findings for authenticated-callable SECURITY DEFINER payroll functions were reviewed. These functions use an empty search_path and enforce active-user/branch permission checks (or delegate to the guarded permission function). The linter warning is retained for review, not dismissed as a confirmed exploit.
+The three Supabase linter findings for authenticated-callable SECURITY DEFINER payroll functions were reviewed. Each function has an empty `search_path`; direct EXECUTE is denied to `anon`, while authenticated execution is permission-checked by the RPC body or the shared branch permission guard. The linter warning is retained for review, not dismissed as a confirmed exploit.
 
 ## Rollback verification
 After the foreign-currency test, the database contained zero rows for all temporary fixtures:
@@ -52,7 +52,8 @@ No permanent test records or permissions were left behind.
 
 ## CI and repository state
 - GitHub Actions CI run [47536687547](https://github.com/mahmoudmongi/ms-factory-erp/actions/runs/47536687547) passed on code commit `9197ce67a39341004d0c33aeb07e17e62da889c2` (run 1096).
-- The branch subsequently received a documentation-only commit `76f4075e3fec93ca401d286690a232156ae1b5ed`; no newer workflow run was returned for that documentation commit.
+- Latest branch head: `b7ad3f6daad05e761f12e54bfad5f3a42e5ce070`.
+- GitHub Actions CI run [47543130297](https://github.com/mahmoudmongi/ms-factory-erp/actions/runs/47543130297) passed on the latest branch head (run 1101), including both build and Edge Functions jobs.
 - PR #2 remains open and Draft. `main` is unchanged and Cloudflare was not deployed.
 
 ## Remaining delivery gates
