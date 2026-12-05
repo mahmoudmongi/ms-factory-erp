@@ -7,7 +7,7 @@
 
 ## Verified database baseline
 - PostgreSQL 17.12.
-- 115 registered migrations.
+- 116 registered migrations.
 - 82 public base tables; all 82 have RLS enabled.
 - 163 public RLS policies.
 - 87 public functions.
@@ -81,7 +81,7 @@ After the foreign-currency test, the database contained zero rows for all tempor
 No permanent test records or permissions were left behind.
 
 ## CI and repository state
-- Migration `20261205170548_treasury_transfer_balance_guard.sql` is applied and registered on Supabase as migration 115.
+- Migrations `20261205170548_treasury_transfer_balance_guard.sql` and `20261205170908_shared_treasury_source_balance_guard.sql` are applied and registered on Supabase as migrations 115 and 116.
 - GitHub Actions CI run [47536687547](https://github.com/mahmoudmongi/ms-factory-erp/actions/runs/47536687547) passed on code commit `9197ce67a39341004d0c33aeb07e17e62da889c2` (run 1096).
 - CI run [47545902620](https://github.com/mahmoudmongi/ms-factory-erp/actions/runs/47545902620) passed on treasury guard/code commit `57ca1e10d74ca94d9a296faab668a2f531050ecb` (run 1107), including all contract checks, npm audit, TypeScript/Vite build and Edge Functions. The latest documentation-only head is running CI separately.
 - GitHub Actions CI run [47543130297](https://github.com/mahmoudmongi/ms-factory-erp/actions/runs/47543130297) passed on that commit (run 1101), including both build and Edge Functions jobs. Subsequent branch commits only update this acceptance documentation; no application code changed in them.
@@ -98,3 +98,11 @@ No permanent test records or permissions were left behind.
 - The current database has one active profile with a MAIN branch assignment and pre-existing global `user_module_access` write grants across 13 modules (including accounting and treasury), but no `user_roles` assignment. These grants predate this test (created 2026-12-04) and were not changed. Confirm whether this broad global access is the intended administrator setup; reduce to least privilege before production if it is not.
 
 This addendum records verified acceptance evidence; it does not declare the ERP ready for production or final delivery.
+
+## Shared treasury outflow protection
+- Added a shared SECURITY DEFINER guard, `private.assert_treasury_source_balance`, which takes the same branch/account advisory lock namespace used by transfer posting and checks the posted source-currency ledger balance.
+- Wired the guard into cash voucher posting for payment/customer-refund outflows. Multi-tender vouchers are aggregated by GL account before checking, so split tenders cannot bypass the balance limit.
+- Wired the same guard into payroll disbursement posting, using the actual base-currency settlement amount converted back through the locked payroll exchange rate.
+- Verified on the live database that the cash-voucher and payroll posting implementations call the helper, the helper has an advisory transaction lock, and `anon` cannot execute it.
+- Transactional helper acceptance test: against USD 100 posted balance, USD 100 was accepted and USD 101 was rejected. All fixtures and journal rows rolled back.
+- Remaining: run full end-to-end voucher and payroll outflow tests through their public workflows, and exercise two-session concurrency across transfer/voucher/payroll paths before production.
