@@ -120,7 +120,6 @@ returns void language plpgsql security definer set search_path=''
 as $function$
 declare v_doc public.hr_payroll_disbursements%rowtype; v_period public.hr_payroll_periods%rowtype;
   v_total_due numeric(20,4); v_reserved numeric(20,4);
-  v_total_base_due numeric(20,4); v_paid_base numeric(20,4);
 begin
   if auth.uid() is null then raise exception 'Authentication required' using errcode='42501'; end if;
   select * into v_doc from public.hr_payroll_disbursements where id=p_disbursement_id;
@@ -155,6 +154,7 @@ as $function$
 declare v_doc public.hr_payroll_disbursements%rowtype; v_period public.hr_payroll_periods%rowtype;
   v_cash_gl uuid; v_payable uuid; v_journal uuid; v_base_amount numeric(20,4);
   v_total_due numeric(20,4); v_reserved numeric(20,4);
+  v_total_base_due numeric(20,4); v_paid_base numeric(20,4);
 begin
   if auth.uid() is null then raise exception 'Authentication required' using errcode='42501'; end if;
   select * into v_doc from public.hr_payroll_disbursements where id=p_disbursement_id;
