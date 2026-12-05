@@ -87,6 +87,7 @@ export default function DashboardPage({language,onNavigate,widgetKeys,chartKeys}
     const balanceMap=new Map((treasuryBalances.data||[]).map((row:any)=>[row.account_id,Number(row.balance_base)]));
     const cash= (cashAccounts.data||[]).reduce((sum:any,row:any)=>sum+(balanceMap.get(row.gl_account_id)||0),0);
     const bank= (bankAccounts.data||[]).reduce((sum:any,row:any)=>sum+(balanceMap.get(row.gl_account_id)||0),0);
+    setBaseCurrency(organization.data?.base_currency||"EGP");
     setTreasurySnapshot({currency:organization.data?.base_currency||"EGP",cash,bank});
    }else setTreasurySnapshot(null);
    try{
