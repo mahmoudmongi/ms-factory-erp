@@ -1,0 +1,46 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
+const helper = read("../src/lib/realtime.ts");
+const app = read("../src/App.tsx");
+const migration = read("../supabase/migrations/20261206090000_branch_scoped_realtime_events.sql");
+
+assert.match(helper, /\.channel\(\`ms-erp-branch:/);
+assert.match(helper, /event: "\*", schema: "public", table, filter: \`branch_id=eq\./);
+assert.match(helper, /publishErpRealtimeChange/);
+assert.match(helper, /client\.removeChannel\(channel\)/);
+assert.match(helper, /detail\.branchId !== localStorage\.getItem\("ms-factory-active-branch"\)/);
+assert.match(helper, /setTimeout\(\(\) => \{/);
+assert.match(app, /subscribeToBranchRealtime\(supabase, activeBranchId/);
+
+const helperBlock = helper.match(/const branchScopedTables = \[([\s\S]*?)\] as const;/)?.[1];
+const migrationBlock = migration.match(/v_tables text\[\] := array\[([\s\S]*?)\];/)?.[1];
+assert.ok(helperBlock, "branch-scoped table list must exist");
+assert.ok(migrationBlock, "publication migration table list must exist");
+const helperTables = [...helperBlock.matchAll(/"([a-z_]+)"/g)].map((m) => m[1]).sort();
+const migrationTables = [...migrationBlock.matchAll(/'([a-z_]+)'/g)].map((m) => m[1]).sort();
+assert.deepEqual(helperTables, migrationTables, "client subscriptions and publication migration must target the same tables");
+assert.equal(new Set(helperTables).size, helperTables.length, "Realtime table list must not contain duplicates");
+
+const modules = [
+  "../src/modules/trading/SalesInvoicePage.tsx",
+  "../src/modules/trading/PurchaseInvoicePage.tsx",
+  "../src/modules/dashboard/DashboardPage.tsx",
+  "../src/modules/warehouses/WarehousesPage.tsx",
+  "../src/modules/parties/PartiesPage.tsx",
+  "../src/modules/accounting/AccountingPage.tsx",
+  "../src/modules/treasury/TreasuryPage.tsx",
+  "../src/modules/inventory/InventoryPage.tsx",
+  "../src/modules/products/ProductsPage.tsx",
+  "../src/modules/reports/ReportsPage.tsx",
+  "../src/modules/production/ProductionStagesPage.tsx",
+  "../src/modules/production/InternalProductionPage.tsx",
+  "../src/modules/production/SubcontractingPage.tsx",
+  "../src/modules/hr/HRPage.tsx",
+];
+for (const path of modules) {
+  assert.match(read(path), /useErpRealtimeRefresh\(/, `missing realtime refresh integration: ${path}`);
+}
+
+console.log(`Realtime synchronization contract passed: ${helperTables.length} branch-scoped tables and ${modules.length} modules.`);
