@@ -35,6 +35,8 @@ jobs:
         run: npm run check:whatsapp
       - name: Validate branch-scoped realtime synchronization
         run: npm run check:realtime
+      - name: Validate direct invoice workflows
+        run: npm run check:direct-invoice
       - name: Dependency security audit
         run: npm audit --audit-level=high
       - name: Typecheck and build
