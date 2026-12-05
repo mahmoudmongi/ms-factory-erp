@@ -911,3 +911,94 @@ html[data-theme="dark"] .bar-track,
 html[data-theme="dark"] .type-distribution-track { background:var(--chart-track); }
 html[data-theme="dark"] .chart-axis-label { fill:var(--chart-label); }
 html[data-theme="dark"] .chart-value-label { fill:var(--chart-value); }
+
+
+/* Additional contrast fixes for less-common screens that previously retained light colors */
+html[data-theme="dark"] .metric-top,
+html[data-theme="dark"] .sidebar-caption,
+html[data-theme="dark"] .sidebar-collapse,
+html[data-theme="dark"] .shortcut,
+html[data-theme="dark"] .bottom-settings label,
+html[data-theme="dark"] .warehouse-meta,
+html[data-theme="dark"] .warehouse-card p,
+html[data-theme="dark"] .user-modal-head p,
+html[data-theme="dark"] .user-permissions-head p,
+html[data-theme="dark"] .operation-subtitle,
+html[data-theme="dark"] .treasury-invoice-balance,
+html[data-theme="dark"] .reconciliation-summary,
+html[data-theme="dark"] .one-step-lines-head,
+html[data-theme="dark"] .field-label,
+html[data-theme="dark"] .user-branch-list label,
+html[data-theme="dark"] .stock-count-add-line label,
+html[data-theme="dark"] .employee-user-toggle,
+html[data-theme="dark"] .chart-legend { color:#b9c6d8; }
+html[data-theme="dark"] .warehouse-card,
+html[data-theme="dark"] .warehouse-card-head,
+html[data-theme="dark"] .operation-history,
+html[data-theme="dark"] .reconciliation-summary,
+html[data-theme="dark"] .one-step-lines-head,
+html[data-theme="dark"] .user-permissions-grid,
+html[data-theme="dark"] .user-branch-list,
+html[data-theme="dark"] .employee-user-fields,
+html[data-theme="dark"] .auth-card,
+html[data-theme="dark"] .auth-heading,
+html[data-theme="dark"] .auth-form,
+html[data-theme="dark"] .password-update-form {
+ color:#e5eaf3;
+ background:#1b2638;
+ border-color:#344258;
+}
+html[data-theme="dark"] .warehouse-card-head strong,
+html[data-theme="dark"] .operation-history h3,
+html[data-theme="dark"] .user-permissions-head h3,
+html[data-theme="dark"] .reconciliation-toolbar h3,
+html[data-theme="dark"] .treasury-modal-head h2,
+html[data-theme="dark"] .auth-card h1,
+html[data-theme="dark"] .auth-heading h2,
+html[data-theme="dark"] .one-step-lines-head,
+html[data-theme="dark"] .reconciliation-summary strong { color:#edf3fc; }
+html[data-theme="dark"] .auth-subtitle,
+html[data-theme="dark"] .auth-heading p,
+html[data-theme="dark"] .auth-security,
+html[data-theme="dark"] .treasury-modal-head p,
+html[data-theme="dark"] .company-logo-setting p,
+html[data-theme="dark"] .company-logo-preview { color:#aebbd0; }
+html[data-theme="dark"] .auth-form label,
+html[data-theme="dark"] .catalog-form label,
+html[data-theme="dark"] .field-label,
+html[data-theme="dark"] .user-permissions-grid label,
+html[data-theme="dark"] .user-branch-list label { color:#cbd6e5; }
+html[data-theme="dark"] .auth-form input:not([type="checkbox"]),
+html[data-theme="dark"] .password-update-form input,
+html[data-theme="dark"] .reconciliation-toolbar select,
+html[data-theme="dark"] .appearance-setting select,
+html[data-theme="dark"] .user-permissions-grid select {
+ color:#edf3fc;
+ background:#111b2a;
+ border-color:#40516b;
+}
+html[data-theme="dark"] .permission-toggle { color:#dce6f4; background:#202d42; border-color:#40516b; }
+html[data-theme="dark"] .permission-toggle.allowed { color:#b9ceff; background:#263b5c; border-color:#46628e; }
+html[data-theme="dark"] .warehouse-status { color:#8ee0bd; }
+html[data-theme="dark"] .warehouse-status.inactive { color:#ffd49a; }
+html[data-theme="dark"] .stock-pill { color:#8ee0bd; background:#1c443a; }
+html[data-theme="dark"] .stock-pill.low { color:#ffd49a; background:#49391f; }
+html[data-theme="dark"] .stock-pill.out { color:#ffb4b4; background:#4a292f; }
+html[data-theme="dark"] .type-chip { color:#c5d6f8; background:#263b5c; }
+html[data-theme="dark"] .movement-type.in,
+html[data-theme="dark"] .stock-count-workspace .positive-value { color:#8ee0bd; }
+html[data-theme="dark"] .movement-type.out,
+html[data-theme="dark"] .stock-count-workspace .negative-value { color:#ffaaaa; }
+html[data-theme="dark"] .auth-message.error { color:#ffb4b4; background:#4a292f; border-color:#75404a; }
+html[data-theme="dark"] .auth-message.success { color:#8ee0bd; background:#1c443a; border-color:#2e6657; }
+html[data-theme="dark"] .signout-action { color:#ffb4b4; background:#4a292f; }
+html[data-theme="dark"] .auth-language { color:#dce4f1; }
+html[data-theme="dark"] .auth-forgot-link,
+html[data-theme="dark"] .auth-switch { color:#a9c3ff; }
+html[data-theme="dark"] .branch-selector { color:#edf3fc; background:#26364d; border-color:#40516b; }
+html[data-theme="dark"] .branch-selector option { color:#edf3fc; background:#1b2638; }
+html[data-theme="dark"] .warehouse-hub-tabs { background:#111827; }
+html[data-theme="dark"] .shortcut:hover { color:#e8eef8; background:#25364e; border-color:#46628e; }
+html[data-theme="dark"] .company-logo-preview { background:#111b2a; border-color:#40516b; }
+html[data-theme="dark"] .dashboard-output-grid>div { color:#b9c6d8; background:#202d42; border-color:#344258; }
+html[data-theme="dark"] .dashboard-output-grid strong { color:#edf3fc; }
