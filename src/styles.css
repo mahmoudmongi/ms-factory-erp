@@ -292,12 +292,8 @@ table { min-width:600px; }
   .sidebar .nav-item { width:100%; min-width:0; justify-content:flex-start; }
   .sidebar-scrim { display:block; position:fixed; inset:0; z-index:30; border:0; background:#101a2c66; }
   .sidebar-collapse { display:flex; }
-  .mobile-bottom-nav { position:fixed; z-index:25; inset-inline:0; bottom:0; display:flex; align-items:stretch; justify-content:space-around; gap:2px; min-height:62px; padding:5px 7px calc(5px + env(safe-area-inset-bottom)); border-top:1px solid #e3e8f0; background:#fff; box-shadow:0 -5px 22px #1720330c; }
-  .mobile-bottom-nav > button, .bottom-more-wrap > button { display:flex; flex:1 1 0; min-width:0; flex-direction:column; align-items:center; justify-content:center; gap:3px; padding:4px 2px; border:0; border-radius:8px; color:#748097; background:transparent; font-size:10px; }
-  .mobile-bottom-nav button.active { color:#2457c5; background:#edf2ff; }
-  .mobile-bottom-nav button span { max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  .mobile-bottom-nav .bottom-settings-toggle { flex:0 0 36px; }
-  .content { padding-bottom:calc(86px + env(safe-area-inset-bottom)); }
+  /* Bottom navigation sizing and positioning are defined once in mobile-ux-overrides.css. */
+  .content { padding-bottom:20px; }
   .warehouse-hub-tabs { top:64px; }
 }
 
