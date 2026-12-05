@@ -707,3 +707,207 @@ html[data-theme="dark"] .sidebar-footer { border-color:#344258; color:#a7b4c8; }
  .mobile-bottom-nav { z-index:45; flex:0 0 auto; }
 }
 @media(prefers-reduced-motion:reduce) { .layout { transition:none; } }
+
+
+/* Data-appropriate dashboard chart primitives */
+:root { --chart-track:#edf1f7; --chart-gridline:#e6ebf2; --chart-label:#748097; --chart-value:#526078; }
+.svg-chart-wrap { width:100%; min-width:0; padding:8px 2px 0; }
+.svg-chart { display:block; width:100%; height:auto; max-height:230px; overflow:visible; }
+.chart-gridline { stroke:var(--chart-gridline); stroke-width:1; stroke-dasharray:3 4; }
+.chart-line { fill:none; stroke:#3b82f6; stroke-width:3; stroke-linecap:round; stroke-linejoin:round; }
+.chart-point { fill:#fff; stroke:#3b82f6; stroke-width:3; }
+.chart-axis-label { fill:var(--chart-label); font-size:10px; }
+.chart-value-label { fill:var(--chart-value); font-size:10px; font-weight:700; }
+.donut-chart-layout { display:grid; grid-template-columns:minmax(120px,.8fr) minmax(0,1.2fr); align-items:center; gap:14px; min-height:205px; }
+.donut-chart-wrap { display:grid; place-items:center; min-width:0; }
+.donut-chart { display:block; width:min(100%,180px); height:auto; overflow:visible; }
+.donut-total { fill:var(--text,#202b40); font-size:19px; font-weight:700; }
+.donut-caption { fill:var(--muted,#748097); font-size:9px; }
+.donut-legend { display:grid; gap:9px; min-width:0; }
+.donut-legend>div { display:flex; justify-content:space-between; align-items:center; gap:8px; color:var(--muted,#748097); font-size:11px; }
+.donut-legend>div>span { display:flex; align-items:center; gap:7px; min-width:0; }
+.donut-legend i { display:inline-block; flex:0 0 9px; width:9px; height:9px; border-radius:3px; }
+.donut-legend strong { color:var(--text,#202b40); font-variant-numeric:tabular-nums; }
+.ranking-chart,.output-chart { display:grid; gap:15px; padding:12px 0 4px; }
+.ranking-row,.output-chart-row { display:grid; gap:7px; min-width:0; }
+.ranking-label,.output-chart-row>div:first-child { display:flex; align-items:center; justify-content:space-between; gap:10px; color:var(--muted,#748097); font-size:12px; }
+.ranking-label span { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.ranking-label strong,.output-chart-row strong { color:var(--text,#202b40); font-variant-numeric:tabular-nums; }
+.ranking-track,.output-chart-track { height:10px; overflow:hidden; border-radius:20px; background:var(--chart-track); }
+.ranking-track span,.output-chart-track span { display:block; height:100%; min-width:0; border-radius:inherit; transition:width .25s ease; }
+.analytics-panel { min-width:0; }
+@media(max-width:520px) {
+ .donut-chart-layout { grid-template-columns:minmax(105px,.75fr) minmax(0,1.25fr); gap:8px; }
+ .donut-legend { gap:7px; }
+ .donut-legend>div { font-size:10px; }
+ .svg-chart { max-height:205px; }
+}
+
+/* Consistent dark theme coverage for module-specific surfaces and typography */
+html[data-theme="dark"] {
+ color-scheme:dark;
+ --surface:#1b2638;
+ --surface-raised:#202d42;
+ --surface-soft:#172235;
+ --text:#e8eef8;
+ --muted:#a7b4c8;
+ --border:#344258;
+ --chart-track:#2d3b50;
+ --chart-gridline:#3b4a60;
+ --chart-label:#b3c0d3;
+ --chart-value:#e2eaf6;
+}
+html[data-theme="dark"] body,
+html[data-theme="dark"] #root,
+html[data-theme="dark"] .app,
+html[data-theme="dark"] .content { color:var(--text); background:#111827; }
+html[data-theme="dark"] .panel,
+html[data-theme="dark"] .metric-card,
+html[data-theme="dark"] .catalog-modal,
+html[data-theme="dark"] .catalog-summary article,
+html[data-theme="dark"] .settings-panel,
+html[data-theme="dark"] .settings-nav,
+html[data-theme="dark"] .settings-nav button,
+html[data-theme="dark"] .dashboard-tabs,
+html[data-theme="dark"] .report-filters,
+html[data-theme="dark"] .inventory-tabs,
+html[data-theme="dark"] .warehouse-hub-tabs,
+html[data-theme="dark"] .bottom-settings,
+html[data-theme="dark"] .company-logo-setting,
+html[data-theme="dark"] .employee-user-setup,
+html[data-theme="dark"] .reconciliation-workspace,
+html[data-theme="dark"] .stock-count-add-line,
+html[data-theme="dark"] .one-step-line,
+html[data-theme="dark"] .shortcut,
+html[data-theme="dark"] .document-detail-meta>div,
+html[data-theme="dark"] .document-detail-total,
+html[data-theme="dark"] .notice,
+html[data-theme="dark"] .empty-state,
+html[data-theme="dark"] .user-active-toggle,
+html[data-theme="dark"] .settings-order-list>div,
+html[data-theme="dark"] .shortcut-picker-grid label {
+ color:var(--text);
+ background:var(--surface);
+ border-color:var(--border);
+}
+html[data-theme="dark"] .module-toolbar h2,
+html[data-theme="dark"] .panel-heading h2,
+html[data-theme="dark"] .catalog-modal h2,
+html[data-theme="dark"] .catalog-modal h3,
+html[data-theme="dark"] .document-detail-heading h2,
+html[data-theme="dark"] .document-detail-meta strong,
+html[data-theme="dark"] .catalog-summary strong,
+html[data-theme="dark"] .product-name-cell strong,
+html[data-theme="dark"] .document-detail-total strong,
+html[data-theme="dark"] .appearance-setting strong,
+html[data-theme="dark"] .shortcut-picker>strong,
+html[data-theme="dark"] .settings-order-list>div,
+html[data-theme="dark"] .ranking-label strong,
+html[data-theme="dark"] .output-chart-row strong,
+html[data-theme="dark"] .donut-total {
+ color:var(--text);
+}
+html[data-theme="dark"] .module-toolbar p,
+html[data-theme="dark"] .panel-heading p,
+html[data-theme="dark"] .catalog-modal p,
+html[data-theme="dark"] .catalog-modal small,
+html[data-theme="dark"] .document-detail-heading p,
+html[data-theme="dark"] .document-detail-meta small,
+html[data-theme="dark"] .catalog-summary span,
+html[data-theme="dark"] .product-name-cell small,
+html[data-theme="dark"] .appearance-setting p,
+html[data-theme="dark"] .caption,
+html[data-theme="dark"] .eyebrow,
+html[data-theme="dark"] .operation-subtitle,
+html[data-theme="dark"] .field-hint,
+html[data-theme="dark"] .helper-text,
+html[data-theme="dark"] .dashboard-financial-card>div,
+html[data-theme="dark"] .ranking-label,
+html[data-theme="dark"] .output-chart-row>div:first-child,
+html[data-theme="dark"] .donut-caption {
+ color:var(--muted);
+}
+html[data-theme="dark"] .catalog-form label,
+html[data-theme="dark"] .catalog-modal label,
+html[data-theme="dark"] .report-filters label,
+html[data-theme="dark"] .user-permissions-grid label,
+html[data-theme="dark"] .user-branch-list label,
+html[data-theme="dark"] .employee-user-toggle,
+html[data-theme="dark"] .shortcut-picker-grid label,
+html[data-theme="dark"] .appearance-setting,
+html[data-theme="dark"] .sidebar-footer {
+ color:#c8d3e2;
+}
+html[data-theme="dark"] .catalog-form input,
+html[data-theme="dark"] .catalog-form select,
+html[data-theme="dark"] .catalog-form textarea,
+html[data-theme="dark"] .catalog-search,
+html[data-theme="dark"] .report-filters input,
+html[data-theme="dark"] .report-filters select,
+html[data-theme="dark"] .catalog-modal input,
+html[data-theme="dark"] .catalog-modal select,
+html[data-theme="dark"] .catalog-modal textarea,
+html[data-theme="dark"] .user-permissions-grid select,
+html[data-theme="dark"] .reconciliation-workspace select,
+html[data-theme="dark"] .stock-count-add-line input,
+html[data-theme="dark"] .stock-count-add-line select,
+html[data-theme="dark"] .bottom-settings select {
+ color:#edf3fc;
+ background:#111b2a;
+ border-color:#40516b;
+}
+html[data-theme="dark"] input::placeholder,
+html[data-theme="dark"] textarea::placeholder { color:#8292aa; opacity:1; }
+html[data-theme="dark"] .catalog-button,
+html[data-theme="dark"] .report-filters button,
+html[data-theme="dark"] .period-filter-actions button,
+html[data-theme="dark"] .dashboard-tabs button,
+html[data-theme="dark"] .inventory-tabs button,
+html[data-theme="dark"] .settings-nav button {
+ color:#d6e0ef;
+ background:#202d42;
+ border-color:#40516b;
+}
+html[data-theme="dark"] .catalog-button:hover,
+html[data-theme="dark"] .report-filters button:hover,
+html[data-theme="dark"] .inventory-tabs button:hover { background:#293a55; }
+html[data-theme="dark"] .catalog-button.primary,
+html[data-theme="dark"] .primary-button { color:#fff; background:#2858b5; border-color:#4776ca; }
+html[data-theme="dark"] .inventory-tabs button.selected,
+html[data-theme="dark"] .settings-nav button.active,
+html[data-theme="dark"] .settings-nav button[aria-selected="true"],
+html[data-theme="dark"] .dashboard-tabs button.selected {
+ color:#b9ceff;
+ background:#263b5c;
+ border-color:#46628e;
+}
+html[data-theme="dark"] .table-wrap,
+html[data-theme="dark"] table,
+html[data-theme="dark"] th,
+html[data-theme="dark"] td,
+html[data-theme="dark"] .appearance-setting,
+html[data-theme="dark"] .user-permissions-head,
+html[data-theme="dark"] .sidebar-signout,
+html[data-theme="dark"] .analytics-footnote { border-color:var(--border); }
+html[data-theme="dark"] th,
+html[data-theme="dark"] td { color:#dce4f1; }
+html[data-theme="dark"] tbody tr:hover { background:#202f45; }
+html[data-theme="dark"] .document-number { color:#a9c3ff; }
+html[data-theme="dark"] .clickable-document-row:hover { background:#25354d; }
+html[data-theme="dark"] .catalog-form-actions { background:var(--surface); border-color:var(--border); }
+html[data-theme="dark"] .employee-user-fields { background:transparent; }
+html[data-theme="dark"] .sidebar { background:var(--surface); border-color:var(--border); }
+html[data-theme="dark"] .mobile-bottom-nav { background:var(--surface); border-color:var(--border); }
+html[data-theme="dark"] .mobile-bottom-nav button { color:#c0cada; }
+html[data-theme="dark"] .mobile-bottom-nav button.active { color:#b9ceff; background:#263b5c; }
+html[data-theme="dark"] .read-only-banner,
+html[data-theme="dark"] .notice { color:#d6e0ef; background:#202d42; border-color:#40516b; }
+html[data-theme="dark"] .auth-message { color:#dce4f1; background:#202d42; border-color:#40516b; }
+html[data-theme="dark"] .status-open { color:#e9c27c; background:#49391f; }
+html[data-theme="dark"] .status-completed { color:#8ee0bd; background:#1c443a; }
+html[data-theme="dark"] .status-inProgress { color:#a9c3ff; background:#263b5c; }
+html[data-theme="dark"] .status-cancelled { color:#ffb4b4; background:#4a292f; }
+html[data-theme="dark"] .bar-track,
+html[data-theme="dark"] .type-distribution-track { background:var(--chart-track); }
+html[data-theme="dark"] .chart-axis-label { fill:var(--chart-label); }
+html[data-theme="dark"] .chart-value-label { fill:var(--chart-value); }
