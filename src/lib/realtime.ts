@@ -26,6 +26,17 @@ const branchScopedTables = [
   "bank_accounts",
   "treasury_opening_balances",
   "cost_centers",
+  "hr_attendance",
+  "hr_attendance_penalty_policies",
+  "hr_departments",
+  "hr_employee_advances",
+  "hr_employees",
+  "hr_leave_requests",
+  "hr_payroll_disbursements",
+  "hr_payroll_journals",
+  "hr_payroll_periods",
+  "hr_positions",
+  "hr_shifts",
   "approval_requests",
 ] as const;
 
