@@ -104,3 +104,22 @@ assert.ok(subcontractUi.includes('from("subcontractor_custody_valuation")'), "Su
 assert.ok(subcontractUi.includes('activeTab==="custody"'), "Subcontracting UI must expose contractor custody valuation");
 assert.ok(databaseTypes.includes("subcontractor_custody_valuation:"), "Generated database types must include custody valuation view");
 console.log("Subcontractor custody valuation contract checks passed.");
+
+const accountingReportMigration = readFileSync("supabase/migrations/20261205200000_accounting_financial_statements.sql", "utf8");
+const accountingReportFix = readFileSync("supabase/migrations/20261205210000_accounting_report_branch_filter.sql", "utf8");
+const accountingUi = readFileSync("src/modules/accounting/AccountingPage.tsx", "utf8");
+for (const fragment of [
+  "accounting_financial_statement",
+  "security invoker",
+  "private.has_permission('reports.view'",
+  "income_statement",
+  "balance_sheet",
+  "current period profit"
+]) {
+  assert.ok(accountingReportMigration.toLowerCase().includes(fragment.toLowerCase()), "Missing financial statement contract: " + fragment);
+}
+assert.ok(accountingReportFix.includes("case when j.id is not null then jl.debit"), "Financial statement totals must exclude unposted and other-branch journal lines");
+assert.ok(accountingUi.includes('rpc("accounting_financial_statement"'), "Accounting UI must load reports through the protected RPC");
+assert.ok(accountingUi.includes('tab==="reports"'), "Accounting UI must expose financial reports");
+assert.ok(readFileSync("src/lib/database.types.ts", "utf8").includes("accounting_financial_statement:"), "Generated types must include the financial statement RPC");
+console.log("Financial statement contract checks passed: trial balance, income statement and balance sheet.");
