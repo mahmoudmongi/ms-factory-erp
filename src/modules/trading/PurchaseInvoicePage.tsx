@@ -35,7 +35,8 @@ export default function PurchaseInvoicePage({language,canWrite=true}:{language:L
  const [products,setProducts]=useState<Product[]>([]),[parties,setParties]=useState<Party[]>([]),[warehouses,setWarehouses]=useState<Warehouse[]>([]),[currencies,setCurrencies]=useState<Currency[]>([]),[units,setUnits]=useState<Unit[]>([]),[stockWarehouseByProduct,setStockWarehouseByProduct]=useState<Record<string,string[]>>({});
  const [reserved,setReserved]=useState<Record<string,number>>({});
  const [loading,setLoading]=useState(true),[show,setShow]=useState(false),[saving,setSaving]=useState(false),[posting,setPosting]=useState(""),[cancelling,setCancelling]=useState("");
- const [error,setError]=useState(""),[notice,setNotice]=useState(""),[setupMissing,setSetupMissing]=useState(false),[selectedInvoice,setSelectedInvoice]=useState<Invoice|null>(null);\n const [editOpen,setEditOpen]=useState(false),[editSaving,setEditSaving]=useState(false),[editDueDate,setEditDueDate]=useState(""),[editNotes,setEditNotes]=useState(""),[editReason,setEditReason]=useState("");
+ const [error,setError]=useState(""),[notice,setNotice]=useState(""),[setupMissing,setSetupMissing]=useState(false),[selectedInvoice,setSelectedInvoice]=useState<Invoice|null>(null);
+ const [editOpen,setEditOpen]=useState(false),[editSaving,setEditSaving]=useState(false),[editDueDate,setEditDueDate]=useState(""),[editNotes,setEditNotes]=useState(""),[editReason,setEditReason]=useState("");
  const [companyLogoUrl,setCompanyLogoUrl]=useState("");
  const invoicePdfRef=useRef<HTMLDivElement>(null);
  const [pdfBusy,setPdfBusy]=useState(false);
