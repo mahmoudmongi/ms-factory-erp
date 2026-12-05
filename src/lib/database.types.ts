@@ -4775,6 +4775,26 @@ export type Database = {
           period_debit: number
         }[]
       }
+      accounting_cost_center_statement: {
+        Args: {
+          p_branch_id: string
+          p_end_date: string
+          p_start_date: string
+        }
+        Returns: {
+          base_currency: string
+          cost_center_code: string
+          cost_center_id: string | null
+          cost_center_name_ar: string
+          cost_center_name_en: string
+          is_unallocated: boolean
+          net_result: number
+          operating_cost_debit: number
+          revenue_credit: number
+          total_credit: number
+          total_debit: number
+        }[]
+      }
       add_bank_reconciliation_line: {
         Args: {
           p_description: string
