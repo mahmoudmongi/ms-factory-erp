@@ -90,9 +90,9 @@ export default function ReportsPage({language}:{language:Language}){
     const periodIds=periods.data.map((row:any)=>row.id);
     const [items,employees]=await Promise.all([
      periodIds.length?fetchAll(supabase.from("hr_payroll_items").select("payroll_period_id,employee_id,net_salary,currency_code").in("payroll_period_id",periodIds)):Promise.resolve({data:[],error:null}),
-     fetchAll(supabase.from("hr_employees").select("id,employee_number,name_ar,name_en").eq("branch_id",scope.branchId))
+     fetchAll(supabase.from("hr_employees").select("id,employee_number,full_name_ar,full_name_en").eq("branch_id",scope.branchId))
     ]);
-    const employeeMap=new Map(employees.data.map((row:any)=>[row.id,ar?(row.name_ar||row.employee_number):(row.name_en||row.name_ar||row.employee_number)]));
+    const employeeMap=new Map(employees.data.map((row:any)=>[row.id,ar?(row.full_name_ar||row.employee_number):(row.full_name_en||row.full_name_ar||row.employee_number)]));
     const periodMap=new Map(periods.data.map((row:any)=>[row.id,row]));
     const grouped=new Map<string,{period:any;currency:string;amount:number;employees:Set<string>;names:Set<string>}>();
     for(const item of items.data){const period=periodMap.get(item.payroll_period_id);if(!period)continue;const key=item.payroll_period_id+"|"+item.currency_code;const row=grouped.get(key)||{period,currency:item.currency_code,amount:0,employees:new Set<string>(),names:new Set<string>()};row.amount+=Number(item.net_salary);row.employees.add(item.employee_id);row.names.add(String(employeeMap.get(item.employee_id)||item.employee_id));grouped.set(key,row);}
