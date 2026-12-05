@@ -17,7 +17,7 @@ for (const name of [
   "create_sales_return_draft_impl",
   "create_purchase_return_draft_impl",
 ]) {
-  assert.match(migration, new RegExp(\`create or replace function private\\\\.\${name}\\\\b\`, "i"), \`missing \${name}\`);
+  assert.match(migration, new RegExp("create or replace function private\\\\."+name+"\\\\b", "i"), "missing "+name);
 }
 assert.doesNotMatch(migration, /create_draft_trade_document|create_sales_delivery_draft_impl|create_purchase_receipt_draft_impl/i,
   "direct invoice RPCs must not create hidden orders, deliveries or receipts");
