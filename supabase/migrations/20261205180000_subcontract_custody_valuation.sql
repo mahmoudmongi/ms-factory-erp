@@ -147,7 +147,7 @@ select
   op.name_ar as operation_name_ar,
   op.name_en as operation_name_en,
   case when c.movement_type = 'dispatch' then c.destination_party_id else c.source_party_id end as contractor_party_id,
-  party.code as contractor_code,
+  party.party_code as contractor_code,
   party.name_ar as contractor_name_ar,
   party.name_en as contractor_name_en,
   c.product_id,
@@ -192,7 +192,7 @@ group by
   c.organization_id, c.branch_id, c.subcontract_job_id, j.job_number,
   c.production_operation_id, op.operation_code, op.name_ar, op.name_en,
   case when c.movement_type = 'dispatch' then c.destination_party_id else c.source_party_id end,
-  party.code, party.name_ar, party.name_en, c.product_id, p.sku,
+  party.party_code, party.name_ar, party.name_en, c.product_id, p.sku,
   p.name_ar, p.name_en, c.variant_id, pv.size_code, pv.color_code, o.base_currency;
 
 revoke all on public.subcontractor_custody_valuation from anon;
