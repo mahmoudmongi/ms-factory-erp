@@ -1,5 +1,6 @@
 import { formatDate } from "../../lib/format";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useErpRealtimeRefresh } from "../../lib/realtime";
 import { Plus, Search, ArrowDownLeft, ArrowUpRight, RefreshCw, Check, Ban, Landmark, X, Printer, Share2, MessageCircle } from "lucide-react";
 import type { Language } from "../../i18n";
 import { supabase } from "../../lib/supabase";
@@ -101,6 +102,7 @@ export default function TreasuryPage({language,canWrite=true,canSetup=false}:{la
    setBankDraft(v=>({...v,currency_code:v.currency_code||defaultCurrency,gl_account_id:v.gl_account_id||(accountResult.data||[]).find((a:Account)=>a.account_code==="1110")?.id||""}));
   }catch(e){setError(getDatabaseError(e,language));}finally{setLoading(false);}
  }
+ useErpRealtimeRefresh(() => { void load(); }, ["cash_documents","cash_transfers","journals","documents","bank_accounts","cash_boxes"]);
  useEffect(()=>{void load();},[language]);
  const partyName=(id:string)=>{const p=parties.find(x=>x.id===id);return p?(ar?p.name_ar:(p.name_en||p.name_ar)):"—";};
   const selectedVoucherShareMessage=selectedVoucher?(ar?`مرحباً ${partyName(selectedVoucher.party_id)}، مرفق ${selectedVoucher.document_type==="receipt"?t.receipt:selectedVoucher.document_type==="payment"?t.payment:selectedVoucher.document_type==="customer_refund"?t.customerRefund:t.supplierRefund} رقم ${selectedVoucher.document_number} بتاريخ ${formatDate(selectedVoucher.document_date)} بقيمة ${Number(selectedVoucher.amount).toLocaleString(ar?"ar-EG":"en-US",{minimumFractionDigits:2,maximumFractionDigits:2})+" "+selectedVoucher.currency_code}.`:`Hello ${partyName(selectedVoucher.party_id)}, please find ${selectedVoucher.document_type==="receipt"?t.receipt:selectedVoucher.document_type==="payment"?t.payment:selectedVoucher.document_type==="customer_refund"?t.customerRefund:t.supplierRefund} ${selectedVoucher.document_number} dated ${formatDate(selectedVoucher.document_date)} for ${Number(selectedVoucher.amount).toLocaleString(ar?"ar-EG":"en-US",{minimumFractionDigits:2,maximumFractionDigits:2})+" "+selectedVoucher.currency_code}.`):"";
