@@ -281,3 +281,14 @@ for (const action of reportActionOrder) {
 }
 assert.ok(/className="period-filter-actions" dir="ltr"/.test(reportsPage), "Reports period actions must be explicitly left-to-right regardless of Arabic RTL page direction");
 console.log("Reports filter order contract passed: Export → Clear → Select period → Year → Month → Week → Today.");
+
+const costCentersMigration = readFileSync("supabase/migrations/20261205220000_accounting_cost_centers.sql", "utf8");
+for (const policy of ["cost_centers_select_branch", "cost_centers_insert_branch", "cost_centers_update_branch", "cost_centers_delete_branch"]) {
+  assert.ok(costCentersMigration.includes(`drop policy if exists ${policy} on public.cost_centers`), `Cost center migration must safely recreate existing policy: ${policy}`);
+}
+for (const index of ["cost_centers_parent_branch_org_idx", "cost_centers_organization_id_idx", "cost_centers_created_by_idx"]) {
+  assert.ok(costCentersMigration.includes(index), `Missing cost center foreign-key index: ${index}`);
+}
+const productTypesMigration = readFileSync("supabase/migrations/20261205192917_manageable_product_types.sql", "utf8");
+assert.ok(productTypesMigration.includes("products_organization_product_kind_idx"), "Product type migration must index the referencing product foreign key");
+console.log("Cost center/product type migration contracts passed: repeatable policy setup and foreign-key indexes.");
