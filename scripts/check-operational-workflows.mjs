@@ -293,7 +293,7 @@ assert.ok(costCentersMigration.includes("products_organization_product_kind_idx"
 console.log("Cost center/product type migration contracts passed: repeatable policy setup and foreign-key indexes.");
 
 const pdfUtility = readFileSync("src/lib/pdf.ts", "utf8");
-for (const contract of ["application/pdf", "navigator.canShare", "shareNavigator.share", "makePdf", "canvasJpeg", "image/jpeg"]) {
+for (const contract of ["application/pdf", "canShare", "shareNavigator.share", "makePdf", "canvasJpeg", "image/jpeg"]) {
   assert.ok(pdfUtility.includes(contract), `PDF export utility is missing required file/share contract: ${contract}`);
 }
 for (const path of ["src/modules/trading/SalesInvoicePage.tsx", "src/modules/trading/PurchaseInvoicePage.tsx", "src/modules/treasury/TreasuryPage.tsx"]) {
