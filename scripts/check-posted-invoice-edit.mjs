@@ -11,6 +11,10 @@ const purchaseMigration = readFileSync(
   "utf8"
 );
 const purchaseUi = readFileSync("src/modules/trading/PurchaseInvoicePage.tsx", "utf8");
+const allocationLockMigration = readFileSync(
+  "supabase/migrations/20261205230200_lock_invoice_during_cash_allocation.sql",
+  "utf8"
+);
 
 for (const fragment of [
   "private.edit_posted_sales_invoice_impl",
@@ -73,5 +77,13 @@ for (const fragment of [
 ]) {
   assert.ok(purchaseUi.includes(fragment), "Missing purchase invoice edit UI integration: " + fragment);
 }
+assert.ok(
+  allocationLockMigration.includes("for share;"),
+  "Cash allocations must lock the invoice row to serialize with posted invoice edits"
+);
+assert.ok(
+  allocationLockMigration.includes("create_cash_document_draft_impl"),
+  "The invoice allocation lock must be applied to the existing cash voucher RPC"
+);
 console.log("Posted sales invoice edit contract checks passed.");
 console.log("Database execution and transaction rollback tests are still required before production.");
