@@ -651,3 +651,12 @@
 - The view includes job/operation, source and destination contractor/warehouse, product/variant, dispatch/receipt, quantities received/accepted/rejected, unit and total carrying cost, and signed custody quantity/value. RLS is inherited from the base custody transaction table; authenticated SELECT is granted and anon is denied.
 - Added the third "Custody Movement Statement" tab in the bilingual Subcontracting UI and generated database types. The current database has no custody transactions, so the view is empty; the prior rolled-back valuation scenario remains the live transactional evidence for cost roll-forward.
 - CI run [47548303370](https://github.com/mahmoudmongi/ms-factory-erp/actions/runs/47548303370) passed on code commit `3b851ea5a8d4fc758a36645f98deb0b67ae7545c` (run 1146).
+
+
+## 2026-12-05 — HR payroll RPC security hardening
+- Applied migration `20261205173312_harden_hr_payroll_rpc_wrappers.sql` (migration 122).
+- Moved the existing payroll draft, attendance policy save and payroll item update bodies into private SECURITY DEFINER implementations; retained their original authentication and branch-level `hr.manage` checks.
+- Replaced the three public SECURITY DEFINER endpoints with SECURITY INVOKER wrappers, revoked public/anon execution and granted authenticated explicitly.
+- Verified live metadata: public wrappers are invoker, private implementations retain auth.uid and branch permission checks, anon cannot execute. Authenticated no-grant identity was denied payroll draft creation and attendance policy save.
+- Verified successful authorized execution after the refactor: temporary payroll draft creation, payroll item adjustment and attendance policy version save all succeeded, then rolled back. No test employees/payroll/policy rows remain.
+- Supabase linter now reports only the Auth leaked-password-protection setting; the three HR SECURITY DEFINER warnings are gone. No plan or billing change was made.
