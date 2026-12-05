@@ -408,3 +408,6 @@
 - سُحبت صلاحية EXECUTE من `PUBLIC` و`anon` لجميع دوال `private`، وأُبقيت لـ `authenticated` و`service_role`، وضُبطت default privileges لدوال المخطط الداخلي المستقبلية.
 - التحقق الحي: لا توجد أي دالة private قابلة للتنفيذ من `anon` (0)، و103 دوال قابلة للتنفيذ من كل من authenticated وservice_role. لا توجد دوال SECURITY DEFINER في public، وRLS مفعّل على جميع الجداول العامة الـ78 مع 156 سياسة.
 - تحذير Leaked Password Protection هو التحذير الأمني المتبقي؛ Supabase يقيّد الخاصية بخطة Pro أو أعلى وإعدادها من لوحة Auth.
+
+- أضيف `scripts/check-migrations.mjs` وربطته بأمر `npm run check:migrations` في CI للتحقق من صيغة أسماء ملفات Supabase migration وتفرّد الإصدار والاسم. نجح التشغيل 926 في خطوة `Validate migration filenames` مع تدقيق npm والبناء وDeno.
+- بعد ترحيل تقوية صلاحيات دوال `private` أصبح إجمالي الترحيلات 100؛ تمت مطابقة 100 ملف محلي مع 100 إصدار حي دون أي ملف زائد أو إصدار مفقود أو اختلاف اسم.
