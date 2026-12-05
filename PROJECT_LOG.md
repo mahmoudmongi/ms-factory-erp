@@ -444,3 +444,5 @@
 - أضيفت تغطية Dark Mode لشاشات الدخول، المستودعات، التسويات، الصلاحيات، الخزينة، النماذج، القوائم والجداول، وألوان SVG.
 - CI رقم 980 على commit 2b036d40eaaa3bafd5fa2148c9697e5563c55d4e نجح بالكامل، بما يشمل migration filename validation وnpm audit وTypeScript/Vite build وDeno checks.
 - لا تزال معاينة الأجهزة الحقيقية والاختبارات التفاعلية على 320/375/768/1024/1440 وRTL/LTR مطلوبة؛ لا يوجد ادعاء بأنها نُفذت.
+
+- أضيف scripts/check-mobile-layout.mjs وأمر npm run check:ui إلى CI؛ يفحص بنية Grid للهاتف، أن القائمة السفلية داخل التدفق وليست fixed، أن المحتوى يملأ صفه القابل للتمرير، وحدود درج القائمة، وأنواع الرسوم المختلفة وتغطية الوضع الليلي. التشغيل 989 نجح بالكامل (npm audit، check:migrations، check:ui، TypeScript/Vite build، Deno checks). هذا اختبار بنيوي آلي ولا يستبدل المعاينة البصرية الفعلية.
