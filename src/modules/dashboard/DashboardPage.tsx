@@ -12,7 +12,7 @@ const copy={
  ar:{title:"لوحة التحكم",subtitle:"ملخص مباشر للبيانات المسجلة في قاعدة بيانات الشركة",products:"الأصناف",warehouses:"المخازن",parties:"العملاء والموردون",documents:"المستندات",salesInvoices:"فواتير المبيعات",purchaseInvoices:"فواتير المشتريات",recent:"أحدث المستندات",number:"رقم المستند",type:"النوع",date:"التاريخ",status:"الحالة",empty:"لا توجد مستندات مسجلة حتى الآن.",loading:"جارٍ تحميل ملخص النظام...",refresh:"تحديث",error:"تعذر تحميل ملخص النظام.",sales:"بيع",sales_order:"أمر بيع",sales_invoice:"فاتورة بيع",purchase:"شراء",purchase_order:"أمر شراء",purchase_invoice:"فاتورة شراء",draft:"مسودة",posted:"مرحل",cancelled:"ملغي",other:"مستند",active:"مسجل",notConfigured:"إعداد الاتصال بقاعدة البيانات غير مكتمل.",analytics:"مركز التحليلات",trend:"حركة المستندات خلال آخر 6 أشهر",volume:"عدد المستندات",open:"فتح التفاصيل",noChart:"لا توجد بيانات كافية لعرض الرسم البياني.",period:"آخر 6 أشهر",comparison:"مقارنة البيع والشراء",typeDistribution:"توزيع المستندات حسب النوع",salesLabel:"مبيعات",purchasesLabel:"مشتريات"},
  en:{title:"Dashboard",subtitle:"Live summary of records stored in the company database",products:"Items",warehouses:"Warehouses",parties:"Customers & Suppliers",documents:"Documents",salesInvoices:"Sales invoices",purchaseInvoices:"Purchase invoices",recent:"Recent Documents",number:"Document No.",type:"Type",date:"Date",status:"Status",empty:"No documents have been recorded yet.",loading:"Loading system summary...",refresh:"Refresh",error:"Unable to load the dashboard.",sales:"Sales",sales_order:"Sales Order",sales_invoice:"Sales Invoice",purchase:"Purchase",purchase_order:"Purchase Order",purchase_invoice:"Purchase Invoice",draft:"Draft",posted:"Posted",cancelled:"Cancelled",other:"Document",active:"Recorded",notConfigured:"Database connection is not configured.",analytics:"Analytics Center",trend:"Document activity over the last 6 months",volume:"Documents",open:"Open details",noChart:"Not enough data to display this chart.",period:"Last 6 months",comparison:"Sales vs Purchases",typeDistribution:"Documents by type",salesLabel:"Sales",purchasesLabel:"Purchases"}
 };
-export default function DashboardPage({language,onNavigate,widgetKeys}:{language:Language;onNavigate?:(key:TranslationKey)=>void;widgetKeys?:string[]}){
+export default function DashboardPage({language,onNavigate,widgetKeys,chartKeys}:{language:Language;onNavigate?:(key:TranslationKey)=>void;widgetKeys?:string[];chartKeys?:string[]}){
  const ar=language==="ar",t=copy[language];
  const [stats,setStats]=useState<Stats>({products:0,warehouses:0,parties:0,documents:0,salesInvoices:0,purchaseInvoices:0}),[recent,setRecent]=useState<DocumentRow[]>([]),[trendRows,setTrendRows]=useState<{document_date:string;document_type:string;status:string}[]>([]),[loading,setLoading]=useState(true),[error,setError]=useState(""),[view,setView]=useState<"overview"|"analytics">("overview"),[selectedDocument,setSelectedDocument]=useState<DocumentRow|null>(null),[documentDetail,setDocumentDetail]=useState<any>(null),[detailLoading,setDetailLoading]=useState(false),[detailError,setDetailError]=useState("");
  async function load(){
@@ -68,6 +68,7 @@ export default function DashboardPage({language,onNavigate,widgetKeys}:{language
 
  const cards=[{key:"products",value:stats.products,icon:Package,dest:"products" as TranslationKey},{key:"warehouses",value:stats.warehouses,icon:Boxes,dest:"warehouses" as TranslationKey},{key:"parties",value:stats.parties,icon:Users,dest:"parties" as TranslationKey},{key:"documents",value:stats.documents,icon:Activity,dest:"reports" as TranslationKey},{key:"salesInvoices",value:stats.salesInvoices,icon:ShoppingCart,dest:"sales" as TranslationKey},{key:"purchaseInvoices",value:stats.purchaseInvoices,icon:ShoppingBag,dest:"purchases" as TranslationKey}];
  const visibleCards=cards.filter(card=>widgetKeys?widgetKeys.includes(card.key):true).sort((a,b)=>(widgetKeys||[]).indexOf(a.key)-(widgetKeys||[]).indexOf(b.key));
+ const visibleCharts=chartKeys||["trend","comparison","typeDistribution"];
  const documentName=(v:string)=>t[v as keyof typeof t]||t.other,statusName=(v:string)=>t[v as keyof typeof t]||v;
  return <section>
   <div className="page-heading"><div><div className="eyebrow">MS Factory ERP</div><h1>{t.title}</h1><p>{t.subtitle}</p></div><div className="dashboard-actions"><div className="dashboard-tabs"><button className={view==="overview"?"selected":""} onClick={()=>setView("overview")}>{t.title}</button><button className={view==="analytics"?"selected":""} onClick={()=>setView("analytics")}><BarChart3 size={15}/>{t.analytics}</button></div><button className="catalog-button" onClick={()=>void load()} disabled={loading}><RefreshCw size={15}/>{t.refresh}</button></div></div>
@@ -78,20 +79,20 @@ export default function DashboardPage({language,onNavigate,widgetKeys}:{language
    <article className="panel activity-panel"><div className="panel-heading"><div><h2>{t.recent}</h2><p>{t.subtitle}</p></div><ClipboardList size={20}/></div>
     <div className="table-wrap"><table><thead><tr><th>{t.number}</th><th>{t.type}</th><th>{t.date}</th><th>{t.status}</th></tr></thead><tbody>{recent.map(row=><tr key={row.id} className="clickable-document-row" onClick={()=>void openDocument(row)} tabIndex={0} onKeyDown={e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();void openDocument(row);}}}><td className="document-number">{row.document_number}</td><td>{documentName(row.document_type)}</td><td>{formatDate(row.document_date)}</td><td><span className={`status status-${row.status}`}>{statusName(row.status)}</span></td></tr>)}</tbody></table>{loading&&<div className="empty-state">{t.loading}</div>}{!loading&&recent.length===0&&<div className="empty-state">{t.empty}</div>}</div>
    </article>
-  </>:<div className="analytics-workspace"><div className="analytics-grid">
+  </>:<div className="analytics-workspace">{visibleCharts.includes("trend")&&<div className="analytics-grid">
     <article className="panel analytics-panel"><div className="panel-heading"><div><h2>{t.trend}</h2><p>{t.period}</p></div><BarChart3 size={20}/></div>
       {trendRows.length===0?<div className="empty-state">{t.noChart}</div>:<div className="bar-chart" role="img" aria-label={t.trend}>{monthly.map((m,i)=><div className="bar-column" key={i}><strong>{m.count.toLocaleString(ar?"ar-EG":"en-US")}</strong><div className="bar-track"><span style={{height:`${Math.max(m.count?8:0,m.count/maxMonthly*100)}%`}}/></div><small>{m.label}</small></div>)}</div>}
       <div className="analytics-footnote">{t.volume}: <strong>{trendRows.length.toLocaleString(ar?"ar-EG":"en-US")}</strong></div>
     </article>
-   </div>
-    <div className="analytics-grid analytics-grid-secondary">
-     <article className="panel analytics-panel"><div className="panel-heading"><div><h2>{t.comparison}</h2><p>{t.period}</p></div><ShoppingCart size={20}/></div>
+   </div>}
+    {(visibleCharts.includes("comparison")||visibleCharts.includes("typeDistribution"))&&<div className="analytics-grid analytics-grid-secondary">
+     {visibleCharts.includes("comparison")&&<article className="panel analytics-panel"><div className="panel-heading"><div><h2>{t.comparison}</h2><p>{t.period}</p></div><ShoppingCart size={20}/></div>
       <div className="comparison-chart">{monthly.map((m,i)=><div className="comparison-column" key={i}><div className="comparison-bars"><span className="comparison-bar sales" style={{height:`${Math.max(m.sales?6:0,m.sales/Math.max(1,...monthly.map(x=>x.sales))*100)}%`}}/><span className="comparison-bar purchases" style={{height:`${Math.max(m.purchases?6:0,m.purchases/Math.max(1,...monthly.map(x=>x.purchases))*100)}%`}}/></div><small>{m.label}</small></div>)}</div>
       <div className="chart-legend"><span><i className="legend-sales"/>{t.salesLabel}</span><span><i className="legend-purchases"/>{t.purchasesLabel}</span></div>
-     </article>
-     <article className="panel analytics-panel"><div className="panel-heading"><div><h2>{t.typeDistribution}</h2><p>{t.period}</p></div><ClipboardList size={20}/></div>
+     </article>}
+     {visibleCharts.includes("typeDistribution")&&<article className="panel analytics-panel"><div className="panel-heading"><div><h2>{t.typeDistribution}</h2><p>{t.period}</p></div><ClipboardList size={20}/></div>
       <div className="type-distribution">{typeCounts.map(([type,count])=><div className="type-distribution-row" key={type}><div><span>{documentName(type)}</span><strong>{count.toLocaleString(ar?"ar-EG":"en-US")}</strong></div><div className="type-distribution-track"><span style={{width:`${count/maxType*100}%`}}/></div></div>)}</div>
-     </article>
-     </div></div>}
+     </article>}
+     </div>}{visibleCharts.length===0&&<div className="empty-state">{ar?"لم تختر أي رسم بياني. يمكنك تفعيل الرسوم من الإعدادات.":"No charts selected. Enable charts in Settings."}</div>}</div>}
  </section>;
 }
