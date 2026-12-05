@@ -4549,6 +4549,35 @@ export type Database = {
       }
     }
     Views: {
+      inventory_valuation: {
+        Row: {
+          average_unit_cost: number
+          branch_id: string
+          color_code: string | null
+          first_movement_at: string
+          inventory_value: number
+          last_movement_at: string
+          movement_count: number
+          organization_id: string
+          product_id: string
+          product_kind: string
+          product_name_ar: string
+          product_name_en: string | null
+          quantity_on_hand: number
+          size_code: string | null
+          sku: string
+          total_in_quantity: number
+          total_out_quantity: number
+          valuation_status: string
+          variant_id: string | null
+          warehouse_code: string
+          warehouse_id: string
+          warehouse_name_ar: string
+          warehouse_name_en: string
+          warehouse_type: string
+        }
+        Relationships: []
+      }
       purchase_returnable_allocations: {
         Row: {
           allocation_id: string
