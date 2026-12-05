@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
 const helper = read("../src/lib/realtime.ts");
 const app = read("../src/App.tsx");
-const migration = read("../supabase/migrations/20261206090000_branch_scoped_realtime_events.sql");
+const migration = read("../supabase/migrations/20261205232125_branch_scoped_realtime_events.sql");
 
 assert.match(helper, /\.channel\(\`ms-erp-branch:/);
 assert.match(helper, /event: "\*", schema: "public", table, filter: \`branch_id=eq\./);
