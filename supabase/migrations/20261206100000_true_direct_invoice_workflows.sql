@@ -913,6 +913,112 @@ begin
 end
 $function$;
 
+
+create or replace view public.sales_returnable_allocations
+with (security_invoker=true)
+as
+select
+  a.id as allocation_id,
+  inv.id as invoice_document_id,
+  inv.document_number as invoice_number,
+  inv.document_date as invoice_date,
+  inv.party_id,
+  p.party_code,
+  p.name_ar as party_name_ar,
+  p.name_en as party_name_en,
+  il.product_id,
+  il.variant_id,
+  pr.sku,
+  pr.name_ar as product_name_ar,
+  pr.name_en as product_name_en,
+  v.size_code,
+  v.color_code,
+  dl.id as delivery_line_id,
+  coalesce(sd.warehouse_id,si.warehouse_id) as original_warehouse_id,
+  a.quantity as allocated_quantity,
+  coalesce(sum(srl.returned_quantity) filter (where sr.id is not null),0) as returned_quantity,
+  a.quantity-coalesce(sum(srl.returned_quantity) filter (where sr.id is not null),0) as available_quantity,
+  round(il.line_total/nullif(il.quantity,0),6) as unit_price,
+  coalesce(a.unit_cost,c.unit_cost) as unit_cost
+from public.sales_invoice_allocations a
+join public.document_lines il on il.id=a.invoice_line_id
+join public.documents inv on inv.id=il.document_id
+  and inv.document_type='sales_invoice' and inv.status='posted'
+join public.sales_invoices si on si.document_id=inv.id
+left join public.sales_delivery_lines dl on dl.id=a.delivery_line_id
+left join public.sales_deliveries sd on sd.id=dl.delivery_id
+  and sd.status='posted' and sd.sales_order_id=si.sales_order_id
+left join public.document_lines ol on ol.id=dl.sales_order_line_id
+  and ol.product_id=il.product_id and ol.variant_id is not distinct from il.variant_id
+left join public.sales_delivery_costs c on c.sales_delivery_line_id=dl.id
+join public.products pr on pr.id=il.product_id
+left join public.parties p on p.id=inv.party_id
+left join public.product_variants v on v.id=il.variant_id
+left join public.sales_return_lines srl on srl.sales_invoice_allocation_id=a.id
+left join public.sales_returns sr on sr.id=srl.sales_return_id and sr.status in ('draft','posted')
+where
+  (si.sales_order_id is null and a.delivery_line_id is null)
+  or (si.sales_order_id is not null and sd.id is not null and ol.id is not null)
+group by
+  a.id,inv.id,inv.document_number,inv.document_date,inv.party_id,
+  p.party_code,p.name_ar,p.name_en,il.product_id,il.variant_id,
+  pr.sku,pr.name_ar,pr.name_en,v.size_code,v.color_code,
+  dl.id,sd.warehouse_id,si.warehouse_id,a.quantity,il.line_total,il.quantity,
+  a.unit_cost,c.unit_cost;
+
+create or replace view public.purchase_returnable_allocations
+with (security_invoker=true)
+as
+select
+  a.id as allocation_id,
+  inv.id as invoice_document_id,
+  inv.document_number as invoice_number,
+  inv.document_date as invoice_date,
+  inv.party_id,
+  p.party_code,
+  p.name_ar as party_name_ar,
+  p.name_en as party_name_en,
+  rl.id as receipt_line_id,
+  coalesce(prh.warehouse_id,pi.warehouse_id) as warehouse_id,
+  il.product_id,
+  il.variant_id,
+  pr.sku,
+  pr.name_ar as product_name_ar,
+  pr.name_en as product_name_en,
+  v.size_code,
+  v.color_code,
+  coalesce(rl.unit_code,a.unit_code,pr.base_unit) as unit_code,
+  coalesce(rl.conversion_to_base,a.conversion_to_base,1) as conversion_to_base,
+  coalesce(rl.unit_cost,a.unit_cost) as unit_cost,
+  a.quantity as allocated_quantity,
+  coalesce(sum(prl.returned_quantity) filter (where phr.id is not null),0) as returned_quantity,
+  a.quantity-coalesce(sum(prl.returned_quantity) filter (where phr.id is not null),0) as available_quantity,
+  round(il.line_total/nullif(il.quantity,0),6) as unit_price
+from public.purchase_invoice_allocations a
+join public.document_lines il on il.id=a.invoice_line_id
+join public.documents inv on inv.id=il.document_id
+  and inv.document_type='purchase_invoice' and inv.status='posted'
+join public.purchase_invoices pi on pi.document_id=inv.id
+left join public.purchase_receipt_lines rl on rl.id=a.receipt_line_id
+left join public.purchase_receipts prh on prh.id=rl.receipt_id and prh.status='posted'
+left join public.document_lines ol on ol.id=rl.purchase_order_line_id
+  and ol.product_id=il.product_id and ol.variant_id is not distinct from il.variant_id
+join public.products pr on pr.id=il.product_id
+left join public.parties p on p.id=inv.party_id
+left join public.product_variants v on v.id=il.variant_id
+left join public.purchase_return_lines prl on prl.purchase_invoice_allocation_id=a.id
+left join public.purchase_returns phr on phr.id=prl.purchase_return_id and phr.status in ('draft','posted')
+where
+  (pi.purchase_order_id is null and a.receipt_line_id is null)
+  or (pi.purchase_order_id is not null and prh.id is not null
+      and prh.purchase_order_id=pi.purchase_order_id and ol.id is not null)
+group by
+  a.id,inv.id,inv.document_number,inv.document_date,inv.party_id,
+  p.party_code,p.name_ar,p.name_en,rl.id,prh.warehouse_id,pi.warehouse_id,
+  il.product_id,il.variant_id,pr.sku,pr.name_ar,pr.name_en,v.size_code,v.color_code,
+  rl.unit_code,a.unit_code,pr.base_unit,rl.conversion_to_base,a.conversion_to_base,
+  rl.unit_cost,a.unit_cost,a.quantity,il.line_total,il.quantity;
+
 revoke all on function private.create_sales_invoice_one_step_impl(uuid,uuid,uuid,uuid,text,date,text,numeric,jsonb) from public, anon;
 grant execute on function private.create_sales_invoice_one_step_impl(uuid,uuid,uuid,uuid,text,date,text,numeric,jsonb) to authenticated, service_role;
 revoke all on function private.create_purchase_invoice_one_step_impl(uuid,uuid,uuid,uuid,text,date,text,numeric,jsonb) from public, anon;
