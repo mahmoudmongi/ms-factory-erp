@@ -31,6 +31,8 @@ jobs:
         run: npm run check:inventory
       - name: Validate posted invoice in-place editing
         run: npm run check:posted-invoice-edit
+      - name: Validate WhatsApp PDF sharing and click-to-chat
+        run: npm run check:whatsapp
       - name: Dependency security audit
         run: npm audit --audit-level=high
       - name: Typecheck and build
