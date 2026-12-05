@@ -415,3 +415,9 @@
 - CI run [47561278760](https://github.com/mahmoudmongi/ms-factory-erp/actions/runs/47561278760) passed on code head `8b89d55` (run 1219), including migration/UI contracts, payroll/operations/inventory checks, npm audit, TypeScript/Vite production build, artifact upload and Edge Function typecheck.
 - Database migration filenames were aligned to the actual applied Supabase versions: `20261205192536_audited_financial_period_reopening.sql`, `20261205192611_secure_reopen_period_wrapper.sql`, `20261205192917_manageable_product_types.sql`, `20261205193435_seed_builtin_product_types.sql`, and `20261205193513_secure_product_types_table_grants.sql`.
 - Current database snapshot: 128 migrations, 83/83 public tables with RLS, 167 public policies, 91 public functions. Security advisor reports only the existing Auth leaked-password-protection warning. No financial periods were left open and no test product, BOM, order or audit record remains.
+
+
+### Latest CI and presentation update
+- CI run [47561506954](https://github.com/mahmoudmongi/ms-factory-erp/actions/runs/47561506954) passed on code head `499c399` (run 1223), including all contract checks, migration validation, npm audit, TypeScript/Vite production build, artifact upload and Edge Function typecheck.
+- Date filters extended to subcontractor custody valuation and detailed custody statement.
+- Reports page received a clearer desktop filter panel and a dedicated mobile filter layout, while preserving the existing date/party/warehouse/status filters and print/export actions.
