@@ -84,3 +84,6 @@ assert.ok(hr.includes('p.status==="posted"'), "Disbursement creation must be ava
 console.log("Payroll disbursement workflow contract checks passed. Transactional database tests remain required before deployment.");
 
 assert.ok(hr.includes('markHalfDay'), "HR UI must support explicit half-day attendance recording");
+
+assert.ok(hr.includes("canDisbursePayroll"), "Payroll disbursement actions must have a separate treasury permission gate");
+assert.ok(app.includes('canDisbursePayroll={moduleAccessLevels.hr==="write"&&moduleAccessLevels.accounting==="write"&&moduleAccessLevels.treasury==="write"}'), "Disbursement UI must require HR, accounting and treasury write access");
