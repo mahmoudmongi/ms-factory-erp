@@ -98,6 +98,8 @@ export default function AccountingPage({language,canWrite=true,canManageSettings
    const scope=await getErpScope();
    const headers=defaultHeaders.map(a=>({organization_id:scope.organizationId,account_code:a.code,name_ar:a.ar,name_en:a.en,account_type:a.type,normal_balance:a.normal,allow_posting:a.posting,is_active:true}));
    const {error:he}=await supabase.from("chart_of_accounts").upsert(headers,{onConflict:"organization_id,account_code",ignoreDuplicates:true});if(he)throw he;
+   const normalizedHeaders=await Promise.all(defaultHeaders.map(a=>supabase!.from("chart_of_accounts").update({name_ar:a.ar,name_en:a.en,account_type:a.type,normal_balance:a.normal,allow_posting:a.posting,is_active:true,parent_account_id:null}).eq("organization_id",scope.organizationId).eq("account_code",a.code)));
+   const headerFailure=normalizedHeaders.find(result=>result.error);if(headerFailure?.error)throw headerFailure.error;
    const {data:headerRows,error:hr}=await supabase.from("chart_of_accounts").select("id,account_code").eq("organization_id",scope.organizationId).in("account_code",defaultHeaders.map(x=>x.code));if(hr)throw hr;
    const parent=new Map((headerRows||[]).map(x=>[x.account_code,x.id]));
    const leaves=defaultLeaves.map(([code,nameAr,nameEn,account_type,normal_balance,parentCode])=>({organization_id:scope.organizationId,account_code:code,name_ar:nameAr,name_en:nameEn,account_type,normal_balance,allow_posting:true,is_active:true,parent_account_id:parent.get(parentCode)||null}));
