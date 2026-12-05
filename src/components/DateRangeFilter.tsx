@@ -21,7 +21,7 @@ export default function DateRangeFilter({language,onChange}:{language:Language;o
  function update(a:string,b:string){setFrom(a);setTo(b);onChange(a,b);}
  return <div className="erp-period-filter" dir={ar?"rtl":"ltr"}>
   <button type="button" className={period==="all"?"selected":""} onClick={()=>choose("all")}>{ar?"مسح الفلتر":"Clear filter"}</button>
-  {(["today","week","month","year","custom"] as Period[]).map(key=><button type="button" key={key} className={period===key?"selected":""} onClick={()=>choose(key)}>{({today:ar?"اليوم":"Today",week:ar?"الأسبوع":"Week",month:ar?"الشهر":"Month",year:ar?"السنة":"Year",custom:ar?"فترة مخصصة":"Custom period"})[key]}</button>)}
+  {(["today","week","month","year","custom"] as Period[]).map(key=><button type="button" key={key} className={period===key?"selected":""} onClick={()=>choose(key)}>{({today:ar?"اليوم":"Today",week:ar?"الأسبوع":"Week",month:ar?"الشهر":"Month",year:ar?"السنة":"Year",custom:ar?"فترة مخصصة":"Custom period",all:ar?"مسح الفلتر":"Clear filter"})[key]}</button>)}
   {period==="custom"&&<><label>{ar?"من":"From"}<input type="date" value={from} onChange={e=>update(e.target.value,to)}/></label><label>{ar?"إلى":"To"}<input type="date" value={to} min={from||undefined} onChange={e=>update(from,e.target.value)}/></label></>}
  </div>;
 }
