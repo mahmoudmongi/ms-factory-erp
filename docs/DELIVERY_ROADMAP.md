@@ -375,3 +375,6 @@
 
 ### Acceptance addendum — sales collection and bank reconciliation
 - [x] Tested posted sales invoice allocation to a bank receipt, approval/posting, statement line matching and zero-difference reconciliation; all fixtures rolled back. Full-period live bank reconciliation remains open.
+
+
+- [x] اختبار متكامل لسداد فاتورة مورد وربط سند الصرف بكشف البنك مع فرق تسوية صفر؛ بيانات الاختبار أُلغيت بالكامل.
