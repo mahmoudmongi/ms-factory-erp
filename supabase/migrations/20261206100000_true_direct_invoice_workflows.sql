@@ -70,21 +70,6 @@ begin
 end
 $$;
 
-create table if not exists private.purchase_invoice_rejections (
-  id uuid primary key default gen_random_uuid(),
-  invoice_document_id uuid not null references public.documents(id) on delete cascade,
-  product_id uuid not null references public.products(id),
-  variant_id uuid references public.product_variants(id),
-  received_quantity numeric(20,4) not null check (received_quantity > 0),
-  rejected_quantity numeric(20,4) not null check (rejected_quantity > 0),
-  unit_code text not null references public.units_of_measure(code),
-  notes text,
-  created_at timestamptz not null default now()
-);
-
-create index if not exists purchase_invoice_rejections_document_idx
-  on private.purchase_invoice_rejections(invoice_document_id);
-
 create or replace function private.create_sales_invoice_one_step_impl(
   p_organization_id uuid,
   p_branch_id uuid,
@@ -98,7 +83,7 @@ create or replace function private.create_sales_invoice_one_step_impl(
 ) returns uuid
 language plpgsql
 security definer
-set search_path = public, private, pg_temp
+set search_path = ''
 as $function$
 declare
   v_invoice_id uuid;
@@ -307,11 +292,13 @@ begin
       );
       v_total := v_total+v_line_total;
     else
-      insert into private.purchase_invoice_rejections(
-        invoice_document_id,product_id,variant_id,received_quantity,rejected_quantity,unit_code,notes
+      -- Keep fully rejected lines visible on the invoice without creating stock or payable value.
+      insert into public.document_lines(
+        document_id,product_id,variant_id,quantity,unit_price,discount_amount,line_total,
+        received_quantity,accepted_quantity,rejected_quantity
       ) values (
         v_invoice_id,v_product.id,nullif(v_line->>'variant_id','')::uuid,
-        v_received,v_rejected,v_product.base_unit,nullif(trim(v_line->>'notes'),'')
+        v_received,v_price,0,0,v_received,0,v_rejected
       );
     end if;
   end loop;
