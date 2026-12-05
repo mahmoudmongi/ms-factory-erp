@@ -79,7 +79,7 @@ export default function InternalProductionPage({language}:{language:Language}){
  const productVariants=(id:string)=>variants.filter(v=>v.product_id===id);
  const warehouseName=(id:string)=>{const w=warehouses.find(x=>x.id===id);return w?(ar?w.name_ar:(w.name_en||w.name_ar)):id;};
  const activeBoms=boms.filter(x=>x.is_active);
- const filteredOrders=useMemo(()=>orders.filter(o=>(!dateRange.from||o.planned_start>=dateRange.from)&&(!dateRange.to||o.planned_start<=dateRange.to)&&[o.order_number,productCode(o.product_id)].some(x=>x.toLowerCase().includes(query.toLowerCase()))),[orders,query,products,dateRange]);
+ const filteredOrders=useMemo(()=>orders.filter(o=>(!dateRange.from||(!!o.planned_start&&o.planned_start>=dateRange.from))&&(!dateRange.to||(!!o.planned_start&&o.planned_start<=dateRange.to))&&[o.order_number,productCode(o.product_id)].some(x=>x.toLowerCase().includes(query.toLowerCase()))),[orders,query,products,dateRange]);
  const orderMaterials=(id:string)=>materials.filter(x=>x.production_order_id===id);
  const orderReceipts=(id:string)=>receipts.filter(x=>x.production_order_id===id).sort((a,b)=>a.receipt_date.localeCompare(b.receipt_date)||a.created_at.localeCompare(b.created_at));
  const statusText=(s:string)=>s==="draft"?t.draft:s==="released"?t.released:s==="in_progress"?t.inProgress:s==="ready_to_receive"?t.ready:s==="completed"?t.completed:s;
