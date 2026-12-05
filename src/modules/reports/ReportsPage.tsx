@@ -209,6 +209,7 @@ export default function ReportsPage({language}:{language:Language}){
   finally{setLoading(false);}
  }
  useEffect(()=>{void load();},[report,from,to,language]);
+ useEffect(()=>{setRowSearch("");setPartyFilter("all");setWarehouseFilter("all");setStatusFilter("all");},[report]);
  const filtered=useMemo(()=>rows.filter(row=>{
   const needle=rowSearch.trim().toLocaleLowerCase();
   const haystack=[row.document,row.party,row.sku,row.item,row.warehouse,row.account,row.accountCode].filter(Boolean).join(" ").toLocaleLowerCase();
