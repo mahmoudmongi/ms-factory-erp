@@ -170,3 +170,17 @@ for (const fragment of [
   assert.ok(treasuryBalanceGuard.toLowerCase().includes(fragment.toLowerCase()), "Missing treasury source-balance guard: " + fragment);
 }
 console.log("Treasury transfer safety contract checks passed: source ledger balance, FX normalization and serialized posting.");
+
+
+const sharedTreasuryGuard = readFileSync("supabase/migrations/20261205170908_shared_treasury_source_balance_guard.sql", "utf8");
+for (const fragment of [
+  "private.assert_treasury_source_balance",
+  "private.post_cash_document_impl(uuid)",
+  "private.hr_post_payroll_disbursement_impl(uuid)",
+  "pg_advisory_xact_lock",
+  "jsonb_array_elements(v_lines)",
+  "Insufficient source balance"
+]) {
+  assert.ok(sharedTreasuryGuard.toLowerCase().includes(fragment.toLowerCase()), "Missing shared treasury outflow protection: " + fragment);
+}
+console.log("Shared treasury outflow contract checks passed: multi-tender vouchers and payroll disbursements use the same source-account lock.");
