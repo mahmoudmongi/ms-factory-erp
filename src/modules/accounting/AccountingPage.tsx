@@ -123,7 +123,6 @@ export default function AccountingPage({language,canWrite=true,canManageSettings
  }
  useEffect(()=>{void load();},[language]);
  const filtered=useMemo(()=>accounts.filter(a=>[a.account_code,a.name_ar,a.name_en].some(x=>x.toLowerCase().includes(query.trim().toLowerCase()))),[accounts,query]);
- const posted=journals.filter(j=>j.status==="posted");
  const reversedJournalIds=new Set(journals.map(j=>j.reversal_of).filter((id):id is string=>!!id));
  const filteredJournals=journals.filter(j=>(!dateRange.from||j.journal_date>=dateRange.from)&&(!dateRange.to||j.journal_date<=dateRange.to));
  const filteredPosted=filteredJournals.filter(j=>j.status==="posted");
