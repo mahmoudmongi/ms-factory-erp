@@ -429,3 +429,9 @@
 - [x] Purchase invoice item selector now combines the product's default warehouse with positive stock in the selected warehouse from the ledger-backed `inventory_valuation` view; newly created raw materials are assigned to the selected receiving warehouse.
 - [x] Added creation-date presets to item catalog and party directory, and improved report hierarchy, responsive filters, summary metrics, sticky table headers and mobile layout.
 - [ ] Latest edits still require a fresh CI run and manual browser/device acceptance; the last previously verified CI is run 1223 and predates this follow-up.
+
+
+### Arabic report filter action order
+- Reports period action row is explicitly left-to-right in Arabic and English: Export Excel/CSV → Clear filters → Select period → Year → Month → Week → Today.
+- Export is placed first in the same row; print and refresh remain separate header actions.
+- Presentation-only change; fresh CI and browser acceptance are still required.
