@@ -78,12 +78,14 @@ for (const fragment of [
   assert.ok(purchaseUi.includes(fragment), "Missing purchase invoice edit UI integration: " + fragment);
 }
 assert.ok(
-  allocationLockMigration.includes("for share;"),
+  allocationLockMigration.includes("for update;"),
   "Cash allocations must lock the invoice row to serialize with posted invoice edits"
 );
 assert.ok(
-  allocationLockMigration.includes("create_cash_document_draft_impl"),
-  "The invoice allocation lock must be applied to the existing cash voucher RPC"
+  allocationLockMigration.includes("create_cash_document_draft_impl") &&
+    allocationLockMigration.includes("cd.status <> 'cancelled'") &&
+    allocationLockMigration.includes("Duplicate invoice allocations are not allowed"),
+  "The invoice allocation lock must serialize edits, reserve drafts and reject duplicate invoice rows"
 );
 console.log("Posted sales invoice edit contract checks passed.");
 console.log("Database execution and transaction rollback tests are still required before production.");
