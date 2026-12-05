@@ -1,5 +1,6 @@
 import { formatDate } from "../../lib/format";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useErpRealtimeRefresh } from "../../lib/realtime";
 import { Activity, Boxes, Package, Users, RefreshCw, ClipboardList, BarChart3, ArrowUpRight, X, ShoppingCart, ShoppingBag } from "lucide-react";
 import type { Language, TranslationKey } from "../../i18n";
 import { supabase } from "../../lib/supabase";
@@ -185,6 +186,7 @@ export default function DashboardPage({language,onNavigate,widgetKeys,chartKeys}
   }catch(e){setDetailError(getDatabaseError(e,language));}
   finally{setDetailLoading(false);}
  }
+ useErpRealtimeRefresh(() => { void load(); });
  useEffect(()=>{void load();},[language,dateRange.from,dateRange.to]);
  const monthly=useMemo<Monthly[]>(()=>{
   const months:Monthly[]=[];const now=new Date();
