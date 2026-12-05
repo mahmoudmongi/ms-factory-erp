@@ -85,3 +85,22 @@ console.log("Operational integration contract checks passed: internal production
 
 console.log("Operational workflow contract checks passed: bank reconciliation UI guards and RPC wiring.");
 console.log("Database-level permission, concurrency, balance and rollback tests remain mandatory before production.");
+
+const custodyMigration = readFileSync("supabase/migrations/20261205180000_subcontract_custody_valuation.sql", "utf8");
+const custodyRollforward = readFileSync("supabase/migrations/20261205190000_subcontract_custody_cost_rollforward.sql", "utf8");
+const subcontractUi = readFileSync("src/modules/production/SubcontractingPage.tsx", "utf8");
+const databaseTypes = readFileSync("src/lib/database.types.ts", "utf8");
+for (const fragment of [
+  "unit_cost numeric(20,6)",
+  "total_cost numeric(20,4)",
+  "private.set_subcontract_custody_valuation",
+  "security_invoker = true",
+  "public.subcontractor_custody_valuation"
+]) {
+  assert.ok(custodyMigration.toLowerCase().includes(fragment.toLowerCase()), "Missing subcontract custody valuation contract: " + fragment);
+}
+assert.ok(custodyRollforward.includes("sum(amount * exchange_rate)"), "External-stage job costs must roll forward into the next stage's unit cost");
+assert.ok(subcontractUi.includes('from("subcontractor_custody_valuation")'), "Subcontracting UI must load external custody valuation");
+assert.ok(subcontractUi.includes('activeTab==="custody"'), "Subcontracting UI must expose contractor custody valuation");
+assert.ok(databaseTypes.includes("subcontractor_custody_valuation:"), "Generated database types must include custody valuation view");
+console.log("Subcontractor custody valuation contract checks passed.");
