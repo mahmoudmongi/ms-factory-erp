@@ -7,7 +7,7 @@
 
 ## Verified database baseline
 - PostgreSQL 17.12.
-- 116 registered migrations.
+- 117 registered migrations.
 - 82 public base tables; all 82 have RLS enabled.
 - 163 public RLS policies.
 - 87 public functions.
@@ -106,3 +106,10 @@ This addendum records verified acceptance evidence; it does not declare the ERP 
 - Verified on the live database that the cash-voucher and payroll posting implementations call the helper, the helper has an advisory transaction lock, `anon` cannot execute it, and an authenticated identity without treasury permission is denied.
 - Transactional helper acceptance test: against USD 100 posted balance, USD 100 was accepted and USD 101 was rejected. All fixtures and journal rows rolled back.
 - Remaining: run full end-to-end voucher and payroll outflow tests through their public workflows, and exercise two-session concurrency across transfer/voucher/payroll paths before production.
+
+## Direct cash flow reporting
+- Migration `20261205171213_accounting_cash_flow_reporting.sql` adds account-level cash-flow categories (`operating`, `investing`, `financing`, `unclassified`, `excluded`), an audited category-update RPC requiring accounting management permission, and a branch-scoped SECURITY INVOKER direct cash-flow report.
+- The report derives movements from posted journals touching active cash/bank GL accounts, excludes cash-to-cash/bank transfers from external operating/investing/financing flows, and reports counterparty account inflows/outflows in the organization base currency.
+- The Accounting UI now exposes the cash-flow statement and allows authorized users to classify accounts from the chart of accounts or report. Accounts left unclassified remain visible; excluded accounts are shown but omitted from summary totals.
+- Acceptance test on existing QA journal: the customer refund cash-outflow correctly appeared as EGP 30 outflow against account 1200. Temporarily changed its category to operating and verified report category and amount; a no-grant authenticated identity was denied changing the category. All changes rolled back; existing account category remained unchanged.
+- Remaining: classify the real chart of accounts with the finance owner, verify a complete period cash-flow total against bank/cash ledger movements, and test complex journals with multiple cash/bank and non-cash lines.
