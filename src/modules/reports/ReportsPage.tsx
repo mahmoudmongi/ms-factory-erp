@@ -119,7 +119,7 @@ export default function ReportsPage({language}:{language:Language}){
     const returnInvoiceField=isAr?"sales_invoice_document_id":"purchase_invoice_document_id";
     const returnIdField=isAr?"sales_return_id":"purchase_return_id";
     const [docs,parties]=await Promise.all([
-     fetchAll(supabase.from("documents").select("id,document_number,document_date,due_date,party_id,currency_code,exchange_rate").eq("branch_id",scope.branchId).eq("document_type",type).eq("status","posted").lte("document_date",to).order("document_date").order("id")),
+     (async()=>{try{return await fetchAll(supabase.from("documents").select("id,document_number,document_date,due_date,party_id,currency_code,exchange_rate").eq("branch_id",scope.branchId).eq("document_type",type).eq("status","posted").lte("document_date",to).order("document_date").order("id"));}catch{return await fetchAll(supabase.from("documents").select("id,document_number,document_date,party_id,currency_code,exchange_rate").eq("branch_id",scope.branchId).eq("document_type",type).eq("status","posted").lte("document_date",to).order("document_date").order("id"));}})(),
      fetchAll(supabase.from("parties").select("id,name_ar,name_en").eq("organization_id",scope.organizationId).order("id"))
     ]);
     if(docs.error)throw docs.error;if(parties.error)throw parties.error;
