@@ -2,6 +2,7 @@ import { formatDate } from "../../lib/format";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { CheckCircle2, Plus, RefreshCw, X } from "lucide-react";
 import type { Language } from "../../i18n";
+import DateRangeFilter from "../../components/DateRangeFilter";
 import { getDatabaseError, getErpScope, localDateString } from "../../lib/erp";
 import { supabase } from "../../lib/supabase";
 
@@ -82,6 +83,7 @@ export default function ReturnsPage({language,kind,canWrite=true,canTreasuryView
  const [allocations,setAllocations]=useState<ReturnableLine[]>([]),[parties,setParties]=useState<Party[]>([]),[warehouses,setWarehouses]=useState<Warehouse[]>([]),[cashBoxes,setCashBoxes]=useState<CashBox[]>([]),[banks,setBanks]=useState<BankAccount[]>([]),[settlements,setSettlements]=useState<Settlement[]>([]);
  const [baseCurrency,setBaseCurrency]=useState("EGP"),[loading,setLoading]=useState(true),[saving,setSaving]=useState(false);
  const [error,setError]=useState(""),[notice,setNotice]=useState(""),[show,setShow]=useState(false);
+ const [dateRange,setDateRange]=useState({from:"",to:""});
  const [invoiceId,setInvoiceId]=useState(""),[warehouseId,setWarehouseId]=useState(""),[returnDate,setReturnDate]=useState(localDateString());
  const [reason,setReason]=useState(""),[notes,setNotes]=useState(""),[lineDrafts,setLineDrafts]=useState<Record<string,DraftLine>>({});
  const [settlementReturn,setSettlementReturn]=useState<ReturnHeader|null>(null),[settlementDraft,setSettlementDraft]=useState({payment_method:"cash",account_id:"",amount:"",date:localDateString(),reference:"",notes:""}),[settlementModal,setSettlementModal]=useState(false);
@@ -168,7 +170,8 @@ export default function ReturnsPage({language,kind,canWrite=true,canTreasuryView
  const warehouseName=(id:string)=>{const w=warehouseMap.get(id);return w?(w.code+" · "+(ar?w.name_ar:(w.name_en||w.name_ar))):"—";};
  const productName=(line:ReturnableLine)=>ar?line.product_name_ar:(line.product_name_en||line.product_name_ar);
  const variantName=(line:ReturnableLine)=>[line.size_code,line.color_code].filter(Boolean).join(" · ");
- const total=useMemo(()=>headers.reduce((n,h)=>n+Number(h.total_amount||0)*Number(h.exchange_rate||1),0),[headers]);
+ const filteredHeaders=headers.filter(h=>(!dateRange.from||h.return_date>=dateRange.from)&&(!dateRange.to||h.return_date<=dateRange.to));
+ const total=useMemo(()=>filteredHeaders.reduce((n,h)=>n+Number(h.total_amount||0)*Number(h.exchange_rate||1),0),[filteredHeaders]);
 
  function openCreate(){
   const firstInvoice=invoiceOptions[0]?.id||"";
@@ -266,10 +269,10 @@ export default function ReturnsPage({language,kind,canWrite=true,canTreasuryView
   <div className="module-toolbar"><div><h2>{isSales?t.titleSales:t.titlePurchases}</h2><p>{isSales?t.subtitleSales:t.subtitlePurchases}</p></div>
    <div className="catalog-actions"><button className="catalog-button" onClick={()=>void load()}><RefreshCw size={15}/></button>{canWrite&&<button className="catalog-button primary" onClick={openCreate}><Plus size={16}/>{t.create}</button>}</div>
   </div>
-  <div className="catalog-summary"><article><span>{t.count}</span><strong>{headers.length}</strong></article><article><span>{t.total}</span><strong>{total.toLocaleString("en-US")} {baseCurrency}</strong></article><article><span>{t.status}</span><strong>{headers.filter(x=>x.status==="draft").length} {t.draft}</strong></article></div>
+  <DateRangeFilter language={language} onChange={(from,to)=>setDateRange({from,to})}/><div className="catalog-summary"><article><span>{t.count}</span><strong>{filteredHeaders.length}</strong></article><article><span>{t.total}</span><strong>{total.toLocaleString("en-US")} {baseCurrency}</strong></article><article><span>{t.status}</span><strong>{filteredHeaders.filter(x=>x.status==="draft").length} {t.draft}</strong></article></div>
   {notice&&<div className="auth-message success">{notice}</div>}{error&&<div className="auth-message error" role="alert">{error}</div>}
   <div className="panel catalog-table-panel"><div className="table-wrap"><table><thead><tr><th>{t.number}</th><th>{t.date}</th><th>{t.invoice}</th><th>{t.party}</th><th>{t.warehouse}</th><th>{t.total}</th>{canTreasuryView&&<><th>{t.settled}</th><th>{t.remaining}</th></>}<th>{t.status}</th><th>{t.actions}</th></tr></thead>
-   <tbody>{headers.map(h=>{const invoiceId=isSales?h.sales_invoice_document_id:h.purchase_invoice_document_id;const invoice=invoiceId?invoiceMap.get(invoiceId):undefined;return <tr key={h.id}>
+   <tbody>{filteredHeaders.map(h=>{const invoiceId=isSales?h.sales_invoice_document_id:h.purchase_invoice_document_id;const invoice=invoiceId?invoiceMap.get(invoiceId):undefined;return <tr key={h.id}>
     <td className="document-number" style={{cursor:"pointer"}} onClick={()=>void openReturnDetail(h)}>{h.return_number}</td><td>{formatDate(h.return_date)}</td><td>{invoice?.document_number||"—"}</td><td>{partyName(h.party_id)}</td><td>{warehouseName(h.warehouse_id)}</td>
     <td>{Number(h.total_amount).toLocaleString("en-US")} {h.currency_code}</td>
     {canTreasuryView&&<><td>{settlementPosted(h).toLocaleString("en-US")} {h.currency_code}</td><td>{settlementRemaining(h).toLocaleString("en-US")} {h.currency_code}</td></>}

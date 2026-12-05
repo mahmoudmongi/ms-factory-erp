@@ -1,0 +1,309 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+const treasury = readFileSync("src/modules/treasury/TreasuryPage.tsx", "utf8");
+
+// Bank reconciliation must only offer posted entries for the same bank,
+// currency and statement cutoff; draft/unposted items are never matchable.
+assert.ok(
+  treasury.includes('v.status==="posted"&&v.bank_account_id===activeRecon?.bank_account_id&&v.currency_code===reconBank?.currency_code&&v.document_date<=(activeRecon?.statement_date||"")'),
+  "Reconciliation candidates must be posted vouchers for the selected bank/currency and statement date"
+);
+assert.ok(
+  treasury.includes('v.status==="posted"&&v.currency_code===reconBank?.currency_code&&v.transfer_date<=(activeRecon?.statement_date||"")'),
+  "Reconciliation candidates must include only posted transfers in the statement currency and cutoff"
+);
+for (const rpc of [
+  "create_bank_reconciliation",
+  "add_bank_reconciliation_line",
+  "match_bank_reconciliation_line",
+  "match_bank_reconciliation_transfer_line",
+  "complete_bank_reconciliation"
+]) {
+  assert.ok(treasury.includes(rpc), "Missing bank reconciliation RPC integration: " + rpc);
+}
+assert.ok(
+  treasury.includes('activeReconLines.some(x=>!x.matched)'),
+  "The UI must prevent completion while any statement line remains unmatched"
+);
+assert.ok(
+  treasury.includes('activeRecon.status==="draft"'),
+  "Only draft reconciliations may expose line editing and completion actions"
+);
+assert.ok(
+  treasury.includes('!line.matched'),
+  "Already matched statement lines must not expose another matching action"
+);
+assert.ok(
+  treasury.includes("أضف سطور كشف البنك") &&
+  treasury.includes("Add bank statement lines"),
+  "Bank reconciliation guidance must describe the implemented workflow in Arabic and English"
+);
+assert.ok(
+  !treasury.includes("سيتم استكمال مطابقة كشوف البنك") &&
+  !treasury.includes("will be completed in the next phase"),
+  "Obsolete placeholder guidance must not return"
+);
+
+
+const internalProduction = readFileSync("src/modules/production/InternalProductionPage.tsx", "utf8");
+const subcontracting = readFileSync("src/modules/production/SubcontractingPage.tsx", "utf8");
+const accounting = readFileSync("src/modules/accounting/AccountingPage.tsx", "utf8");
+
+for (const rpc of [
+  "create_bom_with_variant",
+  "create_production_order_with_variant",
+  "release_production_order",
+  "issue_production_materials",
+  "record_production_material_usage",
+  "add_production_cost",
+  "receive_production_output"
+]) {
+  assert.ok(internalProduction.includes('"'+rpc+'"'), "Missing internal production RPC integration: " + rpc);
+}
+for (const rpc of [
+  "create_subcontract_job_with_variant",
+  "dispatch_subcontract_materials",
+  "record_subcontract_material_usage",
+  "add_subcontract_job_cost",
+  "receive_subcontract_output"
+]) {
+  assert.ok(subcontracting.includes('"'+rpc+'"'), "Missing subcontracting RPC integration: " + rpc);
+}
+for (const rpc of [
+  "create_financial_period",
+  "create_journal_draft",
+  "close_financial_period",
+  "post_journal",
+  "reverse_journal"
+]) {
+  assert.ok(accounting.includes('"'+rpc+'"'), "Missing accounting RPC integration: " + rpc);
+}
+assert.ok(internalProduction.includes("accepted") && internalProduction.includes("rejected"), "Internal production UI must distinguish accepted and rejected output");
+assert.ok(subcontracting.includes("accepted") && subcontracting.includes("rejected"), "Subcontracting UI must distinguish accepted and rejected output");
+console.log("Operational integration contract checks passed: internal production, subcontracting and general-ledger RPC wiring.");
+
+console.log("Operational workflow contract checks passed: bank reconciliation UI guards and RPC wiring.");
+console.log("Database-level permission, concurrency, balance and rollback tests remain mandatory before production.");
+
+const custodyMigration = readFileSync("supabase/migrations/20261205180000_subcontract_custody_valuation.sql", "utf8");
+const custodyRollforward = readFileSync("supabase/migrations/20261205190000_subcontract_custody_cost_rollforward.sql", "utf8");
+const subcontractUi = readFileSync("src/modules/production/SubcontractingPage.tsx", "utf8");
+const databaseTypes = readFileSync("src/lib/database.types.ts", "utf8");
+for (const fragment of [
+  "unit_cost numeric(20,6)",
+  "total_cost numeric(20,4)",
+  "private.set_subcontract_custody_valuation",
+  "security_invoker = true",
+  "public.subcontractor_custody_valuation"
+]) {
+  assert.ok(custodyMigration.toLowerCase().includes(fragment.toLowerCase()), "Missing subcontract custody valuation contract: " + fragment);
+}
+assert.ok(custodyRollforward.includes("sum(amount * exchange_rate)"), "External-stage job costs must roll forward into the next stage's unit cost");
+assert.ok(subcontractUi.includes('from("subcontractor_custody_valuation")'), "Subcontracting UI must load external custody valuation");
+assert.ok(subcontractUi.includes('activeTab==="custody"'), "Subcontracting UI must expose contractor custody valuation");
+assert.ok(databaseTypes.includes("subcontractor_custody_valuation:"), "Generated database types must include custody valuation view");
+console.log("Subcontractor custody valuation contract checks passed.");
+
+const accountingReportMigration = readFileSync("supabase/migrations/20261205203400_accounting_financial_statements.sql", "utf8");
+const accountingReportFix = readFileSync("supabase/migrations/20261205203402_accounting_report_branch_filter.sql", "utf8");
+const accountingUi = readFileSync("src/modules/accounting/AccountingPage.tsx", "utf8");
+for (const fragment of [
+  "accounting_financial_statement",
+  "security invoker",
+  "private.has_permission('reports.view'",
+  "income_statement",
+  "balance_sheet",
+  "current period profit"
+]) {
+  assert.ok(accountingReportMigration.toLowerCase().includes(fragment.toLowerCase()), "Missing financial statement contract: " + fragment);
+}
+assert.ok(accountingReportFix.includes("case when j.id is not null then jl.debit"), "Financial statement totals must exclude unposted and other-branch journal lines");
+assert.ok(accountingUi.includes('rpc("accounting_financial_statement"'), "Accounting UI must load reports through the protected RPC");
+assert.ok(accountingUi.includes('tab==="reports"'), "Accounting UI must expose financial reports");
+assert.ok(readFileSync("src/lib/database.types.ts", "utf8").includes("accounting_financial_statement:"), "Generated types must include the financial statement RPC");
+console.log("Financial statement contract checks passed: trial balance, income statement and balance sheet.");
+
+const costCenterMigration = readFileSync("supabase/migrations/20261205203404_accounting_cost_centers.sql", "utf8");
+for (const fragment of [
+  "public.cost_centers",
+  "enable row level security",
+  "private.has_permission('accounting.journal.create'",
+  "cost_center_id uuid",
+  "v_cost_center_id",
+  "cost center is inactive or belongs to another branch"
+]) {
+  assert.ok(costCenterMigration.toLowerCase().includes(fragment.toLowerCase()), "Missing cost center control: " + fragment);
+}
+assert.ok(accountingUi.includes('from("cost_centers")'), "Accounting UI must load branch cost centers");
+assert.ok(accountingUi.includes("cost_center_id:line.costCenterId||null"), "Journal draft payload must include the selected cost center");
+assert.ok(accountingUi.includes('tab==="cost_centers"'), "Accounting UI must expose cost center management");
+assert.ok(readFileSync("src/lib/database.types.ts", "utf8").includes("cost_centers:"), "Generated types must include cost centers");
+console.log("Cost center workflow contract checks passed: branch-scoped CRUD and journal-line tagging.");
+
+const costCenterReportMigration = readFileSync("supabase/migrations/20261205203405_accounting_cost_center_statement.sql", "utf8");
+for (const fragment of [
+  "accounting_cost_center_statement",
+  "security invoker",
+  "private.has_permission('reports.view'",
+  "revenue_credit",
+  "operating_cost_debit",
+  "is_unallocated"
+]) {
+  assert.ok(costCenterReportMigration.toLowerCase().includes(fragment.toLowerCase()), "Missing cost center analysis contract: " + fragment);
+}
+assert.ok(accountingUi.includes('rpc("accounting_cost_center_statement"'), "Accounting UI must load cost center analysis");
+assert.ok(accountingUi.includes('reportType==="cost_center"'), "Financial reports UI must expose cost center analysis");
+assert.ok(readFileSync("src/lib/database.types.ts", "utf8").includes("accounting_cost_center_statement:"), "Generated types must include cost center analysis RPC");
+console.log("Cost center profitability report contract checks passed.");
+
+
+const treasuryBalanceGuard = readFileSync("supabase/migrations/20261205170548_treasury_transfer_balance_guard.sql", "utf8");
+for (const fragment of [
+  "pg_advisory_xact_lock",
+  "treasury-source:",
+  "sum((jl.debit-jl.credit)/nullif(jl.exchange_rate,0))",
+  "Insufficient source balance",
+  "status='posted'",
+  "for update"
+]) {
+  assert.ok(treasuryBalanceGuard.toLowerCase().includes(fragment.toLowerCase()), "Missing treasury source-balance guard: " + fragment);
+}
+console.log("Treasury transfer safety contract checks passed: source ledger balance, FX normalization and serialized posting.");
+
+const treasuryAccountGuard = readFileSync("supabase/migrations/20261205174615_validate_treasury_gl_account_mapping.sql", "utf8");
+for (const fragment of [
+  "private.validate_treasury_gl_account_mapping",
+  "before insert or update of branch_id, gl_account_id",
+  "allow_posting",
+  "account_type <> 'asset'",
+  "v_account.account_code not like '10%' and v_account.account_code not like '11%'"
+]) {
+  assert.ok(treasuryAccountGuard.toLowerCase().includes(fragment.toLowerCase()), "Missing treasury GL mapping guard: " + fragment);
+}
+assert.ok(treasury.includes("a.is_active&&a.allow_posting&&a.account_type===\"asset\""), "Treasury UI must only offer active posting asset accounts");
+assert.ok(treasury.includes("isValidTreasuryGlAccount(x.gl_account_id)"), "Treasury UI must disable opening balances for invalid GL mappings");
+console.log("Treasury GL mapping contract checks passed: active posting asset accounts only, enforced by database trigger and UI.");
+
+
+const sharedTreasuryGuard = readFileSync("supabase/migrations/20261205170908_shared_treasury_source_balance_guard.sql", "utf8");
+for (const fragment of [
+  "private.assert_treasury_source_balance",
+  "private.post_cash_document_impl(uuid)",
+  "private.hr_post_payroll_disbursement_impl(uuid)",
+  "pg_advisory_xact_lock",
+  "jsonb_array_elements(v_lines)",
+  "Insufficient source balance"
+]) {
+  assert.ok(sharedTreasuryGuard.toLowerCase().includes(fragment.toLowerCase()), "Missing shared treasury outflow protection: " + fragment);
+}
+console.log("Shared treasury outflow contract checks passed: multi-tender vouchers and payroll disbursements use the same source-account lock.");
+
+
+const cashFlowMigration = readFileSync("supabase/migrations/20261205171213_accounting_cash_flow_reporting.sql", "utf8");
+for (const fragment of [
+  "cash_flow_category",
+  "accounting_set_cash_flow_category",
+  "accounting_cash_flow_statement",
+  "security invoker",
+  "private.has_permission('reports.view'",
+  "cash_accounts",
+  "unclassified",
+  "excluded"
+]) {
+  assert.ok(cashFlowMigration.toLowerCase().includes(fragment.toLowerCase()), "Missing cash flow reporting contract: " + fragment);
+}
+assert.ok(accountingUi.includes('rpc("accounting_cash_flow_statement"'), "Accounting UI must load the direct cash flow statement through the protected RPC");
+assert.ok(accountingUi.includes('rpc("accounting_set_cash_flow_category"'), "Cash flow account classification must use the protected RPC");
+assert.ok(accountingUi.includes('value="cash_flow"'), "Financial reports UI must expose the cash flow statement");
+assert.ok(accountingUi.includes('row.cash_flow_category==="excluded"?0'), "Excluded accounts must not affect cash flow totals");
+assert.ok(databaseTypes.includes("accounting_cash_flow_statement:"), "Generated types must include cash flow report RPC");
+assert.ok(databaseTypes.includes("cash_flow_category: string"), "Generated types must include account cash flow classification");
+console.log("Cash flow statement contract checks passed: cash/bank counterpart mapping, account classification, branch permission and UI integration.");
+
+
+const cashFlowSecurityFix = readFileSync("supabase/migrations/20261205171654_harden_cash_flow_category_rpc.sql", "utf8");
+assert.ok(cashFlowSecurityFix.includes("security invoker"), "Public cash flow classification RPC must use SECURITY INVOKER");
+assert.ok(cashFlowSecurityFix.includes("private.accounting_set_cash_flow_category_impl"), "Audited classification write must be isolated in a private implementation");
+assert.ok(cashFlowSecurityFix.includes("private.has_permission('accounting.manage'"), "Private classification implementation must enforce accounting management permission");
+assert.ok(cashFlowSecurityFix.includes("revoke all on function public.accounting_set_cash_flow_category"), "Public execute grants must be explicit");
+console.log("Cash flow classification security contract checks passed: public invoker wrapper and permission-checked private implementation.");
+
+
+const custodyStatementMigration = readFileSync("supabase/migrations/20261205172848_subcontractor_custody_statement.sql", "utf8");
+for (const fragment of [
+  "public.subcontractor_custody_statement",
+  "security_invoker = true",
+  "signed_custody_quantity",
+  "signed_custody_value",
+  "source_party_name_ar",
+  "destination_party_name_ar",
+  "accepted_quantity",
+  "rejected_quantity"
+]) {
+  assert.ok(custodyStatementMigration.toLowerCase().includes(fragment.toLowerCase()), "Missing subcontractor custody statement contract: " + fragment);
+}
+assert.ok(subcontractUi.includes('from("subcontractor_custody_statement")'), "Subcontracting UI must load detailed custody movements from the protected view");
+assert.ok(subcontractUi.includes('activeTab==="statement"'), "Subcontracting UI must expose the detailed custody statement tab");
+assert.ok(databaseTypes.includes("subcontractor_custody_statement:"), "Generated types must include the detailed custody statement view");
+console.log("Subcontractor custody statement contracts passed: detailed source/destination movement trail, value, acceptance/rejection and UI wiring.");
+
+const purchaseInvoiceUi = readFileSync("src/modules/trading/PurchaseInvoicePage.tsx", "utf8");
+assert.ok(purchaseInvoiceUi.includes("Supplier invoice total must be positive") === false, "Database error text should not leak as a UI placeholder");
+assert.ok(purchaseInvoiceUi.includes("invoiceNetTotal<=0"), "Purchase invoice UI must reject zero or negative net totals before calling the database");
+assert.ok(purchaseInvoiceUi.includes("إجمالي الفاتورة بعد الخصم يجب أن يكون أكبر من صفر"), "Purchase invoice zero-total validation must be actionable in Arabic");
+assert.ok(purchaseInvoiceUi.includes('from("inventory_valuation").select("product_id,warehouse_id,quantity_on_hand")'), "Purchase item selector must load warehouse-specific stock");
+assert.ok(purchaseInvoiceUi.includes("warehouseProducts.map(p=>"), "Purchase item choices must be restricted to the selected warehouse or positive stock in it");
+assert.ok(purchaseInvoiceUi.includes("create_product_for_warehouse"), "New purchase materials must be created against the selected warehouse");
+console.log("Purchase invoice acceptance contracts passed: positive net total, Arabic validation, warehouse-scoped items and new material creation.");
+
+const productsPage = readFileSync("src/modules/products/ProductsPage.tsx", "utf8");
+const partiesPage = readFileSync("src/modules/parties/PartiesPage.tsx", "utf8");
+assert.ok(productsPage.includes("DateRangeFilter") && productsPage.includes("createdDate"), "Product catalog must filter by creation date");
+assert.ok(partiesPage.includes("DateRangeFilter") && partiesPage.includes("p.created_at.slice(0,10)"), "Party directory must filter by creation date");
+
+const reportsPage = readFileSync("src/modules/reports/ReportsPage.tsx", "utf8");
+const reportPeriodRow = reportsPage.match(/<div className="period-filter-actions" dir="ltr">([\s\S]*?)<\/div>/)?.[1] || "";
+const reportActionOrder = [
+  'className="period-export-button"',
+  "onClick={clearPeriod}",
+  'periodType==="custom"',
+  'periodType==="year"',
+  'periodType==="month"',
+  'periodType==="week"',
+  'periodType==="today"'
+];
+let previousActionIndex = -1;
+for (const action of reportActionOrder) {
+  const actionIndex = reportPeriodRow.indexOf(action);
+  assert.ok(actionIndex > previousActionIndex, "Arabic reports action row must preserve left-to-right order: Export, Clear, Custom, Year, Month, Week, Today");
+  previousActionIndex = actionIndex;
+}
+assert.ok(/className="period-filter-actions" dir="ltr"/.test(reportsPage), "Reports period actions must be explicitly left-to-right regardless of Arabic RTL page direction");
+console.log("Reports filter order contract passed: Export → Clear → Select period → Year → Month → Week → Today.");
+
+const costCentersMigration = readFileSync("supabase/migrations/20261205203404_accounting_cost_centers.sql", "utf8");
+for (const policy of ["cost_centers_select_branch", "cost_centers_insert_branch", "cost_centers_update_branch", "cost_centers_delete_branch"]) {
+  assert.ok(costCentersMigration.includes(`drop policy if exists ${policy} on public.cost_centers`), `Cost center migration must safely recreate existing policy: ${policy}`);
+}
+for (const index of ["cost_centers_parent_branch_org_idx", "cost_centers_organization_id_idx", "cost_centers_created_by_idx"]) {
+  assert.ok(costCentersMigration.includes(index), `Missing cost center foreign-key index: ${index}`);
+}
+assert.ok(costCentersMigration.includes("products_organization_product_kind_idx"), "Cost center migration must index the existing product type foreign key");
+console.log("Cost center/product type migration contracts passed: repeatable policy setup and foreign-key indexes.");
+
+const pdfUtility = readFileSync("src/lib/pdf.ts", "utf8");
+for (const contract of ["application/pdf", "canShare", "shareNavigator.share", "makePdf", "canvasJpeg", "image/jpeg"]) {
+  assert.ok(pdfUtility.includes(contract), `PDF export utility is missing required file/share contract: ${contract}`);
+}
+for (const path of ["src/modules/trading/SalesInvoicePage.tsx", "src/modules/trading/PurchaseInvoicePage.tsx", "src/modules/treasury/TreasuryPage.tsx"]) {
+  const page = readFileSync(path, "utf8");
+  assert.ok(page.includes("shareElementAsPdf"), `Document screen must provide real PDF file sharing: ${path}`);
+  assert.ok(page.includes("Share2"), `Document screen must expose a PDF share action: ${path}`);
+  assert.ok(page.includes("invoicePdfRef") || page.includes("voucherPdfRef"), `Document screen must bind the document preview for PDF generation: ${path}`);
+}
+console.log("PDF file-sharing contracts passed: generated PDF Blob/File, Web Share file support and download fallback on sales, purchase and treasury screens.");
+
+const wranglerConfig = readFileSync("wrangler.jsonc", "utf8");
+assert.ok(/"previews"\s*:\s*\{\s*\}/.test(wranglerConfig), "Workers preview command requires a previews block in wrangler.jsonc");
+console.log("Cloudflare preview configuration contract passed.");

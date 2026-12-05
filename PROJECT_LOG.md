@@ -453,3 +453,317 @@
 
 - تم تحسين دقة رسوم ترتيب العملاء والمنتجات في DashboardPage: كانت تجمع line_total من عملات مختلفة مباشرة؛ أصبحت تضرب قيمة كل سطر في exchange_rate الخاص بمستنده، وتعرض النتائج بعملة المنشأة الأساسية. كما عُرض رمز/كود العملة الأساسية في عنوان رسوم الترتيب.
 - تم تصحيح خارطة التسليم: مؤشر لوحة التحكم يعتمد استعلامات Supabase، والاستلام الجزئي للتصنيع الداخلي مثبت في الكود والترحيل الحي؛ لم يعد هذان البندان معروضين كوظائف غير منفذة.
+
+
+## 2026-12-05 — إعداد تكامل ترحيل الرواتب (فرع مراجعة)
+- أُنشئ الفرع `delivery/payroll-accounting` من آخر `main` لحماية قاعدة النشر: لا تغيير على `main` ولا تشغيل نشر Cloudflare.
+- أُعدت migration `20261205120000_hr_payroll_accounting_posting.sql` لإنشاء ربط بين كشف الرواتب وقيوده، وترحيل كشف معتمد في معاملة واحدة بقيد متوازن مستقل لكل عملة، مع استخدام سعر الصرف التاريخي المسجل حتى نهاية الفترة.
+- الترحيل يشترط صلاحية `hr.payroll.post` وصلاحيات إنشاء/ترحيل القيود، وحسابات الدليل 6110 و2220 و1250 و2230 عند الحاجة، وفترة مالية مفتوحة. أضيفت واجهة لعرض القيود وزر الترحيل.
+- أضيف فحص عقدي آلي إلى CI. هذا الفحص ثابت المصدر ولا يغني عن اختبار قاعدة البيانات الحقيقي.
+- لم يتم تطبيق الترحيل على Supabase أو تعديل بيانات الإنتاج أو نشر التطبيق. الخطوة التالية: CI على طلب مراجعة، ثم اختبار SQL مع rollback ومراجعة فروق العملات والصلاحيات قبل طلب اعتماد تطبيق قاعدة البيانات.
+
+
+## 2026-12-05 — لائحة خصومات الحضور والانصراف
+- أُضيفت migration `supabase/migrations/20261205130000_hr_attendance_penalty_policy.sql` إلى فرع المراجعة لإدارة قواعد الخصم بإصدارات مؤرخة مستقلة لكل فرع.
+- القواعد قابلة للضبط: أيام احتساب الراتب 26/30، دقائق العمل اليومية، المنطقة الزمنية، سماح التأخير/الانصراف، تقريب الدقائق، خصم بالساعة أو مبلغ ثابت، الغياب اليومي/الثابت، نصف اليوم، والإجازة بدون أجر.
+- احتساب كشف الرواتب يثبت نسخة اللائحة على الفترة، ويضيف تفاصيل كل بند في `attendance_breakdown` ويفصل `attendance_deduction` عن الخصم اليدوي.
+- أضيف تسجيل غياب صريح من شاشة الحضور؛ لا يتم اعتبار السجل المفقود غياباً تلقائياً.
+- تمت إضافة فحوص عقدية إلى CI. لا تطبيق على قاعدة Supabase ولا نشر Cloudflare؛ الاختبار الفعلي داخل قاعدة اختبار/rollback ما زال مطلوباً.
+
+
+
+## 2026-12-05 — صرف الرواتب من الخزينة والبنوك (فرع مراجعة)
+- أُضيفت migration `20261205140000_hr_payroll_disbursements.sql` لإنشاء سجل صرف مستقل عن سندات الموردين والعملاء، مع دورة مسودة/اعتماد/ترحيل/إلغاء.
+- الصرف يدعم الخزينة أو البنك، والعملات المتعددة، والدفعات الجزئية، ويثبت سعر الصرف نفسه المستخدم في قيد استحقاق الرواتب. القيد عند الصرف: مدين الرواتب المستحقة 2220 / دائن حساب الصندوق أو البنك.
+- يمنع تجاوز صافي الرواتب المستحقة، ويحجز المبالغ المعتمدة، ويستخدم قفل فترة الرواتب لمنع التزامن الذي يؤدي إلى صرف زائد. يمنع تكرار القيد، ولا يسمح بإلغاء دفعة مرحلة إلا بقيد عكسي.
+- أضيفت واجهة إنشاء دفعة الصرف وعرض سجل الدفعات وإجراءات الاعتماد والترحيل والإلغاء، مع عرض رقم القيد المرتبط.
+- أضيفت فحوص عقدية للترحيل والخصومات والصرف إلى `npm run check:payroll`.
+- **الحالة:** الكود على فرع المراجعة فقط. لم يتم تطبيق migration على أي قاعدة Supabase ولم يحدث نشر. يلزم اختبار معاملات SQL فعلياً في قاعدة اختبار مخصصة، خصوصاً حدود الصرف الجزئي والتزامن والصلاحيات والعملات قبل الاعتماد.
+
+- استكملت واجهة الحضور بإجراء صريح لتسجيل نصف يوم أو تحويل سجل غياب إلى نصف يوم، حتى تصبح قاعدة معامل نصف اليوم قابلة للاستخدام من الشاشة دون تعديل مباشر للبيانات.
+- فُصلت صلاحية واجهة صرف الرواتب عن صلاحية ترحيل الرواتب: إجراءات الصرف لا تظهر إلا مع صلاحيات HR والحسابات والخزينة، وتظل فحوص الصلاحيات داخل RPC إلزامية.
+
+
+## 2026-12-05 — استكمال صرف الرواتب واختبارات البناء
+- أُضيفت دفعات صرف الرواتب على فرع المراجعة، مع دورة اعتماد وترحيل وإلغاء، وربط كل دفعة بقيد مستقل على حساب 2220 وحساب الخزينة/البنك.
+- تم تثبيت سعر الصرف في دفعة الصرف ليطابق سعر الصرف المستخدم في قيد استحقاق الرواتب، ومنع الصرف الزائد مع حجز الدفعات المعتمدة وقفل صف فترة الرواتب.
+- أضيفت شاشة صرف الرواتب وسجل الدفعات، وفصل صلاحية صرف الرواتب عن صلاحية ترحيل الاستحقاق؛ تتطلب إجراءات الصرف صلاحيات HR والحسابات والخزينة، مع تحقق إضافي داخل قاعدة البيانات.
+- أضيف إجراء واجهة لتسجيل نصف يوم أو تحويل سجل غياب إلى نصف يوم.
+- CI رقم 47520310061 على الالتزام `76abb3ed571136736ff9a72fdf535ed70a8f1da1` نجح بالكامل: أسماء الترحيلات، فحوص الواجهة والرسوم، فحوص الرواتب والخصومات والصرف، npm audit (0 ثغرات عالية/حرجة)، TypeScript/Vite build، وفحص Edge Functions.
+- **التحقق المتبقي:** لم يتم تشغيل ترحيلات هذا الفرع على قاعدة بيانات؛ لم يُجر اختبار SQL transactional فعلي أو اختبار مستخدمين وصلاحيات/تزامن. يلزم ذلك في قاعدة اختبار مخصصة مؤكدة قبل تطبيق الترحيلات.
+
+
+## مراجعة الوحدات التشغيلية والمحاسبية — 2026-12-05
+- المخزون: واجهة الأرصدة والحركات والتحويل والجرد موجودة. ترحيل التحويل يتحقق من التحويل إلى الوحدة الأساسية، ويستخدم قفل advisory على الصنف/المتغير/المخزن، ويرفض الصرف فوق الرصيد. لا يعني ذلك اكتمال سياسة تقييم المخزون أو تقارير الأعمار أو تتبع الدفعات والمواقع.
+- التصنيع الداخلي: الكود يدعم BOM حسب المتغير، توليد احتياج الخامات، الصرف، تسجيل الاستهلاك والمرتجع والهالك، إضافة التكاليف، والاستلام الجزئي مع المقبول والمرفوض. ما زال حجز الخامات قبل الصرف، فحص الجودة/إعادة التشغيل، ومقارنة الانحراف المخطط والفعلي مفتوحاً.
+- التصنيع لدى الغير: الكود يدعم أمر التعهيد، إرسال الخامات، تسجيل الاستهلاك والمرتجع والهالك، أجور ومصاريف التشغيل، الاستلام الجزئي، والمراحل الخارجية ودفتر عهدة مواقع التشغيل. دفتر العهدة الحالي يسجل انتقال المكان/الطرف والكميات لكنه لا ينشئ حركة مخزون مستقلة أو تقييم مخزون لكل انتقال بين المتعهدين؛ لا يوصف بأنه دفتر مخزون كامل للمواقع الخارجية.
+- المحاسبة والخزينة: توجد شجرة حسابات وفترات وقيود وترحيل وعكس قيود، وسندات متعددة مصادر الدفع، تحويلات خزينة/بنك، وأساس مطابقة كشف البنك. ما زالت القوائم المالية والتدفقات النقدية ومراكز التكلفة والتسويات الختامية واختبارات القبول المستقلة مطلوبة.
+- هذه مراجعة مصدر/واجهة وترحيلات وليست اختبار قبول end-to-end جديداً. لا توجد بيانات اختبار جديدة، ولا تغييرات على قاعدة البيانات.
+
+
+## 2026-12-05 — تدقيق فروق العملة وعكس دفعات الرواتب
+- أثناء مراجعة قيود الرواتب، تم تصحيح ترحيل الاستحقاق ليحفظ المدين والدائن بالعملة الأساسية للمنشأة، مع الاحتفاظ بالعملة الأجنبية وسعر الصرف على السطر. تُقرب مكونات صافي الراتب والخصومات واسترداد السلف أولاً، ويُشتق إجمالي المصروف من مجموعها لضمان التوازن.
+- دفعات الصرف تستخدم سعر الصرف الثابت في قيد استحقاق الرواتب؛ الدفعة الأخيرة تعالج فرق التقريب المتبقي حتى لا يترك الصرف الجزئي رصيداً غير صحيح في حساب 2220.
+- إذا تم عكس قيد دفعة صرف من خلال مسار عكس القيود العام، تُستبعد الدفعة المعكوسة من إجمالي الصرف السابق ومن حساب المبلغ الأساسي المدفوع، فتعود قيمتها إلى المستحق القابل للصرف. لا يسمح بإلغاء دفعة مرحلة مباشرة.
+- أُضيفت فحوص عقدية لهذه الضوابط. لا تزال بحاجة إلى اختبار قاعدة بيانات فعلي متعدد العملات والدفعات الجزئية والعكس قبل التطبيق.
+
+## 2026-12-05 — تقوية اختبارات دورة الخزينة قبل التسليم
+- مراجعة شاشة مطابقة كشف البنك على فرع التسليم: دورة إنشاء التسوية، إضافة سطور الكشف، المطابقة مع سندات القبض/الصرف والتحويلات المرحلة، ثم الإنهاء بعد اكتمال المطابقة موجودة في الواجهة.
+- تأكيد أن مرشحات المطابقة في الواجهة تقصر السندات والتحويلات على الحالات المرحلة، والحساب البنكي المحدد، والعملة المطابقة، وتاريخ الكشف أو ما قبله.
+- تأكيد أن الواجهة تمنع إظهار الإنهاء قبل مطابقة كل السطور، وتمنع تعديل السطور المطابقة أو استكمال التسوية بعد الخروج من حالة المسودة.
+- إزالة رسالة قديمة كانت توحي بأن مطابقة كشف البنك لم تُنفذ بعد، واستبدالها بإرشاد استخدام عربي/إنجليزي.
+- إضافة `scripts/check-operational-workflows.mjs` وفحص `npm run check:operations`، وربطه بمرحلة CI.
+- توسيع الفحص ليتحقق أيضاً من تكامل RPCs الأساسية في التصنيع الداخلي والتعهيد ودورة الفترات والقيود المحاسبية والعكس، مع التحقق من فصل المقبول والمرفوض في شاشات الإنتاج.
+- تحديث خارطة التسليم لتمييز ما تم في الواجهة والفحص العقدي عن اختبارات قاعدة البيانات التي لم تُنفذ بعد.
+- تم التحقق من 29 شرطاً عقدياً على الملفات الحالية للفرع؛ اجتازت جميعها عند المراجعة المصدرية.
+- لم يظهر تشغيل GitHub Actions جديد للالتزام النهائي حتى وقت التوثيق؛ تشغيل CI الكامل ما زال بوابة إلزامية قبل اعتماد هذه الإضافات.
+- حدود التحقق: لم تُشغّل معاملات SQL أو RLS على قاعدة اختبار في هذه الخطوة، ولم يتم الوصول إلى مشروع Supabase المستبعد، ولم يتم الدمج أو النشر.
+
+
+## 2026-12-05 — إضافة فحص عقدي لدورة الجرد المخزني
+- تمت مراجعة شاشة المخزون وتأكيد وجود دورة واجهة للجرد: إنشاء مسودة، إضافة أصناف، تعديل الكمية الفعلية والتكلفة والملاحظات، الإلغاء، ثم الترحيل عبر RPC.
+- أضيف `scripts/check-inventory-workflows.mjs` للتحقق من تكامل RPCs للجرد، وقراءة الجرد ضمن الفرع النشط، والاعتماد على دفتر الحركات كمصدر للأرصدة، ومنع الكتابة المباشرة إلى `stock_movements` من الواجهة.
+- أضيف `npm run check:inventory` وربطه في GitHub Actions CI.
+- تم تحديث خارطة التسليم للفصل بين اكتمال مسار الواجهة/الربط وبين اختبار قبول قاعدة البيانات المطلوب للجرد (RLS، التزامن، التقييم، توازن القيد، منع التكرار والتراجع).
+- هذا فحص عقدي للمصدر فقط؛ لم يتم تشغيل قاعدة بيانات اختبار، ولم تُطبق أي migration، ولم يتم لمس مشروع Supabase المستبعد أو النشر أو الدمج.
+
+
+## 2026-12-05 — تطبيق ترحيلات الرواتب على قاعدة الاختبار والتحقق الفعلي
+- بناءً على توجيه المستخدم، تم اعتماد مشروع Supabase الحالي `ms-factory-erp` كقاعدة اختبار للبرنامج؛ الحالة ACTIVE_HEALTHY، والمنظمة MS Factory والفرع MAIN. لم يتم الوصول إلى أي مشروع Supabase آخر.
+- قبل التعديل، تمت مراجعة سجل الترحيلات والجداول والقيود والحسابات المالية. كانت القاعدة تحتوي على 102 ترحيلاً، 78 جدولاً عاماً، وبيانات HR فارغة؛ كما كان لديها فترة مالية اختبارية مفتوحة وحسابات الرواتب 6110 و2220 و2230 و1250 وحساب خزينة وبنك اختبار.
+- طُبقت بنجاح ترحيلات استحقاق الرواتب، لائحة خصومات الحضور، وصرف الرواتب؛ ثم ترحيل فهارس المفاتيح الأجنبية الخاصة بالجداول الجديدة.
+- كشفت مراجعة تدفق العكس عن فجوة: إجراء اعتماد دفعة جديدة كان يحتسب الدفعات المرحلة حتى لو كان قيدها قد عُكس. أضيف ترحيل `20261205160000_hr_payroll_reversed_disbursement_reservations.sql` لمواءمة منطق الاعتماد مع الإنشاء والترحيل وإعادة إتاحة المبالغ المعكوسة.
+- أضيفت 11 فهرساً لتغطية المفاتيح الأجنبية الجديدة؛ أكد الاستعلام وجودها جميعاً. أزيلت تحذيرات unindexed foreign keys الخاصة بهذه الجداول.
+- اختبارات SQL داخل معاملات تنتهي بـ `ROLLBACK`:
+  - احتساب خصم التأخير 15 دقيقة بعد السماح، وخصم يوم غياب ونصف يوم: إجمالي خصم 1,531.25 EGP وصافي مستحق 28,468.75 EGP.
+  - إنشاء قيد استحقاق الرواتب وترحيله، ثم دفعة جزئية من الخزينة ودفعة أخيرة من البنك؛ إجمالي الدفعات يساوي صافي المستحق، والقيود متوازنة.
+  - رفض صرف مبلغ يتجاوز صافي المستحق.
+  - رفض تغيير سياسة الخصومات لمستخدم غير مصرح له.
+  - عكس قيد دفعة صرف سابقة ثم إنشاء واعتماد دفعة جديدة بالقيمة الكاملة؛ تم التأكد من تحرير الحجز القديم.
+  - اختبار أولي بتاريخ صرف خارج الفترة المالية المفتوحة رُفض كما يجب؛ أعيد الاختبار بتاريخ داخل الفترة ونجح.
+- بعد كل الاختبارات تم التأكد أن أعداد الموظفين وفترات الرواتب والحضور والسياسات والدفعات التجريبية عادت إلى صفر؛ لا توجد سجلات اختبار متروكة.
+- الحالة بعد التطبيق: 107 ترحيلاً، 81 جدولاً عاماً وجميعها RLS مفعّل، 159 سياسة، و85 دالة عامة. ما زال تحذير Supabase Auth لحماية كلمات المرور المسربة قائماً، وكذلك تحذيرات linter الخاصة بثلاث دوال SECURITY DEFINER تتطلب مراجعة الصلاحيات، مع كونها تتحقق من `auth.uid()` وصلاحية الفرع داخل الدالة.
+- لم يتم النشر إلى Cloudflare أو دمج PR أو تعديل `main`.
+- الاختبارات المتبقية: العملة الأجنبية مع سعر صرف غير 1، التزامن الفعلي لدفعات الصرف، اختبارات عزل RLS لمستخدمين وفروع متعددة، واختبارات القبول المستقلة لبقية وحدات ERP.
+
+
+## 2026-12-05 — تحقق CI بعد اختبارات قاعدة البيانات
+- نجح تشغيل GitHub Actions رقم [47533480026](https://github.com/mahmoudmongi/ms-factory-erp/actions/runs/47533480026) على الالتزام `a4d472f`: فحص أسماء الترحيلات، واجهة الجوال والرسوم، فحوص الرواتب والخصومات والصرف بما فيها حجز الدفعات المعكوسة، فحوص العمليات والجرد، تدقيق التبعيات، TypeScript/Vite build ورفع artifact، وفحص Edge Functions.
+- بقيت بوابات العملة الأجنبية والتزامن وعزل RLS واختبارات قبول بقية الوحدات مفتوحة؛ لا يعني نجاح CI وحده اكتمال التسليم.
+
+
+## 2026-12-05 — تقييم المخزون بالمتوسط المرجح
+- أضيفت migration `20261205170000_inventory_valuation_view.sql` على فرع التسليم وطُبقت على قاعدة الاختبار.
+- أنشأت view باسم `public.inventory_valuation` مشتقة من دفتر الحركات، مجمعة حسب المنظمة والفرع والمخزن والصنف والمتغير، وتعرض الوارد والمنصرف والرصيد وقيمة المخزون ومتوسط تكلفة الوحدة وآخر/أول حركة وحالة التقييم.
+- تم ضبط الـ view على `security_invoker=true` ومنح SELECT للمستخدم المسجل فقط، مع فهرس مركب مخصص لتجميع التقييم حسب الفرع والمخزن والصنف والمتغير والتاريخ.
+- أضيفت شاشة «تقييم المخزون» بالعربية والإنجليزية داخل وحدة المخزون، مع إجمالي قيمة المخزون، ومتوسط تكلفة الوحدة، والقيمة حسب المخزن والمقاس/اللون وحالة الرصيد.
+- أضيفت فحوص عقدية للـ view والواجهة وربطها في `npm run check:inventory`.
+- التحقق المباشر: الـ view موجود ويعمل، security_invoker مفعّل، SELECT ممنوح لـ authenticated ومرفوض لـ anon، والفهرس موجود. لا توجد حركات مخزنية حالياً في قاعدة الاختبار، لذلك لم تظهر صفوف تقييم فعلية بعد.
+- التقييم الحالي Weighted Average من دفتر الحركات، وليس FIFO؛ طبقات FIFO وتقارير الأعمار التاريخية ما زالت مفتوحة. كذلك لا يزال تحويل عهدة التشغيل الخارجي إلى حركات مخزون مستقلة وتقييم مواقع المتعهدين مطلوباً.
+- إجمالي قاعدة الاختبار أصبح 108 ترحيلاً، 81 جدولاً عاماً وكلها RLS، 159 سياسة و85 دالة عامة.
+
+
+## 2026-12-05 — إصلاح فشل TypeScript في شاشة تقييم المخزون
+- كشف CI رقم 47534116165 أن database.types.ts لم يكن يحتوي على تعريف الـ view الجديد inventory_valuation؛ فشلت خطوة TypeScript/Vite بينما اجتازت فحوص العقود وnpm audit وفحص Edge Functions.
+- أضيف تعريف Views.inventory_valuation إلى أنواع قاعدة البيانات، وأضيف فحص عقدي يمنع تكرار هذا النقص مستقبلاً.
+- التقييم: فشل CI كان نقصاً في الأنواع المولدة وليس خطأً في SQL view؛ يجب انتظار تشغيل CI على HEAD الجديد قبل اعتماد الإصلاح.
+
+
+## 2026-12-05 — تقييم عهدة مراحل التصنيع لدى الغير
+- أضيفت migration `20261205180000_subcontract_custody_valuation.sql` لتسجيل `unit_cost` و`total_cost` على دفتر عهدة مراحل التعهيد، وإنشاء فهرس مخصص وview باسم `subcontractor_custody_valuation` مع `security_invoker=true`.
+- أضيفت migration `20261205190000_subcontract_custody_cost_rollforward.sql` لتقييم الإرسال من تكلفة المواد المرسلة وتكاليف الأمر المحولة للعملة الأساسية، وإعادة تمرير التكلفة المتراكمة إلى المرحلة الخارجية التالية. تسجل الاستلامات تكلفة البضاعة الخارجة من عهدة المتعهد، بينما تبقى تكلفة خدمة التشغيل في تكاليف الأمر وتدخل في تكلفة المرحلة التالية.
+- أضيفت شاشة «عهدة المتعهدين» في وحدة التصنيع لدى الغير، تعرض الكمية الحالية لدى كل متعهد حسب الأمر والمرحلة والمنتج والمتغير، متوسط التكلفة، القيمة، قيمة المرفوض، وآخر حركة، بالعربية والإنجليزية.
+- أضيفت تعريفات أنواع قاعدة البيانات وفحوص عقدية للتحقق من migration والـ view والواجهة.
+- اختبار SQL فعلي داخل BEGIN/ROLLBACK: إرسال 5 وحدات بتكلفة 25 للوحدة إلى المتعهد الأول؛ استلام 4 مقبول و1 مرفوض؛ رصيد المتعهد الأول أصبح صفراً وقيمة المرفوض 25؛ بعد إضافة تكلفة خدمة 10، تم إرسال 4 وحدات للمرحلة الثانية بتكلفة محدثة 27 للوحدة وقيمة عهدة 108. اجتازت جميع assertions.
+- بعد rollback لم تبقَ بيانات QA في قاعدة الاختبار. لم يتم إدخال أي حركة فعلية أو أمر تعهيد تجريبي دائم.
+- أصبح عدد الترحيلات 110، وعدد الجداول العامة 81 وجميعها RLS، وعدد السياسات 159، وعدد الدوال العامة 85.
+- هذا المسار يضيف دفتر تقييم للعهدة الخارجية مستقلاً عن دفتر `stock_movements` الداخلي؛ كشف الحركة التفصيلي والتسوية المحاسبية الشاملة للمتعهد ما زالا مطلوبين.
+
+
+## 2026-12-05 — CI بعد إضافة تقييم عهدة المتعهدين
+- نجح GitHub Actions run [47535015494](https://github.com/mahmoudmongi/ms-factory-erp/actions/runs/47535015494) على الالتزام `b260998`: فحوص الرواتب والعمليات والجرد وتقييم المخزون وعهدة المتعهدين، npm audit، TypeScript/Vite build ورفع artifact، وفحص Edge Functions.
+- قاعدة الاختبار بعد ترحيلات العهدة: 110 migrations، 81 جدولاً عاماً وكلها RLS، 159 سياسة، 85 دالة عامة. تأكد عدم بقاء سجلات QA بعد معاملات الاختبار.
+
+
+## 2026-12-05 — تقارير القوائم المالية الأساسية
+- أضيفت migration `20261205200000_accounting_financial_statements.sql` لإنشاء RPC `accounting_financial_statement` بواجهة قراءة آمنة `SECURITY INVOKER`، مع تحقق `auth.uid()` وصلاحية `reports.view` أو `accounting.view` على الفرع.
+- يدعم التقرير ميزان المراجعة، قائمة الدخل، والمركز المالي؛ يستخدم القيود المرحلة فقط، ويقيد التجميع بالفرع المحدد، ويعرض أرصدة أول المدة والحركة وأرصدة الإقفال بالعملة الأساسية. يضيف المركز المالي صافي ربح/خسارة الفترة الحالية إلى حقوق الملكية.
+- أضيفت migration `20261205210000_accounting_report_branch_filter.sql` لتصحيح شرط تجميع الأرصدة حتى لا تدخل قيود غير مرحلة أو قيود فرع آخر في الأرصدة التراكمية.
+- أضيفت شاشة القوائم المالية في المحاسبة مع اختيار نوع التقرير والفترة، وجدول الأرصدة المدين/الدائن والإجماليات.
+- أضيفت تعريفات TypeScript وفحوص عقدية في CI للتأكد من RPC، صلاحية التقارير، الأنواع والواجهة.
+- اختبار قاعدة البيانات: ميزان المراجعة للفترة التجريبية يعرض 7 حسابات بإجمالي مدين 150 ودائن 150؛ قائمة الدخل أعادت حساباً واحداً بحركة مدين 100؛ المركز المالي أعاد 7 حسابات مع صافي الربح كعنصر حقوق ملكية وإجمالي مدين 150 ودائن 150. اختبار مستخدم غير مصرح له أكد رفض صلاحية التقارير.
+- هذه النتائج مبنية على بيانات الاختبار الحالية داخل معاملات قراءة/ROLLBACK؛ لم تُنشأ قيود أو بيانات دائمة.
+- أصبح سجل القاعدة 112 ترحيلاً، 81 جدولاً عاماً كلها RLS، 159 سياسة و86 دالة عامة.
+- التدفقات النقدية ومراكز التكلفة والضرائب وفروق العملة وإعادة التقييم ما زالت خارج نطاق هذه الدفعة وتظل بنود تسليم مفتوحة.
+
+
+## 2026-12-05 — مراكز التكلفة وربطها بالقيود
+- أضيفت migration `20261205220000_accounting_cost_centers.sql`: جدول مراكز تكلفة مرتبط بالمنظمة والفرع، ترميز فريد داخل الفرع، هيكل أب/ابن لا يسمح بالربط بين الفروع، وتفعيل RLS بسياسات القراءة والتعديل حسب صلاحيات المحاسبة/التقارير.
+- أضيف `journal_lines.cost_center_id` وفهرس له، وتم تحديث `private.create_journal_draft_impl` للتحقق من أن مركز التكلفة نشط ويتبع نفس الفرع والمنظمة قبل حفظ سطر القيد.
+- أضيفت شاشة إدارة مراكز التكلفة وإمكانية اختيار مركز لكل سطر في القيد اليدوي، مع إرسال `cost_center_id` في RPC.
+- تم تحديث أنواع قاعدة البيانات وفحوص CI.
+- اختبار SQL داخل BEGIN/ROLLBACK وبصفة المستخدم authenticated: إنشاء مركز تكلفة عبر RLS، إنشاء قيد مسودة من سطرين مربوطين بالمركز، والتحقق أن السطرين حملا المركز نفسه؛ نجح الاختبار ثم تراجع بالكامل.
+- تحقق بعد rollback: لا توجد مراكز تكلفة QA متبقية. قاعدة الاختبار الآن 113 migration، 82 جدولاً عاماً جميعها RLS، 163 سياسة و86 دالة عامة.
+- ما زال تحليل الربحية والمصروفات حسب مركز التكلفة في التقارير المالية مطلوباً؛ الربط على مستوى القيد تم، أما التقارير التفصيلية فلم تكتمل بعد.
+
+
+## 2026-12-05 — CI بعد مراكز التكلفة
+- نجح GitHub Actions run [47536257115](https://github.com/mahmoudmongi/ms-factory-erp/actions/runs/47536257115) على الالتزام `e565830`: فحوص الرواتب والعمليات والمخزون والتقييم والتعهيد والتقارير ومراكز التكلفة، npm audit، TypeScript/Vite build وEdge Functions.
+- قاعدة الاختبار بعد إضافة مراكز التكلفة: 113 migrations، 82 جدولاً عاماً وكلها RLS، 163 سياسة و86 دالة عامة. اختبار إنشاء مركز وربطه بسطرين قيد نجح داخل rollback ولم يترك بيانات.
+
+
+## 2026-12-05 — تحليل الربحية حسب مركز التكلفة
+- أضيفت migration `20261205230000_accounting_cost_center_statement.sql` لإنشاء RPC `accounting_cost_center_statement` بواجهة `SECURITY INVOKER`، وتحقق صلاحية التقارير على الفرع، وتجميع القيود المرحلة حسب مركز التكلفة مع صف مستقل للبنود غير الموزعة.
+- التقرير يعرض إجمالي المدين والدائن، الإيرادات، تكاليف التشغيل، وصافي النتيجة بالعملة الأساسية.
+- أضيف خيار «تحليل مراكز التكلفة» داخل شاشة القوائم المالية، مع الفترة وإجماليات الإيرادات والتكاليف وصافي النتيجة.
+- اختبار SQL داخل BEGIN/ROLLBACK: إنشاء مركز تكلفة، إنشاء وترحيل قيد مدين 100 ودائن 100 مربوط بالمركز، ثم التحقق من أن التقرير يعرض إيراد 100 وتكلفة 0 وصافي 100؛ نجح الاختبار ولم يبق القيد أو المركز بعد rollback.
+- اختبار مستخدم غير مصرح له أكد عدم امتلاكه صلاحية الكتابة أو التقارير.
+- CI run [47536687547](https://github.com/mahmoudmongi/ms-factory-erp/actions/runs/47536687547) نجح على الالتزام `9197ce6`: جميع فحوص العقود، npm audit، TypeScript/Vite build، وEdge Functions.
+- قاعدة الاختبار: 114 migration، 82 جدولاً عاماً كلها RLS، 163 سياسة و87 دالة عامة. لا توجد مراكز تكلفة QA أو قيود QA جديدة متبقية؛ قيود QA السابقة الخاصة باختبارات مرتجعات المستخدم محفوظة ولم يتم تعديلها.
+
+
+## 2026-12-05 — اختبارات قاعدة البيانات للجرد ومطابقة البنك
+- اختبار الجرد داخل معاملات BEGIN/ROLLBACK: إنشاء منتج اختبار، جرد زيادة 10 وحدات بتكلفة 12.50، ترحيل حركة مخزون واردة 10 وحدات وقيد تسوية مدين/دائن 125؛ ثم جرد ثانٍ لنقص وحدتين، ترحيل حركة صادرة 2 وحدات وقيد مدين/دائن 25، والرصيد النهائي 8 وحدات.
+- اختبرنا رفض إنشاء جرد لمستخدم بلا صلاحية، ومنع ترحيل نفس الجرد مرتين؛ كلاهما رُفض كما ينبغي.
+- اختبار مطابقة البنك داخل rollback: تم تمويل خزينة الاختبار بقيد افتتاحي، إنشاء تحويل خزينة إلى البنك بقيمة 100، ترحيل التحويل، إنشاء تسوية كشف البنك، إضافة سطر دائن 100، مطابقته بالتحويل، ثم إكمال التسوية. رصيد الكشف 100، رصيد الدفتر 100، الفرق صفر، والحالة completed.
+- اختبار سطر كشف غير مطابق: رفض النظام إكمال التسوية قبل مطابقة كل السطور.
+- بعد rollback لم تبق منتجات/جرد/حركات مخزون/تحويلات/تسويات QA جديدة. بقي قيدا QA سابقان خاصان باختبارات مرتجعات قديمة كما هما دون تعديل.
+- المتبقي: اختبارات RLS المباشرة بين مستخدمين وفروع، التزامن، الفشل منتصف الترحيل، مطابقة مستندات القبض/الصرف، والعملات المتعددة.
+
+
+## 2026-12-05 — Treasury safeguards, cash flow and FIFO aging continuation
+- Applied migrations 115–120 to the current authorized experimental Supabase database:
+  - `20261205170548_treasury_transfer_balance_guard.sql`: serializes source-account transfers and rejects overdraw against posted source-currency balance.
+  - `20261205170908_shared_treasury_source_balance_guard.sql`: reuses the source-account lock for cash payment/customer-refund vouchers and payroll disbursements; aggregates split tenders by GL account.
+  - `20261205171213_accounting_cash_flow_reporting.sql`: account cash-flow categories, audited category update, and branch-scoped direct cash-flow report.
+  - `20261205171654_harden_cash_flow_category_rpc.sql`: public SECURITY INVOKER wrapper and private permission-checked category update.
+  - `20261205172030_inventory_fifo_aging.sql` and `20261205172154_fix_fifo_aging_output_name_ambiguity.sql`: FIFO layer aging RPC and correction for PL/pgSQL output-column ambiguity.
+- Treasury tests: USD 600 opening cash, USD 500 transfer at 50 EGP/USD (balanced EGP 25,000 journal), reject USD 101 transfer against USD 100 remaining, and reconcile bank statement USD 500 with zero difference. Shared source guard accepted USD 100 and rejected USD 101. No test fixtures remained after rollback.
+- Cash flow report test: existing QA refund produced EGP 30 outflow; temporary operating classification was reflected in report; period net cash flow equaled cash/bank ledger movement. No-grant authenticated user could not change category. Public cash-flow RPCs are SECURITY INVOKER and anon execution is revoked.
+- FIFO report test: transactionally seeded synthetic stock movements (5 @10, 4 @20, outbound 6) returned 3 units remaining from the second layer at EGP 20, total EGP 60. The protected report ran as authenticated; all fixtures were rolled back. The underlying sample database still has zero stock movement rows.
+- Supabase currently reports 120 migrations, 82 public tables all with RLS, 163 public policies and 90 public routines. Remaining security warnings: Auth leaked-password protection disabled and three pre-existing authenticated-callable HR SECURITY DEFINER RPCs.
+- CI run [47547584598](https://github.com/mahmoudmongi/ms-factory-erp/actions/runs/47547584598) passed on code commit `131c251ea3b5cf81942183312e6b236ebee9f446` (run 1137), including migration checks, all source contracts, npm audit, TypeScript/Vite build and Edge Functions.
+- PR #2 remains Draft; no merge to main and no Cloudflare deployment. Two-user/multi-branch isolation, cross-workflow concurrency, full real-ledger FIFO/GL reconciliation, full-period cash flow reconciliation, purchasing/production E2E, backup/restore and user acceptance remain open.
+
+
+## 2026-12-05 — Detailed subcontractor custody statement
+- Applied migration `20261205172848_subcontractor_custody_statement.sql` (migration 121), adding a SECURITY INVOKER detailed statement view over external operation custody transactions.
+- The view includes job/operation, source and destination contractor/warehouse, product/variant, dispatch/receipt, quantities received/accepted/rejected, unit and total carrying cost, and signed custody quantity/value. RLS is inherited from the base custody transaction table; authenticated SELECT is granted and anon is denied.
+- Added the third "Custody Movement Statement" tab in the bilingual Subcontracting UI and generated database types. The current database has no custody transactions, so the view is empty; the prior rolled-back valuation scenario remains the live transactional evidence for cost roll-forward.
+- CI run [47548303370](https://github.com/mahmoudmongi/ms-factory-erp/actions/runs/47548303370) passed on code commit `3b851ea5a8d4fc758a36645f98deb0b67ae7545c` (run 1146).
+
+
+## 2026-12-05 — HR payroll RPC security hardening
+- Applied migration `20261205173312_harden_hr_payroll_rpc_wrappers.sql` (migration 122).
+- Moved the existing payroll draft, attendance policy save and payroll item update bodies into private SECURITY DEFINER implementations; retained their original authentication and branch-level `hr.manage` checks.
+- Replaced the three public SECURITY DEFINER endpoints with SECURITY INVOKER wrappers, revoked public/anon execution and granted authenticated explicitly.
+- Verified live metadata: public wrappers are invoker, private implementations retain auth.uid and branch permission checks, anon cannot execute. Authenticated no-grant identity was denied payroll draft creation and attendance policy save.
+- Verified successful authorized execution after the refactor: temporary payroll draft creation, payroll item adjustment and attendance policy version save all succeeded, then rolled back. No test employees/payroll/policy rows remain.
+- Supabase linter now reports only the Auth leaked-password-protection setting; the three HR SECURITY DEFINER warnings are gone. No plan or billing change was made.
+
+
+## 2026-12-05 — Branch isolation acceptance
+- Created a second temporary branch without assigning the active user, then tested under the authenticated role.
+- The unassigned branch was not visible through branch RLS; trial balance, direct cash flow and FIFO report calls were denied/hidden for that branch.
+- The temporary branch was rolled back and the real database remains one organization/one branch/one profile. This closes the unassigned-branch check for the existing user, but distinct-user multi-branch isolation remains open.
+
+
+## 2026-12-05 — Direct cash flow acceptance expansion
+- Executed authenticated end-to-end journal posting and cash-flow report assertions in the current Supabase test database.
+- Verified EGP 250 operating inflow, EGP 100 operating outflow, net +EGP 150, and exclusion of an EGP 75 internal cash-to-bank transfer.
+- Used temporary branch-scoped permissions and account classifications inside one transaction; verified ROLLBACK removed all QA journals/grants and restored both account classifications to unclassified.
+- Full live-period reconciliation remains open because current QA data does not contain representative operational cash/bank movements; finance-owner classification review is also required.
+
+
+## 2026-12-05 — Internal production end-to-end acceptance
+- Tested opening inventory through stock count, BOM creation, production order release, material issue, consumption/return reconciliation, direct labor costing, partial accepted/rejected receipt, inventory posting and accounting journals using authenticated public RPCs.
+- Manual calculation: 7 consumed units × EGP 5 + EGP 20 labor = EGP 55 total cost; divided by 4 planned units = EGP 13.75 per unit. Accepted stock 3 units, rejected scrap 1 unit at EGP 13.75; raw stock ended at 13 units.
+- Verified linked cost/receipt journals and balanced opening, issue, return, cost, receipt and scrap journals. Full test transaction rolled back; post-rollback QA product/order/count/movement/journal counts all zero.
+- Remaining manufacturing gates: negative/failure-injection and two-session concurrency, quality/rework, material reservation and planned-vs-actual variance.
+
+
+## 2026-12-05 — Treasury opening balances and GL mapping validation
+- Found the existing QA cash box linked to aggregate account 1000 (active but non-posting); the opening-balance RPC correctly refused to post against it. Kept this legacy mapping unchanged because QA journals already reference it.
+- Added migration `20261205174615_validate_treasury_gl_account_mapping.sql` with a private trigger that rejects new/changed cash/bank mappings to cross-organization, inactive, non-asset, non-posting or out-of-range GL accounts.
+- Treasury UI now filters to active posting asset accounts and warns/disables opening-balance action for legacy invalid mappings.
+- Authenticated cash opening test (temporary map to 1100): EGP 1,000 balanced journal; duplicate blocked. Authenticated bank opening test (account 1010): EGP 5,000 balanced journal; duplicate blocked. Invalid aggregate mapping insert rejected. All tests used rollback; no opening records or invalid bank rows remain.
+
+
+## Treasury GL mapping guard CI verification
+- The first CI attempt on the guard/UI patch exposed a literal escaped newline in `TreasuryPage.tsx`; all contract checks passed, but TypeScript correctly failed compilation.
+- Fixed the source formatting in commit `567f4d1664155c6eb5cc4bb422d10ca0e281f311`.
+- GitHub Actions CI run [47549997089](https://github.com/mahmoudmongi/ms-factory-erp/actions/runs/47549997089) (run 1166) passed on the corrected code commit: migration filename validation, mobile/UI contracts, payroll contracts, operational and treasury mapping contracts, inventory contracts, npm audit, TypeScript/Vite production build, artifact upload and Edge Function typecheck.
+
+- Repeated the invalid mapping test under the real `authenticated` role with the existing treasury/accounting grants: direct insertion of a bank account mapped to aggregate account 1000 was rejected by the trigger. Post-rollback query confirmed zero `QA-BAD-GL*` rows.
+
+## Sales invoice collection and bank reconciliation end-to-end acceptance
+- Seeded a temporary posted sales invoice for EGP 500 with a posted AR/revenue journal, then used authenticated public RPCs to create, approve and post a bank receipt allocated to that exact invoice.
+- Created a bank statement with opening 0 and closing EGP 500, added the deposit line as a statement credit, matched it to the posted bank receipt and completed reconciliation.
+- Verified the receipt journal debits the configured bank GL and credits receivables for EGP 500, with debit = credit; reconciliation stored statement closing EGP 500, book closing EGP 500 and difference zero.
+- Entire flow was executed in one `BEGIN/ROLLBACK` transaction. Post-rollback checks returned zero temporary product, invoice/order documents, cash receipt, reconciliation and journal rows.
+- This adds direct acceptance coverage for invoice allocation, voucher approval/posting and bank-statement matching in one connected workflow. Full-period real bank reconciliation remains open because the live QA database has no representative operational transaction history.
+
+
+## Purchase invoice payment and bank reconciliation end-to-end acceptance
+- Seeded a temporary posted supplier invoice for EGP 500 with a posted expense/AP journal and a temporary bank opening balance of EGP 5,000.
+- Through authenticated RPCs, created a bank payment allocated to the supplier invoice, approved it and posted it. The settlement journal debited AP and credited the bank for EGP 500 and balanced.
+- Reconciled the payment as a statement debit of EGP 500 against opening EGP 5,000 and closing EGP 4,500; the report stored book closing EGP 4,500 and zero difference.
+- Full flow used `BEGIN/ROLLBACK`; post-rollback checks returned zero QA product, purchase documents, payment voucher, reconciliation and opening balance rows.
+
+
+## 2026-12-05 — One-step purchase receipt/invoice acceptance
+- Ran the real authenticated one-step purchase invoice RPC with 10 units received, 9 accepted and 1 rejected at EGP 50/unit.
+- After temporarily opening a closed QA period inside the test transaction, the workflow created/approved the PO, received stock, created/posted the invoice for EGP 450 and generated a balanced inventory/AP journal.
+- Verified 9 units added to stock, rejected quantity 1, invoice amount 450 and zero residual QA records after rollback. The period status was restored to closed.
+- Readiness blocker: no financial period is currently open in the QA database. Open the intended operating period before live posting; do not silently reopen historical periods.
+
+
+### 2026-12-05 — واجهة الإدارة والفواتير
+تم تنفيذ دفعة أولى من تحسينات لوحة التحكم والتنقل والفواتير: عرض قيمة المبيعات/المشتريات بدلاً من عدد الفواتير في بطاقتيهما، تغيير الرسوم الافتراضية إلى تحليلات ترتيبية أكثر فائدة، تبويبات مساحة العمل مع دعم النقر الأوسط، جعل فواتير العملاء والموردين هي الشاشة الافتراضية، إضافة فلاتر فترات للفواتير، ومسح باركود بالكاميرا على فاتورتي البيع والشراء. كما تم إصلاح قراءة أخطاء PostgREST التي كانت تضيع لأن رسائلها تأتي غالباً ككائنات وليست Error. ما زالت بقية طلبات التخصيص والفلاتر وإعادة فتح الفترات والمنتج النهائي بحاجة إلى تنفيذ واختبار مستقل.
+
+
+### 2026-12-05 — Configurable workflows, item types and period controls
+Implemented settings-driven workflow visibility, a reasoned/audited financial-period reopen RPC, organization-scoped custom item types, inline raw-material creation on supplier invoices with warehouse filtering, and a finished-product → BOM → production-order flow. Extended date filters to trade, production and subcontracting registers. The new database paths were tested in authenticated transactions with rollback; no QA product/order/BOM fixtures remain. Supabase security checks show only the existing leaked-password protection warning. CI run 1201 passed on branch head `ea69a68`.
+
+
+### 2026-12-05 — Cross-module date filters and dedicated mobile layout
+Expanded date filtering into the executive dashboard, accounting journals, treasury vouchers/transfers, inventory movements/transfers/counts, HR leave/advances/payroll and attendance date selection, in addition to the trade and production registers. Implemented the mobile shell in the dedicated `mobile-ux-overrides.css` file instead of layering desktop layout scaling: separate header/workspace/bottom-navigation rows, drawer sidebar, mobile-specific form/card/modal layout. Expanded desktop sidebar to 292px. Latest code CI run 1219 passed; real-device and camera acceptance remains open.
+
+
+### 2026-12-05 — Reports and subcontractor statement polish
+Added date-range controls to subcontractor custody valuation and the detailed custody statement, and refined reports layout for desktop/mobile: grouped period controls, clearer filter fields, scrollable report tabs and a compact two-column mobile filter layout. CI run 1223 passed on code head `499c399`.
+
+
+## 2026-12-05 — متابعة الفواتير والفلاتر والموبايل
+- راجعت سجلات PostgreSQL للفترة التي ظهرت فيها رسالة فاتورة المشتريات؛ السبب المسجل مرتين هو `Supplier invoice total must be positive`. كان النموذج يسمح بسعر صفر أو خصم كامل، ثم يرسل إجمالي صفر إلى RPC.
+- أضفت حساب صافي الفاتورة بعد الخصم، وعرضه قبل الحفظ، والتحقق من كونه أكبر من صفر قبل الاتصال بقاعدة البيانات، مع رسالة عربية توضح المطلوب.
+- وسعت فلترة أصناف فاتورة الشراء لتشمل الصنف الافتراضي للمخزن أو الأصناف ذات الرصيد الموجب فعلياً في المخزن المحدد من view التقييم المعتمد على دفتر الحركات. إضافة الخامة الجديدة تظل مرتبطة بالمخزن المحدد.
+- أضفت فلاتر تاريخ الإنشاء لدليل الأصناف والأطراف، وحسنت شاشة التقارير، وأضفت تخطيط موبايل منفصلاً في الترتيب والسلوك (قائمة جانبية منزلقة، شريط سفلي، نماذج متراصة، جداول قابلة للتمرير).
+- أضيفت فحوصات عقدية للفاتورة الإيجابية واختيار المخزن. لا أدعي نجاح CI جديد حتى يظهر run مرتبط بأحدث commit؛ آخر CI موثق سابق لهذه التعديلات هو run 1223.
+
+
+## 2026-12-05 — Arabic report filter order correction
+- Corrected the reports toolbar so its controls are laid out explicitly left-to-right, independent of the page RTL direction: Export Excel/CSV, Clear filters, Select period, Year, Month, Week, Today.
+- Moved the export action into the period action row to match the requested order; print and refresh remain in the report header.
+- This is a presentation/order correction only; no database schema or data changes.
+
+
+## 2026-12-05 — تطبيق آخر هجرات المحاسبة ومراكز التكلفة على قاعدة الاختبار
+
+- بناءً على موافقة المستخدم الصريحة، تم تطبيق أربع هجرات متبقية على مشروع Supabase الحالي بالترتيب: القوائم المالية، تصحيح عزل الفروع في التقرير، مراكز التكلفة وربطها ببنود القيود، ثم تقرير تحليل التكلفة حسب مركز التكلفة.
+- نجح تطبيق الهجرات الأربع دون أخطاء، ولم يتم حذف أو تصفير أي بيانات تجريبية.
+- تم التحقق من وجود دالتي التقارير، وعمود `journal_lines.cost_center_id`، والسياسات الأربع لمراكز التكلفة، والفهارس السبعة المتوقعة.
+- سجل Supabase أرقام الإصدارات الفعلية `20261205203400` و`20261205203402` و`20261205203404` و`20261205203405`. تمت مواءمة أسماء ملفات الهجرة في فرع المراجعة مع هذه الإصدارات، وتحديث اختبارات العقود تبعاً لذلك لمنع إعادة تطبيقها عند النشر لاحقاً.
+- لقطة القاعدة بعد التطبيق: 132 migration، و83 جدولاً عاماً، وRLS مفعّل على الـ83 كلها، و167 سياسة، و91 دالة عامة.
+- لا يزال تحذير حماية كلمات المرور المسرّبة قائماً في إعدادات Auth. يجب إعادة تشغيل CI بعد آخر تعديل لأسماء الملفات والاختبارات.
+
+ 
+## 2026-12-05 — PDF sharing and pre-merge Cloudflare validation
+
+- Added a dependency-free browser PDF generator in `src/lib/pdf.ts`. It rasterizes the rendered document using the browser's SVG/foreignObject + Canvas rendering path, packages the pages into a real `application/pdf` file, and therefore preserves the browser-shaped Arabic glyphs in the PDF image output.
+- Added file sharing via Web Share API when the browser supports file sharing. The user can choose WhatsApp from the system share sheet. Unsupported browsers download the PDF so it can be attached manually. Click-to-chat does not automatically attach files.
+- Connected PDF sharing to customer invoices, supplier invoices and treasury vouchers; retained the existing print action as a separate fallback.
+- Added CI contract checks for PDF generation/share/download paths and all three document screens.
+- Cloudflare preview build logs identified the exact failure: the configured `npx wrangler preview` deploy command rejected `wrangler.jsonc` because it lacked a `previews` block. Added `"previews": {}` to the existing Wrangler configuration and a CI contract for it.
+- Production safety: Cloudflare Workers Builds had automatic production deployment enabled with `npx wrangler deploy`. Since this request authorizes merge but not production release, the production deploy command was changed to a harmless echo command. Automatic builds remain enabled; production deployment is disabled until explicit release approval. The PR preview deploy command remains `npx wrangler preview`.
+- CI run 1260 passed for the PDF changes. A new CI run is pending for the preview configuration and final contract check. Cloudflare preview build is being checked separately before PR merge.

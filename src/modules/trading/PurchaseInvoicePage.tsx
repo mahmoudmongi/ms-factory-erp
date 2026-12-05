@@ -1,10 +1,13 @@
 import { formatDate } from "../../lib/format";
-import { useEffect, useState, type FormEvent } from "react";
-import { Plus, RefreshCw, ReceiptText, CheckCircle2, XCircle, X, Printer } from "lucide-react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { Plus, RefreshCw, ReceiptText, CheckCircle2, XCircle, X, Printer, Camera, Share2 } from "lucide-react";
+import BarcodeCameraScanner from "../../components/BarcodeCameraScanner";
+import DateRangeFilter from "../../components/DateRangeFilter";
 import type { Language } from "../../i18n";
 import type { Json, Tables } from "../../lib/database.types";
 import { supabase } from "../../lib/supabase";
 import { getErpScope, getDatabaseError, localDateString } from "../../lib/erp";
+import { shareElementAsPdf } from "../../lib/pdf";
 
 type Invoice=Pick<Tables<"documents">,"id"|"document_number"|"document_date"|"status"|"party_id"|"currency_code">;
 type InvoiceMeta=Pick<Tables<"purchase_invoices">,"document_id"|"purchase_order_id"|"journal_id">;
@@ -13,7 +16,8 @@ type Variant=Pick<Tables<"product_variants">,"id"|"product_id"|"size_code"|"colo
 type ReceiptLine=Pick<Tables<"purchase_receipt_lines">,"id"|"receipt_id"|"purchase_order_line_id"|"product_id"|"variant_id"|"accepted_quantity"|"unit_cost"|"conversion_to_base">;
 type InvoiceLine=Pick<Tables<"document_lines">,"id"|"document_id"|"product_id"|"variant_id"|"quantity"|"unit_price"|"discount_amount"|"line_total">;
 type Allocation=Pick<Tables<"purchase_invoice_allocations">,"invoice_line_id"|"receipt_line_id"|"quantity">;
-type Product=Pick<Tables<"products">,"id"|"name_ar"|"name_en"|"sku"|"barcode">&{variants:Variant[]};
+type Product=Pick<Tables<"products">,"id"|"name_ar"|"name_en"|"sku"|"barcode"|"default_warehouse_id">&{variants:Variant[]};
+type Unit=Pick<Tables<"units_of_measure">,"code"|"name_ar"|"name_en">;
 type Party=Pick<Tables<"parties">,"id"|"party_code"|"name_ar"|"name_en"|"party_kind">;
 type Warehouse=Pick<Tables<"warehouses">,"id"|"code"|"name_ar"|"name_en">;
 type Currency=Pick<Tables<"currencies">,"code"|"name_ar"|"name_en">;
@@ -28,14 +32,20 @@ export default function PurchaseInvoicePage({language,canWrite=true}:{language:L
  const [invoices,setInvoices]=useState<Invoice[]>([]),[invoiceMeta,setInvoiceMeta]=useState<InvoiceMeta[]>([]);
  const [receipts,setReceipts]=useState<Receipt[]>([]),[receiptLines,setReceiptLines]=useState<ReceiptLine[]>([]);
  const [invoiceLines,setInvoiceLines]=useState<InvoiceLine[]>([]);
- const [products,setProducts]=useState<Product[]>([]),[parties,setParties]=useState<Party[]>([]),[warehouses,setWarehouses]=useState<Warehouse[]>([]),[currencies,setCurrencies]=useState<Currency[]>([]);
+ const [products,setProducts]=useState<Product[]>([]),[parties,setParties]=useState<Party[]>([]),[warehouses,setWarehouses]=useState<Warehouse[]>([]),[currencies,setCurrencies]=useState<Currency[]>([]),[units,setUnits]=useState<Unit[]>([]),[stockWarehouseByProduct,setStockWarehouseByProduct]=useState<Record<string,string[]>>({});
  const [reserved,setReserved]=useState<Record<string,number>>({});
  const [loading,setLoading]=useState(true),[show,setShow]=useState(false),[saving,setSaving]=useState(false),[posting,setPosting]=useState(""),[cancelling,setCancelling]=useState("");
  const [error,setError]=useState(""),[notice,setNotice]=useState(""),[setupMissing,setSetupMissing]=useState(false),[selectedInvoice,setSelectedInvoice]=useState<Invoice|null>(null);
  const [companyLogoUrl,setCompanyLogoUrl]=useState("");
+ const invoicePdfRef=useRef<HTMLDivElement>(null);
+ const [pdfBusy,setPdfBusy]=useState(false);
  const [selected,setSelected]=useState(""),[quantity,setQuantity]=useState("1");
  const [mode,setMode]=useState<"receipt"|"oneStep">("oneStep");
  const [barcodeInput,setBarcodeInput]=useState("");
+ const [cameraOpen,setCameraOpen]=useState(false);
+ const [newProductOpen,setNewProductOpen]=useState(false),[newProductSaving,setNewProductSaving]=useState(false);
+ const [newProductDraft,setNewProductDraft]=useState({name_ar:"",name_en:"",base_unit:"",barcode:""});
+ const [dateRange,setDateRange]=useState({from:"",to:""});
  const [oneStepDraft,setOneStepDraft]=useState({party_id:"",warehouse_id:"",currency_code:"",exchange_rate:"1"});
  const [oneStepLines,setOneStepLines]=useState<{id:string;product_id:string;variant_id:string;quantity:string;accepted:string;rejected:string;price:string;discount:string}[]>([{id:"line-1",product_id:"",variant_id:"",quantity:"1",accepted:"1",rejected:"0",price:"0",discount:"0"}]);
 
@@ -44,22 +54,26 @@ export default function PurchaseInvoicePage({language,canWrite=true}:{language:L
   setLoading(true);setError("");
   try{
    const scope=await getErpScope();
-   const [i,r,p,party,w,cur,org,coa,period]=await Promise.all([
+   const [i,r,p,party,w,cur,unitResult,org,coa,period]=await Promise.all([
     supabase.from("documents").select("id,document_number,document_date,status,party_id,currency_code").eq("branch_id",scope.branchId).eq("document_type","purchase_invoice").order("document_date",{ascending:false}).limit(250),
     supabase.from("purchase_receipts").select("id,receipt_number,purchase_order_id,status").eq("branch_id",scope.branchId).eq("status","posted").order("receipt_date",{ascending:false}).limit(250),
-    supabase.from("products").select("id,name_ar,name_en,sku,barcode").eq("is_active",true),
+    supabase.from("products").select("id,name_ar,name_en,sku,barcode,default_warehouse_id").eq("is_active",true),
     supabase.from("parties").select("id,party_code,name_ar,name_en,party_kind").eq("is_active",true).order("party_code"),
     supabase.from("warehouses").select("id,code,name_ar,name_en").eq("branch_id",scope.branchId).eq("is_active",true).order("code"),
     supabase.from("currencies").select("code,name_ar,name_en").eq("is_active",true).order("code"),
+    supabase.from("units_of_measure").select("code,name_ar,name_en").eq("is_active",true).order("code"),
     (supabase as any).from("organizations").select("base_currency,logo_path").eq("id",scope.organizationId).single(),
     supabase.from("chart_of_accounts").select("account_code",{count:"exact",head:true}).eq("organization_id",scope.organizationId).in("account_code",["2100","1300","1320","1330"]),
     supabase.from("financial_periods").select("id",{count:"exact",head:true}).eq("organization_id",scope.organizationId).eq("status","open")
    ]);
-   if(i.error)throw i.error;if(r.error)throw r.error;if(p.error)throw p.error;if(party.error)throw party.error;if(w.error)throw w.error;if(cur.error)throw cur.error;if(org.error)throw org.error;if(coa.error)throw coa.error;if(period.error)throw period.error;
+   if(i.error)throw i.error;if(r.error)throw r.error;if(p.error)throw p.error;if(party.error)throw party.error;if(w.error)throw w.error;if(cur.error)throw cur.error;if(unitResult.error)throw unitResult.error;if(org.error)throw org.error;if(coa.error)throw coa.error;if(period.error)throw period.error;
    setCompanyLogoUrl(org.data?.logo_path?supabase.storage.from("ms-factory-branding").getPublicUrl(org.data.logo_path).data.publicUrl:"");
    const productRows=p.data||[],productIds=productRows.map(x=>x.id);
-   const variantResult=productIds.length?await supabase.from("product_variants").select("id,product_id,size_code,color_code,barcode").in("product_id",productIds):{data:[],error:null};
-   if(variantResult.error)throw variantResult.error;
+   const [variantResult,stockResult]=await Promise.all([
+    productIds.length?supabase.from("product_variants").select("id,product_id,size_code,color_code,barcode").in("product_id",productIds):{data:[],error:null},
+    supabase.from("inventory_valuation").select("product_id,warehouse_id,quantity_on_hand").eq("branch_id",scope.branchId).gt("quantity_on_hand",0)
+   ]);
+   if(variantResult.error)throw variantResult.error;if(stockResult.error)throw stockResult.error;
    const variantRows=(variantResult.data||[]) as Variant[],variantMap=new Map<string,Variant[]>();
    for(const variant of variantRows){const list=variantMap.get(variant.product_id)||[];list.push(variant);variantMap.set(variant.product_id,list);}
    const productRowsWithVariants=productRows.map(product=>({...product,variants:variantMap.get(product.id)||[]})) as Product[];
@@ -83,7 +97,8 @@ export default function PurchaseInvoicePage({language,canWrite=true}:{language:L
    }
    setInvoices(invoiceRows);setInvoiceMeta((meta.data||[]) as InvoiceMeta[]);setReceipts(receiptRows);
    setReceiptLines((rl.data||[]) as ReceiptLine[]);
-   setInvoiceLines(invoiceLineRows);setReserved(reservedMap);setProducts(productRowsWithVariants);setParties((party.data||[]) as Party[]);setWarehouses((w.data||[]) as Warehouse[]);setCurrencies((cur.data||[]) as Currency[]);
+   setInvoiceLines(invoiceLineRows);setReserved(reservedMap);setProducts(productRowsWithVariants);setUnits((unitResult.data||[]) as Unit[]);setParties((party.data||[]) as Party[]);setWarehouses((w.data||[]) as Warehouse[]);setCurrencies((cur.data||[]) as Currency[]);
+   const stockMap:Record<string,string[]>={};for(const row of stockResult.data||[]){const ids=stockMap[row.product_id]||[];if(!ids.includes(row.warehouse_id))ids.push(row.warehouse_id);stockMap[row.product_id]=ids;}setStockWarehouseByProduct(stockMap);
    const baseCurrency=org.data?.base_currency||"EGP";
    setOneStepDraft(v=>({...v,party_id:v.party_id||(party.data?.find(x=>x.party_kind==="supplier"||x.party_kind==="both")?.id||""),warehouse_id:v.warehouse_id||(w.data?.[0]?.id||""),currency_code:v.currency_code||baseCurrency,exchange_rate:v.exchange_rate||"1"}));
    setOneStepLines(v=>v.map((line,index)=>{const product=productRowsWithVariants.find(x=>x.id===line.product_id)||productRowsWithVariants[0];return index===0&&!line.product_id?{...line,product_id:product?.id||"",variant_id:product?.variants[0]?.id||""}:line;}));
@@ -98,9 +113,9 @@ export default function PurchaseInvoicePage({language,canWrite=true}:{language:L
    accepted:Number(line.accepted_quantity),remaining:Math.max(0,Number(line.accepted_quantity)-(reserved[line.id]||0))};
  }).filter(x=>x.remaining>0);
  const selectedLine=receiptOptions.find(x=>x.id===selected); 
- function scanBarcode(){
-  const code=barcodeInput.trim();if(!code)return;
-  const product=products.find(p=>p.barcode===code||p.variants.some(v=>v.barcode===code));
+ function scanBarcode(raw?:string){
+  const code=(raw??barcodeInput).trim();if(!code)return;
+  const product=products.find(p=>(p.default_warehouse_id===oneStepDraft.warehouse_id||(stockWarehouseByProduct[p.id]||[]).includes(oneStepDraft.warehouse_id))&&(p.barcode===code||p.variants.some(v=>v.barcode===code)));
   if(!product){setError(ar?"الباركود غير مسجل في دليل الأصناف.":"Barcode was not found in the item catalog.");return;}
   const variant=product.variants.find(v=>v.barcode===code);
   setOneStepLines(lines=>{
@@ -113,6 +128,24 @@ export default function PurchaseInvoicePage({language,canWrite=true}:{language:L
   setBarcodeInput("");setError("");
  }
 
+async function createPurchaseItem(e:FormEvent<HTMLFormElement>){
+  e.preventDefault();if(!supabase)return;
+  if(!oneStepDraft.warehouse_id||!newProductDraft.name_ar.trim()||!newProductDraft.base_unit){setError(ar?"أكمل اسم الصنف والمخزن والوحدة.":"Complete item name, warehouse and base unit.");return;}
+  setNewProductSaving(true);setError("");
+  try{
+   const scope=await getErpScope();
+   const {data,error}=await (supabase as any).rpc("create_product_for_warehouse",{p_organization_id:scope.organizationId,p_warehouse_id:oneStepDraft.warehouse_id,p_name_ar:newProductDraft.name_ar.trim(),p_name_en:newProductDraft.name_en.trim(),p_product_kind:"raw_material",p_base_unit:newProductDraft.base_unit,p_barcode:newProductDraft.barcode.trim()||null,p_reorder_level:0,p_variants:[]});
+   if(error)throw error;
+   const created=data?.[0];if(!created?.product_id)throw new Error("Product creation returned no product id.");
+   const item:Product={id:created.product_id,sku:created.sku,name_ar:newProductDraft.name_ar.trim(),name_en:newProductDraft.name_en.trim()||null,barcode:newProductDraft.barcode.trim()||null,default_warehouse_id:oneStepDraft.warehouse_id,variants:[]};
+   setProducts(rows=>[...rows,item]);
+   setOneStepLines(lines=>{const next={id:crypto.randomUUID(),product_id:item.id,variant_id:"",quantity:"1",accepted:"1",rejected:"0",price:"0",discount:"0"};return lines.length===1&&!lines[0].product_id?[next]:[...lines,next];});
+   setNewProductDraft({name_ar:"",name_en:"",base_unit:units[0]?.code||"",barcode:""});setNewProductOpen(false);setNotice(ar?"تمت إضافة الخامة لدليل الأصناف واختيارها للفاتورة.":"Raw material added to the item catalog and selected for this invoice.");
+  }catch(err){setError(getDatabaseError(err,language));}finally{setNewProductSaving(false);}
+ }
+  const warehouseProducts=products.filter(product=>product.default_warehouse_id===oneStepDraft.warehouse_id||(stockWarehouseByProduct[product.id]||[]).includes(oneStepDraft.warehouse_id));
+ const invoiceNetTotal=oneStepLines.reduce((sum,line)=>sum+Math.max(0,Number(line.quantity)||0)*(Number(line.price)||0)-(Number(line.discount)||0),0);
+ const filteredInvoices=invoices.filter(invoice=>(!dateRange.from||invoice.document_date>=dateRange.from)&&(!dateRange.to||invoice.document_date<=dateRange.to));
  const metaByInvoice=new Map(invoiceMeta.map(x=>[x.document_id,x]));
  const invoiceTotal=(id:string)=>invoiceLines.filter(x=>x.document_id===id).reduce((n,x)=>n+Number(x.line_total),0); 
  const selectedInvoicePartyName=selectedInvoice?partyName(selectedInvoice.party_id):"";
@@ -126,6 +159,8 @@ export default function PurchaseInvoicePage({language,canWrite=true}:{language:L
    const linePayload=oneStepLines.map(line=>({product_id:line.product_id,variant_id:line.variant_id||null,quantity:Number(line.quantity),unit_price:Number(line.price),discount_amount:Number(line.discount),received_quantity:Number(line.quantity),accepted_quantity:Number(line.accepted),rejected_quantity:Number(line.rejected)}));
    const lineKeys=linePayload.map(line=>line.product_id+"|"+(line.variant_id||""));
    if(!oneStepDraft.party_id||!oneStepDraft.warehouse_id||!linePayload.length||new Set(lineKeys).size!==lineKeys.length||linePayload.some(line=>!line.product_id||(!!products.find(p=>p.id===line.product_id)?.variants.length&&!line.variant_id)||!Number.isFinite(line.quantity)||line.quantity<=0||!Number.isFinite(line.accepted_quantity)||line.accepted_quantity<0||!Number.isFinite(line.rejected_quantity)||line.rejected_quantity<0||Math.abs(line.accepted_quantity+line.rejected_quantity-line.quantity)>0.000001||!Number.isFinite(line.unit_price)||line.unit_price<0||!Number.isFinite(line.discount_amount)||line.discount_amount<0||line.discount_amount>line.quantity*line.unit_price)||!Number.isFinite(Number(oneStepDraft.exchange_rate))||Number(oneStepDraft.exchange_rate)<=0){setError(t.required);return;}
+   if(!Number.isFinite(invoiceNetTotal)||invoiceNetTotal<=0){setError(ar?"إجمالي الفاتورة بعد الخصم يجب أن يكون أكبر من صفر. أدخل سعر شراء صحيحاً أو راجع الخصم لكل بند.":"Invoice total after discounts must be greater than zero. Enter a valid purchase price or review each line discount.");return;}
+   if(linePayload.some(line=>!warehouseProducts.some(product=>product.id===line.product_id))){setError(ar?"يوجد صنف غير مرتبط بمخزن الاستلام المحدد أو ليس له رصيد به. اختر مخزناً آخر أو أضف الصنف إلى المخزن المحدد.":"An item is not assigned to the selected receiving warehouse and has no stock there. Choose another warehouse or add the item to this warehouse.");return;}
    setSaving(true);setError("");setNotice("");
    try{
     const scope=await getErpScope();
@@ -153,31 +188,45 @@ export default function PurchaseInvoicePage({language,canWrite=true}:{language:L
   try{const {error}=await supabase.rpc("cancel_purchase_invoice",{p_invoice_id:id});if(error)throw error;setNotice(t.cancelledMsg);await load();}
   catch(e){setError(getDatabaseError(e,language));}finally{setCancelling("");}
  }
+ async function shareInvoicePdf(){
+  if(!invoicePdfRef.current||!selectedInvoice)return;
+  setPdfBusy(true);setError("");
+  try{
+   const result=await shareElementAsPdf(invoicePdfRef.current,selectedInvoice.document_number);
+   if(result==="shared")setNotice(ar?"تم فتح مشاركة ملف PDF؛ اختر واتساب لإرساله.":"PDF share sheet opened; choose WhatsApp to send it.");
+   else if(result==="downloaded")setNotice(ar?"تم تنزيل ملف PDF. أرفقه يدويًا في محادثة واتساب.":"PDF downloaded. Attach it manually in your WhatsApp chat.");
+  }catch(error){setError(error instanceof Error?error.message:(ar?"تعذر إنشاء ملف PDF.":"Could not create the PDF file."));}
+  finally{setPdfBusy(false);}
+ }
+
  return <section>
   <div className="module-toolbar"><div><h2>{t.title}</h2><p>{t.subtitle}</p></div><div className="catalog-actions"><button className="catalog-button" onClick={()=>void load()}><RefreshCw size={15}/>{t.refresh}</button>{canWrite&&<button className="catalog-button primary" onClick={()=>{setError("");setNotice("");setMode("oneStep");setShow(true);}} ><Plus size={15}/>{t.new}</button>}</div></div>
   {notice&&<div className="auth-message success">{notice}</div>}{error&&<div className="auth-message error" role="alert">{error}</div>}
-  <div className="panel catalog-table-panel"><div className="table-wrap"><table><thead><tr><th>{t.number}</th><th>{t.date}</th><th>{t.supplier}</th><th>{t.order}</th><th>{t.total}</th><th>{t.status}</th><th>{t.journal}</th><th>{t.actions}</th></tr></thead><tbody>{invoices.map(i=><tr key={i.id} className="clickable-document-row" onClick={()=>setSelectedInvoice(i)} tabIndex={0} onKeyDown={e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();setSelectedInvoice(i);}}}><td className="document-number">{i.document_number}</td><td>{formatDate(i.document_date)}</td><td>{partyName(i.party_id)}</td><td>{metaByInvoice.get(i.id)?.purchase_order_id.slice(0,8)||"—"}</td><td>{invoiceTotal(i.id).toLocaleString(ar?"ar-EG":"en-US",{maximumFractionDigits:2})}</td><td><span className={"status "+(i.status==="posted"?"status-completed":"status-open")}>{i.status==="posted"?t.posted:i.status==="cancelled"?t.cancelled:t.draft}</span></td><td>{metaByInvoice.get(i.id)?.journal_id?.slice(0,8)||"—"}</td><td>{i.status==="draft"&&canWrite?<div className="catalog-actions"><button className="catalog-button primary" disabled={posting===i.id||cancelling===i.id} onClick={e=>{e.stopPropagation();void post(i.id);}}><CheckCircle2 size={14}/>{posting===i.id?t.posting:t.post}</button><button className="catalog-button" disabled={posting===i.id||cancelling===i.id} onClick={e=>{e.stopPropagation();void cancel(i.id);}}><XCircle size={14}/>{cancelling===i.id?t.cancelling:t.cancel}</button></div>:"—"}</td></tr>)}</tbody></table>{loading&&<div className="empty-state">{t.loading}</div>}{!loading&&!invoices.length&&<div className="empty-state">{t.empty}</div>}</div></div>
+  <DateRangeFilter language={language} onChange={(from,to)=>setDateRange({from,to})}/><div className="panel catalog-table-panel"><div className="table-wrap"><table><thead><tr><th>{t.number}</th><th>{t.date}</th><th>{t.supplier}</th><th>{t.order}</th><th>{t.total}</th><th>{t.status}</th><th>{t.journal}</th><th>{t.actions}</th></tr></thead><tbody>{filteredInvoices.map(i=><tr key={i.id} className="clickable-document-row" onClick={()=>setSelectedInvoice(i)} tabIndex={0} onKeyDown={e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();setSelectedInvoice(i);}}}><td className="document-number">{i.document_number}</td><td>{formatDate(i.document_date)}</td><td>{partyName(i.party_id)}</td><td>{metaByInvoice.get(i.id)?.purchase_order_id.slice(0,8)||"—"}</td><td>{invoiceTotal(i.id).toLocaleString(ar?"ar-EG":"en-US",{maximumFractionDigits:2})}</td><td><span className={"status "+(i.status==="posted"?"status-completed":"status-open")}>{i.status==="posted"?t.posted:i.status==="cancelled"?t.cancelled:t.draft}</span></td><td>{metaByInvoice.get(i.id)?.journal_id?.slice(0,8)||"—"}</td><td>{i.status==="draft"&&canWrite?<div className="catalog-actions"><button className="catalog-button primary" disabled={posting===i.id||cancelling===i.id} onClick={e=>{e.stopPropagation();void post(i.id);}}><CheckCircle2 size={14}/>{posting===i.id?t.posting:t.post}</button><button className="catalog-button" disabled={posting===i.id||cancelling===i.id} onClick={e=>{e.stopPropagation();void cancel(i.id);}}><XCircle size={14}/>{cancelling===i.id?t.cancelling:t.cancel}</button></div>:"—"}</td></tr>)}</tbody></table>{loading&&<div className="empty-state">{t.loading}</div>}{!loading&&!filteredInvoices.length&&<div className="empty-state">{t.empty}</div>}</div></div>
   {setupMissing&&<div className="notice"><span className="notice-dot"/>{t.setup}</div>}
   <div className="notice"><span className="notice-dot"/>{t.variance}</div>
-  {selectedInvoice&&<div className="modal-backdrop document-detail-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget)setSelectedInvoice(null);}}><div className="catalog-modal wide document-detail-modal invoice-print-modal" role="dialog" aria-modal="true"><div className="company-print-header">{companyLogoUrl&&<img src={companyLogoUrl} alt={ar?"شعار الشركة":"Company logo"}/>}</div><div className="document-detail-heading"><div><span className="eyebrow">{ar?"تفاصيل الفاتورة":"Invoice details"}</span><h2>{selectedInvoice.document_number}</h2><p>{formatDate(selectedInvoice.document_date)}</p></div><button className="catalog-button invoice-print-actions" onClick={()=>setSelectedInvoice(null)} aria-label={t.cancel}><X size={17}/></button></div><div className="document-detail-meta"><div><small>{t.date}</small><strong>{formatDate(selectedInvoice.document_date)}</strong></div><div><small>{t.supplier}</small><strong>{selectedInvoicePartyName}</strong></div><div><small>{t.status}</small><strong>{selectedInvoice.status==="posted"?t.posted:selectedInvoice.status==="cancelled"?t.cancelled:t.draft}</strong></div><div><small>{t.number}</small><strong>{selectedInvoice.document_number}</strong></div></div><div className="table-wrap document-detail-lines"><table><thead><tr><th>{t.product}</th><th>{t.variant}</th><th>{t.qty}</th><th>{t.price}</th><th>{t.discount}</th><th>{t.total}</th></tr></thead><tbody>{selectedInvoiceDetailLines.map(line=><tr key={line.id}><td>{line.productName}<small className="operation-subtitle">{line.sku}</small></td><td>{line.variantName||"—"}</td><td>{Number(line.quantity).toLocaleString(ar?"ar-EG":"en-US")}</td><td>{Number(line.unit_price).toLocaleString(ar?"ar-EG":"en-US")}</td><td>{Number(line.discount_amount).toLocaleString(ar?"ar-EG":"en-US")}</td><td>{Number(line.line_total).toLocaleString(ar?"ar-EG":"en-US")}</td></tr>)}</tbody></table></div><div className="document-detail-total"><span>{t.total}</span><strong>{invoiceTotal(selectedInvoice.id).toLocaleString(ar?"ar-EG":"en-US")} {selectedInvoice.currency_code}</strong></div><div className="catalog-form-actions invoice-print-actions"><button className="catalog-button" onClick={()=>setSelectedInvoice(null)}>{t.cancel}</button><button className="catalog-button primary" onClick={()=>{const old=document.title;const party=partyName(selectedInvoice.party_id);document.title=party+" "+formatDate(selectedInvoice.document_date).replaceAll("/","-");window.print();window.setTimeout(()=>{document.title=old;},1500);}}><Printer size={15}/>{t.print}</button></div></div></div>}
+  {selectedInvoice&&<div className="modal-backdrop document-detail-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget)setSelectedInvoice(null);}}><div ref={invoicePdfRef} className="catalog-modal wide document-detail-modal invoice-print-modal" role="dialog" aria-modal="true"><div className="company-print-header">{companyLogoUrl&&<img src={companyLogoUrl} alt={ar?"شعار الشركة":"Company logo"}/>}</div><div className="document-detail-heading"><div><span className="eyebrow">{ar?"تفاصيل الفاتورة":"Invoice details"}</span><h2>{selectedInvoice.document_number}</h2><p>{formatDate(selectedInvoice.document_date)}</p></div><button className="catalog-button invoice-print-actions" onClick={()=>setSelectedInvoice(null)} aria-label={t.cancel}><X size={17}/></button></div><div className="document-detail-meta"><div><small>{t.date}</small><strong>{formatDate(selectedInvoice.document_date)}</strong></div><div><small>{t.supplier}</small><strong>{selectedInvoicePartyName}</strong></div><div><small>{t.status}</small><strong>{selectedInvoice.status==="posted"?t.posted:selectedInvoice.status==="cancelled"?t.cancelled:t.draft}</strong></div><div><small>{t.number}</small><strong>{selectedInvoice.document_number}</strong></div></div><div className="table-wrap document-detail-lines"><table><thead><tr><th>{t.product}</th><th>{t.variant}</th><th>{t.qty}</th><th>{t.price}</th><th>{t.discount}</th><th>{t.total}</th></tr></thead><tbody>{selectedInvoiceDetailLines.map(line=><tr key={line.id}><td>{line.productName}<small className="operation-subtitle">{line.sku}</small></td><td>{line.variantName||"—"}</td><td>{Number(line.quantity).toLocaleString(ar?"ar-EG":"en-US")}</td><td>{Number(line.unit_price).toLocaleString(ar?"ar-EG":"en-US")}</td><td>{Number(line.discount_amount).toLocaleString(ar?"ar-EG":"en-US")}</td><td>{Number(line.line_total).toLocaleString(ar?"ar-EG":"en-US")}</td></tr>)}</tbody></table></div><div className="document-detail-total"><span>{t.total}</span><strong>{invoiceTotal(selectedInvoice.id).toLocaleString(ar?"ar-EG":"en-US")} {selectedInvoice.currency_code}</strong></div><div className="catalog-form-actions invoice-print-actions"><button className="catalog-button" onClick={()=>setSelectedInvoice(null)}>{t.cancel}</button><button className="catalog-button" onClick={()=>void shareInvoicePdf()} disabled={pdfBusy}><Share2 size={15}/>{pdfBusy?(ar?"جارٍ تجهيز PDF…":"Preparing PDF…"):(ar?"مشاركة PDF / واتساب":"Share PDF / WhatsApp")}</button><button className="catalog-button primary" onClick={()=>{const old=document.title;const party=partyName(selectedInvoice.party_id);document.title=party+" "+formatDate(selectedInvoice.document_date).replaceAll("/","-");window.print();window.setTimeout(()=>{document.title=old;},1500);}}><Printer size={15}/>{t.print}</button></div></div></div>}
   {show&&<div className="modal-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget)setShow(false);}}><div className="catalog-modal" role="dialog" aria-modal="true"><div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}><h2><ReceiptText size={18} style={{verticalAlign:"middle",marginInlineEnd:8}}/>{t.new}</h2><button type="button" className="catalog-button" onClick={()=>setShow(false)}>×</button></div><form onSubmit={create}>
   <div className="inventory-tabs"><button type="button" className={mode==="receipt"?"selected":""} onClick={()=>setMode("receipt")}>{t.existingMode}</button><button type="button" className={mode==="oneStep"?"selected":""} onClick={()=>setMode("oneStep")}>{t.oneStepMode}</button></div>{mode==="oneStep"&&<div className="auth-message success" style={{marginTop:8}}>{ar?"وضع الفاتورة المباشرة ينشئ أمر الشراء وإذن الاستلام تلقائياً ضمن نفس العملية.":"Direct invoice mode creates the purchase order and receipt automatically in the same transaction."}</div>}
   {mode==="oneStep"?<div className="catalog-form">
    <label>{t.supplier}<select value={oneStepDraft.party_id} onChange={e=>setOneStepDraft(v=>({...v,party_id:e.target.value}))} required><option value="">—</option>{parties.filter(p=>p.party_kind==="supplier"||p.party_kind==="both").map(p=><option key={p.id} value={p.id}>{p.party_code} · {ar?p.name_ar:(p.name_en||p.name_ar)}</option>)}</select></label>
-   <label>{t.warehouse}<select value={oneStepDraft.warehouse_id} onChange={e=>setOneStepDraft(v=>({...v,warehouse_id:e.target.value}))} required><option value="">—</option>{warehouses.map(w=><option key={w.id} value={w.id}>{w.code} · {ar?w.name_ar:(w.name_en||w.name_ar)}</option>)}</select></label>
-   <label className="full">{t.barcodeScan}<input dir="ltr" autoFocus value={barcodeInput} onChange={e=>setBarcodeInput(e.target.value)} onKeyDown={e=>{if(e.key==="Enter"){e.preventDefault();scanBarcode();}}} placeholder="EAN / UPC / SKU"/></label><div className="full one-step-lines"><div className="one-step-lines-head"><strong>{ar?"بنود الفاتورة":"Invoice Lines"}</strong><button type="button" className="catalog-button" onClick={()=>setOneStepLines(v=>[...v,{id:crypto.randomUUID(),product_id:products[0]?.id||"",variant_id:products[0]?.variants[0]?.id||"",quantity:"1",accepted:"1",rejected:"0",price:"0",discount:"0"}])}><Plus size={14}/>{ar?"إضافة بند":"Add Line"}</button></div>
+   <label>{t.warehouse}<select value={oneStepDraft.warehouse_id} onChange={e=>{const warehouseId=e.target.value;setOneStepDraft(v=>({...v,warehouse_id:warehouseId}));setOneStepLines(lines=>lines.map(line=>{const product=products.find(p=>p.id===line.product_id);const available=!!product&&(product.default_warehouse_id===warehouseId||(stockWarehouseByProduct[product.id]||[]).includes(warehouseId));return available?line:{...line,product_id:"",variant_id:""};}));}} required><option value="">—</option>{warehouses.map(w=><option key={w.id} value={w.id}>{w.code} · {ar?w.name_ar:(w.name_en||w.name_ar)}</option>)}</select></label>
+   <label className="full">{t.barcodeScan}<div className="barcode-scan-controls"><input dir="ltr" autoFocus value={barcodeInput} onChange={e=>setBarcodeInput(e.target.value)} onKeyDown={e=>{if(e.key==="Enter"){e.preventDefault();scanBarcode();}}} placeholder="EAN / UPC / SKU"/><button type="button" className="catalog-button" onClick={()=>setCameraOpen(true)}><Camera size={15}/>{ar?"فتح الكاميرا":"Open camera"}</button></div></label><div className="full one-step-lines"><div className="one-step-lines-head"><strong>{ar?"بنود الفاتورة":"Invoice Lines"}</strong><button type="button" className="catalog-button" onClick={()=>setOneStepLines(v=>[...v,{id:crypto.randomUUID(),product_id:warehouseProducts[0]?.id||"",variant_id:warehouseProducts[0]?.variants[0]?.id||"",quantity:"1",accepted:"1",rejected:"0",price:"0",discount:"0"}])}><Plus size={14}/>{ar?"إضافة بند":"Add Line"}</button></div>
     {oneStepLines.map(line=><div className="one-step-line" key={line.id}>
-     <label>{t.product}<select value={line.product_id} onChange={e=>setOneStepLines(v=>v.map(x=>{const product=products.find(p=>p.id===e.target.value);return x.id===line.id?{...x,product_id:e.target.value,variant_id:product?.variants[0]?.id||""}:x;}))} required><option value="">—</option>{products.map(p=><option key={p.id} value={p.id} >{p.sku} · {ar?p.name_ar:(p.name_en||p.name_ar)}</option>)}</select></label>{!!products.find(p=>p.id===line.product_id)?.variants.length&&<label>{t.variant}<select value={line.variant_id} onChange={e=>setOneStepLines(v=>v.map(x=>x.id===line.id?{...x,variant_id:e.target.value}:x))} required><option value="">—</option>{products.find(p=>p.id===line.product_id)?.variants.map(v=><option key={v.id} value={v.id}>{v.size_code} · {v.color_code}</option>)}</select></label>}
+     <label>{t.product}<div className="purchase-item-select"><select value={line.product_id} onChange={e=>setOneStepLines(v=>v.map(x=>{const product=products.find(p=>p.id===e.target.value);return x.id===line.id?{...x,product_id:e.target.value,variant_id:product?.variants[0]?.id||""}:x;}))} required><option value="">—</option>{warehouseProducts.map(p=><option key={p.id} value={p.id}>{p.sku} · {ar?p.name_ar:(p.name_en||p.name_ar)}</option>)}</select><button type="button" className="catalog-button" onClick={()=>{setError("");setNewProductDraft({name_ar:"",name_en:"",base_unit:units[0]?.code||"",barcode:""});setNewProductOpen(true);}}><Plus size={14}/>{ar?"خامة جديدة":"New material"}</button></div></label>{!!products.find(p=>p.id===line.product_id)?.variants.length&&<label>{t.variant}<select value={line.variant_id} onChange={e=>setOneStepLines(v=>v.map(x=>x.id===line.id?{...x,variant_id:e.target.value}:x))} required><option value="">—</option>{products.find(p=>p.id===line.product_id)?.variants.map(v=><option key={v.id} value={v.id}>{v.size_code} · {v.color_code}</option>)}</select></label>}
      <label>{t.received}<input type="number" min="0.0001" step="0.0001" value={line.quantity} onChange={e=>setOneStepLines(v=>v.map(x=>x.id===line.id?{...x,quantity:e.target.value,accepted:e.target.value,rejected:"0"}:x))} required/></label>
      <label>{t.accepted}<input type="number" min="0" step="0.0001" value={line.accepted} onChange={e=>setOneStepLines(v=>v.map(x=>x.id===line.id?{...x,accepted:e.target.value,rejected:Math.max(0,Number(x.quantity)-Number(e.target.value)).toFixed(4)}:x))} required/></label>
      <label>{t.rejected}<input type="number" min="0" step="0.0001" value={line.rejected} onChange={e=>setOneStepLines(v=>v.map(x=>x.id===line.id?{...x,rejected:e.target.value}:x))}/></label>
-     <label>{t.price}<input type="number" min="0" step="0.01" value={line.price} onChange={e=>setOneStepLines(v=>v.map(x=>x.id===line.id?{...x,price:e.target.value}:x))} required/></label>
-     <label>{t.discount}<input type="number" min="0" step="0.01" value={line.discount} onChange={e=>setOneStepLines(v=>v.map(x=>x.id===line.id?{...x,discount:e.target.value}:x))}/></label>
+     <label>{t.price}<input type="number" min="0.01" step="0.01" value={line.price} onChange={e=>setOneStepLines(v=>v.map(x=>x.id===line.id?{...x,price:e.target.value}:x))} required/></label>
+     <label>{t.discount}<input type="number" min="0" max={Math.max(0,Number(line.quantity)*Number(line.price))} step="0.01" value={line.discount} onChange={e=>setOneStepLines(v=>v.map(x=>x.id===line.id?{...x,discount:e.target.value}:x))}/></label>
      <button type="button" className="catalog-button" disabled={oneStepLines.length===1} onClick={()=>setOneStepLines(v=>v.filter(x=>x.id!==line.id))}><XCircle size={14}/></button>
     </div>)}
+    <div className="invoice-net-total full"><span>{ar?"صافي الفاتورة بعد الخصم":"Invoice total after discount"}</span><strong>{invoiceNetTotal.toLocaleString(ar?"ar-EG":"en-US",{minimumFractionDigits:2,maximumFractionDigits:2})} {oneStepDraft.currency_code}</strong></div>
    </div>
    <label>{ar?"العملة":"Currency"}<select value={oneStepDraft.currency_code} onChange={e=>setOneStepDraft(v=>({...v,currency_code:e.target.value}))}>{currencies.map(x=><option key={x.code} value={x.code}>{x.code} · {ar?x.name_ar:x.name_en}</option>)}</select></label>
    <label>{ar?"سعر الصرف":"Exchange Rate"}<input type="number" min="0.000001" step="0.000001" value={oneStepDraft.exchange_rate} onChange={e=>setOneStepDraft(v=>({...v,exchange_rate:e.target.value}))} required/></label>
   </div>:<><div className="catalog-form"><label className="full">{t.receipt}<select value={selected} onChange={e=>setSelected(e.target.value)} required><option value="">{t.choose}</option>{receiptOptions.map(x=><option key={x.id} value={x.id}>{x.receipt} · {x.item} · {x.remaining}</option>)}</select></label><label>{t.qty}<input type="number" min="0.0001" max={selectedLine?.remaining} step="0.0001" value={quantity} onChange={e=>setQuantity(e.target.value)} required/></label><label>{t.remaining}<input readOnly value={selectedLine?.remaining??"—"}/></label></div>{!receiptOptions.length&&<div className="auth-message error">{t.noReceipts}</div>}</>}<div className="catalog-form-actions"><button type="button" className="catalog-button" onClick={()=>setShow(false)}>{t.cancel}</button><button type="submit" className="catalog-button primary" disabled={!canWrite||saving||(mode==="receipt"?!selectedLine:(!oneStepDraft.party_id||!oneStepDraft.warehouse_id||!oneStepLines.length||oneStepLines.some(line=>!line.product_id)))}>{saving?"…":t.create}</button></div></form></div></div>}
- </section>;
+ {newProductOpen&&<div className="modal-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget)setNewProductOpen(false);}}><div className="catalog-modal" role="dialog" aria-modal="true"><h2>{ar?"إضافة خامة جديدة":"Add new raw material"}</h2><form onSubmit={createPurchaseItem}><div className="catalog-form"><label>{ar?"الاسم بالعربية":"Arabic name"}<input value={newProductDraft.name_ar} onChange={e=>setNewProductDraft(v=>({...v,name_ar:e.target.value}))} required/></label><label>{ar?"الاسم بالإنجليزية":"English name"}<input value={newProductDraft.name_en} onChange={e=>setNewProductDraft(v=>({...v,name_en:e.target.value}))}/></label><label>{ar?"الوحدة الأساسية":"Base unit"}<select value={newProductDraft.base_unit} onChange={e=>setNewProductDraft(v=>({...v,base_unit:e.target.value}))} required><option value="">—</option>{units.map(unit=><option key={unit.code} value={unit.code}>{unit.code} · {ar?unit.name_ar:unit.name_en}</option>)}</select></label><label>{ar?"الباركود":"Barcode"}<input dir="ltr" value={newProductDraft.barcode} onChange={e=>setNewProductDraft(v=>({...v,barcode:e.target.value}))}/></label><div className="full notice">{ar?"سيتم إنشاء الصنف كخامة وربطه بالمخزن المحدد، ثم ستضيف الفاتورة الكمية المقبولة إلى رصيد المخزون عند الترحيل.":"The item will be created as a raw material in the selected warehouse. Accepted quantity will enter stock when the invoice is posted."}</div></div><div className="catalog-form-actions"><button type="button" className="catalog-button" onClick={()=>setNewProductOpen(false)}>{t.cancel}</button><button className="catalog-button primary" disabled={newProductSaving||!units.length}>{newProductSaving?"…":ar?"إضافة الخامة":"Add material"}</button></div></form></div></div>}
+ {cameraOpen&&<BarcodeCameraScanner language={language} onDetected={code=>{setCameraOpen(false);scanBarcode(code);}} onClose={()=>setCameraOpen(false)}/>}
+  </section>;
 }

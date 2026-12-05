@@ -906,11 +906,83 @@ export type Database = {
           },
         ]
       }
+      cost_centers: {
+        Row: {
+          branch_id: string
+          code: string
+          created_at: string
+          created_by: string | null
+          id: string
+          is_active: boolean
+          name_ar: string
+          name_en: string | null
+          organization_id: string
+          parent_id: string | null
+          updated_at: string
+        }
+        Insert: {
+          branch_id: string
+          code: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          is_active?: boolean
+          name_ar: string
+          name_en?: string | null
+          organization_id: string
+          parent_id?: string | null
+          updated_at?: string
+        }
+        Update: {
+          branch_id?: string
+          code?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          is_active?: boolean
+          name_ar?: string
+          name_en?: string | null
+          organization_id?: string
+          parent_id?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "cost_centers_branch_id_fkey"
+            columns: ["branch_id"]
+            isOneToOne: false
+            referencedRelation: "branches"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cost_centers_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cost_centers_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cost_centers_parent_same_branch_fk"
+            columns: ["parent_id", "branch_id", "organization_id"]
+            isOneToOne: false
+            referencedRelation: "cost_centers"
+            referencedColumns: ["id", "branch_id", "organization_id"]
+          },
+        ]
+      }
       chart_of_accounts: {
         Row: {
           account_code: string
           account_type: string
           allow_posting: boolean
+          cash_flow_category: string
           created_at: string
           id: string
           is_active: boolean
@@ -925,6 +997,7 @@ export type Database = {
           account_code: string
           account_type: string
           allow_posting?: boolean
+          cash_flow_category?: string
           created_at?: string
           id?: string
           is_active?: boolean
@@ -938,6 +1011,7 @@ export type Database = {
           account_code?: string
           account_type?: string
           allow_posting?: boolean
+          cash_flow_category?: string
           created_at?: string
           id?: string
           is_active?: boolean
@@ -1232,6 +1306,7 @@ export type Database = {
         Row: {
           account_code: string
           account_id: string | null
+          cost_center_id: string | null
           credit: number
           currency_code: string
           debit: number
@@ -1244,6 +1319,7 @@ export type Database = {
         Insert: {
           account_code: string
           account_id?: string | null
+          cost_center_id?: string | null
           credit?: number
           currency_code: string
           debit?: number
@@ -1255,6 +1331,7 @@ export type Database = {
         Update: {
           account_code?: string
           account_id?: string | null
+          cost_center_id?: string | null
           credit?: number
           currency_code?: string
           debit?: number
@@ -1269,6 +1346,13 @@ export type Database = {
             columns: ["account_id"]
             isOneToOne: false
             referencedRelation: "chart_of_accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "journal_lines_cost_center_id_fkey"
+            columns: ["cost_center_id"]
+            isOneToOne: false
+            referencedRelation: "cost_centers"
             referencedColumns: ["id"]
           },
           {
@@ -4549,6 +4633,113 @@ export type Database = {
       }
     }
     Views: {
+      subcontractor_custody_statement: {
+        Row: {
+          accepted_quantity: number
+          base_currency: string
+          branch_id: string
+          color_code: string | null
+          created_at: string
+          created_by: string | null
+          destination_party_code: string | null
+          destination_party_id: string | null
+          destination_party_name_ar: string | null
+          destination_warehouse_code: string | null
+          destination_warehouse_id: string | null
+          job_number: string
+          movement_type: string
+          notes: string | null
+          operation_code: string
+          operation_name_ar: string
+          operation_name_en: string | null
+          operation_transaction_id: string
+          organization_id: string
+          product_id: string
+          product_name_ar: string
+          product_name_en: string | null
+          quantity: number
+          rejected_quantity: number
+          signed_custody_quantity: number
+          signed_custody_value: number
+          size_code: string | null
+          sku: string
+          source_party_code: string | null
+          source_party_id: string | null
+          source_party_name_ar: string | null
+          source_warehouse_code: string | null
+          source_warehouse_id: string | null
+          subcontract_job_id: string
+          total_cost: number
+          transaction_date: string
+          transaction_id: string
+          unit_cost: number
+          variant_id: string | null
+        }
+        Relationships: []
+      }
+      subcontractor_custody_valuation: {
+        Row: {
+          average_unit_cost: number
+          branch_id: string
+          color_code: string | null
+          contractor_code: string
+          contractor_name_ar: string
+          contractor_name_en: string | null
+          contractor_party_id: string
+          currency_code: string
+          inventory_value: number
+          job_number: string
+          last_movement_date: string
+          movement_count: number
+          operation_code: string
+          operation_name_ar: string
+          operation_name_en: string | null
+          organization_id: string
+          product_id: string
+          product_name_ar: string
+          product_name_en: string | null
+          quantity_in_custody: number
+          rejected_value: number
+          size_code: string | null
+          sku: string
+          subcontract_job_id: string
+          production_operation_id: string
+          total_dispatched: number
+          total_returned: number
+          valuation_status: string
+          variant_id: string | null
+        }
+        Relationships: []
+      }
+      inventory_valuation: {
+        Row: {
+          average_unit_cost: number
+          branch_id: string
+          color_code: string | null
+          first_movement_at: string
+          inventory_value: number
+          last_movement_at: string
+          movement_count: number
+          organization_id: string
+          product_id: string
+          product_kind: string
+          product_name_ar: string
+          product_name_en: string | null
+          quantity_on_hand: number
+          size_code: string | null
+          sku: string
+          total_in_quantity: number
+          total_out_quantity: number
+          valuation_status: string
+          variant_id: string | null
+          warehouse_code: string
+          warehouse_id: string
+          warehouse_name_ar: string
+          warehouse_name_en: string
+          warehouse_type: string
+        }
+        Relationships: []
+      }
       purchase_returnable_allocations: {
         Row: {
           allocation_id: string
@@ -4607,6 +4798,102 @@ export type Database = {
       }
     }
     Functions: {
+      accounting_financial_statement: {
+        Args: {
+          p_branch_id: string
+          p_end_date: string
+          p_start_date: string
+          p_statement_type: string
+        }
+        Returns: {
+          account_id: string | null
+          account_code: string
+          account_name_ar: string
+          account_name_en: string | null
+          account_type: string
+          base_currency: string
+          closing_credit: number
+          closing_debit: number
+          is_synthetic: boolean
+          normal_balance: string
+          opening_credit: number
+          opening_debit: number
+          period_credit: number
+          period_debit: number
+        }[]
+      }
+      accounting_cost_center_statement: {
+        Args: {
+          p_branch_id: string
+          p_end_date: string
+          p_start_date: string
+        }
+        Returns: {
+          base_currency: string
+          cost_center_code: string
+          cost_center_id: string | null
+          cost_center_name_ar: string
+          cost_center_name_en: string
+          is_unallocated: boolean
+          net_result: number
+          operating_cost_debit: number
+          revenue_credit: number
+          total_credit: number
+          total_debit: number
+        }[]
+      }
+      accounting_cash_flow_statement: {
+        Args: {
+          p_branch_id: string
+          p_end_date: string
+          p_start_date: string
+        }
+        Returns: {
+          account_code: string
+          account_id: string
+          account_name_ar: string
+          account_name_en: string
+          base_currency: string
+          cash_flow_category: string
+          cash_inflow: number
+          cash_outflow: number
+          net_cash_flow: number
+        }[]
+      }
+      accounting_set_cash_flow_category: {
+        Args: {
+          p_account_id: string
+          p_branch_id: string
+          p_category: string
+        }
+        Returns: undefined
+      }
+      inventory_fifo_aging: {
+        Args: {
+          p_as_of_date: string
+          p_branch_id: string
+        }
+        Returns: {
+          age_bucket: string
+          age_days: number
+          base_currency: string
+          color_code: string | null
+          inventory_value: number
+          layer_date: string
+          product_id: string
+          product_name_ar: string
+          product_name_en: string | null
+          quantity_remaining: number
+          size_code: string | null
+          sku: string
+          unit_cost: number
+          variant_id: string | null
+          warehouse_code: string
+          warehouse_id: string
+          warehouse_name_ar: string
+          warehouse_name_en: string
+        }[]
+      }
       add_bank_reconciliation_line: {
         Args: {
           p_description: string
@@ -4685,6 +4972,10 @@ export type Database = {
       }
       cancel_stock_count: {
         Args: { p_stock_count_id: string }
+        Returns: undefined
+      }
+      reopen_financial_period: {
+        Args: { p_period_id: string; p_reason: string }
         Returns: undefined
       }
       close_financial_period: {
