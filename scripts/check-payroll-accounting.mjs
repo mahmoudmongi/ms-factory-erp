@@ -93,4 +93,7 @@ console.log("Payroll disbursement workflow contract checks passed. Transactional
 assert.ok(hr.includes('markHalfDay'), "HR UI must support explicit half-day attendance recording");
 
 assert.ok(hr.includes("canDisbursePayroll"), "Payroll disbursement actions must have a separate treasury permission gate");
-assert.ok(app.includes('canDisbursePayroll={moduleAccessLevels.hr==="write"&&moduleAccessLevels.accounting==="write"&&moduleAccessLevels.treasury==="write"}'), "Disbursement UI must require HR, accounting and treasury write access");
+assert.ok(app.includes('canDisbursePayroll={moduleAccessLevels.hr==="write"&&moduleAccessLevels.treasury==="write"}'), "Disbursement creation/approval must require HR and treasury write access");
+assert.ok(app.includes('canPostPayrollDisbursement={moduleAccessLevels.hr==="write"&&moduleAccessLevels.accounting==="write"&&moduleAccessLevels.treasury==="write"}'), "Disbursement posting must require HR, accounting and treasury write access");
+
+assert.ok(hr.includes('canPostPayrollDisbursement&&d.status==="approved"'), "Posting payroll disbursements must require accounting write access");
