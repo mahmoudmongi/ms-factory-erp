@@ -120,6 +120,7 @@ returns void language plpgsql security definer set search_path=''
 as $function$
 declare v_doc public.hr_payroll_disbursements%rowtype; v_period public.hr_payroll_periods%rowtype;
   v_total_due numeric(20,4); v_reserved numeric(20,4);
+  v_total_base_due numeric(20,4); v_paid_base numeric(20,4);
 begin
   if auth.uid() is null then raise exception 'Authentication required' using errcode='42501'; end if;
   select * into v_doc from public.hr_payroll_disbursements where id=p_disbursement_id;
@@ -189,7 +190,25 @@ begin
   if v_cash_gl is null or v_payable is null then
     raise exception 'Active cash/bank GL account and payroll payable account 2220 are required' using errcode='23514';
   end if;
-  v_base_amount:=round(v_doc.amount*v_doc.exchange_rate,2);
+  -- Match the payroll payable's base-currency carrying amount exactly on the final installment.
+  -- Earlier partial installments use the locked payroll rate; the final one absorbs rounding residue.
+  v_total_base_due:=round(v_total_due*v_doc.exchange_rate,2);
+  select coalesce(sum(jl.debit),0) into v_paid_base
+  from public.hr_payroll_disbursements prior
+  join public.journal_lines jl on jl.journal_id=prior.journal_id
+  where prior.payroll_period_id=v_doc.payroll_period_id
+    and upper(prior.currency_code::text)=upper(v_doc.currency_code::text)
+    and prior.status='posted' and jl.account_id=v_payable;
+
+  if v_doc.amount>=v_total_due-v_reserved-0.0001 then
+    v_base_amount:=v_total_base_due-v_paid_base;
+  else
+    v_base_amount:=round(v_doc.amount*v_doc.exchange_rate,2);
+  end if;
+  if v_base_amount<=0 then
+    raise exception 'Converted disbursement amount must be greater than zero' using errcode='23514';
+  end if;
+
   v_journal:=private.create_journal_draft_impl(v_doc.organization_id,v_doc.branch_id,
     v_doc.disbursement_number,v_doc.disbursement_date,'Payroll disbursement '||v_doc.disbursement_number,
     jsonb_build_array(
