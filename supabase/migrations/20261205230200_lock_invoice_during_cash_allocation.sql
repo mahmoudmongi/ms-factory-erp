@@ -28,12 +28,16 @@ begin
  if v_account_currency is null or v_account_currency<>upper(p_currency_code) then raise exception 'Account currency must match voucher currency' using errcode='22023'; end if;
  if jsonb_typeof(coalesce(p_allocations,'[]'::jsonb))<>'array' or jsonb_array_length(coalesce(p_allocations,'[]'::jsonb))=0 then
   raise exception 'Allocate the voucher to at least one posted invoice' using errcode='22023'; end if;
+ if exists (
+  select 1 from jsonb_array_elements(coalesce(p_allocations,'[]'::jsonb)) as item(value)
+  group by value->>'invoice_document_id' having count(*)>1
+ ) then raise exception 'Duplicate invoice allocations are not allowed' using errcode='22023'; end if;
  v_expected_type:=case when p_document_type='receipt' then 'sales_invoice' else 'purchase_invoice' end;
  for v_allocation in select value from jsonb_array_elements(p_allocations) loop
   if coalesce((v_allocation->>'allocated_amount')::numeric,0)<=0 then raise exception 'Invoice allocation must be greater than zero' using errcode='22023'; end if;
   select * into v_invoice from public.documents d where d.id=(v_allocation->>'invoice_document_id')::uuid
    and d.organization_id=p_organization_id and d.branch_id=p_branch_id and d.party_id=p_party_id
-   and d.document_type=v_expected_type and d.status='posted' and d.currency_code=upper(p_currency_code) for share;
+   and d.document_type=v_expected_type and d.status='posted' and d.currency_code=upper(p_currency_code) for update;
   if not found then raise exception 'Invoice is not posted, does not belong to this party, or uses another currency' using errcode='22023'; end if;
   if p_document_type='receipt' and not exists(select 1 from public.sales_invoices si where si.document_id=v_invoice.id and si.journal_id is not null)
    then raise exception 'Sales invoice has no posted accounting journal' using errcode='22023'; end if;
@@ -42,7 +46,7 @@ begin
   select coalesce(sum(dl.line_total),0) into v_invoice_total from public.document_lines dl where dl.document_id=v_invoice.id;
   select coalesce(sum(a.allocated_amount),0) into v_paid
    from public.cash_document_allocations a join public.cash_documents cd on cd.id=a.cash_document_id
-   where a.invoice_document_id=v_invoice.id and cd.status='posted';
+   where a.invoice_document_id=v_invoice.id and cd.status <> 'cancelled';
   v_allocated:=v_allocated+(v_allocation->>'allocated_amount')::numeric;
   if (v_allocation->>'allocated_amount')::numeric>v_invoice_total-v_paid+0.005 then
    raise exception 'Allocation exceeds the outstanding invoice balance' using errcode='23514'; end if;
@@ -61,5 +65,4 @@ begin
  values(p_organization_id,p_branch_id,auth.uid(),'treasury.voucher.created','cash_documents',v_id,
   jsonb_build_object('document_type',p_document_type,'amount',p_amount,'currency',upper(p_currency_code),'allocations',p_allocations));
  return v_id;
-end;$function$
-
+end;$function$;
