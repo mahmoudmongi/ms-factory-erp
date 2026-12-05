@@ -41,6 +41,7 @@ export default function ReportsPage({language}:{language:Language}){
  function changeTo(value:string){setTo(value);setPeriodType("custom");setPeriodIndex(0);}
  const [rows,setRows]=useState<Row[]>([]),[metrics,setMetrics]=useState<Metrics>({total:0,count:0,average:0,secondary:0});
  const [baseCurrency,setBaseCurrency]=useState("EGP"),[branchName,setBranchName]=useState(""),[loading,setLoading]=useState(true),[error,setError]=useState("");
+ const [rowSearch,setRowSearch]=useState(""),[partyFilter,setPartyFilter]=useState("all"),[warehouseFilter,setWarehouseFilter]=useState("all"),[statusFilter,setStatusFilter]=useState("all");
  const tabs:Report[]=["sales","purchases","inventory","production","subcontracting","trialBalance","balanceSheet","incomeStatement","cashFlow","arAging","apAging"];
  async function load(){
   if(!supabase){setError("Supabase is not configured");setLoading(false);return;}
@@ -208,7 +209,17 @@ export default function ReportsPage({language}:{language:Language}){
   finally{setLoading(false);}
  }
  useEffect(()=>{void load();},[report,from,to,language]);
- const filtered=useMemo(()=>rows,[rows]);
+ const filtered=useMemo(()=>rows.filter(row=>{
+  const needle=rowSearch.trim().toLocaleLowerCase();
+  const haystack=[row.document,row.party,row.sku,row.item,row.warehouse,row.account,row.accountCode].filter(Boolean).join(" ").toLocaleLowerCase();
+  return (!needle||haystack.includes(needle))
+   &&(partyFilter==="all"||row.party===partyFilter)
+   &&(warehouseFilter==="all"||row.warehouse===warehouseFilter)
+   &&(statusFilter==="all"||row.status===statusFilter);
+ }),[rows,rowSearch,partyFilter,warehouseFilter,statusFilter]);
+ const partyOptions=useMemo(()=>[...new Set(rows.map(row=>row.party).filter((value):value is string=>!!value))].sort((a,b)=>a.localeCompare(b)),[rows]);
+ const warehouseOptions=useMemo(()=>[...new Set(rows.map(row=>row.warehouse).filter((value):value is string=>!!value))].sort((a,b)=>a.localeCompare(b)),[rows]);
+ const statusOptions=useMemo(()=>[...new Set(rows.map(row=>row.status).filter((value):value is string=>!!value))].sort(),[rows]);
  const fmt=(n:number)=>n.toLocaleString(ar?"ar-EG":"en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
  const money=(n:number)=>fmt(n)+" "+baseCurrency;
  const statusText=(s:string)=>s==="posted"?t.posted:s==="released"?t.released:s==="pending"?t.pending:s==="completed"?t.completed:s==="cancelled"?t.cancelled:s==="in_progress"?t.inProgress:s==="sent"?t.inProgress:s==="draft"?t.open:s;
@@ -225,7 +236,7 @@ export default function ReportsPage({language}:{language:Language}){
  }
  return <section>
   <div className="module-toolbar"><div><h2>{t.title}</h2><p>{t.subtitle}</p></div><div className="catalog-actions"><button className="catalog-button" onClick={()=>window.print()}><Printer size={15}/>{t.print}</button><button className="catalog-button" onClick={exportCsv}><FileSpreadsheet size={15}/>{t.export}</button><button className="catalog-button" onClick={()=>void load()}><RefreshCw size={15}/>{t.refresh}</button></div></div>
-  <div className="report-filters"><div className="period-filter-actions"><button className={periodType==="today"?"selected":""} onClick={()=>applyPeriod("today")}>{t.today}</button><button className={periodType==="week"?"selected":""} onClick={()=>applyPeriod("week")}>{t.week}</button><button className={periodType==="month"?"selected":""} onClick={()=>applyPeriod("month")}>{t.month}</button><button className={periodType==="year"?"selected":""} onClick={()=>applyPeriod("year")}>{t.year}</button><button className={periodType==="custom"?"selected":""} onClick={()=>setPeriodType("custom")}>{t.custom}</button><button onClick={clearPeriod}>{t.clear}</button></div>{!asOfReport&&<label>{t.from}<input type="date" value={from} max={to} onChange={e=>changeFrom(e.target.value)}/></label>}<label>{t.to}<input type="date" value={to} min={from} onChange={e=>changeTo(e.target.value)}/></label><label>{t.branch}<input value={branchName} readOnly/></label></div>
+  <div className="report-filters"><div className="period-filter-actions"><button className={periodType==="today"?"selected":""} onClick={()=>applyPeriod("today")}>{t.today}</button><button className={periodType==="week"?"selected":""} onClick={()=>applyPeriod("week")}>{t.week}</button><button className={periodType==="month"?"selected":""} onClick={()=>applyPeriod("month")}>{t.month}</button><button className={periodType==="year"?"selected":""} onClick={()=>applyPeriod("year")}>{t.year}</button><button className={periodType==="custom"?"selected":""} onClick={()=>setPeriodType("custom")}>{t.custom}</button><button onClick={clearPeriod}>{t.clear}</button></div>{!asOfReport&&<label>{t.from}<input type="date" value={from} max={to} onChange={e=>changeFrom(e.target.value)}/></label>}<label>{t.to}<input type="date" value={to} min={from} onChange={e=>changeTo(e.target.value)}/></label><label>{t.branch}<input value={branchName} readOnly/></label><label>{ar?"بحث في النتائج":"Search results"}<input value={rowSearch} onChange={e=>setRowSearch(e.target.value)} placeholder={ar?"المستند أو الطرف أو الصنف أو الحساب":"Document, party, item or account"}/></label>{partyOptions.length>0&&["sales","purchases","arAging","apAging","subcontracting"].includes(report)&&<label>{t.party}<select value={partyFilter} onChange={e=>setPartyFilter(e.target.value)}><option value="all">{ar?"كل الأطراف":"All parties"}</option>{partyOptions.map(value=><option key={value} value={value}>{value}</option>)}</select></label>}{warehouseOptions.length>0&&report==="inventory"&&<label>{t.warehouse}<select value={warehouseFilter} onChange={e=>setWarehouseFilter(e.target.value)}><option value="all">{ar?"كل المخازن":"All warehouses"}</option>{warehouseOptions.map(value=><option key={value} value={value}>{value}</option>)}</select></label>}{statusOptions.length>0&&<label>{t.status}<select value={statusFilter} onChange={e=>setStatusFilter(e.target.value)}><option value="all">{ar?"كل الحالات":"All statuses"}</option>{statusOptions.map(value=><option key={value} value={value}>{statusText(value)}</option>)}</select></label>}</div>
   <div className="inventory-tabs report-tabs">{tabs.map(v=><button key={v} className={report===v?"selected":""} onClick={()=>setReport(v)}>{t[v]}</button>)}</div>
   <div className="module-toolbar"><div><h2>{heading}</h2><p>{branchName} · {asOfReport?(ar?"حتى تاريخ ":"As of ")+to:from+" — "+to}</p></div><ChartNoAxesCombined size={21} color="#7e8ba2"/></div>
   <div className="catalog-summary">{metricLabels.map((label,i)=><article key={label}><span>{label}</span><strong>{metricValues[i]}</strong></article>)}</div>
