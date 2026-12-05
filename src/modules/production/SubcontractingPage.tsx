@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useErpRealtimeRefresh } from "../../lib/realtime";
 import { Plus, RefreshCw, PackageCheck, ClipboardCheck, Hammer } from "lucide-react";
 import type { Language } from "../../i18n";
 import DateRangeFilter from "../../components/DateRangeFilter";
@@ -66,6 +67,7 @@ export default function SubcontractingPage({language}:{language:Language}){
    setMaterials((m.data||[]) as Material[]);setReceipts((r.data||[]) as Receipt[]);setCustodyRows((c.data||[]) as CustodyValuationRow[]);setCustodyStatementRows((cs.data||[]) as CustodyStatementRow[]);
   }catch(e){setError(getDatabaseError(e,language));}finally{setLoading(false);}
  }
+ useErpRealtimeRefresh(() => { void load(); }, ["subcontract_jobs","stock_movements"]);
  useEffect(()=>{void load();},[language]);
  const productName=(id:string)=>{const p=products.find(x=>x.id===id);return p?(ar?p.name_ar:(p.name_en||p.name_ar)):id.slice(0,8);};
  const variantName=(id:string)=>{const v=variants.find(x=>x.id===id);return v?[v.size_code,v.color_code].filter(Boolean).join(" · ")||v.barcode||id.slice(0,8):id.slice(0,8);};
