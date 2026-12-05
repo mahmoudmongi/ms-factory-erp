@@ -123,3 +123,20 @@ assert.ok(accountingUi.includes('rpc("accounting_financial_statement"'), "Accoun
 assert.ok(accountingUi.includes('tab==="reports"'), "Accounting UI must expose financial reports");
 assert.ok(readFileSync("src/lib/database.types.ts", "utf8").includes("accounting_financial_statement:"), "Generated types must include the financial statement RPC");
 console.log("Financial statement contract checks passed: trial balance, income statement and balance sheet.");
+
+const costCenterMigration = readFileSync("supabase/migrations/20261205220000_accounting_cost_centers.sql", "utf8");
+for (const fragment of [
+  "public.cost_centers",
+  "enable row level security",
+  "private.has_permission('accounting.journal.create'",
+  "cost_center_id uuid",
+  "v_cost_center_id",
+  "cost center is inactive or belongs to another branch"
+]) {
+  assert.ok(costCenterMigration.toLowerCase().includes(fragment.toLowerCase()), "Missing cost center control: " + fragment);
+}
+assert.ok(accountingUi.includes('from("cost_centers")'), "Accounting UI must load branch cost centers");
+assert.ok(accountingUi.includes("cost_center_id:line.costCenterId||null"), "Journal draft payload must include the selected cost center");
+assert.ok(accountingUi.includes('tab==="cost_centers"'), "Accounting UI must expose cost center management");
+assert.ok(readFileSync("src/lib/database.types.ts", "utf8").includes("cost_centers:"), "Generated types must include cost centers");
+console.log("Cost center workflow contract checks passed: branch-scoped CRUD and journal-line tagging.");
