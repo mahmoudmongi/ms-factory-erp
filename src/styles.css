@@ -1064,3 +1064,17 @@ html[data-theme="dark"] .notice-dot { background:#8aaeff; }
  .barcode-scan-controls .catalog-button { justify-content:center; }
  .barcode-camera-video { min-height:180px; max-height:55vh; }
 }
+
+
+/* Consistent ERP date filters */
+.erp-period-filter { display:flex; flex-wrap:wrap; align-items:center; gap:7px; margin:12px 0; }
+.erp-period-filter>button { border:1px solid var(--border,#e2e8f0); border-radius:8px; padding:7px 11px; background:var(--surface,#fff); color:var(--text,#334155); font-size:13px; }
+.erp-period-filter>button.selected { color:#2457c5; border-color:#b9cafa; background:#edf3ff; font-weight:700; }
+.erp-period-filter label { display:flex; align-items:center; gap:6px; color:var(--muted,#64748b); font-size:12px; }
+.erp-period-filter input { min-width:135px; padding:7px 9px; border:1px solid var(--border,#e2e8f0); border-radius:8px; background:var(--surface,#fff); color:inherit; }
+@media(max-width:760px) {
+ .erp-period-filter { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); }
+ .erp-period-filter>button { min-width:0; padding:8px 5px; font-size:12px; }
+ .erp-period-filter label { grid-column:span 3; justify-content:space-between; }
+ .erp-period-filter input { flex:1; min-width:0; }
+}
