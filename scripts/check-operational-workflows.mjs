@@ -229,7 +229,7 @@ for (const fragment of [
 ]) {
   assert.ok(custodyStatementMigration.toLowerCase().includes(fragment.toLowerCase()), "Missing subcontractor custody statement contract: " + fragment);
 }
-assert.ok(subcontractingUi.includes('from("subcontractor_custody_statement")'), "Subcontracting UI must load detailed custody movements from the protected view");
-assert.ok(subcontractingUi.includes('activeTab==="statement"'), "Subcontracting UI must expose the detailed custody statement tab");
+assert.ok(subcontractUi.includes('from("subcontractor_custody_statement")'), "Subcontracting UI must load detailed custody movements from the protected view");
+assert.ok(subcontractUi.includes('activeTab==="statement"'), "Subcontracting UI must expose the detailed custody statement tab");
 assert.ok(databaseTypes.includes("subcontractor_custody_statement:"), "Generated types must include the detailed custody statement view");
 console.log("Subcontractor custody statement contracts passed: detailed source/destination movement trail, value, acceptance/rejection and UI wiring.");
