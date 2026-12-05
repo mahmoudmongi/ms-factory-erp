@@ -74,7 +74,7 @@ assert.ok(
 console.log("Inventory workflow contract checks passed: branch-scoped counts, RPC state transitions and ledger-only stock movements.");
 console.log("Database RLS, concurrency, valuation and rollback acceptance tests remain mandatory before production.");
 
-const valuation = readFileSync("supabase/migrations/20261205170000_inventory_valuation_view.sql", "utf8");
+const valuation = readFileSync("supabase/migrations/20261205150314_inventory_valuation_view.sql", "utf8");
 const inventoryUi = readFileSync("src/modules/inventory/InventoryPage.tsx", "utf8");
 const databaseTypes = readFileSync("src/lib/database.types.ts", "utf8");
 for (const fragment of [
