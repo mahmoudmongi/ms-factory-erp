@@ -84,8 +84,14 @@ begin
   if v_account_currency is null or v_account_currency<>upper(p_currency_code) then
     raise exception 'Cash/bank account must be active, belong to this branch and match payroll currency' using errcode='22023';
   end if;
-  select exchange_rate into v_payroll_rate from public.hr_payroll_journals
-    where payroll_period_id=p_period_id and upper(currency_code::text)=upper(p_currency_code);
+  select pj.exchange_rate into v_payroll_rate
+  from public.hr_payroll_journals pj
+  join public.journals accrual on accrual.id=pj.journal_id
+  where pj.payroll_period_id=p_period_id
+    and upper(pj.currency_code::text)=upper(p_currency_code)
+    and accrual.status='posted'
+    and not exists(select 1 from public.journals reversal
+      where reversal.reversal_of=accrual.id and reversal.status='posted');
   if v_payroll_rate is null or abs(v_payroll_rate-p_exchange_rate)>0.00000001 then
     raise exception 'Disbursement exchange rate must match the approved payroll posting rate' using errcode='23514';
   end if;
@@ -134,6 +140,12 @@ begin
     raise exception 'Payroll disbursement permission required' using errcode='42501';
   end if;
   if v_period.status<>'posted' then raise exception 'Payroll period is no longer posted' using errcode='22023'; end if;
+  if not exists(select 1 from public.hr_payroll_journals pj join public.journals accrual on accrual.id=pj.journal_id
+    where pj.payroll_period_id=v_doc.payroll_period_id and upper(pj.currency_code::text)=upper(v_doc.currency_code::text)
+      and accrual.status='posted' and not exists(select 1 from public.journals reversal
+        where reversal.reversal_of=accrual.id and reversal.status='posted')) then
+    raise exception 'Payroll accrual journal is missing or reversed' using errcode='23514';
+  end if;
   if v_doc.status<>'draft' then raise exception 'Only draft disbursements can be approved' using errcode='22023'; end if;
   select coalesce(sum(net_salary),0) into v_total_due from public.hr_payroll_items
     where payroll_period_id=v_doc.payroll_period_id and upper(currency_code::text)=upper(v_doc.currency_code::text);
@@ -172,6 +184,12 @@ begin
   end if;
   if v_doc.status='posted' and v_doc.journal_id is not null then return v_doc.journal_id; end if;
   if v_period.status<>'posted' then raise exception 'Payroll period is no longer posted' using errcode='22023'; end if;
+  if not exists(select 1 from public.hr_payroll_journals pj join public.journals accrual on accrual.id=pj.journal_id
+    where pj.payroll_period_id=v_doc.payroll_period_id and upper(pj.currency_code::text)=upper(v_doc.currency_code::text)
+      and accrual.status='posted' and not exists(select 1 from public.journals reversal
+        where reversal.reversal_of=accrual.id and reversal.status='posted')) then
+    raise exception 'Payroll accrual journal is missing or reversed' using errcode='23514';
+  end if;
   if v_doc.status<>'approved' then raise exception 'Only approved disbursements can be posted' using errcode='22023'; end if;
   select coalesce(sum(net_salary),0) into v_total_due from public.hr_payroll_items
     where payroll_period_id=v_doc.payroll_period_id and upper(currency_code::text)=upper(v_doc.currency_code::text);
