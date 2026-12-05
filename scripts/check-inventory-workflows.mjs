@@ -51,7 +51,7 @@ assert.ok(inventoryUi.includes('from("inventory_valuation")'), "Inventory UI mus
 assert.ok(inventoryUi.includes('tab==="valuation"'), "Inventory UI must expose the valuation screen");
 assert.ok(inventoryUi.includes("average_unit_cost"), "Inventory UI must show average unit cost");
 assert.ok(databaseTypes.includes("inventory_valuation:"), "Generated database types must include the inventory valuation view");
-console.log("Inventory valuation contract checks passed. FIFO aging layers and external-custody valuation remain separate acceptance items.");
+console.log("Inventory valuation contract checks passed. FIFO layer logic and UI wiring are contract-checked; live ledger acceptance remains pending because the current stock ledger is empty.");
 
 
 const fifo = readFileSync("supabase/migrations/20261205172030_inventory_fifo_aging.sql", "utf8");
@@ -59,7 +59,7 @@ const fifoFix = readFileSync("supabase/migrations/20261205172154_fix_fifo_aging_
 for (const fragment of [
   "inventory_fifo_aging",
   "sum(m.quantity_in) over",
-  "sum(m.quantity_out)",
+  "sum(quantity_out)",
   "cumulative_in",
   "remaining_qty",
   "age_bucket",
