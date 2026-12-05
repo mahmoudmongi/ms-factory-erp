@@ -155,7 +155,6 @@ async function createPurchaseItem(e:FormEvent<HTMLFormElement>){
  });
  const metaByInvoice=new Map(invoiceMeta.map(x=>[x.document_id,x]));
  const invoiceTotal=(id:string)=>invoiceLines.filter(x=>x.document_id===id).reduce((n,x)=>n+Number(x.line_total),0);
- const filteredInvoiceTotal=filteredInvoices.reduce((n,invoice)=>n+invoiceTotal(invoice.id),0);
  const filteredPostedCount=filteredInvoices.filter(invoice=>invoice.status==="posted").length; 
  const selectedInvoicePartyName=selectedInvoice?partyName(selectedInvoice.party_id):"";
  const selectedInvoiceDetailLines=selectedInvoice?invoiceLines.filter(line=>line.document_id===selectedInvoice.id).map(line=>{const product=products.find(p=>p.id===line.product_id),variant=product?.variants.find(v=>v.id===line.variant_id);return {...line,productName:product?(ar?product.name_ar:(product.name_en||product.name_ar)):"—",sku:product?.sku||"",variantName:[variant?.size_code,variant?.color_code].filter(Boolean).join(" / ")};}):[];
