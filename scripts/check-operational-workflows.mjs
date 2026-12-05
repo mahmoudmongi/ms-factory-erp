@@ -45,5 +45,43 @@ assert.ok(
   "Obsolete placeholder guidance must not return"
 );
 
+
+const internalProduction = readFileSync("src/modules/production/InternalProductionPage.tsx", "utf8");
+const subcontracting = readFileSync("src/modules/production/SubcontractingPage.tsx", "utf8");
+const accounting = readFileSync("src/modules/accounting/AccountingPage.tsx", "utf8");
+
+for (const rpc of [
+  "create_bom_with_variant",
+  "create_production_order_with_variant",
+  "release_production_order",
+  "issue_production_materials",
+  "record_production_material_usage",
+  "add_production_cost",
+  "receive_production_output"
+]) {
+  assert.ok(internalProduction.includes('"'+rpc+'"'), "Missing internal production RPC integration: " + rpc);
+}
+for (const rpc of [
+  "create_subcontract_job_with_variant",
+  "dispatch_subcontract_materials",
+  "record_subcontract_material_usage",
+  "add_subcontract_job_cost",
+  "receive_subcontract_output"
+]) {
+  assert.ok(subcontracting.includes('"'+rpc+'"'), "Missing subcontracting RPC integration: " + rpc);
+}
+for (const rpc of [
+  "create_financial_period",
+  "create_journal_draft",
+  "close_financial_period",
+  "post_journal",
+  "reverse_journal"
+]) {
+  assert.ok(accounting.includes('"'+rpc+'"'), "Missing accounting RPC integration: " + rpc);
+}
+assert.ok(internalProduction.includes("accepted") && internalProduction.includes("rejected"), "Internal production UI must distinguish accepted and rejected output");
+assert.ok(subcontracting.includes("accepted") && subcontracting.includes("rejected"), "Subcontracting UI must distinguish accepted and rejected output");
+console.log("Operational integration contract checks passed: internal production, subcontracting and general-ledger RPC wiring.");
+
 console.log("Operational workflow contract checks passed: bank reconciliation UI guards and RPC wiring.");
 console.log("Database-level permission, concurrency, balance and rollback tests remain mandatory before production.");
