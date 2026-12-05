@@ -21,6 +21,8 @@ jobs:
         run: npm ci
       - name: Validate migration filenames
         run: npm run check:migrations
+      - name: Validate mobile layout and chart UI
+        run: npm run check:ui
       - name: Dependency security audit
         run: npm audit --audit-level=high
       - name: Typecheck and build
