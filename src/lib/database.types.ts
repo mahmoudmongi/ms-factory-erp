@@ -1053,6 +1053,7 @@ export type Database = {
           created_at: string
           created_by: string | null
           currency_code: string
+          due_date: string | null
           document_date: string
           document_number: string
           document_type: string
@@ -1071,6 +1072,7 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           currency_code: string
+          due_date?: string | null
           document_date: string
           document_number: string
           document_type: string
@@ -1088,6 +1090,7 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           currency_code?: string
+          due_date?: string | null
           document_date?: string
           document_number?: string
           document_type?: string
