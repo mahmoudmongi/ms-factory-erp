@@ -34,3 +34,5 @@ alter table public.products drop constraint if exists products_product_kind_chec
 alter table public.products add constraint products_org_product_kind_fk
 foreign key(organization_id,product_kind) references public.product_types(organization_id,code)
 on update cascade on delete restrict;
+create index if not exists products_organization_product_kind_idx
+  on public.products(organization_id, product_kind);
