@@ -1297,6 +1297,7 @@ export type Database = {
           journal_number: string
           organization_id: string
           posted_at: string | null
+          reversal_of: string | null
           status: string
         }
         ComputedFields: never
@@ -1309,6 +1310,7 @@ export type Database = {
           journal_number: string
           organization_id: string
           posted_at?: string | null
+          reversal_of?: string | null
           status?: string
         }
         Update: {
@@ -1335,6 +1337,13 @@ export type Database = {
             columns: ["created_by"]
             isOneToOne: false
             referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "journals_reversal_of_fkey"
+            columns: ["reversal_of"]
+            isOneToOne: false
+            referencedRelation: "journals"
             referencedColumns: ["id"]
           },
           {
