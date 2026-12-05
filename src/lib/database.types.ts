@@ -4784,7 +4784,7 @@ export type Database = {
           product_id: string
           product_name_ar: string
           product_name_en: string | null
-          receipt_line_id: string
+          receipt_line_id: string | null
           returned_quantity: number
           size_code: string | null
           sku: string
@@ -4802,7 +4802,7 @@ export type Database = {
           allocated_quantity: number
           available_quantity: number
           color_code: string | null
-          delivery_line_id: string
+          delivery_line_id: string | null
           invoice_date: string
           invoice_document_id: string
           invoice_number: string
