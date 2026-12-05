@@ -15,7 +15,8 @@ type Variant=Pick<Tables<"product_variants">,"id"|"product_id"|"size_code"|"colo
 type ReceiptLine=Pick<Tables<"purchase_receipt_lines">,"id"|"receipt_id"|"purchase_order_line_id"|"product_id"|"variant_id"|"accepted_quantity"|"unit_cost"|"conversion_to_base">;
 type InvoiceLine=Pick<Tables<"document_lines">,"id"|"document_id"|"product_id"|"variant_id"|"quantity"|"unit_price"|"discount_amount"|"line_total">;
 type Allocation=Pick<Tables<"purchase_invoice_allocations">,"invoice_line_id"|"receipt_line_id"|"quantity">;
-type Product=Pick<Tables<"products">,"id"|"name_ar"|"name_en"|"sku"|"barcode">&{variants:Variant[]};
+type Product=Pick<Tables<"products">,"id"|"name_ar"|"name_en"|"sku"|"barcode"|"default_warehouse_id">&{variants:Variant[]};
+type Unit=Pick<Tables<"units_of_measure">,"code"|"name_ar"|"name_en">;
 type Party=Pick<Tables<"parties">,"id"|"party_code"|"name_ar"|"name_en"|"party_kind">;
 type Warehouse=Pick<Tables<"warehouses">,"id"|"code"|"name_ar"|"name_en">;
 type Currency=Pick<Tables<"currencies">,"code"|"name_ar"|"name_en">;
@@ -30,7 +31,7 @@ export default function PurchaseInvoicePage({language,canWrite=true}:{language:L
  const [invoices,setInvoices]=useState<Invoice[]>([]),[invoiceMeta,setInvoiceMeta]=useState<InvoiceMeta[]>([]);
  const [receipts,setReceipts]=useState<Receipt[]>([]),[receiptLines,setReceiptLines]=useState<ReceiptLine[]>([]);
  const [invoiceLines,setInvoiceLines]=useState<InvoiceLine[]>([]);
- const [products,setProducts]=useState<Product[]>([]),[parties,setParties]=useState<Party[]>([]),[warehouses,setWarehouses]=useState<Warehouse[]>([]),[currencies,setCurrencies]=useState<Currency[]>([]);
+ const [products,setProducts]=useState<Product[]>([]),[parties,setParties]=useState<Party[]>([]),[warehouses,setWarehouses]=useState<Warehouse[]>([]),[currencies,setCurrencies]=useState<Currency[]>([]),[units,setUnits]=useState<Unit[]>([]);
  const [reserved,setReserved]=useState<Record<string,number>>({});
  const [loading,setLoading]=useState(true),[show,setShow]=useState(false),[saving,setSaving]=useState(false),[posting,setPosting]=useState(""),[cancelling,setCancelling]=useState("");
  const [error,setError]=useState(""),[notice,setNotice]=useState(""),[setupMissing,setSetupMissing]=useState(false),[selectedInvoice,setSelectedInvoice]=useState<Invoice|null>(null);
@@ -39,6 +40,8 @@ export default function PurchaseInvoicePage({language,canWrite=true}:{language:L
  const [mode,setMode]=useState<"receipt"|"oneStep">("oneStep");
  const [barcodeInput,setBarcodeInput]=useState("");
  const [cameraOpen,setCameraOpen]=useState(false);
+ const [newProductOpen,setNewProductOpen]=useState(false),[newProductSaving,setNewProductSaving]=useState(false);
+ const [newProductDraft,setNewProductDraft]=useState({name_ar:"",name_en:"",base_unit:"",barcode:""});
  const [dateRange,setDateRange]=useState({from:"",to:""});
  const [oneStepDraft,setOneStepDraft]=useState({party_id:"",warehouse_id:"",currency_code:"",exchange_rate:"1"});
  const [oneStepLines,setOneStepLines]=useState<{id:string;product_id:string;variant_id:string;quantity:string;accepted:string;rejected:string;price:string;discount:string}[]>([{id:"line-1",product_id:"",variant_id:"",quantity:"1",accepted:"1",rejected:"0",price:"0",discount:"0"}]);
@@ -48,18 +51,19 @@ export default function PurchaseInvoicePage({language,canWrite=true}:{language:L
   setLoading(true);setError("");
   try{
    const scope=await getErpScope();
-   const [i,r,p,party,w,cur,org,coa,period]=await Promise.all([
+   const [i,r,p,party,w,cur,unitResult,org,coa,period]=await Promise.all([
     supabase.from("documents").select("id,document_number,document_date,status,party_id,currency_code").eq("branch_id",scope.branchId).eq("document_type","purchase_invoice").order("document_date",{ascending:false}).limit(250),
     supabase.from("purchase_receipts").select("id,receipt_number,purchase_order_id,status").eq("branch_id",scope.branchId).eq("status","posted").order("receipt_date",{ascending:false}).limit(250),
-    supabase.from("products").select("id,name_ar,name_en,sku,barcode").eq("is_active",true),
+    supabase.from("products").select("id,name_ar,name_en,sku,barcode,default_warehouse_id").eq("is_active",true),
     supabase.from("parties").select("id,party_code,name_ar,name_en,party_kind").eq("is_active",true).order("party_code"),
     supabase.from("warehouses").select("id,code,name_ar,name_en").eq("branch_id",scope.branchId).eq("is_active",true).order("code"),
     supabase.from("currencies").select("code,name_ar,name_en").eq("is_active",true).order("code"),
+    supabase.from("units_of_measure").select("code,name_ar,name_en").eq("is_active",true).order("code"),
     (supabase as any).from("organizations").select("base_currency,logo_path").eq("id",scope.organizationId).single(),
     supabase.from("chart_of_accounts").select("account_code",{count:"exact",head:true}).eq("organization_id",scope.organizationId).in("account_code",["2100","1300","1320","1330"]),
     supabase.from("financial_periods").select("id",{count:"exact",head:true}).eq("organization_id",scope.organizationId).eq("status","open")
    ]);
-   if(i.error)throw i.error;if(r.error)throw r.error;if(p.error)throw p.error;if(party.error)throw party.error;if(w.error)throw w.error;if(cur.error)throw cur.error;if(org.error)throw org.error;if(coa.error)throw coa.error;if(period.error)throw period.error;
+   if(i.error)throw i.error;if(r.error)throw r.error;if(p.error)throw p.error;if(party.error)throw party.error;if(w.error)throw w.error;if(cur.error)throw cur.error;if(unitResult.error)throw unitResult.error;if(org.error)throw org.error;if(coa.error)throw coa.error;if(period.error)throw period.error;
    setCompanyLogoUrl(org.data?.logo_path?supabase.storage.from("ms-factory-branding").getPublicUrl(org.data.logo_path).data.publicUrl:"");
    const productRows=p.data||[],productIds=productRows.map(x=>x.id);
    const variantResult=productIds.length?await supabase.from("product_variants").select("id,product_id,size_code,color_code,barcode").in("product_id",productIds):{data:[],error:null};
@@ -87,7 +91,7 @@ export default function PurchaseInvoicePage({language,canWrite=true}:{language:L
    }
    setInvoices(invoiceRows);setInvoiceMeta((meta.data||[]) as InvoiceMeta[]);setReceipts(receiptRows);
    setReceiptLines((rl.data||[]) as ReceiptLine[]);
-   setInvoiceLines(invoiceLineRows);setReserved(reservedMap);setProducts(productRowsWithVariants);setParties((party.data||[]) as Party[]);setWarehouses((w.data||[]) as Warehouse[]);setCurrencies((cur.data||[]) as Currency[]);
+   setInvoiceLines(invoiceLineRows);setReserved(reservedMap);setProducts(productRowsWithVariants);setUnits((unitResult.data||[]) as Unit[]);setParties((party.data||[]) as Party[]);setWarehouses((w.data||[]) as Warehouse[]);setCurrencies((cur.data||[]) as Currency[]);
    const baseCurrency=org.data?.base_currency||"EGP";
    setOneStepDraft(v=>({...v,party_id:v.party_id||(party.data?.find(x=>x.party_kind==="supplier"||x.party_kind==="both")?.id||""),warehouse_id:v.warehouse_id||(w.data?.[0]?.id||""),currency_code:v.currency_code||baseCurrency,exchange_rate:v.exchange_rate||"1"}));
    setOneStepLines(v=>v.map((line,index)=>{const product=productRowsWithVariants.find(x=>x.id===line.product_id)||productRowsWithVariants[0];return index===0&&!line.product_id?{...line,product_id:product?.id||"",variant_id:product?.variants[0]?.id||""}:line;}));
@@ -117,7 +121,22 @@ export default function PurchaseInvoicePage({language,canWrite=true}:{language:L
   setBarcodeInput("");setError("");
  }
 
- const filteredInvoices=invoices.filter(invoice=>(!dateRange.from||invoice.document_date>=dateRange.from)&&(!dateRange.to||invoice.document_date<=dateRange.to));
+async function createPurchaseItem(e:FormEvent<HTMLFormElement>){
+  e.preventDefault();if(!supabase)return;
+  if(!oneStepDraft.warehouse_id||!newProductDraft.name_ar.trim()||!newProductDraft.base_unit){setError(ar?"أكمل اسم الصنف والمخزن والوحدة.":"Complete item name, warehouse and base unit.");return;}
+  setNewProductSaving(true);setError("");
+  try{
+   const scope=await getErpScope();
+   const {data,error}=await (supabase as any).rpc("create_product_for_warehouse",{p_organization_id:scope.organizationId,p_warehouse_id:oneStepDraft.warehouse_id,p_name_ar:newProductDraft.name_ar.trim(),p_name_en:newProductDraft.name_en.trim(),p_product_kind:"raw_material",p_base_unit:newProductDraft.base_unit,p_barcode:newProductDraft.barcode.trim()||null,p_reorder_level:0,p_variants:[]});
+   if(error)throw error;
+   const created=data?.[0];if(!created?.product_id)throw new Error("Product creation returned no product id.");
+   const item:Product={id:created.product_id,sku:created.sku,name_ar:newProductDraft.name_ar.trim(),name_en:newProductDraft.name_en.trim()||null,barcode:newProductDraft.barcode.trim()||null,default_warehouse_id:oneStepDraft.warehouse_id,variants:[]};
+   setProducts(rows=>[...rows,item]);
+   setOneStepLines(lines=>{const next={id:crypto.randomUUID(),product_id:item.id,variant_id:"",quantity:"1",accepted:"1",rejected:"0",price:"0",discount:"0"};return lines.length===1&&!lines[0].product_id?[next]:[...lines,next];});
+   setNewProductDraft({name_ar:"",name_en:"",base_unit:units[0]?.code||"",barcode:""});setNewProductOpen(false);setNotice(ar?"تمت إضافة الخامة لدليل الأصناف واختيارها للفاتورة.":"Raw material added to the item catalog and selected for this invoice.");
+  }catch(err){setError(getDatabaseError(err,language));}finally{setNewProductSaving(false);}
+ }
+  const filteredInvoices=invoices.filter(invoice=>(!dateRange.from||invoice.document_date>=dateRange.from)&&(!dateRange.to||invoice.document_date<=dateRange.to));
  const metaByInvoice=new Map(invoiceMeta.map(x=>[x.document_id,x]));
  const invoiceTotal=(id:string)=>invoiceLines.filter(x=>x.document_id===id).reduce((n,x)=>n+Number(x.line_total),0); 
  const selectedInvoicePartyName=selectedInvoice?partyName(selectedInvoice.party_id):"";
@@ -172,7 +191,7 @@ export default function PurchaseInvoicePage({language,canWrite=true}:{language:L
    <label>{t.warehouse}<select value={oneStepDraft.warehouse_id} onChange={e=>setOneStepDraft(v=>({...v,warehouse_id:e.target.value}))} required><option value="">—</option>{warehouses.map(w=><option key={w.id} value={w.id}>{w.code} · {ar?w.name_ar:(w.name_en||w.name_ar)}</option>)}</select></label>
    <label className="full">{t.barcodeScan}<div className="barcode-scan-controls"><input dir="ltr" autoFocus value={barcodeInput} onChange={e=>setBarcodeInput(e.target.value)} onKeyDown={e=>{if(e.key==="Enter"){e.preventDefault();scanBarcode();}}} placeholder="EAN / UPC / SKU"/><button type="button" className="catalog-button" onClick={()=>setCameraOpen(true)}><Camera size={15}/>{ar?"فتح الكاميرا":"Open camera"}</button></div></label><div className="full one-step-lines"><div className="one-step-lines-head"><strong>{ar?"بنود الفاتورة":"Invoice Lines"}</strong><button type="button" className="catalog-button" onClick={()=>setOneStepLines(v=>[...v,{id:crypto.randomUUID(),product_id:products[0]?.id||"",variant_id:products[0]?.variants[0]?.id||"",quantity:"1",accepted:"1",rejected:"0",price:"0",discount:"0"}])}><Plus size={14}/>{ar?"إضافة بند":"Add Line"}</button></div>
     {oneStepLines.map(line=><div className="one-step-line" key={line.id}>
-     <label>{t.product}<select value={line.product_id} onChange={e=>setOneStepLines(v=>v.map(x=>{const product=products.find(p=>p.id===e.target.value);return x.id===line.id?{...x,product_id:e.target.value,variant_id:product?.variants[0]?.id||""}:x;}))} required><option value="">—</option>{products.map(p=><option key={p.id} value={p.id} >{p.sku} · {ar?p.name_ar:(p.name_en||p.name_ar)}</option>)}</select></label>{!!products.find(p=>p.id===line.product_id)?.variants.length&&<label>{t.variant}<select value={line.variant_id} onChange={e=>setOneStepLines(v=>v.map(x=>x.id===line.id?{...x,variant_id:e.target.value}:x))} required><option value="">—</option>{products.find(p=>p.id===line.product_id)?.variants.map(v=><option key={v.id} value={v.id}>{v.size_code} · {v.color_code}</option>)}</select></label>}
+     <label>{t.product}<div className="purchase-item-select"><select value={line.product_id} onChange={e=>setOneStepLines(v=>v.map(x=>{const product=products.find(p=>p.id===e.target.value);return x.id===line.id?{...x,product_id:e.target.value,variant_id:product?.variants[0]?.id||""}:x;}))} required><option value="">—</option>{products.filter(p=>!p.default_warehouse_id||p.default_warehouse_id===oneStepDraft.warehouse_id).map(p=><option key={p.id} value={p.id}>{p.sku} · {ar?p.name_ar:(p.name_en||p.name_ar)}</option>)}</select><button type="button" className="catalog-button" onClick={()=>{setError("");setNewProductDraft({name_ar:"",name_en:"",base_unit:units[0]?.code||"",barcode:""});setNewProductOpen(true);}}><Plus size={14}/>{ar?"خامة جديدة":"New material"}</button></div></label>{!!products.find(p=>p.id===line.product_id)?.variants.length&&<label>{t.variant}<select value={line.variant_id} onChange={e=>setOneStepLines(v=>v.map(x=>x.id===line.id?{...x,variant_id:e.target.value}:x))} required><option value="">—</option>{products.find(p=>p.id===line.product_id)?.variants.map(v=><option key={v.id} value={v.id}>{v.size_code} · {v.color_code}</option>)}</select></label>}
      <label>{t.received}<input type="number" min="0.0001" step="0.0001" value={line.quantity} onChange={e=>setOneStepLines(v=>v.map(x=>x.id===line.id?{...x,quantity:e.target.value,accepted:e.target.value,rejected:"0"}:x))} required/></label>
      <label>{t.accepted}<input type="number" min="0" step="0.0001" value={line.accepted} onChange={e=>setOneStepLines(v=>v.map(x=>x.id===line.id?{...x,accepted:e.target.value,rejected:Math.max(0,Number(x.quantity)-Number(e.target.value)).toFixed(4)}:x))} required/></label>
      <label>{t.rejected}<input type="number" min="0" step="0.0001" value={line.rejected} onChange={e=>setOneStepLines(v=>v.map(x=>x.id===line.id?{...x,rejected:e.target.value}:x))}/></label>
@@ -184,6 +203,7 @@ export default function PurchaseInvoicePage({language,canWrite=true}:{language:L
    <label>{ar?"العملة":"Currency"}<select value={oneStepDraft.currency_code} onChange={e=>setOneStepDraft(v=>({...v,currency_code:e.target.value}))}>{currencies.map(x=><option key={x.code} value={x.code}>{x.code} · {ar?x.name_ar:x.name_en}</option>)}</select></label>
    <label>{ar?"سعر الصرف":"Exchange Rate"}<input type="number" min="0.000001" step="0.000001" value={oneStepDraft.exchange_rate} onChange={e=>setOneStepDraft(v=>({...v,exchange_rate:e.target.value}))} required/></label>
   </div>:<><div className="catalog-form"><label className="full">{t.receipt}<select value={selected} onChange={e=>setSelected(e.target.value)} required><option value="">{t.choose}</option>{receiptOptions.map(x=><option key={x.id} value={x.id}>{x.receipt} · {x.item} · {x.remaining}</option>)}</select></label><label>{t.qty}<input type="number" min="0.0001" max={selectedLine?.remaining} step="0.0001" value={quantity} onChange={e=>setQuantity(e.target.value)} required/></label><label>{t.remaining}<input readOnly value={selectedLine?.remaining??"—"}/></label></div>{!receiptOptions.length&&<div className="auth-message error">{t.noReceipts}</div>}</>}<div className="catalog-form-actions"><button type="button" className="catalog-button" onClick={()=>setShow(false)}>{t.cancel}</button><button type="submit" className="catalog-button primary" disabled={!canWrite||saving||(mode==="receipt"?!selectedLine:(!oneStepDraft.party_id||!oneStepDraft.warehouse_id||!oneStepLines.length||oneStepLines.some(line=>!line.product_id)))}>{saving?"…":t.create}</button></div></form></div></div>}
+ {newProductOpen&&<div className="modal-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget)setNewProductOpen(false);}}><div className="catalog-modal" role="dialog" aria-modal="true"><h2>{ar?"إضافة خامة جديدة":"Add new raw material"}</h2><form onSubmit={createPurchaseItem}><div className="catalog-form"><label>{ar?"الاسم بالعربية":"Arabic name"}<input value={newProductDraft.name_ar} onChange={e=>setNewProductDraft(v=>({...v,name_ar:e.target.value}))} required/></label><label>{ar?"الاسم بالإنجليزية":"English name"}<input value={newProductDraft.name_en} onChange={e=>setNewProductDraft(v=>({...v,name_en:e.target.value}))}/></label><label>{ar?"الوحدة الأساسية":"Base unit"}<select value={newProductDraft.base_unit} onChange={e=>setNewProductDraft(v=>({...v,base_unit:e.target.value}))} required><option value="">—</option>{units.map(unit=><option key={unit.code} value={unit.code}>{unit.code} · {ar?unit.name_ar:unit.name_en}</option>)}</select></label><label>{ar?"الباركود":"Barcode"}<input dir="ltr" value={newProductDraft.barcode} onChange={e=>setNewProductDraft(v=>({...v,barcode:e.target.value}))}/></label><div className="full notice">{ar?"سيتم إنشاء الصنف كخامة وربطه بالمخزن المحدد، ثم ستضيف الفاتورة الكمية المقبولة إلى رصيد المخزون عند الترحيل.":"The item will be created as a raw material in the selected warehouse. Accepted quantity will enter stock when the invoice is posted."}</div></div><div className="catalog-form-actions"><button type="button" className="catalog-button" onClick={()=>setNewProductOpen(false)}>{t.cancel}</button><button className="catalog-button primary" disabled={newProductSaving||!units.length}>{newProductSaving?"…":ar?"إضافة الخامة":"Add material"}</button></div></form></div></div>}
  {cameraOpen&&<BarcodeCameraScanner language={language} onDetected={code=>{setCameraOpen(false);scanBarcode(code);}} onClose={()=>setCameraOpen(false)}/>}
   </section>;
 }
