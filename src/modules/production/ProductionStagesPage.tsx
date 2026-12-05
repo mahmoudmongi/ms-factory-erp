@@ -1,5 +1,6 @@
 import { formatDate } from "../../lib/format";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useErpRealtimeRefresh } from "../../lib/realtime";
 import { Plus, RefreshCw, Send, PackageCheck, ClipboardList } from "lucide-react";
 import type { Language } from "../../i18n";
 import { supabase } from "../../lib/supabase";
@@ -72,6 +73,7 @@ export default function ProductionStagesPage({language,canWrite=true}:{language:
    setDraft(v=>({...v,order_id:v.order_id||(o.data?.[0]?.id||sj.data?.[0]?.id||""),contractor_id:v.contractor_id||(p.data?.find((x:Party)=>["subcontractor","supplier","both"].includes(x.party_kind))?.id||"")}));
   }catch(e){setError(getDatabaseError(e,language));}finally{setLoading(false);}
  }
+ useErpRealtimeRefresh(() => { void load(); }, ["production_orders","subcontract_jobs","stock_movements"]);
  useEffect(()=>{void load();},[language]);
  const contractors=parties.filter(p=>["subcontractor","supplier","both"].includes(p.party_kind));
  const orderMap=useMemo(()=>new Map(orders.map(o=>[o.id,o])),[orders]);const jobMap=useMemo(()=>new Map(subcontractJobs.map(j=>[j.id,j])),[subcontractJobs]);
