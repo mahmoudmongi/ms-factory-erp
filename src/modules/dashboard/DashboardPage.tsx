@@ -190,9 +190,7 @@ export default function DashboardPage({language,onNavigate,widgetKeys,chartKeys}
   for(let i=5;i>=0;i--){const d=new Date(now.getFullYear(),now.getMonth()-i,1);const key=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}`;const rows=trendRows.filter(r=>r.document_date.slice(0,7)===key);const count=rows.length;const sales=rows.filter(r=>r.document_type.startsWith("sales")).length;const purchases=rows.filter(r=>r.document_type.startsWith("purchase")).length;months.push({label:d.toLocaleDateString(ar?"ar-EG":"en-GB",{month:"short"}),count,sales,purchases});}
   return months;
  },[trendRows,ar]);
- const maxMonthly=Math.max(1,...monthly.map(m=>m.count));
  const typeCounts=useMemo(()=>{const map=new Map<string,number>();for(const row of trendRows)map.set(row.document_type,(map.get(row.document_type)||0)+1);return [...map.entries()].sort((a,b)=>b[1]-a[1]).slice(0,8);},[trendRows]);
- const maxType=Math.max(1,...typeCounts.map(x=>x[1]));
 
  const cards=[{key:"products",value:stats.products,icon:Package,dest:"products" as TranslationKey},{key:"warehouses",value:stats.warehouses,icon:Boxes,dest:"warehouses" as TranslationKey},{key:"parties",value:stats.parties,icon:Users,dest:"parties" as TranslationKey},{key:"documents",value:stats.documents,icon:Activity,dest:"reports" as TranslationKey},{key:"salesInvoices",value:stats.salesInvoices,icon:ShoppingCart,dest:"sales" as TranslationKey},{key:"purchaseInvoices",value:stats.purchaseInvoices,icon:ShoppingBag,dest:"purchases" as TranslationKey}];
  const visibleCards=cards.filter(card=>widgetKeys?widgetKeys.includes(card.key):true).sort((a,b)=>(widgetKeys||[]).indexOf(a.key)-(widgetKeys||[]).indexOf(b.key));
