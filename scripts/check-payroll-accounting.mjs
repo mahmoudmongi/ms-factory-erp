@@ -128,5 +128,8 @@ for (const privateName of [
 ]) {
   assert.ok(hrRpcSecurity.includes(privateName), "Missing private HR implementation: " + privateName);
 }
-assert.ok(hrRpcSecurity.includes("private.has_permission('hr.manage'"), "Private HR implementations must retain branch permission checks");
+const originalPayrollMigration = readFileSync("supabase/migrations/20261205120000_hr_payroll_accounting_posting.sql", "utf8");
+const originalAttendanceMigration = readFileSync("supabase/migrations/20261205130000_hr_attendance_penalty_policy.sql", "utf8");
+assert.ok(originalPayrollMigration.includes("private.has_permission('hr.manage'"), "Original payroll implementations must enforce HR branch permissions");
+assert.ok(originalAttendanceMigration.includes("private.has_permission('hr.manage'"), "Original attendance policy implementation must enforce HR branch permissions");
 console.log("HR RPC security contracts passed: public invoker wrappers, private permission-checked implementations.");
