@@ -71,6 +71,7 @@ export default function App() {
   });
   const [touchStart, setTouchStart] = useState<{x:number;y:number}|null>(null);
   const [session, setSession] = useState<Session | null>(null);
+  const [preferencesLoaded,setPreferencesLoaded] = useState(false);
   const [companyLogo,setCompanyLogo]=useState("");
   const [branches, setBranches] = useState<BranchOption[]>([]);
   const [activeBranchId, setActiveBranchId] = useState(() => localStorage.getItem("ms-factory-active-branch") || "");
@@ -92,6 +93,42 @@ export default function App() {
   const selectedBottomKeys = bottomKeys.filter(key=>shortcutCandidates.some(item=>item.key===key)).slice(0,bottomCount);
   const effectiveBottomKeys = selectedBottomKeys.length ? selectedBottomKeys : shortcutCandidates.slice(0,bottomCount).map(item=>item.key);
   useEffect(()=>{ document.documentElement.dataset.theme=darkMode?"dark":"light"; localStorage.setItem("ms-factory-theme",darkMode?"dark":"light"); },[darkMode]);
+  // UI preferences belong to the signed-in user, not to a particular browser.
+  useEffect(()=>{
+    if(!session||!supabase){setPreferencesLoaded(false);return;}
+    let alive=true;
+    void (async()=>{
+      try{
+        const {data}=await (supabase as any).from("profiles").select("ui_preferences").eq("id",session.user.id).maybeSingle();
+        if(!alive)return;
+        const prefs=data?.ui_preferences||{};
+        if(Array.isArray(prefs.bottomKeys))setBottomKeys(prefs.bottomKeys);
+        if([3,4,5,6].includes(Number(prefs.bottomCount)))setBottomCount(Number(prefs.bottomCount) as 3|4|5|6);
+        if(Array.isArray(prefs.dashboardWidgetKeys))setDashboardWidgetKeys(prefs.dashboardWidgetKeys);
+        if(Array.isArray(prefs.dashboardChartKeys))setDashboardChartKeys(prefs.dashboardChartKeys);
+        if(Array.isArray(prefs.workflowVisibleKeys))setWorkflowVisibleKeys(prefs.workflowVisibleKeys);
+        if(Array.isArray(prefs.navigationOrder))setNavigationOrder(prefs.navigationOrder);
+        if(Array.isArray(prefs.navigationVisibleKeys))setNavigationVisibleKeys(prefs.navigationVisibleKeys);
+        if(prefs.language==="ar"||prefs.language==="en"){setLanguage(prefs.language);localStorage.setItem("ms-factory-language",prefs.language);}
+        if(typeof prefs.darkMode==="boolean")setDarkMode(prefs.darkMode);
+      }catch{/* Keep browser-local values if the profile preference read fails. */}
+      if(alive)setPreferencesLoaded(true);
+    })();
+    return ()=>{alive=false;};
+  },[session?.user.id]);
+  useEffect(()=>{
+    if(!session||!supabase||!preferencesLoaded)return;
+    const ui_preferences={bottomKeys,bottomCount,dashboardWidgetKeys,dashboardChartKeys,workflowVisibleKeys,navigationOrder,navigationVisibleKeys,language,darkMode};
+    localStorage.setItem("ms-factory-bottom-count",String(bottomCount));
+    localStorage.setItem("ms-factory-bottom-keys",JSON.stringify(bottomKeys));
+    localStorage.setItem("ms-factory-dashboard-widgets",JSON.stringify(dashboardWidgetKeys));
+    localStorage.setItem("ms-factory-dashboard-charts",JSON.stringify(dashboardChartKeys));
+    localStorage.setItem("ms-factory-workflows-visible",JSON.stringify(workflowVisibleKeys));
+    localStorage.setItem("ms-factory-navigation-order",JSON.stringify(navigationOrder));
+    if(navigationVisibleKeys!==null)localStorage.setItem("ms-factory-navigation-visible",JSON.stringify(navigationVisibleKeys));
+    void (supabase as any).from("profiles").update({ui_preferences}).eq("id",session.user.id);
+  },[session?.user.id,preferencesLoaded,bottomKeys,bottomCount,dashboardWidgetKeys,dashboardChartKeys,workflowVisibleKeys,navigationOrder,navigationVisibleKeys,language,darkMode]);
+
 
   useEffect(() => installWesternDigits(document.body), []);
   useEffect(()=>{
@@ -200,7 +237,7 @@ export default function App() {
         : moduleCodes.includes("treasury") ? "treasury"
         : moduleCodes.includes("reports") ? "reports"
         : moduleCodes.includes("users") ? "users" : moduleCodes.includes("hr") ? "hr" : "settings";
-      setActive(nextActive);
+      setActive(requestedPage && moduleCodes.includes(requestedPage) ? requestedPage : nextActive);
       if (moduleCodes.includes("warehouses")) setWarehouseTab("warehouses"); else if (moduleCodes.includes("products")) setWarehouseTab("products"); else if (moduleCodes.includes("inventory")) setWarehouseTab("inventory");
       if (!moduleCodes.includes("production") && moduleCodes.includes("subcontracting")) setProductionTab("subcontracting");
       setAccessState("allowed");
