@@ -1,5 +1,6 @@
 import { formatDate } from "../../lib/format";
 import { useEffect, useMemo, useState } from "react";
+import { useErpRealtimeRefresh } from "../../lib/realtime";
 import { ChartNoAxesCombined, Printer, FileSpreadsheet, RefreshCw } from "lucide-react";
 import type { Language } from "../../i18n";
 import { supabase } from "../../lib/supabase";
@@ -238,6 +239,7 @@ export default function ReportsPage({language}:{language:Language}){
   }catch(e){setError(getDatabaseError(e,language));setRows([]);setMetrics({total:0,count:0,average:0,secondary:0});}
   finally{setLoading(false);}
  }
+ useErpRealtimeRefresh(() => { void load(); }, ["documents","stock_movements","journals","cash_documents","cash_transfers","sales_returns","purchase_returns","production_orders","subcontract_jobs"]);
  useEffect(()=>{void load();},[report,from,to,language]);
  useEffect(()=>{setRowSearch("");setPartyFilter("all");setWarehouseFilter("all");setStatusFilter("all");},[report]);
  function printReport(){document.title=`MS-Factory-${report}-${from}-${to}`;window.print();}
