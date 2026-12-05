@@ -247,3 +247,12 @@ assert.ok(subcontractUi.includes('from("subcontractor_custody_statement")'), "Su
 assert.ok(subcontractUi.includes('activeTab==="statement"'), "Subcontracting UI must expose the detailed custody statement tab");
 assert.ok(databaseTypes.includes("subcontractor_custody_statement:"), "Generated types must include the detailed custody statement view");
 console.log("Subcontractor custody statement contracts passed: detailed source/destination movement trail, value, acceptance/rejection and UI wiring.");
+
+const purchaseInvoiceUi = readFileSync("src/modules/trading/PurchaseInvoicePage.tsx", "utf8");
+assert.ok(purchaseInvoiceUi.includes("Supplier invoice total must be positive") === false, "Database error text should not leak as a UI placeholder");
+assert.ok(purchaseInvoiceUi.includes("invoiceNetTotal<=0"), "Purchase invoice UI must reject zero or negative net totals before calling the database");
+assert.ok(purchaseInvoiceUi.includes("إجمالي الفاتورة بعد الخصم يجب أن يكون أكبر من صفر"), "Purchase invoice zero-total validation must be actionable in Arabic");
+assert.ok(purchaseInvoiceUi.includes('from("inventory_valuation").select("product_id,warehouse_id,quantity_on_hand")'), "Purchase item selector must load warehouse-specific stock");
+assert.ok(purchaseInvoiceUi.includes("warehouseProducts.map(p=>"), "Purchase item choices must be restricted to the selected warehouse or positive stock in it");
+assert.ok(purchaseInvoiceUi.includes("create_product_for_warehouse"), "New purchase materials must be created against the selected warehouse");
+console.log("Purchase invoice acceptance contracts passed: positive net total, Arabic validation, warehouse-scoped items and new material creation.");
