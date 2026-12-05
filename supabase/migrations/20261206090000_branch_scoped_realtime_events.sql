@@ -30,6 +30,7 @@ declare
     'production_orders',
     'subcontract_jobs',
     'cash_boxes',
+    'warehouses',
     'bank_accounts',
     'treasury_opening_balances',
     'cost_centers',
