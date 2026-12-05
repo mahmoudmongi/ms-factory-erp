@@ -118,7 +118,7 @@ begin
     from account_totals t
     where (
       p_statement_type = 'trial_balance'
-      and (t.opening_debit + t.period_debit + t.through_debit) <> 0
+      and (t.through_debit <> 0 or t.through_credit <> 0)
         or p_statement_type = 'income_statement'
       and t.account_type in ('revenue', 'expense', 'cost_of_sales')
       and (t.period_debit <> 0 or t.period_credit <> 0)
