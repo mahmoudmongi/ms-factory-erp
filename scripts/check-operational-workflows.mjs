@@ -256,3 +256,8 @@ assert.ok(purchaseInvoiceUi.includes('from("inventory_valuation").select("produc
 assert.ok(purchaseInvoiceUi.includes("warehouseProducts.map(p=>"), "Purchase item choices must be restricted to the selected warehouse or positive stock in it");
 assert.ok(purchaseInvoiceUi.includes("create_product_for_warehouse"), "New purchase materials must be created against the selected warehouse");
 console.log("Purchase invoice acceptance contracts passed: positive net total, Arabic validation, warehouse-scoped items and new material creation.");
+
+const productsPage = readFileSync("src/modules/products/ProductsPage.tsx", "utf8");
+const partiesPage = readFileSync("src/modules/parties/PartiesPage.tsx", "utf8");
+assert.ok(productsPage.includes("DateRangeFilter") && productsPage.includes("createdDate"), "Product catalog must filter by creation date");
+assert.ok(partiesPage.includes("DateRangeFilter") && partiesPage.includes("p.created_at.slice(0,10)"), "Party directory must filter by creation date");
