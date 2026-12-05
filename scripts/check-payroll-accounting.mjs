@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 
 const migration = readFileSync("supabase/migrations/20261205120000_hr_payroll_accounting_posting.sql", "utf8");
 const policyMigration = readFileSync("supabase/migrations/20261205130000_hr_attendance_penalty_policy.sql", "utf8");
+const disbursementMigration = readFileSync("supabase/migrations/20261205140000_hr_payroll_disbursements.sql", "utf8");
 const hr = readFileSync("src/modules/hr/HRPage.tsx", "utf8");
 const app = readFileSync("src/App.tsx", "utf8");
 
@@ -55,3 +56,29 @@ assert.ok(hr.includes('tab==="policy"'), "HR UI must expose the deduction policy
 assert.ok(hr.includes('void markAbsent(e)'), "HR UI must support explicit absence recording");
 assert.ok(hr.includes("attendance_deduction"), "Payroll UI must show automatic attendance deductions separately");
 console.log("Attendance deduction policy contract checks passed. SQL execution tests remain required before any live migration.");
+
+for (const fragment of [
+  "hr_payroll_disbursements",
+  "private.hr_create_payroll_disbursement_impl",
+  "private.hr_approve_payroll_disbursement_impl",
+  "private.hr_post_payroll_disbursement_impl",
+  "private.hr_cancel_payroll_disbursement_impl",
+  "hr.payroll.post",
+  "treasury.manage",
+  "accounting.journal.create",
+  "accounting.journal.post",
+  "for update",
+  "status in ('approved','posted')",
+  "account_code='2220'",
+  "private.create_journal_draft_impl",
+  "private.post_journal_impl",
+  "unique (journal_id)",
+  "posted payments require a reversal journal",
+  "revoke insert, update, delete on public.hr_payroll_disbursements from anon, authenticated"
+]) assert.ok(disbursementMigration.toLowerCase().includes(fragment.toLowerCase()), "Missing payroll disbursement contract: " + fragment);
+assert.ok(hr.includes('hr_create_payroll_disbursement'), "HR UI must create payroll disbursements");
+assert.ok(hr.includes('hr_approve_payroll_disbursement'), "HR UI must approve payroll disbursements");
+assert.ok(hr.includes('hr_post_payroll_disbursement'), "HR UI must post payroll disbursements");
+assert.ok(hr.includes('payrollDisbursements.map'), "HR UI must list payroll disbursements");
+assert.ok(hr.includes('p.status==="posted"'), "Disbursement creation must be available only after payroll posting");
+console.log("Payroll disbursement workflow contract checks passed. Transactional database tests remain required before deployment.");
