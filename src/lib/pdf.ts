@@ -16,6 +16,22 @@ function copyComputedStyles(source: Element, target: Element) {
 }
 
 async function inlineImageSources(root: HTMLElement) {
+  // Remove remote CSS image resources from the export clone. SVG foreignObject
+  // keeps those URLs alive and can taint the canvas during PDF generation.
+  const styled = [root, ...Array.from(root.querySelectorAll<HTMLElement>("*"))];
+  for (const element of styled) {
+    const background = element.style.backgroundImage;
+    if (background && background.includes("url(") && !background.includes("url(data:")) element.style.backgroundImage = "none";
+    const listImage = element.style.listStyleImage;
+    if (listImage && listImage.includes("url(") && !listImage.includes("url(data:")) element.style.listStyleImage = "none";
+    const style = element.style as CSSStyleDeclaration & { webkitMaskImage?: string };
+    const mask = style.maskImage || style.webkitMaskImage;
+    if (mask && mask.includes("url(") && !mask.includes("url(data:")) { style.maskImage = "none"; style.webkitMaskImage = "none"; }
+  }
+  root.querySelectorAll("svg image").forEach(node => {
+    const href = node.getAttribute("href") || node.getAttributeNS("http://www.w3.org/1999/xlink", "href") || "";
+    if (href && !href.startsWith("data:")) node.remove();
+  });
   const images = Array.from(root.querySelectorAll("img"));
   await Promise.all(images.map(async image => {
     try {
