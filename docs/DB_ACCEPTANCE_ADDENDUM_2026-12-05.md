@@ -212,3 +212,17 @@ This addendum records verified acceptance evidence; it does not declare the ERP 
 - Verified invoice total EGP 450 (9 accepted × EGP 50), accepted stock movement 9 units, rejected quantity 1, and a balanced AP/inventory invoice journal with EGP 450 payable.
 - Rollback verification: the temporary financial period returned to `closed`; zero QA products, purchase documents, receipts or stock movements remained.
 - Operational readiness note: current database has no open financial period. This is expected QA state but must be addressed by opening the correct operating period through the approved accounting workflow before any live posting.
+
+
+## Additional UI and configuration delivery — 2026-12-05
+- [x] Workflow visibility preferences in Settings for sales orders, delivery notes, sales returns, purchase orders, receiving/inspection and purchase returns. Preferences are client-side per browser; hiding a workflow does not revoke access or delete data. Customer/supplier invoices remain visible by default.
+- [x] Audited financial-period reopening: a reason (minimum 10 characters) is required, action is logged in audit_log, and reopening is rejected when another open period overlaps. Public RPC is SECURITY INVOKER over a permission-checked private SECURITY DEFINER implementation; anon cannot execute.
+- [x] Configurable organization-scoped product types with RLS and authenticated-only table grants. Built-in types are seeded for every organization; custom type insert is validated in an authenticated rollback test.
+- [x] Purchase invoice form can create a raw-material item through the warehouse-scoped product creation RPC, assigns it to the selected warehouse, and filters the item selector by default warehouse. The accepted quantity enters stock only when the invoice/receipt is posted.
+- [x] Internal production order flow can create a finished-good item, open a BOM form for that item, then return to the order with the newly created BOM selected. Authenticated RPC acceptance created product + BOM + production order inside a transaction and rolled back; verified zero fixtures remain.
+- [x] Date filters added to sales/purchase invoice registers, sales/purchase orders, internal production orders, subcontractor jobs, customer delivery notes, goods receipts and sales/purchase returns.
+- [x] Supabase security advisors after new migrations report only the existing Auth leaked-password-protection warning; no new database security warnings remain.
+- [x] CI run [47560451161](https://github.com/mahmoudmongi/ms-factory-erp/actions/runs/47560451161) passed (run 1201): migration validation, UI/mobile contracts, payroll/operations/inventory checks, npm audit, TypeScript/Vite build, production artifact upload and Edge Function typecheck.
+- [ ] Extend period filters to remaining accounting, treasury, HR and inventory ledgers; review each screen's relevant date semantics.
+- [ ] Finish mobile-first screen composition and manual device/browser camera acceptance; current CSS has responsive layouts but no real-device acceptance yet.
+- [ ] Complete detailed invoice and reports layout review, including exports and print output.
