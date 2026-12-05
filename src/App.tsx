@@ -39,7 +39,9 @@ const navigation: { key: TranslationKey; icon: typeof LayoutDashboard }[] = [
 
 export default function App() {
   const [language, setLanguage] = useState<Language>(getInitialLanguage);
-  const [active, setActive] = useState<TranslationKey>("dashboard");
+  const requestedPage = new URLSearchParams(window.location.search).get("page") as TranslationKey | null;
+  const initialPage = requestedPage && navigation.some(item => item.key === requestedPage) ? requestedPage : "dashboard";
+  const [active, setActive] = useState<TranslationKey>(initialPage);
   const [openPageTabs,setOpenPageTabs]=useState<TranslationKey[]>(["dashboard"]);
   function openPageInTab(key:TranslationKey){setOpenPageTabs(tabs=>tabs.includes(key)?tabs:[...tabs,key]);setActive(key);}
   const [warehouseTab, setWarehouseTab] = useState<"warehouses"|"products"|"inventory">("warehouses");
@@ -252,7 +254,7 @@ export default function App() {
         {sidebarOpen && <button className="sidebar-scrim" aria-label={isArabic?"إغلاق القائمة":"Close menu"} onClick={()=>setSidebarOpen(false)}/>}
         <aside className={`sidebar ${sidebarOpen?"mobile-open":""}`}>
           <div className="sidebar-caption">{isArabic ? "القائمة الرئيسية" : "MAIN MENU"}</div>
-          <nav>{visibleNavigation.map(({key,icon:Icon})=><button key={key} title={t[key]} aria-current={active===key?"page":undefined} className={`nav-item ${active===key?"active":""}`} onAuxClick={e=>{if(e.button===1){e.preventDefault();openPageInTab(key);}}} onClick={()=>{openPageInTab(key);setSidebarOpen(false);}}><Icon size={18} strokeWidth={1.9}/><span>{t[key]}</span></button>)}</nav>
+          <nav>{visibleNavigation.map(({key,icon:Icon})=><button key={key} type="button" title={t[key]} aria-current={active===key?"page":undefined} className={`nav-item ${active===key?"active":""}`} onAuxClick={e=>{if(e.button===1){e.preventDefault();const target=new URL(window.location.href);target.searchParams.set("page",key);window.open(target.toString(),"_blank","noopener,noreferrer");}}} onClick={()=>{setActive(key);if(window.matchMedia("(max-width: 760px)").matches)setSidebarOpen(false);}}><Icon size={18} strokeWidth={1.9}/><span>{t[key]}</span></button>)}</nav>
           <div className="sidebar-footer"><Building2 size={16}/><span>{activeBranch?(isArabic?activeBranch.name_ar:activeBranch.name_en||activeBranch.name_ar):(isArabic?"الفرع":"Branch")}</span></div>
           {session&&<div className="sidebar-signout"><button className="nav-item" onClick={()=>void supabase?.auth.signOut()}><LogOut size={18}/><span>{isArabic?"تسجيل الخروج":"Sign out"}</span></button></div>}
         </aside>
