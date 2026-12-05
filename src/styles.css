@@ -1051,3 +1051,16 @@ html[data-theme="dark"] .notice-dot { background:#8aaeff; }
  .dashboard-financial-card div { align-items:flex-start; flex-direction:column; }
  .dashboard-financial-card div b { font-size:14px; }
 }
+
+
+/* Invoice camera scanner */
+.barcode-scan-controls { display:flex; align-items:center; gap:8px; }
+.barcode-scan-controls input { flex:1; min-width:0; }
+.barcode-camera-modal { width:min(560px,calc(100vw - 28px)); }
+.barcode-camera-video { display:block; width:100%; max-height:62vh; min-height:220px; object-fit:cover; border-radius:12px; background:#101827; }
+.barcode-camera-message { margin:12px 0 0; color:var(--muted,#64748b); font-size:13px; line-height:1.6; }
+@media(max-width:760px) {
+ .barcode-scan-controls { align-items:stretch; flex-direction:column; }
+ .barcode-scan-controls .catalog-button { justify-content:center; }
+ .barcode-camera-video { min-height:180px; max-height:55vh; }
+}
