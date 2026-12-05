@@ -10,7 +10,8 @@
     "preview": "vite preview",
     "check:migrations": "node scripts/check-migrations.mjs",
     "check:ui": "node scripts/check-mobile-layout.mjs",
-    "check:payroll": "node scripts/check-payroll-accounting.mjs"
+    "check:payroll": "node scripts/check-payroll-accounting.mjs",
+    "check:operations": "node scripts/check-operational-workflows.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.89.0",
