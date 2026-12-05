@@ -7,7 +7,7 @@
 
 ## Verified database baseline
 - PostgreSQL 17.12.
-- 120 registered migrations.
+- 121 registered migrations.
 - 82 public base tables; all 82 have RLS enabled.
 - 163 public RLS policies.
 - 90 public functions.
@@ -128,3 +128,8 @@ This addendum records verified acceptance evidence; it does not declare the ERP 
 - The first SQL invocation exposed an ambiguous PL/pgSQL output-column reference; it was corrected in migration 120 and the report was re-run successfully.
 - CI run [47547584598](https://github.com/mahmoudmongi/ms-factory-erp/actions/runs/47547584598) passed on FIFO implementation/contract commit `131c251ea3b5cf81942183312e6b236ebee9f446` (run 1137), including inventory workflow contracts, migration filename validation, npm audit, TypeScript/Vite build and Edge Functions.
 - Remaining: validate FIFO against actual posted receipts/transfers/returns/production movements once sample stock transactions are loaded, and reconcile layer value to the GL inventory control account.
+
+## Detailed subcontractor custody statement
+- Migration `20261205172848_subcontractor_custody_statement.sql` adds a SECURITY INVOKER view exposing each external custody dispatch/receipt transaction with job and operation, product/variant, source and destination contractor/warehouse, sent/accepted/rejected quantities, unit and total carrying cost, and signed custody quantity/value.
+- The Subcontracting UI now has a third tab, "Custody Movement Statement", alongside job operations and aggregated contractor custody valuation.
+- Verified that authenticated can SELECT and anon cannot. The current test database has zero custody transaction rows, so the view returns an empty result; actual contractor movement acceptance remains covered only by the earlier transactionally rolled-back valuation scenario.
