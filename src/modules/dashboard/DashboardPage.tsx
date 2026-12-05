@@ -63,7 +63,9 @@ export default function DashboardPage({language,onNavigate,widgetKeys,chartKeys}
    }else setTreasurySnapshot(null);
    try{
     const asOf=new Date().toISOString().slice(0,10);
-    const invoiceDocs=await fetchAll(supabase.from("documents").select("id,document_type,exchange_rate,document_date,due_date").eq("branch_id",scope.branchId).eq("status","posted").in("document_type",["sales_invoice","purchase_invoice"]).lte("document_date",asOf));
+    let invoiceDocs:any[];
+    try{invoiceDocs=await fetchAll(supabase.from("documents").select("id,document_type,exchange_rate,document_date,due_date").eq("branch_id",scope.branchId).eq("status","posted").in("document_type",["sales_invoice","purchase_invoice"]).lte("document_date",asOf));}
+    catch{invoiceDocs=await fetchAll(supabase.from("documents").select("id,document_type,exchange_rate,document_date").eq("branch_id",scope.branchId).eq("status","posted").in("document_type",["sales_invoice","purchase_invoice"]).lte("document_date",asOf));}
     const invoiceIds=invoiceDocs.map((row:any)=>row.id);
     if(invoiceIds.length){
      const [invoiceLines,invoiceAllocations,salesReturns,purchaseReturns]=await Promise.all([
