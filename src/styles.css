@@ -1170,7 +1170,6 @@ html[data-theme="dark"] .notice-dot { background:#8aaeff; }
  .catalog-form-actions { position:sticky; bottom:-15px; z-index:2; padding:10px 0 max(8px,env(safe-area-inset-bottom)); background:var(--surface,#fff); }
  .workspace-tabs { margin-inline:-2px; }
  .workspace-tab>button { padding:8px 9px; font-size:12px; }
- .mobile-bottom-nav { position:fixed; inset-inline:0; bottom:0; z-index:60; display:flex; justify-content:space-around; padding:7px 5px max(7px,env(safe-area-inset-bottom)); border-top:1px solid var(--border,#e3e8f0); background:var(--surface,#fff); box-shadow:0 -8px 25px rgba(15,23,42,.07); }
  .mobile-bottom-nav button { min-width:0; flex:1; }
  .report-filters,.settings-layout { min-width:0; }
 }
