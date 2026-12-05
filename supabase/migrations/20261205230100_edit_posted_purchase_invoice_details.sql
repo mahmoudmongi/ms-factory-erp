@@ -8,7 +8,7 @@ create or replace function private.edit_posted_purchase_invoice_details_impl(
 ) returns void
 language plpgsql
 security definer
-set search_path = public, private, pg_temp
+set search_path = ''
 as $function$
 declare
   v_invoice public.documents%rowtype;
@@ -100,7 +100,7 @@ create or replace function public.edit_posted_purchase_invoice_details(
   p_reason text
 ) returns void
 language sql
-set search_path = public, private, pg_temp
+set search_path = ''
 as $function$
   select private.edit_posted_purchase_invoice_details_impl($1, $2, $3, $4);
 $function$;
