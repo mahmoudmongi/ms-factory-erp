@@ -43,6 +43,10 @@ declare
   v_net numeric(20,4);
   v_deductions numeric(20,4);
   v_advance_deduction numeric(20,4);
+  v_base_gross numeric(20,4);
+  v_base_net numeric(20,4);
+  v_base_deductions numeric(20,4);
+  v_base_advance_deduction numeric(20,4);
   v_salary_expense uuid;
   v_payroll_payable uuid;
   v_advance_receivable uuid;
@@ -148,26 +152,40 @@ begin
       end if;
     end if;
 
-    v_lines := jsonb_build_array(
-      jsonb_build_object(
-        'account_id', v_salary_expense,
-        'debit', v_gross,
-        'credit', 0,
-        'currency_code', v_currency,
-        'exchange_rate', v_exchange_rate,
-        'description', 'Payroll expense - ' || v_period.period_code
-      ),
-      jsonb_build_object(
+    -- Journal debit/credit amounts are stored in the organization's base currency.
+    -- Round each liability component first, then derive gross as their exact sum so
+    -- the journal remains balanced even when foreign-currency components round differently.
+    v_base_net := round(v_net * v_exchange_rate, 2);
+    v_base_deductions := round(v_deductions * v_exchange_rate, 2);
+    v_base_advance_deduction := round(v_advance_deduction * v_exchange_rate, 2);
+    v_base_gross := v_base_net + v_base_deductions + v_base_advance_deduction;
+
+    if v_base_gross <= 0 then
+      raise exception 'Converted payroll total must be greater than zero for currency %', v_currency
+        using errcode = '23514';
+    end if;
+
+    v_lines := jsonb_build_array(jsonb_build_object(
+      'account_id', v_salary_expense,
+      'debit', v_base_gross,
+      'credit', 0,
+      'currency_code', v_currency,
+      'exchange_rate', v_exchange_rate,
+      'description', 'Payroll expense - ' || v_period.period_code
+    ));
+
+    if v_base_net > 0 then
+      v_lines := v_lines || jsonb_build_array(jsonb_build_object(
         'account_id', v_payroll_payable,
         'debit', 0,
-        'credit', v_net,
+        'credit', v_base_net,
         'currency_code', v_currency,
         'exchange_rate', v_exchange_rate,
         'description', 'Net payroll payable - ' || v_period.period_code
-      )
-    );
+      ));
+    end if;
 
-    if v_deductions > 0 then
+    if v_base_deductions > 0 then
       select id into v_deductions_payable
       from public.chart_of_accounts
       where organization_id = v_period.organization_id
@@ -181,14 +199,14 @@ begin
       v_lines := v_lines || jsonb_build_array(jsonb_build_object(
         'account_id', v_deductions_payable,
         'debit', 0,
-        'credit', v_deductions,
+        'credit', v_base_deductions,
         'currency_code', v_currency,
         'exchange_rate', v_exchange_rate,
         'description', 'Payroll deductions - ' || v_period.period_code
       ));
     end if;
 
-    if v_advance_deduction > 0 then
+    if v_base_advance_deduction > 0 then
       select id into v_advance_receivable
       from public.chart_of_accounts
       where organization_id = v_period.organization_id
@@ -202,7 +220,7 @@ begin
       v_lines := v_lines || jsonb_build_array(jsonb_build_object(
         'account_id', v_advance_receivable,
         'debit', 0,
-        'credit', v_advance_deduction,
+        'credit', v_base_advance_deduction,
         'currency_code', v_currency,
         'exchange_rate', v_exchange_rate,
         'description', 'Employee advance recovery - ' || v_period.period_code
