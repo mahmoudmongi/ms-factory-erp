@@ -2153,6 +2153,7 @@ export type Database = {
           barcode: string | null
           base_unit: string
           created_at: string
+          default_warehouse_id: string | null
           id: string
           is_active: boolean
           name_ar: string
@@ -2167,6 +2168,7 @@ export type Database = {
           barcode?: string | null
           base_unit: string
           created_at?: string
+          default_warehouse_id?: string | null
           id?: string
           is_active?: boolean
           name_ar: string
@@ -2180,6 +2182,7 @@ export type Database = {
           barcode?: string | null
           base_unit?: string
           created_at?: string
+          default_warehouse_id?: string | null
           id?: string
           is_active?: boolean
           name_ar?: string
@@ -2195,6 +2198,13 @@ export type Database = {
             columns: ["organization_id"]
             isOneToOne: false
             referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "products_default_warehouse_id_fkey"
+            columns: ["default_warehouse_id"]
+            isOneToOne: false
+            referencedRelation: "warehouses"
             referencedColumns: ["id"]
           },
         ]
