@@ -99,13 +99,13 @@ export async function shareElementAsPdf(element: HTMLElement, filename: string):
   await document.fonts.ready;
   const clone = element.cloneNode(true) as HTMLElement;
   clone.querySelectorAll(".invoice-print-actions").forEach(node => node.remove());
+  copyComputedStyles(element, clone);
   clone.querySelectorAll(".document-detail-lines").forEach(node => {
     const block = node as HTMLElement;
     block.style.maxHeight = "none";
     block.style.height = "auto";
     block.style.overflow = "visible";
   });
-  copyComputedStyles(element, clone);
   Object.assign(clone.style, {
     position: "static", inset: "auto", width: element.getBoundingClientRect().width + "px",
     maxWidth: "none", maxHeight: "none", height: "auto", overflow: "visible",
@@ -114,8 +114,9 @@ export async function shareElementAsPdf(element: HTMLElement, filename: string):
   });
   await inlineImageSources(clone);
   const width = Math.max(600, Math.ceil(element.getBoundingClientRect().width * 2));
+  const outputHeight = Math.max(1, Math.ceil(element.scrollHeight * width / element.getBoundingClientRect().width));
   const html = new XMLSerializer().serializeToString(clone);
-  const svg = '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xhtml="http://www.w3.org/1999/xhtml" width="' + width + '" height="100"><foreignObject width="100%" height="100%"><div xmlns="http://www.w3.org/1999/xhtml" style="width:' + element.getBoundingClientRect().width + 'px;background:#fff;color:#111;font-family:Times New Roman,serif;">' + html + '</div></foreignObject></svg>';
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xhtml="http://www.w3.org/1999/xhtml" width="' + width + '" height="' + outputHeight + '"><foreignObject width="100%" height="100%"><div xmlns="http://www.w3.org/1999/xhtml" style="width:' + element.getBoundingClientRect().width + 'px;height:' + element.scrollHeight + 'px;background:#fff;color:#111;font-family:Times New Roman,serif;">' + html + '</div></foreignObject></svg>';
   const svgUrl = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml;charset=utf-8" }));
   try {
     const image = new Image();
@@ -125,7 +126,7 @@ export async function shareElementAsPdf(element: HTMLElement, filename: string):
       image.onerror = () => reject(new Error("تعذر تجهيز معاينة PDF. جرّب الطباعة أو تحديث الصفحة."));
     });
     const scale = width / element.getBoundingClientRect().width;
-    const fullHeight = Math.max(1, Math.ceil(element.scrollHeight * scale));
+    const fullHeight = outputHeight;
     const fullCanvas = document.createElement("canvas");
     fullCanvas.width = width;
     fullCanvas.height = fullHeight;
