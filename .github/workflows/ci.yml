@@ -23,6 +23,13 @@ jobs:
         run: npm audit --audit-level=high
       - name: Typecheck and build
         run: npm run build
+      - name: Upload production build
+        uses: actions/upload-artifact@v4
+        with:
+          name: ms-factory-erp-dist
+          path: dist/
+          if-no-files-found: error
+          retention-days: 2
 
   edge-functions:
     runs-on: ubuntu-latest
