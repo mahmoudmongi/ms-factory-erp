@@ -35,10 +35,6 @@ on public.cost_centers for insert to authenticated
 with check (
   private.has_permission('accounting.journal.create', branch_id)
   and exists(select 1 from public.branches b where b.id=branch_id and b.organization_id=organization_id)
-  and (parent_id is null or exists(
-    select 1 from public.cost_centers p
-    where p.id=parent_id and p.branch_id=branch_id and p.organization_id=organization_id and p.is_active
-  ))
 );
 
 create policy cost_centers_update_branch
@@ -47,10 +43,6 @@ using (private.has_permission('accounting.journal.create', branch_id))
 with check (
   private.has_permission('accounting.journal.create', branch_id)
   and exists(select 1 from public.branches b where b.id=branch_id and b.organization_id=organization_id)
-  and (parent_id is null or exists(
-    select 1 from public.cost_centers p
-    where p.id=parent_id and p.branch_id=branch_id and p.organization_id=organization_id and p.is_active
-  ))
 );
 
 create policy cost_centers_delete_branch
