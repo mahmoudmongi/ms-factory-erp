@@ -673,3 +673,10 @@
 - Verified EGP 250 operating inflow, EGP 100 operating outflow, net +EGP 150, and exclusion of an EGP 75 internal cash-to-bank transfer.
 - Used temporary branch-scoped permissions and account classifications inside one transaction; verified ROLLBACK removed all QA journals/grants and restored both account classifications to unclassified.
 - Full live-period reconciliation remains open because current QA data does not contain representative operational cash/bank movements; finance-owner classification review is also required.
+
+
+## 2026-12-05 — Internal production end-to-end acceptance
+- Tested opening inventory through stock count, BOM creation, production order release, material issue, consumption/return reconciliation, direct labor costing, partial accepted/rejected receipt, inventory posting and accounting journals using authenticated public RPCs.
+- Manual calculation: 7 consumed units × EGP 5 + EGP 20 labor = EGP 55 total cost; divided by 4 planned units = EGP 13.75 per unit. Accepted stock 3 units, rejected scrap 1 unit at EGP 13.75; raw stock ended at 13 units.
+- Verified linked cost/receipt journals and balanced opening, issue, return, cost, receipt and scrap journals. Full test transaction rolled back; post-rollback QA product/order/count/movement/journal counts all zero.
+- Remaining manufacturing gates: negative/failure-injection and two-session concurrency, quality/rework, material reservation and planned-vs-actual variance.
