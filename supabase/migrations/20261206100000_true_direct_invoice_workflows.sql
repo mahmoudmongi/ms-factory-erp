@@ -483,7 +483,9 @@ begin
         sum(a.quantity*coalesce(a.unit_cost,c.unit_cost)) as amount
       from public.sales_invoice_allocations a
       join public.document_lines il on il.id=a.invoice_line_id
-      join public.products p on p.id=il.product_id
+      left join public.sales_delivery_lines dl on dl.id=a.delivery_line_id
+      left join public.document_lines ol on ol.id=dl.sales_order_line_id
+      join public.products p on p.id=coalesce(ol.product_id,il.product_id)
       left join public.sales_delivery_costs c on c.sales_delivery_line_id=a.delivery_line_id
       where il.document_id=p_invoice_id group by 1
     loop
@@ -646,15 +648,15 @@ begin
       sum(a.quantity*coalesce(a.conversion_to_base,rl.conversion_to_base)*coalesce(a.unit_cost,rl.unit_cost)) as amount
     from public.purchase_invoice_allocations a
     join public.document_lines il on il.id=a.invoice_line_id
-    join public.products p on p.id=il.product_id
     left join public.purchase_receipt_lines rl on rl.id=a.receipt_line_id
+    join public.products p on p.id=coalesce(rl.product_id,il.product_id)
     where il.document_id=p_invoice_id group by 1
   loop
     select * into v_inv from public.chart_of_accounts
     where organization_id=v_invoice.organization_id and account_code=v_row.account_code and is_active and allow_posting;
     if not found then raise exception 'Inventory account % is not configured',v_row.account_code using errcode='23514'; end if;
     insert into public.journal_lines(journal_id,account_code,account_id,description,debit,credit,currency_code,exchange_rate)
-    values(v_journal_id,v_inv.account_code,v_inv.id,'Accepted inventory received',round(v_row.amount,2),0,v_base_currency,1);
+    values(v_journal_id,v_inv.account_code,v_inv.id,'Accepted inventory received',v_row.amount,0,v_base_currency,1);
   end loop;
 
   insert into public.journal_lines(journal_id,account_code,account_id,description,debit,credit,currency_code,exchange_rate)
