@@ -114,7 +114,6 @@ export default function InventoryPage({language}:{language:Language}){
  const filteredCounts=stockCounts.filter(x=>(!dateRange.from||x.count_date>=dateRange.from)&&(!dateRange.to||x.count_date<=dateRange.to)&&(()=>{const w=warehouseMap.get(x.warehouse_id);return [x.count_number,w?.code||"",w?.name_ar||"",w?.name_en||"",x.status].some(v=>v.toLowerCase().includes(query.trim().toLowerCase()));})());
  const total=balances.reduce((n,x)=>n+x.quantity,0);
  const totalInventoryValue=valuationRows.reduce((n,x)=>n+Number(x.inventory_value||0),0);
- const variantMap=useMemo(()=>new Map(variants.map(v=>[v.id,v])),[variants]);
  const activeCount=stockCounts.find(x=>x.id===selectedCountId);
  const activeCountLines=countLines.filter(x=>x.stock_count_id===selectedCountId);
  const selectedProductVariants=variants.filter(v=>v.product_id===newCountLine.product);
