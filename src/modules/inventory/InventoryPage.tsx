@@ -1,5 +1,6 @@
 import { formatDate } from "../../lib/format";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useErpRealtimeRefresh } from "../../lib/realtime";
 import { Plus, Search, ArrowDownLeft, ArrowUpRight, RefreshCw, X, CheckCircle2 } from "lucide-react";
 import type { Language } from "../../i18n";
 import type { Tables } from "../../lib/database.types";
@@ -96,6 +97,7 @@ export default function InventoryPage({language}:{language:Language}){
    setNewCountLine(current=>({...current,product:current.product||(p.data?.find(x=>!(v||[]).some((variant:any)=>variant.product_id===x.id))?.id||"")}));
   }catch(e){setError(getDatabaseError(e,language));}finally{setLoading(false);}
  }
+ useErpRealtimeRefresh(() => { void load(); }, ["stock_movements","stock_counts","stock_transfers","purchase_receipts","sales_deliveries","production_orders","subcontract_jobs","sales_returns","purchase_returns"]);
  useEffect(()=>{void load();},[language]);
  const productMap=useMemo(()=>new Map(products.map(p=>[p.id,p])),[products]),warehouseMap=useMemo(()=>new Map(warehouses.map(w=>[w.id,w])),[warehouses]),variantMap=useMemo(()=>new Map(variants.map(v=>[v.id,v])),[variants]);
  const balances=useMemo(()=>{
