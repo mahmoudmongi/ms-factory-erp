@@ -720,3 +720,7 @@
 
 ### 2026-12-05 — واجهة الإدارة والفواتير
 تم تنفيذ دفعة أولى من تحسينات لوحة التحكم والتنقل والفواتير: عرض قيمة المبيعات/المشتريات بدلاً من عدد الفواتير في بطاقتيهما، تغيير الرسوم الافتراضية إلى تحليلات ترتيبية أكثر فائدة، تبويبات مساحة العمل مع دعم النقر الأوسط، جعل فواتير العملاء والموردين هي الشاشة الافتراضية، إضافة فلاتر فترات للفواتير، ومسح باركود بالكاميرا على فاتورتي البيع والشراء. كما تم إصلاح قراءة أخطاء PostgREST التي كانت تضيع لأن رسائلها تأتي غالباً ككائنات وليست Error. ما زالت بقية طلبات التخصيص والفلاتر وإعادة فتح الفترات والمنتج النهائي بحاجة إلى تنفيذ واختبار مستقل.
+
+
+### 2026-12-05 — Configurable workflows, item types and period controls
+Implemented settings-driven workflow visibility, a reasoned/audited financial-period reopen RPC, organization-scoped custom item types, inline raw-material creation on supplier invoices with warehouse filtering, and a finished-product → BOM → production-order flow. Extended date filters to trade, production and subcontracting registers. The new database paths were tested in authenticated transactions with rollback; no QA product/order/BOM fixtures remain. Supabase security checks show only the existing leaked-password protection warning. CI run 1201 passed on branch head `ea69a68`.
