@@ -29,6 +29,8 @@ jobs:
         run: npm run check:operations
       - name: Validate inventory workflows
         run: npm run check:inventory
+      - name: Validate posted invoice in-place editing
+        run: npm run check:posted-invoice-edit
       - name: Dependency security audit
         run: npm audit --audit-level=high
       - name: Typecheck and build
