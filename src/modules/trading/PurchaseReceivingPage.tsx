@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { CheckCircle2, Plus, RefreshCw, Search, X } from "lucide-react";
 import type { Json, Tables } from "../../lib/database.types";
 import type { Language } from "../../i18n";
+import DateRangeFilter from "../../components/DateRangeFilter";
 import { getDatabaseError, getErpScope, localDateString } from "../../lib/erp";
 import { supabase } from "../../lib/supabase";
 
@@ -31,6 +32,7 @@ export default function PurchaseReceivingPage({ language,canWrite=true }: { lang
  const [receipts,setReceipts] = useState<Receipt[]>([]);
  const [receivedMap,setReceivedMap] = useState<Record<string,number>>({});
  const [query,setQuery] = useState("");
+ const [dateRange,setDateRange]=useState({from:"",to:""});
  const [show,setShow] = useState(false);
  const [selectedOrder,setSelectedOrder] = useState("");
  const [selectedWarehouse,setSelectedWarehouse] = useState("");
@@ -80,7 +82,7 @@ export default function PurchaseReceivingPage({ language,canWrite=true }: { lang
  const orderMap = useMemo(()=>new Map(orders.map(x=>[x.id,x])),[orders]);
  const receivableOrders = orders.filter(x=>x.status==="approved"||x.status==="partially_received");
  const selectedLines = lines.filter(x=>x.document_id===selectedOrder && Number(x.quantity)>(receivedMap[x.id]||0));
- const visibleReceipts = receipts.filter(r=>[r.receipt_number,orderMap.get(r.purchase_order_id)?.document_number||""].some(x=>x.toLowerCase().includes(query.trim().toLowerCase())));
+ const visibleReceipts = receipts.filter(r=>(!dateRange.from||r.receipt_date>=dateRange.from)&&(!dateRange.to||r.receipt_date<=dateRange.to)&&[r.receipt_number,orderMap.get(r.purchase_order_id)?.document_number||""].some(x=>x.toLowerCase().includes(query.trim().toLowerCase())));
 
  function openNew() {
   setEntries({}); setError(""); setNotice("");
@@ -136,7 +138,7 @@ export default function PurchaseReceivingPage({ language,canWrite=true }: { lang
    <button className="catalog-button" onClick={()=>void load()}><RefreshCw size={15}/></button>{canWrite&&<button className="catalog-button primary" onClick={openNew} disabled={!receivableOrders.length||!warehouses.length}><Plus size={16}/>{t.add}</button>}
   </div></div>
   {notice&&<div className="auth-message success">{notice}</div>}{error&&<div className="auth-message error" role="alert">{error}</div>}
-  <div className="panel catalog-table-panel"><div className="table-wrap"><table><thead><tr><th>{t.number}</th><th>{t.date}</th><th>{t.order}</th><th>{t.warehouse}</th><th>{t.status}</th><th>{t.actions}</th></tr></thead><tbody>
+  <DateRangeFilter language={language} onChange={(from,to)=>setDateRange({from,to})}/><div className="panel catalog-table-panel"><div className="table-wrap"><table><thead><tr><th>{t.number}</th><th>{t.date}</th><th>{t.order}</th><th>{t.warehouse}</th><th>{t.status}</th><th>{t.actions}</th></tr></thead><tbody>
    {visibleReceipts.map(r=><tr key={r.id}><td className="document-number">{r.receipt_number}</td><td>{formatDate(r.receipt_date)}</td><td>{orderMap.get(r.purchase_order_id)?.document_number||"—"}</td><td>{warehouses.find(w=>w.id===r.warehouse_id)?.[ar?"name_ar":"name_en"]||"—"}</td><td><span className="status status-open">{r.status==="posted"?t.posted:t.draft}</span></td><td>{r.status==="draft"&&canWrite?<button className="catalog-button primary" disabled={posting===r.id} onClick={()=>void post(r.id)}><CheckCircle2 size={14}/>{posting===r.id?"…":t.post}</button>:"—"}</td></tr>)}
   </tbody></table>{loading&&<div className="empty-state">{t.loading}</div>}{!loading&&!visibleReceipts.length&&<div className="empty-state">{t.empty}</div>}</div></div>
   {show&&<div className="modal-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget)setShow(false);}}><div className="catalog-modal" role="dialog" aria-modal="true" style={{maxWidth:900}}><div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}><h2>{t.add}</h2><button className="catalog-button" onClick={()=>setShow(false)}><X size={17}/></button></div>
