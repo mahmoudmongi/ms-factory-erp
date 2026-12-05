@@ -25,6 +25,7 @@ import PasswordUpdateModal from "./modules/auth/PasswordUpdateModal";
 import { isSupabaseConfigured, supabase } from "./lib/supabase";
 import { installWesternDigits } from "./lib/westernDigits";
 import { getErpScope } from "./lib/erp";
+import { subscribeToBranchRealtime } from "./lib/realtime";
 
 type BranchOption = { id:string; code:string; name_ar:string; name_en:string };
 
@@ -205,6 +206,13 @@ export default function App() {
     });
     return () => { alive = false; };
   }, [session, activeBranchId]);
+
+  useEffect(() => {
+    if (!supabase || !session || accessState !== "allowed" || !activeBranchId) return;
+    return subscribeToBranchRealtime(supabase, activeBranchId, (status, error) => {
+      window.dispatchEvent(new CustomEvent("ms-erp-realtime-status", { detail: { status, error: Boolean(error) } }));
+    });
+  }, [session?.user.id, activeBranchId, accessState]);
 
   const activePermissionModule = active==="warehouses" ? (warehouseTab==="inventory"?"inventory":warehouseTab==="warehouses"?"warehouses":warehouseTab==="products"?"products":allowedModules.includes("products")?"products":"warehouses") : active==="manufacturing" ? (productionTab==="subcontracting"?"subcontracting":"production") : active;
   const activeReadOnly = moduleAccessLevels[activePermissionModule]==="read";
