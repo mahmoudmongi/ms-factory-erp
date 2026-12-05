@@ -143,3 +143,8 @@ This addendum records verified acceptance evidence; it does not declare the ERP 
 - Supabase linter now reports only one warning: Auth leaked-password protection is disabled. No public authenticated-callable SECURITY DEFINER HR warning remains.
 
 - CI run [47548729045](https://github.com/mahmoudmongi/ms-factory-erp/actions/runs/47548729045) passed on HR RPC security contract commit `00b9b5e8766d5196563dbeb487cfee94df19584d` (run 1153), including payroll contract checks, migration validation, operational/inventory checks, npm audit, TypeScript/Vite build and Edge Functions.
+
+## Branch isolation acceptance
+- Created a second temporary branch inside a transaction without assigning the existing user to it.
+- Under the authenticated role, the user's branch RLS did not expose the temporary branch. Attempts to access its trial balance, cash flow and FIFO reports were all denied/returned the branch validation denial.
+- The temporary branch was rolled back; the database still has one real branch. This proves isolation from an unassigned branch for the current user, but does not replace two-distinct-authenticated-user testing.
