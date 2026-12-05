@@ -998,3 +998,15 @@ html[data-theme="dark"] .shortcut:hover { color:#e8eef8; background:#25364e; bor
 html[data-theme="dark"] .company-logo-preview { background:#111b2a; border-color:#40516b; }
 html[data-theme="dark"] .dashboard-output-grid>div { color:#b9c6d8; background:#202d42; border-color:#344258; }
 html[data-theme="dark"] .dashboard-output-grid strong { color:#edf3fc; }
+
+html[data-theme="dark"] .auth-screen { background:radial-gradient(circle at top right,#243654 0,#111827 46%,#0c1421 100%); }
+html[data-theme="dark"] .auth-language { color:#dce6f4; background:#202d42; border-color:#40516b; }
+html[data-theme="dark"] .settings-nav button.selected { color:#b9ceff; background:#263b5c; border-color:#46628e; }
+html[data-theme="dark"] .reconciliation-workspace .catalog-actions select,
+html[data-theme="dark"] .stock-count-toolbar select,
+html[data-theme="dark"] .stock-count-add-line select,
+html[data-theme="dark"] .stock-count-add-line input { color:#edf3fc; background:#111b2a; border-color:#40516b; }
+html[data-theme="dark"] .auth-password-toggle { color:#b9c6d8; }
+html[data-theme="dark"] .auth-submit { color:#fff; background:#2858b5; }
+html[data-theme="dark"] .metric-icon { color:#b9ceff; background:#263b5c; }
+html[data-theme="dark"] .notice-dot { background:#8aaeff; }
