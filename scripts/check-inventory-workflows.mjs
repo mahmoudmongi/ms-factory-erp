@@ -35,6 +35,7 @@ console.log("Database RLS, concurrency, valuation and rollback acceptance tests 
 
 const valuation = readFileSync("supabase/migrations/20261205170000_inventory_valuation_view.sql", "utf8");
 const inventoryUi = readFileSync("src/modules/inventory/InventoryPage.tsx", "utf8");
+const databaseTypes = readFileSync("src/lib/database.types.ts", "utf8");
 for (const fragment of [
   "public.inventory_valuation",
   "security_invoker = true",
@@ -49,4 +50,5 @@ for (const fragment of [
 assert.ok(inventoryUi.includes('from("inventory_valuation")'), "Inventory UI must load valuation from the ledger-backed view");
 assert.ok(inventoryUi.includes('tab==="valuation"'), "Inventory UI must expose the valuation screen");
 assert.ok(inventoryUi.includes("average_unit_cost"), "Inventory UI must show average unit cost");
+assert.ok(databaseTypes.includes("inventory_valuation:"), "Generated database types must include the inventory valuation view");
 console.log("Inventory valuation contract checks passed. FIFO aging layers and external-custody valuation remain separate acceptance items.");
