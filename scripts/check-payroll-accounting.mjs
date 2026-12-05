@@ -97,3 +97,5 @@ assert.ok(app.includes('canDisbursePayroll={moduleAccessLevels.hr==="write"&&mod
 assert.ok(app.includes('canPostPayrollDisbursement={moduleAccessLevels.hr==="write"&&moduleAccessLevels.accounting==="write"&&moduleAccessLevels.treasury==="write"}'), "Disbursement posting must require HR, accounting and treasury write access");
 
 assert.ok(hr.includes('canPostPayrollDisbursement&&d.status==="approved"'), "Posting payroll disbursements must require accounting write access");
+
+assert.ok(hr.includes('canDisbursePayroll&&(d.status==="draft"||d.status==="approved")'), "Cancelling an unposted disbursement must require HR and treasury, not journal-posting access");
