@@ -38,7 +38,7 @@ const copy = {
   accepted:"صالح للمخزون",rejected:"تالف / مرفوض",unitPrice:"سعر الوحدة",unitCost:"تكلفة الوحدة",
   reason:"سبب الإرجاع",notes:"ملاحظات",save:"حفظ مسودة",cancel:"إلغاء",post:"ترحيل المردود",
   cancelDraft:"إلغاء المسودة",status:"الحالة",draft:"مسودة",posted:"مُرحّل",cancelled:"ملغي",
-  total:"الإجمالي",count:"عدد المردودات",empty:"لا توجد مردودات مسجلة.",loading:"جارٍ تحميل المردودات...",
+  total:"الإجمالي",count:"عدد المردودات",searchReturns:"ابحث برقم المردود أو الفاتورة أو العميل / المورد",allStatuses:"كل الحالات",empty:"لا توجد مردودات مسجلة.",loading:"جارٍ تحميل المردودات...",
   noInvoices:"لا توجد فواتير مرحّلة بها كميات متاحة للرد.",noLines:"لا توجد كميات متاحة في هذا المخزن.",
   required:"اختر الفاتورة والمخزن وأدخل كمية صحيحة لا تتجاوز المتاح. في مردود المبيعات يجب ألا تتجاوز الكمية الصالحة إجمالي المرتجع.",
   saved:"تم حفظ مسودة المردود. لم يتم ترحيل المخزون أو الحسابات بعد.",
@@ -61,7 +61,7 @@ approve:"اعتماد",approved:"معتمد",reference:"المرجع",postSettle
   accepted:"Restockable",rejected:"Damaged / Rejected",unitPrice:"Unit Price",unitCost:"Unit Cost",
   reason:"Reason",notes:"Notes",save:"Save Draft",cancel:"Cancel",post:"Post Return",
   cancelDraft:"Cancel Draft",status:"Status",draft:"Draft",posted:"Posted",cancelled:"Cancelled",
-  total:"Total",count:"Returns",empty:"No returns recorded.",loading:"Loading returns...",
+  total:"Total",count:"Returns",searchReturns:"Search return, invoice or customer / supplier",allStatuses:"All statuses",empty:"No returns recorded.",loading:"Loading returns...",
   noInvoices:"No posted invoices have quantities available to return.",noLines:"No quantities available in this warehouse.",
   required:"Select an invoice and warehouse and enter valid quantities within the available amount. For sales returns, restockable quantity cannot exceed returned quantity.",
   saved:"Return draft saved. Inventory and accounting have not been posted yet.",
@@ -84,6 +84,7 @@ export default function ReturnsPage({language,kind,canWrite=true,canTreasuryView
  const [baseCurrency,setBaseCurrency]=useState("EGP"),[loading,setLoading]=useState(true),[saving,setSaving]=useState(false);
  const [error,setError]=useState(""),[notice,setNotice]=useState(""),[show,setShow]=useState(false);
  const [dateRange,setDateRange]=useState({from:"",to:""});
+ const [returnSearch,setReturnSearch]=useState(""),[returnStatus,setReturnStatus]=useState<"all"|"draft"|"posted"|"cancelled">("all");
  const [invoiceId,setInvoiceId]=useState(""),[warehouseId,setWarehouseId]=useState(""),[returnDate,setReturnDate]=useState(localDateString());
  const [reason,setReason]=useState(""),[notes,setNotes]=useState(""),[lineDrafts,setLineDrafts]=useState<Record<string,DraftLine>>({});
  const [settlementReturn,setSettlementReturn]=useState<ReturnHeader|null>(null),[settlementDraft,setSettlementDraft]=useState({payment_method:"cash",account_id:"",amount:"",date:localDateString(),reference:"",notes:""}),[settlementModal,setSettlementModal]=useState(false);
@@ -170,7 +171,13 @@ export default function ReturnsPage({language,kind,canWrite=true,canTreasuryView
  const warehouseName=(id:string)=>{const w=warehouseMap.get(id);return w?(w.code+" · "+(ar?w.name_ar:(w.name_en||w.name_ar))):"—";};
  const productName=(line:ReturnableLine)=>ar?line.product_name_ar:(line.product_name_en||line.product_name_ar);
  const variantName=(line:ReturnableLine)=>[line.size_code,line.color_code].filter(Boolean).join(" · ");
- const filteredHeaders=headers.filter(h=>(!dateRange.from||h.return_date>=dateRange.from)&&(!dateRange.to||h.return_date<=dateRange.to));
+ const filteredHeaders=headers.filter(h=>{
+  const invoiceId=isSales?h.sales_invoice_document_id:h.purchase_invoice_document_id;
+  const invoiceNumber=invoiceId?invoiceMap.get(invoiceId)?.document_number||"":"";
+  const query=returnSearch.trim().toLocaleLowerCase();
+  const searchable=[h.return_number,invoiceNumber,partyName(h.party_id),warehouseName(h.warehouse_id)].join(" ").toLocaleLowerCase();
+  return (!dateRange.from||h.return_date>=dateRange.from)&&(!dateRange.to||h.return_date<=dateRange.to)&&(returnStatus==="all"||h.status===returnStatus)&&(!query||searchable.includes(query));
+ });
  const total=useMemo(()=>filteredHeaders.reduce((n,h)=>n+Number(h.total_amount||0)*Number(h.exchange_rate||1),0),[filteredHeaders]);
 
  function openCreate(){
@@ -269,7 +276,7 @@ export default function ReturnsPage({language,kind,canWrite=true,canTreasuryView
   <div className="module-toolbar"><div><h2>{isSales?t.titleSales:t.titlePurchases}</h2><p>{isSales?t.subtitleSales:t.subtitlePurchases}</p></div>
    <div className="catalog-actions"><button className="catalog-button" onClick={()=>void load()}><RefreshCw size={15}/></button>{canWrite&&<button className="catalog-button primary" onClick={openCreate}><Plus size={16}/>{t.create}</button>}</div>
   </div>
-  <DateRangeFilter language={language} onChange={(from,to)=>setDateRange({from,to})}/><div className="catalog-summary"><article><span>{t.count}</span><strong>{filteredHeaders.length}</strong></article><article><span>{t.total}</span><strong>{total.toLocaleString("en-US")} {baseCurrency}</strong></article><article><span>{t.status}</span><strong>{filteredHeaders.filter(x=>x.status==="draft").length} {t.draft}</strong></article></div>
+  <div className="catalog-filters" style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(180px,1fr))",gap:10,marginBottom:12}}><input value={returnSearch} onChange={e=>setReturnSearch(e.target.value)} placeholder={t.searchReturns} aria-label={t.searchReturns}/><select value={returnStatus} onChange={e=>setReturnStatus(e.target.value as typeof returnStatus)} aria-label={t.status}><option value="all">{t.allStatuses}</option><option value="draft">{t.draft}</option><option value="posted">{t.posted}</option><option value="cancelled">{t.cancelled}</option></select></div><DateRangeFilter language={language} onChange={(from,to)=>setDateRange({from,to})}/><div className="catalog-summary"><article><span>{t.count}</span><strong>{filteredHeaders.length}</strong></article><article><span>{t.total}</span><strong>{total.toLocaleString("en-US")} {baseCurrency}</strong></article><article><span>{t.status}</span><strong>{filteredHeaders.filter(x=>x.status==="draft").length} {t.draft}</strong></article></div>
   {notice&&<div className="auth-message success">{notice}</div>}{error&&<div className="auth-message error" role="alert">{error}</div>}
   <div className="panel catalog-table-panel"><div className="table-wrap"><table><thead><tr><th>{t.number}</th><th>{t.date}</th><th>{t.invoice}</th><th>{t.party}</th><th>{t.warehouse}</th><th>{t.total}</th>{canTreasuryView&&<><th>{t.settled}</th><th>{t.remaining}</th></>}<th>{t.status}</th><th>{t.actions}</th></tr></thead>
    <tbody>{filteredHeaders.map(h=>{const invoiceId=isSales?h.sales_invoice_document_id:h.purchase_invoice_document_id;const invoice=invoiceId?invoiceMap.get(invoiceId):undefined;return <tr key={h.id}>
