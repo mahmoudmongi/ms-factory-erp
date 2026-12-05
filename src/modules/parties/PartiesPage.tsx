@@ -4,6 +4,7 @@ import { Mail, Phone, Plus, Search, X, Pencil, Power } from "lucide-react";
 import type { Language } from "../../i18n";
 import type { Tables } from "../../lib/database.types";
 import { supabase } from "../../lib/supabase";
+import DateRangeFilter from "../../components/DateRangeFilter";
 
 type PartyRow=Tables<"parties">;
 type PartyKind="customer"|"supplier"|"both"|"subcontractor";
@@ -14,6 +15,7 @@ const words={
 };
 export default function PartiesPage({language,canWrite=true}:{language:Language;canWrite?:boolean}){
  const ar=language==="ar",t=words[language];
+ const [dateRange,setDateRange]=useState({from:"",to:""});
  const [rows,setRows]=useState<PartyRow[]>([]),[query,setQuery]=useState(""),[filter,setFilter]=useState("all"),[show,setShow]=useState(false),[selectedParty,setSelectedParty]=useState<PartyRow|null>(null),[movements,setMovements]=useState<PartyMovement[]>([]),[statementLoading,setStatementLoading]=useState(false),[statementError,setStatementError]=useState(""),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState("");
  const [organizationId,setOrganizationId]=useState(""),[editingId,setEditingId]=useState("");
  const [draft,setDraft]=useState({code:"",nameAr:"",nameEn:"",kind:"customer" as PartyKind,phone:"",email:"",tax:"",creditLimit:"0"});
