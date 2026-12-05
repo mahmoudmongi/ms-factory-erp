@@ -1010,3 +1010,44 @@ html[data-theme="dark"] .auth-password-toggle { color:#b9c6d8; }
 html[data-theme="dark"] .auth-submit { color:#fff; background:#2858b5; }
 html[data-theme="dark"] .metric-icon { color:#b9ceff; background:#263b5c; }
 html[data-theme="dark"] .notice-dot { background:#8aaeff; }
+
+
+/* Executive workspace refinements */
+.layout { grid-template-columns: 292px minmax(0,1fr); }
+.sidebar { min-width: 0; width: 292px; }
+.sidebar-collapsed { grid-template-columns: 76px minmax(0,1fr); }
+.sidebar-collapsed .sidebar { width:76px; padding-inline:10px; }
+.sidebar-collapsed .sidebar-caption,
+.sidebar-collapsed .sidebar nav .nav-item span,
+.sidebar-collapsed .sidebar-footer span,
+.sidebar-collapsed .sidebar-signout .nav-item span { display:none; }
+.sidebar-collapsed .sidebar nav .nav-item,
+.sidebar-collapsed .sidebar-signout .nav-item { justify-content:center; padding-inline:8px; }
+.workspace-tabs { display:flex; align-items:center; gap:6px; overflow-x:auto; padding:0 0 12px; margin-bottom:16px; border-bottom:1px solid #e5eaf1; }
+.workspace-tab { display:flex; align-items:center; gap:4px; flex:0 0 auto; border:1px solid #e1e7f0; border-radius:9px 9px 0 0; background:#f7f9fc; }
+.workspace-tab.active { border-color:#c9d7f6; background:#eaf0ff; color:#2457c5; }
+.workspace-tab>button { border:0; padding:8px 12px; color:inherit; background:transparent; }
+.workspace-tab .workspace-tab-close { padding-inline:7px; font-size:18px; }
+.metrics { gap:10px; margin:12px 0; }
+.metric-card { min-height:100px; padding:12px 14px; }
+.metric-card strong { margin:5px 0 0; font-size:22px; }
+.metric-card small { display:none; }
+.dashboard-financial-summary { margin:10px 0; }
+.dashboard-financial-summary .panel-heading { margin-bottom:8px; }
+.dashboard-financial-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(185px,1fr)); gap:9px; }
+.dashboard-financial-card { min-height:76px; padding:10px 12px; border-radius:10px; }
+.dashboard-financial-card strong { font-size:12px; }
+.dashboard-financial-card div { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-top:6px; }
+.dashboard-financial-card div b { font-size:17px; }
+@media (max-width:1100px) and (min-width:761px) { .layout { grid-template-columns:260px minmax(0,1fr); } .sidebar { width:260px; } }
+@media (max-width:760px) {
+ .layout,.sidebar-collapsed { display:block; }
+ .sidebar { width:auto; }
+ .sidebar-collapsed .sidebar { width:auto; }
+ .workspace-tabs { margin-bottom:10px; }
+ .metrics { grid-template-columns:repeat(2,minmax(0,1fr)); }
+ .metric-card { min-height:86px; }
+ .dashboard-financial-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+ .dashboard-financial-card div { align-items:flex-start; flex-direction:column; }
+ .dashboard-financial-card div b { font-size:14px; }
+}
