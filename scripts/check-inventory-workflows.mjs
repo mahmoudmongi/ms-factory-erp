@@ -57,11 +57,10 @@ assert.ok(
   "Movement ledger must display source document, garment variant and movement cost"
 );
 assert.ok(
-  inventory.includes("movementSources[m.id]||\"\""),
+  inventory.includes("movementSources[m.id]||\"\"") &&
   inventory.includes("const label=(movement.purchase_receipt_id") &&
   inventory.indexOf("sourceDocument?referenceLabel(\"document\"") > inventory.indexOf("movement.sales_return_id?referenceLabel(\"salesReturn\""),
-
-  "Movement ledger search must include source document numbers"
+  "Movement ledger search must include source numbers and prefer the direct return reference over its originating invoice"
 );
 
 assert.ok(
