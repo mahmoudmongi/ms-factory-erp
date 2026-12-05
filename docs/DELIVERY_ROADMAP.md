@@ -371,3 +371,7 @@
 
 - [x] اختبار عزل فرع: إنشاء فرع ثانٍ مؤقت دون إسناده للمستخدم الحالي، والتحقق من عدم ظهوره في RLS ورفض/حجب تقارير ميزان المراجعة والتدفقات النقدية وFIFO. كل شيء داخل rollback ولم يبقَ إلا الفرع الحقيقي MAIN.
 - [ ] اختبار مستخدمين حقيقيين مختلفين على فرعين مستقلين؛ قاعدة الاختبار لا تزال تحتوي على مستخدم فعلي واحد وفرع واحد.
+
+
+### Acceptance addendum — sales collection and bank reconciliation
+- [x] Tested posted sales invoice allocation to a bank receipt, approval/posting, statement line matching and zero-difference reconciliation; all fixtures rolled back. Full-period live bank reconciliation remains open.
