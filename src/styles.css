@@ -642,3 +642,11 @@ html[data-theme="dark"] .employee-user-toggle { color:#d6e0ef; }
 .dashboard-chart-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr)); gap:14px; align-items:stretch; }
 .dashboard-chart-slot { min-width:0; }
 .dashboard-chart-slot .analytics-panel { height:100%; }
+
+.dashboard-financial-summary { margin:18px 0; }
+.dashboard-financial-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr)); gap:12px; }
+.dashboard-financial-card { display:grid; gap:12px; }
+.dashboard-financial-card>strong { color:var(--text,#202b40); font-size:18px; }
+.dashboard-financial-card>div { display:flex; justify-content:space-between; align-items:baseline; gap:12px; color:var(--muted,#748097); font-size:12px; }
+.dashboard-financial-card b { color:var(--text,#202b40); font-size:14px; font-variant-numeric:tabular-nums; }
+html[data-theme="dark"] .dashboard-financial-card>strong,html[data-theme="dark"] .dashboard-financial-card b { color:#edf3fc; }
