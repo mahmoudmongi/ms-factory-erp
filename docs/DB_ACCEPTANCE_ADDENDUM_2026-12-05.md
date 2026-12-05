@@ -234,3 +234,8 @@ This addendum records verified acceptance evidence; it does not declare the ERP 
 - Authenticated rollback test verified custom product type insertion. Finished product + BOM + production order creation passed under authenticated RPCs and was rolled back; zero test rows remain.
 - Security advisors show only the existing leaked-password-protection warning. Both financial periods remain closed; no audit rows from the reopen test remain.
 - CI [47561278760](https://github.com/mahmoudmongi/ms-factory-erp/actions/runs/47561278760) passed on code head `8b89d55` (run 1219).
+
+
+### Final UI validation — 2026-12-05
+- CI run [47561506954](https://github.com/mahmoudmongi/ms-factory-erp/actions/runs/47561506954) passed on code head `499c399` (run 1223), including production build/artifact upload and Edge Function typecheck.
+- No database changes were needed for the final reports/custody filter presentation pass.
