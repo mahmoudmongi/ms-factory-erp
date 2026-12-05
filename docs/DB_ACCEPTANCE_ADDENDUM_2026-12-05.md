@@ -83,7 +83,7 @@ No permanent test records or permissions were left behind.
 ## CI and repository state
 - Migration `20261205170548_treasury_transfer_balance_guard.sql` is applied and registered on Supabase as migration 115.
 - GitHub Actions CI run [47536687547](https://github.com/mahmoudmongi/ms-factory-erp/actions/runs/47536687547) passed on code commit `9197ce67a39341004d0c33aeb07e17e62da889c2` (run 1096).
-- Latest CI-verified code commit before the treasury guard: `b7ad3f6daad05e761f12e54bfad5f3a42e5ce070`; the new treasury migration and contract test have been committed but are awaiting their own CI run.
+- CI run [47545902620](https://github.com/mahmoudmongi/ms-factory-erp/actions/runs/47545902620) passed on treasury guard/code commit `57ca1e10d74ca94d9a296faab668a2f531050ecb` (run 1107), including all contract checks, npm audit, TypeScript/Vite build and Edge Functions. The latest documentation-only head is running CI separately.
 - GitHub Actions CI run [47543130297](https://github.com/mahmoudmongi/ms-factory-erp/actions/runs/47543130297) passed on that commit (run 1101), including both build and Edge Functions jobs. Subsequent branch commits only update this acceptance documentation; no application code changed in them.
 - PR #2 remains open and Draft. `main` is unchanged and Cloudflare was not deployed.
 
