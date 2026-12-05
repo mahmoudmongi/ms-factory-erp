@@ -171,6 +171,20 @@ for (const fragment of [
 }
 console.log("Treasury transfer safety contract checks passed: source ledger balance, FX normalization and serialized posting.");
 
+const treasuryAccountGuard = readFileSync("supabase/migrations/20261205174100_validate_treasury_gl_account_mapping.sql", "utf8");
+for (const fragment of [
+  "private.validate_treasury_gl_account_mapping",
+  "before insert or update of branch_id, gl_account_id",
+  "allow_posting",
+  "account_type <> 'asset'",
+  "not like '10%' and v_account.account_code not like '11%'"
+]) {
+  assert.ok(treasuryAccountGuard.toLowerCase().includes(fragment.toLowerCase()), "Missing treasury GL mapping guard: " + fragment);
+}
+assert.ok(treasury.includes("a.is_active&&a.allow_posting&&a.account_type===\"asset\""), "Treasury UI must only offer active posting asset accounts");
+assert.ok(treasury.includes("isValidTreasuryGlAccount(x.gl_account_id)"), "Treasury UI must disable opening balances for invalid GL mappings");
+console.log("Treasury GL mapping contract checks passed: active posting asset accounts only, enforced by database trigger and UI.");
+
 
 const sharedTreasuryGuard = readFileSync("supabase/migrations/20261205170908_shared_treasury_source_balance_guard.sql", "utf8");
 for (const fragment of [
