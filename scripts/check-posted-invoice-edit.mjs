@@ -6,6 +6,11 @@ const migration = readFileSync(
   "utf8"
 );
 const invoiceUi = readFileSync("src/modules/trading/SalesInvoicePage.tsx", "utf8");
+const purchaseMigration = readFileSync(
+  "supabase/migrations/20261205230100_edit_posted_purchase_invoice_details.sql",
+  "utf8"
+);
+const purchaseUi = readFileSync("src/modules/trading/PurchaseInvoicePage.tsx", "utf8");
 
 for (const fragment of [
   "private.edit_posted_sales_invoice_impl",
@@ -43,6 +48,30 @@ for (const fragment of [
   "t.editPosted"
 ]) {
   assert.ok(invoiceUi.includes(fragment), "Missing posted invoice edit UI integration: " + fragment);
+}
+for (const fragment of [
+  "private.edit_posted_purchase_invoice_details_impl",
+  "public.edit_posted_purchase_invoice_details",
+  "financial_periods",
+  "status = 'open'",
+  "purchase_invoice.details_edited_in_place",
+  "'journal_reversal_created', false"
+]) {
+  assert.ok(purchaseMigration.includes(fragment), "Missing posted purchase invoice safeguard: " + fragment);
+}
+assert.ok(
+  !/insert\s+into\s+public\.journals/i.test(purchaseMigration),
+  "Purchase invoice metadata edit must not create a journal"
+);
+for (const fragment of [
+  '"edit_posted_purchase_invoice_details"',
+  "openPostedInvoiceEditor",
+  "savePostedInvoiceEdit",
+  "editDueDate",
+  "editNotes",
+  "editReason"
+]) {
+  assert.ok(purchaseUi.includes(fragment), "Missing purchase invoice edit UI integration: " + fragment);
 }
 console.log("Posted sales invoice edit contract checks passed.");
 console.log("Database execution and transaction rollback tests are still required before production.");
