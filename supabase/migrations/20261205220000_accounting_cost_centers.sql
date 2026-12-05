@@ -66,6 +66,8 @@ create index if not exists cost_centers_organization_id_idx
   on public.cost_centers(organization_id);
 create index if not exists cost_centers_created_by_idx
   on public.cost_centers(created_by);
+create index if not exists products_organization_product_kind_idx
+  on public.products(organization_id, product_kind);
 
 alter table public.journal_lines
   add column if not exists cost_center_id uuid
