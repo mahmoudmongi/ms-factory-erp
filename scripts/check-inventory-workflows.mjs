@@ -22,6 +22,39 @@ assert.ok(
   inventory.includes('.from("stock_movements").select('),
   "Inventory balances and movement history must be based on the stock movement ledger"
 );
+const sourceFields = [
+  "source_document_id",
+  "purchase_receipt_id",
+  "purchase_return_id",
+  "sales_return_id",
+  "transfer_id",
+  "stock_count_id",
+  "production_order_id",
+  "production_receipt_id",
+  "subcontract_job_id",
+  "subcontract_job_receipt_id"
+];
+for (const field of sourceFields) {
+  assert.ok(inventory.includes(field), "Stock ledger must load source reference: " + field);
+}
+assert.ok(
+  inventory.includes('from("purchase_receipts").select("id,receipt_number")') &&
+  inventory.includes('from("sales_returns").select("id,return_number")') &&
+  inventory.includes('from("purchase_returns").select("id,return_number")') &&
+  inventory.includes('from("production_orders").select("id,order_number")') &&
+  inventory.includes('from("subcontract_jobs").select("id,job_number")'),
+  "Stock source lookup must cover purchasing, returns, internal production and subcontracting"
+);
+assert.ok(
+  inventory.includes("movementSources[m.id]||\"—\"") &&
+  inventory.includes('ar?"المستند المصدر":"Source Document"'),
+  "Movement ledger must display the source document number"
+);
+assert.ok(
+  inventory.includes("movementSources[m.id]||\"\""),
+  "Movement ledger search must include source document numbers"
+);
+
 assert.ok(
   !/from\(["']stock_movements["']\)\s*\.(insert|update|upsert|delete)/.test(inventory),
   "The UI must not mutate the stock movement ledger directly"
