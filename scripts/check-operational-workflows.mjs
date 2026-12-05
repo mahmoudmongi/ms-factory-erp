@@ -105,8 +105,8 @@ assert.ok(subcontractUi.includes('activeTab==="custody"'), "Subcontracting UI mu
 assert.ok(databaseTypes.includes("subcontractor_custody_valuation:"), "Generated database types must include custody valuation view");
 console.log("Subcontractor custody valuation contract checks passed.");
 
-const accountingReportMigration = readFileSync("supabase/migrations/20261205200000_accounting_financial_statements.sql", "utf8");
-const accountingReportFix = readFileSync("supabase/migrations/20261205210000_accounting_report_branch_filter.sql", "utf8");
+const accountingReportMigration = readFileSync("supabase/migrations/20261205203400_accounting_financial_statements.sql", "utf8");
+const accountingReportFix = readFileSync("supabase/migrations/20261205203402_accounting_report_branch_filter.sql", "utf8");
 const accountingUi = readFileSync("src/modules/accounting/AccountingPage.tsx", "utf8");
 for (const fragment of [
   "accounting_financial_statement",
@@ -124,7 +124,7 @@ assert.ok(accountingUi.includes('tab==="reports"'), "Accounting UI must expose f
 assert.ok(readFileSync("src/lib/database.types.ts", "utf8").includes("accounting_financial_statement:"), "Generated types must include the financial statement RPC");
 console.log("Financial statement contract checks passed: trial balance, income statement and balance sheet.");
 
-const costCenterMigration = readFileSync("supabase/migrations/20261205220000_accounting_cost_centers.sql", "utf8");
+const costCenterMigration = readFileSync("supabase/migrations/20261205203404_accounting_cost_centers.sql", "utf8");
 for (const fragment of [
   "public.cost_centers",
   "enable row level security",
@@ -141,7 +141,7 @@ assert.ok(accountingUi.includes('tab==="cost_centers"'), "Accounting UI must exp
 assert.ok(readFileSync("src/lib/database.types.ts", "utf8").includes("cost_centers:"), "Generated types must include cost centers");
 console.log("Cost center workflow contract checks passed: branch-scoped CRUD and journal-line tagging.");
 
-const costCenterReportMigration = readFileSync("supabase/migrations/20261205230000_accounting_cost_center_statement.sql", "utf8");
+const costCenterReportMigration = readFileSync("supabase/migrations/20261205203405_accounting_cost_center_statement.sql", "utf8");
 for (const fragment of [
   "accounting_cost_center_statement",
   "security invoker",
@@ -282,12 +282,12 @@ for (const action of reportActionOrder) {
 assert.ok(/className="period-filter-actions" dir="ltr"/.test(reportsPage), "Reports period actions must be explicitly left-to-right regardless of Arabic RTL page direction");
 console.log("Reports filter order contract passed: Export → Clear → Select period → Year → Month → Week → Today.");
 
-const costCentersMigration = readFileSync("supabase/migrations/20261205220000_accounting_cost_centers.sql", "utf8");
+const costCentersMigration = readFileSync("supabase/migrations/20261205203404_accounting_cost_centers.sql", "utf8");
 for (const policy of ["cost_centers_select_branch", "cost_centers_insert_branch", "cost_centers_update_branch", "cost_centers_delete_branch"]) {
   assert.ok(costCentersMigration.includes(`drop policy if exists ${policy} on public.cost_centers`), `Cost center migration must safely recreate existing policy: ${policy}`);
 }
 for (const index of ["cost_centers_parent_branch_org_idx", "cost_centers_organization_id_idx", "cost_centers_created_by_idx"]) {
   assert.ok(costCentersMigration.includes(index), `Missing cost center foreign-key index: ${index}`);
 }
-assert.ok(costCentersMigration.includes("products_organization_product_kind_idx"), "Pending cost center migration must index the existing product type foreign key");
+assert.ok(costCentersMigration.includes("products_organization_product_kind_idx"), "Cost center migration must index the existing product type foreign key");
 console.log("Cost center/product type migration contracts passed: repeatable policy setup and foreign-key indexes.");
