@@ -156,3 +156,17 @@ assert.ok(accountingUi.includes('rpc("accounting_cost_center_statement"'), "Acco
 assert.ok(accountingUi.includes('reportType==="cost_center"'), "Financial reports UI must expose cost center analysis");
 assert.ok(readFileSync("src/lib/database.types.ts", "utf8").includes("accounting_cost_center_statement:"), "Generated types must include cost center analysis RPC");
 console.log("Cost center profitability report contract checks passed.");
+
+
+const treasuryBalanceGuard = readFileSync("supabase/migrations/20261205170548_treasury_transfer_balance_guard.sql", "utf8");
+for (const fragment of [
+  "pg_advisory_xact_lock",
+  "treasury-source:",
+  "sum((jl.debit-jl.credit)/nullif(jl.exchange_rate,0))",
+  "Insufficient source balance",
+  "status='posted'",
+  "for update"
+]) {
+  assert.ok(treasuryBalanceGuard.toLowerCase().includes(fragment.toLowerCase()), "Missing treasury source-balance guard: " + fragment);
+}
+console.log("Treasury transfer safety contract checks passed: source ledger balance, FX normalization and serialized posting.");
