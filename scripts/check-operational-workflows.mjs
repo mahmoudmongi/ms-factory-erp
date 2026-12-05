@@ -184,3 +184,25 @@ for (const fragment of [
   assert.ok(sharedTreasuryGuard.toLowerCase().includes(fragment.toLowerCase()), "Missing shared treasury outflow protection: " + fragment);
 }
 console.log("Shared treasury outflow contract checks passed: multi-tender vouchers and payroll disbursements use the same source-account lock.");
+
+
+const cashFlowMigration = readFileSync("supabase/migrations/20261205171213_accounting_cash_flow_reporting.sql", "utf8");
+for (const fragment of [
+  "cash_flow_category",
+  "accounting_set_cash_flow_category",
+  "accounting_cash_flow_statement",
+  "security invoker",
+  "private.has_permission('reports.view'",
+  "cash_accounts",
+  "unclassified",
+  "excluded"
+]) {
+  assert.ok(cashFlowMigration.toLowerCase().includes(fragment.toLowerCase()), "Missing cash flow reporting contract: " + fragment);
+}
+assert.ok(accountingUi.includes('rpc("accounting_cash_flow_statement"'), "Accounting UI must load the direct cash flow statement through the protected RPC");
+assert.ok(accountingUi.includes('rpc("accounting_set_cash_flow_category"'), "Cash flow account classification must use the protected RPC");
+assert.ok(accountingUi.includes('value="cash_flow"'), "Financial reports UI must expose the cash flow statement");
+assert.ok(accountingUi.includes('row.cash_flow_category==="excluded"?0'), "Excluded accounts must not affect cash flow totals");
+assert.ok(databaseTypes.includes("accounting_cash_flow_statement:"), "Generated types must include cash flow report RPC");
+assert.ok(databaseTypes.includes("cash_flow_category: string"), "Generated types must include account cash flow classification");
+console.log("Cash flow statement contract checks passed: cash/bank counterpart mapping, account classification, branch permission and UI integration.");
