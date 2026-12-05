@@ -116,7 +116,8 @@ export default function TreasuryPage({language,canWrite=true,canSetup=false}:{la
  const transferDestinationAccounts=transferDraft.destination_type==="cash"?cashBoxes:banks;
  const transferSource=transferSourceAccounts.find(a=>a.id===transferDraft.source_id);
  const transferDestination=transferDestinationAccounts.find(a=>a.id===transferDraft.destination_id);
- const availableGlAccounts=accounts.filter(a=>a.is_active&&a.allow_posting&&a.account_type==="asset"&&(a.account_code.startsWith("11")||a.account_code.startsWith("10")));\n const isValidTreasuryGlAccount=(id:string)=>{const a=accounts.find(x=>x.id===id);return !!a&&a.is_active&&a.allow_posting&&a.account_type==="asset"&&(a.account_code.startsWith("10")||a.account_code.startsWith("11"));};
+ const availableGlAccounts=accounts.filter(a=>a.is_active&&a.allow_posting&&a.account_type==="asset"&&(a.account_code.startsWith("11")||a.account_code.startsWith("10")));
+ const isValidTreasuryGlAccount=(id:string)=>{const a=accounts.find(x=>x.id===id);return !!a&&a.is_active&&a.allow_posting&&a.account_type==="asset"&&(a.account_code.startsWith("10")||a.account_code.startsWith("11"));};
  const equityAccounts=accounts.filter(a=>a.account_type==="equity");
  const hasOpening=(type:"cash"|"bank",id:string)=>openingBalances.some(x=>(type==="cash"?x.cash_box_id:x.bank_account_id)===id);
  const fmt=(n:number,currency:string)=>n.toLocaleString(ar?"ar-EG":"en-US",{minimumFractionDigits:2,maximumFractionDigits:2})+" "+currency;
