@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useErpRealtimeRefresh } from "../../lib/realtime";
 import { Plus, RefreshCw, Factory, Boxes, ClipboardCheck, PackageCheck, Hammer } from "lucide-react";
 import type { Language } from "../../i18n";
 import DateRangeFilter from "../../components/DateRangeFilter";
@@ -72,6 +73,7 @@ export default function InternalProductionPage({language}:{language:Language}){
    setReceipts((r.data||[]) as Receipt[]);
   }catch(e){setError(getDatabaseError(e,language));}finally{setLoading(false);}
  }
+ useErpRealtimeRefresh(() => { void load(); }, ["production_orders","stock_movements"]);
  useEffect(()=>{void load();},[language]);
  const productName=(id:string)=>{const p=products.find(x=>x.id===id);return p?(ar?p.name_ar:(p.name_en||p.name_ar)):id.slice(0,8);};
  const productCode=(id:string)=>products.find(x=>x.id===id)?.sku||id.slice(0,8);
