@@ -155,10 +155,11 @@ export default function DashboardPage({language,onNavigate,widgetKeys,chartKeys}
      supabase.from("organizations").select("base_currency").eq("id",scope.organizationId).single()
     ]);
     const stockByItem=new Map<string,{quantity:number;value:number}>(),stockByWarehouse=new Map<string,number>();
-    for(const movement of movements){const key=movement.product_id+"|"+movement.warehouse_id;const row=stockByItem.get(key)||{quantity:0,value:0};const net=Number(movement.quantity_in)-Number(movement.quantity_out);row.quantity+=net;row.value+=net*Number(movement.unit_cost);stockByItem.set(key,row);stockByWarehouse.set(movement.warehouse_id,(stockByWarehouse.get(movement.warehouse_id)||0)+net*Number(movement.unit_cost));}
-    const activeStock=[...stockByItem.values()].filter(row=>row.quantity>0.000001);
+    for(const movement of movements){const key=movement.product_id+"|"+movement.warehouse_id;const row=stockByItem.get(key)||{quantity:0,value:0};const net=Number(movement.quantity_in)-Number(movement.quantity_out);row.quantity+=net;row.value+=net*Number(movement.unit_cost);stockByItem.set(key,row);}
+    const activeStock=[...stockByItem.entries()].filter(([,row])=>row.quantity>0.000001);
+    for(const [key,row] of activeStock){const warehouseId=key.split("|")[1];stockByWarehouse.set(warehouseId,(stockByWarehouse.get(warehouseId)||0)+row.value);}
     const warehouseNames=new Map(warehouseRows.map((row:any)=>[row.id,ar?(row.name_ar):(row.name_en||row.name_ar)]));
-    setTopWarehouses([...stockByWarehouse.entries()].map(([id,value])=>({label:String(warehouseNames.get(id)||id),value})).sort((a,b)=>b.value-a.value).slice(0,5));
+    setTopWarehouses([...stockByWarehouse.entries()].filter(([,value])=>value>0).map(([id,value])=>({label:String(warehouseNames.get(id)||id),value})).sort((a,b)=>b.value-a.value).slice(0,5));
     setInventorySnapshot({currency:organizationForStock.data?.base_currency||"EGP",value:activeStock.reduce((sum,row)=>sum+row.value,0),items:activeStock.length});
    }catch{setInventorySnapshot(null);setTopWarehouses([]);}
   }catch(e){setError(getDatabaseError(e,language));}finally{setLoading(false);}
