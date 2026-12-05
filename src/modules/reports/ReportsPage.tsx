@@ -86,11 +86,11 @@ export default function ReportsPage({language}:{language:Language}){
     const result:Row[]=(vouchers.data||[]).map((row:any)=>({id:row.id,document:row.document_number,date:row.document_date,party:partyMap.get(row.party_id)||"—",category:(row.document_type||"")+" · "+(row.payment_method||""),amount:Number(row.amount)*Number(row.exchange_rate||1),status:row.status}));
     const total=result.reduce((sum,row)=>sum+Number(row.amount||0),0);setRows(result);setMetrics({total,count:result.length,average:result.length?total/result.length:0,secondary:0});
    }else if(report==="payroll"){
-    const periods=await fetchAll(supabase.from("hr_payroll_periods").select("id,period_code,period_end,status").eq("branch_id",scope.branchId).gte("period_end",from).lte("period_end",to).order("period_end",{ascending:false}));
+    const periods=await fetchAll((supabase as any).from("hr_payroll_periods").select("id,period_code,period_end,status").eq("branch_id",scope.branchId).gte("period_end",from).lte("period_end",to).order("period_end",{ascending:false}));
     const periodIds=periods.data.map((row:any)=>row.id);
     const [items,employees]=await Promise.all([
-     periodIds.length?fetchAll(supabase.from("hr_payroll_items").select("payroll_period_id,employee_id,net_salary,currency_code").in("payroll_period_id",periodIds)):Promise.resolve({data:[],error:null}),
-     fetchAll(supabase.from("hr_employees").select("id,employee_number,full_name_ar,full_name_en").eq("branch_id",scope.branchId))
+     periodIds.length?fetchAll((supabase as any).from("hr_payroll_items").select("payroll_period_id,employee_id,net_salary,currency_code").in("payroll_period_id",periodIds)):Promise.resolve({data:[],error:null}),
+     fetchAll((supabase as any).from("hr_employees").select("id,employee_number,full_name_ar,full_name_en").eq("branch_id",scope.branchId))
     ]);
     const employeeMap=new Map(employees.data.map((row:any)=>[row.id,ar?(row.full_name_ar||row.employee_number):(row.full_name_en||row.full_name_ar||row.employee_number)]));
     const periodMap=new Map(periods.data.map((row:any)=>[row.id,row]));
