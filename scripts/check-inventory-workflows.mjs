@@ -50,6 +50,11 @@ assert.ok(
   inventory.includes('ar?"المستند المصدر":"Source Document"') &&
   inventory.includes("variantMap.get(m.variant_id)") &&
   inventory.includes("Number(m.unit_cost||0)"),
+  inventory.includes('referenceLabel("salesReturn"') &&
+  inventory.includes('referenceLabel("purchaseReturn"') &&
+  inventory.includes('referenceLabel("production"') &&
+  inventory.includes('referenceLabel("subcontract"'),
+
   "Movement ledger must display source document, garment variant and movement cost"
 );
 assert.ok(
