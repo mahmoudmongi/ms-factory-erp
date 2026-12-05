@@ -271,3 +271,11 @@ Post-apply verification returned:
 - Database totals: 132 migrations, 83 public tables, RLS enabled on all 83, 167 policies, and 91 public functions.
 
 No business/test rows were deleted or reset. The migrations were schema/function/index/policy changes only. The security advisor still reports leaked-password protection disabled; this remains an Auth configuration follow-up. CI was rerun after the filename synchronization and contract-test update: GitHub Actions run 1251 completed successfully (build, all workflow contract checks, dependency audit, and Edge Function typecheck).
+
+ 
+## Document PDF sharing and Cloudflare release guard — 2026-12-05
+
+- Real PDF file generation and file sharing were added to customer invoices, supplier invoices and treasury vouchers. The PDF is rendered from the browser document DOM into image-backed PDF pages, preserving browser-rendered Arabic shaping; this is not a selectable-text PDF. Web Share file support is used where available, otherwise the file is downloaded for manual WhatsApp attachment.
+- Wrangler preview failed because `wrangler.jsonc` did not contain a `previews` block. Added an empty block and an automated contract check.
+- Cloudflare production builds were configured to run `npx wrangler deploy` automatically on main. To honor the user's merge-only request without an implicit production release, the production deploy command is temporarily a harmless echo. Preview deploys remain configured as `npx wrangler preview`.
+- This is a release-safety change only; no production Worker deployment was performed.
