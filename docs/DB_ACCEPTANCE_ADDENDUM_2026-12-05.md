@@ -3,7 +3,7 @@
 ## Scope
 - Project: `ms-factory-erp` (Supabase project ref `zscquwqjcjdzswbwzvsc`).
 - Test method: transactional SQL on the current experimental database. Every fixture, temporary permission grant, journal and payroll document was enclosed in `BEGIN/ROLLBACK`.
-- No schema migration was applied in this test pass.
+- No schema migration was applied as part of the transactional acceptance fixtures themselves. The separately required transfer-balance guard migration is documented below and was applied to the current test database.
 
 ## Verified database baseline
 - PostgreSQL 17.12.
