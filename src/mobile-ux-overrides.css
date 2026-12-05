@@ -172,3 +172,14 @@
 @media (prefers-reduced-motion:reduce) {
   .sidebar,.layout { transition:none !important; }
 }
+
+
+@media(max-width:760px) {
+  .report-filters { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; margin:10px 0; padding:11px; border-radius:12px; }
+  .report-filters .period-filter-actions { grid-column:1/-1; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; padding-bottom:9px; }
+  .report-filters .period-filter-actions button { min-width:0; min-height:38px; padding:6px 4px; font-size:11px; }
+  .report-filters label { min-width:0; font-size:11px; }
+  .report-filters label input,.report-filters label select { min-height:40px; font-size:14px; }
+  .report-tabs { margin:8px 0; }
+  .report-tabs button { min-width:max-content; }
+}
