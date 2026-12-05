@@ -239,3 +239,14 @@ This addendum records verified acceptance evidence; it does not declare the ERP 
 ### Final UI validation — 2026-12-05
 - CI run [47561506954](https://github.com/mahmoudmongi/ms-factory-erp/actions/runs/47561506954) passed on code head `499c399` (run 1223), including production build/artifact upload and Edge Function typecheck.
 - No database changes were needed for the final reports/custody filter presentation pass.
+
+## Pre-merge review follow-up — 2026-12-05
+
+- Rechecked the latest recorded CI run for commit `a9dd3cdeb389ca7dba03b83f2715b7adb5898d1f`: both build and Edge Function jobs passed. New follow-up commits were added after that run; no CI run is currently visible for the new head, so those edits are **not yet CI-verified**.
+- Read-only inspection of the current Supabase project confirmed that `public.cost_centers` and its four branch policies already exist. The pending delivery migration `20261205220000_accounting_cost_centers.sql` now drops those named policies before recreating them, preventing a duplicate-policy failure when this migration is applied to the existing schema.
+- The same pending migration now adds indexes for the four currently unindexed foreign-key paths reported by the database advisor: cost-center creator, organization, composite parent scope, and product type reference. The already-applied product-type migration was left unchanged; the new indexes are placed in a still-pending migration so they will actually execute in this database.
+- Current database migration history ends at `20261205193513`; the branch's later accounting statement and cost-center statement migrations remain unapplied. No migration was applied as part of this review.
+- The database advisor still reports leaked-password protection disabled. This is an Auth configuration item requiring an explicit dashboard/configuration change; it was not changed here.
+- Invoice and treasury voucher previews currently use the browser print dialog (`window.print()`). They do not yet create a PDF Blob/File or provide direct file sharing to WhatsApp. This remains an open delivery item; do not describe the current print action as completed PDF-file sharing.
+- Manual browser/device acceptance, Arabic print-output inspection, and a complete end-to-end role/branch acceptance pass remain required before the PR can be marked ready for merge.
+
