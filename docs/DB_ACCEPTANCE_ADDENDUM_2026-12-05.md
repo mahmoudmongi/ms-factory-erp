@@ -29,6 +29,20 @@ The authenticated workflow completed:
 
 Result: PASS. The payroll accrual and settlement journals both balanced at EGP 55,250.
 
+## New treasury acceptance test: foreign-currency bank reconciliation
+A temporary USD cash box and bank account were created with temporary branch-scoped treasury/accounting write grants. A USD 500 transfer was posted at 50 EGP/USD.
+
+The workflow completed:
+1. Create a cash-to-bank transfer for USD 500.
+2. Post the transfer and verify the journal debit = credit = EGP 25,000.
+3. Create a bank statement reconciliation with opening USD 0 and closing USD 500.
+4. Add a USD 500 credit statement line and match it to the posted transfer.
+5. Complete reconciliation and verify book closing USD 500 and difference USD 0.
+
+Result: PASS. The bank statement and ledger reconcile exactly in USD while the accounting journal remains balanced in EGP.
+
+After rollback, all test GL accounts, cash boxes, bank accounts, transfers and reconciliation records returned to zero. The two temporary branch permission rows were rolled back. The profile already had global accounting/treasury module grants created on 2026-12-04; these pre-existing grants were not created or changed by this test.
+
 ## New security acceptance test
 Under the `authenticated` database role, using a non-existent identity with no grants, the following were denied:
 - `hr_create_payroll_draft`
@@ -64,6 +78,6 @@ No permanent test records or permissions were left behind.
 - Cash-flow statement and reconciliation, plus FIFO/aging/batch/location inventory traceability.
 - Physical-device/browser UI acceptance, backup/restore drill, production security review and user acceptance.
 - Supabase Auth leaked-password protection remains disabled and requires an Auth dashboard/plan setting; no paid-plan change was made.
-- The sole current profile has a MAIN branch assignment but no explicit `user_module_access` grants or `user_roles` assignment in the database snapshot. No permanent privilege was granted during testing. Confirm the intended administrator role before enabling normal user acceptance.
+- The current database has one active profile with a MAIN branch assignment and pre-existing global `user_module_access` write grants across 13 modules (including accounting and treasury), but no `user_roles` assignment. These grants predate this test (created 2026-12-04) and were not changed. Confirm whether this broad global access is the intended administrator setup; reduce to least privilege before production if it is not.
 
 This addendum records verified acceptance evidence; it does not declare the ERP ready for production or final delivery.
