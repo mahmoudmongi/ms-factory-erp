@@ -214,3 +214,22 @@ assert.ok(cashFlowSecurityFix.includes("private.accounting_set_cash_flow_categor
 assert.ok(cashFlowSecurityFix.includes("private.has_permission('accounting.manage'"), "Private classification implementation must enforce accounting management permission");
 assert.ok(cashFlowSecurityFix.includes("revoke all on function public.accounting_set_cash_flow_category"), "Public execute grants must be explicit");
 console.log("Cash flow classification security contract checks passed: public invoker wrapper and permission-checked private implementation.");
+
+
+const custodyStatementMigration = readFileSync("supabase/migrations/20261205172848_subcontractor_custody_statement.sql", "utf8");
+for (const fragment of [
+  "public.subcontractor_custody_statement",
+  "security_invoker = true",
+  "signed_custody_quantity",
+  "signed_custody_value",
+  "source_party_name_ar",
+  "destination_party_name_ar",
+  "accepted_quantity",
+  "rejected_quantity"
+]) {
+  assert.ok(custodyStatementMigration.toLowerCase().includes(fragment.toLowerCase()), "Missing subcontractor custody statement contract: " + fragment);
+}
+assert.ok(subcontractingUi.includes('from("subcontractor_custody_statement")'), "Subcontracting UI must load detailed custody movements from the protected view");
+assert.ok(subcontractingUi.includes('activeTab==="statement"'), "Subcontracting UI must expose the detailed custody statement tab");
+assert.ok(databaseTypes.includes("subcontractor_custody_statement:"), "Generated types must include the detailed custody statement view");
+console.log("Subcontractor custody statement contracts passed: detailed source/destination movement trail, value, acceptance/rejection and UI wiring.");
