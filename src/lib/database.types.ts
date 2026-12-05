@@ -4648,7 +4648,6 @@ export type Database = {
           destination_warehouse_id: string | null
           job_number: string
           movement_type: string
-          name: string
           notes: string | null
           operation_code: string
           operation_name_ar: string
