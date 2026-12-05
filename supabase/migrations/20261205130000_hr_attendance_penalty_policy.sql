@@ -211,8 +211,8 @@ begin
   if not v_has_policy and exists(
     select 1 from public.hr_attendance_penalty_policies
     where branch_id=v_period.branch_id
-      and daterange(effective_from,coalesce(effective_to,'infinity'::date),'[]')
-        && daterange(v_period.period_start,v_period.period_end,'[]')
+      and effective_from<=v_period.period_end
+      and (effective_to is null or effective_to>=v_period.period_start)
   ) then
     raise exception 'A policy version changes inside this payroll period. Start the policy on a payroll period boundary.'
       using errcode='23514';
