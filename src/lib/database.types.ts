@@ -1071,6 +1071,9 @@ export type Database = {
           line_total: number
           product_id: string
           quantity: number
+          received_quantity: number | null
+          accepted_quantity: number | null
+          rejected_quantity: number | null
           unit_price: number
           variant_id: string | null
         }
@@ -1082,6 +1085,9 @@ export type Database = {
           line_total?: number
           product_id: string
           quantity: number
+          received_quantity?: number | null
+          accepted_quantity?: number | null
+          rejected_quantity?: number | null
           unit_price?: number
           variant_id?: string | null
         }
@@ -1092,6 +1098,9 @@ export type Database = {
           line_total?: number
           product_id?: string
           quantity?: number
+          received_quantity?: number | null
+          accepted_quantity?: number | null
+          rejected_quantity?: number | null
           unit_price?: number
           variant_id?: string | null
         }
@@ -2346,7 +2355,10 @@ export type Database = {
           id: string
           invoice_line_id: string
           quantity: number
-          receipt_line_id: string
+          receipt_line_id: string | null
+          unit_cost: number | null
+          unit_code: string | null
+          conversion_to_base: number | null
         }
         ComputedFields: never
         Insert: {
@@ -2354,14 +2366,20 @@ export type Database = {
           id?: string
           invoice_line_id: string
           quantity: number
-          receipt_line_id: string
+          receipt_line_id?: string | null
+          unit_cost?: number | null
+          unit_code?: string | null
+          conversion_to_base?: number | null
         }
         Update: {
           created_at?: string
           id?: string
           invoice_line_id?: string
           quantity?: number
-          receipt_line_id?: string
+          receipt_line_id?: string | null
+          unit_cost?: number | null
+          unit_code?: string | null
+          conversion_to_base?: number | null
         }
         Relationships: [
           {
@@ -2386,7 +2404,8 @@ export type Database = {
           document_id: string
           journal_id: string | null
           posted_at: string | null
-          purchase_order_id: string
+          purchase_order_id: string | null
+          warehouse_id: string | null
         }
         ComputedFields: never
         Insert: {
@@ -2394,14 +2413,16 @@ export type Database = {
           document_id: string
           journal_id?: string | null
           posted_at?: string | null
-          purchase_order_id: string
+          purchase_order_id?: string | null
+          warehouse_id?: string | null
         }
         Update: {
           created_at?: string
           document_id?: string
           journal_id?: string | null
           posted_at?: string | null
-          purchase_order_id?: string
+          purchase_order_id?: string | null
+          warehouse_id?: string | null
         }
         Relationships: [
           {
@@ -2914,7 +2935,7 @@ export type Database = {
         Row: {
           accepted_quantity: number
           created_at: string
-          delivery_line_id: string
+          delivery_line_id: string | null
           id: string
           line_total: number
           notes: string | null
@@ -2932,7 +2953,7 @@ export type Database = {
         Insert: {
           accepted_quantity: number
           created_at?: string
-          delivery_line_id: string
+          delivery_line_id?: string | null
           id?: string
           line_total: number
           notes?: string | null
@@ -2949,7 +2970,7 @@ export type Database = {
         Update: {
           accepted_quantity?: number
           created_at?: string
-          delivery_line_id?: string
+          delivery_line_id?: string | null
           id?: string
           line_total?: number
           notes?: string | null
@@ -3126,7 +3147,7 @@ export type Database = {
           product_id: string
           purchase_invoice_allocation_id: string
           purchase_return_id: string
-          receipt_line_id: string
+          receipt_line_id: string | null
           returned_quantity: number
           stock_movement_id: string | null
           unit_code: string
@@ -3145,7 +3166,7 @@ export type Database = {
           product_id: string
           purchase_invoice_allocation_id: string
           purchase_return_id: string
-          receipt_line_id: string
+          receipt_line_id?: string | null
           returned_quantity: number
           stock_movement_id?: string | null
           unit_code: string
@@ -3163,7 +3184,7 @@ export type Database = {
           product_id?: string
           purchase_invoice_allocation_id?: string
           purchase_return_id?: string
-          receipt_line_id?: string
+          receipt_line_id?: string | null
           returned_quantity?: number
           stock_movement_id?: string | null
           unit_code?: string
@@ -3220,7 +3241,8 @@ export type Database = {
       sales_invoice_allocations: {
         Row: {
           created_at: string
-          delivery_line_id: string
+          delivery_line_id: string | null
+          unit_cost: number | null
           id: string
           invoice_line_id: string
           quantity: number
@@ -3228,14 +3250,16 @@ export type Database = {
         ComputedFields: never
         Insert: {
           created_at?: string
-          delivery_line_id: string
+          delivery_line_id?: string | null
+          unit_cost?: number | null
           id?: string
           invoice_line_id: string
           quantity: number
         }
         Update: {
           created_at?: string
-          delivery_line_id?: string
+          delivery_line_id?: string | null
+          unit_cost?: number | null
           id?: string
           invoice_line_id?: string
           quantity?: number
@@ -3263,7 +3287,8 @@ export type Database = {
           document_id: string
           journal_id: string | null
           posted_at: string | null
-          sales_order_id: string
+          sales_order_id: string | null
+          warehouse_id: string | null
         }
         ComputedFields: never
         Insert: {
@@ -3271,14 +3296,16 @@ export type Database = {
           document_id: string
           journal_id?: string | null
           posted_at?: string | null
-          sales_order_id: string
+          sales_order_id?: string | null
+          warehouse_id?: string | null
         }
         Update: {
           created_at?: string
           document_id?: string
           journal_id?: string | null
           posted_at?: string | null
-          sales_order_id?: string
+          sales_order_id?: string | null
+          warehouse_id?: string | null
         }
         Relationships: [
           {
