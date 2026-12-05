@@ -93,7 +93,10 @@ begin
     where payroll_period_id=p_period_id and upper(currency_code::text)=upper(p_currency_code);
   select coalesce(sum(amount),0) into v_reserved from public.hr_payroll_disbursements
     where payroll_period_id=p_period_id and upper(currency_code::text)=upper(p_currency_code)
-      and status in ('approved','posted');
+      and (status='approved' or (status='posted' and not exists(
+        select 1 from public.journals reversal
+        where reversal.reversal_of=hr_payroll_disbursements.journal_id and reversal.status='posted'
+      )));
   if v_total_due<=0 or p_amount>v_total_due-v_reserved+0.0001 then
     raise exception 'Disbursement exceeds the remaining net payroll payable (% remaining)',greatest(v_total_due-v_reserved,0) using errcode='23514';
   end if;
@@ -174,7 +177,10 @@ begin
     where payroll_period_id=v_doc.payroll_period_id and upper(currency_code::text)=upper(v_doc.currency_code::text);
   select coalesce(sum(amount),0) into v_reserved from public.hr_payroll_disbursements
     where payroll_period_id=v_doc.payroll_period_id and upper(currency_code::text)=upper(v_doc.currency_code::text)
-      and status in ('posted');
+      and status='posted' and not exists(
+        select 1 from public.journals reversal
+        where reversal.reversal_of=hr_payroll_disbursements.journal_id and reversal.status='posted'
+      );
   if v_doc.amount>v_total_due-v_reserved+0.0001 then
     raise exception 'Disbursement exceeds remaining payroll payable' using errcode='23514';
   end if;
@@ -198,7 +204,9 @@ begin
   join public.journal_lines jl on jl.journal_id=prior.journal_id
   where prior.payroll_period_id=v_doc.payroll_period_id
     and upper(prior.currency_code::text)=upper(v_doc.currency_code::text)
-    and prior.status='posted' and jl.account_id=v_payable;
+    and prior.status='posted' and jl.account_id=v_payable
+    and not exists(select 1 from public.journals reversal
+      where reversal.reversal_of=prior.journal_id and reversal.status='posted');
 
   if v_doc.amount>=v_total_due-v_reserved-0.0001 then
     v_base_amount:=v_total_base_due-v_paid_base;
