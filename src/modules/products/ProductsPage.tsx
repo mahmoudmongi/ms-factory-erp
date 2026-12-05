@@ -3,6 +3,7 @@ import { AlertTriangle, Package, Plus, Search, X, Pencil, Power, ArrowLeftRight,
 import type { Language } from "../../i18n";
 import type { Json, Tables } from "../../lib/database.types";
 import { supabase } from "../../lib/supabase";
+import DateRangeFilter from "../../components/DateRangeFilter";
 import { getErpScope } from "../../lib/erp";
 
 type ProductRow = Tables<"products">;
@@ -80,6 +81,7 @@ export default function ProductsPage({ language,canWrite=true }: { language: Lan
   const [productTypes,setProductTypes]=useState<ProductTypeOption[]>([]);
   const [warehouses,setWarehouses]=useState<WarehouseOption[]>([]);
   const [query, setQuery] = useState("");
+  const [dateRange,setDateRange]=useState({from:"",to:""});
   const [filter, setFilter] = useState("all");
   const [showForm, setShowForm] = useState(false);
   const [selected, setSelected] = useState<ProductView | null>(null);
@@ -125,8 +127,10 @@ export default function ProductsPage({ language,canWrite=true }: { language: Lan
   const filtered = useMemo(() => products.filter(p => {
     const matchesType = filter === "all" || p.product_kind === filter;
     const needle = query.trim().toLocaleLowerCase();
-    return matchesType && (!needle || [p.sku,p.name_ar,p.name_en ?? "",p.barcode ?? ""].some(v => v.toLocaleLowerCase().includes(needle)));
-  }), [products, filter, query]);
+    const createdDate=p.created_at.slice(0,10);
+    const matchesDate=(!dateRange.from||createdDate>=dateRange.from)&&(!dateRange.to||createdDate<=dateRange.to);
+    return matchesType && matchesDate && (!needle || [p.sku,p.name_ar,p.name_en ?? "",p.barcode ?? ""].some(v => v.toLocaleLowerCase().includes(needle)));
+  }), [products, filter, query, dateRange]);
 
   const kindLabel = (kind: string) => productTypes.find(type=>type.code===kind)?.[ar?"name_ar":"name_en"]||productTypes.find(type=>type.code===kind)?.name_ar||kind;
 
@@ -238,6 +242,7 @@ export default function ProductsPage({ language,canWrite=true }: { language: Lan
         {canWrite&&<button className="catalog-button primary" onClick={openCreate}><Plus size={16}/>{t.add}</button>}
       </div>
     </div>
+    <DateRangeFilter language={language} onChange={(from,to)=>setDateRange({from,to})}/>
     <div className="catalog-summary">
       <article><span>{t.total}</span><strong>{products.length}</strong></article>
       <article><span>{t.active}</span><strong>{products.filter(p=>p.is_active).length}</strong></article>
