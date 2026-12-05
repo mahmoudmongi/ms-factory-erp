@@ -103,6 +103,6 @@ This addendum records verified acceptance evidence; it does not declare the ERP 
 - Added a shared SECURITY DEFINER guard, `private.assert_treasury_source_balance`, which takes the same branch/account advisory lock namespace used by transfer posting and checks the posted source-currency ledger balance.
 - Wired the guard into cash voucher posting for payment/customer-refund outflows. Multi-tender vouchers are aggregated by GL account before checking, so split tenders cannot bypass the balance limit.
 - Wired the same guard into payroll disbursement posting, using the actual base-currency settlement amount converted back through the locked payroll exchange rate.
-- Verified on the live database that the cash-voucher and payroll posting implementations call the helper, the helper has an advisory transaction lock, and `anon` cannot execute it.
+- Verified on the live database that the cash-voucher and payroll posting implementations call the helper, the helper has an advisory transaction lock, `anon` cannot execute it, and an authenticated identity without treasury permission is denied.
 - Transactional helper acceptance test: against USD 100 posted balance, USD 100 was accepted and USD 101 was rejected. All fixtures and journal rows rolled back.
 - Remaining: run full end-to-end voucher and payroll outflow tests through their public workflows, and exercise two-session concurrency across transfer/voucher/payroll paths before production.
