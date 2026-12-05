@@ -2,17 +2,17 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const migration = readFileSync(
-  "supabase/migrations/20261205230000_edit_posted_sales_invoice_in_place.sql",
+  "supabase/migrations/20261205232103_edit_posted_sales_invoice_in_place.sql",
   "utf8"
 );
 const invoiceUi = readFileSync("src/modules/trading/SalesInvoicePage.tsx", "utf8");
 const purchaseMigration = readFileSync(
-  "supabase/migrations/20261205230100_edit_posted_purchase_invoice_details.sql",
+  "supabase/migrations/20261205232113_edit_posted_purchase_invoice_details.sql",
   "utf8"
 );
 const purchaseUi = readFileSync("src/modules/trading/PurchaseInvoicePage.tsx", "utf8");
 const allocationLockMigration = readFileSync(
-  "supabase/migrations/20261205230200_lock_invoice_during_cash_allocation.sql",
+  "supabase/migrations/20261205232122_lock_invoice_during_cash_allocation.sql",
   "utf8"
 );
 
