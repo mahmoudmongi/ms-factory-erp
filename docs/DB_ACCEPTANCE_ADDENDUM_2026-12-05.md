@@ -52,8 +52,8 @@ No permanent test records or permissions were left behind.
 
 ## CI and repository state
 - GitHub Actions CI run [47536687547](https://github.com/mahmoudmongi/ms-factory-erp/actions/runs/47536687547) passed on code commit `9197ce67a39341004d0c33aeb07e17e62da889c2` (run 1096).
-- Latest branch head: `b7ad3f6daad05e761f12e54bfad5f3a42e5ce070`.
-- GitHub Actions CI run [47543130297](https://github.com/mahmoudmongi/ms-factory-erp/actions/runs/47543130297) passed on the latest branch head (run 1101), including both build and Edge Functions jobs.
+- Latest CI-verified code commit: `b7ad3f6daad05e761f12e54bfad5f3a42e5ce070`.
+- GitHub Actions CI run [47543130297](https://github.com/mahmoudmongi/ms-factory-erp/actions/runs/47543130297) passed on that commit (run 1101), including both build and Edge Functions jobs. Subsequent branch commits only update this acceptance documentation; no application code changed in them.
 - PR #2 remains open and Draft. `main` is unchanged and Cloudflare was not deployed.
 
 ## Remaining delivery gates
