@@ -435,3 +435,11 @@
 - Reports period action row is explicitly left-to-right in Arabic and English: Export Excel/CSV → Clear filters → Select period → Year → Month → Week → Today.
 - Export is placed first in the same row; print and refresh remain separate header actions.
 - Presentation-only change; fresh CI and browser acceptance are still required.
+
+ 
+## PDF and merge-readiness updates — 2026-12-05
+
+- Customer and supplier invoice detail views and treasury voucher details now support actual PDF file generation and sharing. Supported mobile browsers expose the file through Web Share so WhatsApp can be selected; desktop/unsupported browsers download the PDF for manual attachment.
+- Existing browser print remains available as an independent fallback.
+- Wrangler preview configuration now includes the required `previews` block so Cloudflare's PR preview command can run.
+- Production deployment command is temporarily disabled in Workers Builds to prevent a PR merge from silently releasing to production. Re-enable `npx wrangler deploy` only after explicit production approval.
