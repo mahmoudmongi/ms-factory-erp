@@ -99,3 +99,14 @@ assert.ok(app.includes('canPostPayrollDisbursement={moduleAccessLevels.hr==="wri
 assert.ok(hr.includes('canPostPayrollDisbursement&&d.status==="approved"'), "Posting payroll disbursements must require accounting write access");
 
 assert.ok(hr.includes('canDisbursePayroll&&(d.status==="draft"||d.status==="approved")'), "Cancelling an unposted disbursement must require HR and treasury, not journal-posting access");
+
+const reversalMigration = readFileSync("supabase/migrations/20261205160000_hr_payroll_reversed_disbursement_reservations.sql", "utf8");
+assert.ok(
+  reversalMigration.includes("reversal.reversal_of=reservation.journal_id"),
+  "Approval reservations must release posted disbursements whose journals were reversed"
+);
+assert.ok(
+  reversalMigration.includes("reservation.status='approved'"),
+  "Approved disbursements must continue reserving payroll payable"
+);
+console.log("Reversed payroll disbursement reservation contract checks passed.");
