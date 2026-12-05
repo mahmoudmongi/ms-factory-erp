@@ -9,6 +9,7 @@ import { supabase } from "../../lib/supabase";
 import { getErpScope, getDatabaseError, localDateString } from "../../lib/erp";
 import { shareElementAsPdf } from "../../lib/pdf";
 import { buildWhatsAppUrl } from "../../lib/whatsapp";
+import { useErpRealtimeRefresh } from "../../lib/realtime";
 
 type Invoice=Pick<Tables<"documents">,"id"|"document_number"|"document_date"|"status"|"party_id"|"currency_code"|"due_date"|"notes">;
 type InvoiceMeta=Pick<Tables<"purchase_invoices">,"document_id"|"purchase_order_id"|"journal_id">;
@@ -107,6 +108,7 @@ export default function PurchaseInvoicePage({language,canWrite=true}:{language:L
    setOneStepLines(v=>v.map((line,index)=>{const product=productRowsWithVariants.find(x=>x.id===line.product_id)||productRowsWithVariants[0];return index===0&&!line.product_id?{...line,product_id:product?.id||"",variant_id:product?.variants[0]?.id||""}:line;}));
   }catch(e){setError(getDatabaseError(e,language));}finally{setLoading(false);}
  }
+ useErpRealtimeRefresh(() => { void load(); }, ["documents","stock_movements","journals","purchase_receipts","purchase_returns","cash_documents"]);
  useEffect(()=>{void load();},[language]);
  const receiptById=(id:string)=>receipts.find(x=>x.id===id);
  const partyName=(id:string|null)=>{const p=parties.find(x=>x.id===id);return p?(ar?p.name_ar:(p.name_en||p.name_ar)):"—";};
