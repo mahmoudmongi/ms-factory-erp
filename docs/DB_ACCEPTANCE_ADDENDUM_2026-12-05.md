@@ -81,9 +81,9 @@ After the foreign-currency test, the database contained zero rows for all tempor
 No permanent test records or permissions were left behind.
 
 ## CI and repository state
-- Migrations `20261205170548_treasury_transfer_balance_guard.sql` and `20261205170908_shared_treasury_source_balance_guard.sql` are applied and registered on Supabase as migrations 115 and 116.
+- Migrations `20261205170548_treasury_transfer_balance_guard.sql`, `20261205170908_shared_treasury_source_balance_guard.sql`, `20261205171213_accounting_cash_flow_reporting.sql`, and `20261205171654_harden_cash_flow_category_rpc.sql` are applied and registered on Supabase as migrations 115–118.
 - GitHub Actions CI run [47536687547](https://github.com/mahmoudmongi/ms-factory-erp/actions/runs/47536687547) passed on code commit `9197ce67a39341004d0c33aeb07e17e62da889c2` (run 1096).
-- CI run [47545902620](https://github.com/mahmoudmongi/ms-factory-erp/actions/runs/47545902620) passed on treasury guard/code commit `57ca1e10d74ca94d9a296faab668a2f531050ecb` (run 1107), including all contract checks, npm audit, TypeScript/Vite build and Edge Functions. The latest documentation-only head is running CI separately.
+- CI run [47545902620](https://github.com/mahmoudmongi/ms-factory-erp/actions/runs/47545902620) passed on treasury guard/code commit `57ca1e10d74ca94d9a296faab668a2f531050ecb` (run 1107). CI run [47546710519](https://github.com/mahmoudmongi/ms-factory-erp/actions/runs/47546710519) passed on cash flow UI/code commit `7c3a5c0eefce7e9a43d51476c8353b63dd29bf5e` (run 1119). CI run [47547058095](https://github.com/mahmoudmongi/ms-factory-erp/actions/runs/47547058095) passed on the corrected migration filename and security contract commit `903fee9581c44f52edfc60baa45915e90d9de908` (run 1128), including migration filename validation, all source contracts, npm audit, TypeScript/Vite build and Edge Functions. Later commits only update documentation.
 - GitHub Actions CI run [47543130297](https://github.com/mahmoudmongi/ms-factory-erp/actions/runs/47543130297) passed on that commit (run 1101), including both build and Edge Functions jobs. Subsequent branch commits only update this acceptance documentation; no application code changed in them.
 - PR #2 remains open and Draft. `main` is unchanged and Cloudflare was not deployed.
 
