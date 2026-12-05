@@ -189,3 +189,10 @@ This addendum records verified acceptance evidence; it does not declare the ERP 
 - GitHub Actions CI run [47549997089](https://github.com/mahmoudmongi/ms-factory-erp/actions/runs/47549997089) (run 1166) passed on the corrected code commit: migration filename validation, mobile/UI contracts, payroll contracts, operational and treasury mapping contracts, inventory contracts, npm audit, TypeScript/Vite production build, artifact upload and Edge Function typecheck.
 
 - Repeated the invalid mapping test under the real `authenticated` role with the existing treasury/accounting grants: direct insertion of a bank account mapped to aggregate account 1000 was rejected by the trigger. Post-rollback query confirmed zero `QA-BAD-GL*` rows.
+
+## Sales invoice collection and bank reconciliation end-to-end acceptance
+- Seeded a temporary posted sales invoice for EGP 500 with a posted AR/revenue journal, then used authenticated public RPCs to create, approve and post a bank receipt allocated to that exact invoice.
+- Created a bank statement with opening 0 and closing EGP 500, added the deposit line as a statement credit, matched it to the posted bank receipt and completed reconciliation.
+- Verified the receipt journal debits the configured bank GL and credits receivables for EGP 500, with debit = credit; reconciliation stored statement closing EGP 500, book closing EGP 500 and difference zero.
+- Entire flow was executed in one `BEGIN/ROLLBACK` transaction. Post-rollback checks returned zero temporary product, invoice/order documents, cash receipt, reconciliation and journal rows.
+- This adds direct acceptance coverage for invoice allocation, voucher approval/posting and bank-statement matching in one connected workflow. Full-period real bank reconciliation remains open because the live QA database has no representative operational transaction history.
