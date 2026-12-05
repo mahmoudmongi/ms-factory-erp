@@ -97,7 +97,7 @@ begin
         select 1 from public.journals reversal
         where reversal.reversal_of=hr_payroll_disbursements.journal_id and reversal.status='posted'
       )));
-  if v_total_due<=0 or p_amount>v_total_due-v_reserved+0.0001 then
+  if v_total_due<=0 or p_amount>v_total_due-v_reserved then
     raise exception 'Disbursement exceeds the remaining net payroll payable (% remaining)',greatest(v_total_due-v_reserved,0) using errcode='23514';
   end if;
   insert into public.hr_payroll_disbursements(
@@ -140,7 +140,7 @@ begin
   select coalesce(sum(amount),0) into v_reserved from public.hr_payroll_disbursements
     where payroll_period_id=v_doc.payroll_period_id and upper(currency_code::text)=upper(v_doc.currency_code::text)
       and status in ('approved','posted');
-  if v_doc.amount>v_total_due-v_reserved+0.0001 then
+  if v_doc.amount>v_total_due-v_reserved then
     raise exception 'Remaining payroll payable is insufficient for this disbursement' using errcode='23514';
   end if;
   update public.hr_payroll_disbursements set status='approved',approved_by=auth.uid(),approved_at=now()
@@ -181,7 +181,7 @@ begin
         select 1 from public.journals reversal
         where reversal.reversal_of=hr_payroll_disbursements.journal_id and reversal.status='posted'
       );
-  if v_doc.amount>v_total_due-v_reserved+0.0001 then
+  if v_doc.amount>v_total_due-v_reserved then
     raise exception 'Disbursement exceeds remaining payroll payable' using errcode='23514';
   end if;
   if v_doc.payment_method='cash' then
@@ -208,7 +208,7 @@ begin
     and not exists(select 1 from public.journals reversal
       where reversal.reversal_of=prior.journal_id and reversal.status='posted');
 
-  if v_doc.amount>=v_total_due-v_reserved-0.0001 then
+  if v_doc.amount>=v_total_due-v_reserved then
     v_base_amount:=v_total_base_due-v_paid_base;
   else
     v_base_amount:=round(v_doc.amount*v_doc.exchange_rate,2);
