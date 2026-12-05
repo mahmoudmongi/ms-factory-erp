@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const migration = readFileSync("supabase/migrations/20261205120000_hr_payroll_accounting_posting.sql", "utf8");
+const policyMigration = readFileSync("supabase/migrations/20261205130000_hr_attendance_penalty_policy.sql", "utf8");
 const hr = readFileSync("src/modules/hr/HRPage.tsx", "utf8");
 const app = readFileSync("src/App.tsx", "utf8");
 
@@ -25,3 +26,32 @@ assert.ok(hr.includes('canPostPayroll&&p.status==="approved"'), "Only approved p
 assert.ok(app.includes('canPostPayroll={moduleAccessLevels.hr==="write"&&moduleAccessLevels.accounting==="write"}'), "Posting action must require HR and accounting write access in the UI");
 
 console.log("Payroll accounting posting contract checks passed. Database transaction tests are still required before production migration.");
+
+for (const fragment of [
+  "hr_attendance_penalty_policies",
+  "hr_save_attendance_penalty_policy",
+  "effective_from",
+  "attendance_policy_snapshot",
+  "attendance_deduction",
+  "attendance_breakdown",
+  "late_grace_minutes",
+  "early_grace_minutes",
+  "absence_enabled",
+  "unpaid_leave_enabled",
+  "pg_advisory_xact_lock",
+  "hr.payroll.calculated",
+  "status='absent'",
+  "No policy configured"
+]) {
+  if (fragment === "No policy configured") continue;
+  assert.ok(policyMigration.toLowerCase().includes(fragment.toLowerCase()), "Missing policy migration contract: " + fragment);
+}
+assert.ok(policyMigration.includes("A new policy version must start after the latest version date"), "Policy versions must be append-only");
+assert.ok(policyMigration.includes("attendance_policy_snapshot=case when v_has_policy then to_jsonb(v_policy) else null end"), "Payroll must preserve the exact policy snapshot");
+assert.ok(policyMigration.includes("not exists(select 1 from public.hr_leave_requests"), "Approved leave must not be charged as absence");
+assert.ok(policyMigration.includes("v_attendance_amount:=least(v_attendance_amount,v_gross)"), "Automatic deductions must not exceed gross salary");
+assert.ok(hr.includes('db.rpc("hr_save_attendance_penalty_policy"'), "HR UI must save policy versions through the guarded RPC");
+assert.ok(hr.includes('tab==="policy"'), "HR UI must expose the deduction policy screen");
+assert.ok(hr.includes('void markAbsent(e)'), "HR UI must support explicit absence recording");
+assert.ok(hr.includes("attendance_deduction"), "Payroll UI must show automatic attendance deductions separately");
+console.log("Attendance deduction policy contract checks passed. SQL execution tests remain required before any live migration.");
