@@ -1177,3 +1177,8 @@ html[data-theme="dark"] .notice-dot { background:#8aaeff; }
  .sidebar { position:sticky; top:0; height:calc(100vh - 0px); overflow-y:auto; }
  .content { min-width:0; }
 }
+
+/* Desktop navigation stays visible until the top-bar toggle is used. */
+@media(min-width:761px){.layout.sidebar-visible{grid-template-columns:230px minmax(0,1fr)}.layout.sidebar-hidden{grid-template-columns:0 minmax(0,1fr)}.sidebar{min-height:0;overflow-y:auto;overscroll-behavior:contain}}
+/* Keep report period shortcuts anchored to the physical left edge in both languages. */
+.reports-page .period-filter-actions{justify-content:flex-start;margin-inline-end:auto;width:100%}
