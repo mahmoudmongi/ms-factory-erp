@@ -160,7 +160,7 @@ export default function DashboardPage({language,onNavigate,widgetKeys,chartKeys}
     for(const [key,row] of activeStock){const warehouseId=key.split("|")[1];stockByWarehouse.set(warehouseId,(stockByWarehouse.get(warehouseId)||0)+row.value);}
     const warehouseNames=new Map(warehouseRows.map((row:any)=>[row.id,ar?(row.name_ar):(row.name_en||row.name_ar)]));
     setTopWarehouses([...stockByWarehouse.entries()].filter(([,value])=>value>0).map(([id,value])=>({label:String(warehouseNames.get(id)||id),value})).sort((a,b)=>b.value-a.value).slice(0,5));
-    setInventorySnapshot({currency:organizationForStock.data?.base_currency||"EGP",value:activeStock.reduce((sum,row)=>sum+row.value,0),items:activeStock.length});
+    setInventorySnapshot({currency:organizationForStock.data?.base_currency||"EGP",value:activeStock.reduce((sum,[,row])=>sum+row.value,0),items:new Set(activeStock.map(([key])=>key.split("|")[0])).size});
    }catch{setInventorySnapshot(null);setTopWarehouses([]);}
   }catch(e){setError(getDatabaseError(e,language));}finally{setLoading(false);}
  }
