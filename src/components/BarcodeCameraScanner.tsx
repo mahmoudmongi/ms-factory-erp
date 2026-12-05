@@ -5,6 +5,8 @@ import type { Language } from "../i18n";
 export default function BarcodeCameraScanner({language,onDetected,onClose}:{language:Language;onDetected:(code:string)=>void;onClose:()=>void}){
  const ar=language==="ar";
  const videoRef=useRef<HTMLVideoElement|null>(null);
+ const onDetectedRef=useRef(onDetected);
+ onDetectedRef.current=onDetected;
  const streamRef=useRef<MediaStream|null>(null);
  const frameRef=useRef<number>(0);
  const [message,setMessage]=useState(ar?"جارٍ تشغيل الكاميرا…":"Starting camera…");
@@ -24,7 +26,7 @@ export default function BarcodeCameraScanner({language,onDetected,onClose}:{lang
     setMessage(ar?"وجّه الكاميرا إلى الباركود داخل الإطار":"Point the camera at the barcode inside the frame");
     const scan=async()=>{
      if(!alive||!videoRef.current||videoRef.current.readyState<2)return;
-     try{const results=await detector.detect(videoRef.current);const value=results?.[0]?.rawValue;if(value){onDetected(String(value));stop();return;}}catch{/* Keep scanning; transient camera frames can fail. */}
+     try{const results=await detector.detect(videoRef.current);const value=results?.[0]?.rawValue;if(value){onDetectedRef.current(String(value));stop();return;}}catch{/* Keep scanning; transient camera frames can fail. */}
      if(alive)frameRef.current=requestAnimationFrame(()=>void scan());
     };
     frameRef.current=requestAnimationFrame(()=>void scan());
@@ -34,7 +36,7 @@ export default function BarcodeCameraScanner({language,onDetected,onClose}:{lang
    }
   })();
   return ()=>{alive=false;stop();};
- },[ar,onDetected]);
+ },[ar]);
  return <div className="modal-backdrop barcode-camera-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget)onClose();}}>
   <div className="catalog-modal barcode-camera-modal" role="dialog" aria-modal="true">
    <div className="document-detail-heading"><h2><Camera size={18} style={{verticalAlign:"middle",marginInlineEnd:8}}/>{ar?"مسح الباركود بالكاميرا":"Scan barcode with camera"}</h2><button type="button" className="catalog-button" onClick={onClose}><X size={17}/></button></div>
