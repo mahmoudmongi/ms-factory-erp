@@ -171,13 +171,13 @@ for (const fragment of [
 }
 console.log("Treasury transfer safety contract checks passed: source ledger balance, FX normalization and serialized posting.");
 
-const treasuryAccountGuard = readFileSync("supabase/migrations/20261205174100_validate_treasury_gl_account_mapping.sql", "utf8");
+const treasuryAccountGuard = readFileSync("supabase/migrations/20261205174615_validate_treasury_gl_account_mapping.sql", "utf8");
 for (const fragment of [
   "private.validate_treasury_gl_account_mapping",
   "before insert or update of branch_id, gl_account_id",
   "allow_posting",
   "account_type <> 'asset'",
-  "not like '10%' and v_account.account_code not like '11%'"
+  "v_account.account_code not like '10%' and v_account.account_code not like '11%'"
 ]) {
   assert.ok(treasuryAccountGuard.toLowerCase().includes(fragment.toLowerCase()), "Missing treasury GL mapping guard: " + fragment);
 }
