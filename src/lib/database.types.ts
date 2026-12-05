@@ -4824,6 +4824,32 @@ export type Database = {
         }
         Returns: undefined
       }
+      inventory_fifo_aging: {
+        Args: {
+          p_as_of_date: string
+          p_branch_id: string
+        }
+        Returns: {
+          age_bucket: string
+          age_days: number
+          base_currency: string
+          color_code: string | null
+          inventory_value: number
+          layer_date: string
+          product_id: string
+          product_name_ar: string
+          product_name_en: string | null
+          quantity_remaining: number
+          size_code: string | null
+          sku: string
+          unit_cost: number
+          variant_id: string | null
+          warehouse_code: string
+          warehouse_id: string
+          warehouse_name_ar: string
+          warehouse_name_en: string
+        }[]
+      }
       add_bank_reconciliation_line: {
         Args: {
           p_description: string
