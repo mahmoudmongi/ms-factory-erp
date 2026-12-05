@@ -644,3 +644,10 @@
 - Supabase currently reports 120 migrations, 82 public tables all with RLS, 163 public policies and 90 public routines. Remaining security warnings: Auth leaked-password protection disabled and three pre-existing authenticated-callable HR SECURITY DEFINER RPCs.
 - CI run [47547584598](https://github.com/mahmoudmongi/ms-factory-erp/actions/runs/47547584598) passed on code commit `131c251ea3b5cf81942183312e6b236ebee9f446` (run 1137), including migration checks, all source contracts, npm audit, TypeScript/Vite build and Edge Functions.
 - PR #2 remains Draft; no merge to main and no Cloudflare deployment. Two-user/multi-branch isolation, cross-workflow concurrency, full real-ledger FIFO/GL reconciliation, full-period cash flow reconciliation, purchasing/production E2E, backup/restore and user acceptance remain open.
+
+
+## 2026-12-05 — Detailed subcontractor custody statement
+- Applied migration `20261205172848_subcontractor_custody_statement.sql` (migration 121), adding a SECURITY INVOKER detailed statement view over external operation custody transactions.
+- The view includes job/operation, source and destination contractor/warehouse, product/variant, dispatch/receipt, quantities received/accepted/rejected, unit and total carrying cost, and signed custody quantity/value. RLS is inherited from the base custody transaction table; authenticated SELECT is granted and anon is denied.
+- Added the third "Custody Movement Statement" tab in the bilingual Subcontracting UI and generated database types. The current database has no custody transactions, so the view is empty; the prior rolled-back valuation scenario remains the live transactional evidence for cost roll-forward.
+- CI run [47548303370](https://github.com/mahmoudmongi/ms-factory-erp/actions/runs/47548303370) passed on code commit `3b851ea5a8d4fc758a36645f98deb0b67ae7545c` (run 1146).
