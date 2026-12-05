@@ -693,3 +693,5 @@
 - The first CI attempt on the guard/UI patch exposed a literal escaped newline in `TreasuryPage.tsx`; all contract checks passed, but TypeScript correctly failed compilation.
 - Fixed the source formatting in commit `567f4d1664155c6eb5cc4bb422d10ca0e281f311`.
 - GitHub Actions CI run [47549997089](https://github.com/mahmoudmongi/ms-factory-erp/actions/runs/47549997089) (run 1166) passed on the corrected code commit: migration filename validation, mobile/UI contracts, payroll contracts, operational and treasury mapping contracts, inventory contracts, npm audit, TypeScript/Vite production build, artifact upload and Edge Function typecheck.
+
+- Repeated the invalid mapping test under the real `authenticated` role with the existing treasury/accounting grants: direct insertion of a bank account mapped to aggregate account 1000 was rejected by the trigger. Post-rollback query confirmed zero `QA-BAD-GL*` rows.
