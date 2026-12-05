@@ -60,6 +60,12 @@ create index if not exists cost_centers_branch_active_idx
   on public.cost_centers(branch_id, is_active, code);
 create index if not exists cost_centers_parent_idx
   on public.cost_centers(parent_id);
+create index if not exists cost_centers_parent_branch_org_idx
+  on public.cost_centers(parent_id, branch_id, organization_id);
+create index if not exists cost_centers_organization_id_idx
+  on public.cost_centers(organization_id);
+create index if not exists cost_centers_created_by_idx
+  on public.cost_centers(created_by);
 
 alter table public.journal_lines
   add column if not exists cost_center_id uuid
