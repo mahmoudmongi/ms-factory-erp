@@ -30,8 +30,7 @@ export default function DashboardPage({language,onNavigate,widgetKeys,chartKeys}
   setLoading(true);setError("");
   try{
    const scope=await getErpScope();
-   const since=new Date();since.setMonth(since.getMonth()-5);since.setDate(1);
-   const sinceDate=`${since.getFullYear()}-${String(since.getMonth()+1).padStart(2,"0")}-01`;
+   const sinceDate=dateRange.from||"2000-01-01";const toDate=dateRange.to||new Date().toISOString().slice(0,10);
    const [p,w,pa,d,tr,si,pi]=await Promise.all([
     supabase.from("products").select("id",{count:"exact",head:true}),
     supabase.from("warehouses").select("id",{count:"exact",head:true}).eq("branch_id",scope.branchId),
