@@ -629,3 +629,18 @@
 - اختبار سطر كشف غير مطابق: رفض النظام إكمال التسوية قبل مطابقة كل السطور.
 - بعد rollback لم تبق منتجات/جرد/حركات مخزون/تحويلات/تسويات QA جديدة. بقي قيدا QA سابقان خاصان باختبارات مرتجعات قديمة كما هما دون تعديل.
 - المتبقي: اختبارات RLS المباشرة بين مستخدمين وفروع، التزامن، الفشل منتصف الترحيل، مطابقة مستندات القبض/الصرف، والعملات المتعددة.
+
+
+## 2026-12-05 — Treasury safeguards, cash flow and FIFO aging continuation
+- Applied migrations 115–120 to the current authorized experimental Supabase database:
+  - `20261205170548_treasury_transfer_balance_guard.sql`: serializes source-account transfers and rejects overdraw against posted source-currency balance.
+  - `20261205170908_shared_treasury_source_balance_guard.sql`: reuses the source-account lock for cash payment/customer-refund vouchers and payroll disbursements; aggregates split tenders by GL account.
+  - `20261205171213_accounting_cash_flow_reporting.sql`: account cash-flow categories, audited category update, and branch-scoped direct cash-flow report.
+  - `20261205171654_harden_cash_flow_category_rpc.sql`: public SECURITY INVOKER wrapper and private permission-checked category update.
+  - `20261205172030_inventory_fifo_aging.sql` and `20261205172154_fix_fifo_aging_output_name_ambiguity.sql`: FIFO layer aging RPC and correction for PL/pgSQL output-column ambiguity.
+- Treasury tests: USD 600 opening cash, USD 500 transfer at 50 EGP/USD (balanced EGP 25,000 journal), reject USD 101 transfer against USD 100 remaining, and reconcile bank statement USD 500 with zero difference. Shared source guard accepted USD 100 and rejected USD 101. No test fixtures remained after rollback.
+- Cash flow report test: existing QA refund produced EGP 30 outflow; temporary operating classification was reflected in report; period net cash flow equaled cash/bank ledger movement. No-grant authenticated user could not change category. Public cash-flow RPCs are SECURITY INVOKER and anon execution is revoked.
+- FIFO report test: transactionally seeded synthetic stock movements (5 @10, 4 @20, outbound 6) returned 3 units remaining from the second layer at EGP 20, total EGP 60. The protected report ran as authenticated; all fixtures were rolled back. The underlying sample database still has zero stock movement rows.
+- Supabase currently reports 120 migrations, 82 public tables all with RLS, 163 public policies and 90 public routines. Remaining security warnings: Auth leaked-password protection disabled and three pre-existing authenticated-callable HR SECURITY DEFINER RPCs.
+- CI run [47547584598](https://github.com/mahmoudmongi/ms-factory-erp/actions/runs/47547584598) passed on code commit `131c251ea3b5cf81942183312e6b236ebee9f446` (run 1137), including migration checks, all source contracts, npm audit, TypeScript/Vite build and Edge Functions.
+- PR #2 remains Draft; no merge to main and no Cloudflare deployment. Two-user/multi-branch isolation, cross-workflow concurrency, full real-ledger FIFO/GL reconciliation, full-period cash flow reconciliation, purchasing/production E2E, backup/restore and user acceptance remain open.
