@@ -14,7 +14,8 @@
     "check:operations": "node scripts/check-operational-workflows.mjs",
     "check:inventory": "node scripts/check-inventory-workflows.mjs",
     "check:posted-invoice-edit": "node scripts/check-posted-invoice-edit.mjs",
-    "check:whatsapp": "node scripts/check-whatsapp-sharing.mjs"
+    "check:whatsapp": "node scripts/check-whatsapp-sharing.mjs",
+    "check:realtime": "node scripts/check-realtime-sync.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.89.0",
