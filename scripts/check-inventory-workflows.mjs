@@ -32,3 +32,21 @@ assert.ok(
 );
 console.log("Inventory workflow contract checks passed: branch-scoped counts, RPC state transitions and ledger-only stock movements.");
 console.log("Database RLS, concurrency, valuation and rollback acceptance tests remain mandatory before production.");
+
+const valuation = readFileSync("supabase/migrations/20261205170000_inventory_valuation_view.sql", "utf8");
+const inventoryUi = readFileSync("src/modules/inventory/InventoryPage.tsx", "utf8");
+for (const fragment of [
+  "public.inventory_valuation",
+  "security_invoker = true",
+  "sum(sm.quantity_in - sm.quantity_out)",
+  "sum((sm.quantity_in - sm.quantity_out) * sm.unit_cost)",
+  "average_unit_cost",
+  "valuation_status",
+  "stock_movements_valuation_idx"
+]) {
+  assert.ok(valuation.toLowerCase().includes(fragment.toLowerCase()), "Missing inventory valuation contract: " + fragment);
+}
+assert.ok(inventoryUi.includes('from("inventory_valuation")'), "Inventory UI must load valuation from the ledger-backed view");
+assert.ok(inventoryUi.includes('tab==="valuation"'), "Inventory UI must expose the valuation screen");
+assert.ok(inventoryUi.includes("average_unit_cost"), "Inventory UI must show average unit cost");
+console.log("Inventory valuation contract checks passed. FIFO aging layers and external-custody valuation remain separate acceptance items.");
