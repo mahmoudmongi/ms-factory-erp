@@ -680,3 +680,10 @@
 - Manual calculation: 7 consumed units × EGP 5 + EGP 20 labor = EGP 55 total cost; divided by 4 planned units = EGP 13.75 per unit. Accepted stock 3 units, rejected scrap 1 unit at EGP 13.75; raw stock ended at 13 units.
 - Verified linked cost/receipt journals and balanced opening, issue, return, cost, receipt and scrap journals. Full test transaction rolled back; post-rollback QA product/order/count/movement/journal counts all zero.
 - Remaining manufacturing gates: negative/failure-injection and two-session concurrency, quality/rework, material reservation and planned-vs-actual variance.
+
+
+## 2026-12-05 — Treasury opening balances and GL mapping validation
+- Found the existing QA cash box linked to aggregate account 1000 (active but non-posting); the opening-balance RPC correctly refused to post against it. Kept this legacy mapping unchanged because QA journals already reference it.
+- Added migration `20261205174615_validate_treasury_gl_account_mapping.sql` with a private trigger that rejects new/changed cash/bank mappings to cross-organization, inactive, non-asset, non-posting or out-of-range GL accounts.
+- Treasury UI now filters to active posting asset accounts and warns/disables opening-balance action for legacy invalid mappings.
+- Authenticated cash opening test (temporary map to 1100): EGP 1,000 balanced journal; duplicate blocked. Authenticated bank opening test (account 1010): EGP 5,000 balanced journal; duplicate blocked. Invalid aggregate mapping insert rejected. All tests used rollback; no opening records or invalid bank rows remain.
