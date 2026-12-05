@@ -401,14 +401,15 @@
 - [x] Workflow visibility preferences in Settings for sales orders, delivery notes, sales returns, purchase orders, receiving/inspection and purchase returns. Preferences are client-side per browser; hiding a workflow does not revoke access or delete data. Customer/supplier invoices remain visible by default.
 - [x] Audited financial-period reopening: a reason (minimum 10 characters) is required, action is logged in audit_log, and reopening is rejected when another open period overlaps. Public RPC is SECURITY INVOKER over a permission-checked private SECURITY DEFINER implementation; anon cannot execute.
 - [x] Configurable organization-scoped product types with RLS and authenticated-only table grants. Built-in types are seeded for every organization; custom type insert is validated in an authenticated rollback test.
-- [x] Purchase invoice form can create a raw-material item through the warehouse-scoped product creation RPC, assigns it to the selected warehouse, and filters the item selector by default warehouse. The accepted quantity enters stock only when the invoice/receipt is posted.
+- [x] Purchase invoice form can create a raw-material item through the warehouse-scoped product creation RPC, assigns it to the selected warehouse, and filters item choices by default warehouse or positive ledger-backed stock in the selected warehouse. The accepted quantity enters stock only when the invoice/receipt is posted.
+- [x] Fixed the actual supplier-invoice error observed in Postgres logs: the RPC rejected a zero invoice total (`Supplier invoice total must be positive`). The form now calculates net invoice value, requires a positive total before submission, limits line discount to line value, and shows an actionable Arabic message without leaving the screen.
 - [x] Internal production order flow can create a finished-good item, open a BOM form for that item, then return to the order with the newly created BOM selected. Authenticated RPC acceptance created product + BOM + production order inside a transaction and rolled back; verified zero fixtures remain.
 - [x] Date filters added to sales/purchase invoice registers, sales/purchase orders, internal production orders, subcontractor jobs, customer delivery notes, goods receipts and sales/purchase returns.
 - [x] Supabase security advisors after new migrations report only the existing Auth leaked-password-protection warning; no new database security warnings remain.
 - [x] CI run [47560451161](https://github.com/mahmoudmongi/ms-factory-erp/actions/runs/47560451161) passed (run 1201): migration validation, UI/mobile contracts, payroll/operations/inventory checks, npm audit, TypeScript/Vite build, production artifact upload and Edge Function typecheck.
-- [ ] Extend period filters to remaining accounting, treasury, HR and inventory ledgers; review each screen's relevant date semantics.
-- [ ] Finish mobile-first screen composition and manual device/browser camera acceptance; current CSS has responsive layouts but no real-device acceptance yet.
-- [ ] Complete detailed invoice and reports layout review, including exports and print output.
+- [x] Extend period filters to accounting journals, treasury vouchers/transfers, HR leaves/advances/payroll, inventory movements/transfers/counts, plus product/party creation dates; reports retain their own period, branch, party, warehouse and status filters. Master warehouse setup has no transaction date, so no irrelevant date filter was added.
+- [x] Add a dedicated mobile workspace composition: compact mobile header, off-canvas navigation, bottom navigation, stacked invoice forms, sticky form actions and horizontally scrollable tables. Manual device/browser camera acceptance remains pending.
+- [ ] Complete final visual review of invoice print/export output and manual device acceptance; report filters, metrics and tables now have a clearer responsive hierarchy.
 
 
 ## Latest delivery validation — 2026-12-05
@@ -421,3 +422,10 @@
 - CI run [47561506954](https://github.com/mahmoudmongi/ms-factory-erp/actions/runs/47561506954) passed on code head `499c399` (run 1223), including all contract checks, migration validation, npm audit, TypeScript/Vite production build, artifact upload and Edge Function typecheck.
 - Date filters extended to subcontractor custody valuation and detailed custody statement.
 - Reports page received a clearer desktop filter panel and a dedicated mobile filter layout, while preserving the existing date/party/warehouse/status filters and print/export actions.
+
+
+### Supplier invoice and catalog filter follow-up — 2026-12-05
+- [x] Root cause of the reported purchase invoice failure found in Postgres logs: the submitted invoice total was zero; the RPC correctly rejected it. UI now prevents submission when net value after discount is zero or negative and displays a clear Arabic explanation.
+- [x] Purchase invoice item selector now combines the product's default warehouse with positive stock in the selected warehouse from the ledger-backed `inventory_valuation` view; newly created raw materials are assigned to the selected receiving warehouse.
+- [x] Added creation-date presets to item catalog and party directory, and improved report hierarchy, responsive filters, summary metrics, sticky table headers and mobile layout.
+- [ ] Latest edits still require a fresh CI run and manual browser/device acceptance; the last previously verified CI is run 1223 and predates this follow-up.
