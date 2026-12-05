@@ -270,4 +270,4 @@ Post-apply verification returned:
 - All seven expected indexes exist, including journal/date, journal-line/account, cost-center scope/creator and product-type indexes.
 - Database totals: 132 migrations, 83 public tables, RLS enabled on all 83, 167 policies, and 91 public functions.
 
-No business/test rows were deleted or reset. The migrations were schema/function/index/policy changes only. The security advisor still reports leaked-password protection disabled; this remains an Auth configuration follow-up. CI must be rerun after the filename synchronization and contract-test update.
+No business/test rows were deleted or reset. The migrations were schema/function/index/policy changes only. The security advisor still reports leaked-password protection disabled; this remains an Auth configuration follow-up. CI was rerun after the filename synchronization and contract-test update: GitHub Actions run 1251 completed successfully (build, all workflow contract checks, dependency audit, and Edge Function typecheck).
