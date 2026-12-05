@@ -27,6 +27,8 @@ jobs:
         run: npm run check:payroll
       - name: Validate operational workflows
         run: npm run check:operations
+      - name: Validate inventory workflows
+        run: npm run check:inventory
       - name: Dependency security audit
         run: npm audit --audit-level=high
       - name: Typecheck and build
