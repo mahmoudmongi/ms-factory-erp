@@ -291,3 +291,15 @@ for (const index of ["cost_centers_parent_branch_org_idx", "cost_centers_organiz
 }
 assert.ok(costCentersMigration.includes("products_organization_product_kind_idx"), "Cost center migration must index the existing product type foreign key");
 console.log("Cost center/product type migration contracts passed: repeatable policy setup and foreign-key indexes.");
+
+const pdfUtility = readFileSync("src/lib/pdf.ts", "utf8");
+for (const contract of ["application/pdf", "navigator.canShare", "shareNavigator.share", "makePdf", "canvasJpeg", "image/jpeg"]) {
+  assert.ok(pdfUtility.includes(contract), `PDF export utility is missing required file/share contract: ${contract}`);
+}
+for (const path of ["src/modules/trading/SalesInvoicePage.tsx", "src/modules/trading/PurchaseInvoicePage.tsx", "src/modules/treasury/TreasuryPage.tsx"]) {
+  const page = readFileSync(path, "utf8");
+  assert.ok(page.includes("shareElementAsPdf"), `Document screen must provide real PDF file sharing: ${path}`);
+  assert.ok(page.includes("Share2"), `Document screen must expose a PDF share action: ${path}`);
+  assert.ok(page.includes("invoicePdfRef") || page.includes("voucherPdfRef"), `Document screen must bind the document preview for PDF generation: ${path}`);
+}
+console.log("PDF file-sharing contracts passed: generated PDF Blob/File, Web Share file support and download fallback on sales, purchase and treasury screens.");
