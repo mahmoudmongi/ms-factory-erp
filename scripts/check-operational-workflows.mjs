@@ -206,3 +206,11 @@ assert.ok(accountingUi.includes('row.cash_flow_category==="excluded"?0'), "Exclu
 assert.ok(databaseTypes.includes("accounting_cash_flow_statement:"), "Generated types must include cash flow report RPC");
 assert.ok(databaseTypes.includes("cash_flow_category: string"), "Generated types must include account cash flow classification");
 console.log("Cash flow statement contract checks passed: cash/bank counterpart mapping, account classification, branch permission and UI integration.");
+
+
+const cashFlowSecurityFix = readFileSync("supabase/migrations/20261205171500_harden_cash_flow_category_rpc.sql", "utf8");
+assert.ok(cashFlowSecurityFix.includes("security invoker"), "Public cash flow classification RPC must use SECURITY INVOKER");
+assert.ok(cashFlowSecurityFix.includes("private.accounting_set_cash_flow_category_impl"), "Audited classification write must be isolated in a private implementation");
+assert.ok(cashFlowSecurityFix.includes("private.has_permission('accounting.manage'"), "Private classification implementation must enforce accounting management permission");
+assert.ok(cashFlowSecurityFix.includes("revoke all on function public.accounting_set_cash_flow_category"), "Public execute grants must be explicit");
+console.log("Cash flow classification security contract checks passed: public invoker wrapper and permission-checked private implementation.");
