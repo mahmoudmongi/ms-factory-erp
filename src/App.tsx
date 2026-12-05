@@ -82,7 +82,7 @@ export default function App() {
       const ai=navigationOrder.indexOf(a.key), bi=navigationOrder.indexOf(b.key);
       return (ai<0?999:ai)-(bi<0?999:bi);
     });
-  const visibleNavigation = authorizedNavigation.filter(({key})=>navigationVisibleKeys===null||navigationVisibleKeys.includes(key));
+  const visibleNavigation = authorizedNavigation.filter(({key})=>key==="settings"||navigationVisibleKeys===null||navigationVisibleKeys.includes(key));
   const shortcutCandidates = authorizedNavigation.filter(({key})=>key!=="settings");
   const selectedBottomKeys = bottomKeys.filter(key=>shortcutCandidates.some(item=>item.key===key)).slice(0,bottomCount);
   const effectiveBottomKeys = selectedBottomKeys.length ? selectedBottomKeys : shortcutCandidates.slice(0,bottomCount).map(item=>item.key);
