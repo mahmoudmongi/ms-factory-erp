@@ -650,3 +650,9 @@ html[data-theme="dark"] .employee-user-toggle { color:#d6e0ef; }
 .dashboard-financial-card>div { display:flex; justify-content:space-between; align-items:baseline; gap:12px; color:var(--muted,#748097); font-size:12px; }
 .dashboard-financial-card b { color:var(--text,#202b40); font-size:14px; font-variant-numeric:tabular-nums; }
 html[data-theme="dark"] .dashboard-financial-card>strong,html[data-theme="dark"] .dashboard-financial-card b { color:#edf3fc; }
+
+.dashboard-output-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; padding:18px 0; }
+.dashboard-output-grid>div { display:grid; gap:8px; padding:16px; border:1px solid #e7ebf1; border-radius:10px; color:#748097; font-size:12px; }
+.dashboard-output-grid strong { color:#202b40; font-size:23px; font-variant-numeric:tabular-nums; }
+html[data-theme="dark"] .dashboard-output-grid>div { border-color:#344258; color:#a7b4c8; }
+html[data-theme="dark"] .dashboard-output-grid strong { color:#edf3fc; }
