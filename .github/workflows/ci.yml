@@ -33,6 +33,8 @@ jobs:
         run: npm run check:posted-invoice-edit
       - name: Validate WhatsApp PDF sharing and click-to-chat
         run: npm run check:whatsapp
+      - name: Validate branch-scoped realtime synchronization
+        run: npm run check:realtime
       - name: Dependency security audit
         run: npm audit --audit-level=high
       - name: Typecheck and build
