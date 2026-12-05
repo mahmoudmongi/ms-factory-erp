@@ -40,6 +40,8 @@ const navigation: { key: TranslationKey; icon: typeof LayoutDashboard }[] = [
 export default function App() {
   const [language, setLanguage] = useState<Language>(getInitialLanguage);
   const [active, setActive] = useState<TranslationKey>("dashboard");
+  const [openPageTabs,setOpenPageTabs]=useState<TranslationKey[]>(["dashboard"]);
+  function openPageInTab(key:TranslationKey){setOpenPageTabs(tabs=>tabs.includes(key)?tabs:[...tabs,key]);setActive(key);}
   const [warehouseTab, setWarehouseTab] = useState<"warehouses"|"products"|"inventory">("warehouses");
   const [productionTab, setProductionTab] = useState<"inHouse"|"subcontracting"|"externalStages">("inHouse");
   const [sidebarOpen, setSidebarOpen] = useState(() => window.matchMedia("(min-width: 761px)").matches);
@@ -249,11 +251,12 @@ export default function App() {
         {sidebarOpen && <button className="sidebar-scrim" aria-label={isArabic?"إغلاق القائمة":"Close menu"} onClick={()=>setSidebarOpen(false)}/>}
         <aside className={`sidebar ${sidebarOpen?"mobile-open":""}`}>
           <div className="sidebar-caption">{isArabic ? "القائمة الرئيسية" : "MAIN MENU"}</div>
-          <nav>{visibleNavigation.map(({key,icon:Icon})=><button key={key} title={t[key]} aria-current={active===key?"page":undefined} className={`nav-item ${active===key?"active":""}`} onClick={()=>{setActive(key);setSidebarOpen(false);}}><Icon size={18} strokeWidth={1.9}/><span>{t[key]}</span></button>)}</nav>
+          <nav>{visibleNavigation.map(({key,icon:Icon})=><button key={key} title={t[key]} aria-current={active===key?"page":undefined} className={`nav-item ${active===key?"active":""}`} onAuxClick={e=>{if(e.button===1){e.preventDefault();openPageInTab(key);}}} onClick={()=>{setActive(key);setSidebarOpen(false);}}><Icon size={18} strokeWidth={1.9}/><span>{t[key]}</span></button>)}</nav>
           <div className="sidebar-footer"><Building2 size={16}/><span>{activeBranch?(isArabic?activeBranch.name_ar:activeBranch.name_en||activeBranch.name_ar):(isArabic?"الفرع":"Branch")}</span></div>
           {session&&<div className="sidebar-signout"><button className="nav-item" onClick={()=>void supabase?.auth.signOut()}><LogOut size={18}/><span>{isArabic?"تسجيل الخروج":"Sign out"}</span></button></div>}
         </aside>
         <main key={activeBranchId} className="content" data-readonly={activeReadOnly?"true":"false"}>{activeReadOnly&&<div className="read-only-banner">{isArabic?"وضع القراءة فقط — يمكنك استعراض البيانات والبحث دون إجراء تعديلات":"Read-only mode — you can browse and search but cannot make changes"}</div>}
+          <div className="workspace-tabs" role="tablist" aria-label={isArabic?"الصفحات المفتوحة":"Open pages"}>{openPageTabs.map(key=><div key={key} className={`workspace-tab ${active===key?"active":""}`}><button type="button" role="tab" aria-selected={active===key} onClick={()=>setActive(key)}>{t[key]}</button>{openPageTabs.length>1&&<button type="button" className="workspace-tab-close" aria-label={isArabic?"إغلاق الصفحة":"Close page"} onClick={()=>{const next=openPageTabs.filter(item=>item!==key);setOpenPageTabs(next);if(active===key)setActive(next[next.length-1]||"dashboard");}}>×</button>}</div>)}</div>
           <Suspense fallback={<div className="empty-state">{isArabic?"جارٍ تحميل الوحدة…":"Loading module…"}</div>}>
           {active==="warehouses" ? <section>
             <div className="module-toolbar"><div><h2>{isArabic?"إدارة المخازن":"Warehouse Management"}</h2><p>{isArabic?"المخازن والأصناف وحركات وأرصدة المخزون في مكان واحد":"Warehouses, products, movements and stock balances in one place"}</p></div></div>
