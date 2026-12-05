@@ -13,8 +13,8 @@ assert.match(mobile, /\.mobile-bottom-nav\s*\{[^}]*grid-row:\s*3/s, "Bottom navi
 assert.match(mobile, /\.content\s*\{[^}]*height:\s*100%;[^}]*min-height:\s*0;[^}]*overflow-y:\s*auto/s, "Content must fill and scroll within the reserved viewport row");
 assert.match(mobile, /inset-block:\s*64px\s+calc\(62px\s*\+\s*env\(safe-area-inset-bottom\)\)/, "Sidebar drawer must stop above the bottom navigation");
 assert.doesNotMatch(base, /\.mobile-bottom-nav\s*\{\s*position:\s*fixed/, "Legacy fixed bottom navigation must not be reintroduced");
-assert.match(dashboard, /className="line-chart"/, "Dashboard must include a line chart");
-assert.match(dashboard, /className="grouped-chart"/, "Dashboard must include grouped bars");
+assert.match(dashboard, /className="[^"]*line-chart"/, "Dashboard must include a line chart");
+assert.match(dashboard, /className="[^"]*grouped-chart"/, "Dashboard must include grouped bars");
 assert.match(dashboard, /className="donut-chart"/, "Dashboard must include a donut chart");
 assert.match(dashboard, /className="ranking-chart"/, "Dashboard must include ranking bars");
 assert.match(base, /html\[data-theme="dark"\][\s\S]*?\.auth-screen/, "Dark theme must cover authentication surfaces");
