@@ -4633,6 +4633,51 @@ export type Database = {
       }
     }
     Views: {
+      subcontractor_custody_statement: {
+        Row: {
+          accepted_quantity: number
+          base_currency: string
+          branch_id: string
+          color_code: string | null
+          created_at: string
+          created_by: string | null
+          destination_party_code: string | null
+          destination_party_id: string | null
+          destination_party_name_ar: string | null
+          destination_warehouse_code: string | null
+          destination_warehouse_id: string | null
+          job_number: string
+          movement_type: string
+          name: string
+          notes: string | null
+          operation_code: string
+          operation_name_ar: string
+          operation_name_en: string | null
+          operation_transaction_id: string
+          organization_id: string
+          product_id: string
+          product_name_ar: string
+          product_name_en: string | null
+          quantity: number
+          rejected_quantity: number
+          signed_custody_quantity: number
+          signed_custody_value: number
+          size_code: string | null
+          sku: string
+          source_party_code: string | null
+          source_party_id: string | null
+          source_party_name_ar: string | null
+          source_warehouse_code: string | null
+          source_warehouse_id: string | null
+          subcontract_job_id: string
+          total_cost: number
+          transaction_date: string
+          transaction_id: string
+          unit_cost: number
+          variant_id: string | null
+        }
+        Relationships: []
+      }
       subcontractor_custody_valuation: {
         Row: {
           average_unit_cost: number
