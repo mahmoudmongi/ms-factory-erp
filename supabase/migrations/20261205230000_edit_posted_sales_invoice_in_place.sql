@@ -35,8 +35,10 @@ begin
   if nullif(trim(p_reason), '') is null then
     raise exception 'A reason for editing the posted invoice is required' using errcode = '22023';
   end if;
-  if jsonb_typeof(coalesce(p_lines, 'null'::jsonb)) <> 'array'
-     or jsonb_array_length(p_lines) = 0 then
+  if jsonb_typeof(p_lines) is distinct from 'array' then
+    raise exception 'Invoice lines must be a JSON array' using errcode = '22023';
+  end if;
+  if jsonb_array_length(p_lines) = 0 then
     raise exception 'Invoice lines are required' using errcode = '22023';
   end if;
 
@@ -137,7 +139,7 @@ begin
     if not found then
       raise exception 'An invoice line does not belong to this invoice' using errcode = '23514';
     end if;
-    if v_price < 0 or v_discount < 0 or v_discount > v_qty * v_price then
+    if v_price is null or v_discount is null or v_price < 0 or v_discount < 0 or v_discount > v_qty * v_price then
       raise exception 'Unit price or discount is invalid for invoice line %', v_line_id using errcode = '22023';
     end if;
     update public.document_lines
