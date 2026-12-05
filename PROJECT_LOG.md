@@ -724,3 +724,7 @@
 
 ### 2026-12-05 — Configurable workflows, item types and period controls
 Implemented settings-driven workflow visibility, a reasoned/audited financial-period reopen RPC, organization-scoped custom item types, inline raw-material creation on supplier invoices with warehouse filtering, and a finished-product → BOM → production-order flow. Extended date filters to trade, production and subcontracting registers. The new database paths were tested in authenticated transactions with rollback; no QA product/order/BOM fixtures remain. Supabase security checks show only the existing leaked-password protection warning. CI run 1201 passed on branch head `ea69a68`.
+
+
+### 2026-12-05 — Cross-module date filters and dedicated mobile layout
+Expanded date filtering into the executive dashboard, accounting journals, treasury vouchers/transfers, inventory movements/transfers/counts, HR leave/advances/payroll and attendance date selection, in addition to the trade and production registers. Implemented the mobile shell in the dedicated `mobile-ux-overrides.css` file instead of layering desktop layout scaling: separate header/workspace/bottom-navigation rows, drawer sidebar, mobile-specific form/card/modal layout. Expanded desktop sidebar to 292px. Latest code CI run 1219 passed; real-device and camera acceptance remains open.
