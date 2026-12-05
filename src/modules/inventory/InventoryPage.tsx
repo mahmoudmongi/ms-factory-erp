@@ -14,7 +14,7 @@ const stockTransferPostingEnabled=true;
 type UnitMapping=Pick<Tables<"product_units">,"id"|"product_id"|"unit_code"|"conversion_to_base"|"is_purchase_unit"|"is_sales_unit">;
 type Product={id:string;sku:string;name_ar:string;name_en:string|null;base_unit:string;barcode:string|null;units:UnitMapping[]};
 type Warehouse={id:string;code:string;name_ar:string;name_en:string};
-type Movement={id:string;movement_date:string;movement_type:string;quantity_in:number;quantity_out:number;product_id:string;warehouse_id:string;unit_code:string|null};
+type Movement={id:string;movement_date:string;movement_type:string;quantity_in:number;quantity_out:number;product_id:string;warehouse_id:string;unit_code:string|null;source_document_id:string|null;purchase_receipt_id:string|null;purchase_return_id:string|null;sales_return_id:string|null;transfer_id:string|null;stock_count_id:string|null;production_order_id:string|null;production_receipt_id:string|null;subcontract_job_id:string|null;subcontract_job_receipt_id:string|null};
 type Transfer={id:string;transfer_number:string;transfer_date:string;source_warehouse_id:string;destination_warehouse_id:string;status:string;product_id:string;variant_id:string|null;entered_quantity:number;unit_code:string};
 type StockCount={id:string;count_number:string;count_date:string;warehouse_id:string;status:string;notes:string|null;journal_id:string|null};
 type CountLine={id:string;stock_count_id:string;product_id:string;variant_id:string|null;system_quantity:number;counted_quantity:number|null;variance_quantity:number|null;unit_cost:number;unit_code:string|null;notes:string|null};
@@ -27,7 +27,7 @@ const words={
 export default function InventoryPage({language}:{language:Language}){
  const ar=language==="ar",t=words[language];
  const [tab,setTab]=useState<Tab>("balances"),[query,setQuery]=useState(""),[dateRange,setDateRange]=useState({from:"",to:""}),[products,setProducts]=useState<Product[]>([]),[warehouses,setWarehouses]=useState<Warehouse[]>([]),[movements,setMovements]=useState<Movement[]>([]),[transfers,setTransfers]=useState<Transfer[]>([]);
- const [stockCounts,setStockCounts]=useState<StockCount[]>([]),[countLines,setCountLines]=useState<CountLine[]>([]),[variants,setVariants]=useState<Variant[]>([]),[valuationRows,setValuationRows]=useState<ValuationRow[]>([]),[fifoRows,setFifoRows]=useState<FifoRow[]>([]),[baseCurrency,setBaseCurrency]=useState("EGP");
+ const [stockCounts,setStockCounts]=useState<StockCount[]>([]),[countLines,setCountLines]=useState<CountLine[]>([]),[variants,setVariants]=useState<Variant[]>([]),[valuationRows,setValuationRows]=useState<ValuationRow[]>([]),[fifoRows,setFifoRows]=useState<FifoRow[]>([]),[baseCurrency,setBaseCurrency]=useState("EGP"),[movementSources,setMovementSources]=useState<Record<string,string>>({});
  const [selectedCountId,setSelectedCountId]=useState(""),[lineEdits,setLineEdits]=useState<Record<string,{quantity:string;unitCost:string;notes:string}>>({});
  const [showCount,setShowCount]=useState(false),[showAddCountLine,setShowAddCountLine]=useState(false);
  const [countDraft,setCountDraft]=useState({warehouse:"",notes:""}),[newCountLine,setNewCountLine]=useState({product:"",variant:"",unitCost:"0"});
@@ -39,15 +39,21 @@ export default function InventoryPage({language}:{language:Language}){
   setLoading(true);setError("");
   try{
    const scope=await getErpScope();
-   const [p,w,m,tr,sc,v,valuation,o]=await Promise.all([
+   const [p,w,m,tr,sc,v,valuation,o,pReceipts,salesReturns,purchaseReturns,productionOrders,subcontractJobs,sourceDocs]=await Promise.all([
     supabase.from("products").select("id,sku,name_ar,name_en,base_unit,barcode").eq("organization_id",scope.organizationId).eq("is_active",true).order("sku"),
     supabase.from("warehouses").select("id,code,name_ar,name_en").eq("branch_id",scope.branchId).eq("is_active",true).order("code"),
-    fetchAll(supabase.from("stock_movements").select("id,movement_date,movement_type,quantity_in,quantity_out,product_id,warehouse_id,unit_code").eq("branch_id",scope.branchId).order("movement_date",{ascending:false}).order("id")),
+    fetchAll(supabase.from("stock_movements").select("id,movement_date,movement_type,quantity_in,quantity_out,product_id,warehouse_id,unit_code,source_document_id,purchase_receipt_id,purchase_return_id,sales_return_id,transfer_id,stock_count_id,production_order_id,production_receipt_id,subcontract_job_id,subcontract_job_receipt_id").eq("branch_id",scope.branchId).order("movement_date",{ascending:false}).order("id")),
     fetchAll(supabase.from("stock_transfers").select("id,transfer_number,transfer_date,source_warehouse_id,destination_warehouse_id,status").eq("branch_id",scope.branchId).order("created_at",{ascending:false}).order("id")),
     fetchAll(supabase.from("stock_counts").select("id,count_number,count_date,warehouse_id,status,notes,journal_id").eq("branch_id",scope.branchId).order("created_at",{ascending:false}).order("id")),
     fetchAll(supabase.from("product_variants").select("id,product_id,size_code,color_code,barcode").order("id")),
     fetchAll(supabase.from("inventory_valuation").select("warehouse_id,warehouse_code,warehouse_name_ar,warehouse_name_en,product_id,sku,product_name_ar,product_name_en,variant_id,size_code,color_code,quantity_on_hand,inventory_value,average_unit_cost,movement_count,valuation_status").eq("branch_id",scope.branchId).order("sku")),
-    supabase.from("organizations").select("base_currency").eq("id",scope.organizationId).single()
+    supabase.from("organizations").select("base_currency").eq("id",scope.organizationId).single(),
+     fetchAll(supabase.from("purchase_receipts").select("id,receipt_number").eq("branch_id",scope.branchId)),
+     fetchAll(supabase.from("sales_returns").select("id,return_number").eq("branch_id",scope.branchId)),
+     fetchAll(supabase.from("purchase_returns").select("id,return_number").eq("branch_id",scope.branchId)),
+     fetchAll(supabase.from("production_orders").select("id,order_number").eq("branch_id",scope.branchId)),
+     fetchAll(supabase.from("subcontract_jobs").select("id,job_number").eq("branch_id",scope.branchId)),
+     fetchAll(supabase.from("documents").select("id,document_number,document_type").eq("branch_id",scope.branchId))
    ]);
    if(p.error)throw p.error;if(w.error)throw w.error;if(o.error)throw o.error;
    const productRows=p.data||[],productIds=productRows.map(x=>x.id);
@@ -61,7 +67,23 @@ export default function InventoryPage({language}:{language:Language}){
    const countIds=(sc||[]).map((x:any)=>x.id);
    const countLineRows=countIds.length?await fetchAll(supabase.from("stock_count_lines").select("id,stock_count_id,product_id,variant_id,system_quantity,counted_quantity,variance_quantity,unit_cost,unit_code,notes").in("stock_count_id",countIds).order("id")):[];
    const fifoResult=await supabase.rpc("inventory_fifo_aging",{p_branch_id:scope.branchId,p_as_of_date:localDateString()});if(fifoResult.error)throw fifoResult.error;
-   setProducts(productRowsWithUnits);setWarehouses((w.data||[]) as Warehouse[]);setMovements((m||[]) as Movement[]);setVariants((v||[]) as Variant[]);setValuationRows((valuation||[]) as ValuationRow[]);setFifoRows((fifoResult.data||[]) as FifoRow[]);setBaseCurrency(o.data?.base_currency||"EGP");
+   const sourceMap:Record<string,string>={};
+    const numberById=(rows:any[],field:string)=>new Map(rows.map(row=>[row.id,String(row[field]||"")]));
+    const receiptNumbers=numberById(pReceipts||[],"receipt_number"),salesReturnNumbers=numberById(salesReturns||[],"return_number"),purchaseReturnNumbers=numberById(purchaseReturns||[],"return_number"),productionNumbers=numberById(productionOrders||[],"order_number"),subcontractNumbers=numberById(subcontractJobs||[],"job_number"),documentNumbers=numberById(sourceDocs||[],"document_number");
+    const transferNumbers=numberById(tr||[],"transfer_number"),countNumbers=numberById(sc||[],"count_number");
+    for(const movement of (m||[]) as Movement[]){
+     const label=(movement.source_document_id?documentNumbers.get(movement.source_document_id):undefined)
+      ||(movement.purchase_receipt_id?receiptNumbers.get(movement.purchase_receipt_id):undefined)
+      ||(movement.sales_return_id?salesReturnNumbers.get(movement.sales_return_id):undefined)
+      ||(movement.purchase_return_id?purchaseReturnNumbers.get(movement.purchase_return_id):undefined)
+      ||(movement.transfer_id?transferNumbers.get(movement.transfer_id):undefined)
+      ||(movement.stock_count_id?countNumbers.get(movement.stock_count_id):undefined)
+      ||(movement.production_order_id?productionNumbers.get(movement.production_order_id):undefined)
+      ||(movement.subcontract_job_id?subcontractNumbers.get(movement.subcontract_job_id):undefined);
+     if(label)sourceMap[movement.id]=label;
+    }
+    setMovementSources(sourceMap);
+    setProducts(productRowsWithUnits);setWarehouses((w.data||[]) as Warehouse[]);setMovements((m||[]) as Movement[]);setVariants((v||[]) as Variant[]);setValuationRows((valuation||[]) as ValuationRow[]);setFifoRows((fifoResult.data||[]) as FifoRow[]);setBaseCurrency(o.data?.base_currency||"EGP");
    const productMap=new Map((p.data||[]).map(x=>[x.id,x]));const transferRows:Transfer[]=[];
    for(const header of tr||[]){const lines=lineRows.filter((x:any)=>x.transfer_id===header.id);for(const line of lines){if(productMap.has(line.product_id))transferRows.push({...header,...line});}}
    setTransfers(transferRows);setStockCounts((sc||[]) as StockCount[]);setCountLines((countLineRows||[]) as CountLine[]);
@@ -81,7 +103,7 @@ export default function InventoryPage({language}:{language:Language}){
   return [...map.values()].filter(x=>x.quantity!==0).sort((a,b)=>a.product.sku.localeCompare(b.product.sku));
  },[products,warehouses,movements]);
  const filteredBalances=balances.filter(x=>[x.product.sku,x.product.name_ar,x.product.name_en||"",x.warehouse.code,x.warehouse.name_ar,x.warehouse.name_en].some(v=>v.toLowerCase().includes(query.trim().toLowerCase())));
- const filteredMoves=movements.filter(m=>(!dateRange.from||m.movement_date>=dateRange.from)&&(!dateRange.to||m.movement_date<=dateRange.to)&&(()=>{const p=productMap.get(m.product_id),w=warehouseMap.get(m.warehouse_id);return [p?.sku||"",p?.name_ar||"",p?.name_en||"",w?.code||"",w?.name_ar||"",m.movement_type].some(v=>v.toLowerCase().includes(query.trim().toLowerCase()));})());
+ const filteredMoves=movements.filter(m=>(!dateRange.from||m.movement_date>=dateRange.from)&&(!dateRange.to||m.movement_date<=dateRange.to)&&(()=>{const p=productMap.get(m.product_id),w=warehouseMap.get(m.warehouse_id);return [p?.sku||"",p?.name_ar||"",p?.name_en||"",w?.code||"",w?.name_ar||"",m.movement_type,movementSources[m.id]||""].some(v=>v.toLowerCase().includes(query.trim().toLowerCase()));})());
  const filteredFifo=fifoRows.filter(x=>[x.sku,x.product_name_ar,x.product_name_en||"",x.warehouse_code,x.warehouse_name_ar,x.size_code||"",x.color_code||"",x.age_bucket].some(v=>v.toLowerCase().includes(query.trim().toLowerCase())));
  const filteredValuations=valuationRows.filter(x=>[x.sku,x.product_name_ar,x.product_name_en||"",x.warehouse_code,x.warehouse_name_ar,x.size_code||"",x.color_code||"",x.valuation_status].some(v=>v.toLowerCase().includes(query.trim().toLowerCase())));
  const filteredTransfers=transfers.filter(x=>(!dateRange.from||x.transfer_date>=dateRange.from)&&(!dateRange.to||x.transfer_date<=dateRange.to)&&(()=>{const p=productMap.get(x.product_id),s=warehouseMap.get(x.source_warehouse_id),d=warehouseMap.get(x.destination_warehouse_id);return [x.transfer_number,p?.sku||"",p?.name_ar||"",s?.name_ar||"",d?.name_ar||""].some(v=>v.toLowerCase().includes(query.trim().toLowerCase()));})());
@@ -158,7 +180,7 @@ export default function InventoryPage({language}:{language:Language}){
   {(tab==="movements"||tab==="transfers"||tab==="counts")&&<DateRangeFilter language={language} onChange={(from,to)=>setDateRange({from,to})}/>}\n  {notice&&<div className="auth-message success">{notice}</div>}{error&&<div className="auth-message error" role="alert">{error}</div>}
   <div className="panel catalog-table-panel"><div className="table-wrap">
    {tab==="balances"&&<table><thead><tr><th>{t.sku}</th><th>{t.item}</th><th>{t.warehouse}</th><th>{t.qty}</th><th>{t.unit}</th></tr></thead><tbody>{filteredBalances.map(x=><tr key={x.product.id+x.warehouse.id}><td className="document-number">{x.product.sku}</td><td>{name(x.product)}</td><td>{warehouseName(x.warehouse)}</td><td>{x.quantity.toLocaleString(ar?"ar-EG":"en-US")}</td><td>{x.product.base_unit}</td></tr>)}</tbody></table>}
-   {tab==="movements"&&<table><thead><tr><th>{t.number}</th><th>{t.date}</th><th>{t.item}</th><th>{t.warehouse}</th><th>{t.type}</th><th>{t.qty}</th></tr></thead><tbody>{filteredMoves.map(m=><tr key={m.id}><td className="document-number">{m.id.slice(0,8).toUpperCase()}</td><td>{formatDate(m.movement_date)}</td><td>{productMap.has(m.product_id)?name(productMap.get(m.product_id)!):"—"}</td><td>{warehouseMap.has(m.warehouse_id)?warehouseName(warehouseMap.get(m.warehouse_id)!):"—"}</td><td>{Number(m.quantity_in)>0?<span className="stock-pill"><ArrowDownLeft size={13}/>{t.in}</span>:<span className="stock-pill out"><ArrowUpRight size={13}/>{t.out}</span>}</td><td>{(Number(m.quantity_in)||Number(m.quantity_out)).toLocaleString(ar?"ar-EG":"en-US")} {m.unit_code||""}</td></tr>)}</tbody></table>}
+   {tab==="movements"&&<table><thead><tr><th>{t.number}</th><th>{t.date}</th><th>{t.item}</th><th>{t.warehouse}</th><th>{t.type}</th><th>{ar?"المستند المصدر":"Source Document"}</th><th>{t.qty}</th></tr></thead><tbody>{filteredMoves.map(m=><tr key={m.id}><td className="document-number">{m.id.slice(0,8).toUpperCase()}</td><td>{formatDate(m.movement_date)}</td><td>{productMap.has(m.product_id)?name(productMap.get(m.product_id)!):"—"}</td><td>{warehouseMap.has(m.warehouse_id)?warehouseName(warehouseMap.get(m.warehouse_id)!):"—"}</td><td>{Number(m.quantity_in)>0?<span className="stock-pill"><ArrowDownLeft size={13}/>{t.in}</span>:<span className="stock-pill out"><ArrowUpRight size={13}/>{t.out}</span>}</td><td className="document-number">{movementSources[m.id]||"—"}</td><td>{(Number(m.quantity_in)||Number(m.quantity_out)).toLocaleString(ar?"ar-EG":"en-US")} {m.unit_code||""}</td></tr>)}</tbody></table>}
    {tab==="fifo_aging"&&<table><thead><tr><th>{t.sku}</th><th>{t.item}</th><th>{t.warehouse}</th><th>{t.variant}</th><th>{t.layerDate}</th><th>{t.ageDays}</th><th>{t.ageBucket}</th><th>{t.remainingQty}</th><th>{t.averageCost}</th><th>{t.inventoryValue}</th></tr></thead><tbody>{filteredFifo.map((x,i)=><tr key={x.warehouse_id+x.product_id+(x.variant_id||"")+x.layer_date+i}><td className="document-number">{x.sku}</td><td>{ar?x.product_name_ar:(x.product_name_en||x.product_name_ar)}</td><td>{ar?x.warehouse_name_ar:x.warehouse_name_en}</td><td>{[x.size_code,x.color_code].filter(Boolean).join(" / ")||"—"}</td><td>{formatDate(x.layer_date)}</td><td>{Number(x.age_days).toLocaleString(ar?"ar-EG":"en-US")}</td><td><span className="stock-pill">{x.age_bucket}</span></td><td>{Number(x.quantity_remaining).toLocaleString(ar?"ar-EG":"en-US")}</td><td>{Number(x.unit_cost).toLocaleString(ar?"ar-EG":"en-US",{minimumFractionDigits:2,maximumFractionDigits:4})} {baseCurrency}</td><td>{Number(x.inventory_value).toLocaleString(ar?"ar-EG":"en-US",{minimumFractionDigits:2,maximumFractionDigits:2})} {baseCurrency}</td></tr>)}</tbody></table>}
    {tab==="valuation"&&<table><thead><tr><th>{t.sku}</th><th>{t.item}</th><th>{t.warehouse}</th><th>{t.variant}</th><th>{t.qty}</th><th>{t.averageCost}</th><th>{t.inventoryValue}</th><th>{t.valuationStatus}</th><th>{t.movementCount}</th></tr></thead><tbody>{filteredValuations.map(x=><tr key={x.warehouse_id+x.product_id+(x.variant_id||"")}><td className="document-number">{x.sku}</td><td>{ar?x.product_name_ar:(x.product_name_en||x.product_name_ar)}</td><td>{ar?x.warehouse_name_ar:x.warehouse_name_en}</td><td>{[x.size_code,x.color_code].filter(Boolean).join(" / ")||"—"}</td><td>{Number(x.quantity_on_hand).toLocaleString(ar?"ar-EG":"en-US")}</td><td>{Number(x.average_unit_cost).toLocaleString(ar?"ar-EG":"en-US",{minimumFractionDigits:2,maximumFractionDigits:4})} {baseCurrency}</td><td>{Number(x.inventory_value).toLocaleString(ar?"ar-EG":"en-US",{minimumFractionDigits:2,maximumFractionDigits:2})} {baseCurrency}</td><td><span className="stock-pill">{x.valuation_status==="valued"?t.valued:x.valuation_status==="unvalued"?t.unvalued:x.valuation_status==="negative"?t.negative:t.zero}</span></td><td>{Number(x.movement_count).toLocaleString(ar?"ar-EG":"en-US")}</td></tr>)}</tbody></table>}
    {tab==="counts"&&<div className="stock-count-workspace">
