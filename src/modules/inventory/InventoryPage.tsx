@@ -5,6 +5,7 @@ import type { Language } from "../../i18n";
 import type { Tables } from "../../lib/database.types";
 import { supabase } from "../../lib/supabase";
 import { getErpScope, getDatabaseError, localDateString } from "../../lib/erp";
+import DateRangeFilter from "../../components/DateRangeFilter";
 
 type Tab="balances"|"movements"|"transfers"|"counts"|"valuation"|"fifo_aging";
 type FifoRow={warehouse_id:string;warehouse_code:string;warehouse_name_ar:string;warehouse_name_en:string;product_id:string;sku:string;product_name_ar:string;product_name_en:string|null;variant_id:string|null;size_code:string|null;color_code:string|null;layer_date:string;age_days:number;age_bucket:string;quantity_remaining:number;unit_cost:number;inventory_value:number;base_currency:string};
