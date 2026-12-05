@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useErpRealtimeRefresh } from "../../lib/realtime";
 import { MapPin, Plus, Search, Warehouse, X } from "lucide-react";
 import type { Language } from "../../i18n";
 import type { Tables } from "../../lib/database.types";
@@ -31,6 +32,7 @@ export default function WarehousesPage({language}:{language:Language}){
   }
   setLoading(false);
  }
+ useErpRealtimeRefresh(() => { void load(); }, ["stock_movements","warehouses","documents"]);
  useEffect(()=>{void load();},[]);
  const filtered=useMemo(()=>rows.filter(r=>[r.code,r.name_ar,r.name_en,r.location].some(v=>v.toLowerCase().includes(query.trim().toLowerCase()))),[rows,query]);
  async function submit(e:FormEvent<HTMLFormElement>){
