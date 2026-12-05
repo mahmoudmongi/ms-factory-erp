@@ -1322,6 +1322,7 @@ export type Database = {
           journal_number?: string
           organization_id?: string
           posted_at?: string | null
+          reversal_of?: string | null
           status?: string
         }
         Relationships: [
