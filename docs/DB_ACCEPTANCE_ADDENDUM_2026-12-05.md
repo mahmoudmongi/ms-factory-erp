@@ -10,7 +10,7 @@
 - 117 registered migrations.
 - 82 public base tables; all 82 have RLS enabled.
 - 163 public RLS policies.
-- 87 public functions.
+- 89 public functions.
 - One active organization and one branch (MAIN).
 - Current sample data contains five posted QA journals; no stock movements, products, employees, payroll periods or cost centers.
 
