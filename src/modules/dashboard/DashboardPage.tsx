@@ -61,7 +61,7 @@ export default function DashboardPage({language,onNavigate,widgetKeys,chartKeys}
     const productNames=new Map(productRows.map((row:any)=>[row.id,ar?(row.name_ar):(row.name_en||row.name_ar)]));
     const salesDocMap=new Map(salesDocs.map((row:any)=>[row.id,row.party_id]));
     const partyTotals=new Map<string,number>(),productTotals=new Map<string,number>();
-    for(const line of financeLines){const partyId=salesDocMap.get(line.document_id);if(partyId)partyTotals.set(partyId,(partyTotals.get(partyId)||0)+Number(line.line_total));if(line.product_id)productTotals.set(line.product_id,(productTotals.get(line.product_id)||0)+Number(line.line_total));}
+    for(const line of financeLines){const partyId=salesDocMap.get(line.document_id);if(partyId)partyTotals.set(partyId,(partyTotals.get(partyId)||0)+Number(line.line_total));if(salesDocMap.has(line.document_id)&&line.product_id)productTotals.set(line.product_id,(productTotals.get(line.product_id)||0)+Number(line.line_total));}
     setTopCustomers([...partyTotals.entries()].map(([id,value])=>({label:String(partyNames.get(id)||id),value})).sort((a,b)=>b.value-a.value).slice(0,5));
     setTopProducts([...productTotals.entries()].map(([id,value])=>({label:String(productNames.get(id)||id),value})).sort((a,b)=>b.value-a.value).slice(0,5));
    }catch{setTopCustomers([]);setTopProducts([]);}
