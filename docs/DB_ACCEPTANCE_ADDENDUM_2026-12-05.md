@@ -181,3 +181,9 @@ This addendum records verified acceptance evidence; it does not declare the ERP 
 - Bank opening-balance acceptance: posted EGP 5,000 against equity account 3100 to the existing bank account mapped to active posting account 1010, verified a balanced 5,000/5,000 journal and duplicate-opening rejection; rollback left zero opening-balance rows.
 - Invalid mapping acceptance: attempted to create a bank account mapped to aggregate account 1000; the new database trigger rejected it. No invalid test bank remained.
 - Result: PASS for cash/bank opening-balance workflows and duplicate protection. Before live operation, finance must correct the legacy QA cash-box mapping after deciding how to reconcile its historical QA journal balance; do not silently rewrite historical postings.
+
+
+## Treasury GL mapping guard CI verification
+- The first CI attempt on the guard/UI patch exposed a literal escaped newline in `TreasuryPage.tsx`; all contract checks passed, but TypeScript correctly failed compilation.
+- Fixed the source formatting in commit `567f4d1664155c6eb5cc4bb422d10ca0e281f311`.
+- GitHub Actions CI run [47549997089](https://github.com/mahmoudmongi/ms-factory-erp/actions/runs/47549997089) (run 1166) passed on the corrected code commit: migration filename validation, mobile/UI contracts, payroll contracts, operational and treasury mapping contracts, inventory contracts, npm audit, TypeScript/Vite production build, artifact upload and Edge Function typecheck.
