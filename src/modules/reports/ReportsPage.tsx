@@ -94,9 +94,9 @@ export default function ReportsPage({language}:{language:Language}){
     ]);
     const employeeMap=new Map(employees.data.map((row:any)=>[row.id,ar?(row.name_ar||row.employee_number):(row.name_en||row.name_ar||row.employee_number)]));
     const periodMap=new Map(periods.data.map((row:any)=>[row.id,row]));
-    const grouped=new Map<string,{period:any;currency:string;amount:number;employees:Set<string>}>();
-    for(const item of items.data){const period=periodMap.get(item.payroll_period_id);if(!period)continue;const key=item.payroll_period_id+"|"+item.currency_code;const row=grouped.get(key)||{period,currency:item.currency_code,amount:0,employees:new Set<string>()};row.amount+=Number(item.net_salary);row.employees.add(item.employee_id);grouped.set(key,row);}
-    const result:Row[]=[...grouped.entries()].map(([id,row])=>({id,document:row.period.period_code,date:row.period.period_end,party:String(row.employees.size)+(ar?" موظف":" employees"),category:row.currency,amount:row.amount,currency:row.currency,status:row.period.status}));
+    const grouped=new Map<string,{period:any;currency:string;amount:number;employees:Set<string>;names:Set<string>}>();
+    for(const item of items.data){const period=periodMap.get(item.payroll_period_id);if(!period)continue;const key=item.payroll_period_id+"|"+item.currency_code;const row=grouped.get(key)||{period,currency:item.currency_code,amount:0,employees:new Set<string>(),names:new Set<string>()};row.amount+=Number(item.net_salary);row.employees.add(item.employee_id);row.names.add(String(employeeMap.get(item.employee_id)||item.employee_id));grouped.set(key,row);}
+    const result:Row[]=[...grouped.entries()].map(([id,row])=>({id,document:row.period.period_code,date:row.period.period_end,party:row.names.size<=3?[...row.names].join(", "):[...row.names].slice(0,3).join(", ")+(ar?" وآخرون":" + others"),category:row.currency,amount:row.amount,currency:row.currency,status:row.period.status}));
     const total=result.filter(row=>row.currency===currency).reduce((sum,row)=>sum+Number(row.amount||0),0);setRows(result);setMetrics({total,count:periods.data.length,average:periods.data.length?total/periods.data.length:0,secondary:result.length});
    }else if(report==="inventory"){
     const [moves,products,warehouses]=await Promise.all([
