@@ -73,7 +73,7 @@ export default function DashboardPage({language,onNavigate,widgetKeys,chartKeys}
     setProductionSnapshot({planned:orders.reduce((sum:number,row:any)=>sum+Number(row.planned_quantity),0),accepted:receipts.reduce((sum:number,row:any)=>sum+Number(row.accepted_quantity),0)});
    }catch{setProductionSnapshot(null);}
    try{
-    const jobs=await fetchAll(supabase.from("subcontract_jobs").select("id,planned_quantity").eq("branch_id",scope.branchId).gte("created_at",sinceDate));
+    const jobs=await fetchAll(supabase.from("subcontract_jobs").select("id,planned_quantity").eq("branch_id",scope.branchId).gte("created_at",sinceDate).lte("created_at",toDate+"T23:59:59"));
     const jobIds=jobs.map((row:any)=>row.id);
     const receipts=jobIds.length?await fetchAll(supabase.from("subcontract_job_receipts").select("subcontract_job_id,accepted_quantity").in("subcontract_job_id",jobIds)):[];
     setSubcontractSnapshot({planned:jobs.reduce((sum:number,row:any)=>sum+Number(row.planned_quantity),0),accepted:receipts.reduce((sum:number,row:any)=>sum+Number(row.accepted_quantity),0)});
