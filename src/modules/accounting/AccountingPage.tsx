@@ -79,6 +79,8 @@ export default function AccountingPage({language,canWrite=true,canManageSettings
  useEffect(()=>{void load();},[language]);
  const filtered=useMemo(()=>accounts.filter(a=>[a.account_code,a.name_ar,a.name_en].some(x=>x.toLowerCase().includes(query.trim().toLowerCase()))),[accounts,query]);
  const posted=journals.filter(j=>j.status==="posted");
+ const reversedJournalIds=new Set(journals.map(j=>j.reversal_of).filter((id):id is string=>!!id));
+ const canReverseToday=periods.some(p=>p.status==="open"&&localDateString()>=p.start_date&&localDateString()<=p.end_date);
  const totalDebit=lines.filter(l=>posted.some(j=>j.id===l.journal_id)).reduce((n,l)=>n+Number(l.debit),0);
  const totalCredit=lines.filter(l=>posted.some(j=>j.id===l.journal_id)).reduce((n,l)=>n+Number(l.credit),0);
  const journalDebitTotal=journalLines.reduce((sum,line)=>sum+(Number(line.debit)||0),0);
