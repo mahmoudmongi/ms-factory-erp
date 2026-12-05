@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { AlertTriangle, Package, Plus, Search, X, Pencil, Power, ArrowLeftRight } from "lucide-react";
+import { AlertTriangle, Package, Plus, Search, X, Pencil, Power, ArrowLeftRight, Printer } from "lucide-react";
 import type { Language } from "../../i18n";
 import type { Json, Tables } from "../../lib/database.types";
 import { supabase } from "../../lib/supabase";
@@ -28,7 +28,7 @@ const copy = {
     loadError:"تعذر تحميل الأصناف. تحقق من صلاحيات الحساب والاتصال.",
     config:"إعدادات الاتصال بقاعدة البيانات غير مكتملة.",
     activeLabel:"نشط", inactiveLabel:"موقوف", noUnits:"لا توجد وحدات قياس نشطة. أضف الوحدات أولاً من الإعدادات.",
-    notCalculated:"يُحسب بعد تفعيل حركات المخزون", variantsHint:"لإنشاء المقاسات والألوان، اكتب القيم وافصل بينها بفواصل."
+    notCalculated:"يُحسب بعد تفعيل حركات المخزون", variantsHint:"لإنشاء المقاسات والألوان، اكتب القيم وافصل بينها بفواصل.", printLabels:"طباعة ملصقات الباركود", barcodeMissing:"لا يوجد باركود للصنف أو لمتغيراته. أضف باركوداً أولاً."
   },
   en: {
     title:"Item Catalog", subtitle:"Manage raw materials, accessories, manufactured and purchased goods",
@@ -44,11 +44,35 @@ const copy = {
     loadError:"Could not load items. Check account permissions and connection.",
     config:"Database connection is not configured.",
     activeLabel:"Active", inactiveLabel:"Inactive", noUnits:"No active units. Add units in settings first.",
-    notCalculated:"Calculated after inventory movements are enabled", variantsHint:"Enter sizes and colors separated by commas."
+    notCalculated:"Calculated after inventory movements are enabled", variantsHint:"Enter sizes and colors separated by commas.", printLabels:"Print barcode labels", barcodeMissing:"No barcode exists for this item or its variants. Add a barcode first."
   }
 };
 
-export default function ProductsPage({ language,canWrite=true }: { language: Language; canWrite?:boolean }) {
+
+const code39Patterns:Record<string,string>={
+ "0":"nnnwwnwnn","1":"wnnwnnnnw","2":"nnwwnnnnw","3":"wnwwnnnnn","4":"nnnwwnnnw","5":"wnnwwnnnn","6":"nnwwwnnnn","7":"nnnwnnwnw","8":"wnnwnnwnn","9":"nnwwnnwnn",
+ "A":"wnnnnwnnw","B":"nnwnnwnnw","C":"wnwnnwnnn","D":"nnnnwwnnw","E":"wnnnwwnnn","F":"nnwnwwnnn","G":"nnnnnwwnw","H":"wnnnnwwnn","I":"nnwnnwwnn","J":"nnnnwwwnn",
+ "K":"wnnnnnnww","L":"nnwnnnnww","M":"wnwnnnnwn","N":"nnnnwnnww","O":"wnnnwnnwn","P":"nnwnwnnwn","Q":"nnnnnnwww","R":"wnnnnnwwn","S":"nnwnnnwwn","T":"nnnnwnwwn",
+ "U":"wwnnnnnnw","V":"nwwnnnnnw","W":"wwwnnnnnn","X":"nwnnwnnnw","Y":"wwnnwnnnn","Z":"nwwnwnnnn",
+ "-":"nwnnnnwnw",".":"wwnnnnwnn"," ":"nwwnnnwnn","$":"nwnwnwnnn","/":"nwnwnnnwn","+":"nwnnnwnwn","%":"nnnwnwnwn","*":"nwnnwnwnn"
+};
+function code39Svg(value:string){
+ const text=value.trim().toUpperCase();
+ if(!text||![...text].every(char=>char in code39Patterns)||text.includes("*"))return "";
+ const encoded="*"+text+"*";let x=4;const bars:string[]=[];
+ for(let index=0;index<encoded.length;index++){
+  const pattern=code39Patterns[encoded[index]];
+  for(let i=0;i<pattern.length;i++){
+   const width=pattern[i]==="w"?3:1;
+   if(i%2===0)bars.push(`<rect x="${x}" y="0" width="${width}" height="48" />`);
+   x+=width;
+  }
+  if(index<encoded.length-1)x+=1;
+ }
+ return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${x+4} 48" role="img" aria-label="${value}"><g fill="#111">${bars.join("")}</g></svg>`;
+}
+function escapePrintText(value:string){return value.replace(/[&<>"']/g,char=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]||char));}
+\nexport default function ProductsPage({ language,canWrite=true }: { language: Language; canWrite?:boolean }) {
   const ar = language === "ar", t = copy[language];
   const [products, setProducts] = useState<ProductView[]>([]);
   const [units, setUnits] = useState<UnitRow[]>([]);
@@ -214,7 +238,7 @@ export default function ProductsPage({ language,canWrite=true }: { language: Lan
       </div>
       <div className="table-wrap"><table><thead><tr><th>{t.sku}</th><th>{t.name}</th><th>{t.kind}</th><th>{t.unit}</th><th>{t.barcode}</th><th>{t.reorder}</th><th>{t.variants}</th><th>{t.unitMappings}</th><th>{t.active}</th>{canWrite&&<th>{t.actions}</th>}</tr></thead>
         <tbody>{filtered.map(p=><tr key={p.id}>
-          <td className="document-number">{p.sku}</td>
+          <td className="document-number"><div style={{display:"flex",alignItems:"center",gap:6}}><span>{p.sku}</span><button type="button" className="catalog-button" style={{padding:"4px 6px"}} onClick={()=>printLabels(p)} title={t.printLabels} aria-label={t.printLabels}><Printer size={13}/></button></div></td>
           <td className="product-name-cell"><strong>{ar?p.name_ar:(p.name_en||p.name_ar)}</strong><small>{ar?(p.name_en||""):p.name_ar}</small></td>
           <td><span className="type-chip">{kindLabel(p.product_kind)}</span></td>
           <td>{units.find(u=>u.code===p.base_unit)?.[ar?"name_ar":"name_en"] ?? p.base_unit}</td>
