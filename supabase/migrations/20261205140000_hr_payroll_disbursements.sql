@@ -52,6 +52,7 @@ as $function$
 declare
   v_period public.hr_payroll_periods%rowtype;
   v_account_currency text;
+  v_payroll_rate numeric(20,8);
   v_total_due numeric(20,4);
   v_reserved numeric(20,4);
   v_id uuid;
@@ -82,6 +83,11 @@ begin
   end if;
   if v_account_currency is null or v_account_currency<>upper(p_currency_code) then
     raise exception 'Cash/bank account must be active, belong to this branch and match payroll currency' using errcode='22023';
+  end if;
+  select exchange_rate into v_payroll_rate from public.hr_payroll_journals
+    where payroll_period_id=p_period_id and upper(currency_code::text)=upper(p_currency_code);
+  if v_payroll_rate is null or abs(v_payroll_rate-p_exchange_rate)>0.00000001 then
+    raise exception 'Disbursement exchange rate must match the approved payroll posting rate' using errcode='23514';
   end if;
   select coalesce(sum(net_salary),0) into v_total_due from public.hr_payroll_items
     where payroll_period_id=p_period_id and upper(currency_code::text)=upper(p_currency_code);
@@ -124,6 +130,7 @@ begin
      or not private.has_permission('treasury.manage',v_doc.branch_id) then
     raise exception 'Payroll disbursement permission required' using errcode='42501';
   end if;
+  if v_period.status<>'posted' then raise exception 'Payroll period is no longer posted' using errcode='22023'; end if;
   if v_doc.status<>'draft' then raise exception 'Only draft disbursements can be approved' using errcode='22023'; end if;
   select coalesce(sum(net_salary),0) into v_total_due from public.hr_payroll_items
     where payroll_period_id=v_doc.payroll_period_id and upper(currency_code::text)=upper(v_doc.currency_code::text);
@@ -160,6 +167,7 @@ begin
     raise exception 'Payroll, treasury and accounting permissions are required' using errcode='42501';
   end if;
   if v_doc.status='posted' and v_doc.journal_id is not null then return v_doc.journal_id; end if;
+  if v_period.status<>'posted' then raise exception 'Payroll period is no longer posted' using errcode='22023'; end if;
   if v_doc.status<>'approved' then raise exception 'Only approved disbursements can be posted' using errcode='22023'; end if;
   select coalesce(sum(net_salary),0) into v_total_due from public.hr_payroll_items
     where payroll_period_id=v_doc.payroll_period_id and upper(currency_code::text)=upper(v_doc.currency_code::text);
