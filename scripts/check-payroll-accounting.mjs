@@ -110,3 +110,23 @@ assert.ok(
   "Approved disbursements must continue reserving payroll payable"
 );
 console.log("Reversed payroll disbursement reservation contract checks passed.");
+
+
+const hrRpcSecurity = readFileSync("supabase/migrations/20261205173312_harden_hr_payroll_rpc_wrappers.sql", "utf8");
+for (const publicName of [
+  "public.hr_create_payroll_draft",
+  "public.hr_save_attendance_penalty_policy",
+  "public.hr_update_payroll_item"
+]) {
+  assert.ok(hrRpcSecurity.includes("security invoker"), "HR public RPC wrappers must use SECURITY INVOKER");
+  assert.ok(hrRpcSecurity.includes(publicName), "Missing HR public RPC wrapper: " + publicName);
+}
+for (const privateName of [
+  "private.hr_create_payroll_draft_impl",
+  "private.hr_save_attendance_penalty_policy_impl",
+  "private.hr_update_payroll_item_impl"
+]) {
+  assert.ok(hrRpcSecurity.includes(privateName), "Missing private HR implementation: " + privateName);
+}
+assert.ok(hrRpcSecurity.includes("private.has_permission('hr.manage'"), "Private HR implementations must retain branch permission checks");
+console.log("HR RPC security contracts passed: public invoker wrappers, private permission-checked implementations.");
