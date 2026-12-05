@@ -95,7 +95,7 @@ function makePdf(pageImages: Uint8Array[], imageWidth: number, imageHeight: numb
   return new Blob([concatBytes(parts)], { type: "application/pdf" });
 }
 
-export async function shareElementAsPdf(element: HTMLElement, filename: string): Promise<PdfShareResult> {
+export async function shareElementAsPdf(element: HTMLElement, filename: string, shareText = ""): Promise<PdfShareResult> {
   await document.fonts.ready;
   const clone = element.cloneNode(true) as HTMLElement;
   clone.querySelectorAll(".invoice-print-actions").forEach(node => node.remove());
@@ -153,7 +153,7 @@ export async function shareElementAsPdf(element: HTMLElement, filename: string):
     const shareNavigator = navigator as Navigator & { canShare?: (data: { files: File[] }) => boolean; share?: (data: ShareData) => Promise<void> };
     if (shareNavigator.share && shareNavigator.canShare?.({ files: [file] })) {
       try {
-        await shareNavigator.share({ files: [file], title: safeName.replace(/\.pdf$/i, "") });
+        await shareNavigator.share({ files: [file], title: safeName.replace(/\.pdf$/i, ""), ...(shareText ? { text: shareText } : {}) });
         return "shared";
       } catch (error) {
         if (error instanceof DOMException && error.name === "AbortError") return "cancelled";
