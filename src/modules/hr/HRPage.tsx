@@ -60,13 +60,15 @@ export default function HRPage({language,branchId,canWrite=true,canCreateUsers=f
     db.from("hr_employee_advances").select("*").eq("branch_id",branchId).order("advance_date",{ascending:false}),
     db.from("hr_payroll_periods").select("*").eq("branch_id",branchId).order("period_start",{ascending:false}),
     db.from("hr_payroll_items").select("*").order("employee_id"),
-    db.from("roles").select("id,code,name_ar,name_en").order("code"),
-    db.from("hr_attendance_penalty_policies").select("*").eq("branch_id",branchId).order("effective_from",{ascending:false})
+    db.from("roles").select("id,code,name_ar,name_en").order("code")
    ]);
    for(const r of results)if(r.error)throw r.error;
+   const policyResult=await db.from("hr_attendance_penalty_policies").select("*").eq("branch_id",branchId).order("effective_from",{ascending:false});
+   if(policyResult.error&&!["42P01","PGRST205"].includes(policyResult.error.code))throw policyResult.error;
+   setPolicies(policyResult.data||[]);
    const journalLinks=await db.from("hr_payroll_journals").select("payroll_period_id,journal_id,currency_code,journals(journal_number,status)").eq("branch_id",branchId);
    setPayrollJournals(journalLinks.error?[]:(journalLinks.data||[]));
-   setDepartments(results[0].data||[]);setPositions(results[1].data||[]);setShifts(results[2].data||[]);setEmployees(results[3].data||[]);setAttendance(results[4].data||[]);setLeaves(results[5].data||[]);setAdvances(results[6].data||[]);setPayrolls(results[7].data||[]);setPayrollItems(results[8].data||[]);setRoles(results[9].data||[]);setPolicies(results[10].data||[]);setSelectedPayrollId(current=>(results[7].data||[]).some((p:Payroll)=>p.id===current)?current:(results[7].data||[])[0]?.id||"");
+   setDepartments(results[0].data||[]);setPositions(results[1].data||[]);setShifts(results[2].data||[]);setEmployees(results[3].data||[]);setAttendance(results[4].data||[]);setLeaves(results[5].data||[]);setAdvances(results[6].data||[]);setPayrolls(results[7].data||[]);setPayrollItems(results[8].data||[]);setRoles(results[9].data||[]);setSelectedPayrollId(current=>(results[7].data||[]).some((p:Payroll)=>p.id===current)?current:(results[7].data||[])[0]?.id||"");
   }catch(e){setError(getDatabaseError(e,language));}finally{setLoading(false);}
  }
  useEffect(()=>{void load();},[branchId,language]);
