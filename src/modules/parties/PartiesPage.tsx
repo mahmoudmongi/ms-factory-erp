@@ -29,7 +29,7 @@ export default function PartiesPage({language,canWrite=true}:{language:Language;
   setLoading(false);
  }
  useEffect(()=>{void load();},[]);
- const filtered=useMemo(()=>rows.filter(p=>(filter==="all"||p.party_kind===filter)&&[p.party_code,p.name_ar,p.name_en??"",p.phone??"",p.email??""].some(v=>v.toLowerCase().includes(query.trim().toLowerCase()))),[rows,filter,query]);
+ const filtered=useMemo(()=>rows.filter(p=>(filter==="all"||p.party_kind===filter)&&(!dateRange.from||p.created_at.slice(0,10)>=dateRange.from)&&(!dateRange.to||p.created_at.slice(0,10)<=dateRange.to)&&[p.party_code,p.name_ar,p.name_en??"",p.phone??"",p.email??""].some(v=>v.toLowerCase().includes(query.trim().toLowerCase()))),[rows,filter,query,dateRange]);
  const count=(kind:PartyKind)=>rows.filter(p=>p.party_kind===kind||p.party_kind==="both").length;
  const kindLabel=(k:string)=>({customer:t.customer,supplier:t.supplier,both:t.both,subcontractor:t.subcontractor}[k]??k);
  function openCreate(){setEditingId("");setDraft({code:"",nameAr:"",nameEn:"",kind:"customer",phone:"",email:"",tax:"",creditLimit:"0"});setError("");setNotice("");setShow(true);}
@@ -72,6 +72,7 @@ export default function PartiesPage({language,canWrite=true}:{language:Language;
  }
  return <section>
   <div className="module-toolbar"><div><h2>{t.title}</h2><p>{t.subtitle}</p></div><div className="catalog-actions"><div style={{position:"relative",display:"flex",alignItems:"center"}}><Search size={16} style={{position:"absolute",insetInlineStart:11,color:"#8792a5"}}/><input className="catalog-search" style={{paddingInlineStart:34}} value={query} onChange={e=>setQuery(e.target.value)} placeholder={t.search}/></div>{canWrite&&<button className="catalog-button primary" onClick={openCreate}><Plus size={16}/>{t.add}</button>}</div></div>
+  <DateRangeFilter language={language} onChange={(from,to)=>setDateRange({from,to})}/>
   <div className="catalog-summary"><article><span>{t.total}</span><strong>{rows.length}</strong></article><article><span>{t.customers}</span><strong>{count("customer")}</strong></article><article><span>{t.suppliers} / {t.subcontractors}</span><strong>{count("supplier")} / {count("subcontractor")}</strong></article></div>
   <div className="inventory-tabs">{(["all","customer","supplier","both","subcontractor"]).map(v=><button key={v} className={filter===v?"selected":""} onClick={()=>setFilter(v)}>{v==="all"?t.all:kindLabel(v)}</button>)}</div>
   <div className="panel catalog-table-panel"><div className="table-wrap"><table><thead><tr><th>{t.code}</th><th>{t.name}</th><th>{t.kind}</th><th>{t.phone}</th><th>{t.email}</th><th>{t.credit}</th><th>{t.status}</th>{canWrite&&<th>{t.actions}</th>}</tr></thead><tbody>{filtered.map(p=><tr key={p.id} className="clickable-document-row" onClick={()=>void openStatement(p)} tabIndex={0} onKeyDown={e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();void openStatement(p);}}}>
