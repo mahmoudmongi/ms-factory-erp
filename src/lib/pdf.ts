@@ -125,7 +125,6 @@ export async function shareElementAsPdf(element: HTMLElement, filename: string):
       image.onload = () => resolve();
       image.onerror = () => reject(new Error("تعذر تجهيز معاينة PDF. جرّب الطباعة أو تحديث الصفحة."));
     });
-    const scale = width / element.getBoundingClientRect().width;
     const fullHeight = outputHeight;
     const fullCanvas = document.createElement("canvas");
     fullCanvas.width = width;
