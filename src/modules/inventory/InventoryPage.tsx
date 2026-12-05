@@ -74,14 +74,14 @@ export default function InventoryPage({language}:{language:Language}){
     const referenceLabel=(kind:string,number:string|undefined)=>number?((ar?({document:"مستند",receipt:"إذن استلام",salesReturn:"مردود مبيعات",purchaseReturn:"مردود مشتريات",transfer:"تحويل مخزني",count:"جرد",production:"أمر إنتاج",subcontract:"أمر تشغيل لدى الغير"} as Record<string,string>):({document:"Document",receipt:"Goods receipt",salesReturn:"Sales return",purchaseReturn:"Purchase return",transfer:"Stock transfer",count:"Stock count",production:"Production order",subcontract:"Subcontract job"} as Record<string,string>))[kind]+" · "+number):undefined;
     for(const movement of (m||[]) as Movement[]){
      const sourceDocument=movement.source_document_id?documentsById.get(movement.source_document_id) as {document_number:string;document_type:string}|undefined:undefined;
-     const label=(sourceDocument?referenceLabel("document",sourceDocument.document_number):undefined)
-      ||(movement.purchase_receipt_id?referenceLabel("receipt",receiptNumbers.get(movement.purchase_receipt_id)):undefined)
+     const label=(movement.purchase_receipt_id?referenceLabel("receipt",receiptNumbers.get(movement.purchase_receipt_id)):undefined)
       ||(movement.sales_return_id?referenceLabel("salesReturn",salesReturnNumbers.get(movement.sales_return_id)):undefined)
       ||(movement.purchase_return_id?referenceLabel("purchaseReturn",purchaseReturnNumbers.get(movement.purchase_return_id)):undefined)
       ||(movement.transfer_id?referenceLabel("transfer",transferNumbers.get(movement.transfer_id)):undefined)
       ||(movement.stock_count_id?referenceLabel("count",countNumbers.get(movement.stock_count_id)):undefined)
       ||(movement.production_order_id?referenceLabel("production",productionNumbers.get(movement.production_order_id)):undefined)
-      ||(movement.subcontract_job_id?referenceLabel("subcontract",subcontractNumbers.get(movement.subcontract_job_id)):undefined);
+      ||(movement.subcontract_job_id?referenceLabel("subcontract",subcontractNumbers.get(movement.subcontract_job_id)):undefined)
+      ||(sourceDocument?referenceLabel("document",sourceDocument.document_number):undefined);
      if(label)sourceMap[movement.id]=label;
     }
     setMovementSources(sourceMap);
