@@ -496,6 +496,8 @@ begin
   end if;
 
   perform private.post_journal_impl(v_journal_id);
+  update public.stock_movements set journal_id=v_journal_id
+    where source_document_id=p_invoice_id and movement_type='sales_invoice' and journal_id is null;
   update public.documents set status='posted' where id=p_invoice_id;
   update public.sales_invoices set journal_id=v_journal_id,posted_at=now() where document_id=p_invoice_id;
   insert into public.audit_log(organization_id,branch_id,actor_id,action,entity_type,entity_id,before_data,after_data)
@@ -658,6 +660,8 @@ begin
   insert into public.journal_lines(journal_id,account_code,account_id,description,debit,credit,currency_code,exchange_rate)
   values(v_journal_id,v_ap.account_code,v_ap.id,'Accounts payable',0,v_base_total,v_base_currency,1);
   perform private.post_journal_impl(v_journal_id);
+  update public.stock_movements set journal_id=v_journal_id
+    where source_document_id=p_invoice_id and movement_type='purchase_invoice' and journal_id is null;
   update public.documents set status='posted' where id=p_invoice_id;
   update public.purchase_invoices set journal_id=v_journal_id,posted_at=now() where document_id=p_invoice_id;
   insert into public.audit_log(organization_id,branch_id,actor_id,action,entity_type,entity_id,before_data,after_data)
