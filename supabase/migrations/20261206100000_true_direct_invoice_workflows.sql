@@ -189,7 +189,7 @@ create or replace function private.create_purchase_invoice_one_step_impl(
 ) returns uuid
 language plpgsql
 security definer
-set search_path = public, private, pg_temp
+set search_path = ''
 as $function$
 declare
   v_invoice_id uuid;
@@ -313,7 +313,7 @@ create or replace function private.post_sales_invoice_impl(p_invoice_id uuid)
 returns void
 language plpgsql
 security definer
-set search_path = public, private, pg_temp
+set search_path = ''
 as $function$
 declare
   v_invoice public.documents%rowtype;
@@ -509,7 +509,7 @@ create or replace function private.post_purchase_invoice_impl(p_invoice_id uuid)
 returns void
 language plpgsql
 security definer
-set search_path = public, private, pg_temp
+set search_path = ''
 as $function$
 declare
   v_invoice public.documents%rowtype;
@@ -678,7 +678,7 @@ create or replace function private.create_sales_return_draft_impl(
 ) returns uuid
 language plpgsql
 security definer
-set search_path = public, private, pg_temp
+set search_path = ''
 as $function$
 declare
   v_invoice public.documents%rowtype;
@@ -802,7 +802,7 @@ create or replace function private.create_purchase_return_draft_impl(
 ) returns uuid
 language plpgsql
 security definer
-set search_path = public, private, pg_temp
+set search_path = ''
 as $function$
 declare
   v_invoice public.documents%rowtype;
