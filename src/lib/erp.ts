@@ -39,14 +39,34 @@ export async function getErpScope(): Promise<ErpScope> {
 }
 
 export function getDatabaseError(error: unknown, language: "ar" | "en"): string {
-  const message = error instanceof Error ? error.message : "";
-  if (/duplicate key|unique constraint/i.test(message)) {
-    return language === "ar" ? "الكود مستخدم بالفعل. اختر كوداً آخر." : "This code is already in use. Choose another one.";
+  // Supabase/PostgREST errors are plain objects in many cases, not Error instances.
+  // Read message/details/hint/code so the UI never hides the actual database failure.
+  const value = error && typeof error === "object" ? error as Record<string, unknown> : {};
+  const message = String(value.message ?? (error instanceof Error ? error.message : "") ?? "").trim();
+  const details = String(value.details ?? "").trim();
+  const hint = String(value.hint ?? "").trim();
+  const code = String(value.code ?? "").trim();
+  const diagnostic = [message, details, hint].filter(Boolean).join(" · ");
+  if (/duplicate key|unique constraint|already exists/i.test(diagnostic)) {
+    return language === "ar" ? "هذه البيانات مسجلة بالفعل. راجع الكود أو رقم المستند وحاول مرة أخرى." : "This record already exists. Check the code or document number and try again.";
   }
-  if (/row-level security|permission denied|not allowed/i.test(message)) {
-    return language === "ar" ? "ليس لديك صلاحية لتنفيذ هذه العملية." : "You do not have permission to perform this action.";
+  if (/row-level security|permission denied|not allowed|insufficient privilege/i.test(diagnostic) || code === "42501") {
+    return language === "ar" ? "ليس لديك صلاحية لتنفيذ هذه العملية. راجع صلاحيات المستخدم والفرع." : "You do not have permission to perform this action. Check the user's role and branch access.";
   }
-  return message || (language === "ar" ? "حدث خطأ غير متوقع. حاول مرة أخرى." : "An unexpected error occurred. Please try again.");
+  if (/financial period.*(closed|open)|no open financial period|period is not open/i.test(diagnostic)) {
+    return language === "ar" ? "لا توجد فترة مالية مفتوحة تغطي تاريخ الفاتورة. افتح فترة التشغيل الصحيحة من شاشة الفترات المالية أولاً." : "No open financial period covers the invoice date. Open the correct operating period first.";
+  }
+  if (/account.*(inactive|not found|does not allow posting)|chart of accounts/i.test(diagnostic)) {
+    return language === "ar" ? "تعذر الترحيل بسبب إعدادات دليل الحسابات. راجع ربط حسابات المخزون والموردين والمصروفات." : "Posting failed because of chart-of-accounts configuration. Review inventory, supplier and expense account mappings.";
+  }
+  if (/stock|inventory|quantity.*(available|insufficient)|negative/i.test(diagnostic)) {
+    return language === "ar" ? "تعذر إتمام العملية بسبب رصيد المخزون أو كمية الصنف. راجع المخزن والكمية المتاحة." : "The operation failed because of stock availability or item quantity. Check the selected warehouse and available quantity.";
+  }
+  if (language === "ar") {
+    if (message) return "تعذر تنفيذ العملية: " + message + (details && details !== message ? " — " + details : "") + (code ? " (كود: " + code + ")" : "");
+    return "حدث خطأ غير محدد من قاعدة البيانات. أعد المحاولة، وإذا تكرر أرسل تفاصيل الخطأ إلى الدعم.";
+  }
+  return diagnostic || (code ? "Database error (" + code + ")." : "An unexpected database error occurred. Please try again.");
 }
 
 /** Format a date in the user's local timezone for date-only ERP documents. */
