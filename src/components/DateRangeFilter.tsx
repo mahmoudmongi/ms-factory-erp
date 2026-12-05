@@ -3,7 +3,7 @@ import type { Language } from "../i18n";
 import { localDateString } from "../lib/erp";
 
 type Period="today"|"week"|"month"|"year"|"custom"|"all";
-export default function DateRangeFilter({language,onChange}:{language:Language;onChange:(from:string,to:string)=>void}){
+export default function DateRangeFilter({language,onChange,onExport}:{language:Language;onChange:(from:string,to:string)=>void;onExport?:()=>void}){
  const ar=language==="ar";
  const [period,setPeriod]=useState<Period>("custom");
  const [from,setFrom]=useState(()=>{const now=new Date();return localDateString(new Date(now.getFullYear(),now.getMonth()-5,1));});
@@ -19,9 +19,14 @@ export default function DateRangeFilter({language,onChange}:{language:Language;o
   const a=localDateString(start),b=localDateString(end);setFrom(a);setTo(b);onChange(a,b);
  }
  function update(a:string,b:string){setFrom(a);setTo(b);onChange(a,b);}
- return <div className="erp-period-filter" dir={ar?"rtl":"ltr"}>
-  <button type="button" className={period==="all"?"selected":""} onClick={()=>choose("all")}>{ar?"مسح الفلتر":"Clear filter"}</button>
-  {(["today","week","month","year","custom"] as Period[]).map(key=><button type="button" key={key} className={period===key?"selected":""} onClick={()=>choose(key)}>{({today:ar?"اليوم":"Today",week:ar?"الأسبوع":"Week",month:ar?"الشهر":"Month",year:ar?"السنة":"Year",custom:ar?"فترة مخصصة":"Custom period",all:ar?"مسح الفلتر":"Clear filter"})[key]}</button>)}
-  {period==="custom"&&<><label>{ar?"من":"From"}<input type="date" value={from} onChange={e=>update(e.target.value,to)}/></label><label>{ar?"إلى":"To"}<input type="date" value={to} min={from||undefined} onChange={e=>update(from,e.target.value)}/></label></>}
+ return <div className="erp-period-filter" dir="ltr">
+  {onExport&&<button type="button" onClick={onExport}>{ar?"تصدير Excel":"Export Excel"}</button>}
+  <button type="button" className={period==="all"?"selected":""} onClick={()=>choose("all")}>{ar?"مسح الفلاتر":"Clear filters"}</button>
+  <button type="button" className={period==="custom"?"selected":""} onClick={()=>choose("custom")}>{ar?"تحديد الفترة":"Select period"}</button>
+  <button type="button" className={period==="year"?"selected":""} onClick={()=>choose("year")}>{ar?"السنة":"Year"}</button>
+  <button type="button" className={period==="month"?"selected":""} onClick={()=>choose("month")}>{ar?"الشهر":"Month"}</button>
+  <button type="button" className={period==="week"?"selected":""} onClick={()=>choose("week")}>{ar?"الأسبوع":"Week"}</button>
+  <button type="button" className={period==="today"?"selected":""} onClick={()=>choose("today")}>{ar?"اليوم":"Today"}</button>
+  {period==="custom"&&<><label dir={ar?"rtl":"ltr"}>{ar?"من":"From"}<input type="date" value={from} onChange={e=>update(e.target.value,to)}/></label><label dir={ar?"rtl":"ltr"}>{ar?"إلى":"To"}<input type="date" value={to} min={from||undefined} onChange={e=>update(from,e.target.value)}/></label></>}
  </div>;
 }
