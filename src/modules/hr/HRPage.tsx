@@ -1,5 +1,6 @@
 import { formatDate } from "../../lib/format";
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
+import { useErpRealtimeRefresh } from "../../lib/realtime";
 import { Plus, RefreshCw, X } from "lucide-react";
 import type { Language } from "../../i18n";
 import { supabase } from "../../lib/supabase";
@@ -85,6 +86,7 @@ export default function HRPage({language,branchId,canWrite=true,canCreateUsers=f
    setDepartments(results[0].data||[]);setPositions(results[1].data||[]);setShifts(results[2].data||[]);setEmployees(results[3].data||[]);setAttendance(results[4].data||[]);setLeaves(results[5].data||[]);setAdvances(results[6].data||[]);setPayrolls(results[7].data||[]);setPayrollItems(results[8].data||[]);setRoles(results[9].data||[]);setSelectedPayrollId(current=>(results[7].data||[]).some((p:Payroll)=>p.id===current)?current:(results[7].data||[])[0]?.id||"");
   }catch(e){setError(getDatabaseError(e,language));}finally{setLoading(false);}
  }
+ useErpRealtimeRefresh(() => { void load(); }, ["hr_attendance","hr_attendance_penalty_policies","hr_departments","hr_employee_advances","hr_employees","hr_leave_requests","hr_payroll_disbursements","hr_payroll_journals","hr_payroll_periods","hr_positions","hr_shifts"]);
  useEffect(()=>{void load();},[branchId,language,canDisbursePayroll]);
  const employeeMap=useMemo(()=>new Map(employees.map(e=>[e.id,e])),[employees]);
  const employeeName=(id:string)=>{const e=employeeMap.get(id);return e?(ar?e.full_name_ar:e.full_name_en||e.full_name_ar):"—";};
