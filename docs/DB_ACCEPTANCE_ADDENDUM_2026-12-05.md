@@ -148,3 +148,14 @@ This addendum records verified acceptance evidence; it does not declare the ERP 
 - Created a second temporary branch inside a transaction without assigning the existing user to it.
 - Under the authenticated role, the user's branch RLS did not expose the temporary branch. Attempts to access its trial balance, cash flow and FIFO reports were all denied/returned the branch validation denial.
 - The temporary branch was rolled back; the database still has one real branch. This proves isolation from an unassigned branch for the current user, but does not replace two-distinct-authenticated-user testing.
+
+
+## Cash flow acceptance — operating inflow/outflow and internal transfer exclusion
+- Ran an authenticated SQL acceptance scenario against the current `ms-factory-erp` database inside a single `BEGIN/ROLLBACK` transaction.
+- Temporarily granted branch-scoped accounting write and reports read access only inside the transaction; changed account 6100 and account 1200 categories to operating only for the test.
+- Posted a synthetic EGP 100 operating expense paid from the active cash GL account; the protected report returned cash outflow 100 and net cash flow -100 for account 6100.
+- Posted a synthetic EGP 250 customer-receipt journal into the active cash GL account; the report returned cash inflow 250 and net cash flow +250 for account 1200.
+- Posted a synthetic EGP 75 cash-to-bank transfer between the active cash and bank GL accounts; the report excluded the transfer from external cash flow, as required.
+- Combined assertion passed: two counterpart accounts, total inflow EGP 250, total outflow EGP 100 and net cash flow +EGP 150; the internal transfer did not appear as an external flow.
+- Post-rollback verification: zero `QA-CF-*` journals, zero temporary module grants, and both account categories restored to `unclassified`. No persistent configuration or sample data was changed.
+- Remaining: review the complete chart-of-accounts classification with the finance owner and reconcile a full operating period to the actual cash/bank ledger; the live database still has only QA accounting activity and no operational cash/bank transactions.
