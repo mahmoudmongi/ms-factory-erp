@@ -28,7 +28,7 @@ export default function TradingPage({language,kind,canWrite=true,canTreasuryView
  const [rows,setRows]=useState<DocumentView[]>([]),[parties,setParties]=useState<Party[]>([]),[products,setProducts]=useState<Product[]>([]),[baseCurrency,setBaseCurrency]=useState("EGP");
  const [query,setQuery]=useState(""),[show,setShow]=useState(false),[selectedDocument,setSelectedDocument]=useState<DocumentView|null>(null),[loading,setLoading]=useState(true),[saving,setSaving]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState("");
  const [draftParty,setDraftParty]=useState(""),[draftLines,setDraftLines]=useState<DraftLine[]>([{product:"",variant:"",quantity:"1",price:"0",discount:"0"}]);
- const [purchaseView,setPurchaseView]=useState<"orders"|"receipts"|"invoices"|"returns">("orders"),[salesView,setSalesView]=useState<"orders"|"deliveries"|"invoices"|"returns">("orders"),[approvingId,setApprovingId]=useState(""),[approvingSalesId,setApprovingSalesId]=useState("");
+ const [purchaseView,setPurchaseView]=useState<"orders"|"receipts"|"invoices"|"returns">("invoices"),[salesView,setSalesView]=useState<"orders"|"deliveries"|"invoices"|"returns">("invoices"),[approvingId,setApprovingId]=useState(""),[approvingSalesId,setApprovingSalesId]=useState("");
  async function load(){
   if(!supabase){setError(t.config);setLoading(false);return;}
   setLoading(true);setError("");
