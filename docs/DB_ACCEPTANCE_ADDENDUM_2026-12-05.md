@@ -7,10 +7,10 @@
 
 ## Verified database baseline
 - PostgreSQL 17.12.
-- 118 registered migrations.
+- 120 registered migrations.
 - 82 public base tables; all 82 have RLS enabled.
 - 163 public RLS policies.
-- 89 public functions.
+- 90 public functions.
 - One active organization and one branch (MAIN).
 - Current sample data contains five posted QA journals; no stock movements, products, employees, payroll periods or cost centers.
 
@@ -119,3 +119,11 @@ This addendum records verified acceptance evidence; it does not declare the ERP 
 - Verified live metadata: both public cash-flow RPCs are SECURITY INVOKER, `anon` cannot execute either, and authenticated execution is granted explicitly.
 - Repeated the authenticated category-update/report test after hardening: account 1200 classified as operating produced EGP 30 outflow; a no-grant identity was denied. Both tests rolled back.
 - Supabase warning count returned to three existing HR SECURITY DEFINER RPCs plus the Auth leaked-password-protection setting; no cash-flow RPC warning remains.
+
+## FIFO inventory layer aging
+- Migrations `20261205172030_inventory_fifo_aging.sql` and `20261205172154_fix_fifo_aging_output_name_ambiguity.sql` add a branch-scoped SECURITY INVOKER FIFO layer-aging RPC and a covering ledger index. The calculation allocates outbound quantity against the oldest inbound layers, then reports each remaining layer by warehouse, item, variant, unit cost, value and age bucket (0–30, 31–60, 61–90, 90+ days).
+- Inventory UI now includes a FIFO Layers & Aging tab, alongside the weighted-average valuation screen.
+- The current database has zero stock movement rows; the protected report correctly returns an empty result. A no-grant authenticated identity was denied access.
+- FIFO algorithm acceptance using isolated sample layers: inbound layer L1 = 5 units at EGP 10, L2 = 4 units at EGP 20, outbound = 6; result L1 remaining 0 and L2 remaining 3 with EGP 60 value. This validates oldest-layer consumption logic, but is not a live stock-ledger end-to-end test because the sample ledger is empty.
+- The first SQL invocation exposed an ambiguous PL/pgSQL output-column reference; it was corrected in migration 120 and the report was re-run successfully.
+- Remaining: validate FIFO against actual posted receipts/transfers/returns/production movements once sample stock transactions are loaded, and reconcile layer value to the GL inventory control account.
