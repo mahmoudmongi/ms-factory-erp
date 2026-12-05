@@ -128,9 +128,7 @@ export default function ProductsPage({ language,canWrite=true }: { language: Lan
     return matchesType && (!needle || [p.sku,p.name_ar,p.name_en ?? "",p.barcode ?? ""].some(v => v.toLocaleLowerCase().includes(needle)));
   }), [products, filter, query]);
 
-  const kindLabel = (kind: string) => ({
-    raw_material:t.raw, accessory:t.accessory, finished_good:t.finished, purchased_good:t.purchased
-  }[kind] ?? kind);
+  const kindLabel = (kind: string) => productTypes.find(type=>type.code===kind)?.[ar?"name_ar":"name_en"]||productTypes.find(type=>type.code===kind)?.name_ar||kind;
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
