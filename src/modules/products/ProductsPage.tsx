@@ -3,6 +3,7 @@ import { AlertTriangle, Package, Plus, Search, X, Pencil, Power, ArrowLeftRight 
 import type { Language } from "../../i18n";
 import type { Json, Tables } from "../../lib/database.types";
 import { supabase } from "../../lib/supabase";
+import { getErpScope } from "../../lib/erp";
 
 type ProductRow = Tables<"products">;
 type VariantRow = Tables<"product_variants">;
@@ -10,13 +11,14 @@ type UnitRow = Tables<"units_of_measure">;
 type ProductUnitRow = Tables<"product_units">;
 type ProductKind = "raw_material" | "accessory" | "finished_good" | "purchased_good";
 type ProductView = ProductRow & { variants: VariantRow[] };
+type WarehouseOption = {id:string;code:string;name_ar:string;name_en:string};
 
 const copy = {
   ar: {
     title:"دليل الأصناف", subtitle:"إدارة الخامات والإكسسوارات والمنتجات المصنعة والبضاعة المشتراة",
     add:"إضافة صنف", edit:"تعديل الصنف", actions:"الإجراءات", deactivate:"إيقاف", activate:"تفعيل", update:"حفظ التعديلات", search:"ابحث بالكود أو الاسم أو الباركود...", all:"كل الأنواع",
     raw:"خامة", accessory:"إكسسوار", finished:"منتج مصنع", purchased:"بضاعة مشتراة",
-    sku:"كود الصنف", name:"اسم الصنف", kind:"النوع", unit:"الوحدة الأساسية", barcode:"الباركود",
+    sku:"كود الصنف", warehouse:"المخزن الأساسي", autoSku:"سيتم توليد كود الصنف تلقائياً من كود الفرع والمخزن عند الحفظ.", name:"اسم الصنف", kind:"النوع", unit:"الوحدة الأساسية", barcode:"الباركود",
     reorder:"حد إعادة الطلب", variants:"المقاسات والألوان", unitMappings:"وحدات التحويل", conversion:"معامل التحويل إلى الوحدة الأساسية",purchaseUnit:"وحدة شراء",salesUnit:"وحدة بيع",addUnit:"إضافة وحدة",saveUnit:"حفظ التحويل",noMappings:"لا توجد وحدات تحويل إضافية.", total:"إجمالي الأصناف", active:"أصناف نشطة",
     create:"حفظ الصنف", cancel:"إلغاء", nameAr:"الاسم بالعربية", nameEn:"الاسم بالإنجليزية",
     sizes:"المقاسات (افصل بفاصلة)", colors:"الألوان (افصل بفاصلة)", variantCount:"متغير",size:"المقاس",color:"اللون",addVariant:"إضافة متغير",saveBarcode:"حفظ الباركود",
@@ -32,7 +34,7 @@ const copy = {
     title:"Item Catalog", subtitle:"Manage raw materials, accessories, manufactured and purchased goods",
     add:"Add Item", edit:"Edit Item", actions:"Actions", deactivate:"Deactivate", activate:"Activate", update:"Save Changes", search:"Search code, name or barcode...", all:"All types",
     raw:"Raw material", accessory:"Accessory", finished:"Manufactured", purchased:"Purchased good",
-    sku:"Item Code", name:"Item Name", kind:"Type", unit:"Base Unit", barcode:"Barcode",
+    sku:"Item Code", warehouse:"Default Warehouse", autoSku:"The item code is generated automatically from the branch and warehouse codes when saved.", name:"Item Name", kind:"Type", unit:"Base Unit", barcode:"Barcode",
     reorder:"Reorder Level", variants:"Size / Color Variants", unitMappings:"Unit Conversions", conversion:"Conversion to base unit",purchaseUnit:"Purchase unit",salesUnit:"Sales unit",addUnit:"Add Unit",saveUnit:"Save Conversion",noMappings:"No additional units configured.", total:"Total Items", active:"Active Items",
     create:"Save Item", cancel:"Cancel", nameAr:"Arabic Name", nameEn:"English Name",
     sizes:"Sizes (comma separated)", colors:"Colors (comma separated)", variantCount:"variant(s)",size:"Size",color:"Color",addVariant:"Add Variant",saveBarcode:"Save Barcode",
@@ -50,6 +52,7 @@ export default function ProductsPage({ language,canWrite=true }: { language: Lan
   const ar = language === "ar", t = copy[language];
   const [products, setProducts] = useState<ProductView[]>([]);
   const [units, setUnits] = useState<UnitRow[]>([]);
+  const [warehouses,setWarehouses]=useState<WarehouseOption[]>([]);
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("all");
   const [showForm, setShowForm] = useState(false);
@@ -65,23 +68,27 @@ export default function ProductsPage({ language,canWrite=true }: { language: Lan
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const [draft, setDraft] = useState({ sku:"", nameAr:"", nameEn:"", kind:"raw_material" as ProductKind, unit:"", barcode:"", reorder:"0", sizes:"", colors:"" });
+  const [draft, setDraft] = useState({ sku:"", warehouseId:"", nameAr:"", nameEn:"", kind:"raw_material" as ProductKind, unit:"", barcode:"", reorder:"0", sizes:"", colors:"" });
 
   async function load() {
     if (!supabase) { setError(t.config); setLoading(false); return; }
     setLoading(true); setError("");
-    const [p, v, u] = await Promise.all([
+    const scope=await getErpScope();
+    const [p, v, u, w] = await Promise.all([
       supabase.from("products").select("*").order("sku"),
       supabase.from("product_variants").select("*"),
-      supabase.from("units_of_measure").select("*").eq("is_active", true).order("code")
+      supabase.from("units_of_measure").select("*").eq("is_active", true).order("code"),
+      supabase.from("warehouses").select("id,code,name_ar,name_en").eq("branch_id",scope.branchId).eq("is_active",true).order("code")
     ]);
-    if (p.error || v.error || u.error) {
-      setError(p.error?.message || v.error?.message || u.error?.message || t.loadError);
+    if (p.error || v.error || u.error || w.error) {
+      setError(p.error?.message || v.error?.message || u.error?.message || w.error?.message || t.loadError);
     } else {
       const variants = v.data ?? [];
       setProducts((p.data ?? []).map(item => ({ ...item, variants: variants.filter(row => row.product_id === item.id) })));
       setUnits(u.data ?? []);
+      setWarehouses((w.data||[]) as WarehouseOption[]);
       if (!draft.unit && u.data?.length) setDraft(current => ({ ...current, unit: u.data[0].code }));
+      if (!draft.warehouseId && w.data?.length) setDraft(current => ({ ...current, warehouseId: current.warehouseId || w.data[0].id }));
     }
     setLoading(false);
   }
@@ -101,7 +108,7 @@ export default function ProductsPage({ language,canWrite=true }: { language: Lan
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!supabase) { setError(t.config); return; }
-    if (!draft.sku.trim() || !draft.nameAr.trim() || !draft.unit) { setError(t.required); return; }
+    if ((editingId&&!draft.sku.trim()) || (!editingId&&!draft.warehouseId) || !draft.nameAr.trim() || !draft.unit) { setError(t.required); return; }
     const sizes = draft.sizes.split(",").map(v=>v.trim()).filter(Boolean);
     const colors = draft.colors.split(",").map(v=>v.trim()).filter(Boolean);
     const variants: Json[] = draft.kind === "finished_good"
@@ -109,6 +116,7 @@ export default function ProductsPage({ language,canWrite=true }: { language: Lan
       : [];
     setBusy(true); setError(""); setNotice("");
     let saveError: {code?:string;message:string}|null=null;
+    let generatedSku="";
     if(editingId){
       const result=await supabase.from("products").update({
         sku:draft.sku.trim().toUpperCase(),name_ar:draft.nameAr.trim(),name_en:draft.nameEn.trim()||null,
@@ -116,28 +124,27 @@ export default function ProductsPage({ language,canWrite=true }: { language: Lan
       }).eq("id",editingId);
       saveError=result.error;
     }else{
-      const { data: org, error: orgError } = await supabase.from("organizations").select("id").limit(1).single();
-      if (orgError || !org) { setError(orgError?.message || t.loadError); setBusy(false); return; }
-      const result=await supabase.rpc("create_product_with_variants", {
-        p_organization_id: org.id,p_sku: draft.sku.trim().toUpperCase(),p_name_ar: draft.nameAr.trim(),
-        p_name_en: draft.nameEn.trim(),p_product_kind: draft.kind,p_base_unit: draft.unit,
-        p_barcode: draft.barcode.trim(),p_reorder_level: Math.max(0, Number(draft.reorder) || 0),
-        p_variants: variants as Json
+      const scope=await getErpScope();
+      const result=await (supabase as any).rpc("create_product_for_warehouse", {
+        p_organization_id:scope.organizationId,p_warehouse_id:draft.warehouseId,p_name_ar:draft.nameAr.trim(),
+        p_name_en:draft.nameEn.trim(),p_product_kind:draft.kind,p_base_unit:draft.unit,
+        p_barcode:draft.barcode.trim()||null,p_reorder_level:Math.max(0,Number(draft.reorder)||0),p_variants:variants as Json
       });
       saveError=result.error;
+      generatedSku=result.data?.[0]?.sku||"";
     }
     if (saveError) {
       setError(saveError.code === "23505" ? t.duplicate : saveError.message);
     } else {
-      setNotice(editingId?(ar?"تم تحديث بيانات الصنف.":"Item updated."):t.saved); setShowForm(false);setEditingId("");
-      setDraft({ sku:"", nameAr:"", nameEn:"", kind:"raw_material", unit:units[0]?.code ?? "", barcode:"", reorder:"0", sizes:"", colors:"" });
+      setNotice(editingId?(ar?"تم تحديث بيانات الصنف.":"Item updated."):(ar?("تم حفظ الصنف بالكود "+generatedSku):("Item saved with code "+generatedSku))); setShowForm(false);setEditingId("");
+      setDraft({ sku:"", warehouseId:warehouses[0]?.id||"", nameAr:"", nameEn:"", kind:"raw_material", unit:units[0]?.code ?? "", barcode:"", reorder:"0", sizes:"", colors:"" });
       await load();
     }
     setBusy(false);
   }
 
-  function openCreate(){setEditingId("");setDraft({sku:"",nameAr:"",nameEn:"",kind:"raw_material",unit:units[0]?.code??"",barcode:"",reorder:"0",sizes:"",colors:""});setError("");setNotice("");setShowForm(true);}
-  function openEdit(item:ProductView){setEditingId(item.id);setDraft({sku:item.sku,nameAr:item.name_ar,nameEn:item.name_en||"",kind:item.product_kind as ProductKind,unit:item.base_unit,barcode:item.barcode||"",reorder:String(item.reorder_level),sizes:"",colors:""});setError("");setNotice("");setShowForm(true);}
+  function openCreate(){setEditingId("");setDraft({sku:"",warehouseId:warehouses[0]?.id||"",nameAr:"",nameEn:"",kind:"raw_material",unit:units[0]?.code??"",barcode:"",reorder:"0",sizes:"",colors:""});setError("");setNotice("");setShowForm(true);}
+  function openEdit(item:ProductView){setEditingId(item.id);setDraft({sku:item.sku,warehouseId:"",nameAr:item.name_ar,nameEn:item.name_en||"",kind:item.product_kind as ProductKind,unit:item.base_unit,barcode:item.barcode||"",reorder:String(item.reorder_level),sizes:"",colors:""});setError("");setNotice("");setShowForm(true);}
   async function toggleActive(item:ProductView){if(!supabase||!canWrite)return;setBusy(true);setError("");setNotice("");const {error}=await supabase.from("products").update({is_active:!item.is_active}).eq("id",item.id);if(error)setError(error.message);else{setNotice(ar?(item.is_active?"تم إيقاف الصنف.":"تم تفعيل الصنف."):(item.is_active?"Item deactivated.":"Item activated."));await load();}setBusy(false);}
   async function addVariant(event:FormEvent<HTMLFormElement>){
     event.preventDefault();if(!supabase||!canWrite||!selected)return;
@@ -235,7 +242,7 @@ export default function ProductsPage({ language,canWrite=true }: { language: Lan
     {showForm&&<div className="modal-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget)setShowForm(false);}}><div className="catalog-modal" role="dialog" aria-modal="true" aria-labelledby="product-modal-title">
       <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12}}><div><h2 id="product-modal-title">{editingId?t.edit:t.add}</h2><p>{t.subtitle}</p></div><button className="catalog-button" onClick={()=>setShowForm(false)} aria-label={t.cancel}><X size={17}/></button></div>
       <form onSubmit={submit}><div className="catalog-form">
-        <label>{t.sku}<input autoFocus dir="ltr" value={draft.sku} onChange={e=>setDraft({...draft,sku:e.target.value})}/></label>
+        {editingId?<label>{t.sku}<input autoFocus dir="ltr" value={draft.sku} onChange={e=>setDraft({...draft,sku:e.target.value})}/></label>:<><label>{t.warehouse}<select autoFocus value={draft.warehouseId} onChange={e=>setDraft({...draft,warehouseId:e.target.value})} required><option value="">—</option>{warehouses.map(w=><option key={w.id} value={w.id}>{w.code} · {ar?w.name_ar:w.name_en||w.name_ar}</option>)}</select></label><div className="full"><small className="operation-subtitle">{t.autoSku}</small></div></>}
         <label>{t.kind}<select disabled={!!editingId} value={draft.kind} onChange={e=>setDraft({...draft,kind:e.target.value as ProductKind})}><option value="raw_material">{t.raw}</option><option value="accessory">{t.accessory}</option><option value="finished_good">{t.finished}</option><option value="purchased_good">{t.purchased}</option></select></label>
         <label>{t.nameAr}<input value={draft.nameAr} onChange={e=>setDraft({...draft,nameAr:e.target.value})}/></label>
         <label>{t.nameEn}<input dir="ltr" value={draft.nameEn} onChange={e=>setDraft({...draft,nameEn:e.target.value})}/></label>
@@ -247,7 +254,7 @@ export default function ProductsPage({ language,canWrite=true }: { language: Lan
       {!editingId&&draft.kind==="finished_good"&&<p style={{fontSize:11,color:"#8792a5"}}>{t.variantsHint}</p>}
       {!units.length&&<p style={{fontSize:12,color:"#b23b46"}}>{t.noUnits}</p>}
       {error&&<div style={{marginTop:12,color:"#b23b46",fontSize:12}}>{error}</div>}
-      <div className="catalog-form-actions"><button type="button" className="catalog-button" onClick={()=>setShowForm(false)}>{t.cancel}</button><button type="submit" disabled={busy||!units.length} className="catalog-button primary"><Plus size={15}/>{busy?"…":editingId?t.update:t.create}</button></div>
+      <div className="catalog-form-actions"><button type="button" className="catalog-button" onClick={()=>setShowForm(false)}>{t.cancel}</button><button type="submit" disabled={busy||!units.length||(!editingId&&!warehouses.length)} className="catalog-button primary"><Plus size={15}/>{busy?"…":editingId?t.update:t.create}</button></div>
       </form>
     </div></div>}
   </section>;
