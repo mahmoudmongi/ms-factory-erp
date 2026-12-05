@@ -189,12 +189,21 @@ export default function DashboardPage({language,onNavigate,widgetKeys,chartKeys}
  useEffect(()=>{void load();},[language,dateRange.from,dateRange.to]);
  const monthly=useMemo<Monthly[]>(()=>{
   const months:Monthly[]=[];const now=new Date();
-  for(let i=5;i>=0;i--){const d=new Date(now.getFullYear(),now.getMonth()-i,1);const key=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}`;const rows=trendRows.filter(r=>r.document_date.slice(0,7)===key);const count=rows.length;const sales=rows.filter(r=>r.document_type.startsWith("sales")).length;const purchases=rows.filter(r=>r.document_type.startsWith("purchase")).length;months.push({label:d.toLocaleDateString(ar?"ar-EG":"en-GB",{month:"short"}),count,sales,purchases});}
+  const endDate=dateRange.to?new Date(dateRange.to+"T00:00:00"):now;
+  let startDate=dateRange.from?new Date(dateRange.from+"T00:00:00"):new Date(now.getFullYear(),now.getMonth()-5,1);
+  const monthSpan=(endDate.getFullYear()-startDate.getFullYear())*12+endDate.getMonth()-startDate.getMonth();
+  if(monthSpan>11)startDate=new Date(endDate.getFullYear(),endDate.getMonth()-11,1);
+  for(let d=new Date(startDate.getFullYear(),startDate.getMonth(),1);d<=endDate;d.setMonth(d.getMonth()+1)){
+   const key=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0");
+   const rows=trendRows.filter(r=>r.document_date.slice(0,7)===key);
+   const count=rows.length,sales=rows.filter(r=>r.document_type.startsWith("sales")).length,purchases=rows.filter(r=>r.document_type.startsWith("purchase")).length;
+   months.push({label:d.toLocaleDateString(ar?"ar-EG":"en-GB",{month:"short",year:"2-digit"}),count,sales,purchases});
+  }
   return months;
- },[trendRows,ar]);
+ },[trendRows,ar,dateRange]);
  const typeCounts=useMemo(()=>{const map=new Map<string,number>();for(const row of trendRows)map.set(row.document_type,(map.get(row.document_type)||0)+1);return [...map.entries()].sort((a,b)=>b[1]-a[1]).slice(0,8);},[trendRows]);
 
- const baseFinance=financeTotals.find(row=>row.currency===baseCurrency);const cards=[{key:"products",value:stats.products,icon:Package,dest:"products" as TranslationKey},{key:"warehouses",value:stats.warehouses,icon:Boxes,dest:"warehouses" as TranslationKey},{key:"parties",value:stats.parties,icon:Users,dest:"parties" as TranslationKey},{key:"documents",value:stats.documents,icon:Activity,dest:"reports" as TranslationKey},{key:"salesInvoices",value:profitCashSnapshot?.revenue??baseFinance?.sales??0,icon:ShoppingCart,dest:"sales" as TranslationKey},{key:"purchaseInvoices",value:baseFinance?.purchases??0,icon:ShoppingBag,dest:"purchases" as TranslationKey}];
+ const baseFinance=financeTotals.find(row=>row.currency===baseCurrency);const cards=[{key:"products",value:stats.products,icon:Package,dest:"products" as TranslationKey},{key:"warehouses",value:stats.warehouses,icon:Boxes,dest:"warehouses" as TranslationKey},{key:"parties",value:stats.parties,icon:Users,dest:"parties" as TranslationKey},{key:"documents",value:stats.documents,icon:Activity,dest:"reports" as TranslationKey},{key:"salesInvoices",value:baseFinance?.sales??0,icon:ShoppingCart,dest:"sales" as TranslationKey},{key:"purchaseInvoices",value:baseFinance?.purchases??0,icon:ShoppingBag,dest:"purchases" as TranslationKey}];
  const visibleCards=cards.filter(card=>widgetKeys?widgetKeys.includes(card.key):true).sort((a,b)=>(widgetKeys||[]).indexOf(a.key)-(widgetKeys||[]).indexOf(b.key));
  const visibleCharts=chartKeys||["trend","comparison","typeDistribution"];
  const documentName=(v:string)=>t[v as keyof typeof t]||t.other,statusName=(v:string)=>t[v as keyof typeof t]||v;
