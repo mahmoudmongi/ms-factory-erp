@@ -279,5 +279,5 @@ for (const action of reportActionOrder) {
   assert.ok(actionIndex > previousActionIndex, "Arabic reports action row must preserve left-to-right order: Export, Clear, Custom, Year, Month, Week, Today");
   previousActionIndex = actionIndex;
 }
-assert.ok(reportPeriodRow.includes('dir="ltr"'), "Reports period actions must be explicitly left-to-right regardless of Arabic RTL page direction");
+assert.ok(/className="period-filter-actions" dir="ltr"/.test(reportsPage), "Reports period actions must be explicitly left-to-right regardless of Arabic RTL page direction");
 console.log("Reports filter order contract passed: Export → Clear → Select period → Year → Month → Week → Today.");
