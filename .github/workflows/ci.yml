@@ -23,6 +23,8 @@ jobs:
         run: npm run check:migrations
       - name: Validate mobile layout and chart UI
         run: npm run check:ui
+      - name: Validate payroll accounting workflow
+        run: npm run check:payroll
       - name: Dependency security audit
         run: npm audit --audit-level=high
       - name: Typecheck and build
