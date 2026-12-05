@@ -203,3 +203,12 @@ This addendum records verified acceptance evidence; it does not declare the ERP 
 - Through authenticated RPCs, created a bank payment allocated to the supplier invoice, approved it and posted it. The settlement journal debited AP and credited the bank for EGP 500 and balanced.
 - Reconciled the payment as a statement debit of EGP 500 against opening EGP 5,000 and closing EGP 4,500; the report stored book closing EGP 4,500 and zero difference.
 - Full flow used `BEGIN/ROLLBACK`; post-rollback checks returned zero QA product, purchase documents, payment voucher, reconciliation and opening balance rows.
+
+
+## One-step purchase invoice / receipt acceptance
+- The first attempt was correctly blocked because both existing QA financial periods are closed; no purchase or stock records were left by the failed attempt.
+- Re-ran the test after temporarily opening one QA financial period inside the same `BEGIN/ROLLBACK` transaction.
+- Used authenticated `create_purchase_invoice_one_step` to generate and approve a purchase order, receive 10 units into the warehouse (9 accepted, 1 rejected), and create/post the supplier invoice.
+- Verified invoice total EGP 450 (9 accepted × EGP 50), accepted stock movement 9 units, rejected quantity 1, and a balanced AP/inventory invoice journal with EGP 450 payable.
+- Rollback verification: the temporary financial period returned to `closed`; zero QA products, purchase documents, receipts or stock movements remained.
+- Operational readiness note: current database has no open financial period. This is expected QA state but must be addressed by opening the correct operating period through the approved accounting workflow before any live posting.
