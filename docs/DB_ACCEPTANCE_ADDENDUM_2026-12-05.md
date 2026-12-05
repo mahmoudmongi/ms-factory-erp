@@ -159,3 +159,15 @@ This addendum records verified acceptance evidence; it does not declare the ERP 
 - Combined assertion passed: two counterpart accounts, total inflow EGP 250, total outflow EGP 100 and net cash flow +EGP 150; the internal transfer did not appear as an external flow.
 - Post-rollback verification: zero `QA-CF-*` journals, zero temporary module grants, and both account categories restored to `unclassified`. No persistent configuration or sample data was changed.
 - Remaining: review the complete chart-of-accounts classification with the finance owner and reconcile a full operating period to the actual cash/bank ledger; the live database still has only QA accounting activity and no operational cash/bank transactions.
+
+
+## Internal production end-to-end acceptance
+- Executed the complete internal manufacturing workflow against the current `ms-factory-erp` Supabase database using the authenticated role and the real public RPCs.
+- Created temporary raw-material and finished-good products, then established opening raw stock through the stock-count workflow: 20 PCS at EGP 5/unit.
+- Created and released a BOM/order for 4 finished units, with 2 PCS raw material required per finished unit (8 PCS planned).
+- Issued 8 PCS to production; recorded 7 PCS consumed and 1 PCS returned to the raw warehouse.
+- Added EGP 20 direct labor cost; received 4 finished units split into 3 accepted and 1 rejected.
+- Verified finished unit cost EGP 13.75 = (7 × EGP 5 material consumption + EGP 20 labor) / 4 planned units; raw warehouse balance 13 PCS; finished-goods balance 3 PCS; production order completed with accepted 3/rejected 1.
+- Verified receipt and production-cost journal references were populated, rejected-output scrap journal was balanced at EGP 13.75, and every opening/issue/return/cost/receipt/scrap journal for the scenario had equal debit and credit.
+- The complete test ran in one `BEGIN/ROLLBACK` transaction. Post-rollback checks returned zero QA products, production orders, stock counts, stock movements and journals.
+- This closes the main successful internal-production flow acceptance. Remaining: failure-injection and concurrent material issue/receipt tests, formal quality/rework workflow, reservation before issue, and planned-vs-actual variance reporting.
