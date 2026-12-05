@@ -34,7 +34,7 @@ export default function PurchaseInvoicePage({language,canWrite=true}:{language:L
  const [invoices,setInvoices]=useState<Invoice[]>([]),[invoiceMeta,setInvoiceMeta]=useState<InvoiceMeta[]>([]);
  const [receipts,setReceipts]=useState<Receipt[]>([]),[receiptLines,setReceiptLines]=useState<ReceiptLine[]>([]);
  const [invoiceLines,setInvoiceLines]=useState<InvoiceLine[]>([]);
- const [products,setProducts]=useState<Product[]>([]),[parties,setParties]=useState<Party[]>([]),[warehouses,setWarehouses]=useState<Warehouse[]>([]),[currencies,setCurrencies]=useState<Currency[]>([]),[units,setUnits]=useState<Unit[]>([]),[stockWarehouseByProduct,setStockWarehouseByProduct]=useState<Record<string,string[]>>({});
+ const [products,setProducts]=useState<Product[]>([]),[parties,setParties]=useState<Party[]>([]),[warehouses,setWarehouses]=useState<Warehouse[]>([]),[currencies,setCurrencies]=useState<Currency[]>([]),[units,setUnits]=useState<Unit[]>([]);
  const [reserved,setReserved]=useState<Record<string,number>>({});
  const [loading,setLoading]=useState(true),[show,setShow]=useState(false),[saving,setSaving]=useState(false),[posting,setPosting]=useState(""),[cancelling,setCancelling]=useState("");
  const [error,setError]=useState(""),[notice,setNotice]=useState(""),[setupMissing,setSetupMissing]=useState(false),[selectedInvoice,setSelectedInvoice]=useState<Invoice|null>(null);
@@ -73,11 +73,8 @@ export default function PurchaseInvoicePage({language,canWrite=true}:{language:L
    if(i.error)throw i.error;if(r.error)throw r.error;if(p.error)throw p.error;if(party.error)throw party.error;if(w.error)throw w.error;if(cur.error)throw cur.error;if(unitResult.error)throw unitResult.error;if(org.error)throw org.error;if(coa.error)throw coa.error;if(period.error)throw period.error;
    setCompanyLogoUrl(org.data?.logo_path?supabase.storage.from("ms-factory-branding").getPublicUrl(org.data.logo_path).data.publicUrl:"");
    const productRows=p.data||[],productIds=productRows.map(x=>x.id);
-   const [variantResult,stockResult]=await Promise.all([
-    productIds.length?supabase.from("product_variants").select("id,product_id,size_code,color_code,barcode").in("product_id",productIds):{data:[],error:null},
-    supabase.from("inventory_valuation").select("product_id,warehouse_id,quantity_on_hand").eq("branch_id",scope.branchId).gt("quantity_on_hand",0)
-   ]);
-   if(variantResult.error)throw variantResult.error;if(stockResult.error)throw stockResult.error;
+   const variantResult=productIds.length?await supabase.from("product_variants").select("id,product_id,size_code,color_code,barcode").in("product_id",productIds):{data:[],error:null};
+   if(variantResult.error)throw variantResult.error;
    const variantRows=(variantResult.data||[]) as Variant[],variantMap=new Map<string,Variant[]>();
    for(const variant of variantRows){const list=variantMap.get(variant.product_id)||[];list.push(variant);variantMap.set(variant.product_id,list);}
    const productRowsWithVariants=productRows.map(product=>({...product,variants:variantMap.get(product.id)||[]})) as Product[];
@@ -102,7 +99,6 @@ export default function PurchaseInvoicePage({language,canWrite=true}:{language:L
    setInvoices(invoiceRows);setInvoiceMeta((meta.data||[]) as InvoiceMeta[]);setReceipts(receiptRows);
    setReceiptLines((rl.data||[]) as ReceiptLine[]);
    setInvoiceLines(invoiceLineRows);setReserved(reservedMap);setProducts(productRowsWithVariants);setUnits((unitResult.data||[]) as Unit[]);setParties((party.data||[]) as Party[]);setWarehouses((w.data||[]) as Warehouse[]);setCurrencies((cur.data||[]) as Currency[]);
-   const stockMap:Record<string,string[]>={};for(const row of stockResult.data||[]){const ids=stockMap[row.product_id]||[];if(!ids.includes(row.warehouse_id))ids.push(row.warehouse_id);stockMap[row.product_id]=ids;}setStockWarehouseByProduct(stockMap);
    const baseCurrency=org.data?.base_currency||"EGP";
    setOneStepDraft(v=>({...v,party_id:v.party_id||(party.data?.find(x=>x.party_kind==="supplier"||x.party_kind==="both")?.id||""),warehouse_id:v.warehouse_id||(w.data?.[0]?.id||""),currency_code:v.currency_code||baseCurrency,exchange_rate:v.exchange_rate||"1"}));
    setOneStepLines(v=>v.map((line,index)=>{const product=productRowsWithVariants.find(x=>x.id===line.product_id)||productRowsWithVariants[0];return index===0&&!line.product_id?{...line,product_id:product?.id||"",variant_id:product?.variants[0]?.id||""}:line;}));
