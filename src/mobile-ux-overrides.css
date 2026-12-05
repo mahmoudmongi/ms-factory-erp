@@ -183,3 +183,13 @@
   .report-tabs { margin:8px 0; }
   .report-tabs button { min-width:max-content; }
 }
+
+/* Dashboard summary uses the same five-column information density on phones. */
+@media(max-width:760px){
+  .metrics{grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
+  .metric-card{min-height:70px;padding:7px 3px;gap:3px}
+  .metric-card .metric-top{display:block;text-align:center;font-size:10px;line-height:1.25}
+  .metric-card .metric-icon{display:none}
+  .metric-card>strong{font-size:12px;line-height:1.2;text-align:center;overflow-wrap:anywhere}
+  .metric-card>small{display:none}
+}
