@@ -76,7 +76,7 @@ export default function AccountingPage({language,canWrite=true,canManageSettings
    if(a.error)throw a.error;if(p.error)throw p.error;if(j.error)throw j.error;if(org.error)throw org.error;if(cc.error)throw cc.error;
    setBaseCurrency(org.data.base_currency||"EGP");
    const ids=(j.data||[]).map(x=>x.id);
-   const lr=ids.length?await supabase.from("journal_lines").select("journal_id,account_id,account_code,debit,credit,description").in("journal_id",ids):{data:[],error:null};
+   const lr=ids.length?await supabase.from("journal_lines").select("journal_id,account_id,account_code,cost_center_id,debit,credit,description").in("journal_id",ids):{data:[],error:null};
    if(lr.error)throw lr.error;
    setAccounts((a.data||[]) as Account[]);setPeriods((p.data||[]) as Period[]);setJournals((j.data||[]) as Journal[]);setLines((lr.data||[]) as JournalLine[]);setCostCenters((cc.data||[]) as CostCenter[]);
    const postingAccounts=(a.data||[]).filter(x=>x.is_active&&x.allow_posting);
