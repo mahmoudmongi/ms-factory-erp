@@ -732,3 +732,11 @@ Expanded date filtering into the executive dashboard, accounting journals, treas
 
 ### 2026-12-05 — Reports and subcontractor statement polish
 Added date-range controls to subcontractor custody valuation and the detailed custody statement, and refined reports layout for desktop/mobile: grouped period controls, clearer filter fields, scrollable report tabs and a compact two-column mobile filter layout. CI run 1223 passed on code head `499c399`.
+
+
+## 2026-12-05 — متابعة الفواتير والفلاتر والموبايل
+- راجعت سجلات PostgreSQL للفترة التي ظهرت فيها رسالة فاتورة المشتريات؛ السبب المسجل مرتين هو `Supplier invoice total must be positive`. كان النموذج يسمح بسعر صفر أو خصم كامل، ثم يرسل إجمالي صفر إلى RPC.
+- أضفت حساب صافي الفاتورة بعد الخصم، وعرضه قبل الحفظ، والتحقق من كونه أكبر من صفر قبل الاتصال بقاعدة البيانات، مع رسالة عربية توضح المطلوب.
+- وسعت فلترة أصناف فاتورة الشراء لتشمل الصنف الافتراضي للمخزن أو الأصناف ذات الرصيد الموجب فعلياً في المخزن المحدد من view التقييم المعتمد على دفتر الحركات. إضافة الخامة الجديدة تظل مرتبطة بالمخزن المحدد.
+- أضفت فلاتر تاريخ الإنشاء لدليل الأصناف والأطراف، وحسنت شاشة التقارير، وأضفت تخطيط موبايل منفصلاً في الترتيب والسلوك (قائمة جانبية منزلقة، شريط سفلي، نماذج متراصة، جداول قابلة للتمرير).
+- أضيفت فحوصات عقدية للفاتورة الإيجابية واختيار المخزن. لا أدعي نجاح CI جديد حتى يظهر run مرتبط بأحدث commit؛ آخر CI موثق سابق لهذه التعديلات هو run 1223.
