@@ -666,3 +666,10 @@
 - Created a second temporary branch without assigning the active user, then tested under the authenticated role.
 - The unassigned branch was not visible through branch RLS; trial balance, direct cash flow and FIFO report calls were denied/hidden for that branch.
 - The temporary branch was rolled back and the real database remains one organization/one branch/one profile. This closes the unassigned-branch check for the existing user, but distinct-user multi-branch isolation remains open.
+
+
+## 2026-12-05 — Direct cash flow acceptance expansion
+- Executed authenticated end-to-end journal posting and cash-flow report assertions in the current Supabase test database.
+- Verified EGP 250 operating inflow, EGP 100 operating outflow, net +EGP 150, and exclusion of an EGP 75 internal cash-to-bank transfer.
+- Used temporary branch-scoped permissions and account classifications inside one transaction; verified ROLLBACK removed all QA journals/grants and restored both account classifications to unclassified.
+- Full live-period reconciliation remains open because current QA data does not contain representative operational cash/bank movements; finance-owner classification review is also required.
