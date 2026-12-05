@@ -85,6 +85,7 @@ export default function ReturnsPage({language,kind,canWrite=true,canTreasuryView
  const [invoiceId,setInvoiceId]=useState(""),[warehouseId,setWarehouseId]=useState(""),[returnDate,setReturnDate]=useState(localDateString());
  const [reason,setReason]=useState(""),[notes,setNotes]=useState(""),[lineDrafts,setLineDrafts]=useState<Record<string,DraftLine>>({});
  const [settlementReturn,setSettlementReturn]=useState<ReturnHeader|null>(null),[settlementDraft,setSettlementDraft]=useState({payment_method:"cash",account_id:"",amount:"",date:localDateString(),reference:"",notes:""}),[settlementModal,setSettlementModal]=useState(false);
+ const [selectedReturn,setSelectedReturn]=useState<ReturnHeader|null>(null),[returnDetailLines,setReturnDetailLines]=useState<any[]>([]),[returnDetailLoading,setReturnDetailLoading]=useState(false),[companyLogoUrl,setCompanyLogoUrl]=useState("");
  const db=supabase as any;
 
  async function load(){
@@ -100,7 +101,7 @@ export default function ReturnsPage({language,kind,canWrite=true,canTreasuryView
       .order("return_date",{ascending:false}).limit(300),
     db.from("parties").select("id,party_code,name_ar,name_en").eq("is_active",true).order("party_code"),
     db.from("warehouses").select("id,code,name_ar,name_en").eq("branch_id",scope.branchId).eq("is_active",true).order("code"),
-    db.from("organizations").select("base_currency").eq("id",scope.organizationId).single(),
+    db.from("organizations").select("base_currency,logo_path").eq("id",scope.organizationId).single(),
     canTreasuryView?db.from("cash_boxes").select("id,account_code,name_ar,name_en,currency_code,gl_account_id,is_active").eq("branch_id",scope.branchId).eq("is_active",true).order("account_code"):{data:[],error:null},
     canTreasuryView?db.from("bank_accounts").select("id,bank_code,bank_name_ar,bank_name_en,account_name,currency_code,gl_account_id,is_active").eq("branch_id",scope.branchId).eq("is_active",true).order("bank_code"):{data:[],error:null}
    ]);
@@ -129,10 +130,28 @@ export default function ReturnsPage({language,kind,canWrite=true,canTreasuryView
    setParties((partyResult.data||[]) as Party[]);setWarehouses((warehouseResult.data||[]) as Warehouse[]);
    setCashBoxes((cashResult.data||[]) as CashBox[]);setBanks((bankResult.data||[]) as BankAccount[]);
    setSettlements(settlementRows);
-   setBaseCurrency(orgResult.data.base_currency||"EGP");
+   setBaseCurrency(orgResult.data.base_currency||"EGP");setCompanyLogoUrl(orgResult.data.logo_path?db.storage.from("ms-factory-branding").getPublicUrl(orgResult.data.logo_path).data.publicUrl:"");
   }catch(e){setError(getDatabaseError(e,language));}
   finally{setLoading(false);}
  }
+ async function openReturnDetail(header:ReturnHeader){
+  if(!supabase)return;setSelectedReturn(header);setReturnDetailLoading(true);setReturnDetailLines([]);
+  try{
+   const table=isSales?"sales_return_lines":"purchase_return_lines",foreignKey=isSales?"sales_return_id":"purchase_return_id";
+   const result=await db.from(table).select("*").eq(foreignKey,header.id).order("created_at");
+   if(result.error)throw result.error;
+   const lines=result.data||[],productIds=[...new Set(lines.map((line:any)=>line.product_id))],variantIds=[...new Set(lines.map((line:any)=>line.variant_id).filter(Boolean))];
+   const [products,variants]=await Promise.all([
+    productIds.length?db.from("products").select("id,sku,name_ar,name_en").in("id",productIds):Promise.resolve({data:[],error:null}),
+    variantIds.length?db.from("product_variants").select("id,size_code,color_code").in("id",variantIds):Promise.resolve({data:[],error:null})
+   ]);
+   if(products.error)throw products.error;if(variants.error)throw variants.error;
+   const productMap=new Map((products.data||[]).map((row:any)=>[row.id,row])),variantMap=new Map((variants.data||[]).map((row:any)=>[row.id,row]));
+   setReturnDetailLines(lines.map((line:any)=>({...line,product:productMap.get(line.product_id),variant:variantMap.get(line.variant_id)})));
+  }catch(e){setError(getDatabaseError(e,language));}
+  finally{setReturnDetailLoading(false);}
+ }
+ function printReturn(){if(!selectedReturn)return;document.title=selectedReturn.return_number+"_"+selectedReturn.return_date;window.print();}
  useEffect(()=>{void load();},[language,kind,canTreasuryView]);
 
  const invoiceMap=useMemo(()=>new Map(invoices.map(x=>[x.id,x])),[invoices]);
@@ -251,7 +270,7 @@ export default function ReturnsPage({language,kind,canWrite=true,canTreasuryView
   {notice&&<div className="auth-message success">{notice}</div>}{error&&<div className="auth-message error" role="alert">{error}</div>}
   <div className="panel catalog-table-panel"><div className="table-wrap"><table><thead><tr><th>{t.number}</th><th>{t.date}</th><th>{t.invoice}</th><th>{t.party}</th><th>{t.warehouse}</th><th>{t.total}</th>{canTreasuryView&&<><th>{t.settled}</th><th>{t.remaining}</th></>}<th>{t.status}</th><th>{t.actions}</th></tr></thead>
    <tbody>{headers.map(h=>{const invoiceId=isSales?h.sales_invoice_document_id:h.purchase_invoice_document_id;const invoice=invoiceId?invoiceMap.get(invoiceId):undefined;return <tr key={h.id}>
-    <td className="document-number">{h.return_number}</td><td>{formatDate(h.return_date)}</td><td>{invoice?.document_number||"—"}</td><td>{partyName(h.party_id)}</td><td>{warehouseName(h.warehouse_id)}</td>
+    <td className="document-number" style={{cursor:"pointer"}} onClick={()=>void openReturnDetail(h)}>{h.return_number}</td><td>{formatDate(h.return_date)}</td><td>{invoice?.document_number||"—"}</td><td>{partyName(h.party_id)}</td><td>{warehouseName(h.warehouse_id)}</td>
     <td>{Number(h.total_amount).toLocaleString("en-US")} {h.currency_code}</td>
     {canTreasuryView&&<><td>{settlementPosted(h).toLocaleString("en-US")} {h.currency_code}</td><td>{settlementRemaining(h).toLocaleString("en-US")} {h.currency_code}</td></>}
     <td><span className={"status "+(h.status==="posted"?"status-approved":h.status==="cancelled"?"status-closed":"status-open")}>{h.status==="posted"?t.posted:h.status==="cancelled"?t.cancelled:t.draft}</span></td>
@@ -269,6 +288,7 @@ export default function ReturnsPage({language,kind,canWrite=true,canTreasuryView
    </tr>;})}
   </tbody></table>{settlements.length===0&&<div className="empty-state">{t.noSettlements}</div>}</div></div>}
   <div className="notice"><span className="notice-dot"/>{isSales?t.noteSales:t.notePurchase}</div>
+  {selectedReturn&&<div className="modal-backdrop document-detail-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget&&!returnDetailLoading)setSelectedReturn(null);}}><div className="catalog-modal wide document-detail-modal invoice-print-modal" role="dialog" aria-modal="true"><div className="company-print-header">{companyLogoUrl&&<img src={companyLogoUrl} alt={ar?"شعار الشركة":"Company logo"}/>}</div><div className="document-detail-heading"><div><span className="eyebrow">{ar?"تفاصيل المردود":"Return details"}</span><h2>{selectedReturn.return_number}</h2></div><div className="catalog-actions"><button className="catalog-button" onClick={printReturn}><CheckCircle2 size={15}/>{ar?"طباعة / PDF":"Print / PDF"}</button><button className="catalog-button" onClick={()=>setSelectedReturn(null)}><X size={16}/>{ar?"إغلاق":"Close"}</button></div></div><div className="document-detail-meta"><div><small>{t.date}</small><strong>{formatDate(selectedReturn.return_date)}</strong></div><div><small>{t.invoice}</small><strong>{invoiceMap.get(isSales?selectedReturn.sales_invoice_document_id||"":selectedReturn.purchase_invoice_document_id||"")?.document_number||"—"}</strong></div><div><small>{t.party}</small><strong>{partyName(selectedReturn.party_id)}</strong></div><div><small>{t.warehouse}</small><strong>{warehouseName(selectedReturn.warehouse_id)}</strong></div><div><small>{t.status}</small><strong>{selectedReturn.status==="posted"?t.posted:selectedReturn.status==="cancelled"?t.cancelled:t.draft}</strong></div><div><small>{t.total}</small><strong>{Number(selectedReturn.total_amount).toLocaleString(ar?"ar-EG":"en-US",{minimumFractionDigits:2,maximumFractionDigits:2})} {selectedReturn.currency_code}</strong></div></div>{returnDetailLoading?<div className="empty-state">{t.loading}</div>:<div className="table-wrap"><table><thead><tr><th>{t.product}</th><th>{t.variant}</th><th>{t.quantity}</th>{isSales&&<><th>{t.accepted}</th><th>{t.rejected}</th></>}<th>{t.unitPrice}</th><th>{t.total}</th></tr></thead><tbody>{returnDetailLines.map(line=><tr key={line.id}><td>{line.product?.sku||"—"} · {ar?line.product?.name_ar:line.product?.name_en||line.product?.name_ar}</td><td>{[line.variant?.size_code,line.variant?.color_code].filter(Boolean).join(" / ")||"—"}</td><td>{Number(line.returned_quantity).toLocaleString(ar?"ar-EG":"en-US")}</td>{isSales&&<><td>{Number(line.accepted_quantity||0).toLocaleString(ar?"ar-EG":"en-US")}</td><td>{Number(line.rejected_quantity||0).toLocaleString(ar?"ar-EG":"en-US")}</td></>}<td>{Number(line.unit_price||line.unit_cost||0).toLocaleString(ar?"ar-EG":"en-US")}</td><td>{Number(line.line_total||0).toLocaleString(ar?"ar-EG":"en-US")}</td></tr>)}</tbody></table>{returnDetailLines.length===0&&<div className="empty-state">{t.empty}</div>}</div>}</div></div>}
   {show&&<div className="modal-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget)setShow(false);}}>
    <div className="catalog-modal" role="dialog" aria-modal="true"><div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}><h2>{t.create}</h2><button className="catalog-button" onClick={()=>setShow(false)}><X size={17}/></button></div>
     <form onSubmit={submit}><div className="catalog-form">
