@@ -141,3 +141,5 @@ This addendum records verified acceptance evidence; it does not declare the ERP 
 - Public `hr_create_payroll_draft`, `hr_save_attendance_penalty_policy` and `hr_update_payroll_item` are now SECURITY INVOKER wrappers; private implementations are executable by authenticated/service_role only, while anon/public execute is revoked.
 - Re-tested no-grant authenticated calls to payroll draft creation and attendance-policy save; both were denied. Function metadata confirms public wrappers are not SECURITY DEFINER and private implementations remain protected.
 - Supabase linter now reports only one warning: Auth leaked-password protection is disabled. No public authenticated-callable SECURITY DEFINER HR warning remains.
+
+- CI run [47548729045](https://github.com/mahmoudmongi/ms-factory-erp/actions/runs/47548729045) passed on HR RPC security contract commit `00b9b5e8766d5196563dbeb487cfee94df19584d` (run 1153), including payroll contract checks, migration validation, operational/inventory checks, npm audit, TypeScript/Vite build and Edge Functions.
