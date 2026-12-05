@@ -1,5 +1,6 @@
 import { formatDate } from "../../lib/format";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useErpRealtimeRefresh } from "../../lib/realtime";
 import { Mail, Phone, Plus, Search, X, Pencil, Power } from "lucide-react";
 import type { Language } from "../../i18n";
 import type { Tables } from "../../lib/database.types";
@@ -30,6 +31,7 @@ export default function PartiesPage({language,canWrite=true}:{language:Language;
   else{setOrganizationId(org.data.id);setRows(parties.data??[]);}
   setLoading(false);
  }
+ useErpRealtimeRefresh(() => { void load(); }, ["documents","cash_documents","sales_returns","purchase_returns"]);
  useEffect(()=>{void load();},[]);
  const filtered=useMemo(()=>rows.filter(p=>(filter==="all"||p.party_kind===filter)&&(!dateRange.from||p.created_at.slice(0,10)>=dateRange.from)&&(!dateRange.to||p.created_at.slice(0,10)<=dateRange.to)&&[p.party_code,p.name_ar,p.name_en??"",p.phone??"",p.email??""].some(v=>v.toLowerCase().includes(query.trim().toLowerCase()))),[rows,filter,query,dateRange]);
  const count=(kind:PartyKind)=>rows.filter(p=>p.party_kind===kind||p.party_kind==="both").length;
