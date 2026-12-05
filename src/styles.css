@@ -656,3 +656,54 @@ html[data-theme="dark"] .dashboard-financial-card>strong,html[data-theme="dark"]
 .dashboard-output-grid strong { color:#202b40; font-size:23px; font-variant-numeric:tabular-nums; }
 html[data-theme="dark"] .dashboard-output-grid>div { border-color:#344258; color:#a7b4c8; }
 html[data-theme="dark"] .dashboard-output-grid strong { color:#edf3fc; }
+
+
+/* Fixed application shell: sidebar and content scroll independently */
+html,body,#root { height:100%; min-height:0; }
+body { overflow:hidden; }
+.app { display:flex; flex-direction:column; height:100dvh; min-height:0; overflow:hidden; }
+.topbar { flex:0 0 76px; min-height:76px; }
+.menu-toggle { display:grid; place-items:center; width:42px; height:42px; flex:0 0 42px; border:1px solid #ffffff35; border-radius:10px; color:#fff; background:#ffffff12; }
+.menu-toggle:hover { background:#ffffff24; }
+.layout { display:grid; grid-template-columns:258px minmax(0,1fr); flex:1 1 auto; height:auto; min-height:0; overflow:hidden; transition:grid-template-columns .2s ease; }
+.layout.sidebar-hidden { grid-template-columns:0 minmax(0,1fr); }
+.layout.sidebar-collapsed { grid-template-columns:76px minmax(0,1fr); }
+.sidebar { width:100%; min-width:0; height:100%; min-height:0; overflow-x:hidden; overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin; scrollbar-color:#c7d0df transparent; padding:18px 12px 14px; }
+.sidebar nav { display:grid; gap:5px; padding-bottom:12px; }
+.sidebar .nav-item { min-height:44px; flex:0 0 auto; }
+.sidebar-footer { flex:0 0 auto; margin-top:auto; }
+.content { width:100%; max-width:none; min-width:0; height:100%; min-height:0; overflow:auto; overscroll-behavior:contain; scrollbar-gutter:stable; padding:26px clamp(16px,2.5vw,36px) 42px; }
+.sidebar-collapsed .sidebar { padding-inline:9px; }
+.sidebar-collapsed .sidebar-caption,.sidebar-collapsed .sidebar-footer span,.sidebar-collapsed .sidebar-signout span,.sidebar-collapsed .nav-item span { display:none; }
+.sidebar-collapsed .sidebar-footer { justify-content:center; padding-inline:0; }
+.sidebar-collapsed .nav-item { justify-content:center; padding-inline:8px; }
+.sidebar-collapsed .nav-item svg { flex:0 0 auto; }
+.nav-order-actions { display:none !important; }
+.sidebar-scrim { display:none; }
+html[data-theme="dark"] .sidebar { color:#e4ebf5; background:#1b2638; border-color:#344258; }
+html[data-theme="dark"] .sidebar .nav-item { color:#c3cfdf; }
+html[data-theme="dark"] .sidebar .nav-item.active { color:#b5cbff; background:#263b5c; }
+html[data-theme="dark"] .sidebar .nav-item:hover { background:#25364e; }
+html[data-theme="dark"] .sidebar-footer { border-color:#344258; color:#a7b4c8; }
+@media(max-width:1024px) and (min-width:761px) {
+ .layout { grid-template-columns:224px minmax(0,1fr); }
+ .layout.sidebar-hidden { grid-template-columns:0 minmax(0,1fr); }
+ .layout.sidebar-collapsed { grid-template-columns:70px minmax(0,1fr); }
+ .content { padding-inline:20px; }
+}
+@media(max-width:760px) {
+ html,body,#root { height:100%; }
+ .app { height:100dvh; min-height:0; }
+ .topbar { position:relative; top:auto; z-index:35; flex:0 0 64px; height:64px; min-height:64px; flex-wrap:nowrap; padding:8px 12px; }
+ .layout,.layout.sidebar-hidden,.layout.sidebar-collapsed { display:block; position:relative; flex:1 1 auto; height:auto; min-height:0; overflow:hidden; }
+ .sidebar,.sidebar-collapsed .sidebar { display:none; position:fixed; inset-block:64px 66px; inset-inline-start:0; z-index:42; width:min(84vw,300px); height:auto; max-height:none; padding:17px 12px; border:0; border-inline-end:1px solid #e0e6ef; box-shadow:0 12px 36px #0b18352b; }
+ .layout.sidebar-visible .sidebar { display:flex; }
+ .sidebar nav { display:grid; overflow-y:auto; overflow-x:hidden; }
+ .sidebar-caption,.sidebar-footer { display:flex; }
+ .sidebar .nav-item { width:100%; min-width:0; justify-content:flex-start; padding:10px 12px; }
+ .sidebar .nav-item span { display:inline; }
+ .sidebar-scrim { display:block; position:fixed; inset:64px 0 66px; z-index:40; border:0; background:#0b142866; }
+ .content { position:relative; width:100%; height:100%; min-height:0; overflow:auto; padding:18px 12px calc(24px + env(safe-area-inset-bottom)); }
+ .mobile-bottom-nav { z-index:45; flex:0 0 auto; }
+}
+@media(prefers-reduced-motion:reduce) { .layout { transition:none; } }
