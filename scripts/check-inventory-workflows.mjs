@@ -48,6 +48,10 @@ assert.ok(
 assert.ok(
   inventory.includes("movementSources[m.id]||\"—\"") &&
   inventory.includes('ar?"المستند المصدر":"Source Document"'),
+  inventory.includes("variantMap.get(m.variant_id)") &&
+  inventory.includes("Number(m.unit_cost||0)") &&
+  inventory.includes("Source Document"),
+
   "Movement ledger must display the source document number"
 );
 assert.ok(
