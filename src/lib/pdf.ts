@@ -20,13 +20,15 @@ async function inlineImageSources(root: HTMLElement) {
   // keeps those URLs alive and can taint the canvas during PDF generation.
   const styled = [root, ...Array.from(root.querySelectorAll<HTMLElement>("*"))];
   for (const element of styled) {
-    const background = element.style.backgroundImage;
-    if (background && background.includes("url(") && !background.includes("url(data:")) element.style.backgroundImage = "none";
-    const listImage = element.style.listStyleImage;
-    if (listImage && listImage.includes("url(") && !listImage.includes("url(data:")) element.style.listStyleImage = "none";
     const style = element.style as CSSStyleDeclaration & { webkitMaskImage?: string };
-    const mask = style.maskImage || style.webkitMaskImage;
-    if (mask && mask.includes("url(") && !mask.includes("url(data:")) { style.maskImage = "none"; style.webkitMaskImage = "none"; }
+    // Strip every non-data CSS URL (backgrounds, masks, border images, etc.),
+    // not just background-image, so no remote resource can taint the export.
+    for (let index = style.length - 1; index >= 0; index--) {
+      const property = style.item(index);
+      const value = style.getPropertyValue(property);
+      if (value.includes("url(") && !value.includes("url(data:")) style.setProperty(property, "none");
+    }
+    style.fontFamily = "Times New Roman, serif";
   }
   root.querySelectorAll("svg image").forEach(node => {
     const href = node.getAttribute("href") || node.getAttributeNS("http://www.w3.org/1999/xlink", "href") || "";
