@@ -728,3 +728,7 @@ Implemented settings-driven workflow visibility, a reasoned/audited financial-pe
 
 ### 2026-12-05 — Cross-module date filters and dedicated mobile layout
 Expanded date filtering into the executive dashboard, accounting journals, treasury vouchers/transfers, inventory movements/transfers/counts, HR leave/advances/payroll and attendance date selection, in addition to the trade and production registers. Implemented the mobile shell in the dedicated `mobile-ux-overrides.css` file instead of layering desktop layout scaling: separate header/workspace/bottom-navigation rows, drawer sidebar, mobile-specific form/card/modal layout. Expanded desktop sidebar to 292px. Latest code CI run 1219 passed; real-device and camera acceptance remains open.
+
+
+### 2026-12-05 — Reports and subcontractor statement polish
+Added date-range controls to subcontractor custody valuation and the detailed custody statement, and refined reports layout for desktop/mobile: grouped period controls, clearer filter fields, scrollable report tabs and a compact two-column mobile filter layout. CI run 1223 passed on code head `499c399`.
