@@ -213,6 +213,19 @@ export default function ProductsPage({ language,canWrite=true }: { language: Lan
     setUnitSaving(false);
   }
 
+  function printLabels(item:ProductView){
+    const variantLabels=item.variants.filter(variant=>variant.barcode?.trim()).map(variant=>({barcode:variant.barcode!.trim(),detail:[variant.size_code,variant.color_code].filter(Boolean).join(" / ")}));
+    const labels=variantLabels.length?variantLabels:(item.barcode?.trim()?[{barcode:item.barcode.trim(),detail:""}]:[]);
+    const supported=labels.filter(label=>code39Svg(label.barcode));
+    if(!supported.length){setError(ar?"لا يوجد باركود صالح للطباعة. يدعم الملصق Code 39: الأرقام والحروف الإنجليزية الكبيرة وبعض الرموز.":"No printable barcode. Code 39 supports digits, uppercase English letters and selected symbols.");return;}
+    const popup=window.open("","_blank","width=1000,height=750");
+    if(!popup){setError(ar?"اسمح بفتح النوافذ المنبثقة لطباعة الملصقات.":"Allow pop-ups to print barcode labels.");return;}
+    const title=escapePrintText(ar?item.name_ar:(item.name_en||item.name_ar));
+    const cards=supported.map(label=>'<article class="label"><strong>'+title+'</strong><small>'+escapePrintText(item.sku)+(label.detail?' · '+escapePrintText(label.detail):'')+'</small>'+code39Svg(label.barcode)+'<b>'+escapePrintText(label.barcode)+'</b></article>').join("");
+    const html='<!doctype html><html lang="'+(ar?'ar':'en')+'" dir="'+(ar?'rtl':'ltr')+'"><head><meta charset="utf-8"><title>'+escapePrintText(t.printLabels)+' - '+escapePrintText(item.sku)+'</title><style>@page{size:A4;margin:7mm}*{box-sizing:border-box}body{margin:0;font-family:"Times New Roman",serif;color:#111}.sheet{display:grid;grid-template-columns:repeat(3,50mm);grid-auto-rows:30mm;gap:2mm;justify-content:center;align-content:start}.label{width:50mm;height:30mm;border:1px dashed #aaa;padding:2mm 2.5mm;display:flex;flex-direction:column;align-items:center;justify-content:space-between;overflow:hidden;break-inside:avoid}.label strong{font-size:9pt;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.label small{font-size:7pt;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.label svg{width:100%;height:13mm;display:block}.label b{font-family:Arial,sans-serif;font-size:8pt;letter-spacing:1px}@media screen{body{background:#eee;padding:12px}.sheet{background:white;padding:7mm;width:210mm;min-height:297mm;margin:auto;box-shadow:0 2px 12px #0002}.print{position:fixed;top:12px;inset-inline-end:12px;padding:9px 18px}}@media print{.print{display:none!important}.label{border-color:#ddd}}</style></head><body><button class="print" onclick="window.print()">'+(ar?'طباعة':'Print')+'</button><main class="sheet">'+cards+'</main><script>window.onload=()=>setTimeout(()=>window.print(),250);</script></body></html>';
+    popup.document.open();popup.document.write(html);popup.document.close();setError("");
+  }
+
   return <section>
     <div className="module-toolbar">
       <div><h2>{t.title}</h2><p>{t.subtitle}</p></div>
