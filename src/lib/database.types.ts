@@ -4549,6 +4549,40 @@ export type Database = {
       }
     }
     Views: {
+      subcontractor_custody_valuation: {
+        Row: {
+          average_unit_cost: number
+          branch_id: string
+          color_code: string | null
+          contractor_code: string
+          contractor_name_ar: string
+          contractor_name_en: string | null
+          contractor_party_id: string
+          currency_code: string
+          inventory_value: number
+          job_number: string
+          last_movement_date: string
+          movement_count: number
+          operation_code: string
+          operation_name_ar: string
+          operation_name_en: string | null
+          organization_id: string
+          product_id: string
+          product_name_ar: string
+          product_name_en: string | null
+          quantity_in_custody: number
+          rejected_value: number
+          size_code: string | null
+          sku: string
+          subcontract_job_id: string
+          production_operation_id: string
+          total_dispatched: number
+          total_returned: number
+          valuation_status: string
+          variant_id: string | null
+        }
+        Relationships: []
+      }
       inventory_valuation: {
         Row: {
           average_unit_cost: number
