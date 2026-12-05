@@ -151,7 +151,7 @@ export default function ReturnsPage({language,kind,canWrite=true,canTreasuryView
   }catch(e){setError(getDatabaseError(e,language));}
   finally{setReturnDetailLoading(false);}
  }
- function printReturn(){if(!selectedReturn)return;document.title=selectedReturn.return_number+"_"+selectedReturn.return_date;window.print();}
+ function printReturn(){if(!selectedReturn)return;document.title=selectedReturn.return_number+"_"+partyName(selectedReturn.party_id)+"_"+selectedReturn.return_date;window.print();}
  useEffect(()=>{void load();},[language,kind,canTreasuryView]);
 
  const invoiceMap=useMemo(()=>new Map(invoices.map(x=>[x.id,x])),[invoices]);
