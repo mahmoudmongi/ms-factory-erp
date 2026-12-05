@@ -23,7 +23,7 @@ const copy={
 };
 export default function DashboardPage({language,onNavigate,widgetKeys,chartKeys}:{language:Language;onNavigate?:(key:TranslationKey)=>void;widgetKeys?:string[];chartKeys?:string[]}){
  const ar=language==="ar",t=copy[language];
- const [stats,setStats]=useState<Stats>({products:0,warehouses:0,parties:0,documents:0,salesInvoices:0,purchaseInvoices:0}),[recent,setRecent]=useState<DocumentRow[]>([]),[trendRows,setTrendRows]=useState<{document_date:string;document_type:string;status:string}[]>([]),[financeTotals,setFinanceTotals]=useState<FinanceTotal[]>([]),[treasurySnapshot,setTreasurySnapshot]=useState<TreasurySnapshot|null>(null),[arApSnapshot,setArApSnapshot]=useState<ArApSnapshot|null>(null),[dueSnapshot,setDueSnapshot]=useState<DueSnapshot|null>(null),[profitCashSnapshot,setProfitCashSnapshot]=useState<ProfitCashSnapshot|null>(null),[inventorySnapshot,setInventorySnapshot]=useState<InventorySnapshot|null>(null),[topCustomers,setTopCustomers]=useState<RankRow[]>([]),[topProducts,setTopProducts]=useState<RankRow[]>([]),[topWarehouses,setTopWarehouses]=useState<RankRow[]>([]),[productionSnapshot,setProductionSnapshot]=useState<OutputSnapshot|null>(null),[subcontractSnapshot,setSubcontractSnapshot]=useState<OutputSnapshot|null>(null),[loading,setLoading]=useState(true),[error,setError]=useState(""),[view,setView]=useState<"overview"|"analytics">("overview"),[selectedDocument,setSelectedDocument]=useState<DocumentRow|null>(null),[documentDetail,setDocumentDetail]=useState<any>(null),[detailLoading,setDetailLoading]=useState(false),[detailError,setDetailError]=useState("");
+ const [stats,setStats]=useState<Stats>({products:0,warehouses:0,parties:0,documents:0,salesInvoices:0,purchaseInvoices:0}),[recent,setRecent]=useState<DocumentRow[]>([]),[trendRows,setTrendRows]=useState<{document_date:string;document_type:string;status:string}[]>([]),[financeTotals,setFinanceTotals]=useState<FinanceTotal[]>([]),[baseCurrency,setBaseCurrency]=useState("EGP"),[treasurySnapshot,setTreasurySnapshot]=useState<TreasurySnapshot|null>(null),[arApSnapshot,setArApSnapshot]=useState<ArApSnapshot|null>(null),[dueSnapshot,setDueSnapshot]=useState<DueSnapshot|null>(null),[profitCashSnapshot,setProfitCashSnapshot]=useState<ProfitCashSnapshot|null>(null),[inventorySnapshot,setInventorySnapshot]=useState<InventorySnapshot|null>(null),[topCustomers,setTopCustomers]=useState<RankRow[]>([]),[topProducts,setTopProducts]=useState<RankRow[]>([]),[topWarehouses,setTopWarehouses]=useState<RankRow[]>([]),[productionSnapshot,setProductionSnapshot]=useState<OutputSnapshot|null>(null),[subcontractSnapshot,setSubcontractSnapshot]=useState<OutputSnapshot|null>(null),[loading,setLoading]=useState(true),[error,setError]=useState(""),[view,setView]=useState<"overview"|"analytics">("overview"),[selectedDocument,setSelectedDocument]=useState<DocumentRow|null>(null),[documentDetail,setDocumentDetail]=useState<any>(null),[detailLoading,setDetailLoading]=useState(false),[detailError,setDetailError]=useState("");
  async function load(){
   if(!supabase){setError(t.notConfigured);setLoading(false);return;}
   setLoading(true);setError("");
@@ -43,7 +43,7 @@ export default function DashboardPage({language,onNavigate,widgetKeys,chartKeys}
    for(const x of [p,w,pa,d,tr,si,pi])if(x.error)throw x.error;
    setStats({products:p.count||0,warehouses:w.count||0,parties:pa.count||0,documents:d.count||0,salesInvoices:si.count||0,purchaseInvoices:pi.count||0});
    setRecent((d.data||[]) as DocumentRow[]);setTrendRows((tr.data||[]) as {document_date:string;document_type:string;status:string}[]);
-   const financeDocs=await fetchAll(supabase.from("documents").select("id,document_type,currency_code,party_id").eq("branch_id",scope.branchId).eq("status","posted").in("document_type",["sales_invoice","purchase_invoice"]).gte("document_date",sinceDate));
+   const financeDocs=await fetchAll(supabase.from("documents").select("id,document_type,currency_code,party_id,exchange_rate").eq("branch_id",scope.branchId).eq("status","posted").in("document_type",["sales_invoice","purchase_invoice"]).gte("document_date",sinceDate));
    const financeIds=financeDocs.map((row:any)=>row.id);
    const financeLines=financeIds.length?await fetchAll(supabase.from("document_lines").select("document_id,product_id,line_total").in("document_id",financeIds)):[];
    const totalsByDoc=new Map<string,number>();
@@ -59,9 +59,9 @@ export default function DashboardPage({language,onNavigate,widgetKeys,chartKeys}
     ]);
     const partyNames=new Map(partyRows.map((row:any)=>[row.id,ar?(row.name_ar):(row.name_en||row.name_ar)]));
     const productNames=new Map(productRows.map((row:any)=>[row.id,ar?(row.name_ar):(row.name_en||row.name_ar)]));
-    const salesDocMap=new Map(salesDocs.map((row:any)=>[row.id,row.party_id]));
+    const salesDocMap=new Map(salesDocs.map((row:any)=>[row.id,{partyId:row.party_id,exchangeRate:Number(row.exchange_rate||1)}]));
     const partyTotals=new Map<string,number>(),productTotals=new Map<string,number>();
-    for(const line of financeLines){const partyId=salesDocMap.get(line.document_id);if(partyId)partyTotals.set(partyId,(partyTotals.get(partyId)||0)+Number(line.line_total));if(salesDocMap.has(line.document_id)&&line.product_id)productTotals.set(line.product_id,(productTotals.get(line.product_id)||0)+Number(line.line_total));}
+    for(const line of financeLines){const salesInfo=salesDocMap.get(line.document_id);if(salesInfo){const baseValue=Number(line.line_total)*salesInfo.exchangeRate;if(salesInfo.partyId)partyTotals.set(salesInfo.partyId,(partyTotals.get(salesInfo.partyId)||0)+baseValue);if(line.product_id)productTotals.set(line.product_id,(productTotals.get(line.product_id)||0)+baseValue);}}
     setTopCustomers([...partyTotals.entries()].map(([id,value])=>({label:String(partyNames.get(id)||id),value})).sort((a,b)=>b.value-a.value).slice(0,5));
     setTopProducts([...productTotals.entries()].map(([id,value])=>({label:String(productNames.get(id)||id),value})).sort((a,b)=>b.value-a.value).slice(0,5));
    }catch{setTopCustomers([]);setTopProducts([]);}
@@ -201,7 +201,7 @@ export default function DashboardPage({language,onNavigate,widgetKeys,chartKeys}
  const renderChart=(key:string)=>{
   const ranking=(title:string,rows:RankRow[])=>{
    const max=Math.max(1,...rows.map(row=>row.value));
-   return <article className="panel analytics-panel"><div className="panel-heading"><div><h2>{title}</h2><p>{t.period}</p></div><BarChart3 size={20}/></div>{rows.length===0?<div className="empty-state">{t.noChart}</div>:<div className="ranking-chart">{rows.map((row,i)=><div className="ranking-row" key={row.label}><div className="ranking-label"><span>{row.label}</span><strong>{chartNumber(row.value)}</strong></div><div className="ranking-track"><span style={{width:`${Math.max(0,row.value/max*100)}%`,background:chartColors[i%chartColors.length]}}/></div></div>)}</div>}</article>;
+   return <article className="panel analytics-panel"><div className="panel-heading"><div><h2>{title}</h2><p>{t.period} · {baseCurrency}</p></div><BarChart3 size={20}/></div>{rows.length===0?<div className="empty-state">{t.noChart}</div>:<div className="ranking-chart">{rows.map((row,i)=><div className="ranking-row" key={row.label}><div className="ranking-label"><span>{row.label}</span><strong>{chartNumber(row.value)}</strong></div><div className="ranking-track"><span style={{width:`${Math.max(0,row.value/max*100)}%`,background:chartColors[i%chartColors.length]}}/></div></div>)}</div>}</article>;
   };
   const outputChart=(title:string,data:OutputSnapshot|null,icon:ReactNode)=>{
    const max=Math.max(1,data?.planned||0,data?.accepted||0);
