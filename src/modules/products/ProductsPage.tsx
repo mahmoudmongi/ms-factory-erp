@@ -9,7 +9,8 @@ type ProductRow = Tables<"products">;
 type VariantRow = Tables<"product_variants">;
 type UnitRow = Tables<"units_of_measure">;
 type ProductUnitRow = Tables<"product_units">;
-type ProductKind = "raw_material" | "accessory" | "finished_good" | "purchased_good";
+type ProductKind = string;
+type ProductTypeOption={code:string;name_ar:string;name_en:string|null;is_active:boolean};
 type ProductView = ProductRow & { variants: VariantRow[] };
 type WarehouseOption = {id:string;code:string;name_ar:string;name_en:string};
 
@@ -76,6 +77,7 @@ export default function ProductsPage({ language,canWrite=true }: { language: Lan
   const ar = language === "ar", t = copy[language];
   const [products, setProducts] = useState<ProductView[]>([]);
   const [units, setUnits] = useState<UnitRow[]>([]);
+  const [productTypes,setProductTypes]=useState<ProductTypeOption[]>([]);
   const [warehouses,setWarehouses]=useState<WarehouseOption[]>([]);
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("all");
@@ -98,18 +100,19 @@ export default function ProductsPage({ language,canWrite=true }: { language: Lan
     if (!supabase) { setError(t.config); setLoading(false); return; }
     setLoading(true); setError("");
     const scope=await getErpScope();
-    const [p, v, u, w] = await Promise.all([
+    const [p, v, u, w, pt] = await Promise.all([
       supabase.from("products").select("*").order("sku"),
       supabase.from("product_variants").select("*"),
       supabase.from("units_of_measure").select("*").eq("is_active", true).order("code"),
-      supabase.from("warehouses").select("id,code,name_ar,name_en").eq("branch_id",scope.branchId).eq("is_active",true).order("code")
+      supabase.from("warehouses").select("id,code,name_ar,name_en").eq("branch_id",scope.branchId).eq("is_active",true).order("code"),
+      (supabase as any).from("product_types").select("code,name_ar,name_en,is_active").eq("organization_id",scope.organizationId).eq("is_active",true).order("code")
     ]);
-    if (p.error || v.error || u.error || w.error) {
-      setError(p.error?.message || v.error?.message || u.error?.message || w.error?.message || t.loadError);
+    if (p.error || v.error || u.error || w.error || pt.error) {
+      setError(p.error?.message || v.error?.message || u.error?.message || w.error?.message || pt.error?.message || t.loadError);
     } else {
       const variants = v.data ?? [];
       setProducts((p.data ?? []).map(item => ({ ...item, variants: variants.filter(row => row.product_id === item.id) })));
-      setUnits(u.data ?? []);
+      setUnits(u.data ?? []);setProductTypes((pt.data||[]) as ProductTypeOption[]);
       setWarehouses((w.data||[]) as WarehouseOption[]);
       if (!draft.unit && u.data?.length) setDraft(current => ({ ...current, unit: u.data[0].code }));
       if (!draft.warehouseId && w.data?.length) setDraft(current => ({ ...current, warehouseId: current.warehouseId || w.data[0].id }));
@@ -246,7 +249,7 @@ export default function ProductsPage({ language,canWrite=true }: { language: Lan
       <div className="module-toolbar" style={{padding:"15px 18px 0",margin:"0"}}>
         <div style={{display:"flex",alignItems:"center",gap:8,color:"#7e8ba2"}}><Package size={18}/><strong style={{color:"#26334a",fontSize:14}}>{ar?"الأصناف المسجلة":"Registered Items"}</strong></div>
         <select className="catalog-button" value={filter} onChange={e=>setFilter(e.target.value)} aria-label={t.all}>
-          <option value="all">{t.all}</option><option value="raw_material">{t.raw}</option><option value="accessory">{t.accessory}</option><option value="finished_good">{t.finished}</option><option value="purchased_good">{t.purchased}</option>
+          <option value="all">{t.all}</option>{productTypes.map(type=><option key={type.code} value={type.code}>{ar?type.name_ar:(type.name_en||type.name_ar)}</option>)}
         </select>
       </div>
       <div className="table-wrap"><table><thead><tr><th>{t.sku}</th><th>{t.name}</th><th>{t.kind}</th><th>{t.unit}</th><th>{t.barcode}</th><th>{t.reorder}</th><th>{t.variants}</th><th>{t.unitMappings}</th><th>{t.active}</th>{canWrite&&<th>{t.actions}</th>}</tr></thead>
@@ -280,7 +283,7 @@ export default function ProductsPage({ language,canWrite=true }: { language: Lan
       <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12}}><div><h2 id="product-modal-title">{editingId?t.edit:t.add}</h2><p>{t.subtitle}</p></div><button className="catalog-button" onClick={()=>setShowForm(false)} aria-label={t.cancel}><X size={17}/></button></div>
       <form onSubmit={submit}><div className="catalog-form">
         {editingId?<label>{t.sku}<input autoFocus dir="ltr" value={draft.sku} onChange={e=>setDraft({...draft,sku:e.target.value})}/></label>:<><label>{t.warehouse}<select autoFocus value={draft.warehouseId} onChange={e=>setDraft({...draft,warehouseId:e.target.value})} required><option value="">—</option>{warehouses.map(w=><option key={w.id} value={w.id}>{w.code} · {ar?w.name_ar:w.name_en||w.name_ar}</option>)}</select></label><div className="full"><small className="operation-subtitle">{t.autoSku}</small></div></>}
-        <label>{t.kind}<select disabled={!!editingId} value={draft.kind} onChange={e=>setDraft({...draft,kind:e.target.value as ProductKind})}><option value="raw_material">{t.raw}</option><option value="accessory">{t.accessory}</option><option value="finished_good">{t.finished}</option><option value="purchased_good">{t.purchased}</option></select></label>
+        <label>{t.kind}<select disabled={!!editingId} value={draft.kind} onChange={e=>setDraft({...draft,kind:e.target.value as ProductKind})}>{productTypes.map(type=><option key={type.code} value={type.code}>{ar?type.name_ar:(type.name_en||type.name_ar)}</option>)}</select></label>
         <label>{t.nameAr}<input value={draft.nameAr} onChange={e=>setDraft({...draft,nameAr:e.target.value})}/></label>
         <label>{t.nameEn}<input dir="ltr" value={draft.nameEn} onChange={e=>setDraft({...draft,nameEn:e.target.value})}/></label>
         <label>{t.unit}<select disabled={!!editingId} value={draft.unit} onChange={e=>setDraft({...draft,unit:e.target.value})}><option value="">{t.unit}</option>{units.map(u=><option key={u.code} value={u.code}>{ar?u.name_ar:u.name_en} ({u.code})</option>)}</select></label>
