@@ -71,8 +71,8 @@ function code39Svg(value:string){
  }
  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${x+4} 48" role="img" aria-label="${value}"><g fill="#111">${bars.join("")}</g></svg>`;
 }
-function escapePrintText(value:string){return value.replace(/[&<>"']/g,char=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]||char));}
-\nexport default function ProductsPage({ language,canWrite=true }: { language: Language; canWrite?:boolean }) {
+function escapePrintText(value:string){const entities:Record<string,string>={"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"};return value.replace(/[&<>"']/g,char=>entities[char]||char);}
+export default function ProductsPage({ language,canWrite=true }: { language: Language; canWrite?:boolean }) {
   const ar = language === "ar", t = copy[language];
   const [products, setProducts] = useState<ProductView[]>([]);
   const [units, setUnits] = useState<UnitRow[]>([]);
