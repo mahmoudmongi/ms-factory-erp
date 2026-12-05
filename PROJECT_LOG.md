@@ -401,3 +401,10 @@
 - لا يزال تحذير Leaked Password Protection مفتوحاً. وثائق Supabase الحالية توضح أن التفعيل يتطلب خطة Pro أو أعلى ويتم من إعدادات Auth؛ لا يوجد تغيير SQL آمن بديل.
 
 - مراجعة سجل Supabase مقابل ملفات migrations كشفت 10 اختلافات بين بادئات أسماء الملفات والإصدارات الحية. تم تصحيح أسماء الملفات العشرة في `supabase/migrations` لتطابق أرقام الإصدارات المسجلة فعلياً، دون تغيير SQL أو إعادة تطبيق أي ترحيل. بذلك لا تظهر هذه الترحيلات كترحيلات محلية معلقة عند تشغيل `supabase db push`.
+
+
+## 2026-12-05 — تقوية صلاحيات دوال قاعدة البيانات
+- اختُبر الترحيل داخل `BEGIN/ROLLBACK`، ثم طُبق `harden_private_function_execute` على مشروع `zscquwqjcjdzswbwzvsc` (الإصدار الحي `20261205095516`).
+- سُحبت صلاحية EXECUTE من `PUBLIC` و`anon` لجميع دوال `private`، وأُبقيت لـ `authenticated` و`service_role`، وضُبطت default privileges لدوال المخطط الداخلي المستقبلية.
+- التحقق الحي: لا توجد أي دالة private قابلة للتنفيذ من `anon` (0)، و103 دوال قابلة للتنفيذ من كل من authenticated وservice_role. لا توجد دوال SECURITY DEFINER في public، وRLS مفعّل على جميع الجداول العامة الـ78 مع 156 سياسة.
+- تحذير Leaked Password Protection هو التحذير الأمني المتبقي؛ Supabase يقيّد الخاصية بخطة Pro أو أعلى وإعدادها من لوحة Auth.
