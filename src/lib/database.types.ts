@@ -4974,6 +4974,10 @@ export type Database = {
         Args: { p_stock_count_id: string }
         Returns: undefined
       }
+      reopen_financial_period: {
+        Args: { p_period_id: string; p_reason: string }
+        Returns: undefined
+      }
       close_financial_period: {
         Args: { p_period_id: string }
         Returns: undefined
