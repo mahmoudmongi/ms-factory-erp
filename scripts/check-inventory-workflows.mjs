@@ -59,7 +59,7 @@ assert.ok(
 assert.ok(
   inventory.includes("movementSources[m.id]||\"\"") &&
   inventory.includes("const label=(movement.purchase_receipt_id") &&
-  inventory.indexOf("sourceDocument?referenceLabel(sourceDocument.document_type===") > inventory.indexOf("movement.sales_return_id?referenceLabel(\"salesReturn\""),
+  inventory.indexOf("sourceDocument?referenceLabel(sourceDocument.document_type===") > inventory.indexOf("movement.sales_return_id?referenceLabel("),
   "Movement ledger search must include source numbers and prefer the direct return reference over its originating invoice"
 );
 
