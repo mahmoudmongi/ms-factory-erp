@@ -7,7 +7,7 @@
 
 ## Verified database baseline
 - PostgreSQL 17.12.
-- 121 registered migrations.
+- 122 registered migrations.
 - 82 public base tables; all 82 have RLS enabled.
 - 163 public RLS policies.
 - 90 public functions.
@@ -135,3 +135,9 @@ This addendum records verified acceptance evidence; it does not declare the ERP 
 - Verified that authenticated can SELECT and anon cannot. The current test database has zero custody transaction rows, so the view returns an empty result; actual contractor movement acceptance remains covered only by the earlier transactionally rolled-back valuation scenario.
 
 - CI run [47548303370](https://github.com/mahmoudmongi/ms-factory-erp/actions/runs/47548303370) passed on detailed subcontractor custody statement/UI commit `3b851ea5a8d4fc758a36645f98deb0b67ae7545c` (run 1146), including migration validation, all operational and inventory contracts, npm audit, TypeScript/Vite build and Edge Functions.
+
+## HR RPC security hardening
+- Migration `20261205173312_harden_hr_payroll_rpc_wrappers.sql` moved the three linter-flagged HR payroll SECURITY DEFINER implementations into the private schema, retaining their authenticated identity and branch permission checks.
+- Public `hr_create_payroll_draft`, `hr_save_attendance_penalty_policy` and `hr_update_payroll_item` are now SECURITY INVOKER wrappers; private implementations are executable by authenticated/service_role only, while anon/public execute is revoked.
+- Re-tested no-grant authenticated calls to payroll draft creation and attendance-policy save; both were denied. Function metadata confirms public wrappers are not SECURITY DEFINER and private implementations remain protected.
+- Supabase linter now reports only one warning: Auth leaked-password protection is disabled. No public authenticated-callable SECURITY DEFINER HR warning remains.
