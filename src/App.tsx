@@ -57,7 +57,7 @@ export default function App() {
     try { const v=JSON.parse(localStorage.getItem("ms-factory-bottom-keys")||"[]"); return Array.isArray(v)?v:[]; } catch { return []; }
   });
   const [dashboardWidgetKeys,setDashboardWidgetKeys] = useState<TranslationKey[]>(() => {
-    try { const v=JSON.parse(localStorage.getItem("ms-factory-dashboard-widgets")||'["products","warehouses","parties","documents","salesInvoices","purchaseInvoices"]'); return Array.isArray(v)?v:[]; } catch { return ["products","warehouses","parties","documents","salesInvoices","purchaseInvoices"]; }
+    try { const v=JSON.parse(localStorage.getItem("ms-factory-dashboard-widgets")||'["products","warehouses","parties","documents","salesInvoices","purchaseInvoices","cashBalance","bankBalance","inventoryValue","receivables","payables","expenses","netProfit","cashIn","cashOut"]'); return Array.isArray(v)?v:[]; } catch { return ["products","warehouses","parties","documents","salesInvoices","purchaseInvoices"]; }
   });
   const [dashboardChartKeys,setDashboardChartKeys] = useState<string[]>(() => {
     try { const v=JSON.parse(localStorage.getItem("ms-factory-dashboard-charts")||'["topCustomers","topProducts","production","subcontracting","topWarehouses"]'); return Array.isArray(v)?v:[]; } catch { return ["trend","comparison","typeDistribution","topCustomers","topProducts","production","subcontracting","topWarehouses"]; }
