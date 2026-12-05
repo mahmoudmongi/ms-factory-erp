@@ -52,3 +52,24 @@ assert.ok(inventoryUi.includes('tab==="valuation"'), "Inventory UI must expose t
 assert.ok(inventoryUi.includes("average_unit_cost"), "Inventory UI must show average unit cost");
 assert.ok(databaseTypes.includes("inventory_valuation:"), "Generated database types must include the inventory valuation view");
 console.log("Inventory valuation contract checks passed. FIFO aging layers and external-custody valuation remain separate acceptance items.");
+
+
+const fifo = readFileSync("supabase/migrations/20261205172030_inventory_fifo_aging.sql", "utf8");
+const fifoFix = readFileSync("supabase/migrations/20261205172154_fix_fifo_aging_output_name_ambiguity.sql", "utf8");
+for (const fragment of [
+  "inventory_fifo_aging",
+  "sum(m.quantity_in) over",
+  "sum(m.quantity_out)",
+  "cumulative_in",
+  "remaining_qty",
+  "age_bucket",
+  "security invoker",
+  "private.has_any_permission"
+]) {
+  assert.ok(fifo.toLowerCase().includes(fragment.toLowerCase()), "Missing FIFO layer aging contract: " + fragment);
+}
+assert.ok(fifoFix.includes("m.warehouse_id") && fifoFix.includes("m.product_id"), "FIFO correction must qualify output-column names in grouped CTEs");
+assert.ok(inventoryUi.includes('rpc("inventory_fifo_aging"'), "Inventory UI must load FIFO aging through the protected RPC");
+assert.ok(inventoryUi.includes('tab==="fifo_aging"'), "Inventory UI must expose FIFO layer aging");
+assert.ok(databaseTypes.includes("inventory_fifo_aging:"), "Generated types must include FIFO aging RPC");
+console.log("FIFO inventory aging contract checks passed: layer consumption, aging buckets, protected RPC and UI integration.");
