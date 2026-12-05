@@ -83,11 +83,11 @@ export default function DashboardPage({language,onNavigate,widgetKeys,chartKeys}
     supabase.from("bank_accounts").select("gl_account_id").eq("branch_id",scope.branchId).eq("is_active",true),
     supabase.from("organizations").select("base_currency").eq("id",scope.organizationId).single()
    ]);
+   if(!organization.error) setBaseCurrency(organization.data?.base_currency||"EGP");
    if(!treasuryBalances.error&&!cashAccounts.error&&!bankAccounts.error&&!organization.error){
     const balanceMap=new Map((treasuryBalances.data||[]).map((row:any)=>[row.account_id,Number(row.balance_base)]));
     const cash= (cashAccounts.data||[]).reduce((sum:any,row:any)=>sum+(balanceMap.get(row.gl_account_id)||0),0);
     const bank= (bankAccounts.data||[]).reduce((sum:any,row:any)=>sum+(balanceMap.get(row.gl_account_id)||0),0);
-    setBaseCurrency(organization.data?.base_currency||"EGP");
     setTreasurySnapshot({currency:organization.data?.base_currency||"EGP",cash,bank});
    }else setTreasurySnapshot(null);
    try{
