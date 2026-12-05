@@ -7,7 +7,7 @@
 
 ## Verified database baseline
 - PostgreSQL 17.12.
-- 114 registered migrations.
+- 115 registered migrations.
 - 82 public base tables; all 82 have RLS enabled.
 - 163 public RLS policies.
 - 87 public functions.
@@ -28,6 +28,22 @@ The authenticated workflow completed:
 8. Verify settlement journal debit = credit = EGP 55,250 and the disbursement FX rate equals the accrual FX rate.
 
 Result: PASS. The payroll accrual and settlement journals both balanced at EGP 55,250.
+
+## Treasury transfer balance protection
+A production safety gap was found during the USD bank-reconciliation test: transfer posting previously did not compare the requested amount with the source cash/bank ledger balance. Migration `20261205170548_treasury_transfer_balance_guard.sql` was applied to the current project and added:
+- Source cash/bank account row locking.
+- A transaction-scoped advisory lock keyed by branch and source GL account to serialize transfers from the same source.
+- Available-balance calculation from posted journal lines normalized by their stored exchange rate.
+- Rejection of a transfer exceeding the available source balance, before journal creation.
+- Audit metadata for source balance before and after posting.
+
+Acceptance test (all in one authenticated transaction):
+- Seed opening cash: USD 600 at 50 EGP/USD.
+- Post a USD 500 cash-to-bank transfer; journal balanced at EGP 25,000.
+- Attempt a second USD 101 transfer from the remaining USD 100; it was rejected and remained draft.
+- Reconcile the bank statement at USD 500; book closing USD 500 and difference zero.
+
+Result: PASS. All test accounts, opening journal, transfers and reconciliation were rolled back; post-rollback verification returned zero test rows. The live function has the advisory lock and balance guard; `anon` cannot execute the private implementation.
 
 ## New treasury acceptance test: foreign-currency bank reconciliation
 A temporary USD cash box and bank account were created with temporary branch-scoped treasury/accounting write grants. A USD 500 transfer was posted at 50 EGP/USD.
@@ -65,8 +81,9 @@ After the foreign-currency test, the database contained zero rows for all tempor
 No permanent test records or permissions were left behind.
 
 ## CI and repository state
+- Migration `20261205170548_treasury_transfer_balance_guard.sql` is applied and registered on Supabase as migration 115.
 - GitHub Actions CI run [47536687547](https://github.com/mahmoudmongi/ms-factory-erp/actions/runs/47536687547) passed on code commit `9197ce67a39341004d0c33aeb07e17e62da889c2` (run 1096).
-- Latest CI-verified code commit: `b7ad3f6daad05e761f12e54bfad5f3a42e5ce070`.
+- Latest CI-verified code commit before the treasury guard: `b7ad3f6daad05e761f12e54bfad5f3a42e5ce070`; the new treasury migration and contract test have been committed but are awaiting their own CI run.
 - GitHub Actions CI run [47543130297](https://github.com/mahmoudmongi/ms-factory-erp/actions/runs/47543130297) passed on that commit (run 1101), including both build and Edge Functions jobs. Subsequent branch commits only update this acceptance documentation; no application code changed in them.
 - PR #2 remains open and Draft. `main` is unchanged and Cloudflare was not deployed.
 
