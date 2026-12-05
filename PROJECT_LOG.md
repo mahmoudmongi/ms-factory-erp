@@ -746,3 +746,13 @@ Added date-range controls to subcontractor custody valuation and the detailed cu
 - Corrected the reports toolbar so its controls are laid out explicitly left-to-right, independent of the page RTL direction: Export Excel/CSV, Clear filters, Select period, Year, Month, Week, Today.
 - Moved the export action into the period action row to match the requested order; print and refresh remain in the report header.
 - This is a presentation/order correction only; no database schema or data changes.
+
+
+## 2026-12-05 — تطبيق آخر هجرات المحاسبة ومراكز التكلفة على قاعدة الاختبار
+
+- بناءً على موافقة المستخدم الصريحة، تم تطبيق أربع هجرات متبقية على مشروع Supabase الحالي بالترتيب: القوائم المالية، تصحيح عزل الفروع في التقرير، مراكز التكلفة وربطها ببنود القيود، ثم تقرير تحليل التكلفة حسب مركز التكلفة.
+- نجح تطبيق الهجرات الأربع دون أخطاء، ولم يتم حذف أو تصفير أي بيانات تجريبية.
+- تم التحقق من وجود دالتي التقارير، وعمود `journal_lines.cost_center_id`، والسياسات الأربع لمراكز التكلفة، والفهارس السبعة المتوقعة.
+- سجل Supabase أرقام الإصدارات الفعلية `20261205203400` و`20261205203402` و`20261205203404` و`20261205203405`. تمت مواءمة أسماء ملفات الهجرة في فرع المراجعة مع هذه الإصدارات، وتحديث اختبارات العقود تبعاً لذلك لمنع إعادة تطبيقها عند النشر لاحقاً.
+- لقطة القاعدة بعد التطبيق: 132 migration، و83 جدولاً عاماً، وRLS مفعّل على الـ83 كلها، و167 سياسة، و91 دالة عامة.
+- لا يزال تحذير حماية كلمات المرور المسرّبة قائماً في إعدادات Auth. يجب إعادة تشغيل CI بعد آخر تعديل لأسماء الملفات والاختبارات.
