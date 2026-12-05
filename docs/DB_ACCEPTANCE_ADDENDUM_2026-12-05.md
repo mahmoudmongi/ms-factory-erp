@@ -226,3 +226,11 @@ This addendum records verified acceptance evidence; it does not declare the ERP 
 - [ ] Extend period filters to remaining accounting, treasury, HR and inventory ledgers; review each screen's relevant date semantics.
 - [ ] Finish mobile-first screen composition and manual device/browser camera acceptance; current CSS has responsive layouts but no real-device acceptance yet.
 - [ ] Complete detailed invoice and reports layout review, including exports and print output.
+
+
+## Latest database snapshot and migration synchronization — 2026-12-05
+- Added and applied five migrations for audited period reopening, wrapper hardening, organization-scoped product types, built-in type seeding and table-grant hardening. Repository filenames are synchronized to the live applied versions: `20261205192536`, `20261205192611`, `20261205192917`, `20261205193435`, `20261205193513`.
+- Database now has 128 applied migrations, 83 public tables with RLS enabled on all 83, 167 policies and 91 public functions.
+- Authenticated rollback test verified custom product type insertion. Finished product + BOM + production order creation passed under authenticated RPCs and was rolled back; zero test rows remain.
+- Security advisors show only the existing leaked-password-protection warning. Both financial periods remain closed; no audit rows from the reopen test remain.
+- CI [47561278760](https://github.com/mahmoudmongi/ms-factory-erp/actions/runs/47561278760) passed on code head `8b89d55` (run 1219).
