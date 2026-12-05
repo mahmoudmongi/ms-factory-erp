@@ -212,6 +212,23 @@ export default function DashboardPage({language,onNavigate,widgetKeys,chartKeys}
  const visibleCards=cards.filter(card=>widgetKeys?widgetKeys.includes(card.key):true).sort((a,b)=>(widgetKeys||[]).indexOf(a.key)-(widgetKeys||[]).indexOf(b.key));
  const visibleCharts=chartKeys||["trend","comparison","typeDistribution"];
  const documentName=(v:string)=>t[v as keyof typeof t]||t.other,statusName=(v:string)=>t[v as keyof typeof t]||v;
+ const exportDashboardExcel=()=>{
+  const rows:(string|number)[][]=[[ar?"المؤشر":"Metric",ar?"القيمة":"Value",ar?"العملة":"Currency"]];
+  rows.push([t.products,stats.products,""],[t.warehouses,stats.warehouses,""],[t.parties,stats.parties,""],[t.documents,stats.documents,""],[t.salesInvoices,stats.salesInvoices,""],[t.purchaseInvoices,stats.purchaseInvoices,""]);
+  if(treasurySnapshot)rows.push([ar?"رصيد الخزائن":"Cash balance",treasurySnapshot.cash,treasurySnapshot.currency],[ar?"رصيد البنوك":"Bank balance",treasurySnapshot.bank,treasurySnapshot.currency]);
+  if(inventorySnapshot)rows.push([ar?"قيمة المخزون":"Inventory value",inventorySnapshot.value,inventorySnapshot.currency],[ar?"أصناف لها رصيد":"Items with stock",inventorySnapshot.items,""]);
+  if(profitCashSnapshot)rows.push([ar?"الإيرادات":"Revenue",profitCashSnapshot.revenue,profitCashSnapshot.currency],[ar?"تكلفة المبيعات":"Cost of sales",profitCashSnapshot.costs,profitCashSnapshot.currency],[ar?"المصروفات":"Expenses",profitCashSnapshot.expenses,profitCashSnapshot.currency],[ar?"صافي الربح":"Net profit",profitCashSnapshot.net,profitCashSnapshot.currency]);
+  if(arApSnapshot)rows.push([ar?"مستحقات العملاء":"Customer receivables",arApSnapshot.receivables,arApSnapshot.currency],[ar?"مستحقات الموردين":"Supplier payables",arApSnapshot.payables,arApSnapshot.currency]);
+  if(dueSnapshot)rows.push([t.overdue,dueSnapshot.overdue,dueSnapshot.currency],[t.dueSoon,dueSnapshot.dueSoon,dueSnapshot.currency]);
+  for(const total of financeTotals)rows.push([t.salesValue,total.sales,total.currency],[t.purchaseValue,total.purchases,total.currency]);
+  rows.push([], [t.recent,t.number,t.type,t.date,t.status]);
+  for(const doc of recent)rows.push(["",doc.document_number,documentName(doc.document_type),doc.document_date,statusName(doc.status)]);
+  const csv="\uFEFF"+rows.map(row=>row.map(value=>'"'+String(value??"").replace(/"/g,'""')+'"').join(",")).join("\r\n");
+  const url=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));
+  const link=document.createElement("a");link.href=url;link.download="ms-factory-dashboard-"+(dateRange.from||"all")+"-"+(dateRange.to||"today")+".csv";
+  document.body.appendChild(link);link.click();link.remove();window.setTimeout(()=>URL.revokeObjectURL(url),1000);
+ };
+
  const chartColors=["#3b82f6","#10b981","#f59e0b","#a78bfa","#f472b6","#06b6d4","#f97316","#94a3b8"];
  const chartNumber=(value:number)=>value.toLocaleString(ar?"ar-EG":"en-US",{maximumFractionDigits:2});
  const renderChart=(key:string)=>{
@@ -246,7 +263,7 @@ export default function DashboardPage({language,onNavigate,widgetKeys,chartKeys}
  };
  return <section>
   <div className="page-heading"><div><div className="eyebrow">MS Factory ERP</div><h1>{t.title}</h1><p>{t.subtitle}</p></div><div className="dashboard-actions"><div className="dashboard-tabs"><button className={view==="overview"?"selected":""} onClick={()=>setView("overview")}>{t.title}</button><button className={view==="analytics"?"selected":""} onClick={()=>setView("analytics")}><BarChart3 size={15}/>{t.analytics}</button></div><button className="catalog-button" onClick={()=>void load()} disabled={loading}><RefreshCw size={15}/>{t.refresh}</button></div></div>
-  <DateRangeFilter language={language} onChange={(from,to)=>setDateRange({from,to})}/>
+  <DateRangeFilter language={language} onChange={(from,to)=>setDateRange({from,to})} onExport={exportDashboardExcel}/>
   {error&&<div className="auth-message error" role="alert">{error}</div>}
   {selectedDocument&&<div className="modal-backdrop document-detail-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget&&!detailLoading)setSelectedDocument(null);}}><div className="catalog-modal wide document-detail-modal" role="dialog" aria-modal="true"><div className="document-detail-heading"><div><span className="eyebrow">{ar?"تفاصيل المستند":"Document details"}</span><h2>{selectedDocument.document_number}</h2><p>{selectedDocument.document_date}</p></div><button className="catalog-button" onClick={()=>setSelectedDocument(null)} disabled={detailLoading}><X size={17}/></button></div>{detailLoading?<div className="empty-state">{t.loading}</div>:detailError?<div className="auth-message error">{detailError}</div>:documentDetail&&<><div className="document-detail-meta"><div><small>{t.type}</small><strong>{documentName(documentDetail.document_type)}</strong></div><div><small>{t.date}</small><strong>{formatDate(documentDetail.document_date)}</strong></div><div><small>{ar?"الطرف":"Party"}</small><strong>{documentDetail.party?(ar?documentDetail.party.name_ar:(documentDetail.party.name_en||documentDetail.party.name_ar)):"—"}</strong></div><div><small>{t.status}</small><strong>{statusName(documentDetail.status)}</strong></div></div>{documentDetail.notes&&<p>{documentDetail.notes}</p>}<div className="table-wrap document-detail-lines"><table><thead><tr><th>{ar?"الصنف":"Item"}</th><th>{ar?"المقاس/اللون":"Variant"}</th><th>{ar?"الكمية":"Qty"}</th><th>{ar?"سعر الوحدة":"Unit price"}</th><th>{ar?"الخصم":"Discount"}</th><th>{t.volume}</th></tr></thead><tbody>{documentDetail.lines.map((line:any)=><tr key={line.id}><td>{ar?line.product?.name_ar:(line.product?.name_en||line.product?.name_ar)||line.product?.sku||"—"}</td><td>{[line.variant?.size_code,line.variant?.color_code].filter(Boolean).join(" / ")||"—"}</td><td>{Number(line.quantity).toLocaleString(ar?"ar-EG":"en-US")}</td><td>{Number(line.unit_price).toLocaleString(ar?"ar-EG":"en-US")}</td><td>{Number(line.discount_amount).toLocaleString(ar?"ar-EG":"en-US")}</td><td>{Number(line.line_total).toLocaleString(ar?"ar-EG":"en-US")}</td></tr>)}</tbody></table></div><div className="document-detail-total"><span>{ar?"إجمالي المستند":"Document total"}</span><strong>{documentDetail.lines.reduce((sum:number,line:any)=>sum+Number(line.line_total),0).toLocaleString(ar?"ar-EG":"en-US")} {documentDetail.currency_code}</strong></div></>}</div></div>}
   {view==="overview"?<>
