@@ -1,5 +1,5 @@
 import { formatDate } from "../../lib/format";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Activity, Boxes, Package, Users, RefreshCw, ClipboardList, BarChart3, ArrowUpRight, X, ShoppingCart, ShoppingBag } from "lucide-react";
 import type { Language, TranslationKey } from "../../i18n";
 import { supabase } from "../../lib/supabase";
@@ -205,7 +205,7 @@ export default function DashboardPage({language,onNavigate,widgetKeys,chartKeys}
    const max=Math.max(1,...rows.map(row=>row.value));
    return <article className="panel analytics-panel"><div className="panel-heading"><div><h2>{title}</h2><p>{t.period}</p></div><BarChart3 size={20}/></div>{rows.length===0?<div className="empty-state">{t.noChart}</div>:<div className="ranking-chart">{rows.map((row,i)=><div className="ranking-row" key={row.label}><div className="ranking-label"><span>{row.label}</span><strong>{chartNumber(row.value)}</strong></div><div className="ranking-track"><span style={{width:`${Math.max(0,row.value/max*100)}%`,background:chartColors[i%chartColors.length]}}/></div></div>)}</div>}</article>;
   };
-  const outputChart=(title:string,data:OutputSnapshot|null,icon:React.ReactNode)=>{
+  const outputChart=(title:string,data:OutputSnapshot|null,icon:ReactNode)=>{
    const max=Math.max(1,data?.planned||0,data?.accepted||0);
    return <article className="panel analytics-panel"><div className="panel-heading"><div><h2>{title}</h2><p>{t.period}</p></div>{icon}</div>{!data?<div className="empty-state">{t.noChart}</div>:<div className="output-chart">{[{label:t.planned,value:data.planned,color:"#64748b"},{label:t.accepted,value:data.accepted,color:"#10b981"}].map(row=><div className="output-chart-row" key={row.label}><div><span>{row.label}</span><strong>{chartNumber(row.value)}</strong></div><div className="output-chart-track"><span style={{width:`${row.value/max*100}%`,background:row.color}}/></div></div>)}</div>}</article>;
   };
