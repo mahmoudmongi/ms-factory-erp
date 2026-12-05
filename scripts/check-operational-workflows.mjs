@@ -261,3 +261,23 @@ const productsPage = readFileSync("src/modules/products/ProductsPage.tsx", "utf8
 const partiesPage = readFileSync("src/modules/parties/PartiesPage.tsx", "utf8");
 assert.ok(productsPage.includes("DateRangeFilter") && productsPage.includes("createdDate"), "Product catalog must filter by creation date");
 assert.ok(partiesPage.includes("DateRangeFilter") && partiesPage.includes("p.created_at.slice(0,10)"), "Party directory must filter by creation date");
+
+const reportsPage = readFileSync("src/modules/reports/ReportsPage.tsx", "utf8");
+const reportPeriodRow = reportsPage.match(/<div className="period-filter-actions" dir="ltr">([\\s\\S]*?)<\\/div>/)?.[1] || "";
+const reportActionOrder = [
+  'className="period-export-button"',
+  "onClick={clearPeriod}",
+  'periodType==="custom"',
+  'periodType==="year"',
+  'periodType==="month"',
+  'periodType==="week"',
+  'periodType==="today"'
+];
+let previousActionIndex = -1;
+for (const action of reportActionOrder) {
+  const actionIndex = reportPeriodRow.indexOf(action);
+  assert.ok(actionIndex > previousActionIndex, "Arabic reports action row must preserve left-to-right order: Export, Clear, Custom, Year, Month, Week, Today");
+  previousActionIndex = actionIndex;
+}
+assert.ok(reportPeriodRow.includes('dir="ltr"'), "Reports period actions must be explicitly left-to-right regardless of Arabic RTL page direction");
+console.log("Reports filter order contract passed: Export → Clear → Select period → Year → Month → Week → Today.");
