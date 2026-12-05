@@ -79,6 +79,8 @@ for (const fragment of [
   "reversal.reversal_of=hr_payroll_disbursements.journal_id",
   "reversal.reversal_of=prior.journal_id",
   "v_total_base_due-v_paid_base",
+  "accrual.status='posted'",
+  "Payroll accrual journal is missing or reversed",
   "revoke insert, update, delete on public.hr_payroll_disbursements from anon, authenticated"
 ]) assert.ok(disbursementMigration.toLowerCase().includes(fragment.toLowerCase()), "Missing payroll disbursement contract: " + fragment);
 assert.ok(hr.includes('hr_create_payroll_disbursement'), "HR UI must create payroll disbursements");
