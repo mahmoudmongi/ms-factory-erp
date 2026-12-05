@@ -66,8 +66,11 @@ export default function PurchaseInvoicePage({language,canWrite=true}:{language:L
    if(i.error)throw i.error;if(r.error)throw r.error;if(p.error)throw p.error;if(party.error)throw party.error;if(w.error)throw w.error;if(cur.error)throw cur.error;if(unitResult.error)throw unitResult.error;if(org.error)throw org.error;if(coa.error)throw coa.error;if(period.error)throw period.error;
    setCompanyLogoUrl(org.data?.logo_path?supabase.storage.from("ms-factory-branding").getPublicUrl(org.data.logo_path).data.publicUrl:"");
    const productRows=p.data||[],productIds=productRows.map(x=>x.id);
-   const variantResult=productIds.length?await supabase.from("product_variants").select("id,product_id,size_code,color_code,barcode").in("product_id",productIds):{data:[],error:null};
-   if(variantResult.error)throw variantResult.error;
+   const [variantResult,stockResult]=await Promise.all([
+    productIds.length?supabase.from("product_variants").select("id,product_id,size_code,color_code,barcode").in("product_id",productIds):{data:[],error:null},
+    supabase.from("inventory_valuation").select("product_id,warehouse_id,quantity_on_hand").eq("branch_id",scope.branchId).gt("quantity_on_hand",0)
+   ]);
+   if(variantResult.error)throw variantResult.error;if(stockResult.error)throw stockResult.error;
    const variantRows=(variantResult.data||[]) as Variant[],variantMap=new Map<string,Variant[]>();
    for(const variant of variantRows){const list=variantMap.get(variant.product_id)||[];list.push(variant);variantMap.set(variant.product_id,list);}
    const productRowsWithVariants=productRows.map(product=>({...product,variants:variantMap.get(product.id)||[]})) as Product[];
@@ -92,6 +95,7 @@ export default function PurchaseInvoicePage({language,canWrite=true}:{language:L
    setInvoices(invoiceRows);setInvoiceMeta((meta.data||[]) as InvoiceMeta[]);setReceipts(receiptRows);
    setReceiptLines((rl.data||[]) as ReceiptLine[]);
    setInvoiceLines(invoiceLineRows);setReserved(reservedMap);setProducts(productRowsWithVariants);setUnits((unitResult.data||[]) as Unit[]);setParties((party.data||[]) as Party[]);setWarehouses((w.data||[]) as Warehouse[]);setCurrencies((cur.data||[]) as Currency[]);
+   const stockMap:Record<string,string[]>={};for(const row of stockResult.data||[]){const ids=stockMap[row.product_id]||[];if(!ids.includes(row.warehouse_id))ids.push(row.warehouse_id);stockMap[row.product_id]=ids;}setStockWarehouseByProduct(stockMap);
    const baseCurrency=org.data?.base_currency||"EGP";
    setOneStepDraft(v=>({...v,party_id:v.party_id||(party.data?.find(x=>x.party_kind==="supplier"||x.party_kind==="both")?.id||""),warehouse_id:v.warehouse_id||(w.data?.[0]?.id||""),currency_code:v.currency_code||baseCurrency,exchange_rate:v.exchange_rate||"1"}));
    setOneStepLines(v=>v.map((line,index)=>{const product=productRowsWithVariants.find(x=>x.id===line.product_id)||productRowsWithVariants[0];return index===0&&!line.product_id?{...line,product_id:product?.id||"",variant_id:product?.variants[0]?.id||""}:line;}));
@@ -136,7 +140,9 @@ async function createPurchaseItem(e:FormEvent<HTMLFormElement>){
    setNewProductDraft({name_ar:"",name_en:"",base_unit:units[0]?.code||"",barcode:""});setNewProductOpen(false);setNotice(ar?"تمت إضافة الخامة لدليل الأصناف واختيارها للفاتورة.":"Raw material added to the item catalog and selected for this invoice.");
   }catch(err){setError(getDatabaseError(err,language));}finally{setNewProductSaving(false);}
  }
-  const warehouseProducts=products.filter(product=>product.default_warehouse_id===oneStepDraft.warehouse_id||(stockWarehouseByProduct[product.id]||[]).includes(oneStepDraft.warehouse_id));\n const invoiceNetTotal=oneStepLines.reduce((sum,line)=>sum+Math.max(0,Number(line.quantity)||0)*(Number(line.price)||0)-(Number(line.discount)||0),0);\n const filteredInvoices=invoices.filter(invoice=>(!dateRange.from||invoice.document_date>=dateRange.from)&&(!dateRange.to||invoice.document_date<=dateRange.to));
+  const warehouseProducts=products.filter(product=>product.default_warehouse_id===oneStepDraft.warehouse_id||(stockWarehouseByProduct[product.id]||[]).includes(oneStepDraft.warehouse_id));
+ const invoiceNetTotal=oneStepLines.reduce((sum,line)=>sum+Math.max(0,Number(line.quantity)||0)*(Number(line.price)||0)-(Number(line.discount)||0),0);
+ const filteredInvoices=invoices.filter(invoice=>(!dateRange.from||invoice.document_date>=dateRange.from)&&(!dateRange.to||invoice.document_date<=dateRange.to));
  const metaByInvoice=new Map(invoiceMeta.map(x=>[x.document_id,x]));
  const invoiceTotal=(id:string)=>invoiceLines.filter(x=>x.document_id===id).reduce((n,x)=>n+Number(x.line_total),0); 
  const selectedInvoicePartyName=selectedInvoice?partyName(selectedInvoice.party_id):"";
@@ -149,7 +155,9 @@ async function createPurchaseItem(e:FormEvent<HTMLFormElement>){
   if(mode==="oneStep"){
    const linePayload=oneStepLines.map(line=>({product_id:line.product_id,variant_id:line.variant_id||null,quantity:Number(line.quantity),unit_price:Number(line.price),discount_amount:Number(line.discount),received_quantity:Number(line.quantity),accepted_quantity:Number(line.accepted),rejected_quantity:Number(line.rejected)}));
    const lineKeys=linePayload.map(line=>line.product_id+"|"+(line.variant_id||""));
-   if(!oneStepDraft.party_id||!oneStepDraft.warehouse_id||!linePayload.length||new Set(lineKeys).size!==lineKeys.length||linePayload.some(line=>!line.product_id||(!!products.find(p=>p.id===line.product_id)?.variants.length&&!line.variant_id)||!Number.isFinite(line.quantity)||line.quantity<=0||!Number.isFinite(line.accepted_quantity)||line.accepted_quantity<0||!Number.isFinite(line.rejected_quantity)||line.rejected_quantity<0||Math.abs(line.accepted_quantity+line.rejected_quantity-line.quantity)>0.000001||!Number.isFinite(line.unit_price)||line.unit_price<0||!Number.isFinite(line.discount_amount)||line.discount_amount<0||line.discount_amount>line.quantity*line.unit_price)||!Number.isFinite(Number(oneStepDraft.exchange_rate))||Number(oneStepDraft.exchange_rate)<=0){setError(t.required);return;}\n   if(!Number.isFinite(invoiceNetTotal)||invoiceNetTotal<=0){setError(ar?"إجمالي الفاتورة بعد الخصم يجب أن يكون أكبر من صفر. أدخل سعر شراء صحيحاً أو راجع الخصم لكل بند.":"Invoice total after discounts must be greater than zero. Enter a valid purchase price or review each line discount.");return;}\n   if(linePayload.some(line=>!warehouseProducts.some(product=>product.id===line.product_id))){setError(ar?"يوجد صنف غير مرتبط بمخزن الاستلام المحدد أو ليس له رصيد به. اختر مخزناً آخر أو أضف الصنف إلى المخزن المحدد.":"An item is not assigned to the selected receiving warehouse and has no stock there. Choose another warehouse or add the item to this warehouse.");return;}
+   if(!oneStepDraft.party_id||!oneStepDraft.warehouse_id||!linePayload.length||new Set(lineKeys).size!==lineKeys.length||linePayload.some(line=>!line.product_id||(!!products.find(p=>p.id===line.product_id)?.variants.length&&!line.variant_id)||!Number.isFinite(line.quantity)||line.quantity<=0||!Number.isFinite(line.accepted_quantity)||line.accepted_quantity<0||!Number.isFinite(line.rejected_quantity)||line.rejected_quantity<0||Math.abs(line.accepted_quantity+line.rejected_quantity-line.quantity)>0.000001||!Number.isFinite(line.unit_price)||line.unit_price<0||!Number.isFinite(line.discount_amount)||line.discount_amount<0||line.discount_amount>line.quantity*line.unit_price)||!Number.isFinite(Number(oneStepDraft.exchange_rate))||Number(oneStepDraft.exchange_rate)<=0){setError(t.required);return;}
+   if(!Number.isFinite(invoiceNetTotal)||invoiceNetTotal<=0){setError(ar?"إجمالي الفاتورة بعد الخصم يجب أن يكون أكبر من صفر. أدخل سعر شراء صحيحاً أو راجع الخصم لكل بند.":"Invoice total after discounts must be greater than zero. Enter a valid purchase price or review each line discount.");return;}
+   if(linePayload.some(line=>!warehouseProducts.some(product=>product.id===line.product_id))){setError(ar?"يوجد صنف غير مرتبط بمخزن الاستلام المحدد أو ليس له رصيد به. اختر مخزناً آخر أو أضف الصنف إلى المخزن المحدد.":"An item is not assigned to the selected receiving warehouse and has no stock there. Choose another warehouse or add the item to this warehouse.");return;}
    setSaving(true);setError("");setNotice("");
    try{
     const scope=await getErpScope();
@@ -199,6 +207,7 @@ async function createPurchaseItem(e:FormEvent<HTMLFormElement>){
      <label>{t.discount}<input type="number" min="0" max={Math.max(0,Number(line.quantity)*Number(line.price))} step="0.01" value={line.discount} onChange={e=>setOneStepLines(v=>v.map(x=>x.id===line.id?{...x,discount:e.target.value}:x))}/></label>
      <button type="button" className="catalog-button" disabled={oneStepLines.length===1} onClick={()=>setOneStepLines(v=>v.filter(x=>x.id!==line.id))}><XCircle size={14}/></button>
     </div>)}
+    <div className="invoice-net-total full"><span>{ar?"صافي الفاتورة بعد الخصم":"Invoice total after discount"}</span><strong>{invoiceNetTotal.toLocaleString(ar?"ar-EG":"en-US",{minimumFractionDigits:2,maximumFractionDigits:2})} {oneStepDraft.currency_code}</strong></div>
    </div>
    <label>{ar?"العملة":"Currency"}<select value={oneStepDraft.currency_code} onChange={e=>setOneStepDraft(v=>({...v,currency_code:e.target.value}))}>{currencies.map(x=><option key={x.code} value={x.code}>{x.code} · {ar?x.name_ar:x.name_en}</option>)}</select></label>
    <label>{ar?"سعر الصرف":"Exchange Rate"}<input type="number" min="0.000001" step="0.000001" value={oneStepDraft.exchange_rate} onChange={e=>setOneStepDraft(v=>({...v,exchange_rate:e.target.value}))} required/></label>
