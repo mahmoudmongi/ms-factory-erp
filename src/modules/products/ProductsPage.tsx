@@ -5,6 +5,7 @@ import type { Json, Tables } from "../../lib/database.types";
 import { supabase } from "../../lib/supabase";
 import DateRangeFilter from "../../components/DateRangeFilter";
 import { getErpScope } from "../../lib/erp";
+import { useErpRealtimeRefresh } from "../../lib/realtime";
 
 type ProductRow = Tables<"products">;
 type VariantRow = Tables<"product_variants">;
@@ -122,6 +123,7 @@ export default function ProductsPage({ language,canWrite=true }: { language: Lan
     setLoading(false);
   }
 
+  useErpRealtimeRefresh(() => { void load(); }, ["stock_movements","warehouses"]);
   useEffect(() => { void load(); }, []);
 
   const filtered = useMemo(() => products.filter(p => {
