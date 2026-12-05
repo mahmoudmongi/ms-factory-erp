@@ -23,6 +23,13 @@ create table if not exists public.cost_centers (
 
 alter table public.cost_centers enable row level security;
 
+-- The cost-centers table and policies may already exist in an environment
+-- where the foundation migration was applied before this delivery branch.
+drop policy if exists cost_centers_select_branch on public.cost_centers;
+drop policy if exists cost_centers_insert_branch on public.cost_centers;
+drop policy if exists cost_centers_update_branch on public.cost_centers;
+drop policy if exists cost_centers_delete_branch on public.cost_centers;
+
 create policy cost_centers_select_branch
 on public.cost_centers for select to authenticated
 using (
