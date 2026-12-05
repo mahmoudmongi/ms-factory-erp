@@ -5063,6 +5063,10 @@ export type Database = {
       }
       post_cash_transfer: { Args: { p_transfer_id: string }; Returns: string }
       post_journal: { Args: { p_journal_id: string }; Returns: undefined }
+      reverse_journal: {
+        Args: { p_journal_id: string; p_reversal_date: string; p_reason: string }
+        Returns: string
+      }
       post_purchase_invoice: {
         Args: { p_invoice_id: string }
         Returns: undefined
