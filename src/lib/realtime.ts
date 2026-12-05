@@ -22,6 +22,7 @@ const branchScopedTables = [
   "production_orders",
   "subcontract_jobs",
   "cash_boxes",
+  "warehouses",
   "bank_accounts",
   "treasury_opening_balances",
   "cost_centers",
@@ -41,6 +42,7 @@ export function subscribeToBranchRealtime(
   if (!client || !branchId) return () => undefined;
 
   const channel = client.channel(`ms-erp-branch:${branchId}`);
+  let hasConnected = false;
   for (const table of branchScopedTables) {
     channel.on(
       "postgres_changes",
@@ -59,12 +61,17 @@ export function subscribeToBranchRealtime(
   channel.subscribe((status: string, error?: unknown) => {
     onStatus?.(status, error);
     if (status === "SUBSCRIBED") {
-      publishErpRealtimeChange({
-        branchId,
-        table: "*",
-        eventType: "SYNC",
-        receivedAt: new Date().toISOString(),
-      });
+      if (hasConnected) {
+        publishErpRealtimeChange({
+          branchId,
+          table: "*",
+          eventType: "SYNC",
+          receivedAt: new Date().toISOString(),
+        });
+      }
+      hasConnected = true;
+    } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
+      hasConnected = false;
     }
   });
 
@@ -81,9 +88,11 @@ export function useErpRealtimeRefresh(
   const refreshRef = useRef(refresh);
   refreshRef.current = refresh;
 
+  const relevantKey = relevantTables?.join("|") ?? "*";
+
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;
-    const allowed = relevantTables ? new Set(relevantTables) : null;
+    const allowed = relevantKey === "*" ? null : new Set(relevantKey.split("|"));
     const handler = (event: Event) => {
       const detail = (event as CustomEvent<ErpRealtimeChange>).detail;
       if (!detail || detail.branchId !== localStorage.getItem("ms-factory-active-branch")) return;
@@ -99,5 +108,5 @@ export function useErpRealtimeRefresh(
       window.removeEventListener("ms-erp-data-changed", handler);
       if (timer) clearTimeout(timer);
     };
-  }, [relevantTables]);
+  }, [relevantKey]);
 }
