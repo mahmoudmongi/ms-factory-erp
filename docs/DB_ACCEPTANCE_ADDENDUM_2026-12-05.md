@@ -250,3 +250,24 @@ This addendum records verified acceptance evidence; it does not declare the ERP 
 - Invoice and treasury voucher previews currently use the browser print dialog (`window.print()`). They do not yet create a PDF Blob/File or provide direct file sharing to WhatsApp. This remains an open delivery item; do not describe the current print action as completed PDF-file sharing.
 - Manual browser/device acceptance, Arabic print-output inspection, and a complete end-to-end role/branch acceptance pass remain required before the PR can be marked ready for merge.
 
+
+
+## Applied to current Supabase test database — 2026-12-05
+
+The user explicitly authorized applying the remaining delivery-branch migrations to the current test database. The following four migrations were applied successfully in order:
+
+- `20261205203400_accounting_financial_statements`
+- `20261205203402_accounting_report_branch_filter`
+- `20261205203404_accounting_cost_centers`
+- `20261205203405_accounting_cost_center_statement`
+
+The Supabase migration history records all four versions. The repository migration files were renamed to these exact recorded versions to keep CLI migration history synchronized and prevent a later deployment from attempting to reapply them. The operational-workflow contract test was updated to read the synchronized filenames.
+
+Post-apply verification returned:
+- `journal_lines.cost_center_id` exists.
+- Both financial-statement and cost-center statement RPCs exist.
+- The four branch-scoped cost-center RLS policies exist.
+- All seven expected indexes exist, including journal/date, journal-line/account, cost-center scope/creator and product-type indexes.
+- Database totals: 132 migrations, 83 public tables, RLS enabled on all 83, 167 policies, and 91 public functions.
+
+No business/test rows were deleted or reset. The migrations were schema/function/index/policy changes only. The security advisor still reports leaked-password protection disabled; this remains an Auth configuration follow-up. CI must be rerun after the filename synchronization and contract-test update.
