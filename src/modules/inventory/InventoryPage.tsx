@@ -85,7 +85,7 @@ export default function InventoryPage({language}:{language:Language}){
  const filteredFifo=fifoRows.filter(x=>[x.sku,x.product_name_ar,x.product_name_en||"",x.warehouse_code,x.warehouse_name_ar,x.size_code||"",x.color_code||"",x.age_bucket].some(v=>v.toLowerCase().includes(query.trim().toLowerCase())));
  const filteredValuations=valuationRows.filter(x=>[x.sku,x.product_name_ar,x.product_name_en||"",x.warehouse_code,x.warehouse_name_ar,x.size_code||"",x.color_code||"",x.valuation_status].some(v=>v.toLowerCase().includes(query.trim().toLowerCase())));
  const filteredTransfers=transfers.filter(x=>(!dateRange.from||x.transfer_date>=dateRange.from)&&(!dateRange.to||x.transfer_date<=dateRange.to)&&(()=>{const p=productMap.get(x.product_id),s=warehouseMap.get(x.source_warehouse_id),d=warehouseMap.get(x.destination_warehouse_id);return [x.transfer_number,p?.sku||"",p?.name_ar||"",s?.name_ar||"",d?.name_ar||""].some(v=>v.toLowerCase().includes(query.trim().toLowerCase()));})());
- const filteredCounts=stockCounts.filter(x=>(!dateRange.from||x.count_date>=dateRange.from)&&(!dateRange.to||x.count_date<=dateRange.to));
+ const filteredCounts=stockCounts.filter(x=>(!dateRange.from||x.count_date>=dateRange.from)&&(!dateRange.to||x.count_date<=dateRange.to)&&(()=>{const w=warehouseMap.get(x.warehouse_id);return [x.count_number,w?.code||"",w?.name_ar||"",w?.name_en||"",x.status].some(v=>v.toLowerCase().includes(query.trim().toLowerCase()));})());
  const total=balances.reduce((n,x)=>n+x.quantity,0);
  const totalInventoryValue=valuationRows.reduce((n,x)=>n+Number(x.inventory_value||0),0);
  const variantMap=useMemo(()=>new Map(variants.map(v=>[v.id,v])),[variants]);
