@@ -9,6 +9,7 @@ import { supabase } from "../../lib/supabase";
 import { getErpScope, getDatabaseError, localDateString } from "../../lib/erp";
 import { shareElementAsPdf } from "../../lib/pdf";
 import { buildWhatsAppUrl } from "../../lib/whatsapp";
+import { useErpRealtimeRefresh } from "../../lib/realtime";
 
 type Invoice=Pick<Tables<"documents">,"id"|"document_number"|"document_date"|"status"|"party_id"|"currency_code">;
 type InvoiceMeta=Pick<Tables<"sales_invoices">,"document_id"|"sales_order_id"|"journal_id">;
@@ -106,6 +107,7 @@ export default function SalesInvoicePage({language,canWrite=true}:{language:Lang
    if(!selected&&deliveryLines[0])setSelected(deliveryLines[0].id);
   }catch(e){setError(getDatabaseError(e,language));}finally{setLoading(false);}
  }
+ useErpRealtimeRefresh(() => { void load(); }, ["documents","stock_movements","journals","sales_deliveries","sales_returns","cash_documents"]);
  useEffect(()=>{void load();},[language]);
  const lineById=(id:string)=>orderLines.find(x=>x.id===id);
  const deliveryById=(id:string)=>deliveries.find(x=>x.id===id);
