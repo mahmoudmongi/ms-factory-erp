@@ -4670,6 +4670,30 @@ export type Database = {
       }
     }
     Functions: {
+      accounting_financial_statement: {
+        Args: {
+          p_branch_id: string
+          p_end_date: string
+          p_start_date: string
+          p_statement_type: string
+        }
+        Returns: {
+          account_id: string | null
+          account_code: string
+          account_name_ar: string
+          account_name_en: string | null
+          account_type: string
+          base_currency: string
+          closing_credit: number
+          closing_debit: number
+          is_synthetic: boolean
+          normal_balance: string
+          opening_credit: number
+          opening_debit: number
+          period_credit: number
+          period_debit: number
+        }[]
+      }
       add_bank_reconciliation_line: {
         Args: {
           p_description: string
