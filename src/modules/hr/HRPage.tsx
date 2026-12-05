@@ -73,8 +73,8 @@ export default function HRPage({language,branchId,canWrite=true,canCreateUsers=f
    setPayrollJournals(journalLinks.error?[]:(journalLinks.data||[]));
    const [disbursementResult,cashResult,bankResult]=await Promise.all([
     db.from("hr_payroll_disbursements").select("id,payroll_period_id,disbursement_number,disbursement_date,payment_method,currency_code,amount,status,journal_id,reference_number,journals(journal_number,status)").eq("branch_id",branchId).order("created_at",{ascending:false}),
-    db.from("cash_boxes").select("id,name_ar,name_en,currency_code,account_code").eq("branch_id",branchId).eq("is_active",true).order("account_code"),
-    db.from("bank_accounts").select("id,bank_name_ar,bank_name_en,currency_code,bank_code").eq("branch_id",branchId).eq("is_active",true).order("bank_code")
+    canDisbursePayroll?db.from("cash_boxes").select("id,name_ar,name_en,currency_code,account_code").eq("branch_id",branchId).eq("is_active",true).order("account_code"):Promise.resolve({data:[],error:null}),
+    canDisbursePayroll?db.from("bank_accounts").select("id,bank_name_ar,bank_name_en,currency_code,bank_code").eq("branch_id",branchId).eq("is_active",true).order("bank_code"):Promise.resolve({data:[],error:null})
    ]);
    if(disbursementResult.error&&!["42P01","PGRST205"].includes(disbursementResult.error.code))throw disbursementResult.error;
    if(cashResult.error)throw cashResult.error;if(bankResult.error)throw bankResult.error;
@@ -83,7 +83,7 @@ export default function HRPage({language,branchId,canWrite=true,canCreateUsers=f
    setDepartments(results[0].data||[]);setPositions(results[1].data||[]);setShifts(results[2].data||[]);setEmployees(results[3].data||[]);setAttendance(results[4].data||[]);setLeaves(results[5].data||[]);setAdvances(results[6].data||[]);setPayrolls(results[7].data||[]);setPayrollItems(results[8].data||[]);setRoles(results[9].data||[]);setSelectedPayrollId(current=>(results[7].data||[]).some((p:Payroll)=>p.id===current)?current:(results[7].data||[])[0]?.id||"");
   }catch(e){setError(getDatabaseError(e,language));}finally{setLoading(false);}
  }
- useEffect(()=>{void load();},[branchId,language]);
+ useEffect(()=>{void load();},[branchId,language,canDisbursePayroll]);
  const employeeMap=useMemo(()=>new Map(employees.map(e=>[e.id,e])),[employees]);
  const employeeName=(id:string)=>{const e=employeeMap.get(id);return e?(ar?e.full_name_ar:e.full_name_en||e.full_name_ar):"—";};
  const totalPayroll=payrolls.length?payrolls.filter(p=>p.status==="approved").length:0;
