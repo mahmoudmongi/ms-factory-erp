@@ -756,3 +756,14 @@ Added date-range controls to subcontractor custody valuation and the detailed cu
 - سجل Supabase أرقام الإصدارات الفعلية `20261205203400` و`20261205203402` و`20261205203404` و`20261205203405`. تمت مواءمة أسماء ملفات الهجرة في فرع المراجعة مع هذه الإصدارات، وتحديث اختبارات العقود تبعاً لذلك لمنع إعادة تطبيقها عند النشر لاحقاً.
 - لقطة القاعدة بعد التطبيق: 132 migration، و83 جدولاً عاماً، وRLS مفعّل على الـ83 كلها، و167 سياسة، و91 دالة عامة.
 - لا يزال تحذير حماية كلمات المرور المسرّبة قائماً في إعدادات Auth. يجب إعادة تشغيل CI بعد آخر تعديل لأسماء الملفات والاختبارات.
+
+ 
+## 2026-12-05 — PDF sharing and pre-merge Cloudflare validation
+
+- Added a dependency-free browser PDF generator in `src/lib/pdf.ts`. It rasterizes the rendered document using the browser's SVG/foreignObject + Canvas rendering path, packages the pages into a real `application/pdf` file, and therefore preserves the browser-shaped Arabic glyphs in the PDF image output.
+- Added file sharing via Web Share API when the browser supports file sharing. The user can choose WhatsApp from the system share sheet. Unsupported browsers download the PDF so it can be attached manually. Click-to-chat does not automatically attach files.
+- Connected PDF sharing to customer invoices, supplier invoices and treasury vouchers; retained the existing print action as a separate fallback.
+- Added CI contract checks for PDF generation/share/download paths and all three document screens.
+- Cloudflare preview build logs identified the exact failure: the configured `npx wrangler preview` deploy command rejected `wrangler.jsonc` because it lacked a `previews` block. Added `"previews": {}` to the existing Wrangler configuration and a CI contract for it.
+- Production safety: Cloudflare Workers Builds had automatic production deployment enabled with `npx wrangler deploy`. Since this request authorizes merge but not production release, the production deploy command was changed to a harmless echo command. Automatic builds remain enabled; production deployment is disabled until explicit release approval. The PR preview deploy command remains `npx wrangler preview`.
+- CI run 1260 passed for the PDF changes. A new CI run is pending for the preview configuration and final contract check. Cloudflare preview build is being checked separately before PR merge.
