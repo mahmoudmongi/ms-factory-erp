@@ -982,6 +982,7 @@ export type Database = {
           account_code: string
           account_type: string
           allow_posting: boolean
+          cash_flow_category: string
           created_at: string
           id: string
           is_active: boolean
@@ -996,6 +997,7 @@ export type Database = {
           account_code: string
           account_type: string
           allow_posting?: boolean
+          cash_flow_category?: string
           created_at?: string
           id?: string
           is_active?: boolean
@@ -1009,6 +1011,7 @@ export type Database = {
           account_code?: string
           account_type?: string
           allow_posting?: boolean
+          cash_flow_category?: string
           created_at?: string
           id?: string
           is_active?: boolean
@@ -4794,6 +4797,32 @@ export type Database = {
           total_credit: number
           total_debit: number
         }[]
+      }
+      accounting_cash_flow_statement: {
+        Args: {
+          p_branch_id: string
+          p_end_date: string
+          p_start_date: string
+        }
+        Returns: {
+          account_code: string
+          account_id: string
+          account_name_ar: string
+          account_name_en: string
+          base_currency: string
+          cash_flow_category: string
+          cash_inflow: number
+          cash_outflow: number
+          net_cash_flow: number
+        }[]
+      }
+      accounting_set_cash_flow_category: {
+        Args: {
+          p_account_id: string
+          p_branch_id: string
+          p_category: string
+        }
+        Returns: undefined
       }
       add_bank_reconciliation_line: {
         Args: {
