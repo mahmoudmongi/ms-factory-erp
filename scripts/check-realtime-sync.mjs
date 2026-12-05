@@ -26,6 +26,7 @@ assert.equal(new Set(helperTables).size, helperTables.length, "Realtime table li
 const modules = [
   "../src/modules/trading/SalesInvoicePage.tsx",
   "../src/modules/trading/PurchaseInvoicePage.tsx",
+  "../src/modules/trading/ReturnsPage.tsx",
   "../src/modules/dashboard/DashboardPage.tsx",
   "../src/modules/warehouses/WarehousesPage.tsx",
   "../src/modules/parties/PartiesPage.tsx",
