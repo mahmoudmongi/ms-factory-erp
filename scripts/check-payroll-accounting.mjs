@@ -18,7 +18,9 @@ for (const fragment of [
   "private.create_journal_draft_impl",
   "private.post_journal_impl",
   "revoke insert, update, delete on public.hr_payroll_journals from anon, authenticated",
-  "set status = 'posted'"
+  "set status = 'posted'",
+  "v_base_gross := v_base_net + v_base_deductions + v_base_advance_deduction",
+  "round(v_net * v_exchange_rate, 2)"
 ]) assert.ok(migration.toLowerCase().includes(fragment.toLowerCase()), "Missing migration contract: " + fragment);
 
 assert.ok(hr.includes('db.rpc(rpc,{p_period_id:id})'), "HR UI must invoke the payroll posting RPC");
@@ -74,6 +76,9 @@ for (const fragment of [
   "private.post_journal_impl",
   "unique (journal_id)",
   "posted payments require a reversal journal",
+  "reversal.reversal_of=hr_payroll_disbursements.journal_id",
+  "reversal.reversal_of=prior.journal_id",
+  "v_total_base_due-v_paid_base",
   "revoke insert, update, delete on public.hr_payroll_disbursements from anon, authenticated"
 ]) assert.ok(disbursementMigration.toLowerCase().includes(fragment.toLowerCase()), "Missing payroll disbursement contract: " + fragment);
 assert.ok(hr.includes('hr_create_payroll_disbursement'), "HR UI must create payroll disbursements");
