@@ -660,3 +660,9 @@
 - Verified live metadata: public wrappers are invoker, private implementations retain auth.uid and branch permission checks, anon cannot execute. Authenticated no-grant identity was denied payroll draft creation and attendance policy save.
 - Verified successful authorized execution after the refactor: temporary payroll draft creation, payroll item adjustment and attendance policy version save all succeeded, then rolled back. No test employees/payroll/policy rows remain.
 - Supabase linter now reports only the Auth leaked-password-protection setting; the three HR SECURITY DEFINER warnings are gone. No plan or billing change was made.
+
+
+## 2026-12-05 — Branch isolation acceptance
+- Created a second temporary branch without assigning the active user, then tested under the authenticated role.
+- The unassigned branch was not visible through branch RLS; trial balance, direct cash flow and FIFO report calls were denied/hidden for that branch.
+- The temporary branch was rolled back and the real database remains one organization/one branch/one profile. This closes the unassigned-branch check for the existing user, but distinct-user multi-branch isolation remains open.
