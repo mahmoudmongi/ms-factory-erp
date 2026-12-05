@@ -7,7 +7,7 @@
 
 ## Verified database baseline
 - PostgreSQL 17.12.
-- 117 registered migrations.
+- 118 registered migrations.
 - 82 public base tables; all 82 have RLS enabled.
 - 163 public RLS policies.
 - 89 public functions.
@@ -113,3 +113,9 @@ This addendum records verified acceptance evidence; it does not declare the ERP 
 - The Accounting UI now exposes the cash-flow statement and allows authorized users to classify accounts from the chart of accounts or report. Accounts left unclassified remain visible; excluded accounts are shown but omitted from summary totals.
 - Acceptance test on existing QA journal: the customer refund cash-outflow correctly appeared as EGP 30 outflow against account 1200. Temporarily changed its category to operating and verified report category and amount; a no-grant authenticated identity was denied changing the category. All changes rolled back; existing account category remained unchanged.
 - Remaining: classify the real chart of accounts with the finance owner, verify a complete period cash-flow total against bank/cash ledger movements, and test complex journals with multiple cash/bank and non-cash lines.
+
+## Cash flow classification RPC hardening
+- Supabase lint initially flagged the public cash-flow category update as SECURITY DEFINER. It was moved behind a SECURITY INVOKER public wrapper; the audited SECURITY DEFINER implementation now resides in the private schema and checks `accounting.manage` before updating the account and audit log.
+- Verified live metadata: both public cash-flow RPCs are SECURITY INVOKER, `anon` cannot execute either, and authenticated execution is granted explicitly.
+- Repeated the authenticated category-update/report test after hardening: account 1200 classified as operating produced EGP 30 outflow; a no-grant identity was denied. Both tests rolled back.
+- Supabase warning count returned to three existing HR SECURITY DEFINER RPCs plus the Auth leaked-password-protection setting; no cash-flow RPC warning remains.
