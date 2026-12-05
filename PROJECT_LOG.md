@@ -716,3 +716,7 @@
 - After temporarily opening a closed QA period inside the test transaction, the workflow created/approved the PO, received stock, created/posted the invoice for EGP 450 and generated a balanced inventory/AP journal.
 - Verified 9 units added to stock, rejected quantity 1, invoice amount 450 and zero residual QA records after rollback. The period status was restored to closed.
 - Readiness blocker: no financial period is currently open in the QA database. Open the intended operating period before live posting; do not silently reopen historical periods.
+
+
+### 2026-12-05 — واجهة الإدارة والفواتير
+تم تنفيذ دفعة أولى من تحسينات لوحة التحكم والتنقل والفواتير: عرض قيمة المبيعات/المشتريات بدلاً من عدد الفواتير في بطاقتيهما، تغيير الرسوم الافتراضية إلى تحليلات ترتيبية أكثر فائدة، تبويبات مساحة العمل مع دعم النقر الأوسط، جعل فواتير العملاء والموردين هي الشاشة الافتراضية، إضافة فلاتر فترات للفواتير، ومسح باركود بالكاميرا على فاتورتي البيع والشراء. كما تم إصلاح قراءة أخطاء PostgREST التي كانت تضيع لأن رسائلها تأتي غالباً ككائنات وليست Error. ما زالت بقية طلبات التخصيص والفلاتر وإعادة فتح الفترات والمنتج النهائي بحاجة إلى تنفيذ واختبار مستقل.
