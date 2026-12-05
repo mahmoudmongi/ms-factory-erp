@@ -1,5 +1,6 @@
 import { formatDate } from "../../lib/format";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useErpRealtimeRefresh } from "../../lib/realtime";
 import { Plus, BookOpen, Calculator, CalendarDays, RefreshCw, CheckCircle2 } from "lucide-react";
 import type { Language } from "../../i18n";
 import type { Json, Tables } from "../../lib/database.types";
@@ -121,6 +122,7 @@ export default function AccountingPage({language,canWrite=true,canManageSettings
   }
   catch(e){setError(getDatabaseError(e,language));}finally{setReportLoading(false);}
  }
+ useErpRealtimeRefresh(() => { void load(); }, ["journals","documents","cash_documents","sales_returns","purchase_returns","stock_movements"]);
  useEffect(()=>{void load();},[language]);
  const filtered=useMemo(()=>accounts.filter(a=>[a.account_code,a.name_ar,a.name_en].some(x=>x.toLowerCase().includes(query.trim().toLowerCase()))),[accounts,query]);
  const reversedJournalIds=new Set(journals.map(j=>j.reversal_of).filter((id):id is string=>!!id));
