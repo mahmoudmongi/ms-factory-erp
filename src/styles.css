@@ -1092,3 +1092,10 @@ html[data-theme="dark"] .notice-dot { background:#8aaeff; }
 .report-tabs button.selected { box-shadow:inset 0 -2px 0 #3b6ed0; }
 .report-filters + .report-tabs { margin-top:10px; }
 @media(max-width:1000px) and (min-width:761px) { .report-filters { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+
+
+/* Purchase invoice total and warehouse-aware line selection */
+.invoice-net-total { display:flex; justify-content:space-between; align-items:center; gap:12px; margin-top:10px; padding:12px 14px; border:1px solid var(--border,#dbe3ee); border-radius:10px; background:var(--surface-soft,#f7f9fc); }
+.invoice-net-total span { color:var(--muted,#64748b); font-size:13px; }
+.invoice-net-total strong { font-size:19px; font-variant-numeric:tabular-nums; }
+@media(max-width:760px) { .invoice-net-total { align-items:flex-start; flex-direction:column; } }
