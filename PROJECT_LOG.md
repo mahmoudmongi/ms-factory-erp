@@ -709,3 +709,10 @@
 - Through authenticated RPCs, created a bank payment allocated to the supplier invoice, approved it and posted it. The settlement journal debited AP and credited the bank for EGP 500 and balanced.
 - Reconciled the payment as a statement debit of EGP 500 against opening EGP 5,000 and closing EGP 4,500; the report stored book closing EGP 4,500 and zero difference.
 - Full flow used `BEGIN/ROLLBACK`; post-rollback checks returned zero QA product, purchase documents, payment voucher, reconciliation and opening balance rows.
+
+
+## 2026-12-05 — One-step purchase receipt/invoice acceptance
+- Ran the real authenticated one-step purchase invoice RPC with 10 units received, 9 accepted and 1 rejected at EGP 50/unit.
+- After temporarily opening a closed QA period inside the test transaction, the workflow created/approved the PO, received stock, created/posted the invoice for EGP 450 and generated a balanced inventory/AP journal.
+- Verified 9 units added to stock, rejected quantity 1, invoice amount 450 and zero residual QA records after rollback. The period status was restored to closed.
+- Readiness blocker: no financial period is currently open in the QA database. Open the intended operating period before live posting; do not silently reopen historical periods.
