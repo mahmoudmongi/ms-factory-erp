@@ -171,3 +171,13 @@ This addendum records verified acceptance evidence; it does not declare the ERP 
 - Verified receipt and production-cost journal references were populated, rejected-output scrap journal was balanced at EGP 13.75, and every opening/issue/return/cost/receipt/scrap journal for the scenario had equal debit and credit.
 - The complete test ran in one `BEGIN/ROLLBACK` transaction. Post-rollback checks returned zero QA products, production orders, stock counts, stock movements and journals.
 - This closes the main successful internal-production flow acceptance. Remaining: failure-injection and concurrent material issue/receipt tests, formal quality/rework workflow, reservation before issue, and planned-vs-actual variance reporting.
+
+
+## Treasury opening balance and GL mapping guard acceptance
+- Applied migration `20261205174615_validate_treasury_gl_account_mapping.sql` to the current Supabase database. New/updated cash boxes and bank accounts must reference an active, posting asset GL account in the configured 10xx/11xx range belonging to the same organization. Existing rows are intentionally not rewritten.
+- Updated the Treasury UI to show only active posting asset accounts, reject invalid selections before save, display a warning on legacy invalid mappings, and disable opening-balance actions for those mappings.
+- Live QA inspection found the existing cash box `QA-RET-CASH` points to aggregate account 1000 (`allow_posting=false`). The opening-balance RPC correctly rejected it. This existing QA mapping was not permanently changed because prior QA journals reference account 1000.
+- Cash opening-balance acceptance: temporarily remapped the QA cash box to posting account 1100 inside a transaction, posted EGP 1,000 against equity account 3100, verified a balanced 1,000/1,000 journal and duplicate-opening rejection; rollback restored the original 1000 mapping and left zero opening-balance rows.
+- Bank opening-balance acceptance: posted EGP 5,000 against equity account 3100 to the existing bank account mapped to active posting account 1010, verified a balanced 5,000/5,000 journal and duplicate-opening rejection; rollback left zero opening-balance rows.
+- Invalid mapping acceptance: attempted to create a bank account mapped to aggregate account 1000; the new database trigger rejected it. No invalid test bank remained.
+- Result: PASS for cash/bank opening-balance workflows and duplicate protection. Before live operation, finance must correct the legacy QA cash-box mapping after deciding how to reconcile its historical QA journal balance; do not silently rewrite historical postings.
