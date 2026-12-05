@@ -196,3 +196,10 @@ This addendum records verified acceptance evidence; it does not declare the ERP 
 - Verified the receipt journal debits the configured bank GL and credits receivables for EGP 500, with debit = credit; reconciliation stored statement closing EGP 500, book closing EGP 500 and difference zero.
 - Entire flow was executed in one `BEGIN/ROLLBACK` transaction. Post-rollback checks returned zero temporary product, invoice/order documents, cash receipt, reconciliation and journal rows.
 - This adds direct acceptance coverage for invoice allocation, voucher approval/posting and bank-statement matching in one connected workflow. Full-period real bank reconciliation remains open because the live QA database has no representative operational transaction history.
+
+
+## Purchase invoice payment and bank reconciliation end-to-end acceptance
+- Seeded a temporary posted supplier invoice for EGP 500 with a posted expense/AP journal and a temporary bank opening balance of EGP 5,000.
+- Through authenticated RPCs, created a bank payment allocated to the supplier invoice, approved it and posted it. The settlement journal debited AP and credited the bank for EGP 500 and balanced.
+- Reconciled the payment as a statement debit of EGP 500 against opening EGP 5,000 and closing EGP 4,500; the report stored book closing EGP 4,500 and zero difference.
+- Full flow used `BEGIN/ROLLBACK`; post-rollback checks returned zero QA product, purchase documents, payment voucher, reconciliation and opening balance rows.
