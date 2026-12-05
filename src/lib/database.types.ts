@@ -1328,6 +1328,7 @@ export type Database = {
         Update: {
           account_code?: string
           account_id?: string | null
+          cost_center_id?: string | null
           credit?: number
           currency_code?: string
           debit?: number
