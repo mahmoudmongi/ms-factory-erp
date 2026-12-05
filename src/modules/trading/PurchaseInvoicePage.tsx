@@ -34,7 +34,7 @@ export default function PurchaseInvoicePage({language,canWrite=true}:{language:L
  const [invoices,setInvoices]=useState<Invoice[]>([]),[invoiceMeta,setInvoiceMeta]=useState<InvoiceMeta[]>([]);
  const [receipts,setReceipts]=useState<Receipt[]>([]),[receiptLines,setReceiptLines]=useState<ReceiptLine[]>([]);
  const [invoiceLines,setInvoiceLines]=useState<InvoiceLine[]>([]);
- const [products,setProducts]=useState<Product[]>([]),[parties,setParties]=useState<Party[]>([]),[warehouses,setWarehouses]=useState<Warehouse[]>([]),[currencies,setCurrencies]=useState<Currency[]>([]),[units,setUnits]=useState<Unit[]>([]);
+ const [products,setProducts]=useState<Product[]>([]),[warehouseStock,setWarehouseStock]=useState<{product_id:string;warehouse_id:string;quantity_on_hand:number}[]>([]),[parties,setParties]=useState<Party[]>([]),[warehouses,setWarehouses]=useState<Warehouse[]>([]),[currencies,setCurrencies]=useState<Currency[]>([]),[units,setUnits]=useState<Unit[]>([]);
  const [reserved,setReserved]=useState<Record<string,number>>({});
  const [loading,setLoading]=useState(true),[show,setShow]=useState(false),[saving,setSaving]=useState(false),[posting,setPosting]=useState(""),[cancelling,setCancelling]=useState("");
  const [error,setError]=useState(""),[notice,setNotice]=useState(""),[setupMissing,setSetupMissing]=useState(false),[selectedInvoice,setSelectedInvoice]=useState<Invoice|null>(null);
@@ -58,7 +58,7 @@ export default function PurchaseInvoicePage({language,canWrite=true}:{language:L
   setLoading(true);setError("");
   try{
    const scope=await getErpScope();
-   const [i,r,p,party,w,cur,unitResult,org,coa,period]=await Promise.all([
+   const [i,r,p,party,w,cur,unitResult,org,coa,period,inventoryStock]=await Promise.all([
     supabase.from("documents").select("id,document_number,document_date,status,party_id,currency_code,due_date,notes").eq("branch_id",scope.branchId).eq("document_type","purchase_invoice").order("document_date",{ascending:false}).limit(250),
     supabase.from("purchase_receipts").select("id,receipt_number,purchase_order_id,status").eq("branch_id",scope.branchId).eq("status","posted").order("receipt_date",{ascending:false}).limit(250),
     supabase.from("products").select("id,name_ar,name_en,sku,barcode,default_warehouse_id").eq("is_active",true),
@@ -68,9 +68,10 @@ export default function PurchaseInvoicePage({language,canWrite=true}:{language:L
     supabase.from("units_of_measure").select("code,name_ar,name_en").eq("is_active",true).order("code"),
     (supabase as any).from("organizations").select("base_currency,logo_path").eq("id",scope.organizationId).single(),
     supabase.from("chart_of_accounts").select("account_code",{count:"exact",head:true}).eq("organization_id",scope.organizationId).in("account_code",["2100","1300","1320","1330"]),
-    supabase.from("financial_periods").select("id",{count:"exact",head:true}).eq("organization_id",scope.organizationId).eq("status","open")
+    supabase.from("financial_periods").select("id",{count:"exact",head:true}).eq("organization_id",scope.organizationId).eq("status","open"),
+    supabase.from("inventory_valuation").select("product_id,warehouse_id,quantity_on_hand").eq("branch_id",scope.branchId)
    ]);
-   if(i.error)throw i.error;if(r.error)throw r.error;if(p.error)throw p.error;if(party.error)throw party.error;if(w.error)throw w.error;if(cur.error)throw cur.error;if(unitResult.error)throw unitResult.error;if(org.error)throw org.error;if(coa.error)throw coa.error;if(period.error)throw period.error;
+   if(i.error)throw i.error;if(r.error)throw r.error;if(p.error)throw p.error;if(party.error)throw party.error;if(w.error)throw w.error;if(cur.error)throw cur.error;if(unitResult.error)throw unitResult.error;if(org.error)throw org.error;if(coa.error)throw coa.error;if(period.error)throw period.error;if(inventoryStock.error)throw inventoryStock.error;
    setCompanyLogoUrl(org.data?.logo_path?supabase.storage.from("ms-factory-branding").getPublicUrl(org.data.logo_path).data.publicUrl:"");
    const productRows=p.data||[],productIds=productRows.map(x=>x.id);
    const variantResult=productIds.length?await supabase.from("product_variants").select("id,product_id,size_code,color_code,barcode").in("product_id",productIds):{data:[],error:null};
@@ -97,11 +98,13 @@ export default function PurchaseInvoicePage({language,canWrite=true}:{language:L
     if(a.receipt_line_id&&(status==="draft"||status==="posted"))reservedMap[a.receipt_line_id]=(reservedMap[a.receipt_line_id]||0)+Number(a.quantity);
    }
    setInvoices(invoiceRows);setInvoiceMeta((meta.data||[]) as InvoiceMeta[]);setReceipts(receiptRows);
-   setReceiptLines((rl.data||[]) as ReceiptLine[]);
+   setReceiptLines((rl.data||[]) as ReceiptLine[]);setWarehouseStock((inventoryStock.data||[]) as {product_id:string;warehouse_id:string;quantity_on_hand:number}[]);
    setInvoiceLines(invoiceLineRows);setReserved(reservedMap);setProducts(productRowsWithVariants);setUnits((unitResult.data||[]) as Unit[]);setParties((party.data||[]) as Party[]);setWarehouses((w.data||[]) as Warehouse[]);setCurrencies((cur.data||[]) as Currency[]);
    const baseCurrency=org.data?.base_currency||"EGP";
    setOneStepDraft(v=>({...v,party_id:v.party_id||(party.data?.find(x=>x.party_kind==="supplier"||x.party_kind==="both")?.id||""),warehouse_id:v.warehouse_id||(w.data?.[0]?.id||""),currency_code:v.currency_code||baseCurrency,exchange_rate:v.exchange_rate||"1"}));
-   setOneStepLines(v=>v.map((line,index)=>{const product=productRowsWithVariants.find(x=>x.id===line.product_id)||productRowsWithVariants[0];return index===0&&!line.product_id?{...line,product_id:product?.id||"",variant_id:product?.variants[0]?.id||""}:line;}));
+   const initialWarehouseId=oneStepDraft.warehouse_id||(w.data?.[0]?.id||"");
+    const initialWarehouseProducts=productRowsWithVariants.filter(product=>product.default_warehouse_id===initialWarehouseId||(inventoryStock.data||[]).some(stock=>stock.product_id===product.id&&stock.warehouse_id===initialWarehouseId&&Number(stock.quantity_on_hand)>0));
+    setOneStepLines(v=>v.map((line,index)=>{const product=productRowsWithVariants.find(x=>x.id===line.product_id)||initialWarehouseProducts[0];return index===0&&!line.product_id?{...line,product_id:product?.id||"",variant_id:product?.variants[0]?.id||""}:line;}));
   }catch(e){setError(getDatabaseError(e,language));}finally{setLoading(false);}
  }
  useErpRealtimeRefresh(() => { void load(); }, ["documents","stock_movements","journals","purchase_receipts","purchase_returns","cash_documents"]);
@@ -144,7 +147,7 @@ async function createPurchaseItem(e:FormEvent<HTMLFormElement>){
    setNewProductDraft({name_ar:"",name_en:"",base_unit:units[0]?.code||"",barcode:""});setNewProductOpen(false);setNotice(ar?"تمت إضافة الخامة لدليل الأصناف واختيارها للفاتورة.":"Raw material added to the item catalog and selected for this invoice.");
   }catch(err){setError(getDatabaseError(err,language));}finally{setNewProductSaving(false);}
  }
-  const warehouseProducts=products;
+  const warehouseProducts=products.filter(product=>product.default_warehouse_id===oneStepDraft.warehouse_id||warehouseStock.some(stock=>stock.product_id===product.id&&stock.warehouse_id===oneStepDraft.warehouse_id&&Number(stock.quantity_on_hand)>0));
  const invoiceNetTotal=oneStepLines.reduce((sum,line)=>{const received=Math.max(0,Number(line.quantity)||0),accepted=Math.max(0,Number(line.accepted)||0),price=Math.max(0,Number(line.price)||0),discount=Math.max(0,Number(line.discount)||0);return sum+Math.max(0,accepted*price-(received>0?discount*accepted/received:0));},0);
  const filteredInvoices=invoices.filter(invoice=>{
   const party=parties.find(p=>p.id===invoice.party_id);
