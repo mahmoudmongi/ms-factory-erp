@@ -72,7 +72,7 @@ export default function InventoryPage({language}:{language:Language}){
     const numberById=(rows:any[],field:string)=>new Map(rows.map(row=>[row.id,String(row[field]||"")]));
     const receiptNumbers=numberById(pReceipts||[],"receipt_number"),salesReturnNumbers=numberById(salesReturns||[],"return_number"),purchaseReturnNumbers=numberById(purchaseReturns||[],"return_number"),productionNumbers=numberById(productionOrders||[],"order_number"),subcontractNumbers=numberById(subcontractJobs||[],"job_number");
     const transferNumbers=numberById(tr||[],"transfer_number"),countNumbers=numberById(sc||[],"count_number"),documentsById=new Map((sourceDocs||[]).map((row:any)=>[row.id,row]));
-    const referenceLabel=(kind:string,number:string|undefined)=>number?((ar?({document:"مستند",receipt:"إذن استلام",salesReturn:"مردود مبيعات",purchaseReturn:"مردود مشتريات",transfer:"تحويل مخزني",count:"جرد",production:"أمر إنتاج",subcontract:"أمر تشغيل لدى الغير"} as Record<string,string>):({document:"Document",receipt:"Goods receipt",salesReturn:"Sales return",purchaseReturn:"Purchase return",transfer:"Stock transfer",count:"Stock count",production:"Production order",subcontract:"Subcontract job"} as Record<string,string>))[kind]+" · "+number):undefined;
+    const referenceLabel=(kind:string,number:string|undefined)=>number?((ar?({document:"مستند",salesInvoice:"فاتورة بيع",purchaseInvoice:"فاتورة شراء",receipt:"إذن استلام",salesReturn:"مردود مبيعات",purchaseReturn:"مردود مشتريات",transfer:"تحويل مخزني",count:"جرد",production:"أمر إنتاج",subcontract:"أمر تشغيل لدى الغير"} as Record<string,string>):({document:"Document",salesInvoice:"Sales invoice",purchaseInvoice:"Purchase invoice",receipt:"Goods receipt",salesReturn:"Sales return",purchaseReturn:"Purchase return",transfer:"Stock transfer",count:"Stock count",production:"Production order",subcontract:"Subcontract job"} as Record<string,string>))[kind]+" · "+number):undefined;
     for(const movement of (m||[]) as Movement[]){
      const sourceDocument=movement.source_document_id?documentsById.get(movement.source_document_id) as {document_number:string;document_type:string}|undefined:undefined;
      const label=(movement.purchase_receipt_id?referenceLabel("receipt",receiptNumbers.get(movement.purchase_receipt_id)):undefined)
@@ -82,7 +82,7 @@ export default function InventoryPage({language}:{language:Language}){
       ||(movement.stock_count_id?referenceLabel("count",countNumbers.get(movement.stock_count_id)):undefined)
       ||(movement.production_order_id?referenceLabel("production",productionNumbers.get(movement.production_order_id)):undefined)
       ||(movement.subcontract_job_id?referenceLabel("subcontract",subcontractNumbers.get(movement.subcontract_job_id)):undefined)
-      ||(sourceDocument?referenceLabel("document",sourceDocument.document_number):undefined);
+      ||(sourceDocument?referenceLabel(sourceDocument.document_type==="sales_invoice"?"salesInvoice":sourceDocument.document_type==="purchase_invoice"?"purchaseInvoice":"document",sourceDocument.document_number):undefined);
      if(label)sourceMap[movement.id]=label;
     }
     setMovementSources(sourceMap);
