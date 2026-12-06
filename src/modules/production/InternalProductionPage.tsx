@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useErpRealtimeRefresh } from "../../lib/realtime";
-import { Plus, RefreshCw, Factory, Boxes, ClipboardCheck, PackageCheck, Hammer } from "lucide-react";
+import { Plus, RefreshCw, Factory, Boxes, ClipboardCheck, PackageCheck, Hammer, FileSpreadsheet } from "lucide-react";
 import type { Language } from "../../i18n";
 import DateRangeFilter from "../../components/DateRangeFilter";
 import type { Json, Tables } from "../../lib/database.types";
 import { supabase } from "../../lib/supabase";
 import { getErpScope, getDatabaseError, localDateString } from "../../lib/erp";
+import { downloadExcelFile } from "../../lib/export";
 
 type Product=Pick<Tables<"products">,"id"|"sku"|"name_ar"|"name_en"|"product_kind"|"base_unit">;
 type ProductVariant=Pick<Tables<"product_variants">,"id"|"product_id"|"size_code"|"color_code"|"barcode">;
@@ -84,6 +85,8 @@ export default function InternalProductionPage({language}:{language:Language}){
  const filteredOrders=useMemo(()=>orders.filter(o=>(!dateRange.from||(!!o.planned_start&&o.planned_start>=dateRange.from))&&(!dateRange.to||(!!o.planned_start&&o.planned_start<=dateRange.to))&&[o.order_number,productCode(o.product_id)].some(x=>x.toLowerCase().includes(query.toLowerCase()))),[orders,query,products,dateRange]);
  const orderMaterials=(id:string)=>materials.filter(x=>x.production_order_id===id);
  const orderReceipts=(id:string)=>receipts.filter(x=>x.production_order_id===id).sort((a,b)=>a.receipt_date.localeCompare(b.receipt_date)||a.created_at.localeCompare(b.created_at));
+ function exportProductionOrders(){downloadExcelFile("Internal-Production-Orders",[t.number,t.product,t.planned,t.produced,t.rejected,t.due,t.status,t.materials,t.receipts],filteredOrders.map(o=>{const batches=orderReceipts(o.id);return [o.order_number,productCode(o.product_id)+" · "+productName(o.product_id),Number(o.planned_quantity),Number(o.produced_quantity),Number(o.rejected_quantity),o.planned_end||"",statusText(o.status),orderMaterials(o.id).length,batches.reduce((sum,row)=>sum+Number(row.received_quantity),0)];}));}
+
  const statusText=(s:string)=>s==="draft"?t.draft:s==="released"?t.released:s==="in_progress"?t.inProgress:s==="ready_to_receive"?t.ready:s==="completed"?t.completed:s;
 
  function openBom(){setBomDraft({product_id:"",variant_id:"",output_quantity:"1"});setBomDraftLines([{material_product_id:"",variant_id:"",quantity:"1",expected_waste_percent:"0"}]);setError("");setModal("bom");}
@@ -157,7 +160,7 @@ export default function InternalProductionPage({language}:{language:Language}){
  }
 
  return <section>
-  <div className="module-toolbar"><div><h2>{t.title}</h2><p>{t.subtitle}</p></div><div className="catalog-actions"><button className="catalog-button" onClick={()=>void load()}><RefreshCw size={15}/>{t.refresh}</button><button className="catalog-button primary" onClick={tab==="boms"?openBom:openOrder}><Plus size={15}/>{tab==="boms"?t.newBom:t.newOrder}</button></div></div>
+  <div className="module-toolbar"><div><h2>{t.title}</h2><p>{t.subtitle}</p></div><div className="catalog-actions">{tab==="orders"&&<button className="catalog-button" onClick={exportProductionOrders}><FileSpreadsheet size={15}/>{ar?"تصدير Excel":"Export Excel"}</button>}<button className="catalog-button" onClick={()=>void load()}><RefreshCw size={15}/>{t.refresh}</button><button className="catalog-button primary" onClick={tab==="boms"?openBom:openOrder}><Plus size={15}/>{tab==="boms"?t.newBom:t.newOrder}</button></div></div>
   <div className="catalog-summary"><article><span>{t.boms}</span><strong>{activeBoms.length}</strong></article><article><span>{t.orders}</span><strong>{orders.length}</strong></article><article><span>{t.produced}</span><strong>{orders.reduce((n,o)=>n+Number(o.produced_quantity),0).toLocaleString("en-US")}</strong></article></div>
   {notice&&<div className="auth-message success">{notice}</div>}{error&&<div className="auth-message error" role="alert">{error}</div>}
   <div className="inventory-tabs"><button className={tab==="orders"?"selected":""} onClick={()=>setTab("orders")}><Factory size={15} style={{verticalAlign:"middle",marginInlineEnd:6}}/>{t.orders}</button><button className={tab==="boms"?"selected":""} onClick={()=>setTab("boms")}><Boxes size={15} style={{verticalAlign:"middle",marginInlineEnd:6}}/>{t.boms}</button></div>
