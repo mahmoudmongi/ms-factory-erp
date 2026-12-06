@@ -1,11 +1,12 @@
 import { formatDate } from "../../lib/format";
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { useErpRealtimeRefresh } from "../../lib/realtime";
-import { Plus, RefreshCw, X } from "lucide-react";
+import { Plus, RefreshCw, X, FileSpreadsheet } from "lucide-react";
 import type { Language } from "../../i18n";
 import { supabase } from "../../lib/supabase";
 import { getDatabaseError, localDateString } from "../../lib/erp";
 import DateRangeFilter from "../../components/DateRangeFilter";
+import { downloadExcelFile } from "../../lib/export";
 
 type Department={id:string;code:string;name_ar:string;name_en:string};
 type Position={id:string;code:string;name_ar:string;name_en:string;department_id:string|null};
@@ -148,12 +149,14 @@ export default function HRPage({language,branchId,canWrite=true,canCreateUsers=f
  const filteredLeaves=leaves.filter(l=>(!dateRange.from||l.end_date>=dateRange.from)&&(!dateRange.to||l.start_date<=dateRange.to));
  const filteredAdvances=advances.filter(a=>(!dateRange.from||a.advance_date>=dateRange.from)&&(!dateRange.to||a.advance_date<=dateRange.to));
  const filteredPayrolls=payrolls.filter(p=>(!dateRange.from||p.period_end>=dateRange.from)&&(!dateRange.to||p.period_start<=dateRange.to));
+ function exportHRRecords(){if(tab==="employees")downloadExcelFile("Employees",[t.employeeNo,t.nameAr,t.phone,t.department,t.position,t.hireDate,t.salary,t.status],employees.map(e=>[e.employee_number,employeeName(e.id),e.phone||"",departments.find(d=>d.id===e.department_id)?.[ar?"name_ar":"name_en"]||"",positions.find(p=>p.id===e.position_id)?.[ar?"name_ar":"name_en"]||"",e.hire_date,Number(e.monthly_salary),e.employment_status]));else if(tab==="attendance")downloadExcelFile("Attendance",[t.employee,t.workDate,t.checkIn,t.checkOut,t.status,t.hours],employees.filter(e=>e.employment_status==="active").map(e=>{const row=todayRows.find(a=>a.employee_id===e.id);return [employeeName(e.id),attendanceDate,row?.check_in||"",row?.check_out||"",row?.status||"",Number(row?.total_hours||0)];}));else if(tab==="leaves")downloadExcelFile("Leave-Requests",[t.employee,t.leaveType,t.from,t.to,t.days,t.reason,t.status],filteredLeaves.map(l=>[employeeName(l.employee_id),leaveLabel(l.leave_type,t),l.start_date,l.end_date,Number(l.requested_days),l.reason||"",l.status]));else if(tab==="advances")downloadExcelFile("Employee-Advances",[t.employee,t.advanceDate,t.amount,t.repaid,t.balance,t.status],filteredAdvances.map(a=>[employeeName(a.employee_id),a.advance_date,Number(a.amount),Number(a.repaid_amount),Number(a.amount)-Number(a.repaid_amount),a.status]));else if(tab==="payroll")downloadExcelFile("Payroll-Periods",[t.periodCode,t.periodStart,t.periodEnd,t.status,t.journalEntries],filteredPayrolls.map(p=>[p.period_code,p.period_start,p.period_end,p.status,payrollJournals.filter(j=>j.payroll_period_id===p.id).map(j=>j.journal_number).join(" | ")]));}
+
  const todayRows=attendance.filter(a=>a.work_date===attendanceDate);
  const arStatus=(s:string)=>({active:t.active,on_leave:t.onLeave,suspended:t.suspended,terminated:t.terminated}[s]||s);
  const statusClass=(s:string)=>s==="approved"||s==="active"||s==="present"?"stock-pill":s==="rejected"||s==="terminated"?"stock-pill out":"stock-pill low";
  function Modal({title,close,children}:{title:string;close:()=>void;children:ReactNode}){return <div className="modal-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget&&!saving)close();}}><div className="catalog-modal wide" role="dialog" aria-modal="true"><div className="user-modal-head"><div><h2>{title}</h2></div><button type="button" className="catalog-button" onClick={close}><X size={17}/></button></div>{children}</div></div>;}
  return <section>
-  <div className="module-toolbar"><div><h2>{t.title}</h2><p>{t.subtitle}</p></div><div className="catalog-actions"><button className="catalog-button" onClick={()=>void load()}><RefreshCw size={15}/>{t.refresh}</button>
+  <div className="module-toolbar"><div><h2>{t.title}</h2><p>{t.subtitle}</p></div><div className="catalog-actions"><button className="catalog-button" onClick={exportHRRecords}><FileSpreadsheet size={15}/>{ar?"تصدير Excel":"Export Excel"}</button><button className="catalog-button" onClick={()=>void load()}><RefreshCw size={15}/>{t.refresh}</button>
    {canWrite&&<><button className="catalog-button primary" onClick={()=>{setEditingEmployeeId("");setEmployeeDraft(v=>({...v,employee_number:"",full_name_ar:"",full_name_en:"",phone:"",email:"",hire_date:today(),monthly_salary:"0",department_id:"",position_id:"",shift_id:"",employment_type:"full_time"}));setCreateLogin(false);setEditingEmployeeUserId("");setLoginDraft({password:"",role_id:roles[0]?.id||""});setShowEmployee(true);}}><Plus size={15}/>{t.addEmployee}</button>{tab==="leaves"&&<button className="catalog-button primary" onClick={()=>setShowLeave(true)}><Plus size={15}/>{t.requestLeave}</button>}{tab==="advances"&&<button className="catalog-button primary" onClick={()=>setShowAdvance(true)}><Plus size={15}/>{t.newAdvance}</button>}{tab==="payroll"&&<button className="catalog-button primary" onClick={()=>setShowPayroll(true)}><Plus size={15}/>{t.newPeriod}</button>}</>}
   </div></div>
   <div className="catalog-summary"><article><span>{t.employeeCount}</span><strong>{employees.filter(e=>e.employment_status==="active").length}</strong></article><article><span>{t.attendance}</span><strong>{todayRows.length}</strong></article><article><span>{t.payroll}</span><strong>{totalPayroll}</strong></article></div>
