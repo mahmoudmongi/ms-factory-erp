@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useErpRealtimeRefresh } from "../../lib/realtime";
-import { Plus, RefreshCw, PackageCheck, ClipboardCheck, Hammer } from "lucide-react";
+import { Plus, RefreshCw, PackageCheck, ClipboardCheck, Hammer, FileSpreadsheet } from "lucide-react";
 import type { Language } from "../../i18n";
 import DateRangeFilter from "../../components/DateRangeFilter";
 import type { Json, Tables } from "../../lib/database.types";
 import { supabase } from "../../lib/supabase";
 import { getErpScope, getDatabaseError, localDateString } from "../../lib/erp";
+import { downloadExcelFile } from "../../lib/export";
 
 type Product=Pick<Tables<"products">,"id"|"sku"|"name_ar"|"name_en"|"product_kind"|"base_unit">;
 type ProductVariant=Pick<Tables<"product_variants">,"id"|"product_id"|"size_code"|"color_code"|"barcode">;
@@ -78,6 +79,8 @@ export default function SubcontractingPage({language}:{language:Language}){
  const filteredCustody=useMemo(()=>custodyRows.filter(x=>(!dateRange.from||x.last_movement_date>=dateRange.from)&&(!dateRange.to||x.last_movement_date<=dateRange.to)&&[x.job_number,x.operation_code,x.operation_name_ar,x.operation_name_en||"",x.contractor_code,x.contractor_name_ar,x.contractor_name_en||"",x.sku,x.product_name_ar,x.product_name_en||""].some(v=>v.toLowerCase().includes(query.toLowerCase()))),[custodyRows,query,dateRange]);
  const filteredCustodyStatement=useMemo(()=>custodyStatementRows.filter(x=>(!dateRange.from||x.transaction_date>=dateRange.from)&&(!dateRange.to||x.transaction_date<=dateRange.to)&&[x.job_number,x.operation_code,x.operation_name_ar,x.operation_name_en||"",x.sku,x.product_name_ar,x.product_name_en||"",x.source_party_code||"",x.destination_party_code||"",x.movement_type].some(v=>v.toLowerCase().includes(query.toLowerCase()))),[custodyStatementRows,query,dateRange]);
  const custodyValue=filteredCustody.reduce((n,x)=>n+Number(x.inventory_value||0),0);
+ function exportSubcontracting(){if(activeTab==="jobs")downloadExcelFile("Subcontracting-Jobs",[t.number,t.factory,t.product,t.planned,t.received,t.due,t.status],filtered.map(j=>[j.job_number,partyName(j.subcontractor_id),productName(j.product_id),Number(j.planned_quantity),jobReceipts(j.id).reduce((sum,row)=>sum+Number(row.received_quantity),0),j.expected_return_date||"",j.status]));else if(activeTab==="custody")downloadExcelFile("Subcontractor-Custody",[t.number,t.factory,t.product,t.planned,t.received,t.custodyValue],filteredCustody.map(x=>[x.job_number,x.contractor_name_ar,x.sku+" · "+x.product_name_ar,Number(x.sent_quantity),Number(x.received_quantity),Number(x.inventory_value||0)]));else if(activeTab==="statement")downloadExcelFile("Subcontractor-Custody-Statement",[t.date,t.number,t.product,t.movement,t.signedQty,t.signedValue],filteredCustodyStatement.map(x=>[x.transaction_date,x.job_number,x.sku+" · "+x.product_name_ar,x.movement_type,Number(x.signed_custody_quantity),Number(x.signed_custody_value)]));}
+
  const jobMaterials=(id:string)=>materials.filter(x=>x.subcontract_job_id===id);
  const jobReceipts=(id:string)=>receipts.filter(x=>x.subcontract_job_id===id);
  const statusText=(s:string)=>s==="draft"?t.draft:s==="in_progress"?t.progress:s==="ready_to_receive"?t.ready:s==="completed"?t.completed:s;
@@ -125,7 +128,7 @@ export default function SubcontractingPage({language}:{language:Language}){
  }
 
  return <section>
-  <div className="module-toolbar"><div><h2>{t.title}</h2><p>{t.subtitle}</p></div><div className="catalog-actions"><button className="catalog-button" onClick={()=>void load()}><RefreshCw size={15}/>{t.refresh}</button><button hidden={activeTab==="custody"||activeTab==="statement"} className="catalog-button primary" onClick={openCreate}><Plus size={15}/>{t.new}</button></div></div>
+  <div className="module-toolbar"><div><h2>{t.title}</h2><p>{t.subtitle}</p></div><div className="catalog-actions"><button className="catalog-button" onClick={exportSubcontracting}><FileSpreadsheet size={15}/>{ar?"تصدير Excel":"Export Excel"}</button><button className="catalog-button" onClick={()=>void load()}><RefreshCw size={15}/>{t.refresh}</button><button hidden={activeTab==="custody"||activeTab==="statement"} className="catalog-button primary" onClick={openCreate}><Plus size={15}/>{t.new}</button></div></div>
   <div className="catalog-summary"><article><span>{t.title}</span><strong>{jobs.length}</strong></article><article><span>{t.progress}</span><strong>{jobs.filter(x=>x.status==="in_progress").length}</strong></article><article><span>{t.completed}</span><strong>{jobs.filter(x=>x.status==="completed").length}</strong></article></div>
   {notice&&<div className="auth-message success">{notice}</div>}{error&&<div className="auth-message error" role="alert">{error}</div>}
   <div className="inventory-tabs"><button className={activeTab==="jobs"?"selected":""} onClick={()=>setActiveTab("jobs")}>{t.title}</button><button className={activeTab==="custody"?"selected":""} onClick={()=>setActiveTab("custody")}>{t.custody}</button><button className={activeTab==="statement"?"selected":""} onClick={()=>setActiveTab("statement")}>{t.statement}</button></div>
