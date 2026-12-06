@@ -52,6 +52,16 @@ export function getDatabaseError(error: unknown, language: "ar" | "en"): string 
       ? "تعذر ترحيل القيد لأن تاريخ القيد لا يقع داخل فترة مالية مفتوحة واحدة فقط. افتح شاشة الحسابات العامة ← الفترات المالية، وتأكد من وجود فترة مفتوحة تشمل تاريخ العملية بالكامل، ومن عدم وجود فترة مفتوحة أخرى متداخلة. تاريخ القيد: راجع التاريخ المحدد في المستند. لم يتم ترحيل العملية."
       : "The journal date is not covered by exactly one open financial period. Open General Ledger → Financial Periods and ensure exactly one open period covers the transaction date. The transaction was not posted.";
   }
+  if (/credit limit exceeded/i.test(diagnostic)) {
+    return language === "ar"
+      ? "تم إيقاف ترحيل الفاتورة لأن إجمالي مديونية العميل بعد إضافة الفاتورة سيتجاوز حد الائتمان المحدد بعملة المنشأة الأساسية. راجع حد الائتمان أو التحصيلات المرحلة قبل إعادة المحاولة."
+      : "Invoice posting was blocked because the customer's outstanding exposure would exceed the credit limit in the organization's base currency. Review the limit or posted collections.";
+  }
+  if (/invoice journals cannot use generic journal reversal/i.test(diagnostic)) {
+    return language === "ar"
+      ? "لا يمكن عكس قيد فاتورة البيع أو الشراء من شاشة القيود العامة؛ لأن ذلك لن يعكس حركات المخزون والتحصيلات/السداد. استخدم مسار المرتجع أو الإشعار الدائن/المدين المعتمد."
+      : "Sales and purchase invoice journals cannot be reversed from the general journal screen because that would leave stock and settlement effects unchanged. Use the approved return or credit/debit note workflow.";
+  }
   if (/insufficient stock for product|insufficient.*stock|invoiced quantity exceeds|insufficient source balance/i.test(diagnostic)) {
     return language === "ar"
       ? "الرصيد المتاح غير كافٍ لإتمام الحركة. راجع الصنف والمقاس/اللون والمخزن والكمية المطلوبة، وافتح كارت حركة الصنف للتأكد من الرصيد قبل إعادة المحاولة. " + (code ? "كود الخطأ: " + code : "")
