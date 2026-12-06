@@ -5,12 +5,15 @@ const migration = readFileSync("supabase/migrations/20261206210000_manufacturing
 const internal = readFileSync("src/modules/production/InternalProductionPage.tsx", "utf8");
 const subcontract = readFileSync("src/modules/production/SubcontractingPage.tsx", "utf8");
 const types = readFileSync("src/lib/database.types.ts", "utf8");
+const accessMigration = readFileSync("supabase/migrations/20261206220000_product_units_manufacturing_read_scope.sql", "utf8");
 
 assert.match(migration, /source_unit_code text references public\.units_of_measure/);
 assert.match(migration, /conversion_to_base numeric\(20,8\) not null default 1/);
 assert.match(migration, /update public\.bom_lines bl set source_unit_code=p\.base_unit,conversion_to_base=1/);
 assert.match(migration, /update public\.production_order_materials m set source_unit_code=m\.unit_code,conversion_to_base=1/);
 assert.match(migration, /update public\.subcontract_job_materials m set source_unit_code=m\.unit_code,conversion_to_base=1/);
+assert.match(accessMigration, /production\.manage/);
+assert.match(accessMigration, /subcontracting\.manage/);
 
 const bomFn = migration.slice(migration.indexOf("create or replace function private.create_bom_with_variant_impl"), migration.indexOf("create or replace function private.release_production_order_impl"));
 assert.match(bomFn, /from public\.product_units pu where pu\.product_id=v_material\.id and pu\.unit_code=v_unit/);
