@@ -6,6 +6,7 @@ const sales = readFileSync("src/modules/trading/SalesInvoicePage.tsx", "utf8");
 const purchases = readFileSync("src/modules/trading/PurchaseInvoicePage.tsx", "utf8");
 const types = readFileSync("src/lib/database.types.ts", "utf8");
 const permissionMigration = readFileSync("supabase/migrations/20261207090000_invoice_settlement_view_permissions.sql", "utf8");
+const invokerMigration = readFileSync("supabase/migrations/20261207110000_invoice_settlement_invoker_security.sql", "utf8");
 
 assert.match(migration, /create or replace view public\.invoice_settlement_status/);
 assert.match(migration, /d\.status='posted'/);
@@ -17,6 +18,11 @@ assert.match(permissionMigration, /private\.has_any_permission\(array\['sales\.v
 assert.match(permissionMigration, /private\.has_any_permission\(array\['purchases\.view','purchases\.create','purchases\.post'\],d\.branch_id\)/);
 assert.match(migration, /greatest\(coalesce\(lines\.invoice_total,0\)-coalesce\(payments\.paid_amount,0\)-coalesce\(returns\.returned_amount,0\),0\)/);
 assert.match(migration, /grant select on public\.invoice_settlement_status to authenticated/);
+assert.match(invokerMigration, /security_invoker=true/);
+assert.match(invokerMigration, /private\.invoice_paid_amount\(d\.id\)/);
+assert.match(invokerMigration, /grant execute on function private\.invoice_paid_amount\(uuid\) to authenticated/);
+assert.match(invokerMigration, /sales\.create.*sales\.post/);
+assert.match(invokerMigration, /purchases\.create.*purchases\.post/);
 
 for (const page of [sales, purchases]) {
  assert.match(page, /from\("invoice_settlement_status"\)/);
