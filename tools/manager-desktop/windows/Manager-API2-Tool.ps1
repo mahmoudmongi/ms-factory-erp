@@ -31,7 +31,16 @@ function Test-ApiUrl([string]$value) {
 function Invoke-ManagerGet([string]$url, [string]$token) {
     $headers = @{ 'X-API-KEY' = $token; 'Accept' = 'application/json' }
     try {
-        return Invoke-RestMethod -Uri $url -Method Get -Headers $headers -TimeoutSec 90 -UseBasicParsing
+        # Read response bytes as UTF-8 explicitly. This avoids Windows PowerShell 5.1
+        # decoding Arabic JSON using the local ANSI code page when charset is absent.
+        $webResponse = Invoke-WebRequest -Uri $url -Method Get -Headers $headers -TimeoutSec 90 -UseBasicParsing
+        $stream = $webResponse.RawContentStream
+        if ($stream.CanSeek) { $stream.Position = 0 }
+        $memory = New-Object System.IO.MemoryStream
+        $stream.CopyTo($memory)
+        $jsonText = [System.Text.Encoding]::UTF8.GetString($memory.ToArray())
+        $memory.Dispose()
+        return ConvertFrom-Json -InputObject $jsonText
     } catch {
         $status = ''
         if ($_.Exception.Response -and $_.Exception.Response.StatusCode) {
@@ -42,17 +51,31 @@ function Invoke-ManagerGet([string]$url, [string]$token) {
 }
 
 function Get-ResponseRecords($data) {
-    if ($null -eq $data) { return @{ IsCollection = $true; Records = @(); Raw = $data } }
-    if ($data -is [System.Array] -or $data -is [System.Collections.IList]) {
-        return @{ IsCollection = $true; Records = @($data); Raw = $data }
+    if ($null -eq $data) {
+        return @{ IsCollection = $true; Records = @(); Raw = $data; CollectionName = 'records'; TotalRecords = 0; Business = $null }
     }
+    if ($data -is [System.Array] -or $data -is [System.Collections.IList]) {
+        return @{ IsCollection = $true; Records = @($data); Raw = $data; CollectionName = 'records'; TotalRecords = $null; Business = $null }
+    }
+
     foreach ($key in @('items','data','results','value','records')) {
         $prop = $data.PSObject.Properties[$key]
         if ($prop -and ($prop.Value -is [System.Array] -or $prop.Value -is [System.Collections.IList])) {
-            return @{ IsCollection = $true; Records = @($prop.Value); Raw = $data }
+            return @{ IsCollection = $true; Records = @($prop.Value); Raw = $data; CollectionName = $key; TotalRecords = $data.totalRecords; Business = $data.business }
         }
     }
-    return @{ IsCollection = $false; Records = @(); Raw = $data }
+
+    # Manager API2 uses route-specific array names such as receipts, receiptLines,
+    # journalEntries and inventoryItems. Detect the single collection property.
+    $arrayProperties = @($data.PSObject.Properties | Where-Object {
+        $null -ne $_.Value -and ($_.Value -is [System.Array] -or $_.Value -is [System.Collections.IList])
+    })
+    if ($arrayProperties.Count -eq 1) {
+        $collection = $arrayProperties[0]
+        return @{ IsCollection = $true; Records = @($collection.Value); Raw = $data; CollectionName = $collection.Name; TotalRecords = $data.totalRecords; Business = $data.business }
+    }
+
+    return @{ IsCollection = $false; Records = @(); Raw = $data; CollectionName = $null; TotalRecords = $null; Business = $null }
 }
 
 function Save-Json($data, [string]$file) {
@@ -148,6 +171,9 @@ try {
         $pages = 0
         $rawSingle = $null
         $collectionResponse = $true
+        $collectionName = $null
+        $reportedTotal = $null
+        $businessMeta = $null
         $offset = 0
 
         try {
@@ -170,17 +196,32 @@ try {
                     break
                 }
 
+                if ($null -eq $collectionName) { $collectionName = $parsed.CollectionName }
+                if ($null -ne $parsed.TotalRecords) { $reportedTotal = [int]$parsed.TotalRecords }
+                if ($null -ne $parsed.Business) { $businessMeta = $parsed.Business }
                 foreach ($record in $parsed.Records) { $allRecords.Add($record) }
-                if (-not $supportsPaging -or $parsed.Records.Count -lt $pageSize) { break }
 
-                $offset += $pageSize
+                if (-not $supportsPaging) { break }
+                if ($parsed.Records.Count -eq 0) { break }
+                if ($null -ne $reportedTotal -and $allRecords.Count -ge $reportedTotal) { break }
+                if ($null -eq $reportedTotal -and $parsed.Records.Count -lt $pageSize) { break }
+
+                $offset += $parsed.Records.Count
                 if ($pages -ge 1000) { throw 'Safety stop: reached 1000 pages for one route.' }
             } while ($true)
 
             $safe = $route.Trim('/') -replace '[^A-Za-z0-9._-]+','_'
             $file = Join-Path $outFolder ($safe + '-' + $runStamp + '.json')
             if ($collectionResponse) {
-                Save-Json $allRecords.ToArray() $file
+                $output = [ordered]@{}
+                if ($null -ne $businessMeta) { $output['business'] = $businessMeta }
+                $output['skip'] = 0
+                if ($supportsPaging) { $output['pageSize'] = $pageSize }
+                if ($null -eq $reportedTotal) { $reportedTotal = $allRecords.Count }
+                $output['totalRecords'] = $reportedTotal
+                if ([string]::IsNullOrWhiteSpace($collectionName)) { $collectionName = 'records' }
+                $output[$collectionName] = $allRecords.ToArray()
+                Save-Json ([pscustomobject]$output) $file
                 $count = $allRecords.Count
             } else {
                 Save-Json $rawSingle $file
@@ -188,10 +229,20 @@ try {
             }
 
             if ($count -ge 0) { $totalRecords += $count }
-            $successCount++
-            $manifest.Add([pscustomobject]@{ path=$route; status='exported'; records=$count; pages=$pages; file=[IO.Path]::GetFileName($file) })
-            $countText = if ($count -ge 0) { [string]$count } else { 'saved; response shape requires review' }
-            Write-Host ("OK {0} | records: {1} | pages: {2}" -f $route,$countText,$pages) -ForegroundColor Green
+            $expected = if ($null -ne $reportedTotal) { [int]$reportedTotal } else { $count }
+            if ($count -ge 0 -and $count -eq $expected) {
+                $successCount++
+                $manifest.Add([pscustomobject]@{ path=$route; status='exported'; records=$count; expectedRecords=$expected; pages=$pages; file=[IO.Path]::GetFileName($file) })
+                Write-Host ("OK {0} | records: {1} | pages: {2}" -f $route,$count,$pages) -ForegroundColor Green
+            } elseif ($count -ge 0) {
+                $errorCount++
+                $manifest.Add([pscustomobject]@{ path=$route; status='incomplete'; records=$count; expectedRecords=$expected; pages=$pages; file=[IO.Path]::GetFileName($file); error='Exported record count does not match totalRecords.' })
+                Write-Host ("INCOMPLETE {0} | retrieved: {1} | expected: {2} | pages: {3}" -f $route,$count,$expected,$pages) -ForegroundColor Yellow
+            } else {
+                $errorCount++
+                $manifest.Add([pscustomobject]@{ path=$route; status='unparsed_response'; records=-1; expectedRecords=$null; pages=$pages; file=[IO.Path]::GetFileName($file) })
+                Write-Host ("REVIEW {0} | response saved but collection was not identified" -f $route) -ForegroundColor Yellow
+            }
         } catch {
             $errorCount++
             $manifest.Add([pscustomobject]@{ path=$route; status='error'; records=0; pages=$pages; file=''; error=$_.Exception.Message })
