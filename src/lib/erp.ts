@@ -138,3 +138,17 @@ export function localDateBoundaryIso(dateText: string, endOfDay = false): string
   const date = new Date(year, month - 1, day, endOfDay ? 23 : 0, endOfDay ? 59 : 0, endOfDay ? 59 : 0, endOfDay ? 999 : 0);
   return date.toISOString();
 }
+
+/** Read every row from a Supabase query in bounded pages; never silently truncate a register at the API row cap. */
+export async function fetchAllRows<T = any>(query: any, pageSize = 1000): Promise<{ data: T[] | null; error: any | null }> {
+  if (!Number.isInteger(pageSize) || pageSize < 1 || pageSize > 1000) throw new Error("Page size must be between 1 and 1000.");
+  const rows: T[] = [];
+  for (let offset = 0; ; offset += pageSize) {
+    const { data, error } = await query.range(offset, offset + pageSize - 1);
+    if (error) return { data: null, error };
+    const page = (data || []) as T[];
+    rows.push(...page);
+    if (page.length < pageSize) break;
+  }
+  return { data: rows, error: null };
+}
