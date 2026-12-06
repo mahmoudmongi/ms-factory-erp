@@ -201,3 +201,21 @@
   .sidebar-footer { min-width: 0; }
   .sidebar-footer span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
+
+
+/* Prevent the header controls and branch selector from colliding on narrow phones. */
+@media (max-width:480px) {
+  .branch-selector-wrap { min-width:0; max-width:116px; }
+  .branch-selector { width:100%; min-width:0; max-width:100%; }
+}
+@media (max-width:380px) {
+  .topbar { gap:5px; padding-inline:8px; }
+  .menu-toggle,.theme-toggle { width:34px; height:34px; min-height:34px; flex:0 0 34px; }
+  .brand-mark { width:32px; height:32px; flex:0 0 32px; }
+  .brand-copy { min-width:0; flex:1 1 auto; }
+  .brand-copy strong { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:12px; }
+  .branch-selector-wrap { flex:0 1 82px; min-width:0; max-width:82px; }
+  .branch-selector-wrap>span { display:none; }
+  .branch-selector { min-width:0; width:100%; max-width:100%; padding:6px 4px; font-size:11px; }
+  .topbar-spacer { display:none; }
+}
