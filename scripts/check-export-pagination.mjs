@@ -26,4 +26,8 @@ for (const path of modules) {
   assert.doesNotMatch(source, /\.limit\((250|300|500|1000|2000)\)/, path + " must not silently cap a register/export");
 }
 
+const salesInvoice = readFileSync("src/modules/trading/SalesInvoicePage.tsx", "utf8");
+assert.ok(salesInvoice.includes('select("invoice_line_id,delivery_line_id,quantity")'), "Sales invoice reservations must load delivery_line_id and quantity to calculate reserved delivery quantities");
+assert.ok(!salesInvoice.includes('select("invoice_line_id,undefined")'), "Malformed allocation projection must not return undefined fields");
+
 console.log("Export pagination contracts passed for trade, returns, treasury, parties, accounting, HR and manufacturing registers.");
