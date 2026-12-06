@@ -28,7 +28,8 @@ assert.match(base, /\.sidebar-mode-menu\s*\{[^}]*position:\s*absolute/s, "Sideba
 assert.match(base, /\.sidebar-mode-menu button:hover/, "Sidebar menu choices must have a visible hover state");
 assert.match(base, /\.sidebar-collapsed \.sidebar \.nav-item span,/, "Collapsed desktop navigation must hide labels instead of clipping them");
 assert.match(mobile, /\.topbar\.sidebar-options-open[\s\S]*?overflow:\s*visible/, "Mobile topbar must not clip the sidebar mode popover");
-assert.ok(app.includes('id="sidebar-mode-menu"') && app.includes('aria-haspopup={window.matchMedia'), "Sidebar mode menu must expose accessible menu semantics");\nassert.ok(app.includes('aria-label={isArabic?"التنقل الرئيسي":"Main navigation"}') && app.includes('aria-label={isArabic?"التنقل السريع":"Quick navigation"}'), "Primary and quick navigation must have accessible labels");
+assert.ok(app.includes('id="sidebar-mode-menu"') && app.includes('aria-haspopup={window.matchMedia'), "Sidebar mode menu must expose accessible menu semantics");
+assert.ok(app.includes('aria-label={isArabic?"التنقل الرئيسي":"Main navigation"}') && app.includes('aria-label={isArabic?"التنقل السريع":"Quick navigation"}'), "Primary and quick navigation must have accessible labels");
 assert.ok(app.includes('document.addEventListener("pointerdown",onPointerDown)'), "Clicking outside the sidebar mode menu must dismiss it");
 assert.ok(app.includes("syncNavigationMode") && app.includes("setSidebarMenuOpen(false)"), "Desktop sidebar options must close when entering mobile layout");
 assert.match(base, /\.sidebar-mode-menu button \{[^}]*color:\s*#34435c/s, "Sidebar menu text must contrast with its light surface");
