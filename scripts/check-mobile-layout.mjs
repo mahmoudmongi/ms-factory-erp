@@ -6,6 +6,19 @@ const base = readFileSync("src/styles.css", "utf8");
 const dashboard = readFileSync("src/modules/dashboard/DashboardPage.tsx", "utf8");
 const main = readFileSync("src/main.tsx", "utf8");
 const app = readFileSync("src/App.tsx", "utf8");
+const dialogPages = [
+  "src/modules/trading/TradingPage.tsx",
+  "src/modules/accounting/AccountingPage.tsx",
+  "src/modules/treasury/TreasuryPage.tsx",
+  "src/modules/hr/HRPage.tsx",
+  "src/modules/parties/PartiesPage.tsx",
+  "src/modules/inventory/InventoryPage.tsx",
+  "src/modules/dashboard/DashboardPage.tsx",
+  "src/modules/users/UsersPage.tsx",
+  "src/modules/products/ProductsPage.tsx",
+  "src/modules/warehouses/WarehousesPage.tsx",
+].map(path => [path, readFileSync(path, "utf8")]);
+
 
 assert.match(main, /import "\.\/styles\.css";\s*import "\.\/mobile-ux-overrides\.css";/, "Mobile overrides must load after base styles");
 assert.ok(app.includes('localStorage.getItem("ms-factory-sidebar-mode")'),"Sidebar mode must persist between reloads");
@@ -57,5 +70,10 @@ assert.match(dashboard, /className="ranking-chart"/, "Dashboard must include ran
 assert.ok(dashboard.includes('baseValue=Number(line.line_total)*salesInfo.exchangeRate'), "Ranking totals must be normalized to the organization base currency");
 assert.ok(dashboard.includes("baseCurrency"), "Ranking charts must identify the currency used");
 assert.match(base, /html\[data-theme="dark"\][\s\S]*?\.auth-screen/, "Dark theme must cover authentication surfaces");
+for (const [path, source] of dialogPages) {
+  const dialogs = source.match(/<div\\b[^>]*role="dialog"[^>]*>/g) || [];
+  assert.ok(dialogs.every(tag => /aria-label=|aria-labelledby=/.test(tag)), `${path} dialogs must have accessible names`);
+}
+
 
 console.log("Mobile layout, navigation overlap, chart variety and dark-theme guards passed.");
