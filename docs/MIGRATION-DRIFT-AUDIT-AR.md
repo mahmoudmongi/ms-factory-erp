@@ -2,109 +2,67 @@
 
 ## النتيجة
 
-تمت مقارنة قائمة الملفات الفعلية في `supabase/migrations` مع سجل `supabase_migrations.schema_migrations` في قاعدة المشروع `zscquwqjcjdzswbwzvsc` قراءة فقط.
+تمت مقارنة ملفات SQL الفعلية مع سجل migrations في قاعدة المشروع الأساسية قراءة فقط.
 
-- عدد ملفات SQL المحلية: **151**
-- عدد الإصدارات المسجلة في قاعدة البيانات: **151**
-- الاختلافات ليست مجرد أسماء؛ توجد إصدارات محلية غير مسجلة، وإصدارات مسجلة لا تطابق أسماء/أرقام الملفات المحلية.
-- لم يتم تشغيل أي migration أو تعديل أي بيانات.
+- ظهر اختلاف بين أسماء/أرقام بعض ملفات migrations المحلية والسجل المسجل.
+- لم يتم تشغيل أي migration أو تعديل بيانات قاعدة المشروع الأساسية.
+- توجد قاعدة QA مستقلة الآن، لذلك لم تعد عبارة «لا توجد قاعدة QA» الواردة في النسخة السابقة صحيحة.
 
-## الملفات المحلية غير المطابقة للسجل
+## اختلافات سجل migrations
 
-هذه الأسماء موجودة في المستودع، لكن لا يوجد إصدار مطابق لها في سجل قاعدة البيانات:
-
-```
-20261205151828_accounting_financial_statements_legacy_duplicate
-20261205151853_accounting_report_branch_filter_legacy_duplicate
-20261205152325_accounting_cost_centers_legacy_duplicate
-20261205152834_accounting_cost_center_statement_legacy_duplicate
-20261206093746_profile_ui_preferences
-20261206120000_direct_purchase_invoice_unit_conversion
-20261206140000_document_line_unit_fields
-20261206160000_direct_sales_invoice_unit_conversion
-20261206180000_sales_return_unit_conversion
-20261206190000_linked_purchase_invoice_units
-20261206210000_manufacturing_unit_conversion
-20261206220000_product_units_manufacturing_read_scope
-20261206230000_manufacturing_execution_unit_conversion
-20261207080000_invoice_settlement_status_view
-20261207090000_invoice_settlement_view_permissions
-20261207100000_enforce_customer_credit_limits
-20261207110000_invoice_settlement_invoker_security
-20261207120000_party_credit_limit_nonnegative
-```
-
-## الإصدارات المسجلة في قاعدة البيانات التي لا تطابق أسماء الملفات
-
-```
-20261205151828_accounting_financial_statements
-20261205151853_accounting_report_branch_filter
-20261205152325_accounting_cost_centers
-20261205152834_accounting_cost_center_statement
-20261206072817_direct_purchase_invoice_unit_conversion
-20261206073045_document_line_unit_fields
-20261206073445_direct_sales_invoice_unit_conversion
-20261206074024_sales_return_unit_conversion
-20261206074743_linked_purchase_invoice_units
-20261206075805_manufacturing_unit_conversion
-20261206080437_product_units_manufacturing_read_scope
-20261206080834_manufacturing_execution_unit_conversion
-20261206081439_invoice_settlement_status_view
-20261206081804_invoice_settlement_view_permissions
-20261206082830_enforce_customer_credit_limits
-20261206083228_invoice_settlement_invoker_security
-20261206083418_party_credit_limit_nonnegative
-20261206093746_20261205232500_profile_ui_preferences
-```
-
-## قرار السلامة
-
-**ممنوع تشغيل `supabase db push` أو `apply_migration` أو إعادة ضبط قاعدة البيانات حاليًا.**
-
-قبل أي DDL يجب:
-1. استخراج محتوى كل migration من المجموعتين ومقارنته بما نفذ فعليًا في قاعدة البيانات.
-2. تمييز migrations المنفذة بأسماء تاريخية مختلفة عن migrations غير المنفذة فعلًا.
-3. مراجعة الـschema objects الناتجة ومقارنة تعريفاتها، وليس الاعتماد على جدول التاريخ وحده.
+القوائم التفصيلية للفروقات التي جُمعت في هذا التدقيق تظل مرجعًا للمراجعة، لكنها لا تبرر تشغيل migrations تلقائيًا. قبل أي DDL يجب:
+1. استخراج محتوى كل migration من المجموعتين ومقارنته بما نُفذ فعليًا.
+2. تمييز الإصدارات المنفذة بأسماء تاريخية مختلفة عن غير المنفذة.
+3. مقارنة تعريفات schema objects الناتجة، وليس جدول التاريخ فقط.
 4. وضع خطة تسوية لا تعيد تنفيذ DDL أو seed أو grants على كائنات موجودة.
-5. اختبار التسوية وكل migration الجديدة على قاعدة QA مستقلة مع rollback مثبت.
+5. اختبار التسوية وكل migration جديدة على QA مع rollback مثبت.
 
-وجود 151 إصدارًا في كل جانب لا يعني أن السجل متطابق؛ الفروقات المحددة أعلاه تمنع اعتبار سجل migrations سليمًا.
+**ممنوع تشغيل supabase db push أو apply_migration أو إعادة ضبط قاعدة المشروع الأساسية أثناء معالجة هذا الاختلاف.**
 
-## دورة الجودة — اعتماديات مؤكدة
+## دورة الجودة
 
-تم استخراج تعريفات الدوال الفعلية من قاعدة البيانات:
-- `private.receive_production_output_impl`
-- `private.receive_subcontract_output_impl`
-- `public.receive_production_output`
-- `public.receive_subcontract_output`
-- `private.post_manufacturing_stock_movement`
+تم استخراج تعريفات الدوال الفعلية: private.receive_production_output_impl، private.receive_subcontract_output_impl، public.receive_production_output، public.receive_subcontract_output، private.post_manufacturing_stock_movement.
 
-والتبعيات:
-- Trigger `post_manufacturing_stock_movement` على `stock_movements` ينشئ قيد دفتر الأستاذ آليًا عند إدخال حركات التصنيع.
-- RPC الاستلام الداخلي الحالي ينشئ سجل الاستلام، وحركة المخزون المقبول، وقيد الهالك للمرفوض في نفس الإجراء.
-- RPC استلام التعهيد الحالي يفعل الشيء نفسه مع سجل التعهيد وحركة المخزون وقيد الهالك.
-- جداول الاستلام محمية بالقراءة عبر علاقات أوامر الإنتاج/التعهيد، بينما الكتابة تتم من خلال RPCs ذات صلاحيات محددة.
-- دوال المزامنة تتحقق من تطابق المتغير (المقاس/اللون) بين أمر الإنتاج/التعهيد وسجل الاستلام وحركة المخزون.
-
-لذلك، لا يصح إضافة سجل فحص بعد الاستلام الحالي؛ لأن المخزون والقيد يكونان قد ترحلا بالفعل. يجب أن تكون بوابة الجودة قبل ترحيل حركة المخزون، وأن تتم معالجة القبول والهالك وإعادة التشغيل ذريًا مع منع تكرار القيود والحركات.
+الاعتمادية المحاسبية والمخزنية الحالية تعني أن بوابة الجودة يجب أن تسبق ترحيل حركة المخزون والقيد، وأن تتم معالجة القبول والهالك وإعادة التشغيل ذريًا مع منع تكرار القيود والحركات. وجود مستند أو شاشة جودة وحده لا يحقق ذلك.
 
 ## CI
 
-تشغيل CI على commit `57640d9b28faefb59441499d84b921ac089da8fe` انتهى بالفشل قبل بدء أي خطوة:
-- وظيفتا `build` و`edge-functions` لهما `runner_id=0` و`steps=[]`.
-- هذا دليل تعطل/عدم تخصيص runner، وليس دليلًا على فشل build أو على نجاحه.
-- يلزم إعادة تشغيل CI بعد توفر runner، ثم تشغيل الفحوص محليًا أو في بيئة تنفيذ فعلية.
+تم تحديث .github/workflows/ci.yml على فرع التطوير ليشغّل npm run check:all بدل مجموعة جزئية من الاختبارات، ثم تدقيق الاعتماديات والبناء وفحص Edge Functions.
+
+- Commit تحديث CI: 11776ed2555de1c35ea17b3a2d37c53b55dfbc6b
+- التحديث لم يُدمج ولم يُنشر.
+- لا يوجد حتى الآن إثبات تشغيل ناجح للـworkflow على هذا التحديث؛ يجب انتظار تشغيل GitHub Actions فعليًا وعدم اعتبار تعديل الملف نجاحًا للاختبارات.
+
+## بيئة QA والحالة الصحية
+
+قاعدة QA منفصلة متاحة:
+- المشروع: ms-factory-erp-qa
+- Project ID: kgnucuzqiauufyiageez
+- الحالة: ACTIVE_HEALTHY
+- المنطقة: eu-central-1
+- لا تُستخدم هذه القاعدة كبديل لقاعدة الإنتاج ولا يتم توجيه بيانات إنتاج إليها.
+
+الحالة المسجلة لقاعدة QA:
+- تم تطبيق 147 migration من ملفات المشروع مع استبعاد 4 ملفات legacy duplicate، وسجل migrations به 149 إصدارًا بعد تسويتين خاصتين بـQA.
+- تم تطبيق supabase/seed.sql للقواميس الأساسية.
+- 83 جدولًا عامًا، وRLS مفعّل على 83/83، مع 167 سياسة.
+- لا توجد جداول عامة بلا RLS.
+- لا توجد جداول جودة أو إعادة تشغيل حتى الآن.
+- لا توجد أرصدة مخزون سالبة أو قيود مرحلة غير متوازنة في بيانات QA التي فُحصت.
+- تم إدخال 4 مستندات خزينة كعينة تشغيل فقط؛ لم يتم استيراد كامل ملف Excel أو جميع بيانات API2 إلى جداول التشغيل.
+
+## تنبيه أمني — جداول الاستيراد الخاصة
+
+أظهر فحص Supabase أن RLS غير مفعّل على الجداول الخاصة التالية:
+- private.manager_import_batches
+- private.manager_import_control_totals
+- private.manager_import_source_rows
+
+وفحص الصلاحيات الحالي أظهر أن anon لا يملك صلاحية استخدام schema private، وأن anon وauthenticated لا يملكان صلاحية SELECT مباشرة على هذه الجداول. هذا يحد من الوصول الحالي، لكنه لا يلغي ضرورة معالجة تنبيه RLS قبل التسليم. لم يتم تفعيل RLS تلقائيًا لأن ذلك يحتاج تصميم سياسات وصول صحيحة وعدم تعطيل مسار الإدارة/الاستيراد.
 
 ## الحالة
 
-- قاعدة البيانات لم تتغير.
-- بيانات التشغيل لم تتغير.
-- لم يتم تطبيق ميزة الجودة بعد.
-- الخطوة التالية الآمنة: تسوية migration drift والتحقق من وجود بيئة QA منفصلة، بالتوازي مع تصميم مسار جودة ذري لا يكرر أثر المحاسبة والمخزون.
-
-## بيئة الاختبار والحالة الصحية
-
-- مشروع Supabase الأساسي حالته `ACTIVE_HEALTHY`، لكنه قاعدة المشروع الوحيدة التي ظهرت في قائمة فروع التطوير.
-- لا توجد حاليًا أي Supabase development branches؛ لذلك لا توجد قاعدة QA معزولة متاحة للاختبار.
-- إنشاء فرع قاعدة بيانات قد يضيف تكلفة تشغيل؛ لن يتم إنشاؤه قبل إظهار التكلفة والحصول على الموافقة المطلوبة.
-- فحص Supabase أعاد تحذيرًا أمنيًا واحدًا: **Leaked Password Protection Disabled**. هذا إعداد Auth مستقل عن دورة الجودة، لكنه يجب أن يدخل ضمن قائمة تقوية الأمان قبل التسليم.
+- لا دمج ولا نشر للإنتاج.
+- لا DDL على قاعدة الإنتاج.
+- تحديث CI موجود على فرع التطوير فقط ولم يثبت نجاح تشغيله بعد.
+- قاعدة QA موجودة، لكن استكمال الاختبارات الوظيفية ودورة الجودة وباقي عناصر قائمة التسليم ما زال مطلوبًا.
