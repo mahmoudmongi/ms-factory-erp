@@ -18,7 +18,7 @@ type ReturnableLine = {
  party_id:string|null; party_code:string|null; party_name_ar:string|null; party_name_en:string|null;
  product_id:string; variant_id:string|null; sku:string; product_name_ar:string; product_name_en:string|null;
  size_code:string|null; color_code:string|null; delivery_line_id?:string; original_warehouse_id?:string;
- receipt_line_id?:string; warehouse_id?:string; unit_code?:string; conversion_to_base?:number;
+ receipt_line_id?:string; warehouse_id?:string; unit_code?:string|null; conversion_to_base?:number|null;
  allocated_quantity:number; returned_quantity:number; available_quantity:number; unit_price:number; unit_cost:number|null;
 };
 type ReturnHeader = {
