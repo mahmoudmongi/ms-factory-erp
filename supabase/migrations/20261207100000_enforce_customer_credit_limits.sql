@@ -271,6 +271,8 @@ declare
   v_new_total numeric;
   v_base_total numeric;
   v_allocated numeric;
+  v_posted_allocated numeric;
+  v_invoice_exposure numeric;
   v_line jsonb;
   v_line_id uuid;
   v_price numeric;
@@ -358,6 +360,11 @@ begin
   join public.cash_documents c on c.id = a.cash_document_id
   where a.invoice_document_id = p_invoice_id
     and c.status <> 'cancelled';
+
+  select coalesce(sum(a.allocated_amount),0) into v_posted_allocated
+  from public.cash_document_allocations a
+  join public.cash_documents c on c.id=a.cash_document_id
+  where a.invoice_document_id=p_invoice_id and c.status='posted' and c.document_type='receipt';
   
   select coalesce(sum(line_total), 0), count(*),
          coalesce(jsonb_agg(jsonb_build_object(
@@ -431,9 +438,10 @@ begin
   v_base_total := round(v_new_total * v_invoice.exchange_rate, 2);
   if v_party.party_kind in ('customer','both') and coalesce(v_party.credit_limit,0)>0 then
     v_credit_exposure:=private.sales_party_credit_exposure(v_invoice.organization_id,v_invoice.party_id,p_invoice_id);
-    if v_credit_exposure+v_base_total>v_party.credit_limit+0.005 then
-      raise exception 'Credit limit exceeded. Existing exposure: %, revised invoice: %, credit limit: %',
-        v_credit_exposure,v_base_total,v_party.credit_limit using errcode='23514';
+    v_invoice_exposure:=greatest(v_new_total-coalesce(v_posted_allocated,0),0)*v_invoice.exchange_rate;
+    if v_credit_exposure+v_invoice_exposure>v_party.credit_limit+0.005 then
+      raise exception 'Credit limit exceeded. Existing exposure: %, revised outstanding: %, credit limit: %',
+        v_credit_exposure,v_invoice_exposure,v_party.credit_limit using errcode='23514';
     end if;
   end if;
   update public.journal_lines
