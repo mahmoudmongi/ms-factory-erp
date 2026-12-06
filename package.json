@@ -21,7 +21,8 @@
     "check:export-pagination": "node scripts/check-export-pagination.mjs",
     "check:invoice-filters": "node scripts/check-invoice-reference-filters.mjs",
     "check:date-range": "node scripts/check-date-range-sync.mjs",
-    "check:direct-purchase-units": "node scripts/check-direct-purchase-units.mjs"
+    "check:direct-purchase-units": "node scripts/check-direct-purchase-units.mjs",
+    "check:direct-sales-units": "node scripts/check-direct-sales-units.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.89.0",
