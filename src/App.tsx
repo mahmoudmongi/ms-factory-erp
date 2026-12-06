@@ -48,9 +48,11 @@ export default function App() {
   const [warehouseTab, setWarehouseTab] = useState<"warehouses"|"products"|"inventory">("warehouses");
   const [productionTab, setProductionTab] = useState<"inHouse"|"subcontracting"|"externalStages">("inHouse");
   const [sidebarOpen, setSidebarOpen] = useState(() => { const mode=localStorage.getItem("ms-factory-sidebar-mode"); return mode ? mode !== "hidden" : window.matchMedia("(min-width: 761px)").matches; });
+  const [mobileDrawerOpen,setMobileDrawerOpen]=useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => localStorage.getItem("ms-factory-sidebar-mode") === "collapsed");
   const [sidebarMenuOpen,setSidebarMenuOpen]=useState(false);
   useEffect(()=>{localStorage.setItem("ms-factory-sidebar-mode",!sidebarOpen?"hidden":sidebarCollapsed?"collapsed":"fixed");},[sidebarOpen,sidebarCollapsed]);
+  useEffect(()=>{const media=window.matchMedia("(max-width: 760px)");const closeDrawer=()=>{if(!media.matches)setMobileDrawerOpen(false);};media.addEventListener("change",closeDrawer);return()=>media.removeEventListener("change",closeDrawer);},[]);
   const [darkMode, setDarkMode] = useState(() => localStorage.getItem("ms-factory-theme") === "dark");
   const [bottomCount, setBottomCount] = useState<3|4|5|6>(() => {
     const n=Number(localStorage.getItem("ms-factory-bottom-count")||4);
@@ -251,7 +253,7 @@ export default function App() {
   return (
     <div className="app" dir={isArabic ? "rtl" : "ltr"} lang={language}>
       <header className="topbar">
-        <div className="sidebar-menu-control"><button className="menu-toggle" data-mobile-drawer-toggle aria-expanded={window.matchMedia("(max-width: 760px)").matches?sidebarOpen:sidebarMenuOpen} aria-controls="erp-sidebar" aria-label={isArabic ? (sidebarOpen?"إغلاق القائمة الجانبية":"فتح القائمة الجانبية") : (sidebarOpen?"Close navigation":"Open navigation")} title={isArabic?"فتح أو إغلاق القائمة الجانبية":"Open or close navigation"} onClick={()=>{if(window.matchMedia("(max-width: 760px)").matches){setSidebarMenuOpen(false);setSidebarOpen(v=>!v);}else{setSidebarMenuOpen(v=>!v);}}}><Menu size={20}/></button>{sidebarMenuOpen&&<div className="sidebar-mode-menu" role="menu"><button role="menuitem" onClick={()=>{setSidebarOpen(true);setSidebarCollapsed(false);setSidebarMenuOpen(false);}}>{isArabic?"تثبيت القائمة":"Keep sidebar open"}</button><button role="menuitem" onClick={()=>{setSidebarOpen(true);setSidebarCollapsed(true);setSidebarMenuOpen(false);}}>{isArabic?"طي القائمة":"Collapse sidebar"}</button><button role="menuitem" onClick={()=>{setSidebarOpen(false);setSidebarCollapsed(false);setSidebarMenuOpen(false);}}>{isArabic?"إخفاء القائمة":"Hide sidebar"}</button></div>}</div>
+        <div className="sidebar-menu-control"><button className="menu-toggle" data-mobile-drawer-toggle aria-expanded={window.matchMedia("(max-width: 760px)").matches?mobileDrawerOpen:sidebarMenuOpen} aria-controls="erp-sidebar" aria-label={isArabic ? (mobileDrawerOpen?"إغلاق القائمة الجانبية":"فتح القائمة الجانبية") : (mobileDrawerOpen?"Close navigation":"Open navigation")} title={isArabic?"فتح أو إغلاق القائمة الجانبية":"Open or close navigation"} onClick={()=>{if(window.matchMedia("(max-width: 760px)").matches){setSidebarMenuOpen(false);setMobileDrawerOpen(v=>!v);}else{setSidebarMenuOpen(v=>!v);}}}><Menu size={20}/></button>{sidebarMenuOpen&&<div className="sidebar-mode-menu" role="menu"><button role="menuitem" onClick={()=>{setSidebarOpen(true);setSidebarCollapsed(false);setSidebarMenuOpen(false);}}>{isArabic?"تثبيت القائمة":"Keep sidebar open"}</button><button role="menuitem" onClick={()=>{setSidebarOpen(true);setSidebarCollapsed(true);setSidebarMenuOpen(false);}}>{isArabic?"طي القائمة":"Collapse sidebar"}</button><button role="menuitem" onClick={()=>{setSidebarOpen(false);setSidebarCollapsed(false);setSidebarMenuOpen(false);}}>{isArabic?"إخفاء القائمة":"Hide sidebar"}</button></div>}</div>
         <div className="brand-mark">{companyLogo?<img src={companyLogo} alt="Company logo"/>:"MS"}</div>
         <div className="brand-copy"><strong>{t.appName}</strong><span>{t.subtitle}</span></div>
         {branches.length>1&&<label className="branch-selector-wrap"><span>{isArabic?"الفرع":"Branch"}</span><select className="branch-selector" value={activeBranchId} onChange={e=>changeActiveBranch(e.target.value)}>{branches.map(branch=><option key={branch.id} value={branch.id}>{branch.code} · {isArabic?branch.name_ar:branch.name_en||branch.name_ar}</option>)}</select></label>}
@@ -261,10 +263,10 @@ export default function App() {
       </header>
 
       <div className={`layout ${sidebarOpen?"sidebar-visible":"sidebar-hidden"} ${sidebarCollapsed?"sidebar-collapsed":""}`} onTouchStart={e => { const x=e.touches[0].clientX; if (isArabic ? x>window.innerWidth-24 : x<24) setTouchStart({x,y:e.touches[0].clientY}); }} onTouchEnd={e => { if (touchStart) { const dx=e.changedTouches[0].clientX-touchStart.x; const dy=Math.abs(e.changedTouches[0].clientY-touchStart.y); if ((isArabic?dx< -70:dx>70) && dy<90) { setSidebarOpen(true); } setTouchStart(null); } }}>
-        {sidebarOpen && <button className="sidebar-scrim" aria-label={isArabic?"إغلاق القائمة":"Close menu"} onClick={()=>setSidebarOpen(false)}/>}
-        <aside id="erp-sidebar" className={`sidebar ${sidebarOpen?"mobile-open":""}`}>
+        {mobileDrawerOpen && <button className="sidebar-scrim" aria-label={isArabic?"إغلاق القائمة":"Close menu"} onClick={()=>setMobileDrawerOpen(false)}/>}
+        <aside id="erp-sidebar" className={`sidebar ${mobileDrawerOpen?"mobile-open":""}`}>
           <div className="sidebar-caption">{isArabic ? "القائمة الرئيسية" : "MAIN MENU"}</div>
-          <nav>{visibleNavigation.map(({key,icon:Icon})=><a key={key} href={`?page=${encodeURIComponent(key)}`} target="_blank" rel="noopener" title={t[key]} aria-current={active===key?"page":undefined} className={`nav-item ${active===key?"active":""}`} onClick={e=>{if(e.button===0&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&!e.altKey){e.preventDefault();openPageInTab(key);if(window.matchMedia("(max-width: 760px)").matches)setSidebarOpen(false);}}}><Icon size={18} strokeWidth={1.9}/><span>{t[key]}</span></a>)}</nav>
+          <nav>{visibleNavigation.map(({key,icon:Icon})=><a key={key} href={`?page=${encodeURIComponent(key)}`} target="_blank" rel="noopener" title={t[key]} aria-current={active===key?"page":undefined} className={`nav-item ${active===key?"active":""}`} onClick={e=>{if(e.button===0&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&!e.altKey){e.preventDefault();openPageInTab(key);if(window.matchMedia("(max-width: 760px)").matches)setMobileDrawerOpen(false);}}}><Icon size={18} strokeWidth={1.9}/><span>{t[key]}</span></a>)}</nav>
           <div className="sidebar-footer"><Building2 size={16}/><span>{activeBranch?(isArabic?activeBranch.name_ar:activeBranch.name_en||activeBranch.name_ar):(isArabic?"الفرع":"Branch")}</span></div>
           {session&&<div className="sidebar-signout"><button className="nav-item" onClick={()=>void supabase?.auth.signOut()}><LogOut size={18}/><span>{isArabic?"تسجيل الخروج":"Sign out"}</span></button></div>}
         </aside>
@@ -288,7 +290,7 @@ export default function App() {
       <nav className="mobile-bottom-nav">
         {effectiveBottomKeys.map(key=>{const item=visibleNavigation.find(n=>n.key===key);if(!item)return null;const Icon=item.icon;return <button key={key} className={active===key?"active":""} onClick={()=>openPageInTab(key)}><Icon size={19}/><span>{t[key]}</span></button>;})}
         <div className="bottom-more-wrap">
-          <button className={sidebarOpen?"active":""} onClick={()=>setSidebarOpen(v=>!v)}><MoreHorizontal size={21}/><span>{isArabic?"مزيد":"More"}</span></button>
+          <button className={mobileDrawerOpen?"active":""} aria-controls="erp-sidebar" aria-expanded={mobileDrawerOpen} onClick={()=>setMobileDrawerOpen(v=>!v)}><MoreHorizontal size={21}/><span>{isArabic?"مزيد":"More"}</span></button>
         </div>
       </nav>
       {showPasswordUpdate && supabase && session && <PasswordUpdateModal client={supabase} language={language} onClose={() => setShowPasswordUpdate(false)} />}
