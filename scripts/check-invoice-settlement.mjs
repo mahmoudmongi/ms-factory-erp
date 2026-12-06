@@ -24,6 +24,7 @@ for (const page of [sales, purchases]) {
  assert.match(page, /settlementAmount\(i\.id,"returned_amount"\)/);
  assert.match(page, /settlementAmount\(i\.id,"outstanding_amount"\)/);
  assert.match(page, /\{t\.paymentStatus\}/);
+ assert.match(page, /\{i\.currency_code\}/);
  assert.match(page, /settlementAmount\(invoice\.id,"paid_amount"\)/);
 }
 assert.match(types, /invoice_settlement_status: \{/);
