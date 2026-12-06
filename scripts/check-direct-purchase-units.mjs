@@ -7,6 +7,10 @@ assert.match(migration, /pu\.conversion_to_base=v_conversion/, "Server must vali
 assert.match(migration, /v_unit_cost := round\(\(v_line_total\/\(v_accepted\*v_conversion\)\)\*p_exchange_rate,6\)/, "Unit cost must be normalized to the product base unit");
 assert.match(migration, /v_line_id,null,v_accepted,v_unit_cost,v_unit_code,v_conversion/, "Direct invoice allocation must persist the entered unit and conversion");
 
+const linkedPurchase = readFileSync("supabase/migrations/20261206190000_linked_purchase_invoice_units.sql", "utf8");
+assert.match(linkedPurchase, /v_receipt_line\.unit_code,v_receipt_line\.conversion_to_base/, "Invoices created from posted receipts must preserve the receipt unit and conversion");
+assert.match(linkedPurchase, /purchase_invoice_allocations\(invoice_line_id,receipt_line_id,quantity,unit_code,conversion_to_base\)/, "Linked invoice allocations must retain the source receipt unit");
+
 const posting = readFileSync("supabase/migrations/20261205232145_true_direct_invoice_workflows.sql", "utf8");
 assert.match(posting, /v_row\.quantity\*v_row\.conversion_to_base,0,v_row\.unit_cost/, "Purchase posting must move the converted base quantity");
 
