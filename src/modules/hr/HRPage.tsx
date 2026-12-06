@@ -4,7 +4,7 @@ import { useErpRealtimeRefresh } from "../../lib/realtime";
 import { Plus, RefreshCw, X, FileSpreadsheet } from "lucide-react";
 import type { Language } from "../../i18n";
 import { supabase } from "../../lib/supabase";
-import { getDatabaseError, localDateString } from "../../lib/erp";
+import { getDatabaseError, localDateString, fetchAllRows } from "../../lib/erp";
 import DateRangeFilter from "../../components/DateRangeFilter";
 import { downloadExcelFile } from "../../lib/export";
 
@@ -58,27 +58,27 @@ export default function HRPage({language,branchId,canWrite=true,canCreateUsers=f
    const currency=org.data.base_currency||"EGP";
    setEmployeeDraft(v=>({...v,currency_code:currency}));setAdvanceDraft(v=>({...v,currency_code:currency}));
    const results=await Promise.all([
-    db.from("hr_departments").select("*").eq("branch_id",branchId).eq("is_active",true).order("code"),
-    db.from("hr_positions").select("*").eq("branch_id",branchId).eq("is_active",true).order("code"),
-    db.from("hr_shifts").select("*").eq("branch_id",branchId).eq("is_active",true).order("code"),
-    db.from("hr_employees").select("*").eq("branch_id",branchId).order("employee_number"),
-    db.from("hr_attendance").select("*").eq("branch_id",branchId).gte("work_date",today().slice(0,8)+"01").order("work_date",{ascending:false}),
-    db.from("hr_leave_requests").select("*").eq("branch_id",branchId).order("created_at",{ascending:false}),
-    db.from("hr_employee_advances").select("*").eq("branch_id",branchId).order("advance_date",{ascending:false}),
-    db.from("hr_payroll_periods").select("*").eq("branch_id",branchId).order("period_start",{ascending:false}),
-    db.from("hr_payroll_items").select("*").order("employee_id"),
-    db.from("roles").select("id,code,name_ar,name_en").order("code")
+    fetchAllRows(db.from("hr_departments").select("*").eq("branch_id",branchId).eq("is_active",true).order("code")),
+    fetchAllRows(db.from("hr_positions").select("*").eq("branch_id",branchId).eq("is_active",true).order("code")),
+    fetchAllRows(db.from("hr_shifts").select("*").eq("branch_id",branchId).eq("is_active",true).order("code")),
+    fetchAllRows(db.from("hr_employees").select("*").eq("branch_id",branchId).order("employee_number")),
+    fetchAllRows(db.from("hr_attendance").select("*").eq("branch_id",branchId).gte("work_date",today().slice(0,8)+"01").order("work_date",{ascending:false})),
+    fetchAllRows(db.from("hr_leave_requests").select("*").eq("branch_id",branchId).order("created_at",{ascending:false})),
+    fetchAllRows(db.from("hr_employee_advances").select("*").eq("branch_id",branchId).order("advance_date",{ascending:false})),
+    fetchAllRows(db.from("hr_payroll_periods").select("*").eq("branch_id",branchId).order("period_start",{ascending:false})),
+    fetchAllRows(db.from("hr_payroll_items").select("*").order("employee_id")),
+    fetchAllRows(db.from("roles").select("id,code,name_ar,name_en").order("code"))
    ]);
    for(const r of results)if(r.error)throw r.error;
-   const policyResult=await db.from("hr_attendance_penalty_policies").select("*").eq("branch_id",branchId).order("effective_from",{ascending:false});
+   const policyResult=await fetchAllRows(db.from("hr_attendance_penalty_policies").select("*").eq("branch_id",branchId).order("effective_from",{ascending:false}));
    if(policyResult.error&&!["42P01","PGRST205"].includes(policyResult.error.code))throw policyResult.error;
    setPolicies(policyResult.data||[]);
-   const journalLinks=await db.from("hr_payroll_journals").select("payroll_period_id,journal_id,currency_code,exchange_rate,journals(journal_number,status)").eq("branch_id",branchId);
+   const journalLinks=await fetchAllRows(db.from("hr_payroll_journals").select("payroll_period_id,journal_id,currency_code,exchange_rate,journals(journal_number,status)").eq("branch_id",branchId));
    setPayrollJournals(journalLinks.error?[]:(journalLinks.data||[]));
    const [disbursementResult,cashResult,bankResult]=await Promise.all([
-    db.from("hr_payroll_disbursements").select("id,payroll_period_id,disbursement_number,disbursement_date,payment_method,currency_code,amount,status,journal_id,reference_number,journals(journal_number,status)").eq("branch_id",branchId).order("created_at",{ascending:false}),
-    canDisbursePayroll?db.from("cash_boxes").select("id,name_ar,name_en,currency_code,account_code").eq("branch_id",branchId).eq("is_active",true).order("account_code"):Promise.resolve({data:[],error:null}),
-    canDisbursePayroll?db.from("bank_accounts").select("id,bank_name_ar,bank_name_en,currency_code,bank_code").eq("branch_id",branchId).eq("is_active",true).order("bank_code"):Promise.resolve({data:[],error:null})
+    fetchAllRows(db.from("hr_payroll_disbursements").select("id,payroll_period_id,disbursement_number,disbursement_date,payment_method,currency_code,amount,status,journal_id,reference_number,journals(journal_number,status)").eq("branch_id",branchId).order("created_at",{ascending:false})),
+    canDisbursePayroll?fetchAllRows(db.from("cash_boxes").select("id,name_ar,name_en,currency_code,account_code").eq("branch_id",branchId).eq("is_active",true).order("account_code")):Promise.resolve({data:[],error:null}),
+    canDisbursePayroll?fetchAllRows(db.from("bank_accounts").select("id,bank_name_ar,bank_name_en,currency_code,bank_code").eq("branch_id",branchId).eq("is_active",true).order("bank_code")):Promise.resolve({data:[],error:null})
    ]);
    if(disbursementResult.error&&!["42P01","PGRST205"].includes(disbursementResult.error.code))throw disbursementResult.error;
    if(cashResult.error)throw cashResult.error;if(bankResult.error)throw bankResult.error;
