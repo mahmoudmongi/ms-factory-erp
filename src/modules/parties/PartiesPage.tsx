@@ -7,6 +7,7 @@ import type { Tables } from "../../lib/database.types";
 import { supabase } from "../../lib/supabase";
 import DateRangeFilter from "../../components/DateRangeFilter";
 import { printElementAsA4, shareElementAsPdf } from "../../lib/pdf";
+import { fetchAllRows } from "../../lib/erp";
 import { Share2, FileSpreadsheet, Printer } from "lucide-react";
 import { downloadExcelFile } from "../../lib/export";
 
@@ -30,7 +31,7 @@ export default function PartiesPage({language,canWrite=true}:{language:Language;
   setLoading(true);setError("");
   const [org,parties]=await Promise.all([
    supabase.from("organizations").select("id").limit(1).single(),
-   supabase.from("parties").select("*").order("party_code")
+   fetchAllRows(supabase.from("parties").select("*").order("party_code"))
   ]);
   if(org.error||parties.error)setError(org.error?.message||parties.error?.message||t.loadError);
   else{setOrganizationId(org.data.id);setRows(parties.data??[]);}
