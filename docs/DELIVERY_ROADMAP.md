@@ -443,3 +443,14 @@
 - Existing browser print remains available as an independent fallback.
 - Wrangler preview configuration now includes the required `previews` block so Cloudflare's PR preview command can run.
 - Production deployment command is temporarily disabled in Workers Builds to prevent a PR merge from silently releasing to production. Re-enable `npx wrangler deploy` only after explicit production approval.
+
+
+## تحديث التسليم — طباعة A4 نصية قابلة للبحث والنسخ (2026-12-06)
+- أضيفت دالة مشتركة `printElementAsA4` تفتح مستند HTML مستقلاً بمقاس A4 وهوامش طباعة ثابتة، وتحافظ على النصوص كعناصر HTML قابلة للتحديد والبحث بدلاً من تحويل الصفحة إلى صورة.
+- تنسخ الدالة الأنماط المحسوبة والصور، وتزيل أزرار التحكم من نسخة الطباعة، وتفك قيود تمرير تفاصيل المستند قبل الطباعة.
+- رُبطت بطباعة A4 لفواتير البيع والشراء، ومردودات البيع والشراء، وسندات الخزينة، وكشف حساب العميل/المورد. تمت إضافة إجراء مستقل «طباعة A4» لكشف الحساب.
+- لم تتغير مشاركة PDF الحالية: ما زالت تشارك ملف PDF rasterized عبر نافذة مشاركة الجهاز أو تنزيله. طباعة A4 تفتح نافذة المتصفح، ويختار المستخدم منها الطباعة أو Save as PDF؛ لا تدّعي إرفاق PDF تلقائياً في واتساب.
+- أضيف فحص regression `npm run check:printable` إلى أمر بناء المعاينة، ويتحقق من حجم A4، وبقاء HTML النصي، وإزالة أدوات التحكم، وتكامل الصفحات الخمس، وعدم كسر مشاركة PDF الحالية.
+- تحقق البناء المستقل على commit `2ffb1fe7619461ddc0071e779e60e7bb1f5823ea`، Build `42e3ecb2-2c69-4f8c-9165-183932fcd12c` — success. اجتازت جميع فحوص العقود، `npm audit` (صفر ثغرات)، TypeScript وVite (1653 وحدة).
+- معاينة ثابتة: https://feat-reference-parity-workflows-ms-factory-erp.msfsys.workers.dev — النشر الفريد: https://8d1aa45d-ms-factory-erp.msfsys.workers.dev.
+- اختبار الطباعة المرئي والفعلي على Chrome Android وChrome desktop وiOS، والتحقق من النص بعد Save as PDF، ما زال اختبار قبول يدوياً غير منفذ. لم يتم الادعاء باجتيازه.
