@@ -9,6 +9,10 @@ const invoicePages = [
 const treasury = readFileSync("src/modules/treasury/TreasuryPage.tsx", "utf8");
 const returns = readFileSync("src/modules/trading/ReturnsPage.tsx", "utf8");
 const parties = readFileSync("src/modules/parties/PartiesPage.tsx", "utf8");
+const hr = readFileSync("src/modules/hr/HRPage.tsx", "utf8");
+const accounting = readFileSync("src/modules/accounting/AccountingPage.tsx", "utf8");
+const production = readFileSync("src/modules/production/InternalProductionPage.tsx", "utf8");
+const subcontracting = readFileSync("src/modules/production/SubcontractingPage.tsx", "utf8");
 
 assert.ok(pdf.includes("shareText = \"\""), "PDF sharing may include a prepared message");
 assert.ok(
@@ -39,4 +43,8 @@ assert.ok(parties.includes("exportStatement()"), "Party account statements must 
 assert.ok(parties.includes('x.document_type==="customer_refund"')&&parties.includes('x.document_type==="supplier_refund"'),"Customer and supplier refund vouchers must be reflected in party statements");
 assert.ok(parties.includes("downloadExcelFile("), "Party lists and statements must export an Excel workbook");
 assert.ok(treasury.includes("downloadExcelFile("), "Treasury voucher/transfer lists must export Excel workbooks");
+assert.ok(accounting.includes("downloadExcelFile("), "General ledger journals must export Excel workbooks");
+assert.ok(production.includes("downloadExcelFile("), "Internal production orders must export Excel workbooks");
+assert.ok(subcontracting.includes("downloadExcelFile("), "Subcontracting and custody statements must export Excel workbooks");
+assert.ok(hr.includes("downloadExcelFile("), "HR registers and payroll records must export Excel workbooks");
 console.log("PDF sharing contract passed: native file share/download, no automatic WhatsApp chat navigation.");
