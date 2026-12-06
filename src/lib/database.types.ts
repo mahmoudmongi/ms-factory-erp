@@ -2380,6 +2380,7 @@ export type Database = {
           id: string
           is_active: boolean
           preferred_language: string
+          ui_preferences: Json
           username: string | null
         }
         ComputedFields: never
@@ -2391,6 +2392,7 @@ export type Database = {
           id: string
           is_active?: boolean
           preferred_language?: string
+          ui_preferences?: Json
           username?: string | null
         }
         Update: {
@@ -2401,6 +2403,7 @@ export type Database = {
           id?: string
           is_active?: boolean
           preferred_language?: string
+          ui_preferences?: Json
           username?: string | null
         }
         Relationships: []

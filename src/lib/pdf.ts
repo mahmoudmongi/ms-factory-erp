@@ -16,6 +16,22 @@ function copyComputedStyles(source: Element, target: Element) {
 }
 
 async function inlineImageSources(root: HTMLElement) {
+  // CSS URLs embedded in the cloned document can taint the PDF canvas even
+  // when ordinary <img> elements are converted to data URLs below.
+  const styled = [root, ...Array.from(root.querySelectorAll<HTMLElement>("*"))];
+  for (const element of styled) {
+    const style = element.style as CSSStyleDeclaration & { webkitMaskImage?: string };
+    for (let index = style.length - 1; index >= 0; index--) {
+      const property = style.item(index);
+      const value = style.getPropertyValue(property);
+      const urls = value.match(/url\((?:'([^']*)'|"([^"]*)"|([^)]*))\)/gi) || [];
+      if (urls.some(url => !/url\(\s*(['"]?)data:/i.test(url))) style.setProperty(property, "none");
+    }
+  }
+  root.querySelectorAll("svg image").forEach(node => {
+    const href = node.getAttribute("href") || node.getAttributeNS("http://www.w3.org/1999/xlink", "href") || "";
+    if (href && !href.startsWith("data:")) node.remove();
+  });
   const images = Array.from(root.querySelectorAll("img"));
   await Promise.all(images.map(async image => {
     try {

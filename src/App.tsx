@@ -77,6 +77,7 @@ export default function App() {
   });
   const [touchStart, setTouchStart] = useState<{x:number;y:number;action:"open"|"close"}|null>(null);
   const [session, setSession] = useState<Session | null>(null);
+  const [preferencesLoadedFor, setPreferencesLoadedFor] = useState<string | null>(null);
   const [companyLogo,setCompanyLogo]=useState("");
   const [branches, setBranches] = useState<BranchOption[]>([]);
   const [activeBranchId, setActiveBranchId] = useState(() => localStorage.getItem("ms-factory-active-branch") || "");
@@ -98,6 +99,63 @@ export default function App() {
   const selectedBottomKeys = bottomKeys.filter(key=>shortcutCandidates.some(item=>item.key===key)).slice(0,bottomCount);
   const effectiveBottomKeys = selectedBottomKeys.length ? selectedBottomKeys : shortcutCandidates.slice(0,bottomCount).map(item=>item.key);
   useEffect(()=>{ document.documentElement.dataset.theme=darkMode?"dark":"light"; localStorage.setItem("ms-factory-theme",darkMode?"dark":"light"); },[darkMode]);
+
+  // Presentation preferences are scoped to the signed-in profile, not a browser.
+  // A user-id guard prevents the previous user's state being written while a new
+  // profile's preferences are still loading.
+  useEffect(() => {
+    if (!session || !supabase) {
+      setPreferencesLoadedFor(null);
+      return;
+    }
+    let alive = true;
+    setPreferencesLoadedFor(null);
+    void (async () => {
+      const { data, error } = await (supabase as any)
+        .from("profiles")
+        .select("ui_preferences")
+        .eq("id", session.user.id)
+        .maybeSingle();
+      if (!alive) return;
+      if (!error) {
+        const prefs = data?.ui_preferences ?? {};
+        if (Array.isArray(prefs.bottomKeys)) setBottomKeys(prefs.bottomKeys);
+        if ([3, 4, 5, 6].includes(Number(prefs.bottomCount))) setBottomCount(Number(prefs.bottomCount) as 3|4|5|6);
+        if (Array.isArray(prefs.dashboardWidgetKeys)) setDashboardWidgetKeys(prefs.dashboardWidgetKeys);
+        if (Array.isArray(prefs.dashboardChartKeys)) setDashboardChartKeys(prefs.dashboardChartKeys);
+        if (Array.isArray(prefs.workflowVisibleKeys)) setWorkflowVisibleKeys(prefs.workflowVisibleKeys);
+        if (Array.isArray(prefs.navigationOrder)) setNavigationOrder(prefs.navigationOrder);
+        if (Array.isArray(prefs.navigationVisibleKeys)) setNavigationVisibleKeys(prefs.navigationVisibleKeys);
+        if (prefs.language === "ar" || prefs.language === "en") {
+          setLanguage(prefs.language);
+          localStorage.setItem("ms-factory-language", prefs.language);
+        }
+        if (typeof prefs.darkMode === "boolean") setDarkMode(prefs.darkMode);
+      }
+      if (alive) setPreferencesLoadedFor(session.user.id);
+    })();
+    return () => { alive = false; };
+  }, [session?.user.id]);
+
+  useEffect(() => {
+    if (!session || !supabase || preferencesLoadedFor !== session.user.id) return;
+    const ui_preferences = {
+      bottomKeys, bottomCount, dashboardWidgetKeys, dashboardChartKeys,
+      workflowVisibleKeys, navigationOrder, navigationVisibleKeys, language, darkMode,
+    };
+    localStorage.setItem("ms-factory-bottom-count", String(bottomCount));
+    localStorage.setItem("ms-factory-bottom-keys", JSON.stringify(bottomKeys));
+    localStorage.setItem("ms-factory-dashboard-widgets", JSON.stringify(dashboardWidgetKeys));
+    localStorage.setItem("ms-factory-dashboard-charts", JSON.stringify(dashboardChartKeys));
+    localStorage.setItem("ms-factory-workflows-visible", JSON.stringify(workflowVisibleKeys));
+    localStorage.setItem("ms-factory-navigation-order", JSON.stringify(navigationOrder));
+    if (navigationVisibleKeys !== null) localStorage.setItem("ms-factory-navigation-visible", JSON.stringify(navigationVisibleKeys));
+    void (supabase as any).from("profiles").update({ ui_preferences }).eq("id", session.user.id)
+      .then(({ error }: { error: unknown }) => {
+        if (error) window.dispatchEvent(new CustomEvent("ms-ui-preferences-sync-error"));
+      });
+  }, [session?.user.id, preferencesLoadedFor, bottomKeys, bottomCount, dashboardWidgetKeys, dashboardChartKeys, workflowVisibleKeys, navigationOrder, navigationVisibleKeys, language, darkMode]);
+
 
   useEffect(() => installWesternDigits(document.body), []);
   useEffect(()=>{
