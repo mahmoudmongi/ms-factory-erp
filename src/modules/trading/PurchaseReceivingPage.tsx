@@ -4,7 +4,7 @@ import { CheckCircle2, Plus, RefreshCw, Search, X, FileSpreadsheet, Share2 } fro
 import type { Json, Tables } from "../../lib/database.types";
 import type { Language } from "../../i18n";
 import DateRangeFilter from "../../components/DateRangeFilter";
-import { getDatabaseError, getErpScope, localDateString } from "../../lib/erp";
+import { getDatabaseError, getErpScope, localDateString, fetchAllRows } from "../../lib/erp";
 import { supabase } from "../../lib/supabase";
 import { downloadExcelFile } from "../../lib/export";
 import { shareSummaryAsPdf } from "../../lib/pdf";
@@ -48,16 +48,16 @@ export default function PurchaseReceivingPage({ language,canWrite=true }: { lang
   try {
    const scope = await getErpScope();
    const [o,l,p,pa,w,r] = await Promise.all([
-    supabase.from("documents").select("id,document_number,document_date,party_id,status").eq("branch_id",scope.branchId).eq("document_type","purchase_order").in("status",["approved","partially_received","received"]).order("document_date",{ascending:false}),
-    supabase.from("document_lines").select("id,document_id,product_id,variant_id,quantity,unit_price,discount_amount").limit(2000),
-    supabase.from("products").select("id,sku,name_ar,name_en,base_unit").eq("is_active",true).order("sku"),
-    supabase.from("parties").select("id,name_ar,name_en,party_code").order("party_code"),
-    supabase.from("warehouses").select("id,code,name_ar,name_en,warehouse_type").eq("branch_id",scope.branchId).eq("is_active",true).order("code"),
-    supabase.from("purchase_receipts").select("id,receipt_number,receipt_date,purchase_order_id,warehouse_id,status").eq("branch_id",scope.branchId).order("created_at",{ascending:false}).limit(300)
+    fetchAllRows(supabase.from("documents").select("id,document_number,document_date,party_id,status").eq("branch_id",scope.branchId).eq("document_type","purchase_order").in("status",["approved","partially_received","received"]).order("document_date",{ascending:false})),
+    fetchAllRows(supabase.from("document_lines").select("id,document_id,product_id,variant_id,quantity,unit_price,discount_amount")),
+    fetchAllRows(supabase.from("products").select("id,sku,name_ar,name_en,base_unit").eq("is_active",true).order("sku")),
+    fetchAllRows(supabase.from("parties").select("id,name_ar,name_en,party_code").order("party_code")),
+    fetchAllRows(supabase.from("warehouses").select("id,code,name_ar,name_en,warehouse_type").eq("branch_id",scope.branchId).eq("is_active",true).order("code")),
+    fetchAllRows(supabase.from("purchase_receipts").select("id,receipt_number,receipt_date,purchase_order_id,warehouse_id,status").eq("branch_id",scope.branchId).order("created_at",{ascending:false}))
    ]);
    if(o.error) throw o.error; if(l.error) throw l.error; if(p.error) throw p.error; if(pa.error) throw pa.error; if(w.error) throw w.error; if(r.error) throw r.error;
    const productRows=p.data||[],productIds=productRows.map(x=>x.id);
-   const unitResult=productIds.length?await supabase.from("product_units").select("id,product_id,unit_code,conversion_to_base,is_purchase_unit,is_sales_unit").in("product_id",productIds):{data:[],error:null};
+   const unitResult=productIds.length?await fetchAllRows(supabase.from("product_units").select("id,product_id,unit_code,conversion_to_base,is_purchase_unit,is_sales_unit").in("product_id",productIds)):{data:[],error:null};
    if(unitResult.error)throw unitResult.error;
    const unitMap=new Map<string,UnitMapping[]>();
    for(const unit of (unitResult.data||[]) as UnitMapping[]){const list=unitMap.get(unit.product_id)||[];list.push(unit);unitMap.set(unit.product_id,list);}
@@ -66,7 +66,7 @@ export default function PurchaseReceivingPage({ language,canWrite=true }: { lang
    const postedIds = receiptRows.filter(x=>x.status==="posted").map(x=>x.id);
    let sums:Record<string,number> = {};
    if(postedIds.length) {
-    const {data,error:lineError} = await supabase.from("purchase_receipt_lines").select("receipt_id,purchase_order_line_id,received_quantity,conversion_to_base").in("receipt_id",postedIds);
+    const {data,error:lineError} = await fetchAllRows(supabase.from("purchase_receipt_lines").select("receipt_id,purchase_order_line_id,received_quantity,conversion_to_base").in("receipt_id",postedIds));
     if(lineError) throw lineError;
     for(const row of (data || [])) sums[row.purchase_order_line_id] = (sums[row.purchase_order_line_id] || 0) + Number(row.received_quantity)*Number(row.conversion_to_base||1);
    }
