@@ -519,6 +519,6 @@
 - [x] فتح الدرج بالسحب من حافة الشاشة ضمن نطاق 40px: من اليمين في RTL ومن اليسار في LTR، مع عكس اتجاه السحب للإغلاق.
 - [x] تجاهل السحب الرأسي، ودعم الإغلاق بزر Escape والضغط على الخلفية واختيار وحدة من القائمة، مع إبقاء تمرير الدرج مستقلاً.
 - [x] تحديث فحوص `check:ui` لتغطي عرض القائمة، واتجاهات السحب، وسلوك الفتح/الإغلاق، وعدم تداخل القائمة السفلية مع المحتوى.
-- [x] بناء Cloudflare Preview للفرع `feat/reference-parity-workflows` على commit `41eb05c943aff2f20ee28829982db5ae0e4fb624` نجح: جميع `check:all` و`npm audit --audit-level=high` (صفر ثغرات) وTypeScript وVite build ورفع Preview.
+- [x] بناء Cloudflare Preview للفرع `feat/reference-parity-workflows` على commit `c7a75974487dd2a4102934dff5056cd1732a9115` نجح (Build `b6e795b7-5986-42e4-9336-9ab63b49c56a`): جميع `check:all` و`npm audit --audit-level=high` (صفر ثغرات) وTypeScript وVite build ورفع Preview.
 - [ ] القبول البصري اليدوي على هاتف فعلي ومقاسات 320/360/375/390/430px، مع التحقق من السحب في Chrome Android وSafari iOS؛ لا يُعتبر فحص العقود بديلاً عن ذلك.
 - Preview: https://feat-reference-parity-workflows-ms-factory-erp.msfsys.workers.dev — يستخدم مشروع Supabase الحالي؛ للعرض فقط، ولا تُنشأ أو تُعدّل أو تُحذف منه بيانات تشغيلية.
