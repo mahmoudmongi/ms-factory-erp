@@ -5,7 +5,7 @@ import type { Language } from "../../i18n";
 import DateRangeFilter from "../../components/DateRangeFilter";
 import type { Json, Tables } from "../../lib/database.types";
 import { supabase } from "../../lib/supabase";
-import { getErpScope, getDatabaseError, localDateString } from "../../lib/erp";
+import { getErpScope, getDatabaseError, localDateString, fetchAllRows } from "../../lib/erp";
 import { downloadExcelFile } from "../../lib/export";
 
 type Product=Pick<Tables<"products">,"id"|"sku"|"name_ar"|"name_en"|"product_kind"|"base_unit">;
@@ -51,22 +51,22 @@ export default function InternalProductionPage({language}:{language:Language}){
   try{
    const scope=await getErpScope();
    const [p,w,b,o,org,u]=await Promise.all([
-    supabase.from("products").select("id,sku,name_ar,name_en,product_kind,base_unit").eq("organization_id",scope.organizationId).eq("is_active",true).order("sku"),
-    supabase.from("warehouses").select("id,code,name_ar,name_en").eq("branch_id",scope.branchId).eq("is_active",true).order("code"),
-    supabase.from("boms").select("id,product_id,variant_id,version,output_quantity,is_active"),
-    supabase.from("production_orders").select("id,order_number,product_id,variant_id,bom_id,planned_quantity,produced_quantity,rejected_quantity,status,planned_start,planned_end").eq("branch_id",scope.branchId).order("created_at",{ascending:false}).limit(300),
+    fetchAllRows(supabase.from("products").select("id,sku,name_ar,name_en,product_kind,base_unit").eq("organization_id",scope.organizationId).eq("is_active",true).order("sku")),
+    fetchAllRows(supabase.from("warehouses").select("id,code,name_ar,name_en").eq("branch_id",scope.branchId).eq("is_active",true).order("code")),
+    fetchAllRows(supabase.from("boms").select("id,product_id,variant_id,version,output_quantity,is_active")),
+    fetchAllRows(supabase.from("production_orders").select("id,order_number,product_id,variant_id,bom_id,planned_quantity,produced_quantity,rejected_quantity,status,planned_start,planned_end").eq("branch_id",scope.branchId).order("created_at",{ascending:false})),
     supabase.from("organizations").select("base_currency").eq("id",scope.organizationId).single(),
-    supabase.from("units_of_measure").select("code,name_ar,name_en").eq("is_active",true).order("code")
+    fetchAllRows(supabase.from("units_of_measure").select("code,name_ar,name_en").eq("is_active",true).order("code"))
    ]);
    if(p.error)throw p.error;if(w.error)throw w.error;if(b.error)throw b.error;if(o.error)throw o.error;if(org.error)throw org.error;if(u.error)throw u.error;
    setBaseCurrency(org.data.base_currency||"EGP");setCostDraft(v=>({...v,currency_code:v.currency_code||org.data.base_currency||"EGP"}));
    const bomIds=(b.data||[]).map(x=>x.id),orderIds=(o.data||[]).map(x=>x.id),productIds=(p.data||[]).map(x=>x.id);
-   const vr=productIds.length?await supabase.from("product_variants").select("id,product_id,size_code,color_code,barcode").in("product_id",productIds):{data:[],error:null};
+   const vr=productIds.length?await fetchAllRows(supabase.from("product_variants").select("id,product_id,size_code,color_code,barcode").in("product_id",productIds)):{data:[],error:null};
    if(vr.error)throw vr.error;
    const [bl,m,r]=await Promise.all([
-    bomIds.length?supabase.from("bom_lines").select("id,bom_id,material_product_id,variant_id,quantity,expected_waste_percent").in("bom_id",bomIds):{data:[],error:null},
-    orderIds.length?supabase.from("production_order_materials").select("id,production_order_id,material_product_id,variant_id,unit_code,planned_quantity,issued_quantity,consumed_quantity,returned_quantity,waste_quantity,unit_cost").in("production_order_id",orderIds):{data:[],error:null},
-    orderIds.length?supabase.from("production_receipts").select("id,production_order_id,variant_id,received_quantity,accepted_quantity,rejected_quantity,unit_cost,receipt_date,stock_movement_id,journal_id,scrap_journal_id,created_at").in("production_order_id",orderIds):{data:[],error:null},
+    bomIds.length?fetchAllRows(supabase.from("bom_lines").select("id,bom_id,material_product_id,variant_id,quantity,expected_waste_percent").in("bom_id",bomIds)):{data:[],error:null},
+    orderIds.length?fetchAllRows(supabase.from("production_order_materials").select("id,production_order_id,material_product_id,variant_id,unit_code,planned_quantity,issued_quantity,consumed_quantity,returned_quantity,waste_quantity,unit_cost").in("production_order_id",orderIds)):{data:[],error:null},
+    orderIds.length?fetchAllRows(supabase.from("production_receipts").select("id,production_order_id,variant_id,received_quantity,accepted_quantity,rejected_quantity,unit_cost,receipt_date,stock_movement_id,journal_id,scrap_journal_id,created_at").in("production_order_id",orderIds)):{data:[],error:null},
    ]);
    if(bl.error)throw bl.error;if(m.error)throw m.error;if(r.error)throw r.error;
    setProducts((p.data||[]) as Product[]);setVariants((vr.data||[]) as ProductVariant[]);setWarehouses((w.data||[]) as Warehouse[]);setUnits((u.data||[]) as Unit[]);setBoms((b.data||[]) as Bom[]);
