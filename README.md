@@ -18,11 +18,13 @@ npm run build
 ```
 
 ## إعداد البيئة
-انسخ `.env.example` إلى `.env.local` واضبط:
+انسخ `.env.example` إلى `.env.local` للتطوير والاختبار المحلي؛ الملف مضبوط افتراضياً على قاعدة QA المنفصلة.
 - `VITE_SUPABASE_URL`
 - `VITE_SUPABASE_PUBLISHABLE_KEY`
 
-لا تضع أبداً service_role أو أي مفتاح سري في متغير يبدأ بـ `VITE_`.
+لا تضع أبداً service_role أو أي مفتاح سري في متغير يبدأ بـ `VITE_`. بيانات الإنتاج تُحقن في بيئة النشر فقط، ولا تُنسخ إلى ملفات التطوير المحلية.
+
+تفاصيل قاعدة الاختبار وحالتها موثقة في [بيئة الاختبار المنفصلة](./docs/QA-ENVIRONMENT-AR.md).
 
 ## بيئة MS Factory
 - Supabase: `https://zscquwqjcjdzswbwzvsc.supabase.co` — المشروع المخصص لـ MS Factory ERP فقط.
