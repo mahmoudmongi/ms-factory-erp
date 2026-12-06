@@ -47,7 +47,7 @@ export default function SubcontractingPage({language}:{language:Language}){
   setLoading(true);setError("");
   try{
    const scope=await getErpScope();
-   const [j,p,pa,w,org,c,cs]=await Promise.all([
+   const [j,p,pa,w,org,c,cs,u]=await Promise.all([
     fetchAllRows(supabase.from("subcontract_jobs").select("id,job_number,subcontractor_id,product_id,variant_id,planned_quantity,received_quantity,status,expected_return_date").eq("branch_id",scope.branchId).order("created_at",{ascending:false})),
     fetchAllRows(supabase.from("products").select("id,sku,name_ar,name_en,product_kind,base_unit").eq("organization_id",scope.organizationId).eq("is_active",true).order("sku")),
     fetchAllRows(supabase.from("parties").select("id,party_code,name_ar,name_en,party_kind").eq("organization_id",scope.organizationId).eq("is_active",true)),
@@ -57,7 +57,7 @@ export default function SubcontractingPage({language}:{language:Language}){
     fetchAllRows(supabase.from("subcontractor_custody_statement").select("transaction_id,job_number,operation_code,operation_name_ar,operation_name_en,movement_type,transaction_date,sku,product_name_ar,product_name_en,size_code,color_code,source_party_code,source_party_name_ar,destination_party_code,destination_party_name_ar,source_warehouse_code,destination_warehouse_code,quantity,accepted_quantity,rejected_quantity,unit_cost,total_cost,signed_custody_quantity,signed_custody_value,base_currency").eq("branch_id",scope.branchId).order("transaction_date",{ascending:false})),
     fetchAllRows(supabase.from("units_of_measure").select("code,name_ar,name_en").eq("is_active",true).order("code"))
    ]);
-   if(j.error)throw j.error;if(p.error)throw p.error;if(pa.error)throw pa.error;if(w.error)throw w.error;if(org.error)throw org.error;if(c.error)throw c.error;if(cs.error)throw cs.error;
+   if(j.error)throw j.error;if(p.error)throw p.error;if(pa.error)throw pa.error;if(w.error)throw w.error;if(org.error)throw org.error;if(c.error)throw c.error;if(cs.error)throw cs.error;if(u.error)throw u.error;
    setBaseCurrency(org.data.base_currency||"EGP");setCostDraft(v=>({...v,currency_code:v.currency_code||org.data.base_currency||"EGP"}));
    const jobRows=(j.data||[]) as Job[],ids=jobRows.map(x=>x.id),productIds=(p.data||[]).map(x=>x.id);
    const vr=productIds.length?await fetchAllRows(supabase.from("product_variants").select("id,product_id,size_code,color_code,barcode").in("product_id",productIds)):{data:[],error:null};
@@ -68,7 +68,7 @@ export default function SubcontractingPage({language}:{language:Language}){
     ids.length?fetchAllRows(supabase.from("subcontract_job_receipts").select("id,subcontract_job_id,variant_id,received_quantity,accepted_quantity,rejected_quantity,unit_cost,receipt_date,stock_movement_id,journal_id,waste_journal_id").in("subcontract_job_id",ids)):{data:[],error:null},
    ]);
    if(m.error)throw m.error;if(r.error)throw r.error;
-   setJobs(jobRows);setProducts((p.data||[]) as Product[]);setVariants((vr.data||[]) as ProductVariant[]);setProductUnits((pu.data||[]) as ProductUnit[]);setUnits((cs.data||[]) as Unit[]);setParties((pa.data||[]) as Party[]);setWarehouses((w.data||[]) as Warehouse[]);
+   setJobs(jobRows);setProducts((p.data||[]) as Product[]);setVariants((vr.data||[]) as ProductVariant[]);setProductUnits((pu.data||[]) as ProductUnit[]);setUnits((u.data||[]) as Unit[]);setParties((pa.data||[]) as Party[]);setWarehouses((w.data||[]) as Warehouse[]);
    setMaterials((m.data||[]) as Material[]);setReceipts((r.data||[]) as Receipt[]);setCustodyRows((c.data||[]) as CustodyValuationRow[]);setCustodyStatementRows((cs.data||[]) as CustodyStatementRow[]);
   }catch(e){setError(getDatabaseError(e,language));}finally{setLoading(false);}
  }
