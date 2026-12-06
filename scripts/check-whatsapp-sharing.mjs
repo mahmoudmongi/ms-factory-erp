@@ -7,6 +7,8 @@ const invoicePages = [
   "src/modules/trading/PurchaseInvoicePage.tsx"
 ].map(path => ({ path, source: readFileSync(path, "utf8") }));
 const treasury = readFileSync("src/modules/treasury/TreasuryPage.tsx", "utf8");
+const returns = readFileSync("src/modules/trading/ReturnsPage.tsx", "utf8");
+const parties = readFileSync("src/modules/parties/PartiesPage.tsx", "utf8");
 
 assert.ok(pdf.includes("shareText = \"\""), "PDF sharing may include a prepared message");
 assert.ok(
@@ -27,4 +29,13 @@ for (const { path, source } of invoicePages) {
   assert.ok(!/مشاركة PDF[^"]*واتساب|Share PDF[^"]*WhatsApp/i.test(source), path + " must not mention WhatsApp in the PDF action label");
 }
 assert.ok(treasury.includes("shareElementAsPdf("), "Treasury vouchers must share the actual PDF file");
+assert.ok(treasury.includes("مشاركة PDF"), "Treasury share action must use the exact requested label");
+assert.ok(!treasury.includes("buildWhatsAppUrl("), "Treasury must not open a WhatsApp chat automatically");
+assert.ok(!treasury.includes("window.open(selectedVoucher"), "Treasury must not navigate directly to WhatsApp");
+assert.ok(returns.includes("shareElementAsPdf("), "Sales and purchase returns must share the actual PDF file");
+assert.ok(returns.includes("مشاركة PDF"), "Return PDF action must use the exact requested label");
+assert.ok(parties.includes("shareElementAsPdf("), "Party account statements must share the actual PDF file");
+assert.ok(parties.includes("exportStatement()"), "Party account statements must be exportable");
+assert.ok(parties.includes("downloadExcelFile("), "Party lists and statements must export an Excel workbook");
+assert.ok(treasury.includes("downloadExcelFile("), "Treasury voucher/transfer lists must export Excel workbooks");
 console.log("PDF sharing contract passed: native file share/download, no automatic WhatsApp chat navigation.");
