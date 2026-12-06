@@ -131,7 +131,8 @@ export default function ProductsPage({ language,canWrite=true }: { language: Lan
     const needle = query.trim().toLocaleLowerCase();
     const createdDate=p.created_at.slice(0,10);
     const matchesDate=(!dateRange.from||createdDate>=dateRange.from)&&(!dateRange.to||createdDate<=dateRange.to);
-    return matchesType && matchesDate && (!needle || [p.sku,p.name_ar,p.name_en ?? "",p.barcode ?? ""].some(v => v.toLocaleLowerCase().includes(needle)));
+    const searchableValues=[p.sku,p.name_ar,p.name_en ?? "",p.barcode ?? "",...p.variants.flatMap(variant=>[variant.barcode ?? "",variant.size_code ?? "",variant.color_code ?? ""])];
+    return matchesType && matchesDate && (!needle || searchableValues.some(value => value.toLocaleLowerCase().includes(needle)));
   }), [products, filter, query, dateRange]);
 
   const kindLabel = (kind: string) => productTypes.find(type=>type.code===kind)?.[ar?"name_ar":"name_en"]||productTypes.find(type=>type.code===kind)?.name_ar||kind;
