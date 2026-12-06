@@ -1,10 +1,12 @@
 import { formatDate } from "../../lib/format";
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
-import { Plus, RefreshCw, X } from "lucide-react";
+import { useErpRealtimeRefresh } from "../../lib/realtime";
+import { Plus, RefreshCw, X, FileSpreadsheet } from "lucide-react";
 import type { Language } from "../../i18n";
 import { supabase } from "../../lib/supabase";
-import { getDatabaseError, localDateString } from "../../lib/erp";
+import { getDatabaseError, localDateString, fetchAllRows } from "../../lib/erp";
 import DateRangeFilter from "../../components/DateRangeFilter";
+import { downloadExcelFile } from "../../lib/export";
 
 type Department={id:string;code:string;name_ar:string;name_en:string};
 type Position={id:string;code:string;name_ar:string;name_en:string;department_id:string|null};
@@ -56,27 +58,27 @@ export default function HRPage({language,branchId,canWrite=true,canCreateUsers=f
    const currency=org.data.base_currency||"EGP";
    setEmployeeDraft(v=>({...v,currency_code:currency}));setAdvanceDraft(v=>({...v,currency_code:currency}));
    const results=await Promise.all([
-    db.from("hr_departments").select("*").eq("branch_id",branchId).eq("is_active",true).order("code"),
-    db.from("hr_positions").select("*").eq("branch_id",branchId).eq("is_active",true).order("code"),
-    db.from("hr_shifts").select("*").eq("branch_id",branchId).eq("is_active",true).order("code"),
-    db.from("hr_employees").select("*").eq("branch_id",branchId).order("employee_number"),
-    db.from("hr_attendance").select("*").eq("branch_id",branchId).gte("work_date",today().slice(0,8)+"01").order("work_date",{ascending:false}),
-    db.from("hr_leave_requests").select("*").eq("branch_id",branchId).order("created_at",{ascending:false}),
-    db.from("hr_employee_advances").select("*").eq("branch_id",branchId).order("advance_date",{ascending:false}),
-    db.from("hr_payroll_periods").select("*").eq("branch_id",branchId).order("period_start",{ascending:false}),
-    db.from("hr_payroll_items").select("*").order("employee_id"),
-    db.from("roles").select("id,code,name_ar,name_en").order("code")
+    fetchAllRows(db.from("hr_departments").select("*").eq("branch_id",branchId).eq("is_active",true).order("code")),
+    fetchAllRows(db.from("hr_positions").select("*").eq("branch_id",branchId).eq("is_active",true).order("code")),
+    fetchAllRows(db.from("hr_shifts").select("*").eq("branch_id",branchId).eq("is_active",true).order("code")),
+    fetchAllRows(db.from("hr_employees").select("*").eq("branch_id",branchId).order("employee_number")),
+    fetchAllRows(db.from("hr_attendance").select("*").eq("branch_id",branchId).gte("work_date",today().slice(0,8)+"01").order("work_date",{ascending:false})),
+    fetchAllRows(db.from("hr_leave_requests").select("*").eq("branch_id",branchId).order("created_at",{ascending:false})),
+    fetchAllRows(db.from("hr_employee_advances").select("*").eq("branch_id",branchId).order("advance_date",{ascending:false})),
+    fetchAllRows(db.from("hr_payroll_periods").select("*").eq("branch_id",branchId).order("period_start",{ascending:false})),
+    fetchAllRows(db.from("hr_payroll_items").select("*").order("employee_id")),
+    fetchAllRows(db.from("roles").select("id,code,name_ar,name_en").order("code"))
    ]);
    for(const r of results)if(r.error)throw r.error;
-   const policyResult=await db.from("hr_attendance_penalty_policies").select("*").eq("branch_id",branchId).order("effective_from",{ascending:false});
+   const policyResult=await fetchAllRows(db.from("hr_attendance_penalty_policies").select("*").eq("branch_id",branchId).order("effective_from",{ascending:false}));
    if(policyResult.error&&!["42P01","PGRST205"].includes(policyResult.error.code))throw policyResult.error;
    setPolicies(policyResult.data||[]);
-   const journalLinks=await db.from("hr_payroll_journals").select("payroll_period_id,journal_id,currency_code,exchange_rate,journals(journal_number,status)").eq("branch_id",branchId);
+   const journalLinks=await fetchAllRows(db.from("hr_payroll_journals").select("payroll_period_id,journal_id,currency_code,exchange_rate,journals(journal_number,status)").eq("branch_id",branchId));
    setPayrollJournals(journalLinks.error?[]:(journalLinks.data||[]));
    const [disbursementResult,cashResult,bankResult]=await Promise.all([
-    db.from("hr_payroll_disbursements").select("id,payroll_period_id,disbursement_number,disbursement_date,payment_method,currency_code,amount,status,journal_id,reference_number,journals(journal_number,status)").eq("branch_id",branchId).order("created_at",{ascending:false}),
-    canDisbursePayroll?db.from("cash_boxes").select("id,name_ar,name_en,currency_code,account_code").eq("branch_id",branchId).eq("is_active",true).order("account_code"):Promise.resolve({data:[],error:null}),
-    canDisbursePayroll?db.from("bank_accounts").select("id,bank_name_ar,bank_name_en,currency_code,bank_code").eq("branch_id",branchId).eq("is_active",true).order("bank_code"):Promise.resolve({data:[],error:null})
+    fetchAllRows(db.from("hr_payroll_disbursements").select("id,payroll_period_id,disbursement_number,disbursement_date,payment_method,currency_code,amount,status,journal_id,reference_number,journals(journal_number,status)").eq("branch_id",branchId).order("created_at",{ascending:false})),
+    canDisbursePayroll?fetchAllRows(db.from("cash_boxes").select("id,name_ar,name_en,currency_code,account_code").eq("branch_id",branchId).eq("is_active",true).order("account_code")):Promise.resolve({data:[],error:null}),
+    canDisbursePayroll?fetchAllRows(db.from("bank_accounts").select("id,bank_name_ar,bank_name_en,currency_code,bank_code").eq("branch_id",branchId).eq("is_active",true).order("bank_code")):Promise.resolve({data:[],error:null})
    ]);
    if(disbursementResult.error&&!["42P01","PGRST205"].includes(disbursementResult.error.code))throw disbursementResult.error;
    if(cashResult.error)throw cashResult.error;if(bankResult.error)throw bankResult.error;
@@ -85,6 +87,7 @@ export default function HRPage({language,branchId,canWrite=true,canCreateUsers=f
    setDepartments(results[0].data||[]);setPositions(results[1].data||[]);setShifts(results[2].data||[]);setEmployees(results[3].data||[]);setAttendance(results[4].data||[]);setLeaves(results[5].data||[]);setAdvances(results[6].data||[]);setPayrolls(results[7].data||[]);setPayrollItems(results[8].data||[]);setRoles(results[9].data||[]);setSelectedPayrollId(current=>(results[7].data||[]).some((p:Payroll)=>p.id===current)?current:(results[7].data||[])[0]?.id||"");
   }catch(e){setError(getDatabaseError(e,language));}finally{setLoading(false);}
  }
+ useErpRealtimeRefresh(() => { void load(); }, ["hr_attendance","hr_attendance_penalty_policies","hr_departments","hr_employee_advances","hr_employees","hr_leave_requests","hr_payroll_disbursements","hr_payroll_journals","hr_payroll_periods","hr_positions","hr_shifts"]);
  useEffect(()=>{void load();},[branchId,language,canDisbursePayroll]);
  const employeeMap=useMemo(()=>new Map(employees.map(e=>[e.id,e])),[employees]);
  const employeeName=(id:string)=>{const e=employeeMap.get(id);return e?(ar?e.full_name_ar:e.full_name_en||e.full_name_ar):"—";};
@@ -146,12 +149,14 @@ export default function HRPage({language,branchId,canWrite=true,canCreateUsers=f
  const filteredLeaves=leaves.filter(l=>(!dateRange.from||l.end_date>=dateRange.from)&&(!dateRange.to||l.start_date<=dateRange.to));
  const filteredAdvances=advances.filter(a=>(!dateRange.from||a.advance_date>=dateRange.from)&&(!dateRange.to||a.advance_date<=dateRange.to));
  const filteredPayrolls=payrolls.filter(p=>(!dateRange.from||p.period_end>=dateRange.from)&&(!dateRange.to||p.period_start<=dateRange.to));
+ function exportHRRecords(){if(tab==="employees")downloadExcelFile("Employees",[t.employeeNo,t.nameAr,t.phone,t.department,t.position,t.hireDate,t.salary,t.status],employees.map(e=>[e.employee_number,employeeName(e.id),e.phone||"",departments.find(d=>d.id===e.department_id)?.[ar?"name_ar":"name_en"]||"",positions.find(p=>p.id===e.position_id)?.[ar?"name_ar":"name_en"]||"",e.hire_date,Number(e.monthly_salary),e.employment_status]));else if(tab==="attendance")downloadExcelFile("Attendance",[t.employee,t.workDate,t.checkIn,t.checkOut,t.status,ar?"دقائق إضافي":"Overtime minutes"],employees.filter(e=>e.employment_status==="active").map(e=>{const row=todayRows.find(a=>a.employee_id===e.id);return [employeeName(e.id),attendanceDate,row?.check_in||"",row?.check_out||"",row?.status||"",Number(row?.overtime_minutes||0)];}));else if(tab==="leaves")downloadExcelFile("Leave-Requests",[t.employee,t.leaveType,t.from,t.to,t.days,t.reason,t.status],filteredLeaves.map(l=>[employeeName(l.employee_id),leaveLabel(l.leave_type,t),l.start_date,l.end_date,Number(l.requested_days),l.reason||"",l.status]));else if(tab==="advances")downloadExcelFile("Employee-Advances",[t.employee,t.advanceDate,t.amount,t.repaid,t.balance,t.status],filteredAdvances.map(a=>[employeeName(a.employee_id),a.advance_date,Number(a.amount),Number(a.repaid_amount),Number(a.amount)-Number(a.repaid_amount),a.status]));else if(tab==="payroll")downloadExcelFile("Payroll-Periods",[t.periodCode,t.periodStart,t.periodEnd,t.status,t.journalEntries],filteredPayrolls.map(p=>[p.period_code,p.period_start,p.period_end,p.status,payrollJournals.filter(j=>j.payroll_period_id===p.id).map(j=>j.journals?.journal_number||"").filter(Boolean).join(" | ")]));}
+
  const todayRows=attendance.filter(a=>a.work_date===attendanceDate);
  const arStatus=(s:string)=>({active:t.active,on_leave:t.onLeave,suspended:t.suspended,terminated:t.terminated}[s]||s);
  const statusClass=(s:string)=>s==="approved"||s==="active"||s==="present"?"stock-pill":s==="rejected"||s==="terminated"?"stock-pill out":"stock-pill low";
  function Modal({title,close,children}:{title:string;close:()=>void;children:ReactNode}){return <div className="modal-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget&&!saving)close();}}><div className="catalog-modal wide" role="dialog" aria-modal="true"><div className="user-modal-head"><div><h2>{title}</h2></div><button type="button" className="catalog-button" onClick={close}><X size={17}/></button></div>{children}</div></div>;}
  return <section>
-  <div className="module-toolbar"><div><h2>{t.title}</h2><p>{t.subtitle}</p></div><div className="catalog-actions"><button className="catalog-button" onClick={()=>void load()}><RefreshCw size={15}/>{t.refresh}</button>
+  <div className="module-toolbar"><div><h2>{t.title}</h2><p>{t.subtitle}</p></div><div className="catalog-actions"><button className="catalog-button" onClick={exportHRRecords}><FileSpreadsheet size={15}/>{ar?"تصدير Excel":"Export Excel"}</button><button className="catalog-button" onClick={()=>void load()}><RefreshCw size={15}/>{t.refresh}</button>
    {canWrite&&<><button className="catalog-button primary" onClick={()=>{setEditingEmployeeId("");setEmployeeDraft(v=>({...v,employee_number:"",full_name_ar:"",full_name_en:"",phone:"",email:"",hire_date:today(),monthly_salary:"0",department_id:"",position_id:"",shift_id:"",employment_type:"full_time"}));setCreateLogin(false);setEditingEmployeeUserId("");setLoginDraft({password:"",role_id:roles[0]?.id||""});setShowEmployee(true);}}><Plus size={15}/>{t.addEmployee}</button>{tab==="leaves"&&<button className="catalog-button primary" onClick={()=>setShowLeave(true)}><Plus size={15}/>{t.requestLeave}</button>}{tab==="advances"&&<button className="catalog-button primary" onClick={()=>setShowAdvance(true)}><Plus size={15}/>{t.newAdvance}</button>}{tab==="payroll"&&<button className="catalog-button primary" onClick={()=>setShowPayroll(true)}><Plus size={15}/>{t.newPeriod}</button>}</>}
   </div></div>
   <div className="catalog-summary"><article><span>{t.employeeCount}</span><strong>{employees.filter(e=>e.employment_status==="active").length}</strong></article><article><span>{t.attendance}</span><strong>{todayRows.length}</strong></article><article><span>{t.payroll}</span><strong>{totalPayroll}</strong></article></div>

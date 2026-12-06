@@ -25,6 +25,7 @@ import PasswordUpdateModal from "./modules/auth/PasswordUpdateModal";
 import { isSupabaseConfigured, supabase } from "./lib/supabase";
 import { installWesternDigits } from "./lib/westernDigits";
 import { getErpScope } from "./lib/erp";
+import { subscribeToBranchRealtime } from "./lib/realtime";
 
 type BranchOption = { id:string; code:string; name_ar:string; name_en:string };
 
@@ -39,13 +40,20 @@ const navigation: { key: TranslationKey; icon: typeof LayoutDashboard }[] = [
 
 export default function App() {
   const [language, setLanguage] = useState<Language>(getInitialLanguage);
-  const [active, setActive] = useState<TranslationKey>("dashboard");
-  const [openPageTabs,setOpenPageTabs]=useState<TranslationKey[]>(["dashboard"]);
+  const requestedPage = new URLSearchParams(window.location.search).get("page") as TranslationKey | null;
+  const initialPage = requestedPage && navigation.some(item=>item.key===requestedPage) ? requestedPage : "dashboard";
+  const [active, setActive] = useState<TranslationKey>(initialPage);
+  const [openPageTabs,setOpenPageTabs]=useState<TranslationKey[]>([initialPage]);
   function openPageInTab(key:TranslationKey){setOpenPageTabs(tabs=>tabs.includes(key)?tabs:[...tabs,key]);setActive(key);}
   const [warehouseTab, setWarehouseTab] = useState<"warehouses"|"products"|"inventory">("warehouses");
   const [productionTab, setProductionTab] = useState<"inHouse"|"subcontracting"|"externalStages">("inHouse");
-  const [sidebarOpen, setSidebarOpen] = useState(() => window.matchMedia("(min-width: 761px)").matches);
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(() => { const mode=localStorage.getItem("ms-factory-sidebar-mode"); return mode ? mode !== "hidden" : window.matchMedia("(min-width: 761px)").matches; });
+  const [mobileDrawerOpen,setMobileDrawerOpen]=useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => localStorage.getItem("ms-factory-sidebar-mode") === "collapsed");
+  const [sidebarMenuOpen,setSidebarMenuOpen]=useState(false);
+  useEffect(()=>{localStorage.setItem("ms-factory-sidebar-mode",!sidebarOpen?"hidden":sidebarCollapsed?"collapsed":"fixed");},[sidebarOpen,sidebarCollapsed]);
+  useEffect(()=>{const media=window.matchMedia("(max-width: 760px)");const closeDrawer=()=>{if(!media.matches)setMobileDrawerOpen(false);};media.addEventListener("change",closeDrawer);return()=>media.removeEventListener("change",closeDrawer);},[]);
+  useEffect(()=>{if(!mobileDrawerOpen)return;const onKeyDown=(event:KeyboardEvent)=>{if(event.key==="Escape")setMobileDrawerOpen(false);};document.addEventListener("keydown",onKeyDown);return()=>document.removeEventListener("keydown",onKeyDown);},[mobileDrawerOpen]);
   const [darkMode, setDarkMode] = useState(() => localStorage.getItem("ms-factory-theme") === "dark");
   const [bottomCount, setBottomCount] = useState<3|4|5|6>(() => {
     const n=Number(localStorage.getItem("ms-factory-bottom-count")||4);
@@ -67,7 +75,7 @@ export default function App() {
   const [navigationVisibleKeys, setNavigationVisibleKeys] = useState<TranslationKey[]|null>(() => {
     try { const raw=localStorage.getItem("ms-factory-navigation-visible"); return raw===null?null:JSON.parse(raw); } catch { return null; }
   });
-  const [touchStart, setTouchStart] = useState<{x:number;y:number}|null>(null);
+  const [touchStart, setTouchStart] = useState<{x:number;y:number;action:"open"|"close"}|null>(null);
   const [session, setSession] = useState<Session | null>(null);
   const [companyLogo,setCompanyLogo]=useState("");
   const [branches, setBranches] = useState<BranchOption[]>([]);
@@ -198,13 +206,20 @@ export default function App() {
         : moduleCodes.includes("treasury") ? "treasury"
         : moduleCodes.includes("reports") ? "reports"
         : moduleCodes.includes("users") ? "users" : moduleCodes.includes("hr") ? "hr" : "settings";
-      setActive(nextActive);
+      setActive(current => moduleCodes.includes(current) || (current==="warehouses"&&["warehouses","products","inventory"].some(code=>moduleCodes.includes(code))) || (current==="manufacturing"&&["production","subcontracting"].some(code=>moduleCodes.includes(code))) ? current : nextActive);
       if (moduleCodes.includes("warehouses")) setWarehouseTab("warehouses"); else if (moduleCodes.includes("products")) setWarehouseTab("products"); else if (moduleCodes.includes("inventory")) setWarehouseTab("inventory");
       if (!moduleCodes.includes("production") && moduleCodes.includes("subcontracting")) setProductionTab("subcontracting");
       setAccessState("allowed");
     });
     return () => { alive = false; };
   }, [session, activeBranchId]);
+
+  useEffect(() => {
+    if (!supabase || !session || accessState !== "allowed" || !activeBranchId) return;
+    return subscribeToBranchRealtime(supabase, activeBranchId, (status, error) => {
+      window.dispatchEvent(new CustomEvent("ms-erp-realtime-status", { detail: { status, error: Boolean(error) } }));
+    });
+  }, [session?.user.id, activeBranchId, accessState]);
 
   const activePermissionModule = active==="warehouses" ? (warehouseTab==="inventory"?"inventory":warehouseTab==="warehouses"?"warehouses":warehouseTab==="products"?"products":allowedModules.includes("products")?"products":"warehouses") : active==="manufacturing" ? (productionTab==="subcontracting"?"subcontracting":"production") : active;
   const activeReadOnly = moduleAccessLevels[activePermissionModule]==="read";
@@ -239,7 +254,7 @@ export default function App() {
   return (
     <div className="app" dir={isArabic ? "rtl" : "ltr"} lang={language}>
       <header className="topbar">
-        <button className="menu-toggle" aria-label={isArabic ? "إظهار أو إخفاء القائمة" : "Show or hide navigation"} title={isArabic?"ضغطة: إظهار/إخفاء · ضغطتان: طي/توسيع":"Click: show/hide · Double-click: collapse/expand"} onClick={() => setSidebarOpen(v=>!v)} onDoubleClick={() => {if(window.matchMedia("(min-width: 761px)").matches){setSidebarOpen(true);setSidebarCollapsed(v=>!v);}}}><Menu size={20}/></button>
+        <div className="sidebar-menu-control"><button className="menu-toggle" data-mobile-drawer-toggle aria-expanded={window.matchMedia("(max-width: 760px)").matches?mobileDrawerOpen:sidebarMenuOpen} aria-controls="erp-sidebar" aria-label={isArabic ? (mobileDrawerOpen?"إغلاق القائمة الجانبية":"فتح القائمة الجانبية") : (mobileDrawerOpen?"Close navigation":"Open navigation")} title={isArabic?"فتح أو إغلاق القائمة الجانبية":"Open or close navigation"} onClick={()=>{if(window.matchMedia("(max-width: 760px)").matches){setSidebarMenuOpen(false);setMobileDrawerOpen(v=>!v);}else{setSidebarMenuOpen(v=>!v);}}}><Menu size={20}/></button>{sidebarMenuOpen&&<div className="sidebar-mode-menu" role="menu"><button role="menuitem" onClick={()=>{setSidebarOpen(true);setSidebarCollapsed(false);setSidebarMenuOpen(false);}}>{isArabic?"تثبيت القائمة":"Keep sidebar open"}</button><button role="menuitem" onClick={()=>{setSidebarOpen(true);setSidebarCollapsed(true);setSidebarMenuOpen(false);}}>{isArabic?"طي القائمة":"Collapse sidebar"}</button><button role="menuitem" onClick={()=>{setSidebarOpen(false);setSidebarCollapsed(false);setSidebarMenuOpen(false);}}>{isArabic?"إخفاء القائمة":"Hide sidebar"}</button></div>}</div>
         <div className="brand-mark">{companyLogo?<img src={companyLogo} alt="Company logo"/>:"MS"}</div>
         <div className="brand-copy"><strong>{t.appName}</strong><span>{t.subtitle}</span></div>
         {branches.length>1&&<label className="branch-selector-wrap"><span>{isArabic?"الفرع":"Branch"}</span><select className="branch-selector" value={activeBranchId} onChange={e=>changeActiveBranch(e.target.value)}>{branches.map(branch=><option key={branch.id} value={branch.id}>{branch.code} · {isArabic?branch.name_ar:branch.name_en||branch.name_ar}</option>)}</select></label>}
@@ -248,11 +263,11 @@ export default function App() {
         <button className="theme-toggle" aria-label={darkMode?(isArabic?"الوضع الفاتح":"Light mode"):(isArabic?"الوضع الليلي":"Dark mode")} title={darkMode?(isArabic?"الوضع الفاتح":"Light mode"):(isArabic?"الوضع الليلي":"Dark mode")} onClick={()=>setDarkMode(v=>!v)}>{darkMode?<Sun size={18}/>:<Moon size={18}/>}</button>
       </header>
 
-      <div className={`layout ${sidebarOpen?"sidebar-visible":"sidebar-hidden"} ${sidebarCollapsed?"sidebar-collapsed":""}`} onTouchStart={e => { const x=e.touches[0].clientX; if (isArabic ? x>window.innerWidth-24 : x<24) setTouchStart({x,y:e.touches[0].clientY}); }} onTouchEnd={e => { if (touchStart) { const dx=e.changedTouches[0].clientX-touchStart.x; const dy=Math.abs(e.changedTouches[0].clientY-touchStart.y); if ((isArabic?dx< -70:dx>70) && dy<90) { setSidebarOpen(true); } setTouchStart(null); } }}>
-        {sidebarOpen && <button className="sidebar-scrim" aria-label={isArabic?"إغلاق القائمة":"Close menu"} onClick={()=>setSidebarOpen(false)}/>}
-        <aside className={`sidebar ${sidebarOpen?"mobile-open":""}`}>
+      <div className={`layout ${sidebarOpen?"sidebar-visible":"sidebar-hidden"} ${sidebarCollapsed?"sidebar-collapsed":""}`} onTouchStart={e => { if (!window.matchMedia("(max-width: 760px)").matches) return; const x=e.touches[0].clientX; const target=e.target; const startedInsideDrawer=target instanceof Element&&!!target.closest("#erp-sidebar"); if (mobileDrawerOpen&&startedInsideDrawer) setTouchStart({x,y:e.touches[0].clientY,action:"close"}); else if (!mobileDrawerOpen&&(isArabic?x>window.innerWidth-40:x<40)) setTouchStart({x,y:e.touches[0].clientY,action:"open"}); }} onTouchEnd={e => { if (!touchStart) return; const dx=e.changedTouches[0].clientX-touchStart.x; const dy=Math.abs(e.changedTouches[0].clientY-touchStart.y); const swiped=dy<90&&(touchStart.action==="open"?(isArabic?dx< -70:dx>70):(isArabic?dx>70:dx< -70)); if(swiped)setMobileDrawerOpen(touchStart.action==="open"); setTouchStart(null); }} onTouchCancel={()=>setTouchStart(null)}>
+        {mobileDrawerOpen && <button className="sidebar-scrim" aria-label={isArabic?"إغلاق القائمة":"Close menu"} onClick={()=>setMobileDrawerOpen(false)}/>}
+        <aside id="erp-sidebar" className={`sidebar ${mobileDrawerOpen?"mobile-open":""}`}>
           <div className="sidebar-caption">{isArabic ? "القائمة الرئيسية" : "MAIN MENU"}</div>
-          <nav>{visibleNavigation.map(({key,icon:Icon})=><button key={key} title={t[key]} aria-current={active===key?"page":undefined} className={`nav-item ${active===key?"active":""}`} onAuxClick={e=>{if(e.button===1){e.preventDefault();openPageInTab(key);}}} onClick={()=>{openPageInTab(key);setSidebarOpen(false);}}><Icon size={18} strokeWidth={1.9}/><span>{t[key]}</span></button>)}</nav>
+          <nav>{visibleNavigation.map(({key,icon:Icon})=><a key={key} href={`?page=${encodeURIComponent(key)}`} target="_blank" rel="noopener" title={t[key]} aria-current={active===key?"page":undefined} className={`nav-item ${active===key?"active":""}`} onClick={e=>{if(e.button===0&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&!e.altKey){e.preventDefault();openPageInTab(key);if(window.matchMedia("(max-width: 760px)").matches)setMobileDrawerOpen(false);}}}><Icon size={18} strokeWidth={1.9}/><span>{t[key]}</span></a>)}</nav>
           <div className="sidebar-footer"><Building2 size={16}/><span>{activeBranch?(isArabic?activeBranch.name_ar:activeBranch.name_en||activeBranch.name_ar):(isArabic?"الفرع":"Branch")}</span></div>
           {session&&<div className="sidebar-signout"><button className="nav-item" onClick={()=>void supabase?.auth.signOut()}><LogOut size={18}/><span>{isArabic?"تسجيل الخروج":"Sign out"}</span></button></div>}
         </aside>
@@ -274,9 +289,9 @@ export default function App() {
         </main>
       </div>
       <nav className="mobile-bottom-nav">
-        {effectiveBottomKeys.map(key=>{const item=visibleNavigation.find(n=>n.key===key);if(!item)return null;const Icon=item.icon;return <button key={key} className={active===key?"active":""} onClick={()=>openPageInTab(key)}><Icon size={19}/><span>{t[key]}</span></button>;})}
+        {effectiveBottomKeys.map(key=>{const item=visibleNavigation.find(n=>n.key===key);if(!item)return null;const Icon=item.icon;return <button key={key} className={active===key?"active":""} onClick={()=>{openPageInTab(key);setMobileDrawerOpen(false);}}><Icon size={19}/><span>{t[key]}</span></button>;})}
         <div className="bottom-more-wrap">
-          <button className={sidebarOpen?"active":""} onClick={()=>setSidebarOpen(v=>!v)}><MoreHorizontal size={21}/><span>{isArabic?"مزيد":"More"}</span></button>
+          <button className={mobileDrawerOpen?"active":""} aria-controls="erp-sidebar" aria-expanded={mobileDrawerOpen} onClick={()=>setMobileDrawerOpen(v=>!v)}><MoreHorizontal size={21}/><span>{isArabic?"مزيد":"More"}</span></button>
         </div>
       </nav>
       {showPasswordUpdate && supabase && session && <PasswordUpdateModal client={supabase} language={language} onClose={() => setShowPasswordUpdate(false)} />}

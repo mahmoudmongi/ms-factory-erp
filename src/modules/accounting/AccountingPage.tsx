@@ -1,10 +1,12 @@
 import { formatDate } from "../../lib/format";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { Plus, BookOpen, Calculator, CalendarDays, RefreshCw, CheckCircle2 } from "lucide-react";
+import { useErpRealtimeRefresh } from "../../lib/realtime";
+import { Plus, BookOpen, Calculator, CalendarDays, RefreshCw, CheckCircle2, FileSpreadsheet } from "lucide-react";
 import type { Language } from "../../i18n";
 import type { Json, Tables } from "../../lib/database.types";
 import { supabase } from "../../lib/supabase";
-import { getErpScope, getDatabaseError, localDateString } from "../../lib/erp";
+import { getErpScope, getDatabaseError, localDateString, fetchAllRows } from "../../lib/erp";
+import { downloadExcelFile } from "../../lib/export";
 import DateRangeFilter from "../../components/DateRangeFilter";
 
 type Account=Pick<Tables<"chart_of_accounts">,"id"|"account_code"|"name_ar"|"name_en"|"account_type"|"normal_balance"|"allow_posting"|"is_active"|"parent_account_id"|"cash_flow_category">;
@@ -73,16 +75,16 @@ export default function AccountingPage({language,canWrite=true,canManageSettings
   try{
    const scope=await getErpScope();
    const [a,p,j,org,cc]=await Promise.all([
-    supabase.from("chart_of_accounts").select("id,account_code,name_ar,name_en,account_type,normal_balance,allow_posting,is_active,parent_account_id,cash_flow_category").eq("organization_id",scope.organizationId).order("account_code"),
-    supabase.from("financial_periods").select("id,period_code,start_date,end_date,status").eq("organization_id",scope.organizationId).order("start_date",{ascending:false}),
-    supabase.from("journals").select("id,journal_number,journal_date,description,status,reversal_of").eq("branch_id",scope.branchId).order("journal_date",{ascending:false}).limit(300),
+    fetchAllRows(supabase.from("chart_of_accounts").select("id,account_code,name_ar,name_en,account_type,normal_balance,allow_posting,is_active,parent_account_id,cash_flow_category").eq("organization_id",scope.organizationId).order("account_code")),
+    fetchAllRows(supabase.from("financial_periods").select("id,period_code,start_date,end_date,status").eq("organization_id",scope.organizationId).order("start_date",{ascending:false})),
+    fetchAllRows(supabase.from("journals").select("id,journal_number,journal_date,description,status,reversal_of").eq("branch_id",scope.branchId).order("journal_date",{ascending:false})),
     supabase.from("organizations").select("base_currency").eq("id",scope.organizationId).single(),
-    supabase.from("cost_centers").select("id,code,name_ar,name_en,parent_id,is_active").eq("branch_id",scope.branchId).order("code")
+    fetchAllRows(supabase.from("cost_centers").select("id,code,name_ar,name_en,parent_id,is_active").eq("branch_id",scope.branchId).order("code"))
    ]);
    if(a.error)throw a.error;if(p.error)throw p.error;if(j.error)throw j.error;if(org.error)throw org.error;if(cc.error)throw cc.error;
    setBaseCurrency(org.data.base_currency||"EGP");
    const ids=(j.data||[]).map(x=>x.id);
-   const lr=ids.length?await supabase.from("journal_lines").select("journal_id,account_id,account_code,cost_center_id,debit,credit,description").in("journal_id",ids):{data:[],error:null};
+   const lr=ids.length?await fetchAllRows(supabase.from("journal_lines").select("journal_id,account_id,account_code,cost_center_id,debit,credit,description").in("journal_id",ids)):{data:[],error:null};
    if(lr.error)throw lr.error;
    setAccounts((a.data||[]) as Account[]);setPeriods((p.data||[]) as Period[]);setJournals((j.data||[]) as Journal[]);setLines((lr.data||[]) as JournalLine[]);setCostCenters((cc.data||[]) as CostCenter[]);
    const postingAccounts=(a.data||[]).filter(x=>x.is_active&&x.allow_posting);
@@ -121,6 +123,7 @@ export default function AccountingPage({language,canWrite=true,canManageSettings
   }
   catch(e){setError(getDatabaseError(e,language));}finally{setReportLoading(false);}
  }
+ useErpRealtimeRefresh(() => { void load(); }, ["journals","documents","cash_documents","sales_returns","purchase_returns","stock_movements"]);
  useEffect(()=>{void load();},[language]);
  const filtered=useMemo(()=>accounts.filter(a=>[a.account_code,a.name_ar,a.name_en].some(x=>x.toLowerCase().includes(query.trim().toLowerCase()))),[accounts,query]);
  const reversedJournalIds=new Set(journals.map(j=>j.reversal_of).filter((id):id is string=>!!id));
@@ -129,6 +132,8 @@ export default function AccountingPage({language,canWrite=true,canManageSettings
  const canReverseToday=periods.some(p=>p.status==="open"&&localDateString()>=p.start_date&&localDateString()<=p.end_date);
  const totalDebit=lines.filter(l=>filteredPosted.some(j=>j.id===l.journal_id)).reduce((n,l)=>n+Number(l.debit),0);
  const totalCredit=lines.filter(l=>filteredPosted.some(j=>j.id===l.journal_id)).reduce((n,l)=>n+Number(l.credit),0);
+ function exportJournals(){downloadExcelFile("General-Ledger-Journals",[t.number,t.date,t.description,t.status,t.debit,t.credit,ar?"رقم القيد العكسي":"Reversal of"],filteredJournals.map(j=>{const journalLines=lines.filter(line=>line.journal_id===j.id);return [j.journal_number,j.journal_date,j.description||"",j.status,journalLines.reduce((sum,line)=>sum+Number(line.debit),0),journalLines.reduce((sum,line)=>sum+Number(line.credit),0),j.reversal_of||""]; }));}
+
  const reportTotals=statementRows.reduce((a,r)=>({openingDebit:a.openingDebit+Number(r.opening_debit),openingCredit:a.openingCredit+Number(r.opening_credit),periodDebit:a.periodDebit+Number(r.period_debit),periodCredit:a.periodCredit+Number(r.period_credit),closingDebit:a.closingDebit+Number(r.closing_debit),closingCredit:a.closingCredit+Number(r.closing_credit)}),{openingDebit:0,openingCredit:0,periodDebit:0,periodCredit:0,closingDebit:0,closingCredit:0});
  const costCenterTotals=costCenterReportRows.reduce((a,r)=>({revenue:a.revenue+Number(r.revenue_credit),costs:a.costs+Number(r.operating_cost_debit),net:a.net+Number(r.net_result),debit:a.debit+Number(r.total_debit),credit:a.credit+Number(r.total_credit)}),{revenue:0,costs:0,net:0,debit:0,credit:0});
  const journalDebitTotal=journalLines.reduce((sum,line)=>sum+(Number(line.debit)||0),0);
@@ -237,7 +242,7 @@ export default function AccountingPage({language,canWrite=true,canManageSettings
 
 
  return <section>
-  <div className="module-toolbar"><div><h2>{t.title}</h2><p>{t.subtitle}</p></div><div className="catalog-actions"><button className="catalog-button" onClick={()=>void load()}><RefreshCw size={15}/>{t.refresh}</button>{tab==="accounts"&&canManageSettings&&<><button className="catalog-button" disabled={saving} onClick={()=>void seedChart()}><BookOpen size={15}/>{t.seed}</button><button className="catalog-button primary" onClick={()=>{setError("");setAccountModal(true);}}><Plus size={15}/>{t.addAccount}</button></>}{tab==="journals"&&canWrite&&<button className="catalog-button primary" disabled={!accounts.some(a=>a.allow_posting)} onClick={()=>{setError("");setJournalModal(true);}}><Plus size={15}/>{t.addJournal}</button>}{tab==="periods"&&canManageSettings&&<button className="catalog-button primary" onClick={()=>{setError("");setPeriodModal(true);}}><Plus size={15}/>{t.addPeriod}</button>}{tab==="cost_centers"&&canWrite&&<button className="catalog-button primary" onClick={()=>{setError("");setCostCenterModal(true);}}><Plus size={15}/>{t.newCostCenter}</button>}</div></div>
+  <div className="module-toolbar"><div><h2>{t.title}</h2><p>{t.subtitle}</p></div><div className="catalog-actions">{tab==="journals"&&<button className="catalog-button" onClick={exportJournals}><FileSpreadsheet size={15}/>{ar?"تصدير Excel":"Export Excel"}</button>}<button className="catalog-button" onClick={()=>void load()}><RefreshCw size={15}/>{t.refresh}</button>{tab==="accounts"&&canManageSettings&&<><button className="catalog-button" disabled={saving} onClick={()=>void seedChart()}><BookOpen size={15}/>{t.seed}</button><button className="catalog-button primary" onClick={()=>{setError("");setAccountModal(true);}}><Plus size={15}/>{t.addAccount}</button></>}{tab==="journals"&&canWrite&&<button className="catalog-button primary" disabled={!accounts.some(a=>a.allow_posting)} onClick={()=>{setError("");setJournalModal(true);}}><Plus size={15}/>{t.addJournal}</button>}{tab==="periods"&&canManageSettings&&<button className="catalog-button primary" onClick={()=>{setError("");setPeriodModal(true);}}><Plus size={15}/>{t.addPeriod}</button>}{tab==="cost_centers"&&canWrite&&<button className="catalog-button primary" onClick={()=>{setError("");setCostCenterModal(true);}}><Plus size={15}/>{t.newCostCenter}</button>}</div></div>
   <div className="catalog-summary"><article><span>{t.countAccounts}</span><strong>{accounts.length}</strong></article><article><span>{t.countJournals}</span><strong>{journals.length}</strong></article><article><span>{t.countPeriods}</span><strong>{periods.length}</strong></article></div>
   {notice&&<div className="auth-message success">{notice}</div>}{error&&<div className="auth-message error" role="alert">{error}</div>}
   {!accountsOnly&&<div className="inventory-tabs">{(!hideAccounts)&&<button className={tab==="accounts"?"selected":""} onClick={()=>setTab("accounts")}><BookOpen size={15} style={{verticalAlign:"middle",marginInlineEnd:6}}/>{t.accounts}</button>}<button className={tab==="journals"?"selected":""} onClick={()=>setTab("journals")}><Calculator size={15} style={{verticalAlign:"middle",marginInlineEnd:6}}/>{t.journals}</button><button className={tab==="periods"?"selected":""} onClick={()=>setTab("periods")}><CalendarDays size={15} style={{verticalAlign:"middle",marginInlineEnd:6}}/>{t.periods}</button>{!accountsOnly&&!hideAccounts&&<button className={tab==="cost_centers"?"selected":""} onClick={()=>setTab("cost_centers")}><Calculator size={15} style={{verticalAlign:"middle",marginInlineEnd:6}}/>{t.costCenters}</button>}{!accountsOnly&&!hideAccounts&&<button className={tab==="reports"?"selected":""} onClick={()=>setTab("reports")}><BookOpen size={15} style={{verticalAlign:"middle",marginInlineEnd:6}}/>{t.reports}</button>}</div>}

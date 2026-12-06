@@ -47,6 +47,71 @@ export function getDatabaseError(error: unknown, language: "ar" | "en"): string 
   const hint = String(value.hint ?? "").trim();
   const code = String(value.code ?? "").trim();
   const diagnostic = [message, details, hint].filter(Boolean).join(" · ");
+  if (/journal date must belong to exactly one open financial period|exactly one open financial period/i.test(diagnostic)) {
+    return language === "ar"
+      ? "تعذر ترحيل القيد لأن تاريخ القيد لا يقع داخل فترة مالية مفتوحة واحدة فقط. افتح شاشة الحسابات العامة ← الفترات المالية، وتأكد من وجود فترة مفتوحة تشمل تاريخ العملية بالكامل، ومن عدم وجود فترة مفتوحة أخرى متداخلة. تاريخ القيد: راجع التاريخ المحدد في المستند. لم يتم ترحيل العملية."
+      : "The journal date is not covered by exactly one open financial period. Open General Ledger → Financial Periods and ensure exactly one open period covers the transaction date. The transaction was not posted.";
+  }
+  if (/credit limit exceeded/i.test(diagnostic)) {
+    return language === "ar"
+      ? "تم إيقاف ترحيل الفاتورة لأن إجمالي مديونية العميل بعد إضافة الفاتورة سيتجاوز حد الائتمان المحدد بعملة المنشأة الأساسية. راجع حد الائتمان أو التحصيلات المرحلة قبل إعادة المحاولة."
+      : "Invoice posting was blocked because the customer's outstanding exposure would exceed the credit limit in the organization's base currency. Review the limit or posted collections.";
+  }
+  if (/invoice journals cannot use generic journal reversal/i.test(diagnostic)) {
+    return language === "ar"
+      ? "لا يمكن عكس قيد فاتورة البيع أو الشراء من شاشة القيود العامة؛ لأن ذلك لن يعكس حركات المخزون والتحصيلات/السداد. استخدم مسار المرتجع أو الإشعار الدائن/المدين المعتمد."
+      : "Sales and purchase invoice journals cannot be reversed from the general journal screen because that would leave stock and settlement effects unchanged. Use the approved return or credit/debit note workflow.";
+  }
+  if (/insufficient stock for product|insufficient.*stock|invoiced quantity exceeds|insufficient source balance/i.test(diagnostic)) {
+    return language === "ar"
+      ? "الرصيد المتاح غير كافٍ لإتمام الحركة. راجع الصنف والمقاس/اللون والمخزن والكمية المطلوبة، وافتح كارت حركة الصنف للتأكد من الرصيد قبل إعادة المحاولة. " + (code ? "كود الخطأ: " + code : "")
+      : "Available stock or treasury balance is insufficient. Review the selected item/account, warehouse and requested quantity.";
+  }
+  if (/supplier invoice value differs from accepted inventory cost|price variance/i.test(diagnostic)) {
+    return language === "ar"
+      ? "إجمالي فاتورة المورد لا يطابق تكلفة الكمية المقبولة التي ستدخل المخزون. راجع سعر الوحدة والخصم والكمية المقبولة والمرفوضة والعملة. لا تُرحّل الفاتورة قبل تسوية فرق السعر."
+      : "Supplier invoice total differs from accepted inventory cost. Review unit price, discount, accepted/rejected quantities and currency before posting.";
+  }
+  if (/account currency must match voucher currency|currency does not match|tender currency/i.test(diagnostic)) {
+    return language === "ar"
+      ? "عملة الحساب النقدي أو البنكي لا تطابق عملة المستند. اختر حساباً بنفس العملة أو صحح إعداد عملة الحساب من شاشة الحسابات النقدية والبنوك."
+      : "The selected treasury account currency does not match the document currency. Select an account in the same currency or correct its setup.";
+  }
+  if (/cash\/bank gl account is not configured|tender source has no active gl account|control account .*not configured|accounts receivable account .*not configured|accounts payable account .*not configured|inventory account .*not configured|sales revenue account .*not configured|cost of sales account .*not configured/i.test(diagnostic)) {
+    return language === "ar"
+      ? "تعذر إنشاء القيد بسبب حساب محاسبي غير مربوط أو غير مهيأ. افتح الحسابات العامة ← دليل الحسابات، وتأكد من وجود الحساب المطلوب وتفعيله والسماح بالترحيل، ثم راجع ربط حساب الخزينة أو البنك."
+      : "Posting failed because a required control, inventory, revenue, receivable, payable or treasury GL account is missing or not postable. Review the chart of accounts and treasury mapping.";
+  }
+  if (/only approved cash vouchers can be posted|only draft .*can be posted|document is not in a postable status/i.test(diagnostic)) {
+    return language === "ar"
+      ? "حالة المستند لا تسمح بترحيله حالياً. راجع حالة المسودة واعتمادها، ثم نفّذ خطوة الترحيل بالترتيب الصحيح."
+      : "The document is not in a status that can be posted. Review its approval state and complete the workflow in order.";
+  }
+  if (/invoice is not posted|does not belong to this party|uses another currency|allocation exceeds the outstanding|voucher amount must equal total invoice allocations|allocate the voucher/i.test(diagnostic)) {
+    return language === "ar"
+      ? "توزيع السند على الفاتورة غير صحيح. تأكد أن الفاتورة مرحلة وتتبع نفس العميل أو المورد وبنفس العملة، وأن المبلغ لا يتجاوز المتبقي وأن إجمالي التوزيعات يساوي مبلغ السند."
+      : "Voucher allocation is invalid. Verify invoice status, party, currency, outstanding balance and allocation total.";
+  }
+  if (/source and destination must use different gl accounts|source or destination account is no longer valid/i.test(diagnostic)) {
+    return language === "ar"
+      ? "حساب التحويل غير صالح: يجب اختيار حسابين مختلفين ونشطين وبنفس العملة، مع التأكد من ربط كل حساب بدليل الحسابات."
+      : "The transfer requires two different active accounts in the same currency, each linked to a valid GL account.";
+  }
+  if (/party is not valid for this voucher type|select an active customer|select an active supplier/i.test(diagnostic)) {
+    return language === "ar"
+      ? "الطرف المحدد غير مناسب لنوع المستند أو غير نشط. راجع بطاقة العميل أو المورد ونوع التعامل المسموح به."
+      : "The selected party is inactive or is not valid for this document type. Review the customer/supplier record.";
+  }
+  if (code === "23514" && /journal is not balanced|debit.*credit|balanced/i.test(diagnostic)) {
+    return language === "ar"
+      ? "القيد غير متوازن: إجمالي المدين لا يساوي إجمالي الدائن. راجع سطور القيد والمبالغ والحسابات قبل الترحيل."
+      : "The journal is not balanced. Review debit and credit lines before posting.";
+  }
+  if (code === "23514" && /account.*invalid|non-posting account/i.test(diagnostic)) {
+    return language === "ar"
+      ? "أحد الحسابات المستخدمة غير نشط أو لا يقبل الترحيل. افتح دليل الحسابات، وراجع الحساب المحدد وتأكد من تفعيله والسماح بالترحيل."
+      : "A journal account is inactive or does not allow posting. Review the selected account in the chart of accounts.";
+  }
   if (/duplicate key|unique constraint|already exists/i.test(diagnostic)) {
     return language === "ar" ? "هذه البيانات مسجلة بالفعل. راجع الكود أو رقم المستند وحاول مرة أخرى." : "This record already exists. Check the code or document number and try again.";
   }
@@ -82,4 +147,18 @@ export function localDateBoundaryIso(dateText: string, endOfDay = false): string
   const [year, month, day] = dateText.split("-").map(Number);
   const date = new Date(year, month - 1, day, endOfDay ? 23 : 0, endOfDay ? 59 : 0, endOfDay ? 59 : 0, endOfDay ? 999 : 0);
   return date.toISOString();
+}
+
+/** Read every row from a Supabase query in bounded pages; never silently truncate a register at the API row cap. */
+export async function fetchAllRows<T = any>(query: any, pageSize = 1000): Promise<{ data: T[] | null; error: any | null }> {
+  if (!Number.isInteger(pageSize) || pageSize < 1 || pageSize > 1000) throw new Error("Page size must be between 1 and 1000.");
+  const rows: T[] = [];
+  for (let offset = 0; ; offset += pageSize) {
+    const { data, error } = await query.range(offset, offset + pageSize - 1);
+    if (error) return { data: null, error };
+    const page = (data || []) as T[];
+    rows.push(...page);
+    if (page.length < pageSize) break;
+  }
+  return { data: rows, error: null };
 }

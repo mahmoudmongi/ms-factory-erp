@@ -29,6 +29,14 @@ jobs:
         run: npm run check:operations
       - name: Validate inventory workflows
         run: npm run check:inventory
+      - name: Validate posted invoice in-place editing
+        run: npm run check:posted-invoice-edit
+      - name: Validate WhatsApp PDF sharing and click-to-chat
+        run: npm run check:whatsapp
+      - name: Validate branch-scoped realtime synchronization
+        run: npm run check:realtime
+      - name: Validate direct invoice workflows
+        run: npm run check:direct-invoice
       - name: Dependency security audit
         run: npm audit --audit-level=high
       - name: Typecheck and build

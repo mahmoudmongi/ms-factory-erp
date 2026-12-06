@@ -359,36 +359,36 @@ export type Database = {
       bom_lines: {
         Row: {
           bom_id: string
+          conversion_to_base: number
           expected_waste_percent: number
           id: string
           material_product_id: string
-          variant_id: string | null
           quantity: number
+          source_unit_code: string | null
+          variant_id: string | null
         }
+        ComputedFields: never
         Insert: {
           bom_id: string
+          conversion_to_base?: number
           expected_waste_percent?: number
           id?: string
           material_product_id: string
-          variant_id?: string | null
           quantity: number
+          source_unit_code?: string | null
+          variant_id?: string | null
         }
         Update: {
           bom_id?: string
+          conversion_to_base?: number
           expected_waste_percent?: number
           id?: string
           material_product_id?: string
-          variant_id?: string | null
           quantity?: number
+          source_unit_code?: string | null
+          variant_id?: string | null
         }
         Relationships: [
-          {
-            foreignKeyName: "bom_lines_variant_id_fkey"
-            columns: ["variant_id"]
-            isOneToOne: false
-            referencedRelation: "product_variants"
-            referencedColumns: ["id"]
-          },
           {
             foreignKeyName: "bom_lines_bom_id_fkey"
             columns: ["bom_id"]
@@ -401,6 +401,20 @@ export type Database = {
             columns: ["material_product_id"]
             isOneToOne: false
             referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "bom_lines_source_unit_code_fkey"
+            columns: ["source_unit_code"]
+            isOneToOne: false
+            referencedRelation: "units_of_measure"
+            referencedColumns: ["code"]
+          },
+          {
+            foreignKeyName: "bom_lines_variant_id_fkey"
+            columns: ["variant_id"]
+            isOneToOne: false
+            referencedRelation: "product_variants"
             referencedColumns: ["id"]
           },
         ]
@@ -1071,7 +1085,12 @@ export type Database = {
           line_total: number
           product_id: string
           quantity: number
+          received_quantity: number | null
+          accepted_quantity: number | null
+          rejected_quantity: number | null
           unit_price: number
+          unit_code: string | null
+          conversion_to_base: number
           variant_id: string | null
         }
         ComputedFields: never
@@ -1082,7 +1101,12 @@ export type Database = {
           line_total?: number
           product_id: string
           quantity: number
+          received_quantity?: number | null
+          accepted_quantity?: number | null
+          rejected_quantity?: number | null
           unit_price?: number
+          unit_code?: string | null
+          conversion_to_base?: number
           variant_id?: string | null
         }
         Update: {
@@ -1092,7 +1116,12 @@ export type Database = {
           line_total?: number
           product_id?: string
           quantity?: number
+          received_quantity?: number | null
+          accepted_quantity?: number | null
+          rejected_quantity?: number | null
           unit_price?: number
+          unit_code?: string | null
+          conversion_to_base?: number
           variant_id?: string | null
         }
         Relationships: [
@@ -1109,6 +1138,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "products"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "document_lines_unit_code_fkey"
+            columns: ["unit_code"]
+            isOneToOne: false
+            referencedRelation: "units_of_measure"
+            referencedColumns: ["code"]
           },
           {
             foreignKeyName: "document_lines_variant_id_fkey"
@@ -1703,8 +1739,10 @@ export type Database = {
       }
       production_material_transactions: {
         Row: {
+          conversion_to_base: number
           created_at: string
           created_by: string | null
+          entered_quantity: number
           id: string
           movement_type: string
           notes: string | null
@@ -1712,6 +1750,7 @@ export type Database = {
           production_order_id: string
           production_order_material_id: string
           quantity: number
+          source_unit_code: string
           stock_movement_id: string | null
           transaction_date: string
           unit_code: string
@@ -1721,8 +1760,10 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          conversion_to_base?: number
           created_at?: string
           created_by?: string | null
+          entered_quantity?: number
           id?: string
           movement_type: string
           notes?: string | null
@@ -1730,6 +1771,7 @@ export type Database = {
           production_order_id: string
           production_order_material_id: string
           quantity: number
+          source_unit_code: string
           stock_movement_id?: string | null
           transaction_date?: string
           unit_code: string
@@ -1738,8 +1780,10 @@ export type Database = {
           warehouse_id?: string | null
         }
         Update: {
+          conversion_to_base?: number
           created_at?: string
           created_by?: string | null
+          entered_quantity?: number
           id?: string
           movement_type?: string
           notes?: string | null
@@ -1747,6 +1791,7 @@ export type Database = {
           production_order_id?: string
           production_order_material_id?: string
           quantity?: number
+          source_unit_code?: string
           stock_movement_id?: string | null
           transaction_date?: string
           unit_code?: string
@@ -1782,6 +1827,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "production_orders"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "production_material_transactions_source_unit_code_fkey"
+            columns: ["source_unit_code"]
+            isOneToOne: false
+            referencedRelation: "units_of_measure"
+            referencedColumns: ["code"]
           },
           {
             foreignKeyName: "production_material_transactions_stock_movement_id_fkey"
@@ -1974,12 +2026,14 @@ export type Database = {
       production_order_materials: {
         Row: {
           consumed_quantity: number
+          conversion_to_base: number
           id: string
           issued_quantity: number
           material_product_id: string
           planned_quantity: number
           production_order_id: string
           returned_quantity: number
+          source_unit_code: string | null
           unit_code: string
           unit_cost: number
           variant_id: string | null
@@ -1988,12 +2042,14 @@ export type Database = {
         ComputedFields: never
         Insert: {
           consumed_quantity?: number
+          conversion_to_base?: number
           id?: string
           issued_quantity?: number
           material_product_id: string
           planned_quantity: number
           production_order_id: string
           returned_quantity?: number
+          source_unit_code?: string | null
           unit_code: string
           unit_cost?: number
           variant_id?: string | null
@@ -2001,12 +2057,14 @@ export type Database = {
         }
         Update: {
           consumed_quantity?: number
+          conversion_to_base?: number
           id?: string
           issued_quantity?: number
           material_product_id?: string
           planned_quantity?: number
           production_order_id?: string
           returned_quantity?: number
+          source_unit_code?: string | null
           unit_code?: string
           unit_cost?: number
           variant_id?: string | null
@@ -2026,6 +2084,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "production_orders"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "production_order_materials_source_unit_code_fkey"
+            columns: ["source_unit_code"]
+            isOneToOne: false
+            referencedRelation: "units_of_measure"
+            referencedColumns: ["code"]
           },
           {
             foreignKeyName: "production_order_materials_unit_code_fkey"
@@ -2346,7 +2411,10 @@ export type Database = {
           id: string
           invoice_line_id: string
           quantity: number
-          receipt_line_id: string
+          receipt_line_id: string | null
+          unit_cost: number | null
+          unit_code: string | null
+          conversion_to_base: number | null
         }
         ComputedFields: never
         Insert: {
@@ -2354,14 +2422,20 @@ export type Database = {
           id?: string
           invoice_line_id: string
           quantity: number
-          receipt_line_id: string
+          receipt_line_id?: string | null
+          unit_cost?: number | null
+          unit_code?: string | null
+          conversion_to_base?: number | null
         }
         Update: {
           created_at?: string
           id?: string
           invoice_line_id?: string
           quantity?: number
-          receipt_line_id?: string
+          receipt_line_id?: string | null
+          unit_cost?: number | null
+          unit_code?: string | null
+          conversion_to_base?: number | null
         }
         Relationships: [
           {
@@ -2386,7 +2460,8 @@ export type Database = {
           document_id: string
           journal_id: string | null
           posted_at: string | null
-          purchase_order_id: string
+          purchase_order_id: string | null
+          warehouse_id: string | null
         }
         ComputedFields: never
         Insert: {
@@ -2394,14 +2469,16 @@ export type Database = {
           document_id: string
           journal_id?: string | null
           posted_at?: string | null
-          purchase_order_id: string
+          purchase_order_id?: string | null
+          warehouse_id?: string | null
         }
         Update: {
           created_at?: string
           document_id?: string
           journal_id?: string | null
           posted_at?: string | null
-          purchase_order_id?: string
+          purchase_order_id?: string | null
+          warehouse_id?: string | null
         }
         Relationships: [
           {
@@ -2913,8 +2990,11 @@ export type Database = {
       sales_return_lines: {
         Row: {
           accepted_quantity: number
+          base_quantity: number
+          conversion_to_base: number
+          unit_code: string | null
           created_at: string
-          delivery_line_id: string
+          delivery_line_id: string | null
           id: string
           line_total: number
           notes: string | null
@@ -2931,8 +3011,11 @@ export type Database = {
         ComputedFields: never
         Insert: {
           accepted_quantity: number
+          base_quantity?: number
+          conversion_to_base?: number
+          unit_code?: string | null
           created_at?: string
-          delivery_line_id: string
+          delivery_line_id?: string | null
           id?: string
           line_total: number
           notes?: string | null
@@ -2948,8 +3031,11 @@ export type Database = {
         }
         Update: {
           accepted_quantity?: number
+          base_quantity?: number
+          conversion_to_base?: number
+          unit_code?: string | null
           created_at?: string
-          delivery_line_id?: string
+          delivery_line_id?: string | null
           id?: string
           line_total?: number
           notes?: string | null
@@ -2998,6 +3084,20 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "stock_movements"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sales_return_lines_unit_code_fkey"
+            columns: ["unit_code"]
+            isOneToOne: false
+            referencedRelation: "units_of_measure"
+            referencedColumns: ["code"]
+          },
+          {
+            foreignKeyName: "sales_return_lines_unit_code_fkey"
+            columns: ["unit_code"]
+            isOneToOne: false
+            referencedRelation: "units_of_measure"
+            referencedColumns: ["code"]
           },
           {
             foreignKeyName: "sales_return_lines_variant_id_fkey"
@@ -3126,7 +3226,7 @@ export type Database = {
           product_id: string
           purchase_invoice_allocation_id: string
           purchase_return_id: string
-          receipt_line_id: string
+          receipt_line_id: string | null
           returned_quantity: number
           stock_movement_id: string | null
           unit_code: string
@@ -3145,7 +3245,7 @@ export type Database = {
           product_id: string
           purchase_invoice_allocation_id: string
           purchase_return_id: string
-          receipt_line_id: string
+          receipt_line_id?: string | null
           returned_quantity: number
           stock_movement_id?: string | null
           unit_code: string
@@ -3163,7 +3263,7 @@ export type Database = {
           product_id?: string
           purchase_invoice_allocation_id?: string
           purchase_return_id?: string
-          receipt_line_id?: string
+          receipt_line_id?: string | null
           returned_quantity?: number
           stock_movement_id?: string | null
           unit_code?: string
@@ -3220,7 +3320,8 @@ export type Database = {
       sales_invoice_allocations: {
         Row: {
           created_at: string
-          delivery_line_id: string
+          delivery_line_id: string | null
+          unit_cost: number | null
           id: string
           invoice_line_id: string
           quantity: number
@@ -3228,14 +3329,16 @@ export type Database = {
         ComputedFields: never
         Insert: {
           created_at?: string
-          delivery_line_id: string
+          delivery_line_id?: string | null
+          unit_cost?: number | null
           id?: string
           invoice_line_id: string
           quantity: number
         }
         Update: {
           created_at?: string
-          delivery_line_id?: string
+          delivery_line_id?: string | null
+          unit_cost?: number | null
           id?: string
           invoice_line_id?: string
           quantity?: number
@@ -3263,7 +3366,8 @@ export type Database = {
           document_id: string
           journal_id: string | null
           posted_at: string | null
-          sales_order_id: string
+          sales_order_id: string | null
+          warehouse_id: string | null
         }
         ComputedFields: never
         Insert: {
@@ -3271,14 +3375,16 @@ export type Database = {
           document_id: string
           journal_id?: string | null
           posted_at?: string | null
-          sales_order_id: string
+          sales_order_id?: string | null
+          warehouse_id?: string | null
         }
         Update: {
           created_at?: string
           document_id?: string
           journal_id?: string | null
           posted_at?: string | null
-          sales_order_id?: string
+          sales_order_id?: string | null
+          warehouse_id?: string | null
         }
         Relationships: [
           {
@@ -3971,14 +4077,17 @@ export type Database = {
       }
       subcontract_job_material_transactions: {
         Row: {
+          conversion_to_base: number
           created_at: string
           created_by: string | null
+          entered_quantity: number
           id: string
           movement_type: string
           notes: string | null
           product_id: string
           quantity: number
           reference: string | null
+          source_unit_code: string
           stock_movement_id: string | null
           subcontract_job_id: string
           transaction_date: string
@@ -3989,14 +4098,17 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          conversion_to_base?: number
           created_at?: string
           created_by?: string | null
+          entered_quantity?: number
           id?: string
           movement_type: string
           notes?: string | null
           product_id: string
           quantity: number
           reference?: string | null
+          source_unit_code: string
           stock_movement_id?: string | null
           subcontract_job_id: string
           transaction_date: string
@@ -4006,14 +4118,17 @@ export type Database = {
           warehouse_id?: string | null
         }
         Update: {
+          conversion_to_base?: number
           created_at?: string
           created_by?: string | null
+          entered_quantity?: number
           id?: string
           movement_type?: string
           notes?: string | null
           product_id?: string
           quantity?: number
           reference?: string | null
+          source_unit_code?: string
           stock_movement_id?: string | null
           subcontract_job_id?: string
           transaction_date?: string
@@ -4036,6 +4151,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "products"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "subcontract_job_material_transactions_source_unit_code_fkey"
+            columns: ["source_unit_code"]
+            isOneToOne: false
+            referencedRelation: "units_of_measure"
+            referencedColumns: ["code"]
           },
           {
             foreignKeyName: "subcontract_job_material_transactions_stock_movement_id_fkey"
@@ -4077,11 +4199,13 @@ export type Database = {
       subcontract_job_materials: {
         Row: {
           consumed_quantity: number
+          conversion_to_base: number
           id: string
           material_product_id: string
           planned_quantity: number
           returned_quantity: number
           sent_quantity: number
+          source_unit_code: string | null
           subcontract_job_id: string
           unit_code: string
           unit_cost: number
@@ -4091,11 +4215,13 @@ export type Database = {
         ComputedFields: never
         Insert: {
           consumed_quantity?: number
+          conversion_to_base?: number
           id?: string
           material_product_id: string
           planned_quantity: number
           returned_quantity?: number
           sent_quantity?: number
+          source_unit_code?: string | null
           subcontract_job_id: string
           unit_code: string
           unit_cost?: number
@@ -4104,11 +4230,13 @@ export type Database = {
         }
         Update: {
           consumed_quantity?: number
+          conversion_to_base?: number
           id?: string
           material_product_id?: string
           planned_quantity?: number
           returned_quantity?: number
           sent_quantity?: number
+          source_unit_code?: string | null
           subcontract_job_id?: string
           unit_code?: string
           unit_cost?: number
@@ -4122,6 +4250,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "products"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "subcontract_job_materials_source_unit_code_fkey"
+            columns: ["source_unit_code"]
+            isOneToOne: false
+            referencedRelation: "units_of_measure"
+            referencedColumns: ["code"]
           },
           {
             foreignKeyName: "subcontract_job_materials_subcontract_job_id_fkey"
@@ -4149,6 +4284,9 @@ export type Database = {
       subcontract_job_receipts: {
         Row: {
           accepted_quantity: number
+          base_quantity: number
+          conversion_to_base: number
+          unit_code: string | null
           created_at: string
           id: string
           journal_id: string | null
@@ -4168,6 +4306,9 @@ export type Database = {
         ComputedFields: never
         Insert: {
           accepted_quantity: number
+          base_quantity?: number
+          conversion_to_base?: number
+          unit_code?: string | null
           created_at?: string
           id?: string
           journal_id?: string | null
@@ -4186,6 +4327,9 @@ export type Database = {
         }
         Update: {
           accepted_quantity?: number
+          base_quantity?: number
+          conversion_to_base?: number
+          unit_code?: string | null
           created_at?: string
           id?: string
           journal_id?: string | null
@@ -4633,6 +4777,54 @@ export type Database = {
       }
     }
     Views: {
+      invoice_settlement_status: {
+        Row: {
+          branch_id: string | null
+          currency_code: string | null
+          document_date: string | null
+          document_type: string | null
+          due_date: string | null
+          invoice_document_id: string | null
+          invoice_total: number | null
+          organization_id: string | null
+          outstanding_amount: number | null
+          paid_amount: number | null
+          party_id: string | null
+          payment_status: string | null
+          returned_amount: number | null
+        }
+        ComputedFields: never
+        Relationships: [
+          {
+            foreignKeyName: "documents_branch_id_fkey"
+            columns: ["branch_id"]
+            isOneToOne: false
+            referencedRelation: "branches"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "documents_currency_code_fkey"
+            columns: ["currency_code"]
+            isOneToOne: false
+            referencedRelation: "currencies"
+            referencedColumns: ["code"]
+          },
+          {
+            foreignKeyName: "documents_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "documents_party_id_fkey"
+            columns: ["party_id"]
+            isOneToOne: false
+            referencedRelation: "parties"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       subcontractor_custody_statement: {
         Row: {
           accepted_quantity: number
@@ -4757,7 +4949,7 @@ export type Database = {
           product_id: string
           product_name_ar: string
           product_name_en: string | null
-          receipt_line_id: string
+          receipt_line_id: string | null
           returned_quantity: number
           size_code: string | null
           sku: string
@@ -4775,7 +4967,7 @@ export type Database = {
           allocated_quantity: number
           available_quantity: number
           color_code: string | null
-          delivery_line_id: string
+          delivery_line_id: string | null
           invoice_date: string
           invoice_document_id: string
           invoice_number: string
@@ -4791,6 +4983,8 @@ export type Database = {
           size_code: string | null
           sku: string
           unit_cost: number | null
+          unit_code: string | null
+          conversion_to_base: number
           unit_price: number
           variant_id: string | null
         }

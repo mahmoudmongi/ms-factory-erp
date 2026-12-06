@@ -95,8 +95,8 @@
     inset-block:64px calc(62px + env(safe-area-inset-bottom));
     inset-inline-start:0;
     z-index:42;
-    width:min(56vw,200px);
-    max-width:200px;
+    width:min(56vw,213px);
+    max-width:213px;
     height:auto;
     max-height:none;
     overflow-x:hidden;
@@ -109,7 +109,8 @@
     transform:translateX(-110%);
   }
   [dir="rtl"] .sidebar { transform:translateX(110%); }
-  .layout.sidebar-visible .sidebar,
+  .layout.sidebar-visible .sidebar:not(.mobile-open),
+  .layout.sidebar-hidden .sidebar:not(.mobile-open) { display:none; }
   .sidebar.mobile-open { display:flex; transform:translateX(0); }
   .sidebar nav { display:grid; gap:5px; overflow-y:auto; overflow-x:hidden; }
   .sidebar-caption,.sidebar-footer { display:flex; }

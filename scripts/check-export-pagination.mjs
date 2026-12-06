@@ -1,0 +1,37 @@
+import { readFileSync } from "node:fs";
+import { strict as assert } from "node:assert";
+
+const erp = readFileSync("src/lib/erp.ts", "utf8");
+assert.match(erp, /export async function fetchAllRows<T = any>\(query: any, pageSize = 1000\)/, "Shared paged loader must be exported");
+assert.match(erp, /query\.range\(offset, offset \+ pageSize - 1\)/, "Paged loader must advance through server-side ranges");
+assert.match(erp, /if \(page\.length < pageSize\) break/, "Paged loader must stop only after the final short page");
+assert.match(erp, /pageSize > 1000/, "Page size must stay within the PostgREST row window");
+
+const modules = [
+  "src/modules/trading/SalesInvoicePage.tsx",
+  "src/modules/trading/PurchaseInvoicePage.tsx",
+  "src/modules/trading/ReturnsPage.tsx",
+  "src/modules/trading/SalesDeliveryPage.tsx",
+  "src/modules/trading/PurchaseReceivingPage.tsx",
+  "src/modules/treasury/TreasuryPage.tsx",
+  "src/modules/parties/PartiesPage.tsx",
+  "src/modules/accounting/AccountingPage.tsx",
+  "src/modules/hr/HRPage.tsx",
+  "src/modules/production/InternalProductionPage.tsx",
+  "src/modules/production/SubcontractingPage.tsx",
+];
+for (const path of modules) {
+  const source = readFileSync(path, "utf8");
+  assert.ok(source.includes("fetchAllRows"), path + " must use the shared paginated loader");
+  assert.doesNotMatch(source, /\.limit\((250|300|500|1000|2000)\)/, path + " must not silently cap a register/export");
+}
+
+const dashboard = readFileSync("src/modules/dashboard/DashboardPage.tsx", "utf8");
+assert.ok(dashboard.includes('view==="analytics"?fetchAll(supabase.from("documents").select("document_date,document_type,status")'), "Dashboard trend data must be fetched only in analytics view and paginated");
+assert.ok(!dashboard.includes(".limit(5000)"), "Dashboard analytics must not silently truncate at a large fixed limit");
+
+const salesInvoice = readFileSync("src/modules/trading/SalesInvoicePage.tsx", "utf8");
+assert.ok(salesInvoice.includes('select("invoice_line_id,delivery_line_id,quantity")'), "Sales invoice reservations must load delivery_line_id and quantity to calculate reserved delivery quantities");
+assert.ok(!salesInvoice.includes('select("invoice_line_id,undefined")'), "Malformed allocation projection must not return undefined fields");
+
+console.log("Export pagination contracts passed for trade, returns, treasury, parties, accounting, HR and manufacturing registers.");

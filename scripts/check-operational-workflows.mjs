@@ -86,8 +86,8 @@ console.log("Operational integration contract checks passed: internal production
 console.log("Operational workflow contract checks passed: bank reconciliation UI guards and RPC wiring.");
 console.log("Database-level permission, concurrency, balance and rollback tests remain mandatory before production.");
 
-const custodyMigration = readFileSync("supabase/migrations/20261205180000_subcontract_custody_valuation.sql", "utf8");
-const custodyRollforward = readFileSync("supabase/migrations/20261205190000_subcontract_custody_cost_rollforward.sql", "utf8");
+const custodyMigration = readFileSync("supabase/migrations/20261205150952_subcontract_custody_valuation.sql", "utf8");
+const custodyRollforward = readFileSync("supabase/migrations/20261205151056_subcontract_custody_cost_rollforward.sql", "utf8");
 const subcontractUi = readFileSync("src/modules/production/SubcontractingPage.tsx", "utf8");
 const databaseTypes = readFileSync("src/lib/database.types.ts", "utf8");
 for (const fragment of [

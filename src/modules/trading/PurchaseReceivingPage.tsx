@@ -1,11 +1,13 @@
 import { formatDate } from "../../lib/format";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { CheckCircle2, Plus, RefreshCw, Search, X } from "lucide-react";
+import { CheckCircle2, Plus, RefreshCw, Search, X, FileSpreadsheet, Share2 } from "lucide-react";
 import type { Json, Tables } from "../../lib/database.types";
 import type { Language } from "../../i18n";
 import DateRangeFilter from "../../components/DateRangeFilter";
-import { getDatabaseError, getErpScope, localDateString } from "../../lib/erp";
+import { getDatabaseError, getErpScope, localDateString, fetchAllRows } from "../../lib/erp";
 import { supabase } from "../../lib/supabase";
+import { downloadExcelFile } from "../../lib/export";
+import { shareSummaryAsPdf } from "../../lib/pdf";
 
 type Order = Pick<Tables<"documents">, "id" | "document_number" | "document_date" | "party_id" | "status">;
 type OrderLine = Pick<Tables<"document_lines">, "id" | "document_id" | "product_id" | "variant_id" | "quantity" | "unit_price" | "discount_amount">;
@@ -46,16 +48,16 @@ export default function PurchaseReceivingPage({ language,canWrite=true }: { lang
   try {
    const scope = await getErpScope();
    const [o,l,p,pa,w,r] = await Promise.all([
-    supabase.from("documents").select("id,document_number,document_date,party_id,status").eq("branch_id",scope.branchId).eq("document_type","purchase_order").in("status",["approved","partially_received","received"]).order("document_date",{ascending:false}),
-    supabase.from("document_lines").select("id,document_id,product_id,variant_id,quantity,unit_price,discount_amount").limit(2000),
-    supabase.from("products").select("id,sku,name_ar,name_en,base_unit").eq("is_active",true).order("sku"),
-    supabase.from("parties").select("id,name_ar,name_en,party_code").order("party_code"),
-    supabase.from("warehouses").select("id,code,name_ar,name_en,warehouse_type").eq("branch_id",scope.branchId).eq("is_active",true).order("code"),
-    supabase.from("purchase_receipts").select("id,receipt_number,receipt_date,purchase_order_id,warehouse_id,status").eq("branch_id",scope.branchId).order("created_at",{ascending:false}).limit(300)
+    fetchAllRows(supabase.from("documents").select("id,document_number,document_date,party_id,status").eq("branch_id",scope.branchId).eq("document_type","purchase_order").in("status",["approved","partially_received","received"]).order("document_date",{ascending:false})),
+    fetchAllRows(supabase.from("document_lines").select("id,document_id,product_id,variant_id,quantity,unit_price,discount_amount")),
+    fetchAllRows(supabase.from("products").select("id,sku,name_ar,name_en,base_unit").eq("is_active",true).order("sku")),
+    fetchAllRows(supabase.from("parties").select("id,name_ar,name_en,party_code").order("party_code")),
+    fetchAllRows(supabase.from("warehouses").select("id,code,name_ar,name_en,warehouse_type").eq("branch_id",scope.branchId).eq("is_active",true).order("code")),
+    fetchAllRows(supabase.from("purchase_receipts").select("id,receipt_number,receipt_date,purchase_order_id,warehouse_id,status").eq("branch_id",scope.branchId).order("created_at",{ascending:false}))
    ]);
    if(o.error) throw o.error; if(l.error) throw l.error; if(p.error) throw p.error; if(pa.error) throw pa.error; if(w.error) throw w.error; if(r.error) throw r.error;
    const productRows=p.data||[],productIds=productRows.map(x=>x.id);
-   const unitResult=productIds.length?await supabase.from("product_units").select("id,product_id,unit_code,conversion_to_base,is_purchase_unit,is_sales_unit").in("product_id",productIds):{data:[],error:null};
+   const unitResult=productIds.length?await fetchAllRows(supabase.from("product_units").select("id,product_id,unit_code,conversion_to_base,is_purchase_unit,is_sales_unit").in("product_id",productIds)):{data:[],error:null};
    if(unitResult.error)throw unitResult.error;
    const unitMap=new Map<string,UnitMapping[]>();
    for(const unit of (unitResult.data||[]) as UnitMapping[]){const list=unitMap.get(unit.product_id)||[];list.push(unit);unitMap.set(unit.product_id,list);}
@@ -64,7 +66,7 @@ export default function PurchaseReceivingPage({ language,canWrite=true }: { lang
    const postedIds = receiptRows.filter(x=>x.status==="posted").map(x=>x.id);
    let sums:Record<string,number> = {};
    if(postedIds.length) {
-    const {data,error:lineError} = await supabase.from("purchase_receipt_lines").select("receipt_id,purchase_order_line_id,received_quantity,conversion_to_base").in("receipt_id",postedIds);
+    const {data,error:lineError} = await fetchAllRows(supabase.from("purchase_receipt_lines").select("receipt_id,purchase_order_line_id,received_quantity,conversion_to_base").in("receipt_id",postedIds));
     if(lineError) throw lineError;
     for(const row of (data || [])) sums[row.purchase_order_line_id] = (sums[row.purchase_order_line_id] || 0) + Number(row.received_quantity)*Number(row.conversion_to_base||1);
    }
@@ -132,14 +134,18 @@ export default function PurchaseReceivingPage({ language,canWrite=true }: { lang
  }
  const name=(p:Product|undefined)=>p?(ar?p.name_ar:(p.name_en||p.name_ar)):"—";
  const partyName=(id:string|null)=>{const p=partyMap.get(id||"");return p?(ar?p.name_ar:(p.name_en||p.name_ar)):"—";};
+ function exportReceipts(){downloadExcelFile("Purchase-Receiving-Notes",[t.number,t.date,t.order,t.warehouse,t.status],visibleReceipts.map(r=>[r.receipt_number,r.receipt_date,orderMap.get(r.purchase_order_id)?.document_number||"",warehouses.find(w=>w.id===r.warehouse_id)?.[ar?"name_ar":"name_en"]||"",r.status]));}
+ async function shareReceivingPdf(r:Receipt){try{const client=supabase;if(!client)throw new Error(t.error);const {data,error}=await client.from("purchase_receipt_lines").select("product_id,received_quantity,accepted_quantity,rejected_quantity,unit_code").eq("receipt_id",r.id);if(error)throw error;const fields:Array<[string,string]>=[[t.number,r.receipt_number],[t.date,formatDate(r.receipt_date)],[t.order,orderMap.get(r.purchase_order_id)?.document_number||"—"],[t.warehouse,warehouses.find(w=>w.id===r.warehouse_id)?.[ar?"name_ar":"name_en"]||"—"],[t.status,r.status==="posted"?t.posted:t.draft]];for(const row of data||[]){const product=products.find(p=>p.id===row.product_id);fields.push([product?(ar?product.name_ar:(product.name_en||product.name_ar)):t.item,(ar?"وارد ":"Received ")+row.received_quantity+" · "+(ar?"مقبول ":"Accepted ")+row.accepted_quantity+" · "+(ar?"مرفوض ":"Rejected ")+row.rejected_quantity+" "+row.unit_code]);}const result=await shareSummaryAsPdf(r.receipt_number,ar?"إذن استلام "+r.receipt_number:"Goods receipt "+r.receipt_number,fields);if(result==="downloaded")setNotice(ar?"تم تنزيل PDF لإذن الاستلام.":"Receiving PDF downloaded.");else if(result==="shared")setNotice(ar?"تم فتح مشاركة PDF لإذن الاستلام.":"Receiving PDF share options opened.");}catch(e){setError(e instanceof Error?e.message:t.error);}}
+
+
  return <section>
   <div className="module-toolbar"><div><h2>{t.title}</h2><p>{t.subtitle}</p></div><div className="catalog-actions">
-   <div style={{position:"relative",display:"flex",alignItems:"center"}}><Search size={16} style={{position:"absolute",insetInlineStart:11,color:"#8792a5"}}/><input className="catalog-search" style={{paddingInlineStart:34}} value={query} onChange={e=>setQuery(e.target.value)} placeholder={t.search}/></div>
+   <button className="catalog-button" onClick={exportReceipts}><FileSpreadsheet size={15}/>{ar?"تصدير Excel":"Export Excel"}</button><div style={{position:"relative",display:"flex",alignItems:"center"}}><Search size={16} style={{position:"absolute",insetInlineStart:11,color:"#8792a5"}}/><input className="catalog-search" style={{paddingInlineStart:34}} value={query} onChange={e=>setQuery(e.target.value)} placeholder={t.search}/></div>
    <button className="catalog-button" onClick={()=>void load()}><RefreshCw size={15}/></button>{canWrite&&<button className="catalog-button primary" onClick={openNew} disabled={!receivableOrders.length||!warehouses.length}><Plus size={16}/>{t.add}</button>}
   </div></div>
   {notice&&<div className="auth-message success">{notice}</div>}{error&&<div className="auth-message error" role="alert">{error}</div>}
   <DateRangeFilter language={language} onChange={(from,to)=>setDateRange({from,to})}/><div className="panel catalog-table-panel"><div className="table-wrap"><table><thead><tr><th>{t.number}</th><th>{t.date}</th><th>{t.order}</th><th>{t.warehouse}</th><th>{t.status}</th><th>{t.actions}</th></tr></thead><tbody>
-   {visibleReceipts.map(r=><tr key={r.id}><td className="document-number">{r.receipt_number}</td><td>{formatDate(r.receipt_date)}</td><td>{orderMap.get(r.purchase_order_id)?.document_number||"—"}</td><td>{warehouses.find(w=>w.id===r.warehouse_id)?.[ar?"name_ar":"name_en"]||"—"}</td><td><span className="status status-open">{r.status==="posted"?t.posted:t.draft}</span></td><td>{r.status==="draft"&&canWrite?<button className="catalog-button primary" disabled={posting===r.id} onClick={()=>void post(r.id)}><CheckCircle2 size={14}/>{posting===r.id?"…":t.post}</button>:"—"}</td></tr>)}
+   {visibleReceipts.map(r=><tr key={r.id}><td className="document-number">{r.receipt_number}</td><td>{formatDate(r.receipt_date)}</td><td>{orderMap.get(r.purchase_order_id)?.document_number||"—"}</td><td>{warehouses.find(w=>w.id===r.warehouse_id)?.[ar?"name_ar":"name_en"]||"—"}</td><td><span className="status status-open">{r.status==="posted"?t.posted:t.draft}</span></td><td><div className="catalog-actions"><button className="catalog-button" onClick={()=>void shareReceivingPdf(r)}><Share2 size={14}/>مشاركة PDF</button>{r.status==="draft"&&canWrite&&<button className="catalog-button primary" disabled={posting===r.id} onClick={()=>void post(r.id)}><CheckCircle2 size={14}/>{posting===r.id?"…":t.post}</button>}</div></td></tr>)}
   </tbody></table>{loading&&<div className="empty-state">{t.loading}</div>}{!loading&&!visibleReceipts.length&&<div className="empty-state">{t.empty}</div>}</div></div>
   {show&&<div className="modal-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget)setShow(false);}}><div className="catalog-modal" role="dialog" aria-modal="true" style={{maxWidth:900}}><div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}><h2>{t.add}</h2><button className="catalog-button" onClick={()=>setShow(false)}><X size={17}/></button></div>
    <form onSubmit={submit}><div className="catalog-form">

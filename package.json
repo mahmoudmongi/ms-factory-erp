@@ -12,7 +12,21 @@
     "check:ui": "node scripts/check-mobile-layout.mjs",
     "check:payroll": "node scripts/check-payroll-accounting.mjs",
     "check:operations": "node scripts/check-operational-workflows.mjs",
-    "check:inventory": "node scripts/check-inventory-workflows.mjs"
+    "check:inventory": "node scripts/check-inventory-workflows.mjs",
+    "check:posted-invoice-edit": "node scripts/check-posted-invoice-edit.mjs",
+    "check:whatsapp": "node scripts/check-whatsapp-sharing.mjs",
+    "check:realtime": "node scripts/check-realtime-sync.mjs",
+    "check:direct-invoice": "node scripts/check-direct-invoice-workflows.mjs",
+    "check:printable": "node scripts/check-printable-a4.mjs",
+    "check:export-pagination": "node scripts/check-export-pagination.mjs",
+    "check:invoice-filters": "node scripts/check-invoice-reference-filters.mjs",
+    "check:date-range": "node scripts/check-date-range-sync.mjs",
+    "check:direct-purchase-units": "node scripts/check-direct-purchase-units.mjs",
+    "check:direct-sales-units": "node scripts/check-direct-sales-units.mjs",
+    "check:manufacturing-units": "node scripts/check-manufacturing-units.mjs",
+    "check:all": "npm run check:migrations && npm run check:ui && npm run check:printable && npm run check:export-pagination && npm run check:invoice-filters && npm run check:invoice-settlement && npm run check:credit-limits && npm run check:date-range && npm run check:direct-purchase-units && npm run check:direct-sales-units && npm run check:manufacturing-units && npm run check:payroll && npm run check:operations && npm run check:inventory && npm run check:posted-invoice-edit && npm run check:whatsapp && npm run check:realtime && npm run check:direct-invoice",
+    "check:invoice-settlement": "node scripts/check-invoice-settlement.mjs",
+    "check:credit-limits": "node scripts/check-credit-limits.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.89.0",

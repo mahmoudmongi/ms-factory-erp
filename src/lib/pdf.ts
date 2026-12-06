@@ -35,6 +35,32 @@ async function inlineImageSources(root: HTMLElement) {
   }));
 }
 
+/** Open a standalone, text-selectable A4 print document for a document view. */
+export async function printElementAsA4(element: HTMLElement, title: string): Promise<boolean> {
+  // Open synchronously during the user's click gesture to avoid popup blockers.
+  const printWindow = window.open("", "_blank");
+  if (!printWindow) return false;
+  printWindow.opener = null;
+  await document.fonts.ready;
+  const clone = element.cloneNode(true) as HTMLElement;
+  copyComputedStyles(element, clone);
+  clone.querySelectorAll(".invoice-print-actions, button").forEach(node => node.remove());
+  clone.querySelectorAll(".document-detail-lines, .table-wrap").forEach(node => {
+    const block = node as HTMLElement;
+    block.style.maxHeight = "none"; block.style.height = "auto"; block.style.overflow = "visible";
+  });
+  Object.assign(clone.style, { position:"static", inset:"auto", width:"100%", minWidth:"0", maxWidth:"none", maxHeight:"none", height:"auto", overflow:"visible", transform:"none", margin:"0", borderRadius:"0", boxShadow:"none", background:"#fff", color:"#111", boxSizing:"border-box" });
+  await inlineImageSources(clone);
+  const safeTitle = title.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+  const direction = clone.dir || document.documentElement.dir || "rtl";
+  const styles = "@page{size:A4;margin:12mm}*{box-sizing:border-box!important;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}html,body{margin:0!important;padding:0!important;width:100%!important;background:#fff!important;color:#111!important}body{font-family:'Times New Roman',serif;font-size:11pt;line-height:1.45}table{width:100%!important;border-collapse:collapse!important}th,td{overflow-wrap:anywhere}tr{break-inside:avoid}img{max-width:100%;height:auto}.document-detail-lines,.table-wrap{max-height:none!important;height:auto!important;overflow:visible!important}.catalog-modal,.party-statement-modal{position:static!important;inset:auto!important;width:100%!important;min-width:0!important;max-width:none!important;max-height:none!important;height:auto!important;overflow:visible!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;box-shadow:none!important;transform:none!important}";
+  printWindow.onload = () => { printWindow.focus(); printWindow.print(); };
+  printWindow.document.open();
+  printWindow.document.write('<!doctype html><html lang="' + (direction === "rtl" ? "ar" : "en") + '" dir="' + direction + '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>' + safeTitle + '</title><style>' + styles + '</style></head><body>' + clone.outerHTML + '</body></html>');
+  printWindow.document.close();
+  return true;
+}
+
 function concatBytes(parts: Uint8Array[]) {
   const result = new Uint8Array(parts.reduce((total, part) => total + part.length, 0));
   let offset = 0;
@@ -95,7 +121,7 @@ function makePdf(pageImages: Uint8Array[], imageWidth: number, imageHeight: numb
   return new Blob([concatBytes(parts)], { type: "application/pdf" });
 }
 
-export async function shareElementAsPdf(element: HTMLElement, filename: string): Promise<PdfShareResult> {
+export async function shareElementAsPdf(element: HTMLElement, filename: string, shareText = ""): Promise<PdfShareResult> {
   await document.fonts.ready;
   const clone = element.cloneNode(true) as HTMLElement;
   clone.querySelectorAll(".invoice-print-actions").forEach(node => node.remove());
@@ -153,7 +179,7 @@ export async function shareElementAsPdf(element: HTMLElement, filename: string):
     const shareNavigator = navigator as Navigator & { canShare?: (data: { files: File[] }) => boolean; share?: (data: ShareData) => Promise<void> };
     if (shareNavigator.share && shareNavigator.canShare?.({ files: [file] })) {
       try {
-        await shareNavigator.share({ files: [file], title: safeName.replace(/\.pdf$/i, "") });
+        await shareNavigator.share({ files: [file], title: safeName.replace(/\.pdf$/i, ""), ...(shareText ? { text: shareText } : {}) });
         return "shared";
       } catch (error) {
         if (error instanceof DOMException && error.name === "AbortError") return "cancelled";
@@ -172,4 +198,15 @@ export async function shareElementAsPdf(element: HTMLElement, filename: string):
   } finally {
     URL.revokeObjectURL(svgUrl);
   }
+}
+
+export async function shareSummaryAsPdf(filename:string,title:string,fields:Array<[string,string]>,shareText=""):Promise<PdfShareResult>{
+ const root=document.createElement("div");
+ root.dir="rtl";
+ Object.assign(root.style,{position:"fixed",inset:"0 auto auto -10000px",width:"760px",padding:"36px",background:"#fff",color:"#111",fontFamily:"Times New Roman,serif",fontSize:"16px",lineHeight:"1.7",boxSizing:"border-box"});
+ const heading=document.createElement("h1");heading.textContent=title;Object.assign(heading.style,{fontSize:"26px",margin:"0 0 24px",borderBottom:"2px solid #222",paddingBottom:"12px"});root.appendChild(heading);
+ const table=document.createElement("table");Object.assign(table.style,{width:"100%",borderCollapse:"collapse"});
+ for(const [label,value] of fields){const tr=document.createElement("tr");for(const text of [label,value]){const td=document.createElement("td");td.textContent=text;Object.assign(td.style,{border:"1px solid #cbd5e1",padding:"10px",verticalAlign:"top"});tr.appendChild(td);}table.appendChild(tr);}
+ root.appendChild(table);document.body.appendChild(root);
+ try{return await shareElementAsPdf(root,filename,shareText);}finally{root.remove();}
 }

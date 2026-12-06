@@ -22,6 +22,47 @@ assert.ok(
   inventory.includes('.from("stock_movements").select('),
   "Inventory balances and movement history must be based on the stock movement ledger"
 );
+const sourceFields = [
+  "source_document_id",
+  "purchase_receipt_id",
+  "purchase_return_id",
+  "sales_return_id",
+  "transfer_id",
+  "stock_count_id",
+  "production_order_id",
+  "production_receipt_id",
+  "subcontract_job_id",
+  "subcontract_job_receipt_id"
+];
+for (const field of sourceFields) {
+  assert.ok(inventory.includes(field), "Stock ledger must load source reference: " + field);
+}
+assert.ok(
+  inventory.includes('from("purchase_receipts").select("id,receipt_number")') &&
+  inventory.includes('from("sales_returns").select("id,return_number")') &&
+  inventory.includes('from("purchase_returns").select("id,return_number")') &&
+  inventory.includes('from("production_orders").select("id,order_number")') &&
+  inventory.includes('from("subcontract_jobs").select("id,job_number")'),
+  "Stock source lookup must cover purchasing, returns, internal production and subcontracting"
+);
+assert.ok(
+  inventory.includes("movementSources[m.id]||\"—\"") &&
+  inventory.includes('ar?"المستند المصدر":"Source Document"') &&
+  inventory.includes("variantMap.get(m.variant_id)") &&
+  inventory.includes("Number(m.unit_cost||0)") &&
+  inventory.includes('referenceLabel("salesReturn"') &&
+  inventory.includes('referenceLabel("purchaseReturn"') &&
+  inventory.includes('referenceLabel("production"') &&
+  inventory.includes('referenceLabel("subcontract"'),
+  "Movement ledger must display source document, garment variant and movement cost"
+);
+assert.ok(
+  inventory.includes("movementSources[m.id]||\"\"") &&
+  inventory.includes("const label=(movement.purchase_receipt_id") &&
+  inventory.indexOf("sourceDocument?referenceLabel(sourceDocument.document_type===") > inventory.indexOf("movement.sales_return_id?referenceLabel("),
+  "Movement ledger search must include source numbers and prefer the direct return reference over its originating invoice"
+);
+
 assert.ok(
   !/from\(["']stock_movements["']\)\s*\.(insert|update|upsert|delete)/.test(inventory),
   "The UI must not mutate the stock movement ledger directly"
@@ -33,7 +74,7 @@ assert.ok(
 console.log("Inventory workflow contract checks passed: branch-scoped counts, RPC state transitions and ledger-only stock movements.");
 console.log("Database RLS, concurrency, valuation and rollback acceptance tests remain mandatory before production.");
 
-const valuation = readFileSync("supabase/migrations/20261205170000_inventory_valuation_view.sql", "utf8");
+const valuation = readFileSync("supabase/migrations/20261205150314_inventory_valuation_view.sql", "utf8");
 const inventoryUi = readFileSync("src/modules/inventory/InventoryPage.tsx", "utf8");
 const databaseTypes = readFileSync("src/lib/database.types.ts", "utf8");
 for (const fragment of [

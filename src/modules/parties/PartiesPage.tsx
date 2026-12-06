@@ -1,10 +1,15 @@
 import { formatDate } from "../../lib/format";
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useErpRealtimeRefresh } from "../../lib/realtime";
 import { Mail, Phone, Plus, Search, X, Pencil, Power } from "lucide-react";
 import type { Language } from "../../i18n";
 import type { Tables } from "../../lib/database.types";
 import { supabase } from "../../lib/supabase";
 import DateRangeFilter from "../../components/DateRangeFilter";
+import { printElementAsA4, shareElementAsPdf } from "../../lib/pdf";
+import { fetchAllRows } from "../../lib/erp";
+import { Share2, FileSpreadsheet, Printer } from "lucide-react";
+import { downloadExcelFile } from "../../lib/export";
 
 type PartyRow=Tables<"parties">;
 type PartyKind="customer"|"supplier"|"both"|"subcontractor";
@@ -16,24 +21,32 @@ const words={
 export default function PartiesPage({language,canWrite=true}:{language:Language;canWrite?:boolean}){
  const ar=language==="ar",t=words[language];
  const [dateRange,setDateRange]=useState({from:"",to:""});
+ const statementPdfRef=useRef<HTMLDivElement>(null);
+ const [pdfBusy,setPdfBusy]=useState(false);
  const [rows,setRows]=useState<PartyRow[]>([]),[query,setQuery]=useState(""),[filter,setFilter]=useState("all"),[show,setShow]=useState(false),[selectedParty,setSelectedParty]=useState<PartyRow|null>(null),[movements,setMovements]=useState<PartyMovement[]>([]),[statementLoading,setStatementLoading]=useState(false),[statementError,setStatementError]=useState(""),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState("");
- const [organizationId,setOrganizationId]=useState(""),[editingId,setEditingId]=useState("");
+ const [organizationId,setOrganizationId]=useState(""),[baseCurrency,setBaseCurrency]=useState(""),[editingId,setEditingId]=useState("");
  const [draft,setDraft]=useState({code:"",nameAr:"",nameEn:"",kind:"customer" as PartyKind,phone:"",email:"",tax:"",creditLimit:"0"});
  async function load(){
   if(!supabase){setError(t.config);setLoading(false);return;}
   setLoading(true);setError("");
   const [org,parties]=await Promise.all([
-   supabase.from("organizations").select("id").limit(1).single(),
-   supabase.from("parties").select("*").order("party_code")
+   supabase.from("organizations").select("id,base_currency").limit(1).single(),
+   fetchAllRows(supabase.from("parties").select("*").order("party_code"))
   ]);
   if(org.error||parties.error)setError(org.error?.message||parties.error?.message||t.loadError);
-  else{setOrganizationId(org.data.id);setRows(parties.data??[]);}
+  else{setOrganizationId(org.data.id);setBaseCurrency(org.data.base_currency||"");setRows(parties.data??[]);}
   setLoading(false);
  }
+ useErpRealtimeRefresh(() => { void load(); }, ["documents","cash_documents","sales_returns","purchase_returns"]);
  useEffect(()=>{void load();},[]);
  const filtered=useMemo(()=>rows.filter(p=>(filter==="all"||p.party_kind===filter)&&(!dateRange.from||p.created_at.slice(0,10)>=dateRange.from)&&(!dateRange.to||p.created_at.slice(0,10)<=dateRange.to)&&[p.party_code,p.name_ar,p.name_en??"",p.phone??"",p.email??""].some(v=>v.toLowerCase().includes(query.trim().toLowerCase()))),[rows,filter,query,dateRange]);
  const count=(kind:PartyKind)=>rows.filter(p=>p.party_kind===kind||p.party_kind==="both").length;
  const kindLabel=(k:string)=>({customer:t.customer,supplier:t.supplier,both:t.both,subcontractor:t.subcontractor}[k]??k);
+ function exportParties(){downloadExcelFile("MS-Factory-Parties-"+new Date().toISOString().slice(0,10),[t.code,t.name,t.kind,t.phone,t.email,t.tax,t.credit+" ("+baseCurrency+")",t.status],filtered.map(p=>[p.party_code,p.name_ar,kindLabel(p.party_kind),p.phone||"",p.email||"",p.tax_number||"",Number(p.credit_limit)>0?p.credit_limit:(ar?"بلا حد":"Unlimited"),p.is_active?t.active:t.inactive]));}
+ function exportStatement(){if(!selectedParty)return;downloadExcelFile("Statement-"+selectedParty.party_code,[ar?"التاريخ":"Date",ar?"رقم المستند":"Document",ar?"النوع":"Type",ar?"مدين":"Debit",ar?"دائن":"Credit",ar?"الرصيد":"Balance",ar?"العملة":"Currency"],movements.map(m=>[m.date,m.number,m.type,m.debit,m.credit,m.balance,m.currency]));}
+ async function printStatementA4(){if(!statementPdfRef.current||!selectedParty)return;const opened=await printElementAsA4(statementPdfRef.current,"كشف-حساب-"+selectedParty.party_code);if(!opened)window.print();}
+ async function shareStatementPdf(){if(!statementPdfRef.current||!selectedParty)return;setPdfBusy(true);setStatementError("");try{const result=await shareElementAsPdf(statementPdfRef.current,"كشف-حساب-"+selectedParty.party_code,ar?"كشف حساب الطرف "+selectedParty.name_ar:"Party statement "+selectedParty.name_en);if(result==="downloaded")setNotice(ar?"تم تنزيل كشف الحساب PDF.":"Statement PDF downloaded.");else if(result==="shared")setNotice(ar?"تم فتح خيارات مشاركة كشف الحساب.":"Statement sharing options opened.");}catch(e){setStatementError(e instanceof Error?e.message:(ar?"تعذر تجهيز PDF.":"Could not prepare PDF."));}finally{setPdfBusy(false);}}
+
  function openCreate(){setEditingId("");setDraft({code:"",nameAr:"",nameEn:"",kind:"customer",phone:"",email:"",tax:"",creditLimit:"0"});setError("");setNotice("");setShow(true);}
  function openEdit(p:PartyRow){setEditingId(p.id);setDraft({code:p.party_code,nameAr:p.name_ar,nameEn:p.name_en||"",kind:p.party_kind as PartyKind,phone:p.phone||"",email:p.email||"",tax:p.tax_number||"",creditLimit:String(p.credit_limit)});setError("");setNotice("");setShow(true);}
  async function openStatement(party:PartyRow){
@@ -53,7 +66,7 @@ export default function PartiesPage({language,canWrite=true}:{language:Language;
     const credit=type==="purchase_invoice"||type==="purchase"||type==="sales_return"&&party.party_kind==="customer"?amount:0;
     return {id:d.id,date:d.document_date,number:d.document_number,type,status:d.status,currency:d.currency_code,debit,credit};
    });
-   const cashItems=(cash.data||[]).filter(x=>x.status==="posted").map(x=>({id:x.id,date:x.document_date,number:x.document_number,type:x.document_type==="receipt"?(ar?"سند قبض":"Receipt"):(ar?"سند صرف":"Payment"),status:x.status,currency:x.currency_code,debit:x.document_type==="payment"?Number(x.amount):0,credit:x.document_type==="receipt"?Number(x.amount):0}));
+   const cashItems=(cash.data||[]).filter(x=>x.status==="posted").map(x=>({id:x.id,date:x.document_date,number:x.document_number,type:x.document_type==="receipt"?(ar?"سند قبض":"Receipt"):x.document_type==="payment"?(ar?"سند صرف":"Payment"):x.document_type==="customer_refund"?(ar?"رد نقدي للعميل":"Customer Refund"):(ar?"تحصيل رد مورد":"Supplier Refund"),status:x.status,currency:x.currency_code,debit:x.document_type==="payment"||x.document_type==="supplier_refund"?Number(x.amount):0,credit:x.document_type==="receipt"||x.document_type==="customer_refund"?Number(x.amount):0}));
    const all=[...docItems,...cashItems].sort((a,b)=>a.date.localeCompare(b.date)||a.number.localeCompare(b.number));
    const balances=new Map<string,number>();setMovements(all.map(x=>{const balance=(balances.get(x.currency)||0)+x.debit-x.credit;balances.set(x.currency,balance);return {...x,balance};}));
   }catch(e){setStatementError(e instanceof Error?e.message:(ar?"تعذر تحميل كشف الحساب.":"Could not load account statement."));}
@@ -73,7 +86,7 @@ export default function PartiesPage({language,canWrite=true}:{language:Language;
   setBusy(false);
  }
  return <section>
-  <div className="module-toolbar"><div><h2>{t.title}</h2><p>{t.subtitle}</p></div><div className="catalog-actions"><div style={{position:"relative",display:"flex",alignItems:"center"}}><Search size={16} style={{position:"absolute",insetInlineStart:11,color:"#8792a5"}}/><input className="catalog-search" style={{paddingInlineStart:34}} value={query} onChange={e=>setQuery(e.target.value)} placeholder={t.search}/></div>{canWrite&&<button className="catalog-button primary" onClick={openCreate}><Plus size={16}/>{t.add}</button>}</div></div>
+  <div className="module-toolbar"><div><h2>{t.title}</h2><p>{t.subtitle}</p></div><div className="catalog-actions"><button className="catalog-button" onClick={exportParties}><FileSpreadsheet size={15}/>{ar?"تصدير Excel":"Export Excel"}</button><div style={{position:"relative",display:"flex",alignItems:"center"}}><Search size={16} style={{position:"absolute",insetInlineStart:11,color:"#8792a5"}}/><input className="catalog-search" style={{paddingInlineStart:34}} value={query} onChange={e=>setQuery(e.target.value)} placeholder={t.search}/></div>{canWrite&&<button className="catalog-button primary" onClick={openCreate}><Plus size={16}/>{t.add}</button>}</div></div>
   <DateRangeFilter language={language} onChange={(from,to)=>setDateRange({from,to})}/>
   <div className="catalog-summary"><article><span>{t.total}</span><strong>{rows.length}</strong></article><article><span>{t.customers}</span><strong>{count("customer")}</strong></article><article><span>{t.suppliers} / {t.subcontractors}</span><strong>{count("supplier")} / {count("subcontractor")}</strong></article></div>
   <div className="inventory-tabs">{(["all","customer","supplier","both","subcontractor"]).map(v=><button key={v} className={filter===v?"selected":""} onClick={()=>setFilter(v)}>{v==="all"?t.all:kindLabel(v)}</button>)}</div>
@@ -85,7 +98,7 @@ export default function PartiesPage({language,canWrite=true}:{language:Language;
   </tr>)}</tbody></table>{loading&&<div className="empty-state">{t.loading}</div>}{!loading&&!filtered.length&&<div className="empty-state">{t.empty}</div>}</div></div>
   <div className="notice"><span className="notice-dot"/>{t.balanceNote}</div>
   {notice&&<div className="notice"><span className="notice-dot"/>{notice}</div>}{error&&<div className="auth-message error" role="alert">{error}</div>}
-  {selectedParty&&<div className="modal-backdrop document-detail-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget&&!statementLoading)setSelectedParty(null);}}><div className="catalog-modal wide party-statement-modal" role="dialog" aria-modal="true"><div className="document-detail-heading"><div><span className="eyebrow">{ar?"كشف حساب الطرف":"Party account statement"}</span><h2>{ar?selectedParty.name_ar:(selectedParty.name_en||selectedParty.name_ar)}</h2><p>{selectedParty.party_code} · {kindLabel(selectedParty.party_kind)}</p></div><button className="catalog-button" onClick={()=>setSelectedParty(null)} disabled={statementLoading} aria-label={t.cancel}><X size={17}/></button></div><div className="document-detail-meta"><div><small>{t.phone}</small><strong>{selectedParty.phone||"—"}</strong></div><div><small>{t.email}</small><strong>{selectedParty.email||"—"}</strong></div><div><small>{t.tax}</small><strong>{selectedParty.tax_number||"—"}</strong></div><div><small>{t.credit}</small><strong>{Number(selectedParty.credit_limit).toLocaleString(ar?"ar-EG":"en-US")}</strong></div></div>{statementError&&<div className="auth-message error">{statementError}</div>}{statementLoading?<div className="empty-state">{ar?"جارٍ تحميل كشف الحساب...":"Loading account statement..."}</div>:<div className="table-wrap document-detail-lines"><table><thead><tr><th>{ar?"التاريخ":"Date"}</th><th>{ar?"المستند":"Document"}</th><th>{ar?"النوع":"Type"}</th><th>{ar?"مدين":"Debit"}</th><th>{ar?"دائن":"Credit"}</th><th>{ar?"الرصيد":"Balance"}</th><th>{ar?"العملة":"Currency"}</th></tr></thead><tbody>{movements.map(m=><tr key={m.id}><td>{formatDate(m.date)}</td><td className="document-number">{m.number}</td><td>{m.type}</td><td>{m.debit?m.debit.toLocaleString(ar?"ar-EG":"en-US"):"—"}</td><td>{m.credit?m.credit.toLocaleString(ar?"ar-EG":"en-US"):"—"}</td><td>{m.balance.toLocaleString(ar?"ar-EG":"en-US")}</td><td>{m.currency}</td></tr>)}</tbody></table>{!movements.length&&<div className="empty-state">{ar?"لا توجد حركات مالية مرحلة لهذا الطرف.":"No posted financial activity for this party."}</div>}</div>}<div className="catalog-form-actions"><button className="catalog-button" onClick={()=>setSelectedParty(null)} disabled={statementLoading}>{t.cancel}</button></div></div></div>}
+  {selectedParty&&<div className="modal-backdrop document-detail-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget&&!statementLoading)setSelectedParty(null);}}><div ref={statementPdfRef} className="catalog-modal wide party-statement-modal" role="dialog" aria-modal="true"><div className="document-detail-heading"><div><span className="eyebrow">{ar?"كشف حساب الطرف":"Party account statement"}</span><h2>{ar?selectedParty.name_ar:(selectedParty.name_en||selectedParty.name_ar)}</h2><p>{selectedParty.party_code} · {kindLabel(selectedParty.party_kind)}</p></div><button className="catalog-button invoice-print-actions" onClick={()=>setSelectedParty(null)} disabled={statementLoading} aria-label={t.cancel}><X size={17}/></button></div><div className="document-detail-meta"><div><small>{t.phone}</small><strong>{selectedParty.phone||"—"}</strong></div><div><small>{t.email}</small><strong>{selectedParty.email||"—"}</strong></div><div><small>{t.tax}</small><strong>{selectedParty.tax_number||"—"}</strong></div><div><small>{t.credit}</small><strong>{Number(selectedParty.credit_limit)>0?`${Number(selectedParty.credit_limit).toLocaleString(ar?"ar-EG":"en-US")} ${baseCurrency}`:(ar?"بلا حد":"Unlimited")}</strong></div></div>{statementError&&<div className="auth-message error">{statementError}</div>}{statementLoading?<div className="empty-state">{ar?"جارٍ تحميل كشف الحساب...":"Loading account statement..."}</div>:<div className="table-wrap document-detail-lines"><table><thead><tr><th>{ar?"التاريخ":"Date"}</th><th>{ar?"المستند":"Document"}</th><th>{ar?"النوع":"Type"}</th><th>{ar?"مدين":"Debit"}</th><th>{ar?"دائن":"Credit"}</th><th>{ar?"الرصيد":"Balance"}</th><th>{ar?"العملة":"Currency"}</th></tr></thead><tbody>{movements.map(m=><tr key={m.id}><td>{formatDate(m.date)}</td><td className="document-number">{m.number}</td><td>{m.type}</td><td>{m.debit?m.debit.toLocaleString(ar?"ar-EG":"en-US"):"—"}</td><td>{m.credit?m.credit.toLocaleString(ar?"ar-EG":"en-US"):"—"}</td><td>{m.balance.toLocaleString(ar?"ar-EG":"en-US")}</td><td>{m.currency}</td></tr>)}</tbody></table>{!movements.length&&<div className="empty-state">{ar?"لا توجد حركات مالية مرحلة لهذا الطرف.":"No posted financial activity for this party."}</div>}</div>}<div className="catalog-form-actions invoice-print-actions"><button className="catalog-button" onClick={()=>setSelectedParty(null)} disabled={statementLoading}>{t.cancel}</button><button className="catalog-button" onClick={exportStatement} disabled={statementLoading||!movements.length}><FileSpreadsheet size={15}/>{ar?"تصدير Excel":"Export Excel"}</button><button className="catalog-button" onClick={()=>void printStatementA4()} disabled={statementLoading}><Printer size={15}/>{ar?"طباعة A4":"Print A4"}</button><button className="catalog-button primary" onClick={()=>void shareStatementPdf()} disabled={statementLoading||pdfBusy}><Share2 size={15}/>{ar?"مشاركة PDF":"مشاركة PDF"}</button></div></div></div>}
   {show&&<div className="modal-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget)setShow(false);}}><div className="catalog-modal" role="dialog" aria-modal="true"><div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}><div><h2>{editingId?t.edit:t.add}</h2><p>{t.subtitle}</p></div><button className="catalog-button" onClick={()=>setShow(false)} aria-label={t.cancel}><X size={17}/></button></div>
    <form onSubmit={submit}><div className="catalog-form">
     <label>{t.code}<input autoFocus dir="ltr" value={draft.code} onChange={e=>setDraft({...draft,code:e.target.value})}/></label>
@@ -95,7 +108,7 @@ export default function PartiesPage({language,canWrite=true}:{language:Language;
     <label>{t.phone}<input dir="ltr" value={draft.phone} onChange={e=>setDraft({...draft,phone:e.target.value})}/></label>
     <label>{t.email}<input dir="ltr" type="email" value={draft.email} onChange={e=>setDraft({...draft,email:e.target.value})}/></label>
     <label>{t.tax}<input dir="ltr" value={draft.tax} onChange={e=>setDraft({...draft,tax:e.target.value})}/></label>
-    <label>{t.credit}<input type="number" min="0" step="0.01" value={draft.creditLimit} onChange={e=>setDraft({...draft,creditLimit:e.target.value})}/></label>
+    <label>{t.credit}<input type="number" min="0" step="0.01" value={draft.creditLimit} disabled={draft.kind==="supplier"||draft.kind==="subcontractor"} onChange={e=>setDraft({...draft,creditLimit:e.target.value})}/><small>{ar?`بعملة المنشأة الأساسية (${baseCurrency||"—"})، صفر = بلا حد ائتمان`:`In organization base currency (${baseCurrency||"—"}); 0 = unlimited`}</small></label>
    </div>{error&&<div style={{marginTop:12,color:"#b23b46",fontSize:12}}>{error}</div>}
    <div className="catalog-form-actions"><button type="button" className="catalog-button" onClick={()=>setShow(false)}>{t.cancel}</button><button type="submit" disabled={busy||!organizationId} className="catalog-button primary"><Plus size={15}/>{busy?"…":t.create}</button></div></form>
   </div></div>}

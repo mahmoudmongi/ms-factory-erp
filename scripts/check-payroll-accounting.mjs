@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-const migration = readFileSync("supabase/migrations/20261205120000_hr_payroll_accounting_posting.sql", "utf8");
-const policyMigration = readFileSync("supabase/migrations/20261205130000_hr_attendance_penalty_policy.sql", "utf8");
-const disbursementMigration = readFileSync("supabase/migrations/20261205140000_hr_payroll_disbursements.sql", "utf8");
+const migration = readFileSync("supabase/migrations/20261205145149_hr_payroll_accounting_posting.sql", "utf8");
+const policyMigration = readFileSync("supabase/migrations/20261205145157_hr_attendance_penalty_policy.sql", "utf8");
+const disbursementMigration = readFileSync("supabase/migrations/20261205145204_hr_payroll_disbursements.sql", "utf8");
 const hr = readFileSync("src/modules/hr/HRPage.tsx", "utf8");
 const app = readFileSync("src/App.tsx", "utf8");
 
@@ -100,7 +100,7 @@ assert.ok(hr.includes('canPostPayrollDisbursement&&d.status==="approved"'), "Pos
 
 assert.ok(hr.includes('canDisbursePayroll&&(d.status==="draft"||d.status==="approved")'), "Cancelling an unposted disbursement must require HR and treasury, not journal-posting access");
 
-const reversalMigration = readFileSync("supabase/migrations/20261205160000_hr_payroll_reversed_disbursement_reservations.sql", "utf8");
+const reversalMigration = readFileSync("supabase/migrations/20261205145611_hr_payroll_reversed_disbursement_reservations.sql", "utf8");
 assert.ok(
   reversalMigration.includes("reversal.reversal_of=reservation.journal_id"),
   "Approval reservations must release posted disbursements whose journals were reversed"
@@ -128,8 +128,8 @@ for (const privateName of [
 ]) {
   assert.ok(hrRpcSecurity.includes(privateName), "Missing private HR implementation: " + privateName);
 }
-const originalPayrollMigration = readFileSync("supabase/migrations/20261205120000_hr_payroll_accounting_posting.sql", "utf8");
-const originalAttendanceMigration = readFileSync("supabase/migrations/20261205130000_hr_attendance_penalty_policy.sql", "utf8");
+const originalPayrollMigration = readFileSync("supabase/migrations/20261205145149_hr_payroll_accounting_posting.sql", "utf8");
+const originalAttendanceMigration = readFileSync("supabase/migrations/20261205145157_hr_attendance_penalty_policy.sql", "utf8");
 assert.ok(originalPayrollMigration.includes("private.has_permission('hr.manage'"), "Original payroll implementations must enforce HR branch permissions");
 assert.ok(originalAttendanceMigration.includes("private.has_permission('hr.manage'"), "Original attendance policy implementation must enforce HR branch permissions");
 console.log("HR RPC security contracts passed: public invoker wrappers, private permission-checked implementations.");

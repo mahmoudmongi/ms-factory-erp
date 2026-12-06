@@ -1,10 +1,13 @@
 import { formatDate } from "../../lib/format";
-import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { CheckCircle2, Plus, RefreshCw, X } from "lucide-react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { CheckCircle2, Plus, RefreshCw, X, FileSpreadsheet, Share2 } from "lucide-react";
 import type { Language } from "../../i18n";
 import DateRangeFilter from "../../components/DateRangeFilter";
-import { getDatabaseError, getErpScope, localDateString } from "../../lib/erp";
+import { getDatabaseError, getErpScope, localDateString, fetchAllRows } from "../../lib/erp";
+import { useErpRealtimeRefresh } from "../../lib/realtime";
 import { supabase } from "../../lib/supabase";
+import { downloadExcelFile } from "../../lib/export";
+import { printElementAsA4, shareElementAsPdf } from "../../lib/pdf";
 
 type Kind = "sales" | "purchases";
 type Document = { id:string; document_number:string; document_date:string; party_id:string|null; status:string };
@@ -15,7 +18,7 @@ type ReturnableLine = {
  party_id:string|null; party_code:string|null; party_name_ar:string|null; party_name_en:string|null;
  product_id:string; variant_id:string|null; sku:string; product_name_ar:string; product_name_en:string|null;
  size_code:string|null; color_code:string|null; delivery_line_id?:string; original_warehouse_id?:string;
- receipt_line_id?:string; warehouse_id?:string; unit_code?:string; conversion_to_base?:number;
+ receipt_line_id?:string; warehouse_id?:string; unit_code?:string|null; conversion_to_base?:number|null;
  allocated_quantity:number; returned_quantity:number; available_quantity:number; unit_price:number; unit_cost:number|null;
 };
 type ReturnHeader = {
@@ -38,7 +41,7 @@ const copy = {
   accepted:"صالح للمخزون",rejected:"تالف / مرفوض",unitPrice:"سعر الوحدة",unitCost:"تكلفة الوحدة",
   reason:"سبب الإرجاع",notes:"ملاحظات",save:"حفظ مسودة",cancel:"إلغاء",post:"ترحيل المردود",
   cancelDraft:"إلغاء المسودة",status:"الحالة",draft:"مسودة",posted:"مُرحّل",cancelled:"ملغي",
-  total:"الإجمالي",count:"عدد المردودات",empty:"لا توجد مردودات مسجلة.",loading:"جارٍ تحميل المردودات...",
+  total:"الإجمالي",count:"عدد المردودات",searchReturns:"ابحث برقم المردود أو الفاتورة أو العميل / المورد",allStatuses:"كل الحالات",empty:"لا توجد مردودات مسجلة.",loading:"جارٍ تحميل المردودات...",
   noInvoices:"لا توجد فواتير مرحّلة بها كميات متاحة للرد.",noLines:"لا توجد كميات متاحة في هذا المخزن.",
   required:"اختر الفاتورة والمخزن وأدخل كمية صحيحة لا تتجاوز المتاح. في مردود المبيعات يجب ألا تتجاوز الكمية الصالحة إجمالي المرتجع.",
   saved:"تم حفظ مسودة المردود. لم يتم ترحيل المخزون أو الحسابات بعد.",
@@ -61,7 +64,7 @@ approve:"اعتماد",approved:"معتمد",reference:"المرجع",postSettle
   accepted:"Restockable",rejected:"Damaged / Rejected",unitPrice:"Unit Price",unitCost:"Unit Cost",
   reason:"Reason",notes:"Notes",save:"Save Draft",cancel:"Cancel",post:"Post Return",
   cancelDraft:"Cancel Draft",status:"Status",draft:"Draft",posted:"Posted",cancelled:"Cancelled",
-  total:"Total",count:"Returns",empty:"No returns recorded.",loading:"Loading returns...",
+  total:"Total",count:"Returns",searchReturns:"Search return, invoice or customer / supplier",allStatuses:"All statuses",empty:"No returns recorded.",loading:"Loading returns...",
   noInvoices:"No posted invoices have quantities available to return.",noLines:"No quantities available in this warehouse.",
   required:"Select an invoice and warehouse and enter valid quantities within the available amount. For sales returns, restockable quantity cannot exceed returned quantity.",
   saved:"Return draft saved. Inventory and accounting have not been posted yet.",
@@ -84,6 +87,9 @@ export default function ReturnsPage({language,kind,canWrite=true,canTreasuryView
  const [baseCurrency,setBaseCurrency]=useState("EGP"),[loading,setLoading]=useState(true),[saving,setSaving]=useState(false);
  const [error,setError]=useState(""),[notice,setNotice]=useState(""),[show,setShow]=useState(false);
  const [dateRange,setDateRange]=useState({from:"",to:""});
+ const returnPdfRef=useRef<HTMLDivElement>(null);
+ const [pdfBusy,setPdfBusy]=useState(false);
+ const [returnSearch,setReturnSearch]=useState(""),[returnStatus,setReturnStatus]=useState<"all"|"draft"|"posted"|"cancelled">("all"),[returnParty,setReturnParty]=useState(""),[returnCurrency,setReturnCurrency]=useState(""),[returnWarehouse,setReturnWarehouse]=useState(""),[returnMin,setReturnMin]=useState(""),[returnMax,setReturnMax]=useState("");
  const [invoiceId,setInvoiceId]=useState(""),[warehouseId,setWarehouseId]=useState(""),[returnDate,setReturnDate]=useState(localDateString());
  const [reason,setReason]=useState(""),[notes,setNotes]=useState(""),[lineDrafts,setLineDrafts]=useState<Record<string,DraftLine>>({});
  const [settlementReturn,setSettlementReturn]=useState<ReturnHeader|null>(null),[settlementDraft,setSettlementDraft]=useState({payment_method:"cash",account_id:"",amount:"",date:localDateString(),reference:"",notes:""}),[settlementModal,setSettlementModal]=useState(false);
@@ -96,32 +102,32 @@ export default function ReturnsPage({language,kind,canWrite=true,canTreasuryView
   try{
    const scope=await getErpScope();
    const [docResult,headerResult,partyResult,warehouseResult,orgResult,cashResult,bankResult]=await Promise.all([
-    db.from("documents").select("id,document_number,document_date,party_id,status")
+    fetchAllRows(db.from("documents").select("id,document_number,document_date,party_id,status")
       .eq("branch_id",scope.branchId).eq("document_type",isSales?"sales_invoice":"purchase_invoice").eq("status","posted")
-      .order("document_date",{ascending:false}).limit(300),
-    db.from(isSales?"sales_returns":"purchase_returns").select("*").eq("branch_id",scope.branchId)
-      .order("return_date",{ascending:false}).limit(300),
-    db.from("parties").select("id,party_code,name_ar,name_en").eq("is_active",true).order("party_code"),
-    db.from("warehouses").select("id,code,name_ar,name_en").eq("branch_id",scope.branchId).eq("is_active",true).order("code"),
+      .order("document_date",{ascending:false})),
+    fetchAllRows(db.from(isSales?"sales_returns":"purchase_returns").select("*").eq("branch_id",scope.branchId)
+      .order("return_date",{ascending:false})),
+    fetchAllRows(db.from("parties").select("id,party_code,name_ar,name_en").eq("is_active",true).order("party_code")),
+    fetchAllRows(db.from("warehouses").select("id,code,name_ar,name_en").eq("branch_id",scope.branchId).eq("is_active",true).order("code")),
     db.from("organizations").select("base_currency,logo_path").eq("id",scope.organizationId).single(),
-    canTreasuryView?db.from("cash_boxes").select("id,account_code,name_ar,name_en,currency_code,gl_account_id,is_active").eq("branch_id",scope.branchId).eq("is_active",true).order("account_code"):{data:[],error:null},
-    canTreasuryView?db.from("bank_accounts").select("id,bank_code,bank_name_ar,bank_name_en,account_name,currency_code,gl_account_id,is_active").eq("branch_id",scope.branchId).eq("is_active",true).order("bank_code"):{data:[],error:null}
+    canTreasuryView?fetchAllRows(db.from("cash_boxes").select("id,account_code,name_ar,name_en,currency_code,gl_account_id,is_active").eq("branch_id",scope.branchId).eq("is_active",true).order("account_code")):{data:[],error:null},
+    canTreasuryView?fetchAllRows(db.from("bank_accounts").select("id,bank_code,bank_name_ar,bank_name_en,account_name,currency_code,gl_account_id,is_active").eq("branch_id",scope.branchId).eq("is_active",true).order("bank_code")):{data:[],error:null}
    ]);
    if(docResult.error)throw docResult.error;if(headerResult.error)throw headerResult.error;
    if(partyResult.error)throw partyResult.error;if(warehouseResult.error)throw warehouseResult.error;if(orgResult.error)throw orgResult.error;
    if(cashResult.error)throw cashResult.error;if(bankResult.error)throw bankResult.error;
    const docs=(docResult.data||[]) as Document[],ids=docs.map(x=>x.id);
-   const allocationResult=ids.length?await db.from(isSales?"sales_returnable_allocations":"purchase_returnable_allocations")
-      .select("*").in("invoice_document_id",ids):{data:[],error:null};
+   const allocationResult=ids.length?await fetchAllRows(db.from(isSales?"sales_returnable_allocations":"purchase_returnable_allocations")
+      .select("*").in("invoice_document_id",ids)):{data:[],error:null};
    if(allocationResult.error)throw allocationResult.error;
    const returnIds=((headerResult.data||[]) as ReturnHeader[]).map(x=>x.id);
-   const settlementAllocResult=canTreasuryView&&returnIds.length?await db.from("cash_document_return_allocations")
-      .select("cash_document_id,sales_return_id,purchase_return_id,allocated_amount").in(isSales?"sales_return_id":"purchase_return_id",returnIds):{data:[],error:null};
+   const settlementAllocResult=canTreasuryView&&returnIds.length?await fetchAllRows(db.from("cash_document_return_allocations")
+      .select("cash_document_id,sales_return_id,purchase_return_id,allocated_amount").in(isSales?"sales_return_id":"purchase_return_id",returnIds)):{data:[],error:null};
    if(settlementAllocResult.error)throw settlementAllocResult.error;
    const settlementDocIds=[...new Set((settlementAllocResult.data||[]).map((x:any)=>x.cash_document_id))];
-   const settlementDocResult=settlementDocIds.length?await db.from("cash_documents")
+   const settlementDocResult=settlementDocIds.length?await fetchAllRows(db.from("cash_documents")
       .select("id,document_number,document_date,document_type,payment_method,cash_box_id,bank_account_id,currency_code,amount,status,journal_id")
-      .in("id",settlementDocIds):{data:[],error:null};
+      .in("id",settlementDocIds)):{data:[],error:null};
    if(settlementDocResult.error)throw settlementDocResult.error;
    const settlementMap=new Map<string,any>((settlementAllocResult.data||[]).map((x:any)=>[x.cash_document_id,x]));
    const settlementRows=(settlementDocResult.data||[]).map((x:any)=>({
@@ -140,12 +146,12 @@ export default function ReturnsPage({language,kind,canWrite=true,canTreasuryView
   if(!supabase)return;setSelectedReturn(header);setReturnDetailLoading(true);setReturnDetailLines([]);
   try{
    const table=isSales?"sales_return_lines":"purchase_return_lines",foreignKey=isSales?"sales_return_id":"purchase_return_id";
-   const result=await db.from(table).select("*").eq(foreignKey,header.id).order("created_at");
+   const result=await fetchAllRows(db.from(table).select("*").eq(foreignKey,header.id).order("created_at"));
    if(result.error)throw result.error;
    const lines=result.data||[],productIds=[...new Set(lines.map((line:any)=>line.product_id))],variantIds=[...new Set(lines.map((line:any)=>line.variant_id).filter(Boolean))];
    const [products,variants]=await Promise.all([
-    productIds.length?db.from("products").select("id,sku,name_ar,name_en").in("id",productIds):Promise.resolve({data:[],error:null}),
-    variantIds.length?db.from("product_variants").select("id,size_code,color_code").in("id",variantIds):Promise.resolve({data:[],error:null})
+    productIds.length?fetchAllRows(db.from("products").select("id,sku,name_ar,name_en").in("id",productIds)):Promise.resolve({data:[],error:null}),
+    variantIds.length?fetchAllRows(db.from("product_variants").select("id,size_code,color_code").in("id",variantIds)):Promise.resolve({data:[],error:null})
    ]);
    if(products.error)throw products.error;if(variants.error)throw variants.error;
    const productMap=new Map((products.data||[]).map((row:any)=>[row.id,row])),variantMap=new Map((variants.data||[]).map((row:any)=>[row.id,row]));
@@ -153,7 +159,10 @@ export default function ReturnsPage({language,kind,canWrite=true,canTreasuryView
   }catch(e){setError(getDatabaseError(e,language));}
   finally{setReturnDetailLoading(false);}
  }
- function printReturn(){if(!selectedReturn)return;document.title=selectedReturn.return_number+"_"+partyName(selectedReturn.party_id)+"_"+selectedReturn.return_date;window.print();}
+ async function printReturn(){if(!selectedReturn||!returnPdfRef.current)return;const opened=await printElementAsA4(returnPdfRef.current,selectedReturn.return_number);if(!opened)window.print();}
+ async function shareReturnPdf(){if(!returnPdfRef.current||!selectedReturn)return;setPdfBusy(true);setError("");try{const result=await shareElementAsPdf(returnPdfRef.current,selectedReturn.return_number,ar?"مستند مردود "+selectedReturn.return_number:"Return document "+selectedReturn.return_number);if(result==="downloaded")setNotice(ar?"تم تنزيل ملف PDF.":"PDF downloaded.");else if(result==="shared")setNotice(ar?"تم فتح خيارات مشاركة PDF.":"PDF share options opened.");}catch(e){setError(e instanceof Error?e.message:(ar?"تعذر تجهيز PDF.":"Could not prepare PDF."));}finally{setPdfBusy(false);}}
+
+ useErpRealtimeRefresh(() => { void load(); }, ["documents","stock_movements","journals","sales_returns","purchase_returns","cash_documents"]);
  useEffect(()=>{void load();},[language,kind,canTreasuryView]);
 
  const invoiceMap=useMemo(()=>new Map(invoices.map(x=>[x.id,x])),[invoices]);
@@ -170,8 +179,21 @@ export default function ReturnsPage({language,kind,canWrite=true,canTreasuryView
  const warehouseName=(id:string)=>{const w=warehouseMap.get(id);return w?(w.code+" · "+(ar?w.name_ar:(w.name_en||w.name_ar))):"—";};
  const productName=(line:ReturnableLine)=>ar?line.product_name_ar:(line.product_name_en||line.product_name_ar);
  const variantName=(line:ReturnableLine)=>[line.size_code,line.color_code].filter(Boolean).join(" · ");
- const filteredHeaders=headers.filter(h=>(!dateRange.from||h.return_date>=dateRange.from)&&(!dateRange.to||h.return_date<=dateRange.to));
+ const filteredHeaders=headers.filter(h=>{
+  const invoiceId=isSales?h.sales_invoice_document_id:h.purchase_invoice_document_id;
+  const invoiceNumber=invoiceId?invoiceMap.get(invoiceId)?.document_number||"":"";
+  const query=returnSearch.trim().toLocaleLowerCase();
+  const searchable=[h.return_number,invoiceNumber,partyName(h.party_id),warehouseName(h.warehouse_id)].join(" ").toLocaleLowerCase();
+  const amount=Number(h.total_amount||0);
+  return (!dateRange.from||h.return_date>=dateRange.from)&&(!dateRange.to||h.return_date<=dateRange.to)
+   &&(returnStatus==="all"||h.status===returnStatus)&&(!query||searchable.includes(query))
+   &&(!returnParty||h.party_id===returnParty)&&(!returnCurrency||h.currency_code===returnCurrency)
+   &&(!returnWarehouse||h.warehouse_id===returnWarehouse)
+   &&(returnMin===""||amount>=Number(returnMin))&&(returnMax===""||amount<=Number(returnMax));
+ });
  const total=useMemo(()=>filteredHeaders.reduce((n,h)=>n+Number(h.total_amount||0)*Number(h.exchange_rate||1),0),[filteredHeaders]);
+ function exportReturns(){downloadExcelFile((isSales?"Sales-Returns-":"Purchase-Returns-")+new Date().toISOString().slice(0,10),[t.number,t.date,t.invoice,t.party,t.warehouse,t.total,ar?"العملة":"Currency",t.status,t.journal],filteredHeaders.map(h=>{const invoiceId=isSales?h.sales_invoice_document_id:h.purchase_invoice_document_id;return [h.return_number,h.return_date,invoiceId?invoiceMap.get(invoiceId)?.document_number||"": "",partyName(h.party_id),warehouseName(h.warehouse_id),Number(h.total_amount),h.currency_code,h.status,h.journal_id||""]; }));}
+
 
  function openCreate(){
   const firstInvoice=invoiceOptions[0]?.id||"";
@@ -267,9 +289,9 @@ export default function ReturnsPage({language,kind,canWrite=true,canTreasuryView
  }
  return <section>
   <div className="module-toolbar"><div><h2>{isSales?t.titleSales:t.titlePurchases}</h2><p>{isSales?t.subtitleSales:t.subtitlePurchases}</p></div>
-   <div className="catalog-actions"><button className="catalog-button" onClick={()=>void load()}><RefreshCw size={15}/></button>{canWrite&&<button className="catalog-button primary" onClick={openCreate}><Plus size={16}/>{t.create}</button>}</div>
+   <div className="catalog-actions"><button className="catalog-button" onClick={exportReturns}><FileSpreadsheet size={15}/>{ar?"تصدير Excel":"Export Excel"}</button><button className="catalog-button" onClick={()=>void load()}><RefreshCw size={15}/></button>{canWrite&&<button className="catalog-button primary" onClick={openCreate}><Plus size={16}/>{t.create}</button>}</div>
   </div>
-  <DateRangeFilter language={language} onChange={(from,to)=>setDateRange({from,to})}/><div className="catalog-summary"><article><span>{t.count}</span><strong>{filteredHeaders.length}</strong></article><article><span>{t.total}</span><strong>{total.toLocaleString("en-US")} {baseCurrency}</strong></article><article><span>{t.status}</span><strong>{filteredHeaders.filter(x=>x.status==="draft").length} {t.draft}</strong></article></div>
+  <div className="catalog-filters" style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(160px,1fr))",gap:10,marginBottom:12}}><input value={returnSearch} onChange={e=>setReturnSearch(e.target.value)} placeholder={t.searchReturns} aria-label={t.searchReturns}/><select value={returnStatus} onChange={e=>setReturnStatus(e.target.value as typeof returnStatus)} aria-label={t.status}><option value="all">{t.allStatuses}</option><option value="draft">{t.draft}</option><option value="posted">{t.posted}</option><option value="cancelled">{t.cancelled}</option></select><select value={returnParty} onChange={e=>setReturnParty(e.target.value)} aria-label={ar?"الطرف":"Party"}><option value="">{ar?"كل الأطراف":"All parties"}</option>{parties.map(p=><option key={p.id} value={p.id}>{ar?p.name_ar:(p.name_en||p.name_ar)}</option>)}</select><select value={returnCurrency} onChange={e=>setReturnCurrency(e.target.value)} aria-label={ar?"العملة":"Currency"}><option value="">{ar?"كل العملات":"All currencies"}</option>{[...new Set(headers.map(h=>h.currency_code))].sort().map(code=><option key={code} value={code}>{code}</option>)}</select><select value={returnWarehouse} onChange={e=>setReturnWarehouse(e.target.value)} aria-label={ar?"المخزن":"Warehouse"}><option value="">{ar?"كل المخازن":"All warehouses"}</option>{warehouses.map(w=><option key={w.id} value={w.id}>{ar?w.name_ar:w.name_en}</option>)}</select><input type="number" min="0" value={returnMin} onChange={e=>setReturnMin(e.target.value)} placeholder={ar?"أقل مبلغ":"Minimum amount"} aria-label={ar?"أقل مبلغ":"Minimum amount"}/><input type="number" min="0" value={returnMax} onChange={e=>setReturnMax(e.target.value)} placeholder={ar?"أقصى مبلغ":"Maximum amount"} aria-label={ar?"أقصى مبلغ":"Maximum amount"}/><button type="button" className="catalog-button" onClick={()=>{setReturnSearch("");setReturnStatus("all");setReturnParty("");setReturnCurrency("");setReturnWarehouse("");setReturnMin("");setReturnMax("");}}>{ar?"مسح فلاتر القائمة":"Clear list filters"}</button></div><DateRangeFilter language={language} onChange={(from,to)=>setDateRange({from,to})}/><div className="catalog-summary"><article><span>{t.count}</span><strong>{filteredHeaders.length}</strong></article><article><span>{t.total}</span><strong>{total.toLocaleString("en-US")} {baseCurrency}</strong></article><article><span>{t.status}</span><strong>{filteredHeaders.filter(x=>x.status==="draft").length} {t.draft}</strong></article></div>
   {notice&&<div className="auth-message success">{notice}</div>}{error&&<div className="auth-message error" role="alert">{error}</div>}
   <div className="panel catalog-table-panel"><div className="table-wrap"><table><thead><tr><th>{t.number}</th><th>{t.date}</th><th>{t.invoice}</th><th>{t.party}</th><th>{t.warehouse}</th><th>{t.total}</th>{canTreasuryView&&<><th>{t.settled}</th><th>{t.remaining}</th></>}<th>{t.status}</th><th>{t.actions}</th></tr></thead>
    <tbody>{filteredHeaders.map(h=>{const invoiceId=isSales?h.sales_invoice_document_id:h.purchase_invoice_document_id;const invoice=invoiceId?invoiceMap.get(invoiceId):undefined;return <tr key={h.id}>
@@ -291,7 +313,7 @@ export default function ReturnsPage({language,kind,canWrite=true,canTreasuryView
    </tr>;})}
   </tbody></table>{settlements.length===0&&<div className="empty-state">{t.noSettlements}</div>}</div></div>}
   <div className="notice"><span className="notice-dot"/>{isSales?t.noteSales:t.notePurchase}</div>
-  {selectedReturn&&<div className="modal-backdrop document-detail-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget&&!returnDetailLoading)setSelectedReturn(null);}}><div className="catalog-modal wide document-detail-modal invoice-print-modal" role="dialog" aria-modal="true"><div className="company-print-header">{companyLogoUrl&&<img src={companyLogoUrl} alt={ar?"شعار الشركة":"Company logo"}/>}</div><div className="document-detail-heading"><div><span className="eyebrow">{ar?"تفاصيل المردود":"Return details"}</span><h2>{selectedReturn.return_number}</h2></div><div className="catalog-actions"><button className="catalog-button" onClick={printReturn}><CheckCircle2 size={15}/>{ar?"طباعة / PDF":"Print / PDF"}</button><button className="catalog-button" onClick={()=>setSelectedReturn(null)}><X size={16}/>{ar?"إغلاق":"Close"}</button></div></div><div className="document-detail-meta"><div><small>{t.date}</small><strong>{formatDate(selectedReturn.return_date)}</strong></div><div><small>{t.invoice}</small><strong>{invoiceMap.get(isSales?selectedReturn.sales_invoice_document_id||"":selectedReturn.purchase_invoice_document_id||"")?.document_number||"—"}</strong></div><div><small>{t.party}</small><strong>{partyName(selectedReturn.party_id)}</strong></div><div><small>{t.warehouse}</small><strong>{warehouseName(selectedReturn.warehouse_id)}</strong></div><div><small>{t.status}</small><strong>{selectedReturn.status==="posted"?t.posted:selectedReturn.status==="cancelled"?t.cancelled:t.draft}</strong></div><div><small>{t.total}</small><strong>{Number(selectedReturn.total_amount).toLocaleString(ar?"ar-EG":"en-US",{minimumFractionDigits:2,maximumFractionDigits:2})} {selectedReturn.currency_code}</strong></div></div>{returnDetailLoading?<div className="empty-state">{t.loading}</div>:<div className="table-wrap"><table><thead><tr><th>{t.product}</th><th>{t.variant}</th><th>{t.quantity}</th>{isSales&&<><th>{t.accepted}</th><th>{t.rejected}</th></>}<th>{t.unitPrice}</th><th>{t.total}</th></tr></thead><tbody>{returnDetailLines.map(line=><tr key={line.id}><td>{line.product?.sku||"—"} · {ar?line.product?.name_ar:line.product?.name_en||line.product?.name_ar}</td><td>{[line.variant?.size_code,line.variant?.color_code].filter(Boolean).join(" / ")||"—"}</td><td>{Number(line.returned_quantity).toLocaleString(ar?"ar-EG":"en-US")}</td>{isSales&&<><td>{Number(line.accepted_quantity||0).toLocaleString(ar?"ar-EG":"en-US")}</td><td>{Number(line.rejected_quantity||0).toLocaleString(ar?"ar-EG":"en-US")}</td></>}<td>{Number(line.unit_price||line.unit_cost||0).toLocaleString(ar?"ar-EG":"en-US")}</td><td>{Number(line.line_total||0).toLocaleString(ar?"ar-EG":"en-US")}</td></tr>)}</tbody></table>{returnDetailLines.length===0&&<div className="empty-state">{t.empty}</div>}</div>}{canTreasuryView&&<div className="document-detail-related"><h3>{t.settlement}</h3><div className="table-wrap"><table><thead><tr><th>{t.settlementNo}</th><th>{t.settlementDate}</th><th>{t.settlementType}</th><th>{t.method}</th><th>{t.amount}</th><th>{t.status}</th><th>{t.journal}</th></tr></thead><tbody>{settlements.filter(s=>s.return_id===selectedReturn.id).map(s=><tr key={s.id}><td>{s.document_number}</td><td>{formatDate(s.document_date)}</td><td>{s.document_type==="customer_refund"?t.customerRefund:t.supplierCollection}</td><td>{s.payment_method}</td><td>{Number(s.amount).toLocaleString(ar?"ar-EG":"en-US")} {s.currency_code}</td><td>{s.status}</td><td>{s.journal_id?s.journal_id.slice(0,8):"—"}</td></tr>)}</tbody></table></div></div>}</div></div>}
+  {selectedReturn&&<div className="modal-backdrop document-detail-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget&&!returnDetailLoading)setSelectedReturn(null);}}><div ref={returnPdfRef} className="catalog-modal wide document-detail-modal invoice-print-modal" role="dialog" aria-modal="true"><div className="company-print-header">{companyLogoUrl&&<img src={companyLogoUrl} alt={ar?"شعار الشركة":"Company logo"}/>}</div><div className="document-detail-heading"><div><span className="eyebrow">{ar?"تفاصيل المردود":"Return details"}</span><h2>{selectedReturn.return_number}</h2></div><div className="catalog-actions invoice-print-actions"><button className="catalog-button" onClick={()=>void shareReturnPdf()} disabled={pdfBusy}><Share2 size={15}/>مشاركة PDF</button><button className="catalog-button" onClick={printReturn}><CheckCircle2 size={15}/>{ar?"طباعة":"Print"}</button><button className="catalog-button" onClick={()=>setSelectedReturn(null)}><X size={16}/>{ar?"إغلاق":"Close"}</button></div></div><div className="document-detail-meta"><div><small>{t.date}</small><strong>{formatDate(selectedReturn.return_date)}</strong></div><div><small>{t.invoice}</small><strong>{invoiceMap.get(isSales?selectedReturn.sales_invoice_document_id||"":selectedReturn.purchase_invoice_document_id||"")?.document_number||"—"}</strong></div><div><small>{t.party}</small><strong>{partyName(selectedReturn.party_id)}</strong></div><div><small>{t.warehouse}</small><strong>{warehouseName(selectedReturn.warehouse_id)}</strong></div><div><small>{t.status}</small><strong>{selectedReturn.status==="posted"?t.posted:selectedReturn.status==="cancelled"?t.cancelled:t.draft}</strong></div><div><small>{t.total}</small><strong>{Number(selectedReturn.total_amount).toLocaleString(ar?"ar-EG":"en-US",{minimumFractionDigits:2,maximumFractionDigits:2})} {selectedReturn.currency_code}</strong></div></div>{returnDetailLoading?<div className="empty-state">{t.loading}</div>:<div className="table-wrap"><table><thead><tr><th>{t.product}</th><th>{t.variant}</th><th>{ar?"الوحدة":"Unit"}</th><th>{t.quantity}</th>{isSales&&<><th>{t.accepted}</th><th>{t.rejected}</th></>}<th>{t.unitPrice}</th><th>{t.total}</th></tr></thead><tbody>{returnDetailLines.map(line=><tr key={line.id}><td>{line.product?.sku||"—"} · {ar?line.product?.name_ar:line.product?.name_en||line.product?.name_ar}</td><td>{[line.variant?.size_code,line.variant?.color_code].filter(Boolean).join(" / ")||"—"}</td><td>{line.unit_code||"—"}</td><td>{Number(line.returned_quantity).toLocaleString(ar?"ar-EG":"en-US")}</td>{isSales&&<><td>{Number(line.accepted_quantity||0).toLocaleString(ar?"ar-EG":"en-US")}</td><td>{Number(line.rejected_quantity||0).toLocaleString(ar?"ar-EG":"en-US")}</td></>}<td>{Number(line.unit_price||line.unit_cost||0).toLocaleString(ar?"ar-EG":"en-US")}</td><td>{Number(line.line_total||0).toLocaleString(ar?"ar-EG":"en-US")}</td></tr>)}</tbody></table>{returnDetailLines.length===0&&<div className="empty-state">{t.empty}</div>}</div>}{canTreasuryView&&<div className="document-detail-related"><h3>{t.settlement}</h3><div className="table-wrap"><table><thead><tr><th>{t.settlementNo}</th><th>{t.settlementDate}</th><th>{t.settlementType}</th><th>{t.method}</th><th>{t.amount}</th><th>{t.status}</th><th>{t.journal}</th></tr></thead><tbody>{settlements.filter(s=>s.return_id===selectedReturn.id).map(s=><tr key={s.id}><td>{s.document_number}</td><td>{formatDate(s.document_date)}</td><td>{s.document_type==="customer_refund"?t.customerRefund:t.supplierCollection}</td><td>{s.payment_method}</td><td>{Number(s.amount).toLocaleString(ar?"ar-EG":"en-US")} {s.currency_code}</td><td>{s.status}</td><td>{s.journal_id?s.journal_id.slice(0,8):"—"}</td></tr>)}</tbody></table></div></div>}</div></div>}
   {show&&<div className="modal-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget)setShow(false);}}>
    <div className="catalog-modal" role="dialog" aria-modal="true"><div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}><h2>{t.create}</h2><button className="catalog-button" onClick={()=>setShow(false)}><X size={17}/></button></div>
     <form onSubmit={submit}><div className="catalog-form">

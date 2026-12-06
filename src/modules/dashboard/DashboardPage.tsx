@@ -1,5 +1,6 @@
 import { formatDate } from "../../lib/format";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useErpRealtimeRefresh } from "../../lib/realtime";
 import { Activity, Boxes, Package, Users, RefreshCw, ClipboardList, BarChart3, ArrowUpRight, X, ShoppingCart, ShoppingBag } from "lucide-react";
 import type { Language, TranslationKey } from "../../i18n";
 import { supabase } from "../../lib/supabase";
@@ -24,7 +25,7 @@ const copy={
 };
 export default function DashboardPage({language,onNavigate,widgetKeys,chartKeys}:{language:Language;onNavigate?:(key:TranslationKey)=>void;widgetKeys?:string[];chartKeys?:string[]}){
  const ar=language==="ar",t=copy[language];
- const [stats,setStats]=useState<Stats>({products:0,warehouses:0,parties:0,documents:0,salesInvoices:0,purchaseInvoices:0}),[recent,setRecent]=useState<DocumentRow[]>([]),[trendRows,setTrendRows]=useState<{document_date:string;document_type:string;status:string}[]>([]),[financeTotals,setFinanceTotals]=useState<FinanceTotal[]>([]),[baseCurrency,setBaseCurrency]=useState("EGP"),[treasurySnapshot,setTreasurySnapshot]=useState<TreasurySnapshot|null>(null),[arApSnapshot,setArApSnapshot]=useState<ArApSnapshot|null>(null),[dueSnapshot,setDueSnapshot]=useState<DueSnapshot|null>(null),[profitCashSnapshot,setProfitCashSnapshot]=useState<ProfitCashSnapshot|null>(null),[inventorySnapshot,setInventorySnapshot]=useState<InventorySnapshot|null>(null),[topCustomers,setTopCustomers]=useState<RankRow[]>([]),[topProducts,setTopProducts]=useState<RankRow[]>([]),[topWarehouses,setTopWarehouses]=useState<RankRow[]>([]),[productionSnapshot,setProductionSnapshot]=useState<OutputSnapshot|null>(null),[subcontractSnapshot,setSubcontractSnapshot]=useState<OutputSnapshot|null>(null),[loading,setLoading]=useState(true),[dateRange,setDateRange]=useState({from:"",to:""}),[error,setError]=useState(""),[view,setView]=useState<"overview"|"analytics">("overview"),[selectedDocument,setSelectedDocument]=useState<DocumentRow|null>(null),[documentDetail,setDocumentDetail]=useState<any>(null),[detailLoading,setDetailLoading]=useState(false),[detailError,setDetailError]=useState("");
+ const [stats,setStats]=useState<Stats>({products:0,warehouses:0,parties:0,documents:0,salesInvoices:0,purchaseInvoices:0}),[recent,setRecent]=useState<DocumentRow[]>([]),[trendRows,setTrendRows]=useState<{document_date:string;document_type:string;status:string}[]>([]),[financeTotals,setFinanceTotals]=useState<FinanceTotal[]>([]),[baseCurrency,setBaseCurrency]=useState("EGP"),[treasurySnapshot,setTreasurySnapshot]=useState<TreasurySnapshot|null>(null),[arApSnapshot,setArApSnapshot]=useState<ArApSnapshot|null>(null),[dueSnapshot,setDueSnapshot]=useState<DueSnapshot|null>(null),[profitCashSnapshot,setProfitCashSnapshot]=useState<ProfitCashSnapshot|null>(null),[inventorySnapshot,setInventorySnapshot]=useState<InventorySnapshot|null>(null),[topCustomers,setTopCustomers]=useState<RankRow[]>([]),[topProducts,setTopProducts]=useState<RankRow[]>([]),[topWarehouses,setTopWarehouses]=useState<RankRow[]>([]),[productionSnapshot,setProductionSnapshot]=useState<OutputSnapshot|null>(null),[subcontractSnapshot,setSubcontractSnapshot]=useState<OutputSnapshot|null>(null),[loading,setLoading]=useState(true),[dateRange,setDateRange]=useState(()=>{const today=new Date();const from=new Date(today.getFullYear(),today.getMonth()-5,1);const format=(value:Date)=>`${value.getFullYear()}-${String(value.getMonth()+1).padStart(2,"0")}-${String(value.getDate()).padStart(2,"0")}`;return {from:format(from),to:format(today)};}),[error,setError]=useState(""),[view,setView]=useState<"overview"|"analytics">("overview"),[selectedDocument,setSelectedDocument]=useState<DocumentRow|null>(null),[documentDetail,setDocumentDetail]=useState<any>(null),[detailLoading,setDetailLoading]=useState(false),[detailError,setDetailError]=useState("");
  async function load(){
   if(!supabase){setError(t.notConfigured);setLoading(false);return;}
   setLoading(true);setError("");
@@ -36,7 +37,7 @@ export default function DashboardPage({language,onNavigate,widgetKeys,chartKeys}
     supabase.from("warehouses").select("id",{count:"exact",head:true}).eq("branch_id",scope.branchId),
     supabase.from("parties").select("id",{count:"exact",head:true}),
     supabase.from("documents").select("id,document_number,document_type,document_date,status,party_id,currency_code",{count:"exact"}).eq("branch_id",scope.branchId).order("document_date",{ascending:false}).limit(8),
-    supabase.from("documents").select("document_date,document_type,status").eq("branch_id",scope.branchId).gte("document_date",sinceDate).lte("document_date",toDate).order("document_date",{ascending:true}).limit(5000),
+    view==="analytics"?fetchAll(supabase.from("documents").select("document_date,document_type,status").eq("branch_id",scope.branchId).gte("document_date",sinceDate).lte("document_date",toDate).order("document_date",{ascending:true})).then(data=>({data,error:null})):Promise.resolve({data:[],error:null}),
     supabase.from("documents").select("id",{count:"exact",head:true}).eq("branch_id",scope.branchId).eq("document_type","sales_invoice").eq("status","posted"),
     supabase.from("documents").select("id",{count:"exact",head:true}).eq("branch_id",scope.branchId).eq("document_type","purchase_invoice").eq("status","posted")
    ]);
@@ -51,32 +52,36 @@ export default function DashboardPage({language,onNavigate,widgetKeys,chartKeys}
    const totalsByCurrency=new Map<string,FinanceTotal>();
    for(const doc of financeDocs){const row=totalsByCurrency.get(doc.currency_code)||{currency:doc.currency_code,sales:0,purchases:0};if(doc.document_type==="sales_invoice")row.sales+=totalsByDoc.get(doc.id)||0;else row.purchases+=totalsByDoc.get(doc.id)||0;totalsByCurrency.set(doc.currency_code,row);}
    setFinanceTotals([...totalsByCurrency.values()].sort((a,b)=>a.currency.localeCompare(b.currency)));
-   try{
-    const salesDocs=financeDocs.filter((row:any)=>row.document_type==="sales_invoice");
-    const [partyRows,productRows]=await Promise.all([
-     fetchAll(supabase.from("parties").select("id,name_ar,name_en").eq("organization_id",scope.organizationId)),
-     fetchAll(supabase.from("products").select("id,name_ar,name_en").eq("organization_id",scope.organizationId))
-    ]);
-    const partyNames=new Map(partyRows.map((row:any)=>[row.id,ar?(row.name_ar):(row.name_en||row.name_ar)]));
-    const productNames=new Map(productRows.map((row:any)=>[row.id,ar?(row.name_ar):(row.name_en||row.name_ar)]));
-    const salesDocMap=new Map(salesDocs.map((row:any)=>[row.id,{partyId:row.party_id,exchangeRate:Number(row.exchange_rate||1)}]));
-    const partyTotals=new Map<string,number>(),productTotals=new Map<string,number>();
-    for(const line of financeLines){const salesInfo=salesDocMap.get(line.document_id);if(salesInfo){const baseValue=Number(line.line_total)*salesInfo.exchangeRate;if(salesInfo.partyId)partyTotals.set(salesInfo.partyId,(partyTotals.get(salesInfo.partyId)||0)+baseValue);if(line.product_id)productTotals.set(line.product_id,(productTotals.get(line.product_id)||0)+baseValue);}}
-    setTopCustomers([...partyTotals.entries()].map(([id,value])=>({label:String(partyNames.get(id)||id),value})).sort((a,b)=>b.value-a.value).slice(0,5));
-    setTopProducts([...productTotals.entries()].map(([id,value])=>({label:String(productNames.get(id)||id),value})).sort((a,b)=>b.value-a.value).slice(0,5));
-   }catch{setTopCustomers([]);setTopProducts([]);}
-   try{
-    const orders=await fetchAll(supabase.from("production_orders").select("id,planned_quantity").eq("branch_id",scope.branchId).gte("created_at",sinceDate).lte("created_at",toDate+"T23:59:59"));
-    const orderIds=orders.map((row:any)=>row.id);
-    const receipts=orderIds.length?await fetchAll(supabase.from("production_receipts").select("production_order_id,accepted_quantity").in("production_order_id",orderIds)):[];
-    setProductionSnapshot({planned:orders.reduce((sum:number,row:any)=>sum+Number(row.planned_quantity),0),accepted:receipts.reduce((sum:number,row:any)=>sum+Number(row.accepted_quantity),0)});
-   }catch{setProductionSnapshot(null);}
-   try{
-    const jobs=await fetchAll(supabase.from("subcontract_jobs").select("id,planned_quantity").eq("branch_id",scope.branchId).gte("created_at",sinceDate).lte("created_at",toDate+"T23:59:59"));
-    const jobIds=jobs.map((row:any)=>row.id);
-    const receipts=jobIds.length?await fetchAll(supabase.from("subcontract_job_receipts").select("subcontract_job_id,accepted_quantity").in("subcontract_job_id",jobIds)):[];
-    setSubcontractSnapshot({planned:jobs.reduce((sum:number,row:any)=>sum+Number(row.planned_quantity),0),accepted:receipts.reduce((sum:number,row:any)=>sum+Number(row.accepted_quantity),0)});
-   }catch{setSubcontractSnapshot(null);}
+   if(view==="analytics"){
+    try{
+     const salesDocs=financeDocs.filter((row:any)=>row.document_type==="sales_invoice");
+     const [partyRows,productRows]=await Promise.all([
+      fetchAll(supabase.from("parties").select("id,name_ar,name_en").eq("organization_id",scope.organizationId)),
+      fetchAll(supabase.from("products").select("id,name_ar,name_en").eq("organization_id",scope.organizationId))
+     ]);
+     const partyNames=new Map(partyRows.map((row:any)=>[row.id,ar?(row.name_ar):(row.name_en||row.name_ar)]));
+     const productNames=new Map(productRows.map((row:any)=>[row.id,ar?(row.name_ar):(row.name_en||row.name_ar)]));
+     const salesDocMap=new Map(salesDocs.map((row:any)=>[row.id,{partyId:row.party_id,exchangeRate:Number(row.exchange_rate||1)}]));
+     const partyTotals=new Map<string,number>(),productTotals=new Map<string,number>();
+     for(const line of financeLines){const salesInfo=salesDocMap.get(line.document_id);if(salesInfo){const baseValue=Number(line.line_total)*salesInfo.exchangeRate;if(salesInfo.partyId)partyTotals.set(salesInfo.partyId,(partyTotals.get(salesInfo.partyId)||0)+baseValue);if(line.product_id)productTotals.set(line.product_id,(productTotals.get(line.product_id)||0)+baseValue);}}
+     setTopCustomers([...partyTotals.entries()].map(([id,value])=>({label:String(partyNames.get(id)||id),value})).sort((a,b)=>b.value-a.value).slice(0,5));
+     setTopProducts([...productTotals.entries()].map(([id,value])=>({label:String(productNames.get(id)||id),value})).sort((a,b)=>b.value-a.value).slice(0,5));
+    }catch{setTopCustomers([]);setTopProducts([]);}
+   }else{setTopCustomers([]);setTopProducts([]);}
+   if(view==="analytics"){
+    try{
+     const orders=await fetchAll(supabase.from("production_orders").select("id,planned_quantity").eq("branch_id",scope.branchId).gte("created_at",sinceDate).lte("created_at",toDate+"T23:59:59"));
+     const orderIds=orders.map((row:any)=>row.id);
+     const receipts=orderIds.length?await fetchAll(supabase.from("production_receipts").select("production_order_id,accepted_quantity").in("production_order_id",orderIds)):[];
+     setProductionSnapshot({planned:orders.reduce((sum:number,row:any)=>sum+Number(row.planned_quantity),0),accepted:receipts.reduce((sum:number,row:any)=>sum+Number(row.accepted_quantity),0)});
+    }catch{setProductionSnapshot(null);}
+    try{
+     const jobs=await fetchAll(supabase.from("subcontract_jobs").select("id,planned_quantity").eq("branch_id",scope.branchId).gte("created_at",sinceDate).lte("created_at",toDate+"T23:59:59"));
+     const jobIds=jobs.map((row:any)=>row.id);
+     const receipts=jobIds.length?await fetchAll(supabase.from("subcontract_job_receipts").select("subcontract_job_id,accepted_quantity").in("subcontract_job_id",jobIds)):[];
+     setSubcontractSnapshot({planned:jobs.reduce((sum:number,row:any)=>sum+Number(row.planned_quantity),0),accepted:receipts.reduce((sum:number,row:any)=>sum+Number(row.accepted_quantity),0)});
+    }catch{setSubcontractSnapshot(null);}
+   }else{setProductionSnapshot(null);setSubcontractSnapshot(null);}
    const [treasuryBalances,cashAccounts,bankAccounts,organization]=await Promise.all([
     supabase.rpc("get_treasury_balances",{p_branch_id:scope.branchId}),
     supabase.from("cash_boxes").select("gl_account_id").eq("branch_id",scope.branchId).eq("is_active",true),
@@ -150,18 +155,18 @@ export default function DashboardPage({language,onNavigate,widgetKeys,chartKeys}
     }else setProfitCashSnapshot({currency:organization?.data?.base_currency||"EGP",revenue:0,costs:0,expenses:0,net:0,cashIn:0,cashOut:0});
    }catch{setProfitCashSnapshot(null);}
    try{
-    const [movements,warehouseRows,organizationForStock]=await Promise.all([
-     fetchAll(supabase.from("stock_movements").select("product_id,warehouse_id,quantity_in,quantity_out,unit_cost").eq("branch_id",scope.branchId)),
-     fetchAll(supabase.from("warehouses").select("id,name_ar,name_en").eq("branch_id",scope.branchId)),
+    const [stockRows,organizationForStock]=await Promise.all([
+     fetchAll(supabase.from("inventory_valuation").select("product_id,warehouse_id,warehouse_name_ar,warehouse_name_en,quantity_on_hand,inventory_value").eq("branch_id",scope.branchId).gt("quantity_on_hand",0)),
      supabase.from("organizations").select("base_currency").eq("id",scope.organizationId).single()
     ]);
-    const stockByItem=new Map<string,{quantity:number;value:number}>(),stockByWarehouse=new Map<string,number>();
-    for(const movement of movements){const key=movement.product_id+"|"+movement.warehouse_id;const row=stockByItem.get(key)||{quantity:0,value:0};const net=Number(movement.quantity_in)-Number(movement.quantity_out);row.quantity+=net;row.value+=net*Number(movement.unit_cost);stockByItem.set(key,row);}
-    const activeStock=[...stockByItem.entries()].filter(([,row])=>row.quantity>0.000001);
-    for(const [key,row] of activeStock){const warehouseId=key.split("|")[1];stockByWarehouse.set(warehouseId,(stockByWarehouse.get(warehouseId)||0)+row.value);}
-    const warehouseNames=new Map(warehouseRows.map((row:any)=>[row.id,ar?(row.name_ar):(row.name_en||row.name_ar)]));
-    setTopWarehouses([...stockByWarehouse.entries()].filter(([,value])=>value>0).map(([id,value])=>({label:String(warehouseNames.get(id)||id),value})).sort((a,b)=>b.value-a.value).slice(0,5));
-    setInventorySnapshot({currency:organizationForStock.data?.base_currency||"EGP",value:activeStock.reduce((sum,[,row])=>sum+row.value,0),items:new Set(activeStock.map(([key])=>key.split("|")[0])).size});
+    const stockByWarehouse=new Map<string,{label:string;value:number}>();
+    for(const row of stockRows){
+     const current=stockByWarehouse.get(row.warehouse_id)||{label:String(ar?(row.warehouse_name_ar):(row.warehouse_name_en||row.warehouse_name_ar)),value:0};
+     current.value+=Number(row.inventory_value||0);stockByWarehouse.set(row.warehouse_id,current);
+    }
+    if(view==="analytics")setTopWarehouses([...stockByWarehouse.values()].filter(row=>row.value>0).sort((a,b)=>b.value-a.value).slice(0,5));
+    else setTopWarehouses([]);
+    setInventorySnapshot({currency:organizationForStock.data?.base_currency||"EGP",value:stockRows.reduce((sum:number,row:any)=>sum+Number(row.inventory_value||0),0),items:new Set(stockRows.map((row:any)=>row.product_id)).size});
    }catch{setInventorySnapshot(null);setTopWarehouses([]);}
   }catch(e){setError(getDatabaseError(e,language));}finally{setLoading(false);}
  }
@@ -185,7 +190,8 @@ export default function DashboardPage({language,onNavigate,widgetKeys,chartKeys}
   }catch(e){setDetailError(getDatabaseError(e,language));}
   finally{setDetailLoading(false);}
  }
- useEffect(()=>{void load();},[language,dateRange.from,dateRange.to]);
+ useErpRealtimeRefresh(() => { void load(); }, ["documents","stock_movements","journals","cash_documents","cash_transfers","sales_deliveries","purchase_receipts","sales_returns","purchase_returns","stock_counts","stock_transfers","production_orders","subcontract_jobs","cash_boxes","bank_accounts","treasury_opening_balances","warehouses","cost_centers"]);
+ useEffect(()=>{void load();},[language,dateRange.from,dateRange.to,view]);
  const monthly=useMemo<Monthly[]>(()=>{
   const months:Monthly[]=[];const now=new Date();
   const endDate=dateRange.to?new Date(dateRange.to+"T00:00:00"):now;
@@ -206,6 +212,23 @@ export default function DashboardPage({language,onNavigate,widgetKeys,chartKeys}
  const visibleCards=cards.filter(card=>widgetKeys?widgetKeys.includes(card.key):true).sort((a,b)=>(widgetKeys||[]).indexOf(a.key)-(widgetKeys||[]).indexOf(b.key));
  const visibleCharts=chartKeys||["trend","comparison","typeDistribution"];
  const documentName=(v:string)=>t[v as keyof typeof t]||t.other,statusName=(v:string)=>t[v as keyof typeof t]||v;
+ const exportDashboardExcel=()=>{
+  const rows:(string|number)[][]=[[ar?"المؤشر":"Metric",ar?"القيمة":"Value",ar?"العملة":"Currency"]];
+  rows.push([t.products,stats.products,""],[t.warehouses,stats.warehouses,""],[t.parties,stats.parties,""],[t.documents,stats.documents,""],[t.salesInvoices,stats.salesInvoices,""],[t.purchaseInvoices,stats.purchaseInvoices,""]);
+  if(treasurySnapshot)rows.push([ar?"رصيد الخزائن":"Cash balance",treasurySnapshot.cash,treasurySnapshot.currency],[ar?"رصيد البنوك":"Bank balance",treasurySnapshot.bank,treasurySnapshot.currency]);
+  if(inventorySnapshot)rows.push([ar?"قيمة المخزون":"Inventory value",inventorySnapshot.value,inventorySnapshot.currency],[ar?"أصناف لها رصيد":"Items with stock",inventorySnapshot.items,""]);
+  if(profitCashSnapshot)rows.push([ar?"الإيرادات":"Revenue",profitCashSnapshot.revenue,profitCashSnapshot.currency],[ar?"تكلفة المبيعات":"Cost of sales",profitCashSnapshot.costs,profitCashSnapshot.currency],[ar?"المصروفات":"Expenses",profitCashSnapshot.expenses,profitCashSnapshot.currency],[ar?"صافي الربح":"Net profit",profitCashSnapshot.net,profitCashSnapshot.currency]);
+  if(arApSnapshot)rows.push([ar?"مستحقات العملاء":"Customer receivables",arApSnapshot.receivables,arApSnapshot.currency],[ar?"مستحقات الموردين":"Supplier payables",arApSnapshot.payables,arApSnapshot.currency]);
+  if(dueSnapshot)rows.push([t.overdue,dueSnapshot.overdue,dueSnapshot.currency],[t.dueSoon,dueSnapshot.dueSoon,dueSnapshot.currency]);
+  for(const total of financeTotals)rows.push([t.salesValue,total.sales,total.currency],[t.purchaseValue,total.purchases,total.currency]);
+  rows.push([], [t.recent,t.number,t.type,t.date,t.status]);
+  for(const doc of recent)rows.push(["",doc.document_number,documentName(doc.document_type),doc.document_date,statusName(doc.status)]);
+  const csv="\uFEFF"+rows.map(row=>row.map(value=>'"'+String(value??"").replace(/"/g,'""')+'"').join(",")).join("\r\n");
+  const url=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));
+  const link=document.createElement("a");link.href=url;link.download="ms-factory-dashboard-"+(dateRange.from||"all")+"-"+(dateRange.to||"today")+".csv";
+  document.body.appendChild(link);link.click();link.remove();window.setTimeout(()=>URL.revokeObjectURL(url),1000);
+ };
+
  const chartColors=["#3b82f6","#10b981","#f59e0b","#a78bfa","#f472b6","#06b6d4","#f97316","#94a3b8"];
  const chartNumber=(value:number)=>value.toLocaleString(ar?"ar-EG":"en-US",{maximumFractionDigits:2});
  const renderChart=(key:string)=>{
@@ -240,7 +263,7 @@ export default function DashboardPage({language,onNavigate,widgetKeys,chartKeys}
  };
  return <section>
   <div className="page-heading"><div><div className="eyebrow">MS Factory ERP</div><h1>{t.title}</h1><p>{t.subtitle}</p></div><div className="dashboard-actions"><div className="dashboard-tabs"><button className={view==="overview"?"selected":""} onClick={()=>setView("overview")}>{t.title}</button><button className={view==="analytics"?"selected":""} onClick={()=>setView("analytics")}><BarChart3 size={15}/>{t.analytics}</button></div><button className="catalog-button" onClick={()=>void load()} disabled={loading}><RefreshCw size={15}/>{t.refresh}</button></div></div>
-  <DateRangeFilter language={language} onChange={(from,to)=>setDateRange({from,to})}/>
+  <DateRangeFilter language={language} onChange={(from,to)=>setDateRange({from,to})} onExport={exportDashboardExcel}/>
   {error&&<div className="auth-message error" role="alert">{error}</div>}
   {selectedDocument&&<div className="modal-backdrop document-detail-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget&&!detailLoading)setSelectedDocument(null);}}><div className="catalog-modal wide document-detail-modal" role="dialog" aria-modal="true"><div className="document-detail-heading"><div><span className="eyebrow">{ar?"تفاصيل المستند":"Document details"}</span><h2>{selectedDocument.document_number}</h2><p>{selectedDocument.document_date}</p></div><button className="catalog-button" onClick={()=>setSelectedDocument(null)} disabled={detailLoading}><X size={17}/></button></div>{detailLoading?<div className="empty-state">{t.loading}</div>:detailError?<div className="auth-message error">{detailError}</div>:documentDetail&&<><div className="document-detail-meta"><div><small>{t.type}</small><strong>{documentName(documentDetail.document_type)}</strong></div><div><small>{t.date}</small><strong>{formatDate(documentDetail.document_date)}</strong></div><div><small>{ar?"الطرف":"Party"}</small><strong>{documentDetail.party?(ar?documentDetail.party.name_ar:(documentDetail.party.name_en||documentDetail.party.name_ar)):"—"}</strong></div><div><small>{t.status}</small><strong>{statusName(documentDetail.status)}</strong></div></div>{documentDetail.notes&&<p>{documentDetail.notes}</p>}<div className="table-wrap document-detail-lines"><table><thead><tr><th>{ar?"الصنف":"Item"}</th><th>{ar?"المقاس/اللون":"Variant"}</th><th>{ar?"الكمية":"Qty"}</th><th>{ar?"سعر الوحدة":"Unit price"}</th><th>{ar?"الخصم":"Discount"}</th><th>{t.volume}</th></tr></thead><tbody>{documentDetail.lines.map((line:any)=><tr key={line.id}><td>{ar?line.product?.name_ar:(line.product?.name_en||line.product?.name_ar)||line.product?.sku||"—"}</td><td>{[line.variant?.size_code,line.variant?.color_code].filter(Boolean).join(" / ")||"—"}</td><td>{Number(line.quantity).toLocaleString(ar?"ar-EG":"en-US")}</td><td>{Number(line.unit_price).toLocaleString(ar?"ar-EG":"en-US")}</td><td>{Number(line.discount_amount).toLocaleString(ar?"ar-EG":"en-US")}</td><td>{Number(line.line_total).toLocaleString(ar?"ar-EG":"en-US")}</td></tr>)}</tbody></table></div><div className="document-detail-total"><span>{ar?"إجمالي المستند":"Document total"}</span><strong>{documentDetail.lines.reduce((sum:number,line:any)=>sum+Number(line.line_total),0).toLocaleString(ar?"ar-EG":"en-US")} {documentDetail.currency_code}</strong></div></>}</div></div>}
   {view==="overview"?<>
