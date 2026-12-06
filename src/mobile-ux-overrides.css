@@ -205,6 +205,9 @@
 
 /* Prevent the header controls and branch selector from colliding on narrow phones. */
 @media (max-width:480px) {
+  .brand-copy { min-width:0; flex:1 1 auto; }
+  .brand-copy strong { max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .topbar-spacer { min-width:0; }
   .branch-selector-wrap { min-width:0; max-width:116px; }
   .branch-selector { width:100%; min-width:0; max-width:100%; }
 }
