@@ -64,7 +64,7 @@ export default function PartiesPage({language,canWrite=true}:{language:Language;
     const credit=type==="purchase_invoice"||type==="purchase"||type==="sales_return"&&party.party_kind==="customer"?amount:0;
     return {id:d.id,date:d.document_date,number:d.document_number,type,status:d.status,currency:d.currency_code,debit,credit};
    });
-   const cashItems=(cash.data||[]).filter(x=>x.status==="posted").map(x=>({id:x.id,date:x.document_date,number:x.document_number,type:x.document_type==="receipt"?(ar?"سند قبض":"Receipt"):(ar?"سند صرف":"Payment"),status:x.status,currency:x.currency_code,debit:x.document_type==="payment"?Number(x.amount):0,credit:x.document_type==="receipt"?Number(x.amount):0}));
+   const cashItems=(cash.data||[]).filter(x=>x.status==="posted").map(x=>({id:x.id,date:x.document_date,number:x.document_number,type:x.document_type==="receipt"?(ar?"سند قبض":"Receipt"):x.document_type==="payment"?(ar?"سند صرف":"Payment"):x.document_type==="customer_refund"?(ar?"رد نقدي للعميل":"Customer Refund"):(ar?"تحصيل رد مورد":"Supplier Refund"),status:x.status,currency:x.currency_code,debit:x.document_type==="payment"||x.document_type==="supplier_refund"?Number(x.amount):0,credit:x.document_type==="receipt"||x.document_type==="customer_refund"?Number(x.amount):0}));
    const all=[...docItems,...cashItems].sort((a,b)=>a.date.localeCompare(b.date)||a.number.localeCompare(b.number));
    const balances=new Map<string,number>();setMovements(all.map(x=>{const balance=(balances.get(x.currency)||0)+x.debit-x.credit;balances.set(x.currency,balance);return {...x,balance};}));
   }catch(e){setStatementError(e instanceof Error?e.message:(ar?"تعذر تحميل كشف الحساب.":"Could not load account statement."));}
