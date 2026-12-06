@@ -30,6 +30,11 @@ assert.match(base, /\.sidebar-collapsed \.sidebar \.nav-item span,/, "Collapsed 
 assert.match(mobile, /\.topbar\.sidebar-options-open[\s\S]*?overflow:\s*visible/, "Mobile topbar must not clip the sidebar mode popover");
 assert.ok(app.includes('id="sidebar-mode-menu"') && app.includes('aria-haspopup={window.matchMedia'), "Sidebar mode menu must expose accessible menu semantics");
 assert.ok(app.includes('document.addEventListener("pointerdown",onPointerDown)'), "Clicking outside the sidebar mode menu must dismiss it");
+assert.ok(app.includes("syncNavigationMode") && app.includes("setSidebarMenuOpen(false)"), "Desktop sidebar options must close when entering mobile layout");
+assert.match(base, /\.sidebar-mode-menu button \{[^}]*color:\s*#34435c/s, "Sidebar menu text must contrast with its light surface");
+assert.match(base, /html\[data-theme="dark"\] \.sidebar-mode-menu button \{[^}]*color:\s*#dce4f1/s, "Sidebar menu text must remain readable in dark mode");
+assert.doesNotMatch(base, /\.sidebar-mode-menu\{position:absolute;z-index:1200/, "Legacy inherited-color sidebar menu rules must be consolidated");
+
 assert.match(base, /font-family:\s*"Segoe UI",\s*Tahoma,\s*Arial/, "Application must use a readable sans-serif UI font");
 
 assert.ok(app.includes('href={`?page=${encodeURIComponent(key)}`} target="_blank"'),"Navigation items must expose a real new-tab URL");
