@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Language } from "../i18n";
 import { localDateString } from "../lib/erp";
 
@@ -8,6 +8,9 @@ export default function DateRangeFilter({language,onChange,onExport}:{language:L
  const [period,setPeriod]=useState<Period>("custom");
  const [from,setFrom]=useState(()=>{const now=new Date();return localDateString(new Date(now.getFullYear(),now.getMonth()-5,1));});
  const [to,setTo]=useState(()=>localDateString());
+ const onChangeRef=useRef(onChange);onChangeRef.current=onChange;
+ const initialRange=useRef({from,to});
+ useEffect(()=>{onChangeRef.current(initialRange.current.from,initialRange.current.to);},[]);
  function choose(next:Period){
   setPeriod(next);
   if(next==="all"){setFrom("");setTo("");onChange("","");return;}
