@@ -15,6 +15,8 @@ assert.ok(app.includes("const [mobileDrawerOpen,setMobileDrawerOpen]=useState(fa
 assert.ok(app.includes('aria-expanded={window.matchMedia("(max-width: 760px)").matches?mobileDrawerOpen:sidebarMenuOpen}'),"Menu expanded state must reflect the active viewport behavior");
 assert.ok(app.includes('aria-controls="erp-sidebar"')&&app.includes('id="erp-sidebar"'),"Menu button must be associated with the sidebar drawer");
 assert.ok(app.includes('matches)setMobileDrawerOpen(false)'),"Selecting a navigation item must close the mobile drawer");
+assert.ok(app.includes('event.key==="Escape"')&&app.includes('setMobileDrawerOpen(false)'),"Escape must close the mobile drawer");
+assert.ok(app.includes("openPageInTab(key);setMobileDrawerOpen(false)"),"Bottom navigation must close the drawer after changing page");
 assert.match(mobile,/width:min\(84vw,320px\)/,"Mobile drawer must use a practical touch-friendly width");
 assert.ok(mobile.includes(".layout.sidebar-visible .sidebar:not(.mobile-open)")&&mobile.includes(".layout.sidebar-hidden .sidebar:not(.mobile-open)"),"Desktop sidebar visibility preference must not force the mobile drawer open");
 assert.ok(app.includes("Keep sidebar open")&&app.includes("Collapse sidebar")&&app.includes("Hide sidebar"),"Sidebar must support pinned, collapsed and hidden modes");
