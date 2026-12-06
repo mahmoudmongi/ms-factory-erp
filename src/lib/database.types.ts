@@ -1739,8 +1739,10 @@ export type Database = {
       }
       production_material_transactions: {
         Row: {
+          conversion_to_base: number
           created_at: string
           created_by: string | null
+          entered_quantity: number
           id: string
           movement_type: string
           notes: string | null
@@ -1748,6 +1750,7 @@ export type Database = {
           production_order_id: string
           production_order_material_id: string
           quantity: number
+          source_unit_code: string
           stock_movement_id: string | null
           transaction_date: string
           unit_code: string
@@ -1757,8 +1760,10 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          conversion_to_base?: number
           created_at?: string
           created_by?: string | null
+          entered_quantity?: number
           id?: string
           movement_type: string
           notes?: string | null
@@ -1766,6 +1771,7 @@ export type Database = {
           production_order_id: string
           production_order_material_id: string
           quantity: number
+          source_unit_code: string
           stock_movement_id?: string | null
           transaction_date?: string
           unit_code: string
@@ -1774,8 +1780,10 @@ export type Database = {
           warehouse_id?: string | null
         }
         Update: {
+          conversion_to_base?: number
           created_at?: string
           created_by?: string | null
+          entered_quantity?: number
           id?: string
           movement_type?: string
           notes?: string | null
@@ -1783,6 +1791,7 @@ export type Database = {
           production_order_id?: string
           production_order_material_id?: string
           quantity?: number
+          source_unit_code?: string
           stock_movement_id?: string | null
           transaction_date?: string
           unit_code?: string
@@ -1818,6 +1827,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "production_orders"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "production_material_transactions_source_unit_code_fkey"
+            columns: ["source_unit_code"]
+            isOneToOne: false
+            referencedRelation: "units_of_measure"
+            referencedColumns: ["code"]
           },
           {
             foreignKeyName: "production_material_transactions_stock_movement_id_fkey"
@@ -4061,14 +4077,17 @@ export type Database = {
       }
       subcontract_job_material_transactions: {
         Row: {
+          conversion_to_base: number
           created_at: string
           created_by: string | null
+          entered_quantity: number
           id: string
           movement_type: string
           notes: string | null
           product_id: string
           quantity: number
           reference: string | null
+          source_unit_code: string
           stock_movement_id: string | null
           subcontract_job_id: string
           transaction_date: string
@@ -4079,14 +4098,17 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          conversion_to_base?: number
           created_at?: string
           created_by?: string | null
+          entered_quantity?: number
           id?: string
           movement_type: string
           notes?: string | null
           product_id: string
           quantity: number
           reference?: string | null
+          source_unit_code: string
           stock_movement_id?: string | null
           subcontract_job_id: string
           transaction_date: string
@@ -4096,14 +4118,17 @@ export type Database = {
           warehouse_id?: string | null
         }
         Update: {
+          conversion_to_base?: number
           created_at?: string
           created_by?: string | null
+          entered_quantity?: number
           id?: string
           movement_type?: string
           notes?: string | null
           product_id?: string
           quantity?: number
           reference?: string | null
+          source_unit_code?: string
           stock_movement_id?: string | null
           subcontract_job_id?: string
           transaction_date?: string
@@ -4126,6 +4151,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "products"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "subcontract_job_material_transactions_source_unit_code_fkey"
+            columns: ["source_unit_code"]
+            isOneToOne: false
+            referencedRelation: "units_of_measure"
+            referencedColumns: ["code"]
           },
           {
             foreignKeyName: "subcontract_job_material_transactions_stock_movement_id_fkey"
