@@ -4,7 +4,7 @@ import { useErpRealtimeRefresh } from "../../lib/realtime";
 import { Plus, Search, ArrowDownLeft, ArrowUpRight, RefreshCw, Check, Ban, Landmark, X, Printer, Share2, FileSpreadsheet } from "lucide-react";
 import type { Language } from "../../i18n";
 import { supabase } from "../../lib/supabase";
-import { getErpScope, getDatabaseError, localDateString } from "../../lib/erp";
+import { getErpScope, getDatabaseError, localDateString, fetchAllRows } from "../../lib/erp";
 import DateRangeFilter from "../../components/DateRangeFilter";
 import { printElementAsA4, shareElementAsPdf } from "../../lib/pdf";
 import { downloadExcelFile } from "../../lib/export";
@@ -59,29 +59,29 @@ export default function TreasuryPage({language,canWrite=true,canSetup=false}:{la
   try{
    const scope=await getErpScope();
    const [cash,banksResult,voucherResult,transferResult,openingResult,partyResult,currencyResult,accountResult,invoiceResult,allocationResult,balanceResult,organizationResult,periodResult]=await Promise.all([
-    db.from("cash_boxes").select("id,account_code,name_ar,name_en,currency_code,gl_account_id,is_active").eq("branch_id",scope.branchId).order("account_code"),
-    db.from("bank_accounts").select("id,bank_code,bank_name_ar,bank_name_en,account_name,account_number,iban,currency_code,gl_account_id,is_active").eq("branch_id",scope.branchId).order("bank_code"),
-    db.from("cash_documents").select("id,document_number,document_date,document_type,party_id,payment_method,cash_box_id,bank_account_id,currency_code,exchange_rate,amount,reference_number,notes,status,journal_id,posted_at").eq("branch_id",scope.branchId).order("document_date",{ascending:false}).limit(500),
-    db.from("cash_transfers").select("*").eq("branch_id",scope.branchId).order("transfer_date",{ascending:false}).limit(500),
-    db.from("treasury_opening_balances").select("cash_box_id,bank_account_id,journal_id").eq("branch_id",scope.branchId),
-    db.from("parties").select("id,party_code,name_ar,name_en,party_kind,phone").eq("organization_id",scope.organizationId).eq("is_active",true).order("party_code"),
-    db.from("currencies").select("code,name_ar,name_en,decimal_places").eq("is_active",true).order("code"),
-    db.from("chart_of_accounts").select("id,account_code,name_ar,name_en,account_type,allow_posting,is_active").eq("organization_id",scope.organizationId).eq("is_active",true).eq("allow_posting",true).order("account_code"),
-    db.from("documents").select("id,document_number,document_date,document_type,party_id,currency_code,exchange_rate").eq("branch_id",scope.branchId).eq("status","posted").in("document_type",["sales_invoice","purchase_invoice"]).order("document_date",{ascending:false}).limit(1000),
-    db.from("cash_document_allocations").select("cash_document_id,invoice_document_id,allocated_amount"),
+    fetchAllRows(db.from("cash_boxes").select("id,account_code,name_ar,name_en,currency_code,gl_account_id,is_active").eq("branch_id",scope.branchId).order("account_code")),
+    fetchAllRows(db.from("bank_accounts").select("id,bank_code,bank_name_ar,bank_name_en,account_name,account_number,iban,currency_code,gl_account_id,is_active").eq("branch_id",scope.branchId).order("bank_code")),
+    fetchAllRows(db.from("cash_documents").select("id,document_number,document_date,document_type,party_id,payment_method,cash_box_id,bank_account_id,currency_code,exchange_rate,amount,reference_number,notes,status,journal_id,posted_at").eq("branch_id",scope.branchId).order("document_date",{ascending:false})),
+    fetchAllRows(db.from("cash_transfers").select("*").eq("branch_id",scope.branchId).order("transfer_date",{ascending:false})),
+    fetchAllRows(db.from("treasury_opening_balances").select("cash_box_id,bank_account_id,journal_id").eq("branch_id",scope.branchId)),
+    fetchAllRows(db.from("parties").select("id,party_code,name_ar,name_en,party_kind,phone").eq("organization_id",scope.organizationId).eq("is_active",true).order("party_code")),
+    fetchAllRows(db.from("currencies").select("code,name_ar,name_en,decimal_places").eq("is_active",true).order("code")),
+    fetchAllRows(db.from("chart_of_accounts").select("id,account_code,name_ar,name_en,account_type,allow_posting,is_active").eq("organization_id",scope.organizationId).eq("is_active",true).eq("allow_posting",true).order("account_code")),
+    fetchAllRows(db.from("documents").select("id,document_number,document_date,document_type,party_id,currency_code,exchange_rate").eq("branch_id",scope.branchId).eq("status","posted").in("document_type",["sales_invoice","purchase_invoice"]).order("document_date",{ascending:false})),
+    fetchAllRows(db.from("cash_document_allocations").select("cash_document_id,invoice_document_id,allocated_amount")),
     db.rpc("get_treasury_balances",{p_branch_id:scope.branchId}),
     db.from("organizations").select("base_currency,logo_path").eq("id",scope.organizationId).single(),
-    db.from("financial_periods").select("id,period_code,start_date,end_date,status").eq("organization_id",scope.organizationId).order("start_date",{ascending:false})
+    fetchAllRows(db.from("financial_periods").select("id,period_code,start_date,end_date,status").eq("organization_id",scope.organizationId).order("start_date",{ascending:false}))
    ]);
    for(const r of [cash,banksResult,voucherResult,transferResult,openingResult,partyResult,currencyResult,accountResult,invoiceResult,allocationResult,balanceResult,organizationResult,periodResult])if(r.error)throw r.error;
    const bankIds=(banksResult.data||[]).map((x:BankAccount)=>x.id);
-   const reconResult=bankIds.length?await db.from("bank_reconciliations").select("*").in("bank_account_id",bankIds).order("statement_date",{ascending:false}):{data:[],error:null};
+   const reconResult=bankIds.length?await fetchAllRows(db.from("bank_reconciliations").select("*").in("bank_account_id",bankIds).order("statement_date",{ascending:false})):{data:[],error:null};
    if(reconResult.error)throw reconResult.error;
    const reconIds=(reconResult.data||[]).map((x:Reconciliation)=>x.id);
-   const reconLineResult=reconIds.length?await db.from("bank_reconciliation_lines").select("*").in("reconciliation_id",reconIds).order("transaction_date",{ascending:false}):{data:[],error:null};
+   const reconLineResult=reconIds.length?await fetchAllRows(db.from("bank_reconciliation_lines").select("*").in("reconciliation_id",reconIds).order("transaction_date",{ascending:false})):{data:[],error:null};
    if(reconLineResult.error)throw reconLineResult.error;
    const invoiceIds=(invoiceResult.data||[]).map((x:any)=>x.id);
-   const lineResult=invoiceIds.length?await db.from("document_lines").select("document_id,line_total").in("document_id",invoiceIds):{data:[],error:null};
+   const lineResult=invoiceIds.length?await fetchAllRows(db.from("document_lines").select("document_id,line_total").in("document_id",invoiceIds)):{data:[],error:null};
    if(lineResult.error)throw lineResult.error;
    const totalByInvoice=new Map<string,number>();
    for(const line of lineResult.data||[])totalByInvoice.set(line.document_id,(totalByInvoice.get(line.document_id)||0)+Number(line.line_total));
