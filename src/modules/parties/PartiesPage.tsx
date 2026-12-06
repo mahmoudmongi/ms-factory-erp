@@ -8,6 +8,7 @@ import { supabase } from "../../lib/supabase";
 import DateRangeFilter from "../../components/DateRangeFilter";
 import { shareElementAsPdf } from "../../lib/pdf";
 import { Share2, FileSpreadsheet } from "lucide-react";
+import { downloadExcelFile } from "../../lib/export";
 
 type PartyRow=Tables<"parties">;
 type PartyKind="customer"|"supplier"|"both"|"subcontractor";
@@ -40,14 +41,8 @@ export default function PartiesPage({language,canWrite=true}:{language:Language;
  const filtered=useMemo(()=>rows.filter(p=>(filter==="all"||p.party_kind===filter)&&(!dateRange.from||p.created_at.slice(0,10)>=dateRange.from)&&(!dateRange.to||p.created_at.slice(0,10)<=dateRange.to)&&[p.party_code,p.name_ar,p.name_en??"",p.phone??"",p.email??""].some(v=>v.toLowerCase().includes(query.trim().toLowerCase()))),[rows,filter,query,dateRange]);
  const count=(kind:PartyKind)=>rows.filter(p=>p.party_kind===kind||p.party_kind==="both").length;
  const kindLabel=(k:string)=>({customer:t.customer,supplier:t.supplier,both:t.both,subcontractor:t.subcontractor}[k]??k);
- function downloadExcelCsv(filename:string,headers:string[],rows:(string|number)[][]){
-  const quote=(value:string|number)=>'"'+String(value??"").replace(/"/g,'""')+'"';
-  const csv="\\uFEFF"+[headers,...rows].map(row=>row.map(quote).join(",")).join("\\r\\n");
-  const blob=new Blob([csv],{type:"text/csv;charset=utf-8"});
-  const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download=filename.endsWith(".csv")?filename:filename+".csv";document.body.appendChild(a);a.click();a.remove();window.setTimeout(()=>URL.revokeObjectURL(url),30000);
- }
- function exportParties(){downloadExcelCsv("MS-Factory-Parties-"+new Date().toISOString().slice(0,10),[t.code,t.name,t.kind,t.phone,t.email,t.tax,t.credit,t.status],filtered.map(p=>[p.party_code,p.name_ar,kindLabel(p.party_kind),p.phone||"",p.email||"",p.tax_number||"",p.credit_limit,p.is_active?t.active:t.inactive]));}
- function exportStatement(){if(!selectedParty)return;downloadExcelCsv("Statement-"+selectedParty.party_code,[ar?"التاريخ":"Date",ar?"رقم المستند":"Document",ar?"النوع":"Type",ar?"مدين":"Debit",ar?"دائن":"Credit",ar?"الرصيد":"Balance",ar?"العملة":"Currency"],movements.map(m=>[m.date,m.number,m.type,m.debit,m.credit,m.balance,m.currency]));}
+ function exportParties(){downloadExcelFile("MS-Factory-Parties-"+new Date().toISOString().slice(0,10),[t.code,t.name,t.kind,t.phone,t.email,t.tax,t.credit,t.status],filtered.map(p=>[p.party_code,p.name_ar,kindLabel(p.party_kind),p.phone||"",p.email||"",p.tax_number||"",p.credit_limit,p.is_active?t.active:t.inactive]));}
+ function exportStatement(){if(!selectedParty)return;downloadExcelFile("Statement-"+selectedParty.party_code,[ar?"التاريخ":"Date",ar?"رقم المستند":"Document",ar?"النوع":"Type",ar?"مدين":"Debit",ar?"دائن":"Credit",ar?"الرصيد":"Balance",ar?"العملة":"Currency"],movements.map(m=>[m.date,m.number,m.type,m.debit,m.credit,m.balance,m.currency]));}
  async function shareStatementPdf(){if(!statementPdfRef.current||!selectedParty)return;setPdfBusy(true);setStatementError("");try{const result=await shareElementAsPdf(statementPdfRef.current,"كشف-حساب-"+selectedParty.party_code,ar?"كشف حساب الطرف "+selectedParty.name_ar:"Party statement "+selectedParty.name_en);if(result==="downloaded")setNotice(ar?"تم تنزيل كشف الحساب PDF.":"Statement PDF downloaded.");else if(result==="shared")setNotice(ar?"تم فتح خيارات مشاركة كشف الحساب.":"Statement sharing options opened.");}catch(e){setStatementError(e instanceof Error?e.message:(ar?"تعذر تجهيز PDF.":"Could not prepare PDF."));}finally{setPdfBusy(false);}}
 
  function openCreate(){setEditingId("");setDraft({code:"",nameAr:"",nameEn:"",kind:"customer",phone:"",email:"",tax:"",creditLimit:"0"});setError("");setNotice("");setShow(true);}
