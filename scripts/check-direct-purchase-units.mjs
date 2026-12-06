@@ -24,7 +24,7 @@ assert.ok(page.includes("unit_code:line.unit_code||product?.base_unit"), "Direct
 assert.ok(page.includes("conversion_to_base:Number(line.conversion_to_base||1)"), "Direct invoice payload must include the conversion factor");
 assert.ok(page.includes("conversion_to_base:String(mapping?.conversion_to_base||1)"), "Changing the unit must update its conversion factor");
 assert.ok(page.includes("unitCode:line.unit_code"), "Invoice detail must show the persisted unit");
-assert.ok(page.includes("unit_code,conversion_to_base").includes("unit_code,conversion_to_base"), "Invoice details must select persisted unit fields");
+assert.ok(page.includes("rejected_quantity,unit_code,conversion_to_base"), "Invoice details must select persisted unit fields");
 
 const accepted = 1, rejected = 1, received = accepted + rejected, conversion = 12, pricePerPack = 100;
 const acceptedValue = accepted * pricePerPack;
