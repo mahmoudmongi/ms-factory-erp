@@ -15,6 +15,7 @@ const production = readFileSync("src/modules/production/InternalProductionPage.t
 const subcontracting = readFileSync("src/modules/production/SubcontractingPage.tsx", "utf8");
 const deliveries = readFileSync("src/modules/trading/SalesDeliveryPage.tsx", "utf8");
 const receiving = readFileSync("src/modules/trading/PurchaseReceivingPage.tsx", "utf8");
+const inventory = readFileSync("src/modules/inventory/InventoryPage.tsx", "utf8");
 
 assert.ok(pdf.includes("shareText = \"\""), "PDF sharing may include a prepared message");
 assert.ok(
@@ -51,4 +52,5 @@ assert.ok(subcontracting.includes("downloadExcelFile("), "Subcontracting and cus
 assert.ok(hr.includes("downloadExcelFile("), "HR registers and payroll records must export Excel workbooks");
 assert.ok(deliveries.includes("shareSummaryAsPdf(")&&deliveries.includes("sales_delivery_lines"),"Sales delivery PDFs must include their actual document lines");
 assert.ok(receiving.includes("shareSummaryAsPdf(")&&receiving.includes("purchase_receipt_lines"),"Purchase receipt PDFs must include received, accepted and rejected line quantities");
+assert.ok(inventory.includes("downloadExcelFile(")&&inventory.includes("Inventory-FIFO-Aging"),"Inventory ledgers, counts, transfers and valuations must export Excel workbooks");
 console.log("PDF sharing contract passed: native file share/download, no automatic WhatsApp chat navigation.");
