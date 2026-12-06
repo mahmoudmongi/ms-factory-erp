@@ -184,3 +184,20 @@
   .report-tabs { margin:8px 0; }
   .report-tabs button { min-width:max-content; }
 }
+
+
+/* Keep the mobile popover outside the clipped header without changing the drawer geometry. */
+@media (max-width:760px) {
+  .topbar:has(.sidebar-mode-menu) {
+    z-index: 60;
+    overflow: visible;
+  }
+  .sidebar-menu-control { align-self: center; }
+  .sidebar-mode-menu {
+    top: calc(100% + 7px);
+    min-width: 188px;
+  }
+  .sidebar nav { flex: 1 1 auto; min-height: 0; align-content: start; }
+  .sidebar-footer { min-width: 0; }
+  .sidebar-footer span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
