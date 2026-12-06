@@ -25,7 +25,7 @@ async function inlineImageSources(root: HTMLElement) {
       const property = style.item(index);
       const value = style.getPropertyValue(property);
       const urls = value.match(/url\\((?:'([^']*)'|"([^"]*)"|([^)]*))\\)/gi) || [];
-      if (urls.some(url => !/url\\(\\s*(['"]?)data:/i.test(url))) style.setProperty(property, "none");
+      if (urls.some(url => !/url\\(\s*(['"]?)data:/i.test(url))) style.setProperty(property, "none");
     }
   }
   root.querySelectorAll("svg image").forEach(node => {
