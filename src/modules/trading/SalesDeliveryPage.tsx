@@ -5,7 +5,7 @@ import type { Language } from "../../i18n";
 import DateRangeFilter from "../../components/DateRangeFilter";
 import type { Json, Tables } from "../../lib/database.types";
 import { supabase } from "../../lib/supabase";
-import { getErpScope, getDatabaseError, localDateString } from "../../lib/erp";
+import { getErpScope, getDatabaseError, localDateString, fetchAllRows } from "../../lib/erp";
 import { downloadExcelFile } from "../../lib/export";
 import { shareSummaryAsPdf } from "../../lib/pdf";
 
@@ -27,7 +27,7 @@ export default function SalesDeliveryPage({language,canWrite=true}:{language:Lan
  const [orderId,setOrderId]=useState(""),[warehouseId,setWarehouseId]=useState(""),[lineId,setLineId]=useState(""),[quantity,setQuantity]=useState("1");
  const filteredDeliveries=deliveries.filter(d=>(!dateRange.from||d.delivery_date>=dateRange.from)&&(!dateRange.to||d.delivery_date<=dateRange.to));
  function exportDeliveries(){downloadExcelFile("Sales-Delivery-Notes",[t.number,t.date,t.order,t.warehouse,t.status],filteredDeliveries.map(d=>[d.delivery_number,d.delivery_date,orderName(d.sales_order_id),warehouseName(d.warehouse_id),d.status]));}
- async function shareDeliveryPdf(d:Delivery){try{const client=supabase;if(!client)throw new Error(t.error);const {data,error}=await client.from("sales_delivery_lines").select("sales_order_line_id,quantity").eq("delivery_id",d.id);if(error)throw error;const fields:Array<[string,string]>=[[t.number,d.delivery_number],[t.date,formatDate(d.delivery_date)],[t.order,orderName(d.sales_order_id)],[t.warehouse,warehouseName(d.warehouse_id)],[t.status,d.status==="posted"?t.posted:d.status==="cancelled"?t.cancelled:t.draft]];for(const row of data||[]){const line=lines.find(x=>x.id===row.sales_order_line_id);const product=line?products.find(x=>x.id===line.product_id):undefined;fields.push([product?(ar?product.name_ar:(product.name_en||product.name_ar)):t.line,String(row.quantity)+" "+(product?.base_unit||"")]);}const result=await shareSummaryAsPdf(d.delivery_number,ar?"إذن تسليم "+d.delivery_number:"Delivery note "+d.delivery_number,fields);if(result==="downloaded")setNotice(ar?"تم تنزيل PDF لإذن التسليم.":"Delivery PDF downloaded.");else if(result==="shared")setNotice(ar?"تم فتح مشاركة PDF لإذن التسليم.":"Delivery PDF share options opened.");}catch(e){setError(e instanceof Error?e.message:t.error);}}
+ async function shareDeliveryPdf(d:Delivery){try{const client=supabase;if(!client)throw new Error(t.error);const {data,error}=await fetchAllRows(client.from("sales_delivery_lines").select("sales_order_line_id,quantity").eq("delivery_id",d.id));if(error)throw error;const fields:Array<[string,string]>=[[t.number,d.delivery_number],[t.date,formatDate(d.delivery_date)],[t.order,orderName(d.sales_order_id)],[t.warehouse,warehouseName(d.warehouse_id)],[t.status,d.status==="posted"?t.posted:d.status==="cancelled"?t.cancelled:t.draft]];for(const row of data||[]){const line=lines.find(x=>x.id===row.sales_order_line_id);const product=line?products.find(x=>x.id===line.product_id):undefined;fields.push([product?(ar?product.name_ar:(product.name_en||product.name_ar)):t.line,String(row.quantity)+" "+(product?.base_unit||"")]);}const result=await shareSummaryAsPdf(d.delivery_number,ar?"إذن تسليم "+d.delivery_number:"Delivery note "+d.delivery_number,fields);if(result==="downloaded")setNotice(ar?"تم تنزيل PDF لإذن التسليم.":"Delivery PDF downloaded.");else if(result==="shared")setNotice(ar?"تم فتح مشاركة PDF لإذن التسليم.":"Delivery PDF share options opened.");}catch(e){setError(e instanceof Error?e.message:t.error);}}
 
 
  async function load(){
@@ -36,18 +36,18 @@ export default function SalesDeliveryPage({language,canWrite=true}:{language:Lan
   try{
    const scope=await getErpScope();
    const [o,w,p,d]=await Promise.all([
-    supabase.from("documents").select("id,document_number,document_date,party_id,status").eq("branch_id",scope.branchId).eq("document_type","sales_order").in("status",["approved","partially_delivered","delivered"]).order("document_date",{ascending:false}).limit(250),
-    supabase.from("warehouses").select("id,code,name_ar,name_en").eq("is_active",true).eq("branch_id",scope.branchId).order("code"),
-    supabase.from("products").select("id,sku,name_ar,name_en,base_unit").eq("is_active",true).order("sku"),
-    supabase.from("sales_deliveries").select("id,delivery_number,delivery_date,status,sales_order_id,warehouse_id").eq("branch_id",scope.branchId).order("created_at",{ascending:false}).limit(250)
+    fetchAllRows(supabase.from("documents").select("id,document_number,document_date,party_id,status").eq("branch_id",scope.branchId).eq("document_type","sales_order").in("status",["approved","partially_delivered","delivered"]).order("document_date",{ascending:false})),
+    fetchAllRows(supabase.from("warehouses").select("id,code,name_ar,name_en").eq("is_active",true).eq("branch_id",scope.branchId).order("code")),
+    fetchAllRows(supabase.from("products").select("id,sku,name_ar,name_en,base_unit").eq("is_active",true).order("sku")),
+    fetchAllRows(supabase.from("sales_deliveries").select("id,delivery_number,delivery_date,status,sales_order_id,warehouse_id").eq("branch_id",scope.branchId).order("created_at",{ascending:false}))
    ]);
    if(o.error)throw o.error;if(w.error)throw w.error;if(p.error)throw p.error;if(d.error)throw d.error;
    const ids=(o.data||[]).map(x=>x.id);
-   const lineResult=ids.length?await supabase.from("document_lines").select("id,document_id,product_id,variant_id,quantity,unit_price").in("document_id",ids):{data:[],error:null};
+   const lineResult=ids.length?await fetchAllRows(supabase.from("document_lines").select("id,document_id,product_id,variant_id,quantity,unit_price").in("document_id",ids)):{data:[],error:null};
    if(lineResult.error)throw lineResult.error;
    const deliveryRows=(d.data||[]) as Delivery[];
    const deliveryIds=deliveryRows.filter(x=>x.status!=="cancelled").map(x=>x.id);
-   const deliveryLineResult=deliveryIds.length?await supabase.from("sales_delivery_lines").select("sales_order_line_id,quantity").in("delivery_id",deliveryIds):{data:[],error:null};
+   const deliveryLineResult=deliveryIds.length?await fetchAllRows(supabase.from("sales_delivery_lines").select("sales_order_line_id,quantity").in("delivery_id",deliveryIds)):{data:[],error:null};
    if(deliveryLineResult.error)throw deliveryLineResult.error;
    const reservedMap:Record<string,number>={};
    for(const row of deliveryLineResult.data||[])reservedMap[row.sales_order_line_id]=(reservedMap[row.sales_order_line_id]||0)+Number(row.quantity);
