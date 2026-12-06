@@ -5,7 +5,7 @@ import { Plus, BookOpen, Calculator, CalendarDays, RefreshCw, CheckCircle2, File
 import type { Language } from "../../i18n";
 import type { Json, Tables } from "../../lib/database.types";
 import { supabase } from "../../lib/supabase";
-import { getErpScope, getDatabaseError, localDateString } from "../../lib/erp";
+import { getErpScope, getDatabaseError, localDateString, fetchAllRows } from "../../lib/erp";
 import { downloadExcelFile } from "../../lib/export";
 import DateRangeFilter from "../../components/DateRangeFilter";
 
@@ -75,16 +75,16 @@ export default function AccountingPage({language,canWrite=true,canManageSettings
   try{
    const scope=await getErpScope();
    const [a,p,j,org,cc]=await Promise.all([
-    supabase.from("chart_of_accounts").select("id,account_code,name_ar,name_en,account_type,normal_balance,allow_posting,is_active,parent_account_id,cash_flow_category").eq("organization_id",scope.organizationId).order("account_code"),
-    supabase.from("financial_periods").select("id,period_code,start_date,end_date,status").eq("organization_id",scope.organizationId).order("start_date",{ascending:false}),
-    supabase.from("journals").select("id,journal_number,journal_date,description,status,reversal_of").eq("branch_id",scope.branchId).order("journal_date",{ascending:false}).limit(300),
+    fetchAllRows(supabase.from("chart_of_accounts").select("id,account_code,name_ar,name_en,account_type,normal_balance,allow_posting,is_active,parent_account_id,cash_flow_category").eq("organization_id",scope.organizationId).order("account_code")),
+    fetchAllRows(supabase.from("financial_periods").select("id,period_code,start_date,end_date,status").eq("organization_id",scope.organizationId).order("start_date",{ascending:false})),
+    fetchAllRows(supabase.from("journals").select("id,journal_number,journal_date,description,status,reversal_of").eq("branch_id",scope.branchId).order("journal_date",{ascending:false})),
     supabase.from("organizations").select("base_currency").eq("id",scope.organizationId).single(),
-    supabase.from("cost_centers").select("id,code,name_ar,name_en,parent_id,is_active").eq("branch_id",scope.branchId).order("code")
+    fetchAllRows(supabase.from("cost_centers").select("id,code,name_ar,name_en,parent_id,is_active").eq("branch_id",scope.branchId).order("code"))
    ]);
    if(a.error)throw a.error;if(p.error)throw p.error;if(j.error)throw j.error;if(org.error)throw org.error;if(cc.error)throw cc.error;
    setBaseCurrency(org.data.base_currency||"EGP");
    const ids=(j.data||[]).map(x=>x.id);
-   const lr=ids.length?await supabase.from("journal_lines").select("journal_id,account_id,account_code,cost_center_id,debit,credit,description").in("journal_id",ids):{data:[],error:null};
+   const lr=ids.length?await fetchAllRows(supabase.from("journal_lines").select("journal_id,account_id,account_code,cost_center_id,debit,credit,description").in("journal_id",ids)):{data:[],error:null};
    if(lr.error)throw lr.error;
    setAccounts((a.data||[]) as Account[]);setPeriods((p.data||[]) as Period[]);setJournals((j.data||[]) as Journal[]);setLines((lr.data||[]) as JournalLine[]);setCostCenters((cc.data||[]) as CostCenter[]);
    const postingAccounts=(a.data||[]).filter(x=>x.is_active&&x.allow_posting);
