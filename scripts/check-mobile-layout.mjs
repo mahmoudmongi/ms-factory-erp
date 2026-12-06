@@ -17,7 +17,11 @@ assert.ok(app.includes('aria-controls="erp-sidebar"')&&app.includes('id="erp-sid
 assert.ok(app.includes('matches)setMobileDrawerOpen(false)'),"Selecting a navigation item must close the mobile drawer");
 assert.ok(app.includes('event.key==="Escape"')&&app.includes('setMobileDrawerOpen(false)'),"Escape must close the mobile drawer");
 assert.ok(app.includes("openPageInTab(key);setMobileDrawerOpen(false)"),"Bottom navigation must close the drawer after changing page");
-assert.match(mobile,/width:min\(84vw,320px\)/,"Mobile drawer must use a practical touch-friendly width");
+assert.match(mobile,/width:min\\(56vw,213px\\)/,"Mobile drawer must be two-thirds of its previous width");
+assert.match(mobile,/max-width:213px/,"Mobile drawer maximum width must also be two-thirds of the previous 320px cap");
+assert.ok(app.includes("isArabic?x>window.innerWidth-40:x<40"),"Edge swipe must start within a 40px gesture zone on the correct side for the active language");
+assert.ok(app.includes('touchStart.action==="open"?(isArabic?dx< -70:dx>70):(isArabic?dx>70:dx< -70)'),"Opening and closing swipe directions must respect RTL/LTR layout");
+assert.ok(app.includes("dy<90")&&app.includes("setTouchStart(null)"),"Swipe must reject mostly vertical gestures and always clear its gesture state");
 assert.ok(mobile.includes(".layout.sidebar-visible .sidebar:not(.mobile-open)")&&mobile.includes(".layout.sidebar-hidden .sidebar:not(.mobile-open)"),"Desktop sidebar visibility preference must not force the mobile drawer open");
 assert.ok(app.includes("Keep sidebar open")&&app.includes("Collapse sidebar")&&app.includes("Hide sidebar"),"Sidebar must support pinned, collapsed and hidden modes");
 assert.ok(app.includes('href={`?page=${encodeURIComponent(key)}`} target="_blank"'),"Navigation items must expose a real new-tab URL");
