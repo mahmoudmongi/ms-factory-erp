@@ -1075,6 +1075,8 @@ export type Database = {
           accepted_quantity: number | null
           rejected_quantity: number | null
           unit_price: number
+          unit_code: string | null
+          conversion_to_base: number
           variant_id: string | null
         }
         ComputedFields: never
@@ -1089,6 +1091,8 @@ export type Database = {
           accepted_quantity?: number | null
           rejected_quantity?: number | null
           unit_price?: number
+          unit_code?: string | null
+          conversion_to_base?: number
           variant_id?: string | null
         }
         Update: {
@@ -1118,6 +1122,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "products"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "document_lines_unit_code_fkey"
+            columns: ["unit_code"]
+            isOneToOne: false
+            referencedRelation: "units_of_measure"
+            referencedColumns: ["code"]
           },
           {
             foreignKeyName: "document_lines_variant_id_fkey"
