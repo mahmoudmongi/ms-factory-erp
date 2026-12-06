@@ -511,3 +511,5 @@
 - [ ] لم توجد فواتير بيع تشغيلية ذات قيود على القاعدة الحالية لاختبار تجاوز حد فعلي؛ الاختبار الحالي عقدي/ساكن، ويظل اختبار قبول حي في بيئة اختبار معزولة مطلوباً.
 
 - [x] تطبيق migration `20261207100000_enforce_customer_credit_limits` مع migration `20261207120000_party_credit_limit_nonnegative`؛ فحص بناء Cloudflare `93c4e52a-89a4-4bea-bcf8-e3b505d2b83b` نجح على commit `23fb1567f686c507676d84c9031215690ef115ea`، المعاينة: https://ce088ae6-ms-factory-erp.msfsys.workers.dev.
+
+- مراجعة التكافؤ الشاملة مع المستودع المرجعي وبيان الوظائف الموجودة بالفعل والفجوات المتبقية وأولوياتها: [`REFERENCE-PARITY-GAPS-AR.md`](./REFERENCE-PARITY-GAPS-AR.md).
