@@ -1178,11 +1178,7 @@ html[data-theme="dark"] .notice-dot { background:#8aaeff; }
  .content { min-width:0; }
 }
 
-/* Sidebar behavior: desktop navigation remains open unless explicitly hidden. */
-.sidebar-menu-control{position:relative;display:flex;align-items:center}
-.sidebar-mode-menu{position:absolute;z-index:1200;top:calc(100% + 8px);inset-inline-start:0;min-width:190px;padding:6px;background:var(--panel,#fff);border:1px solid var(--border,#dfe4ec);border-radius:10px;box-shadow:0 12px 30px rgba(15,23,42,.16);display:grid;gap:3px}
-.sidebar-mode-menu button{border:0;background:transparent;color:inherit;text-align:start;padding:10px 12px;border-radius:7px;cursor:pointer;font:inherit}
-.sidebar-mode-menu button:hover{background:var(--surface-muted,#f1f4f8)}
+/* Sidebar navigation links retain link semantics without browser underlines. */
 .sidebar .nav-item{display:flex;text-decoration:none;color:inherit}
 .sidebar .nav-item:focus-visible{outline:2px solid var(--primary,#356bd8);outline-offset:2px}
 
