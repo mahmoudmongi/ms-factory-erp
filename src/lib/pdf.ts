@@ -173,3 +173,14 @@ export async function shareElementAsPdf(element: HTMLElement, filename: string, 
     URL.revokeObjectURL(svgUrl);
   }
 }
+
+export async function shareSummaryAsPdf(filename:string,title:string,fields:Array<[string,string]>,shareText=""):Promise<PdfShareResult>{
+ const root=document.createElement("div");
+ root.dir="rtl";
+ Object.assign(root.style,{position:"fixed",inset:"0 auto auto -10000px",width:"760px",padding:"36px",background:"#fff",color:"#111",fontFamily:"Times New Roman,serif",fontSize:"16px",lineHeight:"1.7",boxSizing:"border-box"});
+ const heading=document.createElement("h1");heading.textContent=title;Object.assign(heading.style,{fontSize:"26px",margin:"0 0 24px",borderBottom:"2px solid #222",paddingBottom:"12px"});root.appendChild(heading);
+ const table=document.createElement("table");Object.assign(table.style,{width:"100%",borderCollapse:"collapse"});
+ for(const [label,value] of fields){const tr=document.createElement("tr");for(const text of [label,value]){const td=document.createElement("td");td.textContent=text;Object.assign(td.style,{border:"1px solid #cbd5e1",padding:"10px",verticalAlign:"top"});tr.appendChild(td);}table.appendChild(tr);}
+ root.appendChild(table);document.body.appendChild(root);
+ try{return await shareElementAsPdf(root,filename,shareText);}finally{root.remove();}
+}
