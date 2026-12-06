@@ -43,15 +43,15 @@ export async function printElementAsA4(element: HTMLElement, title: string): Pro
   printWindow.opener = null;
   await document.fonts.ready;
   const clone = element.cloneNode(true) as HTMLElement;
-  clone.querySelectorAll(".invoice-print-actions, button").forEach(node => node.remove());
   copyComputedStyles(element, clone);
+  clone.querySelectorAll(".invoice-print-actions, button").forEach(node => node.remove());
   clone.querySelectorAll(".document-detail-lines, .table-wrap").forEach(node => {
     const block = node as HTMLElement;
     block.style.maxHeight = "none"; block.style.height = "auto"; block.style.overflow = "visible";
   });
   Object.assign(clone.style, { position:"static", inset:"auto", width:"100%", minWidth:"0", maxWidth:"none", maxHeight:"none", height:"auto", overflow:"visible", transform:"none", margin:"0", borderRadius:"0", boxShadow:"none", background:"#fff", color:"#111", boxSizing:"border-box" });
   await inlineImageSources(clone);
-  const safeTitle = title.replace(/[&<>\"]/g, character => ({"&":"&amp;","<":"&lt;",">":"&gt;",'\"':"&quot;"}[character] || character));
+  const safeTitle = title.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
   const direction = clone.dir || document.documentElement.dir || "rtl";
   const styles = "@page{size:A4;margin:12mm}*{box-sizing:border-box!important;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}html,body{margin:0!important;padding:0!important;width:100%!important;background:#fff!important;color:#111!important}body{font-family:'Times New Roman',serif;font-size:11pt;line-height:1.45}table{width:100%!important;border-collapse:collapse!important}th,td{overflow-wrap:anywhere}tr{break-inside:avoid}img{max-width:100%;height:auto}.document-detail-lines,.table-wrap{max-height:none!important;height:auto!important;overflow:visible!important}.catalog-modal,.party-statement-modal{position:static!important;inset:auto!important;width:100%!important;min-width:0!important;max-width:none!important;max-height:none!important;height:auto!important;overflow:visible!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;box-shadow:none!important;transform:none!important}";
   printWindow.onload = () => { printWindow.focus(); printWindow.print(); };
