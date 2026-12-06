@@ -10,12 +10,21 @@ assert.match(migration, /v_line_id,null,v_accepted,v_unit_cost,v_unit_code,v_con
 const posting = readFileSync("supabase/migrations/20261205232145_true_direct_invoice_workflows.sql", "utf8");
 assert.match(posting, /v_row\.quantity\*v_row\.conversion_to_base,0,v_row\.unit_cost/, "Purchase posting must move the converted base quantity");
 
+const documentLineMigration = readFileSync("supabase/migrations/20261206140000_document_line_unit_fields.sql", "utf8");
+assert.match(documentLineMigration, /add column if not exists unit_code text/, "Document lines must persist the selected unit");
+assert.match(documentLineMigration, /add column if not exists conversion_to_base/, "Document lines must persist the base conversion");
+assert.match(documentLineMigration, /new\.unit_code:=p\.base_unit/, "Legacy document inserts must default safely to the product base unit");
+assert.match(documentLineMigration, /v_received,v_accepted,v_rejected,v_unit_code,v_conversion/, "Accepted direct purchase lines must persist unit metadata");
+assert.match(documentLineMigration, /v_received,v_price,0,0,v_received,0,v_rejected,v_unit_code,v_conversion/, "Fully rejected lines must also retain the entered unit");
+
 const page = readFileSync("src/modules/trading/PurchaseInvoicePage.tsx", "utf8");
 assert.ok(page.includes('from("product_units")'), "Direct invoice UI must load product-specific unit mappings");
 assert.ok(page.includes("is_purchase_unit"), "Direct invoice UI must show only configured purchase units");
 assert.ok(page.includes("unit_code:line.unit_code||product?.base_unit"), "Direct invoice payload must include the selected unit");
 assert.ok(page.includes("conversion_to_base:Number(line.conversion_to_base||1)"), "Direct invoice payload must include the conversion factor");
 assert.ok(page.includes("conversion_to_base:String(mapping?.conversion_to_base||1)"), "Changing the unit must update its conversion factor");
+assert.ok(page.includes("unitCode:line.unit_code"), "Invoice detail must show the persisted unit");
+assert.ok(page.includes("unit_code,conversion_to_base").includes("unit_code,conversion_to_base"), "Invoice details must select persisted unit fields");
 
 const accepted = 1, rejected = 1, received = accepted + rejected, conversion = 12, pricePerPack = 100;
 const acceptedValue = accepted * pricePerPack;
