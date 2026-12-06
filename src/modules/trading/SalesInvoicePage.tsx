@@ -179,7 +179,7 @@ export default function SalesInvoicePage({language,canWrite=true}:{language:Lang
     const number="SI-"+localDateString().replaceAll("-","")+"-"+crypto.randomUUID().slice(0,6).toUpperCase();
     const {error}=await supabase.rpc("create_sales_invoice_one_step",{p_organization_id:scope.organizationId,p_branch_id:scope.branchId,p_party_id:oneStepDraft.party_id,p_warehouse_id:oneStepDraft.warehouse_id,p_invoice_number:number,p_invoice_date:localDateString(),p_currency_code:oneStepDraft.currency_code,p_exchange_rate:oneStepDraft.currency_code===baseCurrency?1:Number(oneStepDraft.exchange_rate),p_lines:linePayload as Json});
     if(error)throw error;setShow(false);setNotice(t.oneStepPosted);setMode("delivery");await load();
-   }catch(e){setError(getDatabaseError(e,language));}finally{setSaving(false);}
+   }catch(e){setError(invoiceActionError(e));}finally{setSaving(false);}
    return;
   }
   if(!selectedLine||!Number.isFinite(qty)||qty<=0||qty>selectedLine.remaining){setError(t.required);return;}
@@ -215,7 +215,7 @@ export default function SalesInvoicePage({language,canWrite=true}:{language:Lang
    const {error}=await (supabase as any).rpc("edit_posted_sales_invoice",{p_invoice_id:selectedInvoice.id,p_lines:editLines.map(line=>({id:line.id,unit_price:Number(line.unit_price),discount_amount:Number(line.discount_amount)})),p_reason:editReason.trim()});
    if(error)throw error;
    setEditOpen(false);setNotice(t.edited);await load();
-  }catch(e){setError(getDatabaseError(e,language));}
+  }catch(e){setError(invoiceActionError(e));}
   finally{setEditSaving(false);}
  }
 
