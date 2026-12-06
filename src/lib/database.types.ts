@@ -4777,6 +4777,54 @@ export type Database = {
       }
     }
     Views: {
+      invoice_settlement_status: {
+        Row: {
+          branch_id: string | null
+          currency_code: string | null
+          document_date: string | null
+          document_type: string | null
+          due_date: string | null
+          invoice_document_id: string | null
+          invoice_total: number | null
+          organization_id: string | null
+          outstanding_amount: number | null
+          paid_amount: number | null
+          party_id: string | null
+          payment_status: string | null
+          returned_amount: number | null
+        }
+        ComputedFields: never
+        Relationships: [
+          {
+            foreignKeyName: "documents_branch_id_fkey"
+            columns: ["branch_id"]
+            isOneToOne: false
+            referencedRelation: "branches"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "documents_currency_code_fkey"
+            columns: ["currency_code"]
+            isOneToOne: false
+            referencedRelation: "currencies"
+            referencedColumns: ["code"]
+          },
+          {
+            foreignKeyName: "documents_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "documents_party_id_fkey"
+            columns: ["party_id"]
+            isOneToOne: false
+            referencedRelation: "parties"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       subcontractor_custody_statement: {
         Row: {
           accepted_quantity: number
