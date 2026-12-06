@@ -17,7 +17,8 @@
     "check:whatsapp": "node scripts/check-whatsapp-sharing.mjs",
     "check:realtime": "node scripts/check-realtime-sync.mjs",
     "check:direct-invoice": "node scripts/check-direct-invoice-workflows.mjs",
-    "check:printable": "node scripts/check-printable-a4.mjs"
+    "check:printable": "node scripts/check-printable-a4.mjs",
+    "check:export-pagination": "node scripts/check-export-pagination.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.89.0",
