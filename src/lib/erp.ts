@@ -47,6 +47,21 @@ export function getDatabaseError(error: unknown, language: "ar" | "en"): string 
   const hint = String(value.hint ?? "").trim();
   const code = String(value.code ?? "").trim();
   const diagnostic = [message, details, hint].filter(Boolean).join(" · ");
+  if (/journal date must belong to exactly one open financial period|exactly one open financial period/i.test(diagnostic)) {
+    return language === "ar"
+      ? "تعذر ترحيل القيد لأن تاريخ القيد لا يقع داخل فترة مالية مفتوحة واحدة فقط. افتح شاشة الحسابات العامة ← الفترات المالية، وتأكد من وجود فترة مفتوحة تشمل تاريخ العملية بالكامل، ومن عدم وجود فترة مفتوحة أخرى متداخلة. تاريخ القيد: راجع التاريخ المحدد في المستند. لم يتم ترحيل العملية."
+      : "The journal date is not covered by exactly one open financial period. Open General Ledger → Financial Periods and ensure exactly one open period covers the transaction date. The transaction was not posted.";
+  }
+  if (code === "23514" && /journal is not balanced|debit.*credit|balanced/i.test(diagnostic)) {
+    return language === "ar"
+      ? "القيد غير متوازن: إجمالي المدين لا يساوي إجمالي الدائن. راجع سطور القيد والمبالغ والحسابات قبل الترحيل."
+      : "The journal is not balanced. Review debit and credit lines before posting.";
+  }
+  if (code === "23514" && /account.*invalid|non-posting account/i.test(diagnostic)) {
+    return language === "ar"
+      ? "أحد الحسابات المستخدمة غير نشط أو لا يقبل الترحيل. افتح دليل الحسابات، وراجع الحساب المحدد وتأكد من تفعيله والسماح بالترحيل."
+      : "A journal account is inactive or does not allow posting. Review the selected account in the chart of accounts.";
+  }
   if (/duplicate key|unique constraint|already exists/i.test(diagnostic)) {
     return language === "ar" ? "هذه البيانات مسجلة بالفعل. راجع الكود أو رقم المستند وحاول مرة أخرى." : "This record already exists. Check the code or document number and try again.";
   }
