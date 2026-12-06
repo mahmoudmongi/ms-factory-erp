@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { CheckCircle2, Plus, RefreshCw, X, FileSpreadsheet, Share2 } from "lucide-react";
 import type { Language } from "../../i18n";
 import DateRangeFilter from "../../components/DateRangeFilter";
-import { getDatabaseError, getErpScope, localDateString } from "../../lib/erp";
+import { getDatabaseError, getErpScope, localDateString, fetchAllRows } from "../../lib/erp";
 import { useErpRealtimeRefresh } from "../../lib/realtime";
 import { supabase } from "../../lib/supabase";
 import { downloadExcelFile } from "../../lib/export";
@@ -102,32 +102,32 @@ export default function ReturnsPage({language,kind,canWrite=true,canTreasuryView
   try{
    const scope=await getErpScope();
    const [docResult,headerResult,partyResult,warehouseResult,orgResult,cashResult,bankResult]=await Promise.all([
-    db.from("documents").select("id,document_number,document_date,party_id,status")
+    fetchAllRows(db.from("documents").select("id,document_number,document_date,party_id,status")
       .eq("branch_id",scope.branchId).eq("document_type",isSales?"sales_invoice":"purchase_invoice").eq("status","posted")
-      .order("document_date",{ascending:false}).limit(300),
-    db.from(isSales?"sales_returns":"purchase_returns").select("*").eq("branch_id",scope.branchId)
-      .order("return_date",{ascending:false}).limit(300),
-    db.from("parties").select("id,party_code,name_ar,name_en").eq("is_active",true).order("party_code"),
-    db.from("warehouses").select("id,code,name_ar,name_en").eq("branch_id",scope.branchId).eq("is_active",true).order("code"),
+      .order("document_date",{ascending:false})),
+    fetchAllRows(db.from(isSales?"sales_returns":"purchase_returns").select("*").eq("branch_id",scope.branchId)
+      .order("return_date",{ascending:false})),
+    fetchAllRows(db.from("parties").select("id,party_code,name_ar,name_en").eq("is_active",true).order("party_code")),
+    fetchAllRows(db.from("warehouses").select("id,code,name_ar,name_en").eq("branch_id",scope.branchId).eq("is_active",true).order("code")),
     db.from("organizations").select("base_currency,logo_path").eq("id",scope.organizationId).single(),
-    canTreasuryView?db.from("cash_boxes").select("id,account_code,name_ar,name_en,currency_code,gl_account_id,is_active").eq("branch_id",scope.branchId).eq("is_active",true).order("account_code"):{data:[],error:null},
-    canTreasuryView?db.from("bank_accounts").select("id,bank_code,bank_name_ar,bank_name_en,account_name,currency_code,gl_account_id,is_active").eq("branch_id",scope.branchId).eq("is_active",true).order("bank_code"):{data:[],error:null}
+    canTreasuryView?fetchAllRows(db.from("cash_boxes").select("id,account_code,name_ar,name_en,currency_code,gl_account_id,is_active").eq("branch_id",scope.branchId).eq("is_active",true).order("account_code")):{data:[],error:null},
+    canTreasuryView?fetchAllRows(db.from("bank_accounts").select("id,bank_code,bank_name_ar,bank_name_en,account_name,currency_code,gl_account_id,is_active").eq("branch_id",scope.branchId).eq("is_active",true).order("bank_code")):{data:[],error:null}
    ]);
    if(docResult.error)throw docResult.error;if(headerResult.error)throw headerResult.error;
    if(partyResult.error)throw partyResult.error;if(warehouseResult.error)throw warehouseResult.error;if(orgResult.error)throw orgResult.error;
    if(cashResult.error)throw cashResult.error;if(bankResult.error)throw bankResult.error;
    const docs=(docResult.data||[]) as Document[],ids=docs.map(x=>x.id);
-   const allocationResult=ids.length?await db.from(isSales?"sales_returnable_allocations":"purchase_returnable_allocations")
-      .select("*").in("invoice_document_id",ids):{data:[],error:null};
+   const allocationResult=ids.length?await fetchAllRows(db.from(isSales?"sales_returnable_allocations":"purchase_returnable_allocations")
+      .select("*").in("invoice_document_id",ids)):{data:[],error:null};
    if(allocationResult.error)throw allocationResult.error;
    const returnIds=((headerResult.data||[]) as ReturnHeader[]).map(x=>x.id);
-   const settlementAllocResult=canTreasuryView&&returnIds.length?await db.from("cash_document_return_allocations")
-      .select("cash_document_id,sales_return_id,purchase_return_id,allocated_amount").in(isSales?"sales_return_id":"purchase_return_id",returnIds):{data:[],error:null};
+   const settlementAllocResult=canTreasuryView&&returnIds.length?await fetchAllRows(db.from("cash_document_return_allocations")
+      .select("cash_document_id,sales_return_id,purchase_return_id,allocated_amount").in(isSales?"sales_return_id":"purchase_return_id",returnIds)):{data:[],error:null};
    if(settlementAllocResult.error)throw settlementAllocResult.error;
    const settlementDocIds=[...new Set((settlementAllocResult.data||[]).map((x:any)=>x.cash_document_id))];
-   const settlementDocResult=settlementDocIds.length?await db.from("cash_documents")
+   const settlementDocResult=settlementDocIds.length?await fetchAllRows(db.from("cash_documents")
       .select("id,document_number,document_date,document_type,payment_method,cash_box_id,bank_account_id,currency_code,amount,status,journal_id")
-      .in("id",settlementDocIds):{data:[],error:null};
+      .in("id",settlementDocIds)):{data:[],error:null};
    if(settlementDocResult.error)throw settlementDocResult.error;
    const settlementMap=new Map<string,any>((settlementAllocResult.data||[]).map((x:any)=>[x.cash_document_id,x]));
    const settlementRows=(settlementDocResult.data||[]).map((x:any)=>({
@@ -146,12 +146,12 @@ export default function ReturnsPage({language,kind,canWrite=true,canTreasuryView
   if(!supabase)return;setSelectedReturn(header);setReturnDetailLoading(true);setReturnDetailLines([]);
   try{
    const table=isSales?"sales_return_lines":"purchase_return_lines",foreignKey=isSales?"sales_return_id":"purchase_return_id";
-   const result=await db.from(table).select("*").eq(foreignKey,header.id).order("created_at");
+   const result=await fetchAllRows(db.from(table).select("*").eq(foreignKey,header.id).order("created_at"));
    if(result.error)throw result.error;
    const lines=result.data||[],productIds=[...new Set(lines.map((line:any)=>line.product_id))],variantIds=[...new Set(lines.map((line:any)=>line.variant_id).filter(Boolean))];
    const [products,variants]=await Promise.all([
-    productIds.length?db.from("products").select("id,sku,name_ar,name_en").in("id",productIds):Promise.resolve({data:[],error:null}),
-    variantIds.length?db.from("product_variants").select("id,size_code,color_code").in("id",variantIds):Promise.resolve({data:[],error:null})
+    productIds.length?fetchAllRows(db.from("products").select("id,sku,name_ar,name_en").in("id",productIds)):Promise.resolve({data:[],error:null}),
+    variantIds.length?fetchAllRows(db.from("product_variants").select("id,size_code,color_code").in("id",variantIds)):Promise.resolve({data:[],error:null})
    ]);
    if(products.error)throw products.error;if(variants.error)throw variants.error;
    const productMap=new Map((products.data||[]).map((row:any)=>[row.id,row])),variantMap=new Map((variants.data||[]).map((row:any)=>[row.id,row]));
