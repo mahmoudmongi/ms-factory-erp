@@ -29,6 +29,8 @@ jobs:
         run: npm run check:operations
       - name: Validate inventory workflows
         run: npm run check:inventory
+      - name: Validate product catalog variant search
+        run: npm run check:product-search
       - name: Validate posted invoice in-place editing
         run: npm run check:posted-invoice-edit
       - name: Validate WhatsApp PDF sharing and click-to-chat
