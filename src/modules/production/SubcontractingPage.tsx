@@ -5,7 +5,7 @@ import type { Language } from "../../i18n";
 import DateRangeFilter from "../../components/DateRangeFilter";
 import type { Json, Tables } from "../../lib/database.types";
 import { supabase } from "../../lib/supabase";
-import { getErpScope, getDatabaseError, localDateString } from "../../lib/erp";
+import { getErpScope, getDatabaseError, localDateString, fetchAllRows } from "../../lib/erp";
 import { downloadExcelFile } from "../../lib/export";
 
 type Product=Pick<Tables<"products">,"id"|"sku"|"name_ar"|"name_en"|"product_kind"|"base_unit">;
@@ -46,22 +46,22 @@ export default function SubcontractingPage({language}:{language:Language}){
   try{
    const scope=await getErpScope();
    const [j,p,pa,w,org,c,cs]=await Promise.all([
-    supabase.from("subcontract_jobs").select("id,job_number,subcontractor_id,product_id,variant_id,planned_quantity,received_quantity,status,expected_return_date").eq("branch_id",scope.branchId).order("created_at",{ascending:false}).limit(300),
-    supabase.from("products").select("id,sku,name_ar,name_en,product_kind,base_unit").eq("organization_id",scope.organizationId).eq("is_active",true).order("sku"),
-    supabase.from("parties").select("id,party_code,name_ar,name_en,party_kind").eq("organization_id",scope.organizationId).eq("is_active",true),
-    supabase.from("warehouses").select("id,code,name_ar,name_en").eq("branch_id",scope.branchId).eq("is_active",true).order("code"),
+    fetchAllRows(supabase.from("subcontract_jobs").select("id,job_number,subcontractor_id,product_id,variant_id,planned_quantity,received_quantity,status,expected_return_date").eq("branch_id",scope.branchId).order("created_at",{ascending:false})),
+    fetchAllRows(supabase.from("products").select("id,sku,name_ar,name_en,product_kind,base_unit").eq("organization_id",scope.organizationId).eq("is_active",true).order("sku")),
+    fetchAllRows(supabase.from("parties").select("id,party_code,name_ar,name_en,party_kind").eq("organization_id",scope.organizationId).eq("is_active",true)),
+    fetchAllRows(supabase.from("warehouses").select("id,code,name_ar,name_en").eq("branch_id",scope.branchId).eq("is_active",true).order("code")),
     supabase.from("organizations").select("base_currency").eq("id",scope.organizationId).single(),
-    supabase.from("subcontractor_custody_valuation").select("subcontract_job_id,job_number,production_operation_id,operation_code,operation_name_ar,operation_name_en,contractor_party_id,contractor_code,contractor_name_ar,contractor_name_en,product_id,sku,product_name_ar,product_name_en,variant_id,size_code,color_code,currency_code,quantity_in_custody,inventory_value,average_unit_cost,total_dispatched,total_returned,rejected_value,last_movement_date,movement_count,valuation_status").eq("branch_id",scope.branchId).order("job_number"),
-    supabase.from("subcontractor_custody_statement").select("transaction_id,job_number,operation_code,operation_name_ar,operation_name_en,movement_type,transaction_date,sku,product_name_ar,product_name_en,size_code,color_code,source_party_code,source_party_name_ar,destination_party_code,destination_party_name_ar,source_warehouse_code,destination_warehouse_code,quantity,accepted_quantity,rejected_quantity,unit_cost,total_cost,signed_custody_quantity,signed_custody_value,base_currency").eq("branch_id",scope.branchId).order("transaction_date",{ascending:false})
+    fetchAllRows(supabase.from("subcontractor_custody_valuation").select("subcontract_job_id,job_number,production_operation_id,operation_code,operation_name_ar,operation_name_en,contractor_party_id,contractor_code,contractor_name_ar,contractor_name_en,product_id,sku,product_name_ar,product_name_en,variant_id,size_code,color_code,currency_code,quantity_in_custody,inventory_value,average_unit_cost,total_dispatched,total_returned,rejected_value,last_movement_date,movement_count,valuation_status").eq("branch_id",scope.branchId).order("job_number")),
+    fetchAllRows(supabase.from("subcontractor_custody_statement").select("transaction_id,job_number,operation_code,operation_name_ar,operation_name_en,movement_type,transaction_date,sku,product_name_ar,product_name_en,size_code,color_code,source_party_code,source_party_name_ar,destination_party_code,destination_party_name_ar,source_warehouse_code,destination_warehouse_code,quantity,accepted_quantity,rejected_quantity,unit_cost,total_cost,signed_custody_quantity,signed_custody_value,base_currency").eq("branch_id",scope.branchId).order("transaction_date",{ascending:false}))
    ]);
    if(j.error)throw j.error;if(p.error)throw p.error;if(pa.error)throw pa.error;if(w.error)throw w.error;if(org.error)throw org.error;if(c.error)throw c.error;if(cs.error)throw cs.error;
    setBaseCurrency(org.data.base_currency||"EGP");setCostDraft(v=>({...v,currency_code:v.currency_code||org.data.base_currency||"EGP"}));
    const jobRows=(j.data||[]) as Job[],ids=jobRows.map(x=>x.id),productIds=(p.data||[]).map(x=>x.id);
-   const vr=productIds.length?await supabase.from("product_variants").select("id,product_id,size_code,color_code,barcode").in("product_id",productIds):{data:[],error:null};
+   const vr=productIds.length?await fetchAllRows(supabase.from("product_variants").select("id,product_id,size_code,color_code,barcode").in("product_id",productIds)):{data:[],error:null};
    if(vr.error)throw vr.error;
    const [m,r]=await Promise.all([
-    ids.length?supabase.from("subcontract_job_materials").select("id,subcontract_job_id,material_product_id,variant_id,unit_code,planned_quantity,sent_quantity,consumed_quantity,returned_quantity,waste_quantity,unit_cost").in("subcontract_job_id",ids):{data:[],error:null},
-    ids.length?supabase.from("subcontract_job_receipts").select("id,subcontract_job_id,variant_id,received_quantity,accepted_quantity,rejected_quantity,unit_cost,receipt_date,stock_movement_id,journal_id,waste_journal_id").in("subcontract_job_id",ids):{data:[],error:null},
+    ids.length?fetchAllRows(supabase.from("subcontract_job_materials").select("id,subcontract_job_id,material_product_id,variant_id,unit_code,planned_quantity,sent_quantity,consumed_quantity,returned_quantity,waste_quantity,unit_cost").in("subcontract_job_id",ids)):{data:[],error:null},
+    ids.length?fetchAllRows(supabase.from("subcontract_job_receipts").select("id,subcontract_job_id,variant_id,received_quantity,accepted_quantity,rejected_quantity,unit_cost,receipt_date,stock_movement_id,journal_id,waste_journal_id").in("subcontract_job_id",ids)):{data:[],error:null},
    ]);
    if(m.error)throw m.error;if(r.error)throw r.error;
    setJobs(jobRows);setProducts((p.data||[]) as Product[]);setVariants((vr.data||[]) as ProductVariant[]);setParties((pa.data||[]) as Party[]);setWarehouses((w.data||[]) as Warehouse[]);
