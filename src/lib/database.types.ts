@@ -3050,6 +3050,13 @@ export type Database = {
             referencedColumns: ["code"]
           },
           {
+            foreignKeyName: "sales_return_lines_unit_code_fkey"
+            columns: ["unit_code"]
+            isOneToOne: false
+            referencedRelation: "units_of_measure"
+            referencedColumns: ["code"]
+          },
+          {
             foreignKeyName: "sales_return_lines_variant_id_fkey"
             columns: ["variant_id"]
             isOneToOne: false
@@ -4205,6 +4212,9 @@ export type Database = {
       subcontract_job_receipts: {
         Row: {
           accepted_quantity: number
+          base_quantity: number
+          conversion_to_base: number
+          unit_code: string | null
           created_at: string
           id: string
           journal_id: string | null
@@ -4224,6 +4234,9 @@ export type Database = {
         ComputedFields: never
         Insert: {
           accepted_quantity: number
+          base_quantity?: number
+          conversion_to_base?: number
+          unit_code?: string | null
           created_at?: string
           id?: string
           journal_id?: string | null
@@ -4242,6 +4255,9 @@ export type Database = {
         }
         Update: {
           accepted_quantity?: number
+          base_quantity?: number
+          conversion_to_base?: number
+          unit_code?: string | null
           created_at?: string
           id?: string
           journal_id?: string | null
