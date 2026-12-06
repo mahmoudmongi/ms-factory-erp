@@ -71,7 +71,7 @@ assert.ok(dashboard.includes('baseValue=Number(line.line_total)*salesInfo.exchan
 assert.ok(dashboard.includes("baseCurrency"), "Ranking charts must identify the currency used");
 assert.match(base, /html\[data-theme="dark"\][\s\S]*?\.auth-screen/, "Dark theme must cover authentication surfaces");
 for (const [path, source] of dialogPages) {
-  const dialogs = source.match(/<div\\b[^>]*role="dialog"[^>]*>/g) || [];
+  const dialogs = source.match(/<div\b[^>]*role="dialog"[^>]*>/g) || [];
   assert.ok(dialogs.every(tag => /aria-label=|aria-labelledby=/.test(tag)), `${path} dialogs must have accessible names`);
 }
 
