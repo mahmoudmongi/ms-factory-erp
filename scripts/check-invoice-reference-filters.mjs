@@ -12,4 +12,10 @@ for (const path of ["src/modules/trading/SalesInvoicePage.tsx", "src/modules/tra
   assert.ok(source.includes("i.currency_code"), path + " must show invoice currency beside its total");
 }
 
-console.log("Sales and purchase invoice reference filters passed: party, product/SKU, date, status, currency, warehouse and amount range.");
+const returns = readFileSync("src/modules/trading/ReturnsPage.tsx", "utf8");
+for (const token of ["returnParty", "returnCurrency", "returnWarehouse", "returnMin", "returnMax", "Clear list filters"]) {
+  assert.ok(returns.includes(token), "Returns register must expose " + token);
+}
+assert.ok(returns.includes("h.total_amount"), "Returns amount range must filter the return total");
+
+console.log("Sales, purchase and return reference filters passed: party, product/SKU, date, status, currency, warehouse and amount range.");
