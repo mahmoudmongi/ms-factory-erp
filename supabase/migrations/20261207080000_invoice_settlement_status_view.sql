@@ -34,17 +34,13 @@ left join lateral (
    and cd.document_type=case when d.document_type='sales_invoice' then 'receipt' else 'payment' end
 ) payments on true
 left join lateral (
- select coalesce(sum(r.total_amount),0) as returned_amount
- from public.sales_returns r
- where d.document_type='sales_invoice'
-   and r.sales_invoice_document_id=d.id
-   and r.status='posted'
- union all
- select coalesce(sum(r.total_amount),0) as returned_amount
- from public.purchase_returns r
- where d.document_type='purchase_invoice'
-   and r.purchase_invoice_document_id=d.id
-   and r.status='posted'
+ select case when d.document_type='sales_invoice' then
+   coalesce((select sum(r.total_amount) from public.sales_returns r
+    where r.sales_invoice_document_id=d.id and r.status='posted'),0)
+  else
+   coalesce((select sum(r.total_amount) from public.purchase_returns r
+    where r.purchase_invoice_document_id=d.id and r.status='posted'),0)
+ end as returned_amount
 ) returns on true
 where d.status='posted'
  and d.document_type in ('sales_invoice','purchase_invoice')
