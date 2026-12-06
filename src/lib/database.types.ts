@@ -2947,6 +2947,9 @@ export type Database = {
       sales_return_lines: {
         Row: {
           accepted_quantity: number
+          base_quantity: number
+          conversion_to_base: number
+          unit_code: string | null
           created_at: string
           delivery_line_id: string | null
           id: string
@@ -2965,6 +2968,9 @@ export type Database = {
         ComputedFields: never
         Insert: {
           accepted_quantity: number
+          base_quantity?: number
+          conversion_to_base?: number
+          unit_code?: string | null
           created_at?: string
           delivery_line_id?: string | null
           id?: string
@@ -2982,6 +2988,9 @@ export type Database = {
         }
         Update: {
           accepted_quantity?: number
+          base_quantity?: number
+          conversion_to_base?: number
+          unit_code?: string | null
           created_at?: string
           delivery_line_id?: string | null
           id?: string
@@ -3032,6 +3041,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "stock_movements"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sales_return_lines_unit_code_fkey"
+            columns: ["unit_code"]
+            isOneToOne: false
+            referencedRelation: "units_of_measure"
+            referencedColumns: ["code"]
           },
           {
             foreignKeyName: "sales_return_lines_variant_id_fkey"
@@ -4831,6 +4847,8 @@ export type Database = {
           size_code: string | null
           sku: string
           unit_cost: number | null
+          unit_code: string | null
+          conversion_to_base: number
           unit_price: number
           variant_id: string | null
         }
