@@ -37,7 +37,7 @@ export default function DashboardPage({language,onNavigate,widgetKeys,chartKeys}
     supabase.from("warehouses").select("id",{count:"exact",head:true}).eq("branch_id",scope.branchId),
     supabase.from("parties").select("id",{count:"exact",head:true}),
     supabase.from("documents").select("id,document_number,document_type,document_date,status,party_id,currency_code",{count:"exact"}).eq("branch_id",scope.branchId).order("document_date",{ascending:false}).limit(8),
-    view==="analytics"?supabase.from("documents").select("document_date,document_type,status").eq("branch_id",scope.branchId).gte("document_date",sinceDate).lte("document_date",toDate).order("document_date",{ascending:true}).limit(5000):Promise.resolve({data:[],error:null}),
+    view==="analytics"?fetchAll(supabase.from("documents").select("document_date,document_type,status").eq("branch_id",scope.branchId).gte("document_date",sinceDate).lte("document_date",toDate).order("document_date",{ascending:true})).then(data=>({data,error:null})):Promise.resolve({data:[],error:null}),
     supabase.from("documents").select("id",{count:"exact",head:true}).eq("branch_id",scope.branchId).eq("document_type","sales_invoice").eq("status","posted"),
     supabase.from("documents").select("id",{count:"exact",head:true}).eq("branch_id",scope.branchId).eq("document_type","purchase_invoice").eq("status","posted")
    ]);
