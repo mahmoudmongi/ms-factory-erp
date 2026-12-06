@@ -1,41 +1,30 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-const helper = readFileSync("src/lib/whatsapp.ts", "utf8");
 const pdf = readFileSync("src/lib/pdf.ts", "utf8");
-const pages = [
+const invoicePages = [
   "src/modules/trading/SalesInvoicePage.tsx",
-  "src/modules/trading/PurchaseInvoicePage.tsx",
-  "src/modules/treasury/TreasuryPage.tsx"
+  "src/modules/trading/PurchaseInvoicePage.tsx"
 ].map(path => ({ path, source: readFileSync(path, "utf8") }));
+const treasury = readFileSync("src/modules/treasury/TreasuryPage.tsx", "utf8");
 
-for (const fragment of [
-  "export function buildWhatsAppUrl",
-  'replace(/\\D/g, "")',
-  'digits.startsWith("00")',
-  'digits.startsWith("0")',
-  '"20" + digits.slice(1)',
-  "digits.length < 8 || digits.length > 15",
-  "https://wa.me/",
-  "encodeURIComponent(message)"
-]) assert.ok(helper.includes(fragment), "WhatsApp URL helper is missing: " + fragment);
-
-assert.ok(pdf.includes("shareText = \"\""), "PDF sharing must accept a prepared WhatsApp message");
+assert.ok(pdf.includes("shareText = \"\""), "PDF sharing may include a prepared message");
 assert.ok(
   pdf.includes("...(shareText ? { text: shareText } : {})"),
-  "Native PDF file sharing must include the prepared message"
+  "Native PDF sharing must pass the PDF file and optional text"
 );
 assert.ok(
   pdf.includes("anchor.download = safeName"),
   "Browsers without file sharing must download the actual PDF"
 );
 
-for (const { path, source } of pages) {
-  assert.ok(source.includes('from "../../lib/whatsapp"'), path + " must use the WhatsApp helper");
-  assert.ok(source.includes("phone"), path + " must load the party phone number");
-  assert.ok(source.includes("buildWhatsAppUrl("), path + " must build a party-specific chat URL");
-  assert.ok(source.includes("window.open(selected") && source.includes('"noopener,noreferrer"'), path + " must open WhatsApp safely");
-  assert.ok(source.includes("shareElementAsPdf(") && source.includes("selectedInvoiceShareMessage") || source.includes("selectedVoucherShareMessage"), path + " must share the PDF with a prepared message");
-  assert.ok(source.includes("MessageCircle"), path + " must expose the WhatsApp chat action");
+for (const { path, source } of invoicePages) {
+  assert.ok(source.includes("shareElementAsPdf("), path + " must share the actual PDF file");
+  assert.ok(source.includes("مشاركة PDF") || source.includes("Share PDF"), path + " must label the action as PDF sharing");
+  assert.ok(!source.includes("buildWhatsAppUrl("), path + " must not build a WhatsApp chat URL");
+  assert.ok(!source.includes("window.open(selected"), path + " must not open a WhatsApp chat");
+  assert.ok(!source.includes("MessageCircle"), path + " must not expose a direct WhatsApp chat action");
+  assert.ok(!/مشاركة PDF[^"]*واتساب|Share PDF[^"]*WhatsApp/i.test(source), path + " must not mention WhatsApp in the PDF action label");
 }
-console.log("WhatsApp PDF sharing and click-to-chat contract checks passed.");
+assert.ok(treasury.includes("shareElementAsPdf("), "Treasury vouchers must share the actual PDF file");
+console.log("PDF sharing contract passed: native file share/download, no automatic WhatsApp chat navigation.");
