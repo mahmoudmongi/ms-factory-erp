@@ -13,7 +13,7 @@ assert.match(posting, /v_row\.quantity\*v_row\.conversion_to_base,0,v_row\.unit_
 const documentLineMigration = readFileSync("supabase/migrations/20261206140000_document_line_unit_fields.sql", "utf8");
 assert.match(documentLineMigration, /add column if not exists unit_code text/, "Document lines must persist the selected unit");
 assert.match(documentLineMigration, /add column if not exists conversion_to_base/, "Document lines must persist the base conversion");
-assert.match(documentLineMigration, /new\.unit_code:=p\.base_unit/, "Legacy document inserts must default safely to the product base unit");
+assert.match(documentLineMigration, /select p\.base_unit into new\.unit_code/, "Legacy document inserts must default safely to the product base unit");
 assert.match(documentLineMigration, /v_received,v_accepted,v_rejected,v_unit_code,v_conversion/, "Accepted direct purchase lines must persist unit metadata");
 assert.match(documentLineMigration, /v_received,v_price,0,0,v_received,0,v_rejected,v_unit_code,v_conversion/, "Fully rejected lines must also retain the entered unit");
 
