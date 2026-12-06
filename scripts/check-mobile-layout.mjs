@@ -37,6 +37,9 @@ assert.match(base, /html\[data-theme="dark"\] \.sidebar-mode-menu button \{[^}]*
 assert.doesNotMatch(base, /\.sidebar-mode-menu\{position:absolute;z-index:1200/, "Legacy inherited-color sidebar menu rules must be consolidated");
 
 assert.match(base, /font-family:\s*"Segoe UI",\s*Tahoma,\s*Arial/, "Application must use a readable sans-serif UI font");
+assert.match(mobile, /\.branch-selector-wrap \{[^}]*max-width:\s*116px/s, "Branch selector must shrink safely on narrow phones");
+assert.match(mobile, /@media \(max-width:380px\)[\s\S]*?\.topbar-spacer \{ display:none; \}/, "Very narrow phones must use a compact header without clipped controls");
+
 
 assert.ok(app.includes('href={`?page=${encodeURIComponent(key)}`} target="_blank"'),"Navigation items must expose a real new-tab URL");
 assert.ok(app.includes("e.button===0")&&app.includes("openPageInTab(key)"),"Normal left click must stay inside the SPA");
