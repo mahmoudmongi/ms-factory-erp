@@ -89,7 +89,7 @@ export default function SalesInvoicePage({language,canWrite=true}:{language:Lang
    ]);
    if(meta.error)throw meta.error;if(dl.error)throw dl.error;if(il.error)throw il.error;if(invLines.error)throw invLines.error;
    const invoiceLineRows=(invLines.data||[]) as InvoiceLine[],invoiceLineIds=invoiceLineRows.map(x=>x.id);
-   const al=invoiceLineIds.length?await fetchAllRows(supabase.from("sales_invoice_allocations").select("invoice_line_id,undefined").in("invoice_line_id",invoiceLineIds)):{data:[],error:null};
+   const al=invoiceLineIds.length?await fetchAllRows(supabase.from("sales_invoice_allocations").select("invoice_line_id,delivery_line_id,quantity").in("invoice_line_id",invoiceLineIds)):{data:[],error:null};
    if(al.error)throw al.error;
    const allocationRows=(al.data||[]) as Allocation[];
    const statusByInvoice=new Map(invoiceRows.map(x=>[x.id,x.status]));
