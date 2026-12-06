@@ -203,7 +203,7 @@ export default function App() {
         : moduleCodes.includes("treasury") ? "treasury"
         : moduleCodes.includes("reports") ? "reports"
         : moduleCodes.includes("users") ? "users" : moduleCodes.includes("hr") ? "hr" : "settings";
-      setActive(current => allowedModules.includes(current) || (current==="warehouses"&&["warehouses","products","inventory"].some(code=>moduleCodes.includes(code))) || (current==="manufacturing"&&["production","subcontracting"].some(code=>moduleCodes.includes(code))) ? current : nextActive);
+      setActive(current => moduleCodes.includes(current) || (current==="warehouses"&&["warehouses","products","inventory"].some(code=>moduleCodes.includes(code))) || (current==="manufacturing"&&["production","subcontracting"].some(code=>moduleCodes.includes(code))) ? current : nextActive);
       if (moduleCodes.includes("warehouses")) setWarehouseTab("warehouses"); else if (moduleCodes.includes("products")) setWarehouseTab("products"); else if (moduleCodes.includes("inventory")) setWarehouseTab("inventory");
       if (!moduleCodes.includes("production") && moduleCodes.includes("subcontracting")) setProductionTab("subcontracting");
       setAccessState("allowed");
