@@ -95,8 +95,8 @@
     inset-block:64px calc(62px + env(safe-area-inset-bottom));
     inset-inline-start:0;
     z-index:42;
-    width:min(56vw,200px);
-    max-width:200px;
+    width:min(84vw,320px);
+    max-width:320px;
     height:auto;
     max-height:none;
     overflow-x:hidden;
