@@ -175,7 +175,7 @@ export default function TreasuryPage({language,canWrite=true,canSetup=false}:{la
  }
  async function submitVoucher(e:FormEvent<HTMLFormElement>){
   e.preventDefault();if(!db||!selectedInvoice)return;
-  const amount=tenderTotal,rate=Number(draft.exchange_rate),outstanding=selectedInvoice.total-selectedInvoice.reserved;
+  const amount=tenderTotal,rate=draft.currency_code===baseCurrency?1:Number(draft.exchange_rate),outstanding=selectedInvoice.total-selectedInvoice.reserved;
   if(!draft.party_id||!draft.invoice_id||!draft.document_date||!tendersValid||!Number.isFinite(amount)||amount<=0||amount>outstanding+0.005||!Number.isFinite(rate)||rate<=0){setError(t.required);return;}
   setSaving(true);setError("");setNotice("");
   try{
@@ -230,7 +230,7 @@ export default function TreasuryPage({language,canWrite=true,canSetup=false}:{la
  }
  async function createTransfer(e:FormEvent<HTMLFormElement>){
   e.preventDefault();if(!db||!transferSource||!transferDestination)return;
-  const amount=Number(transferDraft.amount),rate=Number(transferDraft.exchange_rate);
+  const amount=Number(transferDraft.amount),rate=transferDraft.currency_code===baseCurrency?1:Number(transferDraft.exchange_rate);
   if(transferSource.id===transferDestination.id||transferSource.currency_code!==transferDestination.currency_code||transferSource.currency_code!==transferDraft.currency_code||amount<=0||rate<=0){setError(t.required);return;}
   setSaving(true);setError("");
   try{const scope=await getErpScope();const number="TR-"+transferDraft.date.replaceAll("-","")+"-"+crypto.randomUUID().slice(0,6).toUpperCase();
@@ -322,7 +322,7 @@ export default function TreasuryPage({language,canWrite=true,canSetup=false}:{la
     <div className="tender-total"><span>{t.tenderTotal}</span><strong>{fmt(tenderTotal,draft.currency_code)}</strong></div></div>
     <label>{t.amount}<input value={fmt(tenderTotal,draft.currency_code)} readOnly/></label>
     <label>{t.currency}<input value={draft.currency_code} readOnly/></label>
-    <label>{t.exchangeRate}<input type="number" min="0.000001" step="0.000001" value={draft.exchange_rate} readOnly required/></label>
+    {draft.currency_code!==baseCurrency&&<label>{t.exchangeRate}<input type="number" min="0.000001" step="0.000001" value={draft.exchange_rate} readOnly required/></label>}
     <label>{t.date}<input type="date" value={draft.document_date} onChange={e=>setDraft(v=>({...v,document_date:e.target.value}))} required/></label>
     <label>{t.paymentRef}<input value={draft.reference_number} onChange={e=>setDraft(v=>({...v,reference_number:e.target.value}))}/></label>
     <label className="full">{t.notes}<input value={draft.notes} onChange={e=>setDraft(v=>({...v,notes:e.target.value}))}/></label>
@@ -339,7 +339,7 @@ export default function TreasuryPage({language,canWrite=true,canSetup=false}:{la
    <label>{t.chooseAccount}<select value={transferDraft.destination_id} onChange={e=>setTransferDraft(v=>({...v,destination_id:e.target.value}))} required>{transferDestinationAccounts.filter(a=>a.currency_code===transferDraft.currency_code).map(a=><option key={a.id} value={a.id}>{("account_code" in a?a.account_code:a.bank_code)+" · "+("name_ar" in a?(ar?a.name_ar:a.name_en):(ar?a.bank_name_ar:a.bank_name_en))}</option>)}</select></label>
    <label>{t.amount}<input type="number" min="0.01" step="0.01" value={transferDraft.amount} onChange={e=>setTransferDraft(v=>({...v,amount:e.target.value}))} required/></label>
    <label>{t.currency}<input value={transferDraft.currency_code} readOnly/></label>
-   <label>{t.exchangeRate}<input type="number" min="0.000001" step="0.000001" value={transferDraft.exchange_rate} onChange={e=>setTransferDraft(v=>({...v,exchange_rate:e.target.value}))} required/></label>
+   {transferDraft.currency_code!==baseCurrency&&<label>{t.exchangeRate}<input type="number" min="0.000001" step="0.000001" value={transferDraft.exchange_rate} onChange={e=>setTransferDraft(v=>({...v,exchange_rate:e.target.value}))} required/></label>}
    <label>{t.date}<input type="date" value={transferDraft.date} onChange={e=>setTransferDraft(v=>({...v,date:e.target.value}))} required/></label>
    <label>{t.reference}<input value={transferDraft.reference} onChange={e=>setTransferDraft(v=>({...v,reference:e.target.value}))}/></label>
    <label className="full">{t.notes}<input value={transferDraft.notes} onChange={e=>setTransferDraft(v=>({...v,notes:e.target.value}))}/></label>
