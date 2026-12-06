@@ -188,7 +188,7 @@
 
 /* Keep the mobile popover outside the clipped header without changing the drawer geometry. */
 @media (max-width:760px) {
-  .topbar:has(.sidebar-mode-menu) {
+  .topbar.sidebar-options-open {
     z-index: 60;
     overflow: visible;
   }
