@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const migration = readFileSync("supabase/migrations/20261207100000_enforce_customer_credit_limits.sql", "utf8");
+const constraintMigration = readFileSync("supabase/migrations/20261207120000_party_credit_limit_nonnegative.sql", "utf8");
 const parties = readFileSync("src/modules/parties/PartiesPage.tsx", "utf8");
 const sales = readFileSync("src/modules/trading/SalesInvoicePage.tsx", "utf8");
 const errors = readFileSync("src/lib/erp.ts", "utf8");
@@ -19,6 +20,7 @@ assert.match(migration, /v_credit_exposure\+v_base_total>v_party\.credit_limit/)
 assert.match(migration, /v_invoice_exposure:=greatest\(v_new_total-coalesce\(v_posted_allocated,0\),0\)\*v_invoice\.exchange_rate/);
 assert.match(migration, /v_credit_exposure\+v_invoice_exposure>v_party\.credit_limit/);
 assert.match(migration, /Invoice journals cannot use generic journal reversal/);
+assert.match(constraintMigration, /check\(credit_limit>=0\)/);
 assert.match(migration, /revoke all on function private\.sales_party_credit_exposure\(uuid,uuid,uuid\) from public,anon,authenticated/);
 
 assert.match(parties, /baseCurrency/);
