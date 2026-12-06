@@ -1,6 +1,6 @@
 import { formatDate } from "../../lib/format";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Plus, RefreshCw, ReceiptText, CheckCircle2, XCircle, X, Printer, Camera, Share2 } from "lucide-react";
+import { Plus, RefreshCw, ReceiptText, CheckCircle2, XCircle, X, Printer, Camera, Share2, FileSpreadsheet } from "lucide-react";
 import BarcodeCameraScanner from "../../components/BarcodeCameraScanner";
 import DateRangeFilter from "../../components/DateRangeFilter";
 import type { Language } from "../../i18n";
@@ -8,6 +8,7 @@ import type { Json, Tables } from "../../lib/database.types";
 import { supabase } from "../../lib/supabase";
 import { getErpScope, getDatabaseError, localDateString } from "../../lib/erp";
 import { shareElementAsPdf } from "../../lib/pdf";
+import { downloadExcelFile } from "../../lib/export";
 import { useErpRealtimeRefresh } from "../../lib/realtime";
 
 type Invoice=Pick<Tables<"documents">,"id"|"document_number"|"document_date"|"status"|"party_id"|"currency_code"|"due_date"|"notes">;
@@ -159,7 +160,9 @@ async function createPurchaseItem(e:FormEvent<HTMLFormElement>){
  });
  const metaByInvoice=new Map(invoiceMeta.map(x=>[x.document_id,x]));
  const invoiceTotal=(id:string)=>invoiceLines.filter(x=>x.document_id===id).reduce((n,x)=>n+Number(x.line_total),0);
- const filteredPostedCount=filteredInvoices.filter(invoice=>invoice.status==="posted").length; 
+ const filteredPostedCount=filteredInvoices.filter(invoice=>invoice.status==="posted").length;
+ function exportInvoices(){downloadExcelFile("Purchase-Invoices-"+new Date().toISOString().slice(0,10),["رقم المستند","التاريخ","الطرف","الإجمالي","العملة","الحالة","رقم القيد"],filteredInvoices.map(invoice=>{const party=parties.find(p=>p.id===invoice.party_id);return [invoice.document_number,invoice.document_date,party?(ar?party.name_ar:(party.name_en||party.name_ar)):"",invoiceTotal(invoice.id),invoice.currency_code,invoice.status,metaByInvoice.get(invoice.id)?.journal_id||""]; }));}
+ 
  const selectedInvoicePartyName=selectedInvoice?partyName(selectedInvoice.party_id):"";
   const selectedInvoiceShareMessage=selectedInvoice?(ar?`مرحباً ${selectedInvoicePartyName}، مرفق فاتورة المشتريات رقم ${selectedInvoice.document_number} بتاريخ ${formatDate(selectedInvoice.document_date)} بإجمالي ${invoiceTotal(selectedInvoice.id).toLocaleString("ar-EG")} ${selectedInvoice.currency_code}.`:`Hello ${selectedInvoicePartyName}, please find supplier invoice ${selectedInvoice.document_number} dated ${formatDate(selectedInvoice.document_date)} for ${invoiceTotal(selectedInvoice.id).toLocaleString("en-US")} ${selectedInvoice.currency_code}.`):"";
  const selectedInvoiceDetailLines=selectedInvoice?invoiceLines.filter(line=>line.document_id===selectedInvoice.id).map(line=>{const product=products.find(p=>p.id===line.product_id),variant=product?.variants.find(v=>v.id===line.variant_id);return {...line,productName:product?(ar?product.name_ar:(product.name_en||product.name_ar)):"—",sku:product?.sku||"",variantName:[variant?.size_code,variant?.color_code].filter(Boolean).join(" / ")};}):[];
@@ -230,7 +233,7 @@ async function createPurchaseItem(e:FormEvent<HTMLFormElement>){
  }
 
  return <section>
-  <div className="module-toolbar"><div><h2>{t.title}</h2><p>{t.subtitle}</p></div><div className="catalog-actions"><button className="catalog-button" onClick={()=>void load()}><RefreshCw size={15}/>{t.refresh}</button>{canWrite&&<button className="catalog-button primary" onClick={()=>{setError("");setNotice("");setMode("oneStep");setShow(true);}} ><Plus size={15}/>{t.new}</button>}</div></div>
+  <div className="module-toolbar"><div><h2>{t.title}</h2><p>{t.subtitle}</p></div><div className="catalog-actions"><button className="catalog-button" onClick={exportInvoices}><FileSpreadsheet size={15}/>{ar?"تصدير Excel":"Export Excel"}</button><button className="catalog-button" onClick={()=>void load()}><RefreshCw size={15}/>{t.refresh}</button>{canWrite&&<button className="catalog-button primary" onClick={()=>{setError("");setNotice("");setMode("oneStep");setShow(true);}} ><Plus size={15}/>{t.new}</button>}</div></div>
   {notice&&<div className="auth-message success">{notice}</div>}{error&&<div className="auth-message error" role="alert">{error}</div>}
   <div className="catalog-filters" style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(180px,1fr))",gap:10,marginBottom:12}}><input value={invoiceSearch} onChange={e=>setInvoiceSearch(e.target.value)} placeholder={t.searchInvoices} aria-label={t.searchInvoices}/><select value={invoiceStatus} onChange={e=>setInvoiceStatus(e.target.value as typeof invoiceStatus)} aria-label={t.status}><option value="all">{t.allStatuses}</option><option value="draft">{t.draft}</option><option value="posted">{t.posted}</option><option value="cancelled">{t.cancelled}</option></select></div><DateRangeFilter language={language} onChange={(from,to)=>setDateRange({from,to})}/><div className="catalog-summary"><article><span>{t.invoiceCount}</span><strong>{filteredInvoices.length}</strong></article><article><span>{t.postedCount}</span><strong>{filteredPostedCount}</strong></article><article><span>{t.draftCount}</span><strong>{filteredInvoices.filter(invoice=>invoice.status==="draft").length}</strong></article></div><div className="panel catalog-table-panel"><div className="table-wrap"><table><thead><tr><th>{t.number}</th><th>{t.date}</th><th>{t.supplier}</th><th>{t.order}</th><th>{t.total}</th><th>{t.status}</th><th>{t.journal}</th><th>{t.actions}</th></tr></thead><tbody>{filteredInvoices.map(i=><tr key={i.id} className="clickable-document-row" onClick={()=>setSelectedInvoice(i)} tabIndex={0} onKeyDown={e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();setSelectedInvoice(i);}}}><td className="document-number">{i.document_number}</td><td>{formatDate(i.document_date)}</td><td>{partyName(i.party_id)}</td><td>{metaByInvoice.get(i.id)?.purchase_order_id?.slice(0,8)||"—"}</td><td>{invoiceTotal(i.id).toLocaleString(ar?"ar-EG":"en-US",{maximumFractionDigits:2})}</td><td><span className={"status "+(i.status==="posted"?"status-completed":"status-open")}>{i.status==="posted"?t.posted:i.status==="cancelled"?t.cancelled:t.draft}</span></td><td>{metaByInvoice.get(i.id)?.journal_id?.slice(0,8)||"—"}</td><td>{i.status==="draft"&&canWrite?<div className="catalog-actions"><button className="catalog-button primary" disabled={posting===i.id||cancelling===i.id} onClick={e=>{e.stopPropagation();void post(i.id);}}><CheckCircle2 size={14}/>{posting===i.id?t.posting:t.post}</button><button className="catalog-button" disabled={posting===i.id||cancelling===i.id} onClick={e=>{e.stopPropagation();void cancel(i.id);}}><XCircle size={14}/>{cancelling===i.id?t.cancelling:t.cancel}</button></div>:"—"}</td></tr>)}</tbody></table>{loading&&<div className="empty-state">{t.loading}</div>}{!loading&&!filteredInvoices.length&&<div className="empty-state">{t.empty}</div>}</div></div>
   {setupMissing&&<div className="notice"><span className="notice-dot"/>{t.setup}</div>}
