@@ -39,7 +39,7 @@ if (!files.includes(privateImportSecurityFile)) {
 }
 
 if (errors.length) {
-  console.error(errors.join("\\n"));
+  console.error(errors.join("\n"));
   process.exitCode = 1;
 } else {
   console.log(`Validated ${files.length} migration files and private import-table RLS hardening.`);
