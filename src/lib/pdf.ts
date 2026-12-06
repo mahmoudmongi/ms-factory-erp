@@ -24,8 +24,8 @@ async function inlineImageSources(root: HTMLElement) {
     for (let index = style.length - 1; index >= 0; index--) {
       const property = style.item(index);
       const value = style.getPropertyValue(property);
-      const urls = value.match(/url\\((?:'([^']*)'|"([^"]*)"|([^)]*))\\)/gi) || [];
-      if (urls.some(url => !/url\\(\s*(['"]?)data:/i.test(url))) style.setProperty(property, "none");
+      const urls = value.match(/url\((?:'([^']*)'|"([^"]*)"|([^)]*))\)/gi) || [];
+      if (urls.some(url => !/url\(\s*(['"]?)data:/i.test(url))) style.setProperty(property, "none");
     }
   }
   root.querySelectorAll("svg image").forEach(node => {
