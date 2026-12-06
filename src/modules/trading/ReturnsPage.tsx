@@ -1,11 +1,12 @@
 import { formatDate } from "../../lib/format";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { CheckCircle2, Plus, RefreshCw, X } from "lucide-react";
+import { CheckCircle2, Plus, RefreshCw, X, FileSpreadsheet } from "lucide-react";
 import type { Language } from "../../i18n";
 import DateRangeFilter from "../../components/DateRangeFilter";
 import { getDatabaseError, getErpScope, localDateString } from "../../lib/erp";
 import { useErpRealtimeRefresh } from "../../lib/realtime";
 import { supabase } from "../../lib/supabase";
+import { downloadExcelFile } from "../../lib/export";
 
 type Kind = "sales" | "purchases";
 type Document = { id:string; document_number:string; document_date:string; party_id:string|null; status:string };
@@ -181,6 +182,8 @@ export default function ReturnsPage({language,kind,canWrite=true,canTreasuryView
   return (!dateRange.from||h.return_date>=dateRange.from)&&(!dateRange.to||h.return_date<=dateRange.to)&&(returnStatus==="all"||h.status===returnStatus)&&(!query||searchable.includes(query));
  });
  const total=useMemo(()=>filteredHeaders.reduce((n,h)=>n+Number(h.total_amount||0)*Number(h.exchange_rate||1),0),[filteredHeaders]);
+ function exportReturns(){downloadExcelFile((isSales?"Sales-Returns-":"Purchase-Returns-")+new Date().toISOString().slice(0,10),[t.number,t.date,t.invoice,t.party,t.warehouse,t.total,ar?"العملة":"Currency",t.status,t.journal],filteredHeaders.map(h=>{const invoiceId=isSales?h.sales_invoice_document_id:h.purchase_invoice_document_id;return [h.return_number,h.return_date,invoiceId?invoiceMap.get(invoiceId)?.document_number||"": "",partyName(h.party_id),warehouseName(h.warehouse_id),Number(h.total_amount),h.currency_code,h.status,h.journal_id||""]; }));}
+
 
  function openCreate(){
   const firstInvoice=invoiceOptions[0]?.id||"";
@@ -276,7 +279,7 @@ export default function ReturnsPage({language,kind,canWrite=true,canTreasuryView
  }
  return <section>
   <div className="module-toolbar"><div><h2>{isSales?t.titleSales:t.titlePurchases}</h2><p>{isSales?t.subtitleSales:t.subtitlePurchases}</p></div>
-   <div className="catalog-actions"><button className="catalog-button" onClick={()=>void load()}><RefreshCw size={15}/></button>{canWrite&&<button className="catalog-button primary" onClick={openCreate}><Plus size={16}/>{t.create}</button>}</div>
+   <div className="catalog-actions"><button className="catalog-button" onClick={exportReturns}><FileSpreadsheet size={15}/>{ar?"تصدير Excel":"Export Excel"}</button><button className="catalog-button" onClick={()=>void load()}><RefreshCw size={15}/></button>{canWrite&&<button className="catalog-button primary" onClick={openCreate}><Plus size={16}/>{t.create}</button>}</div>
   </div>
   <div className="catalog-filters" style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(180px,1fr))",gap:10,marginBottom:12}}><input value={returnSearch} onChange={e=>setReturnSearch(e.target.value)} placeholder={t.searchReturns} aria-label={t.searchReturns}/><select value={returnStatus} onChange={e=>setReturnStatus(e.target.value as typeof returnStatus)} aria-label={t.status}><option value="all">{t.allStatuses}</option><option value="draft">{t.draft}</option><option value="posted">{t.posted}</option><option value="cancelled">{t.cancelled}</option></select></div><DateRangeFilter language={language} onChange={(from,to)=>setDateRange({from,to})}/><div className="catalog-summary"><article><span>{t.count}</span><strong>{filteredHeaders.length}</strong></article><article><span>{t.total}</span><strong>{total.toLocaleString("en-US")} {baseCurrency}</strong></article><article><span>{t.status}</span><strong>{filteredHeaders.filter(x=>x.status==="draft").length} {t.draft}</strong></article></div>
   {notice&&<div className="auth-message success">{notice}</div>}{error&&<div className="auth-message error" role="alert">{error}</div>}
