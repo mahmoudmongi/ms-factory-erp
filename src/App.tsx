@@ -40,13 +40,17 @@ const navigation: { key: TranslationKey; icon: typeof LayoutDashboard }[] = [
 
 export default function App() {
   const [language, setLanguage] = useState<Language>(getInitialLanguage);
-  const [active, setActive] = useState<TranslationKey>("dashboard");
-  const [openPageTabs,setOpenPageTabs]=useState<TranslationKey[]>(["dashboard"]);
+  const requestedPage = new URLSearchParams(window.location.search).get("page") as TranslationKey | null;
+  const initialPage = requestedPage && navigation.some(item=>item.key===requestedPage) ? requestedPage : "dashboard";
+  const [active, setActive] = useState<TranslationKey>(initialPage);
+  const [openPageTabs,setOpenPageTabs]=useState<TranslationKey[]>([initialPage]);
   function openPageInTab(key:TranslationKey){setOpenPageTabs(tabs=>tabs.includes(key)?tabs:[...tabs,key]);setActive(key);}
   const [warehouseTab, setWarehouseTab] = useState<"warehouses"|"products"|"inventory">("warehouses");
   const [productionTab, setProductionTab] = useState<"inHouse"|"subcontracting"|"externalStages">("inHouse");
-  const [sidebarOpen, setSidebarOpen] = useState(() => window.matchMedia("(min-width: 761px)").matches);
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(() => (localStorage.getItem("ms-factory-sidebar-mode") || "fixed") !== "hidden");
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => localStorage.getItem("ms-factory-sidebar-mode") === "collapsed");
+  const [sidebarMenuOpen,setSidebarMenuOpen]=useState(false);
+  useEffect(()=>{localStorage.setItem("ms-factory-sidebar-mode",!sidebarOpen?"hidden":sidebarCollapsed?"collapsed":"fixed");},[sidebarOpen,sidebarCollapsed]);
   const [darkMode, setDarkMode] = useState(() => localStorage.getItem("ms-factory-theme") === "dark");
   const [bottomCount, setBottomCount] = useState<3|4|5|6>(() => {
     const n=Number(localStorage.getItem("ms-factory-bottom-count")||4);
@@ -199,7 +203,7 @@ export default function App() {
         : moduleCodes.includes("treasury") ? "treasury"
         : moduleCodes.includes("reports") ? "reports"
         : moduleCodes.includes("users") ? "users" : moduleCodes.includes("hr") ? "hr" : "settings";
-      setActive(nextActive);
+      setActive(current => allowedModules.includes(current) || (current==="warehouses"&&["warehouses","products","inventory"].some(code=>moduleCodes.includes(code))) || (current==="manufacturing"&&["production","subcontracting"].some(code=>moduleCodes.includes(code))) ? current : nextActive);
       if (moduleCodes.includes("warehouses")) setWarehouseTab("warehouses"); else if (moduleCodes.includes("products")) setWarehouseTab("products"); else if (moduleCodes.includes("inventory")) setWarehouseTab("inventory");
       if (!moduleCodes.includes("production") && moduleCodes.includes("subcontracting")) setProductionTab("subcontracting");
       setAccessState("allowed");
@@ -247,7 +251,7 @@ export default function App() {
   return (
     <div className="app" dir={isArabic ? "rtl" : "ltr"} lang={language}>
       <header className="topbar">
-        <button className="menu-toggle" aria-label={isArabic ? "إظهار أو إخفاء القائمة" : "Show or hide navigation"} title={isArabic?"ضغطة: إظهار/إخفاء · ضغطتان: طي/توسيع":"Click: show/hide · Double-click: collapse/expand"} onClick={() => setSidebarOpen(v=>!v)} onDoubleClick={() => {if(window.matchMedia("(min-width: 761px)").matches){setSidebarOpen(true);setSidebarCollapsed(v=>!v);}}}><Menu size={20}/></button>
+        <div className="sidebar-menu-control"><button className="menu-toggle" aria-label={isArabic ? "خيارات القائمة الجانبية" : "Sidebar options"} title={isArabic?"خيارات تثبيت أو طي أو إخفاء القائمة":"Pin, collapse or hide navigation"} onClick={()=>setSidebarMenuOpen(v=>!v)}><Menu size={20}/></button>{sidebarMenuOpen&&<div className="sidebar-mode-menu" role="menu"><button role="menuitem" onClick={()=>{setSidebarOpen(true);setSidebarCollapsed(false);setSidebarMenuOpen(false);}}>{isArabic?"تثبيت القائمة":"Keep sidebar open"}</button><button role="menuitem" onClick={()=>{setSidebarOpen(true);setSidebarCollapsed(true);setSidebarMenuOpen(false);}}>{isArabic?"طي القائمة":"Collapse sidebar"}</button><button role="menuitem" onClick={()=>{setSidebarOpen(false);setSidebarCollapsed(false);setSidebarMenuOpen(false);}}>{isArabic?"إخفاء القائمة":"Hide sidebar"}</button></div>}</div>
         <div className="brand-mark">{companyLogo?<img src={companyLogo} alt="Company logo"/>:"MS"}</div>
         <div className="brand-copy"><strong>{t.appName}</strong><span>{t.subtitle}</span></div>
         {branches.length>1&&<label className="branch-selector-wrap"><span>{isArabic?"الفرع":"Branch"}</span><select className="branch-selector" value={activeBranchId} onChange={e=>changeActiveBranch(e.target.value)}>{branches.map(branch=><option key={branch.id} value={branch.id}>{branch.code} · {isArabic?branch.name_ar:branch.name_en||branch.name_ar}</option>)}</select></label>}
@@ -260,7 +264,7 @@ export default function App() {
         {sidebarOpen && <button className="sidebar-scrim" aria-label={isArabic?"إغلاق القائمة":"Close menu"} onClick={()=>setSidebarOpen(false)}/>}
         <aside className={`sidebar ${sidebarOpen?"mobile-open":""}`}>
           <div className="sidebar-caption">{isArabic ? "القائمة الرئيسية" : "MAIN MENU"}</div>
-          <nav>{visibleNavigation.map(({key,icon:Icon})=><button key={key} title={t[key]} aria-current={active===key?"page":undefined} className={`nav-item ${active===key?"active":""}`} onAuxClick={e=>{if(e.button===1){e.preventDefault();openPageInTab(key);}}} onClick={()=>{openPageInTab(key);setSidebarOpen(false);}}><Icon size={18} strokeWidth={1.9}/><span>{t[key]}</span></button>)}</nav>
+          <nav>{visibleNavigation.map(({key,icon:Icon})=><a key={key} href={`?page=${encodeURIComponent(key)}`} target="_blank" rel="noopener" title={t[key]} aria-current={active===key?"page":undefined} className={`nav-item ${active===key?"active":""}`} onClick={e=>{if(e.button===0&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&!e.altKey){e.preventDefault();openPageInTab(key);if(window.matchMedia("(max-width: 760px)").matches)setSidebarOpen(false);}}}><Icon size={18} strokeWidth={1.9}/><span>{t[key]}</span></a>)}</nav>
           <div className="sidebar-footer"><Building2 size={16}/><span>{activeBranch?(isArabic?activeBranch.name_ar:activeBranch.name_en||activeBranch.name_ar):(isArabic?"الفرع":"Branch")}</span></div>
           {session&&<div className="sidebar-signout"><button className="nav-item" onClick={()=>void supabase?.auth.signOut()}><LogOut size={18}/><span>{isArabic?"تسجيل الخروج":"Sign out"}</span></button></div>}
         </aside>
