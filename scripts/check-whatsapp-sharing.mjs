@@ -36,6 +36,7 @@ assert.ok(returns.includes("shareElementAsPdf("), "Sales and purchase returns mu
 assert.ok(returns.includes("مشاركة PDF"), "Return PDF action must use the exact requested label");
 assert.ok(parties.includes("shareElementAsPdf("), "Party account statements must share the actual PDF file");
 assert.ok(parties.includes("exportStatement()"), "Party account statements must be exportable");
+assert.ok(parties.includes('x.document_type==="customer_refund"')&&parties.includes('x.document_type==="supplier_refund"'),"Customer and supplier refund vouchers must be reflected in party statements");
 assert.ok(parties.includes("downloadExcelFile("), "Party lists and statements must export an Excel workbook");
 assert.ok(treasury.includes("downloadExcelFile("), "Treasury voucher/transfer lists must export Excel workbooks");
 console.log("PDF sharing contract passed: native file share/download, no automatic WhatsApp chat navigation.");
