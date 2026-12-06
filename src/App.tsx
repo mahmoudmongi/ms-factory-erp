@@ -53,6 +53,7 @@ export default function App() {
   const [sidebarMenuOpen,setSidebarMenuOpen]=useState(false);
   useEffect(()=>{localStorage.setItem("ms-factory-sidebar-mode",!sidebarOpen?"hidden":sidebarCollapsed?"collapsed":"fixed");},[sidebarOpen,sidebarCollapsed]);
   useEffect(()=>{const media=window.matchMedia("(max-width: 760px)");const closeDrawer=()=>{if(!media.matches)setMobileDrawerOpen(false);};media.addEventListener("change",closeDrawer);return()=>media.removeEventListener("change",closeDrawer);},[]);
+  useEffect(()=>{if(!mobileDrawerOpen)return;const onKeyDown=(event:KeyboardEvent)=>{if(event.key==="Escape")setMobileDrawerOpen(false);};document.addEventListener("keydown",onKeyDown);return()=>document.removeEventListener("keydown",onKeyDown);},[mobileDrawerOpen]);
   const [darkMode, setDarkMode] = useState(() => localStorage.getItem("ms-factory-theme") === "dark");
   const [bottomCount, setBottomCount] = useState<3|4|5|6>(() => {
     const n=Number(localStorage.getItem("ms-factory-bottom-count")||4);
@@ -288,7 +289,7 @@ export default function App() {
         </main>
       </div>
       <nav className="mobile-bottom-nav">
-        {effectiveBottomKeys.map(key=>{const item=visibleNavigation.find(n=>n.key===key);if(!item)return null;const Icon=item.icon;return <button key={key} className={active===key?"active":""} onClick={()=>openPageInTab(key)}><Icon size={19}/><span>{t[key]}</span></button>;})}
+        {effectiveBottomKeys.map(key=>{const item=visibleNavigation.find(n=>n.key===key);if(!item)return null;const Icon=item.icon;return <button key={key} className={active===key?"active":""} onClick={()=>{openPageInTab(key);setMobileDrawerOpen(false);}}><Icon size={19}/><span>{t[key]}</span></button>;})}
         <div className="bottom-more-wrap">
           <button className={mobileDrawerOpen?"active":""} aria-controls="erp-sidebar" aria-expanded={mobileDrawerOpen} onClick={()=>setMobileDrawerOpen(v=>!v)}><MoreHorizontal size={21}/><span>{isArabic?"مزيد":"More"}</span></button>
         </div>
