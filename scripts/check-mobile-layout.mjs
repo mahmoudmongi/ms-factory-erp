@@ -24,13 +24,13 @@ assert.ok(app.includes('touchStart.action==="open"?(isArabic?dx< -70:dx>70):(isA
 assert.ok(app.includes("dy<90")&&app.includes("setTouchStart(null)"),"Swipe must reject mostly vertical gestures and always clear its gesture state");
 assert.ok(mobile.includes(".layout.sidebar-visible .sidebar:not(.mobile-open)")&&mobile.includes(".layout.sidebar-hidden .sidebar:not(.mobile-open)"),"Desktop sidebar visibility preference must not force the mobile drawer open");
 assert.ok(app.includes("Keep sidebar open")&&app.includes("Collapse sidebar")&&app.includes("Hide sidebar"),"Sidebar must support pinned, collapsed and hidden modes");
-assert.match(base, /\.sidebar-mode-menu\\s*\\{[^}]*position:\\s*absolute/s, "Sidebar display choices must render as an anchored popover");
+assert.match(base, /\.sidebar-mode-menu\s*\{[^}]*position:\s*absolute/s, "Sidebar display choices must render as an anchored popover");
 assert.match(base, /\.sidebar-mode-menu button:hover/, "Sidebar menu choices must have a visible hover state");
-assert.match(base, /\.sidebar-collapsed \\.sidebar \\.nav-item span,/, "Collapsed desktop navigation must hide labels instead of clipping them");
-assert.match(mobile, /\.topbar:has\\(\\.sidebar-mode-menu\\)[\\s\\S]*?overflow:\\s*visible/, "Mobile topbar must not clip the sidebar mode popover");
+assert.match(base, /\.sidebar-collapsed \.sidebar \.nav-item span,/, "Collapsed desktop navigation must hide labels instead of clipping them");
+assert.match(mobile, /\.topbar:has\(\.sidebar-mode-menu\)[\s\S]*?overflow:\s*visible/, "Mobile topbar must not clip the sidebar mode popover");
 assert.ok(app.includes('id="sidebar-mode-menu"') && app.includes('aria-haspopup={window.matchMedia'), "Sidebar mode menu must expose accessible menu semantics");
 assert.ok(app.includes('document.addEventListener("pointerdown",onPointerDown)'), "Clicking outside the sidebar mode menu must dismiss it");
-assert.match(base, /font-family:\\s*"Segoe UI",\\s*Tahoma,\\s*Arial/, "Application must use a readable sans-serif UI font");
+assert.match(base, /font-family:\s*"Segoe UI",\s*Tahoma,\s*Arial/, "Application must use a readable sans-serif UI font");
 
 assert.ok(app.includes('href={`?page=${encodeURIComponent(key)}`} target="_blank"'),"Navigation items must expose a real new-tab URL");
 assert.ok(app.includes("e.button===0")&&app.includes("openPageInTab(key)"),"Normal left click must stay inside the SPA");
