@@ -16,7 +16,8 @@
     "check:posted-invoice-edit": "node scripts/check-posted-invoice-edit.mjs",
     "check:whatsapp": "node scripts/check-whatsapp-sharing.mjs",
     "check:realtime": "node scripts/check-realtime-sync.mjs",
-    "check:direct-invoice": "node scripts/check-direct-invoice-workflows.mjs"
+    "check:direct-invoice": "node scripts/check-direct-invoice-workflows.mjs",
+    "check:printable": "node scripts/check-printable-a4.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.89.0",
