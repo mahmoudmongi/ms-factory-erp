@@ -148,7 +148,7 @@ async function createPurchaseItem(e:FormEvent<HTMLFormElement>){
    const {data,error}=await (supabase as any).rpc("create_product_for_warehouse",{p_organization_id:scope.organizationId,p_warehouse_id:oneStepDraft.warehouse_id,p_name_ar:newProductDraft.name_ar.trim(),p_name_en:newProductDraft.name_en.trim(),p_product_kind:"raw_material",p_base_unit:newProductDraft.base_unit,p_barcode:newProductDraft.barcode.trim()||null,p_reorder_level:0,p_variants:[]});
    if(error)throw error;
    const created=data?.[0];if(!created?.product_id)throw new Error("Product creation returned no product id.");
-   const item:Product={id:created.product_id,sku:created.sku,name_ar:newProductDraft.name_ar.trim(),name_en:newProductDraft.name_en.trim()||null,barcode:newProductDraft.barcode.trim()||null,default_warehouse_id:oneStepDraft.warehouse_id,variants:[]};
+   const item:Product={id:created.product_id,sku:created.sku,name_ar:newProductDraft.name_ar.trim(),name_en:newProductDraft.name_en.trim()||null,barcode:newProductDraft.barcode.trim()||null,default_warehouse_id:oneStepDraft.warehouse_id,base_unit:newProductDraft.base_unit,variants:[],units:[]};
    setProducts(rows=>[...rows,item]);
    setOneStepLines(lines=>{const next={id:crypto.randomUUID(),product_id:item.id,variant_id:"",quantity:"1",accepted:"1",rejected:"0",price:"0",discount:"0",unit_code:item.base_unit,conversion_to_base:"1"};return lines.length===1&&!lines[0].product_id?[next]:[...lines,next];});
    setNewProductDraft({name_ar:"",name_en:"",base_unit:units[0]?.code||"",barcode:""});setNewProductOpen(false);setNotice(ar?"تمت إضافة الخامة لدليل الأصناف واختيارها للفاتورة.":"Raw material added to the item catalog and selected for this invoice.");
