@@ -6,6 +6,7 @@ assert.match(pdf, /export async function printElementAsA4\(element: HTMLElement,
 assert.match(pdf, /window\.open\("", "_blank"\)/, "A4 print window must open synchronously from the user gesture");
 assert.match(pdf, /@page\{size:A4;margin:12mm\}/, "A4 page size and margins must be explicit");
 assert.match(pdf, /clone\.outerHTML/, "A4 output must preserve selectable HTML text rather than rasterizing a canvas");
+assert.match(pdf, /copyComputedStyles\(element, clone\);\s*clone\.querySelectorAll\("\.invoice-print-actions, button"\)/, "Styles must be copied before removing print controls so child styles stay aligned");
 assert.match(pdf, /invoice-print-actions, button/, "Interactive actions must not appear in printed output");
 assert.match(pdf, /await inlineImageSources\(clone\)/, "Images must be preserved in standalone print output");
 assert.match(pdf, /export async function shareElementAsPdf/, "Existing native PDF file sharing must remain available");
