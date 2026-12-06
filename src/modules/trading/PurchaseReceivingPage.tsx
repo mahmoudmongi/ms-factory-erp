@@ -1,12 +1,13 @@
 import { formatDate } from "../../lib/format";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { CheckCircle2, Plus, RefreshCw, Search, X, FileSpreadsheet } from "lucide-react";
+import { CheckCircle2, Plus, RefreshCw, Search, X, FileSpreadsheet, Share2 } from "lucide-react";
 import type { Json, Tables } from "../../lib/database.types";
 import type { Language } from "../../i18n";
 import DateRangeFilter from "../../components/DateRangeFilter";
 import { getDatabaseError, getErpScope, localDateString } from "../../lib/erp";
 import { supabase } from "../../lib/supabase";
 import { downloadExcelFile } from "../../lib/export";
+import { shareSummaryAsPdf } from "../../lib/pdf";
 
 type Order = Pick<Tables<"documents">, "id" | "document_number" | "document_date" | "party_id" | "status">;
 type OrderLine = Pick<Tables<"document_lines">, "id" | "document_id" | "product_id" | "variant_id" | "quantity" | "unit_price" | "discount_amount">;
@@ -134,6 +135,8 @@ export default function PurchaseReceivingPage({ language,canWrite=true }: { lang
  const name=(p:Product|undefined)=>p?(ar?p.name_ar:(p.name_en||p.name_ar)):"—";
  const partyName=(id:string|null)=>{const p=partyMap.get(id||"");return p?(ar?p.name_ar:(p.name_en||p.name_ar)):"—";};
  function exportReceipts(){downloadExcelFile("Purchase-Receiving-Notes",[t.number,t.date,t.order,t.warehouse,t.status],visibleReceipts.map(r=>[r.receipt_number,r.receipt_date,orderMap.get(r.purchase_order_id)?.document_number||"",warehouses.find(w=>w.id===r.warehouse_id)?.[ar?"name_ar":"name_en"]||"",r.status]));}
+ async function shareReceivingPdf(r:Receipt){try{const result=await shareSummaryAsPdf(r.receipt_number,ar?"إذن استلام "+r.receipt_number:"Goods receipt "+r.receipt_number,[[t.number,r.receipt_number],[t.date,formatDate(r.receipt_date)],[t.order,orderMap.get(r.purchase_order_id)?.document_number||"—"],[t.warehouse,warehouses.find(w=>w.id===r.warehouse_id)?.[ar?"name_ar":"name_en"]||"—"],[t.status,r.status==="posted"?t.posted:t.draft]]);if(result==="downloaded")setNotice(ar?"تم تنزيل PDF لإذن الاستلام.":"Receiving PDF downloaded.");else if(result==="shared")setNotice(ar?"تم فتح مشاركة PDF لإذن الاستلام.":"Receiving PDF share options opened.");}catch(e){setError(e instanceof Error?e.message:t.error);}}
+
 
  return <section>
   <div className="module-toolbar"><div><h2>{t.title}</h2><p>{t.subtitle}</p></div><div className="catalog-actions">
@@ -142,7 +145,7 @@ export default function PurchaseReceivingPage({ language,canWrite=true }: { lang
   </div></div>
   {notice&&<div className="auth-message success">{notice}</div>}{error&&<div className="auth-message error" role="alert">{error}</div>}
   <DateRangeFilter language={language} onChange={(from,to)=>setDateRange({from,to})}/><div className="panel catalog-table-panel"><div className="table-wrap"><table><thead><tr><th>{t.number}</th><th>{t.date}</th><th>{t.order}</th><th>{t.warehouse}</th><th>{t.status}</th><th>{t.actions}</th></tr></thead><tbody>
-   {visibleReceipts.map(r=><tr key={r.id}><td className="document-number">{r.receipt_number}</td><td>{formatDate(r.receipt_date)}</td><td>{orderMap.get(r.purchase_order_id)?.document_number||"—"}</td><td>{warehouses.find(w=>w.id===r.warehouse_id)?.[ar?"name_ar":"name_en"]||"—"}</td><td><span className="status status-open">{r.status==="posted"?t.posted:t.draft}</span></td><td>{r.status==="draft"&&canWrite?<button className="catalog-button primary" disabled={posting===r.id} onClick={()=>void post(r.id)}><CheckCircle2 size={14}/>{posting===r.id?"…":t.post}</button>:"—"}</td></tr>)}
+   {visibleReceipts.map(r=><tr key={r.id}><td className="document-number">{r.receipt_number}</td><td>{formatDate(r.receipt_date)}</td><td>{orderMap.get(r.purchase_order_id)?.document_number||"—"}</td><td>{warehouses.find(w=>w.id===r.warehouse_id)?.[ar?"name_ar":"name_en"]||"—"}</td><td><span className="status status-open">{r.status==="posted"?t.posted:t.draft}</span></td><td><div className="catalog-actions"><button className="catalog-button" onClick={()=>void shareReceivingPdf(r)}><Share2 size={14}/>مشاركة PDF</button>{r.status==="draft"&&canWrite&&<button className="catalog-button primary" disabled={posting===r.id} onClick={()=>void post(r.id)}><CheckCircle2 size={14}/>{posting===r.id?"…":t.post}</button>}</div></td></tr>)}
   </tbody></table>{loading&&<div className="empty-state">{t.loading}</div>}{!loading&&!visibleReceipts.length&&<div className="empty-state">{t.empty}</div>}</div></div>
   {show&&<div className="modal-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget)setShow(false);}}><div className="catalog-modal" role="dialog" aria-modal="true" style={{maxWidth:900}}><div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}><h2>{t.add}</h2><button className="catalog-button" onClick={()=>setShow(false)}><X size={17}/></button></div>
    <form onSubmit={submit}><div className="catalog-form">
