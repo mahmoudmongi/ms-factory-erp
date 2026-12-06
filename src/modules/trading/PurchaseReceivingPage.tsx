@@ -1,11 +1,12 @@
 import { formatDate } from "../../lib/format";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { CheckCircle2, Plus, RefreshCw, Search, X } from "lucide-react";
+import { CheckCircle2, Plus, RefreshCw, Search, X, FileSpreadsheet } from "lucide-react";
 import type { Json, Tables } from "../../lib/database.types";
 import type { Language } from "../../i18n";
 import DateRangeFilter from "../../components/DateRangeFilter";
 import { getDatabaseError, getErpScope, localDateString } from "../../lib/erp";
 import { supabase } from "../../lib/supabase";
+import { downloadExcelFile } from "../../lib/export";
 
 type Order = Pick<Tables<"documents">, "id" | "document_number" | "document_date" | "party_id" | "status">;
 type OrderLine = Pick<Tables<"document_lines">, "id" | "document_id" | "product_id" | "variant_id" | "quantity" | "unit_price" | "discount_amount">;
@@ -132,6 +133,8 @@ export default function PurchaseReceivingPage({ language,canWrite=true }: { lang
  }
  const name=(p:Product|undefined)=>p?(ar?p.name_ar:(p.name_en||p.name_ar)):"—";
  const partyName=(id:string|null)=>{const p=partyMap.get(id||"");return p?(ar?p.name_ar:(p.name_en||p.name_ar)):"—";};
+ function exportReceipts(){downloadExcelFile("Purchase-Receiving-Notes",[t.number,t.date,t.order,t.warehouse,t.status],visibleReceipts.map(r=>[r.receipt_number,r.receipt_date,orderMap.get(r.purchase_order_id)?.document_number||"",warehouses.find(w=>w.id===r.warehouse_id)?.[ar?"name_ar":"name_en"]||"",r.status]));}
+
  return <section>
   <div className="module-toolbar"><div><h2>{t.title}</h2><p>{t.subtitle}</p></div><div className="catalog-actions">
    <div style={{position:"relative",display:"flex",alignItems:"center"}}><Search size={16} style={{position:"absolute",insetInlineStart:11,color:"#8792a5"}}/><input className="catalog-search" style={{paddingInlineStart:34}} value={query} onChange={e=>setQuery(e.target.value)} placeholder={t.search}/></div>
