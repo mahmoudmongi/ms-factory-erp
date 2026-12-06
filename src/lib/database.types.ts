@@ -1106,6 +1106,8 @@ export type Database = {
           accepted_quantity?: number | null
           rejected_quantity?: number | null
           unit_price?: number
+          unit_code?: string | null
+          conversion_to_base?: number
           variant_id?: string | null
         }
         Relationships: [
