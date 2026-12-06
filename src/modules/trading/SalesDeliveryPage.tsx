@@ -1,11 +1,12 @@
 import { formatDate } from "../../lib/format";
 import { useEffect, useState, type FormEvent } from "react";
-import { Plus, RefreshCw, Truck, CheckCircle2 } from "lucide-react";
+import { Plus, RefreshCw, Truck, CheckCircle2, FileSpreadsheet } from "lucide-react";
 import type { Language } from "../../i18n";
 import DateRangeFilter from "../../components/DateRangeFilter";
 import type { Json, Tables } from "../../lib/database.types";
 import { supabase } from "../../lib/supabase";
 import { getErpScope, getDatabaseError, localDateString } from "../../lib/erp";
+import { downloadExcelFile } from "../../lib/export";
 
 type Order = Pick<Tables<"documents">,"id"|"document_number"|"document_date"|"party_id"|"status">;
 type OrderLine = Pick<Tables<"document_lines">,"id"|"document_id"|"product_id"|"variant_id"|"quantity"|"unit_price">;
@@ -24,6 +25,8 @@ export default function SalesDeliveryPage({language,canWrite=true}:{language:Lan
  const [show,setShow]=useState(false),[dateRange,setDateRange]=useState({from:"",to:""}),[loading,setLoading]=useState(true),[saving,setSaving]=useState(false),[posting,setPosting]=useState(""),[cancelling,setCancelling]=useState(""),[error,setError]=useState(""),[notice,setNotice]=useState("");
  const [orderId,setOrderId]=useState(""),[warehouseId,setWarehouseId]=useState(""),[lineId,setLineId]=useState(""),[quantity,setQuantity]=useState("1");
  const filteredDeliveries=deliveries.filter(d=>(!dateRange.from||d.delivery_date>=dateRange.from)&&(!dateRange.to||d.delivery_date<=dateRange.to));
+ function exportDeliveries(){downloadExcelFile("Sales-Delivery-Notes",[t.number,t.date,t.order,t.warehouse,t.status],filteredDeliveries.map(d=>[d.delivery_number,d.delivery_date,orderName(d.sales_order_id),warehouseName(d.warehouse_id),d.status]));}
+
  async function load(){
   if(!supabase){setLoading(false);setError(t.error);return;}
   setLoading(true);setError("");
@@ -82,7 +85,7 @@ export default function SalesDeliveryPage({language,canWrite=true}:{language:Lan
   catch(e){setError(getDatabaseError(e,language));}finally{setPosting("");}
  }
  return <section>
-  <div className="module-toolbar"><div><h2>{t.title}</h2><p>{t.subtitle}</p></div><div className="catalog-actions"><button className="catalog-button" onClick={()=>void load()}><RefreshCw size={15}/>{t.refresh}</button>{canWrite&&<button className="catalog-button primary" onClick={()=>{setShow(true);setError("");setNotice("");}}><Plus size={16}/>{t.new}</button>}</div></div>
+  <div className="module-toolbar"><div><h2>{t.title}</h2><p>{t.subtitle}</p></div><div className="catalog-actions"><button className="catalog-button" onClick={exportDeliveries}><FileSpreadsheet size={15}/>{ar?"تصدير Excel":"Export Excel"}</button><button className="catalog-button" onClick={()=>void load()}><RefreshCw size={15}/>{t.refresh}</button>{canWrite&&<button className="catalog-button primary" onClick={()=>{setShow(true);setError("");setNotice("");}}><Plus size={16}/>{t.new}</button>}</div></div>
   {notice&&<div className="auth-message success">{notice}</div>}{error&&<div className="auth-message error" role="alert">{error}</div>}
   <DateRangeFilter language={language} onChange={(from,to)=>setDateRange({from,to})}/><div className="panel catalog-table-panel"><div className="table-wrap"><table><thead><tr><th>{t.number}</th><th>{t.date}</th><th>{t.order}</th><th>{t.warehouse}</th><th>{t.status}</th><th>{t.actions}</th></tr></thead><tbody>{filteredDeliveries.map(d=><tr key={d.id}><td className="document-number">{d.delivery_number}</td><td>{formatDate(d.delivery_date)}</td><td>{orderName(d.sales_order_id)}</td><td>{warehouseName(d.warehouse_id)}</td><td><span className={"status "+(d.status==="posted"?"status-completed":"status-open")}>{d.status==="posted"?t.posted:d.status==="cancelled"?t.cancelled:t.draft}</span></td><td>{d.status==="draft"&&canWrite?<div className="catalog-actions"><button className="catalog-button primary" disabled={posting===d.id||cancelling===d.id} onClick={()=>void post(d.id)}><CheckCircle2 size={14}/>{posting===d.id?t.posting:t.post}</button><button className="catalog-button" disabled={posting===d.id||cancelling===d.id} onClick={()=>void cancelDraft(d.id)}>{cancelling===d.id?t.cancelling:t.cancelDraft}</button></div>:"—"}</td></tr>)}</tbody></table>{loading&&<div className="empty-state">{t.loading}</div>}{!loading&&!filteredDeliveries.length&&<div className="empty-state">{t.empty}</div>}</div></div>
   {show&&<div className="modal-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget)setShow(false);}}><div className="catalog-modal" role="dialog" aria-modal="true"><div style={{display:"flex",alignItems:"center",justifyContent:"space-between"}}><h2><Truck size={18} style={{verticalAlign:"middle",marginInlineEnd:8}}/>{t.new}</h2><button className="catalog-button" type="button" onClick={()=>setShow(false)}>×</button></div><form onSubmit={create}><div className="catalog-form">
