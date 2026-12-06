@@ -7,7 +7,7 @@ import { getDatabaseError, getErpScope, localDateString } from "../../lib/erp";
 import { useErpRealtimeRefresh } from "../../lib/realtime";
 import { supabase } from "../../lib/supabase";
 import { downloadExcelFile } from "../../lib/export";
-import { shareElementAsPdf } from "../../lib/pdf";
+import { printElementAsA4, shareElementAsPdf } from "../../lib/pdf";
 
 type Kind = "sales" | "purchases";
 type Document = { id:string; document_number:string; document_date:string; party_id:string|null; status:string };
@@ -159,7 +159,7 @@ export default function ReturnsPage({language,kind,canWrite=true,canTreasuryView
   }catch(e){setError(getDatabaseError(e,language));}
   finally{setReturnDetailLoading(false);}
  }
- function printReturn(){if(!selectedReturn)return;document.title=selectedReturn.return_number+"_"+partyName(selectedReturn.party_id)+"_"+selectedReturn.return_date;window.print();}
+ async function printReturn(){if(!selectedReturn||!returnPdfRef.current)return;const opened=await printElementAsA4(returnPdfRef.current,selectedReturn.return_number);if(!opened)window.print();}
  async function shareReturnPdf(){if(!returnPdfRef.current||!selectedReturn)return;setPdfBusy(true);setError("");try{const result=await shareElementAsPdf(returnPdfRef.current,selectedReturn.return_number,ar?"مستند مردود "+selectedReturn.return_number:"Return document "+selectedReturn.return_number);if(result==="downloaded")setNotice(ar?"تم تنزيل ملف PDF.":"PDF downloaded.");else if(result==="shared")setNotice(ar?"تم فتح خيارات مشاركة PDF.":"PDF share options opened.");}catch(e){setError(e instanceof Error?e.message:(ar?"تعذر تجهيز PDF.":"Could not prepare PDF."));}finally{setPdfBusy(false);}}
 
  useErpRealtimeRefresh(() => { void load(); }, ["documents","stock_movements","journals","sales_returns","purchase_returns","cash_documents"]);
