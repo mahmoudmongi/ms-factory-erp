@@ -110,7 +110,7 @@ export default function SalesInvoicePage({language,canWrite=true}:{language:Lang
    const baseCurrency=org.data?.base_currency||"EGP";
    setBaseCurrency(baseCurrency);
    setOneStepDraft(v=>({...v,party_id:v.party_id||(pa.data?.find(x=>x.party_kind==="customer"||x.party_kind==="both")?.id||""),warehouse_id:v.warehouse_id||(w.data?.[0]?.id||""),currency_code:v.currency_code||baseCurrency,exchange_rate:v.exchange_rate||"1"}));
-   setOneStepLines(v=>v.map((line,index)=>{const product=productRowsWithVariants.find(x=>x.id===line.product_id)||productRowsWithVariants[0];return index===0&&!line.product_id?{...line,product_id:product?.id||"",variant_id:product?.variants[0]?.id||""}:line;}));
+   setOneStepLines(v=>v.map((line,index)=>{const product=productRowsWithVariants.find(x=>x.id===line.product_id)||productRowsWithVariants[0];return index===0&&!line.product_id?{...line,product_id:product?.id||"",variant_id:product?.variants[0]?.id||"",unit_code:product?.base_unit||"",conversion_to_base:"1"}:line;}));
    if(!selected&&deliveryLines[0])setSelected(deliveryLines[0].id);
   }catch(e){setError(getDatabaseError(e,language));}finally{setLoading(false);}
  }
@@ -133,7 +133,7 @@ export default function SalesInvoicePage({language,canWrite=true}:{language:Lang
    const variantId=variant?.id||"";
    const existing=lines.find(line=>line.product_id===product.id&&line.variant_id===variantId);
    if(existing)return lines.map(line=>line.id===existing.id?{...line,quantity:String(Number(line.quantity||0)+1)}:line);
-   const next={id:crypto.randomUUID(),product_id:product.id,variant_id:variantId,quantity:"1",price:"0",discount:"0"};
+   const next={id:crypto.randomUUID(),product_id:product.id,variant_id:variantId,quantity:"1",price:"0",discount:"0",unit_code:product.base_unit,conversion_to_base:"1"};
    return lines.length===1&&!lines[0].product_id?[next]:[...lines,next];
   });
   setBarcodeInput("");setError("");
