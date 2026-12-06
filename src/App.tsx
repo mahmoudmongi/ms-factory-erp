@@ -47,7 +47,7 @@ export default function App() {
   function openPageInTab(key:TranslationKey){setOpenPageTabs(tabs=>tabs.includes(key)?tabs:[...tabs,key]);setActive(key);}
   const [warehouseTab, setWarehouseTab] = useState<"warehouses"|"products"|"inventory">("warehouses");
   const [productionTab, setProductionTab] = useState<"inHouse"|"subcontracting"|"externalStages">("inHouse");
-  const [sidebarOpen, setSidebarOpen] = useState(() => (localStorage.getItem("ms-factory-sidebar-mode") || "fixed") !== "hidden");
+  const [sidebarOpen, setSidebarOpen] = useState(() => { const mode=localStorage.getItem("ms-factory-sidebar-mode"); return mode ? mode !== "hidden" : window.matchMedia("(min-width: 761px)").matches; });
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => localStorage.getItem("ms-factory-sidebar-mode") === "collapsed");
   const [sidebarMenuOpen,setSidebarMenuOpen]=useState(false);
   useEffect(()=>{localStorage.setItem("ms-factory-sidebar-mode",!sidebarOpen?"hidden":sidebarCollapsed?"collapsed":"fixed");},[sidebarOpen,sidebarCollapsed]);
@@ -264,7 +264,7 @@ export default function App() {
         {sidebarOpen && <button className="sidebar-scrim" aria-label={isArabic?"إغلاق القائمة":"Close menu"} onClick={()=>setSidebarOpen(false)}/>}
         <aside className={`sidebar ${sidebarOpen?"mobile-open":""}`}>
           <div className="sidebar-caption">{isArabic ? "القائمة الرئيسية" : "MAIN MENU"}</div>
-          <nav>{visibleNavigation.map(({key,icon:Icon})=><a key={key} href={`?page=${encodeURIComponent(key)}`} target="_blank" rel="noopener" title={t[key]} aria-current={active===key?"page":undefined} className={`nav-item ${active===key?"active":""}`} onClick={e=>{if(e.button===0&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&!e.altKey){e.preventDefault();openPageInTab(key);if(window.matchMedia("(max-width: 760px)").matches)setSidebarOpen(false);}}}><Icon size={18} strokeWidth={1.9}/><span>{t[key]}</span></a>)}</nav>
+          <nav>{visibleNavigation.map(({key,icon:Icon})=><a key={key} href={`?page=${encodeURIComponent(key)}`} target="_blank" rel="noopener" title={t[key]} aria-current={active===key?"page":undefined} className={`nav-item ${active===key?"active":""}`} onClick={e=>{if(e.button===0&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&!e.altKey){e.preventDefault();openPageInTab(key);if(window.matchMedia("(max-width: 760px)").matches&&localStorage.getItem("ms-factory-sidebar-mode")!=="fixed")setSidebarOpen(false);}}}><Icon size={18} strokeWidth={1.9}/><span>{t[key]}</span></a>)}</nav>
           <div className="sidebar-footer"><Building2 size={16}/><span>{activeBranch?(isArabic?activeBranch.name_ar:activeBranch.name_en||activeBranch.name_ar):(isArabic?"الفرع":"Branch")}</span></div>
           {session&&<div className="sidebar-signout"><button className="nav-item" onClick={()=>void supabase?.auth.signOut()}><LogOut size={18}/><span>{isArabic?"تسجيل الخروج":"Sign out"}</span></button></div>}
         </aside>
