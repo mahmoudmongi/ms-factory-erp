@@ -522,3 +522,9 @@
 - [x] بناء Cloudflare Preview للفرع `feat/reference-parity-workflows` على commit `c7a75974487dd2a4102934dff5056cd1732a9115` نجح (Build `b6e795b7-5986-42e4-9336-9ab63b49c56a`): جميع `check:all` و`npm audit --audit-level=high` (صفر ثغرات) وTypeScript وVite build ورفع Preview.
 - [ ] القبول البصري اليدوي على هاتف فعلي ومقاسات 320/360/375/390/430px، مع التحقق من السحب في Chrome Android وSafari iOS؛ لا يُعتبر فحص العقود بديلاً عن ذلك.
 - Preview: https://feat-reference-parity-workflows-ms-factory-erp.msfsys.workers.dev — يستخدم مشروع Supabase الحالي؛ للعرض فقط، ولا تُنشأ أو تُعدّل أو تُحذف منه بيانات تشغيلية.
+
+## مراجعة توافق سجل migrations — 2026-12-06
+- [x] مقارنة ملفات `supabase/migrations` في فرع المراجعة بسجل Supabase الفعلي: 150 ملفاً مقابل 150 سجل migration.
+- [x] أسماء migrations متطابقة باستثناء أربعة ملفات `*_legacy_duplicate.sql` الموجودة في المستودع فقط، وهي نسخ تاريخية لا تظهر في سجل قاعدة البيانات.
+- [ ] توجد 17 migration متطابقة بالاسم لكن رقم إصدارها في اسم الملف مختلف عن رقم الإصدار المسجل في Supabase. لا تستخدم `supabase db push` أو إعادة ضبط migrations قبل تسوية هذا الانحراف ومراجعة schema الفعلي؛ قد يحاول CLI إعادة تطبيق migrations سبق تنفيذها تحت أرقام مختلفة.
+- [ ] قبل إضافة migration جديدة: تثبيت baseline/version mapping بين Git والقاعدة، ثم اختبار migration على قاعدة/فرع معزول أو transaction rollback، ومراجعة RLS/advisors. لم يتم إجراء أي تعديل على سجل migrations أو schema في هذه المراجعة.
