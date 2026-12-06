@@ -109,6 +109,8 @@
     transform:translateX(-110%);
   }
   [dir="rtl"] .sidebar { transform:translateX(110%); }
+  .layout.sidebar-visible .sidebar:not(.mobile-open),
+  .layout.sidebar-hidden .sidebar:not(.mobile-open) { display:none; }
   .sidebar.mobile-open { display:flex; transform:translateX(0); }
   .sidebar nav { display:grid; gap:5px; overflow-y:auto; overflow-x:hidden; }
   .sidebar-caption,.sidebar-footer { display:flex; }
