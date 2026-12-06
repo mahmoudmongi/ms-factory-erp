@@ -73,7 +73,7 @@ begin
   for v_line in select value from jsonb_array_elements(p_lines) loop
     if v_meta.sales_order_id is null then
       select a.quantity as allocated_quantity,a.delivery_line_id,il.product_id,il.variant_id,
-        il.quantity as invoice_line_quantity,il.line_total,a.unit_cost,il.unit_code,il.conversion_to_base
+        il.quantity as invoice_line_quantity,il.line_total,a.unit_cost,il.unit_code,il.conversion_to_base,il.unit_code,il.conversion_to_base
       into v_alloc
       from public.sales_invoice_allocations a
       join public.document_lines il on il.id=a.invoice_line_id
