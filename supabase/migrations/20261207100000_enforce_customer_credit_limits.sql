@@ -252,7 +252,7 @@ begin
     jsonb_build_object('status','draft'),
     jsonb_build_object('status','posted','journal_id',v_journal_id,'total',v_total,'direct_invoice',v_meta.sales_order_id is null));
 end
-$function$
+$function$;
 
 CREATE OR REPLACE FUNCTION private.edit_posted_sales_invoice_impl(p_invoice_id uuid, p_lines jsonb, p_reason text)
  RETURNS void
@@ -475,7 +475,7 @@ begin
     )
   );
 end;
-$function$
+$function$;
 
 
 CREATE OR REPLACE FUNCTION private.reverse_journal_impl(p_journal_id uuid, p_reversal_date date, p_reason text)
@@ -519,5 +519,5 @@ BEGIN
     jsonb_build_object('reversal_journal_id',v_reversal_id,'reversal_date',p_reversal_date,'reason',trim(p_reason)));
   RETURN v_reversal_id;
 END;
-$function$
+$function$;
 
