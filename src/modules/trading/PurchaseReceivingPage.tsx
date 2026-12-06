@@ -137,7 +137,7 @@ export default function PurchaseReceivingPage({ language,canWrite=true }: { lang
 
  return <section>
   <div className="module-toolbar"><div><h2>{t.title}</h2><p>{t.subtitle}</p></div><div className="catalog-actions">
-   <div style={{position:"relative",display:"flex",alignItems:"center"}}><Search size={16} style={{position:"absolute",insetInlineStart:11,color:"#8792a5"}}/><input className="catalog-search" style={{paddingInlineStart:34}} value={query} onChange={e=>setQuery(e.target.value)} placeholder={t.search}/></div>
+   <button className="catalog-button" onClick={exportReceipts}><FileSpreadsheet size={15}/>{ar?"تصدير Excel":"Export Excel"}</button><div style={{position:"relative",display:"flex",alignItems:"center"}}><Search size={16} style={{position:"absolute",insetInlineStart:11,color:"#8792a5"}}/><input className="catalog-search" style={{paddingInlineStart:34}} value={query} onChange={e=>setQuery(e.target.value)} placeholder={t.search}/></div>
    <button className="catalog-button" onClick={()=>void load()}><RefreshCw size={15}/></button>{canWrite&&<button className="catalog-button primary" onClick={openNew} disabled={!receivableOrders.length||!warehouses.length}><Plus size={16}/>{t.add}</button>}
   </div></div>
   {notice&&<div className="auth-message success">{notice}</div>}{error&&<div className="auth-message error" role="alert">{error}</div>}
