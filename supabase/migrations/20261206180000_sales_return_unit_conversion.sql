@@ -294,4 +294,4 @@ group by
   p.party_code,p.name_ar,p.name_en,il.product_id,il.variant_id,
   pr.sku,pr.name_ar,pr.name_en,v.size_code,v.color_code,
   dl.id,sd.warehouse_id,si.warehouse_id,a.quantity,il.line_total,il.quantity,
-  a.unit_cost,c.unit_cost;
+  a.unit_cost,c.unit_cost,il.unit_code,il.conversion_to_base;
