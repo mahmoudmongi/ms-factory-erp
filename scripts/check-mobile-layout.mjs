@@ -13,7 +13,7 @@ assert.ok(app.includes("sidebar-mode-menu"),"Sidebar must expose explicit displa
 assert.ok(app.includes("data-mobile-drawer-toggle")&&app.includes('setMobileDrawerOpen(v=>!v)'),"Top-bar menu button must toggle the independent mobile drawer");
 assert.ok(app.includes("const [mobileDrawerOpen,setMobileDrawerOpen]=useState(false)"),"Mobile drawer state must not inherit desktop sidebar preferences");
 assert.ok(app.includes('aria-expanded={window.matchMedia("(max-width: 760px)").matches?mobileDrawerOpen:sidebarMenuOpen}'),"Menu expanded state must reflect the active viewport behavior");
-assert.ok(app.includes('aria-controls="erp-sidebar"')&&app.includes('id="erp-sidebar"'),"Menu button must be associated with the sidebar drawer");
+assert.ok(app.includes('id="erp-sidebar"')&&app.includes('aria-controls={window.matchMedia'),"Menu button must be associated with the active navigation surface");
 assert.ok(app.includes('matches)setMobileDrawerOpen(false)'),"Selecting a navigation item must close the mobile drawer");
 assert.ok(app.includes('event.key==="Escape"')&&app.includes('setMobileDrawerOpen(false)'),"Escape must close the mobile drawer");
 assert.ok(app.includes("openPageInTab(key);setMobileDrawerOpen(false)"),"Bottom navigation must close the drawer after changing page");
