@@ -23,7 +23,8 @@
     "check:date-range": "node scripts/check-date-range-sync.mjs",
     "check:direct-purchase-units": "node scripts/check-direct-purchase-units.mjs",
     "check:direct-sales-units": "node scripts/check-direct-sales-units.mjs",
-    "check:manufacturing-units": "node scripts/check-manufacturing-units.mjs"
+    "check:manufacturing-units": "node scripts/check-manufacturing-units.mjs",
+    "check:all": "npm run check:migrations && npm run check:ui && npm run check:printable && npm run check:export-pagination && npm run check:invoice-filters && npm run check:date-range && npm run check:direct-purchase-units && npm run check:direct-sales-units && npm run check:manufacturing-units && npm run check:payroll && npm run check:operations && npm run check:inventory && npm run check:posted-invoice-edit && npm run check:whatsapp && npm run check:realtime && npm run check:direct-invoice"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.89.0",
