@@ -133,7 +133,7 @@ export default function PurchaseInvoicePage({language,canWrite=true}:{language:L
    const variantId=variant?.id||"";
    const existing=lines.find(line=>line.product_id===product.id&&line.variant_id===variantId);
    if(existing)return lines.map(line=>line.id===existing.id?{...line,quantity:String(Number(line.quantity||0)+1),accepted:String(Number(line.accepted||0)+1)}:line);
-   const next={id:crypto.randomUUID(),product_id:product.id,variant_id:variantId,quantity:"1",accepted:"1",rejected:"0",price:"0",discount:"0"};
+   const next={id:crypto.randomUUID(),product_id:product.id,variant_id:variantId,quantity:"1",accepted:"1",rejected:"0",price:"0",discount:"0",unit_code:product.base_unit,conversion_to_base:"1"};
    return lines.length===1&&!lines[0].product_id?[next]:[...lines,next];
   });
   setBarcodeInput("");setError("");
@@ -150,7 +150,7 @@ async function createPurchaseItem(e:FormEvent<HTMLFormElement>){
    const created=data?.[0];if(!created?.product_id)throw new Error("Product creation returned no product id.");
    const item:Product={id:created.product_id,sku:created.sku,name_ar:newProductDraft.name_ar.trim(),name_en:newProductDraft.name_en.trim()||null,barcode:newProductDraft.barcode.trim()||null,default_warehouse_id:oneStepDraft.warehouse_id,variants:[]};
    setProducts(rows=>[...rows,item]);
-   setOneStepLines(lines=>{const next={id:crypto.randomUUID(),product_id:item.id,variant_id:"",quantity:"1",accepted:"1",rejected:"0",price:"0",discount:"0"};return lines.length===1&&!lines[0].product_id?[next]:[...lines,next];});
+   setOneStepLines(lines=>{const next={id:crypto.randomUUID(),product_id:item.id,variant_id:"",quantity:"1",accepted:"1",rejected:"0",price:"0",discount:"0",unit_code:item.base_unit,conversion_to_base:"1"};return lines.length===1&&!lines[0].product_id?[next]:[...lines,next];});
    setNewProductDraft({name_ar:"",name_en:"",base_unit:units[0]?.code||"",barcode:""});setNewProductOpen(false);setNotice(ar?"تمت إضافة الخامة لدليل الأصناف واختيارها للفاتورة.":"Raw material added to the item catalog and selected for this invoice.");
   }catch(err){setError(getDatabaseError(err,language));}finally{setNewProductSaving(false);}
  }
