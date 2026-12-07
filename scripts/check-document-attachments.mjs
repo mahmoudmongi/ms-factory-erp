@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 
 const migration=readFileSync("supabase/migrations/20261207163000_general_document_attachments.sql","utf8");
 const accessMigration=readFileSync("supabase/migrations/20261207164000_document_attachment_access_rpc.sql","utf8");
+const indexMigration=readFileSync("supabase/migrations/20261207165000_document_attachment_fk_indexes.sql","utf8");
 const gate=readFileSync("supabase/tests/document_attachments_gate.sql","utf8");
 const component=readFileSync("src/components/DocumentAttachments.tsx","utf8");
 const css=readFileSync("src/styles.css","utf8");
@@ -33,6 +34,8 @@ assert.match(migration,/private\.delete_document_attachment_impl/);
 assert.match(migration,/revoke all on public\.document_attachments from public,anon,authenticated/);
 assert.match(migration,/grant select on public\.document_attachments to authenticated/);
 assert.match(accessMigration,/public\.get_document_attachment_access/);
+assert.match(indexMigration,/document_attachments_organization_idx/);
+assert.match(indexMigration,/document_attachments_deleted_by_idx/);
 assert.match(gate,/read-only sales role/);
 assert.match(gate,/unexpectedly uploaded a file/);
 assert.match(gate,/Soft-deleted attachment remained readable/);
