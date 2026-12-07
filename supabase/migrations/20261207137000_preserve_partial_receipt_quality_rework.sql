@@ -1,0 +1,125 @@
+-- Preserve partial-receipt rework while retaining warehouse-specific material valuation.
+create or replace function private.record_quality_rework_materials_impl(p_rework_order_id uuid,p_lines jsonb)
+returns void
+language plpgsql
+security definer
+set search_path=public,private,pg_temp
+as $$
+declare
+ rw public.production_rework_orders%rowtype;
+ ln jsonb;
+ v_ref text;v_type text;v_product uuid;v_variant uuid;v_qty numeric;v_wh uuid;v_unit text;
+ v_cost numeric;v_available numeric;v_issued numeric;v_used numeric;v_movement uuid;
+ v_existing public.quality_rework_material_transactions%rowtype;v_movement_type text;
+begin
+ if auth.uid() is null then raise exception 'Authentication required' using errcode='42501'; end if;
+ if jsonb_typeof(coalesce(p_lines,'[]'::jsonb))<>'array' or jsonb_array_length(coalesce(p_lines,'[]'::jsonb))=0 then
+  raise exception 'At least one rework material line is required' using errcode='22023';
+ end if;
+ select * into rw from public.production_rework_orders where id=p_rework_order_id for update;
+ if not found then raise exception 'Rework order not found' using errcode='P0002'; end if;
+ if not private.has_permission('quality.rework.manage',rw.branch_id) then
+  raise exception 'Permission denied' using errcode='42501';
+ end if;
+ if rw.status not in ('open','in_progress') then raise exception 'Rework order is not open for material transactions' using errcode='22023'; end if;
+
+ for ln in select value from jsonb_array_elements(p_lines) loop
+  v_ref:=nullif(trim(ln->>'reference_code'),'');v_type:=ln->>'movement_type';
+  v_product:=nullif(ln->>'product_id','')::uuid;v_variant:=nullif(ln->>'variant_id','')::uuid;
+  v_qty:=nullif(ln->>'quantity','')::numeric;v_wh:=nullif(ln->>'warehouse_id','')::uuid;
+  if v_ref is null or length(v_ref)>100 or v_type is null or v_type not in ('issued','returned','consumed','waste')
+    or v_product is null or v_qty is null or v_qty<=0 then
+   raise exception 'Rework material line is invalid' using errcode='22023';
+  end if;
+  select * into v_existing from public.quality_rework_material_transactions
+  where rework_order_id=rw.id and reference_code=v_ref;
+  if found then
+   if v_existing.movement_type<>v_type or v_existing.product_id<>v_product
+    or v_existing.variant_id is distinct from v_variant or v_existing.quantity<>v_qty
+    or v_existing.warehouse_id is distinct from v_wh then
+    raise exception 'Rework material reference was already used with different values' using errcode='23505';
+   end if;
+   continue;
+  end if;
+  select base_unit into v_unit from public.products
+  where id=v_product and organization_id=rw.organization_id and is_active;
+  if not found then raise exception 'Rework material product is inactive or outside the organization' using errcode='23503'; end if;
+  if v_variant is not null and not exists(select 1 from public.product_variants where id=v_variant and product_id=v_product) then
+   raise exception 'Rework material variant does not belong to the product' using errcode='23503';
+  end if;
+
+  if v_type='issued' then
+   if v_wh is null or not exists(select 1 from public.warehouses where id=v_wh and branch_id=rw.branch_id and is_active) then
+    raise exception 'A valid issue warehouse is required' using errcode='22023';
+   end if;
+   perform pg_advisory_xact_lock(hashtextextended(v_wh::text||':'||v_product::text||':'||coalesce(v_variant::text,''),0));
+   select coalesce(sum(quantity_in-quantity_out),0) into v_available
+   from public.stock_movements
+   where warehouse_id=v_wh and product_id=v_product and variant_id is not distinct from v_variant;
+   if v_available<v_qty then
+    raise exception 'Insufficient stock for rework material: available %, required %',v_available,v_qty using errcode='23514';
+   end if;
+   select case when coalesce(sum(quantity_in-quantity_out),0)>0
+     then greatest(0,sum((quantity_in-quantity_out)*unit_cost)/sum(quantity_in-quantity_out)) else 0 end
+   into v_cost
+   from public.stock_movements
+   where warehouse_id=v_wh and product_id=v_product and variant_id is not distinct from v_variant;
+   v_movement_type:=case when rw.source_type='production_order' then 'production_issue' else 'subcontract_sent' end;
+   insert into public.stock_movements(organization_id,branch_id,warehouse_id,product_id,variant_id,movement_date,movement_type,
+    quantity_in,quantity_out,unit_cost,created_by,entered_quantity,unit_code,conversion_to_base,
+    production_order_id,subcontract_job_id,production_rework_order_id)
+   values(rw.organization_id,rw.branch_id,v_wh,v_product,v_variant,now(),v_movement_type,0,v_qty,v_cost,auth.uid(),
+    v_qty,v_unit,1,case when rw.source_type='production_order' then rw.source_id end,
+    case when rw.source_type='subcontract_job' then rw.source_id end,rw.id)
+   returning id into v_movement;
+  elsif v_type='returned' then
+   if v_wh is null or not exists(select 1 from public.warehouses where id=v_wh and branch_id=rw.branch_id and is_active) then
+    raise exception 'A valid return warehouse is required' using errcode='22023';
+   end if;
+   select coalesce(sum(quantity),0),case when coalesce(sum(quantity),0)>0 then sum(quantity*unit_cost)/sum(quantity) else 0 end
+   into v_issued,v_cost
+   from public.quality_rework_material_transactions
+   where rework_order_id=rw.id and product_id=v_product and variant_id is not distinct from v_variant and movement_type='issued';
+   select coalesce(sum(quantity),0) into v_used
+   from public.quality_rework_material_transactions
+   where rework_order_id=rw.id and product_id=v_product and variant_id is not distinct from v_variant
+     and movement_type in ('returned','consumed','waste');
+   if v_issued-v_used<v_qty then raise exception 'Rework return exceeds the unaccounted issued balance' using errcode='23514'; end if;
+   v_movement_type:=case when rw.source_type='production_order' then 'production_return' else 'subcontract_return' end;
+   insert into public.stock_movements(organization_id,branch_id,warehouse_id,product_id,variant_id,movement_date,movement_type,
+    quantity_in,quantity_out,unit_cost,created_by,entered_quantity,unit_code,conversion_to_base,
+    production_order_id,subcontract_job_id,production_rework_order_id)
+   values(rw.organization_id,rw.branch_id,v_wh,v_product,v_variant,now(),v_movement_type,v_qty,0,v_cost,auth.uid(),
+    v_qty,v_unit,1,case when rw.source_type='production_order' then rw.source_id end,
+    case when rw.source_type='subcontract_job' then rw.source_id end,rw.id)
+   returning id into v_movement;
+  else
+   select coalesce(sum(quantity),0) into v_issued
+   from public.quality_rework_material_transactions
+   where rework_order_id=rw.id and product_id=v_product and variant_id is not distinct from v_variant and movement_type='issued';
+   select coalesce(sum(quantity),0) into v_used
+   from public.quality_rework_material_transactions
+   where rework_order_id=rw.id and product_id=v_product and variant_id is not distinct from v_variant
+     and movement_type in ('returned','consumed','waste');
+   if v_issued-v_used<v_qty then raise exception 'Rework material usage exceeds the issued balance' using errcode='23514'; end if;
+   select coalesce(sum(quantity*unit_cost)/nullif(sum(quantity),0),0) into v_cost
+   from public.quality_rework_material_transactions
+   where rework_order_id=rw.id and product_id=v_product and variant_id is not distinct from v_variant and movement_type='issued';
+   v_movement:=null;v_wh:=null;
+  end if;
+
+  insert into public.quality_rework_material_transactions(
+    rework_order_id,reference_code,movement_type,product_id,variant_id,quantity,unit_code,unit_cost,
+    warehouse_id,stock_movement_id,transaction_date,notes,created_by
+  ) values(rw.id,v_ref,v_type,v_product,v_variant,v_qty,v_unit,coalesce(v_cost,0),v_wh,v_movement,
+    current_date,nullif(ln->>'notes',''),auth.uid());
+ end loop;
+
+ update public.production_rework_orders set status='in_progress' where id=rw.id and status='open';
+ insert into public.audit_log(organization_id,branch_id,actor_id,action,entity_type,entity_id,after_data)
+ values(rw.organization_id,rw.branch_id,auth.uid(),'quality.rework.materials_recorded','production_rework_orders',rw.id,
+  jsonb_build_object('line_count',jsonb_array_length(p_lines)));
+end;
+$$;
+
+revoke all on function private.record_quality_rework_materials_impl(uuid,jsonb) from public,anon,authenticated;
