@@ -10,7 +10,7 @@ begin
  select organization_id into v_org from public.branches where id=v_branch;
  perform set_config('app.test.branch_id',v_branch::text,true);
  perform set_config('app.test.organization_id',v_org::text,true);
- select id into v_product from public.products where organization_id=v_org and is_active limit 1;
+ select id into v_product from public.products where organization_id=v_org and is_active and product_kind='finished_good' order by sku limit 1;
  select id,base_unit into v_material_product,v_unit from public.products where organization_id=v_org and is_active and product_kind='raw_material' and base_unit is not null limit 1;
  select id into v_warehouse from public.warehouses where branch_id=v_branch and is_active limit 1;
  select base_currency into v_currency from public.organizations where id=v_org;
@@ -30,10 +30,13 @@ begin
  returning id into v_cost_center;
  perform set_config('app.test.subcontract_job_id',v_subcontract_job::text,true);
  perform set_config('app.test.cost_center_id',v_cost_center::text,true);
- select id,planned_quantity into v_order,v_qty from public.production_orders
- where branch_id=v_branch and planned_quantity>=2 and status='draft'
- order by created_at limit 1;
- if v_user is null or v_branch is null or v_order is null or v_material_product is null or v_warehouse is null then raise exception 'QA user, branch, order, material and warehouse are required'; end if;
+ if v_user is null or v_branch is null or v_org is null or v_product is null or v_material_product is null or v_warehouse is null then
+  raise exception 'QA user, branch, finished-good product, material and warehouse are required';
+ end if;
+ -- This isolated order exists only inside the rollback-only regression transaction.
+ insert into public.production_orders(organization_id,branch_id,order_number,product_id,planned_quantity,status)
+ values(v_org,v_branch,'QA-ROLE-PROD-'||substr(replace(gen_random_uuid()::text,'-',''),1,12),v_product,2,'draft')
+ returning id,planned_quantity into v_order,v_qty;
  perform set_config('app.test.production_order_id',v_order::text,true);
  perform set_config('request.jwt.claim.sub',v_user::text,true);
  -- Ensure this test is genuinely isolated from the super-admin user's saved module overrides.
