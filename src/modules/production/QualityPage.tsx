@@ -57,7 +57,7 @@ export default function QualityPage({language,canWrite=true}:{language:Language;
   }catch(e){setError(getDatabaseError(e,language));}finally{setLoading(false);}
  }
  useEffect(()=>{void load();},[language]);
- useErpRealtimeRefresh(()=>{void load();},["production_orders","subcontract_jobs","production_receipts","subcontract_job_receipts"]);
+ useErpRealtimeRefresh(()=>{void load();},["production_orders","subcontract_jobs","production_receipts","subcontract_job_receipts","quality_inspections","quality_dispositions","production_rework_orders"]);
  const filteredSources=useMemo(()=>sources.filter(x=>x.source_type===sourceType),[sources,sourceType]);
  const openReworks=reworks.filter(x=>x.status!=="completed"&&x.status!=="cancelled");
  const sourceName=(type:SourceType,id:string)=>sources.find(x=>x.id===id)?.code||id.slice(0,8);
