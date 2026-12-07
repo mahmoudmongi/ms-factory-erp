@@ -42,6 +42,8 @@ assert.match(migration, /quality_receipt_links/);
 assert.match(page, /saveDefectCode/);
 assert.match(page, /deactivateDefectCode/);
 assert.match(page, /Add another defect/);
+assert.match(page, /At receipt, enter accepted \+ scrapped quantities only/);
+assert.match(page, /quality_dispositions/);
 assert.match(page, /accepted.*rework.*scrapped/s);
 assert.match(page, /canWrite/);
 assert.match(page, /Read-only access/);
