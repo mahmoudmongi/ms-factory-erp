@@ -875,3 +875,19 @@ Added date-range controls to subcontractor custody valuation and the detailed cu
 - Build `842c81a3-8db2-4ec4-90e2-8623b5dda090` انتهى بنجاح، وتم نشر Worker version `c26e69ba-52b5-42b5-87a3-a1dd912fec06` إلى `https://ms-factory-erp-dev.msfsys.workers.dev`.
 - سبب فشل البناء الأول: JSX fragment غير مغلق في `src/App.tsx)، ثم أظهرت TypeScript ثلاثة unused declarations؛ تم إصلاحها. البناء التالي نجح في TypeScript وVite ورفع 40 asset.
 - الإنتاج وقاعدة الإنتاج و`main` لم تتغير، وPR لم يتم دمجه.
+
+
+## 2026-12-07 — Quality rework and independent roles
+
+Completed the QA/dev work package for rework material and cost integration:
+- Material issue, return, consumed and waste movements are linked to the rework order and source production/subcontract job; the original BOM is not consumed twice.
+- Additional rework costs are idempotent and posted into production/subcontract job costs and WIP journals. Rework remains available for unreceived quantities after a partial source receipt.
+- Optional rework cost centers are inherited by material and cost journal lines and become immutable after the first rework material/cost transaction.
+- Added branch scoping and realtime refresh for the rework ledger and linked costs.
+- Introduced quality_inspector, quality_supervisor and quality_manager roles with separate quality.view, quality.inspect, quality.approve, quality.rework.manage and quality.catalog.manage permissions. Production/subcontract managers retain read-only quality access by default.
+- Added restricted RLS read policies for the quality workspace and quality module navigation/user provisioning.
+- QA regression gates passed: internal rework, subcontract rework, authenticated RPC grants, partial-receipt rework, and quality role/RLS separation. All test data rolled back cleanly.
+- Cloudflare dev Worker build contract check, TypeScript/Vite build and deployment succeeded. Current dev Worker version: d413e9fc-6f99-4f4c-8274-72afc530dc77.
+- QA-only Supabase migrations and admin-create-user Edge Function deployment were applied. Production database and production Worker were not changed.
+
+Next work package: budget versions/revisions, annual closing, and independent approval permissions. Fixed assets, customer/supplier portal, and FX revaluation remain deferred.
