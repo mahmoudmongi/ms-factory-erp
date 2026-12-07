@@ -38,6 +38,7 @@ const qualityRoles = readFileSync("supabase/migrations/20261207133000_quality_in
 const qualityPermissions = readFileSync("supabase/migrations/20261207134000_quality_permission_enforcement.sql", "utf8");
 const qualityViewScopes = readFileSync("supabase/migrations/20261207135000_quality_view_scopes.sql", "utf8");
 const qualityRolesRegression = readFileSync("supabase/tests/quality_roles_gate.sql", "utf8");
+const adminCreateUser = readFileSync("supabase/functions/admin-create-user/index.ts", "utf8");
 const subcontractReworkRegression = readFileSync("supabase/tests/quality_rework_subcontract_gate.sql", "utf8");
 
 for (const table of ["quality_defect_codes","quality_inspections","quality_inspection_defects","quality_dispositions","production_rework_orders","quality_receipt_links"]) {
@@ -162,6 +163,7 @@ assert.match(qualityRolesRegression, /Quality Supervisor module access should be
 assert.match(qualityRolesRegression, /record_quality_rework_materials/);
 assert.match(qualityRolesRegression, /Supervisor rework cost/);
 assert.match(qualityRolesRegression, /Quality role cannot read linked rework cost entry/);
+assert.match(adminCreateUser, /"quality"/);
 assert.match(page, /get_my_quality_access/);
 assert.match(page, /canApprove/);
 assert.match(page, /canRework/);
