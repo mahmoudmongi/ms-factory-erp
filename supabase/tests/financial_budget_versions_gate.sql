@@ -6,6 +6,20 @@ declare
  v_user uuid;v_org uuid;v_branch uuid;v_account uuid;v_budget uuid;v_revision uuid;v_cancelled uuid;v_cancelled_again uuid;v_future uuid;
  v_code text;v_access record;v_role uuid;v_count integer;v_amount numeric;v_locked boolean:=false;v_future_locked boolean:=false;
 begin
+ if exists(
+  select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+  where n.nspname='public' and p.proname in(
+   'create_financial_budget','save_financial_budget_line','approve_financial_budget',
+   'create_financial_budget_revision','cancel_financial_budget_revision','close_financial_budget','financial_budget_vs_actual'
+  ) and p.prosecdef
+ ) then raise exception 'Budget public RPC wrappers must remain SECURITY INVOKER'; end if;
+ if (select count(*) from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+  where n.nspname='private' and p.proname in(
+   'create_financial_budget_impl','save_financial_budget_line_impl','approve_financial_budget_impl',
+   'create_financial_budget_revision_impl','cancel_financial_budget_revision_impl','close_financial_budget_impl','financial_budget_vs_actual_impl'
+  ) and p.prosecdef)<>7 then
+  raise exception 'Budget private implementations must remain SECURITY DEFINER';
+ end if;
  select ur.user_id into v_user from public.user_roles ur join public.roles r on r.id=ur.role_id where r.code='super_admin' limit 1;
  if v_user is null then raise exception 'QA super_admin user is required'; end if;
  select b.organization_id,b.id into v_org,v_branch from public.user_branch_access uba join public.branches b on b.id=uba.branch_id
