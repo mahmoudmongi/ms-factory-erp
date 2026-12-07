@@ -94,7 +94,7 @@ begin
  perform public.approve_financial_budget(v_future);
  begin
   perform public.close_financial_budget(v_future);
-  raise exception 'A future budget unexpectedly closed before period end';
+  raise exception 'Future budget unexpectedly closed before period end';
  exception when invalid_parameter_value then v_future_locked:=true;
  end;
  if not v_future_locked then raise exception 'Future budget close guard did not run'; end if;
