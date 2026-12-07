@@ -46,9 +46,9 @@ begin
 
  perform public.record_quality_rework_materials(v_rework,jsonb_build_array(
   jsonb_build_object('reference_code',v_no||'-ISSUE','movement_type','issued','product_id',v_material,'quantity',2,'warehouse_id',v_warehouse),
-  jsonb_build_object('reference_code',v_no||'-RETURN','movement_type','returned','product_id',v_product,'quantity',0.25,'warehouse_id',v_warehouse),
-  jsonb_build_object('reference_code',v_no||'-USED','movement_type','consumed','product_id',v_product,'quantity',1.25),
-  jsonb_build_object('reference_code',v_no||'-WASTE','movement_type','waste','product_id',v_product,'quantity',0.5)
+  jsonb_build_object('reference_code',v_no||'-RETURN','movement_type','returned','product_id',v_material,'quantity',0.25,'warehouse_id',v_warehouse),
+  jsonb_build_object('reference_code',v_no||'-USED','movement_type','consumed','product_id',v_material,'quantity',1.25),
+  jsonb_build_object('reference_code',v_no||'-WASTE','movement_type','waste','product_id',v_material,'quantity',0.5)
  ));
  select public.add_quality_rework_cost(v_rework,v_no||'-COST','Subcontract repair service',25,v_currency,1,current_date) into v_cost;
  select public.add_quality_rework_cost(v_rework,v_no||'-COST','Subcontract repair service',25,v_currency,1,current_date) into v_cost_again;
