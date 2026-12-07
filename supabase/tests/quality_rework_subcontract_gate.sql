@@ -30,6 +30,18 @@ begin
  ) x(code,name_ar,name_en,account_type,normal_balance)
  where not exists(select 1 from public.chart_of_accounts a where a.organization_id=v_org and a.account_code=x.code);
 
+ -- Exercise subcontract rework with an isolated quality role, not inherited admin permissions.
+ delete from public.user_module_access
+ where user_id=v_user and module_code in ('quality','production','subcontracting','inventory','accounting');
+ delete from public.user_roles where user_id=v_user;
+ insert into public.user_roles(user_id,role_id)
+ select v_user,id from public.roles where code='quality_supervisor';
+ if private.has_permission('production.manage',v_branch)
+   or private.has_permission('subcontracting.manage',v_branch)
+   or private.has_permission('accounting.journal.post',v_branch)
+   or private.has_permission('inventory.move',v_branch) then
+  raise exception 'Quality Supervisor unexpectedly retains unrelated write permissions';
+ end if;
  v_no:='QA-SUB-REWORK-'||substr(replace(gen_random_uuid()::text,'-',''),1,8);
  insert into public.subcontract_jobs(organization_id,branch_id,job_number,subcontractor_id,product_id,planned_quantity,status)
  values(v_org,v_branch,v_no,v_party,v_product,4,'draft') returning id into v_job;
