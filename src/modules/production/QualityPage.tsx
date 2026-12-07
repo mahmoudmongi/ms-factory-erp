@@ -12,10 +12,11 @@ type Inspection = { id:string; inspection_number:string; source_type:SourceType;
 type Disposition = { id:string; inspection_id:string; decision:string; quantity:number };
 type InspectionDefect = { id:string; inspection_id:string; defect_code_id:string; affected_quantity:number; severity:string; operation_stage:string|null; defect_location:string|null };
 type Rework = { id:string; rework_number:string; source_type:SourceType; source_id:string; source_inspection_id:string; rework_quantity:number; completed_quantity:number; status:string; due_date:string|null; reinspection_id:string|null; additional_cost_base:number; cost_center_id:string|null };
-type ReworkMaterialTransaction = { id:string; rework_order_id:string; reference_code:string; movement_type:string; product_id:string; quantity:number; unit_code:string; unit_cost:number; warehouse_id:string|null; created_at:string };
+type ReworkMaterialTransaction = { id:string; rework_order_id:string; reference_code:string; movement_type:string; product_id:string; variant_id:string|null; quantity:number; unit_code:string; unit_cost:number; warehouse_id:string|null; created_at:string };
 type ReworkCostEntry = { id:string; production_rework_order_id:string; description:string; amount:number; currency_code:string; exchange_rate:number; cost_date:string; journal_id:string|null };
 type QualityAccess = {can_view:boolean;can_inspect:boolean;can_approve:boolean;can_rework:boolean;can_manage_catalog:boolean};
 type ReworkProduct = { id:string; sku:string; name_ar:string; name_en:string; product_kind:string; base_unit:string };
+type ReworkVariant = { id:string; product_id:string; size_code:string|null; color_code:string|null; barcode:string|null };
 type ReworkWarehouse = { id:string; code:string; name_ar:string; name_en:string; warehouse_type:string };
 type ReworkCostCenter = { id:string; code:string; name_ar:string; name_en:string|null };
 type DefectDraft = { defect_code_id:string; affected_quantity:string; severity:string; operation_stage:string; defect_location:string };
@@ -34,12 +35,13 @@ export default function QualityPage({language}:{language:Language}){
  const [reworkMaterials,setReworkMaterials]=useState<ReworkMaterialTransaction[]>([]);
  const [reworkCosts,setReworkCosts]=useState<ReworkCostEntry[]>([]);
  const [reworkProducts,setReworkProducts]=useState<ReworkProduct[]>([]);
+ const [reworkVariants,setReworkVariants]=useState<ReworkVariant[]>([]);
  const [reworkWarehouses,setReworkWarehouses]=useState<ReworkWarehouse[]>([]);
  const [reworkCostCenters,setReworkCostCenters]=useState<ReworkCostCenter[]>([]);
  const [costCenterDraft,setCostCenterDraft]=useState("");
  const [baseCurrency,setBaseCurrency]=useState("EGP"),[reworkCurrencies,setReworkCurrencies]=useState<string[]>(["EGP"]);
  const [selectedReworkId,setSelectedReworkId]=useState("");
- const [materialDraft,setMaterialDraft]=useState({product_id:"",warehouse_id:"",movement_type:"issued",quantity:""});
+ const [materialDraft,setMaterialDraft]=useState({product_id:"",variant_id:"",warehouse_id:"",movement_type:"issued",quantity:""});
  const [costDraft,setCostDraft]=useState({description:"",amount:"",currency_code:"",exchange_rate:"1",cost_date:new Date().toISOString().slice(0,10)});
  const [loading,setLoading]=useState(true),[saving,setSaving]=useState(false);
  const [error,setError]=useState(""),[notice,setNotice]=useState("");
@@ -60,7 +62,7 @@ export default function QualityPage({language}:{language:Language}){
    const access:QualityAccess={can_view:!!accessRow?.can_view,can_inspect:!!accessRow?.can_inspect,can_approve:!!accessRow?.can_approve,can_rework:!!accessRow?.can_rework,can_manage_catalog:!!accessRow?.can_manage_catalog};
    setQualityAccess(access);
    if(!access.can_view){setError(ar?"ليس لديك صلاحية عرض الجودة في هذا الفرع.":"You do not have quality view access for this branch.");return;}
-   const [orders,jobs,dc,qi,rw,products,warehouses,org,currencies,costCenters]=await Promise.all([
+   const [orders,jobs,dc,qi,rw,products,warehouses,org,currencies,costCenters,variants]=await Promise.all([
     fetchAllRows((supabase as any).from("production_orders").select("id,order_number,product_id,planned_quantity,status").eq("branch_id",scope.branchId).order("created_at",{ascending:false})),
     fetchAllRows((supabase as any).from("subcontract_jobs").select("id,job_number,product_id,planned_quantity,status").eq("branch_id",scope.branchId).order("created_at",{ascending:false})),
     fetchAllRows((supabase as any).from("quality_defect_codes").select("id,code,name_ar,name_en,default_severity,category,is_active").eq("organization_id",scope.organizationId).order("code")),
@@ -70,14 +72,15 @@ export default function QualityPage({language}:{language:Language}){
     fetchAllRows((supabase as any).from("warehouses").select("id,code,name_ar,name_en,warehouse_type").eq("branch_id",scope.branchId).eq("is_active",true).order("code")),
     (supabase as any).from("organizations").select("base_currency").eq("id",scope.organizationId).maybeSingle(),
     fetchAllRows((supabase as any).from("currencies").select("code").order("code")),
-    fetchAllRows((supabase as any).from("cost_centers").select("id,code,name_ar,name_en").eq("branch_id",scope.branchId).eq("is_active",true).order("code"))
+    fetchAllRows((supabase as any).from("cost_centers").select("id,code,name_ar,name_en").eq("branch_id",scope.branchId).eq("is_active",true).order("code")),
+    fetchAllRows((supabase as any).from("product_variants").select("id,product_id,size_code,color_code,barcode").order("id"))
    ]);
-   for(const x of [orders,jobs,dc,qi,rw,products,warehouses,currencies,costCenters])if(x.error)throw x.error;
+   for(const x of [orders,jobs,dc,qi,rw,products,warehouses,currencies,costCenters,variants])if(x.error)throw x.error;
    if(org.error)throw org.error;
    const inspectionIds=(qi.data||[]).map((x:any)=>x.id);
    const reworkIds=(rw.data||[]).map((x:any)=>x.id);
    const [rm,pc,sc]=await Promise.all([
-    reworkIds.length?fetchAllRows((supabase as any).from("quality_rework_material_transactions").select("id,rework_order_id,reference_code,movement_type,product_id,quantity,unit_code,unit_cost,warehouse_id,created_at").in("rework_order_id",reworkIds).order("created_at",{ascending:false})):{data:[],error:null},
+    reworkIds.length?fetchAllRows((supabase as any).from("quality_rework_material_transactions").select("id,rework_order_id,reference_code,movement_type,product_id,variant_id,quantity,unit_code,unit_cost,warehouse_id,created_at").in("rework_order_id",reworkIds).order("created_at",{ascending:false})):{data:[],error:null},
     reworkIds.length?fetchAllRows((supabase as any).from("production_cost_entries").select("id,production_rework_order_id,description,amount,currency_code,exchange_rate,cost_date,journal_id").in("production_rework_order_id",reworkIds)):{data:[],error:null},
     reworkIds.length?fetchAllRows((supabase as any).from("subcontract_job_costs").select("id,production_rework_order_id,description,amount,currency_code,exchange_rate,cost_date,journal_id").in("production_rework_order_id",reworkIds)):{data:[],error:null}
    ]);
@@ -90,7 +93,7 @@ export default function QualityPage({language}:{language:Language}){
     ...(orders.data||[]).map((x:any)=>({id:x.id,code:x.order_number,product_id:x.product_id,planned_quantity:Number(x.planned_quantity),status:x.status,source_type:"production_order" as const})),
     ...(jobs.data||[]).map((x:any)=>({id:x.id,code:x.job_number,product_id:x.product_id,planned_quantity:Number(x.planned_quantity),status:x.status,source_type:"subcontract_job" as const}))
    ];
-   setOrganizationId(scope.organizationId);setSources(all);setCodes((dc.data||[]) as DefectCode[]);setInspections((qi.data||[]) as Inspection[]);setDispositions((dp.data||[]) as Disposition[]);setInspectionDefects((df.data||[]) as InspectionDefect[]);setReworks((rw.data||[]) as Rework[]);setReworkMaterials((rm.data||[]) as ReworkMaterialTransaction[]);setReworkCosts([...(pc.data||[]),...(sc.data||[])] as ReworkCostEntry[]);setReworkProducts((products.data||[]) as ReworkProduct[]);setReworkWarehouses((warehouses.data||[]) as ReworkWarehouse[]);setReworkCostCenters((costCenters.data||[]) as ReworkCostCenter[]);
+   setOrganizationId(scope.organizationId);setSources(all);setCodes((dc.data||[]) as DefectCode[]);setInspections((qi.data||[]) as Inspection[]);setDispositions((dp.data||[]) as Disposition[]);setInspectionDefects((df.data||[]) as InspectionDefect[]);setReworks((rw.data||[]) as Rework[]);setReworkMaterials((rm.data||[]) as ReworkMaterialTransaction[]);setReworkCosts([...(pc.data||[]),...(sc.data||[])] as ReworkCostEntry[]);setReworkProducts((products.data||[]) as ReworkProduct[]);setReworkVariants((variants.data||[]) as ReworkVariant[]);setReworkWarehouses((warehouses.data||[]) as ReworkWarehouse[]);setReworkCostCenters((costCenters.data||[]) as ReworkCostCenter[]);
    const base=(org.data as any)?.base_currency||"EGP";setBaseCurrency(base);const currencyCodes=(currencies.data||[]).map((x:any)=>x.code as string);setReworkCurrencies(currencyCodes.length?currencyCodes:[base]);setCostDraft(v=>{const chosen=currencyCodes.includes(v.currency_code)?v.currency_code:base;return {...v,currency_code:chosen,exchange_rate:chosen===base?"1":v.exchange_rate};});
    if(!sourceId||!all.some(x=>x.id===sourceId&&x.source_type===sourceType))setSourceId(all.find(x=>x.source_type===sourceType)?.id||"");
    if(dc.data?.length){const activeCodes=dc.data.filter((c:any)=>c.is_active);if(activeCodes.length)setDefectDrafts(rows=>rows.map(row=>row.defect_code_id?row:{...row,defect_code_id:activeCodes[0].id,severity:activeCodes[0].default_severity}));}
@@ -143,14 +146,15 @@ export default function QualityPage({language}:{language:Language}){
  async function recordReworkMaterial(e:FormEvent<HTMLFormElement>){
   e.preventDefault();if(!supabase||!selectedReworkId)return;
   const qty=Number(materialDraft.quantity);
-  if(!materialDraft.product_id||!Number.isFinite(qty)||qty<=0||(["issued","returned"].includes(materialDraft.movement_type)&&!materialDraft.warehouse_id)){
+  const variantsForProduct=reworkVariants.filter(v=>v.product_id===materialDraft.product_id);
+  if(!materialDraft.product_id||!Number.isFinite(qty)||qty<=0||(variantsForProduct.length>0&&!materialDraft.variant_id)||(["issued","returned"].includes(materialDraft.movement_type)&&!materialDraft.warehouse_id)){
    setError(ar?"أكمل بيانات الخامة والكمية والمخزن المطلوب.":"Select a material, valid quantity and required warehouse.");return;
   }
   setSaving(true);setError("");setNotice("");
   try{
    const {error}=await (supabase as any).rpc("record_quality_rework_materials",{p_rework_order_id:selectedReworkId,p_lines:[{
     reference_code:crypto.randomUUID(),movement_type:materialDraft.movement_type,product_id:materialDraft.product_id,
-    quantity:qty,warehouse_id:["issued","returned"].includes(materialDraft.movement_type)?materialDraft.warehouse_id:null
+    quantity:qty,variant_id:materialDraft.variant_id||null,warehouse_id:["issued","returned"].includes(materialDraft.movement_type)?materialDraft.warehouse_id:null
    }]});
    if(error)throw error;
    setMaterialDraft(v=>({...v,quantity:""}));setNotice(ar?"تم تسجيل حركة خامة الإصلاح وربطها بالمخزون.":"Rework material transaction recorded and linked to inventory.");await load();
@@ -236,14 +240,15 @@ export default function QualityPage({language}:{language:Language}){
     </form>
     <form onSubmit={recordReworkMaterial}>
      <h4>{text("حركة خامات الإصلاح","Repair material transaction")}</h4><div className="form-grid">
-      <label>{text("الخامة","Material")}<select required value={materialDraft.product_id} onChange={e=>setMaterialDraft(v=>({...v,product_id:e.target.value}))}><option value="">{text("اختر الخامة","Select material")}</option>{reworkProducts.map(p=><option key={p.id} value={p.id}>{p.sku} · {ar?p.name_ar:p.name_en} ({p.base_unit})</option>)}</select></label>
+      <label>{text("الخامة","Material")}<select required value={materialDraft.product_id} onChange={e=>setMaterialDraft(v=>({...v,product_id:e.target.value,variant_id:""}))}><option value="">{text("اختر الخامة","Select material")}</option>{reworkProducts.map(p=><option key={p.id} value={p.id}>{p.sku} · {ar?p.name_ar:p.name_en} ({p.base_unit})</option>)}</select></label>
+      {reworkVariants.some(v=>v.product_id===materialDraft.product_id)&&<label>{text("المقاس / اللون","Size / color")}<select required value={materialDraft.variant_id} onChange={e=>setMaterialDraft(v=>({...v,variant_id:e.target.value}))}><option value="">{text("اختر المتغير","Select variant")}</option>{reworkVariants.filter(v=>v.product_id===materialDraft.product_id).map(v=><option key={v.id} value={v.id}>{[v.size_code,v.color_code].filter(Boolean).join(" / ")||v.barcode||v.id.slice(0,8)}</option>)}</select></label>}
       <label>{text("نوع الحركة","Movement")}<select value={materialDraft.movement_type} onChange={e=>setMaterialDraft(v=>({...v,movement_type:e.target.value}))}><option value="issued">{text("صرف من المخزن","Issue from warehouse")}</option><option value="returned">{text("إرجاع للمخزن","Return to warehouse")}</option><option value="consumed">{text("مستهلك في الإصلاح","Consumed in repair")}</option><option value="waste">{text("هالك إصلاح","Repair waste")}</option></select></label>
       {["issued","returned"].includes(materialDraft.movement_type)&&<label>{text("المخزن","Warehouse")}<select required value={materialDraft.warehouse_id} onChange={e=>setMaterialDraft(v=>({...v,warehouse_id:e.target.value}))}><option value="">{text("اختر المخزن","Select warehouse")}</option>{reworkWarehouses.map(w=><option key={w.id} value={w.id}>{w.code} · {ar?w.name_ar:w.name_en}</option>)}</select></label>}
       <label>{text("الكمية بوحدة الصنف الأساسية","Quantity in base unit")}<input required type="number" min="0.000001" step="0.000001" value={materialDraft.quantity} onChange={e=>setMaterialDraft(v=>({...v,quantity:e.target.value}))}/></label>
      </div><div className="catalog-form-actions"><button className="catalog-button primary" disabled={!canRework||saving||rw.status==="completed"}>{text("تسجيل حركة الخامة","Record material transaction")}</button></div>
     </form>
     <h4>{text("حركات الخامات المسجلة","Recorded material transactions")}</h4><div className="table-container"><table><thead><tr><th>{text("الحركة","Movement")}</th><th>{text("الخامة","Material")}</th><th>{text("الكمية","Quantity")}</th><th>{text("تكلفة الوحدة","Unit cost")}</th><th>{text("التاريخ","Date")}</th></tr></thead><tbody>
-     {rows.map(x=><tr key={x.id}><td>{x.movement_type}</td><td>{productLabel(x.product_id)}</td><td>{x.quantity} {x.unit_code}</td><td>{x.unit_cost}</td><td>{new Date(x.created_at).toLocaleDateString()}</td></tr>)}
+     {rows.map(x=><tr key={x.id}><td>{x.movement_type}</td><td>{productLabel(x.product_id)}{x.variant_id&&<small> · {[reworkVariants.find(v=>v.id===x.variant_id)?.size_code,reworkVariants.find(v=>v.id===x.variant_id)?.color_code].filter(Boolean).join(" / ")}</small>}</td><td>{x.quantity} {x.unit_code}</td><td>{x.unit_cost}</td><td>{new Date(x.created_at).toLocaleDateString()}</td></tr>)}
      {!rows.length&&<tr><td colSpan={5}>{text("لا توجد حركات خامات بعد.","No material transactions yet.")}</td></tr>}
     </tbody></table></div>
     <h4>{text("تكاليف الإصلاح المسجلة","Recorded repair costs")}</h4><div className="table-container"><table><thead><tr><th>{text("الوصف","Description")}</th><th>{text("المبلغ","Amount")}</th><th>{text("سعر الصرف","Exchange rate")}</th><th>{text("بالعملة الأساسية","Base amount")}</th><th>{text("التاريخ","Date")}</th><th>{text("القيد","Journal")}</th></tr></thead><tbody>
