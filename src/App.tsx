@@ -279,7 +279,7 @@ export default function App() {
     });
   }, [session?.user.id, activeBranchId, accessState]);
 
-  const activePermissionModule = active==="warehouses" ? (warehouseTab==="inventory"?"inventory":warehouseTab==="warehouses"?"warehouses":warehouseTab==="products"?"products":allowedModules.includes("products")?"products":"warehouses") : active==="manufacturing" ? (productionTab==="subcontracting"?"subcontracting":productionTab==="quality"?(moduleAccessLevels.production==="write"||!allowedModules.includes("subcontracting")?"production":"subcontracting"):"production") : active;
+  const activePermissionModule = active==="warehouses" ? (warehouseTab==="inventory"?"inventory":warehouseTab==="warehouses"?"warehouses":warehouseTab==="products"?"products":allowedModules.includes("products")?"products":"warehouses") : active==="manufacturing" ? (productionTab==="subcontracting"?"subcontracting":productionTab==="quality"&&moduleAccessLevels.quality?"quality":productionTab==="quality"?(moduleAccessLevels.production==="write"||!allowedModules.includes("subcontracting")?"production":"subcontracting"):"production") : active;
   const activeReadOnly = moduleAccessLevels[activePermissionModule]==="read";
   function changeActiveBranch(branchId:string) {
     if(branchId===activeBranchId)return;
