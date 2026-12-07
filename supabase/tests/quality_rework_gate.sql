@@ -11,6 +11,8 @@ declare
   v_inspection uuid;
   v_rework uuid;
   v_reinspection uuid;
+  v_rework_second uuid;
+  v_reinspection_second uuid;
   v_receipt uuid;
   v_warehouse uuid;
   v_movement uuid;
@@ -66,7 +68,19 @@ begin
     'production_order',v_order,v_no||'-2',v_qty,'reinspection','QA regression',
     now(),v_inspection,v_rework,'rollback reinspection','[]'::jsonb
   );
-  perform public.finalize_quality_inspection(v_reinspection,v_qty,0,0,'regression: accepted after repair');
+  -- First reinspection detects a recurring defect and sends the same units through a second repair loop.
+  perform public.finalize_quality_inspection(v_reinspection,0,v_qty,0,'regression: second repair required');
+  select id into v_rework_second
+  from public.production_rework_orders
+  where source_inspection_id=v_reinspection;
+  if v_rework_second is null then raise exception 'Second rework order was not created from reinspection'; end if;
+
+  perform public.complete_quality_rework(v_rework_second,'QA regression second repair completed');
+  v_reinspection_second:=public.create_quality_inspection(
+    'production_order',v_order,v_no||'-3',v_qty,'reinspection','QA regression',
+    now(),v_reinspection,v_rework_second,'second rollback reinspection','[]'::jsonb
+  );
+  perform public.finalize_quality_inspection(v_reinspection_second,v_qty,0,0,'regression: accepted after second repair');
 
   v_receipt:=public.receive_production_output(
     v_order,v_warehouse,v_qty,v_qty,0,current_date,'QA rollback integration test'
@@ -76,7 +90,7 @@ begin
   if v_movement is null then raise exception 'Accepted receipt did not create a stock movement'; end if;
   if not exists(
     select 1 from public.quality_receipt_links
-    where inspection_id=v_reinspection and receipt_id=v_receipt
+    where inspection_id=v_reinspection_second and receipt_id=v_receipt
   ) then raise exception 'Quality inspection was not linked to its receipt'; end if;
 
   begin
