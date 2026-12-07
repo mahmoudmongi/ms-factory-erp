@@ -49,7 +49,7 @@ export default function CustomFieldsPanel({
   if(!db||!canManage)return;
   for(const field of fields){
    if(field.is_required&&(field.value===null||field.value==="")){
-    setError(\`${ar?field.label_ar:field.label_en}: ${t.required}\`);return;
+    setError(`${ar?field.label_ar:field.label_en}: ${t.required}`);return;
    }
   }
   setSaving(true);setError("");setNotice("");
