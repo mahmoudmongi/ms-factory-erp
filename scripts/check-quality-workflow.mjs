@@ -121,6 +121,8 @@ assert.match(realtime, /"subcontract_job_costs"/);
 assert.match(reworkBranchScope, /set_quality_rework_material_branch/);
 assert.match(reworkBranchScope, /set_production_cost_entry_branch/);
 assert.match(reworkBranchScope, /set_subcontract_cost_entry_branch/);
+assert.match(reworkRegression, /Rework material branch scope is inconsistent/);
+assert.match(subcontractReworkRegression, /Subcontract rework cost branch scope is inconsistent/);
 assert.match(realtimeMigration, /alter publication supabase_realtime add table/);
 
 console.log("Quality workflow contract passed: RLS, exact dispositions, multi-cycle reinspection, inventory-linked rework materials, idempotent costs, journal posting, subcontract support, receipt gate and bilingual UI.");
