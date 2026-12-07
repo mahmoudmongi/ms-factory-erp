@@ -1,0 +1,72 @@
+# محضر مطابقة الفروع وتسليم العمل — 2026-12-07
+
+## النتيجة التنفيذية
+
+**لم تتم مزامنة الفرعين فعلياً بعد.** تم إجراء مقارنة مباشرة بين `main` وفرع التطوير المرجعي `feat/reference-parity-core-workflows)، وفتح PR #17 لنقل تغييرات `main` إلى فرع التطوير دون عكس اتجاه الدمج. GitHub أعاد `mergeable=false)، لذلك لا تدمج PR #17 قبل معالجة التعارضات ومراجعة البناء.
+
+- `main` هو الفرع الأساسي المعتمد للتطوير المستقر والتسليم.
+- `feat/reference-parity-core-workflows` هو الفرع المرجعي الكبير الذي يحمل التطوير المستخرج من PR7.
+- فرع التطوير متقدم بـ429 commit عن نقطة الالتقاء، و`main` متقدم بـ21 commit عن نقطة الالتقاء.
+- المقارنة الحالية تعرض 137 ملفاً مختلفاً على جانب التطوير و42 ملفاً متغيراً في اتجاه مزامنة main إلى التطوير.
+- يوجد 19 مساراً مشتركاً تغير في الفرعين، ما يفسر الحاجة إلى حل يدوي ومراجعة وظيفية قبل الدمج.
+
+## طلبات الدمج وحالتها عند إعداد المحضر
+
+| PR | الفرع | حالة المقارنة مع main | القرار |
+|---|---|---|---|
+| #7 | feat/reference-parity-core-workflows | 429 ahead / 21 behind، غير قابل للدمج | مرجع تطوير فقط؛ ممنوع الدمج المباشر |
+| #10 | feat/port-pr7-barcode-labels | 4 ahead / 3 behind، غير قابل للدمج | يحتاج تحديثاً ومراجعة |
+| #11 | feat/port-pr7-fixed-assets | 8 ahead / 3 behind، غير قابل للدمج | يحتاج تحديثاً ومراجعة |
+| #12 | feat/port-pr7-budgets | 13 ahead / 3 behind، غير قابل للدمج | يحتاج تحديثاً ومراجعة |
+| #13 | feat/port-pr7-quality-rework | 51 ahead / 3 behind، غير قابل للدمج | يحتاج تحديثاً ومراجعة |
+| #14 | feat/port-pr7-document-attachments | 20 ahead / 2 behind، غير قابل للدمج | يحتاج تحديثاً ومراجعة |
+| #15 | feat/port-pr7-custom-fields | 28 ahead / 2 behind، غير قابل للدمج | يحتاج تحديثاً ومراجعة |
+| #16 | test/manager-import-qa-gate | 10 ahead / 1 behind، قابل للدمج | ما زال Draft؛ يلزم build/typecheck ومراجعة قبل الدمج |
+| #17 | main → feat/reference-parity-core-workflows | 21 commit من main، غير قابل للدمج | PR مزامنة Draft؛ لا تدمجه حتى حل التعارضات |
+
+جميع PRs من #10 إلى #17 غير مدمجة وقت إعداد هذا المحضر. حالة `mergeable` قد تتغير عند تحديث الفروع أو تغيّر main؛ أعد الفحص قبل أي قرار.
+
+## المسارات المتداخلة بين main وفرع التطوير
+
+هذه المسارات تغيرت على الجانبين منذ نقطة الالتقاء، ولذلك تحتاج مقارنة سطرية واختباراً تكاملياً، لا استبدال نسخة بأخرى عشوائياً:
+
+1. `.github/workflows/ci.yml`
+2. `docs/DELIVERY_ROADMAP.md`
+3. `docs/MANAGER-IMPORT-STATUS-AR.md`
+4. `package.json`
+5. `scripts/check-manager-import.mjs`
+6. `src/main.tsx`
+7. `src/mobile-ux-overrides.css`
+8. `src/modules/accounting/AccountingPage.tsx`
+9. `src/modules/hr/HRPage.tsx`
+10. `src/modules/parties/PartiesPage.tsx`
+11. `src/modules/production/SubcontractingPage.tsx`
+12. `src/modules/treasury/TreasuryPage.tsx`
+13. `src/ux-polish.css`
+14. `supabase/migrations/20261206173813_secure_private_manager_import_tables_rls.sql`
+15. `supabase/migrations/20261206174316_manager_import_entity_mapping.sql`
+16. `supabase/migrations/20261207164000_document_attachment_access_rpc.sql`
+17. `supabase/migrations/20261207171000_fix_custom_field_value_validation.sql`
+18. `supabase/migrations/20261207175000_manager_purchase_invoice_draft_import.sql`
+19. `supabase/tests/manager_purchase_invoice_import_gate.sql`
+
+## تنبيه CI
+
+آخر حالة تشغيل CI مقروءة على commit الحالي لـ`main` كانت `failure` (run #1775). لم يتم تشغيل أو إعادة تشغيل GitHub Actions خلال هذه المراجعة. يجب فحص سبب الفشل وإصلاحه، ثم إعادة تحقق البناء والاختبارات قبل التسليم.
+
+## طريقة العمل الآمنة للمطور التالي
+
+1. ابدأ من `main` فقط لأي تطوير جديد، وأنشئ فرعاً قصير العمر من آخر commit على main.
+2. لا تبدأ عملاً جديداً مباشرة على PR7 أو `feat/reference-parity-core-workflows` قبل إتمام PR #17 أو إنشاء فرع تطوير موحد بعد حل التعارضات.
+3. لا تدمج PR #10–#15 قبل تحديثها إلى main ومراجعة الملفات المتداخلة؛ لا تستخدم force-push أو إعادة كتابة تاريخ الفروع.
+4. افحص ترتيب migrations وسجل تطبيقها على QA قبل أي تطبيق. لا تعِد تشغيل migrations الموجودة فعلياً تحت أرقام قديمة بعد نقلها بأرقام جديدة.
+5. جميع اختبارات البيانات التجريبية يجب أن تكون داخل معاملات rollback، ولا تلمس Production.
+6. قبل الدمج شغّل محلياً: `npm ci`، `npm run typecheck`، `npm run build`، `npm run check:migrations`، `npm run check:manager-import`، `npm run check:ui`، ثم `npm run check:all` بعد التأكد من وجود كل scripts المشار إليها.
+7. أعد مقارنة `main` وفرع الهدف بعد كل دفعة دمج، وتأكد أن تغييرات main لم تُفقد وأن migrations لم تتكرر.
+
+## حدود ما تم إنجازه
+
+- تم إجراء المقارنة وتسجيل الفروقات وفتح PR #17.
+- لم يتم دمج PR #17 أو PR7، ولم يتم دفع أي تحديث إجباري للفروع.
+- لم يتم تطبيق أي migration أو تعديل على Production.
+- هذا المحضر لا يعلن اكتمال مطابقة الفروع؛ المطابقة متوقفة لحين حل تعارضات PR #17 ومراجعة حزم PR #10–#16.
