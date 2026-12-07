@@ -3,21 +3,26 @@
 begin;
 do $$
 declare
- v_user uuid;v_order uuid;v_planned numeric;v_org uuid;v_branch uuid;v_currency text;
+ v_user uuid;v_order uuid;v_planned numeric;v_org uuid;v_branch uuid;v_product uuid;v_currency text;
  v_fg_warehouse uuid;v_material_warehouse uuid;v_material uuid;v_unit text;v_inspection uuid;v_rework uuid;
  v_reinspection uuid;v_receipt uuid;v_cost uuid;v_number text;
 begin
  select ur.user_id into v_user from public.user_roles ur join public.roles r on r.id=ur.role_id where r.code='super_admin' limit 1;
  if v_user is null then raise exception 'QA super_admin user is required'; end if;
  perform set_config('request.jwt.claim.sub',v_user::text,true);
- select id,planned_quantity,organization_id,branch_id into v_order,v_planned,v_org,v_branch
- from public.production_orders where status='draft' and planned_quantity>=2
- and not exists(select 1 from public.production_receipts r where r.production_order_id=production_orders.id)
- order by created_at limit 1;
- if v_order is null then raise exception 'A draft production order with at least two units is required'; end if;
+ select branch_id into v_branch from public.user_branch_access where user_id=v_user order by branch_id limit 1;
+ select organization_id into v_org from public.branches where id=v_branch;
+ select id into v_product from public.products
+ where organization_id=v_org and is_active and product_kind='finished_good' order by sku limit 1;
+ if v_user is null or v_branch is null or v_org is null or v_product is null then
+  raise exception 'QA super-admin, branch and active finished-good product are required';
+ end if;
+ insert into public.production_orders(organization_id,branch_id,order_number,product_id,planned_quantity,status)
+ values(v_org,v_branch,'QA-PARTIAL-'||substr(replace(gen_random_uuid()::text,'-',''),1,12),v_product,2,'draft')
+ returning id,planned_quantity into v_order,v_planned;
  select base_currency into v_currency from public.organizations where id=v_org;
- select id into v_fg_warehouse from public.warehouses where branch_id=v_branch and is_active limit 1;
- select id into v_material_warehouse from public.warehouses where branch_id=v_branch and is_active limit 1;
+ select id into v_fg_warehouse from public.warehouses where branch_id=v_branch and is_active and warehouse_type='finished_goods' limit 1;
+ select id into v_material_warehouse from public.warehouses where branch_id=v_branch and is_active and warehouse_type='raw_materials' limit 1;
  select id,base_unit into v_material,v_unit from public.products where organization_id=v_org and is_active and product_kind='raw_material' and base_unit is not null limit 1;
  if v_fg_warehouse is null or v_material_warehouse is null or v_material is null then raise exception 'QA warehouses and raw material are required'; end if;
  insert into public.chart_of_accounts(organization_id,account_code,name_ar,name_en,account_type,normal_balance,allow_posting,is_active)
