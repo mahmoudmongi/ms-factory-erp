@@ -26,9 +26,9 @@ async function fetchAll(query:any){
 }
 export default function ReportsPage({language}:{language:Language}){
  const ar=language==="ar",t=words[language];
- const today=new Date(),todayText=localDateString(),monthStart=localDateString(new Date(today.getFullYear(),today.getMonth(),1));
- const [report,setReport]=useState<Report>("sales"),[from,setFrom]=useState(monthStart),[to,setTo]=useState(todayText);
- const [periodType,setPeriodType]=useState<"today"|"week"|"month"|"year"|"custom"|"all">("month"),[periodIndex,setPeriodIndex]=useState(0);
+ const today=new Date(),todayText=localDateString();
+ const [report,setReport]=useState<Report>("sales"),[from,setFrom]=useState(""),[to,setTo]=useState("");
+ const [periodType,setPeriodType]=useState<"today"|"week"|"month"|"year"|"custom"|"all">("all"),[periodIndex,setPeriodIndex]=useState(0);
  function applyPeriod(type:"today"|"week"|"month"|"year"){
   const now=new Date(),index=periodType===type?periodIndex+1:0;let start=new Date(now),end=new Date(now);
   if(type==="today"){start.setDate(start.getDate()-index);end=new Date(start);}
@@ -37,9 +37,10 @@ export default function ReportsPage({language}:{language:Language}){
   if(type==="year"){start=new Date(now.getFullYear()-index,0,1);end=new Date(now.getFullYear()-index,11,31);}
   setPeriodType(type);setPeriodIndex(index);setFrom(localDateString(start));setTo(localDateString(end));
  }
- function clearPeriod(){setPeriodType("all");setPeriodIndex(0);setFrom("1900-01-01");setTo(todayText);}
+ function clearPeriod(){setPeriodType("all");setPeriodIndex(0);setFrom("");setTo("");}
  function changeFrom(value:string){setFrom(value);setPeriodType("custom");setPeriodIndex(0);}
  function changeTo(value:string){setTo(value);setPeriodType("custom");setPeriodIndex(0);}
+ function withDateRange(query:any,column:string){if(from)query=query.gte(column,from);if(to)query=query.lte(column,to);return query;}
  const [rows,setRows]=useState<Row[]>([]),[metrics,setMetrics]=useState<Metrics>({total:0,count:0,average:0,secondary:0});
  const [baseCurrency,setBaseCurrency]=useState("EGP"),[branchName,setBranchName]=useState(""),[companyLogoUrl,setCompanyLogoUrl]=useState(""),[loading,setLoading]=useState(true),[error,setError]=useState("");
  const [rowSearch,setRowSearch]=useState(""),[partyFilter,setPartyFilter]=useState("all"),[warehouseFilter,setWarehouseFilter]=useState("all"),[statusFilter,setStatusFilter]=useState("all");
@@ -58,7 +59,7 @@ export default function ReportsPage({language}:{language:Language}){
    if(report==="sales"||report==="purchases"){
     const type=report==="sales"?"sales_invoice":"purchase_invoice";
     const [docs,parties]=await Promise.all([
-     fetchAll(supabase.from("documents").select("id,document_number,document_date,party_id,currency_code,status").eq("branch_id",scope.branchId).eq("document_type",type).eq("status","posted").gte("document_date",from).lte("document_date",to).order("document_date",{ascending:false}).order("id")),
+     fetchAll(withDateRange(supabase.from("documents").select("id,document_number,document_date,party_id,currency_code,status").eq("branch_id",scope.branchId).eq("document_type",type).eq("status","posted"),"document_date").order("document_date",{ascending:false}).order("id")),
      fetchAll(supabase.from("parties").select("id,name_ar,name_en").eq("organization_id",scope.organizationId).order("id"))
     ]);
     if(docs.error)throw docs.error;if(parties.error)throw parties.error;
@@ -71,8 +72,8 @@ export default function ReportsPage({language}:{language:Language}){
     const total=result.reduce((n,x)=>n+x.amount,0);setRows(result);setMetrics({total,count:result.length,average:result.length?total/result.length:0,secondary:0});
    }else if(report==="returns"){
     const [salesReturns,purchaseReturns,parties]=await Promise.all([
-     fetchAll(supabase.from("sales_returns").select("id,return_number,return_date,party_id,total_amount,exchange_rate,status").eq("branch_id",scope.branchId).gte("return_date",from).lte("return_date",to).order("return_date",{ascending:false})),
-     fetchAll(supabase.from("purchase_returns").select("id,return_number,return_date,party_id,total_amount,exchange_rate,status").eq("branch_id",scope.branchId).gte("return_date",from).lte("return_date",to).order("return_date",{ascending:false})),
+     fetchAll(withDateRange(supabase.from("sales_returns").select("id,return_number,return_date,party_id,total_amount,exchange_rate,status").eq("branch_id",scope.branchId),"return_date").order("return_date",{ascending:false})),
+     fetchAll(withDateRange(supabase.from("purchase_returns").select("id,return_number,return_date,party_id,total_amount,exchange_rate,status").eq("branch_id",scope.branchId),"return_date").order("return_date",{ascending:false})),
      fetchAll(supabase.from("parties").select("id,name_ar,name_en").eq("organization_id",scope.organizationId))
     ]);
     const partyMap=new Map((parties.data||[]).map((row:any)=>[row.id,ar?row.name_ar:(row.name_en||row.name_ar)]));
@@ -80,14 +81,14 @@ export default function ReportsPage({language}:{language:Language}){
     const total=result.reduce((sum,row)=>sum+Number(row.amount||0),0);setRows(result);setMetrics({total,count:result.length,average:result.length?total/result.length:0,secondary:0});
    }else if(report==="treasury"){
     const [vouchers,parties]=await Promise.all([
-     fetchAll(supabase.from("cash_documents").select("id,document_number,document_date,document_type,party_id,payment_method,amount,exchange_rate,status").eq("branch_id",scope.branchId).eq("status","posted").gte("document_date",from).lte("document_date",to).order("document_date",{ascending:false})),
+     fetchAll(withDateRange(supabase.from("cash_documents").select("id,document_number,document_date,document_type,party_id,payment_method,amount,exchange_rate,status").eq("branch_id",scope.branchId).eq("status","posted"),"document_date").order("document_date",{ascending:false})),
      fetchAll(supabase.from("parties").select("id,name_ar,name_en").eq("organization_id",scope.organizationId))
     ]);
     const partyMap=new Map((parties.data||[]).map((row:any)=>[row.id,ar?row.name_ar:(row.name_en||row.name_ar)]));
     const result:Row[]=(vouchers.data||[]).map((row:any)=>({id:row.id,document:row.document_number,date:row.document_date,party:partyMap.get(row.party_id)||"—",category:(row.document_type||"")+" · "+(row.payment_method||""),amount:Number(row.amount)*Number(row.exchange_rate||1),status:row.status}));
     const total=result.reduce((sum,row)=>sum+Number(row.amount||0),0);setRows(result);setMetrics({total,count:result.length,average:result.length?total/result.length:0,secondary:0});
    }else if(report==="payroll"){
-    const periods=await fetchAll((supabase as any).from("hr_payroll_periods").select("id,period_code,period_end,status").eq("branch_id",scope.branchId).gte("period_end",from).lte("period_end",to).order("period_end",{ascending:false}));
+    const periods=await fetchAll(withDateRange((supabase as any).from("hr_payroll_periods").select("id,period_code,period_end,status").eq("branch_id",scope.branchId),"period_end").order("period_end",{ascending:false}));
     const periodIds=periods.data.map((row:any)=>row.id);
     const [items,employees]=await Promise.all([
      periodIds.length?fetchAll((supabase as any).from("hr_payroll_items").select("payroll_period_id,employee_id,net_salary,currency_code").in("payroll_period_id",periodIds)):Promise.resolve({data:[],error:null}),
