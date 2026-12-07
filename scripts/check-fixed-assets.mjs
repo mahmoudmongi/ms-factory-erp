@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 
 const register = readFileSync("supabase/migrations/20261207140000_fixed_assets_and_depreciation.sql", "utf8");
 const batch = readFileSync("supabase/migrations/20261207141000_fixed_asset_depreciation_batch.sql", "utf8");
+const hardening = readFileSync("supabase/migrations/20261207142000_harden_fixed_asset_depreciation.sql", "utf8");
 const page = readFileSync("src/modules/accounting/FixedAssetsPage.tsx", "utf8");
 const accounting = readFileSync("src/modules/accounting/AccountingPage.tsx", "utf8");
 const exporter = readFileSync("src/lib/export.ts", "utf8");
@@ -19,6 +20,9 @@ for (const fragment of [
 assert.ok(batch.includes("for update"), "Depreciation batch must lock asset rows");
 assert.ok(batch.includes("public.post_fixed_asset_depreciation"), "Batch must reuse the atomic per-asset posting RPC");
 assert.ok(batch.includes("not exists(select 1 from public.fixed_asset_depreciations"), "Batch must skip already-posted assets");
+assert.ok(hardening.includes("Depreciation months must be posted sequentially"), "Depreciation periods must not skip months or post out of order");
+assert.ok(hardening.includes("revoke insert,update,delete on public.fixed_assets"), "Direct authenticated table writes must be revoked");
+assert.ok(hardening.includes("exception when unique_violation then"), "Concurrent duplicate month batches must be safely skipped");
 assert.ok(page.includes('db.rpc("create_fixed_asset"'), "UI must use the secure asset creation RPC");
 assert.ok(page.includes('db.rpc("post_fixed_asset_depreciation_batch"'), "UI must use the atomic batch RPC");
 assert.ok(page.includes('downloadExcelFile("fixed-assets.xls"'), "Asset register must export Excel");
