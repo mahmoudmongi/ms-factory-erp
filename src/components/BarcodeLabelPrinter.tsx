@@ -57,15 +57,15 @@ export default function BarcodeLabelPrinter({ language, products, variants, onCl
   const ar = language === "ar";
   const [quantities, setQuantities] = useState<Record<string, string>>({});
   const rows = useMemo<LabelRow[]>(() => products.flatMap(product => {
-    const productVariants = variants.filter(v => v.product_id === product.id && v.barcode);
-    if (productVariants.length) return productVariants.map(variant => ({
-      key: variant.id, product, variant, barcode: variant.barcode!,
-      title: ar ? product.name_ar : (product.name_en || product.name_ar),
+    const title = ar ? product.name_ar : (product.name_en || product.name_ar);
+    const productLabel: LabelRow[] = product.barcode ? [{
+      key: product.id, product, variant: null, barcode: product.barcode, title, subtitle: product.sku
+    }] : [];
+    const variantLabels = variants.filter(v => v.product_id === product.id && v.barcode).map(variant => ({
+      key: variant.id, product, variant, barcode: variant.barcode!, title,
       subtitle: [variant.size_code, variant.color_code].filter(Boolean).join(" / ")
     }));
-    if (!product.barcode) return [];
-    return [{ key: product.id, product, variant: null, barcode: product.barcode,
-      title: ar ? product.name_ar : (product.name_en || product.name_ar), subtitle: product.sku }];
+    return [...productLabel, ...variantLabels];
   }), [products, variants, ar]);
   const selected = rows.filter(row => Number(quantities[row.key] || 0) > 0);
   const invalid = selected.filter(row => !encodeCode128B(row.barcode) || encodeCode128B(row.barcode)!.length * 0.25 > 46);
