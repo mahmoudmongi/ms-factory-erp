@@ -79,7 +79,7 @@ begin
  begin
   perform public.set_quality_rework_cost_center(v_rework,null);
   raise exception 'Subcontract cost center unexpectedly changed after material/cost entry';
- exception when check_violation then null;
+ exception when sqlstate '22023' then null;
  end;
  if (select count(*) from public.stock_movements where production_rework_order_id=v_rework and journal_id is not null)<>2 then
   raise exception 'Subcontract rework stock issue/return was not journaled';
