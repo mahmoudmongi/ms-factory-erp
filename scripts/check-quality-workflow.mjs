@@ -30,6 +30,9 @@ const reworkBranchScope = readFileSync("supabase/migrations/20261207125000_rewor
 const reworkPartialReceipt = readFileSync("supabase/migrations/20261207126000_quality_rework_partial_receipt_support.sql", "utf8");
 const partialReceiptRegression = readFileSync("supabase/tests/quality_rework_partial_receipt_gate.sql", "utf8");
 const partialReceiptRpcGrants = readFileSync("supabase/migrations/20261207127000_quality_rework_rpc_grants_after_partial_receipt.sql", "utf8");
+const reworkCostCenters = readFileSync("supabase/migrations/20261207128000_quality_rework_cost_centers.sql", "utf8");
+const reworkCostCenterInsert = readFileSync("supabase/migrations/20261207129000_quality_rework_cost_center_insert.sql", "utf8");
+const reworkCostCenterRefresh = readFileSync("supabase/migrations/20261207131000_quality_rework_cost_center_refresh.sql", "utf8");
 const subcontractReworkRegression = readFileSync("supabase/tests/quality_rework_subcontract_gate.sql", "utf8");
 
 for (const table of ["quality_defect_codes","quality_inspections","quality_inspection_defects","quality_dispositions","production_rework_orders","quality_receipt_links"]) {
@@ -129,6 +132,16 @@ assert.match(partialReceiptRegression, /partial receipt before remaining rework/
 assert.match(partialReceiptRegression, /Rework cost for remaining quantity was not posted after partial receipt/);
 assert.match(partialReceiptRpcGrants, /record_quality_rework_materials_impl/);
 assert.match(partialReceiptRpcGrants, /to authenticated/);
+assert.match(reworkCostCenters, /set_quality_rework_cost_center/);
+assert.match(reworkCostCenters, /apply_rework_stock_cost_center_to_journal/);
+assert.match(reworkCostCenters, /apply_production_cost_center_to_journal/);
+assert.match(reworkCostCenters, /apply_subcontract_cost_center_to_journal/);
+assert.match(reworkCostCenterInsert, /rework_reference,cost_center_id/);
+assert.match(reworkCostCenterRefresh, /select cost_center_id into v_cost_center/);
+assert.match(reworkRegression, /Rework material journal lines did not inherit the cost center/);
+assert.match(subcontractReworkRegression, /Subcontract rework material journals did not inherit the cost center/);
+assert.match(page, /set_quality_rework_cost_center/);
+assert.match(page, /Cost center/);
 assert.match(reworkRegression, /Rework material branch scope is inconsistent/);
 assert.match(subcontractReworkRegression, /Subcontract rework cost branch scope is inconsistent/);
 assert.match(realtimeMigration, /alter publication supabase_realtime add table/);
