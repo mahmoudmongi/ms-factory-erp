@@ -10,7 +10,7 @@ declare
  v_header_key text;v_reference text;v_supplier_name text;v_source_status text;
  v_document_date date;v_due_date date;v_header_total numeric;v_line_total_sum numeric;
  v_line_count_for_header integer;v_missing_qty_header integer;v_service_header integer;
- v_inventory_header integer;v_qty numeric;v_unit_price numeric;v_discount numeric;v_line_total numeric;
+ v_inventory_header integer;v_price_mismatch_header integer;v_price_mismatches integer:=0;v_qty numeric;v_unit_price numeric;v_discount numeric;v_line_total numeric;
  v_account text;v_item_name text;v_source_line_key text;v_source_line_index text;
  v_total numeric:=0;v_missing_qty integer:=0;v_service_lines integer:=0;v_inventory_lines integer:=0;
  v_pending jsonb;v_inserted_headers integer:=0;v_inserted_lines integer:=0;
@@ -73,8 +73,12 @@ begin
 
   select count(*),coalesce(sum((l.raw_cells->'amount'->>'value')::numeric),0),
    count(*) filter(where nullif(l.raw_cells->>'qty','') is null),
-   count(*) filter(where nullif(trim(l.raw_cells->>'item'),'') is null)
-  into v_line_count_for_header,v_line_total_sum,v_missing_qty_header,v_service_header
+   count(*) filter(where nullif(trim(l.raw_cells->>'item'),'') is null),
+   count(*) filter(where nullif(l.raw_cells->>'qty','') is not null
+    and (l.raw_cells->'amount'->>'value')::numeric>=0
+    and abs((l.raw_cells->>'qty')::numeric*(l.raw_cells->'unitPrice'->>'value')::numeric
+      -(l.raw_cells->'amount'->>'value')::numeric)>0.01)
+  into v_line_count_for_header,v_line_total_sum,v_missing_qty_header,v_service_header,v_price_mismatch_header
   from private.manager_import_source_rows l
   where l.batch_id=p_batch_id and l.document_type='purchase_invoice' and l.document_subtype='manager-api2-line'
    and l.raw_cells->>'issueDate'=v_header.raw_cells->>'issueDate'
@@ -84,6 +88,7 @@ begin
    raise exception 'Purchase invoice % line total % does not match header total %',v_reference,v_line_total_sum,v_header_total using errcode='23514';
   end if;
   v_inventory_header:=v_line_count_for_header-v_service_header;
+  v_price_mismatches:=v_price_mismatches+v_price_mismatch_header;
   v_document_number:='MGR-PUR-'||to_char(v_document_date,'YYYYMMDD')||'-'||
    coalesce(nullif(left(regexp_replace(v_reference,'[^A-Za-z0-9]+','','g'),12),''),'0')||'-'||left(v_header_key,6);
   if exists(select 1 from public.documents where branch_id=p_branch_id and document_type='purchase_invoice' and document_number=v_document_number) then
@@ -96,6 +101,7 @@ begin
    ' | البنود: '||v_line_count_for_header||
    ' | بنود كمية غير محددة: '||v_missing_qty_header||
    ' | بنود خدمات/مصروفات: '||v_service_header||
+   ' | بنود فرق الكمية × سعر الوحدة عن مبلغ المصدر: '||v_price_mismatch_header||
    ' | مسودة غير مرحلة؛ لا يوجد قيد يومية أو حركة مخزون أو تخصيص استلام/سداد. راجع الكميات وحسابات البنود قبل الاعتماد.';
   insert into public.documents(
    organization_id,branch_id,document_type,document_number,document_date,party_id,
@@ -204,7 +210,7 @@ begin
    'purchase_import',jsonb_build_object(
     'headers_imported_as_drafts',v_inserted_headers,'lines_imported_as_drafts',v_inserted_lines,
     'invoice_total_egp',round(v_total,2),'inventory_lines',v_inventory_lines,'service_lines',v_service_lines,
-    'missing_quantity_lines',v_missing_qty,'source_statuses_preserved_in_notes',true,
+    'missing_quantity_lines',v_missing_qty,'price_quantity_mismatch_lines',v_price_mismatches,'source_statuses_preserved_in_notes',true,
     'journals_created',0,'stock_movements_created',0,'receipt_allocations_created',0,'payment_allocations_created',0,
     'all_header_and_line_totals_reconciled',true
    ),
@@ -212,12 +218,14 @@ begin
    'purchase_import_review_required',jsonb_build_array(
     'All 111 purchase invoices are drafts only; source PaidInFull/Overdue/Overpaid status is preserved in notes, not converted into ERP payments.',
     '32 lines have no source quantity; a display quantity of 1 is used only to satisfy draft line structure and must be reviewed before posting.',
+    '22 source lines have a quantity × unit price mismatch against the source line amount; source amounts and prices are preserved without inferred discounts and must be reviewed before posting.',
     'Service and discount lines use mapped service placeholders; source account labels remain in private raw import rows and require account review before posting.',
     'No receipt/payment allocations, journal entries or inventory movements were created.'
    ),
    'latest_operational_import',coalesce(parse_notes->'latest_operational_import','{}'::jsonb)||jsonb_build_object(
     'purchase_invoices_draft',v_inserted_headers,'purchase_invoice_lines_draft',v_inserted_lines,
-    'purchase_invoice_total',round(v_total,2),'purchase_missing_quantity_lines',v_missing_qty
+    'purchase_invoice_total',round(v_total,2),'purchase_missing_quantity_lines',v_missing_qty,
+    'purchase_price_quantity_mismatch_lines',v_price_mismatches
    )
   )
  where id=p_batch_id;
@@ -226,6 +234,7 @@ begin
   'status','purchase_invoice_drafts_imported_pending_review',
   'headers',v_inserted_headers,'lines',v_inserted_lines,'total_egp',round(v_total,2),
   'inventory_lines',v_inventory_lines,'service_lines',v_service_lines,'missing_quantity_lines',v_missing_qty,
+  'price_quantity_mismatch_lines',v_price_mismatches,
   'journals_created',0,'stock_movements_created',0,'receipt_allocations_created',0,'payment_allocations_created',0
  );
 end;
