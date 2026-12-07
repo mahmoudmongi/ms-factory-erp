@@ -58,6 +58,7 @@ export default function CustomFieldsManager({organizationId,language,canManage=t
   add:ar?"إضافة حقل":"Add field",
   edit:ar?"تعديل":"Edit",
   deactivate:ar?"إيقاف":"Deactivate",
+  status:ar?"الحالة":"Status",
   active:ar?"نشط":"Active",
   inactive:ar?"موقوف":"Inactive",
   key:ar?"مفتاح الحقل":"Field key",
