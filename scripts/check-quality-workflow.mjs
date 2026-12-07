@@ -26,6 +26,7 @@ const reworkRealtime = readFileSync("supabase/migrations/20261207122000_quality_
 const reworkRpcSecurity = readFileSync("supabase/migrations/20261207123000_quality_rework_rpc_wrapper_security.sql", "utf8");
 const authenticatedRpcRegression = readFileSync("supabase/tests/quality_rework_authenticated_rpc_gate.sql", "utf8");
 const reworkRpcPrivateGrants = readFileSync("supabase/migrations/20261207124000_quality_rpc_private_execute_grants.sql", "utf8");
+const reworkBranchScope = readFileSync("supabase/migrations/20261207125000_rework_cost_branch_scope.sql", "utf8");
 const subcontractReworkRegression = readFileSync("supabase/tests/quality_rework_subcontract_gate.sql", "utf8");
 
 for (const table of ["quality_defect_codes","quality_inspections","quality_inspection_defects","quality_dispositions","production_rework_orders","quality_receipt_links"]) {
@@ -114,6 +115,12 @@ assert.match(app, /productionTab==="quality"/);
 assert.match(app, /Quality & Rework/);
 assert.match(realtime, /"quality_inspections"/);
 assert.match(realtime, /"production_rework_orders"/);
+assert.match(realtime, /"quality_rework_material_transactions"/);
+assert.match(realtime, /"production_cost_entries"/);
+assert.match(realtime, /"subcontract_job_costs"/);
+assert.match(reworkBranchScope, /set_quality_rework_material_branch/);
+assert.match(reworkBranchScope, /set_production_cost_entry_branch/);
+assert.match(reworkBranchScope, /set_subcontract_cost_entry_branch/);
 assert.match(realtimeMigration, /alter publication supabase_realtime add table/);
 
 console.log("Quality workflow contract passed: RLS, exact dispositions, multi-cycle reinspection, inventory-linked rework materials, idempotent costs, journal posting, subcontract support, receipt gate and bilingual UI.");
