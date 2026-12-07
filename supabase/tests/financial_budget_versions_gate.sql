@@ -84,6 +84,10 @@ begin
  if not exists(select 1 from public.financial_budgets where id=v_revision and status='closed' and closed_by=v_user and closed_at is not null) then
   raise exception 'Annual budget close did not set its close metadata';
  end if;
+ select count(*),max(budget_amount) into v_count,v_amount from public.financial_budget_vs_actual(v_budget);
+ if v_count<>1 or v_amount<>1000 then raise exception 'Superseded budget version is not available for historical comparison'; end if;
+ select count(*),max(budget_amount) into v_count,v_amount from public.financial_budget_vs_actual(v_revision);
+ if v_count<>1 or v_amount<>1500 then raise exception 'Closed budget version is not available for historical comparison'; end if;
  begin
   perform public.create_financial_budget_revision(v_revision);
   raise exception 'A closed budget unexpectedly accepted a revision';
