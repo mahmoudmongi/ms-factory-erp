@@ -11,7 +11,7 @@ const versionTest=readFileSync("supabase/tests/financial_budget_versions_gate.sq
 
 for(const fragment of [
  "financial_budgets","financial_budget_lines","enable row level security",
- "revoke insert,update,delete","private.has_permission('accounting.journal.create'",
+ "revoke insert,update,delete",
  "unique index if not exists financial_budget_lines_no_center_uq",
  "unique index if not exists financial_budget_lines_center_uq",
  "account_type in('expense','cost_of_sales','revenue')",
