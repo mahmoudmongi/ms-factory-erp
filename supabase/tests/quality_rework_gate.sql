@@ -28,6 +28,8 @@ declare
   v_wip_material numeric;
   v_wip_cost numeric;
   v_org uuid;
+  v_branch uuid;
+  v_product uuid;
   v_cost_center uuid;
   v_entry_cost_center uuid;
   v_entry_journal uuid;
@@ -41,13 +43,18 @@ begin
   if v_user is null then raise exception 'QA super_admin user is required for this regression'; end if;
   perform set_config('request.jwt.claim.sub',v_user::text,true);
 
-  select id,planned_quantity into v_order,v_qty
-  from public.production_orders o
-  where o.planned_quantity>0 and o.status='draft'
-    and not exists(select 1 from public.production_receipts r where r.production_order_id=o.id)
-  order by o.created_at
-  limit 1;
-  if v_order is null then raise exception 'No clean QA production order available'; end if;
+  -- Create an isolated internal production-order fixture; the enclosing transaction rolls it back.
+  select branch_id into v_branch from public.user_branch_access where user_id=v_user order by branch_id limit 1;
+  select organization_id into v_org from public.branches where id=v_branch;
+  select id into v_product from public.products
+  where organization_id=v_org and is_active and product_kind='finished_good'
+  order by sku limit 1;
+  if v_branch is null or v_org is null or v_product is null then
+    raise exception 'QA branch and active finished-good product are required for the rollback fixture';
+  end if;
+  insert into public.production_orders(organization_id,branch_id,order_number,product_id,planned_quantity,status)
+  values(v_org,v_branch,'QA-QUALITY-'||substr(replace(gen_random_uuid()::text,'-',''),1,12),v_product,2,'draft')
+  returning id,planned_quantity into v_order,v_qty;
 
   select w.id into v_warehouse
   from public.warehouses w
