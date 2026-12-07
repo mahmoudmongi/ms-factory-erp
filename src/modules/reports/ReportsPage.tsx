@@ -103,7 +103,7 @@ export default function ReportsPage({language}:{language:Language}){
     const total=result.filter(row=>row.currency===currency).reduce((sum,row)=>sum+Number(row.amount||0),0);setRows(result);setMetrics({total,count:periods.data.length,average:periods.data.length?total/periods.data.length:0,secondary:result.length});
    }else if(report==="inventory"){
     const [moves,products,warehouses]=await Promise.all([
-     fetchAll(supabase.from("stock_movements").select("product_id,warehouse_id,movement_date,quantity_in,quantity_out,unit_cost").eq("branch_id",scope.branchId).lte("movement_date",localDateBoundaryIso(to,true)).order("movement_date").order("id")),
+     fetchAll(supabase.from("stock_movements").select("product_id,warehouse_id,movement_date,quantity_in,quantity_out,unit_cost").eq("branch_id",scope.branchId).lte("movement_date",localDateBoundaryIso(to||todayText,true)).order("movement_date").order("id")),
      fetchAll(supabase.from("products").select("id,sku,name_ar,name_en").eq("organization_id",scope.organizationId).order("sku")),
      fetchAll(supabase.from("warehouses").select("id,code,name_ar,name_en").eq("branch_id",scope.branchId).order("code"))
     ]);
@@ -152,7 +152,7 @@ export default function ReportsPage({language}:{language:Language}){
     const returnInvoiceField=isAr?"sales_invoice_document_id":"purchase_invoice_document_id";
     const returnIdField=isAr?"sales_return_id":"purchase_return_id";
     const [docs,parties]=await Promise.all([
-     (async()=>{try{return await fetchAll(supabase.from("documents").select("id,document_number,document_date,due_date,party_id,currency_code,exchange_rate").eq("branch_id",scope.branchId).eq("document_type",type).eq("status","posted").lte("document_date",to||todayText).order("document_date",{ascending:false}).order("id",{ascending:false}));}catch{return await fetchAll(supabase.from("documents").select("id,document_number,document_date,party_id,currency_code,exchange_rate").eq("branch_id",scope.branchId).eq("document_type",type).eq("status","posted").lte("document_date",to).order("document_date").order("id"));}})(),
+     (async()=>{try{return await fetchAll(supabase.from("documents").select("id,document_number,document_date,due_date,party_id,currency_code,exchange_rate").eq("branch_id",scope.branchId).eq("document_type",type).eq("status","posted").lte("document_date",to||todayText).order("document_date",{ascending:false}).order("id",{ascending:false}));}catch{return await fetchAll(supabase.from("documents").select("id,document_number,document_date,party_id,currency_code,exchange_rate").eq("branch_id",scope.branchId).eq("document_type",type).eq("status","posted").lte("document_date",to||todayText).order("document_date",{ascending:false}).order("id",{ascending:false}));}})(),
      fetchAll(supabase.from("parties").select("id,name_ar,name_en").eq("organization_id",scope.organizationId).order("id"))
     ]);
     if(docs.error)throw docs.error;if(parties.error)throw parties.error;
