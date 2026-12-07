@@ -183,7 +183,7 @@ begin
   begin
     perform public.set_quality_rework_cost_center(v_rework,null);
     raise exception 'Cost center unexpectedly changed after material/cost entry';
-  exception when check_violation then null;
+  exception when sqlstate '22023' then null;
   end;
   if (select count(*) from public.quality_rework_material_transactions where rework_order_id=v_rework)<>5 then
     raise exception 'Expected five rework material ledger entries';
