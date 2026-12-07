@@ -54,23 +54,17 @@ export default function FixedAssetsPage({language,canWrite=true}:{language:Langu
   }catch(e){setError(getDatabaseError(e,language));}finally{setSaving(false);}
  }
  async function runDepreciation(){
-  if(!db||!canWrite||!month)return;
+  if(!db||!canWrite||!month||!branchId)return;
   if(!window.confirm(t.confirm))return;
   setPosting(true);setError("");setNotice("");
   try{
-   const periodStart=month+"-01";let posted=0,skipped=0;
-   for(const asset of assets.filter(a=>a.status==="active"&&a.in_service_date.slice(0,7)<=month)){
-    const already=depreciations.some(d=>d.asset_id===asset.id&&d.period_start===periodStart);
-    if(already){skipped++;continue;}
-    const {error}=await db.rpc("post_fixed_asset_depreciation",{p_asset_id:asset.id,p_period_start:periodStart});
-    if(error){if(String(error.message||"").includes("already been posted")){skipped++;continue;}throw error;}
-    posted++;
-   }
-   if(!posted&&!skipped)setNotice(t.noAssets);else setNotice(t.posted+(skipped?" "+t.duplicate:""));
+   const {data,error}=await db.rpc("post_fixed_asset_depreciation_batch",{p_branch_id:branchId,p_period_start:month+"-01"});
+   if(error)throw error;
+   setNotice(Number(data)>0?t.posted+(Number(data)<assets.filter(a=>a.status==="active"&&a.in_service_date.slice(0,7)<=month).length?" "+t.duplicate:""):t.noAssets);
    await load();
   }catch(e){setError(getDatabaseError(e,language));}finally{setPosting(false);}
  }
- function exportRows(){downloadExcelFile("fixed-assets",[{name:ar?"الأصول الثابتة":"Fixed Assets",rows:filtered.map(a=>({[t.code]:a.asset_code,[t.asset]:ar?a.name_ar:a.name_en,[t.acquired]:a.acquisition_date,[t.service]:a.in_service_date,[t.cost]:a.acquisition_cost,[t.residual]:a.residual_value,[t.life]:a.useful_life_months,[t.accumulated]:totals.get(a.id)||0,[t.book]:Math.max(Number(a.residual_value),Number(a.acquisition_cost)-Number(totals.get(a.id)||0)),[t.status]:t[a.status as keyof typeof t]||a.status}))}]);}
+ function exportRows(){downloadExcelFile("fixed-assets.xls",[t.code,t.asset,t.acquired,t.service,t.cost,t.residual,t.life,t.accumulated,t.book,t.status],filtered.map(a=>[a.asset_code,ar?a.name_ar:a.name_en,a.acquisition_date,a.in_service_date,Number(a.acquisition_cost),Number(a.residual_value),a.useful_life_months,Number(totals.get(a.id)||0),Math.max(Number(a.residual_value),Number(a.acquisition_cost)-Number(totals.get(a.id)||0)),t[a.status as keyof typeof t]||a.status]));}
  return <section>
   <div className="module-toolbar"><div><h3>{t.title}</h3><p>{t.subtitle}</p></div><div className="catalog-actions"><button className="catalog-button" onClick={exportRows}><FileSpreadsheet size={15}/>{t.export}</button><button className="catalog-button" onClick={()=>void load()}><RefreshCw size={15}/>{t.refresh}</button>{canWrite&&<button className="catalog-button primary" onClick={()=>{setError("");setShow(true);}}><Plus size={15}/>{t.add}</button>}</div></div>
   {error&&<div className="auth-message error" role="alert">{error}</div>}{notice&&<div className="auth-message success">{notice}</div>}
