@@ -7,6 +7,7 @@ const gate = readFileSync("supabase/migrations/20261207061500_quality_gate_sourc
 const reservation = readFileSync("supabase/migrations/20261207061600_quality_inspection_quantity_reservation.sql", "utf8");
 const catalog = readFileSync("supabase/migrations/20261207061700_quality_defect_code_catalog_rpc.sql", "utf8");
 const indexes = readFileSync("supabase/migrations/20261207061800_quality_foreign_key_indexes.sql", "utf8");
+const cancellation = readFileSync("supabase/migrations/20261207061900_quality_draft_inspection_cancellation.sql", "utf8");
 const page = readFileSync("src/modules/production/QualityPage.tsx", "utf8");
 const production = readFileSync("src/modules/production/ProductionPage.tsx", "utf8");
 const app = readFileSync("src/App.tsx", "utf8");
@@ -35,6 +36,8 @@ assert.match(page, /create_quality_inspection/);
 assert.match(page, /finalize_quality_inspection/);
 assert.match(page, /complete_quality_rework/);
 assert.match(page, /cancel_quality_inspection/);
+assert.ok(cancellation.includes("reinspection_id=null"));
+assert.ok(cancellation.includes("cancelled"));
 assert.match(migration, /quality_receipt_links/);
 assert.match(page, /saveDefectCode/);
 assert.match(page, /deactivateDefectCode/);
