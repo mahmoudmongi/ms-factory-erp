@@ -159,7 +159,7 @@ export default function DocumentAttachments({
 
  return <>
   <button type="button" className="catalog-button" aria-label={t.open} title={t.open} onClick={()=>{setOpen(true);setError("");setNotice("");}}>
-   <Paperclip size={14}/>{t.title}{attachments.length>0&&<span className="attachment-count">{attachments.length}</span>}
+   {compact?<Paperclip size={14}/>:<><Paperclip size={14}/>{t.title}</>}{attachments.length>0&&<span className="attachment-count">{attachments.length}</span>}
   </button>
   {open&&<div className="modal-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget)setOpen(false);}}>
    <div className="catalog-modal attachment-modal" role="dialog" aria-modal="true" aria-label={t.title}>
