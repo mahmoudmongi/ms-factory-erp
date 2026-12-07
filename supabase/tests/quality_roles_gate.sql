@@ -3,7 +3,7 @@ begin;
 do $qa$
 declare
  v_user uuid;v_branch uuid;v_org uuid;v_order uuid;v_inspection uuid;v_rework uuid;v_qty numeric;
- v_access record;v_role uuid;v_no text;
+ v_access record;v_role uuid;v_no text;v_product uuid;v_subcontractor uuid;v_subcontract_job uuid;v_cost_center uuid;
 begin
  select ur.user_id into v_user from public.user_roles ur join public.roles r on r.id=ur.role_id where r.code='super_admin' limit 1;
  select branch_id into v_branch from public.user_branch_access where user_id=v_user limit 1;
