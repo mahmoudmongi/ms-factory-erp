@@ -43,6 +43,7 @@ assert.match(indexes, /quality_inspections_org_idx/);
 assert.match(page, /create_quality_inspection/);
 assert.match(page, /finalize_quality_inspection/);
 assert.match(page, /complete_quality_rework/);
+assert.match(page, /cost pending/);
 assert.match(page, /cancel_quality_inspection/);
 assert.ok(cancellation.includes("reinspection_id=null"));
 assert.ok(cancellation.includes("cancelled"));
