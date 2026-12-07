@@ -40,6 +40,8 @@ const qualityViewScopes = readFileSync("supabase/migrations/20261207135000_quali
 const qualityRolesRegression = readFileSync("supabase/tests/quality_roles_gate.sql", "utf8");
 const adminCreateUser = readFileSync("supabase/functions/admin-create-user/index.ts", "utf8");
 const subcontractReworkRegression = readFileSync("supabase/tests/quality_rework_subcontract_gate.sql", "utf8");
+const reworkJournalPermissions = readFileSync("supabase/migrations/20261207136000_quality_rework_journal_permissions_and_cost_valuation.sql", "utf8");
+const partialReceiptPreserved = readFileSync("supabase/migrations/20261207137000_preserve_partial_receipt_quality_rework.sql", "utf8");
 
 for (const table of ["quality_defect_codes","quality_inspections","quality_inspection_defects","quality_dispositions","production_rework_orders","quality_receipt_links"]) {
   assert.match(migration, new RegExp("create table public\\." + table + "\\b"), table + " table must exist");
@@ -174,5 +176,17 @@ assert.match(page, /Cost center/);
 assert.match(reworkRegression, /Rework material branch scope is inconsistent/);
 assert.match(subcontractReworkRegression, /Subcontract rework cost branch scope is inconsistent/);
 assert.match(realtimeMigration, /alter publication supabase_realtime add table/);
+assert.match(reworkJournalPermissions, /production_rework_order_id uuid/);
+assert.match(reworkJournalPermissions, /quality\.rework\.manage/);
+assert.match(reworkJournalPermissions, /private\.create_manufacturing_journal/);
+assert.match(reworkJournalPermissions, /warehouse_id=v_wh and product_id=v_product/);
+assert.doesNotMatch(reworkJournalPermissions, /locked after source output receipt/);
+assert.match(partialReceiptPreserved, /where warehouse_id=v_wh and product_id=v_product/);
+assert.doesNotMatch(partialReceiptPreserved, /locked after source output receipt/);
+assert.match(qualityRolesRegression, /unexpectedly retains production, subcontracting, inventory or accounting write permissions/);
+assert.match(subcontractReworkRegression, /isolated quality role/);
+assert.match(page, /from\("product_variants"\)/);
+assert.match(page, /variant_id:materialDraft\.variant_id/);
+assert.match(page, /Size \/ color/);
 
 console.log("Quality workflow contract passed: RLS, exact dispositions, multi-cycle reinspection, inventory-linked rework materials, idempotent costs, journal posting, subcontract support, receipt gate and bilingual UI.");
