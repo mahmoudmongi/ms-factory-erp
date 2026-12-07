@@ -22,6 +22,7 @@ const reworkCostIdempotency = readFileSync("supabase/migrations/20261207115000_q
 const reworkCompletionBalance = readFileSync("supabase/migrations/20261207115500_quality_rework_completion_balance_fix.sql", "utf8");
 const reworkReturnBalance = readFileSync("supabase/migrations/20261207120000_quality_rework_return_balance_guard.sql", "utf8");
 const reworkIndexes = readFileSync("supabase/migrations/20261207121000_quality_rework_material_indexes.sql", "utf8");
+const reworkRealtime = readFileSync("supabase/migrations/20261207122000_quality_rework_realtime.sql", "utf8");
 const subcontractReworkRegression = readFileSync("supabase/tests/quality_rework_subcontract_gate.sql", "utf8");
 
 for (const table of ["quality_defect_codes","quality_inspections","quality_inspection_defects","quality_dispositions","production_rework_orders","quality_receipt_links"]) {
@@ -71,6 +72,9 @@ assert.match(reworkIndexes, /quality_rework_material_variant_idx/);
 assert.match(reworkIndexes, /quality_rework_material_warehouse_idx/);
 assert.match(reworkIndexes, /quality_rework_material_unit_idx/);
 assert.match(reworkIndexes, /quality_rework_material_created_by_idx/);
+assert.match(reworkRealtime, /quality_rework_material_transactions/);
+assert.match(reworkRealtime, /production_cost_entries/);
+assert.match(reworkRealtime, /subcontract_job_costs/);
 assert.match(reworkRegression, /Rework cost idempotency failed/);
 assert.match(reworkRegression, /OVERRETURN/);
 assert.match(subcontractReworkRegression, /Subcontract rework cost was not linked to job costs and journal/);
