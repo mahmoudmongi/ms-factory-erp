@@ -59,7 +59,8 @@ begin
   v_document_date:=(v_header.raw_cells->>'issueDate')::date;
   v_due_date:=nullif(v_header.raw_cells->>'dueDate','')::date;
   v_header_total:=(v_header.raw_cells->'invoiceAmount'->>'value')::numeric;
-  if v_header_key is null or v_reference is null or v_supplier_name is null or v_header_total is null or v_header_total<0 then
+  if v_header_key is null or v_reference is null or v_supplier_name is null or v_header_total is null or v_header_total<0
+   or v_header.raw_cells->'invoiceAmount'->>'currency'<>'001' then
    raise exception 'Purchase invoice header is missing a key, reference, supplier or valid total (source row %)',v_header.source_row_number using errcode='23514';
   end if;
   select em.target_id into v_supplier_id
@@ -90,6 +91,8 @@ begin
   end if;
   v_notes:='استيراد Manager API2 | المرجع الأصلي: '||v_reference||
    ' | حالة المصدر: '||v_source_status||
+   ' | وصف المصدر: '||coalesce(v_header.raw_cells->>'description','')||
+   ' | الرصيد المستحق بالمصدر: '||coalesce(v_header.raw_cells->'balanceDue'->>'value','غير محدد')||' EGP' ||
    ' | البنود: '||v_line_count_for_header||
    ' | بنود كمية غير محددة: '||v_missing_qty_header||
    ' | بنود خدمات/مصروفات: '||v_service_header||
@@ -116,7 +119,9 @@ begin
    v_account:=nullif(trim(v_line.raw_cells->>'account'),'');
    v_line_total:=(v_line.raw_cells->'amount'->>'value')::numeric;
    v_unit_price:=(v_line.raw_cells->'unitPrice'->>'value')::numeric;
-   if v_line_total is null or v_unit_price is null or v_unit_price<0 then
+   if v_line_total is null or v_unit_price is null or v_unit_price<0
+    or v_line.raw_cells->'amount'->>'currency'<>'001'
+    or v_line.raw_cells->'unitPrice'->>'currency'<>'001' then
     raise exception 'Purchase invoice % has an invalid line amount or unit price at source row %',v_reference,v_line.source_row_number using errcode='23514';
    end if;
    if v_line_total<0 and v_account<>'خصومات المشتريات' then
