@@ -1,0 +1,6 @@
+MS Factory ERP - isolated development preview
+Branch: feat/reference-parity-core-workflows
+Cloudflare Pages project: ms-factory-erp-dev
+Build: npm run build -> dist
+Supabase target: QA only (kgnucuzqiauufyiageez)
+This file exists as a deployment marker and is not part of the Vite output.
