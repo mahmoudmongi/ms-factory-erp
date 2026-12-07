@@ -122,4 +122,3 @@ begin
 end;
 $$;
 
-revoke all on function private.record_quality_rework_materials_impl(uuid,jsonb) from public,anon,authenticated;
