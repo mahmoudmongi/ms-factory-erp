@@ -616,12 +616,15 @@
 
 ملصقات الباركود تبقى بند قبول/اختبار مستقل ضمن أعمال الجودة، ولا تغيّر ترتيب القائمة أعلاه.
 
-## معاينة التطوير على Cloudflare — 2026-12-07
-- أُنشئ مشروع Pages مستقل باسم `ms-factory-erp-dev` مرتبط بفرع `feat/reference-parity-core-workflows`.
-- إعدادات البناء: `npm run build` ومجلد `dist`.
-- متغيرات Vite تشير إلى مشروع Supabase QA `kgnucuzqiauufyiageez` حصراً، ولا تستخدم عنوان أو مفاتيح الإنتاج.
-- نطاق المشروع المستقل: `https://ms-factory-erp-dev.pages.dev`.
-- وقت التهيئة لم يكن هناك deployment مسجل بعد؛ لا يعتبر الرابط مقبولاً حتى ينجح أول build ويتم فتحه والتحقق من اتصال QA.
-- لا يغيّر هذا المشروع Worker الإنتاج `ms-factory-erp` أو فرع `main`، ولا يدمج PR.
-
-- تحديث تشغيل المعاينة: تم ضبط مسارات التشغيل لتبدأ Builds عند تغيير ملفات التطبيق فقط، وضبط Node.js 22 وأمر البناء `npm ci && npm run build`. نجح استنساخ فرع GitHub، لكن محاولات البناء انتهت بفشل في مرحلة build دون أن تعرض واجهة Cloudflare API تفاصيل الخطأ الداخلية؛ لذلك رابط Pages موجود لكن لا يوجد نشر ناجح بعد. لا تعتمد المعاينة حتى حل سبب build failure والتحقق من الرابط.
+## معاينة التطوير المستقلة على Cloudflare Workers — 2026-12-07
+- تم إنشاء Worker مستقل باسم `ms-factory-erp-dev`، وليس Pages، مطابق لنمط Worker الإنتاج في تقديم ملفات التطبيق كـ SPA عبر Workers Static Assets.
+- رابط المعاينة: `https://ms-factory-erp-dev.msfsys.workers.dev`.
+- ربط Cloudflare Workers Builds بمستودع GitHub وفرع `feat/reference-parity-core-workflows`؛ أي تحديث لملفات التطبيق المشمولة في مسارات التشغيل يبدأ بناءً ونشراً للـ Worker التطويري فقط.
+- ملف الإعداد: `wrangler.dev.jsonc`، واسم Worker مستقل عن الإنتاج.
+- إعدادات البناء: `npm run build` ثم `npx wrangler deploy --config wrangler.dev.jsonc`.
+- متغيرات Vite تشير حصراً إلى مشروع Supabase QA `kgnucuzqiauufyiageez`، وليس قاعدة الإنتاج.
+- أول بناء ناجح: Build `842c81a3-8db2-4ec4-90e2-8623b5dda090`، commit `532ea461db90206376bf31869e5cac3e821012a9`. نجح TypeScript وVite (1657 module) ورفع 40 ملفاً ثابتاً ونشر Worker الإصدار `c26e69ba-52b5-42b5-87a3-a1dd912fec06`.
+- أثناء أول بناء تم اكتشاف أخطاء TypeScript/JSX موجودة في الفرع وإصلاحها قبل نجاح البناء: JSX fragment غير مغلق، وثلاثة متغيرات/معاملات غير مستخدمة.
+- مشروع Pages السابق الذي أُنشئ بالخطأ تم حذفه بعد إعداد Worker.
+- لا تغيير على Worker الإنتاج `ms-factory-erp` أو قاعدة الإنتاج أو فرع `main`، ولا دمج PR.
+- رابط Workers.dev عام ويمكن فتحه من أي شخص لديه الرابط؛ تسجيل الدخول يظل من خلال نظام مصادقة التطبيق. لا تُجرّب بيانات إنتاج على هذه البيئة.
