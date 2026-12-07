@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const importer=readFileSync("supabase/migrations/20261207175000_manager_purchase_invoice_draft_import.sql","utf8");
+const missingQuantityHold=readFileSync("supabase/migrations/20261208050700_hold_purchase_invoices_with_missing_qty.sql","utf8");
 const gate=readFileSync("supabase/tests/manager_purchase_invoice_import_gate.sql","utf8");
 const status=readFileSync("docs/MANAGER-IMPORT-STATUS-AR.md","utf8");
 
@@ -23,6 +24,10 @@ assert.match(importer,/payment_allocations_created',0/);
 assert.match(importer,/price_quantity_mismatch_lines/);
 assert.match(importer,/فرق الكمية × سعر الوحدة عن مبلغ المصدر/);
 assert.match(importer,/purchase_invoice_drafts_imported_pending_review/);
+assert.match(missingQuantityHold,/v_skipped_headers/);
+assert.doesNotMatch(missingQuantityHold,/v_qty:=1/);
+assert.match(missingQuantityHold,/no quantity is inferred/);
+assert.match(gate,/invoices_skipped_for_missing_quantity/);
 assert.match(gate,/Manager purchase import QA passed/);
 assert.match(gate,/Repeated Manager purchase import unexpectedly succeeded/);
 assert.match(gate,/stock movements/);
