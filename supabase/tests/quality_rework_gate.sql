@@ -18,7 +18,9 @@ declare
   v_movement uuid;
   v_material_product uuid;
   v_material_warehouse uuid;
+  v_other_material_warehouse uuid;
   v_material_unit text;
+  v_original_material_tx_count integer;
   v_currency text;
   v_cost_entry uuid;
   v_duplicate_cost uuid;
@@ -91,6 +93,22 @@ begin
     10,0,5,v_user,10,v_material_unit,1
   from public.production_orders o where o.id=v_order;
 
+  -- A deliberately different valuation in another warehouse must not affect this rework issue cost.
+  select id into v_other_material_warehouse
+  from public.warehouses where branch_id=(select branch_id from public.production_orders where id=v_order)
+    and is_active and id<>v_material_warehouse order by code limit 1;
+  if v_other_material_warehouse is not null then
+    insert into public.stock_movements(
+      organization_id,branch_id,warehouse_id,product_id,movement_date,movement_type,
+      quantity_in,quantity_out,unit_cost,created_by,entered_quantity,unit_code,conversion_to_base
+    )
+    select o.organization_id,o.branch_id,v_other_material_warehouse,v_material_product,now(),'qa_rework_seed_other_wh',
+      10,0,100,v_user,10,v_material_unit,1
+    from public.production_orders o where o.id=v_order;
+  end if;
+  select count(*) into v_original_material_tx_count
+  from public.production_material_transactions where production_order_id=v_order;
+
   update public.production_orders set status='ready_to_receive' where id=v_order;
   v_no:='QA-REWORK-'||substr(replace(gen_random_uuid()::text,'-',''),1,8);
 
@@ -153,6 +171,15 @@ begin
     jsonb_build_object('reference_code',v_no||'-WASTE','movement_type','waste','product_id',v_material_product,
       'quantity',0.5)
   ));
+
+  if exists(select 1 from public.quality_rework_material_transactions
+    where rework_order_id=v_rework and movement_type='issued' and unit_cost<>5) then
+    raise exception 'Rework issue valuation included stock from another warehouse';
+  end if;
+  if (select count(*) from public.production_material_transactions where production_order_id=v_order)
+    is distinct from v_original_material_tx_count then
+    raise exception 'Rework material movement double-consumed the original production BOM';
+  end if;
 
   select cost_center_id into v_rework_cost_center from public.production_rework_orders where id=v_rework;
   if v_rework_cost_center is distinct from v_cost_center then raise exception 'Rework cost center changed during material transactions'; end if;
