@@ -62,7 +62,6 @@ begin
   or (v_result->>'invoices_skipped_for_missing_quantity')::integer<>1
    or (v_result->>'lines_skipped_with_missing_quantity')::integer<>1
    or (v_result->>'missing_quantity_lines')::integer<>1
-  or (v_result->>'lines_skipped_for_missing_quantity')::integer<>1
   or (v_result->>'total_egp')::numeric<>25
   or (v_result->>'inventory_lines')::integer<>1
   or (v_result->>'service_lines')::integer<>1
