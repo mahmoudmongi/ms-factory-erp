@@ -1,10 +1,8 @@
 name: CI
 
+# GitHub Actions is kept manual while the repository's included Actions minutes
+# are unavailable. Use tools/qa/run-local-checks.mjs for no-credit verification.
 on:
-  push:
-    branches: [main]
-  pull_request:
-    branches: [main]
   workflow_dispatch:
 
 jobs:
