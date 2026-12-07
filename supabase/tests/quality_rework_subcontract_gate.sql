@@ -3,7 +3,7 @@
 begin;
 do $$
 declare
- v_user uuid;v_org uuid;v_branch uuid;v_job uuid;v_product uuid;v_unit text;v_warehouse uuid;
+ v_user uuid;v_org uuid;v_branch uuid;v_job uuid;v_product uuid;v_unit text;v_material uuid;v_material_unit text;v_warehouse uuid;
  v_party uuid;v_currency text;v_no text;v_inspection uuid;v_rework uuid;v_reinspection uuid;
  v_cost uuid;v_cost_again uuid;v_cost_total numeric;
 begin
@@ -15,8 +15,9 @@ begin
  from public.organizations o join public.branches b on b.organization_id=o.id where b.is_active order by b.code limit 1;
  select id into v_party from public.parties where organization_id=v_org and is_active limit 1;
  select id,base_unit into v_product,v_unit from public.products where organization_id=v_org and is_active and product_kind='finished_good' and base_unit is not null limit 1;
+ select id,base_unit into v_material,v_material_unit from public.products where organization_id=v_org and is_active and product_kind='raw_material' and base_unit is not null limit 1;
  select id into v_warehouse from public.warehouses where branch_id=v_branch and is_active limit 1;
- if v_org is null or v_party is null or v_product is null or v_unit is null or v_warehouse is null then
+ if v_org is null or v_party is null or v_product is null or v_unit is null or v_material is null or v_material_unit is null or v_warehouse is null then
   raise exception 'QA organization, party, product and warehouse are required';
  end if;
 
@@ -35,7 +36,7 @@ begin
 
  insert into public.stock_movements(organization_id,branch_id,warehouse_id,product_id,movement_date,movement_type,
   quantity_in,quantity_out,unit_cost,created_by,entered_quantity,unit_code,conversion_to_base)
- values(v_org,v_branch,v_warehouse,v_product,now(),'qa_rework_seed',10,0,4,v_user,10,v_unit,1);
+ values(v_org,v_branch,v_warehouse,v_material,now(),'qa_rework_seed',10,0,4,v_user,10,v_material_unit,1);
 
  v_inspection:=public.create_quality_inspection('subcontract_job',v_job,v_no||'-QI1',4,'full','QA subcontract inspector',now(),
   null,null,'QA subcontract rework regression','[]'::jsonb);
@@ -44,7 +45,7 @@ begin
  if v_rework is null then raise exception 'Subcontract rework order was not created'; end if;
 
  perform public.record_quality_rework_materials(v_rework,jsonb_build_array(
-  jsonb_build_object('reference_code',v_no||'-ISSUE','movement_type','issued','product_id',v_product,'quantity',2,'warehouse_id',v_warehouse),
+  jsonb_build_object('reference_code',v_no||'-ISSUE','movement_type','issued','product_id',v_material,'quantity',2,'warehouse_id',v_warehouse),
   jsonb_build_object('reference_code',v_no||'-RETURN','movement_type','returned','product_id',v_product,'quantity',0.25,'warehouse_id',v_warehouse),
   jsonb_build_object('reference_code',v_no||'-USED','movement_type','consumed','product_id',v_product,'quantity',1.25),
   jsonb_build_object('reference_code',v_no||'-WASTE','movement_type','waste','product_id',v_product,'quantity',0.5)
