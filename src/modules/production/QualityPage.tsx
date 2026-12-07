@@ -61,7 +61,7 @@ export default function QualityPage({language,canWrite=true}:{language:Language;
  useEffect(()=>{void load();},[language]);
  useErpRealtimeRefresh(()=>{void load();},["production_orders","subcontract_jobs","production_receipts","subcontract_job_receipts","quality_inspections","quality_dispositions","production_rework_orders"]);
  const filteredSources=useMemo(()=>sources.filter(x=>x.source_type===sourceType),[sources,sourceType]);
- const sourceName=(type:SourceType,id:string)=>sources.find(x=>x.id===id)?.code||id.slice(0,8);
+ const sourceName=(_type:SourceType,id:string)=>sources.find(x=>x.id===id)?.code||id.slice(0,8);
  const label=(code:DefectCode)=>ar?code.name_ar:code.name_en;
  function resetDraft(){setInspectionNumber("QI-"+new Date().getFullYear()+"-"+Date.now().toString().slice(-6));setPresentedQuantity("");setInspector("");setDefectDrafts([{defect_code_id:codes.find(c=>c.is_active)?.id||"",affected_quantity:"",severity:codes.find(c=>c.is_active)?.default_severity||"medium",operation_stage:"",defect_location:""}]);setPreviousInspectionId("");setReworkOrderId("");setInspectionType("full");}
  async function createInspection(e:FormEvent<HTMLFormElement>){
