@@ -46,7 +46,7 @@ function Barcode({ value }: { value: string }) {
   }
   const widthMm = modules.length * 0.25;
   if (widthMm > 46) return null;
-  return <svg className="barcode-label-svg" viewBox={`0 0 ${modules.length} 100`} role="img" aria-label={value} shapeRendering="crispEdges">
+  return <svg className="barcode-label-svg" style={{ width: `${widthMm}mm`, height: "12mm" }} viewBox={`0 0 ${modules.length} 100`} role="img" aria-label={value} shapeRendering="crispEdges">
     {bars.map((bar, index) => <rect key={index} x={bar.x} y="0" width={bar.width} height="100" fill="#000" />)}
   </svg>;
 }
