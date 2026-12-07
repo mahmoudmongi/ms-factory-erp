@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { ClipboardCheck, RefreshCw, Plus, CheckCircle2, Wrench, AlertTriangle } from "lucide-react";
 import type { Language } from "../../i18n";
 import { supabase } from "../../lib/supabase";
-import { getErpScope, getDatabaseError, localDateString, fetchAllRows } from "../../lib/erp";
+import { getErpScope, getDatabaseError, fetchAllRows } from "../../lib/erp";
 import { useErpRealtimeRefresh } from "../../lib/realtime";
 
 type SourceType = "production_order" | "subcontract_job";
