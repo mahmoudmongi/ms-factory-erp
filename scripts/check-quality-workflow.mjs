@@ -13,6 +13,7 @@ const production = readFileSync("src/modules/production/ProductionPage.tsx", "ut
 const app = readFileSync("src/App.tsx", "utf8");
 const realtime = readFileSync("src/lib/realtime.ts", "utf8");
 const realtimeMigration = readFileSync("supabase/migrations/20261207062923_quality_realtime_invalidation.sql", "utf8");
+const reactivation = readFileSync("supabase/migrations/20261207063018_quality_defect_code_reactivation.sql", "utf8");
 
 for (const table of ["quality_defect_codes","quality_inspections","quality_inspection_defects","quality_dispositions","production_rework_orders","quality_receipt_links"]) {
   assert.match(migration, new RegExp("create table public\\." + table + "\\b"), table + " table must exist");
@@ -32,6 +33,8 @@ assert.match(reservation, /quality_inspections_quantity_guard/);
 assert.match(reservation, /v_planned-v_received-v_reserved/);
 assert.match(catalog, /create_quality_defect_code/);
 assert.match(catalog, /deactivate_quality_defect_code/);
+assert.match(reactivation, /quality\.defect_code\.reactivated/);
+assert.match(page, /reactivateDefectCode/);
 assert.match(indexes, /quality_rework_source_inspection_idx/);
 assert.match(indexes, /quality_inspections_org_idx/);
 assert.match(page, /create_quality_inspection/);
