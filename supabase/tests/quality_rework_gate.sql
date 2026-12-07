@@ -47,9 +47,10 @@ begin
   limit 1;
   if v_warehouse is null then raise exception 'No active finished-goods warehouse for the QA branch'; end if;
 
-  select p.id,p.base_unit,o.base_currency,w.id
+  select p.id,p.base_unit,org.base_currency,w.id
   into v_material_product,v_material_unit,v_currency,v_material_warehouse
   from public.production_orders o
+  join public.organizations org on org.id=o.organization_id
   join public.products p on p.organization_id=o.organization_id and p.is_active and p.base_unit is not null
   join public.warehouses w on w.branch_id=o.branch_id and w.is_active
   where o.id=v_order
