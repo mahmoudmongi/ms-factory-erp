@@ -56,7 +56,7 @@ const defaultLeaves:DefaultLeaf[]=[
 export default function AccountingPage({language,canWrite=true,canManageSettings=false,accountsOnly=false,hideAccounts=false}:{language:Language;canWrite?:boolean;canManageSettings?:boolean;accountsOnly?:boolean;hideAccounts?:boolean}){
  const ar=language==="ar",t=words[language];
  const [tab,setTab]=useState<"accounts"|"journals"|"periods"|"reports"|"cost_centers">(hideAccounts&&!accountsOnly?"journals":"accounts");
- const [reportType,setReportType]=useState<ReportType>("trial_balance"),[reportStart,setReportStart]=useState(String(new Date().getFullYear())+"-01-01"),[reportEnd,setReportEnd]=useState(localDateString()),[statementRows,setStatementRows]=useState<StatementRow[]>([]),[costCenterReportRows,setCostCenterReportRows]=useState<CostCenterReportRow[]>([]),[cashFlowRows,setCashFlowRows]=useState<CashFlowRow[]>([]),[reportLoading,setReportLoading]=useState(false);
+ const [reportType,setReportType]=useState<ReportType>("trial_balance"),[reportStart,setReportStart]=useState(""),[reportEnd,setReportEnd]=useState(""),[statementRows,setStatementRows]=useState<StatementRow[]>([]),[costCenterReportRows,setCostCenterReportRows]=useState<CostCenterReportRow[]>([]),[cashFlowRows,setCashFlowRows]=useState<CashFlowRow[]>([]),[reportLoading,setReportLoading]=useState(false);
  const [accounts,setAccounts]=useState<Account[]>([]),[periods,setPeriods]=useState<Period[]>([]),[journals,setJournals]=useState<Journal[]>([]),[lines,setLines]=useState<JournalLine[]>([]),[baseCurrency,setBaseCurrency]=useState("EGP"),[costCenters,setCostCenters]=useState<CostCenter[]>([]);
  const [query,setQuery]=useState(""),[dateRange,setDateRange]=useState({from:"",to:""}),[loading,setLoading]=useState(true),[saving,setSaving]=useState(false),[posting,setPosting]=useState(""),[closing,setClosing]=useState("");
  const [error,setError]=useState(""),[notice,setNotice]=useState("");
@@ -106,12 +106,13 @@ export default function AccountingPage({language,canWrite=true,canManageSettings
 
  async function loadReport(){
   if(!supabase)return;
-  if(!reportStart||!reportEnd||reportEnd<reportStart){setError(t.required);return;}
+  if(reportStart&&reportEnd&&reportEnd<reportStart){setError(t.required);return;}
+  const effectiveReportStart=reportStart||"1900-01-01",effectiveReportEnd=reportEnd||localDateString();
   setReportLoading(true);setError("");
   try{
    const scope=await getErpScope();
    if(reportType==="cash_flow"){
-    const {data,error}=await supabase.rpc("accounting_cash_flow_statement",{p_branch_id:scope.branchId,p_start_date:reportStart,p_end_date:reportEnd});
+    const {data,error}=await supabase.rpc("accounting_cash_flow_statement",{p_branch_id:scope.branchId,p_start_date:effectiveReportStart,p_end_date:effectiveReportEnd});
     if(error)throw error;setCashFlowRows((data||[]) as CashFlowRow[]);setStatementRows([]);setCostCenterReportRows([]);
    }else if(reportType==="cost_center"){
     const {data,error}=await supabase.rpc("accounting_cost_center_statement",{p_branch_id:scope.branchId,p_start_date:reportStart,p_end_date:reportEnd});
