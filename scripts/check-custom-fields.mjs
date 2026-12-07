@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 
 const core=readFileSync("supabase/migrations/20261208050000_custom_fields_core.sql","utf8");
 const policies=readFileSync("supabase/migrations/20261208050100_custom_fields_read_policies.sql","utf8");
-const validationFix=readFileSync("supabase/migrations/20261208050400_fix_custom_field_value_validation_alias.sql","utf8");
+const validationFix=readFileSync("supabase/migrations/20261208050400_fix_custom_field_value_validation.sql","utf8");
 const auditIndexes=readFileSync("supabase/migrations/20261208050200_custom_field_audit_indexes.sql","utf8");
 const activation=readFileSync("supabase/migrations/20261208050300_custom_field_activation.sql","utf8");
 const entityRegistry=readFileSync("src/lib/customFields.ts","utf8");
