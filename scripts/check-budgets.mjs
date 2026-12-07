@@ -6,6 +6,8 @@ const monthGuard=readFileSync("supabase/migrations/20261207151000_budget_month_b
 const page=readFileSync("src/modules/accounting/BudgetsPage.tsx","utf8");
 const accounting=readFileSync("src/modules/accounting/AccountingPage.tsx","utf8");
 const test=readFileSync("supabase/tests/financial_budget_gate.sql","utf8");
+const versionMigration=readFileSync("supabase/migrations/20261207160000_financial_budget_versions_annual_close.sql","utf8");
+const versionTest=readFileSync("supabase/tests/financial_budget_versions_gate.sql","utf8");
 
 for(const fragment of [
  "financial_budgets","financial_budget_lines","enable row level security",
@@ -22,6 +24,17 @@ assert.ok(page.includes('db.rpc("save_financial_budget_line"'),"Budget UI must u
 assert.ok(page.includes('db.rpc("approve_financial_budget"'),"Budget UI must use approval RPC");
 assert.ok(page.includes('db.rpc("financial_budget_vs_actual"'),"Budget UI must use actual comparison RPC");
 assert.ok(page.includes('downloadExcelFile("budget-vs-actual.xls"'),"Budget report must export Excel");
-assert.ok(accounting.includes('<BudgetsPage language={language} canWrite={canWrite}/>'),"Budget UI must be reachable from accounting");
+assert.ok(versionMigration.includes("accounting.budget.manage"),"Budget edits must use a dedicated manage permission");
+assert.ok(versionMigration.includes("accounting.budget.approve"),"Budget approval must use a separate permission");
+assert.ok(versionMigration.includes("accounting.budget.close"),"Budget close must use a separate permission");
+assert.ok(versionMigration.includes("create_financial_budget_revision"),"Budget versions must support revisions");
+assert.ok(versionMigration.includes("close_financial_budget"),"Budgets must support annual close");
+assert.ok(versionMigration.includes("superseded_by"),"Previous approved versions must remain as history");
+assert.ok(page.includes('db.rpc("create_financial_budget_revision"'),"Budget UI must create revisions through RPC");
+assert.ok(page.includes('db.rpc("close_financial_budget"'),"Budget UI must close through RPC");
+assert.ok(page.includes('db.rpc("get_my_budget_access"'),"Budget UI must load independent permissions");
+assert.ok(page.includes("version_number")&&page.includes("can_approve")&&page.includes("can_close"),"Budget UI must show versions and gate approval/close separately");
+assert.ok(accounting.includes('<BudgetsPage language={language}/>'),"Budget UI must be reachable from accounting");
+assert.ok(versionTest.includes("Accountant unexpectedly approved a budget")&&versionTest.includes("Budget revision did not copy its original lines")&&versionTest.includes("Future budget unexpectedly closed before period end"),"Version test must cover revision copy, approval separation and close guard");
 assert.ok(test.includes("rollback;")&&test.includes("Approved budget unexpectedly accepted an edit"),"Rollback integration test must cover approval lock");
 console.log("Budget contract checks passed: branch-scoped RLS, monthly targets, account/cost-center mapping, posted actuals, approval lock and Excel export.");
