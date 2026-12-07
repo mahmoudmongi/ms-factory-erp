@@ -72,7 +72,7 @@ export default function QualityPage({language,canWrite=true}:{language:Language;
     ...(jobs.data||[]).map((x:any)=>({id:x.id,code:x.job_number,product_id:x.product_id,planned_quantity:Number(x.planned_quantity),status:x.status,source_type:"subcontract_job" as const}))
    ];
    setOrganizationId(scope.organizationId);setSources(all);setCodes((dc.data||[]) as DefectCode[]);setInspections((qi.data||[]) as Inspection[]);setDispositions((dp.data||[]) as Disposition[]);setInspectionDefects((df.data||[]) as InspectionDefect[]);setReworks((rw.data||[]) as Rework[]);setReworkMaterials((rm.data||[]) as ReworkMaterialTransaction[]);setReworkProducts((products.data||[]) as ReworkProduct[]);setReworkWarehouses((warehouses.data||[]) as ReworkWarehouse[]);
-   const base=(org.data as any)?.base_currency||"EGP";setBaseCurrency(base);const currencyCodes=(currencies.data||[]).map((x:any)=>x.code as string);setReworkCurrencies(currencyCodes.length?currencyCodes:[base]);setCostDraft(v=>({...v,currency_code:v.currency_code||base,exchange_rate:v.currency_code===base?"1":v.exchange_rate}));
+   const base=(org.data as any)?.base_currency||"EGP";setBaseCurrency(base);const currencyCodes=(currencies.data||[]).map((x:any)=>x.code as string);setReworkCurrencies(currencyCodes.length?currencyCodes:[base]);setCostDraft(v=>({...v,currency_code:currencyCodes.includes(v.currency_code)?v.currency_code:base,exchange_rate:v.currency_code===base?"1":v.exchange_rate}));
    if(!sourceId||!all.some(x=>x.id===sourceId&&x.source_type===sourceType))setSourceId(all.find(x=>x.source_type===sourceType)?.id||"");
    if(dc.data?.length){const activeCodes=dc.data.filter((c:any)=>c.is_active);if(activeCodes.length)setDefectDrafts(rows=>rows.map(row=>row.defect_code_id?row:{...row,defect_code_id:activeCodes[0].id,severity:activeCodes[0].default_severity}));}
   }catch(e){setError(getDatabaseError(e,language));}finally{setLoading(false);}
@@ -160,7 +160,7 @@ export default function QualityPage({language,canWrite=true}:{language:Language;
  return <section className="module-page" dir={ar?"rtl":"ltr"}>
   <div className="module-toolbar"><div><h2><ClipboardCheck size={20} style={{verticalAlign:"middle",marginInlineEnd:8}}/>{text("فحص الجودة وإعادة التشغيل","Quality Inspection & Rework")}</h2><p>{text("بوابة إلزامية قبل دخول الإنتاج التام للمخزون، مع سجل للعيوب وقرارات الفحص وإعادة التشغيل.","Mandatory quality gate before finished output enters inventory, with defect history and rework tracking.")}</p></div><button className="catalog-button" onClick={()=>void load()} disabled={loading}><RefreshCw size={15}/>{text("تحديث","Refresh")}</button></div>
   {error&&<div className="auth-message error">{error}</div>}{notice&&<div className="auth-message success">{notice}</div>}
-  <div className="inventory-tabs"><button className={sourceType==="production_order"?"selected":""} onClick={()=>{setSourceType("production_order");setSourceId("");}}>{text("التصنيع الداخلي","In-house")}</button><button className={sourceType==="subcontract_job"?"selected":""} onClick={()=>{setSourceType("subcontract_job");setSourceId("");}}>{text("التصنيع لدى الغير","Subcontracting")}</button></div>
+  <div className="inventory-tabs"><button className={sourceType==="production_order"?"selected":""} onClick={()=>{setSourceType("production_order");setSourceId("");setSelectedReworkId("");}}>{text("التصنيع الداخلي","In-house")}</button><button className={sourceType==="subcontract_job"?"selected":""} onClick={()=>{setSourceType("subcontract_job");setSourceId("");setSelectedReworkId("");}}>{text("التصنيع لدى الغير","Subcontracting")}</button></div>
   <form className="catalog-form" onSubmit={createInspection}>
    <h3><Plus size={17}/>{text("تسجيل فحص جديد","New Inspection")}</h3>{!canWrite&&<p>{text("صلاحية قراءة فقط؛ لا يمكن تسجيل قرارات أو تغييرات.","Read-only access; changes are disabled.")}</p>}
    <div className="form-grid">
@@ -222,7 +222,7 @@ export default function QualityPage({language,canWrite=true}:{language:Language;
      </div><div className="catalog-form-actions"><button className="catalog-button primary" disabled={!canWrite||saving||rw.status==="completed"}>{text("حفظ تكلفة الإصلاح","Save repair cost")}</button></div>
     </form>
    </>;})()}
-  </div>
+  </div>}
   <div className="catalog-form"><h3>{text("دليل أسباب العيوب","Defect Code Catalog")}</h3>
    {codes.map(c=><div key={c.id} className="form-grid"><strong>{c.code} · {label(c)}</strong><span>{c.category} · {c.default_severity}</span><span>{c.is_active?text("نشط","Active"):text("موقوف","Inactive")}</span>{canWrite&&(c.is_active?<button type="button" className="catalog-button" disabled={saving} onClick={()=>void deactivateDefectCode(c.id)}>{text("إيقاف","Deactivate")}</button>:<button type="button" className="catalog-button" disabled={saving} onClick={()=>void reactivateDefectCode(c)}>{text("إعادة تفعيل","Reactivate")}</button>)}</div>)}
    {canWrite&&<form onSubmit={saveDefectCode}><h4>{text("إضافة سبب عيب جديد","Add defect code")}</h4><div className="form-grid">
