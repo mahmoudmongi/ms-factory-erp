@@ -23,6 +23,7 @@ export default function CustomFieldsManager({organizationId,language,canManage=t
   add:ar?"إضافة حقل":"Add field",
   edit:ar?"تعديل":"Edit",
   deactivate:ar?"إيقاف":"Deactivate",
+  activate:ar?"تفعيل":"Activate",
   status:ar?"الحالة":"Status",
   active:ar?"نشط":"Active",
   inactive:ar?"موقوف":"Inactive",
@@ -46,6 +47,7 @@ export default function CustomFieldsManager({organizationId,language,canManage=t
   loading:ar?"جارٍ تحميل الحقول...":"Loading fields...",
   saved:ar?"تم حفظ الحقل.":"Field saved.",
   deactivated:ar?"تم إيقاف الحقل مع الاحتفاظ بقيمه السابقة.":"Field deactivated; historical values were preserved.",
+  activated:ar?"تم تفعيل الحقل مرة أخرى.":"Field activated again.",
   requiredData:ar?"أكمل المفتاح والاسمين والاختيارات المطلوبة.":"Complete the key, both labels and any required options.",
   confirm:ar?"هل تريد إيقاف هذا الحقل؟ ستظل القيم السابقة محفوظة.":"Deactivate this field? Existing values will be preserved.",
   permission:ar?"تحتاج صلاحية إدارة الإعدادات لإدارة الحقول المخصصة.":"Settings management permission is required to manage custom fields."
@@ -110,13 +112,13 @@ export default function CustomFieldsManager({organizationId,language,canManage=t
   }catch(e){setError(getDatabaseError(e,language));}
   finally{setSaving(false);}
  }
- async function deactivate(field:Definition){
-  if(!db||!canManage||!window.confirm(t.confirm))return;
+ async function setActive(field:Definition,active:boolean){
+  if(!db||!canManage||(!active&&!window.confirm(t.confirm)))return;
   setSaving(true);setError("");setNotice("");
   try{
-   const result=await db.rpc("deactivate_custom_field_definition",{p_field_id:field.id});
+   const result=await db.rpc("set_custom_field_definition_active",{p_field_id:field.id,p_is_active:active});
    if(result.error)throw result.error;
-   setNotice(t.deactivated);await load();
+   setNotice(active?t.activated:t.deactivated);await load();
   }catch(e){setError(getDatabaseError(e,language));}
   finally{setSaving(false);}
  }
@@ -145,7 +147,7 @@ export default function CustomFieldsManager({organizationId,language,canManage=t
    <div className="catalog-form-actions"><button className="catalog-button primary" type="submit" disabled={saving}><Save size={15}/>{saving?"…":t.save}</button><button className="catalog-button" type="button" onClick={resetForm}>{t.cancel}</button></div>
   </form>}
   <div className="table-wrap"><table><thead><tr><th>{t.key}</th><th>{t.labelAr}</th><th>{t.labelEn}</th><th>{t.type}</th><th>{t.required}</th><th>{t.status}</th><th>{ar?"الإجراءات":"Actions"}</th></tr></thead><tbody>
-   {rows.map(field=><tr key={field.id}><td className="document-number">{field.field_key}</td><td>{field.label_ar}</td><td>{field.label_en}</td><td>{t[field.field_type]}</td><td>{field.is_required?(ar?"نعم":"Yes"):(ar?"لا":"No")}</td><td>{field.is_active?t.active:t.inactive}</td><td><div className="catalog-actions"><button type="button" className="catalog-button" onClick={()=>editField(field)} disabled={!canManage||saving}><Pencil size={14}/>{t.edit}</button>{field.is_active&&<button type="button" className="catalog-button" onClick={()=>void deactivate(field)} disabled={!canManage||saving}><Power size={14}/>{t.deactivate}</button>}</div></td></tr>)}
+   {rows.map(field=><tr key={field.id}><td className="document-number">{field.field_key}</td><td>{field.label_ar}</td><td>{field.label_en}</td><td>{t[field.field_type]}</td><td>{field.is_required?(ar?"نعم":"Yes"):(ar?"لا":"No")}</td><td>{field.is_active?t.active:t.inactive}</td><td><div className="catalog-actions"><button type="button" className="catalog-button" onClick={()=>editField(field)} disabled={!canManage||saving}><Pencil size={14}/>{t.edit}</button><button type="button" className="catalog-button" onClick={()=>void setActive(field,!field.is_active)} disabled={!canManage||saving}><Power size={14}/>{field.is_active?t.deactivate:t.activate}</button></div></td></tr>)}
   </tbody></table>{!loading&&!rows.length&&<div className="empty-state">{t.noFields}</div>}{loading&&<div className="empty-state">{t.loading}</div>}</div>
  </div>;
 }
