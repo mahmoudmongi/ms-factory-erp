@@ -21,6 +21,8 @@ jobs:
         run: npm ci
       - name: Validate migration filenames
         run: npm run check:migrations
+      - name: Validate Manager API2 purchase import
+        run: npm run check:manager-import
       - name: Validate mobile layout and chart UI
         run: npm run check:ui
       - name: Validate payroll accounting workflow
