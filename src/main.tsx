@@ -3,6 +3,7 @@ import ReactDOM from "react-dom/client";
 import App from "./App";
 import "./styles.css";
 import "./mobile-ux-overrides.css";
+import "./ux-polish.css";
 
 // The service worker caches only the public application shell and versioned assets.
 // Authenticated data and Supabase requests are intentionally never cached.
