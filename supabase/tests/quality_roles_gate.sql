@@ -2,15 +2,19 @@
 begin;
 do $qa$
 declare
- v_user uuid;v_branch uuid;v_order uuid;v_inspection uuid;v_rework uuid;v_qty numeric;
+ v_user uuid;v_branch uuid;v_org uuid;v_order uuid;v_inspection uuid;v_rework uuid;v_qty numeric;
  v_access record;v_role uuid;v_no text;
 begin
  select ur.user_id into v_user from public.user_roles ur join public.roles r on r.id=ur.role_id where r.code='super_admin' limit 1;
  select branch_id into v_branch from public.user_branch_access where user_id=v_user limit 1;
+ select organization_id into v_org from public.branches where id=v_branch;
+ perform set_config('app.test.branch_id',v_branch::text,true);
+ perform set_config('app.test.organization_id',v_org::text,true);
  select id,planned_quantity into v_order,v_qty from public.production_orders
  where branch_id=v_branch and planned_quantity>=2 and status='draft'
  order by created_at limit 1;
  if v_user is null or v_branch is null or v_order is null then raise exception 'QA user, branch and ready production order are required'; end if;
+ perform set_config('app.test.production_order_id',v_order::text,true);
  perform set_config('request.jwt.claim.sub',v_user::text,true);
  update public.production_orders set status='ready_to_receive' where id=v_order;
  delete from public.user_module_access where user_id=v_user and module_code='quality';
@@ -39,6 +43,30 @@ begin
  select id into v_rework from public.production_rework_orders where source_inspection_id=v_inspection;
  if v_rework is null then raise exception 'Supervisor approval did not create a rework order'; end if;
  perform public.set_quality_rework_cost_center(v_rework,null);
+end
+$qa$;
+
+set local role authenticated;
+do $qa$
+begin
+ if not exists(select 1 from public.production_orders where id=current_setting('app.test.production_order_id')::uuid) then
+  raise exception 'Quality role cannot read source production orders';
+ end if;
+ if not exists(select 1 from public.subcontract_jobs where branch_id=current_setting('app.test.branch_id')::uuid) then
+  raise exception 'Quality role cannot read subcontract jobs';
+ end if;
+ if not exists(select 1 from public.products where organization_id=current_setting('app.test.organization_id')::uuid) then
+  raise exception 'Quality role cannot read products';
+ end if;
+ if not exists(select 1 from public.warehouses where branch_id=current_setting('app.test.branch_id')::uuid) then
+  raise exception 'Quality role cannot read warehouses';
+ end if;
+ if not exists(select 1 from public.cost_centers where branch_id=current_setting('app.test.branch_id')::uuid) then
+  raise exception 'Quality role cannot read cost centers';
+ end if;
+ if exists(select 1 from public.production_cost_entries where production_rework_order_id is null) then
+  raise exception 'Quality role can read unrelated production cost entries';
+ end if;
 end
 $qa$;
 rollback;
