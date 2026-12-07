@@ -15,7 +15,7 @@ assert.match(importer,/MGR-SVC-SUBCONTRACT/);
 assert.match(importer,/MGR-SVC-PUR-DISC/);
 assert.match(importer,/MGR-SVC-PROD-MISC/);
 assert.match(importer,/MGR-SVC-SHIPPING/);
-assert.match(importer,/status,'draft'/);
+assert.match(importer/,\'draft\',v_notes/);
 assert.match(importer,/journals_created',0/);
 assert.match(importer,/stock_movements_created',0/);
 assert.match(importer,/receipt_allocations_created',0/);
