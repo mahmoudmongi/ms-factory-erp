@@ -3,7 +3,7 @@ begin;
 do $qa$
 declare
  v_user uuid;v_branch uuid;v_org uuid;v_order uuid;v_inspection uuid;v_rework uuid;v_qty numeric;
- v_access record;v_role uuid;v_no text;v_product uuid;v_subcontractor uuid;v_subcontract_job uuid;v_cost_center uuid;v_module_level text;
+ v_access record;v_role uuid;v_no text;v_product uuid;v_subcontractor uuid;v_subcontract_job uuid;v_cost_center uuid;v_module_level text;v_material_product uuid;v_unit text;v_warehouse uuid;v_currency text;v_cost_entry uuid;
 begin
  select ur.user_id into v_user from public.user_roles ur join public.roles r on r.id=ur.role_id where r.code='super_admin' limit 1;
  select branch_id into v_branch from public.user_branch_access where user_id=v_user limit 1;
@@ -11,6 +11,16 @@ begin
  perform set_config('app.test.branch_id',v_branch::text,true);
  perform set_config('app.test.organization_id',v_org::text,true);
  select id into v_product from public.products where organization_id=v_org and is_active limit 1;
+ select id,base_unit into v_material_product,v_unit from public.products where organization_id=v_org and is_active and product_kind='raw_material' and base_unit is not null limit 1;
+ select id into v_warehouse from public.warehouses where branch_id=v_branch and is_active limit 1;
+ select base_currency into v_currency from public.organizations where id=v_org;
+ insert into public.chart_of_accounts(organization_id,account_code,name_ar,name_en,account_type,normal_balance,allow_posting,is_active)
+ select v_org,x.code,x.name_ar,x.name_en,x.account_type,x.normal_balance,true,true from (values
+ ('1300','QA raw materials','QA Raw Materials','asset','debit'),
+ ('1310','QA work in process','QA Work in Process','asset','debit'),
+ ('2210','QA accrued costs','QA Accrued Costs','liability','credit')
+ ) x(code,name_ar,name_en,account_type,normal_balance)
+ where not exists(select 1 from public.chart_of_accounts a where a.organization_id=v_org and a.account_code=x.code);
  select id into v_subcontractor from public.parties where organization_id=v_org limit 1;
  insert into public.subcontract_jobs(organization_id,branch_id,job_number,subcontractor_id,product_id,planned_quantity)
  values(v_org,v_branch,'QA-ROLE-SUB-'||substr(replace(gen_random_uuid()::text,'-',''),1,8),v_subcontractor,v_product,1)
@@ -23,7 +33,7 @@ begin
  select id,planned_quantity into v_order,v_qty from public.production_orders
  where branch_id=v_branch and planned_quantity>=2 and status='draft'
  order by created_at limit 1;
- if v_user is null or v_branch is null or v_order is null then raise exception 'QA user, branch and ready production order are required'; end if;
+ if v_user is null or v_branch is null or v_order is null or v_material_product is null or v_warehouse is null then raise exception 'QA user, branch, order, material and warehouse are required'; end if;
  perform set_config('app.test.production_order_id',v_order::text,true);
  perform set_config('request.jwt.claim.sub',v_user::text,true);
  update public.production_orders set status='ready_to_receive' where id=v_order;
@@ -66,7 +76,20 @@ begin
  perform public.finalize_quality_inspection(v_inspection,0,1,0,'supervisor approves rework');
  select id into v_rework from public.production_rework_orders where source_inspection_id=v_inspection;
  if v_rework is null then raise exception 'Supervisor approval did not create a rework order'; end if;
- perform public.set_quality_rework_cost_center(v_rework,null);
+ perform public.set_quality_rework_cost_center(v_rework,v_cost_center);
+ insert into public.stock_movements(organization_id,branch_id,warehouse_id,product_id,movement_date,movement_type,
+  quantity_in,quantity_out,unit_cost,created_by,entered_quantity,unit_code,conversion_to_base)
+ values(v_org,v_branch,v_warehouse,v_material_product,now(),'qa_rework_seed',10,0,5,v_user,10,v_unit,1);
+ perform public.record_quality_rework_materials(v_rework,jsonb_build_array(
+  jsonb_build_object('reference_code',v_no||'-ISSUE','movement_type','issued','product_id',v_material_product,'quantity',1,'warehouse_id',v_warehouse),
+  jsonb_build_object('reference_code',v_no||'-USED','movement_type','consumed','product_id',v_material_product,'quantity',1)
+ ));
+ select public.add_quality_rework_cost(v_rework,v_no||'-COST','Supervisor rework cost',10,v_currency,1,current_date) into v_cost_entry;
+ perform public.complete_quality_rework(v_rework,'supervisor completed rework');
+ v_inspection:=public.create_quality_inspection('production_order',v_order,v_no||'-REINSPECT',1,'reinspection','QA supervisor',now(),v_inspection,v_rework,'supervisor reinspection','[]'::jsonb);
+ perform public.finalize_quality_inspection(v_inspection,1,0,0,'rework accepted');
+ perform set_config('app.test.rework_id',v_rework::text,true);
+ perform set_config('app.test.cost_entry_id',v_cost_entry::text,true);
 end
 $qa$;
 
@@ -90,6 +113,12 @@ begin
  end if;
  if exists(select 1 from public.production_cost_entries where production_rework_order_id is null) then
   raise exception 'Quality role can read unrelated production cost entries';
+ end if;
+ if not exists(select 1 from public.production_cost_entries where id=current_setting('app.test.cost_entry_id')::uuid) then
+  raise exception 'Quality role cannot read linked rework cost entry';
+ end if;
+ if not exists(select 1 from public.quality_rework_material_transactions where rework_order_id=current_setting('app.test.rework_id')::uuid) then
+  raise exception 'Quality role cannot read rework material ledger';
  end if;
 end
 $qa$;
