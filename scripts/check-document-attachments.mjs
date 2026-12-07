@@ -51,6 +51,6 @@ assert.match(component,/language==="ar"/);
 assert.match(css,/\.attachment-modal/);
 assert.match(css,/\.attachment-row/);
 for(const page of pages){
- assert.match(page.content,/DocumentAttachments/,\`\${page.path} must expose the shared attachment panel\`);
+ assert.match(page.content,/DocumentAttachments/,"Page " + page.path + " must expose the shared attachment panel");
 }
 console.log("Document attachment checks passed: private storage, scoped permissions, lifecycle, bilingual UI and module integration.");
