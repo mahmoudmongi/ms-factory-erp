@@ -1,5 +1,10 @@
 #!/usr/bin/env node
 import { spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
+import { dirname, resolve } from "node:path";
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
+process.chdir(root);
 
 const flags = new Set(process.argv.slice(2));
 const skipInstall = flags.has("--skip-install");
@@ -10,7 +15,7 @@ const npm = process.platform === "win32" ? "npm.cmd" : "npm";
 function run(name, command, args) {
   console.log("\n===== " + name + " =====");
   const result = spawnSync(command, args, {
-    cwd: process.cwd(),
+    cwd: root,
     stdio: "inherit",
     shell: process.platform === "win32",
     env: process.env,
