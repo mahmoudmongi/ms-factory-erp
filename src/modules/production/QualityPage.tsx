@@ -13,6 +13,7 @@ type Disposition = { id:string; inspection_id:string; decision:string; quantity:
 type InspectionDefect = { id:string; inspection_id:string; defect_code_id:string; affected_quantity:number; severity:string; operation_stage:string|null; defect_location:string|null };
 type Rework = { id:string; rework_number:string; source_type:SourceType; source_id:string; source_inspection_id:string; rework_quantity:number; completed_quantity:number; status:string; due_date:string|null; reinspection_id:string|null; additional_cost_base:number };
 type ReworkMaterialTransaction = { id:string; rework_order_id:string; reference_code:string; movement_type:string; product_id:string; quantity:number; unit_code:string; unit_cost:number; warehouse_id:string|null; created_at:string };
+type ReworkCostEntry = { id:string; production_rework_order_id:string; description:string; amount:number; currency_code:string; exchange_rate:number; cost_date:string; journal_id:string|null };
 type ReworkProduct = { id:string; sku:string; name_ar:string; name_en:string; product_kind:string; base_unit:string };
 type ReworkWarehouse = { id:string; code:string; name_ar:string; name_en:string; warehouse_type:string };
 type DefectDraft = { defect_code_id:string; affected_quantity:string; severity:string; operation_stage:string; defect_location:string };
@@ -27,6 +28,7 @@ export default function QualityPage({language,canWrite=true}:{language:Language;
  const [inspections,setInspections]=useState<Inspection[]>([]),[dispositions,setDispositions]=useState<Disposition[]>([]),[inspectionDefects,setInspectionDefects]=useState<InspectionDefect[]>([]);
  const [reworks,setReworks]=useState<Rework[]>([]);
  const [reworkMaterials,setReworkMaterials]=useState<ReworkMaterialTransaction[]>([]);
+ const [reworkCosts,setReworkCosts]=useState<ReworkCostEntry[]>([]);
  const [reworkProducts,setReworkProducts]=useState<ReworkProduct[]>([]);
  const [reworkWarehouses,setReworkWarehouses]=useState<ReworkWarehouse[]>([]);
  const [baseCurrency,setBaseCurrency]=useState("EGP"),[reworkCurrencies,setReworkCurrencies]=useState<string[]>(["EGP"]);
@@ -61,8 +63,12 @@ export default function QualityPage({language,canWrite=true}:{language:Language;
    if(org.error)throw org.error;
    const inspectionIds=(qi.data||[]).map((x:any)=>x.id);
    const reworkIds=(rw.data||[]).map((x:any)=>x.id);
-   const rm=reworkIds.length?await fetchAllRows((supabase as any).from("quality_rework_material_transactions").select("id,rework_order_id,reference_code,movement_type,product_id,quantity,unit_code,unit_cost,warehouse_id,created_at").in("rework_order_id",reworkIds).order("created_at",{ascending:false})):{data:[],error:null};
-   if(rm.error)throw rm.error;
+   const [rm,pc,sc]=await Promise.all([
+    reworkIds.length?fetchAllRows((supabase as any).from("quality_rework_material_transactions").select("id,rework_order_id,reference_code,movement_type,product_id,quantity,unit_code,unit_cost,warehouse_id,created_at").in("rework_order_id",reworkIds).order("created_at",{ascending:false})):{data:[],error:null},
+    reworkIds.length?fetchAllRows((supabase as any).from("production_cost_entries").select("id,production_rework_order_id,description,amount,currency_code,exchange_rate,cost_date,journal_id").in("production_rework_order_id",reworkIds)):{data:[],error:null},
+    reworkIds.length?fetchAllRows((supabase as any).from("subcontract_job_costs").select("id,production_rework_order_id,description,amount,currency_code,exchange_rate,cost_date,journal_id").in("production_rework_order_id",reworkIds)):{data:[],error:null}
+   ]);
+   for(const x of [rm,pc,sc])if(x.error)throw x.error;
    const dp=inspectionIds.length?await fetchAllRows((supabase as any).from("quality_dispositions").select("id,inspection_id,decision,quantity").in("inspection_id",inspectionIds)):{data:[],error:null};
    if(dp.error)throw dp.error;
    const df=inspectionIds.length?await fetchAllRows((supabase as any).from("quality_inspection_defects").select("id,inspection_id,defect_code_id,affected_quantity,severity,operation_stage,defect_location").in("inspection_id",inspectionIds)):{data:[],error:null};
@@ -71,7 +77,7 @@ export default function QualityPage({language,canWrite=true}:{language:Language;
     ...(orders.data||[]).map((x:any)=>({id:x.id,code:x.order_number,product_id:x.product_id,planned_quantity:Number(x.planned_quantity),status:x.status,source_type:"production_order" as const})),
     ...(jobs.data||[]).map((x:any)=>({id:x.id,code:x.job_number,product_id:x.product_id,planned_quantity:Number(x.planned_quantity),status:x.status,source_type:"subcontract_job" as const}))
    ];
-   setOrganizationId(scope.organizationId);setSources(all);setCodes((dc.data||[]) as DefectCode[]);setInspections((qi.data||[]) as Inspection[]);setDispositions((dp.data||[]) as Disposition[]);setInspectionDefects((df.data||[]) as InspectionDefect[]);setReworks((rw.data||[]) as Rework[]);setReworkMaterials((rm.data||[]) as ReworkMaterialTransaction[]);setReworkProducts((products.data||[]) as ReworkProduct[]);setReworkWarehouses((warehouses.data||[]) as ReworkWarehouse[]);
+   setOrganizationId(scope.organizationId);setSources(all);setCodes((dc.data||[]) as DefectCode[]);setInspections((qi.data||[]) as Inspection[]);setDispositions((dp.data||[]) as Disposition[]);setInspectionDefects((df.data||[]) as InspectionDefect[]);setReworks((rw.data||[]) as Rework[]);setReworkMaterials((rm.data||[]) as ReworkMaterialTransaction[]);setReworkCosts([...(pc.data||[]),...(sc.data||[])] as ReworkCostEntry[]);setReworkProducts((products.data||[]) as ReworkProduct[]);setReworkWarehouses((warehouses.data||[]) as ReworkWarehouse[]);
    const base=(org.data as any)?.base_currency||"EGP";setBaseCurrency(base);const currencyCodes=(currencies.data||[]).map((x:any)=>x.code as string);setReworkCurrencies(currencyCodes.length?currencyCodes:[base]);setCostDraft(v=>{const chosen=currencyCodes.includes(v.currency_code)?v.currency_code:base;return {...v,currency_code:chosen,exchange_rate:chosen===base?"1":v.exchange_rate};});
    if(!sourceId||!all.some(x=>x.id===sourceId&&x.source_type===sourceType))setSourceId(all.find(x=>x.source_type===sourceType)?.id||"");
    if(dc.data?.length){const activeCodes=dc.data.filter((c:any)=>c.is_active);if(activeCodes.length)setDefectDrafts(rows=>rows.map(row=>row.defect_code_id?row:{...row,defect_code_id:activeCodes[0].id,severity:activeCodes[0].default_severity}));}
@@ -211,6 +217,10 @@ export default function QualityPage({language,canWrite=true}:{language:Language;
     <h4>{text("حركات الخامات المسجلة","Recorded material transactions")}</h4><div className="table-container"><table><thead><tr><th>{text("الحركة","Movement")}</th><th>{text("الخامة","Material")}</th><th>{text("الكمية","Quantity")}</th><th>{text("تكلفة الوحدة","Unit cost")}</th><th>{text("التاريخ","Date")}</th></tr></thead><tbody>
      {rows.map(x=><tr key={x.id}><td>{x.movement_type}</td><td>{productLabel(x.product_id)}</td><td>{x.quantity} {x.unit_code}</td><td>{x.unit_cost}</td><td>{new Date(x.created_at).toLocaleDateString()}</td></tr>)}
      {!rows.length&&<tr><td colSpan={5}>{text("لا توجد حركات خامات بعد.","No material transactions yet.")}</td></tr>}
+    </tbody></table></div>
+    <h4>{text("تكاليف الإصلاح المسجلة","Recorded repair costs")}</h4><div className="table-container"><table><thead><tr><th>{text("الوصف","Description")}</th><th>{text("المبلغ","Amount")}</th><th>{text("سعر الصرف","Exchange rate")}</th><th>{text("بالعملة الأساسية","Base amount")}</th><th>{text("التاريخ","Date")}</th><th>{text("القيد","Journal")}</th></tr></thead><tbody>
+     {reworkCosts.filter(x=>x.production_rework_order_id===rw.id).map(x=><tr key={x.id}><td>{x.description}</td><td>{x.amount} {x.currency_code}</td><td>{x.exchange_rate}</td><td>{(Number(x.amount)*Number(x.exchange_rate)).toLocaleString(undefined,{maximumFractionDigits:2})} {baseCurrency}</td><td>{x.cost_date}</td><td>{x.journal_id?x.journal_id.slice(0,8):"—"}</td></tr>)}
+     {!reworkCosts.some(x=>x.production_rework_order_id===rw.id)&&<tr><td colSpan={6}>{text("لا توجد تكاليف مسجلة بعد.","No repair costs recorded yet.")}</td></tr>}
     </tbody></table></div>
     <form onSubmit={addReworkCost}>
      <h4>{text("إضافة تكلفة إصلاح","Add repair cost")}</h4><div className="form-grid">
