@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 const migration=readFileSync("supabase/migrations/20261207163000_general_document_attachments.sql","utf8");
 const accessMigration=readFileSync("supabase/migrations/20261207164000_document_attachment_access_rpc.sql","utf8");
 const indexMigration=readFileSync("supabase/migrations/20261207165000_document_attachment_fk_indexes.sql","utf8");
+const rlsMigration=readFileSync("supabase/migrations/20261207166000_document_attachment_rls_initplan.sql","utf8");
 const gate=readFileSync("supabase/tests/document_attachments_gate.sql","utf8");
 const component=readFileSync("src/components/DocumentAttachments.tsx","utf8");
 const css=readFileSync("src/styles.css","utf8");
@@ -40,6 +41,7 @@ assert.match(migration,/grant select on public\.document_attachments to authenti
 assert.match(accessMigration,/public\.get_document_attachment_access/);
 assert.match(indexMigration,/document_attachments_organization_idx/);
 assert.match(indexMigration,/document_attachments_deleted_by_idx/);
+assert.match(rlsMigration,/select auth\.uid\(\)/);
 assert.match(gate,/Read-only sales role/);
 assert.match(gate,/supported_entities/);
 assert.match(gate,/Unsupported attachment MIME type was accepted/);
