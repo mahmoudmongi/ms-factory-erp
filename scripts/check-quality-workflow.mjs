@@ -49,6 +49,8 @@ assert.match(page, /deactivateDefectCode/);
 assert.match(page, /Add another defect/);
 assert.match(page, /At receipt, enter accepted \+ scrapped quantities only/);
 assert.match(page, /quality_dispositions/);
+assert.match(page, /quality_inspection_defects/);
+assert.match(page, /Recorded Defect Details/);
 assert.match(page, /reinspection_id/);
 assert.match(page, /accepted.*rework.*scrapped/s);
 assert.match(page, /canWrite/);
