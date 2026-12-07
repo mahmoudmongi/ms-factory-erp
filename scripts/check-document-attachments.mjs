@@ -16,6 +16,10 @@ const pages=[
  "src/modules/production/QualityPage.tsx",
  "src/modules/hr/HRPage.tsx",
  "src/modules/accounting/BudgetsPage.tsx",
+ "src/modules/accounting/AccountingPage.tsx",
+ "src/modules/trading/ReturnsPage.tsx",
+ "src/modules/trading/SalesDeliveryPage.tsx",
+ "src/modules/trading/PurchaseReceivingPage.tsx",
 ].map(path=>({path,content:readFileSync(path,"utf8")}));
 
 assert.match(migration,/insert into storage\.buckets[\s\S]*'ms-factory-attachments'[\s\S]*false[\s\S]*20971520/);
