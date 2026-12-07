@@ -44,10 +44,12 @@ function Barcode({ value }: { value: string }) {
     while (i < modules.length && modules[i] === "1") i++;
     bars.push({ x: start, width: i - start });
   }
-  const widthMm = modules.length * 0.25;
+  const quietZoneModules = 10;
+  const widthModules = modules.length + quietZoneModules * 2;
+  const widthMm = widthModules * 0.25;
   if (widthMm > 46) return null;
-  return <svg className="barcode-label-svg" style={{ width: `${widthMm}mm`, height: "12mm" }} viewBox={`0 0 ${modules.length} 100`} role="img" aria-label={value} shapeRendering="crispEdges">
-    {bars.map((bar, index) => <rect key={index} x={bar.x} y="0" width={bar.width} height="100" fill="#000" />)}
+  return <svg className="barcode-label-svg" style={{ width: `${widthMm}mm`, height: "12mm" }} viewBox={`0 0 ${widthModules} 100`} preserveAspectRatio="none" role="img" aria-label={value} shapeRendering="crispEdges">
+    {bars.map((bar, index) => <rect key={index} x={bar.x + quietZoneModules} y="0" width={bar.width} height="100" fill="#000" />)}
   </svg>;
 }
 
@@ -68,7 +70,7 @@ export default function BarcodeLabelPrinter({ language, products, variants, onCl
     return [...productLabel, ...variantLabels];
   }), [products, variants, ar]);
   const selected = rows.filter(row => Number(quantities[row.key] || 0) > 0);
-  const invalid = selected.filter(row => !encodeCode128B(row.barcode) || encodeCode128B(row.barcode)!.length * 0.25 > 46);
+  const invalid = selected.filter(row => !encodeCode128B(row.barcode) || (encodeCode128B(row.barcode)!.length + 20) * 0.25 > 46);
   const labels = selected.filter(row => !invalid.includes(row)).flatMap(row =>
     Array.from({ length: Math.min(100, Math.max(0, Math.floor(Number(quantities[row.key] || 0)))) }, (_, index) => ({ ...row, copy: index + 1 }))
   );
@@ -103,7 +105,7 @@ export default function BarcodeLabelPrinter({ language, products, variants, onCl
       {!rows.length && <div className="empty-state">{ar ? "لا توجد أصناف لها باركود مسجل." : "No items have a saved barcode."}</div>}
       <div className="barcode-label-list">{rows.map(row => {
         const code = encodeCode128B(row.barcode);
-        const tooWide = !!code && code.length * 0.25 > 46;
+        const tooWide = !!code && (code.length + 20) * 0.25 > 46;
         return <div className="barcode-label-row" key={row.key}>
           <div className="barcode-label-meta"><strong>{row.title}</strong><small>{row.product.sku} · {row.subtitle || "—"} · {row.barcode}</small>
             {tooWide && <small style={{ color: "#b42318" }}>{ar ? "الباركود أطول من عرض الملصق؛ لن يتم ضغطه." : "Barcode exceeds label width; it will not be compressed."}</small>}
