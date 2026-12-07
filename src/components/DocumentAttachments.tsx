@@ -15,6 +15,7 @@ type Attachment={
  storage_bucket:string;storage_path:string;uploaded_at:string|null;created_at:string;
 };
 type Access={can_view:boolean;can_manage:boolean};
+type AttachmentMeta={attachment_id:string;bucket_id:string;storage_path:string};
 
 const MAX_FILE_SIZE=20*1024*1024;
 const ACCEPTED_MIME=[
@@ -105,7 +106,7 @@ export default function DocumentAttachments({
   return file.type||MIME_BY_EXTENSION[extension]||"";
  }
 
- async function removePending(meta:{attachment_id:string;bucket_id:string;storage_path:string}){
+ async function removePending(meta:AttachmentMeta){
   try{
    await db.rpc("delete_document_attachment",{p_attachment_id:meta.attachment_id});
    await db.storage.from(meta.bucket_id).remove([meta.storage_path]);
@@ -122,7 +123,7 @@ export default function DocumentAttachments({
   }
   if(!db||!access.can_manage){setError(t.noPermission);input.value="";return;}
   setUploading(true);setError("");setNotice("");
-  let meta:{attachment_id:string;bucket_id:string;storage_path:string}|null=null;
+  let meta:AttachmentMeta|null=null;
   let isFinalized=false;
   try{
    const created=await db.rpc("create_document_attachment",{
@@ -130,7 +131,7 @@ export default function DocumentAttachments({
     p_mime_type:mime,p_file_size:file.size,p_description:description.trim()||null
    });
    if(created.error)throw created.error;
-   meta=created.data as typeof meta;
+   meta=created.data as AttachmentMeta;
    if(!meta?.attachment_id||!meta.bucket_id||!meta.storage_path)throw new Error(ar?"تعذر إنشاء سجل المرفق.":"Attachment metadata was not created.");
    const stored=await db.storage.from(meta.bucket_id).upload(meta.storage_path,file,{
     cacheControl:"3600",upsert:false,contentType:mime
