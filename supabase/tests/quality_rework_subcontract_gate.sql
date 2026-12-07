@@ -5,7 +5,7 @@ do $$
 declare
  v_user uuid;v_org uuid;v_branch uuid;v_job uuid;v_product uuid;v_unit text;v_material uuid;v_material_unit text;v_warehouse uuid;
  v_party uuid;v_currency text;v_no text;v_inspection uuid;v_rework uuid;v_reinspection uuid;
- v_cost uuid;v_cost_again uuid;v_cost_total numeric;v_wip_material numeric;v_wip_cost numeric;
+ v_cost uuid;v_cost_again uuid;v_cost_total numeric;v_wip_material numeric;v_wip_cost numeric;v_cost_center uuid;
 begin
  select ur.user_id into v_user from public.user_roles ur join public.roles r on r.id=ur.role_id where r.code='super_admin' limit 1;
  if v_user is null then raise exception 'QA super_admin user is required'; end if;
@@ -38,11 +38,16 @@ begin
   quantity_in,quantity_out,unit_cost,created_by,entered_quantity,unit_code,conversion_to_base)
  values(v_org,v_branch,v_warehouse,v_material,now(),'qa_rework_seed',10,0,4,v_user,10,v_material_unit,1);
 
+ insert into public.cost_centers(organization_id,branch_id,code,name_ar,name_en,created_by)
+ values(v_org,v_branch,'QA-SUB-RW-'||substr(replace(gen_random_uuid()::text,'-',''),1,8),'مركز تكلفة تشغيل لدى الغير QA','QA Subcontract Rework Cost Center',v_user)
+ returning id into v_cost_center;
+
  v_inspection:=public.create_quality_inspection('subcontract_job',v_job,v_no||'-QI1',4,'full','QA subcontract inspector',now(),
   null,null,'QA subcontract rework regression','[]'::jsonb);
  perform public.finalize_quality_inspection(v_inspection,0,4,0,'all units require rework');
  select id into v_rework from public.production_rework_orders where source_inspection_id=v_inspection;
  if v_rework is null then raise exception 'Subcontract rework order was not created'; end if;
+ perform public.set_quality_rework_cost_center(v_rework,v_cost_center);
 
  perform public.record_quality_rework_materials(v_rework,jsonb_build_array(
   jsonb_build_object('reference_code',v_no||'-ISSUE','movement_type','issued','product_id',v_material,'quantity',2,'warehouse_id',v_warehouse),
@@ -59,9 +64,23 @@ begin
    where t.rework_order_id=v_rework and t.branch_id<>rw.branch_id) then raise exception 'Subcontract rework material branch scope is inconsistent'; end if;
  if exists(select 1 from public.subcontract_job_costs c join public.subcontract_jobs j on j.id=c.subcontract_job_id
    where c.production_rework_order_id=v_rework and c.branch_id<>j.branch_id) then raise exception 'Subcontract rework cost branch scope is inconsistent'; end if;
- if not exists(select 1 from public.subcontract_job_costs where id=v_cost and production_rework_order_id=v_rework and journal_id is not null) then
-  raise exception 'Subcontract rework cost was not linked to job costs and journal';
+ if not exists(select 1 from public.subcontract_job_costs where id=v_cost and production_rework_order_id=v_rework
+  and cost_center_id=v_cost_center and journal_id is not null) then
+  raise exception 'Subcontract rework cost was not linked to job costs, cost center and journal';
  end if;
+ if exists(select 1 from public.stock_movements sm join public.journal_lines jl on jl.journal_id=sm.journal_id
+  where sm.production_rework_order_id=v_rework and jl.cost_center_id is distinct from v_cost_center) then
+  raise exception 'Subcontract rework material journals did not inherit the cost center';
+ end if;
+ if exists(select 1 from public.journal_lines jl where jl.journal_id=(select journal_id from public.subcontract_job_costs where id=v_cost)
+  and jl.cost_center_id is distinct from v_cost_center) then
+  raise exception 'Subcontract rework cost journal did not inherit the cost center';
+ end if;
+ begin
+  perform public.set_quality_rework_cost_center(v_rework,null);
+  raise exception 'Subcontract cost center unexpectedly changed after material/cost entry';
+ exception when check_violation then null;
+ end;
  if (select count(*) from public.stock_movements where production_rework_order_id=v_rework and journal_id is not null)<>2 then
   raise exception 'Subcontract rework stock issue/return was not journaled';
  end if;
