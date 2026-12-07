@@ -2,7 +2,7 @@
 begin;
 do $qa$
 declare
- v_user uuid;v_org uuid;v_branch uuid;v_account uuid;v_budget uuid;v_revision uuid;v_future uuid;
+ v_user uuid;v_org uuid;v_branch uuid;v_account uuid;v_budget uuid;v_revision uuid;v_cancelled uuid;v_cancelled_again uuid;v_future uuid;
  v_code text;v_access record;v_role uuid;v_count integer;v_amount numeric;v_locked boolean:=false;v_future_locked boolean:=false;
 begin
  select ur.user_id into v_user from public.user_roles ur join public.roles r on r.id=ur.role_id where r.code='super_admin' limit 1;
@@ -66,6 +66,19 @@ begin
  if not exists(select 1 from public.financial_budgets where id=v_budget and status='superseded' and superseded_by=v_revision and superseded_at is not null) then
   raise exception 'Approving a revision did not supersede the previous version';
  end if;
+ v_cancelled:=public.create_financial_budget_revision(v_revision);
+ if not exists(select 1 from public.financial_budgets where id=v_cancelled and version_number=3 and status='draft') then
+  raise exception 'Third budget version was not created after approval';
+ end if;
+ perform public.cancel_financial_budget_revision(v_cancelled);
+ if not exists(select 1 from public.financial_budgets where id=v_cancelled and status='cancelled' and cancelled_by=v_user and cancelled_at is not null) then
+  raise exception 'Cancelled revision history was not preserved';
+ end if;
+ v_cancelled_again:=public.create_financial_budget_revision(v_revision);
+ if not exists(select 1 from public.financial_budgets where id=v_cancelled_again and version_number=4 and status='draft') then
+  raise exception 'Cancelled version number was reused instead of incremented';
+ end if;
+ perform public.cancel_financial_budget_revision(v_cancelled_again);
  perform public.close_financial_budget(v_revision);
  if not exists(select 1 from public.financial_budgets where id=v_revision and status='closed' and closed_by=v_user and closed_at is not null) then
   raise exception 'Annual budget close did not set its close metadata';
