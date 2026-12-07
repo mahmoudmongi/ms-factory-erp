@@ -150,6 +150,10 @@ begin
   if v_cost_entry is distinct from v_duplicate_cost then raise exception 'Rework cost idempotency failed'; end if;
   select additional_cost_base into v_cost_total from public.production_rework_orders where id=v_rework;
   if v_cost_total<>50 then raise exception 'Rework cost was applied more than once or not rolled up: %',v_cost_total; end if;
+  if exists(select 1 from public.quality_rework_material_transactions t join public.production_rework_orders rw on rw.id=t.rework_order_id
+    where t.rework_order_id=v_rework and t.branch_id<>rw.branch_id) then raise exception 'Rework material branch scope is inconsistent'; end if;
+  if exists(select 1 from public.production_cost_entries c join public.production_orders o on o.id=c.production_order_id
+    where c.production_rework_order_id=v_rework and c.branch_id<>o.branch_id) then raise exception 'Rework production cost branch scope is inconsistent'; end if;
   if not exists(select 1 from public.production_cost_entries where id=v_cost_entry and production_rework_order_id=v_rework and journal_id is not null) then
     raise exception 'Rework cost was not linked to production cost and journal';
   end if;
