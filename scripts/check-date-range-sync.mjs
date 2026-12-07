@@ -12,6 +12,9 @@ assert.match(dashboard, /\[dateRange,setDateRange\]=useState\(\{from:"",to:""\}\
 const reports = readFileSync("src/modules/reports/ReportsPage.tsx", "utf8");
 assert.match(reports, /\[from,setFrom\]=useState\(""\)/, "Reports must default to all history");
 assert.match(reports, /function withDateRange\(query:any,column:string\)/, "Reports must omit empty date bounds");
+const accounting = readFileSync("src/modules/accounting/AccountingPage.tsx", "utf8");
+assert.match(accounting, /\[reportStart,setReportStart\]=useState\(" "\)/, "Accounting reports must default to all history");
+assert.match(accounting, /effectiveReportStart=reportStart\|\|"1900-01-01"/, "Accounting reports must use a full historical start when no filter is selected");
 const parties = readFileSync("src/modules/parties/PartiesPage.tsx", "utf8");
 assert.match(parties, /order\("document_date",\{ascending:false\}\)/, "Party document history must be newest first");
 const hr = readFileSync("src/modules/hr/HRPage.tsx", "utf8");
