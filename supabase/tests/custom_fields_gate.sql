@@ -101,6 +101,9 @@ begin
  if not exists(select 1 from public.custom_field_values where field_id=v_select and entity_id=v_product) then
   raise exception 'Deactivating a field unexpectedly deleted historical values';
  end if;
+ perform public.set_custom_field_definition_active(v_select,true);
+ v_result:=public.get_custom_fields('product',v_product);
+ if jsonb_array_length(v_result->'fields')<>5 then raise exception 'Reactivated custom field did not return to active forms'; end if;
  select count(*) into v_count from public.list_custom_field_definitions(v_org,'product');
  if v_count<>5 then raise exception 'Settings field list did not preserve inactive definitions'; end if;
 
@@ -129,7 +132,7 @@ begin
 
  v_result:=public.get_custom_fields('product',v_product);
  if coalesce((v_result->>'can_manage')::boolean,true) then raise exception 'Read-only product role unexpectedly received custom field edit rights'; end if;
- if jsonb_array_length(v_result->'fields')<>4 then raise exception 'Read-only product role could not view custom fields'; end if;
+ if jsonb_array_length(v_result->'fields')<>5 then raise exception 'Read-only product role could not view custom fields'; end if;
 
  begin
   perform public.save_custom_field_values('product',v_product,'[]'::jsonb);
