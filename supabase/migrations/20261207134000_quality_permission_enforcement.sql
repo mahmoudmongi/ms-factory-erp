@@ -399,7 +399,7 @@ begin
  insert into public.audit_log(organization_id,branch_id,actor_id,action,entity_type,entity_id,before_data,after_data)
  values(rw.organization_id,rw.branch_id,auth.uid(),'quality.rework.cost_center_assigned','production_rework_orders',rw.id,
   jsonb_build_object('cost_center_id',rw.cost_center_id),jsonb_build_object('cost_center_id',p_cost_center_id));
-end $function$
+end $function$;
 
 drop policy if exists quality_defect_codes_select on public.quality_defect_codes;
 create policy quality_defect_codes_select on public.quality_defect_codes for select to authenticated
