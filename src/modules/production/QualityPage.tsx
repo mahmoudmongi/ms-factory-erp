@@ -10,7 +10,7 @@ type Source = { id:string; code:string; product_id:string; planned_quantity:numb
 type DefectCode = { id:string; code:string; name_ar:string; name_en:string; default_severity:string; category:string; is_active:boolean };
 type Inspection = { id:string; inspection_number:string; source_type:SourceType; source_id:string; presented_quantity:number; inspection_type:string; status:string; inspected_at:string; inspector_name:string };
 type Disposition = { id:string; inspection_id:string; decision:string; quantity:number };
-type Rework = { id:string; rework_number:string; source_type:SourceType; source_id:string; source_inspection_id:string; rework_quantity:number; completed_quantity:number; status:string; due_date:string|null };
+type Rework = { id:string; rework_number:string; source_type:SourceType; source_id:string; source_inspection_id:string; rework_quantity:number; completed_quantity:number; status:string; due_date:string|null; reinspection_id:string|null };
 type DefectDraft = { defect_code_id:string; affected_quantity:string; severity:string; operation_stage:string; defect_location:string };
 
 export default function QualityPage({language,canWrite=true}:{language:Language;canWrite?:boolean}){
@@ -41,7 +41,7 @@ export default function QualityPage({language,canWrite=true}:{language:Language;
     fetchAllRows((supabase as any).from("subcontract_jobs").select("id,job_number,product_id,planned_quantity,status").eq("branch_id",scope.branchId).order("created_at",{ascending:false})),
     fetchAllRows((supabase as any).from("quality_defect_codes").select("id,code,name_ar,name_en,default_severity,category,is_active").eq("organization_id",scope.organizationId).order("code")),
     fetchAllRows((supabase as any).from("quality_inspections").select("id,inspection_number,source_type,source_id,presented_quantity,inspection_type,status,inspected_at,inspector_name").eq("branch_id",scope.branchId).order("inspected_at",{ascending:false})),
-    fetchAllRows((supabase as any).from("production_rework_orders").select("id,rework_number,source_type,source_id,source_inspection_id,rework_quantity,completed_quantity,status,due_date").eq("branch_id",scope.branchId).order("created_at",{ascending:false}))
+    fetchAllRows((supabase as any).from("production_rework_orders").select("id,rework_number,source_type,source_id,source_inspection_id,rework_quantity,completed_quantity,status,due_date,reinspection_id").eq("branch_id",scope.branchId).order("created_at",{ascending:false}))
    ]);
    for(const x of [orders,jobs,dc,qi,rw])if(x.error)throw x.error;
    const inspectionIds=(qi.data||[]).map((x:any)=>x.id);
