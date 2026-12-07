@@ -3,7 +3,7 @@
 begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub','10f47d40-6220-4e3c-9846-4402adb82c1d',true);
-do $$
+do $qa$
 begin
  begin
   perform public.finalize_quality_inspection(gen_random_uuid(),0,0,0,null);
@@ -31,5 +31,5 @@ begin
   raise exception 'cost center wrapper unexpectedly returned';
  exception when sqlstate 'P0002' then null;
  end;
-end $;
+end $qa$;
 rollback;
