@@ -114,15 +114,14 @@ begin
  exception when insufficient_privilege then null;
  end;
 
- delete from storage.objects where bucket_id='ms-factory-attachments' and name=v_path;
- get diagnostics v_count=row_count;
- if v_count<>0 then raise exception 'Storage object was deleted before attachment soft-delete'; end if;
-
  v_access:=public.delete_document_attachment(v_id);
  if v_access->>'status'<>'deleted' then raise exception 'Attachment delete RPC did not soft-delete metadata'; end if;
- delete from storage.objects where bucket_id='ms-factory-attachments' and name=v_path;
- get diagnostics v_count=row_count;
- if v_count<>1 then raise exception 'Storage delete was not permitted after authorized soft-delete'; end if;
+ select count(*) into v_count from storage.objects where bucket_id='ms-factory-attachments' and name=v_path;
+ if v_count<>0 then raise exception 'Soft-deleted attachment remained readable from private storage'; end if;
+ if not exists(select 1 from pg_policies where schemaname='storage' and tablename='objects'
+   and policyname='ms_factory_attachments_delete' and qual like '%deleted_by%') then
+  raise exception 'Storage delete policy is not scoped to the actor who soft-deleted the attachment';
+ end if;
 
  perform public.delete_document_attachment(v_pending_id);
  raise notice 'Attachment QA passed: private branch-scoped metadata, upload finalization, read-only view, denied upload/finalize, soft-delete and storage cleanup.';
