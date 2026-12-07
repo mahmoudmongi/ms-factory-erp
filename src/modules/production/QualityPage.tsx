@@ -32,7 +32,7 @@ export default function QualityPage({language,canWrite=true}:{language:Language;
  const [baseCurrency,setBaseCurrency]=useState("EGP"),[reworkCurrencies,setReworkCurrencies]=useState<string[]>(["EGP"]);
  const [selectedReworkId,setSelectedReworkId]=useState("");
  const [materialDraft,setMaterialDraft]=useState({product_id:"",warehouse_id:"",movement_type:"issued",quantity:""});
- const [costDraft,setCostDraft]=useState({description:"",amount:"",currency_code:"EGP",exchange_rate:"1",cost_date:new Date().toISOString().slice(0,10)});
+ const [costDraft,setCostDraft]=useState({description:"",amount:"",currency_code:"",exchange_rate:"1",cost_date:new Date().toISOString().slice(0,10)});
  const [loading,setLoading]=useState(true),[saving,setSaving]=useState(false);
  const [error,setError]=useState(""),[notice,setNotice]=useState("");
  const [sourceId,setSourceId]=useState(""),[inspectionType,setInspectionType]=useState<"full"|"sample"|"reinspection">("full");
@@ -72,7 +72,7 @@ export default function QualityPage({language,canWrite=true}:{language:Language;
     ...(jobs.data||[]).map((x:any)=>({id:x.id,code:x.job_number,product_id:x.product_id,planned_quantity:Number(x.planned_quantity),status:x.status,source_type:"subcontract_job" as const}))
    ];
    setOrganizationId(scope.organizationId);setSources(all);setCodes((dc.data||[]) as DefectCode[]);setInspections((qi.data||[]) as Inspection[]);setDispositions((dp.data||[]) as Disposition[]);setInspectionDefects((df.data||[]) as InspectionDefect[]);setReworks((rw.data||[]) as Rework[]);setReworkMaterials((rm.data||[]) as ReworkMaterialTransaction[]);setReworkProducts((products.data||[]) as ReworkProduct[]);setReworkWarehouses((warehouses.data||[]) as ReworkWarehouse[]);
-   const base=(org.data as any)?.base_currency||"EGP";setBaseCurrency(base);const currencyCodes=(currencies.data||[]).map((x:any)=>x.code as string);setReworkCurrencies(currencyCodes.length?currencyCodes:[base]);setCostDraft(v=>({...v,currency_code:currencyCodes.includes(v.currency_code)?v.currency_code:base,exchange_rate:v.currency_code===base?"1":v.exchange_rate}));
+   const base=(org.data as any)?.base_currency||"EGP";setBaseCurrency(base);const currencyCodes=(currencies.data||[]).map((x:any)=>x.code as string);setReworkCurrencies(currencyCodes.length?currencyCodes:[base]);setCostDraft(v=>{const chosen=currencyCodes.includes(v.currency_code)?v.currency_code:base;return {...v,currency_code:chosen,exchange_rate:chosen===base?"1":v.exchange_rate};});
    if(!sourceId||!all.some(x=>x.id===sourceId&&x.source_type===sourceType))setSourceId(all.find(x=>x.source_type===sourceType)?.id||"");
    if(dc.data?.length){const activeCodes=dc.data.filter((c:any)=>c.is_active);if(activeCodes.length)setDefectDrafts(rows=>rows.map(row=>row.defect_code_id?row:{...row,defect_code_id:activeCodes[0].id,severity:activeCodes[0].default_severity}));}
   }catch(e){setError(getDatabaseError(e,language));}finally{setLoading(false);}
