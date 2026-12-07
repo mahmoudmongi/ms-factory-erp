@@ -8,6 +8,8 @@ const accounting=readFileSync("src/modules/accounting/AccountingPage.tsx","utf8"
 const test=readFileSync("supabase/tests/financial_budget_gate.sql","utf8");
 const versionMigration=readFileSync("supabase/migrations/20261207160000_financial_budget_versions_annual_close.sql","utf8");
 const versionTest=readFileSync("supabase/tests/financial_budget_versions_gate.sql","utf8");
+const cancelRevisionMigration=readFileSync("supabase/migrations/20261207161000_financial_budget_cancel_revision.sql","utf8");
+const versionSequenceMigration=readFileSync("supabase/migrations/20261207162000_financial_budget_version_sequence.sql","utf8");
 
 for(const fragment of [
  "financial_budgets","financial_budget_lines","enable row level security",
@@ -30,11 +32,14 @@ assert.ok(versionMigration.includes("accounting.budget.close"),"Budget close mus
 assert.ok(versionMigration.includes("create_financial_budget_revision"),"Budget versions must support revisions");
 assert.ok(versionMigration.includes("close_financial_budget"),"Budgets must support annual close");
 assert.ok(versionMigration.includes("superseded_by"),"Previous approved versions must remain as history");
+assert.ok(cancelRevisionMigration.includes("cancel_financial_budget_revision")&&cancelRevisionMigration.includes("'cancelled'"),"Draft revisions must be cancellable and retained in history");
+assert.ok(versionSequenceMigration.includes("v_next_version"),"Cancelled version numbers must never be reused");
 assert.ok(page.includes('db.rpc("create_financial_budget_revision"'),"Budget UI must create revisions through RPC");
 assert.ok(page.includes('db.rpc("close_financial_budget"'),"Budget UI must close through RPC");
+assert.ok(page.includes('db.rpc("cancel_financial_budget_revision"'),"Budget UI must cancel draft revisions through RPC");
 assert.ok(page.includes('db.rpc("get_my_budget_access"'),"Budget UI must load independent permissions");
 assert.ok(page.includes("version_number")&&page.includes("can_approve")&&page.includes("can_close"),"Budget UI must show versions and gate approval/close separately");
 assert.ok(accounting.includes('<BudgetsPage language={language}/>'),"Budget UI must be reachable from accounting");
-assert.ok(versionTest.includes("Accountant unexpectedly approved a budget")&&versionTest.includes("Budget revision did not copy its original lines")&&versionTest.includes("Future budget unexpectedly closed before period end")&&versionTest.includes("Accountant budget permission matrix is incorrect")&&versionTest.includes("Open revision close guard did not run"),"Version test must cover revision copy, approval separation and close guard");
+assert.ok(versionTest.includes("Accountant unexpectedly approved a budget")&&versionTest.includes("Budget revision did not copy its original lines")&&versionTest.includes("Future budget unexpectedly closed before period end")&&versionTest.includes("Accountant budget permission matrix is incorrect")&&versionTest.includes("Open revision close guard did not run")&&versionTest.includes("Cancelled revision history was not preserved")&&versionTest.includes("Cancelled version number was reused instead of incremented"),"Version test must cover revision copy, approval separation and close guard");
 assert.ok(test.includes("rollback;")&&test.includes("Approved budget unexpectedly accepted an edit"),"Rollback integration test must cover approval lock");
 console.log("Budget contract checks passed: monthly actuals, versioned revisions, separate manage/approve/close permissions, annual close guards and Excel export.");
