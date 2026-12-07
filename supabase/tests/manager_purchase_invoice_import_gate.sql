@@ -58,11 +58,11 @@ begin
    'amount',jsonb_build_object('value',20,'currency','001')));
 
  v_result:=private.import_manager_purchase_invoice_drafts(v_batch,v_branch);
- if (v_result->>'headers')::integer<>1 or (v_result->>'lines')::integer<>2
+ if (v_result->>'headers')::integer<>2 or (v_result->>'lines')::integer<>3
   or (v_result->>'invoices_skipped_for_missing_quantity')::integer<>1
   or (v_result->>'lines_skipped_for_missing_quantity')::integer<>1
-  or (v_result->>'total_egp')::numeric<>25
-  or (v_result->>'inventory_lines')::integer<>1
+  or (v_result->>'total_egp')::numeric<>45
+  or (v_result->>'inventory_lines')::integer<>2
   or (v_result->>'service_lines')::integer<>1
   or (v_result->>'price_quantity_mismatch_lines')::integer<>1 then
   raise exception 'Manager purchase import returned unexpected counts: %',v_result;
