@@ -719,3 +719,15 @@
 - المطابقة الآمنة الحالية تعني أن development-next نقطة بدء نظيفة للمطور التالي، ولا تعني نقل الميزات القديمة إليه. نقل الحزم يتطلب إعادة تأسيس كل حزمة على الفرع الجديد ومراجعة التعارضات والاعتماديات وترتيب migrations، ثم build/typecheck واختبارات QA قبل الدمج.
 - لا تغييرات على Production أو على قاعدة بيانات Production. لا force-push ولا حذف للفروع القديمة.
 - محضر التسليم التفصيلي: [BRANCH-HANDOFF-AR.md](./BRANCH-HANDOFF-AR.md).
+
+
+## متابعة تنفيذ بعد إنشاء development-next — 2026-12-07 21:25 بتوقيت القاهرة
+
+- commit إصلاح TypeScript في التقارير موجود على `development-next`: `a8267a8ff11e544dd1616f1a1984055a670ad02d`؛ أزال متغير `today` غير المستخدم فقط.
+- المقارنة الحالية: `development-next` متقدم على `main` بcommit واحد، ومتأخر بصفر؛ لا يوجد دمج إلى main.
+- فحص commit الإصلاح لم يُظهر GitHub status checks أو workflow runs مرتبطة به؛ لذلك لا يوجد إثبات من GitHub على نجاح build لهذا commit.
+- إعداد Workers Builds الموثق سابقاً يشير إلى الفرع المرجعي القديم `feat/reference-parity-core-workflows`، وليس `development-next`. لذلك لا يجوز اعتبار رابط معاينة Worker دليلاً على نشر commit الأخير على development-next قبل تعديل/التحقق من إعداد الربط.
+- PR #13 ما زال Draft وغير مدمج، head هو `5807fd3345d5e8bbfc46f5951fc0e1e3463ac0cb`، ويضم 46 ملفاً و32 migration وفق وصف PR. المقارنة الحالية مع development-next تظهر 51 commit ahead و9 behind؛ لا تدمج PR مباشرة.
+- مراجعة وثيقة الجودة تؤكد بقاء ربط العيب بمعرف مرحلة تشغيل فعلي، والمرفقات/القياسات، واختبار قبول الواجهة والبناء الشامل ضمن النواقص. كما أن الوثيقة تحتوي أقسام حالة قديمة تتعارض مع تحديثات أحدث حول خامات/تكاليف الإصلاح؛ يجب توحيدها قبل إعلان الإغلاق.
+- الخطوة التالية: إنشاء فرع ترحيل جديد من development-next، وإعادة تطبيق حزمة الجودة بصورة انتقائية مع حل تداخلات App/Production/Realtime/Users وpackage scripts، ومراجعة جميع migrations وRLS/RPC، ثم تشغيل typecheck/build واختبارات QA دون إعادة تطبيق migrations المسجلة بالفعل.
+- لم يتم تشغيل Actions، أو نشر Worker، أو تطبيق migrations، أو تعديل QA/Production خلال هذه المتابعة.
