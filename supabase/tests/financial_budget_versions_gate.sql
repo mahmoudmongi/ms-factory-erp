@@ -18,6 +18,15 @@ begin
  v_budget:=public.create_financial_budget(v_org,v_branch,v_code,'موازنة سنوية','Annual Budget',date '2025-01-01',date '2025-12-31');
  perform public.save_financial_budget_line(v_budget,v_account,null,date '2025-01-01',1000);
  perform public.approve_financial_budget(v_budget);
+
+ -- Accountant can create and edit revisions, but cannot approve or close.
+ delete from public.user_roles where user_id=v_user;
+ select id into v_role from public.roles where code='accountant';
+ insert into public.user_roles(user_id,role_id) values(v_user,v_role);
+ select * into v_access from public.get_my_budget_access(v_branch);
+ if not v_access.can_view or not v_access.can_manage or v_access.can_approve or v_access.can_close then
+  raise exception 'Accountant budget permission matrix is incorrect: %',row_to_json(v_access);
+ end if;
  v_revision:=public.create_financial_budget_revision(v_budget);
  if not exists(select 1 from public.financial_budgets where id=v_revision and version_number=2 and revision_of=v_budget and status='draft') then
   raise exception 'Budget revision metadata/version was not created correctly';
@@ -33,22 +42,13 @@ begin
   raise exception 'A second draft revision was unexpectedly created';
  exception when unique_violation then null;
  end;
-
- -- Accountant can prepare budgets, but cannot approve or close them.
- delete from public.user_roles where user_id=v_user;
- select id into v_role from public.roles where code='accountant';
- insert into public.user_roles(user_id,role_id) values(v_user,v_role);
- select * into v_access from public.get_my_budget_access(v_branch);
- if not v_access.can_view or not v_access.can_manage or v_access.can_approve or v_access.can_close then
-  raise exception 'Accountant budget permission matrix is incorrect: %',row_to_json(v_access);
- end if;
  begin
   perform public.approve_financial_budget(v_revision);
   raise exception 'Accountant unexpectedly approved a budget';
  exception when insufficient_privilege then null;
  end;
 
- -- Admin can approve and close after the period ends.
+ -- Admin has the separate approval and close authorities.
  delete from public.user_roles where user_id=v_user;
  select id into v_role from public.roles where code='admin';
  insert into public.user_roles(user_id,role_id) values(v_user,v_role);
@@ -56,6 +56,12 @@ begin
  if not v_access.can_manage or not v_access.can_approve or not v_access.can_close then
   raise exception 'Admin budget permission matrix is incorrect: %',row_to_json(v_access);
  end if;
+ begin
+  perform public.close_financial_budget(v_budget);
+  raise exception 'Approved source budget unexpectedly closed while a draft revision existed';
+ exception when invalid_parameter_value then v_locked:=true;
+ end;
+ if not v_locked then raise exception 'Open revision close guard did not run'; end if;
  perform public.approve_financial_budget(v_revision);
  if not exists(select 1 from public.financial_budgets where id=v_budget and status='superseded' and superseded_by=v_revision and superseded_at is not null) then
   raise exception 'Approving a revision did not supersede the previous version';
@@ -79,7 +85,7 @@ begin
  exception when invalid_parameter_value then v_future_locked:=true;
  end;
  if not v_future_locked then raise exception 'Future budget close guard did not run'; end if;
- raise notice 'Budget version QA passed: copied revisions, independent approval, superseded history, annual close and close-date guard.';
+ raise notice 'Budget version QA passed: accountant revisions, separate approval, superseded history, annual close and close-date guards.';
 end
 $qa$;
 rollback;
