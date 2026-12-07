@@ -1,0 +1,1 @@
+grant execute on function private.create_quality_inspection_impl(text,uuid,text,numeric,text,text,timestamptz,uuid,uuid,text,jsonb),private.finalize_quality_inspection_impl(uuid,numeric,numeric,numeric,text),private.complete_quality_rework_impl(uuid,text),private.quality_inspection_for_receipt(text,uuid,numeric,numeric,numeric) to authenticated;
