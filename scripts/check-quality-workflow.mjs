@@ -17,6 +17,11 @@ const reactivation = readFileSync("supabase/migrations/20261207063018_quality_de
 const reworkReservation = readFileSync("supabase/migrations/20261207063221_quality_reserve_rework_against_new_inspections.sql", "utf8");
 const multipleRework = readFileSync("supabase/migrations/20261207130000_quality_multiple_rework_cycles.sql", "utf8");
 const reworkRegression = readFileSync("supabase/tests/quality_rework_gate.sql", "utf8");
+const reworkMaterials = readFileSync("supabase/migrations/20261207114000_quality_rework_materials_and_costs.sql", "utf8");
+const reworkCostIdempotency = readFileSync("supabase/migrations/20261207115000_quality_rework_cost_idempotency_fix.sql", "utf8");
+const reworkCompletionBalance = readFileSync("supabase/migrations/20261207115500_quality_rework_completion_balance_fix.sql", "utf8");
+const reworkReturnBalance = readFileSync("supabase/migrations/20261207120000_quality_rework_return_balance_guard.sql", "utf8");
+const subcontractReworkRegression = readFileSync("supabase/tests/quality_rework_subcontract_gate.sql", "utf8");
 
 for (const table of ["quality_defect_codes","quality_inspections","quality_inspection_defects","quality_dispositions","production_rework_orders","quality_receipt_links"]) {
   assert.match(migration, new RegExp("create table public\\." + table + "\\b"), table + " table must exist");
@@ -51,7 +56,23 @@ assert.match(indexes, /quality_inspections_org_idx/);
 assert.match(page, /create_quality_inspection/);
 assert.match(page, /finalize_quality_inspection/);
 assert.match(page, /complete_quality_rework/);
-assert.match(page, /cost pending/);
+assert.match(reworkMaterials, /quality_rework_material_transactions/);
+assert.match(reworkMaterials, /record_quality_rework_materials/);
+assert.match(reworkMaterials, /add_quality_rework_cost/);
+assert.match(reworkMaterials, /production_rework_order_id/);
+assert.match(reworkMaterials, /rework_reference/);
+assert.match(reworkMaterials, /original BOM/);
+assert.match(reworkCostIdempotency, /already used with different values/);
+assert.match(reworkCompletionBalance, /group by product_id,variant_id/);
+assert.match(reworkReturnBalance, /Rework return exceeds the unaccounted issued balance/);
+assert.match(reworkRegression, /Rework cost idempotency failed/);
+assert.match(reworkRegression, /OVERRETURN/);
+assert.match(subcontractReworkRegression, /Subcontract rework cost was not linked to job costs and journal/);
+assert.match(page, /record_quality_rework_materials/);
+assert.match(page, /add_quality_rework_cost/);
+assert.match(page, /Materials & costs/);
+assert.match(page, /Additional cost/);
+assert.match(page, /never consume the original production BOM twice/);
 assert.match(page, /cancel_quality_inspection/);
 assert.ok(cancellation.includes("reinspection_id=null"));
 assert.ok(cancellation.includes("cancelled"));
@@ -76,4 +97,4 @@ assert.match(realtime, /"quality_inspections"/);
 assert.match(realtime, /"production_rework_orders"/);
 assert.match(realtimeMigration, /alter publication supabase_realtime add table/);
 
-console.log("Quality workflow contract passed: RLS tables, exact disposition reconciliation, reinspection, rework completion, receipt gate, permissions and bilingual UI.");
+console.log("Quality workflow contract passed: RLS, exact dispositions, multi-cycle reinspection, inventory-linked rework materials, idempotent costs, journal posting, subcontract support, receipt gate and bilingual UI.");
