@@ -18,7 +18,7 @@ type Definition={
 };
 type Draft={field_key:string;label_ar:string;label_en:string;field_type:FieldType;is_required:boolean;options_text:string;sort_order:string};
 
-const entities:{value:CustomFieldEntityType;ar:string;en:string}[]=[
+export const customFieldEntities:{value:CustomFieldEntityType;ar:string;en:string}[]=[
  {value:"product",ar:"الصنف",en:"Product"},
  {value:"party",ar:"العميل أو المورد",en:"Customer or supplier"},
  {value:"trade_document",ar:"فاتورة أو أمر بيع/شراء",en:"Sales or purchase document"},
@@ -161,7 +161,7 @@ export default function CustomFieldsManager({organizationId,language,canManage=t
    <button className="catalog-button primary" type="button" disabled={!canManage||!organizationId} onClick={()=>{resetForm();setShowForm(true);setError("");setNotice("");}}><Plus size={15}/>{t.add}</button>
   </div>
   {!canManage&&<div className="auth-message error">{t.permission}</div>}
-  <div className="catalog-form custom-fields-filter"><label>{t.entity}<select value={entityType} onChange={e=>{setEntityType(e.target.value as CustomFieldEntityType);resetForm();}}>{entities.map(x=><option key={x.value} value={x.value}>{ar?x.ar:x.en}</option>)}</select></label></div>
+  <div className="catalog-form custom-fields-filter"><label>{t.entity}<select value={entityType} onChange={e=>{setEntityType(e.target.value as CustomFieldEntityType);resetForm();}}>{customFieldEntities.map(x=><option key={x.value} value={x.value}>{ar?x.ar:x.en}</option>)}</select></label></div>
   {error&&<div className="auth-message error" role="alert">{error}</div>}
   {notice&&<div className="notice"><span className="notice-dot"/>{notice}</div>}
   {showForm&&<form className="panel custom-field-editor" onSubmit={submit}>
