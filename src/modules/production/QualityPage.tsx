@@ -10,6 +10,7 @@ type Source = { id:string; code:string; product_id:string; planned_quantity:numb
 type DefectCode = { id:string; code:string; name_ar:string; name_en:string; default_severity:string; category:string };
 type Inspection = { id:string; inspection_number:string; source_type:SourceType; source_id:string; presented_quantity:number; inspection_type:string; status:string; inspected_at:string; inspector_name:string };
 type Rework = { id:string; rework_number:string; source_type:SourceType; source_id:string; source_inspection_id:string; rework_quantity:number; completed_quantity:number; status:string; due_date:string|null };
+type DefectDraft = { defect_code_id:string; affected_quantity:string; severity:string; operation_stage:string; defect_location:string };
 
 export default function QualityPage({language,canWrite=true}:{language:Language;canWrite?:boolean}){
  const ar=language==="ar";
@@ -23,7 +24,7 @@ export default function QualityPage({language,canWrite=true}:{language:Language;
  const [sourceId,setSourceId]=useState(""),[inspectionType,setInspectionType]=useState<"full"|"sample"|"reinspection">("full");
  const [previousInspectionId,setPreviousInspectionId]=useState(""),[reworkOrderId,setReworkOrderId]=useState("");
  const [inspectionNumber,setInspectionNumber]=useState("QI-"+new Date().getFullYear()+"-0001"),[presentedQuantity,setPresentedQuantity]=useState(""),[inspector,setInspector]=useState("");
- const [defectCodeId,setDefectCodeId]=useState(""),[defectQty,setDefectQty]=useState(""),[defectSeverity,setDefectSeverity]=useState("medium"),[defectStage,setDefectStage]=useState(""),[defectLocation,setDefectLocation]=useState("");
+ const [defectDrafts,setDefectDrafts]=useState<DefectDraft[]>([{defect_code_id:"",affected_quantity:"",severity:"medium",operation_stage:"",defect_location:""}]);
  const [activeInspection,setActiveInspection]=useState(""),[accepted,setAccepted]=useState(""),[reworkQty,setReworkQty]=useState(""),[scrapped,setScrapped]=useState(""),[decisionReason,setDecisionReason]=useState("");
  const [activeRework,setActiveRework]=useState("");
 
@@ -46,7 +47,7 @@ export default function QualityPage({language,canWrite=true}:{language:Language;
    ];
    setSources(all);setCodes((dc.data||[]) as DefectCode[]);setInspections((qi.data||[]) as Inspection[]);setReworks((rw.data||[]) as Rework[]);
    if(!sourceId||!all.some(x=>x.id===sourceId&&x.source_type===sourceType))setSourceId(all.find(x=>x.source_type===sourceType)?.id||"");
-   if(!defectCodeId&&dc.data?.length){setDefectCodeId(dc.data[0].id);setDefectSeverity(dc.data[0].default_severity);}
+   if(dc.data?.length){setDefectDrafts(rows=>rows.map(row=>row.defect_code_id?row:{...row,defect_code_id:dc.data[0].id,severity:dc.data[0].default_severity}));}
   }catch(e){setError(getDatabaseError(e,language));}finally{setLoading(false);}
  }
  useEffect(()=>{void load();},[language]);
@@ -55,13 +56,13 @@ export default function QualityPage({language,canWrite=true}:{language:Language;
  const openReworks=reworks.filter(x=>x.status!=="completed"&&x.status!=="cancelled");
  const sourceName=(type:SourceType,id:string)=>sources.find(x=>x.id===id)?.code||id.slice(0,8);
  const label=(code:DefectCode)=>ar?code.name_ar:code.name_en;
- function resetDraft(){setInspectionNumber("QI-"+new Date().getFullYear()+"-"+String(inspections.length+1).padStart(4,"0"));setPresentedQuantity("");setInspector("");setDefectQty("");setDefectStage("");setDefectLocation("");setPreviousInspectionId("");setReworkOrderId("");setInspectionType("full");}
+ function resetDraft(){setInspectionNumber("QI-"+new Date().getFullYear()+"-"+String(inspections.length+1).padStart(4,"0"));setPresentedQuantity("");setInspector("");setDefectDrafts([{defect_code_id:codes[0]?.id||"",affected_quantity:"",severity:codes[0]?.default_severity||"medium",operation_stage:"",defect_location:""}]);setPreviousInspectionId("");setReworkOrderId("");setInspectionType("full");}
  async function createInspection(e:FormEvent<HTMLFormElement>){
   e.preventDefault();if(!supabase||!sourceId||Number(presentedQuantity)<=0||!inspectionNumber){setError(ar?"أكمل بيانات الفحص والكمية":"Complete inspection details and quantity");return;}
   if(inspectionType==="reinspection"&&(!previousInspectionId||!reworkOrderId)){setError(ar?"إعادة الفحص تتطلب ربط أمر إعادة تشغيل مكتمل والفحص الأصلي":"Reinspection requires a completed rework order and its original inspection");return;}
   setSaving(true);setError("");setNotice("");
   try{
-   const defects=defectCodeId&&Number(defectQty)>0?[{defect_code_id:defectCodeId,affected_quantity:Number(defectQty),severity:defectSeverity,operation_stage:defectStage||null,defect_location:defectLocation||null}]:[];
+   const defects=defectDrafts.filter(d=>d.defect_code_id&&Number(d.affected_quantity)>0).map(d=>({defect_code_id:d.defect_code_id,affected_quantity:Number(d.affected_quantity),severity:d.severity,operation_stage:d.operation_stage||null,defect_location:d.defect_location||null}));
    const {error}=await (supabase as any).rpc("create_quality_inspection",{p_source_type:sourceType,p_source_id:sourceId,p_inspection_number:inspectionNumber,p_presented_quantity:Number(presentedQuantity),p_inspection_type:inspectionType,p_inspector_name:inspector||null,p_inspected_at:new Date().toISOString(),p_previous_inspection_id:previousInspectionId||null,p_rework_order_id:reworkOrderId||null,p_notes:null,p_defects:defects});
    if(error)throw error;setNotice(ar?"تم تسجيل الفحص. راجع الكميات ثم اعتمد القرار.":"Inspection saved. Review quantities and finalize the disposition.");resetDraft();await load();
   }catch(e){setError(getDatabaseError(e,language));}finally{setSaving(false);}
@@ -95,13 +96,15 @@ export default function QualityPage({language,canWrite=true}:{language:Language;
     {inspectionType==="reinspection"&&<><label>{text("الفحص الأصلي","Original inspection")}<select required value={previousInspectionId} onChange={e=>setPreviousInspectionId(e.target.value)}><option value=""/>{inspections.filter(x=>x.source_type===sourceType&&x.source_id===sourceId&&x.status==="finalized").map(x=><option key={x.id} value={x.id}>{x.inspection_number}</option>)}</select></label><label>{text("أمر إعادة التشغيل المكتمل","Completed rework order")}<select required value={reworkOrderId} onChange={e=>{setReworkOrderId(e.target.value);const rw=reworks.find(x=>x.id===e.target.value);if(rw)setPresentedQuantity(String(rw.rework_quantity));}}><option value=""/>{reworks.filter(x=>x.source_type===sourceType&&x.source_id===sourceId&&x.status==="completed"&&!x.reinspection_id).map(x=><option key={x.id} value={x.id}>{x.rework_number} · {x.rework_quantity}</option>)}</select></label></>}
    </div>
    <h4>{text("تسجيل عيب (اختياري)","Record a defect (optional)")}</h4>
-   <div className="form-grid">
-    <label>{text("نوع العيب","Defect type")}<select value={defectCodeId} onChange={e=>{setDefectCodeId(e.target.value);const c=codes.find(x=>x.id===e.target.value);if(c)setDefectSeverity(c.default_severity);}}><option value=""/>{codes.map(c=><option key={c.id} value={c.id}>{c.code} · {label(c)}</option>)}</select></label>
-    <label>{text("الكمية المتأثرة","Affected quantity")}<input type="number" min="0" step="0.000001" value={defectQty} onChange={e=>setDefectQty(e.target.value)}/></label>
-    <label>{text("الخطورة","Severity")}<select value={defectSeverity} onChange={e=>setDefectSeverity(e.target.value)}><option value="low">{text("منخفض","Low")}</option><option value="medium">{text("متوسط","Medium")}</option><option value="high">{text("مرتفع","High")}</option><option value="critical">{text("حرج","Critical")}</option></select></label>
-    <label>{text("مرحلة التشغيل","Operation stage")}<input value={defectStage} onChange={e=>setDefectStage(e.target.value)}/></label>
-    <label>{text("موضع العيب","Defect location")}<input value={defectLocation} onChange={e=>setDefectLocation(e.target.value)}/></label>
-   </div>
+   {defectDrafts.map((d,index)=><div className="form-grid" key={index}>
+    <label>{text("نوع العيب","Defect type")}<select value={d.defect_code_id} onChange={e=>setDefectDrafts(rows=>rows.map((row,i)=>i===index?{...row,defect_code_id:e.target.value,severity:codes.find(c=>c.id===e.target.value)?.default_severity||row.severity}:row))}><option value=""/>{codes.map(c=><option key={c.id} value={c.id}>{c.code} · {label(c)}</option>)}</select></label>
+    <label>{text("الكمية المتأثرة","Affected quantity")}<input type="number" min="0" step="0.000001" value={d.affected_quantity} onChange={e=>setDefectDrafts(rows=>rows.map((row,i)=>i===index?{...row,affected_quantity:e.target.value}:row))}/></label>
+    <label>{text("الخطورة","Severity")}<select value={d.severity} onChange={e=>setDefectDrafts(rows=>rows.map((row,i)=>i===index?{...row,severity:e.target.value}:row))}><option value="low">{text("منخفض","Low")}</option><option value="medium">{text("متوسط","Medium")}</option><option value="high">{text("مرتفع","High")}</option><option value="critical">{text("حرج","Critical")}</option></select></label>
+    <label>{text("مرحلة التشغيل","Operation stage")}<input value={d.operation_stage} onChange={e=>setDefectDrafts(rows=>rows.map((row,i)=>i===index?{...row,operation_stage:e.target.value}:row))}/></label>
+    <label>{text("موضع العيب","Defect location")}<input value={d.defect_location} onChange={e=>setDefectDrafts(rows=>rows.map((row,i)=>i===index?{...row,defect_location:e.target.value}:row))}/></label>
+    <button type="button" className="catalog-button" onClick={()=>setDefectDrafts(rows=>rows.length>1?rows.filter((_,i)=>i!==index):[{defect_code_id:"",affected_quantity:"",severity:"medium",operation_stage:"",defect_location:""}])}>{text("حذف العيب","Remove defect")}</button>
+   </div>)}
+   <button type="button" className="catalog-button" onClick={()=>setDefectDrafts(rows=>[...rows,{defect_code_id:codes[0]?.id||"",affected_quantity:"",severity:codes[0]?.default_severity||"medium",operation_stage:"",defect_location:""}])}><Plus size={14}/>{text("إضافة عيب آخر","Add another defect")}</button>
    <div className="catalog-form-actions"><button className="catalog-button primary" disabled={!canWrite||saving||loading||!filteredSources.length}><Plus size={15}/>{text("حفظ الفحص","Save Inspection")}</button></div>
   </form>
   <div className="table-container"><h3>{text("الفحوص المسجلة","Recorded Inspections")}</h3><table><thead><tr><th>{text("رقم الفحص","Inspection")}</th><th>{text("الأمر","Job")}</th><th>{text("الكمية","Quantity")}</th><th>{text("النوع","Type")}</th><th>{text("الحالة","Status")}</th><th>{text("القرار","Disposition")}</th></tr></thead><tbody>
