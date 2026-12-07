@@ -36,6 +36,9 @@ begin
  if v_user is null or v_branch is null or v_order is null or v_material_product is null or v_warehouse is null then raise exception 'QA user, branch, order, material and warehouse are required'; end if;
  perform set_config('app.test.production_order_id',v_order::text,true);
  perform set_config('request.jwt.claim.sub',v_user::text,true);
+ -- Ensure this test is genuinely isolated from the super-admin user's saved module overrides.
+ delete from public.user_module_access
+ where user_id=v_user and module_code in ('quality','production','subcontracting','inventory','accounting');
  update public.production_orders set status='ready_to_receive' where id=v_order;
  delete from public.user_module_access where user_id=v_user and module_code='quality';
  delete from public.user_roles where user_id=v_user;
@@ -58,6 +61,12 @@ begin
  select * into v_access from public.get_my_quality_access(v_branch);
  if not v_access.can_view or not v_access.can_inspect or not v_access.can_approve or not v_access.can_rework or not v_access.can_manage_catalog then
   raise exception 'Quality Supervisor permission matrix is incorrect: %',row_to_json(v_access);
+ end if;
+ if private.has_permission('production.manage',v_branch)
+   or private.has_permission('subcontracting.manage',v_branch)
+   or private.has_permission('accounting.journal.post',v_branch)
+   or private.has_permission('inventory.move',v_branch) then
+  raise exception 'Quality Supervisor test user unexpectedly retains production, subcontracting, inventory or accounting write permissions';
  end if;
  select access_level into v_module_level from public.get_my_module_access(v_branch) where module_code='quality';
  if v_module_level<>'write' then raise exception 'Quality Supervisor module access should be write, got %',v_module_level; end if;
