@@ -53,8 +53,8 @@ export default function PartiesPage({language,canWrite=true}:{language:Language;
   if(!supabase)return;setSelectedParty(party);setMovements([]);setStatementError("");setStatementLoading(true);
   try{
    const [docs,cash]=await Promise.all([
-    supabase.from("documents").select("id,document_number,document_date,document_type,status,currency_code").eq("party_id",party.id).order("document_date",{ascending:true}),
-    supabase.from("cash_documents").select("id,document_number,document_date,document_type,amount,currency_code,status,payment_method").eq("party_id",party.id).order("document_date",{ascending:true})
+    supabase.from("documents").select("id,document_number,document_date,document_type,status,currency_code").eq("party_id",party.id).order("document_date",{ascending:false}),
+    supabase.from("cash_documents").select("id,document_number,document_date,document_type,amount,currency_code,status,payment_method").eq("party_id",party.id).order("document_date",{ascending:false})
    ]);
    if(docs.error)throw docs.error;if(cash.error)throw cash.error;
    const ids=(docs.data||[]).map(x=>x.id);let lineRows:any[]=[];
