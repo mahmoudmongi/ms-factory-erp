@@ -27,6 +27,8 @@ const reworkRpcSecurity = readFileSync("supabase/migrations/20261207123000_quali
 const authenticatedRpcRegression = readFileSync("supabase/tests/quality_rework_authenticated_rpc_gate.sql", "utf8");
 const reworkRpcPrivateGrants = readFileSync("supabase/migrations/20261207124000_quality_rpc_private_execute_grants.sql", "utf8");
 const reworkBranchScope = readFileSync("supabase/migrations/20261207125000_rework_cost_branch_scope.sql", "utf8");
+const reworkPartialReceipt = readFileSync("supabase/migrations/20261207126000_quality_rework_partial_receipt_support.sql", "utf8");
+const partialReceiptRegression = readFileSync("supabase/tests/quality_rework_partial_receipt_gate.sql", "utf8");
 const subcontractReworkRegression = readFileSync("supabase/tests/quality_rework_subcontract_gate.sql", "utf8");
 
 for (const table of ["quality_defect_codes","quality_inspections","quality_inspection_defects","quality_dispositions","production_rework_orders","quality_receipt_links"]) {
@@ -121,6 +123,9 @@ assert.match(realtime, /"subcontract_job_costs"/);
 assert.match(reworkBranchScope, /set_quality_rework_material_branch/);
 assert.match(reworkBranchScope, /set_production_cost_entry_branch/);
 assert.match(reworkBranchScope, /set_subcontract_cost_entry_branch/);
+assert.doesNotMatch(reworkPartialReceipt, /locked after source output receipt/);
+assert.match(partialReceiptRegression, /partial receipt before remaining rework/);
+assert.match(partialReceiptRegression, /Rework cost for remaining quantity was not posted after partial receipt/);
 assert.match(reworkRegression, /Rework material branch scope is inconsistent/);
 assert.match(subcontractReworkRegression, /Subcontract rework cost branch scope is inconsistent/);
 assert.match(realtimeMigration, /alter publication supabase_realtime add table/);
