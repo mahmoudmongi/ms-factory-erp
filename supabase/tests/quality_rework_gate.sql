@@ -151,6 +151,9 @@ begin
       'quantity',0.5)
   ));
 
+  select cost_center_id into v_rework_cost_center from public.production_rework_orders where id=v_rework;
+  if v_rework_cost_center is distinct from v_cost_center then raise exception 'Rework cost center changed during material transactions'; end if;
+
   select id into v_cost_entry
   from (select public.add_quality_rework_cost(v_rework,v_no||'-COST','QA repair labor',50,v_currency,1,current_date) as id) x;
   select public.add_quality_rework_cost(v_rework,v_no||'-COST','QA repair labor',50,v_currency,1,current_date)
