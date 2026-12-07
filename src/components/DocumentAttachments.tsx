@@ -173,9 +173,9 @@ export default function DocumentAttachments({
  }
 
  function sizeLabel(size:number){
-  if(size<1024)return \`${size} B\`;
-  if(size<1024*1024)return \`${(size/1024).toFixed(1)} KB\`;
-  return \`${(size/1024/1024).toFixed(1)} MB\`;
+  if(size<1024)return `${size} B`;
+  if(size<1024*1024)return `${(size/1024).toFixed(1)} KB`;
+  return `${(size/1024/1024).toFixed(1)} MB`;
  }
 
  return <>
@@ -203,7 +203,7 @@ export default function DocumentAttachments({
       {attachments.length===0?<div className="empty-state">{t.empty}</div>:attachments.map(file=><div className="attachment-row" key={file.id}>
        <div className="attachment-file">
         <FileText size={18}/>
-        <div><strong>{file.file_name}</strong><small>{sizeLabel(Number(file.file_size))} · {new Date(file.uploaded_at||file.created_at).toLocaleString(ar?"ar-EG":"en-US")}{file.description?\` · ${file.description}\`:""}</small></div>
+        <div><strong>{file.file_name}</strong><small>{sizeLabel(Number(file.file_size))} · {new Date(file.uploaded_at||file.created_at).toLocaleString(ar?"ar-EG":"en-US")}{file.description?` · ${file.description}`:""}</small></div>
        </div>
        <div className="catalog-actions">
         <button type="button" className="catalog-button" onClick={()=>void downloadFile(file)}><Download size={14}/>{t.download}</button>
