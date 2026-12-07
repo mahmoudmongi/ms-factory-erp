@@ -10,10 +10,14 @@ begin
  if v_user is null then raise exception 'QA super_admin user is required'; end if;
  perform set_config('request.jwt.claim.sub',v_user::text,true);
  select id into v_org from public.organizations limit 1;
- select id into v_product from public.products where organization_id=v_org limit 1;
+ select id into v_product from public.products where organization_id=v_org and is_active and product_kind='finished_good' order by sku limit 1;
  select id into v_party from public.parties where organization_id=v_org limit 1;
- select id,branch_id into v_order,v_branch from public.production_orders where organization_id=v_org limit 1;
- if v_product is null or v_party is null or v_order is null then raise exception 'QA product, party and production order records are required'; end if;
+ select branch_id into v_branch from public.user_branch_access where user_id=v_user order by branch_id limit 1;
+ if v_product is null or v_party is null or v_branch is null then raise exception 'QA product, party and branch records are required'; end if;
+ -- The production order is a test fixture inside this rollback-only transaction.
+ insert into public.production_orders(organization_id,branch_id,order_number,product_id,planned_quantity,status)
+ values(v_org,v_branch,'QA-CUSTOM-FIELDS-'||substr(replace(gen_random_uuid()::text,'-',''),1,12),v_product,1,'draft')
+ returning id into v_order;
 
  v_options:='[{"value":"A","label_ar":"درجة أ","label_en":"Grade A"},{"value":"B","label_ar":"درجة ب","label_en":"Grade B"}]'::jsonb;
  v_text:=public.create_custom_field_definition(v_org,'product','qa_notes','ملاحظات QA','QA notes','text',true,'[]'::jsonb,10);
