@@ -860,3 +860,9 @@ Added date-range controls to subcontractor custody valuation and the detailed cu
 - تم إنشاء مشروع Cloudflare Pages مستقل باسم `ms-factory-erp-dev` على فرع `feat/reference-parity-core-workflows`، مع متغيرات بناء مرتبطة بمشروع Supabase QA فقط. الرابط المخصص `https://ms-factory-erp-dev.pages.dev`.
 - إنشاء المشروع وإعداداته لا يعني نجاح النشر؛ لا يوجد deployment أولي في لحظة التوثيق. يلزم التحقق من أول build قبل إعلان المعاينة جاهزة.
 - لا تغيير على Worker الإنتاج أو قاعدة الإنتاج أو فرع `main`، ولا دمج لطلب السحب.
+
+### متابعة معاينة Cloudflare Pages — 2026-12-07
+- تم التأكد أن Cloudflare استنسخ فرع التطوير بنجاح من GitHub.
+- المحاولات الأولى تم تخطيها بسبب استثناء ملفات Markdown في إعداد path filters؛ أزيل الاستثناء، وضُبطت المسارات لتقتصر على ملفات التطبيق والإعدادات حتى لا تنشأ عمليات بناء لمجرد تحديث الوثائق.
+- جُرب أمر البناء `npm ci && npm run build` مع Node.js 22؛ مرحلة الاستنساخ نجحت، لكن مرحلة build فشلت. واجهة Cloudflare المتاحة أعادت رسالة عامة فقط ولم تعرض stdout/stderr التفصيلي.
+- المعاينة المستقلة ما زالت غير منشورة بنجاح. يلزم الحصول على سجل build التفصيلي من Cloudflare Pages Dashboard أو إصلاح السبب بناءً على السجل قبل إعلان الرابط جاهزاً. لا يوجد أي نشر إلى Worker الإنتاج.
