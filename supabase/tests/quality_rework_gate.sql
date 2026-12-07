@@ -106,8 +106,10 @@ begin
 
   -- A partially reconciled material issue must prevent completion.
   perform public.record_quality_rework_materials(v_rework,jsonb_build_array(
-    jsonb_build_object('reference_code',v_no||'-ISSUE','movement_type','issued','product_id',v_material_product,
-      'quantity',2,'warehouse_id',v_material_warehouse)
+    jsonb_build_object('reference_code',v_no||'-ISSUE-A','movement_type','issued','product_id',v_material_product,
+      'quantity',0.75,'warehouse_id',v_material_warehouse),
+    jsonb_build_object('reference_code',v_no||'-ISSUE-B','movement_type','issued','product_id',v_material_product,
+      'quantity',1.25,'warehouse_id',v_material_warehouse)
   ));
   begin
     perform public.complete_quality_rework(v_rework,'should not complete with unaccounted materials');
@@ -119,7 +121,14 @@ begin
     jsonb_build_object('reference_code',v_no||'-RETURN','movement_type','returned','product_id',v_material_product,
       'quantity',0.5,'warehouse_id',v_material_warehouse),
     jsonb_build_object('reference_code',v_no||'-CONSUMED','movement_type','consumed','product_id',v_material_product,
-      'quantity',1),
+      'quantity',1)
+  ));
+  begin
+    perform public.complete_quality_rework(v_rework,'should not complete with a partial material balance');
+    raise exception 'Rework unexpectedly completed with a partial material balance';
+  exception when check_violation then null;
+  end;
+  perform public.record_quality_rework_materials(v_rework,jsonb_build_array(
     jsonb_build_object('reference_code',v_no||'-WASTE','movement_type','waste','product_id',v_material_product,
       'quantity',0.5)
   ));
@@ -134,10 +143,10 @@ begin
   if not exists(select 1 from public.production_cost_entries where id=v_cost_entry and production_rework_order_id=v_rework and journal_id is not null) then
     raise exception 'Rework cost was not linked to production cost and journal';
   end if;
-  if (select count(*) from public.quality_rework_material_transactions where rework_order_id=v_rework)<>4 then
+  if (select count(*) from public.quality_rework_material_transactions where rework_order_id=v_rework)<>5 then
     raise exception 'Expected four rework material ledger entries';
   end if;
-  if (select count(*) from public.stock_movements where production_rework_order_id=v_rework and journal_id is not null)<>2 then
+  if (select count(*) from public.stock_movements where production_rework_order_id=v_rework and journal_id is not null)<>3 then
     raise exception 'Rework issue and return movements were not journaled and linked';
   end if;
 
