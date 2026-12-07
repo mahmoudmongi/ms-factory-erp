@@ -19,7 +19,7 @@ begin
 
  for v_item in select value from jsonb_array_elements(p_values) loop
   if nullif(v_item->>'field_id','') is null then raise exception 'Each custom field value requires a field identifier' using errcode='22023'; end if;
-  if not exists(select 1 from public.custom_field_definitions d
+  if not exists(select 1 from public.custom_field_definitions defs
    where defs.id=(v_item->>'field_id')::uuid and defs.organization_id=s.organization_id
     and defs.entity_type=p_entity_type and defs.is_active) then
    raise exception 'Custom field does not belong to this record type or is inactive' using errcode='42501';
