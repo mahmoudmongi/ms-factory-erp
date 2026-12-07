@@ -52,7 +52,10 @@ export default function BudgetsPage({language,canWrite=true}:{language:Language;
  const monthlyLabel=(s:string)=>new Date(s+"T00:00:00").toLocaleDateString(ar?"ar-EG":"en-US",{month:"long",year:"numeric"});
  async function createBudget(e:FormEvent<HTMLFormElement>){
   e.preventDefault();if(!db||!canWrite)return;
-  if(!draft.code.trim()||!draft.nameAr.trim()||!draft.nameEn.trim()||!draft.from||!draft.to||draft.to<draft.from){setError(t.required);return;}
+  const startDate=new Date(draft.from+"T00:00:00"),endDate=new Date(draft.to+"T00:00:00");
+  const alignedStart=draft.from.slice(8,10)==="01";
+  const alignedEnd=draft.to===localDateString(new Date(endDate.getFullYear(),endDate.getMonth()+1,0));
+  if(!draft.code.trim()||!draft.nameAr.trim()||!draft.nameEn.trim()||!draft.from||!draft.to||draft.to<draft.from||!alignedStart||!alignedEnd){setError(t.required);return;}
   setSaving(true);setError("");setNotice("");
   try{
    const {data,error}=await db.rpc("create_financial_budget",{p_organization_id:organizationId,p_branch_id:branchId,p_budget_code:draft.code,p_name_ar:draft.nameAr,p_name_en:draft.nameEn,p_start_date:draft.from,p_end_date:draft.to});
@@ -62,8 +65,9 @@ export default function BudgetsPage({language,canWrite=true}:{language:Language;
  }
  async function saveLine(e:FormEvent<HTMLFormElement>){
   e.preventDefault();if(!db||!current||!canWrite||current.status!=="draft")return;
-  const amount=Number(line.amount),monthStart=line.month+"-01";
-  if(!line.account||!line.month||!Number.isFinite(amount)||amount<=0||monthStart<current.start_date||(new Date(new Date(monthStart+"T00:00:00").getFullYear(),new Date(monthStart+"T00:00:00").getMonth()+1,0).toISOString().slice(0,10))>current.end_date){setError(t.required);return;}
+  const amount=Number(line.amount),monthStart=line.month+"-01",monthDate=new Date(monthStart+"T00:00:00");
+  const monthEnd=localDateString(new Date(monthDate.getFullYear(),monthDate.getMonth()+1,0));
+  if(!line.account||!line.month||!Number.isFinite(amount)||amount<=0||monthStart<current.start_date||monthEnd>current.end_date){setError(t.required);return;}
   setSaving(true);setError("");setNotice("");
   try{
    const {error}=await db.rpc("save_financial_budget_line",{p_budget_id:current.id,p_account_id:line.account,p_cost_center_id:line.center||null,p_month_start:monthStart,p_budget_amount:amount});
