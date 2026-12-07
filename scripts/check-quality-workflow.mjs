@@ -81,7 +81,7 @@ assert.match(reworkRpcSecurity, /language sql security definer/);
 assert.match(reworkRpcSecurity, /public\.finalize_quality_inspection/);
 assert.match(reworkRpcSecurity, /public\.record_quality_rework_materials/);
 assert.match(authenticatedRpcRegression, /set local role authenticated/);
-assert.match(authenticatedRpcRegression, /permission denied/);
+assert.match(authenticatedRpcRegression, /P0002/);
 assert.match(reworkRegression, /Rework cost idempotency failed/);
 assert.match(reworkRegression, /OVERRETURN/);
 assert.match(subcontractReworkRegression, /Subcontract rework cost was not linked to job costs and journal/);
