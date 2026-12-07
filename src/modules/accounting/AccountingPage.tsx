@@ -115,10 +115,10 @@ export default function AccountingPage({language,canWrite=true,canManageSettings
     const {data,error}=await supabase.rpc("accounting_cash_flow_statement",{p_branch_id:scope.branchId,p_start_date:effectiveReportStart,p_end_date:effectiveReportEnd});
     if(error)throw error;setCashFlowRows((data||[]) as CashFlowRow[]);setStatementRows([]);setCostCenterReportRows([]);
    }else if(reportType==="cost_center"){
-    const {data,error}=await supabase.rpc("accounting_cost_center_statement",{p_branch_id:scope.branchId,p_start_date:reportStart,p_end_date:reportEnd});
+    const {data,error}=await supabase.rpc("accounting_cost_center_statement",{p_branch_id:scope.branchId,p_start_date:effectiveReportStart,p_end_date:effectiveReportEnd});
     if(error)throw error;setCostCenterReportRows((data||[]) as CostCenterReportRow[]);setStatementRows([]);setCashFlowRows([]);
    }else{
-    const {data,error}=await supabase.rpc("accounting_financial_statement",{p_branch_id:scope.branchId,p_start_date:reportStart,p_end_date:reportEnd,p_statement_type:reportType});
+    const {data,error}=await supabase.rpc("accounting_financial_statement",{p_branch_id:scope.branchId,p_start_date:effectiveReportStart,p_end_date:effectiveReportEnd,p_statement_type:reportType});
     if(error)throw error;setStatementRows((data||[]) as StatementRow[]);setCostCenterReportRows([]);setCashFlowRows([]);
    }
   }
