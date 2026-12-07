@@ -27,6 +27,9 @@ declare
   v_wip_cost numeric;
   v_org uuid;
   v_cost_center uuid;
+  v_entry_cost_center uuid;
+  v_entry_journal uuid;
+  v_rework_cost_center uuid;
 begin
   select ur.user_id into v_user
   from public.user_roles ur
@@ -159,9 +162,9 @@ begin
     where t.rework_order_id=v_rework and t.branch_id<>rw.branch_id) then raise exception 'Rework material branch scope is inconsistent'; end if;
   if exists(select 1 from public.production_cost_entries c join public.production_orders o on o.id=c.production_order_id
     where c.production_rework_order_id=v_rework and c.branch_id<>o.branch_id) then raise exception 'Rework production cost branch scope is inconsistent'; end if;
-  if not exists(select 1 from public.production_cost_entries where id=v_cost_entry and production_rework_order_id=v_rework
-    and cost_center_id=v_cost_center and journal_id is not null) then
-    raise exception 'Rework cost was not linked to production cost, cost center and journal';
+  select cost_center_id,journal_id into v_entry_cost_center,v_entry_journal from public.production_cost_entries where id=v_cost_entry;
+  if v_entry_cost_center is distinct from v_cost_center or v_entry_journal is null then
+    raise exception 'Rework cost entry cost center/journal mismatch: expected %, actual %, journal %',v_cost_center,v_entry_cost_center,v_entry_journal;
   end if;
   if exists(select 1 from public.stock_movements sm join public.journal_lines jl on jl.journal_id=sm.journal_id
     where sm.production_rework_order_id=v_rework and jl.cost_center_id is distinct from v_cost_center) then
