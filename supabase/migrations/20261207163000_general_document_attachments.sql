@@ -53,6 +53,10 @@ create index if not exists document_attachments_entity_idx
  on public.document_attachments(branch_id,entity_type,entity_id,status,created_at desc);
 create index if not exists document_attachments_created_by_idx
  on public.document_attachments(created_by,created_at desc);
+create index if not exists document_attachments_organization_idx
+ on public.document_attachments(organization_id);
+create index if not exists document_attachments_deleted_by_idx
+ on public.document_attachments(deleted_by) where deleted_by is not null;
 create index if not exists document_attachments_deleted_idx
  on public.document_attachments(status,deleted_at) where status='deleted';
 
