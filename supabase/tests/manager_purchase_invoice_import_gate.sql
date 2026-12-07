@@ -62,7 +62,7 @@ begin
  if exists(select 1 from public.stock_movements where source_document_id=v_doc_id) then
   raise exception 'Draft import unexpectedly created stock movements';
  end if;
- select count(*) into v_count from public.manager_import_source_rows
+ select count(*) into v_count from private.manager_import_source_rows
   where batch_id=v_batch and source_row_number between 999001 and 999003 and imported_entity_id is not null;
  if v_count<>3 then raise exception 'Raw purchase source rows were not linked to imported targets'; end if;
  select count(*) into v_count from public.manager_import_control_totals
