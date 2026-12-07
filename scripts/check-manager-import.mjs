@@ -20,6 +20,8 @@ assert.match(importer,/journals_created',0/);
 assert.match(importer,/stock_movements_created',0/);
 assert.match(importer,/receipt_allocations_created',0/);
 assert.match(importer,/payment_allocations_created',0/);
+assert.match(importer,/price_quantity_mismatch_lines/);
+assert.match(importer,/فرق الكمية × سعر الوحدة عن مبلغ المصدر/);
 assert.match(importer,/purchase_invoice_drafts_imported_pending_review/);
 assert.match(gate,/Manager purchase import QA passed/);
 assert.match(gate,/Repeated Manager purchase import unexpectedly succeeded/);
