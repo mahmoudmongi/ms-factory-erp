@@ -3,11 +3,11 @@ import { strict as assert } from "node:assert";
 
 const migration = readFileSync("supabase/migrations/20261207061413_quality_inspection_rework_gate.sql", "utf8");
 const grants = readFileSync("supabase/migrations/20261207061442_quality_rpc_authenticated_execute.sql", "utf8");
-const gate = readFileSync("supabase/migrations/20261207061500_quality_gate_source_permission.sql", "utf8");
-const reservation = readFileSync("supabase/migrations/20261207061600_quality_inspection_quantity_reservation.sql", "utf8");
-const catalog = readFileSync("supabase/migrations/20261207061700_quality_defect_code_catalog_rpc.sql", "utf8");
-const indexes = readFileSync("supabase/migrations/20261207061800_quality_foreign_key_indexes.sql", "utf8");
-const cancellation = readFileSync("supabase/migrations/20261207061900_quality_draft_inspection_cancellation.sql", "utf8");
+const gate = readFileSync("supabase/migrations/20261207061902_quality_gate_source_permission.sql", "utf8");
+const reservation = readFileSync("supabase/migrations/20261207061957_quality_inspection_quantity_reservation.sql", "utf8");
+const catalog = readFileSync("supabase/migrations/20261207062057_quality_defect_code_catalog_rpc.sql", "utf8");
+const indexes = readFileSync("supabase/migrations/20261207062330_quality_foreign_key_indexes.sql", "utf8");
+const cancellation = readFileSync("supabase/migrations/20261207062446_quality_draft_inspection_cancellation.sql", "utf8");
 const page = readFileSync("src/modules/production/QualityPage.tsx", "utf8");
 const production = readFileSync("src/modules/production/ProductionPage.tsx", "utf8");
 const app = readFileSync("src/App.tsx", "utf8");
