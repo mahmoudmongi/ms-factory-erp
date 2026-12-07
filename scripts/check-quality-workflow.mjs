@@ -42,6 +42,7 @@ const adminCreateUser = readFileSync("supabase/functions/admin-create-user/index
 const subcontractReworkRegression = readFileSync("supabase/tests/quality_rework_subcontract_gate.sql", "utf8");
 const reworkJournalPermissions = readFileSync("supabase/migrations/20261208032900_quality_rework_journal_permissions_and_cost_valuation.sql", "utf8");
 const partialReceiptPreserved = readFileSync("supabase/migrations/20261208033000_preserve_partial_receipt_quality_rework.sql", "utf8");
+const restorePartialReceiptRpc = readFileSync("supabase/migrations/20261208033100_restore_quality_rework_rpc_execute.sql", "utf8");
 
 for (const table of ["quality_defect_codes","quality_inspections","quality_inspection_defects","quality_dispositions","production_rework_orders","quality_receipt_links"]) {
   assert.match(migration, new RegExp("create table public\\." + table + "\\b"), table + " table must exist");
@@ -183,6 +184,9 @@ assert.match(reworkJournalPermissions, /warehouse_id=v_wh and product_id=v_produ
 assert.doesNotMatch(reworkJournalPermissions, /locked after source output receipt/);
 assert.match(partialReceiptPreserved, /where warehouse_id=v_wh and product_id=v_product/);
 assert.doesNotMatch(partialReceiptPreserved, /locked after source output receipt/);
+assert.match(restorePartialReceiptRpc, /grant execute on function private\\.record_quality_rework_materials_impl/);
+assert.match(restorePartialReceiptRpc, /to authenticated/);
+assert.match(restorePartialReceiptRpc, /revoke all.*from public,anon/);
 assert.match(qualityRolesRegression, /unexpectedly retains production, subcontracting, inventory or accounting write permissions/);
 assert.match(subcontractReworkRegression, /isolated quality role/);
 assert.match(page, /from\("product_variants"\)/);
