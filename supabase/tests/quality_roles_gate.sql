@@ -8,10 +8,11 @@ begin
  select ur.user_id into v_user from public.user_roles ur join public.roles r on r.id=ur.role_id where r.code='super_admin' limit 1;
  select branch_id into v_branch from public.user_branch_access where user_id=v_user limit 1;
  select id,planned_quantity into v_order,v_qty from public.production_orders
- where branch_id=v_branch and planned_quantity>=2 and status='ready_to_receive'
+ where branch_id=v_branch and planned_quantity>=2 and status='draft'
  order by created_at limit 1;
  if v_user is null or v_branch is null or v_order is null then raise exception 'QA user, branch and ready production order are required'; end if;
  perform set_config('request.jwt.claim.sub',v_user::text,true);
+ update public.production_orders set status='ready_to_receive' where id=v_order;
  delete from public.user_module_access where user_id=v_user and module_code='quality';
  delete from public.user_roles where user_id=v_user;
  select id into v_role from public.roles where code='quality_inspector';
