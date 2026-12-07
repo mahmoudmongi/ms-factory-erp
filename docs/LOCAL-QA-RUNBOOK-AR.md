@@ -1,10 +1,10 @@
 # تشغيل اختبارات MS Factory ERP محلياً دون GitHub Actions
 
 ## لماذا هذه الطريقة؟
-لا تعتمد هذه الطريقة على GitHub Actions أو رصيد دقائق GitHub. يتم تشغيل نفس أوامر التحقق من جهاز Windows الذي عليه نسخة المشروع، باستخدام Node.js وnpm وDeno. تنزيل الحزم يتم من سجلاتها الأصلية، وليس من GitHub Actions.
+لا تعتمد هذه الطريقة على GitHub Actions أو رصيد دقائق GitHub. يتم تشغيل نفس أوامر التحقق من جهاز المطور على Windows أو macOS أو Linux، باستخدام Node.js وnpm وDeno. تنزيل الحزم يتم من سجلاتها الأصلية، وليس من GitHub Actions.
 
 ## المتطلبات
-- Windows PowerShell 5.1 أو PowerShell 7.
+- Windows أو macOS أو Linux.
 - Node.js 20 أو أحدث مع npm.
 - Deno 2 أو أحدث لاختبارات Supabase Edge Functions.
 - اتصال إنترنت لتنزيل الحزم أول مرة.
@@ -17,8 +17,6 @@ Set-ExecutionPolicy -Scope Process Bypass
 .\tools\qa\Run-Local-Checks.ps1
 ```
 
-يمكن أيضاً استخدام غلاف PowerShell على Windows: `tools\\qa\\Run-Local-Checks.ps1`.
-
 المشغّل ينفذ بالترتيب:
 1. `npm ci` لتثبيت مطابق لملف `package-lock.json`.
 2. `npm run check:all` لكل اختبارات التعاقد والواجهات وسير العمل.
@@ -29,9 +27,9 @@ Set-ExecutionPolicy -Scope Process Bypass
 أي خطوة تفشل توقف التشغيل فوراً وتعرض اسم الخطوة ورمز الخروج.
 
 ## خيارات عند الحاجة
-- إذا كانت الحزم مثبتة بالفعل: `-SkipInstall`.
-- إذا تعذر الوصول إلى سجل npm أثناء فحص الثغرات: `-SkipAudit` (لا تعتبر نتيجة الأمان ناجحة؛ أعدها عند توفر الاتصال).
-- إذا لم يتغير كود Edge Functions أو Deno غير مثبت: `-SkipEdgeFunctions` (لا تعتبر فحوص Edge Functions ناجحة).
+- إذا كانت الحزم مثبتة بالفعل: `--skip-install`.
+- إذا تعذر الوصول إلى سجل npm أثناء فحص الثغرات: `--skip-audit` (لا تعتبر نتيجة الأمان ناجحة؛ أعدها عند توفر الاتصال).
+- إذا لم يتغير كود Edge Functions أو Deno غير مثبت: `--skip-edge-functions` (لا تعتبر فحوص Edge Functions ناجحة).
 
 مثال:
 ```powershell
