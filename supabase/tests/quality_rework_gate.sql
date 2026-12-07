@@ -23,6 +23,8 @@ declare
   v_cost_entry uuid;
   v_duplicate_cost uuid;
   v_cost_total numeric;
+  v_wip_material numeric;
+  v_wip_cost numeric;
   v_org uuid;
 begin
   select ur.user_id into v_user
@@ -157,6 +159,14 @@ begin
   if (select count(*) from public.stock_movements where production_rework_order_id=v_rework and journal_id is not null)<>3 then
     raise exception 'Rework issue and return movements were not journaled and linked';
   end if;
+  select coalesce(sum(jl.debit-jl.credit),0) into v_wip_material
+  from public.stock_movements sm join public.journal_lines jl on jl.journal_id=sm.journal_id
+  where sm.production_rework_order_id=v_rework and jl.account_code='1310';
+  if v_wip_material<>7.5 then raise exception 'Rework material WIP journal amount is incorrect: %',v_wip_material; end if;
+  select coalesce(sum(debit-credit),0) into v_wip_cost
+  from public.journal_lines where journal_id=(select journal_id from public.production_cost_entries where id=v_cost_entry)
+    and account_code='1310';
+  if v_wip_cost<>50 then raise exception 'Rework additional cost was not posted once to WIP: %',v_wip_cost; end if;
 
   perform public.complete_quality_rework(v_rework,'QA regression repair completed');
   v_reinspection:=public.create_quality_inspection(
