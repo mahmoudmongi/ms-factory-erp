@@ -192,8 +192,10 @@ $$;
 create policy document_attachments_select on public.document_attachments
 for select to authenticated
 using(
- status='uploaded'
- and private.can_view_document_attachment(organization_id,branch_id,entity_type,entity_id)
+ (status='uploaded' and private.can_view_document_attachment(organization_id,branch_id,entity_type,entity_id))
+ or (status='pending' and created_by=auth.uid()
+   and private.can_manage_document_attachment(organization_id,branch_id,entity_type,entity_id))
+ or (status='deleted' and deleted_by=auth.uid())
 );
 
 create or replace function private.create_document_attachment_impl(
