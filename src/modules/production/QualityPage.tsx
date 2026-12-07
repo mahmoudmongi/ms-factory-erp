@@ -91,6 +91,11 @@ export default function QualityPage({language,canWrite=true}:{language:Language;
   try{const {error}=await (supabase as any).rpc("create_quality_defect_code",{p_organization_id:organizationId,p_code:newCode.code,p_name_ar:newCode.name_ar,p_name_en:newCode.name_en,p_category:newCode.category,p_severity:newCode.severity});if(error)throw error;setNewCode({code:"",name_ar:"",name_en:"",category:"other",severity:"medium"});setNotice(ar?"تمت إضافة سبب العيب.":"Defect code added.");await load();}
   catch(e){setError(getDatabaseError(e,language));}finally{setSaving(false);}
  }
+ async function reactivateDefectCode(code:DefectCode){
+  if(!supabase||!organizationId)return;setSaving(true);setError("");
+  try{const {error}=await (supabase as any).rpc("create_quality_defect_code",{p_organization_id:organizationId,p_code:code.code,p_name_ar:code.name_ar,p_name_en:code.name_en,p_category:code.category,p_severity:code.default_severity});if(error)throw error;setNotice(ar?"تمت إعادة تفعيل سبب العيب مع الحفاظ على بياناته التاريخية.":"Defect code reactivated without changing its historical definition.");await load();}
+  catch(e){setError(getDatabaseError(e,language));}finally{setSaving(false);}
+ }
  async function deactivateDefectCode(id:string){
   if(!supabase)return;setSaving(true);setError("");
   try{const {error}=await (supabase as any).rpc("deactivate_quality_defect_code",{p_defect_code_id:id});if(error)throw error;setNotice(ar?"تم إيقاف سبب العيب مع الاحتفاظ بالسجل التاريخي.":"Defect code deactivated; historical records are preserved.");await load();}
@@ -138,7 +143,7 @@ export default function QualityPage({language,canWrite=true}:{language:Language;
    {!reworks.some(x=>x.source_type===sourceType)&&<tr><td colSpan={5}>{text("لا توجد أوامر إعادة تشغيل.","No rework orders.")}</td></tr>}
   </tbody></table></div>
   <div className="catalog-form"><h3>{text("دليل أسباب العيوب","Defect Code Catalog")}</h3>
-   {codes.map(c=><div key={c.id} className="form-grid"><strong>{c.code} · {label(c)}</strong><span>{c.category} · {c.default_severity}</span><span>{c.is_active?text("نشط","Active"):text("موقوف","Inactive")}</span>{c.is_active&&canWrite&&<button type="button" className="catalog-button" disabled={saving} onClick={()=>void deactivateDefectCode(c.id)}>{text("إيقاف","Deactivate")}</button>}</div>)}
+   {codes.map(c=><div key={c.id} className="form-grid"><strong>{c.code} · {label(c)}</strong><span>{c.category} · {c.default_severity}</span><span>{c.is_active?text("نشط","Active"):text("موقوف","Inactive")}</span>{canWrite&&(c.is_active?<button type="button" className="catalog-button" disabled={saving} onClick={()=>void deactivateDefectCode(c.id)}>{text("إيقاف","Deactivate")}</button>:<button type="button" className="catalog-button" disabled={saving} onClick={()=>void reactivateDefectCode(c)}>{text("إعادة تفعيل","Reactivate")}</button>)}</div>)}
    {canWrite&&<form onSubmit={saveDefectCode}><h4>{text("إضافة سبب عيب جديد","Add defect code")}</h4><div className="form-grid">
     <label>{text("الكود","Code")}<input required value={newCode.code} onChange={e=>setNewCode(v=>({...v,code:e.target.value}))}/></label>
     <label>{text("الاسم العربي","Arabic name")}<input required value={newCode.name_ar} onChange={e=>setNewCode(v=>({...v,name_ar:e.target.value}))}/></label>
