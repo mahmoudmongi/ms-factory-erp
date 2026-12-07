@@ -26,6 +26,7 @@ declare
   v_wip_material numeric;
   v_wip_cost numeric;
   v_org uuid;
+  v_cost_center uuid;
 begin
   select ur.user_id into v_user
   from public.user_roles ur
@@ -62,6 +63,10 @@ begin
   if v_material_product is null or v_material_warehouse is null or v_material_unit is null then
     raise exception 'QA material product, unit and warehouse are required';
   end if;
+  insert into public.cost_centers(organization_id,branch_id,code,name_ar,name_en,created_by)
+  values(v_org,(select branch_id from public.production_orders where id=v_order),
+    'QA-RW-'||substr(replace(gen_random_uuid()::text,'-',''),1,8),'مركز تكلفة إعادة التشغيل QA','QA Rework Cost Center',v_user)
+  returning id into v_cost_center;
 
   -- Temporary QA-only posting accounts; this test is fully rolled back.
   insert into public.chart_of_accounts(organization_id,account_code,name_ar,name_en,account_type,normal_balance,allow_posting,is_active)
@@ -154,9 +159,23 @@ begin
     where t.rework_order_id=v_rework and t.branch_id<>rw.branch_id) then raise exception 'Rework material branch scope is inconsistent'; end if;
   if exists(select 1 from public.production_cost_entries c join public.production_orders o on o.id=c.production_order_id
     where c.production_rework_order_id=v_rework and c.branch_id<>o.branch_id) then raise exception 'Rework production cost branch scope is inconsistent'; end if;
-  if not exists(select 1 from public.production_cost_entries where id=v_cost_entry and production_rework_order_id=v_rework and journal_id is not null) then
-    raise exception 'Rework cost was not linked to production cost and journal';
+  if not exists(select 1 from public.production_cost_entries where id=v_cost_entry and production_rework_order_id=v_rework
+    and cost_center_id=v_cost_center and journal_id is not null) then
+    raise exception 'Rework cost was not linked to production cost, cost center and journal';
   end if;
+  if exists(select 1 from public.stock_movements sm join public.journal_lines jl on jl.journal_id=sm.journal_id
+    where sm.production_rework_order_id=v_rework and jl.cost_center_id is distinct from v_cost_center) then
+    raise exception 'Rework material journal lines did not inherit the cost center';
+  end if;
+  if exists(select 1 from public.journal_lines jl where jl.journal_id=(select journal_id from public.production_cost_entries where id=v_cost_entry)
+    and jl.cost_center_id is distinct from v_cost_center) then
+    raise exception 'Rework cost journal lines did not inherit the cost center';
+  end if;
+  begin
+    perform public.set_quality_rework_cost_center(v_rework,null);
+    raise exception 'Cost center unexpectedly changed after material/cost entry';
+  exception when check_violation then null;
+  end;
   if (select count(*) from public.quality_rework_material_transactions where rework_order_id=v_rework)<>5 then
     raise exception 'Expected five rework material ledger entries';
   end if;
