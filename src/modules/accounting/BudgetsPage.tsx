@@ -52,7 +52,7 @@ export default function BudgetsPage({language,canWrite=true}:{language:Language;
  const monthlyLabel=(s:string)=>new Date(s+"T00:00:00").toLocaleDateString(ar?"ar-EG":"en-US",{month:"long",year:"numeric"});
  async function createBudget(e:FormEvent<HTMLFormElement>){
   e.preventDefault();if(!db||!canWrite)return;
-  const startDate=new Date(draft.from+"T00:00:00"),endDate=new Date(draft.to+"T00:00:00");
+  const endDate=new Date(draft.to+"T00:00:00");
   const alignedStart=draft.from.slice(8,10)==="01";
   const alignedEnd=draft.to===localDateString(new Date(endDate.getFullYear(),endDate.getMonth()+1,0));
   if(!draft.code.trim()||!draft.nameAr.trim()||!draft.nameEn.trim()||!draft.from||!draft.to||draft.to<draft.from||!alignedStart||!alignedEnd){setError(t.required);return;}
