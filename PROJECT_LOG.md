@@ -843,3 +843,11 @@ Added date-range controls to subcontractor custody valuation and the detailed cu
 - migrations مطبقة على QA فقط. ملف `supabase/tests/fixed_asset_depreciation_gate.sql` نجح على QA داخل ROLLBACK، واختبر 3 أشهر متتالية، مبلغ 900 شهرياً، رفض الترتيب غير الصحيح، وعدم تكرار الشهر. تحققنا من صفر سجلات اختبار بعد التراجع.
 - أضيف فحص عقدي `check:fixed-assets` إلى `check:all`. لم يتم تشغيل npm build أو كامل check:all على نسخة مستودع محلية، لذلك لا ندعي نجاح البناء.
 - لا يوجد قيد اقتناء أصل بعد؛ التسجيل يفترض أن فاتورة الشراء/قيد الاقتناء مسجل في الدفاتر. الاستبعاد والتقارير والبيانات الإدارية للأصل ما زالت فجوات.
+
+
+## 2026-12-07 — إضافة الموازنات ومقارنة الفعلي
+- أضيفت migrations `20261207150000_financial_budgets_vs_actual.sql` و`20261207151000_budget_month_boundary_guard.sql`.
+- أضيفت شاشة `src/modules/accounting/BudgetsPage.tsx` وربطت داخل الحسابات العامة.
+- يدعم الأساس الحالي إنشاء موازنة للفرع، بنوداً شهرية حسب حساب إيراد/مصروف ومركز تكلفة، upsert دون تكرار، اعتماداً يقفل التعديل، ومقارنة بالقيود المرحلة فقط، وتصدير Excel.
+- migrations مطبقة على QA. اختبار `supabase/tests/financial_budget_gate.sql` نجح داخل ROLLBACK؛ تحقق من إنشاء الموازنة، تحديث نفس البند دون تكرار، اتساق actual/variance، الاعتماد ورفض التعديل بعده. تحققنا من عدم بقاء بيانات الاختبار، ومنع INSERT/UPDATE المباشر مع السماح بالقراءة.
+- أضيف `check:budgets` إلى `check:all`. لم يُنفذ build كامل؛ قبول الواجهة وإصدارات الموازنات والإقفال السنوي وصلاحية الاعتماد المنفصلة ما زالت مفتوحة.
