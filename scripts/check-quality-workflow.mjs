@@ -93,7 +93,7 @@ assert.match(authenticatedRpcRegression, /set local role authenticated/);
 assert.match(authenticatedRpcRegression, /P0002/);
 assert.match(reworkRegression, /Rework cost idempotency failed/);
 assert.match(reworkRegression, /OVERRETURN/);
-assert.match(subcontractReworkRegression, /Subcontract rework cost was not linked to job costs and journal/);
+assert.match(subcontractReworkRegression, /Subcontract rework cost was not linked to job costs, cost center and journal/);
 assert.match(page, /record_quality_rework_materials/);
 assert.match(page, /add_quality_rework_cost/);
 assert.match(page, /Materials & costs/);
