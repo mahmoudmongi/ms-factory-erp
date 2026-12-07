@@ -124,6 +124,14 @@ begin
       'quantity',1)
   ));
   begin
+    perform public.record_quality_rework_materials(v_rework,jsonb_build_array(
+      jsonb_build_object('reference_code',v_no||'-OVERRETURN','movement_type','returned','product_id',v_material_product,
+        'quantity',0.6,'warehouse_id',v_material_warehouse)
+    ));
+    raise exception 'Rework unexpectedly returned more than the remaining unaccounted material';
+  exception when check_violation then null;
+  end;
+  begin
     perform public.complete_quality_rework(v_rework,'should not complete with a partial material balance');
     raise exception 'Rework unexpectedly completed with a partial material balance';
   exception when check_violation then null;
