@@ -26,7 +26,7 @@ async function fetchAll(query:any){
 }
 export default function ReportsPage({language}:{language:Language}){
  const ar=language==="ar",t=words[language];
- const today=new Date(),todayText=localDateString();
+ const todayText=localDateString();
  const [report,setReport]=useState<Report>("sales"),[from,setFrom]=useState(""),[to,setTo]=useState("");
  const [periodType,setPeriodType]=useState<"today"|"week"|"month"|"year"|"custom"|"all">("all"),[periodIndex,setPeriodIndex]=useState(0);
  function applyPeriod(type:"today"|"week"|"month"|"year"){
