@@ -1,4 +1,5 @@
 -- QA-only budget versioning, annual close and independent approval permissions. Entire test rolls back.
+-- Covers revision copying/cancellation, non-reused versions, accountant manage-only access, admin approval and annual close guards.
 begin;
 do $qa$
 declare
