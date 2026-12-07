@@ -3,7 +3,7 @@ import { SlidersHorizontal,Save,X } from "lucide-react";
 import type { Language } from "../i18n";
 import { getDatabaseError } from "../lib/erp";
 import { supabase } from "../lib/supabase";
-import { customFieldEntities, type CustomFieldEntityType } from "../modules/settings/CustomFieldsManager";
+import { customFieldEntities, type CustomFieldEntityType } from "../lib/customFields";
 
 type FieldType="text"|"number"|"date"|"select"|"boolean";
 type FieldOption={value:string;label_ar:string;label_en:string};
