@@ -6,6 +6,7 @@ const grants = readFileSync("supabase/migrations/20261207061442_quality_rpc_auth
 const gate = readFileSync("supabase/migrations/20261207061500_quality_gate_source_permission.sql", "utf8");
 const reservation = readFileSync("supabase/migrations/20261207061600_quality_inspection_quantity_reservation.sql", "utf8");
 const catalog = readFileSync("supabase/migrations/20261207061700_quality_defect_code_catalog_rpc.sql", "utf8");
+const indexes = readFileSync("supabase/migrations/20261207061800_quality_foreign_key_indexes.sql", "utf8");
 const page = readFileSync("src/modules/production/QualityPage.tsx", "utf8");
 const production = readFileSync("src/modules/production/ProductionPage.tsx", "utf8");
 const app = readFileSync("src/App.tsx", "utf8");
@@ -28,6 +29,8 @@ assert.match(reservation, /quality_inspections_quantity_guard/);
 assert.match(reservation, /v_planned-v_received-v_reserved/);
 assert.match(catalog, /create_quality_defect_code/);
 assert.match(catalog, /deactivate_quality_defect_code/);
+assert.match(indexes, /quality_rework_source_inspection_idx/);
+assert.match(indexes, /quality_inspections_org_idx/);
 assert.match(page, /create_quality_inspection/);
 assert.match(page, /finalize_quality_inspection/);
 assert.match(page, /complete_quality_rework/);
