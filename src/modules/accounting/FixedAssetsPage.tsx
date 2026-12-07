@@ -39,7 +39,6 @@ export default function FixedAssetsPage({language,canWrite=true}:{language:Langu
   }catch(e){setError(getDatabaseError(e,language));}finally{setLoading(false);}
  }
  useEffect(()=>{void load();},[language]);
- const accountLabel=(id:string)=>{const a=accounts.find(x=>x.id===id);return a? a.account_code+" · "+(ar?a.name_ar:a.name_en||a.name_ar):"—";};
  const totals=useMemo(()=>{const m=new Map<string,number>();for(const d of depreciations)m.set(d.asset_id,(m.get(d.asset_id)||0)+Number(d.depreciation_amount));return m;},[depreciations]);
  const filtered=assets.filter(a=>[a.asset_code,a.name_ar,a.name_en].some(v=>v.toLowerCase().includes(query.toLowerCase())));
  async function save(e:FormEvent<HTMLFormElement>){
