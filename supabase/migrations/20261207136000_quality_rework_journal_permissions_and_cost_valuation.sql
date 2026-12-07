@@ -416,10 +416,6 @@ begin
   raise exception 'Permission denied' using errcode='42501';
  end if;
  if rw.status not in ('open','in_progress') then raise exception 'Rework order is not open for material transactions' using errcode='22023'; end if;
- if (rw.source_type='production_order' and exists(select 1 from public.production_receipts where production_order_id=rw.source_id and accepted_quantity>0))
-   or (rw.source_type='subcontract_job' and exists(select 1 from public.subcontract_job_receipts where subcontract_job_id=rw.source_id and received_quantity>0)) then
-  raise exception 'Rework material transactions are locked after source output receipt' using errcode='22023';
- end if;
 
  for ln in select value from jsonb_array_elements(p_lines) loop
   v_ref:=nullif(trim(ln->>'reference_code'),'');v_type:=ln->>'movement_type';
