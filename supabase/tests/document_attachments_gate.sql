@@ -4,7 +4,7 @@ do $qa$
 declare
  v_user uuid;v_org uuid;v_branch uuid;v_document uuid;v_role uuid;v_permission uuid;
  v_meta jsonb;v_pending jsonb;v_id uuid;v_pending_id uuid;v_path text;v_pending_path text;
- v_access jsonb;v_count integer;v_deleted jsonb;
+ v_access jsonb;v_count integer;v_deleted jsonb;v_candidate record;v_scope record;
 begin
  select ur.user_id into v_user
  from public.user_roles ur join public.roles r on r.id=ur.role_id
@@ -24,6 +24,43 @@ begin
    or not coalesce((v_access->>'can_manage')::boolean,false) then
   raise exception 'Super admin must view and manage attachments: %',v_access;
  end if;
+
+ -- Resolve every supported entity type that currently has a QA record.
+ for v_candidate in
+  select * from (
+   (select 'trade_document'::text entity_type,id from public.documents where document_type in('sales_invoice','purchase_invoice','sales_order','purchase_order','sales_return','purchase_return') limit 1)
+   union all (select 'cash_document',id from public.cash_documents limit 1)
+   union all (select 'cash_transfer',id from public.cash_transfers limit 1)
+   union all (select 'bank_reconciliation',id from public.bank_reconciliations limit 1)
+   union all (select 'sales_return',id from public.sales_returns limit 1)
+   union all (select 'purchase_return',id from public.purchase_returns limit 1)
+   union all (select 'sales_delivery',id from public.sales_deliveries limit 1)
+   union all (select 'purchase_receipt',id from public.purchase_receipts limit 1)
+   union all (select 'production_order',id from public.production_orders limit 1)
+   union all (select 'production_receipt',id from public.production_receipts limit 1)
+   union all (select 'subcontract_job',id from public.subcontract_jobs limit 1)
+   union all (select 'subcontract_job_receipt',id from public.subcontract_job_receipts limit 1)
+   union all (select 'production_rework_order',id from public.production_rework_orders limit 1)
+   union all (select 'quality_inspection',id from public.quality_inspections limit 1)
+   union all (select 'journal',id from public.journals limit 1)
+   union all (select 'hr_employee',id from public.hr_employees limit 1)
+   union all (select 'financial_budget',id from public.financial_budgets limit 1)
+  ) supported_entities
+ loop
+  select * into v_scope from private.resolve_document_attachment_scope(v_candidate.entity_type,v_candidate.id);
+  if not found then raise exception 'Attachment scope resolution failed for %',v_candidate.entity_type; end if;
+ end loop;
+
+ begin
+  perform public.create_document_attachment('trade_document',v_document,'payload.exe','application/x-msdownload',1024,null);
+  raise exception 'Unsupported attachment MIME type was accepted';
+ exception when sqlstate '22023' then null;
+ end;
+ begin
+  perform public.create_document_attachment('trade_document',v_document,'too-large.pdf','application/pdf',20971521,null);
+  raise exception 'Oversized attachment was accepted';
+ exception when sqlstate '22023' then null;
+ end;
 
  v_meta:=public.create_document_attachment('trade_document',v_document,'qa-contract.pdf','application/pdf',1024,'QA attachment');
  v_id:=(v_meta->>'attachment_id')::uuid;v_path:=v_meta->>'storage_path';
