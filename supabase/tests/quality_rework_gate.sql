@@ -154,7 +154,7 @@ begin
     raise exception 'Rework cost was not linked to production cost and journal';
   end if;
   if (select count(*) from public.quality_rework_material_transactions where rework_order_id=v_rework)<>5 then
-    raise exception 'Expected four rework material ledger entries';
+    raise exception 'Expected five rework material ledger entries';
   end if;
   if (select count(*) from public.stock_movements where production_rework_order_id=v_rework and journal_id is not null)<>3 then
     raise exception 'Rework issue and return movements were not journaled and linked';
