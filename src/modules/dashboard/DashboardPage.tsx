@@ -135,8 +135,7 @@ export default function DashboardPage({language,onNavigate,widgetKeys,chartKeys}
     }else{const baseCurrency=organization?.data?.base_currency||"EGP";setArApSnapshot({currency:baseCurrency,receivables:0,payables:0});setDueSnapshot({currency:baseCurrency,overdue:0,dueSoon:0,overdueCount:0,dueSoonCount:0});}
    }catch{setArApSnapshot(null);setDueSnapshot(null);}
    try{
-    const asOf=new Date().toISOString().slice(0,10);
-    const journals=await fetchAll(supabase.from("journals").select("id,journal_date").eq("branch_id",scope.branchId).eq("status","posted").gte("journal_date",sinceDate).lte("journal_date",asOf));
+    const journals=await fetchAll(supabase.from("journals").select("id,journal_date").eq("branch_id",scope.branchId).eq("status","posted").order("journal_date",{ascending:false}));
     const journalIds=journals.map((row:any)=>row.id);
     if(journalIds.length){
      const [journalLines,accounts]=await Promise.all([
