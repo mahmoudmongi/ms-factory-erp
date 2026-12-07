@@ -35,6 +35,6 @@ assert.ok(page.includes('db.rpc("close_financial_budget"'),"Budget UI must close
 assert.ok(page.includes('db.rpc("get_my_budget_access"'),"Budget UI must load independent permissions");
 assert.ok(page.includes("version_number")&&page.includes("can_approve")&&page.includes("can_close"),"Budget UI must show versions and gate approval/close separately");
 assert.ok(accounting.includes('<BudgetsPage language={language}/>'),"Budget UI must be reachable from accounting");
-assert.ok(versionTest.includes("Accountant unexpectedly approved a budget")&&versionTest.includes("Budget revision did not copy its original lines")&&versionTest.includes("Future budget unexpectedly closed before period end"),"Version test must cover revision copy, approval separation and close guard");
+assert.ok(versionTest.includes("Accountant unexpectedly approved a budget")&&versionTest.includes("Budget revision did not copy its original lines")&&versionTest.includes("Future budget unexpectedly closed before period end")&&versionTest.includes("Accountant budget permission matrix is incorrect")&&versionTest.includes("Open revision close guard did not run"),"Version test must cover revision copy, approval separation and close guard");
 assert.ok(test.includes("rollback;")&&test.includes("Approved budget unexpectedly accepted an edit"),"Rollback integration test must cover approval lock");
-console.log("Budget contract checks passed: branch-scoped RLS, monthly targets, account/cost-center mapping, posted actuals, approval lock and Excel export.");
+console.log("Budget contract checks passed: monthly actuals, versioned revisions, separate manage/approve/close permissions, annual close guards and Excel export.");
