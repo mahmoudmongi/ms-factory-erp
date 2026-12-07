@@ -8,7 +8,6 @@ import type { CustomFieldEntityType } from "../modules/settings/CustomFieldsMana
 type FieldType="text"|"number"|"date"|"select"|"boolean";
 type FieldOption={value:string;label_ar:string;label_en:string};
 type CustomField={field_id:string;field_key:string;label_ar:string;label_en:string;field_type:FieldType;is_required:boolean;options:FieldOption[];sort_order:number;value:string|number|boolean|null};
-type FieldAccess={can_manage:boolean;fields:CustomField[]};
 
 export default function CustomFieldsPanel({
  entityType,entityId,language,compact=false
