@@ -26,5 +26,10 @@ begin
   raise exception 'cost wrapper unexpectedly returned';
  exception when sqlstate 'P0002' then null;
  end;
-end $$;
+ begin
+  perform public.set_quality_rework_cost_center(gen_random_uuid(),null);
+  raise exception 'cost center wrapper unexpectedly returned';
+ exception when sqlstate 'P0002' then null;
+ end;
+end $;
 rollback;
