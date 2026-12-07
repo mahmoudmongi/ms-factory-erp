@@ -1185,3 +1185,18 @@ html[data-theme="dark"] .notice-dot { background:#8aaeff; }
 .sidebar-mode-menu button:hover{background:var(--surface-muted,#f1f4f8)}
 .sidebar .nav-item{display:flex;text-decoration:none;color:inherit}
 .sidebar .nav-item:focus-visible{outline:2px solid var(--primary,#356bd8);outline-offset:2px}
+
+/* Custom fields manager and record panel */
+.custom-fields-modal { width:min(760px,100%); max-height:90vh; overflow:auto; }
+.custom-fields-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:13px; margin-top:12px; }
+.custom-field-item { display:grid; align-content:start; gap:6px; min-width:0; color:var(--text,#25324a); font-size:12px; }
+.custom-field-item>input,.custom-field-item>select { width:100%; min-width:0; padding:10px; border:1px solid var(--border,#dfe5ee); border-radius:8px; background:var(--surface,#fff); color:inherit; font:inherit; }
+.custom-field-item input:disabled,.custom-field-item select:disabled { opacity:.72; cursor:not-allowed; }
+.custom-field-required { color:#c2410c; }
+.custom-field-checkbox { display:flex; align-items:center; gap:8px; min-height:38px; }
+.custom-field-checkbox input { width:17px; height:17px; }
+.custom-fields-readonly { padding:9px 11px; border-radius:8px; color:#64748b; background:#f1f5f9; font-size:12px; }
+.custom-fields-manager { display:grid; gap:14px; }
+.custom-fields-filter { max-width:340px; }
+.custom-field-editor { padding:14px; margin:12px 0; }
+@media(max-width:600px) { .custom-fields-grid { grid-template-columns:1fr; } }
