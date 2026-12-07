@@ -24,11 +24,12 @@
     "check:direct-purchase-units": "node scripts/check-direct-purchase-units.mjs",
     "check:direct-sales-units": "node scripts/check-direct-sales-units.mjs",
     "check:manufacturing-units": "node scripts/check-manufacturing-units.mjs",
-    "check:all": "npm run check:migrations && npm run check:ui && npm run check:printable && npm run check:export-pagination && npm run check:invoice-filters && npm run check:invoice-settlement && npm run check:credit-limits && npm run check:date-range && npm run check:direct-purchase-units && npm run check:direct-sales-units && npm run check:manufacturing-units && npm run check:barcode-labels && npm run check:payroll && npm run check:operations && npm run check:inventory && npm run check:product-search && npm run check:posted-invoice-edit && npm run check:whatsapp && npm run check:realtime && npm run check:direct-invoice",
+    "check:all": "npm run check:migrations && npm run check:ui && npm run check:printable && npm run check:export-pagination && npm run check:invoice-filters && npm run check:invoice-settlement && npm run check:credit-limits && npm run check:date-range && npm run check:direct-purchase-units && npm run check:direct-sales-units && npm run check:manufacturing-units && npm run check:barcode-labels && npm run check:quality-workflow && npm run check:payroll && npm run check:operations && npm run check:inventory && npm run check:product-search && npm run check:posted-invoice-edit && npm run check:whatsapp && npm run check:realtime && npm run check:direct-invoice",
     "check:invoice-settlement": "node scripts/check-invoice-settlement.mjs",
     "check:credit-limits": "node scripts/check-credit-limits.mjs",
     "check:product-search": "node scripts/check-product-catalog-search.mjs",
-    "check:barcode-labels": "node scripts/check-barcode-labels.mjs"
+    "check:barcode-labels": "node scripts/check-barcode-labels.mjs",
+    "check:quality-workflow": "node scripts/check-quality-workflow.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.89.0",
