@@ -39,6 +39,25 @@ export default function DocumentAttachments({
  const [access,setAccess]=useState<Access>({can_view:false,can_manage:false});
  const [attachments,setAttachments]=useState<Attachment[]>([]);
  const [description,setDescription]=useState(""),[error,setError]=useState(""),[notice,setNotice]=useState("");
+ const entityLabels:Record<AttachmentEntityType,{ar:string;en:string}>={
+  trade_document:{ar:"الفاتورة أو أمر البيع والشراء",en:"Sales or purchase document"},
+  cash_document:{ar:"سند خزينة",en:"Treasury voucher"},
+  cash_transfer:{ar:"تحويل خزينة",en:"Cash transfer"},
+  bank_reconciliation:{ar:"تسوية بنكية",en:"Bank reconciliation"},
+  sales_return:{ar:"مرتجع مبيعات",en:"Sales return"},
+  purchase_return:{ar:"مرتجع مشتريات",en:"Purchase return"},
+  sales_delivery:{ar:"إذن تسليم",en:"Sales delivery"},
+  purchase_receipt:{ar:"إذن استلام مشتريات",en:"Purchase receipt"},
+  production_order:{ar:"أمر إنتاج",en:"Production order"},
+  production_receipt:{ar:"استلام إنتاج",en:"Production receipt"},
+  subcontract_job:{ar:"أمر تصنيع لدى الغير",en:"Subcontract job"},
+  subcontract_job_receipt:{ar:"استلام تصنيع لدى الغير",en:"Subcontract receipt"},
+  production_rework_order:{ar:"أمر إعادة تشغيل",en:"Rework order"},
+  quality_inspection:{ar:"فحص جودة",en:"Quality inspection"},
+  journal:{ar:"قيد يومية",en:"Journal entry"},
+  hr_employee:{ar:"ملف موظف",en:"Employee file"},
+  financial_budget:{ar:"موازنة مالية",en:"Financial budget"}
+ };
 
  const t={
   title:ar?"المرفقات":"Attachments",
@@ -54,7 +73,7 @@ export default function DocumentAttachments({
   description:ar?"وصف مختصر (اختياري)":"Short description (optional)",
   uploaded:ar?"تم رفع الملف وحفظه.":"File uploaded and saved.",
   deleted:ar?"تم حذف المرفق.":"Attachment deleted.",
-  cleanup:ar?"تم إخفاء المرفق، لكن تعذر حذف الملف من التخزين؛ يمكن إعادة المحاولة لاحقاً.":"Attachment was hidden, but storage cleanup failed; it can be retried later.",
+  cleanup:ar?"تم إخفاء المرفق، لكن تعذر تنظيف الملف من التخزين. يرجى مراجعة المسؤول.":"Attachment was hidden, but storage cleanup failed. Please contact an administrator.",
   invalid:ar?"نوع الملف غير مدعوم أو حجمه أكبر من 20 ميجابايت.":"Unsupported file type or file exceeds 20 MB.",
   confirm:ar?"هل تريد حذف هذا المرفق؟":"Delete this attachment?",
   config:ar?"اتصال قاعدة البيانات غير متاح.":"Database connection is unavailable."
@@ -104,6 +123,7 @@ export default function DocumentAttachments({
   if(!db||!access.can_manage){setError(t.noPermission);input.value="";return;}
   setUploading(true);setError("");setNotice("");
   let meta:{attachment_id:string;bucket_id:string;storage_path:string}|null=null;
+  let finalized=false;
   try{
    const created=await db.rpc("create_document_attachment",{
     p_entity_type:entityType,p_entity_id:entityId,p_file_name:file.name,
@@ -118,9 +138,10 @@ export default function DocumentAttachments({
    if(stored.error)throw stored.error;
    const finalized=await db.rpc("finalize_document_attachment",{p_attachment_id:meta.attachment_id});
    if(finalized.error)throw finalized.error;
+   finalized=true;
    setDescription("");setNotice(t.uploaded);await load();
   }catch(e){
-   if(meta)await removePending(meta);
+   if(meta&&!finalized)await removePending(meta);
    setError(getDatabaseError(e,language));
   }finally{setUploading(false);input.value="";}
  }
@@ -135,7 +156,7 @@ export default function DocumentAttachments({
    const link=document.createElement("a");
    link.href=url;link.download=file.file_name;link.rel="noopener";
    document.body.appendChild(link);link.click();link.remove();
-   window.setTimeout(()=>URL.revokeObjectURL(url),1500);
+   window.setTimeout(()=>URL.revokeObjectURL(url),30000);
   }catch(e){setError(getDatabaseError(e,language));}
  }
 
@@ -164,7 +185,7 @@ export default function DocumentAttachments({
   {open&&<div className="modal-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget)setOpen(false);}}>
    <div className="catalog-modal attachment-modal" role="dialog" aria-modal="true" aria-label={t.title}>
     <div className="attachment-heading">
-     <div><h2><Paperclip size={18} style={{verticalAlign:"middle",marginInlineEnd:8}}/>{t.title}</h2><p>{entityType.replaceAll("_"," ")}</p></div>
+     <div><h2><Paperclip size={18} style={{verticalAlign:"middle",marginInlineEnd:8}}/>{t.title}</h2><p>{ar?entityLabels[entityType].ar:entityLabels[entityType].en}</p></div>
      <button type="button" className="catalog-button" onClick={()=>setOpen(false)} aria-label={t.close}><X size={16}/></button>
     </div>
     {error&&<div className="auth-message error" role="alert">{error}</div>}
