@@ -9,6 +9,7 @@ type SourceType = "production_order" | "subcontract_job";
 type Source = { id:string; code:string; product_id:string; planned_quantity:number; status:string; source_type:SourceType };
 type DefectCode = { id:string; code:string; name_ar:string; name_en:string; default_severity:string; category:string; is_active:boolean };
 type Inspection = { id:string; inspection_number:string; source_type:SourceType; source_id:string; presented_quantity:number; inspection_type:string; status:string; inspected_at:string; inspector_name:string };
+type Disposition = { id:string; inspection_id:string; decision:string; quantity:number };
 type Rework = { id:string; rework_number:string; source_type:SourceType; source_id:string; source_inspection_id:string; rework_quantity:number; completed_quantity:number; status:string; due_date:string|null };
 type DefectDraft = { defect_code_id:string; affected_quantity:string; severity:string; operation_stage:string; defect_location:string };
 
@@ -19,7 +20,7 @@ export default function QualityPage({language,canWrite=true}:{language:Language;
  const [newCode,setNewCode]=useState({code:"",name_ar:"",name_en:"",category:"other",severity:"medium"});
  const [sources,setSources]=useState<Source[]>([]);
  const [codes,setCodes]=useState<DefectCode[]>([]);
- const [inspections,setInspections]=useState<Inspection[]>([]);
+ const [inspections,setInspections]=useState<Inspection[]>([]),[dispositions,setDispositions]=useState<Disposition[]>([]);
  const [reworks,setReworks]=useState<Rework[]>([]);
  const [loading,setLoading]=useState(true),[saving,setSaving]=useState(false);
  const [error,setError]=useState(""),[notice,setNotice]=useState("");
@@ -43,11 +44,14 @@ export default function QualityPage({language,canWrite=true}:{language:Language;
     fetchAllRows((supabase as any).from("production_rework_orders").select("id,rework_number,source_type,source_id,source_inspection_id,rework_quantity,completed_quantity,status,due_date").eq("branch_id",scope.branchId).order("created_at",{ascending:false}))
    ]);
    for(const x of [orders,jobs,dc,qi,rw])if(x.error)throw x.error;
+   const inspectionIds=(qi.data||[]).map((x:any)=>x.id);
+   const dp=inspectionIds.length?await fetchAllRows((supabase as any).from("quality_dispositions").select("id,inspection_id,decision,quantity").in("inspection_id",inspectionIds)):{data:[],error:null};
+   if(dp.error)throw dp.error;
    const all:Source[]=[
     ...(orders.data||[]).map((x:any)=>({id:x.id,code:x.order_number,product_id:x.product_id,planned_quantity:Number(x.planned_quantity),status:x.status,source_type:"production_order" as const})),
     ...(jobs.data||[]).map((x:any)=>({id:x.id,code:x.job_number,product_id:x.product_id,planned_quantity:Number(x.planned_quantity),status:x.status,source_type:"subcontract_job" as const}))
    ];
-   setOrganizationId(scope.organizationId);setSources(all);setCodes((dc.data||[]) as DefectCode[]);setInspections((qi.data||[]) as Inspection[]);setReworks((rw.data||[]) as Rework[]);
+   setOrganizationId(scope.organizationId);setSources(all);setCodes((dc.data||[]) as DefectCode[]);setInspections((qi.data||[]) as Inspection[]);setDispositions((dp.data||[]) as Disposition[]);setReworks((rw.data||[]) as Rework[]);
    if(!sourceId||!all.some(x=>x.id===sourceId&&x.source_type===sourceType))setSourceId(all.find(x=>x.source_type===sourceType)?.id||"");
    if(dc.data?.length){const activeCodes=dc.data.filter((c:any)=>c.is_active);if(activeCodes.length)setDefectDrafts(rows=>rows.map(row=>row.defect_code_id?row:{...row,defect_code_id:activeCodes[0].id,severity:activeCodes[0].default_severity}));}
   }catch(e){setError(getDatabaseError(e,language));}finally{setLoading(false);}
@@ -124,10 +128,10 @@ export default function QualityPage({language,canWrite=true}:{language:Language;
    <button type="button" className="catalog-button" onClick={()=>setDefectDrafts(rows=>[...rows,{defect_code_id:codes[0]?.id||"",affected_quantity:"",severity:codes[0]?.default_severity||"medium",operation_stage:"",defect_location:""}])}><Plus size={14}/>{text("إضافة عيب آخر","Add another defect")}</button>
    <div className="catalog-form-actions"><button className="catalog-button primary" disabled={!canWrite||saving||loading||!filteredSources.length}><Plus size={15}/>{text("حفظ الفحص","Save Inspection")}</button></div>
   </form>
-  <div className="table-container"><h3>{text("الفحوص المسجلة","Recorded Inspections")}</h3><table><thead><tr><th>{text("رقم الفحص","Inspection")}</th><th>{text("الأمر","Job")}</th><th>{text("الكمية","Quantity")}</th><th>{text("النوع","Type")}</th><th>{text("الحالة","Status")}</th><th>{text("القرار","Disposition")}</th></tr></thead><tbody>
-   {inspections.filter(x=>x.source_type===sourceType).map(x=><tr key={x.id}><td>{x.inspection_number}</td><td>{sourceName(x.source_type,x.source_id)}</td><td>{x.presented_quantity}</td><td>{x.inspection_type}</td><td>{x.status}</td><td>{x.status==="draft"?<><button className="catalog-button" disabled={!canWrite} onClick={()=>{setActiveInspection(x.id);setAccepted(String(x.presented_quantity));setReworkQty("0");setScrapped("0");setDecisionReason("");}}>{text("اعتماد القرار","Finalize")}</button> <button type="button" className="catalog-button" disabled={!canWrite||saving} onClick={()=>void cancelInspection(x.id)}>{text("إلغاء المسودة","Cancel draft")}</button></>:x.status==="cancelled"?text("ملغى","Cancelled"):text("معتمد","Finalized")}</td></tr>)}
-   {!inspections.some(x=>x.source_type===sourceType)&&<tr><td colSpan={6}>{text("لا توجد فحوص بعد.","No inspections yet.")}</td></tr>}
-  </tbody></table></div>
+  <div className="table-container"><h3>{text("الفحوص المسجلة","Recorded Inspections")}</h3><table><thead><tr><th>{text("رقم الفحص","Inspection")}</th><th>{text("الأمر","Job")}</th><th>{text("الكمية","Quantity")}</th><th>{text("النوع","Type")}</th><th>{text("الحالة","Status")}</th><th>{text("مقبول / إصلاح / هالك","Accepted / Rework / Scrap")}</th><th>{text("القرار","Disposition")}</th></tr></thead><tbody>
+   {inspections.filter(x=>x.source_type===sourceType).map(x=><tr key={x.id}><td>{x.inspection_number}</td><td>{sourceName(x.source_type,x.source_id)}</td><td>{x.presented_quantity}</td><td>{x.inspection_type}</td><td>{x.status}</td><td>{(()=>{const rows=dispositions.filter(d=>d.inspection_id===x.id);const amount=(decision:string)=>rows.filter(d=>d.decision===decision).reduce((sum,d)=>sum+Number(d.quantity),0);return rows.length?`${amount("accepted")} / ${amount("rework")} / ${amount("scrapped")}`:"—";})()}</td><td>{x.status==="draft"?<><button className="catalog-button" disabled={!canWrite} onClick={()=>{setActiveInspection(x.id);setAccepted(String(x.presented_quantity));setReworkQty("0");setScrapped("0");setDecisionReason("");}}>{text("اعتماد القرار","Finalize")}</button> <button type="button" className="catalog-button" disabled={!canWrite||saving} onClick={()=>void cancelInspection(x.id)}>{text("إلغاء المسودة","Cancel draft")}</button></>:x.status==="cancelled"?text("ملغى","Cancelled"):text("معتمد","Finalized")}</td></tr>)}
+   {!inspections.some(x=>x.source_type===sourceType)&&<tr><td colSpan={7}>{text("لا توجد فحوص بعد.","No inspections yet.")}</td></tr>}
+  </tbody></table><p>{text("عند الاستلام، استخدم كمية المقبول + الهالك فقط؛ كمية إعادة التشغيل لا تدخل المخزون حتى اجتياز إعادة الفحص.","At receipt, enter accepted + scrapped quantities only; rework stays out of inventory until it passes reinspection.")}</p></div>
   {activeInspection&&<form className="catalog-form" onSubmit={finalizeInspection}><h3><CheckCircle2 size={17}/>{text("اعتماد قرار الفحص","Finalize Disposition")}</h3><div className="form-grid"><label>{text("مقبول","Accepted")}<input type="number" min="0" step="0.000001" value={accepted} onChange={e=>setAccepted(e.target.value)}/></label><label>{text("إعادة تشغيل","Rework")}<input type="number" min="0" step="0.000001" value={reworkQty} onChange={e=>setReworkQty(e.target.value)}/></label><label>{text("هالك نهائي","Scrapped")}<input type="number" min="0" step="0.000001" value={scrapped} onChange={e=>setScrapped(e.target.value)}/></label><label>{text("سبب القرار","Reason")}<input value={decisionReason} onChange={e=>setDecisionReason(e.target.value)}/></label></div><div className="catalog-form-actions"><button className="catalog-button" type="button" onClick={()=>setActiveInspection("")}>{text("إلغاء","Cancel")}</button><button className="catalog-button primary" disabled={!canWrite||saving}>{text("اعتماد نهائي","Finalize")}</button></div></form>}
   <div className="table-container"><h3><Wrench size={17}/>{text("أوامر إعادة التشغيل","Rework Orders")}</h3><table><thead><tr><th>{text("رقم الأمر","Rework no.")}</th><th>{text("الأمر الأصلي","Source job")}</th><th>{text("الكمية","Quantity")}</th><th>{text("الحالة","Status")}</th><th>{text("الإجراء","Action")}</th></tr></thead><tbody>
    {reworks.filter(x=>x.source_type===sourceType).map(x=><tr key={x.id}><td>{x.rework_number}</td><td>{sourceName(x.source_type,x.source_id)}</td><td>{x.rework_quantity}</td><td>{x.status}</td><td>{x.status!=="completed"&&<button className="catalog-button" disabled={!canWrite||saving} onClick={()=>void completeRework(x.id)}><CheckCircle2 size={14}/>{text("تأكيد اكتمال الإصلاح","Complete Repair")}</button>}{x.status==="completed"&&!x.reinspection_id&&<span><AlertTriangle size={14}/>{text("بانتظار إعادة الفحص","Awaiting reinspection")}</span>}</td></tr>)}
