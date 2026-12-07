@@ -34,6 +34,10 @@ const reworkCostCenters = readFileSync("supabase/migrations/20261207128000_quali
 const reworkCostCenterInsert = readFileSync("supabase/migrations/20261207129000_quality_rework_cost_center_insert.sql", "utf8");
 const reworkCostCenterRefresh = readFileSync("supabase/migrations/20261207131000_quality_rework_cost_center_refresh.sql", "utf8");
 const reworkCostCenterReadAccess = readFileSync("supabase/migrations/20261207132000_quality_rework_cost_center_read_access.sql", "utf8");
+const qualityRoles = readFileSync("supabase/migrations/20261207133000_quality_independent_roles.sql", "utf8");
+const qualityPermissions = readFileSync("supabase/migrations/20261207134000_quality_permission_enforcement.sql", "utf8");
+const qualityViewScopes = readFileSync("supabase/migrations/20261207135000_quality_view_scopes.sql", "utf8");
+const qualityRolesRegression = readFileSync("supabase/tests/quality_roles_gate.sql", "utf8");
 const subcontractReworkRegression = readFileSync("supabase/tests/quality_rework_subcontract_gate.sql", "utf8");
 
 for (const table of ["quality_defect_codes","quality_inspections","quality_inspection_defects","quality_dispositions","production_rework_orders","quality_receipt_links"]) {
@@ -141,6 +145,19 @@ assert.match(reworkCostCenterInsert, /rework_reference,cost_center_id/);
 assert.match(reworkCostCenterRefresh, /select cost_center_id into v_cost_center/);
 assert.match(reworkCostCenterReadAccess, /production\.view/);
 assert.match(reworkCostCenterReadAccess, /subcontracting\.view/);
+assert.match(qualityRoles, /quality_inspector/);
+assert.match(qualityRoles, /quality_supervisor/);
+assert.match(qualityRoles, /quality\.approve/);
+assert.match(qualityPermissions, /quality\.inspect/);
+assert.match(qualityPermissions, /quality\.rework\.manage/);
+assert.match(qualityPermissions, /get_my_quality_access/);
+assert.match(qualityViewScopes, /production_orders_select_quality/);
+assert.match(qualityViewScopes, /subcontract_jobs_select_quality/);
+assert.match(qualityRolesRegression, /Quality Inspector permission matrix is incorrect/);
+assert.match(qualityRolesRegression, /Quality Supervisor permission matrix is incorrect/);
+assert.match(page, /get_my_quality_access/);
+assert.match(page, /canApprove/);
+assert.match(page, /canRework/);
 assert.match(reworkRegression, /Rework material journal lines did not inherit the cost center/);
 assert.match(subcontractReworkRegression, /Subcontract rework material journals did not inherit the cost center/);
 assert.match(page, /set_quality_rework_cost_center/);
