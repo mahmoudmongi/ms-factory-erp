@@ -1,0 +1,43 @@
+-- QA-only regression for separation of quality inspection, approval and rework duties.
+begin;
+do $qa$
+declare
+ v_user uuid;v_branch uuid;v_order uuid;v_inspection uuid;v_rework uuid;v_qty numeric;
+ v_access record;v_role uuid;v_no text;
+begin
+ select ur.user_id into v_user from public.user_roles ur join public.roles r on r.id=ur.role_id where r.code='super_admin' limit 1;
+ select branch_id into v_branch from public.user_branch_access where user_id=v_user limit 1;
+ select id,planned_quantity into v_order,v_qty from public.production_orders
+ where branch_id=v_branch and planned_quantity>=2 and status='ready_to_receive'
+ order by created_at limit 1;
+ if v_user is null or v_branch is null or v_order is null then raise exception 'QA user, branch and ready production order are required'; end if;
+ perform set_config('request.jwt.claim.sub',v_user::text,true);
+ delete from public.user_module_access where user_id=v_user and module_code='quality';
+ delete from public.user_roles where user_id=v_user;
+ select id into v_role from public.roles where code='quality_inspector';
+ insert into public.user_roles(user_id,role_id) values(v_user,v_role);
+ select * into v_access from public.get_my_quality_access(v_branch);
+ if not v_access.can_view or not v_access.can_inspect or v_access.can_approve or v_access.can_rework or not v_access.can_manage_catalog then
+  raise exception 'Quality Inspector permission matrix is incorrect: %',row_to_json(v_access);
+ end if;
+ v_no:='QA-ROLE-'||substr(replace(gen_random_uuid()::text,'-',''),1,8);
+ v_inspection:=public.create_quality_inspection('production_order',v_order,v_no,1,'full','QA role test',now(),null,null,'quality inspector creates draft','[]'::jsonb);
+ begin
+  perform public.finalize_quality_inspection(v_inspection,1,0,0,'inspector cannot approve');
+  raise exception 'Quality Inspector unexpectedly finalized an inspection';
+ exception when insufficient_privilege then null;
+ end;
+ delete from public.user_roles where user_id=v_user;
+ select id into v_role from public.roles where code='quality_supervisor';
+ insert into public.user_roles(user_id,role_id) values(v_user,v_role);
+ select * into v_access from public.get_my_quality_access(v_branch);
+ if not v_access.can_view or not v_access.can_inspect or not v_access.can_approve or not v_access.can_rework or not v_access.can_manage_catalog then
+  raise exception 'Quality Supervisor permission matrix is incorrect: %',row_to_json(v_access);
+ end if;
+ perform public.finalize_quality_inspection(v_inspection,0,1,0,'supervisor approves rework');
+ select id into v_rework from public.production_rework_orders where source_inspection_id=v_inspection;
+ if v_rework is null then raise exception 'Supervisor approval did not create a rework order'; end if;
+ perform public.set_quality_rework_cost_center(v_rework,null);
+end
+$qa$;
+rollback;
