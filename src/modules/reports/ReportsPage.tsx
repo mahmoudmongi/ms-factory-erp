@@ -152,7 +152,7 @@ export default function ReportsPage({language}:{language:Language}){
     const returnInvoiceField=isAr?"sales_invoice_document_id":"purchase_invoice_document_id";
     const returnIdField=isAr?"sales_return_id":"purchase_return_id";
     const [docs,parties]=await Promise.all([
-     (async()=>{try{return await fetchAll(supabase.from("documents").select("id,document_number,document_date,due_date,party_id,currency_code,exchange_rate").eq("branch_id",scope.branchId).eq("document_type",type).eq("status","posted").lte("document_date",to).order("document_date").order("id"));}catch{return await fetchAll(supabase.from("documents").select("id,document_number,document_date,party_id,currency_code,exchange_rate").eq("branch_id",scope.branchId).eq("document_type",type).eq("status","posted").lte("document_date",to).order("document_date").order("id"));}})(),
+     (async()=>{try{return await fetchAll(supabase.from("documents").select("id,document_number,document_date,due_date,party_id,currency_code,exchange_rate").eq("branch_id",scope.branchId).eq("document_type",type).eq("status","posted").lte("document_date",to||todayText).order("document_date",{ascending:false}).order("id",{ascending:false}));}catch{return await fetchAll(supabase.from("documents").select("id,document_number,document_date,party_id,currency_code,exchange_rate").eq("branch_id",scope.branchId).eq("document_type",type).eq("status","posted").lte("document_date",to).order("document_date").order("id"));}})(),
      fetchAll(supabase.from("parties").select("id,name_ar,name_en").eq("organization_id",scope.organizationId).order("id"))
     ]);
     if(docs.error)throw docs.error;if(parties.error)throw parties.error;
@@ -185,7 +185,7 @@ export default function ReportsPage({language}:{language:Language}){
     const total=result.reduce((n,x)=>n+Number(x.amount||0),0);setRows(result);setMetrics({total,count:result.length,average:result.length?total/result.length:0,secondary:result.filter(x=>x.bucket!==t.current).reduce((n,x)=>n+Number(x.amount||0),0)});
    }else{
     const [journals,accounts]=await Promise.all([
-     fetchAll(supabase.from("journals").select("id,journal_date").eq("branch_id",scope.branchId).eq("status","posted").lte("journal_date",to).order("journal_date",{ascending:false}).order("id")),
+     fetchAll(supabase.from("journals").select("id,journal_date").eq("branch_id",scope.branchId).eq("status","posted").lte("journal_date",to||todayText).order("journal_date",{ascending:false}).order("id")),
      fetchAll(supabase.from("chart_of_accounts").select("id,account_code,name_ar,name_en,account_type").eq("organization_id",scope.organizationId).order("account_code"))
     ]);
     if(journals.error)throw journals.error;if(accounts.error)throw accounts.error;
