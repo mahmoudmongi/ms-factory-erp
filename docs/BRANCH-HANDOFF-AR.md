@@ -89,3 +89,12 @@
 - PR #13: Draft، غير مدمج، head `5807fd3345d5e8bbfc46f5951fc0e1e3463ac0cb`، 46 ملفاً و32 migration حسب وصف PR. مقارنة الفرع `feat/port-pr7-quality-rework` مع `development-next`: 51 ahead / 9 behind، لذلك الدمج المباشر غير آمن.
 - لا تزال اختبارات الواجهة والبناء الشامل غير منفذة بحسب وصف PR. لا تعِد تطبيق migrations الجودة على QA؛ الترحيلات الأصلية موجودة بالفعل في سجل QA تحت أرقامها القديمة، والأرقام الجديدة مخصصة لمسار main بعد تسوية السجل.
 - لا تغييرات على main أو Production أو قاعدة QA في هذه المتابعة، ولم يتم تشغيل GitHub Actions أو نشر Worker.
+
+
+## تحديث توحيد الفروع والمعاينة — 2026-12-07
+
+- تم تحديث `main` Fast-forward إلى `41a1a61cfd0b918568eaed07f844d4d10628c519`؛ وهو نفس رأس `development-next`. GitHub compare أكد identical (0 ahead / 0 behind).
+- Worker التطوير `ms-factory-erp-dev` موجود مسبقاً على Cloudflare. إعداد Workers Builds مربوط بفرع `development-next` مع auto-build مفعّل وأمر deploy يستخدم `wrangler.dev.jsonc`، ومتغيرات البناء تتجه إلى QA فقط. لم تكن هناك حاجة لتغيير الفرع في إعداد Cloudflare لأنه كان مضبوطاً بالفعل.
+- تم طلب build يدوي للـcommit الموحد `41a1a61cfd0b918568eaed07f844d4d10628c519`، Build UUID `1a8609ad-5219-4133-a2a5-10d6f0734b51`. آخر حالة مقروءة queued؛ لم يبدأ البناء بعد، فلا يُعلن نجاح النشر أو تحديث محتوى المعاينة قبل التحقق من النتيجة.
+- آخر build سابق على `a8267a8` انتهى بالفشل. يجب مراجعة نتيجة البناء الجديد عند انتهائه.
+- لا تغيير على Worker الإنتاج أو قاعدة Production أو QA. لا حذف للفروع ولا force-push ولا دمج PRs.
