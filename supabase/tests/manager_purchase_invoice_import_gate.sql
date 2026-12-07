@@ -28,7 +28,7 @@ begin
  (v_batch,999002,'purchase_invoice','manager-api2-line','QA-IMPORT-001',
   jsonb_build_object('source_line_index',1,'issueDate','2026-12-01','reference','QA-IMPORT-001',
    'supplier',v_supplier_name,'item',v_item_name,'account','Inventory on hand — '||v_item_name,
-   'qty',2,'unitPrice',jsonb_build_object('value',10,'currency','001'),
+   'qty',2,'unitPrice',jsonb_build_object('value',11,'currency','001'),
    'amount',jsonb_build_object('value',20,'currency','001'))),
  (v_batch,999003,'purchase_invoice','manager-api2-line','QA-IMPORT-001',
   jsonb_build_object('source_line_index',2,'issueDate','2026-12-01','reference','QA-IMPORT-001',
@@ -40,7 +40,8 @@ begin
  if (v_result->>'headers')::integer<>1 or (v_result->>'lines')::integer<>2
   or (v_result->>'total_egp')::numeric<>25
   or (v_result->>'inventory_lines')::integer<>1
-  or (v_result->>'service_lines')::integer<>1 then
+  or (v_result->>'service_lines')::integer<>1
+  or (v_result->>'price_quantity_mismatch_lines')::integer<>1 then
   raise exception 'Manager purchase import returned unexpected counts: %',v_result;
  end if;
  select target_id into v_doc_id from private.manager_import_entity_map
@@ -76,7 +77,10 @@ begin
   raise exception 'Repeated Manager purchase import unexpectedly succeeded';
  exception when unique_violation then null;
  end;
- raise notice 'Manager purchase import QA passed: mapped supplier/product/service lines, balanced totals, draft-only state, raw-row lineage and no journal/stock/allocation side effects.';
+ if not exists(select 1 from public.documents where id=v_doc_id and notes like '%فرق الكمية × سعر الوحدة عن مبلغ المصدر: 1%') then
+  raise exception 'Source price/quantity mismatch was not recorded for review';
+ end if;
+ raise notice 'Manager purchase import QA passed: mapped supplier/product/service lines, balanced totals, source price/quantity mismatch flagged, draft-only state, raw-row lineage and no journal/stock/allocation side effects.';
 end
 $qa$;
 rollback;
