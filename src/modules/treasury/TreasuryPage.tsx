@@ -196,7 +196,7 @@ export default function TreasuryPage({language,canWrite=true,canSetup=false}:{la
  async function openVoucherDetails(v:Voucher){
   setSelectedVoucher(v);setSelectedTenders([]);
   if(!db)return;
-  const {data,error}=await db.from("cash_document_tenders").select("id,payment_method,cash_box_id,bank_account_id,currency_code,exchange_rate,amount,reference_number").eq("cash_document_id",v.id).order("created_at");
+  const {data,error}=await db.from("cash_document_tenders").select("id,payment_method,cash_box_id,bank_account_id,currency_code,exchange_rate,amount,reference_number").eq("cash_document_id",v.id).order("created_at",{ascending:false});
   if(!error)setSelectedTenders((data||[]) as TenderRow[]);
  }
  async function action(id:string,actionName:"approve"|"post"|"cancel"){
