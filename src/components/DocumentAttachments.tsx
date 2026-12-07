@@ -123,7 +123,7 @@ export default function DocumentAttachments({
   if(!db||!access.can_manage){setError(t.noPermission);input.value="";return;}
   setUploading(true);setError("");setNotice("");
   let meta:{attachment_id:string;bucket_id:string;storage_path:string}|null=null;
-  let finalized=false;
+  let isFinalized=false;
   try{
    const created=await db.rpc("create_document_attachment",{
     p_entity_type:entityType,p_entity_id:entityId,p_file_name:file.name,
@@ -138,10 +138,10 @@ export default function DocumentAttachments({
    if(stored.error)throw stored.error;
    const finalized=await db.rpc("finalize_document_attachment",{p_attachment_id:meta.attachment_id});
    if(finalized.error)throw finalized.error;
-   finalized=true;
+   isFinalized=true;
    setDescription("");setNotice(t.uploaded);await load();
   }catch(e){
-   if(meta&&!finalized)await removePending(meta);
+   if(meta&&!isFinalized)await removePending(meta);
    setError(getDatabaseError(e,language));
   }finally{setUploading(false);input.value="";}
  }
