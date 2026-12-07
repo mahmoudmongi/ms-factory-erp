@@ -891,3 +891,18 @@ Completed the QA/dev work package for rework material and cost integration:
 - QA-only Supabase migrations and admin-create-user Edge Function deployment were applied. Production database and production Worker were not changed.
 
 Next work package: budget versions/revisions, annual closing, and independent approval permissions. Fixed assets, customer/supplier portal, and FX revaluation remain deferred.
+
+
+## 2026-12-07 — Budget versions, approval and annual close
+
+Completed the budget versioning and close work package on QA/dev:
+- Budgets now have version numbers and revision links. Creating a revision copies the approved version's lines into a separate draft.
+- Approving a revision supersedes the previous approved version while preserving historical comparisons.
+- Draft revisions can be cancelled and remain in history; version numbers are never reused.
+- Separate permissions: accountants can manage drafts/revisions, while approval and annual close are separate authorities.
+- Budget close is allowed only after the period end date and is blocked while an open draft revision exists. Close actor/time are audited.
+- QA regression passed for original budgets, copied revisions, accountant manage-only access, admin approval, superseded history, cancelled revisions, non-reused version numbers, close-date guard and historical actual comparisons. Tests rolled back without leaving QA budget rows.
+- Cloudflare dev checks for quality and budgets, TypeScript/Vite build and deployment succeeded. Current dev Worker version: 9ce365f3-4664-49a6-ab37-fd2241fc4a23.
+- No production database or Worker changes.
+
+Next delivery item: general document attachments across ERP documents, including storage, authorization, preview/download, safe replacement/deletion and audit history.
