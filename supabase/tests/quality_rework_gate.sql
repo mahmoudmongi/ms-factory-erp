@@ -67,6 +67,7 @@ begin
   from (values
     ('1300','مخزون خامات QA','QA Raw Material Inventory','asset','debit'),
     ('1310','تحت التشغيل QA','QA Work in Process','asset','debit'),
+    ('1320','إنتاج تام QA','QA Finished Goods','asset','debit'),
     ('2210','مستحقات QA','QA Accrued Costs','liability','credit')
   ) x(code,name_ar,name_en,account_type,normal_balance)
   where not exists(select 1 from public.chart_of_accounts a where a.organization_id=v_org and a.account_code=x.code);
