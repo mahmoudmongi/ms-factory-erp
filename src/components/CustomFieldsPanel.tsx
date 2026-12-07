@@ -3,7 +3,7 @@ import { SlidersHorizontal,Save,X } from "lucide-react";
 import type { Language } from "../i18n";
 import { getDatabaseError } from "../lib/erp";
 import { supabase } from "../lib/supabase";
-import type { CustomFieldEntityType } from "../modules/settings/CustomFieldsManager";
+import { customFieldEntities, type CustomFieldEntityType } from "../modules/settings/CustomFieldsManager";
 
 type FieldType="text"|"number"|"date"|"select"|"boolean";
 type FieldOption={value:string;label_ar:string;label_en:string};
@@ -72,7 +72,7 @@ export default function CustomFieldsPanel({
   {open&&<div className="modal-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget)setOpen(false);}}>
    <div className="catalog-modal custom-fields-modal" role="dialog" aria-modal="true" aria-label={t.title}>
     <div className="attachment-heading">
-     <div><h2><SlidersHorizontal size={18} style={{verticalAlign:"middle",marginInlineEnd:8}}/>{t.title}</h2><p>{entityType.replaceAll("_"," ")}</p></div>
+     <div><h2><SlidersHorizontal size={18} style={{verticalAlign:"middle",marginInlineEnd:8}}/>{t.title}</h2><p>{ar?customFieldEntities.find(x=>x.value===entityType)?.ar:customFieldEntities.find(x=>x.value===entityType)?.en}</p></div>
      <button type="button" className="catalog-button" onClick={()=>setOpen(false)} aria-label={t.close}><X size={16}/></button>
     </div>
     {error&&<div className="auth-message error" role="alert">{error}</div>}
