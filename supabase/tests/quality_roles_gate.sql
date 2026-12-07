@@ -10,6 +10,16 @@ begin
  select organization_id into v_org from public.branches where id=v_branch;
  perform set_config('app.test.branch_id',v_branch::text,true);
  perform set_config('app.test.organization_id',v_org::text,true);
+ select id into v_product from public.products where organization_id=v_org and is_active limit 1;
+ select id into v_subcontractor from public.parties where organization_id=v_org limit 1;
+ insert into public.subcontract_jobs(organization_id,branch_id,job_number,subcontractor_id,product_id,planned_quantity)
+ values(v_org,v_branch,'QA-ROLE-SUB-'||substr(replace(gen_random_uuid()::text,'-',''),1,8),v_subcontractor,v_product,1)
+ returning id into v_subcontract_job;
+ insert into public.cost_centers(organization_id,branch_id,code,name_ar,name_en,created_by)
+ values(v_org,v_branch,'QA-ROLE-CC-'||substr(replace(gen_random_uuid()::text,'-',''),1,8),'مركز جودة QA','QA Quality Cost Center',v_user)
+ returning id into v_cost_center;
+ perform set_config('app.test.subcontract_job_id',v_subcontract_job::text,true);
+ perform set_config('app.test.cost_center_id',v_cost_center::text,true);
  select id,planned_quantity into v_order,v_qty from public.production_orders
  where branch_id=v_branch and planned_quantity>=2 and status='draft'
  order by created_at limit 1;
@@ -52,7 +62,7 @@ begin
  if not exists(select 1 from public.production_orders where id=current_setting('app.test.production_order_id')::uuid) then
   raise exception 'Quality role cannot read source production orders';
  end if;
- if not exists(select 1 from public.subcontract_jobs where branch_id=current_setting('app.test.branch_id')::uuid) then
+ if not exists(select 1 from public.subcontract_jobs where id=current_setting('app.test.subcontract_job_id')::uuid) then
   raise exception 'Quality role cannot read subcontract jobs';
  end if;
  if not exists(select 1 from public.products where organization_id=current_setting('app.test.organization_id')::uuid) then
@@ -61,7 +71,7 @@ begin
  if not exists(select 1 from public.warehouses where branch_id=current_setting('app.test.branch_id')::uuid) then
   raise exception 'Quality role cannot read warehouses';
  end if;
- if not exists(select 1 from public.cost_centers where branch_id=current_setting('app.test.branch_id')::uuid) then
+ if not exists(select 1 from public.cost_centers where id=current_setting('app.test.cost_center_id')::uuid) then
   raise exception 'Quality role cannot read cost centers';
  end if;
  if exists(select 1 from public.production_cost_entries where production_rework_order_id is null) then
