@@ -222,7 +222,7 @@ begin
    ),
    'pending_operational_import',v_pending,
    'purchase_import_review_required',jsonb_build_array(
-    'All 111 purchase invoices are drafts only; source PaidInFull/Overdue/Overpaid status is preserved in notes, not converted into ERP payments.',
+    'Only invoices whose lines all have source quantities are created as drafts; invoices with any missing quantity remain in staging. Source PaidInFull/Overdue/Overpaid status is preserved in notes, not converted into ERP payments.',
     'Invoices containing any source line without a quantity are not created as drafts; all their source rows remain in staging for correction. No quantity is fabricated.',
     '22 source lines have a quantity × unit price mismatch against the source line amount; source amounts and prices are preserved without inferred discounts and must be reviewed before posting.',
     'Service and discount lines use mapped service placeholders; source account labels remain in private raw import rows and require account review before posting.',
