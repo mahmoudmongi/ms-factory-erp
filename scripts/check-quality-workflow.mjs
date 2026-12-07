@@ -25,6 +25,7 @@ const reworkIndexes = readFileSync("supabase/migrations/20261207121000_quality_r
 const reworkRealtime = readFileSync("supabase/migrations/20261207122000_quality_rework_realtime.sql", "utf8");
 const reworkRpcSecurity = readFileSync("supabase/migrations/20261207123000_quality_rework_rpc_wrapper_security.sql", "utf8");
 const authenticatedRpcRegression = readFileSync("supabase/tests/quality_rework_authenticated_rpc_gate.sql", "utf8");
+const reworkRpcPrivateGrants = readFileSync("supabase/migrations/20261207124000_quality_rpc_private_execute_grants.sql", "utf8");
 const subcontractReworkRegression = readFileSync("supabase/tests/quality_rework_subcontract_gate.sql", "utf8");
 
 for (const table of ["quality_defect_codes","quality_inspections","quality_inspection_defects","quality_dispositions","production_rework_orders","quality_receipt_links"]) {
@@ -77,9 +78,10 @@ assert.match(reworkIndexes, /quality_rework_material_created_by_idx/);
 assert.match(reworkRealtime, /quality_rework_material_transactions/);
 assert.match(reworkRealtime, /production_cost_entries/);
 assert.match(reworkRealtime, /subcontract_job_costs/);
-assert.match(reworkRpcSecurity, /language sql security definer/);
-assert.match(reworkRpcSecurity, /public\.finalize_quality_inspection/);
-assert.match(reworkRpcSecurity, /public\.record_quality_rework_materials/);
+assert.match(reworkRpcSecurity, /private\.record_quality_rework_materials_impl/);
+assert.match(reworkRpcPrivateGrants, /grant execute on function private\.finalize_quality_inspection_impl/);
+assert.match(reworkRpcPrivateGrants, /to authenticated/);
+assert.doesNotMatch(reworkRpcPrivateGrants, /security definer/);
 assert.match(authenticatedRpcRegression, /set local role authenticated/);
 assert.match(authenticatedRpcRegression, /P0002/);
 assert.match(reworkRegression, /Rework cost idempotency failed/);
