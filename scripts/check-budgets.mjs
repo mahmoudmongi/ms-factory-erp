@@ -10,6 +10,8 @@ const versionMigration=readFileSync("supabase/migrations/20261207160000_financia
 const versionTest=readFileSync("supabase/tests/financial_budget_versions_gate.sql","utf8");
 const cancelRevisionMigration=readFileSync("supabase/migrations/20261207161000_financial_budget_cancel_revision.sql","utf8");
 const versionSequenceMigration=readFileSync("supabase/migrations/20261207162000_financial_budget_version_sequence.sql","utf8");
+const budgetIndexes=readFileSync("supabase/migrations/20261207167000_financial_budget_fk_indexes.sql","utf8");
+const invokerWrappers=readFileSync("supabase/migrations/20261207168000_financial_budget_invoker_wrappers.sql","utf8");
 
 for(const fragment of [
  "financial_budgets","financial_budget_lines","enable row level security",
@@ -34,6 +36,9 @@ assert.ok(versionMigration.includes("close_financial_budget"),"Budgets must supp
 assert.ok(versionMigration.includes("superseded_by"),"Previous approved versions must remain as history");
 assert.ok(cancelRevisionMigration.includes("cancel_financial_budget_revision")&&cancelRevisionMigration.includes("'cancelled'"),"Draft revisions must be cancellable and retained in history");
 assert.ok(versionSequenceMigration.includes("v_next_version"),"Cancelled version numbers must never be reused");
+assert.ok(budgetIndexes.includes("financial_budget_lines_account_idx")&&budgetIndexes.includes("financial_budgets_approved_by_idx"),"Budget foreign keys must be indexed");
+assert.ok(invokerWrappers.includes("security invoker")&&invokerWrappers.includes("private.approve_financial_budget_impl"),"Public budget RPCs must use invoker wrappers over private implementations");
+assert.ok(versionTest.includes("Budget public RPC wrappers must remain SECURITY INVOKER"),"Budget integration gate must assert invoker-safe public wrappers");
 assert.ok(page.includes('db.rpc("create_financial_budget_revision"'),"Budget UI must create revisions through RPC");
 assert.ok(page.includes('db.rpc("close_financial_budget"'),"Budget UI must close through RPC");
 assert.ok(page.includes('db.rpc("cancel_financial_budget_revision"'),"Budget UI must cancel draft revisions through RPC");
