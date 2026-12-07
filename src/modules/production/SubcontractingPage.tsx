@@ -47,8 +47,14 @@ export default function SubcontractingPage({language}:{language:Language}){
   setLoading(true);setError("");
   try{
    const scope=await getErpScope();
-   const [j,p,pa,w,org,c,cs,u]=await Promise.all([
-    fetchAllRows(supabase.from("subcontract_jobs").select("id,job_number,subcontractor_id,product_id,variant_id,planned_quantity,received_quantity,status,expected_return_date").eq("branch_id",scope.branchId).order("created_at",{ascending:false})),
+   // Load and publish the core job list first. Optional custody/valuation lookups
+   // must not hide valid subcontract jobs when a secondary view is unavailable.
+   const j=await fetchAllRows(supabase.from("subcontract_jobs").select("id,job_number,subcontractor_id,product_id,variant_id,planned_quantity,received_quantity,status,expected_return_date").eq("branch_id",scope.branchId).order("created_at",{ascending:false}));
+   if(j.error)throw j.error;
+   const jobRows=(j.data||[]) as Job[];
+   setJobs(jobRows);
+   const ids=jobRows.map(x=>x.id);
+   const [p,pa,w,org,c,cs,u]=await Promise.all([
     fetchAllRows(supabase.from("products").select("id,sku,name_ar,name_en,product_kind,base_unit").eq("organization_id",scope.organizationId).eq("is_active",true).order("sku")),
     fetchAllRows(supabase.from("parties").select("id,party_code,name_ar,name_en,party_kind").eq("organization_id",scope.organizationId).eq("is_active",true)),
     fetchAllRows(supabase.from("warehouses").select("id,code,name_ar,name_en").eq("branch_id",scope.branchId).eq("is_active",true).order("code")),
@@ -57,9 +63,9 @@ export default function SubcontractingPage({language}:{language:Language}){
     fetchAllRows(supabase.from("subcontractor_custody_statement").select("transaction_id,job_number,operation_code,operation_name_ar,operation_name_en,movement_type,transaction_date,sku,product_name_ar,product_name_en,size_code,color_code,source_party_code,source_party_name_ar,destination_party_code,destination_party_name_ar,source_warehouse_code,destination_warehouse_code,quantity,accepted_quantity,rejected_quantity,unit_cost,total_cost,signed_custody_quantity,signed_custody_value,base_currency").eq("branch_id",scope.branchId).order("transaction_date",{ascending:false})),
     fetchAllRows(supabase.from("units_of_measure").select("code,name_ar,name_en").eq("is_active",true).order("code"))
    ]);
-   if(j.error)throw j.error;if(p.error)throw p.error;if(pa.error)throw pa.error;if(w.error)throw w.error;if(org.error)throw org.error;if(c.error)throw c.error;if(cs.error)throw cs.error;if(u.error)throw u.error;
+   if(p.error)throw p.error;if(pa.error)throw pa.error;if(w.error)throw w.error;if(org.error)throw org.error;if(c.error)throw c.error;if(cs.error)throw cs.error;if(u.error)throw u.error;
    setBaseCurrency(org.data.base_currency||"EGP");setCostDraft(v=>({...v,currency_code:v.currency_code||org.data.base_currency||"EGP"}));
-   const jobRows=(j.data||[]) as Job[],ids=jobRows.map(x=>x.id),productIds=(p.data||[]).map(x=>x.id);
+   const productIds=(p.data||[]).map(x=>x.id);
    const vr=productIds.length?await fetchAllRows(supabase.from("product_variants").select("id,product_id,size_code,color_code,barcode").in("product_id",productIds)):{data:[],error:null};
    const pu=productIds.length?await fetchAllRows(supabase.from("product_units").select("id,product_id,unit_code,conversion_to_base,is_base").in("product_id",productIds)):{data:[],error:null};
    if(vr.error)throw vr.error;if(pu.error)throw pu.error;
