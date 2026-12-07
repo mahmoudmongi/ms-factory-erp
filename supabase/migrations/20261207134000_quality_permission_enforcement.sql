@@ -55,8 +55,7 @@ begin
  values(rw.organization_id,rw.branch_id,auth.uid(),'quality.rework.cost_recorded','production_rework_orders',rw.id,
   jsonb_build_object('cost_entry_id',v_id,'amount',p_amount,'currency_code',p_currency_code,'exchange_rate',p_exchange_rate,'base_amount',round(p_amount*p_exchange_rate,4)));
  return v_id;
-end $function$
-
+end $function$;
 
 CREATE OR REPLACE FUNCTION private.cancel_quality_inspection_impl(p_inspection_id uuid, p_reason text)
  RETURNS void
@@ -76,8 +75,7 @@ begin
  insert into public.audit_log(organization_id,branch_id,actor_id,action,entity_type,entity_id,before_data,after_data)
  values(i.organization_id,i.branch_id,auth.uid(),'quality.inspection.cancelled','quality_inspections',p_inspection_id,
  jsonb_build_object('status','draft'),jsonb_build_object('status','cancelled','reason',p_reason));
-end $function$
-
+end $function$;
 
 CREATE OR REPLACE FUNCTION private.complete_quality_rework_impl(p_id uuid, p_notes text)
  RETURNS void
@@ -109,8 +107,7 @@ begin
  values(rw.organization_id,rw.branch_id,auth.uid(),'quality.rework.completed','production_rework_orders',p_id,
   jsonb_build_object('status',rw.status),jsonb_build_object('status','completed','completed_quantity',rw.rework_quantity,
    'additional_cost_base',rw.additional_cost_base,'requires_reinspection',true));
-end $function$
-
+end $function$;
 
 CREATE OR REPLACE FUNCTION private.create_quality_defect_code_impl(p_organization_id uuid, p_code text, p_name_ar text, p_name_en text, p_category text, p_severity text)
  RETURNS uuid
@@ -134,8 +131,7 @@ begin
  insert into public.quality_defect_codes(organization_id,code,name_ar,name_en,category,default_severity) values(p_organization_id,v_code,trim(p_name_ar),trim(p_name_en),p_category,p_severity) returning id into v_id;
  insert into public.audit_log(organization_id,actor_id,action,entity_type,entity_id,after_data) values(p_organization_id,auth.uid(),'quality.defect_code.created','quality_defect_codes',v_id,jsonb_build_object('code',v_code,'category',p_category,'default_severity',p_severity));
  return v_id;
-end $function$
-
+end $function$;
 
 CREATE OR REPLACE FUNCTION private.create_quality_inspection_impl(p_source_type text, p_source_id uuid, p_number text, p_qty numeric, p_type text, p_inspector text, p_at timestamp with time zone, p_previous uuid, p_rework uuid, p_notes text, p_defects jsonb)
  RETURNS uuid
@@ -179,8 +175,7 @@ begin
  insert into public.audit_log(organization_id,branch_id,actor_id,action,entity_type,entity_id,after_data)
  values(v_org,v_branch,auth.uid(),'quality.inspection.created','quality_inspections',v_id,jsonb_build_object('source_type',p_source_type,'source_id',p_source_id,'presented_quantity',p_qty,'inspection_type',p_type));
  return v_id;
-end $function$
-
+end $function$;
 
 CREATE OR REPLACE FUNCTION private.deactivate_quality_defect_code_impl(p_defect_code_id uuid)
  RETURNS void
@@ -198,8 +193,7 @@ begin
  insert into public.audit_log(organization_id,actor_id,action,entity_type,entity_id,before_data,after_data)
  values(d.organization_id,auth.uid(),'quality.defect_code.deactivated','quality_defect_codes',p_defect_code_id,
  jsonb_build_object('is_active',true),jsonb_build_object('is_active',false));
-end $function$
-
+end $function$;
 
 CREATE OR REPLACE FUNCTION private.finalize_quality_inspection_impl(p_id uuid, p_accepted numeric, p_rework numeric, p_scrapped numeric, p_reason text)
  RETURNS void
@@ -241,8 +235,7 @@ begin
  values(i.organization_id,i.branch_id,auth.uid(),'quality.inspection.finalized','quality_inspections',p_id,
  jsonb_build_object('status','draft'),jsonb_build_object('status','finalized','accepted',p_accepted,'rework',p_rework,'scrapped',p_scrapped,
  'rework_order_id',v_rw,'inspection_type',i.inspection_type,'previous_inspection_id',i.previous_inspection_id));
-end $function$
-
+end $function$;
 
 CREATE OR REPLACE FUNCTION private.quality_inspection_for_receipt(p_source_type text, p_source_id uuid, p_received numeric, p_accepted numeric, p_scrapped numeric)
  RETURNS uuid
@@ -271,8 +264,7 @@ begin
  if v_count>1 then raise exception 'More than one matching inspection exists; resolve batch ambiguity' using errcode='23514'; end if;
  perform 1 from public.quality_inspections where id=v_id for update;
  return v_id;
-end $function$
-
+end $function$;
 
 CREATE OR REPLACE FUNCTION private.record_quality_rework_materials_impl(p_rework_order_id uuid, p_lines jsonb)
  RETURNS void
@@ -369,8 +361,7 @@ begin
  insert into public.audit_log(organization_id,branch_id,actor_id,action,entity_type,entity_id,after_data)
  values(rw.organization_id,rw.branch_id,auth.uid(),'quality.rework.materials_recorded','production_rework_orders',rw.id,
   jsonb_build_object('line_count',jsonb_array_length(p_lines)));
-end $function$
-
+end $function$;
 
 CREATE OR REPLACE FUNCTION private.set_quality_rework_cost_center_impl(p_rework_order_id uuid, p_cost_center_id uuid)
  RETURNS void
