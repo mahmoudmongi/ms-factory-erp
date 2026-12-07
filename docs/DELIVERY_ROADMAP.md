@@ -731,3 +731,13 @@
 - مراجعة وثيقة الجودة تؤكد بقاء ربط العيب بمعرف مرحلة تشغيل فعلي، والمرفقات/القياسات، واختبار قبول الواجهة والبناء الشامل ضمن النواقص. كما أن الوثيقة تحتوي أقسام حالة قديمة تتعارض مع تحديثات أحدث حول خامات/تكاليف الإصلاح؛ يجب توحيدها قبل إعلان الإغلاق.
 - الخطوة التالية: إنشاء فرع ترحيل جديد من development-next، وإعادة تطبيق حزمة الجودة بصورة انتقائية مع حل تداخلات App/Production/Realtime/Users وpackage scripts، ومراجعة جميع migrations وRLS/RPC، ثم تشغيل typecheck/build واختبارات QA دون إعادة تطبيق migrations المسجلة بالفعل.
 - لم يتم تشغيل Actions، أو نشر Worker، أو تطبيق migrations، أو تعديل QA/Production خلال هذه المتابعة.
+
+
+## توحيد main وdevelopment-next وتحويل معاينة Cloudflare — 2026-12-07
+
+- تم تحديث `main` بتقدم Fast-forward آمن إلى commit `41a1a61cfd0b918568eaed07f844d4d10628c519`، وهو نفس commit `development-next`؛ مقارنة GitHub النهائية: identical، 0 ahead / 0 behind.
+- Worker التطوير الموجود مسبقاً هو `ms-factory-erp-dev`، ورابطه `https://ms-factory-erp-dev.msfsys.workers.dev`.
+- إعداد Workers Builds لهذا Worker مربوط بمستودع GitHub الصحيح والفرع `development-next`، وauto-build مفعّل، وأمر النشر يستخدم `wrangler.dev.jsonc`؛ متغيرات Vite تشير إلى Supabase QA فقط. لم يتطلب تغيير إعداد الفرع لأنه كان مضبوطاً بالفعل على `development-next`.
+- تم طلب بناء يدوي للـcommit الموحد `41a1a61cfd0b918568eaed07f844d4d10628c519`؛ Build UUID `1a8609ad-5219-4133-a2a5-10d6f0734b51`. آخر قراءة لحالته: queued، لم يبدأ بعد، لذلك لم نعلن نجاح النشر أو أن المعاينة تعرض هذا commit حتى الآن.
+- آخر build مكتمل قبل ذلك على commit `a8267a8` انتهى بالفشل؛ يجب قراءة نتيجة البناء الجديد بعد اكتماله. لم يتم تعديل Worker الإنتاج أو إعداداته.
+- لا تغيير على Supabase Production أو بيانات QA. لا PR merge أو حذف فرع أو force-push.
