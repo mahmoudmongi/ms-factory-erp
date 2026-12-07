@@ -5,7 +5,7 @@ do $$
 declare
  v_user uuid;v_org uuid;v_branch uuid;v_job uuid;v_product uuid;v_unit text;v_material uuid;v_material_unit text;v_warehouse uuid;
  v_party uuid;v_currency text;v_no text;v_inspection uuid;v_rework uuid;v_reinspection uuid;
- v_cost uuid;v_cost_again uuid;v_cost_total numeric;
+ v_cost uuid;v_cost_again uuid;v_cost_total numeric;v_wip_material numeric;v_wip_cost numeric;
 begin
  select ur.user_id into v_user from public.user_roles ur join public.roles r on r.id=ur.role_id where r.code='super_admin' limit 1;
  if v_user is null then raise exception 'QA super_admin user is required'; end if;
@@ -61,6 +61,14 @@ begin
  if (select count(*) from public.stock_movements where production_rework_order_id=v_rework and journal_id is not null)<>2 then
   raise exception 'Subcontract rework stock issue/return was not journaled';
  end if;
+ select coalesce(sum(jl.debit-jl.credit),0) into v_wip_material
+ from public.stock_movements sm join public.journal_lines jl on jl.journal_id=sm.journal_id
+ where sm.production_rework_order_id=v_rework and jl.account_code='1310';
+ if v_wip_material<>7 then raise exception 'Subcontract rework material WIP amount is incorrect: %',v_wip_material; end if;
+ select coalesce(sum(debit-credit),0) into v_wip_cost
+ from public.journal_lines where journal_id=(select journal_id from public.subcontract_job_costs where id=v_cost)
+  and account_code='1310';
+ if v_wip_cost<>25 then raise exception 'Subcontract rework cost was not posted once to WIP: %',v_wip_cost; end if;
  perform public.complete_quality_rework(v_rework,'Subcontract rework completed');
  v_reinspection:=public.create_quality_inspection('subcontract_job',v_job,v_no||'-QI2',4,'reinspection','QA subcontract inspector',now(),
   v_inspection,v_rework,'Subcontract reinspection','[]'::jsonb);
