@@ -21,6 +21,8 @@ const branchScopedTables = [
   "stock_transfers",
   "production_orders",
   "subcontract_jobs",
+  "quality_inspections",
+  "production_rework_orders",
   "cash_boxes",
   "warehouses",
   "bank_accounts",
