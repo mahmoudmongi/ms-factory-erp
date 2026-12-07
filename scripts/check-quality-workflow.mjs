@@ -14,6 +14,7 @@ const app = readFileSync("src/App.tsx", "utf8");
 const realtime = readFileSync("src/lib/realtime.ts", "utf8");
 const realtimeMigration = readFileSync("supabase/migrations/20261207062923_quality_realtime_invalidation.sql", "utf8");
 const reactivation = readFileSync("supabase/migrations/20261207063018_quality_defect_code_reactivation.sql", "utf8");
+const reworkReservation = readFileSync("supabase/migrations/20261207063221_quality_reserve_rework_against_new_inspections.sql", "utf8");
 
 for (const table of ["quality_defect_codes","quality_inspections","quality_inspection_defects","quality_dispositions","production_rework_orders","quality_receipt_links"]) {
   assert.match(migration, new RegExp("create table public\\." + table + "\\b"), table + " table must exist");
@@ -31,6 +32,8 @@ assert.match(gate, /private\.has_permission\('production\.manage'/);
 assert.match(gate, /private\.has_permission\('subcontracting\.manage'/);
 assert.match(reservation, /quality_inspections_quantity_guard/);
 assert.match(reservation, /v_planned-v_received-v_reserved/);
+assert.ok(reworkReservation.includes("new.inspection_type='reinspection'"));
+assert.ok(reworkReservation.includes("then i.presented_quantity"));
 assert.match(catalog, /create_quality_defect_code/);
 assert.match(catalog, /deactivate_quality_defect_code/);
 assert.match(reactivation, /quality\.defect_code\.reactivated/);
