@@ -3,42 +3,7 @@ import { Plus,Pencil,Power,Save,X,SlidersHorizontal } from "lucide-react";
 import type { Language } from "../../i18n";
 import { getDatabaseError } from "../../lib/erp";
 import { supabase } from "../../lib/supabase";
-
-export type CustomFieldEntityType=
- | "product"|"party"|"trade_document"|"cash_document"|"cash_transfer"|"bank_reconciliation"
- | "sales_return"|"purchase_return"|"sales_delivery"|"purchase_receipt"
- | "production_order"|"production_receipt"|"subcontract_job"|"subcontract_job_receipt"
- | "production_rework_order"|"quality_inspection"|"journal"|"hr_employee"|"financial_budget";
-
-type FieldType="text"|"number"|"date"|"select"|"boolean";
-type Definition={
- id:string;entity_type:CustomFieldEntityType;field_key:string;label_ar:string;label_en:string;
- field_type:FieldType;is_required:boolean;options:{value:string;label_ar:string;label_en:string}[];
- sort_order:number;is_active:boolean;
-};
-type Draft={field_key:string;label_ar:string;label_en:string;field_type:FieldType;is_required:boolean;options_text:string;sort_order:string};
-
-export const customFieldEntities:{value:CustomFieldEntityType;ar:string;en:string}[]=[
- {value:"product",ar:"الصنف",en:"Product"},
- {value:"party",ar:"العميل أو المورد",en:"Customer or supplier"},
- {value:"trade_document",ar:"فاتورة أو أمر بيع/شراء",en:"Sales or purchase document"},
- {value:"cash_document",ar:"سند خزينة",en:"Treasury voucher"},
- {value:"cash_transfer",ar:"تحويل خزينة",en:"Cash transfer"},
- {value:"bank_reconciliation",ar:"تسوية بنكية",en:"Bank reconciliation"},
- {value:"sales_return",ar:"مرتجع مبيعات",en:"Sales return"},
- {value:"purchase_return",ar:"مرتجع مشتريات",en:"Purchase return"},
- {value:"sales_delivery",ar:"إذن تسليم",en:"Sales delivery"},
- {value:"purchase_receipt",ar:"إذن استلام مشتريات",en:"Purchase receipt"},
- {value:"production_order",ar:"أمر إنتاج",en:"Production order"},
- {value:"production_receipt",ar:"استلام إنتاج",en:"Production receipt"},
- {value:"subcontract_job",ar:"أمر تصنيع لدى الغير",en:"Subcontract job"},
- {value:"subcontract_job_receipt",ar:"استلام تصنيع لدى الغير",en:"Subcontract receipt"},
- {value:"production_rework_order",ar:"أمر إعادة تشغيل",en:"Rework order"},
- {value:"quality_inspection",ar:"فحص جودة",en:"Quality inspection"},
- {value:"journal",ar:"قيد يومية",en:"Journal entry"},
- {value:"hr_employee",ar:"ملف موظف",en:"Employee file"},
- {value:"financial_budget",ar:"موازنة مالية",en:"Financial budget"}
-];
+import { customFieldEntities, type CustomFieldEntityType } from "../../lib/customFields";
 
 const emptyDraft:Draft={field_key:"",label_ar:"",label_en:"",field_type:"text",is_required:false,options_text:"",sort_order:"0"};
 
