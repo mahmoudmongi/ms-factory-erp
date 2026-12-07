@@ -30,7 +30,6 @@ export default function QualityPage({language,canWrite=true}:{language:Language;
  const [inspectionNumber,setInspectionNumber]=useState("QI-"+new Date().getFullYear()+"-"+Date.now().toString().slice(-6)),[presentedQuantity,setPresentedQuantity]=useState(""),[inspector,setInspector]=useState("");
  const [defectDrafts,setDefectDrafts]=useState<DefectDraft[]>([{defect_code_id:"",affected_quantity:"",severity:"medium",operation_stage:"",defect_location:""}]);
  const [activeInspection,setActiveInspection]=useState(""),[accepted,setAccepted]=useState(""),[reworkQty,setReworkQty]=useState(""),[scrapped,setScrapped]=useState(""),[decisionReason,setDecisionReason]=useState("");
- const [activeRework,setActiveRework]=useState("");
 
  async function load(){
   if(!supabase){setLoading(false);setError("Supabase is not configured.");return;}
@@ -62,7 +61,6 @@ export default function QualityPage({language,canWrite=true}:{language:Language;
  useEffect(()=>{void load();},[language]);
  useErpRealtimeRefresh(()=>{void load();},["production_orders","subcontract_jobs","production_receipts","subcontract_job_receipts","quality_inspections","quality_dispositions","production_rework_orders"]);
  const filteredSources=useMemo(()=>sources.filter(x=>x.source_type===sourceType),[sources,sourceType]);
- const openReworks=reworks.filter(x=>x.status!=="completed"&&x.status!=="cancelled");
  const sourceName=(type:SourceType,id:string)=>sources.find(x=>x.id===id)?.code||id.slice(0,8);
  const label=(code:DefectCode)=>ar?code.name_ar:code.name_en;
  function resetDraft(){setInspectionNumber("QI-"+new Date().getFullYear()+"-"+Date.now().toString().slice(-6));setPresentedQuantity("");setInspector("");setDefectDrafts([{defect_code_id:codes.find(c=>c.is_active)?.id||"",affected_quantity:"",severity:codes.find(c=>c.is_active)?.default_severity||"medium",operation_stage:"",defect_location:""}]);setPreviousInspectionId("");setReworkOrderId("");setInspectionType("full");}
