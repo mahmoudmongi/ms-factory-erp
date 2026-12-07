@@ -65,7 +65,7 @@ begin
  select count(*) into v_count from private.manager_import_source_rows
   where batch_id=v_batch and source_row_number between 999001 and 999003 and imported_entity_id is not null;
  if v_count<>3 then raise exception 'Raw purchase source rows were not linked to imported targets'; end if;
- select count(*) into v_count from public.manager_import_control_totals
+ select count(*) into v_count from private.manager_import_control_totals
   where batch_id=v_batch and document_type='purchase_invoice' and document_subtype='manager-api2' and debit_total=25 and credit_total=25;
  if v_count<>1 then raise exception 'Purchase import control totals are missing or unbalanced'; end if;
  select count(*) into v_count from public.journals;
