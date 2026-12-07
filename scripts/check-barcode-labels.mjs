@@ -15,6 +15,8 @@ assert.match(component, /const codes = \[104,/);
 assert.match(component, /checksum % 103/);
 assert.match(component, /ch\.charCodeAt\(0\) >= 32/);
 assert.match(component, /widthMm > 46/);
+assert.match(component, /quietZoneModules = 10/);
+assert.match(component, /preserveAspectRatio="none"/);
 assert.match(component, /shapeRendering="crispEdges"/);
 assert.ok(component.includes("${widthMm}mm"), "Barcode SVG must preserve its physical module width");
 assert.match(component, /@page\{size:50mm 30mm;margin:0\}/);
