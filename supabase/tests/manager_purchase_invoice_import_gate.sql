@@ -34,10 +34,22 @@ begin
   jsonb_build_object('source_line_index',2,'issueDate','2026-12-01','reference','QA-IMPORT-001',
    'supplier',v_supplier_name,'item',null,'account','مصروفات شحن','qty',1,
    'unitPrice',jsonb_build_object('value',5,'currency','001'),
-   'amount',jsonb_build_object('value',5,'currency','001')));
+   'amount',jsonb_build_object('value',5,'currency','001'))),
+ (v_batch,999004,'purchase_invoice','manager-api2-header','QA-IMPORT-002',
+  jsonb_build_object('key','00000000-0000-4000-8000-000000000002','issueDate','2026-12-02','dueDate','2026-12-31',
+   'reference','QA-IMPORT-002','supplier',v_supplier_name,'description','Missing quantity hold',
+   'invoiceAmount',jsonb_build_object('value',20,'currency','001'),
+   'balanceDue',jsonb_build_object('value',20,'currency','001'),'status','Unpaid')),
+ (v_batch,999005,'purchase_invoice','manager-api2-line','QA-IMPORT-002',
+  jsonb_build_object('source_line_index',1,'issueDate','2026-12-02','reference','QA-IMPORT-002',
+   'supplier',v_supplier_name,'item',v_item_name,'account','Inventory on hand','qty',null,
+   'unitPrice',jsonb_build_object('value',20,'currency','001'),
+   'amount',jsonb_build_object('value',20,'currency','001')));
 
  v_result:=private.import_manager_purchase_invoice_drafts(v_batch,v_branch);
  if (v_result->>'headers')::integer<>1 or (v_result->>'lines')::integer<>2
+  or (v_result->>'invoices_skipped_for_missing_quantity')::integer<>1
+  or (v_result->>'lines_skipped_for_missing_quantity')::integer<>1
   or (v_result->>'total_egp')::numeric<>25
   or (v_result->>'inventory_lines')::integer<>1
   or (v_result->>'service_lines')::integer<>1
@@ -66,6 +78,12 @@ begin
  select count(*) into v_count from private.manager_import_source_rows
   where batch_id=v_batch and source_row_number between 999001 and 999003 and imported_entity_id is not null;
  if v_count<>3 then raise exception 'Raw purchase source rows were not linked to imported targets'; end if;
+ if exists(select 1 from private.manager_import_entity_map where batch_id=v_batch and source_key='00000000-0000-4000-8000-000000000002') then
+  raise exception 'Invoice with missing source quantity was incorrectly imported';
+ end if;
+ if exists(select 1 from private.manager_import_source_rows where batch_id=v_batch and source_row_number in(999004,999005) and imported_entity_id is not null) then
+  raise exception 'Missing-quantity source rows must remain in staging';
+ end if;
  select count(*) into v_count from private.manager_import_control_totals
   where batch_id=v_batch and document_type='purchase_invoice' and document_subtype='manager-api2' and debit_total=25 and credit_total=25;
  if v_count<>1 then raise exception 'Purchase import control totals are missing or unbalanced'; end if;
@@ -80,7 +98,7 @@ begin
  if not exists(select 1 from public.documents where id=v_doc_id and notes like '%فرق الكمية × سعر الوحدة عن مبلغ المصدر: 1%') then
   raise exception 'Source price/quantity mismatch was not recorded for review';
  end if;
- raise notice 'Manager purchase import QA passed: mapped supplier/product/service lines, balanced totals, source price/quantity mismatch flagged, draft-only state, raw-row lineage and no journal/stock/allocation side effects.';
+ raise notice 'Manager purchase import QA passed: valid invoice imported as draft; missing-quantity invoice retained in staging; source mismatch flagged; no journal/stock/allocation side effects.';
 end
 $qa$;
 rollback;

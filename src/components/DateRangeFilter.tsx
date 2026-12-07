@@ -5,9 +5,9 @@ import { localDateString } from "../lib/erp";
 type Period="today"|"week"|"month"|"year"|"custom"|"all";
 export default function DateRangeFilter({language,onChange,onExport}:{language:Language;onChange:(from:string,to:string)=>void;onExport?:()=>void}){
  const ar=language==="ar";
- const [period,setPeriod]=useState<Period>("custom");
- const [from,setFrom]=useState(()=>{const now=new Date();return localDateString(new Date(now.getFullYear(),now.getMonth()-5,1));});
- const [to,setTo]=useState(()=>localDateString());
+ const [period,setPeriod]=useState<Period>("all");
+ const [from,setFrom]=useState("");
+ const [to,setTo]=useState("");
  const onChangeRef=useRef(onChange);onChangeRef.current=onChange;
  const initialRange=useRef({from,to});
  useEffect(()=>{onChangeRef.current(initialRange.current.from,initialRange.current.to);},[]);

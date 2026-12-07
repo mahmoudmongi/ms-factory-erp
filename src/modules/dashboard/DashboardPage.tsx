@@ -25,26 +25,26 @@ const copy={
 };
 export default function DashboardPage({language,onNavigate,widgetKeys,chartKeys}:{language:Language;onNavigate?:(key:TranslationKey)=>void;widgetKeys?:string[];chartKeys?:string[]}){
  const ar=language==="ar",t=copy[language];
- const [stats,setStats]=useState<Stats>({products:0,warehouses:0,parties:0,documents:0,salesInvoices:0,purchaseInvoices:0}),[recent,setRecent]=useState<DocumentRow[]>([]),[trendRows,setTrendRows]=useState<{document_date:string;document_type:string;status:string}[]>([]),[financeTotals,setFinanceTotals]=useState<FinanceTotal[]>([]),[baseCurrency,setBaseCurrency]=useState("EGP"),[treasurySnapshot,setTreasurySnapshot]=useState<TreasurySnapshot|null>(null),[arApSnapshot,setArApSnapshot]=useState<ArApSnapshot|null>(null),[dueSnapshot,setDueSnapshot]=useState<DueSnapshot|null>(null),[profitCashSnapshot,setProfitCashSnapshot]=useState<ProfitCashSnapshot|null>(null),[inventorySnapshot,setInventorySnapshot]=useState<InventorySnapshot|null>(null),[topCustomers,setTopCustomers]=useState<RankRow[]>([]),[topProducts,setTopProducts]=useState<RankRow[]>([]),[topWarehouses,setTopWarehouses]=useState<RankRow[]>([]),[productionSnapshot,setProductionSnapshot]=useState<OutputSnapshot|null>(null),[subcontractSnapshot,setSubcontractSnapshot]=useState<OutputSnapshot|null>(null),[loading,setLoading]=useState(true),[dateRange,setDateRange]=useState(()=>{const today=new Date();const from=new Date(today.getFullYear(),today.getMonth()-5,1);const format=(value:Date)=>`${value.getFullYear()}-${String(value.getMonth()+1).padStart(2,"0")}-${String(value.getDate()).padStart(2,"0")}`;return {from:format(from),to:format(today)};}),[error,setError]=useState(""),[view,setView]=useState<"overview"|"analytics">("overview"),[selectedDocument,setSelectedDocument]=useState<DocumentRow|null>(null),[documentDetail,setDocumentDetail]=useState<any>(null),[detailLoading,setDetailLoading]=useState(false),[detailError,setDetailError]=useState("");
+ const [stats,setStats]=useState<Stats>({products:0,warehouses:0,parties:0,documents:0,salesInvoices:0,purchaseInvoices:0}),[recent,setRecent]=useState<DocumentRow[]>([]),[trendRows,setTrendRows]=useState<{document_date:string;document_type:string;status:string}[]>([]),[financeTotals,setFinanceTotals]=useState<FinanceTotal[]>([]),[baseCurrency,setBaseCurrency]=useState("EGP"),[treasurySnapshot,setTreasurySnapshot]=useState<TreasurySnapshot|null>(null),[arApSnapshot,setArApSnapshot]=useState<ArApSnapshot|null>(null),[dueSnapshot,setDueSnapshot]=useState<DueSnapshot|null>(null),[profitCashSnapshot,setProfitCashSnapshot]=useState<ProfitCashSnapshot|null>(null),[inventorySnapshot,setInventorySnapshot]=useState<InventorySnapshot|null>(null),[topCustomers,setTopCustomers]=useState<RankRow[]>([]),[topProducts,setTopProducts]=useState<RankRow[]>([]),[topWarehouses,setTopWarehouses]=useState<RankRow[]>([]),[productionSnapshot,setProductionSnapshot]=useState<OutputSnapshot|null>(null),[subcontractSnapshot,setSubcontractSnapshot]=useState<OutputSnapshot|null>(null),[loading,setLoading]=useState(true),[dateRange,setDateRange]=useState({from:"",to:""}),[error,setError]=useState(""),[view,setView]=useState<"overview"|"analytics">("overview"),[selectedDocument,setSelectedDocument]=useState<DocumentRow|null>(null),[documentDetail,setDocumentDetail]=useState<any>(null),[detailLoading,setDetailLoading]=useState(false),[detailError,setDetailError]=useState("");
  async function load(){
   if(!supabase){setError(t.notConfigured);setLoading(false);return;}
   setLoading(true);setError("");
   try{
    const scope=await getErpScope();
-   const sinceDate=dateRange.from||"2000-01-01";const toDate=dateRange.to||new Date().toISOString().slice(0,10);
+   const withDashboardDateRange=(query:any,column:string)=>{if(dateRange.from)query=query.gte(column,dateRange.from);if(dateRange.to)query=query.lte(column,dateRange.to);return query;};
    const [p,w,pa,d,tr,si,pi]=await Promise.all([
     supabase.from("products").select("id",{count:"exact",head:true}),
     supabase.from("warehouses").select("id",{count:"exact",head:true}).eq("branch_id",scope.branchId),
     supabase.from("parties").select("id",{count:"exact",head:true}),
     supabase.from("documents").select("id,document_number,document_type,document_date,status,party_id,currency_code",{count:"exact"}).eq("branch_id",scope.branchId).order("document_date",{ascending:false}).limit(8),
-    view==="analytics"?fetchAll(supabase.from("documents").select("document_date,document_type,status").eq("branch_id",scope.branchId).gte("document_date",sinceDate).lte("document_date",toDate).order("document_date",{ascending:true})).then(data=>({data,error:null})):Promise.resolve({data:[],error:null}),
+    view==="analytics"?fetchAll(withDashboardDateRange(supabase.from("documents").select("document_date,document_type,status").eq("branch_id",scope.branchId),"document_date").order("document_date",{ascending:true})).then(data=>({data,error:null})):Promise.resolve({data:[],error:null}),
     supabase.from("documents").select("id",{count:"exact",head:true}).eq("branch_id",scope.branchId).eq("document_type","sales_invoice").eq("status","posted"),
     supabase.from("documents").select("id",{count:"exact",head:true}).eq("branch_id",scope.branchId).eq("document_type","purchase_invoice").eq("status","posted")
    ]);
    for(const x of [p,w,pa,d,tr,si,pi])if(x.error)throw x.error;
    setStats({products:p.count||0,warehouses:w.count||0,parties:pa.count||0,documents:d.count||0,salesInvoices:si.count||0,purchaseInvoices:pi.count||0});
    setRecent((d.data||[]) as DocumentRow[]);setTrendRows((tr.data||[]) as {document_date:string;document_type:string;status:string}[]);
-   const financeDocs=await fetchAll(supabase.from("documents").select("id,document_type,currency_code,party_id,exchange_rate").eq("branch_id",scope.branchId).eq("status","posted").in("document_type",["sales_invoice","purchase_invoice"]).gte("document_date",sinceDate).lte("document_date",toDate));
+   const financeDocs=await fetchAll(withDashboardDateRange(supabase.from("documents").select("id,document_type,currency_code,party_id,exchange_rate").eq("branch_id",scope.branchId).eq("status","posted").in("document_type",["sales_invoice","purchase_invoice"]),"document_date"));
    const financeIds=financeDocs.map((row:any)=>row.id);
    const financeLines=financeIds.length?await fetchAll(supabase.from("document_lines").select("document_id,product_id,line_total").in("document_id",financeIds)):[];
    const totalsByDoc=new Map<string,number>();
@@ -70,13 +70,13 @@ export default function DashboardPage({language,onNavigate,widgetKeys,chartKeys}
    }else{setTopCustomers([]);setTopProducts([]);}
    if(view==="analytics"){
     try{
-     const orders=await fetchAll(supabase.from("production_orders").select("id,planned_quantity").eq("branch_id",scope.branchId).gte("created_at",sinceDate).lte("created_at",toDate+"T23:59:59"));
+     const orders=await fetchAll(withDashboardDateRange(supabase.from("production_orders").select("id,planned_quantity").eq("branch_id",scope.branchId),"created_at"));
      const orderIds=orders.map((row:any)=>row.id);
      const receipts=orderIds.length?await fetchAll(supabase.from("production_receipts").select("production_order_id,accepted_quantity").in("production_order_id",orderIds)):[];
      setProductionSnapshot({planned:orders.reduce((sum:number,row:any)=>sum+Number(row.planned_quantity),0),accepted:receipts.reduce((sum:number,row:any)=>sum+Number(row.accepted_quantity),0)});
     }catch{setProductionSnapshot(null);}
     try{
-     const jobs=await fetchAll(supabase.from("subcontract_jobs").select("id,planned_quantity").eq("branch_id",scope.branchId).gte("created_at",sinceDate).lte("created_at",toDate+"T23:59:59"));
+     const jobs=await fetchAll(withDashboardDateRange(supabase.from("subcontract_jobs").select("id,planned_quantity").eq("branch_id",scope.branchId),"created_at"));
      const jobIds=jobs.map((row:any)=>row.id);
      const receipts=jobIds.length?await fetchAll(supabase.from("subcontract_job_receipts").select("subcontract_job_id,accepted_quantity").in("subcontract_job_id",jobIds)):[];
      setSubcontractSnapshot({planned:jobs.reduce((sum:number,row:any)=>sum+Number(row.planned_quantity),0),accepted:receipts.reduce((sum:number,row:any)=>sum+Number(row.accepted_quantity),0)});
@@ -135,8 +135,7 @@ export default function DashboardPage({language,onNavigate,widgetKeys,chartKeys}
     }else{const baseCurrency=organization?.data?.base_currency||"EGP";setArApSnapshot({currency:baseCurrency,receivables:0,payables:0});setDueSnapshot({currency:baseCurrency,overdue:0,dueSoon:0,overdueCount:0,dueSoonCount:0});}
    }catch{setArApSnapshot(null);setDueSnapshot(null);}
    try{
-    const asOf=new Date().toISOString().slice(0,10);
-    const journals=await fetchAll(supabase.from("journals").select("id,journal_date").eq("branch_id",scope.branchId).eq("status","posted").gte("journal_date",sinceDate).lte("journal_date",asOf));
+    const journals=await fetchAll(supabase.from("journals").select("id,journal_date").eq("branch_id",scope.branchId).eq("status","posted").order("journal_date",{ascending:false}));
     const journalIds=journals.map((row:any)=>row.id);
     if(journalIds.length){
      const [journalLines,accounts]=await Promise.all([
@@ -195,7 +194,8 @@ export default function DashboardPage({language,onNavigate,widgetKeys,chartKeys}
  const monthly=useMemo<Monthly[]>(()=>{
   const months:Monthly[]=[];const now=new Date();
   const endDate=dateRange.to?new Date(dateRange.to+"T00:00:00"):now;
-  let startDate=dateRange.from?new Date(dateRange.from+"T00:00:00"):new Date(now.getFullYear(),now.getMonth()-5,1);
+  const firstTrendDate=trendRows.map(row=>row.document_date).filter(Boolean).sort()[0];
+  let startDate=dateRange.from?new Date(dateRange.from+"T00:00:00"):firstTrendDate?new Date(firstTrendDate+"T00:00:00"):new Date(now.getFullYear(),now.getMonth(),1);
   const monthSpan=(endDate.getFullYear()-startDate.getFullYear())*12+endDate.getMonth()-startDate.getMonth();
   if(monthSpan>11)startDate=new Date(endDate.getFullYear(),endDate.getMonth()-11,1);
   for(let d=new Date(startDate.getFullYear(),startDate.getMonth(),1);d<=endDate;d.setMonth(d.getMonth()+1)){
