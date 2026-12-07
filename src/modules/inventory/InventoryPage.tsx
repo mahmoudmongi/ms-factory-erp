@@ -1,13 +1,14 @@
 import { formatDate } from "../../lib/format";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useErpRealtimeRefresh } from "../../lib/realtime";
-import { Plus, Search, ArrowDownLeft, ArrowUpRight, RefreshCw, X, CheckCircle2, FileSpreadsheet } from "lucide-react";
+import { Plus, Search, ArrowDownLeft, ArrowUpRight, RefreshCw, X, CheckCircle2, FileSpreadsheet, Printer } from "lucide-react";
 import type { Language } from "../../i18n";
 import type { Tables } from "../../lib/database.types";
 import { supabase } from "../../lib/supabase";
 import { getErpScope, getDatabaseError, localDateString } from "../../lib/erp";
 import DateRangeFilter from "../../components/DateRangeFilter";
 import { downloadExcelFile } from "../../lib/export";
+import BarcodeLabelPrinter from "../../components/BarcodeLabelPrinter";
 
 type Tab="balances"|"movements"|"transfers"|"counts"|"valuation"|"fifo_aging";
 type FifoRow={warehouse_id:string;warehouse_code:string;warehouse_name_ar:string;warehouse_name_en:string;product_id:string;sku:string;product_name_ar:string;product_name_en:string|null;variant_id:string|null;size_code:string|null;color_code:string|null;layer_date:string;age_days:number;age_bucket:string;quantity_remaining:number;unit_cost:number;inventory_value:number;base_currency:string};
@@ -34,6 +35,7 @@ export default function InventoryPage({language}:{language:Language}){
  const [showCount,setShowCount]=useState(false),[showAddCountLine,setShowAddCountLine]=useState(false);
  const [countDraft,setCountDraft]=useState({warehouse:"",notes:""}),[newCountLine,setNewCountLine]=useState({product:"",variant:"",unitCost:"0"});
  const [barcodeInput,setBarcodeInput]=useState("");
+ const [showBarcodeLabels,setShowBarcodeLabels]=useState(false);
  const [loading,setLoading]=useState(true),[saving,setSaving]=useState(false),[postingId,setPostingId]=useState(""),[show,setShow]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState("");
  const [draft,setDraft]=useState({source:"",destination:"",product:"",variant:"",quantity:"",unitCode:"",conversion:"1"});
  async function load(){
@@ -180,7 +182,7 @@ export default function InventoryPage({language}:{language:Language}){
  }
  const name=(p:Product)=>ar?p.name_ar:(p.name_en||p.name_ar),warehouseName=(w:Warehouse)=>ar?w.name_ar:w.name_en;
  return <section>
-  <div className="module-toolbar"><div><h2>{t.title}</h2><p>{t.subtitle}</p></div><div className="catalog-actions"><button className="catalog-button" onClick={exportInventory}><FileSpreadsheet size={15}/>{ar?"تصدير Excel":"Export Excel"}</button><div style={{position:"relative",display:"flex",alignItems:"center"}}><Search size={16} style={{position:"absolute",insetInlineStart:11,color:"#8792a5"}}/><input className="catalog-search" style={{paddingInlineStart:34}} value={query} onChange={e=>setQuery(e.target.value)} placeholder={t.search}/></div><button className="catalog-button" onClick={()=>void load()}><RefreshCw size={15}/></button><button hidden={tab==="valuation"||tab==="fifo_aging"} className="catalog-button primary" onClick={()=>{setError("");if(tab==="counts"){setCountDraft(v=>({...v,warehouse:v.warehouse||warehouses[0]?.id||""}));setShowCount(true);}else{const product=products[0];setDraft(v=>({...v,source:v.source||warehouses[0]?.id||"",destination:v.destination||warehouses[1]?.id||"",product:v.product||product?.id||"",unitCode:v.unitCode||product?.base_unit||"",conversion:v.conversion||"1"}));setShow(true);}}}><Plus size={16}/>{tab==="counts"?t.newCount:t.newTransfer}</button></div></div>
+  <div className="module-toolbar"><div><h2>{t.title}</h2><p>{t.subtitle}</p></div><div className="catalog-actions"><button className="catalog-button" onClick={exportInventory}><FileSpreadsheet size={15}/>{ar?"تصدير Excel":"Export Excel"}</button><button className="catalog-button" onClick={()=>setShowBarcodeLabels(true)}><Printer size={15}/>{ar?"طباعة ملصقات الباركود":"Print Barcode Labels"}</button><div style={{position:"relative",display:"flex",alignItems:"center"}}><Search size={16} style={{position:"absolute",insetInlineStart:11,color:"#8792a5"}}/><input className="catalog-search" style={{paddingInlineStart:34}} value={query} onChange={e=>setQuery(e.target.value)} placeholder={t.search}/></div><button className="catalog-button" onClick={()=>void load()}><RefreshCw size={15}/></button><button hidden={tab==="valuation"||tab==="fifo_aging"} className="catalog-button primary" onClick={()=>{setError("");if(tab==="counts"){setCountDraft(v=>({...v,warehouse:v.warehouse||warehouses[0]?.id||""}));setShowCount(true);}else{const product=products[0];setDraft(v=>({...v,source:v.source||warehouses[0]?.id||"",destination:v.destination||warehouses[1]?.id||"",product:v.product||product?.id||"",unitCode:v.unitCode||product?.base_unit||"",conversion:v.conversion||"1"}));setShow(true);}}}><Plus size={16}/>{tab==="counts"?t.newCount:t.newTransfer}</button></div></div>
   <div className="catalog-summary"><article><span>{t.totalItems}</span><strong>{balances.length}</strong></article><article><span>{t.units}</span><strong>{total.toLocaleString(ar?"ar-EG":"en-US")}</strong></article><article><span>{t.low}</span><strong>{movements.length}</strong></article><article><span>{t.inventoryValue}</span><strong>{totalInventoryValue.toLocaleString(ar?"ar-EG":"en-US",{minimumFractionDigits:2,maximumFractionDigits:2})} {baseCurrency}</strong></article></div>
   <div className="inventory-tabs">{(["balances","movements","transfers","counts","valuation","fifo_aging"] as Tab[]).map(v=><button key={v} className={tab===v?"selected":""} onClick={()=>setTab(v)}>{t[v]}</button>)}</div>
   {(tab==="movements"||tab==="transfers"||tab==="counts")&&<DateRangeFilter language={language} onChange={(from,to)=>setDateRange({from,to})}/>}\n  {notice&&<div className="auth-message success">{notice}</div>}{error&&<div className="auth-message error" role="alert">{error}</div>}
@@ -213,5 +215,6 @@ export default function InventoryPage({language}:{language:Language}){
    <label>{t.unit}<select value={draft.unitCode} onChange={e=>{const product=products.find(p=>p.id===draft.product);const mapping=product?.units.find(unit=>unit.unit_code===e.target.value);setDraft({...draft,unitCode:e.target.value,conversion:String(mapping?.conversion_to_base||1)});}}>{(()=>{const product=products.find(p=>p.id===draft.product);return <><option value={product?.base_unit||""}>{product?.base_unit}</option>{product?.units.map(unit=><option key={unit.id} value={unit.unit_code}>{unit.unit_code} × {unit.conversion_to_base}</option>)}</>;})()}</select></label>
    <label>{t.quantity}<input type="number" min="0.0001" step="0.0001" value={draft.quantity} onChange={e=>setDraft({...draft,quantity:e.target.value})} required/></label>
   </div>{error&&<div className="auth-message error">{error}</div>}<div className="catalog-form-actions"><button type="button" className="catalog-button" onClick={()=>setShow(false)}>{t.cancel}</button><button type="submit" className="catalog-button primary" disabled={saving}><Plus size={15}/>{saving?"…":t.saveDraft}</button></div></form></div></div>}
+  {showBarcodeLabels&&<BarcodeLabelPrinter language={language} products={products} variants={variants} onClose={()=>setShowBarcodeLabels(false)}/>}
  </section>;
 }
