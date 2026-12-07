@@ -159,6 +159,9 @@ assert.match(qualityRolesRegression, /Quality Inspector permission matrix is inc
 assert.match(qualityRolesRegression, /Quality Supervisor permission matrix is incorrect/);
 assert.match(qualityRolesRegression, /Production role should have read-only quality access/);
 assert.match(qualityRolesRegression, /Quality Supervisor module access should be write/);
+assert.match(qualityRolesRegression, /record_quality_rework_materials/);
+assert.match(qualityRolesRegression, /Supervisor rework cost/);
+assert.match(qualityRolesRegression, /Quality role cannot read linked rework cost entry/);
 assert.match(page, /get_my_quality_access/);
 assert.match(page, /canApprove/);
 assert.match(page, /canRework/);
