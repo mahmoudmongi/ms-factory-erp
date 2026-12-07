@@ -62,7 +62,7 @@ export default function HRPage({language,branchId,canWrite=true,canCreateUsers=f
     fetchAllRows(db.from("hr_positions").select("*").eq("branch_id",branchId).eq("is_active",true).order("code")),
     fetchAllRows(db.from("hr_shifts").select("*").eq("branch_id",branchId).eq("is_active",true).order("code")),
     fetchAllRows(db.from("hr_employees").select("*").eq("branch_id",branchId).order("employee_number")),
-    fetchAllRows(db.from("hr_attendance").select("*").eq("branch_id",branchId).gte("work_date",today().slice(0,8)+"01").order("work_date",{ascending:false})),
+    fetchAllRows(db.from("hr_attendance").select("*").eq("branch_id",branchId).order("work_date",{ascending:false})),
     fetchAllRows(db.from("hr_leave_requests").select("*").eq("branch_id",branchId).order("created_at",{ascending:false})),
     fetchAllRows(db.from("hr_employee_advances").select("*").eq("branch_id",branchId).order("advance_date",{ascending:false})),
     fetchAllRows(db.from("hr_payroll_periods").select("*").eq("branch_id",branchId).order("period_start",{ascending:false})),
