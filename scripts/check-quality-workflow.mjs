@@ -11,6 +11,8 @@ const cancellation = readFileSync("supabase/migrations/20261207062446_quality_dr
 const page = readFileSync("src/modules/production/QualityPage.tsx", "utf8");
 const production = readFileSync("src/modules/production/ProductionPage.tsx", "utf8");
 const app = readFileSync("src/App.tsx", "utf8");
+const realtime = readFileSync("src/lib/realtime.ts", "utf8");
+const realtimeMigration = readFileSync("supabase/migrations/20261207062923_quality_realtime_invalidation.sql", "utf8");
 
 for (const table of ["quality_defect_codes","quality_inspections","quality_inspection_defects","quality_dispositions","production_rework_orders","quality_receipt_links"]) {
   assert.match(migration, new RegExp("create table public\\." + table + "\\b"), table + " table must exist");
@@ -53,5 +55,8 @@ assert.match(page, /Quality Inspection & Rework/);
 assert.match(production, /kind==="quality"/);
 assert.match(app, /productionTab==="quality"/);
 assert.match(app, /Quality & Rework/);
+assert.match(realtime, /"quality_inspections"/);
+assert.match(realtime, /"production_rework_orders"/);
+assert.match(realtimeMigration, /alter publication supabase_realtime add table/);
 
 console.log("Quality workflow contract passed: RLS tables, exact disposition reconciliation, reinspection, rework completion, receipt gate, permissions and bilingual UI.");
