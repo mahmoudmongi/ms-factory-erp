@@ -113,6 +113,9 @@ begin
   from public.production_rework_orders
   where source_inspection_id=v_inspection;
   if v_rework is null then raise exception 'Rework order was not created'; end if;
+  perform public.set_quality_rework_cost_center(v_rework,v_cost_center);
+  select cost_center_id into v_rework_cost_center from public.production_rework_orders where id=v_rework;
+  if v_rework_cost_center is distinct from v_cost_center then raise exception 'Rework order cost center was not assigned'; end if;
 
   -- A partially reconciled material issue must prevent completion.
   perform public.record_quality_rework_materials(v_rework,jsonb_build_array(
