@@ -78,6 +78,7 @@ export default function ReportsPage({language}:{language:Language}){
     ]);
     const partyMap=new Map((parties.data||[]).map((row:any)=>[row.id,ar?row.name_ar:(row.name_en||row.name_ar)]));
     const result:Row[]=[...(salesReturns.data||[]).map((row:any)=>({id:"sales-"+row.id,document:row.return_number,date:row.return_date,party:partyMap.get(row.party_id)||"—",category:ar?"مرتجع مبيعات":"Sales Return",amount:Number(row.total_amount)*Number(row.exchange_rate||1),status:row.status})),...(purchaseReturns.data||[]).map((row:any)=>({id:"purchase-"+row.id,document:row.return_number,date:row.return_date,party:partyMap.get(row.party_id)||"—",category:ar?"مرتجع مشتريات":"Purchase Return",amount:Number(row.total_amount)*Number(row.exchange_rate||1),status:row.status}))];
+    result.sort((a,b)=>String(b.date||"").localeCompare(String(a.date||"")));
     const total=result.reduce((sum,row)=>sum+Number(row.amount||0),0);setRows(result);setMetrics({total,count:result.length,average:result.length?total/result.length:0,secondary:0});
    }else if(report==="treasury"){
     const [vouchers,parties]=await Promise.all([
