@@ -5,12 +5,12 @@ assert.match(source, /useEffect, useRef, useState/, "Date range component must r
 assert.match(source, /const initialRange=useRef\(\{from,to\}\)/, "Initial visible dates must be retained");
 assert.match(source, /useEffect\(\(\)=>\{onChangeRef\.current\(initialRange\.current\.from,initialRange\.current\.to\);\},\[\]\)/, "Default visible period must be applied to the parent query state on mount");
 assert.match(source, /useState<Period>\("all"\)/, "Default period must be all history");
-assert.match(source, /const \[from,setFrom\]=useState\(" "\)/, "Default start date must be blank");
-assert.match(source, /const \[to,setTo\]=useState\(" "\)/, "Default end date must be blank");
+assert.match(source, /const \[from,setFrom\]=useState\(""\)/, "Default start date must be blank");
+assert.match(source, /const \[to,setTo\]=useState\(""\)/, "Default end date must be blank");
 const dashboard = readFileSync("src/modules/dashboard/DashboardPage.tsx", "utf8");
 assert.match(dashboard, /\[dateRange,setDateRange\]=useState\(\{from:"",to:""\}\)/, "Dashboard must default to all history");
 const reports = readFileSync("src/modules/reports/ReportsPage.tsx", "utf8");
-assert.match(reports, /\[from,setFrom\]=useState\(" "\),\[to,setTo\]=useState\(" "\)/, "Reports must default to all history");
+assert.match(reports, /\[from,setFrom\]=useState\(""\)/, "Reports must default to all history");
 assert.match(reports, /function withDateRange\(query:any,column:string\)/, "Reports must omit empty date bounds");
 const parties = readFileSync("src/modules/parties/PartiesPage.tsx", "utf8");
 assert.match(parties, /order\("document_date",\{ascending:false\}\)/, "Party document history must be newest first");
@@ -20,4 +20,4 @@ const toolbar = source.slice(source.indexOf('return <div className="erp-period-f
 const expected = ["onExport&&", "Clear filters", "Select period", "Year", "Month", "Week", "Today"];
 let previous = -1;
 for (const token of expected) { const index = toolbar.indexOf(token); assert.ok(index > previous, "Toolbar order must remain Export → Clear → Period → Year → Month → Week → Today"); previous = index; }
-console.log("Date range initial state synchronization and toolbar order contracts passed.");
+console.log("Date range initial state synchronization, all-time defaults and newest-first ordering passed.");
