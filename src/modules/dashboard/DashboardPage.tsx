@@ -194,7 +194,8 @@ export default function DashboardPage({language,onNavigate,widgetKeys,chartKeys}
  const monthly=useMemo<Monthly[]>(()=>{
   const months:Monthly[]=[];const now=new Date();
   const endDate=dateRange.to?new Date(dateRange.to+"T00:00:00"):now;
-  let startDate=dateRange.from?new Date(dateRange.from+"T00:00:00"):new Date(now.getFullYear(),now.getMonth()-5,1);
+  const firstTrendDate=trendRows.map(row=>row.document_date).filter(Boolean).sort()[0];
+  let startDate=dateRange.from?new Date(dateRange.from+"T00:00:00"):firstTrendDate?new Date(firstTrendDate+"T00:00:00"):new Date(now.getFullYear(),now.getMonth(),1);
   const monthSpan=(endDate.getFullYear()-startDate.getFullYear())*12+endDate.getMonth()-startDate.getMonth();
   if(monthSpan>11)startDate=new Date(endDate.getFullYear(),endDate.getMonth()-11,1);
   for(let d=new Date(startDate.getFullYear(),startDate.getMonth(),1);d<=endDate;d.setMonth(d.getMonth()+1)){
