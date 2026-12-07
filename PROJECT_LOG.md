@@ -767,3 +767,12 @@ Added date-range controls to subcontractor custody valuation and the detailed cu
 - Cloudflare preview build logs identified the exact failure: the configured `npx wrangler preview` deploy command rejected `wrangler.jsonc` because it lacked a `previews` block. Added `"previews": {}` to the existing Wrangler configuration and a CI contract for it.
 - Production safety: Cloudflare Workers Builds had automatic production deployment enabled with `npx wrangler deploy`. Since this request authorizes merge but not production release, the production deploy command was changed to a harmless echo command. Automatic builds remain enabled; production deployment is disabled until explicit release approval. The PR preview deploy command remains `npx wrangler preview`.
 - CI run 1260 passed for the PDF changes. A new CI run is pending for the preview configuration and final contract check. Cloudflare preview build is being checked separately before PR merge.
+
+
+## 2026-12-07 — تجميع تاريخ المشروع وتحديد الأعمال المتبقية
+- بناءً على طلب المستخدم، تمت مراجعة ملخصات محادثات المشروع المتاحة مع سجل GitHub وخارطة التسليم ووثيقة فجوات التكافؤ وحالة استيراد Manager.
+- أُنشئ `docs/PROJECT-EVOLUTION-AND-OPEN-WORK-AR.md` ليجمع خط التطور والقرارات الثابتة وحالة الوظائف والأعمال المفتوحة حسب الأولوية.
+- رُبط السجل الجديد من `docs/DELIVERY_ROADMAP.md` حتى يصبح نقطة الدخول الموحدة لمراجعة التقدم.
+- ثُبتت الأولوية التنفيذية التالية: استيراد 111 فاتورة مشتريات و203 سطور إلى QA كمسودات مع مطابقة 2,654,930.02 جنيه، ثم استكمال تخصيصات سندات القبض والصرف. لا يتم ترحيل المستندات أو إنشاء حركات مخزون من بيانات ناقصة.
+- تم توثيق أن بعض وثائق QA الأقدم أصبحت متقادمة مقارنة بتقرير استيراد Manager المؤرخ 2026-12-07، ويلزم تحديثها لتفادي تعارض وصف حالة قاعدة الاختبار.
+- لم يتم دمج أو نشر أي تغيير إنتاجي ضمن هذه الخطوة.
