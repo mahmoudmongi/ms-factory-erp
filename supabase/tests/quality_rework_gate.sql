@@ -16,6 +16,13 @@ declare
   v_receipt uuid;
   v_warehouse uuid;
   v_movement uuid;
+  v_material_product uuid;
+  v_material_warehouse uuid;
+  v_material_unit text;
+  v_currency text;
+  v_cost_entry uuid;
+  v_duplicate_cost uuid;
+  v_cost_total numeric;
 begin
   select ur.user_id into v_user
   from public.user_roles ur
@@ -40,6 +47,27 @@ begin
   limit 1;
   if v_warehouse is null then raise exception 'No active finished-goods warehouse for the QA branch'; end if;
 
+  select p.id,p.base_unit,o.base_currency,w.id
+  into v_material_product,v_material_unit,v_currency,v_material_warehouse
+  from public.production_orders o
+  join public.products p on p.organization_id=o.organization_id and p.is_active and p.base_unit is not null
+  join public.warehouses w on w.branch_id=o.branch_id and w.is_active
+  where o.id=v_order
+  order by p.created_at,w.code
+  limit 1;
+  if v_material_product is null or v_material_warehouse is null or v_material_unit is null then
+    raise exception 'QA material product, unit and warehouse are required';
+  end if;
+
+  -- Seed temporary QA stock. This test is fully rolled back.
+  insert into public.stock_movements(
+    organization_id,branch_id,warehouse_id,product_id,movement_date,movement_type,
+    quantity_in,quantity_out,unit_cost,created_by,entered_quantity,unit_code,conversion_to_base
+  )
+  select o.organization_id,o.branch_id,v_material_warehouse,v_material_product,now(),'qa_rework_seed',
+    10,0,5,v_user,10,v_material_unit,1
+  from public.production_orders o where o.id=v_order;
+
   update public.production_orders set status='ready_to_receive' where id=v_order;
   v_no:='QA-REWORK-'||substr(replace(gen_random_uuid()::text,'-',''),1,8);
 
@@ -62,6 +90,43 @@ begin
   from public.production_rework_orders
   where source_inspection_id=v_inspection;
   if v_rework is null then raise exception 'Rework order was not created'; end if;
+
+  -- A partially reconciled material issue must prevent completion.
+  perform public.record_quality_rework_materials(v_rework,jsonb_build_array(
+    jsonb_build_object('reference_code',v_no||'-ISSUE','movement_type','issued','product_id',v_material_product,
+      'quantity',2,'warehouse_id',v_material_warehouse)
+  ));
+  begin
+    perform public.complete_quality_rework(v_rework,'should not complete with unaccounted materials');
+    raise exception 'Rework unexpectedly completed with unaccounted issued materials';
+  exception when check_violation then null;
+  end;
+
+  perform public.record_quality_rework_materials(v_rework,jsonb_build_array(
+    jsonb_build_object('reference_code',v_no||'-RETURN','movement_type','returned','product_id',v_material_product,
+      'quantity',0.5,'warehouse_id',v_material_warehouse),
+    jsonb_build_object('reference_code',v_no||'-CONSUMED','movement_type','consumed','product_id',v_material_product,
+      'quantity',1),
+    jsonb_build_object('reference_code',v_no||'-WASTE','movement_type','waste','product_id',v_material_product,
+      'quantity',0.5)
+  ));
+
+  select id into v_cost_entry
+  from (select public.add_quality_rework_cost(v_rework,v_no||'-COST','QA repair labor',50,v_currency,1,current_date) as id) x;
+  select public.add_quality_rework_cost(v_rework,v_no||'-COST','QA repair labor',50,v_currency,1,current_date)
+    into v_duplicate_cost;
+  if v_cost_entry is distinct from v_duplicate_cost then raise exception 'Rework cost idempotency failed'; end if;
+  select additional_cost_base into v_cost_total from public.production_rework_orders where id=v_rework;
+  if v_cost_total<>50 then raise exception 'Rework cost was applied more than once or not rolled up: %',v_cost_total; end if;
+  if not exists(select 1 from public.production_cost_entries where id=v_cost_entry and production_rework_order_id=v_rework and journal_id is not null) then
+    raise exception 'Rework cost was not linked to production cost and journal';
+  end if;
+  if (select count(*) from public.quality_rework_material_transactions where rework_order_id=v_rework)<>4 then
+    raise exception 'Expected four rework material ledger entries';
+  end if;
+  if (select count(*) from public.stock_movements where production_rework_order_id=v_rework and journal_id is not null)<>2 then
+    raise exception 'Rework issue and return movements were not journaled and linked';
+  end if;
 
   perform public.complete_quality_rework(v_rework,'QA regression repair completed');
   v_reinspection:=public.create_quality_inspection(
