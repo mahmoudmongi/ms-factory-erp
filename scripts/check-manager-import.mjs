@@ -27,5 +27,7 @@ assert.match(gate,/Manager purchase import QA passed/);
 assert.match(gate,/Repeated Manager purchase import unexpectedly succeeded/);
 assert.match(gate,/stock movements/);
 assert.match(gate,/price_quantity_mismatch_lines/);
+assert.match(gate,/fresh rollback-only batch/);
+assert.match(gate,/manager_import_entity_map/);
 assert.match(status,/Manager API2/);
 console.log("Manager import checks passed: supplier/product/service mapping, invoice reconciliation, draft-only import and no posting side effects.");
