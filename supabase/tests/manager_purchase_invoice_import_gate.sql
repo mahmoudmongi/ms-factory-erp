@@ -2,20 +2,31 @@
 begin;
 do $qa$
 declare
- v_batch uuid:='b42c639b-995d-4770-ab49-f1c56d0d1c8b';
+ v_source_batch uuid:='b42c639b-995d-4770-ab49-f1c56d0d1c8b';v_batch uuid;
  v_user uuid;v_branch uuid;v_supplier_name text;v_item_name text;v_header_key text:='00000000-0000-4000-8000-000000000001';
  v_doc_id uuid;v_result jsonb;v_journals_before integer;v_count integer;
 begin
  select ur.user_id into v_user from public.user_roles ur join public.roles r on r.id=ur.role_id where r.code='super_admin' limit 1;
  select id into v_branch from public.branches where code='MAIN' and is_active;
+ if v_user is null or v_branch is null then raise exception 'Manager import QA user and branch are required'; end if;
+ perform set_config('request.jwt.claim.sub',v_user::text,true);
+ -- Clone only master-data source rows/maps into a fresh rollback-only batch so prior imports do not block this gate.
+ insert into private.manager_import_batches(source_filename,source_sha256,sheet_name,source_format,payload_encoding,
+  source_row_count,source_column_count,transaction_group_count,base_currency,imported_by,parse_status,parse_notes)
+ select source_filename||'-QA-GATE',md5(gen_random_uuid()::text)||md5(gen_random_uuid()::text),sheet_name,source_format,payload_encoding,
+  source_row_count,source_column_count,transaction_group_count,base_currency,v_user,parse_status,parse_notes
+ from private.manager_import_batches where id=v_source_batch returning id into v_batch;
+ insert into private.manager_import_source_rows(batch_id,source_row_number,document_type,document_subtype,document_number_hint,raw_cells)
+ select v_batch,source_row_number,document_type,document_subtype,document_number_hint,raw_cells
+ from private.manager_import_source_rows where batch_id=v_source_batch and document_type in ('supplier','inventory_item');
+ insert into private.manager_import_entity_map(batch_id,entity_type,source_key,target_table,target_id)
+ select v_batch,entity_type,source_key,target_table,target_id
+ from private.manager_import_entity_map where batch_id=v_source_batch and entity_type in ('account','inventory_item','supplier');
  select raw_cells->>'name' into v_supplier_name from private.manager_import_source_rows
   where batch_id=v_batch and document_type='supplier' order by source_row_number limit 1;
  select raw_cells->>'name' into v_item_name from private.manager_import_source_rows
   where batch_id=v_batch and document_type='inventory_item' order by source_row_number limit 1;
- if v_user is null or v_branch is null or v_supplier_name is null or v_item_name is null then
-  raise exception 'Manager import QA prerequisites are missing';
- end if;
- perform set_config('request.jwt.claim.sub',v_user::text,true);
+ if v_supplier_name is null or v_item_name is null then raise exception 'Manager import QA master-data mappings are missing'; end if;
  select count(*) into v_journals_before from public.journals;
 
  insert into private.manager_import_source_rows(batch_id,source_row_number,document_type,document_subtype,document_number_hint,raw_cells)
