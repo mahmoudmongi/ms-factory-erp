@@ -41,6 +41,7 @@ export default function ReportsPage({language}:{language:Language}){
  function changeFrom(value:string){setFrom(value);setPeriodType("custom");setPeriodIndex(0);}
  function changeTo(value:string){setTo(value);setPeriodType("custom");setPeriodIndex(0);}
  function withDateRange(query:any,column:string){if(from)query=query.gte(column,from);if(to)query=query.lte(column,to);return query;}
+ function withTimestampRange(query:any,column:string){if(from)query=query.gte(column,localDateBoundaryIso(from));if(to)query=query.lte(column,localDateBoundaryIso(to,true));return query;}
  const [rows,setRows]=useState<Row[]>([]),[metrics,setMetrics]=useState<Metrics>({total:0,count:0,average:0,secondary:0});
  const [baseCurrency,setBaseCurrency]=useState("EGP"),[branchName,setBranchName]=useState(""),[companyLogoUrl,setCompanyLogoUrl]=useState(""),[loading,setLoading]=useState(true),[error,setError]=useState("");
  const [rowSearch,setRowSearch]=useState(""),[partyFilter,setPartyFilter]=useState("all"),[warehouseFilter,setWarehouseFilter]=useState("all"),[statusFilter,setStatusFilter]=useState("all");
@@ -116,7 +117,7 @@ export default function ReportsPage({language}:{language:Language}){
     setRows(result);setMetrics({total:totalValue,count:result.length,average:0,secondary:result.length});
    }else if(report==="production"){
     const [orders,products]=await Promise.all([
-     fetchAll(supabase.from("production_orders").select("id,order_number,product_id,planned_quantity,status,created_at").eq("branch_id",scope.branchId).gte("created_at",localDateBoundaryIso(from)).lte("created_at",localDateBoundaryIso(to,true)).order("created_at",{ascending:false}).order("id")),
+     fetchAll(withTimestampRange(supabase.from("production_orders").select("id,order_number,product_id,planned_quantity,status,created_at").eq("branch_id",scope.branchId),"created_at").order("created_at",{ascending:false}).order("id")),
      supabase.from("products").select("id,sku,name_ar,name_en").eq("organization_id",scope.organizationId)
     ]);
     if(orders.error)throw orders.error;if(products.error)throw products.error;
@@ -130,7 +131,7 @@ export default function ReportsPage({language}:{language:Language}){
     setRows(result);setMetrics({total:planned,count:result.length,average:0,secondary:accepted});
    }else if(report==="subcontracting"){
     const [jobs,parties,products]=await Promise.all([
-     fetchAll(supabase.from("subcontract_jobs").select("id,job_number,subcontractor_id,product_id,planned_quantity,received_quantity,labor_cost,status,created_at").eq("branch_id",scope.branchId).gte("created_at",from+"T00:00:00").lte("created_at",to+"T23:59:59").order("created_at",{ascending:false}).order("id")),
+     fetchAll(withTimestampRange(supabase.from("subcontract_jobs").select("id,job_number,subcontractor_id,product_id,planned_quantity,received_quantity,labor_cost,status,created_at").eq("branch_id",scope.branchId),"created_at").order("created_at",{ascending:false}).order("id")),
      supabase.from("parties").select("id,name_ar,name_en").eq("organization_id",scope.organizationId),
      fetchAll(supabase.from("products").select("id,name_ar,name_en").eq("organization_id",scope.organizationId).order("id"))
     ]);
