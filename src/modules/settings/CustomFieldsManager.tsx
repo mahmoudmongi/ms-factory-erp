@@ -5,6 +5,14 @@ import { getDatabaseError } from "../../lib/erp";
 import { supabase } from "../../lib/supabase";
 import { customFieldEntities, type CustomFieldEntityType } from "../../lib/customFields";
 
+type FieldType="text"|"number"|"date"|"select"|"boolean";
+type Definition={
+ id:string;entity_type:CustomFieldEntityType;field_key:string;label_ar:string;label_en:string;
+ field_type:FieldType;is_required:boolean;options:{value:string;label_ar:string;label_en:string}[];
+ sort_order:number;is_active:boolean;
+};
+type Draft={field_key:string;label_ar:string;label_en:string;field_type:FieldType;is_required:boolean;options_text:string;sort_order:string};
+
 const emptyDraft:Draft={field_key:"",label_ar:"",label_en:"",field_type:"text",is_required:false,options_text:"",sort_order:"0"};
 
 export default function CustomFieldsManager({organizationId,language,canManage=true}:{organizationId:string;language:Language;canManage?:boolean}){
