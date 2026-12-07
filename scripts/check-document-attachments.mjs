@@ -36,7 +36,7 @@ assert.match(migration,/grant select on public\.document_attachments to authenti
 assert.match(accessMigration,/public\.get_document_attachment_access/);
 assert.match(indexMigration,/document_attachments_organization_idx/);
 assert.match(indexMigration,/document_attachments_deleted_by_idx/);
-assert.match(gate,/read-only sales role/);
+assert.match(gate,/Read-only sales role/);
 assert.match(gate,/unexpectedly uploaded a file/);
 assert.match(gate,/Soft-deleted attachment remained readable/);
 assert.match(component,/get_document_attachment_access/);
