@@ -205,7 +205,7 @@ export default function QualityPage({language,canWrite=true}:{language:Language;
   {selectedReworkId&&reworks.some(x=>x.id===selectedReworkId)&&<div className="catalog-form">
    {(()=>{const rw=reworks.find(x=>x.id===selectedReworkId)!;const rows=reworkMaterials.filter(x=>x.rework_order_id===rw.id);const productLabel=(id:string)=>{const p=reworkProducts.find(x=>x.id===id);return p?p.sku+" · "+(ar?p.name_ar:p.name_en):id.slice(0,8);};return <>
     <h3>{text("مواد وتكاليف أمر إعادة التشغيل","Rework materials & costs")} · {rw.rework_number}</h3>
-    <p>{text("كل صرف هنا مستقل عن قائمة خامات أمر الإنتاج الأصلية؛ لا يتم تكرار استهلاك الـ BOM.","These transactions are separate from the original production BOM and never consume the original BOM twice.")}</p>
+    <p>{text("كل صرف هنا مستقل عن قائمة خامات أمر الإنتاج الأصلية؛ لا يتم تكرار استهلاك الـ BOM.","These transactions are separate from the original production BOM and never consume the original production BOM twice.")}</p>
     <form onSubmit={recordReworkMaterial}>
      <h4>{text("حركة خامات الإصلاح","Repair material transaction")}</h4><div className="form-grid">
       <label>{text("الخامة","Material")}<select required value={materialDraft.product_id} onChange={e=>setMaterialDraft(v=>({...v,product_id:e.target.value}))}><option value="">{text("اختر الخامة","Select material")}</option>{reworkProducts.map(p=><option key={p.id} value={p.id}>{p.sku} · {ar?p.name_ar:p.name_en} ({p.base_unit})</option>)}</select></label>
