@@ -866,3 +866,12 @@ Added date-range controls to subcontractor custody valuation and the detailed cu
 - المحاولات الأولى تم تخطيها بسبب استثناء ملفات Markdown في إعداد path filters؛ أزيل الاستثناء، وضُبطت المسارات لتقتصر على ملفات التطبيق والإعدادات حتى لا تنشأ عمليات بناء لمجرد تحديث الوثائق.
 - جُرب أمر البناء `npm ci && npm run build` مع Node.js 22؛ مرحلة الاستنساخ نجحت، لكن مرحلة build فشلت. واجهة Cloudflare المتاحة أعادت رسالة عامة فقط ولم تعرض stdout/stderr التفصيلي.
 - المعاينة المستقلة ما زالت غير منشورة بنجاح. يلزم الحصول على سجل build التفصيلي من Cloudflare Pages Dashboard أو إصلاح السبب بناءً على السجل قبل إعلان الرابط جاهزاً. لا يوجد أي نشر إلى Worker الإنتاج.
+
+## 2026-12-07 — تصحيح معاينة التطوير لتكون Worker مستقلاً
+- بناءً على توضيح المستخدم، لم تكن Pages هي المعاينة المطلوبة. تم حذف مشروع Pages السابق `ms-factory-erp-dev` بعد تجهيز المعاينة الصحيحة.
+- تم إنشاء Cloudflare Worker مستقل `ms-factory-erp-dev` مع Workers Static Assets وSPA fallback، وربطه بـ Workers Builds على فرع `feat/reference-parity-core-workflows`.
+- ملف الإعداد الجديد `wrangler.dev.jsonc` ينشر باسم Worker التطوير المستقل ولا يغير `wrangler.jsonc` أو Worker الإنتاج.
+- متغيرات بناء Vite الخاصة بالمعاينة تستخدم Supabase QA `kgnucuzqiauufyiageez` حصراً.
+- Build `842c81a3-8db2-4ec4-90e2-8623b5dda090` انتهى بنجاح، وتم نشر Worker version `c26e69ba-52b5-42b5-87a3-a1dd912fec06` إلى `https://ms-factory-erp-dev.msfsys.workers.dev`.
+- سبب فشل البناء الأول: JSX fragment غير مغلق في `src/App.tsx)، ثم أظهرت TypeScript ثلاثة unused declarations؛ تم إصلاحها. البناء التالي نجح في TypeScript وVite ورفع 40 asset.
+- الإنتاج وقاعدة الإنتاج و`main` لم تتغير، وPR لم يتم دمجه.
