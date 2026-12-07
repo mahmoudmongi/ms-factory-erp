@@ -23,6 +23,7 @@ declare
   v_cost_entry uuid;
   v_duplicate_cost uuid;
   v_cost_total numeric;
+  v_org uuid;
 begin
   select ur.user_id into v_user
   from public.user_roles ur
@@ -47,11 +48,11 @@ begin
   limit 1;
   if v_warehouse is null then raise exception 'No active finished-goods warehouse for the QA branch'; end if;
 
-  select p.id,p.base_unit,org.base_currency,w.id
-  into v_material_product,v_material_unit,v_currency,v_material_warehouse
+  select p.id,p.base_unit,org.base_currency,w.id,o.organization_id
+  into v_material_product,v_material_unit,v_currency,v_material_warehouse,v_org
   from public.production_orders o
   join public.organizations org on org.id=o.organization_id
-  join public.products p on p.organization_id=o.organization_id and p.is_active and p.base_unit is not null
+  join public.products p on p.organization_id=o.organization_id and p.is_active and p.product_kind='raw_material' and p.base_unit is not null
   join public.warehouses w on w.branch_id=o.branch_id and w.is_active
   where o.id=v_order
   order by p.created_at,w.code
@@ -59,6 +60,16 @@ begin
   if v_material_product is null or v_material_warehouse is null or v_material_unit is null then
     raise exception 'QA material product, unit and warehouse are required';
   end if;
+
+  -- Temporary QA-only posting accounts; this test is fully rolled back.
+  insert into public.chart_of_accounts(organization_id,account_code,name_ar,name_en,account_type,normal_balance,allow_posting,is_active)
+  select v_org,x.code,x.name_ar,x.name_en,x.account_type,x.normal_balance,true,true
+  from (values
+    ('1300','مخزون خامات QA','QA Raw Material Inventory','asset','debit'),
+    ('1310','تحت التشغيل QA','QA Work in Process','asset','debit'),
+    ('2210','مستحقات QA','QA Accrued Costs','liability','credit')
+  ) x(code,name_ar,name_en,account_type,normal_balance)
+  where not exists(select 1 from public.chart_of_accounts a where a.organization_id=v_org and a.account_code=x.code);
 
   -- Seed temporary QA stock. This test is fully rolled back.
   insert into public.stock_movements(
