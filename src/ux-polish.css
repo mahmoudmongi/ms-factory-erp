@@ -470,3 +470,14 @@ html body #root .erp-period-filter>button.selected {
 @media (max-width: 760px) {
   .catalog-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+
+/* Product editor actions stay in normal flow instead of covering scrolled fields. */
+.product-editor-modal .catalog-form-actions {
+  position: static;
+  inset: auto;
+  z-index: auto;
+  margin-top: 16px;
+  padding: 0;
+  background: transparent;
+}
