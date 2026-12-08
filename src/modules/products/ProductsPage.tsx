@@ -84,6 +84,10 @@ export default function ProductsPage({ language,canWrite=true }: { language: Lan
   const [query, setQuery] = useState("");
   const [dateRange,setDateRange]=useState({from:"",to:""});
   const [filter, setFilter] = useState("all");
+  const [sortKey,setSortKey]=useState("sku");
+  const [sortDirection,setSortDirection]=useState<"asc"|"desc">("asc");
+  const [visibleColumns,setVisibleColumns]=useState<Record<string,boolean>>({sku:true,name:true,kind:true,unit:true,barcode:true,reorder:true,variants:true,unitMappings:true,active:true,actions:true});
+  const [showColumnPicker,setShowColumnPicker]=useState(false);
   const [showForm, setShowForm] = useState(false);
   const [selected, setSelected] = useState<ProductView | null>(null);
   const [variantDraft,setVariantDraft]=useState({size:"",color:"",barcode:""});
@@ -135,6 +139,9 @@ export default function ProductsPage({ language,canWrite=true }: { language: Lan
   }), [products, filter, query, dateRange]);
 
   const kindLabel = (kind: string) => productTypes.find(type=>type.code===kind)?.[ar?"name_ar":"name_en"]||productTypes.find(type=>type.code===kind)?.name_ar||kind;
+  const sorted = useMemo(()=>[...filtered].sort((a,b)=>{ const get=(p:ProductView):string|number=>sortKey==="sku"?p.sku:sortKey==="name"?(ar?p.name_ar:(p.name_en||p.name_ar)):sortKey==="kind"?kindLabel(p.product_kind):sortKey==="unit"?p.base_unit:sortKey==="barcode"?(p.barcode||""):sortKey==="reorder"?Number(p.reorder_level):sortKey==="variants"?p.variants.length:p.is_active?1:0; const x=get(a),y=get(b); const cmp=typeof x==="number"&&typeof y==="number"?x-y:String(x).localeCompare(String(y),ar?"ar":"en",{numeric:true,sensitivity:"base"}); return sortDirection==="asc"?cmp:-cmp; }),[filtered,sortKey,sortDirection,ar,productTypes]);
+  const labels:Record<string,string>={sku:t.sku,name:t.name,kind:t.kind,unit:t.unit,barcode:t.barcode,reorder:t.reorder,variants:t.variants,unitMappings:t.unitMappings,active:t.active,actions:t.actions};
+  function toggleSort(key:string){if(sortKey===key)setSortDirection(v=>v==="asc"?"desc":"asc");else{setSortKey(key);setSortDirection("asc");}}
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -257,16 +264,17 @@ export default function ProductsPage({ language,canWrite=true }: { language: Lan
           <option value="all">{t.all}</option>{productTypes.map(type=><option key={type.code} value={type.code}>{ar?type.name_ar:(type.name_en||type.name_ar)}</option>)}
         </select>
       </div>
-      <div className="table-wrap"><table><thead><tr><th>{t.sku}</th><th>{t.name}</th><th>{t.kind}</th><th>{t.unit}</th><th>{t.barcode}</th><th>{t.reorder}</th><th>{t.variants}</th><th>{t.unitMappings}</th><th>{t.active}</th>{canWrite&&<th>{t.actions}</th>}</tr></thead>
-        <tbody>{filtered.map(p=><tr key={p.id}>
-          <td className="document-number"><div style={{display:"flex",alignItems:"center",gap:6}}><span>{p.sku}</span><button type="button" className="catalog-button" style={{padding:"4px 6px"}} onClick={()=>printLabels(p)} title={t.printLabels} aria-label={t.printLabels}><Printer size={13}/></button></div></td>
-          <td className="product-name-cell"><strong>{ar?p.name_ar:(p.name_en||p.name_ar)}</strong><small>{ar?(p.name_en||""):p.name_ar}</small></td>
-          <td><span className="type-chip">{kindLabel(p.product_kind)}</span></td>
-          <td>{units.find(u=>u.code===p.base_unit)?.[ar?"name_ar":"name_en"] ?? p.base_unit}</td>
-          <td>{p.barcode||"—"}</td><td>{Number(p.reorder_level).toLocaleString(ar?"ar-EG":"en-US")}</td>
-          <td>{p.product_kind==="finished_good"?<button className="catalog-button" style={{padding:"5px 8px",fontSize:11}} onClick={()=>{setSelected(p);setVariantDraft({size:"",color:"",barcode:""});setError("");}}>{p.variants.length?p.variants.length+" "+t.variantCount:t.variants}</button>:p.variants.length?<button className="catalog-button" onClick={()=>setSelected(p)}>{p.variants.length} {t.variantCount}</button>:"—"}</td>
-          <td><button className="catalog-button" style={{padding:"5px 8px",fontSize:11}} onClick={()=>void openUnitMappings(p)}><ArrowLeftRight size={13}/>{t.unitMappings}</button></td>
-          <td><span className={`stock-pill ${p.is_active?"":"low"}`}>{p.is_active?t.activeLabel:t.inactiveLabel}</span></td>{canWrite&&<td><div className="catalog-actions"><button className="catalog-button" disabled={busy} onClick={()=>openEdit(p)} title={t.edit}><Pencil size={13}/></button><button className="catalog-button" disabled={busy} onClick={()=>void toggleActive(p)} title={p.is_active?t.deactivate:t.activate}><Power size={13}/>{p.is_active?t.deactivate:t.activate}</button></div></td>}
+      <div className="table-wrap"><div style={{display:"flex",justifyContent:"flex-end",padding:"8px"}}><button type="button" className="catalog-button" onClick={()=>setShowColumnPicker(v=>!v)}>{ar?"اختيار الأعمدة":"Choose columns"}</button></div>{showColumnPicker&&<div style={{display:"flex",flexWrap:"wrap",gap:12,padding:"8px 12px"}}>{Object.entries(labels).filter(([key])=>key!=="actions"||canWrite).map(([key,label])=><label key={key} style={{display:"inline-flex",alignItems:"center",gap:5}}><input type="checkbox" checked={!!visibleColumns[key]} onChange={e=>setVisibleColumns(v=>({...v,[key]:e.target.checked}))}/>{label}</label>)}</div>}<table><thead><tr>{(["sku","name","kind","unit","barcode","reorder","variants","unitMappings","active"] as const).filter(key=>visibleColumns[key]).map(key=><th key={key}><button type="button" onClick={()=>toggleSort(key)} style={{border:0,background:"transparent",font:"inherit",fontWeight:700,color:"inherit",cursor:"pointer"}}>{labels[key]} {sortKey===key?(sortDirection==="asc"?"↑":"↓"):"↕"}</button></th>)}{canWrite&&visibleColumns.actions&&<th>{t.actions}</th>}</tr></thead>
+        <tbody>{sorted.map(p=><tr key={p.id}>
+          {visibleColumns.sku&&<td className="document-number"><div style={{display:"flex",alignItems:"center",gap:6}}><span>{p.sku}</span><button type="button" className="catalog-button" style={{padding:"4px 6px"}} onClick={()=>printLabels(p)} title={t.printLabels} aria-label={t.printLabels}><Printer size={13}/></button></div></td>}
+          {visibleColumns.name&&<td className="product-name-cell"><strong>{ar?p.name_ar:(p.name_en||p.name_ar)}</strong><small>{ar?(p.name_en||""):p.name_ar}</small></td>
+          </td>}
+          {visibleColumns.kind&&<td><span className="type-chip">{kindLabel(p.product_kind)}</span></td>}
+          {visibleColumns.unit&&<td>{units.find(u=>u.code===p.base_unit)?.[ar?"name_ar":"name_en"] ?? p.base_unit}</td>}
+          {visibleColumns.barcode&&<td>{p.barcode||"—"}</td>}{visibleColumns.reorder&&<td>{Number(p.reorder_level).toLocaleString(ar?"ar-EG":"en-US")}</td>}
+          {visibleColumns.variants&&<td>{p.product_kind==="finished_good"?<button className="catalog-button" style={{padding:"5px 8px",fontSize:11}} onClick={()=>{setSelected(p);setVariantDraft({size:"",color:"",barcode:""});setError("");}}>{p.variants.length?p.variants.length+" "+t.variantCount:t.variants}</button>:p.variants.length?<button className="catalog-button" onClick={()=>setSelected(p)}>{p.variants.length} {t.variantCount}</button>:"—"}</td>}
+          {visibleColumns.unitMappings&&<td><button className="catalog-button" style={{padding:"5px 8px",fontSize:11}} onClick={()=>void openUnitMappings(p)}><ArrowLeftRight size={13}/>{t.unitMappings}</button></td>}
+          {visibleColumns.active&&<td><span className={`stock-pill ${p.is_active?"":"low"}`}>{p.is_active?t.activeLabel:t.inactiveLabel}</span></td>}{canWrite&&visibleColumns.actions&&<td><div className="catalog-actions"><button className="catalog-button" disabled={busy} onClick={()=>openEdit(p)} title={t.edit}><Pencil size={13}/></button><button className="catalog-button" disabled={busy} onClick={()=>void toggleActive(p)} title={p.is_active?t.deactivate:t.activate}><Power size={13}/>{p.is_active?t.deactivate:t.activate}</button></div></td>}
         </tr>)}</tbody>
       </table>
       {loading&&<div className="empty-state">{t.loading}</div>}
