@@ -20,7 +20,7 @@ export default function UnitsPage({language,canWrite=false}:{language:Language;c
   const scope=await getErpScope();
   const cacheKey=`units:${scope.userId}:${scope.organizationId}:${scope.branchId}`;
   const unitRows=await getOrLoadCached(cacheKey,async()=>{
-   const {data,error}=await supabase.from("units_of_measure").select("code,name_ar,name_en,decimal_places,is_active").order("code").order("code");
+   const {data,error}=await supabase.from("units_of_measure").select("code,name_ar,name_en,decimal_places,is_active").order("code");
    if(error)throw error;
    return (data||[]) as Unit[];
   },{force});
