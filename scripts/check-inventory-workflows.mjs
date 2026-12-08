@@ -71,6 +71,9 @@ assert.ok(
   inventory.includes('rpc("post_stock_count"'),
   "Count adjustments must be posted through the protected atomic database workflow"
 );
+assert.ok(inventory.includes("selectedMovementProduct") && inventory.includes("Item Movement Report"), "Inventory balances must open the selected item movement report");
+assert.ok(inventory.includes("productMovementRows") && inventory.includes("running:previous+Number(m.quantity_in||0)-Number(m.quantity_out||0)"), "Item movement report must calculate a chronological running balance");
+assert.ok(inventory.includes("productMovementTotals.incoming-productMovementTotals.outgoing"), "Item movement report must reconcile total inbound and outbound quantities");
 console.log("Inventory workflow contract checks passed: branch-scoped counts, RPC state transitions and ledger-only stock movements.");
 console.log("Database RLS, concurrency, valuation and rollback acceptance tests remain mandatory before production.");
 
