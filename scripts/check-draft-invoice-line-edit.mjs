@@ -100,6 +100,8 @@ assert.match(trading, /Search item code or name|ابحث بكود أو اسم ا
 assert.match(trading, /update_draft_trade_document_line/);
 assert.match(trading, /trade-detail-products-/);
 assert.match(trading, /documentLineErrors/);
+assert.match(trading, /selectedDocumentDraftTotal/);
+assert.match(trading, /documentDirtyLineIds\.length>0/);
 assert.match(tradeOrderLineMigration, /Only draft trade orders can be edited/);
 assert.match(tradeOrderLineMigration, /private\.has_permission/);
 assert.match(tradeOrderLineMigration, /set search_path = ''/);
