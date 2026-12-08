@@ -52,3 +52,8 @@ assert.ok(dashboard.includes("baseCurrency"), "Ranking charts must identify the 
 assert.match(base, /html\[data-theme="dark"\][\s\S]*?\.auth-screen/, "Dark theme must cover authentication surfaces");
 
 console.log("Mobile layout, navigation overlap, chart variety and dark-theme guards passed.");
+
+const productsPage = readFileSync("src/modules/products/ProductsPage.tsx", "utf8");
+const mobileOverrides = readFileSync("src/mobile-ux-overrides.css", "utf8");
+assert.ok(productsPage.includes('className="products-page"'), "Products page needs a scope for its scroll behavior");
+assert.ok(mobileOverrides.includes(".products-page .catalog-form-actions") && mobileOverrides.includes("position: static"), "Product action buttons must scroll normally on mobile");
