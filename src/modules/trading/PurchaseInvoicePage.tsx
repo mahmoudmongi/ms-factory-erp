@@ -254,7 +254,7 @@ async function createPurchaseItem(e:FormEvent<HTMLFormElement>){
  }
  async function post(id:string){if(!canWrite)return;
   if(!supabase)return;setPosting(id);setError("");setNotice("");
-  try{const {error}=await supabase.rpc("post_purchase_invoice",{p_invoice_id:id});if(error)throw error;setNotice(t.postedMsg);await load();}
+  try{const {error}=await supabase.rpc("post_purchase_invoice",{p_invoice_id:id});if(error)throw error;if(selectedInvoice?.id===id)setSelectedInvoice(v=>v?{...v,status:"posted"}:v);setNotice(t.postedMsg);await load();}
   catch(e){setError(getDatabaseError(e,language));}finally{setPosting("");}
  }
  async function cancel(id:string){if(!canWrite)return;
