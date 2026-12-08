@@ -11,6 +11,8 @@ import DateRangeFilter from "../../components/DateRangeFilter";
 import type { Json, Tables } from "../../lib/database.types";
 import { supabase } from "../../lib/supabase";
 import { getErpScope, getDatabaseError, localDateString } from "../../lib/erp";
+import { useErpRealtimeRefresh } from "../../lib/realtime";
+import { invalidateQueryCache } from "../../lib/queryCache";
 
 type Kind="sales"|"purchases";
 type Party=Pick<Tables<"parties">,"id"|"party_code"|"name_ar"|"name_en"|"party_kind">;
@@ -72,6 +74,7 @@ export default function TradingPage({language,kind,canWrite=true,canTreasuryView
   }catch(e){setError(getDatabaseError(e,language));}finally{setLoading(false);}
  }
  useEffect(()=>{if(isActive)void load();},[language,kind,isActive]);
+ useErpRealtimeRefresh(()=>{if(kind==="purchases"&&purchaseView!=="invoices"){invalidateQueryCache("erp-reference:");invalidateQueryCache("erp-purchase-operational:");}},["documents","purchase_receipts","purchase_returns","cash_documents","stock_movements","journals","products","product_variants","product_units","parties","warehouses","currencies","units_of_measure"]);
  const availableParties=parties.filter(p=>isSales?p.party_kind==="customer"||p.party_kind==="both":p.party_kind==="supplier"||p.party_kind==="both");
  const total=draftLines.reduce((sum,line)=>{const quantity=Number(line.quantity)||0,price=Number(line.price)||0,discount=Number(line.discount)||0;return sum+Math.max(0,quantity*price-discount);},0);
  function updateDraftLine(index:number,patch:Partial<DraftLine>){setDraftLines(lines=>lines.map((line,i)=>i===index?{...line,...patch}:line));}
