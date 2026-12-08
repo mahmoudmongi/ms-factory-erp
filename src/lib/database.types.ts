@@ -5295,6 +5295,18 @@ export type Database = {
         }
         Returns: string
       }
+      update_draft_trade_document_line: {
+        Args: {
+          p_document_id: string
+          p_discount_amount: number
+          p_line_id: string
+          p_product_id: string
+          p_quantity: number
+          p_unit_price: number
+          p_variant_id: string | null
+        }
+        Returns: undefined
+      }
       create_external_production_operation: {
         Args: {
           p_contractor_party_id: string
