@@ -16,8 +16,8 @@ assert.match(load, /if\(tab==="cash"\|\|tab==="banks"\)\s*\{[\s\S]*?treasury_ope
 assert.match(load, /if\(tab==="vouchers"\)\s*\{[\s\S]*?buildVoucherRegisterQuery\(scope\.branchId/, "Voucher register rows must load through the server-side view only in the vouchers tab");
 assert.match(load, /else if\(tab==="reconciliation"\)\s*\{[\s\S]*?from\("cash_documents"\)/, "Full voucher history must load only for reconciliation");
 assert.match(load, /if\(tab==="vouchers"\)\s*\{[\s\S]*?from\("documents"\)[\s\S]*?from\("document_lines"\)/, "Invoice and line details must load only in the vouchers tab");
-assert.match(load, /if\(tab==="transfers"\)\s*\{[\s\S]*?from\("cash_transfers"\)/, "Transfer details must load only in the transfers tab");
-assert.match(load, /if\(tab==="reconciliation"\)\s*\{[\s\S]*?from\("bank_reconciliations"\)[\s\S]*?from\("bank_reconciliation_lines"\)/, "Reconciliation details must load only in the reconciliation tab");
+assert.match(load, /if\(tab==="transfers"\)\s*\{[\s\S]*?buildTransferRegisterQuery\(scope\.branchId/, "Transfer register must load through its server-side query only in the transfers tab");
+assert.match(load, /if\(tab==="reconciliation"\)\s*\{[\s\S]*?from\("bank_reconciliations"\)[\s\S]*?from\("bank_reconciliation_lines"\)[\s\S]*?from\("cash_transfers"\)/, "Reconciliation details and transfer matching history must load only in the reconciliation tab");
 assert.match(source, /useEffect\(\(\)=>\{const timer=window\.setTimeout\(\(\)=>void load\(\),250\)/, "Changing tabs and voucher filters must request the corresponding data set with debounce");
 assert.match(source, /<strong>\{voucherCount\}<\/strong>/, "Summary card must use the count-only voucher total");
 
