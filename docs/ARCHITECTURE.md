@@ -156,3 +156,11 @@ All changes in this section were applied to the dedicated QA project only (kgnuc
 - QA security recheck: zero public-schema functions are executable by `anon`; zero public `SECURITY DEFINER` functions are missing an explicit safe `search_path` or use `search_path=public`. Supabase security advisor reports zero critical findings; the only warning returned is `Leaked Password Protection Disabled`, which remains an Auth dashboard/plan decision and was not changed.
 - Foreign-key advisor review returned 20 uncovered FK columns in the current public-schema query; the highest estimated row counts are `document_lines.unit_code` (325), `sales_invoices.warehouse_id` (136), `purchase_invoice_allocations.unit_code` (80), and `purchase_invoices.warehouse_id` (73). These small QA table estimates do not establish a production performance issue; no speculative indexes were added.
 - No Production resources, Production data, or Worker deployments were modified in this follow-up.
+
+## Cost-center RLS organization-scope correction — QA only (2026-12-08)
+
+- A broader policy-expression audit found that the original `cost_centers_insert_branch` and `cost_centers_update_branch` checks compared `b.organization_id` with an unqualified `organization_id`. PostgreSQL resolved both sides to the inner `branches` row, making the organization comparison tautological and failing to bind the cost-center row to the branch organization.
+- Applied QA migration `20261208140821_fix_cost_center_org_scope_rls`: both policies now explicitly compare `b.organization_id = cost_centers.organization_id`; branch permission checks are retained. The migration is committed on `development-next`.
+- Verified the installed QA policy expressions contain the explicit outer-row reference and that existing QA cost centers have zero branch/organization mismatches.
+- Added a regression contract to `scripts/check-operational-workflows.mjs`; CI run `48078025910` passed, including the full contract suite, dependency audit, TypeScript/Vite build, and Edge Function typecheck.
+- A live authenticated negative-write test was not performed: QA currently has only one organization, one branch, and one active profile; that profile does not hold `accounting.journal.create`. No extra organization, branch, role, or cost-center data was created just to force the test.
