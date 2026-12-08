@@ -5,6 +5,7 @@ const read = (path) => readFileSync(path, "utf8");
 const page = read("src/modules/production/SubcontractingPage.tsx");
 const jobsMigration = read("supabase/migrations/20261204121912_secure_subcontracting_workflow.sql");
 const custodyMigration = read("supabase/migrations/20261204202540_subcontract_operation_custody_ledger.sql");
+const partialReceiptsMigration = read("supabase/migrations/20261204203652_subcontract_partial_output_receipts.sql");
 const externalOperationsMigration = read("supabase/migrations/20261204202536_subcontract_job_external_operations.sql");
 
 assert.match(page, /legacyUnposted=receiptRows\.length===0&&Number\(j\.received_quantity\)>0/);
