@@ -64,3 +64,13 @@ assert.ok(sortableTables.includes('event.stopPropagation()'), "A drag must not a
 assert.match(polish, /\.table-wrap\s*\{[^}]*overflow-x:\s*auto/s, "Wide tables must retain native horizontal overflow");
 assert.match(polish, /\.table-wrap\.is-dragging\s*\{[^}]*cursor:\s*grabbing/s, "Wide tables must expose a grabbing cursor during drag");
 assert.match(polish, /-webkit-overflow-scrolling:\s*touch/, "Tables must retain momentum scrolling on touch devices");
+
+
+const mobilePolish = readFileSync("src/ux-polish.css", "utf8");
+assert.match(mobilePolish, /--mobile-control-height:\s*38px/, "Mobile controls must use a compact consistent height");
+assert.match(mobilePolish, /button, \.primary-button, \.catalog-button[\s\S]*?min-height:\s*var\(--mobile-control-height\)/, "Primary and secondary actions must share compact mobile sizing");
+assert.match(mobilePolish, /\.icon-button, button\[aria-label\][\s\S]*?width:\s*36px/, "Icon actions must not expand to full-width mobile buttons");
+assert.match(mobilePolish, /\.catalog-form, \.form-grid[\s\S]*?grid-template-columns:\s*minmax\(0, 1fr\) !important/, "Complex forms must collapse into a readable mobile column");
+assert.match(mobilePolish, /\.table-wrap table[\s\S]*?min-width:\s*680px/, "Dense tables must scroll inside their own container on phones");
+assert.match(mobilePolish, /\.modal-backdrop[\s\S]*?align-items:\s*flex-end/, "Mobile dialogs must anchor to the bottom and remain reachable");
+assert.match(mobilePolish, /@media \(max-width: 380px\)/, "Very narrow phones must receive an additional layout pass");
