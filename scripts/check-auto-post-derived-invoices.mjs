@@ -18,7 +18,7 @@ function assertAutoPostCompatibility(source, createRpc, postRpc, label) {
   assert.ok(draftGuard >= 0 && conditionalPost > draftGuard, `${label}: legacy draft creation must still be posted`);
   assert.equal(handler.split(`supabase.rpc("${postRpc}"`).length - 1, 1, `${label}: create flow must not post an already-posted invoice twice`);
   assert.match(handler, /else if\(createdInvoice\.status!=="posted"\)/, `${label}: unexpected states must not be reported as successful`);
-  assert.match(handler, /setNotice\(t\.postedMsg\);await load\(\)/, `${label}: successful creation must refresh and show posted state`);
+  assert.match(handler, /setNotice\(t\.postedMsg\);await load\((?:true)?\)/, `${label}: successful creation must refresh and show posted state`);
   assert.ok(!handler.includes("postFailure"), `${label}: obsolete post-failure branch must be removed`);
   assert.ok(source.includes(`supabase.rpc("${postRpc}"`), `${label}: manual posting for pre-existing drafts must remain available`);
 }
