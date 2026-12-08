@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from "react";
+import WorkspaceErrorBoundary from "./components/WorkspaceErrorBoundary";
 import type { Session } from "@supabase/supabase-js";
 import {
   Banknote, Boxes, Building2, Calculator, ChartNoAxesCombined, Factory,
@@ -416,7 +417,7 @@ export default function App() {
             <div className="inventory-tabs warehouse-hub-tabs">
               {(["warehouses","products","inventory"] as const).filter(k=>k==="warehouses"?allowedModules.includes("warehouses"):k==="products"?allowedModules.includes("products"):allowedModules.includes("inventory")).map(k=><button key={k} className={warehouseTab===k?"selected":""} onClick={()=>setWarehouseTab(k)}>{({warehouses:isArabic?"المخازن":"Warehouses",products:isArabic?"الأصناف":"Items",inventory:isArabic?"الحركات والأرصدة":"Movements & Balances"})[k]}</button>)}
             </div>
-            <div hidden={warehouseTab!=="warehouses"}><Suspense fallback={<div className="empty-state">{isArabic?"جارٍ تجهيز الصفحة…":"Preparing page…"}</div>}><WarehousesPage language={language}/></Suspense></div><div hidden={warehouseTab!=="products"}><Suspense fallback={<div className="empty-state">{isArabic?"جارٍ تجهيز الصفحة…":"Preparing page…"}</div>}><ProductsPage language={language} canWrite={moduleAccessLevels.products==="write"}/></Suspense></div><div hidden={warehouseTab!=="inventory"}><Suspense fallback={<div className="empty-state">{isArabic?"جارٍ تجهيز الصفحة…":"Preparing page…"}</div>}><InventoryPage language={language}/></Suspense></div>
+            <div hidden={warehouseTab!=="warehouses"}><WorkspaceErrorBoundary title={isArabic?"المخازن":"Warehouses"} language={language}><Suspense fallback={<div className="empty-state">{isArabic?"جارٍ تجهيز الصفحة…":"Preparing page…"}</div>}><WarehousesPage language={language}/></Suspense></WorkspaceErrorBoundary></div><div hidden={warehouseTab!=="products"}><WorkspaceErrorBoundary title={isArabic?"الأصناف":"Items"} language={language}><Suspense fallback={<div className="empty-state">{isArabic?"جارٍ تجهيز الصفحة…":"Preparing page…"}</div>}><ProductsPage language={language} canWrite={moduleAccessLevels.products==="write"}/></Suspense></WorkspaceErrorBoundary></div><div hidden={warehouseTab!=="inventory"}><WorkspaceErrorBoundary title={isArabic?"حركات المخزون":"Inventory"} language={language}><Suspense fallback={<div className="empty-state">{isArabic?"جارٍ تجهيز الصفحة…":"Preparing page…"}</div>}><InventoryPage language={language}/></Suspense></WorkspaceErrorBoundary></div>
           </section></div>}
           {(openPageTabs.includes("manufacturing")||warmPageKeys.includes("manufacturing"))&&<div hidden={active!=="manufacturing"}><section>
             <div className="module-toolbar"><div><h2>{isArabic?"التصنيع":"Manufacturing"}</h2><p>{isArabic?"التصنيع الداخلي والتشغيل لدى الغير ومراحل التشغيل الخارجية":"In-house and outsourced manufacturing workflows"}</p></div></div>
