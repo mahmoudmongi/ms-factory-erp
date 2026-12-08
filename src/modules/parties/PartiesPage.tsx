@@ -29,14 +29,15 @@ export default function PartiesPage({language,canWrite=true}:{language:Language;
  const [draft,setDraft]=useState({code:"",nameAr:"",nameEn:"",kind:"customer" as PartyKind,phone:"",email:"",tax:"",creditLimit:"0"});
  async function load(force=false){
   if(!supabase){setError(t.config);setLoading(false);return;}
+  const client=supabase;
   setLoading(true);setError("");
   try{
    const scope=await getErpScope();
    const cacheKey=`parties:${scope.userId}:${scope.organizationId}:${scope.branchId}`;
    const snapshot=await getOrLoadCached(cacheKey,async()=>{
     const [org,parties]=await Promise.all([
-     supabase.from("organizations").select("id,base_currency").eq("id",scope.organizationId).single(),
-     fetchAllRows(supabase.from("parties").select("*").order("party_code"))
+     client.from("organizations").select("id,base_currency").eq("id",scope.organizationId).single(),
+     fetchAllRows(client.from("parties").select("*").order("party_code"))
     ]);
     if(org.error)throw org.error;
     if(parties.error)throw parties.error;
