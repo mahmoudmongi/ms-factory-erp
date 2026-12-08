@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const read = (path) => readFileSync(path, "utf8");
-const migration = read("supabase/migrations/20261208050000_purchase_invoice_warehouse_type_guard.sql");
+const migration = read("supabase/migrations/20261208061642_purchase_invoice_warehouse_type_guard.sql");
 const page = read("src/modules/trading/PurchaseInvoicePage.tsx");
 const packageJson = JSON.parse(read("package.json"));
 
