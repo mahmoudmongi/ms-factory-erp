@@ -1185,3 +1185,152 @@ html[data-theme="dark"] .notice-dot { background:#8aaeff; }
 .sidebar-mode-menu button:hover{background:var(--surface-muted,#f1f4f8)}
 .sidebar .nav-item{display:flex;text-decoration:none;color:inherit}
 .sidebar .nav-item:focus-visible{outline:2px solid var(--primary,#356bd8);outline-offset:2px}
+
+
+/* Desktop workspace scrolling: keep the application shell fixed while every
+   module owns a reachable vertical scroll area, matching the mobile shell. */
+@media (min-width: 761px) {
+  html, body, #root { min-height: 100%; }
+  .app {
+    display: grid;
+    grid-template-rows: 76px minmax(0, 1fr);
+    height: 100dvh;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .topbar { grid-row: 1; min-width: 0; }
+  .layout {
+    grid-row: 2;
+    height: 100%;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .sidebar {
+    min-height: 0;
+    height: 100%;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .content {
+    min-height: 0;
+    height: 100%;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    scrollbar-gutter: stable;
+    scroll-padding-block: 24px;
+    padding-bottom: 56px;
+  }
+  .catalog-modal,
+  .document-detail-modal {
+    max-height: calc(100dvh - 36px);
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .modal-backdrop {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+}
+
+
+.voucher-match-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid var(--border-color, #d8dee8);
+  border-radius: 12px;
+  background: var(--surface-muted, rgba(127, 127, 127, .045));
+}
+.voucher-match-header,
+.voucher-match-section-title,
+.voucher-match-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+}
+.voucher-match-header > div,
+.voucher-match-footer > div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.voucher-match-header small,
+.voucher-match-footer small {
+  color: var(--text-muted, #6b7280);
+}
+.voucher-match-party {
+  display: grid;
+  grid-template-columns: minmax(150px, 220px) minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+}
+.voucher-match-section {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  min-width: 0;
+}
+.voucher-match-row {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(110px, 1fr) auto;
+  gap: 8px;
+  min-width: 0;
+  align-items: center;
+}
+.voucher-match-account-row {
+  grid-template-columns: minmax(0, 1.5fr) minmax(100px, .8fr) minmax(0, 1.4fr) auto;
+}
+.voucher-match-row > * { min-width: 0; width: 100%; }
+.voucher-match-footer {
+  padding-top: 10px;
+  border-top: 1px solid var(--border-color, #d8dee8);
+}
+@media (max-width: 760px) {
+  .voucher-match-party { grid-template-columns: 1fr; }
+  .voucher-match-row,
+  .voucher-match-account-row {
+    grid-template-columns: minmax(0, 1fr) minmax(90px, .7fr);
+  }
+  .voucher-match-row > button { grid-column: 1 / -1; }
+  .voucher-match-footer { align-items: stretch; flex-direction: column; }
+}
+
+
+.invoice-line-suggestion {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+}
+.invoice-line-suggestion small {
+  color: var(--accent-color, #315ca8);
+  font-size: 11px;
+}
+.invoice-line-suggestion .catalog-button {
+  padding: 4px 8px;
+  font-size: 11px;
+}
+
+
+/* Clear per-line reconciliation feedback and reliable nested scrolling on touch devices. */
+.invoice-line-error { display:block; margin-top:6px; color:#b42332; font-size:11px; line-height:1.5; white-space:normal; }
+.invoice-line-error::before { content:"⚠ "; }
+.content,.document-detail-lines,.catalog-modal,.document-detail-modal { -webkit-overflow-scrolling:touch; overscroll-behavior-y:contain; }
+.document-detail-modal { max-height:calc(100dvh - 32px); overflow-x:hidden; overflow-y:auto; touch-action:pan-y pinch-zoom; }
+.document-detail-lines { touch-action:pan-y pinch-zoom; }
+@media(max-width:760px) {
+ .content { overflow-x:hidden !important; overflow-y:auto !important; -webkit-overflow-scrolling:touch; touch-action:pan-y pinch-zoom; padding-bottom:calc(30px + env(safe-area-inset-bottom)); }
+ .modal-backdrop { display:flex; align-items:flex-end; justify-content:center; overflow-x:hidden; overflow-y:auto; -webkit-overflow-scrolling:touch; overscroll-behavior:contain; touch-action:pan-y pinch-zoom; }
+ .catalog-modal,.catalog-modal.wide,.document-detail-modal { flex:0 0 auto; max-height:calc(100dvh - 20px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); overflow-x:hidden; overflow-y:auto; -webkit-overflow-scrolling:touch; touch-action:pan-y pinch-zoom; }
+ .document-detail-lines { max-height:44dvh; overflow:auto; -webkit-overflow-scrolling:touch; touch-action:pan-y pinch-zoom; }
+}
+
+.invoice-line-warning { display:block; margin-top:6px; color:#9a650d; font-size:11px; line-height:1.5; white-space:normal; }

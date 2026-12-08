@@ -27,7 +27,7 @@ for (const path of modules) {
 }
 
 const dashboard = readFileSync("src/modules/dashboard/DashboardPage.tsx", "utf8");
-assert.ok(dashboard.includes('view==="analytics"?fetchAll(supabase.from("documents").select("document_date,document_type,status")'), "Dashboard trend data must be fetched only in analytics view and paginated");
+assert.match(dashboard, /view==="analytics"\?fetchAll\(withDashboardDateRange\(supabase\.from\("documents"\)\.select\("document_date,document_type,status"\)/, "Dashboard trend data must be fetched only in analytics view and paginated");
 assert.ok(!dashboard.includes(".limit(5000)"), "Dashboard analytics must not silently truncate at a large fixed limit");
 
 const salesInvoice = readFileSync("src/modules/trading/SalesInvoicePage.tsx", "utf8");

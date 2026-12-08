@@ -5,6 +5,9 @@ import { getErpScope, getDatabaseError } from "../../lib/erp";
 import type { Language } from "../../i18n";
 
 type Branch = { id: string; code: string; name_ar: string; name_en: string };
+type ImportBatch = { id:string; source_filename:string; source_format:string; source_row_count:number; transaction_group_count:number; date_from:string|null; date_to:string|null; parse_status:string; imported_at:string };
+type BatchReviewRow = { document_type:string; source_rows:number; staged_rows:number; linked_rows:number; pending_rows:number; transaction_count:number; referenced_groups:number; unreferenced_rows:number; debit_total:number|null; credit_total:number|null; unmarked_detail_rows:number; has_control_totals:boolean; balanced:boolean|null; subtypes:string[] };
+type BatchReview = { batch:ImportBatch & {source_column_count:number}; document_types:BatchReviewRow[] };
 type ParsedRow = {
   source_row_number: number;
   document_type: string;
@@ -18,6 +21,24 @@ const typeMap: Record<string,string> = {
   "أمر إنتاج":"production_order", "تحويل بين الحسابات":"cash_transfer",
   "إشعار دائن":"sales_credit_note", "إشعار مدين":"purchase_debit_note",
   "شطب مخزون":"inventory_write_off", "CapitalAccountStartingBalance":"opening_balance"
+};
+const documentTypeLabels:Record<string,{ar:string;en:string}>={
+  sales_invoice:{ar:"فواتير المبيعات",en:"Sales invoices"},
+  purchase_invoice:{ar:"فواتير المشتريات",en:"Purchase invoices"},
+  receipt:{ar:"سندات القبض",en:"Receipts"},
+  payment:{ar:"سندات الصرف",en:"Payments"},
+  journal_entry:{ar:"القيود المحاسبية",en:"Journal entries"},
+  cash_transfer:{ar:"تحويلات الخزينة",en:"Cash transfers"},
+  sales_credit_note:{ar:"مرتجعات المبيعات",en:"Sales returns"},
+  purchase_debit_note:{ar:"مرتجعات المشتريات",en:"Purchase returns"},
+  inventory_write_off:{ar:"شطب المخزون",en:"Inventory write-offs"},
+  production_order:{ar:"أوامر الإنتاج والتشغيل",en:"Production orders"},
+  opening_balance:{ar:"الأرصدة الافتتاحية",en:"Opening balances"},
+  inventory_item:{ar:"أصناف المخزون",en:"Inventory items"},
+  account:{ar:"دليل الحسابات",en:"Chart of accounts"},
+  customer:{ar:"العملاء",en:"Customers"},
+  supplier:{ar:"الموردون",en:"Suppliers"},
+  bank_cash_account:{ar:"الحسابات البنكية والنقدية",en:"Bank and cash accounts"}
 };
 function parseCsv(input: string): string[][] {
   const text = input.replace(/^\uFEFF/, "");
@@ -63,8 +84,15 @@ export default function ManagerCsvIntake({language,canWrite,canPreparePurchases=
   const [notice,setNotice]=useState("");
   const [progress,setProgress]=useState(0);
   const [summary,setSummary]=useState<{rows:number;groups:number;unreferencedRows:number;debit:number;credit:number;balanceDifference:number;duplicates:number}|null>(null);
+  const [batches,setBatches]=useState<ImportBatch[]>([]);
+  const [selectedBatchId,setSelectedBatchId]=useState("");
+  const [batchReview,setBatchReview]=useState<BatchReview|null>(null);
+  const [reviewBusy,setReviewBusy]=useState(false);
   useEffect(()=>{let alive=true;(async()=>{try{const scope=await getErpScope();const {data,error}=await db.from("branches").select("id,code,name_ar,name_en").eq("organization_id",scope.organizationId).eq("is_active",true).order("code");if(error)throw error;if(alive){setBranches(data||[]);setBranchId((data||[]).find((b:Branch)=>b.id===scope.branchId)?.id||(data||[])[0]?.id||"");}}catch(e){if(alive)setError(getDatabaseError(e,language));}})();return()=>{alive=false;};},[language]);
   const selectedName=useMemo(()=>{const branch=branches.find(b=>b.id===branchId);return branch?(ar?branch.name_ar:branch.name_en):"";},[branches,branchId,ar]);
+  useEffect(()=>{let alive=true;(async()=>{if(!branchId||!canWrite){setBatches([]);setSelectedBatchId("");setBatchReview(null);return;}try{const {data,error}=await db.rpc("list_manager_import_batches",{p_branch_id:branchId});if(error)throw error;const rows=(Array.isArray(data)?data:[]) as ImportBatch[];if(alive){setBatches(rows);setSelectedBatchId(current=>rows.some(row=>row.id===current)?current:(rows[0]?.id||""));}}catch(e){if(alive)setError(getDatabaseError(e,language));}})();return()=>{alive=false;};},[branchId,canWrite,language]);
+  useEffect(()=>{let alive=true;(async()=>{if(!branchId||!selectedBatchId||!canWrite){setBatchReview(null);return;}setReviewBusy(true);try{const {data,error}=await db.rpc("get_manager_import_batch_review_summary",{p_batch_id:selectedBatchId,p_branch_id:branchId});if(error)throw error;if(alive)setBatchReview(data as BatchReview);}catch(e){if(alive){setBatchReview(null);setError(getDatabaseError(e,language));}}finally{if(alive)setReviewBusy(false);}})();return()=>{alive=false;};},[branchId,selectedBatchId,canWrite,language]);
+
   async function preparePurchaseBatch(){
     if(!branchId||!db||!canPreparePurchases||batchBusy)return;
     setBatchBusy(true);setError("");setNotice("");setBatchResult(null);
@@ -117,6 +145,10 @@ export default function ManagerCsvIntake({language,canWrite,canPreparePurchases=
         if(stageError)throw stageError;
         setProgress(Math.min(100,Math.round(((start+chunk.length)/rows.length)*100)));
       }
+      const {data:batchRows,error:batchListError}=await db.rpc("list_manager_import_batches",{p_branch_id:branchId});
+      if(batchListError)throw batchListError;
+      setBatches((Array.isArray(batchRows)?batchRows:[]) as ImportBatch[]);
+      setSelectedBatchId(String(batchId));
       setSummary({rows:rows.length,groups:refs.size,unreferencedRows,debit,credit,balanceDifference,duplicates});
       setNotice(ar?`تم حفظ ${rows.length.toLocaleString("ar-EG")} صفًا في سجل المراجعة للفرع ${selectedName}. لم يتم إنشاء أو ترحيل مستندات بعد.`:`Staged ${rows.length.toLocaleString()} source rows for ${selectedName}. No ERP documents have been created or posted yet.`);
     } catch(e) { setError(getDatabaseError(e,language)); }
@@ -127,9 +159,32 @@ export default function ManagerCsvIntake({language,canWrite,canPreparePurchases=
     {!canWrite&&<div className="notice"><ShieldCheck size={15}/>{ar?"تحتاج صلاحية إدارة الإعدادات على الفرع المختار.":"Settings management permission is required for the selected branch."}</div>}
     {!canPreparePurchases&&<div className="notice"><ShieldCheck size={15}/>{ar?"تحتاج صلاحية إنشاء أو إدارة المشتريات لتجهيز فواتير الشراء.":"Purchase create/manage permission is required to prepare purchase invoices."}</div>}
     <div className="catalog-form">
-      <label>{ar?"الفرع المستهدف":"Target branch"}<select value={branchId} onChange={e=>{setBranchId(e.target.value);setBatchResult(null);setNotice("");setError("");}} disabled={busy||batchBusy}><option value="">{ar?"اختر الفرع":"Select branch"}</option>{branches.map(b=><option key={b.id} value={b.id}>{b.code} · {ar?b.name_ar:b.name_en}</option>)}</select></label>
+      <label>{ar?"الفرع المستهدف":"Target branch"}<select value={branchId} onChange={e=>{setBranchId(e.target.value);setSelectedBatchId("");setBatchReview(null);setBatchResult(null);setNotice("");setError("");}} disabled={busy||batchBusy}><option value="">{ar?"اختر الفرع":"Select branch"}</option>{branches.map(b=><option key={b.id} value={b.id}>{b.code} · {ar?b.name_ar:b.name_en}</option>)}</select></label>
       <label className="full">{ar?"ملف CSV UTF-8":"UTF-8 CSV file"}<input type="file" accept=".csv,text/csv" onChange={e=>{setFile(e.target.files?.[0]||null);setSummary(null);setNotice("");setError("");}} disabled={busy||batchBusy}/></label>
     </div>
+    {canWrite&&batches.length>0&&<div className="panel" style={{marginTop:16}}>
+      <div className="panel-heading"><div><h3>{ar?"مراجعة جميع دفعات Manager":"Review all Manager batches"}</h3><p>{ar?"ملخص قراءة فقط لكل أنواع المستندات والصفوف المرتبطة؛ لا يتم الترحيل من هذه الشاشة.":"Read-only summary of every source document type and linked row; this screen does not post transactions."}</p></div><ShieldCheck size={18}/></div>
+      <div className="catalog-form">
+        <label className="full">{ar?"دفعة المصدر":"Source batch"}<select value={selectedBatchId} onChange={e=>{setSelectedBatchId(e.target.value);setBatchReview(null);}} disabled={reviewBusy}>
+          <option value="">{ar?"اختر دفعة":"Select a batch"}</option>
+          {batches.map(b=><option key={b.id} value={b.id}>{b.source_filename} · {Number(b.source_row_count||0).toLocaleString()} · {b.source_format}</option>)}
+        </select></label>
+      </div>
+      {reviewBusy&&<div className="notice">{ar?"جارٍ تحميل ملخص الدفعة…":"Loading batch review…"}</div>}
+      {batchReview&&<><div className="notice"><span className="notice-dot"/>{batchReview.batch.source_filename} · {batchReview.batch.parse_status} · {batchReview.batch.date_from||"—"} → {batchReview.batch.date_to||"—"} · {Number(batchReview.batch.source_row_count||0).toLocaleString()} {ar?"صف مصدر":"source rows"} · {Number(batchReview.batch.transaction_group_count||0).toLocaleString()} {ar?"مجموعة":"groups"}</div>
+        <div className="table-wrap"><table><thead><tr>
+          <th>{ar?"نوع المستند":"Document type"}</th><th>{ar?"صفوف المصدر":"Source rows"}</th><th>{ar?"مجموعات":"Groups"}</th><th>{ar?"بمرجع":"With reference"}</th><th>{ar?"محفوظة":"Staged"}</th><th>{ar?"مرتبطة":"Linked"}</th><th>{ar?"غير مرتبطة":"Pending"}</th><th>{ar?"مدين":"Debit"}</th><th>{ar?"دائن":"Credit"}</th><th>{ar?"غير معلّمة":"Unmarked"}</th><th>{ar?"التوازن":"Balance"}</th>
+        </tr></thead><tbody>{batchReview.document_types.map(row=><tr key={row.document_type}>
+          <td>{documentTypeLabels[row.document_type]?.[ar?"ar":"en"]||row.document_type}</td>
+          <td>{Number(row.source_rows||0).toLocaleString()}</td><td>{Number(row.transaction_count||0).toLocaleString()}</td><td>{Number(row.referenced_groups||0).toLocaleString()}</td>
+          <td>{Number(row.staged_rows||0).toLocaleString()}</td><td>{Number(row.linked_rows||0).toLocaleString()}</td><td>{Number(row.pending_rows||0).toLocaleString()}</td>
+          <td>{row.debit_total==null?"—":Number(row.debit_total).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})}</td>
+          <td>{row.credit_total==null?"—":Number(row.credit_total).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})}</td>
+          <td>{Number(row.unmarked_detail_rows||0).toLocaleString()}</td>
+          <td>{row.balanced==null?"—":row.balanced?(ar?"متوازن":"Balanced"):(ar?"مراجعة":"Review")}</td>
+        </tr>)}</tbody></table></div>
+      </>}
+    </div>}
     <div className="notice"><span className="notice-dot"/>{ar?"هذه الخطوة تحفظ نسخة المصدر ومفاتيح منع التكرار فقط. لن تُنشأ فواتير أو سندات أو قيود أو حركات مخزون في هذه الخطوة.":"This step stores source rows and an idempotency key only. It does not create invoices, vouchers, journals or stock movements."}</div>
     <div className="notice"><span className="notice-dot"/>{ar?"بعد تأكيد أن كمية السطر هي الكمية المستلمة والمقبولة بالكامل، يمكن تجهيز فواتير الشراء المطابقة دفعة واحدة. الفواتير ذات اختلاف التكلفة أو أكثر من مخزن ستظل دون تغيير.":"After confirming each line quantity is fully received and accepted, matching purchase invoices can be prepared in one batch. Invoices with cost or multi-warehouse conflicts remain unchanged."}</div>
     <div className="catalog-form-actions"><button className="catalog-button primary" type="button" onClick={()=>void preparePurchaseBatch()} disabled={!branchId||batchBusy||busy||!canPreparePurchases}><ShieldCheck size={15}/>{batchBusy?(ar?"جارٍ تجهيز الدفعة…":"Preparing batch…"):(ar?"تجهيز فواتير الشراء المطابقة دفعة واحدة":"Prepare matching purchase invoices in one batch")}</button></div>

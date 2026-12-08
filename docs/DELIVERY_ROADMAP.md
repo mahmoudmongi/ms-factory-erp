@@ -803,3 +803,26 @@
 - [ ] فشل فحص Worker الإنتاج الآلي على commit نفسه؛ لم يُنفذ نشر يدوي للإنتاج ولم يتم تعديل إعداداته. لا تعتبر نتيجة Worker التطوير دليلاً على نجاح فحص الإنتاج.
 - [ ] لم تُنفذ بعد اختبارات E2E الفعلية لمراحل التعهيد بمستخدمين منفصلين وفروع ومخازن مختلفة؛ الفحوص العقدية أُضيفت للمستودع لكنها لم تعمل عبر Actions بسبب عدم بدء خطوات الوظائف.
 - لم تُنشأ حركات مخزون أو قيود محاسبية جديدة خلال هذه المراجعة، ولم يتم تعديل قاعدة أو Worker Production.
+
+
+## تحديث توجيه مخازن المشتريات — 2026-12-08
+- أضيفت حزمة واجهة + قاعدة بيانات لفرض تطابق نوع مخزن فاتورة المشتريات مع نوع الصنف: RAW للخامات، PUR للبضاعة المشتراة، FG للمنتج التام.
+- تم منع اختيار المخزن تلقائياً في نموذج الفاتورة المباشرة، وحجز الفواتير المختلطة قبل الترحيل.
+- أضيف فحص عقدي `check:purchase-warehouse-routing` إلى `check:all`، ووثيقة تشغيلية `PURCHASE-WAREHOUSE-ROUTING-AR.md`.
+- التنفيذ على فرع تطوير مستقل وQA فقط؛ Production لم يتغير.
+
+
+## مراجعة التصنيع لدى الغير والبيانات التاريخية — 2026-12-08
+- ضوابط API الحالية تمنع صرف خامات تتجاوز المتبقي، وتمنع استلام مخرجات تتجاوز الكمية المخططة، وتربط سجل العهدة بمعاملة تشغيل فريدة.
+- أضيف اختبار `check:subcontracting-legacy-safety` إلى فحوص البناء.
+- تم توثيق فجوة بيانات QA: 28 أمرًا تاريخيًا بلا سطور خامات/إيصالات/حركات مخزون؛ لم يتم توليد حركات تاريخية آلياً.
+
+- تم تحصين دوال API الخاصة بالتعهيد بتثبيت `search_path` الفارغ لدوال `SECURITY DEFINER` الأساسية، مع اختبار عقدي قبل البناء.
+
+- أضيفت شاشة مراجعة قراءة فقط لكل دفعات Manager وأنواع المستندات، مع إظهار الصفوف المرتبطة والمتبقية وإجماليات الرقابة؛ لم يتم تفعيل ترحيل آلي لأي نوع مستند غير معتمد.
+
+
+- Invoice detail matching: editable draft lines for purchase and sales invoices, exact source-name match suggestions, in-detail posting, and visible validation errors.
+- Treasury matching: draft receipts/payments can be allocated across multiple posted invoices or multiple general-ledger accounts; account allocations post as balanced journal counterpart lines.
+- UI scrolling: desktop workspace, sidebar, and long detail dialogs now have independent vertical scrolling.
+- QA-only database migrations: `update_draft_invoice_line`, `sync_draft_purchase_invoice_allocations`, `cash_voucher_general_ledger_matching`, and `multi_allocation_cash_vouchers`. Production remains unchanged.

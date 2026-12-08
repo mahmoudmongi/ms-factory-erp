@@ -1083,6 +1083,7 @@ export type Database = {
           document_id: string
           id: string
           line_total: number
+          legacy_source_item_name: string | null
           product_id: string
           quantity: number
           received_quantity: number | null
@@ -1099,6 +1100,7 @@ export type Database = {
           document_id: string
           id?: string
           line_total?: number
+          legacy_source_item_name?: string | null
           product_id: string
           quantity: number
           received_quantity?: number | null
@@ -1114,6 +1116,7 @@ export type Database = {
           document_id?: string
           id?: string
           line_total?: number
+          legacy_source_item_name?: string | null
           product_id?: string
           quantity?: number
           received_quantity?: number | null
@@ -5291,6 +5294,18 @@ export type Database = {
           p_party_id: string
         }
         Returns: string
+      }
+      update_draft_trade_document_line: {
+        Args: {
+          p_document_id: string
+          p_discount_amount: number
+          p_line_id: string
+          p_product_id: string
+          p_quantity: number
+          p_unit_price: number
+          p_variant_id: string | null
+        }
+        Returns: undefined
       }
       create_external_production_operation: {
         Args: {

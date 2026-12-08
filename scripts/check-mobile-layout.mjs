@@ -28,9 +28,19 @@ assert.ok(app.includes('href={`?page=${encodeURIComponent(key)}`} target="_blank
 assert.ok(app.includes("e.button===0")&&app.includes("openPageInTab(key)"),"Normal left click must stay inside the SPA");
 
 assert.match(mobile, /grid-template-rows:\s*64px\s+minmax\(0,1fr\)\s+calc\(62px\s*\+\s*env\(safe-area-inset-bottom\)\)/, "Mobile shell must reserve a dedicated bottom-nav row");
+
+assert.match(base, /@media \(min-width: 761px\)[\s\S]*?\.app \{[\s\S]*?height: 100dvh;[\s\S]*?overflow: hidden;/, "Desktop shell must constrain the viewport without clipping page content");
+assert.match(base, /@media \(min-width: 761px\)[\s\S]*?\.content \{[\s\S]*?overflow-y: auto;/, "Desktop workspace must provide a vertical scroll area");
+assert.match(base, /@media \(min-width: 761px\)[\s\S]*?\.sidebar \{[\s\S]*?overflow-y: auto;/, "Long navigation must remain scrollable");
+assert.match(base, /@media \(min-width: 761px\)[\s\S]*?\.document-detail-modal[\s\S]*?overflow-y: auto;/, "Long document details must remain scrollable");
+
 assert.match(mobile, /\.mobile-bottom-nav\s*\{[^}]*position:\s*relative/s, "Bottom navigation must stay in document flow");
 assert.match(mobile, /\.mobile-bottom-nav\s*\{[^}]*grid-row:\s*3/s, "Bottom navigation must occupy the third shell row");
 assert.match(mobile, /\.content\s*\{[^}]*height:\s*100%;[^}]*min-height:\s*0;[^}]*overflow-y:\s*auto/s, "Content must fill and scroll within the reserved viewport row");
+assert.match(mobile, /\.content\s*\{[^}]*-webkit-overflow-scrolling:\s*touch/s, "Mobile page scrolling must use native momentum scrolling");
+assert.match(mobile, /\.modal-backdrop\s*\{[^}]*overflow-y:\s*auto/s, "Long modal overlays must remain scrollable");
+assert.match(base, /\.catalog-modal,\.catalog-modal\.wide,\.document-detail-modal\s*\{[^}]*overflow-y:\s*auto/s, "Long document details and forms must remain scrollable");
+
 assert.match(mobile, /inset-block:\s*64px\s+calc\(62px\s*\+\s*env\(safe-area-inset-bottom\)\)/, "Sidebar drawer must stop above the bottom navigation");
 assert.doesNotMatch(base, /\.mobile-bottom-nav\s*\{\s*position:\s*fixed/, "Legacy fixed bottom navigation must not be reintroduced");
 assert.match(dashboard, /className="[^"]*line-chart"/, "Dashboard must include a line chart");
