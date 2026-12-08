@@ -91,7 +91,7 @@ export default function PurchaseInvoicePage({language,canWrite=true}:{language:L
    const baseCurrency=org.data?.base_currency||"EGP";
    setBaseCurrency(baseCurrency);
    setOneStepDraft(v=>({...v,party_id:v.party_id||(party.data?.find(x=>x.party_kind==="supplier"||x.party_kind==="both")?.id||""),warehouse_id:v.warehouse_id,currency_code:v.currency_code||baseCurrency,exchange_rate:v.exchange_rate||"1"}));
-  }catch(e){setError(getDatabaseError(e,language));}finally{setLoading(false);}
+  }catch(e){setError(getDatabaseError(e,language));}finally{setLoading(false);setEntryLoaded(false);}
  }
 
  async function loadEntryData(force=false){
