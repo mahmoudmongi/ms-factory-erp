@@ -8,6 +8,8 @@ const salesInvoices = readFileSync("src/modules/trading/SalesInvoicePage.tsx", "
 const treasury = readFileSync("src/modules/treasury/TreasuryPage.tsx", "utf8");
 const salesDelivery = readFileSync("src/modules/trading/SalesDeliveryPage.tsx", "utf8");
 const purchaseReceiving = readFileSync("src/modules/trading/PurchaseReceivingPage.tsx", "utf8");
+const subcontracting = readFileSync("src/modules/production/SubcontractingPage.tsx", "utf8");
+const internalProduction = readFileSync("src/modules/production/InternalProductionPage.tsx", "utf8");
 
 for (const [name, source, namespace] of [
   ["warehouses", warehouses, "warehouses:"],
@@ -57,3 +59,17 @@ for (const [name, source, keys] of [
   assert.match(source, /invalidateQueryCache\("erp-reference:"\)/, name + " must invalidate reference data after realtime changes");
 }
 console.log("Sales delivery and purchase receiving reference-cache contracts passed.");
+
+for (const [name, source, keys] of [
+  ["subcontracting", subcontracting, ["products", "parties", "warehouses", "units", "product-variants", "product-units"]],
+  ["internal production", internalProduction, ["products", "warehouses", "units", "product-variants", "product-units"]],
+]) {
+  assert.match(source, /async function cachedRows<T>/, name + " must use the typed cached query helper");
+  assert.match(source, /getOrLoadCached<T\[\]>\(key/, name + " must preserve typed cache entries");
+  assert.match(source, /erp-reference:\$\{scope\.userId\}:\$\{scope\.organizationId\}:\$\{scope\.branchId\}:/, name + " cache must be isolated by user, organization and branch");
+  for (const key of keys) assert.ok(source.includes('referenceKey+"' + key + '"'), name + " missing cached reference " + key);
+  assert.match(source, /invalidateQueryCache\("erp-reference:"\)/, name + " must invalidate reference data on realtime changes");
+  assert.match(source, /load\(force=false\)/, name + " must support explicit forced refresh");
+  assert.match(source, /useErpRealtimeRefresh/, name + " must refresh on relevant changes");
+}
+console.log("Manufacturing reference-cache contracts passed.");
