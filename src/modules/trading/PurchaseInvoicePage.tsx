@@ -271,11 +271,7 @@ async function createPurchaseItem(e:FormEvent<HTMLFormElement>){
     throw new Error(ar?"حالة الفاتورة غير متوقعة بعد الحفظ.":"Invoice has an unexpected status after creation.");
    }
    setShow(false);setSelected("");setQuantity("1");
-   const {error:postError}=await supabase.rpc("post_purchase_invoice",{p_invoice_id:invoiceId});
-   const postFailure=postError?((ar?"تم حفظ الفاتورة كمسودة، لكن تعذر ترحيلها تلقائيًا. لم يتم إنشاء قيد أو حركة مخزون. افتح التفاصيل وأعد المحاولة بعد معالجة السبب: ":"Invoice saved as a draft, but automatic posting failed. No journal or stock movement was created. Open its details and retry after resolving: ")+getDatabaseError(postError,language)):"";
-   if(!postFailure)setNotice(t.postedMsg);
-   await load();
-   if(postFailure)setError(postFailure);
+   setNotice(t.postedMsg);await load();
   }catch(e){setError(getDatabaseError(e,language));}finally{setSaving(false);}
  }
  async function post(id:string){if(!canWrite)return;
