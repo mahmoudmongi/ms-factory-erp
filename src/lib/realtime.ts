@@ -15,6 +15,7 @@ const branchScopedTables = [
   "cash_transfers",
   "sales_deliveries",
   "purchase_receipts",
+  "purchase_invoice_source_reservations",
   "sales_returns",
   "purchase_returns",
   "stock_counts",
