@@ -87,7 +87,7 @@ join public.branches b on b.id = ba.branch_id
 where ba.bank_code = 'MGR-QA-CIB'
   and not exists (
     select 1 from public.chart_of_accounts coa
-    where coa.organization_id = ba.organization_id and coa.account_code = '112004'
+    where coa.organization_id = b.organization_id and coa.account_code = '112004'
   );
 
 insert into public.wallet_accounts (
