@@ -153,7 +153,7 @@ export default function PurchaseInvoicePage({language,canWrite=true}:{language:L
     setOneStepLines(v=>v.map((line,index)=>{const product=productRowsWithVariants.find(x=>x.id===line.product_id)||initialWarehouseProducts[0];return index===0&&!line.product_id?{...line,product_id:product?.id||"",variant_id:product?.variants[0]?.id||"",unit_code:product?.base_unit||"",conversion_to_base:"1"}:line;}));
   }catch(e){setError(getDatabaseError(e,language));}finally{setLoading(false);}
  }
- useErpRealtimeRefresh(() => { invalidateQueryCache("erp-reference:"); invalidateQueryCache("erp-purchase-operational:"); void load(true); }, ["documents","stock_movements","journals","purchase_receipts","purchase_returns","cash_documents","products","product_variants","product_units","parties","warehouses","currencies","units_of_measure"]);
+ useErpRealtimeRefresh(() => { invalidateQueryCache("erp-reference:"); invalidateQueryCache("erp-purchase-operational:"); void load(true); }, ["documents","stock_movements","journals","purchase_receipts","purchase_invoice_source_reservations","purchase_returns","cash_documents","products","product_variants","product_units","parties","warehouses","currencies","units_of_measure"]);
  useEffect(()=>{setInvoicePage(0);},[invoiceSearch,invoiceStatus,invoiceParty,invoiceCurrency,invoiceWarehouse,invoiceMin,invoiceMax,dateRange.from,dateRange.to,invoiceSortKey,invoiceSortDirection]);
  useEffect(()=>{const timer=window.setTimeout(()=>void load(),250);return()=>window.clearTimeout(timer);},[language,invoicePage,invoiceSearch,invoiceStatus,invoiceParty,invoiceCurrency,invoiceWarehouse,invoiceMin,invoiceMax,dateRange.from,dateRange.to,invoiceSortKey,invoiceSortDirection]);
  const receiptById=(id:string)=>receipts.find(x=>x.id===id);
