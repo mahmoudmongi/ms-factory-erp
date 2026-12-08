@@ -35,3 +35,5 @@ assert.ok(!intake.includes('from("purchase_invoices").update'),"Manager invoice 
 console.log("Manager import checks passed: supplier/product/service mapping, invoice reconciliation, draft-only import and no posting side effects.");
 
 assert.ok(!intake.includes("استيراد"), "Manager CSV UI must not expose the prohibited wording.");
+
+assert.ok(intake.includes("unreferencedRows") && intake.includes("balanceDifference") && intake.includes("Rows without a document reference"), "CSV intake must expose unreferenced rows and debit-credit differences.");
