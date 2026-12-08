@@ -60,8 +60,8 @@ function parseCsv(input: string): string[][] {
 }
 function parseDate(value: string): string | null {
   const input=value.trim();
-  const iso=input.match(/^(\\d{4})-(\\d{1,2})-(\\d{1,2})(?:[T\\s].*)?$/);
-  const localized=input.match(/^(\\d{1,2})\\/(\\d{1,2})\\/(\\d{4})(?:[T\\s].*)?$/);
+  const iso=input.match(/^(\d{4})-(\d{1,2})-(\d{1,2})(?:[T\s].*)?$/);
+  const localized=input.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:[T\s].*)?$/);
   const year=iso?Number(iso[1]):localized?Number(localized[3]):0;
   const month=iso?Number(iso[2]):localized?Number(localized[2]):0;
   const day=iso?Number(iso[3]):localized?Number(localized[1]):0;
