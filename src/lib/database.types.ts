@@ -5421,6 +5421,10 @@ export type Database = {
         }
         Returns: string
       }
+      restore_cancelled_purchase_invoice_draft: {
+        Args: { p_invoice_id: string }
+        Returns: undefined
+      }
       set_purchase_invoice_draft_warehouse: {
         Args: { p_invoice_id: string; p_warehouse_id: string }
         Returns: undefined
