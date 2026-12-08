@@ -100,6 +100,61 @@ export default function App() {
   const effectiveBottomKeys = selectedBottomKeys.length ? selectedBottomKeys : shortcutCandidates.slice(0,bottomCount).map(item=>item.key);
   useEffect(()=>{ document.documentElement.dataset.theme=darkMode?"dark":"light"; localStorage.setItem("ms-factory-theme",darkMode?"dark":"light"); },[darkMode]);
 
+  // Let desktop users drag wide tables horizontally without interfering with
+  // buttons, links, form controls, or native touch scrolling.
+  useEffect(() => {
+    let active: { element: HTMLElement; pointerId: number; startX: number; startY: number; startScrollLeft: number; moved: boolean } | null = null;
+    let suppressClick = false;
+    const onPointerDown = (event: PointerEvent) => {
+      if (event.pointerType !== "mouse" || event.button !== 0 || !(event.target instanceof Element)) return;
+      if (event.target.closest("button,a,input,select,textarea,label,[role='button'],[contenteditable='true']")) return;
+      const element = event.target.closest<HTMLElement>(".table-wrap");
+      if (!element || element.scrollWidth <= element.clientWidth + 2) return;
+      active = { element, pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, startScrollLeft: element.scrollLeft, moved: false };
+    };
+    const onPointerMove = (event: PointerEvent) => {
+      if (!active || event.pointerId !== active.pointerId) return;
+      const dx = event.clientX - active.startX;
+      const dy = event.clientY - active.startY;
+      if (!active.moved && Math.abs(dx) > 5 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+        active.moved = true;
+        active.element.classList.add("is-dragging");
+      }
+      if (active.moved) {
+        event.preventDefault();
+        active.element.scrollLeft = active.startScrollLeft - dx;
+      }
+    };
+    const finishPointer = (event: PointerEvent) => {
+      if (!active || event.pointerId !== active.pointerId) return;
+      if (active.moved) {
+        suppressClick = true;
+        active.element.classList.remove("is-dragging");
+        window.setTimeout(() => { suppressClick = false; }, 0);
+      }
+      active = null;
+    };
+    const onClickCapture = (event: MouseEvent) => {
+      if (!suppressClick || !(event.target instanceof Element) || !event.target.closest(".table-wrap")) return;
+      event.preventDefault();
+      event.stopPropagation();
+      suppressClick = false;
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("pointermove", onPointerMove, { passive: false });
+    document.addEventListener("pointerup", finishPointer);
+    document.addEventListener("pointercancel", finishPointer);
+    document.addEventListener("click", onClickCapture, true);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("pointermove", onPointerMove);
+      document.removeEventListener("pointerup", finishPointer);
+      document.removeEventListener("pointercancel", finishPointer);
+      document.removeEventListener("click", onClickCapture, true);
+    };
+  }, []);
+
+
   // Presentation preferences are scoped to the signed-in profile, not a browser.
   // A user-id guard prevents the previous user's state being written while a new
   // profile's preferences are still loading.
