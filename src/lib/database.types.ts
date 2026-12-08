@@ -4961,6 +4961,25 @@ export type Database = {
         ComputedFields: never
         Relationships: []
       }
+      product_register: {
+        Row: {
+          barcode: string | null
+          base_unit: string
+          created_at: string
+          default_warehouse_id: string | null
+          id: string
+          is_active: boolean
+          name_ar: string
+          name_en: string | null
+          organization_id: string
+          product_kind: string
+          reorder_level: number
+          sku: string
+          variant_count: number
+        }
+        ComputedFields: never
+        Relationships: []
+      }
       subcontractor_custody_statement: {
         Row: {
           accepted_quantity: number
