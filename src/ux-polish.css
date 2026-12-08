@@ -672,3 +672,19 @@ html body #root .erp-period-filter>button.selected {
   .metric-card strong, .catalog-summary article strong { font-size: 15px; }
   .document-detail-meta { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* Accessible table sorting controls */
+.table-sort-button {
+  display:inline-flex;
+  align-items:center;
+  gap:5px;
+  padding:4px 2px;
+  border:0;
+  color:inherit;
+  background:transparent;
+  font:inherit;
+  cursor:pointer;
+  white-space:nowrap;
+}
+.table-sort-button:hover { color:var(--erp-primary); }
+.table-sort-button:focus-visible { outline:2px solid var(--erp-primary); outline-offset:2px; border-radius:4px; }
