@@ -2,6 +2,8 @@ type CacheEntry<T> = { value: T; expiresAt: number };
 
 const entries = new Map<string, CacheEntry<unknown>>();
 const inFlight = new Map<string, Promise<unknown>>();
+const keyVersions = new Map<string, number>();
+let cacheEpoch = 0;
 
 /**
  * Small in-memory query cache for reference data.
@@ -20,11 +22,18 @@ export async function getOrLoadCached<T>(
     if (cached) entries.delete(key);
     const pending = inFlight.get(key) as Promise<T> | undefined;
     if (pending) return pending;
+  } else {
+    keyVersions.set(key, (keyVersions.get(key) ?? 0) + 1);
   }
 
+  const requestEpoch = cacheEpoch;
+  const requestVersion = keyVersions.get(key) ?? 0;
   const request = loader()
     .then((value) => {
-      entries.set(key, { value, expiresAt: Date.now() + ttlMs });
+      // A response started before invalidation/logout must never repopulate the cache.
+      if (requestEpoch === cacheEpoch && requestVersion === (keyVersions.get(key) ?? 0)) {
+        entries.set(key, { value, expiresAt: Date.now() + ttlMs });
+      }
       return value;
     })
     .finally(() => {
@@ -36,13 +45,20 @@ export async function getOrLoadCached<T>(
 
 /** Invalidate one key or every key under a stable namespace prefix. */
 export function invalidateQueryCache(prefix: string): void {
-  for (const key of entries.keys()) {
-    if (key === prefix || key.startsWith(prefix)) entries.delete(key);
+  const keys = new Set([...entries.keys(), ...inFlight.keys()]);
+  for (const key of keys) {
+    if (key === prefix || key.startsWith(prefix)) {
+      entries.delete(key);
+      inFlight.delete(key);
+      keyVersions.set(key, (keyVersions.get(key) ?? 0) + 1);
+    }
   }
 }
 
 /** Clear all cached reference data on logout or an authentication boundary. */
 export function clearQueryCache(): void {
+  cacheEpoch += 1;
   entries.clear();
   inFlight.clear();
+  keyVersions.clear();
 }
