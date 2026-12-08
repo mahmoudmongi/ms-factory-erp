@@ -278,7 +278,7 @@ html[data-theme="dark"] {
   --erp-control-bg: #172438;
 }
 html, body, button, input, select, textarea {
-  font-family: Inter, "Segoe UI", "Noto Sans Arabic", Tahoma, Arial, sans-serif;
+  font-family: "Times New Roman", "Noto Naskh Arabic", "Traditional Arabic", serif;
 }
 input:not([type="checkbox"]):not([type="radio"]),
 select,
@@ -367,7 +367,7 @@ html body #root textarea {
   color: var(--erp-text) !important;
   background-color: var(--erp-surface) !important;
   box-shadow: none !important;
-  font-family: "Segoe UI", Tahoma, Arial, "Noto Sans Arabic", sans-serif !important;
+  font-family: "Times New Roman", "Noto Naskh Arabic", "Traditional Arabic", serif !important;
   font-size: 15px !important;
   line-height: 1.4 !important;
 }
