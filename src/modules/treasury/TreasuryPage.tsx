@@ -17,7 +17,7 @@ type Account={id:string;account_code:string;name_ar:string;name_en:string;accoun
 type Invoice={id:string;document_number:string;document_date:string;document_type:string;party_id:string;currency_code:string;exchange_rate:number;total:number;reserved:number};
 type Voucher={id:string;document_number:string;document_date:string;document_type:"receipt"|"payment"|"customer_refund"|"supplier_refund";party_id:string;payment_method:string;cash_box_id:string|null;bank_account_id:string|null;currency_code:string;exchange_rate:number;amount:number;reference_number:string|null;notes:string|null;status:string;journal_id:string|null;posted_at:string|null};
 type Allocation={cash_document_id:string;invoice_document_id:string;allocated_amount:number};
-type VoucherAccountAllocation={cash_document_id:string;account_id:string;allocated_amount:number;memo:string|null};
+type VoucherAccountAllocation={id:string;cash_document_id:string;account_id:string;allocated_amount:number;memo:string|null};
 type VoucherInvoiceMatchDraft={invoice_document_id:string;allocated_amount:string};
 type VoucherAccountMatchDraft={account_id:string;allocated_amount:string;memo:string};
 type VoucherMatchDraft={party_id:string;invoice_allocations:VoucherInvoiceMatchDraft[];account_allocations:VoucherAccountMatchDraft[]};
@@ -75,7 +75,7 @@ export default function TreasuryPage({language,canWrite=true,canSetup=false}:{la
     fetchAllRows(db.from("chart_of_accounts").select("id,account_code,name_ar,name_en,account_type,allow_posting,is_active").eq("organization_id",scope.organizationId).eq("is_active",true).eq("allow_posting",true).order("account_code")),
     fetchAllRows(db.from("documents").select("id,document_number,document_date,document_type,party_id,currency_code,exchange_rate").eq("branch_id",scope.branchId).eq("status","posted").in("document_type",["sales_invoice","purchase_invoice"]).order("document_date",{ascending:false})),
     fetchAllRows(db.from("cash_document_allocations").select("cash_document_id,invoice_document_id,allocated_amount")),
-    fetchAllRows(db.from("cash_document_account_allocations").select("cash_document_id,account_id,allocated_amount,memo")),
+    fetchAllRows(db.from("cash_document_account_allocations").select("id,cash_document_id,account_id,allocated_amount,memo")),
     db.rpc("get_treasury_balances",{p_branch_id:scope.branchId}),
     db.from("organizations").select("base_currency,logo_path").eq("id",scope.organizationId).single(),
     fetchAllRows(db.from("financial_periods").select("id,period_code,start_date,end_date,status").eq("organization_id",scope.organizationId).order("start_date",{ascending:false}))
