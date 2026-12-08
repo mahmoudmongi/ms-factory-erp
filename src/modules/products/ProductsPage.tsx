@@ -78,6 +78,9 @@ function escapePrintText(value:string){const entities:Record<string,string>={"&"
 export default function ProductsPage({ language,canWrite=true }: { language: Language; canWrite?:boolean }) {
   const ar = language === "ar", t = copy[language];
   const [products, setProducts] = useState<ProductView[]>([]);
+  const [productTotal,setProductTotal]=useState(0),[activeProductTotal,setActiveProductTotal]=useState(0),[variantTotal,setVariantTotal]=useState(0);
+  const [productOffset,setProductOffset]=useState(0),[hasMoreProducts,setHasMoreProducts]=useState(false),[loadingMore,setLoadingMore]=useState(false);
+  const productPageSize=100;
   const [units, setUnits] = useState<UnitRow[]>([]);
   const [productTypes,setProductTypes]=useState<ProductTypeOption[]>([]);
   const [warehouses,setWarehouses]=useState<WarehouseOption[]>([]);
@@ -110,14 +113,18 @@ export default function ProductsPage({ language,canWrite=true }: { language: Lan
       const scope=await getErpScope();
       // Page through large reference tables instead of silently truncating at the
       // PostgREST row limit. Variant reads are scoped to the products in this org.
-      const [p,u,w,pt] = await Promise.all([
-        fetchAllRows<ProductRow>(supabase.from("products").select("*").order("sku")),
+      const [p,u,w,pt,activeCount,variantCount] = await Promise.all([
+        supabase.from("products").select("*",{count:"exact"}).order("sku").range(0,productPageSize-1),
         fetchAllRows<UnitRow>(supabase.from("units_of_measure").select("*").eq("is_active", true).order("code")),
         fetchAllRows<WarehouseOption>(supabase.from("warehouses").select("id,code,name_ar,name_en").eq("branch_id",scope.branchId).eq("is_active",true).order("code")),
-        fetchAllRows<ProductTypeOption>((supabase as any).from("product_types").select("code,name_ar,name_en,is_active").eq("organization_id",scope.organizationId).eq("is_active",true).order("code"))
+        fetchAllRows<ProductTypeOption>((supabase as any).from("product_types").select("code,name_ar,name_en,is_active").eq("organization_id",scope.organizationId).eq("is_active",true).order("code")),
+        supabase.from("products").select("id",{count:"exact",head:true}).eq("is_active",true),
+        supabase.from("product_variants").select("id",{count:"exact",head:true})
       ]);
-      for (const result of [p,u,w,pt]) if (result.error) throw result.error;
+      for (const result of [p,u,w,pt,activeCount,variantCount]) if (result.error) throw result.error;
       const productRows=p.data||[];
+      setProductTotal(p.count||0);setActiveProductTotal(activeCount.count||0);setVariantTotal(variantCount.count||0);
+      setProductOffset(productRows.length);setHasMoreProducts((p.count||0)>productRows.length);
       const productIds=productRows.map(item=>item.id);
       const v=productIds.length
         ? await fetchAllRows<VariantRow>(supabase.from("product_variants").select("*").in("product_id",productIds))
@@ -139,6 +146,26 @@ export default function ProductsPage({ language,canWrite=true }: { language: Lan
     } finally {
       setLoading(false);
     }
+  }
+
+  async function loadMoreProducts(){
+    if(!supabase||loadingMore||!hasMoreProducts)return;
+    setLoadingMore(true);setError("");
+    try{
+      const from=productOffset,to=from+productPageSize-1;
+      const page=await supabase.from("products").select("*").order("sku").range(from,to);
+      if(page.error)throw page.error;
+      const rows=page.data||[];
+      const ids=rows.map(row=>row.id);
+      const variantPage=ids.length?await fetchAllRows<VariantRow>(supabase.from("product_variants").select("*").in("product_id",ids)):{data:[],error:null};
+      if(variantPage.error)throw variantPage.error;
+      const byProduct=new Map<string,VariantRow[]>();
+      for(const variant of variantPage.data||[]){const list=byProduct.get(variant.product_id)||[];list.push(variant);byProduct.set(variant.product_id,list);}
+      setProducts(current=>{const existing=new Set(current.map(row=>row.id));return [...current,...rows.filter(row=>!existing.has(row.id)).map(row=>({...row,variants:byProduct.get(row.id)||[]}))];});
+      setProductOffset(from+rows.length);
+      setHasMoreProducts(rows.length===productPageSize);
+    }catch(loadError){setError(loadError instanceof Error?loadError.message:t.loadError);}
+    finally{setLoadingMore(false);}
   }
 
   useErpRealtimeRefresh(() => { void load(); }, ["stock_movements","warehouses"]);
@@ -267,9 +294,9 @@ export default function ProductsPage({ language,canWrite=true }: { language: Lan
     </div>
     <DateRangeFilter language={language} onChange={(from,to)=>setDateRange({from,to})}/>
     <div className="catalog-summary">
-      <article><span>{t.total}</span><strong>{products.length}</strong></article>
-      <article><span>{t.active}</span><strong>{products.filter(p=>p.is_active).length}</strong></article>
-      <article><span>{t.variants}</span><strong>{products.reduce((n,p)=>n+p.variants.length,0)}</strong></article>
+      <article><span>{t.total}</span><strong>{productTotal}</strong></article>
+      <article><span>{t.active}</span><strong>{activeProductTotal}</strong></article>
+      <article><span>{t.variants}</span><strong>{variantTotal}</strong></article>
     </div>
     <div className="panel catalog-table-panel">
       <div className="module-toolbar" style={{padding:"15px 18px 0",margin:"0"}}>
@@ -289,7 +316,9 @@ export default function ProductsPage({ language,canWrite=true }: { language: Lan
           {visibleColumns.unitMappings&&<td><button className="catalog-button" style={{padding:"5px 8px",fontSize:11}} onClick={()=>void openUnitMappings(p)}><ArrowLeftRight size={13}/>{t.unitMappings}</button></td>}
           {visibleColumns.active&&<td><span className={`stock-pill ${p.is_active?"":"low"}`}>{p.is_active?t.activeLabel:t.inactiveLabel}</span></td>}{canWrite&&visibleColumns.actions&&<td><div className="catalog-actions"><button className="catalog-button" disabled={busy} onClick={()=>openEdit(p)} title={t.edit}><Pencil size={13}/></button><button className="catalog-button" disabled={busy} onClick={()=>void toggleActive(p)} title={p.is_active?t.deactivate:t.activate}><Power size={13}/>{p.is_active?t.deactivate:t.activate}</button></div></td>}
         </tr>)}</tbody>
-      </table><div style={{display:"flex",justifyContent:"flex-end",padding:"8px"}}><button type="button" className="catalog-button" onClick={()=>setShowColumnPicker(v=>!v)}>{ar?"اختيار الأعمدة":"Choose columns"}</button></div>{showColumnPicker&&<div style={{display:"flex",flexWrap:"wrap",gap:12,padding:"8px 12px"}}>{Object.entries(labels).filter(([key])=>key!=="actions"||canWrite).map(([key,label])=><label key={key} style={{display:"inline-flex",alignItems:"center",gap:5}}><input type="checkbox" checked={!!visibleColumns[key]} onChange={e=>setVisibleColumns(v=>({...v,[key]:e.target.checked}))}/>{label}</label>)}</div>}
+      </table><div style={{display:"flex",justifyContent:"flex-end",padding:"8px"}}><button type="button" className="catalog-button" onClick={()=>setShowColumnPicker(v=>!v)}>{ar?"اختيار الأعمدة":"Choose columns"}</button></div>{showColumnPicker&&<div style={{display:"flex",flexWrap:"wrap",gap:12,padding:"8px 12px"}}>{Object.entries(labels).filter(([key])=>key!=="actions"||canWrite).map(([key,label])=><label key={key} style={{display:"inline-flex",alignItems:"center",gap:5}}><input type="checkbox" checked={!!visibleColumns[key]} onChange={e=>setVisibleColumns(v=>({...v,[key]:e.target.checked}))}/>{label}</label>)}</div>
+      {hasMoreProducts&&<div className="table-pagination"><span>{ar?`تم تحميل ${products.length} من ${productTotal} صنف`:`Loaded ${products.length} of ${productTotal} items`}</span><button type="button" className="catalog-button" onClick={loadMoreProducts} disabled={loadingMore}>{loadingMore?(ar?"جارٍ التحميل...":"Loading..."):(ar?"تحميل المزيد":"Load more")}</button></div>}
+}
       {loading&&<div className="empty-state">{t.loading}</div>}
       {!loading&&filtered.length===0&&<div className="empty-state"><AlertTriangle size={19}/><div>{t.empty}</div></div>}
       </div>
