@@ -23,7 +23,7 @@ console.log("Warehouse and unit scoped reference-cache contracts passed.");
 
 for (const [name, source] of [["purchase invoices", purchaseInvoices], ["sales invoices", salesInvoices]]) {
   assert.match(source, /async function cachedRows<T>/, name + " must share the typed cached query helper");
-  assert.match(source, /getOrLoadCached\(key/, name + " reference query results must use the shared cache");
+  assert.match(source, /getOrLoadCached(?:<T\[\]>)?\(key/, name + " reference query results must use the shared cache");
   assert.match(source, /erp-reference:\$\{scope\.userId\}:\$\{scope\.organizationId\}:\$\{scope\.branchId\}:/, name + " cache must be isolated by user, organization and branch");
   for (const key of ["products", "parties", "warehouses", "currencies", "units", "product-variants", "product-units"]) {
     assert.ok(source.includes('referenceKey+"' + key + '"'), name + " missing cached reference namespace " + key);
