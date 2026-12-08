@@ -85,7 +85,7 @@ export default function DashboardPage({language,onNavigate,widgetKeys,chartKeys}
    const [treasuryBalances,cashAccounts,bankAccounts,organization]=await Promise.all([
     supabase.rpc("get_treasury_balances",{p_branch_id:scope.branchId}),
     supabase.from("cash_boxes").select("gl_account_id").eq("branch_id",scope.branchId).eq("is_active",true),
-    supabase.from("bank_accounts").select("gl_account_id").eq("branch_id",scope.branchId).eq("is_active",true),
+    supabase.from("bank_accounts").select("gl_account_id").eq("branch_id",scope.branchId).eq("is_active",true).is("wallet_account_id",null),
     supabase.from("organizations").select("base_currency").eq("id",scope.organizationId).single()
    ]);
    if(!organization.error) setBaseCurrency(organization.data?.base_currency||"EGP");
