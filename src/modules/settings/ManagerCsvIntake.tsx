@@ -131,7 +131,7 @@ export default function ManagerCsvIntake({language,canWrite,canPreparePurchases=
         const op=raw_cells["العملية"];
         return {source_row_number:i+2,document_type:typeMap[op]||"unclassified",document_number_hint:raw_cells["المرجع"].trim()||null,raw_cells};
       });
-      const refs=new Set(rows.filter(r=>r.document_number_hint).map(r=>r.document_type+"|"+r.document_number_hint));
+      const refs=new Set(rows.map(r=>{const reference=r.document_number_hint?.trim();const timestamp=r.raw_cells["الطابع الزمني"]?.trim();const hint=reference||timestamp;return hint?r.document_type+"|"+hint:null;}).filter((value):value is string=>!!value));
       const unreferencedRows=rows.filter(r=>!r.document_number_hint).length;
       const dates=rows.map(r=>parseDate(r.raw_cells["التاريخ"])).filter((v):v is string=>!!v).sort();
       const debit=rows.reduce((s,r)=>s+parseMoney(r.raw_cells["مدين"]),0);
@@ -209,7 +209,7 @@ export default function ManagerCsvIntake({language,canWrite,canPreparePurchases=
     {notice&&<div className="auth-message success" role="status">{notice}</div>}
     {summary&&<div className="table-wrap"><table><tbody>
       <tr><th>{ar?"الصفوف":"Rows"}</th><td>{summary.rows.toLocaleString()}</td></tr>
-      <tr><th>{ar?"مجموعات المستندات ذات المراجع":"Referenced groups"}</th><td>{summary.groups.toLocaleString()}</td></tr>
+      <tr><th>{ar?"مجموعات المعاملات":"Transaction groups"}</th><td>{summary.groups.toLocaleString()}</td></tr>
       <tr><th>{ar?"صفوف بلا مرجع مستندي":"Rows without a document reference"}</th><td>{summary.unreferencedRows.toLocaleString()}</td></tr>
       <tr><th>{ar?"إجمالي المدين":"Total debit"}</th><td>{summary.debit.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})} EGP</td></tr>
       <tr><th>{ar?"إجمالي الدائن":"Total credit"}</th><td>{summary.credit.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})} EGP</td></tr>
