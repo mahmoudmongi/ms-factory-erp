@@ -271,7 +271,7 @@ async function createPurchaseItem(e:FormEvent<HTMLFormElement>){
   try{
    const number="PI-"+localDateString().replaceAll("-","")+"-"+crypto.randomUUID().slice(0,6).toUpperCase();
    const {error}=await supabase.rpc("create_purchase_invoice_draft",{p_purchase_order_id:selectedLine.order,p_invoice_number:number,p_invoice_date:localDateString(),p_allocations:[{receipt_line_id:selected,quantity:qty}] as Json});
-   if(error)throw error;setShow(false);setNotice(t.saved);setSelected("");setQuantity("1");await load();
+   if(error)throw error;setShow(false);setNotice(t.postedMsg);setSelected("");setQuantity("1");await load();
   }catch(e){setError(getDatabaseError(e,language));}finally{setSaving(false);}
  }
  async function post(id:string){if(!canWrite)return;
