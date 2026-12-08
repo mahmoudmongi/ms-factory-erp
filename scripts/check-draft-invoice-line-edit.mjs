@@ -36,6 +36,8 @@ for (const ui of [purchase, sales]) {
   assert.match(ui, /draftLineEdits/);
   assert.match(ui, /update_draft_invoice_line/);
   assert.match(ui, /legacy_source_item_name/);
+  assert.match(ui, /exactSourceProductMatch/);
+  assert.match(ui, /Use match|استخدم المطابقة/);
   assert.match(ui, /dirtyLineIds/);
   assert.match(ui, /Save line|حفظ البند/);
   assert.match(ui, /void post\(selectedInvoice\.id\)/);
