@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 
 const dashboard=readFileSync("src/modules/dashboard/DashboardPage.tsx","utf8");
 const purchases=readFileSync("src/modules/trading/PurchaseInvoicePage.tsx","utf8");
+const realtime=readFileSync("src/lib/realtime.ts","utf8");
 assert.ok(dashboard.includes('import { getOrLoadCached, invalidateQueryCache } from "../../lib/queryCache";'),"Dashboard must use the shared scoped query cache.");
 assert.ok(dashboard.includes('const dashboardKey=`erp-dashboard:${scope.userId}:${scope.organizationId}:${scope.branchId}:`;'),"Dashboard cache keys must be isolated by user, organization and branch.");
 assert.ok(dashboard.includes("ttlMs:15_000"),"Dashboard operational data must use a short freshness window.");
@@ -14,4 +15,6 @@ assert.ok(purchases.includes('ttlMs=15_000') && purchases.includes('operationalK
 assert.ok(purchases.includes('invalidateQueryCache("erp-purchase-operational:"); void load(true);'),"Realtime updates must invalidate purchase operational data.");
 assert.ok(purchases.includes('invalidateQueryCache("erp-reference:");invalidateQueryCache("erp-purchase-operational:");'),"Creating an item must invalidate affected reference and operational caches.");
 assert.ok(purchases.includes('await load(true);'),"Purchase mutations must force-refresh operational data after saving/posting.");
+assert.ok(realtime.includes('"purchase_invoice_source_reservations"'),"Branch realtime must observe source reservation changes that affect available-to-invoice quantities.");
+assert.ok(purchases.includes('"purchase_invoice_source_reservations"'),"Purchase page must refresh when source reservations change.");
 console.log("Dashboard and purchasing cache contracts passed: scoped keys, short TTL, forced refresh, realtime invalidation and mutation invalidation.");
