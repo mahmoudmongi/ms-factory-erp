@@ -7,7 +7,7 @@ const migration = readFileSync("supabase/migrations/20261208150000_treasury_vouc
 
 assert.match(treasury, /function sortableTh\(label:string,key:string\)/, "Treasury headers must share a click-to-sort control");
 assert.match(treasury, /function sortTableRows<T>\(rows:T\[\],getters:Record<string,\(row:T\)=>unknown>\)/, "Treasury rows must be sorted in React state-derived data, not by mutating the DOM");
-for (const token of ["cashBoxes", "wallets", "banks", "filteredTransfers", "activeReconLines"]) {
+for (const token of ["cashBoxes", "wallets", "banks", "activeReconLines"]) {
   assert.match(treasury, new RegExp("sortTableRows\\(" + token + ","), token + " table must support sorting");
 }
 assert.match(treasury, /function buildVoucherRegisterQuery\(branchId:string,selectFields:string,head=false\)/, "Voucher register must build a server-side query");
@@ -17,6 +17,14 @@ assert.match(treasury, /\.order\(sortColumn,\{ascending,nullsFirst:false\}\)\.or
 assert.match(treasury, /fetchAllRows<any>\(buildVoucherRegisterQuery/, "Voucher export must include all filtered server pages");
 assert.match(treasury, /from\("cash_invoice_allocation_reservations"\)/, "Voucher invoice reservations must be aggregated in PostgreSQL");
 assert.match(treasury, /filtered\.map\(v=>/, "Voucher table must render the already sorted server page");
+assert.match(treasury, /function buildTransferRegisterQuery\(branchId:string,selectFields:string,head=false\)/, "Transfer register must build a server-side query");
+assert.match(treasury, /from\("cash_transfer_register"\)/, "Transfer register must use the RLS-safe SQL view");
+assert.match(treasury, /\.range\(transferPage\*voucherPageSize,\(transferPage\+1\)\*voucherPageSize-1\)/, "Transfer register must paginate in PostgreSQL");
+assert.match(treasury, /fetchAllRows<any>\(buildTransferRegisterQuery/, "Transfer export must include all filtered server pages");
+assert.match(treasury, /filteredTransfers\.map\(v=>/, "Transfer table must render the already sorted server page");
+const transferMigration = readFileSync("supabase/migrations/20261208152000_treasury_transfer_register_view.sql", "utf8");
+assert.match(transferMigration, /security_invoker=true/i);
+assert.match(transferMigration, /private\.has_any_permission\(array\['treasury\.view'/);
 for (const token of ["cash:code", "wallet:name", "bank:balance", "voucher:date", "transfer:amount", "recon:description"]) {
   assert.ok(treasury.includes(token), "Missing sortable field " + token);
 }
