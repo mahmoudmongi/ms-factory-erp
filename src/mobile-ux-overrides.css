@@ -231,3 +231,8 @@
  .content{padding-bottom:calc(100px + env(safe-area-inset-bottom))!important;scroll-padding-bottom:calc(100px + env(safe-area-inset-bottom));-webkit-overflow-scrolling:touch;}
  .mobile-bottom-nav{height:calc(68px + env(safe-area-inset-bottom));min-height:calc(68px + env(safe-area-inset-bottom));max-height:calc(68px + env(safe-area-inset-bottom));}
 }
+
+
+@media(max-width:760px) {
+  .modal-backdrop { overflow-x:hidden; overflow-y:auto; -webkit-overflow-scrolling:touch; overscroll-behavior:contain; touch-action:pan-y pinch-zoom; }
+}
