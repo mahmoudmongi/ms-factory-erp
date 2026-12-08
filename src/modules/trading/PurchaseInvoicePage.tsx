@@ -14,7 +14,7 @@ import { getOrLoadCached, invalidateQueryCache } from "../../lib/queryCache";
 
 
 async function cachedRows<T>(query:any,key:string,force=false):Promise<{data:T[]|null;error:any|null}>{
- const data=await getOrLoadCached(key,async()=>{const result=await fetchAllRows<T>(query);if(result.error)throw result.error;return result.data||[];},{force});
+ const data=await getOrLoadCached<T[]>(key,async()=>{const result=await fetchAllRows<T>(query);if(result.error)throw result.error;return result.data||[];},{force});
  return {data,error:null};
 }
 
