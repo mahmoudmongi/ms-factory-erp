@@ -165,7 +165,7 @@ async function createPurchaseItem(e:FormEvent<HTMLFormElement>){
  const oneStepExpectedWarehouseTypes=[...new Set(oneStepLines.filter(line=>line.product_id).map(line=>expectedWarehouseType(products.find(p=>p.id===line.product_id)?.product_kind||"")||"unsupported"))];
  const oneStepWarehouseTypeConflict=oneStepExpectedWarehouseTypes.length>1||oneStepExpectedWarehouseTypes.includes("unsupported");
  const oneStepWarehouseValid=oneStepLines.every(line=>!line.product_id||expectedWarehouseType(products.find(p=>p.id===line.product_id)?.product_kind||"")===selectedOneStepWarehouse?.warehouse_type)&&!oneStepWarehouseTypeConflict;
- const warehouseProducts=products.filter(product=>(product.default_warehouse_id===oneStepDraft.warehouse_id||warehouseStock.some(stock=>stock.product_id===product.id&&stock.warehouse_id===oneStepDraft.warehouse_id&&Number(stock.quantity_on_hand)>0))&&expectedWarehouseType(product.product_kind)===selectedOneStepWarehouse?.warehouse_type);
+ const warehouseProducts=products.filter(product=>expectedWarehouseType(product.product_kind)===selectedOneStepWarehouse?.warehouse_type);
  const invoiceNetTotal=oneStepLines.reduce((sum,line)=>{const received=Math.max(0,Number(line.quantity)||0),accepted=Math.max(0,Number(line.accepted)||0),price=Math.max(0,Number(line.price)||0),discount=Math.max(0,Number(line.discount)||0);return sum+Math.max(0,accepted*price-(received>0?discount*accepted/received:0));},0);
  const metaByInvoice=new Map(invoiceMeta.map(x=>[x.document_id,x]));
  const settlementByInvoice=new Map(settlements.map(x=>[x.invoice_document_id||"",x]));
