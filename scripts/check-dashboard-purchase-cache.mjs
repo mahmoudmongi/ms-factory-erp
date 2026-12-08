@@ -18,4 +18,5 @@ assert.ok(purchases.includes('invalidateQueryCache("erp-reference:");invalidateQ
 assert.ok(purchases.includes('await load(true);'),"Purchase mutations must force-refresh operational data after saving/posting.");
 const trading=readFileSync("src/modules/trading/TradingPage.tsx","utf8");
 assert.ok(trading.includes('if(isActive)void load();') && trading.includes('isActive={isActive}'),"Trading page and its invoice child must suspend data loading while hidden.");
+assert.ok(trading.includes('kind==="purchases"&&purchaseView!=="invoices"') && trading.includes('invalidateQueryCache("erp-purchase-operational:")'),"Purchase cache must be invalidated even when the invoice tab is unmounted.");
 console.log("Dashboard and purchasing cache contracts passed: scoped keys, short TTL, forced refresh, realtime invalidation and mutation invalidation.");
