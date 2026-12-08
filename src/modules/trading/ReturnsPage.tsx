@@ -111,7 +111,7 @@ export default function ReturnsPage({language,kind,canWrite=true,canTreasuryView
     fetchAllRows(db.from("warehouses").select("id,code,name_ar,name_en").eq("branch_id",scope.branchId).eq("is_active",true).order("code")),
     db.from("organizations").select("base_currency,logo_path").eq("id",scope.organizationId).single(),
     canTreasuryView?fetchAllRows(db.from("cash_boxes").select("id,account_code,name_ar,name_en,currency_code,gl_account_id,is_active").eq("branch_id",scope.branchId).eq("is_active",true).order("account_code")):{data:[],error:null},
-    canTreasuryView?fetchAllRows(db.from("bank_accounts").select("id,bank_code,bank_name_ar,bank_name_en,account_name,currency_code,gl_account_id,is_active").eq("branch_id",scope.branchId).eq("is_active",true).order("bank_code")):{data:[],error:null}
+    canTreasuryView?fetchAllRows(db.from("bank_accounts").select("id,bank_code,bank_name_ar,bank_name_en,account_name,currency_code,gl_account_id,is_active").eq("branch_id",scope.branchId).eq("is_active",true).is("wallet_account_id",null).order("bank_code")):{data:[],error:null}
    ]);
    if(docResult.error)throw docResult.error;if(headerResult.error)throw headerResult.error;
    if(partyResult.error)throw partyResult.error;if(warehouseResult.error)throw warehouseResult.error;if(orgResult.error)throw orgResult.error;
