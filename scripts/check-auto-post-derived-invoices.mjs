@@ -13,7 +13,10 @@ function assertAutoPostCompatibility(source, createRpc, postRpc, label) {
   const handler = source.slice(createAt, handlerEnd);
   assert.match(handler, /data:invoiceId,error:createError/, `${label}: returned invoice id must be checked`);
   assert.match(handler, /select\("status"\).*maybeSingle\(\)/s, `${label}: status must be read after create to avoid duplicate posting`);
-  assert.match(handler, /if\(createdInvoice\.status==="draft"\)\s*\{\s*const \{error:postError\}=await supabase\.rpc\("${postRpc}"/, `${label}: legacy draft creation must still be posted`);
+  const draftGuard = handler.indexOf('if(createdInvoice.status==="draft"){');
+  const conditionalPost = handler.indexOf(`supabase.rpc("${postRpc}"`, draftGuard);
+  assert.ok(draftGuard >= 0 && conditionalPost > draftGuard, `${label}: legacy draft creation must still be posted`);
+  assert.equal(handler.split(`supabase.rpc("${postRpc}"`).length - 1, 1, `${label}: create flow must not post an already-posted invoice twice`);
   assert.match(handler, /else if\(createdInvoice\.status!=="posted"\)/, `${label}: unexpected states must not be reported as successful`);
   assert.match(handler, /setNotice\(t\.postedMsg\);await load\(\)/, `${label}: successful creation must refresh and show posted state`);
   assert.ok(!handler.includes("postFailure"), `${label}: obsolete post-failure branch must be removed`);
