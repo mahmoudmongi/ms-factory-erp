@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const read = (path) => readFileSync(path, "utf8");
-const migration = read("supabase/migrations/20261208100000_manager_import_batch_review_summary.sql");
+const migration = read("supabase/migrations/20261208064109_manager_import_batch_review_summary.sql");
 const page = read("src/modules/settings/ManagerCsvIntake.tsx");
 
 assert.match(migration, /private\.list_manager_import_batches_impl/i);
