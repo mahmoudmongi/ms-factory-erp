@@ -82,11 +82,11 @@ export default function TreasuryPage({language,canWrite=true,canSetup=false}:{la
    const referenceKey=`treasury-reference:${scope.userId}:${scope.organizationId}:${scope.branchId}:`;
    // Shared, compact reference data required by every treasury tab.
    const [cash,banksResult,walletResult,currencyResult,accountResult,balanceResult,organizationResult,voucherCountResult]=await Promise.all([
-    cachedRows(db.from("cash_boxes").select("id,account_code,name_ar,name_en,currency_code,gl_account_id,is_active").eq("branch_id",scope.branchId).order("account_code"),referenceKey+"cash-boxes",force),
-    cachedRows(db.from("bank_accounts").select("id,bank_code,bank_name_ar,bank_name_en,account_name,account_number,iban,currency_code,gl_account_id,is_active").eq("branch_id",scope.branchId).is("wallet_account_id",null).order("bank_code"),referenceKey+"bank-accounts",force),
-    cachedRows(db.from("wallet_accounts").select("id,wallet_code,provider_code,name_ar,name_en,currency_code,gl_account_id,legacy_bank_account_id,is_active").eq("branch_id",scope.branchId).order("wallet_code"),referenceKey+"wallet-accounts",force),
-    cachedRows(db.from("currencies").select("code,name_ar,name_en,decimal_places").eq("is_active",true).order("code"),referenceKey+"currencies",force),
-    cachedRows(db.from("chart_of_accounts").select("id,account_code,name_ar,name_en,account_type,allow_posting,is_active").eq("organization_id",scope.organizationId).eq("is_active",true).eq("allow_posting",true).order("account_code"),referenceKey+"chart-of-accounts",force),
+    cachedRows<CashBox>(db.from("cash_boxes").select("id,account_code,name_ar,name_en,currency_code,gl_account_id,is_active").eq("branch_id",scope.branchId).order("account_code"),referenceKey+"cash-boxes",force),
+    cachedRows<BankAccount>(db.from("bank_accounts").select("id,bank_code,bank_name_ar,bank_name_en,account_name,account_number,iban,currency_code,gl_account_id,is_active").eq("branch_id",scope.branchId).is("wallet_account_id",null).order("bank_code"),referenceKey+"bank-accounts",force),
+    cachedRows<WalletAccount>(db.from("wallet_accounts").select("id,wallet_code,provider_code,name_ar,name_en,currency_code,gl_account_id,legacy_bank_account_id,is_active").eq("branch_id",scope.branchId).order("wallet_code"),referenceKey+"wallet-accounts",force),
+    cachedRows<Currency>(db.from("currencies").select("code,name_ar,name_en,decimal_places").eq("is_active",true).order("code"),referenceKey+"currencies",force),
+    cachedRows<Account>(db.from("chart_of_accounts").select("id,account_code,name_ar,name_en,account_type,allow_posting,is_active").eq("organization_id",scope.organizationId).eq("is_active",true).eq("allow_posting",true).order("account_code"),referenceKey+"chart-of-accounts",force),
     db.rpc("get_treasury_balances",{p_branch_id:scope.branchId}),
     db.from("organizations").select("base_currency,logo_path").eq("id",scope.organizationId).single(),
     db.from("cash_documents").select("id",{count:"exact",head:true}).eq("branch_id",scope.branchId)
@@ -120,7 +120,7 @@ export default function TreasuryPage({language,canWrite=true,canSetup=false}:{la
    if(tab==="vouchers"||tab==="reconciliation"){
     const [voucherResult,partyResult]=await Promise.all([
      fetchAllRows(db.from("cash_documents").select("id,document_number,document_date,document_type,party_id,payment_method,cash_box_id,bank_account_id,currency_code,exchange_rate,amount,reference_number,notes,status,journal_id,posted_at").eq("branch_id",scope.branchId).order("document_date",{ascending:false})),
-     cachedRows(db.from("parties").select("id,party_code,name_ar,name_en,party_kind,phone").eq("organization_id",scope.organizationId).eq("is_active",true).order("party_code"),referenceKey+"parties",force)
+     cachedRows<Party>(db.from("parties").select("id,party_code,name_ar,name_en,party_kind,phone").eq("organization_id",scope.organizationId).eq("is_active",true).order("party_code"),referenceKey+"parties",force)
     ]);
     if(voucherResult.error)throw voucherResult.error;
     if(partyResult.error)throw partyResult.error;
