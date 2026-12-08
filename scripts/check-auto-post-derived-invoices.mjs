@@ -5,7 +5,7 @@ const purchase = readFileSync("src/modules/trading/PurchaseInvoicePage.tsx", "ut
 const sales = readFileSync("src/modules/trading/SalesInvoicePage.tsx", "utf8");
 
 function assertAtomicDerivedInvoice(source, createRpc, postRpc, label) {
-  const createAt = source.indexOf(`supabase.rpc("${createRpc}"`);
+  const createAt = source.indexOf(`const {data:invoiceId,error:createError}=await supabase.rpc("${createRpc}"`);
   assert.ok(createAt >= 0, `${label}: derived invoice creation RPC must exist`);
   const handlerEnd = source.indexOf("\n  }catch(e)", createAt);
   assert.ok(handlerEnd > createAt, `${label}: create handler must have a bounded error path`);
