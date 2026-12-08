@@ -1083,6 +1083,7 @@ export type Database = {
           document_id: string
           id: string
           line_total: number
+          legacy_source_item_name: string | null
           product_id: string
           quantity: number
           received_quantity: number | null
@@ -1099,6 +1100,7 @@ export type Database = {
           document_id: string
           id?: string
           line_total?: number
+          legacy_source_item_name?: string | null
           product_id: string
           quantity: number
           received_quantity?: number | null
@@ -1114,6 +1116,7 @@ export type Database = {
           document_id?: string
           id?: string
           line_total?: number
+          legacy_source_item_name?: string | null
           product_id?: string
           quantity?: number
           received_quantity?: number | null
