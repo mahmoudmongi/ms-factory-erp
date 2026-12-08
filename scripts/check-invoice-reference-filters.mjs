@@ -6,12 +6,14 @@ for (const path of ["src/modules/trading/SalesInvoicePage.tsx", "src/modules/tra
   for (const token of ["invoiceParty", "invoiceCurrency", "invoiceWarehouse", "invoiceMin", "invoiceMax"]) {
     assert.ok(source.includes(token), path + " must expose " + token + " filtering");
   }
-  assert.ok(source.includes("productText"), path + " search must include product name and SKU");
+  assert.ok(source.includes('ilike("search_text"'), path + " search must use the server-side invoice/product search projection");
   assert.ok(source.includes("warehouse_id"), path + " must load the invoice warehouse relation");
   assert.ok(source.includes("Clear list filters") || source.includes("مسح فلاتر القائمة"), path + " must provide a list-filter reset");
-  assert.ok(source.includes("i.currency_code"), path + " must show invoice currency beside its total");
+  assert.ok(source.includes("currency_code"), path + " must show invoice currency beside its total");
 }
 
+const invoiceRegisterMigration = readFileSync("supabase/migrations/20261208130000_invoice_register_server_query.sql", "utf8");
+assert.match(invoiceRegisterMigration, /string_agg\(concat_ws\(' ',pr\.sku,pr\.name_ar,pr\.name_en,pr\.barcode\)/i, "Invoice search projection must include product name, SKU and barcode");
 const returns = readFileSync("src/modules/trading/ReturnsPage.tsx", "utf8");
 for (const token of ["returnParty", "returnCurrency", "returnWarehouse", "returnMin", "returnMax", "Clear list filters"]) {
   assert.ok(returns.includes(token), "Returns register must expose " + token);
