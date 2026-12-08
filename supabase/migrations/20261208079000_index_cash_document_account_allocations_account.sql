@@ -1,0 +1,1 @@
+create index if not exists cash_document_account_allocations_account_idx on public.cash_document_account_allocations(account_id);
