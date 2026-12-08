@@ -1,0 +1,19 @@
+import { readFileSync } from "node:fs";
+import { strict as assert } from "node:assert";
+
+const treasury = readFileSync("src/modules/treasury/TreasuryPage.tsx", "utf8");
+const styles = readFileSync("src/ux-polish.css", "utf8");
+
+assert.match(treasury, /from\("wallet_accounts"\)[\s\S]*?wallet_code[\s\S]*?legacy_bank_account_id/, "Treasury must load dedicated wallet accounts");
+assert.match(treasury, /from\("bank_accounts"\)[\s\S]*?is\("wallet_account_id",null\)/, "Legacy wallet aliases must not be counted as bank accounts");
+assert.match(treasury, /"wallets"\|"vouchers"/, "Wallets must be a separate treasury tab");
+assert.match(treasury, /walletTotal=wallets\.filter\(x=>x\.is_active\)/, "Wallet balances must have a separate total");
+assert.match(treasury, /onClick=\{\(\)=>setTab\("wallets"\)\}/, "Wallet total must navigate to wallet details");
+assert.match(treasury, /method==="wallet"\?wallets:banks/, "Wallet tender selection must use dedicated wallet records");
+assert.match(treasury, /payment_method==="wallet"\?\(wallets\.find\(w=>w\.id===line\.account_id\)\?\.legacy_bank_account_id\|\|null\)/, "Wallet vouchers must pass the mapped ledger-compatible bank account to existing RPCs");
+assert.match(treasury, /wallet_account_id,currency_code,exchange_rate,amount,reference_number/, "Voucher details must read the explicit wallet reference");
+assert.match(treasury, /from\("wallet_accounts"\)\.update\(\{is_active:!x\.is_active\}\)/, "Wallets must be deactivatable/reactivatable through the guarded database update");
+assert.match(styles, /\.catalog-summary\s*\{\s*grid-template-columns:\s*repeat\(4, minmax\(0, 1fr\)\)/, "Treasury summary must show four distinct totals");
+assert.match(styles, /\.catalog-summary \.treasury-summary-card:hover/, "Summary cards must visibly communicate navigation");
+
+console.log("Dedicated wallet UI, ledger mapping, and balance separation checks passed.");
