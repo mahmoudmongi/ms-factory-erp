@@ -5,6 +5,7 @@ const warehouses = readFileSync("src/modules/warehouses/WarehousesPage.tsx", "ut
 const units = readFileSync("src/modules/units/UnitsPage.tsx", "utf8");
 const purchaseInvoices = readFileSync("src/modules/trading/PurchaseInvoicePage.tsx", "utf8");
 const salesInvoices = readFileSync("src/modules/trading/SalesInvoicePage.tsx", "utf8");
+const treasury = readFileSync("src/modules/treasury/TreasuryPage.tsx", "utf8");
 
 for (const [name, source, namespace] of [
   ["warehouses", warehouses, "warehouses:"],
@@ -32,3 +33,13 @@ for (const [name, source] of [["purchase invoices", purchaseInvoices], ["sales i
 }
 
 console.log("Invoice workflow reference-cache contracts passed.");
+
+assert.match(treasury, /async function cachedRows<T>/, "treasury must share the typed cached query helper");
+assert.match(treasury, /treasury-reference:\$\{scope\.userId\}:\$\{scope\.organizationId\}:\$\{scope\.branchId\}:/, "treasury cache must be isolated by user, organization and branch");
+for (const key of ["cash-boxes", "bank-accounts", "wallet-accounts", "currencies", "chart-of-accounts", "parties"]) {
+  assert.ok(treasury.includes('referenceKey+"' + key + '"'), "treasury missing cached reference namespace " + key);
+}
+assert.match(treasury, /invalidateQueryCache\("treasury-reference:"\)/, "treasury must invalidate its scoped reference data on changes");
+assert.match(treasury, /load\(force=false\)/, "treasury must support explicit forced refresh");
+
+console.log("Treasury reference-cache contracts passed.");
