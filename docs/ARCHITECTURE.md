@@ -135,3 +135,16 @@ The PWA-only snapshot `45b230cefec8486ab59208e9f325ce207fe5c454` is the current 
 - Stock movement and production/subcontract cost inserts automatically create balanced WIP journals: inventory to WIP, accrued manufacturing cost to WIP, and WIP to finished goods. The accrued manufacturing account is 2210.
 - Direct authenticated INSERT/UPDATE/DELETE on `stock_movements` is revoked; inventory changes must pass through transactional RPCs.
 - Current release limitation: internal and subcontract output is received as one final receipt covering the planned quantity; partial finished-output receipts and operation routing remain on the roadmap. Subcontract costs accrue to account 2210 but are not yet supplier-invoice/AP-subledger documents.
+
+## QA security and integrity verification — 2026-12-08
+
+All changes in this section were applied to the dedicated QA project only (kgnucuzqiauufyiageez). No production database or Cloudflare deployment was changed.
+
+- Applied 20261208133934_revoke_anon_public_table_privileges: removed current anon table/view privileges in public and corrected postgres default table privileges. The default ACL owned by supabase_admin remains a platform-role limitation: the SQL session runs as postgres, which is not a member of supabase_admin; Supabase Support guidance is still pending.
+- Applied 20261208135521_harden_manager_manufacturing_cost_trigger_search_path: the manager manufacturing-cost staging trigger now uses an empty search_path; PUBLIC and anon execution were revoked.
+- Applied 20261208135707_revoke_public_execute_from_private_trigger_functions: revoked PUBLIC and anon execution on the document-line defaulting and unmapped-manager-invoice guard trigger functions. Verification confirms all three trigger functions remain attached, use explicit empty search_path, and are not executable by anon.
+- Verified 181 private SECURITY DEFINER functions have an explicit search_path; zero are executable by anon. Application roles cannot create objects in public or private.
+- Ran a rollback-only functional check for the manager manufacturing-cost staging trigger. It staged the expected pending-review cost row inside the test transaction, then rolled back; a follow-up query confirmed zero test batches/rows remained.
+- QA data integrity snapshot: zero posted unbalanced/empty journals; zero posted sales/purchase invoices without a posted journal; zero posted cash documents without a posted journal; zero negative stock balances; zero stock movements with invalid conversion factors or zero movement quantities.
+- Current Supabase advisors report 25 uncovered foreign-key columns and 288 unused indexes. The uncovered keys include newly added fixed-asset, wallet, and unit-reference relationships. No indexes were removed or added solely to silence advisors; query plans and real workload must guide index changes. Leaked Password Protection remains disabled and requires an Auth dashboard/plan decision.
+- UI smoke testing with real interactive browser actions, multi-user/multi-branch RLS acceptance, concurrency/failure-injection tests, and load tests remain open. CI success is not a substitute for these acceptance tests.
