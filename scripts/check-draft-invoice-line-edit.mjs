@@ -6,6 +6,7 @@ const invoiceMigration = read("supabase/migrations/20261208070000_update_draft_i
 const invoiceFixMigration = read("supabase/migrations/20261208073000_sync_draft_purchase_invoice_allocations.sql");
 const voucherMigration = read("supabase/migrations/20261208074000_require_journal_for_voucher_invoice_match.sql");
 const voucherGlMigration = read("supabase/migrations/20261208075000_cash_voucher_general_ledger_matching.sql");
+const voucherMultiMigration = read("supabase/migrations/20261208078000_multi_allocation_cash_vouchers.sql");
 const purchase = read("src/modules/trading/PurchaseInvoicePage.tsx");
 const sales = read("src/modules/trading/SalesInvoicePage.tsx");
 const treasury = read("src/modules/treasury/TreasuryPage.tsx");
@@ -52,6 +53,17 @@ assert.match(voucherMigration, /treasury\.voucher\.matched/);
 assert.match(treasury, /update_cash_document_draft_match/);
 assert.match(treasury, /voucherMatchDraft/);
 assert.match(treasury, /Save matching|حفظ المطابقة/);
+assert.match(voucherMultiMigration, /update_cash_document_draft_match_multi/);
+assert.match(voucherMultiMigration, /jsonb_array_elements\(p_invoice_allocations\)/);
+assert.match(voucherMultiMigration, /jsonb_array_elements\(p_account_allocations\)/);
+assert.match(voucherMultiMigration, /perform private\.validate_cash_document_allocations_impl/);
+assert.match(treasury, /update_cash_document_draft_match_multi/);
+assert.match(treasury, /invoice_allocations/);
+assert.match(treasury, /account_allocations/);
+assert.match(treasury, /addVoucherInvoiceAllocation/);
+assert.match(treasury, /addVoucherAccountAllocation/);
+assert.match(treasury, /voucherMatchReady/);
+assert.match(styles, /voucher-match-row/);
 assert.match(treasury, /selectedVoucher\.status==="approved"[^]*?void action\(selectedVoucher\.id,"post"\)/);
 assert.match(voucherGlMigration, /create table if not exists public\.cash_document_account_allocations/);
 assert.match(voucherGlMigration, /cash_document_account_allocations_select/);
@@ -60,8 +72,8 @@ assert.match(voucherGlMigration, /General ledger allocations must equal voucher 
 assert.match(voucherGlMigration, /debit',case when v_doc\.document_type='payment'/);
 assert.match(voucherGlMigration, /credit',case when v_doc\.document_type='receipt'/);
 assert.match(treasury, /cash_document_account_allocations/);
-assert.match(treasury, /p_account_allocated_amount/);
-assert.match(treasury, /Counter account|الحساب المقابل/);
+assert.match(treasury, /p_account_allocations/);
+assert.match(treasury, /General ledger allocations|توزيع على حسابات دفتر الأستاذ/);
 assert.match(styles, /@media \(min-width: 761px\)[\s\S]*?\.content \{[\s\S]*?overflow-y: auto/);
 
 console.log("Draft invoice line matching, safe voucher matching and detail-screen posting contracts passed.");
