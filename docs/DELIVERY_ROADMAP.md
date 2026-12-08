@@ -756,7 +756,7 @@
 ### مراجعة قاعدة البيانات والأمان — QA فقط
 - [x] توحيد سياسات SELECT المتكررة على سبعة جداول تشغيلية مع الحفاظ على شروط الصلاحيات الأصلية: `cost_centers`, `production_cost_entries`, `production_orders`, `products`, `subcontract_job_costs`, `subcontract_jobs`, `warehouses`.
 - [x] تطبيق الترحيل `20261208041000_consolidate_quality_read_policies` على QA والتحقق من وجود سياسة SELECT واحدة لكل جدول من الجداول السبعة.
-- [ ] بقيت أربعة تحذيرات في مدقق Supabase: تحذير Leaked Password Protection، وثلاث دوال SECURITY DEFINER مكشوفة للمستخدم المصادق. تمت مراجعة الدوال الثلاث وتبين أنها تتحقق من `auth.uid()` وصلاحيات المحاسبة والفرع وتثبت `search_path`؛ يلزم قرار أمني لاحق حول نقل التنفيذ الخاص إلى `private` مع إبقاء RPC عامة من نوع SECURITY INVOKER، واختبار ذلك قبل تغيير التصميم. لا يتم تغيير خطة Supabase أو إعداد قد يفرض تكلفة دون موافقة تكلفة واضحة.
+- [ ] بقي تحذير واحد في مدقق Supabase: Leaked Password Protection معطّل، ويتطلب تفعيل إعداد Auth وربما خطة مدفوعة. تم إغلاق تحذيرات الدوال الثلاث: نُقلت عمليات التنفيذ إلى `private` كدوال SECURITY DEFINER محمية، وأصبحت RPCs العامة SECURITY INVOKER، مع قصر EXECUTE على المستخدم المصادق ومنع anon. تحقق QA أن الدوال العامة الثلاث `security_definer=false`، والتنفيذ الخاص `security_definer=true`، وأن `anon_exec=false`، وأن دالة الدفعة تستدعي التنفيذ الخاص مباشرة.
 
 ### حالة قائمة التسليم
 - تحتوي خارطة التسليم الحالية على 105 بنود غير مؤشرة عند الفحص الآلي؛ الرقم خام ويشمل بنوداً تاريخية ومكررة أو تجاوزتها تحديثات لاحقة، لذلك لا يمثل 105 فجوات مستقلة مؤكدة.
@@ -771,3 +771,10 @@
 - [ ] GitHub Actions رقم 1787 لم يصل إلى مرحلة تخصيص Runner (`runner_id=0`, اسم Runner فارغ، وقائمة خطوات فارغة). لذلك لم يتم تنفيذ `npm run check:all` أو فحص Deno، ولا يمكن نسب الفشل إلى TypeScript أو إلى كود التطبيق من هذه البيانات.
 - [ ] يلزم معالجة توفر/إعداد GitHub-hosted Runner أو صلاحية تشغيله قبل اعتماد CI الكامل؛ لا تُعتبر نتيجة Worker Build بديلاً عن الاختبارات العقدية والأمنية.
 - لم يحدث أي تعديل على قاعدة Production أو Worker الإنتاج، ولم تُرحّل أي مستندات تشغيلية أو تُنشأ حركات مخزون في هذه المراجعة.
+
+
+### تحديث الأمان — 2026-12-08
+- [x] تطبيق `20261208043000_fixed_asset_security_invoker_wrappers` على QA وتسجيل ملف الترحيل في GitHub.
+- [x] التحقق من أن `create_fixed_asset` و`post_fixed_asset_depreciation` و`post_fixed_asset_depreciation_batch` أصبحت SECURITY INVOKER في `public`، وأن التنفيذ الفعلي انتقل إلى `private` مع فحوص المصادقة والصلاحيات ونطاق الفرع.
+- [x] أظهر مدقق Supabase بعد التغيير تحذيراً واحداً فقط: Leaked Password Protection Disabled.
+- [ ] تفعيل حماية كلمات المرور المسرّبة يتطلب مراجعة خطة Supabase والتكلفة وإعداد Auth؛ لم يتم تغيير الخطة أو إعداد الحساب.
