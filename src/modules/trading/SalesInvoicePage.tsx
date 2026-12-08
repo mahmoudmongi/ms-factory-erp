@@ -77,11 +77,11 @@ export default function SalesInvoicePage({language,canWrite=true}:{language:Lang
    const [i,d,p,pa,w,cur,unitResult,org,coa,period]=await Promise.all([
     fetchAllRows(supabase.from("documents").select("id,document_number,document_date,status,party_id,currency_code").eq("branch_id",scope.branchId).eq("document_type","sales_invoice").order("document_date",{ascending:false})),
     fetchAllRows(supabase.from("sales_deliveries").select("id,delivery_number,sales_order_id,status").eq("branch_id",scope.branchId).eq("status","posted").order("created_at",{ascending:false})),
-    cachedRows(supabase.from("products").select("id,name_ar,name_en,sku,barcode,base_unit,product_kind").eq("is_active",true),referenceKey+"products",force),
-    cachedRows(supabase.from("parties").select("id,party_code,name_ar,name_en,party_kind,phone").eq("is_active",true).order("party_code"),referenceKey+"parties",force),
-    cachedRows(supabase.from("warehouses").select("id,code,name_ar,name_en,warehouse_type").eq("branch_id",scope.branchId).eq("is_active",true).order("code"),referenceKey+"warehouses",force),
-    cachedRows(supabase.from("currencies").select("code,name_ar,name_en").eq("is_active",true).order("code"),referenceKey+"currencies",force),
-    cachedRows(supabase.from("units_of_measure").select("code,name_ar,name_en").eq("is_active",true).order("code"),referenceKey+"units",force),
+    cachedRows<Pick<Tables<"products">,"id"|"name_ar"|"name_en"|"sku"|"barcode"|"base_unit"|"product_kind">>(supabase.from("products").select("id,name_ar,name_en,sku,barcode,base_unit,product_kind").eq("is_active",true),referenceKey+"products",force),
+    cachedRows<Party>(supabase.from("parties").select("id,party_code,name_ar,name_en,party_kind,phone").eq("is_active",true).order("party_code"),referenceKey+"parties",force),
+    cachedRows<Warehouse>(supabase.from("warehouses").select("id,code,name_ar,name_en,warehouse_type").eq("branch_id",scope.branchId).eq("is_active",true).order("code"),referenceKey+"warehouses",force),
+    cachedRows<Currency>(supabase.from("currencies").select("code,name_ar,name_en").eq("is_active",true).order("code"),referenceKey+"currencies",force),
+    cachedRows<Unit>(supabase.from("units_of_measure").select("code,name_ar,name_en").eq("is_active",true).order("code"),referenceKey+"units",force),
     (supabase as any).from("organizations").select("base_currency,logo_path").eq("id",scope.organizationId).single(),
     supabase.from("chart_of_accounts").select("account_code",{count:"exact",head:true}).eq("organization_id",scope.organizationId).in("account_code",["1200","4100","5100","1300","1320","1330"]),
     supabase.from("financial_periods").select("id",{count:"exact",head:true}).eq("organization_id",scope.organizationId).eq("status","open")
@@ -90,11 +90,11 @@ export default function SalesInvoicePage({language,canWrite=true}:{language:Lang
    setCompanyLogoUrl(org.data?.logo_path?supabase.storage.from("ms-factory-branding").getPublicUrl(org.data.logo_path).data.publicUrl:"");
    setUnits((unitResult.data||[]) as Unit[]);
    const productRows=p.data||[],productIds=productRows.map(x=>x.id);
-   const variantResult=productIds.length?await cachedRows(supabase.from("product_variants").select("id,product_id,size_code,color_code,barcode").in("product_id",productIds),referenceKey+"product-variants",force):{data:[],error:null};
+   const variantResult=productIds.length?await cachedRows<Variant>(supabase.from("product_variants").select("id,product_id,size_code,color_code,barcode").in("product_id",productIds),referenceKey+"product-variants",force):{data:[],error:null};
    if(variantResult.error)throw variantResult.error;
    const variantRows=(variantResult.data||[]) as Variant[],variantMap=new Map<string,Variant[]>();
    for(const variant of variantRows){const list=variantMap.get(variant.product_id)||[];list.push(variant);variantMap.set(variant.product_id,list);}
-   const productUnitResult=productIds.length?await cachedRows(supabase.from("product_units").select("id,product_id,unit_code,conversion_to_base,is_purchase_unit,is_sales_unit").in("product_id",productIds),referenceKey+"product-units",force):{data:[],error:null};
+   const productUnitResult=productIds.length?await cachedRows<UnitMapping>(supabase.from("product_units").select("id,product_id,unit_code,conversion_to_base,is_purchase_unit,is_sales_unit").in("product_id",productIds),referenceKey+"product-units",force):{data:[],error:null};
    if(productUnitResult.error)throw productUnitResult.error;
    const unitMap=new Map<string,UnitMapping[]>();
    for(const unit of (productUnitResult.data||[]) as UnitMapping[]){const list=unitMap.get(unit.product_id)||[];list.push(unit);unitMap.set(unit.product_id,list);}
