@@ -155,7 +155,7 @@ export default function PurchaseInvoicePage({language,canWrite=true,isActive=tru
  }
  useErpRealtimeRefresh(() => { invalidateQueryCache("erp-reference:"); invalidateQueryCache("erp-purchase-operational:"); if(isActive)void load(true); }, ["documents","stock_movements","journals","purchase_receipts","purchase_returns","cash_documents","products","product_variants","product_units","parties","warehouses","currencies","units_of_measure"]);
  useEffect(()=>{setInvoicePage(0);},[invoiceSearch,invoiceStatus,invoiceParty,invoiceCurrency,invoiceWarehouse,invoiceMin,invoiceMax,dateRange.from,dateRange.to,invoiceSortKey,invoiceSortDirection]);
- useEffect(()=>{if(!isActive)return;const timer=window.setTimeout(()=>void load(),250);return()=>window.clearTimeout(timer);},[isActive,language,invoicePage,invoiceSearch,invoiceStatus,invoiceParty,invoiceCurrency,invoiceWarehouse,invoiceMin,invoiceMax,dateRange.from,dateRange.to,invoiceSortKey,invoiceSortDirection]);
+ useEffect(()=>{const timer=window.setTimeout(()=>void load(),250);return()=>window.clearTimeout(timer);},[language,invoicePage,invoiceSearch,invoiceStatus,invoiceParty,invoiceCurrency,invoiceWarehouse,invoiceMin,invoiceMax,dateRange.from,dateRange.to,invoiceSortKey,invoiceSortDirection]);
  const receiptById=(id:string)=>receipts.find(x=>x.id===id);
  const partyName=(id:string|null)=>{const p=parties.find(x=>x.id===id);return p?(ar?p.name_ar:(p.name_en||p.name_ar)):"—";};
  const receiptOptions=receiptLines.map(line=>{
