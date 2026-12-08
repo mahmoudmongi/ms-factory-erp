@@ -84,6 +84,18 @@ export default function ProductsPage({ language,canWrite=true }: { language: Lan
   const [query, setQuery] = useState("");
   const [dateRange,setDateRange]=useState({from:"",to:""});
   const [filter, setFilter] = useState("all");
+  type ProductSortKey = "sku"|"name"|"kind"|"unit"|"barcode"|"reorder"|"variants"|"active";
+  const [sortKey,setSortKey]=useState<ProductSortKey>("sku");
+  const [sortAsc,setSortAsc]=useState(true);
+  const [visibleColumns,setVisibleColumns]=useState<string[]>(["sku","name","kind","unit","barcode","reorder","variants","unitMappings","active"]);
+  const [columnsOpen,setColumnsOpen]=useState(false);
+  function changeSort(key:ProductSortKey){
+    if(sortKey===key)setSortAsc(value=>!value);
+    else {setSortKey(key);setSortAsc(true);}
+  }
+  function toggleColumn(key:string){
+    setVisibleColumns(current=>current.includes(key)?current.filter(value=>value!==key):[...current,key]);
+  }
   const [showForm, setShowForm] = useState(false);
   const [selected, setSelected] = useState<ProductView | null>(null);
   const [variantDraft,setVariantDraft]=useState({size:"",color:"",barcode:""});
@@ -133,6 +145,20 @@ export default function ProductsPage({ language,canWrite=true }: { language: Lan
     const matchesDate=(!dateRange.from||createdDate>=dateRange.from)&&(!dateRange.to||createdDate<=dateRange.to);
     return matchesType && matchesDate && (!needle || [p.sku,p.name_ar,p.name_en ?? "",p.barcode ?? ""].some(v => v.toLocaleLowerCase().includes(needle)));
   }), [products, filter, query, dateRange]);
+  const sortedFiltered = useMemo(()=>[...filtered].sort((a,b)=>{
+    let result=0;
+    switch(sortKey){
+      case "sku": result=a.sku.localeCompare(b.sku,ar?"ar":"en",{numeric:true,sensitivity:"base"});break;
+      case "name": result=(a.name_ar||"").localeCompare(b.name_ar||"",ar?"ar":"en",{numeric:true,sensitivity:"base"});break;
+      case "kind": result=kindLabel(a.product_kind).localeCompare(kindLabel(b.product_kind),ar?"ar":"en",{sensitivity:"base"});break;
+      case "unit": result=a.base_unit.localeCompare(b.base_unit,undefined,{sensitivity:"base"});break;
+      case "barcode": result=(a.barcode||"").localeCompare(b.barcode||"",undefined,{numeric:true,sensitivity:"base"});break;
+      case "reorder": result=Number(a.reorder_level)-Number(b.reorder_level);break;
+      case "variants": result=a.variants.length-b.variants.length;break;
+      case "active": result=Number(a.is_active)-Number(b.is_active);break;
+    }
+    return sortAsc?result:-result;
+  }),[filtered,sortKey,sortAsc,ar,productTypes]);
 
   const kindLabel = (kind: string) => productTypes.find(type=>type.code===kind)?.[ar?"name_ar":"name_en"]||productTypes.find(type=>type.code===kind)?.name_ar||kind;
 
@@ -256,27 +282,35 @@ export default function ProductsPage({ language,canWrite=true }: { language: Lan
         <select className="catalog-button" value={filter} onChange={e=>setFilter(e.target.value)} aria-label={t.all}>
           <option value="all">{t.all}</option>{productTypes.map(type=><option key={type.code} value={type.code}>{ar?type.name_ar:(type.name_en||type.name_ar)}</option>)}
         </select>
+        <div style={{position:"relative"}}>
+          <button type="button" className="catalog-button" onClick={()=>setColumnsOpen(value=>!value)} aria-expanded={columnsOpen}>{ar?"الأعمدة":"Columns"} ▾</button>
+          {columnsOpen&&<div role="group" aria-label={ar?"الأعمدة الظاهرة":"Visible columns"} style={{position:"absolute",zIndex:20,insetInlineEnd:0,top:"calc(100% + 6px)",minWidth:190,maxHeight:260,overflowY:"auto",padding:10,background:"var(--erp-surface,#fff)",border:"1px solid var(--erp-border,#d8deea)",borderRadius:10,boxShadow:"0 8px 24px #17203322"}}>
+            {([["sku",t.sku],["name",t.name],["kind",t.kind],["unit",t.unit],["barcode",t.barcode],["reorder",t.reorder],["variants",t.variants],["unitMappings",t.unitMappings],["active",t.active]] as [string,string][]).map(([key,label])=><label key={key} style={{display:"flex",alignItems:"center",gap:8,padding:"5px 2px",whiteSpace:"nowrap"}}><input type="checkbox" checked={visibleColumns.includes(key)} onChange={()=>toggleColumn(key)}/>{label}</label>)}
+          </div>}
+        </div>
       </div>
-      <div className="table-wrap"><table><thead><tr><th>{t.sku}</th><th>{t.name}</th><th>{t.kind}</th><th>{t.unit}</th><th>{t.barcode}</th><th>{t.reorder}</th><th>{t.variants}</th><th>{t.unitMappings}</th><th>{t.active}</th>{canWrite&&<th>{t.actions}</th>}</tr></thead>
-        <tbody>{filtered.map(p=><tr key={p.id}>
-          <td className="document-number"><div style={{display:"flex",alignItems:"center",gap:6}}><span>{p.sku}</span><button type="button" className="catalog-button" style={{padding:"4px 6px"}} onClick={()=>printLabels(p)} title={t.printLabels} aria-label={t.printLabels}><Printer size={13}/></button></div></td>
-          <td className="product-name-cell"><strong>{ar?p.name_ar:(p.name_en||p.name_ar)}</strong><small>{ar?(p.name_en||""):p.name_ar}</small></td>
-          <td><span className="type-chip">{kindLabel(p.product_kind)}</span></td>
-          <td>{units.find(u=>u.code===p.base_unit)?.[ar?"name_ar":"name_en"] ?? p.base_unit}</td>
-          <td>{p.barcode||"—"}</td><td>{Number(p.reorder_level).toLocaleString(ar?"ar-EG":"en-US")}</td>
-          <td>{p.product_kind==="finished_good"?<button className="catalog-button" style={{padding:"5px 8px",fontSize:11}} onClick={()=>{setSelected(p);setVariantDraft({size:"",color:"",barcode:""});setError("");}}>{p.variants.length?p.variants.length+" "+t.variantCount:t.variants}</button>:p.variants.length?<button className="catalog-button" onClick={()=>setSelected(p)}>{p.variants.length} {t.variantCount}</button>:"—"}</td>
-          <td><button className="catalog-button" style={{padding:"5px 8px",fontSize:11}} onClick={()=>void openUnitMappings(p)}><ArrowLeftRight size={13}/>{t.unitMappings}</button></td>
-          <td><span className={`stock-pill ${p.is_active?"":"low"}`}>{p.is_active?t.activeLabel:t.inactiveLabel}</span></td>{canWrite&&<td><div className="catalog-actions"><button className="catalog-button" disabled={busy} onClick={()=>openEdit(p)} title={t.edit}><Pencil size={13}/></button><button className="catalog-button" disabled={busy} onClick={()=>void toggleActive(p)} title={p.is_active?t.deactivate:t.activate}><Power size={13}/>{p.is_active?t.deactivate:t.activate}</button></div></td>}
-        </tr>)}</tbody>
-      </table>
-      {loading&&<div className="empty-state">{t.loading}</div>}
-      {!loading&&filtered.length===0&&<div className="empty-state"><AlertTriangle size={19}/><div>{t.empty}</div></div>}
-      </div>
-    </div>
-    {notice&&<div className="notice"><span className="notice-dot"/>{notice}</div>}
-    {error&&<div className="auth-message error" role="alert">{error}</div>}
-    {unitProduct&&<div className="modal-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget)setUnitProduct(null);}}><div className="catalog-modal wide" role="dialog" aria-modal="true"><div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12}}><div><h2>{t.unitMappings}</h2><p>{ar?unitProduct.name_ar:unitProduct.name_en||unitProduct.name_ar} · {unitProduct.sku} · {ar?"الوحدة الأساسية":"Base unit"}: {unitProduct.base_unit}</p></div><button className="catalog-button" onClick={()=>setUnitProduct(null)} aria-label={t.cancel}><X size={17}/></button></div>
-      {productUnits.length?<div className="table-wrap"><table><thead><tr><th>{t.unit}</th><th>{t.conversion}</th><th>{t.purchaseUnit}</th><th>{t.salesUnit}</th><th>{t.actions}</th></tr></thead><tbody>{productUnits.map(row=><tr key={row.id}><td>{units.find(unit=>unit.code===row.unit_code)?.[ar?"name_ar":"name_en"]||row.unit_code} ({row.unit_code})</td><td><input type="number" min="0.000001" step="0.000001" value={row.conversion_to_base} onChange={e=>setProductUnits(rows=>rows.map(x=>x.id===row.id?{...x,conversion_to_base:Number(e.target.value)}:x))}/></td><td><input type="checkbox" checked={row.is_purchase_unit} onChange={e=>setProductUnits(rows=>rows.map(x=>x.id===row.id?{...x,is_purchase_unit:e.target.checked}:x))}/></td><td><input type="checkbox" checked={row.is_sales_unit} onChange={e=>setProductUnits(rows=>rows.map(x=>x.id===row.id?{...x,is_sales_unit:e.target.checked}:x))}/></td><td><button className="catalog-button primary" disabled={unitSaving||!canWrite||Number(row.conversion_to_base)<=0} onClick={()=>void saveUnitMapping(row)}>{t.saveUnit}</button></td></tr>)}</tbody></table></div>:<div className="empty-state">{t.noMappings}</div>}
+      <div className="table-wrap"><table><thead><tr>
+        {visibleColumns.includes("sku")&&<th><button type="button" className="table-sort-button" onClick={()=>changeSort("sku")}>{t.sku}{sortKey==="sku"?(sortAsc?" ↑":" ↓"):" ↕"}</button></th>}
+        {visibleColumns.includes("name")&&<th><button type="button" className="table-sort-button" onClick={()=>changeSort("name")}>{t.name}{sortKey==="name"?(sortAsc?" ↑":" ↓"):" ↕"}</button></th>}
+        {visibleColumns.includes("kind")&&<th><button type="button" className="table-sort-button" onClick={()=>changeSort("kind")}>{t.kind}{sortKey==="kind"?(sortAsc?" ↑":" ↓"):" ↕"}</button></th>}
+        {visibleColumns.includes("unit")&&<th><button type="button" className="table-sort-button" onClick={()=>changeSort("unit")}>{t.unit}{sortKey==="unit"?(sortAsc?" ↑":" ↓"):" ↕"}</button></th>}
+        {visibleColumns.includes("barcode")&&<th><button type="button" className="table-sort-button" onClick={()=>changeSort("barcode")}>{t.barcode}{sortKey==="barcode"?(sortAsc?" ↑":" ↓"):" ↕"}</button></th>}
+        {visibleColumns.includes("reorder")&&<th><button type="button" className="table-sort-button" onClick={()=>changeSort("reorder")}>{t.reorder}{sortKey==="reorder"?(sortAsc?" ↑":" ↓"):" ↕"}</button></th>}
+        {visibleColumns.includes("variants")&&<th><button type="button" className="table-sort-button" onClick={()=>changeSort("variants")}>{t.variants}{sortKey==="variants"?(sortAsc?" ↑":" ↓"):" ↕"}</button></th>}
+        {visibleColumns.includes("unitMappings")&&<th>{t.unitMappings}</th>}
+        {visibleColumns.includes("active")&&<th><button type="button" className="table-sort-button" onClick={()=>changeSort("active")}>{t.active}{sortKey==="active"?(sortAsc?" ↑":" ↓"):" ↕"}</button></th>}\{canWrite&&<th>{t.actions}</th>} </tr></thead>
+        <tbody>{sortedFiltered.map(p=><tr key={p.id}>
+          {visibleColumns.includes("sku")&&<td className="document-number"><div style={{display:"flex",alignItems:"center",gap:6}}><span>{p.sku}</span><button type="button" className="catalog-button" style={{padding:"4px 6px"}} onClick={()=>printLabels(p)} title={t.printLabels} aria-label={t.printLabels}><Printer size={13}/></button></div></td>}
+          {visibleColumns.includes("name")&&<td className="product-name-cell"><strong>{ar?p.name_ar:(p.name_en||p.name_ar)}</strong><small>{ar?(p.name_en||""):p.name_ar}</small></td>}
+          {visibleColumns.includes("kind")&&<td><span className="type-chip">{kindLabel(p.product_kind)}</span></td>}
+          {visibleColumns.includes("unit")&&<td>{units.find(u=>u.code===p.base_unit)?.[ar?"name_ar":"name_en"] ?? p.base_unit}</td>}
+          {visibleColumns.includes("barcode")&&<td>{p.barcode||"—"}</td>}
+          {visibleColumns.includes("reorder")&&<td>{Number(p.reorder_level).toLocaleString(ar?"ar-EG":"en-US")}</td>}
+          {visibleColumns.includes("variants")&&<td>{p.product_kind==="finished_good"?<button className="catalog-button" style={{padding:"5px 8px",fontSize:11}} onClick={()=>{setSelected(p);setVariantDraft({size:"",color:"",barcode:""});setError("");}}>{p.variants.length?p.variants.length+" "+t.variantCount:t.variants}</button>:p.variants.length?<button className="catalog-button" onClick={()=>setSelected(p)}>{p.variants.length} {t.variantCount}</button>:"—"}</td>}
+          {visibleColumns.includes("unitMappings")&&<td><button className="catalog-button" style={{padding:"5px 8px",fontSize:11}} onClick={()=>void openUnitMappings(p)}><ArrowLeftRight size={13}/>{t.unitMappings}</button></td>}
+          {visibleColumns.includes("active")&&<td><span className={`stock-pill ${p.is_active?"":"low"}`}>{p.is_active?t.activeLabel:t.inactiveLabel}</span></td>}
+          {canWrite&&<td><div className="catalog-actions"><button className="catalog-button" disabled={busy} onClick={()=>openEdit(p)} title={t.edit}><Pencil size={13}/></button><button className="catalog-button" disabled={busy} onClick={()=>void toggleActive(p)} title={p.is_active?t.deactivate:t.activate}><Power size={13}/>{p.is_active?t.deactivate:t.activate}</button></div></td>}
+        </tr>)}</tbody></table></div>:<div className="empty-state">{t.noMappings}</div>}
       {canWrite&&<form onSubmit={addUnitMapping}><div className="catalog-form"><label>{t.unit}<select value={unitDraft.unit_code} onChange={e=>setUnitDraft(v=>({...v,unit_code:e.target.value}))} required><option value="">—</option>{units.filter(unit=>unit.code!==unitProduct.base_unit&&!productUnits.some(row=>row.unit_code===unit.code)).map(unit=><option key={unit.code} value={unit.code}>{ar?unit.name_ar:unit.name_en} ({unit.code})</option>)}</select></label><label>{t.conversion}<input type="number" min="0.000001" step="0.000001" value={unitDraft.conversion} onChange={e=>setUnitDraft(v=>({...v,conversion:e.target.value}))} required/></label><label><span>{t.purchaseUnit}</span><input type="checkbox" checked={unitDraft.purchase} onChange={e=>setUnitDraft(v=>({...v,purchase:e.target.checked}))}/></label><label><span>{t.salesUnit}</span><input type="checkbox" checked={unitDraft.sales} onChange={e=>setUnitDraft(v=>({...v,sales:e.target.checked}))}/></label></div><div className="catalog-form-actions"><button type="button" className="catalog-button" onClick={()=>setUnitProduct(null)}>{t.cancel}</button><button type="submit" className="catalog-button primary" disabled={unitSaving||!unitDraft.unit_code}>{unitSaving?"…":t.addUnit}</button></div></form>}
       {!canWrite&&<div className="catalog-form-actions"><button className="catalog-button" onClick={()=>setUnitProduct(null)}>{t.cancel}</button></div>}
     </div></div>}
