@@ -236,6 +236,17 @@ export default function SalesInvoicePage({language,canWrite=true}:{language:Lang
    const {data:invoiceId,error:createError}=await supabase.rpc("create_sales_invoice_draft",{p_sales_order_id:selectedLine.order,p_invoice_number:number,p_invoice_date:localDateString(),p_allocations:[{delivery_line_id:selected,quantity:qty}] as Json});
    if(createError)throw createError;
    if(!invoiceId)throw new Error(ar?"تم إنشاء الفاتورة دون إرجاع رقمها؛ راجع سجل الفواتير.":"Invoice creation returned no document ID; review the invoice register.");
+   // QA may already auto-post inside the create RPC. Keep compatibility with
+   // older schemas by posting only when the returned document is still a draft.
+   const {data:createdInvoice,error:statusError}=await supabase.from("documents").select("status").eq("id",invoiceId).maybeSingle();
+   if(statusError)throw statusError;
+   if(!createdInvoice)throw new Error(ar?"تعذر قراءة حالة الفاتورة بعد الحفظ.":"Could not verify invoice status after creation.");
+   if(createdInvoice.status==="draft"){
+    const {error:postError}=await supabase.rpc("post_sales_invoice",{p_invoice_id:invoiceId});
+    if(postError)throw postError;
+   }else if(createdInvoice.status!=="posted"){
+    throw new Error(ar?"حالة الفاتورة غير متوقعة بعد الحفظ.":"Invoice has an unexpected status after creation.");
+   }
    setShow(false);setSelected("");setQuantity("1");
    const {error:postError}=await supabase.rpc("post_sales_invoice",{p_invoice_id:invoiceId});
    const postFailure=postError?((ar?"تم حفظ الفاتورة كمسودة، لكن تعذر ترحيلها تلقائيًا. لم يتم إنشاء قيد أو حركة مخزون. افتح التفاصيل وأعد المحاولة بعد معالجة السبب: ":"Invoice saved as a draft, but automatic posting failed. No journal or stock movement was created. Open its details and retry after resolving: ")+invoiceActionError(postError)):"";
