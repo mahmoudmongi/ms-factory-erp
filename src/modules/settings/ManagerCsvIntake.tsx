@@ -64,13 +64,14 @@ export default function ManagerCsvIntake({language,canWrite}:{language:Language;
   const [progress,setProgress]=useState(0);
   const [summary,setSummary]=useState<{rows:number;groups:number;debit:number;credit:number;duplicates:number}|null>(null);
   useEffect(()=>{let alive=true;(async()=>{try{const scope=await getErpScope();const {data,error}=await db.from("branches").select("id,code,name_ar,name_en").eq("organization_id",scope.organizationId).eq("is_active",true).order("code");if(error)throw error;if(alive){setBranches(data||[]);setBranchId((data||[]).find((b:Branch)=>b.id===scope.branchId)?.id||(data||[])[0]?.id||"");}}catch(e){if(alive)setError(getDatabaseError(e,language));}})();return()=>{alive=false;};},[language]);
-  const selectedName=useMemo(()=>branches.find(b=>b.id===branchId)?.name_ar||"",[branches,branchId]);
+  const selectedName=useMemo(()=>{const branch=branches.find(b=>b.id===branchId);return branch?(ar?branch.name_ar:branch.name_en):"";},[branches,branchId,ar]);
   async function preparePurchaseBatch(){
     if(!branchId||!db||!canWrite||batchBusy)return;
     setBatchBusy(true);setError("");setNotice("");setBatchResult(null);
     try{
       const {data,error}=await db.rpc("prepare_manager_purchase_invoice_batch",{p_branch_id:branchId});
       if(error)throw error;
+      if(!data||typeof (data as any).prepared!=="number")throw new Error(ar?"استجابة تجهيز الفواتير غير مكتملة.":"The invoice preparation response is incomplete.");
       const result=data as {prepared:number;skipped_cost_conflict:number;skipped_warehouse_conflict:number;skipped_other:number;posted:number;stock_movements_created:number};
       setBatchResult(result);
       setNotice(ar
@@ -123,12 +124,12 @@ export default function ManagerCsvIntake({language,canWrite}:{language:Language;
     <div className="panel-heading"><div><h2>{ar?"استقبال ملف معاملات Manager":"Manager transaction file intake"}</h2><p>{ar?"ارفع نسخة CSV UTF-8 لحفظ المصدر كاملًا ومراجعته قبل إنشاء مستندات النظام.":"Upload the UTF-8 CSV to preserve and validate source rows before creating native ERP documents."}</p></div><FileUp size={20}/></div>
     {!canWrite&&<div className="notice"><ShieldCheck size={15}/>{ar?"تحتاج صلاحية إدارة الإعدادات على الفرع المختار.":"Settings management permission is required for the selected branch."}</div>}
     <div className="catalog-form">
-      <label>{ar?"الفرع المستهدف":"Target branch"}<select value={branchId} onChange={e=>setBranchId(e.target.value)} disabled={busy}><option value="">{ar?"اختر الفرع":"Select branch"}</option>{branches.map(b=><option key={b.id} value={b.id}>{b.code} · {ar?b.name_ar:b.name_en}</option>)}</select></label>
-      <label className="full">{ar?"ملف CSV UTF-8":"UTF-8 CSV file"}<input type="file" accept=".csv,text/csv" onChange={e=>{setFile(e.target.files?.[0]||null);setSummary(null);setNotice("");setError("");}} disabled={busy}/></label>
+      <label>{ar?"الفرع المستهدف":"Target branch"}<select value={branchId} onChange={e=>{setBranchId(e.target.value);setBatchResult(null);setNotice("");setError("");}} disabled={busy||batchBusy}><option value="">{ar?"اختر الفرع":"Select branch"}</option>{branches.map(b=><option key={b.id} value={b.id}>{b.code} · {ar?b.name_ar:b.name_en}</option>)}</select></label>
+      <label className="full">{ar?"ملف CSV UTF-8":"UTF-8 CSV file"}<input type="file" accept=".csv,text/csv" onChange={e=>{setFile(e.target.files?.[0]||null);setSummary(null);setNotice("");setError("");}} disabled={busy||batchBusy}/></label>
     </div>
     <div className="notice"><span className="notice-dot"/>{ar?"هذه الخطوة تحفظ نسخة المصدر ومفاتيح منع التكرار فقط. لن تُنشأ فواتير أو سندات أو قيود أو حركات مخزون في هذه الخطوة.":"This step stores source rows and an idempotency key only. It does not create invoices, vouchers, journals or stock movements."}</div>
     <div className="notice"><span className="notice-dot"/>{ar?"بعد تأكيد أن كمية السطر هي الكمية المستلمة والمقبولة بالكامل، يمكن تجهيز فواتير الشراء المطابقة دفعة واحدة. الفواتير ذات اختلاف التكلفة أو أكثر من مخزن ستظل دون تغيير.":"After confirming each line quantity is fully received and accepted, matching purchase invoices can be prepared in one batch. Invoices with cost or multi-warehouse conflicts remain unchanged."}</div>
-    <div className="catalog-form-actions"><button className="catalog-button primary" type="button" onClick={()=>void preparePurchaseBatch()} disabled={!branchId||batchBusy||!canWrite}><ShieldCheck size={15}/>{batchBusy?(ar?"جارٍ تجهيز الدفعة…":"Preparing batch…"):(ar?"تجهيز فواتير الشراء المطابقة دفعة واحدة":"Prepare matching purchase invoices in one batch")}</button></div>
+    <div className="catalog-form-actions"><button className="catalog-button primary" type="button" onClick={()=>void preparePurchaseBatch()} disabled={!branchId||batchBusy||busy||!canWrite}><ShieldCheck size={15}/>{batchBusy?(ar?"جارٍ تجهيز الدفعة…":"Preparing batch…"):(ar?"تجهيز فواتير الشراء المطابقة دفعة واحدة":"Prepare matching purchase invoices in one batch")}</button></div>
     {batchResult&&<div className="table-wrap"><table><tbody>
       <tr><th>{ar?"فواتير تم تجهيزها":"Prepared invoices"}</th><td>{batchResult.prepared}</td></tr>
       <tr><th>{ar?"اختلاف في تكلفة البنود":"Cost conflicts"}</th><td>{batchResult.skipped_cost_conflict}</td></tr>
@@ -148,6 +149,6 @@ export default function ManagerCsvIntake({language,canWrite}:{language:Language;
       <tr><th>{ar?"إجمالي الدائن":"Total credit"}</th><td>{summary.credit.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})} EGP</td></tr>
       <tr><th>{ar?"الصفوف المتطابقة المكررة":"Exact duplicate rows"}</th><td>{summary.duplicates}</td></tr>
     </tbody></table></div>}
-    <div className="catalog-form-actions"><button className="catalog-button primary" type="button" onClick={()=>void upload()} disabled={!file||!branchId||busy||!canWrite}><FileUp size={15}/>{busy?(ar?"جارٍ الرفع…":"Uploading…"):(ar?"رفع وحفظ المصدر":"Upload and stage source")}</button></div>
+    <div className="catalog-form-actions"><button className="catalog-button primary" type="button" onClick={()=>void upload()} disabled={!file||!branchId||busy||batchBusy||!canWrite}><FileUp size={15}/>{busy?(ar?"جارٍ الرفع…":"Uploading…"):(ar?"رفع وحفظ المصدر":"Upload and stage source")}</button></div>
   </div>;
 }

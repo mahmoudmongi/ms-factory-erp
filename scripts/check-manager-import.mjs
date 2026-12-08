@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 const importer=readFileSync("supabase/migrations/20261207175000_manager_purchase_invoice_draft_import.sql","utf8");
 const gate=readFileSync("supabase/tests/manager_purchase_invoice_import_gate.sql","utf8");
 const status=readFileSync("docs/MANAGER-IMPORT-STATUS-AR.md","utf8");
+const intake=readFileSync("src/modules/settings/ManagerCsvIntake.tsx","utf8");
 
 assert.match(importer,/private\.import_manager_purchase_invoice_drafts/);
 assert.match(importer,/purchases\.create/);
@@ -28,4 +29,7 @@ assert.match(gate,/Repeated Manager purchase import unexpectedly succeeded/);
 assert.match(gate,/stock movements/);
 assert.match(gate,/price_quantity_mismatch_lines/);
 assert.match(status,/Manager API2/);
+assert.match(intake,/prepare_manager_purchase_invoice_batch/);
+assert.match(intake,/batchBusy/);
+assert.ok(!intake.includes('from("purchase_invoices").update'),"Manager invoice preparation must use the permission-checked RPC, not a direct table update.");
 console.log("Manager import checks passed: supplier/product/service mapping, invoice reconciliation, draft-only import and no posting side effects.");
