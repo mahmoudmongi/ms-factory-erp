@@ -81,6 +81,9 @@ for (const ui of [purchase, sales]) {
   assert.ok(ui.includes("<datalist id={`invoice-products-${line.id}`}>"));
   assert.match(ui, /Search item code or name|ابحث بكود أو اسم الصنف/);
   assert.match(ui, /lineErrors\[line\.id\]/);
+  assert.match(ui, /const candidates=products;/);
+  assert.match(ui, /warehouseMismatch/);
+  assert.match(ui, /invoice-line-warning/);
   assert.match(ui, /role="alert"/);
 }
 assert.match(treasury, /exactVoucherInvoiceMatches/);
