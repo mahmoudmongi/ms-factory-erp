@@ -8,4 +8,5 @@ assert.ok(intake.includes("Date.UTC") && intake.includes("getUTCFullYear") && in
 assert.ok(intake.includes("padStart(2"), "Manager CSV dates must normalize to ISO YYYY-MM-DD.");
 assert.ok(intake.includes('const timestamp=r.raw_cells["الطابع الزمني"]?.trim();') && intake.includes("const hint=reference||timestamp;"), "Unreferenced Manager rows must be grouped by source timestamp, matching the database review grouping.");
 assert.ok(intake.includes('ar?"مجموعات المعاملات":"Transaction groups"'), "The intake summary must label reference/timestamp-derived groups accurately.");
+assert.ok(intake.includes("grouped by source timestamp") && !intake.includes("They are excluded from the referenced-group count"), "The no-reference notice must accurately explain timestamp fallback grouping.");
 console.log("Manager CSV date contracts passed: ISO and localized dates, strict calendar validation and normalized batch date bounds.");
