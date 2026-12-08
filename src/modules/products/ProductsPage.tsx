@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { AlertTriangle, Package, Plus, Search, X, Pencil, Power, ArrowLeftRight, Printer } from "lucide-react";
 import type { Language } from "../../i18n";
 import type { Json, Tables } from "../../lib/database.types";
@@ -14,7 +14,7 @@ type UnitRow = Tables<"units_of_measure">;
 type ProductUnitRow = Tables<"product_units">;
 type ProductKind = string;
 type ProductTypeOption={code:string;name_ar:string;name_en:string|null;is_active:boolean};
-type ProductView = ProductRow & { variants: VariantRow[] };
+type ProductView = ProductRow & { variants: VariantRow[]; variant_count:number };
 type WarehouseOption = {id:string;code:string;name_ar:string;name_en:string};
 
 const copy = {
@@ -117,12 +117,12 @@ export default function ProductsPage({ language,canWrite=true }: { language: Lan
       const cacheKey="products:"+scope.userId+":"+scope.organizationId+":"+scope.branchId+":"+JSON.stringify({needle,filter,dateRange,sortKey,sortDirection});
       const snapshot=await getOrLoadCached(cacheKey,async()=>{
         // Reference data and the first filtered/sorted server page share one scoped snapshot.
-        let productQuery=client.from("products").select("*",{count:"exact"});
+        let productQuery=(client as any).from("product_register").select("*",{count:"exact"});
         if(filter!=="all")productQuery=productQuery.eq("product_kind",filter);
         if(dateRange.from)productQuery=productQuery.gte("created_at",dateRange.from+"T00:00:00");
         if(dateRange.to)productQuery=productQuery.lte("created_at",dateRange.to+"T23:59:59.999");
         if(needle)productQuery=productQuery.or(["sku","name_ar","name_en","barcode"].map(column=>column+".ilike.%"+needle+"%").join(","));
-        const sortColumns:Record<string,string>={sku:"sku",name:ar?"name_ar":"name_en",kind:"product_kind",unit:"base_unit",barcode:"barcode",reorder:"reorder_level",active:"is_active",variants:"sku"};
+        const sortColumns:Record<string,string>={sku:"sku",name:ar?"name_ar":"name_en",kind:"product_kind",unit:"base_unit",barcode:"barcode",reorder:"reorder_level",active:"is_active",variants:"variant_count"};
         productQuery=productQuery.order(sortColumns[sortKey]||"sku",{ascending:sortDirection==="asc",nullsFirst:false}).order("id");
         const [p,u,w,pt,activeCount,variantCount] = await Promise.all([
           productQuery.range(0,productPageSize-1),
@@ -169,7 +169,7 @@ export default function ProductsPage({ language,canWrite=true }: { language: Lan
     try{
       const from=productOffset,to=from+productPageSize-1;
       const needle=query.trim().replace(/[,%()]/g," ").trim();
-      let productQuery=supabase.from("products").select("*");
+      let productQuery=(supabase as any).from("product_register").select("*");
       if(filter!=="all")productQuery=productQuery.eq("product_kind",filter);
       if(dateRange.from)productQuery=productQuery.gte("created_at",dateRange.from+"T00:00:00");
       if(dateRange.to)productQuery=productQuery.lte("created_at",dateRange.to+"T23:59:59.999");
@@ -193,16 +193,10 @@ export default function ProductsPage({ language,canWrite=true }: { language: Lan
   useErpRealtimeRefresh(() => { invalidateQueryCache("products:"); void load(true); }, ["stock_movements","warehouses","products","product_variants","units_of_measure","product_types"]);
   useEffect(() => { const handle=window.setTimeout(()=>{ void load(true); },250); return ()=>window.clearTimeout(handle); }, [query,filter,dateRange.from,dateRange.to,sortKey,sortDirection]);
 
-  const filtered = useMemo(() => products.filter(p => {
-    const matchesType = filter === "all" || p.product_kind === filter;
-    const needle = query.trim().toLocaleLowerCase();
-    const createdDate=p.created_at.slice(0,10);
-    const matchesDate=(!dateRange.from||createdDate>=dateRange.from)&&(!dateRange.to||createdDate<=dateRange.to);
-    return matchesType && matchesDate && (!needle || [p.sku,p.name_ar,p.name_en ?? "",p.barcode ?? ""].some(v => v.toLocaleLowerCase().includes(needle)));
-  }), [products, filter, query, dateRange]);
-
+  const filtered=products;
+  const sorted=products;
   const kindLabel = (kind: string) => productTypes.find(type=>type.code===kind)?.[ar?"name_ar":"name_en"]||productTypes.find(type=>type.code===kind)?.name_ar||kind;
-  const sorted = useMemo(()=>[...filtered].sort((a,b)=>{ const get=(p:ProductView):string|number=>sortKey==="sku"?p.sku:sortKey==="name"?(ar?p.name_ar:(p.name_en||p.name_ar)):sortKey==="kind"?kindLabel(p.product_kind):sortKey==="unit"?p.base_unit:sortKey==="barcode"?(p.barcode||""):sortKey==="reorder"?Number(p.reorder_level):sortKey==="variants"?p.variants.length:p.is_active?1:0; const x=get(a),y=get(b); const cmp=typeof x==="number"&&typeof y==="number"?x-y:String(x).localeCompare(String(y),ar?"ar":"en",{numeric:true,sensitivity:"base"}); return sortDirection==="asc"?cmp:-cmp; }),[filtered,sortKey,sortDirection,ar,productTypes]);
+
   const labels:Record<string,string>={sku:t.sku,name:t.name,kind:t.kind,unit:t.unit,barcode:t.barcode,reorder:t.reorder,variants:t.variants,unitMappings:t.unitMappings,active:t.active,actions:t.actions};
   function toggleSort(key:string){if(sortKey===key)setSortDirection(v=>v==="asc"?"desc":"asc");else{setSortKey(key);setSortDirection("asc");}}
 
