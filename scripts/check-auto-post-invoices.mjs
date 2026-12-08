@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-const migration = readFileSync("supabase/migrations/20261208110000_auto_post_linked_invoices.sql", "utf8");
+const migration = readFileSync("supabase/migrations/20261208094701_auto_post_linked_invoices.sql", "utf8");
 const purchasePage = readFileSync("src/modules/trading/PurchaseInvoicePage.tsx", "utf8");
 const salesPage = readFileSync("src/modules/trading/SalesInvoicePage.tsx", "utf8");
 
