@@ -106,6 +106,40 @@ export default function ProductsPage({ language,canWrite=true }: { language: Lan
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [draft, setDraft] = useState({ sku:"", warehouseId:"", nameAr:"", nameEn:"", kind:"raw_material" as ProductKind, unit:"", barcode:"", reorder:"0", sizes:"", colors:"" });
+  const [columnPreferencesReady,setColumnPreferencesReady]=useState(false);
+
+  useEffect(()=>{
+    let alive=true;
+    if(!supabase){setColumnPreferencesReady(true);return;}
+    void (async()=>{
+      try{
+        const scope=await getErpScope();
+        const {data,error}=await (supabase as any).from("profiles").select("ui_preferences").eq("id",scope.userId).maybeSingle();
+        if(error)throw error;
+        const saved=data?.ui_preferences?.tableColumns?.products;
+        if(saved&&typeof saved==="object"&&!Array.isArray(saved))setVisibleColumns(current=>({...current,...saved}));
+      }catch{/* Keep safe defaults when profile preferences cannot be read. */}
+      finally{if(alive)setColumnPreferencesReady(true);}
+    })();
+    return ()=>{alive=false;};
+  },[]);
+
+  useEffect(()=>{
+    if(!columnPreferencesReady||!supabase)return;
+    let alive=true;
+    void (async()=>{
+      try{
+        const scope=await getErpScope();
+        const {data,error}=await (supabase as any).from("profiles").select("ui_preferences").eq("id",scope.userId).maybeSingle();
+        if(error)throw error;
+        const current=data?.ui_preferences&&typeof data.ui_preferences==="object"?data.ui_preferences:{};
+        const next={...current,tableColumns:{...(current.tableColumns||{}),products:visibleColumns}};
+        const result=await (supabase as any).from("profiles").update({ui_preferences:next}).eq("id",scope.userId);
+        if(result.error)throw result.error;
+      }catch{if(alive)window.dispatchEvent(new CustomEvent("ms-ui-preferences-sync-error"));}
+    })();
+    return ()=>{alive=false;};
+  },[visibleColumns,columnPreferencesReady]);
 
   async function load(force=false) {
     if (!supabase) { setError(t.config); setLoading(false); return; }
