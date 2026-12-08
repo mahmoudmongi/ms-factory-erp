@@ -316,11 +316,11 @@ console.log("Cloudflare preview configuration contract passed.");
 
 const customFieldValidationMigration = readFileSync("supabase/migrations/20261207171000_fix_custom_field_value_validation.sql", "utf8");
 assert.ok(
-  customFieldValidationMigration.includes("from public.custom_field_definitions defs\\n   where defs.id="),
+  /from public\.custom_field_definitions defs\s+where defs\.id=/.test(customFieldValidationMigration),
   "Custom field validation must use the same SQL alias for the definition lookup"
 );
 assert.ok(
-  !customFieldValidationMigration.includes("from public.custom_field_definitions d\\n   where defs."),
+  !/from public\.custom_field_definitions d\s+where defs\./.test(customFieldValidationMigration),
   "Custom field validation must not reference an undefined SQL alias"
 );
 console.log("Custom field validation migration contract passed: definition lookup alias is consistent.");
