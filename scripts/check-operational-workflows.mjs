@@ -81,6 +81,10 @@ for (const rpc of [
 }
 assert.ok(internalProduction.includes("accepted") && internalProduction.includes("rejected"), "Internal production UI must distinguish accepted and rejected output");
 assert.ok(subcontracting.includes("accepted") && subcontracting.includes("rejected"), "Subcontracting UI must distinguish accepted and rejected output");
+assert.ok(subcontracting.includes("physicalReceived=receiptRows.reduce((n,r)=>n+Number(r.received_quantity),0)"), "Physical subcontract receipts must come only from native receipt rows, not legacy accepted quantities");
+assert.ok(subcontracting.includes("legacyUnposted"), "Legacy accepted subcontract jobs without stock receipts must be visibly distinguished");
+assert.ok(subcontracting.includes("setCustodyError(c.error||cs.error"), "Optional custody view failures must not block the core subcontract job list");
+assert.ok(!subcontracting.includes("if(c.error)throw c.error;if(cs.error)throw cs.error"), "Custody valuation/statement errors must remain isolated to their tabs");
 console.log("Operational integration contract checks passed: internal production, subcontracting and general-ledger RPC wiring.");
 
 console.log("Operational workflow contract checks passed: bank reconciliation UI guards and RPC wiring.");
