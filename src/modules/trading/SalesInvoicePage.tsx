@@ -25,6 +25,7 @@ type Product=Pick<Tables<"products">,"id"|"name_ar"|"name_en"|"sku"|"barcode"|"b
 type Party=Pick<Tables<"parties">,"id"|"party_code"|"name_ar"|"name_en"|"party_kind"|"phone">;
 type Warehouse=Pick<Tables<"warehouses">,"id"|"code"|"name_ar"|"name_en"|"warehouse_type">;
 type Currency=Pick<Tables<"currencies">,"code"|"name_ar"|"name_en">;
+type Unit=Pick<Tables<"units_of_measure">,"code"|"name_ar"|"name_en">;
 
 const copy={
  ar:{title:"فواتير العملاء",subtitle:"أنشئ فاتورة البيع ورحّلها مباشرة دون إنشاء أمر بيع أو إذن تسليم. ويمكنك استخدام إذن تسليم قائم من التبويب الآخر عند الحاجة.",new:"فاتورة جديدة",number:"رقم الفاتورة",print:"طباعة / PDF",date:"التاريخ",order:"أمر البيع",delivery:"إذن التسليم",item:"الصنف",qty:"الكمية المفوترة",remaining:"المتبقي للفوترة",total:"الإجمالي",status:"الحالة",draft:"مسودة",posted:"مرحلة",cancelled:"ملغاة",create:"حفظ الفاتورة",post:"ترحيل الفاتورة",cancel:"إلغاء المسودة",cancelledMsg:"تم إلغاء المسودة وتحرير الكمية للفوترة.",saved:"تم إنشاء الفاتورة كمسودة.",postedMsg:"تم ترحيل الفاتورة والقيد المحاسبي.",loading:"جارٍ التحميل…",empty:"لا توجد فواتير.",refresh:"تحديث",choose:"اختر بند تسليم",required:"اختر العميل والمخزن وأدخل صنفاً وكمية وسعراً وخصماً صحيحاً.",oneStepMode:"فاتورة مباشرة",existingMode:"من إذن تسليم موجود",party:"العميل",warehouse:"مخزن الصرف",product:"الصنف",variant:"المقاس / اللون",barcodeScan:"مسح باركود الصنف ثم اضغط Enter",price:"سعر الوحدة",discount:"الخصم",oneStepPosted:"تم إنشاء فاتورة البيع وترحيل المخزون والقيد المحاسبي مباشرة دون إنشاء أمر بيع أو إذن تسليم.",noDeliveries:"لا توجد كميات مسلمة غير مفوترة.",actions:"الإجراءات",posting:"جارٍ الترحيل…",cancelling:"جارٍ الإلغاء…",journal:"رقم القيد",paid:"المدفوع",returned:"مرتجع",outstanding:"المتبقي",paymentStatus:"حالة السداد",settled:"مسددة",partial:"مسددة جزئياً",unpaid:"غير مسددة",setup:"يلزم تهيئة دليل الحسابات والفترة المالية قبل ترحيل الفواتير. راجع شاشة الحسابات العامة.",editPosted:"تعديل الفاتورة المرحلة",searchInvoices:"ابحث برقم الفاتورة أو اسم العميل",allStatuses:"كل الحالات",invoiceCount:"عدد الفواتير",postedCount:"الفواتير المرحلة",draftCount:"الفواتير المسودة",editReason:"سبب التعديل",saveEdit:"حفظ التعديل",editing:"جارٍ حفظ التعديل…",editWarning:"سيتم تعديل أسعار وخصومات البنود داخل الفاتورة والقيد الأصلي نفسه، دون إنشاء قيد عكسي. لا يمكن تعديل الكميات أو الأصناف، ولا الفواتير التي لها مردودات.",edited:"تم تعديل الفاتورة والقيد الأصلي بنجاح مع تسجيل سجل المراجعة."},
@@ -36,7 +37,7 @@ export default function SalesInvoicePage({language,canWrite=true}:{language:Lang
  const [invoices,setInvoices]=useState<Invoice[]>([]),[invoiceMeta,setInvoiceMeta]=useState<InvoiceMeta[]>([]),[settlements,setSettlements]=useState<InvoiceSettlement[]>([]);
  const [deliveries,setDeliveries]=useState<Delivery[]>([]),[deliveryLines,setDeliveryLines]=useState<DeliveryLine[]>([]);
  const [orderLines,setOrderLines]=useState<OrderLine[]>([]),[invoiceLines,setInvoiceLines]=useState<InvoiceLine[]>([]);
- const [products,setProducts]=useState<Product[]>([]),[parties,setParties]=useState<Party[]>([]),[warehouses,setWarehouses]=useState<Warehouse[]>([]),[currencies,setCurrencies]=useState<Currency[]>([]);
+ const [products,setProducts]=useState<Product[]>([]),[parties,setParties]=useState<Party[]>([]),[warehouses,setWarehouses]=useState<Warehouse[]>([]),[currencies,setCurrencies]=useState<Currency[]>([]),[units,setUnits]=useState<Unit[]>([]);
  const [reserved,setReserved]=useState<Record<string,number>>({});
  const [loading,setLoading]=useState(true),[show,setShow]=useState(false),[saving,setSaving]=useState(false),[posting,setPosting]=useState(""),[cancelling,setCancelling]=useState("");
  const [error,setError]=useState(""),[notice,setNotice]=useState(""),[setupMissing,setSetupMissing]=useState(false),[selectedInvoice,setSelectedInvoice]=useState<Invoice|null>(null),[draftWarehouse,setDraftWarehouse]=useState(""),[warehouseSaving,setWarehouseSaving]=useState(false);
@@ -64,19 +65,21 @@ export default function SalesInvoicePage({language,canWrite=true}:{language:Lang
   setLoading(true);setError("");
   try{
    const scope=await getErpScope();
-   const [i,d,p,pa,w,cur,org,coa,period]=await Promise.all([
+   const [i,d,p,pa,w,cur,unitResult,org,coa,period]=await Promise.all([
     fetchAllRows(supabase.from("documents").select("id,document_number,document_date,status,party_id,currency_code").eq("branch_id",scope.branchId).eq("document_type","sales_invoice").order("document_date",{ascending:false})),
     fetchAllRows(supabase.from("sales_deliveries").select("id,delivery_number,sales_order_id,status").eq("branch_id",scope.branchId).eq("status","posted").order("created_at",{ascending:false})),
     fetchAllRows(supabase.from("products").select("id,name_ar,name_en,sku,barcode,base_unit,product_kind").eq("is_active",true)),
     fetchAllRows(supabase.from("parties").select("id,party_code,name_ar,name_en,party_kind,phone").eq("is_active",true).order("party_code")),
     fetchAllRows(supabase.from("warehouses").select("id,code,name_ar,name_en,warehouse_type").eq("branch_id",scope.branchId).eq("is_active",true).order("code")),
     fetchAllRows(supabase.from("currencies").select("code,name_ar,name_en").eq("is_active",true).order("code")),
+    fetchAllRows(supabase.from("units_of_measure").select("code,name_ar,name_en").eq("is_active",true).order("code")),
     (supabase as any).from("organizations").select("base_currency,logo_path").eq("id",scope.organizationId).single(),
     supabase.from("chart_of_accounts").select("account_code",{count:"exact",head:true}).eq("organization_id",scope.organizationId).in("account_code",["1200","4100","5100","1300","1320","1330"]),
     supabase.from("financial_periods").select("id",{count:"exact",head:true}).eq("organization_id",scope.organizationId).eq("status","open")
    ]);
-   if(i.error)throw i.error;if(d.error)throw d.error;if(p.error)throw p.error;if(pa.error)throw pa.error;if(w.error)throw w.error;if(cur.error)throw cur.error;if(org.error)throw org.error;if(coa.error)throw coa.error;if(period.error)throw period.error;
+   if(i.error)throw i.error;if(d.error)throw d.error;if(p.error)throw p.error;if(pa.error)throw pa.error;if(w.error)throw w.error;if(cur.error)throw cur.error;if(unitResult.error)throw unitResult.error;if(org.error)throw org.error;if(coa.error)throw coa.error;if(period.error)throw period.error;
    setCompanyLogoUrl(org.data?.logo_path?supabase.storage.from("ms-factory-branding").getPublicUrl(org.data.logo_path).data.publicUrl:"");
+   setUnits((unitResult.data||[]) as Unit[]);
    const productRows=p.data||[],productIds=productRows.map(x=>x.id);
    const variantResult=productIds.length?await fetchAllRows(supabase.from("product_variants").select("id,product_id,size_code,color_code,barcode").in("product_id",productIds)):{data:[],error:null};
    if(variantResult.error)throw variantResult.error;
