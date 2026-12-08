@@ -2,6 +2,10 @@ import { readFileSync } from "node:fs";
 import { strict as assert } from "node:assert";
 
 const migration = readFileSync("supabase/migrations/20261208130000_invoice_register_server_query.sql", "utf8");
+const optimizedMigration = readFileSync("supabase/migrations/20261208133000_optimize_invoice_register_settlement_lookup.sql", "utf8");
+const sortIndexTrial = readFileSync("supabase/migrations/20261208140000_invoice_register_sort_index.sql", "utf8");
+const sortIndexRollback = readFileSync("supabase/migrations/20261208141000_remove_unused_invoice_register_sort_index.sql", "utf8");
+const types = readFileSync("src/lib/database.types.ts", "utf8");
 const purchase = readFileSync("src/modules/trading/PurchaseInvoicePage.tsx", "utf8");
 const sales = readFileSync("src/modules/trading/SalesInvoicePage.tsx", "utf8");
 
