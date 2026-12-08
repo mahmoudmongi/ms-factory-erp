@@ -18,7 +18,8 @@ assert.match(migration, /grant select on public\.invoice_register,public\.purcha
 
 for (const [name, source] of [["purchase", purchase], ["sales", sales]]) {
   assert.match(source, /from\("invoice_register"\)/, name + " invoice list must read the server-side register");
-  assert.match(source, /from\(name\)/, name + " invoice list must use server-side filter/sort/pagination query builder");
+  assert.match(source, /\.order\(sortColumn\[/, name + " invoice list must sort using PostgreSQL");
+  assert.match(source, /\.range\(invoicePage\*invoicePageSize/, name + " invoice list must paginate using PostgreSQL");
 }
 
 console.log("RLS-safe invoice register and source reservation migration contracts passed.");
