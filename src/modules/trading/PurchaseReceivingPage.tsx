@@ -8,6 +8,14 @@ import { getDatabaseError, getErpScope, localDateString, fetchAllRows } from "..
 import { supabase } from "../../lib/supabase";
 import { downloadExcelFile } from "../../lib/export";
 import { shareSummaryAsPdf } from "../../lib/pdf";
+import { getOrLoadCached, invalidateQueryCache } from "../../lib/queryCache";
+import { useErpRealtimeRefresh } from "../../lib/realtime";
+
+
+async function cachedRows<T>(query:any,key:string,force=false):Promise<{data:T[]|null;error:any|null}>{
+ const data=await getOrLoadCached<T[]>(key,async()=>{const result=await fetchAllRows<T>(query);if(result.error)throw result.error;return result.data||[];},{force});
+ return {data,error:null};
+}
 
 type Order = Pick<Tables<"documents">, "id" | "document_number" | "document_date" | "party_id" | "status">;
 type OrderLine = Pick<Tables<"document_lines">, "id" | "document_id" | "product_id" | "variant_id" | "quantity" | "unit_price" | "discount_amount">;
@@ -42,22 +50,23 @@ export default function PurchaseReceivingPage({ language,canWrite=true }: { lang
  const [loading,setLoading] = useState(true),[saving,setSaving] = useState(false),[posting,setPosting] = useState("");
  const [error,setError] = useState(""),[notice,setNotice] = useState("");
 
- async function load() {
+ async function load(force=false) {
   if (!supabase) { setLoading(false); setError(t.error); return; }
   setLoading(true); setError("");
   try {
    const scope = await getErpScope();
+   const referenceKey=`erp-reference:${scope.userId}:${scope.organizationId}:${scope.branchId}:`;
    const [o,l,p,pa,w,r] = await Promise.all([
     fetchAllRows(supabase.from("documents").select("id,document_number,document_date,party_id,status").eq("branch_id",scope.branchId).eq("document_type","purchase_order").in("status",["approved","partially_received","received"]).order("document_date",{ascending:false})),
     fetchAllRows(supabase.from("document_lines").select("id,document_id,product_id,variant_id,quantity,unit_price,discount_amount")),
-    fetchAllRows(supabase.from("products").select("id,sku,name_ar,name_en,base_unit").eq("is_active",true).order("sku")),
-    fetchAllRows(supabase.from("parties").select("id,name_ar,name_en,party_code").order("party_code")),
-    fetchAllRows(supabase.from("warehouses").select("id,code,name_ar,name_en,warehouse_type").eq("branch_id",scope.branchId).eq("is_active",true).order("code")),
+    cachedRows(supabase.from("products").select("id,sku,name_ar,name_en,base_unit").eq("is_active",true).order("sku"),referenceKey+"products",force),
+    cachedRows(supabase.from("parties").select("id,name_ar,name_en,party_code").order("party_code"),referenceKey+"parties",force),
+    cachedRows(supabase.from("warehouses").select("id,code,name_ar,name_en,warehouse_type").eq("branch_id",scope.branchId).eq("is_active",true).order("code"),referenceKey+"warehouses",force),
     fetchAllRows(supabase.from("purchase_receipts").select("id,receipt_number,receipt_date,purchase_order_id,warehouse_id,status").eq("branch_id",scope.branchId).order("created_at",{ascending:false}))
    ]);
    if(o.error) throw o.error; if(l.error) throw l.error; if(p.error) throw p.error; if(pa.error) throw pa.error; if(w.error) throw w.error; if(r.error) throw r.error;
    const productRows=p.data||[],productIds=productRows.map(x=>x.id);
-   const unitResult=productIds.length?await fetchAllRows(supabase.from("product_units").select("id,product_id,unit_code,conversion_to_base,is_purchase_unit,is_sales_unit").in("product_id",productIds)):{data:[],error:null};
+   const unitResult=productIds.length?await cachedRows(supabase.from("product_units").select("id,product_id,unit_code,conversion_to_base,is_purchase_unit,is_sales_unit").in("product_id",productIds),referenceKey+"product-units",force):{data:[],error:null};
    if(unitResult.error)throw unitResult.error;
    const unitMap=new Map<string,UnitMapping[]>();
    for(const unit of (unitResult.data||[]) as UnitMapping[]){const list=unitMap.get(unit.product_id)||[];list.push(unit);unitMap.set(unit.product_id,list);}
@@ -77,6 +86,7 @@ export default function PurchaseReceivingPage({ language,canWrite=true }: { lang
   } catch(e) { setError(getDatabaseError(e,language)); }
   finally { setLoading(false); }
  }
+ useErpRealtimeRefresh(()=>{invalidateQueryCache("erp-reference:");void load(true);},["documents","purchase_receipts","products","product_units","parties","warehouses"]);
  useEffect(()=>{ void load(); },[language]);
 
  const productMap = useMemo(()=>new Map(products.map(x=>[x.id,x])),[products]);
