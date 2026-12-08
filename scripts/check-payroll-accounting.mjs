@@ -86,7 +86,7 @@ for (const fragment of [
 assert.ok(hr.includes('hr_create_payroll_disbursement'), "HR UI must create payroll disbursements");
 assert.ok(hr.includes('hr_approve_payroll_disbursement'), "HR UI must approve payroll disbursements");
 assert.ok(hr.includes('hr_post_payroll_disbursement'), "HR UI must post payroll disbursements");
-assert.ok(hr.includes('payrollDisbursements.map'), "HR UI must list payroll disbursements");
+assert.ok(hr.includes('sortedDisbursements.map'), "HR UI must list payroll disbursements");
 assert.ok(hr.includes('p.status==="posted"'), "Disbursement creation must be available only after payroll posting");
 console.log("Payroll disbursement workflow contract checks passed. Transactional database tests remain required before deployment.");
 
