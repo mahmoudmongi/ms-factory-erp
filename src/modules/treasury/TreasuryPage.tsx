@@ -18,6 +18,9 @@ type Invoice={id:string;document_number:string;document_date:string;document_typ
 type Voucher={id:string;document_number:string;document_date:string;document_type:"receipt"|"payment"|"customer_refund"|"supplier_refund";party_id:string;payment_method:string;cash_box_id:string|null;bank_account_id:string|null;currency_code:string;exchange_rate:number;amount:number;reference_number:string|null;notes:string|null;status:string;journal_id:string|null;posted_at:string|null};
 type Allocation={cash_document_id:string;invoice_document_id:string;allocated_amount:number};
 type VoucherAccountAllocation={cash_document_id:string;account_id:string;allocated_amount:number;memo:string|null};
+type VoucherInvoiceMatchDraft={invoice_document_id:string;allocated_amount:string};
+type VoucherAccountMatchDraft={account_id:string;allocated_amount:string;memo:string};
+type VoucherMatchDraft={party_id:string;invoice_allocations:VoucherInvoiceMatchDraft[];account_allocations:VoucherAccountMatchDraft[]};
 type TenderDraft={id:string;payment_method:"cash"|"bank"|"check"|"wallet";account_id:string;amount:string;reference_number:string};
 type TenderRow={id:string;payment_method:string;cash_box_id:string|null;bank_account_id:string|null;currency_code:string;exchange_rate:number;amount:number;reference_number:string|null};
 type Reconciliation={id:string;bank_account_id:string;statement_date:string;statement_opening_balance:number;statement_closing_balance:number;status:string;notes:string|null;book_closing_balance:number|null;reconciliation_difference:number|null};
@@ -52,7 +55,7 @@ export default function TreasuryPage({language,canWrite=true,canSetup=false}:{la
  const [cashDraft,setCashDraft]=useState({account_code:"CASH-01",name_ar:"",name_en:"",currency_code:"",gl_account_id:""});
  const [bankDraft,setBankDraft]=useState({bank_code:"BANK-01",bank_name_ar:"",bank_name_en:"",account_name:"",account_number:"",iban:"",currency_code:"",gl_account_id:""});
  const [activeVoucher,setActiveVoucher]=useState("");
- const [voucherMatchDraft,setVoucherMatchDraft]=useState({party_id:"",invoice_id:"",allocated_amount:"0",account_id:"",account_amount:"0",memo:""});
+ const [voucherMatchDraft,setVoucherMatchDraft]=useState<VoucherMatchDraft>({party_id:"",invoice_allocations:[],account_allocations:[]});
  const [voucherMatchSaving,setVoucherMatchSaving]=useState(false),[voucherMatchDirty,setVoucherMatchDirty]=useState(false);
  const [tenders,setTenders]=useState<TenderDraft[]>([]);
 
@@ -125,11 +128,20 @@ export default function TreasuryPage({language,canWrite=true,canSetup=false}:{la
  const eligibleInvoices=invoices.filter(i=>i.party_id===draft.party_id&&i.document_type===(kind==="receipt"?"sales_invoice":"purchase_invoice")&&i.total-i.reserved>0.005);
  const selectedInvoice=invoices.find(i=>i.id===draft.invoice_id);
 
- const selectedVoucherAllocation=selectedVoucher?allocations.find(a=>a.cash_document_id===selectedVoucher.id):undefined;
- const selectedVoucherAccountAllocation=selectedVoucher?voucherAccountAllocations.find(a=>a.cash_document_id===selectedVoucher.id):undefined;
+ const selectedVoucherAllocations=selectedVoucher?allocations.filter(a=>a.cash_document_id===selectedVoucher.id):[];
+ const selectedVoucherAccountAllocations=selectedVoucher?voucherAccountAllocations.filter(a=>a.cash_document_id===selectedVoucher.id):[];
  const voucherPartyOptions=selectedVoucher?parties.filter(p=>selectedVoucher.document_type==="receipt"||selectedVoucher.document_type==="customer_refund"?p.party_kind==="customer"||p.party_kind==="both":p.party_kind==="supplier"||p.party_kind==="both"||p.party_kind==="subcontractor"):[];
  const voucherInvoiceType=selectedVoucher?(selectedVoucher.document_type==="receipt"||selectedVoucher.document_type==="customer_refund"?"sales_invoice":"purchase_invoice"):"";
- const voucherMatchInvoices=selectedVoucher?invoices.filter(i=>i.party_id===voucherMatchDraft.party_id&&i.document_type===voucherInvoiceType&&i.currency_code===selectedVoucher.currency_code&&i.total-(i.reserved-(i.id===selectedVoucherAllocation?.invoice_document_id?Number(selectedVoucherAllocation.allocated_amount):0))>=Number(selectedVoucher.amount)-0.005):[];
+ const voucherMatchInvoices=selectedVoucher?invoices.filter(i=>i.party_id===voucherMatchDraft.party_id&&i.document_type===voucherInvoiceType&&i.currency_code===selectedVoucher.currency_code&&i.total-i.reserved+selectedVoucherAllocations.filter(a=>a.invoice_document_id===i.id).reduce((sum,a)=>sum+Number(a.allocated_amount),0)>0.005):[];
+ const voucherInvoiceAvailable=(invoice:Invoice)=>Math.max(0,invoice.total-invoice.reserved+selectedVoucherAllocations.filter(a=>a.invoice_document_id===invoice.id).reduce((sum,a)=>sum+Number(a.allocated_amount),0));
+ const draftInvoiceAllocationTotal=voucherMatchDraft.invoice_allocations.reduce((sum,a)=>sum+Number(a.allocated_amount||0),0);
+ const draftAccountAllocationTotal=voucherMatchDraft.account_allocations.reduce((sum,a)=>sum+Number(a.allocated_amount||0),0);
+ const voucherMatchReady=!!selectedVoucher&&((!!voucherMatchDraft.party_id&&voucherMatchDraft.invoice_allocations.length>0&&voucherMatchDraft.account_allocations.length===0&&Math.abs(draftInvoiceAllocationTotal-Number(selectedVoucher.amount))<0.005)||(!voucherMatchDraft.party_id&&voucherMatchDraft.account_allocations.length>0&&voucherMatchDraft.invoice_allocations.length===0&&Math.abs(draftAccountAllocationTotal-Number(selectedVoucher.amount))<0.005));
+ function voucherHasValidMatch(v:Voucher){
+  const invoiceTotal=allocations.filter(a=>a.cash_document_id===v.id).reduce((sum,a)=>sum+Number(a.allocated_amount),0);
+  const accountTotal=voucherAccountAllocations.filter(a=>a.cash_document_id===v.id).reduce((sum,a)=>sum+Number(a.allocated_amount),0);
+  return (!!v.party_id&&invoiceTotal>0&&Math.abs(invoiceTotal-Number(v.amount))<0.005&&accountTotal===0)||(!v.party_id&&accountTotal>0&&Math.abs(accountTotal-Number(v.amount))<0.005&&invoiceTotal===0);
+ }
 
  const activeRecon=reconciliations.find(x=>x.id===selectedReconId);
  const activeReconLines=reconciliationLines.filter(x=>x.reconciliation_id===selectedReconId);
@@ -205,7 +217,7 @@ export default function TreasuryPage({language,canWrite=true,canSetup=false}:{la
   }catch(e){setError(getDatabaseError(e,language));}finally{setSaving(false);}
  }
  async function openVoucherDetails(v:Voucher){
-  setSelectedVoucher(v);setSelectedTenders([]);const currentAllocation=allocations.find(a=>a.cash_document_id===v.id);const currentAccountAllocation=voucherAccountAllocations.find(a=>a.cash_document_id===v.id);setVoucherMatchDraft({party_id:v.party_id||"",invoice_id:currentAllocation?.invoice_document_id||"",allocated_amount:currentAllocation?String(currentAllocation.allocated_amount):"0",account_id:currentAccountAllocation?.account_id||"",account_amount:currentAccountAllocation?String(currentAccountAllocation.allocated_amount):String(v.amount),memo:currentAccountAllocation?.memo||""});setVoucherMatchDirty(false);setError("");setNotice("");
+  setSelectedVoucher(v);setSelectedTenders([]);const currentAllocations=allocations.filter(a=>a.cash_document_id===v.id);const currentAccountAllocations=voucherAccountAllocations.filter(a=>a.cash_document_id===v.id);setVoucherMatchDraft({party_id:v.party_id||"",invoice_allocations:currentAllocations.map(a=>({invoice_document_id:a.invoice_document_id,allocated_amount:String(a.allocated_amount)})),account_allocations:currentAccountAllocations.map(a=>({account_id:a.account_id,allocated_amount:String(a.allocated_amount),memo:a.memo||""}))});setVoucherMatchDirty(false);setError("");setNotice("");
   if(!db)return;
   const {data,error}=await db.from("cash_document_tenders").select("id,payment_method,cash_box_id,bank_account_id,currency_code,exchange_rate,amount,reference_number").eq("cash_document_id",v.id).order("created_at",{ascending:false});
   if(!error)setSelectedTenders((data||[]) as TenderRow[]);
@@ -213,15 +225,17 @@ export default function TreasuryPage({language,canWrite=true,canSetup=false}:{la
 
  async function saveVoucherMatch(){
   if(!db||!selectedVoucher||selectedVoucher.status!=="draft"||!canWrite)return;
-  const amount=Number(voucherMatchDraft.allocated_amount||0),accountAmount=Number(voucherMatchDraft.account_amount||0);
-  const accountMode=!!voucherMatchDraft.account_id;
-  if(accountMode?(!Number.isFinite(accountAmount)||Math.round(accountAmount*100)!==Math.round(Number(selectedVoucher.amount)*100)):(!voucherMatchDraft.party_id||(!voucherMatchDraft.invoice_id&&amount!==0)||(!!voucherMatchDraft.invoice_id&&(!Number.isFinite(amount)||Math.round(amount*100)!==Math.round(Number(selectedVoucher.amount)*100))))){setError(t.required);return;}
+  const invoiceRows=voucherMatchDraft.invoice_allocations.filter(a=>a.invoice_document_id&&Number(a.allocated_amount)>0).map(a=>({invoice_document_id:a.invoice_document_id,allocated_amount:Number(a.allocated_amount)}));
+  const accountRows=voucherMatchDraft.account_allocations.filter(a=>a.account_id&&Number(a.allocated_amount)>0).map(a=>({account_id:a.account_id,allocated_amount:Number(a.allocated_amount),memo:a.memo||null}));
+  const invoiceTotal=invoiceRows.reduce((sum,a)=>sum+a.allocated_amount,0),accountTotal=accountRows.reduce((sum,a)=>sum+a.allocated_amount,0);
+  const accountMode=accountRows.length>0;
+  if(accountMode? (!!voucherMatchDraft.party_id||invoiceRows.length>0||Math.abs(accountTotal-Number(selectedVoucher.amount))>=0.005):(!voucherMatchDraft.party_id||invoiceRows.length===0||Math.abs(invoiceTotal-Number(selectedVoucher.amount))>=0.005)){setError(ar?"وزّع كامل قيمة السند على فواتير أو حسابات مقابلة، ولا تخلط بين النوعين.":"Allocate the full voucher amount to invoices or ledger accounts, and do not mix the two.");return;}
   setVoucherMatchSaving(true);setError("");setNotice("");
   try{
-   const {error}=await db.rpc("update_cash_document_draft_match",{p_cash_document_id:selectedVoucher.id,p_party_id:accountMode?null:voucherMatchDraft.party_id||null,p_invoice_document_id:accountMode?null:voucherMatchDraft.invoice_id||null,p_allocated_amount:accountMode?0:(voucherMatchDraft.invoice_id?amount:0),p_account_id:accountMode?voucherMatchDraft.account_id:null,p_account_allocated_amount:accountMode?accountAmount:0,p_memo:accountMode?voucherMatchDraft.memo||null:null});
+   const {error}=await db.rpc("update_cash_document_draft_match_multi",{p_cash_document_id:selectedVoucher.id,p_party_id:accountMode?null:voucherMatchDraft.party_id,p_invoice_allocations:accountMode?[]:invoiceRows,p_account_allocations:accountMode?accountRows:[]});
    if(error)throw error;
    setSelectedVoucher(v=>v?{...v,party_id:accountMode?"":voucherMatchDraft.party_id}:v);
-   setNotice(ar?"تم حفظ مطابقة الطرف والفاتورة.":"Party and invoice matching saved.");
+   setNotice(ar?"تم حفظ توزيع السند ومطابقته.":"Voucher allocations and matching saved.");
    setVoucherMatchDirty(false);
    await load();
   }catch(e){setError(getDatabaseError(e,language));}
