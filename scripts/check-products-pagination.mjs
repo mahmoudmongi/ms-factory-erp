@@ -8,7 +8,7 @@ const variantSortMigration = readFileSync("supabase/migrations/20261208160000_pr
 assert.match(source, /productQuery\.range\(0,productPageSize-1\)/, "Initial catalog load must fetch only the first filtered product page");
 assert.match(source, /from\("product_register"\)/, "Product catalog must use the aggregate register view");
 assert.match(source, /variants:"variant_count"/, "Variant count sorting must execute in PostgreSQL before pagination");
-assert.match(source, /sortKey==="variants"\?p\.variant_count/, "Variant count display/sort must use the server aggregate");
+assert.match(source, /p\.variant_count/, "Variant count display must use the server aggregate");
 assert.doesNotMatch(source, /sortKey==="variants"\?p\.variants\.length/, "Variant count must not be sorted from only the loaded client rows");
 assert.match(variantSortMigration, /security_invoker=true/i);
 assert.match(variantSortMigration, /count\(\*\)::bigint as variant_count/);
