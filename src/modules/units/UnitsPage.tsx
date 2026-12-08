@@ -16,11 +16,11 @@ export default function UnitsPage({language,canWrite=false}:{language:Language;c
  const [rows,setRows]=useState<Unit[]>([]),[query,setQuery]=useState(""),[loading,setLoading]=useState(true),[error,setError]=useState("");
  const [editing,setEditing]=useState<Unit|null>(null),[saving,setSaving]=useState(false),[notice,setNotice]=useState("");
  const [draft,setDraft]=useState({name_ar:"",name_en:"",decimal_places:"2"});
- async function load(force=false){if(!supabase){setError(t.notConfigured);setLoading(false);return;}setLoading(true);setError("");try{
+ async function load(force=false){if(!supabase){setError(t.notConfigured);setLoading(false);return;}const client=supabase;setLoading(true);setError("");try{
   const scope=await getErpScope();
   const cacheKey=`units:${scope.userId}:${scope.organizationId}:${scope.branchId}`;
   const unitRows=await getOrLoadCached(cacheKey,async()=>{
-   const {data,error}=await supabase.from("units_of_measure").select("code,name_ar,name_en,decimal_places,is_active").order("code");
+   const {data,error}=await client.from("units_of_measure").select("code,name_ar,name_en,decimal_places,is_active").order("code");
    if(error)throw error;
    return (data||[]) as Unit[];
   },{force});
