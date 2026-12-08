@@ -1185,3 +1185,52 @@ html[data-theme="dark"] .notice-dot { background:#8aaeff; }
 .sidebar-mode-menu button:hover{background:var(--surface-muted,#f1f4f8)}
 .sidebar .nav-item{display:flex;text-decoration:none;color:inherit}
 .sidebar .nav-item:focus-visible{outline:2px solid var(--primary,#356bd8);outline-offset:2px}
+
+
+/* Desktop workspace scrolling: keep the application shell fixed while every
+   module owns a reachable vertical scroll area, matching the mobile shell. */
+@media (min-width: 761px) {
+  html, body, #root { min-height: 100%; }
+  .app {
+    display: grid;
+    grid-template-rows: 76px minmax(0, 1fr);
+    height: 100dvh;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .topbar { grid-row: 1; min-width: 0; }
+  .layout {
+    grid-row: 2;
+    height: 100%;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .sidebar {
+    min-height: 0;
+    height: 100%;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .content {
+    min-height: 0;
+    height: 100%;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    scrollbar-gutter: stable;
+    scroll-padding-block: 24px;
+    padding-bottom: 56px;
+  }
+  .catalog-modal,
+  .document-detail-modal {
+    max-height: calc(100dvh - 36px);
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .modal-backdrop {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+}
