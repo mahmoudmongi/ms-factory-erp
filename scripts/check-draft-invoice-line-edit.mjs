@@ -26,6 +26,9 @@ for (const sql of [invoiceMigration, invoiceFixMigration]) {
 assert.match(invoiceFixMigration, /p_quantity<>p_received_quantity/);
 assert.match(invoiceFixMigration, /round\(p_accepted_quantity\*p_unit_price-p_discount_amount,2\)/);
 assert.match(invoiceFixMigration, /quantity=case when v_doc\.document_type='purchase_invoice' and p_accepted_quantity>0 then p_accepted_quantity/);
+assert.match(invoiceFixMigration, /accepted_quantity is distinct from v_line\.accepted_quantity/);
+assert.match(invoiceFixMigration, /delete from public\.purchase_invoice_allocations/);
+assert.match(invoiceFixMigration, /round\(\(v_line_total\/\(p_accepted_quantity\*p_conversion_to_base\)\)\*v_doc\.exchange_rate,6\)/);
 
 for (const ui of [purchase, sales]) {
   assert.match(ui, /draftLineEdits/);
@@ -41,7 +44,9 @@ assert.match(voucherMigration, /security definer[\s\S]*set search_path = ''/i);
 assert.match(voucherMigration, /v_doc\.status<>'draft'/i);
 assert.match(voucherMigration, /treasury\.manage/);
 assert.match(voucherMigration, /Selected party does not match the voucher type/);
-assert.match(voucherMigration, /Allocation exceeds the remaining invoice balance/);\nassert.match(voucherMigration, /Sales invoice has no posted accounting journal/);\nassert.match(voucherMigration, /Purchase invoice has no posted accounting journal/);
+assert.match(voucherMigration, /Allocation exceeds the remaining invoice balance/);
+assert.match(voucherMigration, /Sales invoice has no posted accounting journal/);
+assert.match(voucherMigration, /Purchase invoice has no posted accounting journal/);
 assert.match(voucherMigration, /treasury\.voucher\.matched/);
 assert.match(treasury, /update_cash_document_draft_match/);
 assert.match(treasury, /voucherMatchDraft/);
