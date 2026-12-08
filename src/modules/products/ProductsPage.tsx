@@ -175,7 +175,7 @@ export default function ProductsPage({ language,canWrite=true }: { language: Lan
     finally{setLoadingMore(false);}
   }
 
-  useErpRealtimeRefresh(() => { invalidateQueryCache("products:"); void load(true); }, ["stock_movements","warehouses"]);
+  useErpRealtimeRefresh(() => { invalidateQueryCache("products:"); void load(true); }, ["stock_movements","warehouses","products","product_variants","units_of_measure","product_types"]);
   useEffect(() => { void load(); }, []);
 
   const filtered = useMemo(() => products.filter(p => {
@@ -240,14 +240,14 @@ export default function ProductsPage({ language,canWrite=true }: { language: Lan
     setVariantSaving(true);setError("");
     const {data,error}=await supabase.from("product_variants").insert({product_id:selected.id,size_code:size,color_code:color,barcode:barcode||null,attributes:{}}).select("*").single();
     if(error)setError(error.code==="23505"?(ar?"المتغير أو الباركود مستخدم بالفعل.":"Variant or barcode already exists."):error.message);
-    else{const next={...selected,variants:[...selected.variants,data as VariantRow]};setSelected(next);setProducts(rows=>rows.map(item=>item.id===selected.id?next:item));setVariantDraft({size:"",color:"",barcode:""});setNotice(ar?"تمت إضافة المتغير.":"Variant added.");}
+    else{invalidateQueryCache("products:");const next={...selected,variants:[...selected.variants,data as VariantRow]};setSelected(next);setProducts(rows=>rows.map(item=>item.id===selected.id?next:item));setVariantDraft({size:"",color:"",barcode:""});setNotice(ar?"تمت إضافة المتغير.":"Variant added.");}
     setVariantSaving(false);
   }
   async function saveVariantBarcode(variant:VariantRow,barcode:string){
     if(!supabase||!canWrite)return;setVariantSaving(true);setError("");
     const {error}=await supabase.from("product_variants").update({barcode:barcode.trim()||null}).eq("id",variant.id);
     if(error)setError(error.code==="23505"?(ar?"الباركود مستخدم بالفعل.":"Barcode already exists."):error.message);
-    else{const next={...selected!,variants:selected!.variants.map(v=>v.id===variant.id?{...v,barcode:barcode.trim()||null}:v)};setSelected(next);setProducts(rows=>rows.map(item=>item.id===next.id?next:item));setNotice(ar?"تم تحديث الباركود.":"Barcode updated.");}
+    else{invalidateQueryCache("products:");const next={...selected!,variants:selected!.variants.map(v=>v.id===variant.id?{...v,barcode:barcode.trim()||null}:v)};setSelected(next);setProducts(rows=>rows.map(item=>item.id===next.id?next:item));setNotice(ar?"تم تحديث الباركود.":"Barcode updated.");}
     setVariantSaving(false);
   }
   async function openUnitMappings(item:ProductView){
