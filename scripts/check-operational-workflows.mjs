@@ -265,7 +265,7 @@ console.log("Purchase invoice acceptance contracts passed: positive net total, A
 
 const productsPage = readFileSync("src/modules/products/ProductsPage.tsx", "utf8");
 const partiesPage = readFileSync("src/modules/parties/PartiesPage.tsx", "utf8");
-assert.ok(productsPage.includes("DateRangeFilter") && productsPage.includes("createdDate"), "Product catalog must filter by creation date");
+assert.ok(productsPage.includes("DateRangeFilter") && productsPage.includes('productQuery.gte("created_at"'), "Product catalog must filter by creation date");
 assert.ok(partiesPage.includes("DateRangeFilter") && partiesPage.includes("p.created_at.slice(0,10)"), "Party directory must filter by creation date");
 
 const reportsPage = readFileSync("src/modules/reports/ReportsPage.tsx", "utf8");
