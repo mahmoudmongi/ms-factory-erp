@@ -255,8 +255,14 @@ async function createPurchaseItem(e:FormEvent<HTMLFormElement>){
   setSaving(true);setError("");setNotice("");
   try{
    const number="PI-"+localDateString().replaceAll("-","")+"-"+crypto.randomUUID().slice(0,6).toUpperCase();
-   const {error}=await supabase.rpc("create_purchase_invoice_draft",{p_purchase_order_id:selectedLine.order,p_invoice_number:number,p_invoice_date:localDateString(),p_allocations:[{receipt_line_id:selected,quantity:qty}] as Json});
-   if(error)throw error;setShow(false);setNotice(t.saved);setSelected("");setQuantity("1");await load();
+   const {data:invoiceId,error:createError}=await supabase.rpc("create_purchase_invoice_draft",{p_purchase_order_id:selectedLine.order,p_invoice_number:number,p_invoice_date:localDateString(),p_allocations:[{receipt_line_id:selected,quantity:qty}] as Json});
+   if(createError)throw createError;
+   if(!invoiceId)throw new Error(ar?"تم إنشاء الفاتورة دون إرجاع رقمها؛ راجع سجل الفواتير.":"Invoice creation returned no document ID; review the invoice register.");
+   setShow(false);setSelected("");setQuantity("1");
+   const {error:postError}=await supabase.rpc("post_purchase_invoice",{p_invoice_id:invoiceId});
+   if(postError)setError((ar?"تم حفظ الفاتورة كمسودة، لكن تعذر ترحيلها تلقائيًا. لم يتم إنشاء قيد أو حركة مخزون. افتح التفاصيل وأعد المحاولة بعد معالجة السبب: ":"Invoice saved as a draft, but automatic posting failed. No journal or stock movement was created. Open its details and retry after resolving: ")+getDatabaseError(postError,language));
+   else setNotice(t.postedMsg);
+   await load();
   }catch(e){setError(getDatabaseError(e,language));}finally{setSaving(false);}
  }
  async function post(id:string){if(!canWrite)return;
