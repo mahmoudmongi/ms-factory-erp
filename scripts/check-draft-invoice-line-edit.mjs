@@ -13,7 +13,7 @@ const styles = read("src/styles.css");
 
 for (const sql of [invoiceMigration, invoiceFixMigration]) {
   assert.match(sql, /security definer[\s\S]*set search_path = ''/i);
-  assert.match(sql, /v_doc\.status<>'draft'/i);
+  assert.match(sql, /v_doc\.status\s*<>\s*'draft'/i);
   assert.match(sql, /private\.has_permission\('purchases\.create'/i);
   assert.match(sql, /private\.has_permission\('sales\.create'/i);
   assert.match(sql, /product_id=p_product_id/);
