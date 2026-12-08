@@ -5421,6 +5421,14 @@ export type Database = {
         }
         Returns: string
       }
+      set_purchase_invoice_draft_warehouse: {
+        Args: { p_invoice_id: string; p_warehouse_id: string }
+        Returns: undefined
+      }
+      set_sales_invoice_draft_warehouse: {
+        Args: { p_invoice_id: string; p_warehouse_id: string }
+        Returns: undefined
+      }
       create_sales_invoice_one_step: {
         Args: {
           p_branch_id: string

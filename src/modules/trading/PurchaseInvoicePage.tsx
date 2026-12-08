@@ -243,7 +243,7 @@ async function createPurchaseItem(e:FormEvent<HTMLFormElement>){
   if(!chosen){setError(ar?"اختر مخزناً نشطاً من نفس الفرع.":"Choose an active warehouse from this branch.");return;}
   setWarehouseSaving(true);setError("");setNotice("");
   try{
-   const {error}=await supabase.from("purchase_invoices").update({warehouse_id:chosen.id}).eq("document_id",selectedInvoice.id);
+   const {error}=await supabase.rpc("set_purchase_invoice_draft_warehouse",{p_invoice_id:selectedInvoice.id,p_warehouse_id:chosen.id});
    if(error)throw error;
    setNotice(ar?"تم تحديث مخزن الفاتورة.":"Invoice warehouse updated.");
    await load();
