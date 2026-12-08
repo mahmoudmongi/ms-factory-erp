@@ -62,6 +62,9 @@ begin
  if not exists(select 1 from public.documents where id=v_doc_id and document_type='purchase_invoice' and status='draft' and party_id is not null) then
   raise exception 'Purchase invoice was not created as a supplier draft';
  end if;
+ if not exists(select 1 from public.documents where id=v_doc_id and document_number='QA-IMPORT-001') then
+  raise exception 'Imported purchase invoice did not preserve the exact Manager source reference';
+ end if;
  if (select count(*) from public.document_lines where document_id=v_doc_id)<>2
   or (select sum(line_total) from public.document_lines where document_id=v_doc_id)<>25 then
   raise exception 'Purchase invoice line details did not reconcile to the source total';
