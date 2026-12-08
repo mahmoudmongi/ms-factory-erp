@@ -118,8 +118,8 @@ export default function ProductsPage({ language,canWrite=true }: { language: Lan
         if(error)throw error;
         const saved=data?.ui_preferences?.tableColumns?.products;
         if(saved&&typeof saved==="object"&&!Array.isArray(saved))setVisibleColumns(current=>({...current,...saved}));
-      }catch{/* Keep safe defaults when profile preferences cannot be read. */}
-      finally{if(alive)setColumnPreferencesReady(true);}
+        if(alive)setColumnPreferencesReady(true);
+      }catch{/* Do not overwrite profile preferences when their read fails. */}
     })();
     return ()=>{alive=false;};
   },[]);
