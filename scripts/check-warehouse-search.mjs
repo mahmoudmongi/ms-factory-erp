@@ -3,7 +3,7 @@ import { strict as assert } from "node:assert";
 
 const source = readFileSync("src/modules/warehouses/WarehousesPage.tsx", "utf8");
 assert.match(source, /String\(value\?\?\"\"\)\.toLocaleLowerCase\(\)\.includes\(normalizedQuery\)/, "Warehouse search must safely normalize nullable database fields");
-assert.match(source, /if\(!normalizedQuery\)return rows/, "An empty search must preserve the full cached warehouse list");
+assert.match(source, /rows\.filter\(r=>!normalizedQuery\|\|/, "An empty search must preserve the full cached warehouse list before sorting");
 assert.match(source, /getOrLoadCached\(cacheKey/, "Warehouse reference data must remain cached by ERP scope");
 assert.match(source, /scope\.userId.*scope\.organizationId.*scope\.branchId/, "Warehouse cache keys must be isolated by user, organization and branch");
 assert.match(source, /invalidateQueryCache\(\"warehouses:\"\)/, "Warehouse cache must be invalidated after writes and realtime updates");
