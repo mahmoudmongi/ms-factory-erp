@@ -4841,6 +4841,51 @@ export type Database = {
           },
         ]
       }
+      invoice_register: {
+        Row: {
+          branch_id: string
+          currency_code: string | null
+          document_date: string
+          document_id: string
+          document_number: string
+          document_type: string
+          due_date: string | null
+          invoice_total: number
+          journal_id: string | null
+          notes: string | null
+          organization_id: string
+          outstanding_amount: number
+          paid_amount: number
+          party_code: string | null
+          party_id: string | null
+          party_name_ar: string | null
+          party_name_en: string | null
+          payment_status: string | null
+          returned_amount: number
+          search_text: string
+          status: string
+          warehouse_id: string | null
+          warehouse_name_ar: string | null
+          warehouse_name_en: string | null
+        }
+        Relationships: []
+      }
+      purchase_invoice_source_reservations: {
+        Row: {
+          branch_id: string
+          reserved_quantity: number
+          source_line_id: string
+        }
+        Relationships: []
+      }
+      sales_invoice_source_reservations: {
+        Row: {
+          branch_id: string
+          reserved_quantity: number
+          source_line_id: string
+        }
+        Relationships: []
+      }
       subcontractor_custody_statement: {
         Row: {
           accepted_quantity: number
