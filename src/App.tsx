@@ -6,6 +6,7 @@ import {
   Users, UserRound, LogOut, Menu, MoreHorizontal, Moon, Sun,
 } from "lucide-react";
 import { getInitialLanguage, translations, type Language, type TranslationKey } from "./i18n";
+import { clearQueryCache } from "./lib/queryCache";
 const ProductsPage = lazy(() => import("./modules/products/ProductsPage"));
 const WarehousesPage = lazy(() => import("./modules/warehouses/WarehousesPage"));
 const InventoryPage = lazy(() => import("./modules/inventory/InventoryPage"));
@@ -252,6 +253,7 @@ export default function App() {
       if (alive) { setSession(data.session); setAuthReady(true); }
     });
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, nextSession) => {
+      if (event === "SIGNED_OUT" || event === "SIGNED_IN") clearQueryCache();
       setSession(nextSession);
       setAuthReady(true);
       if (event === "PASSWORD_RECOVERY") setShowPasswordUpdate(true);
