@@ -6,6 +6,8 @@ const units = readFileSync("src/modules/units/UnitsPage.tsx", "utf8");
 const purchaseInvoices = readFileSync("src/modules/trading/PurchaseInvoicePage.tsx", "utf8");
 const salesInvoices = readFileSync("src/modules/trading/SalesInvoicePage.tsx", "utf8");
 const treasury = readFileSync("src/modules/treasury/TreasuryPage.tsx", "utf8");
+const salesDelivery = readFileSync("src/modules/trading/SalesDeliveryPage.tsx", "utf8");
+const purchaseReceiving = readFileSync("src/modules/trading/PurchaseReceivingPage.tsx", "utf8");
 
 for (const [name, source, namespace] of [
   ["warehouses", warehouses, "warehouses:"],
@@ -43,3 +45,15 @@ assert.match(treasury, /invalidateQueryCache\("treasury-reference:"\)/, "treasur
 assert.match(treasury, /load\(force=false\)/, "treasury must support explicit forced refresh");
 
 console.log("Treasury reference-cache contracts passed.");
+
+for (const [name, source, keys] of [
+  ["sales delivery", salesDelivery, ["products", "warehouses"]],
+  ["purchase receiving", purchaseReceiving, ["products", "parties", "warehouses", "product-units"]],
+]) {
+  assert.match(source, /async function cachedRows<T>/, name + " must use the shared typed cached query helper");
+  assert.match(source, /getOrLoadCached<T\[\]>\(key/, name + " must preserve typed cache entries");
+  assert.match(source, /erp-reference:\$\{scope\.userId\}:\$\{scope\.organizationId\}:\$\{scope\.branchId\}:/, name + " cache must be scoped to user, organization and branch");
+  for (const key of keys) assert.ok(source.includes('referenceKey+"' + key + '"'), name + " missing cached reference " + key);
+  assert.match(source, /invalidateQueryCache\("erp-reference:"\)/, name + " must invalidate reference data after realtime changes");
+}
+console.log("Sales delivery and purchase receiving reference-cache contracts passed.");
