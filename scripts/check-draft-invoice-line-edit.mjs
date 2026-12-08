@@ -10,6 +10,7 @@ const voucherMultiMigration = read("supabase/migrations/20261208073611_multi_all
 const purchase = read("src/modules/trading/PurchaseInvoicePage.tsx");
 const sales = read("src/modules/trading/SalesInvoicePage.tsx");
 const treasury = read("src/modules/treasury/TreasuryPage.tsx");
+const trading = read("src/modules/trading/TradingPage.tsx");
 const styles = read("src/styles.css");
 
 for (const sql of [invoiceMigration, invoiceFixMigration]) {
@@ -92,6 +93,9 @@ assert.match(treasury, /Use suggested match|استخدم المطابقة الم
 assert.match(styles, /invoice-line-error/);
 assert.match(styles, /touch-action:pan-y pinch-zoom/);
 assert.match(styles, /-webkit-overflow-scrolling:touch/);
+assert.match(trading, /productSearchLabel/);
+assert.match(trading, /trade-products-/);
+assert.match(trading, /Search item code or name|ابحث بكود أو اسم الصنف/);
 
 assert.match(styles, /@media \(min-width: 761px\)[\s\S]*?\.content \{[\s\S]*?overflow-y: auto/);
 
