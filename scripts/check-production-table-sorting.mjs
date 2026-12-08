@@ -8,7 +8,7 @@ for (const [name, source, rendered, exportToken] of [
   ["internal production", internal, "sortedOrders.map(o=>{const mats=", "sortedOrders.map(o=>{const batches="],
   ["subcontracting", subcontract, "sortedJobs.map(j=>{const mats=", "sortedJobs.map(j=>{const receiptQty="],
 ]) {
-  assert.match(source, /sortDirection===\"asc\"\?\"desc\":\"asc\"/, name + " must support both sort directions");
+  assert.ok(source.includes("v===\"asc\"?\"desc\":\"asc\""), name + " must support both sort directions");
   assert.match(source, /localeCompare\(String\(right\),ar\?\"ar\":\"en\",\{numeric:true,sensitivity:\"base\"\}\)/, name + " must sort text by the active language with numeric comparison");
   assert.ok(source.includes(rendered), name + " register must render sorted rows");
   assert.ok(source.includes(exportToken), name + " export must preserve sorted row order");
