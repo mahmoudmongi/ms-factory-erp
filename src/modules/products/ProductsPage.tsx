@@ -174,7 +174,7 @@ export default function ProductsPage({ language,canWrite=true }: { language: Lan
       if(dateRange.from)productQuery=productQuery.gte("created_at",dateRange.from+"T00:00:00");
       if(dateRange.to)productQuery=productQuery.lte("created_at",dateRange.to+"T23:59:59.999");
       if(needle)productQuery=productQuery.or(["sku","name_ar","name_en","barcode"].map(column=>column+".ilike.%"+needle+"%").join(","));
-      const sortColumns:Record<string,string>={sku:"sku",name:ar?"name_ar":"name_en",kind:"product_kind",unit:"base_unit",barcode:"barcode",reorder:"reorder_level",active:"is_active",variants:"sku"};
+      const sortColumns:Record<string,string>={sku:"sku",name:ar?"name_ar":"name_en",kind:"product_kind",unit:"base_unit",barcode:"barcode",reorder:"reorder_level",active:"is_active",variants:"variant_count"};
       const page=await productQuery.order(sortColumns[sortKey]||"sku",{ascending:sortDirection==="asc",nullsFirst:false}).order("id").range(from,to);
       if(page.error)throw page.error;
       const rows=page.data||[];
@@ -328,7 +328,7 @@ export default function ProductsPage({ language,canWrite=true }: { language: Lan
           {visibleColumns.kind&&<td><span className="type-chip">{kindLabel(p.product_kind)}</span></td>}
           {visibleColumns.unit&&<td>{units.find(u=>u.code===p.base_unit)?.[ar?"name_ar":"name_en"] ?? p.base_unit}</td>}
           {visibleColumns.barcode&&<td>{p.barcode||"—"}</td>}{visibleColumns.reorder&&<td>{Number(p.reorder_level).toLocaleString(ar?"ar-EG":"en-US")}</td>}
-          {visibleColumns.variants&&<td>{p.product_kind==="finished_good"?<button className="catalog-button" style={{padding:"5px 8px",fontSize:11}} onClick={()=>{setSelected(p);setVariantDraft({size:"",color:"",barcode:""});setError("");}}>{p.variants.length?p.variants.length+" "+t.variantCount:t.variants}</button>:p.variants.length?<button className="catalog-button" onClick={()=>setSelected(p)}>{p.variants.length} {t.variantCount}</button>:"—"}</td>}
+          {visibleColumns.variants&&<td>{p.product_kind==="finished_good"?<button className="catalog-button" style={{padding:"5px 8px",fontSize:11}} onClick={()=>{setSelected(p);setVariantDraft({size:"",color:"",barcode:""});setError("");}}>{p.variant_count?p.variant_count+" "+t.variantCount:t.variants}</button>:p.variants.length?<button className="catalog-button" onClick={()=>setSelected(p)}>{p.variants.length} {t.variantCount}</button>:"—"}</td>}
           {visibleColumns.unitMappings&&<td><button className="catalog-button" style={{padding:"5px 8px",fontSize:11}} onClick={()=>void openUnitMappings(p)}><ArrowLeftRight size={13}/>{t.unitMappings}</button></td>}
           {visibleColumns.active&&<td><span className={`stock-pill ${p.is_active?"":"low"}`}>{p.is_active?t.activeLabel:t.inactiveLabel}</span></td>}{canWrite&&visibleColumns.actions&&<td><div className="catalog-actions"><button className="catalog-button" disabled={busy} onClick={()=>openEdit(p)} title={t.edit}><Pencil size={13}/></button><button className="catalog-button" disabled={busy} onClick={()=>void toggleActive(p)} title={p.is_active?t.deactivate:t.activate}><Power size={13}/>{p.is_active?t.deactivate:t.activate}</button></div></td>}
         </tr>)}</tbody>
