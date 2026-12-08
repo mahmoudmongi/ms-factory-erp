@@ -1957,7 +1957,8 @@ export type Database = {
           operation_code: string
           operation_type: string
           planned_quantity: number
-          production_order_id: string
+          production_order_id: string | null
+          subcontract_job_id: string | null
           rejected_quantity: number
           sent_quantity: number
           sequence_no: number
@@ -1975,7 +1976,8 @@ export type Database = {
           operation_code: string
           operation_type?: string
           planned_quantity?: number
-          production_order_id: string
+          production_order_id?: string | null
+          subcontract_job_id?: string | null
           rejected_quantity?: number
           sent_quantity?: number
           sequence_no: number
@@ -1992,7 +1994,8 @@ export type Database = {
           operation_code?: string
           operation_type?: string
           planned_quantity?: number
-          production_order_id?: string
+          production_order_id?: string | null
+          subcontract_job_id?: string | null
           rejected_quantity?: number
           sent_quantity?: number
           sequence_no?: number
@@ -2019,6 +2022,13 @@ export type Database = {
             columns: ["production_order_id"]
             isOneToOne: false
             referencedRelation: "production_orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "production_operations_subcontract_job_id_fkey"
+            columns: ["subcontract_job_id"]
+            isOneToOne: false
+            referencedRelation: "subcontract_jobs"
             referencedColumns: ["id"]
           },
         ]
@@ -5522,6 +5532,43 @@ export type Database = {
           p_product_id: string
           p_subcontractor_id: string
           p_variant_id: string | null
+        }
+        Returns: string
+      }
+      create_external_subcontract_operation: {
+        Args: {
+          p_contractor_party_id: string
+          p_job_id: string
+          p_name_ar: string
+          p_name_en?: string | null
+          p_operation_code: string
+          p_planned_quantity: number
+          p_sequence_no: number
+          p_service_notes?: string | null
+        }
+        Returns: string
+      }
+      dispatch_subcontract_external_operation: {
+        Args: {
+          p_notes?: string | null
+          p_operation_id: string
+          p_quantity: number
+          p_transaction_date?: string
+          p_warehouse_id: string
+        }
+        Returns: string
+      }
+      receive_subcontract_external_operation: {
+        Args: {
+          p_cost_amount: number
+          p_currency_code?: string
+          p_exchange_rate?: number
+          p_notes?: string | null
+          p_operation_id: string
+          p_received_quantity: number
+          p_rejected_quantity: number
+          p_transaction_date?: string
+          p_warehouse_id: string
         }
         Returns: string
       }
