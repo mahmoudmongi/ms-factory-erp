@@ -1,6 +1,6 @@
 import { supabase } from "./supabase";
 
-export type ErpScope = { organizationId: string; branchId: string };
+export type ErpScope = { organizationId: string; branchId: string; userId: string };
 
 /**
  * Resolve the operational scope from the authenticated user's branch grants.
@@ -35,7 +35,7 @@ export async function getErpScope(): Promise<ErpScope> {
   if (branchError) throw branchError;
   if (!branch?.is_active) throw new Error("The assigned branch is unavailable or inactive.");
 
-  return { organizationId: branch.organization_id, branchId: branch.id };
+  return { organizationId: branch.organization_id, branchId: branch.id, userId };
 }
 
 export function getDatabaseError(error: unknown, language: "ar" | "en"): string {
