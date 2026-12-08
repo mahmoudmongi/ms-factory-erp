@@ -179,18 +179,7 @@ export default function SalesInvoicePage({language,canWrite=true}:{language:Lang
  const settlementAmount=(id:string,key:"paid_amount"|"returned_amount"|"outstanding_amount")=>Number(settlementByInvoice.get(id)?.[key]||0);
  const invoiceTotal=(id:string)=>invoiceLines.filter(x=>x.document_id===id).reduce((n,x)=>n+Number(x.line_total),0);
  function toggleInvoiceSort(key:string){setInvoiceSortDirection(current=>invoiceSortKey===key?(current==="asc"?"desc":"asc"):"asc");setInvoiceSortKey(key);}
- function sortInvoiceRows(rows:Invoice[]){
-  return rows;
-  const value=(row:Invoice):string|number=>{switch(invoiceSortKey){
-   case "number":return row.document_number;case "date":return row.document_date;
-   case "warehouse":return warehouses.find(w=>w.id===metaByInvoice.get(row.id)?.warehouse_id)?.[ar?"name_ar":"name_en"]||"";
-   case "total":return invoiceTotal(row.id);case "paid":return settlementAmount(row.id,"paid_amount");
-   case "returned":return settlementAmount(row.id,"returned_amount");case "outstanding":return settlementAmount(row.id,"outstanding_amount");
-   case "payment":return settlementLabel(row.id);case "status":return row.status;case "journal":return metaByInvoice.get(row.id)?.journal_id||"";
-   default:return row.document_date;
-  }};
-  return [...rows].sort((a,b)=>{const x=value(a),y=value(b);const cmp=typeof x==="number"&&typeof y==="number"?x-y:String(x).localeCompare(String(y),ar?"ar":"en",{numeric:true,sensitivity:"base"});return invoiceSortDirection==="asc"?cmp:-cmp;});
- }
+ function sortInvoiceRows(rows:Invoice[]){return rows;}
  function invoiceSortHeader(label:string,key:string){return <th><button type="button" className="table-sort-trigger" onClick={()=>toggleInvoiceSort(key)}>{label} {invoiceSortKey===key?(invoiceSortDirection==="asc"?"↑":"↓"):"↕"}</button></th>;}
  const filteredInvoices=invoices;
  const filteredPostedCount=postedInvoiceCount;
