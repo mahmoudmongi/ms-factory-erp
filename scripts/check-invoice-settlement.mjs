@@ -29,7 +29,7 @@ for (const page of [sales, purchases]) {
  assert.match(page, /settlementAmount\(i\.id,"paid_amount"\)/);
  assert.match(page, /settlementAmount\(i\.id,"returned_amount"\)/);
  assert.match(page, /settlementAmount\(i\.id,"outstanding_amount"\)/);
- assert.match(page, /\{t\.paymentStatus\}/);
+ assert.ok(page.includes("{t.paymentStatus}") || page.includes('invoiceSortHeader(t.paymentStatus,"payment")'), "Settlement status column must remain visible when the table is sortable");
  assert.match(page, /\{i\.currency_code\}/);
  assert.match(page, /settlementAmount\(invoice\.id,"paid_amount"\)/);
 }
