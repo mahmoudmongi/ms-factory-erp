@@ -34,6 +34,12 @@ assert.match(status,/Manager API2/);
 assert.match(intake,/prepare_manager_purchase_invoice_batch/);
 assert.match(intake,/batchBusy/);
 assert.ok(!intake.includes('from("purchase_invoices").update'),"Manager invoice preparation must use the permission-checked RPC, not a direct table update.");
+
+const triggerHardening=readFileSync("supabase/migrations/20261208135521_harden_manager_manufacturing_cost_trigger_search_path.sql","utf8");
+assert.match(triggerHardening,/create or replace function private\.stage_manager_manufacturing_cost_source_row\(\)/i);
+assert.match(triggerHardening,/security definer[\s\S]*?set search_path = ''/i,"Manager staging trigger must use an empty search_path");
+assert.match(triggerHardening,/revoke all on function private\.stage_manager_manufacturing_cost_source_row\(\) from public, anon/i,"Manager staging trigger must not expose EXECUTE to PUBLIC or anon");
+
 console.log("Manager import checks passed: supplier/product/service mapping, invoice reconciliation, draft-only import and no posting side effects.");
 
 assert.ok(!intake.includes("استيراد"), "Manager CSV UI must not expose the prohibited wording.");
