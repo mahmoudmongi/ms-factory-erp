@@ -214,7 +214,7 @@ export default function TreasuryPage({language,canWrite=true,canSetup=false}:{la
   setDraft(v=>({...v,amount:String(next.reduce((sum,line)=>sum+(Number(line.amount)||0),0))}));
  }
  function changeTenderMethod(id:string,method:TenderDraft["payment_method"]){
-  const list=method==="cash"?cashBoxes:method==="wallet"?wallets:regularBanks;
+  const list=method==="cash"?cashBoxes:method==="wallet"?wallets.filter(wallet=>wallet.is_active):regularBanks;
   updateTender(id,{payment_method:method,account_id:list.find(a=>a.currency_code===draft.currency_code)?.id||""});
  }
  async function submitVoucher(e:FormEvent<HTMLFormElement>){
@@ -415,7 +415,7 @@ export default function TreasuryPage({language,canWrite=true,canSetup=false}:{la
     <label>{t.party}<select value={draft.party_id} onChange={e=>changeParty(e.target.value)} required><option value="">{t.chooseParty}</option>{eligibleParties.map(p=><option key={p.id} value={p.id}>{p.party_code} · {ar?p.name_ar:(p.name_en||p.name_ar)}</option>)}</select></label>
     <label>{t.invoice}<select value={draft.invoice_id} onChange={e=>changeInvoice(e.target.value)} required><option value="">{t.chooseInvoice}</option>{eligibleInvoices.map(i=><option key={i.id} value={i.id}>{i.document_number} · {fmt(i.total-i.reserved,i.currency_code)}</option>)}</select></label>
     <div className="full tender-lines"><div className="one-step-lines-head"><strong>{t.tenderSources}</strong><button type="button" className="catalog-button" onClick={addTender}><Plus size={14}/>{t.addTender}</button></div>
-    {tenders.map(line=>{const accountList=line.payment_method==="cash"?cashBoxes:line.payment_method==="wallet"?wallets:regularBanks;return <div className="tender-line" key={line.id}>
+    {tenders.map(line=>{const accountList=line.payment_method==="cash"?cashBoxes:line.payment_method==="wallet"?wallets.filter(wallet=>wallet.is_active):regularBanks;return <div className="tender-line" key={line.id}>
       <label>{t.method}<select value={line.payment_method} onChange={e=>changeTenderMethod(line.id,e.target.value as TenderDraft["payment_method"])}><option value="cash">{t.cashMethod}</option><option value="bank">{t.bankMethod}</option><option value="check">{t.checkMethod}</option><option value="wallet">{t.walletMethod}</option></select></label>
       <label>{t.chooseAccount}<select value={line.account_id} onChange={e=>updateTender(line.id,{account_id:e.target.value})} required><option value="">{t.chooseAccount}</option>{accountList.filter(a=>a.currency_code===draft.currency_code).map(a=><option key={a.id} value={a.id}>{("account_code" in a?a.account_code:"bank_code" in a?a.bank_code:a.wallet_code)+" · "+("bank_name_ar" in a?(ar?a.bank_name_ar:a.bank_name_en):("name_ar" in a?(ar?a.name_ar:a.name_en):""))}</option>)}</select></label>
       <label>{t.amount}<input type="number" min="0.01" step="0.01" value={line.amount} onChange={e=>updateTender(line.id,{amount:e.target.value})} required/></label>
