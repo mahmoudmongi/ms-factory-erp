@@ -36,7 +36,7 @@ export default function PurchaseInvoicePage({language,canWrite=true}:{language:L
  const [invoices,setInvoices]=useState<Invoice[]>([]),[invoiceMeta,setInvoiceMeta]=useState<InvoiceMeta[]>([]),[settlements,setSettlements]=useState<InvoiceSettlement[]>([]);
  const [receipts,setReceipts]=useState<Receipt[]>([]),[receiptLines,setReceiptLines]=useState<ReceiptLine[]>([]);
  const [invoiceLines,setInvoiceLines]=useState<InvoiceLine[]>([]);
- const [products,setProducts]=useState<Product[]>([]),[warehouseStock,setWarehouseStock]=useState<{product_id:string;warehouse_id:string;quantity_on_hand:number}[]>([]),[parties,setParties]=useState<Party[]>([]),[warehouses,setWarehouses]=useState<Warehouse[]>([]),[currencies,setCurrencies]=useState<Currency[]>([]),[units,setUnits]=useState<Unit[]>([]);
+ const [products,setProducts]=useState<Product[]>([]),[parties,setParties]=useState<Party[]>([]),[warehouses,setWarehouses]=useState<Warehouse[]>([]),[currencies,setCurrencies]=useState<Currency[]>([]),[units,setUnits]=useState<Unit[]>([]);
  const [reserved,setReserved]=useState<Record<string,number>>({});
  const [loading,setLoading]=useState(true),[show,setShow]=useState(false),[saving,setSaving]=useState(false),[posting,setPosting]=useState(""),[cancelling,setCancelling]=useState(""),[restoring,setRestoring]=useState("");
  const [error,setError]=useState(""),[notice,setNotice]=useState(""),[setupMissing,setSetupMissing]=useState(false),[selectedInvoice,setSelectedInvoice]=useState<Invoice|null>(null),[draftWarehouse,setDraftWarehouse]=useState(""),[warehouseSaving,setWarehouseSaving]=useState(false);
@@ -110,7 +110,7 @@ export default function PurchaseInvoicePage({language,canWrite=true}:{language:L
     if(a.receipt_line_id&&(status==="draft"||status==="posted"))reservedMap[a.receipt_line_id]=(reservedMap[a.receipt_line_id]||0)+Number(a.quantity);
    }
    setInvoices(invoiceRows);setInvoiceMeta((meta.data||[]) as InvoiceMeta[]);setSettlements((settlementResult.data||[]) as InvoiceSettlement[]);setReceipts(receiptRows);
-   setReceiptLines((rl.data||[]) as ReceiptLine[]);setWarehouseStock((inventoryStock.data||[]) as {product_id:string;warehouse_id:string;quantity_on_hand:number}[]);
+   setReceiptLines((rl.data||[]) as ReceiptLine[]);
    setInvoiceLines(invoiceLineRows);setReserved(reservedMap);setProducts(productRowsWithVariants);setUnits((unitResult.data||[]) as Unit[]);setParties((party.data||[]) as Party[]);setWarehouses((w.data||[]) as Warehouse[]);setCurrencies((cur.data||[]) as Currency[]);
    const baseCurrency=org.data?.base_currency||"EGP";
    setBaseCurrency(baseCurrency);
