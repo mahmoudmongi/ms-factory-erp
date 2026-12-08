@@ -113,11 +113,19 @@ export default function ProductsPage({ language,canWrite=true }: { language: Lan
     setLoading(true); setError("");
     try {
       const scope=await getErpScope();
-      const cacheKey=`products:${scope.userId}:${scope.organizationId}:${scope.branchId}`;
+      const needle=query.trim().replace(/[,%()]/g," ").trim();
+      const cacheKey="products:"+scope.userId+":"+scope.organizationId+":"+scope.branchId+":"+JSON.stringify({needle,filter,dateRange,sortKey,sortDirection});
       const snapshot=await getOrLoadCached(cacheKey,async()=>{
-        // Reference data and the first product page share one scoped snapshot.
+        // Reference data and the first filtered/sorted server page share one scoped snapshot.
+        let productQuery=client.from("products").select("*",{count:"exact"});
+        if(filter!=="all")productQuery=productQuery.eq("product_kind",filter);
+        if(dateRange.from)productQuery=productQuery.gte("created_at",dateRange.from+"T00:00:00");
+        if(dateRange.to)productQuery=productQuery.lte("created_at",dateRange.to+"T23:59:59.999");
+        if(needle)productQuery=productQuery.or(["sku","name_ar","name_en","barcode"].map(column=>column+".ilike.%"+needle+"%").join(","));
+        const sortColumns:Record<string,string>={sku:"sku",name:ar?"name_ar":"name_en",kind:"product_kind",unit:"base_unit",barcode:"barcode",reorder:"reorder_level",active:"is_active",variants:"sku"};
+        productQuery=productQuery.order(sortColumns[sortKey]||"sku",{ascending:sortDirection==="asc",nullsFirst:false}).order("id");
         const [p,u,w,pt,activeCount,variantCount] = await Promise.all([
-          client.from("products").select("*",{count:"exact"}).order("sku").order("id").range(0,productPageSize-1),
+          productQuery.range(0,productPageSize-1),
           fetchAllRows<UnitRow>(client.from("units_of_measure").select("*").eq("is_active",true).order("code")),
           fetchAllRows<WarehouseOption>(client.from("warehouses").select("id,code,name_ar,name_en").eq("branch_id",scope.branchId).eq("is_active",true).order("code")),
           fetchAllRows<ProductTypeOption>((client as any).from("product_types").select("code,name_ar,name_en,is_active").eq("organization_id",scope.organizationId).eq("is_active",true).order("code")),
@@ -160,7 +168,14 @@ export default function ProductsPage({ language,canWrite=true }: { language: Lan
     setLoadingMore(true);setError("");
     try{
       const from=productOffset,to=from+productPageSize-1;
-      const page=await supabase.from("products").select("*").order("sku").range(from,to);
+      const needle=query.trim().replace(/[,%()]/g," ").trim();
+      let productQuery=supabase.from("products").select("*");
+      if(filter!=="all")productQuery=productQuery.eq("product_kind",filter);
+      if(dateRange.from)productQuery=productQuery.gte("created_at",dateRange.from+"T00:00:00");
+      if(dateRange.to)productQuery=productQuery.lte("created_at",dateRange.to+"T23:59:59.999");
+      if(needle)productQuery=productQuery.or(["sku","name_ar","name_en","barcode"].map(column=>column+".ilike.%"+needle+"%").join(","));
+      const sortColumns:Record<string,string>={sku:"sku",name:ar?"name_ar":"name_en",kind:"product_kind",unit:"base_unit",barcode:"barcode",reorder:"reorder_level",active:"is_active",variants:"sku"};
+      const page=await productQuery.order(sortColumns[sortKey]||"sku",{ascending:sortDirection==="asc",nullsFirst:false}).order("id").range(from,to);
       if(page.error)throw page.error;
       const rows=page.data||[];
       const ids=rows.map(row=>row.id);
@@ -176,7 +191,7 @@ export default function ProductsPage({ language,canWrite=true }: { language: Lan
   }
 
   useErpRealtimeRefresh(() => { invalidateQueryCache("products:"); void load(true); }, ["stock_movements","warehouses","products","product_variants","units_of_measure","product_types"]);
-  useEffect(() => { void load(); }, []);
+  useEffect(() => { const handle=window.setTimeout(()=>{ void load(true); },250); return ()=>window.clearTimeout(handle); }, [query,filter,dateRange.from,dateRange.to,sortKey,sortDirection]);
 
   const filtered = useMemo(() => products.filter(p => {
     const matchesType = filter === "all" || p.product_kind === filter;
