@@ -1301,3 +1301,20 @@ html[data-theme="dark"] .notice-dot { background:#8aaeff; }
   .voucher-match-row > button { grid-column: 1 / -1; }
   .voucher-match-footer { align-items: stretch; flex-direction: column; }
 }
+
+
+.invoice-line-suggestion {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+}
+.invoice-line-suggestion small {
+  color: var(--accent-color, #315ca8);
+  font-size: 11px;
+}
+.invoice-line-suggestion .catalog-button {
+  padding: 4px 8px;
+  font-size: 11px;
+}
