@@ -7,7 +7,8 @@ import type { Tables } from "../../lib/database.types";
 import { supabase } from "../../lib/supabase";
 import DateRangeFilter from "../../components/DateRangeFilter";
 import { printElementAsA4, shareElementAsPdf } from "../../lib/pdf";
-import { fetchAllRows } from "../../lib/erp";
+import { fetchAllRows, getErpScope } from "../../lib/erp";
+import { getOrLoadCached, invalidateQueryCache } from "../../lib/queryCache";
 import { Share2, FileSpreadsheet, Printer } from "lucide-react";
 import { downloadExcelFile } from "../../lib/export";
 
@@ -26,18 +27,26 @@ export default function PartiesPage({language,canWrite=true}:{language:Language;
  const [rows,setRows]=useState<PartyRow[]>([]),[query,setQuery]=useState(""),[filter,setFilter]=useState("all"),[show,setShow]=useState(false),[selectedParty,setSelectedParty]=useState<PartyRow|null>(null),[movements,setMovements]=useState<PartyMovement[]>([]),[statementLoading,setStatementLoading]=useState(false),[statementError,setStatementError]=useState(""),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState("");
  const [organizationId,setOrganizationId]=useState(""),[baseCurrency,setBaseCurrency]=useState(""),[editingId,setEditingId]=useState("");
  const [draft,setDraft]=useState({code:"",nameAr:"",nameEn:"",kind:"customer" as PartyKind,phone:"",email:"",tax:"",creditLimit:"0"});
- async function load(){
+ async function load(force=false){
   if(!supabase){setError(t.config);setLoading(false);return;}
   setLoading(true);setError("");
-  const [org,parties]=await Promise.all([
-   supabase.from("organizations").select("id,base_currency").limit(1).single(),
-   fetchAllRows(supabase.from("parties").select("*").order("party_code"))
-  ]);
-  if(org.error||parties.error)setError(org.error?.message||parties.error?.message||t.loadError);
-  else{setOrganizationId(org.data.id);setBaseCurrency(org.data.base_currency||"");setRows(parties.data??[]);}
-  setLoading(false);
+  try{
+   const scope=await getErpScope();
+   const cacheKey=`parties:${scope.organizationId}:${scope.branchId}`;
+   const snapshot=await getOrLoadCached(cacheKey,async()=>{
+    const [org,parties]=await Promise.all([
+     supabase.from("organizations").select("id,base_currency").eq("id",scope.organizationId).single(),
+     fetchAllRows(supabase.from("parties").select("*").order("party_code"))
+    ]);
+    if(org.error)throw org.error;
+    if(parties.error)throw parties.error;
+    return {organizationId:org.data.id,baseCurrency:org.data.base_currency||"",rows:parties.data??[]};
+   },{force,ttlMs:5*60*1000});
+   setOrganizationId(snapshot.organizationId);setBaseCurrency(snapshot.baseCurrency);setRows(snapshot.rows);
+  }catch(e){setError(e instanceof Error?e.message:t.loadError);}
+  finally{setLoading(false);}
  }
- useErpRealtimeRefresh(() => { void load(); }, ["documents","cash_documents","sales_returns","purchase_returns"]);
+ useErpRealtimeRefresh(() => { invalidateQueryCache("parties:"); void load(true); }, ["documents","cash_documents","sales_returns","purchase_returns"]);
  useEffect(()=>{void load();},[]);
  const filtered=useMemo(()=>rows.filter(p=>(filter==="all"||p.party_kind===filter)&&(!dateRange.from||p.created_at.slice(0,10)>=dateRange.from)&&(!dateRange.to||p.created_at.slice(0,10)<=dateRange.to)&&[p.party_code,p.name_ar,p.name_en??"",p.phone??"",p.email??""].some(v=>v.toLowerCase().includes(query.trim().toLowerCase()))),[rows,filter,query,dateRange]);
  const count=(kind:PartyKind)=>rows.filter(p=>p.party_kind===kind||p.party_kind==="both").length;
@@ -72,7 +81,7 @@ export default function PartiesPage({language,canWrite=true}:{language:Language;
   }catch(e){setStatementError(e instanceof Error?e.message:(ar?"تعذر تحميل كشف الحساب.":"Could not load account statement."));}
   finally{setStatementLoading(false);}
  }
- async function toggleActive(p:PartyRow){if(!supabase||!canWrite)return;setBusy(true);setError("");setNotice("");const {error}=await supabase.from("parties").update({is_active:!p.is_active}).eq("id",p.id);if(error)setError(error.message);else{setNotice(ar?(p.is_active?"تم إيقاف الطرف.":"تم تفعيل الطرف."):(p.is_active?"Party deactivated.":"Party activated."));await load();}setBusy(false);}
+ async function toggleActive(p:PartyRow){if(!supabase||!canWrite)return;setBusy(true);setError("");setNotice("");const {error}=await supabase.from("parties").update({is_active:!p.is_active}).eq("id",p.id);if(error)setError(error.message);else{invalidateQueryCache("parties:");setNotice(ar?(p.is_active?"تم إيقاف الطرف.":"تم تفعيل الطرف."):(p.is_active?"Party deactivated.":"Party activated."));await load(true);}setBusy(false);}
  async function submit(e:FormEvent<HTMLFormElement>){
   e.preventDefault();if(!supabase)return;
   if(!draft.code.trim()||!draft.nameAr.trim()||!organizationId){setError(t.required);return;}
@@ -82,7 +91,7 @@ export default function PartiesPage({language,canWrite=true}:{language:Language;
    ? await supabase.from("parties").update(values).eq("id",editingId)
    : await supabase.from("parties").insert({...values,organization_id:organizationId});
   if(result.error)setError(result.error.code==="23505"?t.duplicate:result.error.message);
-  else{setNotice(editingId?(ar?"تم تحديث بيانات الطرف.":"Party updated."):t.saved);setShow(false);setEditingId("");setDraft({code:"",nameAr:"",nameEn:"",kind:"customer",phone:"",email:"",tax:"",creditLimit:"0"});await load();}
+  else{setNotice(editingId?(ar?"تم تحديث بيانات الطرف.":"Party updated."):t.saved);setShow(false);setEditingId("");setDraft({code:"",nameAr:"",nameEn:"",kind:"customer",phone:"",email:"",tax:"",creditLimit:"0"});invalidateQueryCache("parties:");await load(true);}
   setBusy(false);
  }
  return <section>
