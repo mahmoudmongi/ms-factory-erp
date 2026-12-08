@@ -650,6 +650,85 @@ export type Database = {
           },
         ]
       }
+      cash_document_tenders: {
+        Row: {
+          amount: number
+          bank_account_id: string | null
+          cash_box_id: string | null
+          cash_document_id: string
+          created_at: string
+          currency_code: string
+          exchange_rate: number
+          id: string
+          payment_method: string
+          reference_number: string | null
+          wallet_account_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          amount: number
+          bank_account_id?: string | null
+          cash_box_id?: string | null
+          cash_document_id: string
+          created_at?: string
+          currency_code: string
+          exchange_rate: number
+          id?: string
+          payment_method: string
+          reference_number?: string | null
+          wallet_account_id?: string | null
+        }
+        Update: {
+          amount?: number
+          bank_account_id?: string | null
+          cash_box_id?: string | null
+          cash_document_id?: string
+          created_at?: string
+          currency_code?: string
+          exchange_rate?: number
+          id?: string
+          payment_method?: string
+          reference_number?: string | null
+          wallet_account_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "cash_document_tenders_bank_account_id_fkey"
+            columns: ["bank_account_id"]
+            isOneToOne: false
+            referencedRelation: "bank_accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cash_document_tenders_cash_box_id_fkey"
+            columns: ["cash_box_id"]
+            isOneToOne: false
+            referencedRelation: "cash_boxes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cash_document_tenders_cash_document_id_fkey"
+            columns: ["cash_document_id"]
+            isOneToOne: false
+            referencedRelation: "cash_documents"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cash_document_tenders_currency_code_fkey"
+            columns: ["currency_code"]
+            isOneToOne: false
+            referencedRelation: "currencies"
+            referencedColumns: ["code"]
+          },
+          {
+            foreignKeyName: "cash_document_tenders_wallet_account_id_fkey"
+            columns: ["wallet_account_id"]
+            isOneToOne: false
+            referencedRelation: "wallet_accounts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       cash_document_return_allocations: {
         Row: {
           allocated_amount: number
