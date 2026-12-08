@@ -25,7 +25,6 @@ type Receipt=Pick<Tables<"purchase_receipts">,"id"|"receipt_number"|"purchase_or
 type Variant=Pick<Tables<"product_variants">,"id"|"product_id"|"size_code"|"color_code"|"barcode">;
 type ReceiptLine=Pick<Tables<"purchase_receipt_lines">,"id"|"receipt_id"|"purchase_order_line_id"|"product_id"|"variant_id"|"accepted_quantity"|"unit_cost"|"conversion_to_base">;
 type InvoiceLine=Pick<Tables<"document_lines">,"id"|"document_id"|"product_id"|"variant_id"|"quantity"|"unit_price"|"discount_amount"|"line_total"|"received_quantity"|"accepted_quantity"|"rejected_quantity"|"unit_code"|"conversion_to_base"|"legacy_source_item_name">;
-type Allocation=Pick<Tables<"purchase_invoice_allocations">,"invoice_line_id"|"receipt_line_id"|"quantity"|"unit_code"|"conversion_to_base">;
 type UnitMapping=Pick<Tables<"product_units">,"id"|"product_id"|"unit_code"|"conversion_to_base"|"is_purchase_unit"|"is_sales_unit">;
 type Product=Pick<Tables<"products">,"id"|"name_ar"|"name_en"|"sku"|"barcode"|"default_warehouse_id"|"base_unit"|"product_kind">&{variants:Variant[];units:UnitMapping[]};
 type Unit=Pick<Tables<"units_of_measure">,"code"|"name_ar"|"name_en">;
@@ -148,6 +147,7 @@ export default function PurchaseInvoicePage({language,canWrite=true}:{language:L
   }catch(e){setError(getDatabaseError(e,language));}finally{setLoading(false);}
  }
  useErpRealtimeRefresh(() => { invalidateQueryCache("erp-reference:"); void load(true); }, ["documents","stock_movements","journals","purchase_receipts","purchase_returns","cash_documents","products","product_variants","product_units","parties","warehouses","currencies","units_of_measure"]);
+ useEffect(()=>{setInvoicePage(0);},[invoiceSearch,invoiceStatus,invoiceParty,invoiceCurrency,invoiceWarehouse,invoiceMin,invoiceMax,dateRange.from,dateRange.to,invoiceSortKey,invoiceSortDirection]);
  useEffect(()=>{const timer=window.setTimeout(()=>void load(),250);return()=>window.clearTimeout(timer);},[language,invoicePage,invoiceSearch,invoiceStatus,invoiceParty,invoiceCurrency,invoiceWarehouse,invoiceMin,invoiceMax,dateRange.from,dateRange.to,invoiceSortKey,invoiceSortDirection]);
  const receiptById=(id:string)=>receipts.find(x=>x.id===id);
  const partyName=(id:string|null)=>{const p=parties.find(x=>x.id===id);return p?(ar?p.name_ar:(p.name_en||p.name_ar)):"—";};
