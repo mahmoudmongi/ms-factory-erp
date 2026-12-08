@@ -76,6 +76,19 @@ assert.match(voucherGlMigration, /credit',case when v_doc\.document_type='receip
 assert.match(treasury, /cash_document_account_allocations/);
 assert.match(treasury, /p_account_allocations/);
 assert.match(treasury, /General ledger allocations|توزيع على حسابات دفتر الأستاذ/);
+for (const ui of [purchase, sales]) {
+  assert.match(ui, /product_search/);
+  assert.match(ui, /<datalist id=\{\`invoice-products-\$\{line\.id\}\`\}/);
+  assert.match(ui, /Search item code or name|ابحث بكود أو اسم الصنف/);
+  assert.match(ui, /lineErrors\[line\.id\]/);
+  assert.match(ui, /role="alert"/);
+}
+assert.match(treasury, /exactVoucherInvoiceMatches/);
+assert.match(treasury, /Use suggested match|استخدم المطابقة المقترحة/);
+assert.match(styles, /invoice-line-error/);
+assert.match(styles, /touch-action:pan-y pinch-zoom/);
+assert.match(styles, /-webkit-overflow-scrolling:touch/);
+
 assert.match(styles, /@media \(min-width: 761px\)[\s\S]*?\.content \{[\s\S]*?overflow-y: auto/);
 
 console.log("Draft invoice line matching, safe voucher matching and detail-screen posting contracts passed.");
