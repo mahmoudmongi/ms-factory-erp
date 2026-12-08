@@ -9,7 +9,7 @@ assert.match(app,/hidden=\{active!=="purchases"\}/,"Inactive purchase workspace 
 assert.match(app,/setTimeout\(warmNext,1600\)/,"Background workspace warming must start after the initial screen has time to render.");
 assert.match(app,/setTimeout\(warmNext,1200\)/,"Background warming must stagger module mounts instead of loading all modules at once.");
 for (const page of ["warehouses","manufacturing","sales","parties","accounting","treasury","hr","users","settings","reports"]) {
-  assert.ok(app.includes(`openPageTabs.includes("${page}")&&<div hidden={active!=="${page}"}>`), `${page} workspace must stay mounted after it has been opened.`);
+  assert.ok(app.includes(`(openPageTabs.includes("${page}")||warmPageKeys.includes("${page}"))&&<div hidden={active!=="${page}"}>`), `${page} workspace must be mounted when opened or background-warmed.`);
 }
 assert.match(app,/setWarmPageKeys\(keys=>keys\.filter\(item=>item!==key\)\)/,"Closing a workspace tab must release its preloaded mount.");
 console.log("Workspace keep-alive contracts passed: authorized workspaces warm in staggered background after first paint, retain state on navigation and release on close.");
