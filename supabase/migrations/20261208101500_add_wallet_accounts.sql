@@ -52,7 +52,7 @@ insert into public.wallet_accounts (
   wallet_number, currency_code, gl_account_id, legacy_bank_account_id, is_active
 )
 select
-  ba.organization_id, ba.branch_id,
+  b.organization_id, ba.branch_id,
   case ba.bank_code
     when 'MGR-QA-VODAFONE' then 'WALLET-VODAFONE'
     when 'MGR-SAMAH-WALLET' then 'WALLET-SAMAH'
@@ -62,9 +62,10 @@ select
     when 'MGR-SAMAH-WALLET' then 'samah'
   end,
   ba.bank_name_ar, ba.bank_name_en,
-  case when ba.bank_code = 'MGR-SAMAH-WALLET' then null else null end,
+  null,
   ba.currency_code, ba.gl_account_id, ba.id, ba.is_active
 from public.bank_accounts ba
+join public.branches b on b.id = ba.branch_id
 where ba.bank_code in ('MGR-QA-VODAFONE','MGR-SAMAH-WALLET')
 on conflict (branch_id, wallet_code) do update
 set name_ar = excluded.name_ar,
@@ -79,9 +80,10 @@ insert into public.chart_of_accounts (
   normal_balance, allow_posting, is_active, cash_flow_category
 )
 select
-  ba.organization_id, '112004', 'محفظة محمود', 'Mahmoud Wallet',
+  b.organization_id, '112004', 'محفظة محمود', 'Mahmoud Wallet',
   'asset', 'debit', true, true, 'unclassified'
 from public.bank_accounts ba
+join public.branches b on b.id = ba.branch_id
 where ba.bank_code = 'MGR-QA-CIB'
   and not exists (
     select 1 from public.chart_of_accounts coa
@@ -93,9 +95,10 @@ insert into public.wallet_accounts (
   currency_code, gl_account_id, is_active
 )
 select
-  ba.organization_id, ba.branch_id, 'WALLET-MAHMOUD', 'internal',
+  b.organization_id, ba.branch_id, 'WALLET-MAHMOUD', 'internal',
   'محفظة محمود', 'Mahmoud Wallet', 'EGP', coa.id, true
 from public.bank_accounts ba
+join public.branches b on b.id = ba.branch_id
 join public.chart_of_accounts coa
   on coa.organization_id = ba.organization_id and coa.account_code = '112004'
 where ba.bank_code = 'MGR-QA-CIB'
