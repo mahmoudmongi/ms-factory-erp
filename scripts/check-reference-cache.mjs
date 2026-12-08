@@ -3,6 +3,8 @@ import { strict as assert } from "node:assert";
 
 const warehouses = readFileSync("src/modules/warehouses/WarehousesPage.tsx", "utf8");
 const units = readFileSync("src/modules/units/UnitsPage.tsx", "utf8");
+const purchaseInvoices = readFileSync("src/modules/trading/PurchaseInvoicePage.tsx", "utf8");
+const salesInvoices = readFileSync("src/modules/trading/SalesInvoicePage.tsx", "utf8");
 
 for (const [name, source, namespace] of [
   ["warehouses", warehouses, "warehouses:"],
@@ -17,3 +19,16 @@ for (const [name, source, namespace] of [
 }
 
 console.log("Warehouse and unit scoped reference-cache contracts passed.");
+
+for (const [name, source] of [["purchase invoices", purchaseInvoices], ["sales invoices", salesInvoices]]) {
+  assert.match(source, /async function cachedRows<T>/, name + " must share the typed cached query helper");
+  assert.match(source, /getOrLoadCached\(key/, name + " reference query results must use the shared cache");
+  assert.match(source, /erp-reference:\$\{scope\.userId\}:\$\{scope\.organizationId\}:\$\{scope\.branchId\}:/, name + " cache must be isolated by user, organization and branch");
+  for (const key of ["products", "parties", "warehouses", "currencies", "units", "product-variants", "product-units"]) {
+    assert.ok(source.includes('referenceKey+"' + key + '"'), name + " missing cached reference namespace " + key);
+  }
+  assert.match(source, /invalidateQueryCache\("erp-reference:"\)/, name + " must invalidate reference data on realtime changes");
+  assert.match(source, /load\(force=false\)/, name + " must support forced refresh");
+}
+
+console.log("Invoice workflow reference-cache contracts passed.");
