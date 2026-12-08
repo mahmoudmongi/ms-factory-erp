@@ -4,7 +4,7 @@ import type { Language } from "../../i18n";
 import type { Json, Tables } from "../../lib/database.types";
 import { supabase } from "../../lib/supabase";
 import DateRangeFilter from "../../components/DateRangeFilter";
-import { getErpScope } from "../../lib/erp";
+import { getErpScope, fetchAllRows } from "../../lib/erp";
 import { useErpRealtimeRefresh } from "../../lib/realtime";
 
 type ProductRow = Tables<"products">;
@@ -106,25 +106,39 @@ export default function ProductsPage({ language,canWrite=true }: { language: Lan
   async function load() {
     if (!supabase) { setError(t.config); setLoading(false); return; }
     setLoading(true); setError("");
-    const scope=await getErpScope();
-    const [p, v, u, w, pt] = await Promise.all([
-      supabase.from("products").select("*").order("sku"),
-      supabase.from("product_variants").select("*"),
-      supabase.from("units_of_measure").select("*").eq("is_active", true).order("code"),
-      supabase.from("warehouses").select("id,code,name_ar,name_en").eq("branch_id",scope.branchId).eq("is_active",true).order("code"),
-      (supabase as any).from("product_types").select("code,name_ar,name_en,is_active").eq("organization_id",scope.organizationId).eq("is_active",true).order("code")
-    ]);
-    if (p.error || v.error || u.error || w.error || pt.error) {
-      setError(p.error?.message || v.error?.message || u.error?.message || w.error?.message || pt.error?.message || t.loadError);
-    } else {
-      const variants = v.data ?? [];
-      setProducts((p.data ?? []).map(item => ({ ...item, variants: variants.filter(row => row.product_id === item.id) })));
-      setUnits(u.data ?? []);setProductTypes((pt.data||[]) as ProductTypeOption[]);
-      setWarehouses((w.data||[]) as WarehouseOption[]);
-      if (!draft.unit && u.data?.length) setDraft(current => ({ ...current, unit: u.data[0].code }));
-      if (!draft.warehouseId && w.data?.length) setDraft(current => ({ ...current, warehouseId: current.warehouseId || w.data[0].id }));
+    try {
+      const scope=await getErpScope();
+      // Page through large reference tables instead of silently truncating at the
+      // PostgREST row limit. Variant reads are scoped to the products in this org.
+      const [p,u,w,pt] = await Promise.all([
+        fetchAllRows<ProductRow>(supabase.from("products").select("*").order("sku")),
+        fetchAllRows<UnitRow>(supabase.from("units_of_measure").select("*").eq("is_active", true).order("code")),
+        fetchAllRows<WarehouseOption>(supabase.from("warehouses").select("id,code,name_ar,name_en").eq("branch_id",scope.branchId).eq("is_active",true).order("code")),
+        fetchAllRows<ProductTypeOption>((supabase as any).from("product_types").select("code,name_ar,name_en,is_active").eq("organization_id",scope.organizationId).eq("is_active",true).order("code"))
+      ]);
+      for (const result of [p,u,w,pt]) if (result.error) throw result.error;
+      const productRows=p.data||[];
+      const productIds=productRows.map(item=>item.id);
+      const v=productIds.length
+        ? await fetchAllRows<VariantRow>(supabase.from("product_variants").select("*").in("product_id",productIds))
+        : {data:[],error:null};
+      if(v.error)throw v.error;
+      const variantsByProduct=new Map<string,VariantRow[]>();
+      for(const variant of v.data||[]){
+        const rows=variantsByProduct.get(variant.product_id)||[];
+        rows.push(variant);variantsByProduct.set(variant.product_id,rows);
+      }
+      setProducts(productRows.map(item=>({...item,variants:variantsByProduct.get(item.id)||[]})));
+      setUnits(u.data||[]);
+      setProductTypes(pt.data||[]);
+      setWarehouses(w.data||[]);
+      if (!draft.unit && u.data?.length) setDraft(current => ({ ...current, unit: u.data![0].code }));
+      if (!draft.warehouseId && w.data?.length) setDraft(current => ({ ...current, warehouseId: current.warehouseId || w.data![0].id }));
+    } catch (loadError) {
+      setError(loadError instanceof Error ? loadError.message : t.loadError);
+    } finally {
+      setLoading(false);
     }
-    setLoading(false);
   }
 
   useErpRealtimeRefresh(() => { void load(); }, ["stock_movements","warehouses"]);
