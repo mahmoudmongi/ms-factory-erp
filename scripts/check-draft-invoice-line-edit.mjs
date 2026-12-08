@@ -1,0 +1,52 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+const read = (path) => readFileSync(path, "utf8");
+const invoiceMigration = read("supabase/migrations/20261208070000_update_draft_invoice_line.sql");
+const invoiceFixMigration = read("supabase/migrations/20261208071000_fix_draft_invoice_line_purchase_semantics.sql");
+const voucherMigration = read("supabase/migrations/20261208072000_update_cash_document_draft_match.sql");
+const purchase = read("src/modules/trading/PurchaseInvoicePage.tsx");
+const sales = read("src/modules/trading/SalesInvoicePage.tsx");
+const treasury = read("src/modules/treasury/TreasuryPage.tsx");
+const styles = read("src/styles.css");
+
+for (const sql of [invoiceMigration, invoiceFixMigration]) {
+  assert.match(sql, /security definer[\s\S]*set search_path = ''/i);
+  assert.match(sql, /v_doc\.status<>'draft'/i);
+  assert.match(sql, /private\.has_permission\('purchases\.create'/i);
+  assert.match(sql, /private\.has_permission\('sales\.create'/i);
+  assert.match(sql, /product_id=p_product_id/);
+  assert.match(sql, /Selected variant does not belong/);
+  assert.match(sql, /is_purchase_unit else pu\.is_sales_unit/);
+  assert.match(sql, /Selected item kind does not match the invoice warehouse type/);
+  assert.match(sql, /receipt_line_id is not null/);
+  assert.match(sql, /delivery_line_id is not null/);
+  assert.doesNotMatch(sql, /insert into public\.(stock_movements|journals)/i);
+}
+assert.match(invoiceFixMigration, /p_quantity<>p_received_quantity/);
+assert.match(invoiceFixMigration, /round\(p_accepted_quantity\*p_unit_price-p_discount_amount,2\)/);
+assert.match(invoiceFixMigration, /quantity=case when v_doc\.document_type='purchase_invoice' and p_accepted_quantity>0 then p_accepted_quantity/);
+
+for (const ui of [purchase, sales]) {
+  assert.match(ui, /draftLineEdits/);
+  assert.match(ui, /update_draft_invoice_line/);
+  assert.match(ui, /legacy_source_item_name/);
+  assert.match(ui, /dirtyLineIds/);
+  assert.match(ui, /Save line|حفظ البند/);
+  assert.match(ui, /void post\(selectedInvoice\.id\)/);
+  assert.match(ui, /You have unsaved line changes|لديك بنود معدّلة لم تحفظ بعد/);
+}
+
+assert.match(voucherMigration, /security definer[\s\S]*set search_path = ''/i);
+assert.match(voucherMigration, /v_doc\.status<>'draft'/i);
+assert.match(voucherMigration, /treasury\.manage/);
+assert.match(voucherMigration, /Selected party does not match the voucher type/);
+assert.match(voucherMigration, /Allocation exceeds the remaining invoice balance/);
+assert.match(voucherMigration, /treasury\.voucher\.matched/);
+assert.match(treasury, /update_cash_document_draft_match/);
+assert.match(treasury, /voucherMatchDraft/);
+assert.match(treasury, /Save matching|حفظ المطابقة/);
+assert.match(treasury, /selectedVoucher\.status==="approved"[^]*?void action\(selectedVoucher\.id,"post"\)/);
+assert.match(styles, /@media \(min-width: 761px\)[\s\S]*?\.content \{[\s\S]*?overflow-y: auto/);
+
+console.log("Draft invoice line matching, safe voucher matching and detail-screen posting contracts passed.");
