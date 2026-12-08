@@ -4889,6 +4889,44 @@ export type Database = {
         ComputedFields: never
         Relationships: []
       }
+      cash_voucher_register: {
+        Row: {
+          amount: number
+          bank_account_id: string | null
+          branch_id: string
+          cash_box_id: string | null
+          currency_code: string
+          document_date: string
+          document_number: string
+          document_type: string
+          exchange_rate: number
+          id: string
+          journal_id: string | null
+          notes: string | null
+          organization_id: string
+          party_code: string | null
+          party_id: string | null
+          party_name_ar: string | null
+          party_name_en: string | null
+          payment_method: string
+          posted_at: string | null
+          reference_number: string | null
+          search_text: string
+          status: string
+          wallet_account_id: string | null
+        }
+        ComputedFields: never
+        Relationships: []
+      }
+      cash_invoice_allocation_reservations: {
+        Row: {
+          branch_id: string
+          invoice_document_id: string
+          reserved_amount: number
+        }
+        ComputedFields: never
+        Relationships: []
+      }
       subcontractor_custody_statement: {
         Row: {
           accepted_quantity: number
