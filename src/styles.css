@@ -1234,3 +1234,70 @@ html[data-theme="dark"] .notice-dot { background:#8aaeff; }
     overscroll-behavior: contain;
   }
 }
+
+
+.voucher-match-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid var(--border-color, #d8dee8);
+  border-radius: 12px;
+  background: var(--surface-muted, rgba(127, 127, 127, .045));
+}
+.voucher-match-header,
+.voucher-match-section-title,
+.voucher-match-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+}
+.voucher-match-header > div,
+.voucher-match-footer > div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.voucher-match-header small,
+.voucher-match-footer small {
+  color: var(--text-muted, #6b7280);
+}
+.voucher-match-party {
+  display: grid;
+  grid-template-columns: minmax(150px, 220px) minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+}
+.voucher-match-section {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  min-width: 0;
+}
+.voucher-match-row {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(110px, 1fr) auto;
+  gap: 8px;
+  min-width: 0;
+  align-items: center;
+}
+.voucher-match-account-row {
+  grid-template-columns: minmax(0, 1.5fr) minmax(100px, .8fr) minmax(0, 1.4fr) auto;
+}
+.voucher-match-row > * { min-width: 0; width: 100%; }
+.voucher-match-footer {
+  padding-top: 10px;
+  border-top: 1px solid var(--border-color, #d8dee8);
+}
+@media (max-width: 760px) {
+  .voucher-match-party { grid-template-columns: 1fr; }
+  .voucher-match-row,
+  .voucher-match-account-row {
+    grid-template-columns: minmax(0, 1fr) minmax(90px, .7fr);
+  }
+  .voucher-match-row > button { grid-column: 1 / -1; }
+  .voucher-match-footer { align-items: stretch; flex-direction: column; }
+}
