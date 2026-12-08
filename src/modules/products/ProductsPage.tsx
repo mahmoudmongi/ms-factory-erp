@@ -240,7 +240,7 @@ export default function ProductsPage({ language,canWrite=true }: { language: Lan
     popup.document.open();popup.document.write(html);popup.document.close();setError("");
   }
 
-  return <section>
+  return <section className="products-page">
     <div className="module-toolbar">
       <div><h2>{t.title}</h2><p>{t.subtitle}</p></div>
       <div className="catalog-actions">
