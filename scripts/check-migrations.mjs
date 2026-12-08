@@ -30,8 +30,8 @@ for (const functionName of ["create_fixed_asset", "post_fixed_asset_depreciation
   const lowerSecuritySql = fixedAssetSecurity.toLowerCase();
   const wrapperStart = lowerSecuritySql.indexOf(`create or replace function public.${functionName}`);
   assert.notEqual(wrapperStart, -1, `Missing public wrapper for ${functionName}`);
-  const wrapperEnd = lowerSecuritySql.indexOf("$wrapper$", wrapperStart) + 10;
-  assert.ok(wrapperEnd >= 10, `Missing SQL wrapper body for ${functionName}`);
+  const wrapperEnd = lowerSecuritySql.indexOf("as $", wrapperStart);
+  assert.notEqual(wrapperEnd, -1, `Missing SQL wrapper body for ${functionName}`);
   const wrapper = lowerSecuritySql.slice(wrapperStart, wrapperEnd);
   assert.match(wrapper, /security invoker/i, `${functionName} must remain SECURITY INVOKER`);
 }
