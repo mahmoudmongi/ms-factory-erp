@@ -203,7 +203,7 @@ export default function AccountingPage({language,canWrite=true,canManageSettings
   if(journal.status!=="draft"||!currentLines.length)return;
   setError("");setJournalEditId(journal.id);
   setJournalDraft({date:journal.journal_date,description:journal.description||""});
-  setJournalLines(currentLines.map(line=>({accountId:line.account_id,costCenterId:line.cost_center_id||"",debit:String(line.debit),credit:String(line.credit),description:line.description||""})));
+  setJournalLines(currentLines.map(line=>({accountId:line.account_id||"",costCenterId:line.cost_center_id||"",debit:String(line.debit),credit:String(line.credit),description:line.description||""})));
   setJournalModal(true);
  }
  async function saveJournal(e:FormEvent<HTMLFormElement>){

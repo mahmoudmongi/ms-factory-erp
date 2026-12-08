@@ -5315,6 +5315,15 @@ export type Database = {
         }
         Returns: string
       }
+      update_journal_draft: {
+        Args: {
+          p_journal_date: string
+          p_journal_id: string
+          p_description: string
+          p_lines: Json
+        }
+        Returns: undefined
+      }
       create_product_with_variants: {
         Args: {
           p_barcode?: string
