@@ -32,7 +32,7 @@ export default function PartiesPage({language,canWrite=true}:{language:Language;
   setLoading(true);setError("");
   try{
    const scope=await getErpScope();
-   const cacheKey=`parties:${scope.organizationId}:${scope.branchId}`;
+   const cacheKey=`parties:${scope.userId}:${scope.organizationId}:${scope.branchId}`;
    const snapshot=await getOrLoadCached(cacheKey,async()=>{
     const [org,parties]=await Promise.all([
      supabase.from("organizations").select("id,base_currency").eq("id",scope.organizationId).single(),
