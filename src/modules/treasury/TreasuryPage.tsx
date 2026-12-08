@@ -169,7 +169,7 @@ export default function TreasuryPage({language,canWrite=true,canSetup=false}:{la
  const reconTransfers=transfers.filter(v=>v.status==="posted"&&v.currency_code===reconBank?.currency_code&&v.transfer_date<=(activeRecon?.statement_date||"")&&((v.destination_type==="bank"&&v.destination_bank_account_id===activeRecon?.bank_account_id)||(v.source_type==="bank"&&v.source_bank_account_id===activeRecon?.bank_account_id)));
  const tenderTotal=tenders.reduce((sum,line)=>sum+(Number(line.amount)||0),0);
  const tendersValid=tenders.length>0&&tenders.every(line=>!!line.account_id&&Number(line.amount)>0&&Number.isFinite(Number(line.amount))&&(line.payment_method==="cash"?cashBoxes.some(a=>a.id===line.account_id&&a.currency_code===draft.currency_code):line.payment_method==="wallet"?wallets.some(a=>a.id===line.account_id&&a.currency_code===draft.currency_code&&a.is_active):regularBanks.some(a=>a.id===line.account_id&&a.currency_code===draft.currency_code)));
- const getTransferAccounts=(type:string)=>type==="cash"?cashBoxes:type==="wallet"?wallets:regularBanks;
+ const getTransferAccounts=(type:string)=>type==="cash"?cashBoxes:type==="wallet"?wallets.filter(wallet=>wallet.is_active):regularBanks;
  const transferSourceAccounts=getTransferAccounts(transferDraft.source_type);
  const transferDestinationAccounts=getTransferAccounts(transferDraft.destination_type);
  const transferSource=transferSourceAccounts.find(a=>a.id===transferDraft.source_id);
