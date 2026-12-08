@@ -13,6 +13,11 @@ assert.match(treasury, /method==="wallet"\?wallets:banks/, "Wallet tender select
 assert.match(treasury, /payment_method==="wallet"\?\(wallets\.find\(w=>w\.id===line\.account_id\)\?\.legacy_bank_account_id\|\|null\)/, "Wallet vouchers must pass the mapped ledger-compatible bank account to existing RPCs");
 assert.match(treasury, /wallet_account_id,currency_code,exchange_rate,amount,reference_number/, "Voucher details must read the explicit wallet reference");
 assert.match(treasury, /from\("wallet_accounts"\)\.update\(\{is_active:!x\.is_active\}\)/, "Wallets must be deactivatable/reactivatable through the guarded database update");
+assert.match(treasury, /line\.payment_method==="wallet"\?wallets\.some/, "Wallet tenders must validate against dedicated wallet accounts");
+assert.match(treasury, /source_type==="wallet"\?"bank":transferDraft\.source_type/, "Wallet transfers must map through the existing ledger-compatible bank RPC contract");
+assert.match(treasury, /destination_type==="wallet"\?"bank":transferDraft\.destination_type/, "Wallet transfer destinations must map through the existing ledger-compatible bank RPC contract");
+assert.match(treasury, /source_wallet_account_id\?\(ar\?wallets\.find/, "Transfer register must display wallet source names");
+assert.match(treasury, /destination_wallet_account_id\?\(ar\?wallets\.find/, "Transfer register must display wallet destination names");
 assert.match(styles, /\.catalog-summary\s*\{\s*grid-template-columns:\s*repeat\(4, minmax\(0, 1fr\)\)/, "Treasury summary must show four distinct totals");
 assert.match(styles, /\.catalog-summary \.treasury-summary-card:hover/, "Summary cards must visibly communicate navigation");
 
