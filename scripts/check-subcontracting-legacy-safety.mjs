@@ -6,6 +6,7 @@ const page = read("src/modules/production/SubcontractingPage.tsx");
 const jobsMigration = read("supabase/migrations/20261204121912_secure_subcontracting_workflow.sql");
 const custodyMigration = read("supabase/migrations/20261204202540_subcontract_operation_custody_ledger.sql");
 const partialReceiptsMigration = read("supabase/migrations/20261204203652_subcontract_partial_output_receipts.sql");
+const searchPathMigration = read("supabase/migrations/20261208063000_secure_subcontract_workflow_search_path.sql");
 const externalOperationsMigration = read("supabase/migrations/20261204202536_subcontract_job_external_operations.sql");
 
 assert.match(page, /legacyUnposted=receiptRows\.length===0&&Number\(j\.received_quantity\)>0/);
@@ -25,5 +26,9 @@ assert.match(externalOperationsMigration, /production_operations_single_parent_c
 assert.match(externalOperationsMigration, /subcontract_job_id/);
 assert.match(custodyMigration, /operation_transaction_id uuid not null unique/i);
 assert.match(custodyMigration, /movement_type text not null check \(movement_type in \('dispatch','receipt'\)\)/i);
+
+assert.match(searchPathMigration, /alter function private\\.dispatch_subcontract_materials_impl\\(uuid, uuid\\)\\s+set search_path = ''/i);
+assert.match(searchPathMigration, /alter function private\\.receive_subcontract_output_impl\\(/i);
+assert.match(searchPathMigration, /alter function private\\.record_subcontract_material_usage_impl\\(/i);
 
 console.log("Subcontracting checks passed: legacy acceptances stay unposted, dispatch is bounded by unsent materials, receipts cannot exceed planned output, and custody transactions are uniquely linked.");
