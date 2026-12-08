@@ -820,3 +820,9 @@
 - تم تحصين دوال API الخاصة بالتعهيد بتثبيت `search_path` الفارغ لدوال `SECURITY DEFINER` الأساسية، مع اختبار عقدي قبل البناء.
 
 - أضيفت شاشة مراجعة قراءة فقط لكل دفعات Manager وأنواع المستندات، مع إظهار الصفوف المرتبطة والمتبقية وإجماليات الرقابة؛ لم يتم تفعيل ترحيل آلي لأي نوع مستند غير معتمد.
+
+
+- Invoice detail matching: editable draft lines for purchase and sales invoices, exact source-name match suggestions, in-detail posting, and visible validation errors.
+- Treasury matching: draft receipts/payments can be allocated across multiple posted invoices or multiple general-ledger accounts; account allocations post as balanced journal counterpart lines.
+- UI scrolling: desktop workspace, sidebar, and long detail dialogs now have independent vertical scrolling.
+- QA-only database migrations: `update_draft_invoice_line`, `sync_draft_purchase_invoice_allocations`, `cash_voucher_general_ledger_matching`, and `multi_allocation_cash_vouchers`. Production remains unchanged.
