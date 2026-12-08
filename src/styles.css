@@ -1332,3 +1332,5 @@ html[data-theme="dark"] .notice-dot { background:#8aaeff; }
  .catalog-modal,.catalog-modal.wide,.document-detail-modal { flex:0 0 auto; max-height:calc(100dvh - 20px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); overflow-x:hidden; overflow-y:auto; -webkit-overflow-scrolling:touch; touch-action:pan-y pinch-zoom; }
  .document-detail-lines { max-height:44dvh; overflow:auto; -webkit-overflow-scrolling:touch; touch-action:pan-y pinch-zoom; }
 }
+
+.invoice-line-warning { display:block; margin-top:6px; color:#9a650d; font-size:11px; line-height:1.5; white-space:normal; }
