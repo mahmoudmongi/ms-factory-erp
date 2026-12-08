@@ -84,6 +84,7 @@ for (const ui of [purchase, sales]) {
   assert.match(ui, /const candidates=products;/);
   assert.match(ui, /warehouseMismatch/);
   assert.match(ui, /invoice-line-warning/);
+  assert.match(ui, /selectedInvoiceDraftTotal/);
   assert.match(ui, /role="alert"/);
 }
 assert.match(treasury, /exactVoucherInvoiceMatches/);
