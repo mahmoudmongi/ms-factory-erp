@@ -77,18 +77,21 @@ end $function$;
 CREATE OR REPLACE FUNCTION public.create_fixed_asset(p_organization_id uuid, p_branch_id uuid, p_asset_code text, p_name_ar text, p_name_en text, p_acquisition_date date, p_in_service_date date, p_acquisition_cost numeric, p_residual_value numeric, p_useful_life_months integer, p_asset_account_id uuid, p_accumulated_depreciation_account_id uuid, p_depreciation_expense_account_id uuid, p_cost_center_id uuid DEFAULT NULL::uuid)
  RETURNS uuid
  LANGUAGE sql
+ SECURITY INVOKER
  SET search_path TO 'public', 'private', 'pg_temp'
 AS $function$ select private.create_fixed_asset_impl(p_organization_id,p_branch_id,p_asset_code,p_name_ar,p_name_en,p_acquisition_date,p_in_service_date,p_acquisition_cost,p_residual_value,p_useful_life_months,p_asset_account_id,p_accumulated_depreciation_account_id,p_depreciation_expense_account_id,p_cost_center_id); $function$;
 
 CREATE OR REPLACE FUNCTION public.post_fixed_asset_depreciation(p_asset_id uuid, p_period_start date)
  RETURNS uuid
  LANGUAGE sql
+ SECURITY INVOKER
  SET search_path TO 'public', 'private', 'pg_temp'
 AS $function$ select private.post_fixed_asset_depreciation_impl(p_asset_id,p_period_start); $function$;
 
 CREATE OR REPLACE FUNCTION public.post_fixed_asset_depreciation_batch(p_branch_id uuid, p_period_start date)
  RETURNS integer
  LANGUAGE sql
+ SECURITY INVOKER
  SET search_path TO 'public', 'private', 'pg_temp'
 AS $function$ select private.post_fixed_asset_depreciation_batch_impl(p_branch_id,p_period_start); $function$;
 
