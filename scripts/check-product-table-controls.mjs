@@ -13,6 +13,8 @@ assert.match(source, /function toggleSort\(key:string\)/, "Product table must ex
 assert.match(source, /onClick=\{\(\)=>toggleSort\(key\)\}/, "Column headers must be clickable sort controls");
 assert.match(source, /sortDirection==="asc"\?"↑":"↓"/, "Sort direction must be visible to the user");
 assert.match(source, /setVisibleColumns\(v=>\(\{\.\.\.v,\[key\]:e\.target\.checked\}\)\)/, "Column chooser must update visible columns");
+assert.match(source, /tableColumns\?\.products/, "Product column preferences must load from the signed-in profile");
+assert.match(source, /tableColumns:\s*\{\.\.\.\(current\.tableColumns\|\|\{\}\),products:visibleColumns\}/, "Product column visibility must persist in the per-user profile preferences");
 assert.match(source, /catalog-modal product-editor-modal/, "Product editor modal must have an isolated layout scope");
 assert.match(styles, /\.product-editor-modal \.catalog-form-actions\s*\{[^}]*position:\s*static/s, "Product editor action row must scroll with the form instead of sticking over fields");
 
