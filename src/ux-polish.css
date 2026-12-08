@@ -437,3 +437,36 @@ html body #root .erp-period-filter>button.selected {
   }
   .table-wrap.is-dragging * { user-select: none; -webkit-user-select: none; }
 }
+
+
+/* Treasury overview cards are navigable summaries, not static labels. */
+.catalog-summary { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.catalog-summary .treasury-summary-card {
+  display:flex;
+  min-width:0;
+  flex-direction:column;
+  align-items:flex-start;
+  padding:14px 16px;
+  border:1px solid var(--erp-border);
+  border-radius:11px;
+  color:var(--erp-text);
+  background:var(--erp-surface);
+  box-shadow:var(--erp-shadow);
+  text-align:start;
+  cursor:pointer;
+}
+.catalog-summary .treasury-summary-card:hover {
+  border-color:var(--erp-primary);
+  background:var(--erp-primary-soft);
+}
+.catalog-summary .treasury-summary-card span { color:var(--erp-muted); }
+.catalog-summary .treasury-summary-card strong {
+  display:block;
+  margin-top:5px;
+  color:var(--erp-text);
+  font-size:22px;
+  font-variant-numeric:tabular-nums;
+}
+@media (max-width: 760px) {
+  .catalog-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
