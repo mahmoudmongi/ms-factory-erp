@@ -52,7 +52,8 @@
     "check:dashboard-purchase-cache": "node scripts/check-dashboard-purchase-cache.mjs",
     "check:inventory-table-sorting": "node scripts/check-inventory-table-sorting.mjs",
     "check:hr-table-sorting": "node scripts/check-hr-table-sorting.mjs",
-    "check:production-table-sorting": "node scripts/check-production-table-sorting.mjs"
+    "check:production-table-sorting": "node scripts/check-production-table-sorting.mjs",
+    "check:accounting-table-sorting": "node scripts/check-accounting-table-sorting.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.89.0",
