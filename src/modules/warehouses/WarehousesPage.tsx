@@ -22,12 +22,13 @@ export default function WarehousesPage({language}:{language:Language}){
  const kindName=(k:string)=>({raw_materials:t.raw,work_in_progress:t.wip,finished_goods:t.finished,purchased_goods:t.purchased,subcontractor:t.sub,scrap:t.scrap}[k]??k);
  async function load(force=false){
   if(!supabase){setError(t.config);setLoading(false);return;}
+  const client=supabase;
   setLoading(true);setError("");
   try {
    const scope=await getErpScope();
    const cacheKey=`warehouses:${scope.userId}:${scope.organizationId}:${scope.branchId}`;
    const warehouseRows=await getOrLoadCached(cacheKey,async()=>{
-    const {data,error}=await supabase.from("warehouses").select("*").eq("branch_id",scope.branchId).order("code").order("id");
+    const {data,error}=await client.from("warehouses").select("*").eq("branch_id",scope.branchId).order("code").order("id");
     if(error)throw error;
     return (data??[]) as WarehouseRow[];
    },{force});
