@@ -70,8 +70,8 @@ export default function InternalProductionPage({language}:{language:Language}){
    if(p.error)throw p.error;if(w.error)throw w.error;if(b.error)throw b.error;if(o.error)throw o.error;if(org.error)throw org.error;if(u.error)throw u.error;
    setBaseCurrency(org.data.base_currency||"EGP");setCostDraft(v=>({...v,currency_code:v.currency_code||org.data.base_currency||"EGP"}));
    const bomIds=(b.data||[]).map(x=>x.id),orderIds=(o.data||[]).map(x=>x.id),productIds=(p.data||[]).map(x=>x.id);
-   const vr=productIds.length?await cachedRows<ProductVariant>(supabase.from("product_variants").select("id,product_id,size_code,color_code,barcode").in("product_id",productIds)):{data:[],error:null};
-   const pu=productIds.length?await cachedRows<ProductUnit>(supabase.from("product_units").select("id,product_id,unit_code,conversion_to_base,is_base").in("product_id",productIds)):{data:[],error:null};
+   const vr=productIds.length?await cachedRows<ProductVariant>(supabase.from("product_variants").select("id,product_id,size_code,color_code,barcode").in("product_id",productIds),referenceKey+"product-variants",force):{data:[],error:null};
+   const pu=productIds.length?await cachedRows<ProductUnit>(supabase.from("product_units").select("id,product_id,unit_code,conversion_to_base,is_base").in("product_id",productIds),referenceKey+"product-units",force):{data:[],error:null};
    if(vr.error)throw vr.error;if(pu.error)throw pu.error;
    const [bl,m,r]=await Promise.all([
     bomIds.length?fetchAllRows(supabase.from("bom_lines").select("id,bom_id,material_product_id,variant_id,quantity,expected_waste_percent,source_unit_code,conversion_to_base").in("bom_id",bomIds)):{data:[],error:null},
