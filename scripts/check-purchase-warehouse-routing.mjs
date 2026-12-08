@@ -12,7 +12,7 @@ assert.match(migration, /when 'purchased_good' then 'purchased_goods'/i);
 assert.match(migration, /when 'finished_good' then 'finished_goods'/i);
 assert.match(migration, /before update of warehouse_id on public\.purchase_invoices/i);
 assert.match(migration, /before insert on public\.stock_movements/i);
-assert.match(migration, /purchase_invoice warehouse type does not match/i);
+assert.match(migration, /purchase invoice warehouse type does not match/i);
 
 assert.match(page, /"product_kind"/);
 assert.match(page, /"warehouse_type"/);
