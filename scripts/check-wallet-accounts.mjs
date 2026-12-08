@@ -6,6 +6,11 @@ const schema = readFileSync("supabase/migrations/20261208091818_add_wallet_accou
 const compatibility = readFileSync("supabase/migrations/20261208092400_wallet_transaction_compatibility.sql", "utf8");
 const mixedVoucher = readFileSync("supabase/migrations/20261208092618_wallet_mixed_tender_header.sql", "utf8");
 const activeWallet = readFileSync("supabase/migrations/20261208092710_require_active_wallet_tender.sql", "utf8");
+const aliasMarker = readFileSync("supabase/migrations/20261208093208_mark_wallet_bank_aliases.sql", "utf8");
+const dashboard = readFileSync("src/modules/dashboard/DashboardPage.tsx", "utf8");
+const hr = readFileSync("src/modules/hr/HRPage.tsx", "utf8");
+const returns = readFileSync("src/modules/trading/ReturnsPage.tsx", "utf8");
+const databaseTypes = readFileSync("src/lib/database.types.ts", "utf8");
 
 assert.ok(schema.includes("create table if not exists public.wallet_accounts"), "Wallets must have a dedicated table");
 assert.ok(schema.includes("wallet_accounts_select") && schema.includes("wallet_accounts_update"), "Wallet table must have branch-scoped RLS");
@@ -21,6 +26,7 @@ assert.ok(compatibility.includes("guard_wallet_deactivation"), "Wallet deactivat
 assert.ok(compatibility.includes("sync_wallet_legacy_bank_account"), "Legacy posting aliases must be maintained for existing treasury RPC compatibility");
 assert.ok(mixedVoucher.includes("new.wallet_account_id := null"), "Mixed voucher headers must not retain a single wallet ID");
 assert.ok(activeWallet.includes("Select a valid active wallet account"), "Wallet voucher posting must reject inactive or unmapped wallets");
+assert.ok(aliasMarker.includes("wallet_account_id") && aliasMarker.includes("sync_wallet_legacy_bank_account"), "Legacy bank aliases must be marked as wallets so they are hidden from bank choices");
 
 for (const feature of [
   'wallets:"المحافظ الإلكترونية"',
@@ -38,4 +44,8 @@ for (const feature of [
   assert.ok(treasury.includes(feature), "Missing wallet treasury UI behavior: " + feature);
 }
 
-console.log("Wallet treasury contracts passed: separate GL-backed wallets, voucher/tender identity, cash/bank transfers, opening balances, CIB-only bank list, and safe activation guards.");
+assert.ok(dashboard.includes("treasurySnapshot.wallet") && dashboard.includes("walletAccounts"), "Dashboard must separate wallet balances from bank totals");
+assert.ok(hr.includes('.is("wallet_account_id",null)'), "Payroll bank choices must exclude wallet aliases");
+assert.ok(returns.includes('.is("wallet_account_id",null)'), "Return voucher bank choices must exclude wallet aliases");
+assert.ok(databaseTypes.includes("wallet_accounts: {") && databaseTypes.includes("source_wallet_account_id"), "Generated database types must include wallet relations");
+console.log("Wallet treasury contracts passed: separate GL-backed wallets, voucher/tender identity, cash/bank transfers, opening balances, CIB-only bank list, dashboard separation, and safe activation guards.");
