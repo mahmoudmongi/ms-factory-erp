@@ -298,6 +298,13 @@ for (const index of ["cost_centers_parent_branch_org_idx", "cost_centers_organiz
 assert.ok(costCentersMigration.includes("products_organization_product_kind_idx"), "Cost center migration must index the existing product type foreign key");
 console.log("Cost center/product type migration contracts passed: repeatable policy setup and foreign-key indexes.");
 
+const costCenterScopeFix = readFileSync("supabase/migrations/20261208140821_fix_cost_center_org_scope_rls.sql", "utf8");
+assert.ok(costCenterScopeFix.includes("b.organization_id = cost_centers.organization_id"), "Cost center RLS must compare branch organization to the row organization explicitly");
+assert.ok(!/b\.organization_id\s*=\s*organization_id/.test(costCenterScopeFix), "Cost center RLS must not use an ambiguous unqualified organization_id");
+assert.ok(costCenterScopeFix.includes("create policy cost_centers_insert_branch") && costCenterScopeFix.includes("create policy cost_centers_update_branch"), "Cost center insert and update RLS policies must both enforce organization scope");
+console.log("Cost center organization-scope RLS regression contract passed.");
+
+
 const pdfUtility = readFileSync("src/lib/pdf.ts", "utf8");
 for (const contract of ["application/pdf", "canShare", "shareNavigator.share", "makePdf", "canvasJpeg", "image/jpeg"]) {
   assert.ok(pdfUtility.includes(contract), `PDF export utility is missing required file/share contract: ${contract}`);
