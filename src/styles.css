@@ -1318,3 +1318,17 @@ html[data-theme="dark"] .notice-dot { background:#8aaeff; }
   padding: 4px 8px;
   font-size: 11px;
 }
+
+
+/* Clear per-line reconciliation feedback and reliable nested scrolling on touch devices. */
+.invoice-line-error { display:block; margin-top:6px; color:#b42332; font-size:11px; line-height:1.5; white-space:normal; }
+.invoice-line-error::before { content:"⚠ "; }
+.content,.document-detail-lines,.catalog-modal,.document-detail-modal { -webkit-overflow-scrolling:touch; overscroll-behavior-y:contain; }
+.document-detail-modal { max-height:calc(100dvh - 32px); overflow-x:hidden; overflow-y:auto; touch-action:pan-y pinch-zoom; }
+.document-detail-lines { touch-action:pan-y pinch-zoom; }
+@media(max-width:760px) {
+ .content { overflow-x:hidden !important; overflow-y:auto !important; -webkit-overflow-scrolling:touch; touch-action:pan-y pinch-zoom; padding-bottom:calc(30px + env(safe-area-inset-bottom)); }
+ .modal-backdrop { display:flex; align-items:flex-end; justify-content:center; overflow-x:hidden; overflow-y:auto; -webkit-overflow-scrolling:touch; overscroll-behavior:contain; touch-action:pan-y pinch-zoom; }
+ .catalog-modal,.catalog-modal.wide,.document-detail-modal { flex:0 0 auto; max-height:calc(100dvh - 20px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); overflow-x:hidden; overflow-y:auto; -webkit-overflow-scrolling:touch; touch-action:pan-y pinch-zoom; }
+ .document-detail-lines { max-height:44dvh; overflow:auto; -webkit-overflow-scrolling:touch; touch-action:pan-y pinch-zoom; }
+}
