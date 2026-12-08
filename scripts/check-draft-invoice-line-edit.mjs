@@ -11,6 +11,7 @@ const purchase = read("src/modules/trading/PurchaseInvoicePage.tsx");
 const sales = read("src/modules/trading/SalesInvoicePage.tsx");
 const treasury = read("src/modules/treasury/TreasuryPage.tsx");
 const trading = read("src/modules/trading/TradingPage.tsx");
+const tradeOrderLineMigration = read("supabase/migrations/20261208081000_update_draft_trade_document_line.sql");
 const styles = read("src/styles.css");
 
 for (const sql of [invoiceMigration, invoiceFixMigration]) {
@@ -96,6 +97,13 @@ assert.match(styles, /-webkit-overflow-scrolling:touch/);
 assert.match(trading, /productSearchLabel/);
 assert.match(trading, /trade-products-/);
 assert.match(trading, /Search item code or name|ابحث بكود أو اسم الصنف/);
+assert.match(trading, /update_draft_trade_document_line/);
+assert.match(trading, /trade-detail-products-/);
+assert.match(trading, /documentLineErrors/);
+assert.match(tradeOrderLineMigration, /Only draft trade orders can be edited/);
+assert.match(tradeOrderLineMigration, /private\.has_permission/);
+assert.match(tradeOrderLineMigration, /set search_path = ''/);
+
 
 assert.match(styles, /@media \(min-width: 761px\)[\s\S]*?\.content \{[\s\S]*?overflow-y: auto/);
 
