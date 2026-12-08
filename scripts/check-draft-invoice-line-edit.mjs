@@ -11,7 +11,7 @@ const purchase = read("src/modules/trading/PurchaseInvoicePage.tsx");
 const sales = read("src/modules/trading/SalesInvoicePage.tsx");
 const treasury = read("src/modules/treasury/TreasuryPage.tsx");
 const trading = read("src/modules/trading/TradingPage.tsx");
-const tradeOrderLineMigration = read("supabase/migrations/20261208081000_update_draft_trade_document_line.sql");
+const tradeOrderLineMigration = read("supabase/migrations/20261208081104_update_draft_trade_document_line.sql");
 const styles = read("src/styles.css");
 
 for (const sql of [invoiceMigration, invoiceFixMigration]) {
