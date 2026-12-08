@@ -76,8 +76,9 @@ export default function TreasuryPage({language,canWrite=true,canSetup=false}:{la
   if(dateRange.from)q=q.gte("document_date",dateRange.from);
   if(dateRange.to)q=q.lte("document_date",dateRange.to);
   const sortColumns:Record<string,string>={"voucher:number":"document_number","voucher:date":"document_date","voucher:type":"document_type","voucher:party":ar?"party_name_ar":"party_name_en","voucher:invoice":"document_number","voucher:method":"payment_method","voucher:amount":"amount","voucher:status":"status","voucher:journal":"journal_id"};
+  const hasVoucherSort=Boolean(sortColumns[sortState.key]);
   const sortColumn=sortColumns[sortState.key]||"document_date";
-  const ascending=sortState.key?sortState.direction==="asc":false;
+  const ascending=hasVoucherSort?sortState.direction==="asc":false;
   return q.order(sortColumn,{ascending,nullsFirst:false}).order("id",{ascending:true});
  }
  function sortableTh(label:string,key:string){return <th key={key}><button type="button" className="table-sort-trigger" onClick={()=>setSortState(v=>v.key===key?{key,direction:v.direction==="asc"?"desc":"asc"}:{key,direction:"asc"})}>{label} {sortState.key===key?(sortState.direction==="asc"?"↑":"↓"):"↕"}</button></th>;}
