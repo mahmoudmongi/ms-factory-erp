@@ -78,7 +78,7 @@ export default function HRPage({language,branchId,canWrite=true,canCreateUsers=f
    const [disbursementResult,cashResult,bankResult]=await Promise.all([
     fetchAllRows(db.from("hr_payroll_disbursements").select("id,payroll_period_id,disbursement_number,disbursement_date,payment_method,currency_code,amount,status,journal_id,reference_number,journals(journal_number,status)").eq("branch_id",branchId).order("created_at",{ascending:false})),
     canDisbursePayroll?fetchAllRows(db.from("cash_boxes").select("id,name_ar,name_en,currency_code,account_code").eq("branch_id",branchId).eq("is_active",true).order("account_code")):Promise.resolve({data:[],error:null}),
-    canDisbursePayroll?fetchAllRows(db.from("bank_accounts").select("id,bank_name_ar,bank_name_en,currency_code,bank_code").eq("branch_id",branchId).eq("is_active",true).order("bank_code")):Promise.resolve({data:[],error:null})
+    canDisbursePayroll?fetchAllRows(db.from("bank_accounts").select("id,bank_name_ar,bank_name_en,currency_code,bank_code").eq("branch_id",branchId).eq("is_active",true).is("wallet_account_id",null).order("bank_code")):Promise.resolve({data:[],error:null})
    ]);
    if(disbursementResult.error&&!["42P01","PGRST205"].includes(disbursementResult.error.code))throw disbursementResult.error;
    if(cashResult.error)throw cashResult.error;if(bankResult.error)throw bankResult.error;
