@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { FileUp, RefreshCw, ShieldCheck } from "lucide-react";
+import { FileUp, ShieldCheck } from "lucide-react";
 import { supabase } from "../../lib/supabase";
 import { getErpScope, getDatabaseError } from "../../lib/erp";
 import type { Language } from "../../i18n";
