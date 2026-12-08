@@ -4,7 +4,7 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
-    "prebuild": "npm run check:purchase-warehouse-routing && npm run check:subcontracting-legacy-safety",
+    "prebuild": "npm run check:migrations && npm run check:manager-import && npm run check:purchase-warehouse-routing && npm run check:subcontracting-legacy-safety",
     "dev": "vite",
     "build": "tsc -b && vite build",
     "typecheck": "tsc -b --pretty",
