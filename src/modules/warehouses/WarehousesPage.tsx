@@ -40,7 +40,7 @@ export default function WarehousesPage({language}:{language:Language}){
  }
  useErpRealtimeRefresh(() => { invalidateQueryCache("warehouses:"); void load(true); }, ["stock_movements","warehouses","documents"]);
  useEffect(()=>{void load();},[]);
- const filtered=useMemo(()=>rows.filter(r=>[r.code,r.name_ar,r.name_en,r.location].some(v=>v.toLowerCase().includes(query.trim().toLowerCase()))),[rows,query]);
+ const filtered=useMemo(()=>{const normalizedQuery=query.trim().toLocaleLowerCase();if(!normalizedQuery)return rows;return rows.filter(r=>[r.code,r.name_ar,r.name_en,r.location].some(value=>String(value??"").toLocaleLowerCase().includes(normalizedQuery)));},[rows,query]);
  async function submit(e:FormEvent<HTMLFormElement>){
   e.preventDefault();if(!supabase)return;
   if(!draft.code.trim()||!draft.nameAr.trim()||!branchId){setError(t.required);return;}
