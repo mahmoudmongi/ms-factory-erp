@@ -48,6 +48,9 @@ assert.ok(
 
 const internalProduction = readFileSync("src/modules/production/InternalProductionPage.tsx", "utf8");
 const subcontracting = readFileSync("src/modules/production/SubcontractingPage.tsx", "utf8");
+const stages = readFileSync("src/modules/production/ProductionStagesPage.tsx", "utf8");
+const app = readFileSync("src/App.tsx", "utf8");
+const databaseTypes = readFileSync("src/lib/database.types.ts", "utf8");
 const accounting = readFileSync("src/modules/accounting/AccountingPage.tsx", "utf8");
 
 for (const rpc of [
@@ -322,3 +325,10 @@ assert.ok(
   "Custom field validation must not reference an undefined SQL alias"
 );
 console.log("Custom field validation migration contract passed: definition lookup alias is consistent.");
+
+assert.ok(stages.includes("canWriteSubcontracting") && stages.includes("canWriteProduction"), "External stages must enforce separate production and subcontracting permissions.");
+assert.ok(app.includes('allowedModules.includes("production")||allowedModules.includes("subcontracting")'), "Subcontracting-only users must be able to open external stages.");
+assert.ok(stages.includes("p_warehouse_id:sendDraft.warehouse_id"), "Every external-stage dispatch must send its required warehouse.");
+assert.ok(!stages.includes("شكري اسعد"), "External stage defaults must not hard-code a contractor.");
+assert.ok(stages.includes("dispatchableQuantity(op)"), "Stage dispatch quantity must be capped by prior accepted output.");
+assert.ok(databaseTypes.includes("create_external_subcontract_operation") && databaseTypes.includes("dispatch_subcontract_external_operation") && databaseTypes.includes("receive_subcontract_external_operation"), "External subcontract RPC typings must exist.");
