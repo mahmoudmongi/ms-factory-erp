@@ -6,7 +6,7 @@ import type { Language } from "../../i18n";
 
 type Branch = { id: string; code: string; name_ar: string; name_en: string };
 type ImportBatch = { id:string; source_filename:string; source_format:string; source_row_count:number; transaction_group_count:number; date_from:string|null; date_to:string|null; parse_status:string; imported_at:string };
-type BatchReviewRow = { document_type:string; source_rows:number; staged_rows:number; linked_rows:number; pending_rows:number; transaction_count:number; unreferenced_rows:number; debit_total:number|null; credit_total:number|null; unmarked_detail_rows:number; has_control_totals:boolean; balanced:boolean|null; subtypes:string[] };
+type BatchReviewRow = { document_type:string; source_rows:number; staged_rows:number; linked_rows:number; pending_rows:number; transaction_count:number; referenced_groups:number; unreferenced_rows:number; debit_total:number|null; credit_total:number|null; unmarked_detail_rows:number; has_control_totals:boolean; balanced:boolean|null; subtypes:string[] };
 type BatchReview = { batch:ImportBatch & {source_column_count:number}; document_types:BatchReviewRow[] };
 type ParsedRow = {
   source_row_number: number;
@@ -173,10 +173,10 @@ export default function ManagerCsvIntake({language,canWrite,canPreparePurchases=
       {reviewBusy&&<div className="notice">{ar?"جارٍ تحميل ملخص الدفعة…":"Loading batch review…"}</div>}
       {batchReview&&<><div className="notice"><span className="notice-dot"/>{batchReview.batch.source_filename} · {batchReview.batch.parse_status} · {batchReview.batch.date_from||"—"} → {batchReview.batch.date_to||"—"} · {Number(batchReview.batch.source_row_count||0).toLocaleString()} {ar?"صف مصدر":"source rows"} · {Number(batchReview.batch.transaction_group_count||0).toLocaleString()} {ar?"مجموعة":"groups"}</div>
         <div className="table-wrap"><table><thead><tr>
-          <th>{ar?"نوع المستند":"Document type"}</th><th>{ar?"صفوف المصدر":"Source rows"}</th><th>{ar?"مجموعات":"Groups"}</th><th>{ar?"محفوظة":"Staged"}</th><th>{ar?"مرتبطة":"Linked"}</th><th>{ar?"غير مرتبطة":"Pending"}</th><th>{ar?"مدين":"Debit"}</th><th>{ar?"دائن":"Credit"}</th><th>{ar?"غير معلّمة":"Unmarked"}</th><th>{ar?"التوازن":"Balance"}</th>
+          <th>{ar?"نوع المستند":"Document type"}</th><th>{ar?"صفوف المصدر":"Source rows"}</th><th>{ar?"مجموعات":"Groups"}</th><th>{ar?"بمرجع":"With reference"}</th><th>{ar?"محفوظة":"Staged"}</th><th>{ar?"مرتبطة":"Linked"}</th><th>{ar?"غير مرتبطة":"Pending"}</th><th>{ar?"مدين":"Debit"}</th><th>{ar?"دائن":"Credit"}</th><th>{ar?"غير معلّمة":"Unmarked"}</th><th>{ar?"التوازن":"Balance"}</th>
         </tr></thead><tbody>{batchReview.document_types.map(row=><tr key={row.document_type}>
           <td>{documentTypeLabels[row.document_type]?.[ar?"ar":"en"]||row.document_type}</td>
-          <td>{Number(row.source_rows||0).toLocaleString()}</td><td>{Number(row.transaction_count||0).toLocaleString()}</td>
+          <td>{Number(row.source_rows||0).toLocaleString()}</td><td>{Number(row.transaction_count||0).toLocaleString()}</td><td>{Number(row.referenced_groups||0).toLocaleString()}</td>
           <td>{Number(row.staged_rows||0).toLocaleString()}</td><td>{Number(row.linked_rows||0).toLocaleString()}</td><td>{Number(row.pending_rows||0).toLocaleString()}</td>
           <td>{row.debit_total==null?"—":Number(row.debit_total).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})}</td>
           <td>{row.credit_total==null?"—":Number(row.credit_total).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})}</td>
