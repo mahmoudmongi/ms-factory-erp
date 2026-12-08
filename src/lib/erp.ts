@@ -124,6 +124,11 @@ export function getDatabaseError(error: unknown, language: "ar" | "en"): string 
   if (/account.*(inactive|not found|does not allow posting)|chart of accounts/i.test(diagnostic)) {
     return language === "ar" ? "تعذر الترحيل بسبب إعدادات دليل الحسابات. راجع ربط حسابات المخزون والموردين والمصروفات." : "Posting failed because of chart-of-accounts configuration. Review inventory, supplier and expense account mappings.";
   }
+  if (/direct purchase invoice has no accepted inventory lines|direct purchase invoice allocation is incomplete|accepted purchase quantity is not fully allocated to inventory/i.test(diagnostic)) {
+    return language === "ar"
+      ? "لا يمكن ترحيل فاتورة الشراء لأن الكمية المقبولة لم تُحدد أو لم تُوزع بالكامل على بنود المخزون. راجع الكمية المستلمة والمقبولة وتوزيعها على البنود؛ هذا ليس دليلاً على وجود عجز في رصيد المخزون."
+      : "The purchase invoice cannot be posted because accepted quantities are missing or not fully allocated to inventory lines. Review received/accepted quantities and their allocations; this does not indicate an existing stock shortage.";
+  }
   if (/stock|inventory|quantity.*(available|insufficient)|negative/i.test(diagnostic)) {
     return language === "ar" ? "تعذر إتمام العملية بسبب رصيد المخزون أو كمية الصنف. راجع المخزن والكمية المتاحة." : "The operation failed because of stock availability or item quantity. Check the selected warehouse and available quantity.";
   }
