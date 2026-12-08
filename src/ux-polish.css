@@ -523,3 +523,152 @@ html body #root .erp-period-filter>button.selected {
 .warehouse-sort-control { display:inline-flex; align-items:center; gap:7px; color:var(--erp-muted); font-size:12px; white-space:nowrap; }
 .warehouse-sort-control select { min-width:112px; max-width:180px; }
 @media(max-width:560px) { .warehouse-sort-control { width:100%; } .warehouse-sort-control select { flex:1 1 auto; min-width:0; } }
+
+
+/* Mobile UX quality pass — compact controls, clear hierarchy and no accidental overflow.
+   This block is intentionally last in the stylesheet cascade. */
+@media (max-width: 760px) {
+  :root { --mobile-control-height: 38px; --mobile-control-radius: 9px; }
+  html, body, #root { max-width: 100%; }
+  body { font-size: 14px; line-height: 1.55; }
+  .content { box-sizing: border-box; padding-inline: 12px; }
+  .content > *, .content section, .content article, .panel,
+  .module-toolbar, .catalog-actions, .catalog-summary, .metrics,
+  .report-filters, .settings-layout, .form-grid { min-width: 0; max-width: 100%; }
+  .page-heading { margin: 2px 0 13px; }
+  .page-heading h1 { font-size: 20px; line-height: 1.35; overflow-wrap: anywhere; }
+  .page-heading p { font-size: 12px; line-height: 1.55; }
+  .module-toolbar { gap: 9px; }
+  .module-toolbar h2 { font-size: 18px; line-height: 1.4; }
+  .module-toolbar p { font-size: 12px; }
+
+  /* Compact, consistent buttons. Preserve a comfortable touch target without
+     allowing desktop-sized controls to dominate a phone screen. */
+  button, .primary-button, .catalog-button, .auth-submit,
+  .catalog-form-actions button, .toolbar-actions button {
+    box-sizing: border-box;
+    min-height: var(--mobile-control-height);
+    max-height: none;
+    padding: 7px 10px;
+    border-radius: var(--mobile-control-radius);
+    font-size: 13px;
+    line-height: 1.25;
+    font-weight: 600;
+    white-space: normal;
+  }
+  button svg, .catalog-button svg, .primary-button svg { width: 16px; height: 16px; flex: 0 0 auto; }
+  .menu-toggle, .theme-toggle, .icon-button, button[aria-label],
+  .table-action, .row-action, .workspace-tab-close {
+    width: 36px;
+    min-width: 36px;
+    height: 36px;
+    min-height: 36px;
+    padding: 7px;
+    flex: 0 0 auto;
+  }
+  .mobile-bottom-nav > button, .bottom-more-wrap > button {
+    min-height: 44px;
+    padding: 4px 2px;
+    font-size: 10px;
+  }
+  .catalog-actions, .toolbar-actions, .catalog-form-actions,
+  .document-actions, .modal-actions, .form-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 7px;
+    min-width: 0;
+  }
+  .catalog-actions > button, .toolbar-actions > button,
+  .document-actions > button, .modal-actions > button,
+  .form-actions > button { flex: 0 1 auto; min-width: 0; }
+  .catalog-actions .catalog-search, .catalog-actions .user-search { flex: 1 1 100%; }
+  .catalog-form-actions { position: sticky; bottom: -1px; z-index: 3; padding: 9px 0 calc(8px + env(safe-area-inset-bottom)); background: var(--erp-surface, #fff); }
+  .catalog-form-actions button { flex: 1 1 110px; }
+
+  /* Forms and filters: one readable column where labels would otherwise crush. */
+  .catalog-form, .form-grid, .settings-form, .document-form,
+  .invoice-header-grid, .purchase-header-grid {
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 10px;
+  }
+  .catalog-form > *, .form-grid > *, .settings-form > *,
+  .document-form > *, .invoice-header-grid > *, .purchase-header-grid > * {
+    grid-column: 1 / -1;
+    min-width: 0;
+  }
+  .catalog-form label, .report-filters label, .form-grid label { min-width: 0; }
+  input:not([type="checkbox"]):not([type="radio"]),
+  select, textarea, .catalog-form input, .catalog-form select,
+  .catalog-form textarea, .report-filters input, .report-filters select {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    min-height: 40px;
+    font-size: 16px;
+  }
+  textarea { min-height: 88px; }
+
+  /* Tables stay data-dense but legible; only the table scrolls horizontally. */
+  .table-wrap, .catalog-table-panel .table-wrap,
+  .report-table-wrap, .data-grid-wrap {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    overflow-x: auto;
+    overflow-y: visible;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-inline: contain;
+    scrollbar-width: thin;
+  }
+  .table-wrap table, .catalog-table-panel table,
+  .report-table-wrap table, .data-grid-wrap table { min-width: 680px; }
+  th, td { padding: 8px 9px; font-size: 12px; line-height: 1.45; }
+  th { white-space: nowrap; }
+  td { overflow-wrap: anywhere; }
+  td button { min-height: 32px; padding: 5px 7px; font-size: 12px; }
+  .table-wrap td:last-child { white-space: nowrap; }
+
+  /* Summary cards and charts use a stable two-column rhythm. */
+  .metrics, .catalog-summary, .dashboard-financial-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .metric-card, .catalog-summary article { min-width: 0; padding: 10px; }
+  .metric-card strong, .catalog-summary article strong { font-size: 17px; overflow-wrap: anywhere; }
+  .panel, .catalog-table-panel, .report-filters { border-radius: 11px; }
+  .workspace-tabs, .inventory-tabs, .settings-nav, .dashboard-tabs,
+  .report-tabs { max-width: 100%; overflow-x: auto; overscroll-behavior-inline: contain; }
+  .workspace-tab { flex: 0 0 auto; }
+  .workspace-tab > button { min-height: 36px; padding: 7px 9px; font-size: 12px; }
+
+  /* Dialogs fit the visual viewport and keep their action row reachable. */
+  .modal-backdrop { padding: 10px; align-items: flex-end; }
+  .catalog-modal, .catalog-modal.wide, .document-detail-modal,
+  .auth-card, .barcode-camera-modal {
+    box-sizing: border-box;
+    width: min(100%, 560px);
+    max-width: 100%;
+    max-height: calc(100dvh - 20px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    overflow-x: hidden;
+    overflow-y: auto;
+    padding: 14px 12px calc(14px + env(safe-area-inset-bottom));
+    border-radius: 15px 15px 12px 12px;
+  }
+  .document-detail-meta { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+  .document-detail-meta > * { min-width: 0; overflow-wrap: anywhere; }
+  .one-step-line { min-width: 0; }
+  .one-step-line input, .one-step-line select { min-width: 0; }
+  .erp-period-filter { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .erp-period-filter label { grid-column: 1 / -1; }
+  .report-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 10px; }
+  .report-filters label { grid-column: auto !important; }
+}
+@media (max-width: 380px) {
+  .content { padding-inline: 9px; }
+  .page-heading h1 { font-size: 18px; }
+  .catalog-actions > button, .toolbar-actions > button { flex: 1 1 calc(50% - 7px); }
+  .metric-card, .catalog-summary article { padding: 8px; }
+  .metric-card strong, .catalog-summary article strong { font-size: 15px; }
+  .document-detail-meta { grid-template-columns: minmax(0, 1fr); }
+}
