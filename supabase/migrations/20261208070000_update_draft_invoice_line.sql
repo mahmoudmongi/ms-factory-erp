@@ -130,16 +130,16 @@ begin
   -- Receipt/delivery-linked invoice lines cannot be remapped or have quantity
   -- changed independently from their source allocation.
   if v_doc.document_type='purchase_invoice' and exists (
-    select 1 from public.purchase_invoice_allocations a where a.invoice_line_id=p_line_id
+    select 1 from public.purchase_invoice_allocations a where a.invoice_line_id=p_line_id and a.receipt_line_id is not null
   ) and (p_product_id is distinct from v_line.product_id
       or p_variant_id is distinct from v_line.variant_id
-      or p_quantity is distinct from v_line.quantity
+      or p_quantity is distinct from coalesce(v_line.received_quantity,v_line.quantity)
       or p_unit_code is distinct from coalesce(v_line.unit_code,v_product.base_unit)
       or p_conversion_to_base is distinct from v_line.conversion_to_base) then
     raise exception 'This line is linked to a goods receipt; edit the source receipt/order instead';
   end if;
   if v_doc.document_type='sales_invoice' and exists (
-    select 1 from public.sales_invoice_allocations a where a.invoice_line_id=p_line_id
+    select 1 from public.sales_invoice_allocations a where a.invoice_line_id=p_line_id and a.delivery_line_id is not null
   ) and (p_product_id is distinct from v_line.product_id
       or p_variant_id is distinct from v_line.variant_id
       or p_quantity is distinct from v_line.quantity
@@ -152,7 +152,9 @@ begin
     if p_received_quantity is null or p_accepted_quantity is null or p_rejected_quantity is null
        or p_received_quantity <= 0 or p_accepted_quantity < 0 or p_rejected_quantity < 0
        or abs(p_accepted_quantity+p_rejected_quantity-p_received_quantity)>0.000001
-       or p_quantity <> p_received_quantity then
+       or p_quantity <> p_received_quantity
+       or p_discount_amount > p_accepted_quantity*p_unit_price
+       or (p_accepted_quantity=0 and p_discount_amount<>0) then
       raise exception 'Received quantity must equal invoice quantity and accepted plus rejected';
     end if;
   end if;
@@ -163,7 +165,8 @@ begin
       quantity=p_quantity,
       unit_price=p_unit_price,
       discount_amount=p_discount_amount,
-      line_total=round(p_quantity*p_unit_price-p_discount_amount, 2),
+      line_total=case when v_doc.document_type='purchase_invoice' then round(p_accepted_quantity*p_unit_price-p_discount_amount,2) else round(p_quantity*p_unit_price-p_discount_amount,2) end,
+      quantity=case when v_doc.document_type='purchase_invoice' and p_accepted_quantity>0 then p_accepted_quantity when v_doc.document_type='purchase_invoice' then p_received_quantity else p_quantity end,
       unit_code=p_unit_code,
       conversion_to_base=p_conversion_to_base,
       received_quantity=case when v_doc.document_type='purchase_invoice' then p_received_quantity else received_quantity end,
