@@ -17,8 +17,9 @@ assert.ok(app.includes('aria-controls="erp-sidebar"')&&app.includes('id="erp-sid
 assert.ok(app.includes('matches)setMobileDrawerOpen(false)'),"Selecting a navigation item must close the mobile drawer");
 assert.ok(app.includes('event.key==="Escape"')&&app.includes('setMobileDrawerOpen(false)'),"Escape must close the mobile drawer");
 assert.ok(app.includes("openPageInTab(key);setMobileDrawerOpen(false)"),"Bottom navigation must close the drawer after changing page");
-assert.match(mobile,/width:min\(56vw,213px\)/,"Mobile drawer must be two-thirds of its previous width");
-assert.match(mobile,/max-width:213px/,"Mobile drawer maximum width must also be two-thirds of the previous 320px cap");
+assert.match(mobile,/width:min\(64vw,236px\)/,"Mobile drawer must be slightly wider on phones without occupying most of the viewport");
+assert.match(mobile,/max-width:236px/,"Mobile drawer maximum width must remain compact on larger phones");
+assert.ok(app.includes('document.addEventListener("pointerdown",onOutsidePointer,true)')&&app.includes('event.target.closest("#erp-sidebar,[data-mobile-drawer-toggle],.bottom-more-wrap")'),"Mobile drawer must close on outside taps while preserving its own controls");
 assert.ok(app.includes("isArabic?x>window.innerWidth-40:x<40"),"Edge swipe must start within a 40px gesture zone on the correct side for the active language");
 assert.ok(app.includes('touchStart.action==="open"?(isArabic?dx< -70:dx>70):(isArabic?dx>70:dx< -70)'),"Opening and closing swipe directions must respect RTL/LTR layout");
 assert.ok(app.includes("dy<90")&&app.includes("setTouchStart(null)"),"Swipe must reject mostly vertical gestures and always clear its gesture state");
@@ -68,6 +69,9 @@ assert.match(polish, /-webkit-overflow-scrolling:\s*touch/, "Tables must retain 
 
 const mobilePolish = readFileSync("src/ux-polish.css", "utf8");
 assert.match(mobilePolish, /--mobile-control-height:\s*38px/, "Mobile controls must use a compact consistent height");
+assert.match(mobilePolish, /Dedicated mobile application shell[\s\S]*?\.app\s*\{[\s\S]*?grid-template-rows:\s*64px\s+minmax\(0,\s*1fr\)\s+calc\(68px/, "Mobile must use its own three-row application shell");
+assert.match(mobilePolish, /@media \(min-width: 761px\)[\s\S]*?\.sidebar-scrim,[\s\S]*?\.mobile-bottom-nav\s*\{\s*display:\s*none !important/, "Desktop must not inherit mobile drawer or bottom navigation");
+assert.match(mobilePolish, /width:\s*min\(64vw,\s*236px\)/, "Final mobile cascade must preserve the slightly wider drawer");
 assert.match(mobilePolish, /button, \.primary-button, \.catalog-button[\s\S]*?min-height:\s*var\(--mobile-control-height\)/, "Primary and secondary actions must share compact mobile sizing");
 assert.match(mobilePolish, /\.icon-button, button\[aria-label\][\s\S]*?width:\s*36px/, "Icon actions must not expand to full-width mobile buttons");
 assert.match(mobilePolish, /\.catalog-form, \.form-grid[\s\S]*?grid-template-columns:\s*minmax\(0, 1fr\) !important/, "Complex forms must collapse into a readable mobile column");

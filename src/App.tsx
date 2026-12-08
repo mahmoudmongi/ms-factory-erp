@@ -57,6 +57,18 @@ export default function App() {
   useEffect(()=>{localStorage.setItem("ms-factory-sidebar-mode",!sidebarOpen?"hidden":sidebarCollapsed?"collapsed":"fixed");},[sidebarOpen,sidebarCollapsed]);
   useEffect(()=>{const media=window.matchMedia("(max-width: 760px)");const closeDrawer=()=>{if(!media.matches)setMobileDrawerOpen(false);};media.addEventListener("change",closeDrawer);return()=>media.removeEventListener("change",closeDrawer);},[]);
   useEffect(()=>{if(!mobileDrawerOpen)return;const onKeyDown=(event:KeyboardEvent)=>{if(event.key==="Escape")setMobileDrawerOpen(false);};document.addEventListener("keydown",onKeyDown);return()=>document.removeEventListener("keydown",onKeyDown);},[mobileDrawerOpen]);
+  // The mobile drawer is independent from desktop sidebar preferences. Close it
+  // on every outside pointer interaction, including the header and bottom bar.
+  useEffect(()=>{
+    if(!mobileDrawerOpen||!window.matchMedia("(max-width: 760px)").matches)return;
+    const onOutsidePointer=(event:PointerEvent)=>{
+      if(!(event.target instanceof Element))return;
+      if(event.target.closest("#erp-sidebar,[data-mobile-drawer-toggle],.bottom-more-wrap"))return;
+      setMobileDrawerOpen(false);
+    };
+    document.addEventListener("pointerdown",onOutsidePointer,true);
+    return()=>document.removeEventListener("pointerdown",onOutsidePointer,true);
+  },[mobileDrawerOpen]);
   const [darkMode, setDarkMode] = useState(() => localStorage.getItem("ms-factory-theme") === "dark");
   const [bottomCount, setBottomCount] = useState<3|4|5|6>(() => {
     const n=Number(localStorage.getItem("ms-factory-bottom-count")||4);
