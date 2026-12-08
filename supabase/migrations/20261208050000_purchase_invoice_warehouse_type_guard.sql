@@ -14,7 +14,6 @@ declare
   v_warehouse_id uuid;
   v_document_type text;
   v_warehouse_type text;
-  v_purchase_order_id uuid;
 begin
   if tg_table_name = 'purchase_invoices' then
     if tg_op = 'UPDATE' and new.warehouse_id is not distinct from old.warehouse_id then
@@ -32,8 +31,8 @@ begin
     return new;
   end if;
 
-  select d.document_type, pi.purchase_order_id
-    into v_document_type, v_purchase_order_id
+  select d.document_type
+    into v_document_type
   from public.documents d
   join public.purchase_invoices pi on pi.document_id = d.id
   where d.id = v_invoice_id;
