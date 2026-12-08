@@ -136,7 +136,7 @@ export default function ManagerCsvIntake({language,canWrite}:{language:Language;
       <tr><th>{ar?"تعارضات أخرى":"Other conflicts"}</th><td>{batchResult.skipped_other}</td></tr>
       <tr><th>{ar?"فواتير تم ترحيلها":"Invoices posted"}</th><td>{batchResult.posted}</td></tr>
       <tr><th>{ar?"حركات مخزون منشأة":"Stock movements created"}</th><td>{batchResult.stock_movements_created}</td></tr>
-    </tbody></table></div>
+    </tbody></table></div>}
 
     {busy&&<div className="notice">{ar?"جارٍ حفظ الصفوف":"Staging rows"} · {progress}% <progress value={progress} max="100" style={{width:"100%"}}/></div>}
     {error&&<div className="auth-message error" role="alert">{error}</div>}
