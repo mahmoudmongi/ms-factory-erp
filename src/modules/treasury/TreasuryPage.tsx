@@ -34,7 +34,7 @@ const words={
 export default function TreasuryPage({language,canWrite=true,canSetup=false}:{language:Language;canWrite?:boolean;canSetup?:boolean}){
  const ar=language==="ar",t=words[language],db=supabase as any;
  const [tab,setTab]=useState<"cash"|"banks"|"vouchers"|"transfers"|"reconciliation">("cash");
- const [cashBoxes,setCashBoxes]=useState<CashBox[]>([]),[banks,setBanks]=useState<BankAccount[]>([]),[vouchers,setVouchers]=useState<Voucher[]>([]),[transfers,setTransfers]=useState<Transfer[]>([]),[selectedVoucher,setSelectedVoucher]=useState<Voucher|null>(null),[selectedTenders,setSelectedTenders]=useState<TenderRow[]>([]);
+ const [cashBoxes,setCashBoxes]=useState<CashBox[]>([]),[banks,setBanks]=useState<BankAccount[]>([]),[vouchers,setVouchers]=useState<Voucher[]>([]),[transfers,setTransfers]=useState<Transfer[]>([]),[selectedVoucher,setSelectedVoucher]=useState<Voucher|null>(null),[selectedTenders,setSelectedTenders]=useState<TenderRow[]>([]);\n const [voucherCount,setVoucherCount]=useState(0);
  const voucherPdfRef=useRef<HTMLDivElement>(null);
  const [pdfBusy,setPdfBusy]=useState(false);
  const [companyLogoUrl,setCompanyLogoUrl]=useState("");
@@ -64,57 +64,95 @@ export default function TreasuryPage({language,canWrite=true,canSetup=false}:{la
   setLoading(true);setError("");
   try{
    const scope=await getErpScope();
-   const [cash,banksResult,voucherResult,transferResult,openingResult,partyResult,currencyResult,accountResult,invoiceResult,allocationResult,accountAllocationResult,balanceResult,organizationResult,periodResult]=await Promise.all([
+   // Shared, compact reference data required by every treasury tab.
+   const [cash,banksResult,currencyResult,accountResult,balanceResult,organizationResult,voucherCountResult]=await Promise.all([
     fetchAllRows(db.from("cash_boxes").select("id,account_code,name_ar,name_en,currency_code,gl_account_id,is_active").eq("branch_id",scope.branchId).order("account_code")),
     fetchAllRows(db.from("bank_accounts").select("id,bank_code,bank_name_ar,bank_name_en,account_name,account_number,iban,currency_code,gl_account_id,is_active").eq("branch_id",scope.branchId).order("bank_code")),
-    fetchAllRows(db.from("cash_documents").select("id,document_number,document_date,document_type,party_id,payment_method,cash_box_id,bank_account_id,currency_code,exchange_rate,amount,reference_number,notes,status,journal_id,posted_at").eq("branch_id",scope.branchId).order("document_date",{ascending:false})),
-    fetchAllRows(db.from("cash_transfers").select("*").eq("branch_id",scope.branchId).order("transfer_date",{ascending:false})),
-    fetchAllRows(db.from("treasury_opening_balances").select("cash_box_id,bank_account_id,journal_id").eq("branch_id",scope.branchId)),
-    fetchAllRows(db.from("parties").select("id,party_code,name_ar,name_en,party_kind,phone").eq("organization_id",scope.organizationId).eq("is_active",true).order("party_code")),
     fetchAllRows(db.from("currencies").select("code,name_ar,name_en,decimal_places").eq("is_active",true).order("code")),
     fetchAllRows(db.from("chart_of_accounts").select("id,account_code,name_ar,name_en,account_type,allow_posting,is_active").eq("organization_id",scope.organizationId).eq("is_active",true).eq("allow_posting",true).order("account_code")),
-    fetchAllRows(db.from("documents").select("id,document_number,document_date,document_type,party_id,currency_code,exchange_rate").eq("branch_id",scope.branchId).eq("status","posted").in("document_type",["sales_invoice","purchase_invoice"]).order("document_date",{ascending:false})),
-    fetchAllRows(db.from("cash_document_allocations").select("cash_document_id,invoice_document_id,allocated_amount")),
-    fetchAllRows(db.from("cash_document_account_allocations").select("id,cash_document_id,account_id,allocated_amount,memo")),
     db.rpc("get_treasury_balances",{p_branch_id:scope.branchId}),
     db.from("organizations").select("base_currency,logo_path").eq("id",scope.organizationId).single(),
-    fetchAllRows(db.from("financial_periods").select("id,period_code,start_date,end_date,status").eq("organization_id",scope.organizationId).order("start_date",{ascending:false}))
+    db.from("cash_documents").select("id",{count:"exact",head:true}).eq("branch_id",scope.branchId)
    ]);
-   for(const r of [cash,banksResult,voucherResult,transferResult,openingResult,partyResult,currencyResult,accountResult,invoiceResult,allocationResult,accountAllocationResult,balanceResult,organizationResult,periodResult])if(r.error)throw r.error;
-   const bankIds=(banksResult.data||[]).map((x:BankAccount)=>x.id);
-   const reconResult=bankIds.length?await fetchAllRows(db.from("bank_reconciliations").select("*").in("bank_account_id",bankIds).order("statement_date",{ascending:false})):{data:[],error:null};
-   if(reconResult.error)throw reconResult.error;
-   const reconIds=(reconResult.data||[]).map((x:Reconciliation)=>x.id);
-   const reconLineResult=reconIds.length?await fetchAllRows(db.from("bank_reconciliation_lines").select("*").in("reconciliation_id",reconIds).order("transaction_date",{ascending:false})):{data:[],error:null};
-   if(reconLineResult.error)throw reconLineResult.error;
-   const invoiceIds=(invoiceResult.data||[]).map((x:any)=>x.id);
-   const lineResult=invoiceIds.length?await fetchAllRows(db.from("document_lines").select("document_id,line_total").in("document_id",invoiceIds)):{data:[],error:null};
-   if(lineResult.error)throw lineResult.error;
-   const totalByInvoice=new Map<string,number>();
-   for(const line of lineResult.data||[])totalByInvoice.set(line.document_id,(totalByInvoice.get(line.document_id)||0)+Number(line.line_total));
-   const voucherRows=(voucherResult.data||[]) as Voucher[];
-   const voucherStatus=new Map(voucherRows.map(v=>[v.id,v.status]));
-   const allocationRows=(allocationResult.data||[]) as Allocation[];
-   const reservedByInvoice=new Map<string,number>();
-   for(const a of allocationRows){if(["draft","approved","posted"].includes(voucherStatus.get(a.cash_document_id)||""))reservedByInvoice.set(a.invoice_document_id,(reservedByInvoice.get(a.invoice_document_id)||0)+Number(a.allocated_amount));}
-   setFinancialPeriods((periodResult.data||[]) as {id:string;period_code:string;start_date:string;end_date:string;status:string}[]);
-   setCashBoxes((cash.data||[]) as CashBox[]);setBanks((banksResult.data||[]) as BankAccount[]);setVouchers(voucherRows);setTransfers((transferResult.data||[]) as Transfer[]);setOpeningBalances((openingResult.data||[]) as {cash_box_id:string|null;bank_account_id:string|null;journal_id:string}[]);
-   setParties((partyResult.data||[]) as Party[]);setCurrencies((currencyResult.data||[]) as Currency[]);setAccounts((accountResult.data||[]) as Account[]);
-   setInvoices((invoiceResult.data||[]).map((x:any)=>({...x,total:totalByInvoice.get(x.id)||0,reserved:reservedByInvoice.get(x.id)||0})));setAllocations(allocationRows);setVoucherAccountAllocations((accountAllocationResult.data||[]) as VoucherAccountAllocation[]);
+   for(const r of [cash,banksResult,currencyResult,accountResult,balanceResult,organizationResult,voucherCountResult])if(r.error)throw r.error;
+   const cashRows=(cash.data||[]) as CashBox[];
+   const bankRows=(banksResult.data||[]) as BankAccount[];
+   const currencyRows=(currencyResult.data||[]) as Currency[];
+   const accountRows=(accountResult.data||[]) as Account[];
+   setCashBoxes(cashRows);setBanks(bankRows);setCurrencies(currencyRows);setAccounts(accountRows);
    setBalances(balanceResult.data||[]);setBaseCurrency(organizationResult.data?.base_currency||"EGP");
+   setVoucherCount(voucherCountResult.count||0);
    setCompanyLogoUrl(organizationResult.data?.logo_path?db.storage.from("ms-factory-branding").getPublicUrl(organizationResult.data.logo_path).data.publicUrl:"");
-   setReconciliations((reconResult.data||[]) as Reconciliation[]);setReconciliationLines((reconLineResult.data||[]) as ReconciliationLine[]);
-   setSelectedReconId(v=>v||(reconResult.data?.[0]?.id||""));
-   const orgBaseCurrency=organizationResult.data?.base_currency||"EGP";
-   const defaultCurrency=(currencyResult.data||[]).some((x:Currency)=>x.code===orgBaseCurrency)?orgBaseCurrency:(currencyResult.data||[])[0]?.code||orgBaseCurrency;
-   setDraft(v=>({...v,currency_code:v.currency_code||defaultCurrency,party_id:v.party_id||(partyResult.data?.[0]?.id||""),account_id:v.account_id||(cash.data?.[0]?.id||""),exchange_rate:v.exchange_rate||"1"}));
-   setCashDraft(v=>({...v,currency_code:v.currency_code||defaultCurrency,gl_account_id:v.gl_account_id||(accountResult.data||[]).find((a:Account)=>a.account_code==="1100")?.id||""}));
-   setTransferDraft(v=>({...v,currency_code:v.currency_code||defaultCurrency,source_id:v.source_id||(cash.data?.[0]?.id||""),destination_id:v.destination_id||(banksResult.data?.[0]?.id||"")}));
-   setBankDraft(v=>({...v,currency_code:v.currency_code||defaultCurrency,gl_account_id:v.gl_account_id||(accountResult.data||[]).find((a:Account)=>a.account_code==="1110")?.id||""}));
+
+   const defaultCurrency=(currencyRows.some(x=>x.code===(organizationResult.data?.base_currency||"EGP"))?(organizationResult.data?.base_currency||"EGP"):currencyRows[0]?.code)||"EGP";
+   setCashDraft(v=>({...v,currency_code:v.currency_code||defaultCurrency,gl_account_id:v.gl_account_id||accountRows.find(a=>a.account_code==="1100")?.id||""}));
+   setBankDraft(v=>({...v,currency_code:v.currency_code||defaultCurrency,gl_account_id:v.gl_account_id||accountRows.find(a=>a.account_code==="1110")?.id||""}));
+   setTransferDraft(v=>({...v,currency_code:v.currency_code||defaultCurrency,source_id:v.source_id||(cashRows[0]?.id||""),destination_id:v.destination_id||(bankRows[0]?.id||"")}));
+
+   // Load only the active tab's working set; the rest remains cached in state.
+   if(tab==="cash"||tab==="banks"){
+    const openingResult=await fetchAllRows(db.from("treasury_opening_balances").select("cash_box_id,bank_account_id,journal_id").eq("branch_id",scope.branchId));
+    if(openingResult.error)throw openingResult.error;
+    setOpeningBalances((openingResult.data||[]) as {cash_box_id:string|null;bank_account_id:string|null;journal_id:string}[]);
+    const periodResult=await fetchAllRows(db.from("financial_periods").select("id,period_code,start_date,end_date,status").eq("organization_id",scope.organizationId).order("start_date",{ascending:false}));
+    if(periodResult.error)throw periodResult.error;
+    setFinancialPeriods((periodResult.data||[]) as {id:string;period_code:string;start_date:string;end_date:string;status:string}[]);
+   }
+
+   if(tab==="vouchers"||tab==="reconciliation"){
+    const [voucherResult,partyResult]=await Promise.all([
+     fetchAllRows(db.from("cash_documents").select("id,document_number,document_date,document_type,party_id,payment_method,cash_box_id,bank_account_id,currency_code,exchange_rate,amount,reference_number,notes,status,journal_id,posted_at").eq("branch_id",scope.branchId).order("document_date",{ascending:false})),
+     fetchAllRows(db.from("parties").select("id,party_code,name_ar,name_en,party_kind,phone").eq("organization_id",scope.organizationId).eq("is_active",true).order("party_code"))
+    ]);
+    if(voucherResult.error)throw voucherResult.error;
+    if(partyResult.error)throw partyResult.error;
+    const voucherRows=(voucherResult.data||[]) as Voucher[];
+    setVouchers(voucherRows);setParties((partyResult.data||[]) as Party[]);
+    setVoucherCount(voucherRows.length);
+    if(tab==="vouchers"){
+     const [invoiceResult,allocationResult,accountAllocationResult]=await Promise.all([
+      fetchAllRows(db.from("documents").select("id,document_number,document_date,document_type,party_id,currency_code,exchange_rate").eq("branch_id",scope.branchId).eq("status","posted").in("document_type",["sales_invoice","purchase_invoice"]).order("document_date",{ascending:false})),
+      fetchAllRows(db.from("cash_document_allocations").select("cash_document_id,invoice_document_id,allocated_amount")),
+      fetchAllRows(db.from("cash_document_account_allocations").select("id,cash_document_id,account_id,allocated_amount,memo"))
+     ]);
+     for(const r of [invoiceResult,allocationResult,accountAllocationResult])if(r.error)throw r.error;
+     const invoiceIds=(invoiceResult.data||[]).map((x:any)=>x.id);
+     const lineResult=invoiceIds.length?await fetchAllRows(db.from("document_lines").select("document_id,line_total").in("document_id",invoiceIds)):{data:[],error:null};
+     if(lineResult.error)throw lineResult.error;
+     const totalByInvoice=new Map<string,number>();
+     for(const line of lineResult.data||[])totalByInvoice.set(line.document_id,(totalByInvoice.get(line.document_id)||0)+Number(line.line_total));
+     const voucherStatus=new Map(voucherRows.map(v=>[v.id,v.status]));
+     const allocationRows=(allocationResult.data||[]) as Allocation[];
+     const reservedByInvoice=new Map<string,number>();
+     for(const a of allocationRows)if(["draft","approved","posted"].includes(voucherStatus.get(a.cash_document_id)||""))reservedByInvoice.set(a.invoice_document_id,(reservedByInvoice.get(a.invoice_document_id)||0)+Number(a.allocated_amount));
+     setInvoices((invoiceResult.data||[]).map((x:any)=>({...x,total:totalByInvoice.get(x.id)||0,reserved:reservedByInvoice.get(x.id)||0})));
+     setAllocations(allocationRows);
+     setVoucherAccountAllocations((accountAllocationResult.data||[]) as VoucherAccountAllocation[]);
+     setDraft(v=>({...v,currency_code:v.currency_code||defaultCurrency,party_id:v.party_id||((partyResult.data||[])[0]?.id||""),account_id:v.account_id||(cashRows[0]?.id||""),exchange_rate:v.exchange_rate||"1"}));
+    }
+   }
+
+   if(tab==="transfers"){
+    const transferResult=await fetchAllRows(db.from("cash_transfers").select("*").eq("branch_id",scope.branchId).order("transfer_date",{ascending:false}));
+    if(transferResult.error)throw transferResult.error;
+    setTransfers((transferResult.data||[]) as Transfer[]);
+   }
+
+   if(tab==="reconciliation"){
+    const bankIds=bankRows.map(x=>x.id);
+    const reconResult=bankIds.length?await fetchAllRows(db.from("bank_reconciliations").select("*").in("bank_account_id",bankIds).order("statement_date",{ascending:false})):{data:[],error:null};
+    if(reconResult.error)throw reconResult.error;
+    const reconIds=(reconResult.data||[]).map((x:Reconciliation)=>x.id);
+    const reconLineResult=reconIds.length?await fetchAllRows(db.from("bank_reconciliation_lines").select("*").in("reconciliation_id",reconIds).order("transaction_date",{ascending:false})):{data:[],error:null};
+    if(reconLineResult.error)throw reconLineResult.error;
+    setReconciliations((reconResult.data||[]) as Reconciliation[]);
+    setReconciliationLines((reconLineResult.data||[]) as ReconciliationLine[]);
+    setSelectedReconId(v=>v||(reconResult.data?.[0]?.id||""));
+   }
   }catch(e){setError(getDatabaseError(e,language));}finally{setLoading(false);}
  }
  useErpRealtimeRefresh(() => { void load(); }, ["cash_documents","cash_transfers","journals","documents","bank_accounts","cash_boxes"]);
- useEffect(()=>{void load();},[language]);
+ useEffect(()=>{void load();},[language,tab]);
  const partyName=(id:string)=>{const p=parties.find(x=>x.id===id);return p?(ar?p.name_ar:(p.name_en||p.name_ar)):"—";};
   const selectedVoucherShareMessage=selectedVoucher?(ar?`مرحباً ${partyName(selectedVoucher.party_id)}، مرفق ${selectedVoucher.document_type==="receipt"?t.receipt:selectedVoucher.document_type==="payment"?t.payment:selectedVoucher.document_type==="customer_refund"?t.customerRefund:t.supplierRefund} رقم ${selectedVoucher.document_number} بتاريخ ${formatDate(selectedVoucher.document_date)} بقيمة ${Number(selectedVoucher.amount).toLocaleString(ar?"ar-EG":"en-US",{minimumFractionDigits:2,maximumFractionDigits:2})+" "+selectedVoucher.currency_code}.`:`Hello ${partyName(selectedVoucher.party_id)}, please find ${selectedVoucher.document_type==="receipt"?t.receipt:selectedVoucher.document_type==="payment"?t.payment:selectedVoucher.document_type==="customer_refund"?t.customerRefund:t.supplierRefund} ${selectedVoucher.document_number} dated ${formatDate(selectedVoucher.document_date)} for ${Number(selectedVoucher.amount).toLocaleString(ar?"ar-EG":"en-US",{minimumFractionDigits:2,maximumFractionDigits:2})+" "+selectedVoucher.currency_code}.`):"";
  const balanceFor=(accountId:string)=>balances.find(x=>x.account_id===accountId)?.balance_currency||0;
@@ -346,7 +384,7 @@ export default function TreasuryPage({language,canWrite=true,canSetup=false}:{la
  return <section>
   <div className="module-toolbar"><div><h2>{t.title}</h2><p>{t.subtitle}</p></div><div className="catalog-actions">{(tab==="vouchers"||tab==="transfers"||tab==="cash"||tab==="banks")&&<button className="catalog-button" onClick={exportTreasury}><FileSpreadsheet size={15}/>{ar?"تصدير Excel":"Export Excel"}</button>}<div className="user-search"><Search size={16}/><input className="catalog-search" value={query} onChange={e=>setQuery(e.target.value)} placeholder={t.search}/></div><button className="catalog-button" onClick={()=>void load()}><RefreshCw size={15}/>{t.refresh}</button>{canWrite&&<><button className="catalog-button primary" onClick={()=>openVoucher("receipt")}><Plus size={15}/>{t.addReceipt}</button><button className="catalog-button" onClick={()=>openVoucher("payment")}><Plus size={15}/>{t.addPayment}</button></>}</div></div>
   {notice&&<div className="auth-message success">{notice}</div>}{error&&<div className="auth-message error" role="alert">{error}</div>}
-  <div className="catalog-summary"><article><span>{t.cashTotal}</span><strong>{fmt(cashTotal,baseCurrency)}</strong></article><article><span>{t.bankTotal}</span><strong>{fmt(bankTotal,baseCurrency)}</strong></article><article><span>{t.vouchersCount}</span><strong>{vouchers.length}</strong></article></div>
+  <div className="catalog-summary"><article><span>{t.cashTotal}</span><strong>{fmt(cashTotal,baseCurrency)}</strong></article><article><span>{t.bankTotal}</span><strong>{fmt(bankTotal,baseCurrency)}</strong></article><article><span>{t.vouchersCount}</span><strong>{voucherCount}</strong></article></div>
   <div className="inventory-tabs">{(["cash","banks","vouchers","transfers","reconciliation"] as const).map(v=><button key={v} className={tab===v?"selected":""} onClick={()=>setTab(v)}>{t[v]}</button>)}</div>
   {(tab==="vouchers"||tab==="transfers")&&<DateRangeFilter language={language} onChange={(from,to)=>setDateRange({from,to})}/>}
   <div className="panel catalog-table-panel">
