@@ -4927,6 +4927,40 @@ export type Database = {
         ComputedFields: never
         Relationships: []
       }
+      cash_transfer_register: {
+        Row: {
+          amount: number
+          branch_id: string
+          created_at: string
+          created_by: string | null
+          currency_code: string
+          destination_bank_account_id: string | null
+          destination_cash_box_id: string | null
+          destination_name_ar: string | null
+          destination_name_en: string | null
+          destination_type: string
+          destination_wallet_account_id: string | null
+          exchange_rate: number
+          id: string
+          journal_id: string | null
+          notes: string | null
+          organization_id: string
+          posted_at: string | null
+          reference_number: string | null
+          search_text: string
+          source_bank_account_id: string | null
+          source_cash_box_id: string | null
+          source_name_ar: string | null
+          source_name_en: string | null
+          source_type: string
+          source_wallet_account_id: string | null
+          status: string
+          transfer_date: string
+          transfer_number: string
+        }
+        ComputedFields: never
+        Relationships: []
+      }
       subcontractor_custody_statement: {
         Row: {
           accepted_quantity: number
