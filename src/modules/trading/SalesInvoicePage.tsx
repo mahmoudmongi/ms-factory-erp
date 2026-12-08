@@ -229,8 +229,14 @@ export default function SalesInvoicePage({language,canWrite=true}:{language:Lang
   setSaving(true);setError("");setNotice("");
   try{
    const number="SI-"+localDateString().replaceAll("-","")+"-"+crypto.randomUUID().slice(0,6).toUpperCase();
-   const {error}=await supabase.rpc("create_sales_invoice_draft",{p_sales_order_id:selectedLine.order,p_invoice_number:number,p_invoice_date:localDateString(),p_allocations:[{delivery_line_id:selected,quantity:qty}] as Json});
-   if(error)throw error;setShow(false);setNotice(t.saved);setSelected("");setQuantity("1");await load();
+   const {data:invoiceId,error:createError}=await supabase.rpc("create_sales_invoice_draft",{p_sales_order_id:selectedLine.order,p_invoice_number:number,p_invoice_date:localDateString(),p_allocations:[{delivery_line_id:selected,quantity:qty}] as Json});
+   if(createError)throw createError;
+   if(!invoiceId)throw new Error(ar?"تم إنشاء الفاتورة دون إرجاع رقمها؛ راجع سجل الفواتير.":"Invoice creation returned no document ID; review the invoice register.");
+   setShow(false);setSelected("");setQuantity("1");
+   const {error:postError}=await supabase.rpc("post_sales_invoice",{p_invoice_id:invoiceId});
+   if(postError)setError((ar?"تم حفظ الفاتورة كمسودة، لكن تعذر ترحيلها تلقائيًا. لم يتم إنشاء قيد أو حركة مخزون. افتح التفاصيل وأعد المحاولة بعد معالجة السبب: ":"Invoice saved as a draft, but automatic posting failed. No journal or stock movement was created. Open its details and retry after resolving: ")+invoiceActionError(postError));
+   else setNotice(t.postedMsg);
+   await load();
   }catch(e){setError(getDatabaseError(e,language));}finally{setSaving(false);}
  }
  function invoiceActionError(e:unknown){const message=e&&typeof e==="object"&&"message" in e?String((e as {message?:unknown}).message??""):String(e??"");if(message.includes("Credit limit exceeded"))return ar?"لا يمكن ترحيل الفاتورة لأن مديونية العميل الحالية مضافاً إليها هذه الفاتورة ستتجاوز حد الائتمان المسجل. راجع حد الائتمان أو حصّل جزءاً من المستحقات أولاً.":message;return getDatabaseError(e,language);}
