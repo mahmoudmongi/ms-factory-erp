@@ -47,6 +47,7 @@ export default function PurchaseInvoicePage({language,canWrite=true}:{language:L
  const [dirtyLineIds,setDirtyLineIds]=useState<string[]>([]);
  const [companyLogoUrl,setCompanyLogoUrl]=useState("");
  const invoicePdfRef=useRef<HTMLDivElement>(null);
+ const entryLoadInFlight=useRef(false);
  const [pdfBusy,setPdfBusy]=useState(false);
  const [selected,setSelected]=useState(""),[quantity,setQuantity]=useState("1");
  const [mode,setMode]=useState<"receipt"|"oneStep">("oneStep");
@@ -94,8 +95,8 @@ export default function PurchaseInvoicePage({language,canWrite=true}:{language:L
  }
 
  async function loadEntryData(force=false){
-  if(!supabase||entryLoading||(!force&&entryLoaded))return;
-  setEntryLoading(true);
+  if(!supabase||entryLoadInFlight.current||(!force&&entryLoaded))return;
+  entryLoadInFlight.current=true;setEntryLoading(true);
   try{
    const scope=await getErpScope();
    const [receiptResult,productResult,unitResult,inventoryStock]=await Promise.all([
@@ -130,7 +131,7 @@ export default function PurchaseInvoicePage({language,canWrite=true}:{language:L
    const initialWarehouseId=oneStepDraft.warehouse_id;
    const initialWarehouseProducts=productRowsWithVariants.filter(product=>product.default_warehouse_id===initialWarehouseId||(inventoryStock.data||[]).some(stock=>stock.product_id===product.id&&stock.warehouse_id===initialWarehouseId&&Number(stock.quantity_on_hand)>0));
    setOneStepLines(v=>v.map((line,index)=>{const product=productRowsWithVariants.find(x=>x.id===line.product_id)||initialWarehouseProducts[0];return index===0&&!line.product_id?{...line,product_id:product?.id||"",variant_id:product?.variants[0]?.id||"",unit_code:product?.base_unit||"",conversion_to_base:"1"}:line;}));
-  }catch(e){setError(getDatabaseError(e,language));}finally{setEntryLoading(false);}
+  }catch(e){setError(getDatabaseError(e,language));}finally{entryLoadInFlight.current=false;setEntryLoading(false);}
  }
 
  useErpRealtimeRefresh(()=>{void load();if(show||selectedInvoice)void loadEntryData(true);},["documents","stock_movements","journals","purchase_receipts","purchase_receipt_lines","purchase_returns","cash_documents","products","product_variants","product_units","purchase_invoice_allocations"]);
@@ -362,7 +363,7 @@ async function createPurchaseItem(e:FormEvent<HTMLFormElement>){
    </div>
    <label>{ar?"العملة":"Currency"}<select value={oneStepDraft.currency_code} onChange={e=>setOneStepDraft(v=>({...v,currency_code:e.target.value}))}>{currencies.map(x=><option key={x.code} value={x.code}>{x.code} · {ar?x.name_ar:x.name_en}</option>)}</select></label>
    {oneStepDraft.currency_code!==baseCurrency&&<label>{ar?"سعر الصرف":"Exchange Rate"}<input type="number" min="0.000001" step="0.000001" value={oneStepDraft.exchange_rate} onChange={e=>setOneStepDraft(v=>({...v,exchange_rate:e.target.value}))} required/></label>}
-  </div>:<><div className="catalog-form"><label className="full">{t.receipt}<select value={selected} onChange={e=>setSelected(e.target.value)} required><option value="">{t.choose}</option>{receiptOptions.map(x=><option key={x.id} value={x.id}>{x.receipt} · {x.item} · {x.remaining}</option>)}</select></label><label>{t.qty}<input type="number" min="0.0001" max={selectedLine?.remaining} step="0.0001" value={quantity} onChange={e=>setQuantity(e.target.value)} required/></label><label>{t.remaining}<input readOnly value={selectedLine?.remaining??"—"}/></label></div>{!receiptOptions.length&&<div className="auth-message error">{t.noReceipts}</div>}</>}<div className="catalog-form-actions"><button type="button" className="catalog-button" onClick={()=>setShow(false)}>{t.cancel}</button><button type="submit" className="catalog-button primary" disabled={!canWrite||saving||(mode==="receipt"?!selectedLine:(!oneStepDraft.party_id||!oneStepDraft.warehouse_id||!oneStepWarehouseValid||!oneStepLines.length||oneStepLines.some(line=>!line.product_id)))}>{saving?"…":t.create}</button></div></form></div></div>}
+  </div>:<><div className="catalog-form"><label className="full">{t.receipt}<select value={selected} onChange={e=>setSelected(e.target.value)} required><option value="">{t.choose}</option>{receiptOptions.map(x=><option key={x.id} value={x.id}>{x.receipt} · {x.item} · {x.remaining}</option>)}</select></label><label>{t.qty}<input type="number" min="0.0001" max={selectedLine?.remaining} step="0.0001" value={quantity} onChange={e=>setQuantity(e.target.value)} required/></label><label>{t.remaining}<input readOnly value={selectedLine?.remaining??"—"}/></label></div>{!receiptOptions.length&&<div className="auth-message error">{t.noReceipts}</div>}</>}<div className="catalog-form-actions"><button type="button" className="catalog-button" onClick={()=>setShow(false)}>{t.cancel}</button><button type="submit" className="catalog-button primary" disabled={!canWrite||saving||entryLoading||(mode==="receipt"?!selectedLine:(!oneStepDraft.party_id||!oneStepDraft.warehouse_id||!oneStepWarehouseValid||!oneStepLines.length||oneStepLines.some(line=>!line.product_id)))}>{saving?"…":t.create}</button></div></form></div></div>}
  {newProductOpen&&<div className="modal-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget)setNewProductOpen(false);}}><div className="catalog-modal" role="dialog" aria-modal="true"><h2>{ar?"إضافة خامة جديدة":"Add new raw material"}</h2><form onSubmit={createPurchaseItem}><div className="catalog-form"><label>{ar?"الاسم بالعربية":"Arabic name"}<input value={newProductDraft.name_ar} onChange={e=>setNewProductDraft(v=>({...v,name_ar:e.target.value}))} required/></label><label>{ar?"الاسم بالإنجليزية":"English name"}<input value={newProductDraft.name_en} onChange={e=>setNewProductDraft(v=>({...v,name_en:e.target.value}))}/></label><label>{ar?"الوحدة الأساسية":"Base unit"}<select value={newProductDraft.base_unit} onChange={e=>setNewProductDraft(v=>({...v,base_unit:e.target.value}))} required><option value="">—</option>{units.map(unit=><option key={unit.code} value={unit.code}>{unit.code} · {ar?unit.name_ar:unit.name_en}</option>)}</select></label><label>{ar?"الباركود":"Barcode"}<input dir="ltr" value={newProductDraft.barcode} onChange={e=>setNewProductDraft(v=>({...v,barcode:e.target.value}))}/></label><div className="full notice">{ar?"سيتم إنشاء الصنف كخامة وربطه بالمخزن المحدد، ثم ستضيف الفاتورة الكمية المقبولة إلى رصيد المخزون عند الترحيل.":"The item will be created as a raw material in the selected warehouse. Accepted quantity will enter stock when the invoice is posted."}</div></div><div className="catalog-form-actions"><button type="button" className="catalog-button" onClick={()=>setNewProductOpen(false)}>{t.cancel}</button><button className="catalog-button primary" disabled={newProductSaving||!units.length}>{newProductSaving?"…":ar?"إضافة الخامة":"Add material"}</button></div></form></div></div>}
  {cameraOpen&&<BarcodeCameraScanner language={language} onDetected={code=>{setCameraOpen(false);scanBarcode(code);}} onClose={()=>setCameraOpen(false)}/>}
   </section>;
