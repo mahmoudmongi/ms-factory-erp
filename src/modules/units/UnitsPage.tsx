@@ -2,7 +2,9 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Search, Ruler, RefreshCw, Pencil, X } from "lucide-react";
 import type { Language } from "../../i18n";
 import { supabase } from "../../lib/supabase";
-import { getDatabaseError } from "../../lib/erp";
+import { getDatabaseError, getErpScope } from "../../lib/erp";
+import { getOrLoadCached, invalidateQueryCache } from "../../lib/queryCache";
+import { useErpRealtimeRefresh } from "../../lib/realtime";
 
 type Unit={code:string;name_ar:string;name_en:string;decimal_places:number;is_active:boolean};
 const labels={
@@ -14,7 +16,17 @@ export default function UnitsPage({language,canWrite=false}:{language:Language;c
  const [rows,setRows]=useState<Unit[]>([]),[query,setQuery]=useState(""),[loading,setLoading]=useState(true),[error,setError]=useState("");
  const [editing,setEditing]=useState<Unit|null>(null),[saving,setSaving]=useState(false),[notice,setNotice]=useState("");
  const [draft,setDraft]=useState({name_ar:"",name_en:"",decimal_places:"2"});
- async function load(){if(!supabase){setError(t.notConfigured);setLoading(false);return;}setLoading(true);setError("");try{const {data,error}=await supabase.from("units_of_measure").select("code,name_ar,name_en,decimal_places,is_active").order("code");if(error)throw error;setRows((data||[]) as Unit[]);}catch(e){setError(getDatabaseError(e,language));}finally{setLoading(false);}}
+ async function load(force=false){if(!supabase){setError(t.notConfigured);setLoading(false);return;}setLoading(true);setError("");try{
+  const scope=await getErpScope();
+  const cacheKey=`units:${scope.userId}:${scope.organizationId}:${scope.branchId}`;
+  const unitRows=await getOrLoadCached(cacheKey,async()=>{
+   const {data,error}=await supabase.from("units_of_measure").select("code,name_ar,name_en,decimal_places,is_active").order("code").order("code");
+   if(error)throw error;
+   return (data||[]) as Unit[];
+  },{force});
+  setRows(unitRows);
+ }catch(e){setError(getDatabaseError(e,language));}finally{setLoading(false);}}
+ useErpRealtimeRefresh(()=>{invalidateQueryCache("units:");void load(true);},["units_of_measure"]);
  useEffect(()=>{void load();},[language]);
  function openEdit(unit:Unit){setEditing(unit);setDraft({name_ar:unit.name_ar,name_en:unit.name_en,decimal_places:String(unit.decimal_places)});setError("");setNotice("");}
  async function saveUnit(event:FormEvent<HTMLFormElement>){
@@ -24,12 +36,12 @@ export default function UnitsPage({language,canWrite=false}:{language:Language;c
   setSaving(true);setError("");setNotice("");
   const {error:saveError}=await supabase.from("units_of_measure").update({name_ar:draft.name_ar.trim(),name_en:draft.name_en.trim(),decimal_places:decimals}).eq("code",editing.code);
   if(saveError)setError(getDatabaseError(saveError,language));
-  else{setNotice(t.saved);setEditing(null);await load();}
+  else{invalidateQueryCache("units:");setNotice(t.saved);setEditing(null);await load(true);}
   setSaving(false);
  }
  const filtered=useMemo(()=>rows.filter(u=>[u.code,u.name_ar,u.name_en].some(v=>v.toLowerCase().includes(query.trim().toLowerCase()))),[rows,query]);
  return <section>
-  <div className="module-toolbar"><div><h2>{t.title}</h2><p>{t.subtitle}</p></div><div className="catalog-actions"><div style={{position:"relative",display:"flex",alignItems:"center"}}><Search size={16} style={{position:"absolute",insetInlineStart:11,color:"#8792a5"}}/><input className="catalog-search" style={{paddingInlineStart:34}} value={query} onChange={e=>setQuery(e.target.value)} placeholder={t.search}/></div><button className="catalog-button" onClick={()=>void load()}><RefreshCw size={15}/></button></div></div>
+  <div className="module-toolbar"><div><h2>{t.title}</h2><p>{t.subtitle}</p></div><div className="catalog-actions"><div style={{position:"relative",display:"flex",alignItems:"center"}}><Search size={16} style={{position:"absolute",insetInlineStart:11,color:"#8792a5"}}/><input className="catalog-search" style={{paddingInlineStart:34}} value={query} onChange={e=>setQuery(e.target.value)} placeholder={t.search}/></div><button className="catalog-button" onClick={()=>void load(true)}><RefreshCw size={15}/></button></div></div>
   <div className="catalog-summary"><article><span>{t.total}</span><strong>{rows.length}</strong></article><article><span>{t.used}</span><strong>{rows.filter(u=>u.is_active).length}</strong></article><article><span>{t.decimals}</span><strong>0–6</strong></article></div>
   {error&&<div className="auth-message error" role="alert">{error}</div>}
   <div className="panel catalog-table-panel"><div className="module-toolbar" style={{padding:"15px 18px 0",margin:"0"}}><div style={{display:"flex",alignItems:"center",gap:8,color:"#7e8ba2"}}><Ruler size={18}/><strong style={{color:"#26334a",fontSize:14}}>{ar?"دليل الوحدات":"Unit List"}</strong></div></div><div className="table-wrap"><table><thead><tr><th>{t.code}</th><th>{t.nameAr}</th><th>{t.nameEn}</th><th>{t.decimals}</th><th>{t.status}</th>{canWrite&&<th>{ar?"الإجراءات":"Actions"}</th>}</tr></thead><tbody>{filtered.map(u=><tr key={u.code}><td className="document-number">{u.code}</td><td>{u.name_ar}</td><td>{u.name_en}</td><td>{u.decimal_places}</td><td><span className={`stock-pill ${u.is_active?"":"out"}`}>{u.is_active?t.active:t.inactive}</span></td>{canWrite&&<td><button className="catalog-button" onClick={()=>openEdit(u)}><Pencil size={14}/>{t.edit}</button></td>}</tr>)}</tbody></table>{loading&&<div className="empty-state">{t.loading}</div>}{!loading&&filtered.length===0&&<div className="empty-state">{t.empty}</div>}</div></div>
