@@ -5540,7 +5540,7 @@ export type Database = {
           p_contractor_party_id: string
           p_job_id: string
           p_name_ar: string
-          p_name_en?: string | null
+          p_name_en: string | null
           p_operation_code: string
           p_planned_quantity: number
           p_sequence_no: number
