@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, development-next]
+    branches: [main, development-next, feat/simplified-erp-experience-next]
   pull_request:
     branches: [main, development-next]
   workflow_dispatch:
