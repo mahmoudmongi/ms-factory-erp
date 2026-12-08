@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { strict as assert } from "node:assert";
 
 const source = readFileSync("src/modules/treasury/TreasuryPage.tsx", "utf8");
-const loadStart = source.indexOf("async function load(){");
+const loadStart = source.indexOf("async function load(force=false){");
 const loadEnd = source.indexOf("useErpRealtimeRefresh", loadStart);
 assert.ok(loadStart >= 0 && loadEnd > loadStart, "Treasury loader must exist");
 const load = source.slice(loadStart, loadEnd);
