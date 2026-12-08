@@ -24,11 +24,11 @@ npm run build
 
 لا تضع أبداً service_role أو أي مفتاح سري في متغير يبدأ بـ `VITE_`.
 
-## بيئة MS Factory
-- Supabase: `https://zscquwqjcjdzswbwzvsc.supabase.co` — المشروع المخصص لـ MS Factory ERP فقط.
-- Cloudflare Worker: `ms-factory-erp`.
-- التطبيق: https://ms-factory-erp.msfsys.workers.dev
-- مستودع المصدر: https://github.com/mahmoudmongi/ms-factory-erp — الفرع `main`.
+## بيئة التطوير الحالية
+- مستودع المصدر: https://github.com/mahmoudmongi/ms-factory-erp — فرع العمل `development-next`.
+- Supabase QA: المشروع `kgnucuzqiauufyiageez` فقط لأعمال التطوير والاختبار.
+- Cloudflare Worker للتطوير: `ms-factory-erp-dev` — https://ms-factory-erp-dev.msfsys.workers.dev.
+- بيئة Production منفصلة وخارج نطاق التعديلات والاختبارات الحالية.
 
 مشروع HR القديم خارج النطاق تماماً ولا يجوز استخدامه أو تعديله.
 
@@ -57,7 +57,7 @@ npm run build
 تُدار مراحل الاستكمال والاختبارات ومعايير القبول في [خارطة التسليم](./docs/DELIVERY_ROADMAP.md)، وتُوثق القرارات في [قواعد المشروع](./PROJECT_RULES.md) و[سجل التنفيذ](./PROJECT_LOG.md) و[المعمارية](./docs/ARCHITECTURE.md).
 
 ## النشر
-Cloudflare Workers Builds مرتبط بمستودع GitHub والفرع `main`، ويستخدم `npm run build` ثم `npx wrangler deploy`. متغيرات البناء الأمامية المسموح بها فقط هي رابط Supabase والمفتاح publishable.
+Cloudflare Workers Builds لبيئة التطوير مرتبط بفرع `development-next`، ويستخدم `npm run build` ثم `npx wrangler deploy --config wrangler.dev.jsonc`. متغيرات البناء الأمامية المسموح بها فقط هي رابط Supabase QA ومفتاح publishable. لا تستخدم إعداد `wrangler.jsonc` أو Worker الإنتاج ضمن دورة التطوير.
 
 
 ## PWA والتثبيت

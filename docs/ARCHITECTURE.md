@@ -1,5 +1,7 @@
 # MS Factory ERP — Architecture & Workflow Notes
 
+> **تنبيه حداثة:** يحتوي هذا الملف على قرارات وخط أساس تاريخية من مراحل التأسيس الأولى، وبعض أعداد الجداول والمهاجرات وحالات الوحدات الواردة لاحقاً لم تعد تمثل الحالة الحالية. المرجع التنفيذي الأحدث هو `docs/DELIVERY_ROADMAP.md`، ونطاق التطوير الحالي هو `development-next` مع Supabase QA فقط. لا تستخدم معرّفات أو تعليمات النشر التاريخية هنا لتوجيه أي تعديل حالي.
+
 ## Application structure
 
 - Frontend: React + TypeScript + Vite.
@@ -11,7 +13,11 @@
 
 ## Important environment boundary
 
-The unrelated HR Supabase project is intentionally not used and has not been modified. A dedicated MS Factory ERP project exists in the MS Factory organization (`zscquwqjcjdzswbwzvsc`, `eu-west-1`). Migrations `0001`–`0017` and the reference seed have been applied to that dedicated project only.
+- Active development branch: `development-next`.
+- Active QA database: Supabase project `kgnucuzqiauufyiageez`.
+- Development Worker: `ms-factory-erp-dev` at `https://ms-factory-erp-dev.msfsys.workers.dev`, configured with `wrangler.dev.jsonc`.
+- Production database and Worker are separate and must not be modified by development tasks.
+- The early project identifiers and migration counts in the historical sections below are not authoritative for the current environment.
 
 ## Current UI implementation status
 
