@@ -481,3 +481,24 @@ html body #root .erp-period-filter>button.selected {
   padding: 0;
   background: transparent;
 }
+
+
+/* Shared sort controls for treasury data tables. */
+.table-sort-trigger {
+  display:inline-flex;
+  align-items:center;
+  gap:6px;
+  border:0;
+  padding:0;
+  color:inherit;
+  background:transparent;
+  font:inherit;
+  font-weight:700;
+  white-space:nowrap;
+  cursor:pointer;
+}
+.table-sort-trigger:focus-visible {
+  outline:2px solid var(--erp-primary);
+  outline-offset:3px;
+  border-radius:3px;
+}
