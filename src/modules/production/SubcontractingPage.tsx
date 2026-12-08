@@ -74,8 +74,8 @@ export default function SubcontractingPage({language}:{language:Language}){
    if(p.error)throw p.error;if(pa.error)throw pa.error;if(w.error)throw w.error;if(org.error)throw org.error;if(u.error)throw u.error;setCustodyError(c.error||cs.error?getDatabaseError(c.error||cs.error,language):"");
    setBaseCurrency(org.data.base_currency||"EGP");setCostDraft(v=>({...v,currency_code:v.currency_code||org.data.base_currency||"EGP"}));
    const productIds=(p.data||[]).map(x=>x.id);
-   const vr=productIds.length?await cachedRows<ProductVariant>(supabase.from("product_variants").select("id,product_id,size_code,color_code,barcode").in("product_id",productIds)):{data:[],error:null};
-   const pu=productIds.length?await cachedRows<ProductUnit>(supabase.from("product_units").select("id,product_id,unit_code,conversion_to_base,is_base").in("product_id",productIds)):{data:[],error:null};
+   const vr=productIds.length?await cachedRows<ProductVariant>(supabase.from("product_variants").select("id,product_id,size_code,color_code,barcode").in("product_id",productIds),referenceKey+"product-variants",force):{data:[],error:null};
+   const pu=productIds.length?await cachedRows<ProductUnit>(supabase.from("product_units").select("id,product_id,unit_code,conversion_to_base,is_base").in("product_id",productIds),referenceKey+"product-units",force):{data:[],error:null};
    if(vr.error)throw vr.error;if(pu.error)throw pu.error;
    const [m,r]=await Promise.all([
     ids.length?fetchAllRows(supabase.from("subcontract_job_materials").select("id,subcontract_job_id,material_product_id,variant_id,unit_code,source_unit_code,conversion_to_base,planned_quantity,sent_quantity,consumed_quantity,returned_quantity,waste_quantity,unit_cost").in("subcontract_job_id",ids)):{data:[],error:null},
