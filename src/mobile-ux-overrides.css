@@ -236,3 +236,14 @@
 @media(max-width:760px) {
   .modal-backdrop { overflow-x:hidden; overflow-y:auto; -webkit-overflow-scrolling:touch; overscroll-behavior:contain; touch-action:pan-y pinch-zoom; }
 }
+
+
+/* Product action rows scroll with the product form instead of sticking over the content. */
+@media (max-width: 760px) {
+  .products-page .catalog-form-actions {
+    position: static;
+    inset-block-end: auto;
+    z-index: auto;
+    background: transparent;
+  }
+}
