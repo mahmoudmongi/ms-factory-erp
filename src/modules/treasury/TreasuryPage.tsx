@@ -34,7 +34,8 @@ const words={
 export default function TreasuryPage({language,canWrite=true,canSetup=false}:{language:Language;canWrite?:boolean;canSetup?:boolean}){
  const ar=language==="ar",t=words[language],db=supabase as any;
  const [tab,setTab]=useState<"cash"|"banks"|"vouchers"|"transfers"|"reconciliation">("cash");
- const [cashBoxes,setCashBoxes]=useState<CashBox[]>([]),[banks,setBanks]=useState<BankAccount[]>([]),[vouchers,setVouchers]=useState<Voucher[]>([]),[transfers,setTransfers]=useState<Transfer[]>([]),[selectedVoucher,setSelectedVoucher]=useState<Voucher|null>(null),[selectedTenders,setSelectedTenders]=useState<TenderRow[]>([]);\n const [voucherCount,setVoucherCount]=useState(0);
+ const [cashBoxes,setCashBoxes]=useState<CashBox[]>([]),[banks,setBanks]=useState<BankAccount[]>([]),[vouchers,setVouchers]=useState<Voucher[]>([]),[transfers,setTransfers]=useState<Transfer[]>([]),[selectedVoucher,setSelectedVoucher]=useState<Voucher|null>(null),[selectedTenders,setSelectedTenders]=useState<TenderRow[]>([]);
+ const [voucherCount,setVoucherCount]=useState(0);
  const voucherPdfRef=useRef<HTMLDivElement>(null);
  const [pdfBusy,setPdfBusy]=useState(false);
  const [companyLogoUrl,setCompanyLogoUrl]=useState("");
