@@ -14,8 +14,8 @@ for (const [name, source, rendered, exportToken] of [
   assert.ok(source.includes(exportToken), name + " export must preserve sorted row order");
   assert.match(source, /aria-label=\{ar\?\"ترتيب حسب\":\"Sort by\"\}/, name + " sort control must have an accessible bilingual label");
 }
-assert.match(stages, /sortedOperations\\.map\\(op=>\\{/, "External operation stage table must render sorted rows");
-assert.match(stages, /sortDirection===\\\"asc\\\"\\?\\\"desc\\\":\\\"asc\\\"/, "External operation stages must support both sort directions");
-assert.match(stages, /localeCompare\\(String\\(right\\),ar\\?\\\"ar\\\":\\\"en\\\",\\{numeric:true,sensitivity:\\\"base\\\"\\}\\)/, "External operation stages must use locale-aware numeric text sorting");
-assert.match(stages, /aria-label=\\{ar\\?\\\"ترتيب حسب\\\":\\\"Sort by\\\"\\}/, "External operation sort control must be accessible");
+assert.ok(stages.includes("sortedOperations.map(op=>{"), "External operation stage table must render sorted rows");
+assert.ok(stages.includes('v==="asc"?"desc":"asc"'), "External operation stages must support both sort directions");
+assert.ok(stages.includes('String(left).localeCompare(String(right),ar?"ar":"en",{numeric:true,sensitivity:"base"})'), "External operation stages must use locale-aware numeric text sorting");
+assert.ok(stages.includes('aria-label={ar?"ترتيب حسب":"Sort by"}'), "External operation sort control must be accessible");
 console.log("Production sorting checks passed for internal orders, subcontracting jobs and external operation stages.");
