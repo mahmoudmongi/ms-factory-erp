@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useErpRealtimeRefresh } from "../../lib/realtime";
+import { getOrLoadCached, invalidateQueryCache } from "../../lib/queryCache";
 import { Plus, RefreshCw, Factory, Boxes, ClipboardCheck, PackageCheck, Hammer, FileSpreadsheet } from "lucide-react";
 import type { Language } from "../../i18n";
 import DateRangeFilter from "../../components/DateRangeFilter";
@@ -7,6 +8,12 @@ import type { Json, Tables } from "../../lib/database.types";
 import { supabase } from "../../lib/supabase";
 import { getErpScope, getDatabaseError, localDateString, fetchAllRows } from "../../lib/erp";
 import { downloadExcelFile } from "../../lib/export";
+
+
+async function cachedRows<T>(query:any,key:string,force=false):Promise<{data:T[]|null;error:any|null}>{
+ const data=await getOrLoadCached<T[]>(key,async()=>{const result=await fetchAllRows<T>(query);if(result.error)throw result.error;return result.data||[];},{force});
+ return {data,error:null};
+}
 
 type Product=Pick<Tables<"products">,"id"|"sku"|"name_ar"|"name_en"|"product_kind"|"base_unit">;
 type ProductVariant=Pick<Tables<"product_variants">,"id"|"product_id"|"size_code"|"color_code"|"barcode">;
@@ -46,24 +53,25 @@ export default function InternalProductionPage({language}:{language:Language}){
  const [costDraft,setCostDraft]=useState({cost_type:"labor",description:"",amount:"",currency_code:"",exchange_rate:"1",cost_date:localDateString()});
  const [receiveDraft,setReceiveDraft]=useState({received_quantity:"",accepted_quantity:"",rejected_quantity:"0",receipt_date:localDateString(),notes:""});
 
- async function load(){
+ async function load(force=false){
   if(!supabase){setError("Supabase is not configured.");setLoading(false);return;}
   setLoading(true);setError("");
   try{
    const scope=await getErpScope();
+   const referenceKey=`erp-reference:${scope.userId}:${scope.organizationId}:${scope.branchId}:`;
    const [p,w,b,o,org,u]=await Promise.all([
-    fetchAllRows(supabase.from("products").select("id,sku,name_ar,name_en,product_kind,base_unit").eq("organization_id",scope.organizationId).eq("is_active",true).order("sku")),
-    fetchAllRows(supabase.from("warehouses").select("id,code,name_ar,name_en").eq("branch_id",scope.branchId).eq("is_active",true).order("code")),
+    cachedRows<Product>(supabase.from("products").select("id,sku,name_ar,name_en,product_kind,base_unit").eq("organization_id",scope.organizationId).eq("is_active",true).order("sku"),referenceKey+"products",force),
+    cachedRows<Warehouse>(supabase.from("warehouses").select("id,code,name_ar,name_en").eq("branch_id",scope.branchId).eq("is_active",true).order("code"),referenceKey+"warehouses",force),
     fetchAllRows(supabase.from("boms").select("id,product_id,variant_id,version,output_quantity,is_active")),
     fetchAllRows(supabase.from("production_orders").select("id,order_number,product_id,variant_id,bom_id,planned_quantity,produced_quantity,rejected_quantity,status,planned_start,planned_end").eq("branch_id",scope.branchId).order("created_at",{ascending:false})),
     supabase.from("organizations").select("base_currency").eq("id",scope.organizationId).single(),
-    fetchAllRows(supabase.from("units_of_measure").select("code,name_ar,name_en").eq("is_active",true).order("code"))
+    cachedRows<Unit>(supabase.from("units_of_measure").select("code,name_ar,name_en").eq("is_active",true).order("code"),referenceKey+"units",force)
    ]);
    if(p.error)throw p.error;if(w.error)throw w.error;if(b.error)throw b.error;if(o.error)throw o.error;if(org.error)throw org.error;if(u.error)throw u.error;
    setBaseCurrency(org.data.base_currency||"EGP");setCostDraft(v=>({...v,currency_code:v.currency_code||org.data.base_currency||"EGP"}));
    const bomIds=(b.data||[]).map(x=>x.id),orderIds=(o.data||[]).map(x=>x.id),productIds=(p.data||[]).map(x=>x.id);
-   const vr=productIds.length?await fetchAllRows(supabase.from("product_variants").select("id,product_id,size_code,color_code,barcode").in("product_id",productIds)):{data:[],error:null};
-   const pu=productIds.length?await fetchAllRows(supabase.from("product_units").select("id,product_id,unit_code,conversion_to_base,is_base").in("product_id",productIds)):{data:[],error:null};
+   const vr=productIds.length?await cachedRows<ProductVariant>(supabase.from("product_variants").select("id,product_id,size_code,color_code,barcode").in("product_id",productIds)):{data:[],error:null};
+   const pu=productIds.length?await cachedRows<ProductUnit>(supabase.from("product_units").select("id,product_id,unit_code,conversion_to_base,is_base").in("product_id",productIds)):{data:[],error:null};
    if(vr.error)throw vr.error;if(pu.error)throw pu.error;
    const [bl,m,r]=await Promise.all([
     bomIds.length?fetchAllRows(supabase.from("bom_lines").select("id,bom_id,material_product_id,variant_id,quantity,expected_waste_percent,source_unit_code,conversion_to_base").in("bom_id",bomIds)):{data:[],error:null},
@@ -76,7 +84,7 @@ export default function InternalProductionPage({language}:{language:Language}){
    setReceipts((r.data||[]) as Receipt[]);
   }catch(e){setError(getDatabaseError(e,language));}finally{setLoading(false);}
  }
- useErpRealtimeRefresh(() => { void load(); }, ["production_orders","stock_movements"]);
+ useErpRealtimeRefresh(() => { invalidateQueryCache("erp-reference:"); void load(true); }, ["production_orders","stock_movements","products","product_variants","product_units","warehouses","units_of_measure","boms","bom_lines"]);
  useEffect(()=>{void load();},[language]);
  const productName=(id:string)=>{const p=products.find(x=>x.id===id);return p?(ar?p.name_ar:(p.name_en||p.name_ar)):id.slice(0,8);};
  const productCode=(id:string)=>products.find(x=>x.id===id)?.sku||id.slice(0,8);
