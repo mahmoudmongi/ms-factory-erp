@@ -5,6 +5,7 @@ import type { Language } from "../../i18n";
 import type { Tables } from "../../lib/database.types";
 import { getErpScope } from "../../lib/erp";
 import { supabase } from "../../lib/supabase";
+import { getOrLoadCached, invalidateQueryCache } from "../../lib/queryCache";
 
 type WarehouseRow = Tables<"warehouses">;
 type WarehouseKind = "raw_materials"|"work_in_progress"|"finished_goods"|"purchased_goods"|"scrap"|"subcontractor";
@@ -19,20 +20,24 @@ export default function WarehousesPage({language}:{language:Language}){
  const [draft,setDraft]=useState({code:"",nameAr:"",nameEn:"",kind:"raw_materials" as WarehouseKind,location:""});
  const kinds:WarehouseKind[]=["raw_materials","work_in_progress","finished_goods","purchased_goods","subcontractor","scrap"];
  const kindName=(k:string)=>({raw_materials:t.raw,work_in_progress:t.wip,finished_goods:t.finished,purchased_goods:t.purchased,subcontractor:t.sub,scrap:t.scrap}[k]??k);
- async function load(){
+ async function load(force=false){
   if(!supabase){setError(t.config);setLoading(false);return;}
   setLoading(true);setError("");
   try {
    const scope=await getErpScope();
-   const {data:warehouseRows,error:warehouseError}=await supabase.from("warehouses").select("*").eq("branch_id",scope.branchId).order("code");
-   if(warehouseError)throw warehouseError;
-   setBranchId(scope.branchId);setRows(warehouseRows??[]);
+   const cacheKey=`warehouses:${scope.userId}:${scope.organizationId}:${scope.branchId}`;
+   const warehouseRows=await getOrLoadCached(cacheKey,async()=>{
+    const {data,error}=await supabase.from("warehouses").select("*").eq("branch_id",scope.branchId).order("code").order("id");
+    if(error)throw error;
+    return (data??[]) as WarehouseRow[];
+   },{force});
+   setBranchId(scope.branchId);setRows(warehouseRows);
   } catch (loadError) {
    setError(loadError instanceof Error?loadError.message:t.loadError);
   }
   setLoading(false);
  }
- useErpRealtimeRefresh(() => { void load(); }, ["stock_movements","warehouses","documents"]);
+ useErpRealtimeRefresh(() => { invalidateQueryCache("warehouses:"); void load(true); }, ["stock_movements","warehouses","documents"]);
  useEffect(()=>{void load();},[]);
  const filtered=useMemo(()=>rows.filter(r=>[r.code,r.name_ar,r.name_en,r.location].some(v=>v.toLowerCase().includes(query.trim().toLowerCase()))),[rows,query]);
  async function submit(e:FormEvent<HTMLFormElement>){
@@ -41,7 +46,7 @@ export default function WarehousesPage({language}:{language:Language}){
   setBusy(true);setError("");setNotice("");
   const {error:saveError}=await supabase.from("warehouses").insert({branch_id:branchId,code:draft.code.trim().toUpperCase(),name_ar:draft.nameAr.trim(),name_en:draft.nameEn.trim()||draft.nameAr.trim(),warehouse_type:draft.kind,location:draft.location.trim()});
   if(saveError)setError(saveError.code==="23505"?t.duplicate:saveError.message);
-  else{setNotice(t.saved);setShow(false);setDraft({code:"",nameAr:"",nameEn:"",kind:"raw_materials",location:""});await load();}
+  else{invalidateQueryCache("warehouses:");setNotice(t.saved);setShow(false);setDraft({code:"",nameAr:"",nameEn:"",kind:"raw_materials",location:""});await load(true);}
   setBusy(false);
  }
  return <section>
