@@ -19,7 +19,7 @@ assert.match(page, /receive_subcontract_output/);
 assert.match(jobsMigration, /where subcontract_job_id=p_job_id and sent_quantity<planned_quantity for update loop/i);
 assert.match(jobsMigration, /for update/i);
 assert.match(jobsMigration, /sent_quantity=sent_quantity\+v_qty/i);
-assert.match(jobsMigration, /v_already_received\+p_received_quantity>v_job\.planned_quantity/i);
+assert.match(partialReceiptsMigration, /v_already_received\+p_received_quantity>v_job\.planned_quantity/i);
 assert.match(jobsMigration, /check\(consumed_quantity\+returned_quantity\+waste_quantity<=sent_quantity\)/i);
 
 assert.match(externalOperationsMigration, /production_operations_single_parent_check/i);
@@ -27,8 +27,8 @@ assert.match(externalOperationsMigration, /subcontract_job_id/);
 assert.match(custodyMigration, /operation_transaction_id uuid not null unique/i);
 assert.match(custodyMigration, /movement_type text not null check \(movement_type in \('dispatch','receipt'\)\)/i);
 
-assert.match(searchPathMigration, /alter function private\\.dispatch_subcontract_materials_impl\\(uuid, uuid\\)\\s+set search_path = ''/i);
-assert.match(searchPathMigration, /alter function private\\.receive_subcontract_output_impl\\(/i);
-assert.match(searchPathMigration, /alter function private\\.record_subcontract_material_usage_impl\\(/i);
+assert.match(searchPathMigration, /alter function private\.dispatch_subcontract_materials_impl\(uuid, uuid\)\s+set search_path = ''/i);
+assert.match(searchPathMigration, /alter function private\.receive_subcontract_output_impl\(/i);
+assert.match(searchPathMigration, /alter function private\.record_subcontract_material_usage_impl\(/i);
 
 console.log("Subcontracting checks passed: legacy acceptances stay unposted, dispatch is bounded by unsent materials, receipts cannot exceed planned output, and custody transactions are uniquely linked.");
