@@ -229,7 +229,7 @@ export default function SalesInvoicePage({language,canWrite=true}:{language:Lang
  function invoiceActionError(e:unknown){const message=e&&typeof e==="object"&&"message" in e?String((e as {message?:unknown}).message??""):String(e??"");if(message.includes("Credit limit exceeded"))return ar?"لا يمكن ترحيل الفاتورة لأن مديونية العميل الحالية مضافاً إليها هذه الفاتورة ستتجاوز حد الائتمان المسجل. راجع حد الائتمان أو حصّل جزءاً من المستحقات أولاً.":message;return getDatabaseError(e,language);}
  async function post(id:string){if(!canWrite)return;
   if(!supabase)return;setPosting(id);setError("");setNotice("");
-  try{const {error}=await supabase.rpc("post_sales_invoice",{p_invoice_id:id});if(error)throw error;setNotice(t.postedMsg);await load();}
+  try{const {error}=await supabase.rpc("post_sales_invoice",{p_invoice_id:id});if(error)throw error;if(selectedInvoice?.id===id)setSelectedInvoice(v=>v?{...v,status:"posted"}:v);setNotice(t.postedMsg);await load();}
   catch(e){setError(invoiceActionError(e));}finally{setPosting("");}
  }
  async function cancel(id:string){if(!canWrite)return;
