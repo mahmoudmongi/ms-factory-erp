@@ -40,6 +40,11 @@ assert.match(triggerHardening,/create or replace function private\.stage_manager
 assert.match(triggerHardening,/security definer[\s\S]*?set search_path = ''/i,"Manager staging trigger must use an empty search_path");
 assert.match(triggerHardening,/revoke all on function private\.stage_manager_manufacturing_cost_source_row\(\) from public, anon/i,"Manager staging trigger must not expose EXECUTE to PUBLIC or anon");
 
+
+const triggerExecuteHardening=readFileSync("supabase/migrations/20261208135707_revoke_public_execute_from_private_trigger_functions.sql","utf8");
+assert.match(triggerExecuteHardening,/revoke all on function private\.fill_document_line_unit_defaults\(\) from public, anon/i);
+assert.match(triggerExecuteHardening,/revoke all on function private\.guard_unmapped_manager_sales_invoice_posting\(\) from public, anon/i);
+
 console.log("Manager import checks passed: supplier/product/service mapping, invoice reconciliation, draft-only import and no posting side effects.");
 
 assert.ok(!intake.includes("استيراد"), "Manager CSV UI must not expose the prohibited wording.");
