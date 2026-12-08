@@ -50,7 +50,6 @@ const internalProduction = readFileSync("src/modules/production/InternalProducti
 const subcontracting = readFileSync("src/modules/production/SubcontractingPage.tsx", "utf8");
 const stages = readFileSync("src/modules/production/ProductionStagesPage.tsx", "utf8");
 const app = readFileSync("src/App.tsx", "utf8");
-const databaseTypes = readFileSync("src/lib/database.types.ts", "utf8");
 const accounting = readFileSync("src/modules/accounting/AccountingPage.tsx", "utf8");
 
 for (const rpc of [
