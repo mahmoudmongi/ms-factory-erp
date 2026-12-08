@@ -10,6 +10,13 @@ import { getErpScope, getDatabaseError, localDateString, fetchAllRows } from "..
 import { printElementAsA4, shareElementAsPdf } from "../../lib/pdf";
 import { downloadExcelFile } from "../../lib/export";
 import { useErpRealtimeRefresh } from "../../lib/realtime";
+import { getOrLoadCached, invalidateQueryCache } from "../../lib/queryCache";
+
+
+async function cachedRows<T>(query:any,key:string,force=false):Promise<{data:T[]|null;error:any|null}>{
+ const data=await getOrLoadCached(key,async()=>{const result=await fetchAllRows<T>(query);if(result.error)throw result.error;return result.data||[];},{force});
+ return {data,error:null};
+}
 
 type Invoice=Pick<Tables<"documents">,"id"|"document_number"|"document_date"|"status"|"party_id"|"currency_code">;
 type InvoiceSettlement=Pick<Tables<"invoice_settlement_status">,"invoice_document_id"|"invoice_total"|"paid_amount"|"returned_amount"|"outstanding_amount"|"payment_status">;
@@ -61,19 +68,20 @@ export default function SalesInvoicePage({language,canWrite=true}:{language:Lang
  const [oneStepDraft,setOneStepDraft]=useState({party_id:"",warehouse_id:"",currency_code:"",exchange_rate:"1"});
  const [oneStepLines,setOneStepLines]=useState<{id:string;product_id:string;variant_id:string;quantity:string;price:string;discount:string;unit_code:string;conversion_to_base:string}[]>([{id:"line-1",product_id:"",variant_id:"",quantity:"1",price:"0",discount:"0",unit_code:"",conversion_to_base:"1"}]);
 
- async function load(){
+ async function load(force=false){
   if(!supabase){setLoading(false);setError("Supabase is not configured.");return;}
   setLoading(true);setError("");
   try{
    const scope=await getErpScope();
+   const referenceKey=`erp-reference:${scope.userId}:${scope.organizationId}:${scope.branchId}:`;
    const [i,d,p,pa,w,cur,unitResult,org,coa,period]=await Promise.all([
     fetchAllRows(supabase.from("documents").select("id,document_number,document_date,status,party_id,currency_code").eq("branch_id",scope.branchId).eq("document_type","sales_invoice").order("document_date",{ascending:false})),
     fetchAllRows(supabase.from("sales_deliveries").select("id,delivery_number,sales_order_id,status").eq("branch_id",scope.branchId).eq("status","posted").order("created_at",{ascending:false})),
-    fetchAllRows(supabase.from("products").select("id,name_ar,name_en,sku,barcode,base_unit,product_kind").eq("is_active",true)),
-    fetchAllRows(supabase.from("parties").select("id,party_code,name_ar,name_en,party_kind,phone").eq("is_active",true).order("party_code")),
-    fetchAllRows(supabase.from("warehouses").select("id,code,name_ar,name_en,warehouse_type").eq("branch_id",scope.branchId).eq("is_active",true).order("code")),
-    fetchAllRows(supabase.from("currencies").select("code,name_ar,name_en").eq("is_active",true).order("code")),
-    fetchAllRows(supabase.from("units_of_measure").select("code,name_ar,name_en").eq("is_active",true).order("code")),
+    cachedRows(supabase.from("products").select("id,name_ar,name_en,sku,barcode,base_unit,product_kind").eq("is_active",true),referenceKey+"products",force),
+    cachedRows(supabase.from("parties").select("id,party_code,name_ar,name_en,party_kind,phone").eq("is_active",true).order("party_code"),referenceKey+"parties",force),
+    cachedRows(supabase.from("warehouses").select("id,code,name_ar,name_en,warehouse_type").eq("branch_id",scope.branchId).eq("is_active",true).order("code"),referenceKey+"warehouses",force),
+    cachedRows(supabase.from("currencies").select("code,name_ar,name_en").eq("is_active",true).order("code"),referenceKey+"currencies",force),
+    cachedRows(supabase.from("units_of_measure").select("code,name_ar,name_en").eq("is_active",true).order("code"),referenceKey+"units",force),
     (supabase as any).from("organizations").select("base_currency,logo_path").eq("id",scope.organizationId).single(),
     supabase.from("chart_of_accounts").select("account_code",{count:"exact",head:true}).eq("organization_id",scope.organizationId).in("account_code",["1200","4100","5100","1300","1320","1330"]),
     supabase.from("financial_periods").select("id",{count:"exact",head:true}).eq("organization_id",scope.organizationId).eq("status","open")
@@ -82,11 +90,11 @@ export default function SalesInvoicePage({language,canWrite=true}:{language:Lang
    setCompanyLogoUrl(org.data?.logo_path?supabase.storage.from("ms-factory-branding").getPublicUrl(org.data.logo_path).data.publicUrl:"");
    setUnits((unitResult.data||[]) as Unit[]);
    const productRows=p.data||[],productIds=productRows.map(x=>x.id);
-   const variantResult=productIds.length?await fetchAllRows(supabase.from("product_variants").select("id,product_id,size_code,color_code,barcode").in("product_id",productIds)):{data:[],error:null};
+   const variantResult=productIds.length?await cachedRows(supabase.from("product_variants").select("id,product_id,size_code,color_code,barcode").in("product_id",productIds),referenceKey+"product-variants",force):{data:[],error:null};
    if(variantResult.error)throw variantResult.error;
    const variantRows=(variantResult.data||[]) as Variant[],variantMap=new Map<string,Variant[]>();
    for(const variant of variantRows){const list=variantMap.get(variant.product_id)||[];list.push(variant);variantMap.set(variant.product_id,list);}
-   const productUnitResult=productIds.length?await fetchAllRows(supabase.from("product_units").select("id,product_id,unit_code,conversion_to_base,is_purchase_unit,is_sales_unit").in("product_id",productIds)):{data:[],error:null};
+   const productUnitResult=productIds.length?await cachedRows(supabase.from("product_units").select("id,product_id,unit_code,conversion_to_base,is_purchase_unit,is_sales_unit").in("product_id",productIds),referenceKey+"product-units",force):{data:[],error:null};
    if(productUnitResult.error)throw productUnitResult.error;
    const unitMap=new Map<string,UnitMapping[]>();
    for(const unit of (productUnitResult.data||[]) as UnitMapping[]){const list=unitMap.get(unit.product_id)||[];list.push(unit);unitMap.set(unit.product_id,list);}
@@ -124,7 +132,7 @@ export default function SalesInvoicePage({language,canWrite=true}:{language:Lang
    if(!selected&&deliveryLines[0])setSelected(deliveryLines[0].id);
   }catch(e){setError(getDatabaseError(e,language));}finally{setLoading(false);}
  }
- useErpRealtimeRefresh(() => { void load(); }, ["documents","stock_movements","journals","sales_deliveries","sales_returns","cash_documents"]);
+ useErpRealtimeRefresh(() => { invalidateQueryCache("erp-reference:"); void load(true); }, ["documents","stock_movements","journals","sales_deliveries","sales_returns","cash_documents","products","product_variants","product_units","parties","warehouses","currencies","units_of_measure"]);
  useEffect(()=>{void load();},[language]);
  const lineById=(id:string)=>orderLines.find(x=>x.id===id);
  const deliveryById=(id:string)=>deliveries.find(x=>x.id===id);
@@ -319,7 +327,7 @@ export default function SalesInvoicePage({language,canWrite=true}:{language:Lang
  }
 
  return <section>
-  <div className="module-toolbar"><div><h2>{t.title}</h2><p>{t.subtitle}</p></div><div className="catalog-actions"><button className="catalog-button" onClick={exportInvoices}><FileSpreadsheet size={15}/>{ar?"تصدير Excel":"Export Excel"}</button><button className="catalog-button" onClick={()=>void load()}><RefreshCw size={15}/>{t.refresh}</button>{canWrite&&<button className="catalog-button primary" onClick={()=>{setError("");setNotice("");setMode("oneStep");setShow(true);}} ><Plus size={15}/>{t.new}</button>}</div></div>
+  <div className="module-toolbar"><div><h2>{t.title}</h2><p>{t.subtitle}</p></div><div className="catalog-actions"><button className="catalog-button" onClick={exportInvoices}><FileSpreadsheet size={15}/>{ar?"تصدير Excel":"Export Excel"}</button><button className="catalog-button" onClick={()=>void load(true)}><RefreshCw size={15}/>{t.refresh}</button>{canWrite&&<button className="catalog-button primary" onClick={()=>{setError("");setNotice("");setMode("oneStep");setShow(true);}} ><Plus size={15}/>{t.new}</button>}</div></div>
   {notice&&<div className="auth-message success">{notice}</div>}{error&&<div className="auth-message error" role="alert">{error}</div>}
   <div className="catalog-filters" style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(160px,1fr))",gap:10,marginBottom:12}}><input value={invoiceSearch} onChange={e=>setInvoiceSearch(e.target.value)} placeholder={t.searchInvoices} aria-label={t.searchInvoices}/><select value={invoiceStatus} onChange={e=>setInvoiceStatus(e.target.value as typeof invoiceStatus)} aria-label={t.status}><option value="all">{t.allStatuses}</option><option value="draft">{t.draft}</option><option value="posted">{t.posted}</option><option value="cancelled">{t.cancelled}</option></select><select value={invoiceParty} onChange={e=>setInvoiceParty(e.target.value)} aria-label={ar?"الطرف":"Party"}><option value="">{ar?"كل الأطراف":"All parties"}</option>{parties.map(p=><option key={p.id} value={p.id}>{ar?p.name_ar:(p.name_en||p.name_ar)}</option>)}</select><select value={invoiceCurrency} onChange={e=>setInvoiceCurrency(e.target.value)} aria-label={ar?"العملة":"Currency"}><option value="">{ar?"كل العملات":"All currencies"}</option>{currencies.map(c=><option key={c.code} value={c.code}>{ar?c.name_ar:c.name_en}</option>)}</select><select value={invoiceWarehouse} onChange={e=>setInvoiceWarehouse(e.target.value)} aria-label={ar?"المخزن":"Warehouse"}><option value="">{ar?"كل المخازن":"All warehouses"}</option>{warehouses.map(w=><option key={w.id} value={w.id}>{ar?w.name_ar:w.name_en}</option>)}</select><input type="number" min="0" value={invoiceMin} onChange={e=>setInvoiceMin(e.target.value)} placeholder={ar?"أقل مبلغ":"Minimum amount"} aria-label={ar?"أقل مبلغ":"Minimum amount"}/><input type="number" min="0" value={invoiceMax} onChange={e=>setInvoiceMax(e.target.value)} placeholder={ar?"أقصى مبلغ":"Maximum amount"} aria-label={ar?"أقصى مبلغ":"Maximum amount"}/><button type="button" className="catalog-button" onClick={()=>{setInvoiceSearch("");setInvoiceStatus("all");setInvoiceParty("");setInvoiceCurrency("");setInvoiceWarehouse("");setInvoiceMin("");setInvoiceMax("");}}>{ar?"مسح فلاتر القائمة":"Clear list filters"}</button></div><DateRangeFilter language={language} onChange={(from,to)=>setDateRange({from,to})}/><div className="catalog-summary"><article><span>{t.invoiceCount}</span><strong>{filteredInvoices.length}</strong></article><article><span>{t.postedCount}</span><strong>{filteredPostedCount}</strong></article><article><span>{t.draftCount}</span><strong>{filteredInvoices.filter(invoice=>invoice.status==="draft").length}</strong></article></div><div className="panel catalog-table-panel"><div className="table-wrap"><table><thead><tr>{invoiceSortHeader(t.number,"number")}{invoiceSortHeader(t.date,"date")}{invoiceSortHeader(ar?"المخزن":"Warehouse","warehouse")}{invoiceSortHeader(t.total,"total")}{invoiceSortHeader(t.paid,"paid")}{invoiceSortHeader(t.returned,"returned")}{invoiceSortHeader(t.outstanding,"outstanding")}{invoiceSortHeader(t.paymentStatus,"payment")}{invoiceSortHeader(t.status,"status")}{invoiceSortHeader(t.journal,"journal")}<th>{t.actions}</th></tr></thead><tbody>{sortInvoiceRows(filteredInvoices).map(i=><tr key={i.id} className="clickable-document-row" onClick={()=>openInvoiceDetails(i)} tabIndex={0} onKeyDown={e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();openInvoiceDetails(i);}}}><td className="document-number">{i.document_number}</td><td>{formatDate(i.document_date)}</td><td>{warehouses.find(w=>w.id===metaByInvoice.get(i.id)?.warehouse_id)?.[ar?"name_ar":"name_en"]||"—"}</td><td>{invoiceTotal(i.id).toLocaleString(ar?"ar-EG":"en-US",{maximumFractionDigits:2})} {i.currency_code}</td><td>{i.status==="posted"?<>{settlementAmount(i.id,"paid_amount").toLocaleString(ar?"ar-EG":"en-US",{maximumFractionDigits:2})} {i.currency_code}</>:"—"}</td><td>{i.status==="posted"?<>{settlementAmount(i.id,"returned_amount").toLocaleString(ar?"ar-EG":"en-US",{maximumFractionDigits:2})} {i.currency_code}</>:"—"}</td><td>{i.status==="posted"?<>{settlementAmount(i.id,"outstanding_amount").toLocaleString(ar?"ar-EG":"en-US",{maximumFractionDigits:2})} {i.currency_code}</>:"—"}</td><td>{settlementLabel(i.id)}</td><td><span className={"status "+(i.status==="posted"?"status-completed":"status-open")}>{i.status==="posted"?t.posted:i.status==="cancelled"?t.cancelled:t.draft}</span></td><td>{metaByInvoice.get(i.id)?.journal_id?.slice(0,8)||"—"}</td><td>{i.status==="draft"&&canWrite?<div className="catalog-actions"><button className="catalog-button primary" disabled={posting===i.id||cancelling===i.id} onClick={e=>{e.stopPropagation();void post(i.id);}}><CheckCircle2 size={14}/>{posting===i.id?t.posting:t.post}</button><button className="catalog-button" disabled={posting===i.id||cancelling===i.id} onClick={e=>{e.stopPropagation();void cancel(i.id);}}><XCircle size={14}/>{cancelling===i.id?t.cancelling:t.cancel}</button></div>:"—"}</td></tr>)}</tbody></table>{loading&&<div className="empty-state">{t.loading}</div>}{!loading&&!filteredInvoices.length&&<div className="empty-state">{t.empty}</div>}</div></div>
   {setupMissing&&<div className="notice"><span className="notice-dot"/>{t.setup}</div>}
