@@ -189,6 +189,9 @@ export default function TreasuryPage({language,canWrite=true,canSetup=false}:{la
     const reconIds=(reconResult.data||[]).map((x:Reconciliation)=>x.id);
     const reconLineResult=reconIds.length?await fetchAllRows(db.from("bank_reconciliation_lines").select("*").in("reconciliation_id",reconIds).order("transaction_date",{ascending:false})):{data:[],error:null};
     if(reconLineResult.error)throw reconLineResult.error;
+    const transferHistory=await fetchAllRows(db.from("cash_transfers").select("*").eq("branch_id",scope.branchId).order("transfer_date",{ascending:false}));
+    if(transferHistory.error)throw transferHistory.error;
+    setTransfers((transferHistory.data||[]) as Transfer[]);
     setReconciliations((reconResult.data||[]) as Reconciliation[]);
     setReconciliationLines((reconLineResult.data||[]) as ReconciliationLine[]);
     setSelectedReconId(v=>v||(reconResult.data?.[0]?.id||""));
