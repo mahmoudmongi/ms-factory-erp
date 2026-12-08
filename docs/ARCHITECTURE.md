@@ -65,6 +65,15 @@ The item catalog (including size/color variants), parties, warehouses, units, da
 - Audit sensitive changes and posting/approval actions.
 - Apply least privilege to all user roles.
 
+### QA anonymous-access hardening — 2026-12-08
+
+- On QA project `kgnucuzqiauufyiageez`, migration `20261208133934_revoke_anon_public_table_privileges.sql` revoked all existing `anon` privileges from public tables and views, and revoked future table/view defaults for objects created by the `postgres` migration role.
+- Post-migration verification: 100/100 public tables have RLS enabled; 0 public tables lack RLS; 0 public table/view objects grant `anon` SELECT or INSERT; 0 public RLS policies target `anon` or `public`.
+- Authenticated SELECT/INSERT access to `documents` and SELECT access to the sales/purchase returnable-allocation views remained granted after the change.
+- The QA migration role cannot alter default privileges for `supabase_admin` (PostgreSQL returned permission denied). This remains an explicit follow-up: default grants for objects created by that owner role must be reviewed and hardened by an appropriately privileged database owner. Do not grant role membership or elevate privileges merely to bypass this restriction.
+- This QA-only change does not authorize applying the migration to Production. End-to-end tests with real authenticated users remain required.
+
+
 ## Prepared migrations
 
 1. `0001_initial_schema.sql`: organization, branch, master data, documents, stock ledger, production, subcontracting, journals and audit foundation.
