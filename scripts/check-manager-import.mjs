@@ -5,6 +5,8 @@ const importer=readFileSync("supabase/migrations/20261207175000_manager_purchase
 const gate=readFileSync("supabase/tests/manager_purchase_invoice_import_gate.sql","utf8");
 const status=readFileSync("docs/MANAGER-IMPORT-STATUS-AR.md","utf8");
 const intake=readFileSync("src/modules/settings/ManagerCsvIntake.tsx","utf8");
+const settings=readFileSync("src/modules/settings/SettingsPage.tsx","utf8");
+const app=readFileSync("src/App.tsx","utf8");
 
 assert.match(importer,/private\.import_manager_purchase_invoice_drafts/);
 assert.match(importer,/purchases\.create/);
@@ -37,3 +39,5 @@ console.log("Manager import checks passed: supplier/product/service mapping, inv
 assert.ok(!intake.includes("استيراد"), "Manager CSV UI must not expose the prohibited wording.");
 
 assert.ok(intake.includes("unreferencedRows") && intake.includes("balanceDifference") && intake.includes("Rows without a document reference"), "CSV intake must expose unreferenced rows and debit-credit differences.");
+
+assert.ok(intake.includes("canPreparePurchases") && settings.includes("canPreparePurchases") && app.includes('canPreparePurchases={moduleAccessLevels.purchases==="write"}'), "Purchase invoice preparation must be gated by purchase permission, not settings permission.");
