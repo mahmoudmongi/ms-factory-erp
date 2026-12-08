@@ -52,3 +52,15 @@ assert.ok(dashboard.includes("baseCurrency"), "Ranking charts must identify the 
 assert.match(base, /html\[data-theme="dark"\][\s\S]*?\.auth-screen/, "Dark theme must cover authentication surfaces");
 
 console.log("Mobile layout, navigation overlap, chart variety and dark-theme guards passed.");
+
+
+const sortableTables = readFileSync("src/App.tsx", "utf8");
+const polish = readFileSync("src/ux-polish.css", "utf8");
+assert.ok(sortableTables.includes('event.target.closest<HTMLElement>(".table-wrap")'), "Wide tables must support mouse drag scrolling");
+assert.ok(sortableTables.includes('event.pointerType !== "mouse"'), "Mouse drag must not override native touch scrolling");
+assert.ok(sortableTables.includes('event.target.closest("button,a,input,select,textarea,label,[role=\'button\'],[contenteditable=\'true\']")'), "Dragging must not hijack interactive table controls");
+assert.ok(sortableTables.includes('active.element.scrollLeft = active.startScrollLeft - dx'), "Dragging must update horizontal table scroll position");
+assert.ok(sortableTables.includes('event.stopPropagation()'), "A drag must not activate a table row or control");
+assert.match(polish, /\.table-wrap\s*\{[^}]*overflow-x:\s*auto/s, "Wide tables must retain native horizontal overflow");
+assert.match(polish, /\.table-wrap\.is-dragging\s*\{[^}]*cursor:\s*grabbing/s, "Wide tables must expose a grabbing cursor during drag");
+assert.match(polish, /-webkit-overflow-scrolling:\s*touch/, "Tables must retain momentum scrolling on touch devices");
