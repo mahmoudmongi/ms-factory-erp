@@ -29,10 +29,10 @@ assert.ok(app.includes("e.button===0")&&app.includes("openPageInTab(key)"),"Norm
 
 assert.match(mobile, /grid-template-rows:\s*64px\s+minmax\(0,1fr\)\s+calc\(62px\s*\+\s*env\(safe-area-inset-bottom\)\)/, "Mobile shell must reserve a dedicated bottom-nav row");
 
-assert.match(base, /@media \\(min-width: 761px\\)[\\s\\S]*?\.app \\{[\\s\\S]*?height: 100dvh;[\\s\\S]*?overflow: hidden;/, "Desktop shell must constrain the viewport without clipping page content");
-assert.match(base, /\.content \\{[\\s\\S]*?overflow-y: auto;/, "Desktop workspace must provide a vertical scroll area");
-assert.match(base, /\.sidebar \\{[\\s\\S]*?overflow-y: auto;/, "Long navigation must remain scrollable");
-assert.match(base, /\.document-detail-modal[\\s\\S]*?overflow-y: auto;/, "Long document details must remain scrollable");
+assert.match(base, /@media \(min-width: 761px\)[\s\S]*?\.app \{[\s\S]*?height: 100dvh;[\s\S]*?overflow: hidden;/, "Desktop shell must constrain the viewport without clipping page content");
+assert.match(base, /@media \(min-width: 761px\)[\s\S]*?\.content \{[\s\S]*?overflow-y: auto;/, "Desktop workspace must provide a vertical scroll area");
+assert.match(base, /@media \(min-width: 761px\)[\s\S]*?\.sidebar \{[\s\S]*?overflow-y: auto;/, "Long navigation must remain scrollable");
+assert.match(base, /@media \(min-width: 761px\)[\s\S]*?\.document-detail-modal[\s\S]*?overflow-y: auto;/, "Long document details must remain scrollable");
 
 assert.match(mobile, /\.mobile-bottom-nav\s*\{[^}]*position:\s*relative/s, "Bottom navigation must stay in document flow");
 assert.match(mobile, /\.mobile-bottom-nav\s*\{[^}]*grid-row:\s*3/s, "Bottom navigation must occupy the third shell row");
