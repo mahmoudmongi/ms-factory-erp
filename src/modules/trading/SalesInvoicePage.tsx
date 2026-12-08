@@ -180,7 +180,7 @@ export default function SalesInvoicePage({language,canWrite=true}:{language:Lang
  function updateDraftProductSearch(lineId:string,value:string,candidates:Product[]){const match=candidates.find(p=>normalizeMatchKey(productSearchLabel(p))===normalizeMatchKey(value)||normalizeMatchKey(p.sku)===normalizeMatchKey(value));if(match)updateDraftLine(lineId,{product_search:value,product_id:match.id,variant_id:match.variants[0]?.id||"",unit_code:match.base_unit,conversion_to_base:"1"});else updateDraftLine(lineId,{product_search:value,product_id:"",variant_id:"",unit_code:"",conversion_to_base:"1"});}
  function updateDraftLine(id:string,patch:Partial<ReturnType<typeof draftLineEdit>>){
   const line=invoiceLines.find(x=>x.id===id);if(!line)return;
-  const current=draftLineEdit(line);setDraftLineEdits(v=>({...v,[id]:{...current,...patch}}));setDirtyLineIds(v=>v.includes(id)?v:[...v,id]);setLineErrors(v=>{const next={...v};delete next[id];return next;});
+  const current=draftLineEdit(line);setDraftLineEdits(v=>({...v,[id]:{...current,...patch}}));setDirtyLineIds(v=>v.includes(id)?v:[...v,id]);setLineErrors(v=>{const next={...v};delete next[id];return next;});setError("");
  }
  async function saveDraftInvoiceLine(line:InvoiceLine){
   if(!supabase||!selectedInvoice||selectedInvoice.status!=="draft"||!canWrite)return;
