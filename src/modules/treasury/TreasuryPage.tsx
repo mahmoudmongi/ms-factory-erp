@@ -1,6 +1,7 @@
 import { formatDate } from "../../lib/format";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useErpRealtimeRefresh } from "../../lib/realtime";
+import { getOrLoadCached, invalidateQueryCache } from "../../lib/queryCache";
 import { Plus, Search, ArrowDownLeft, ArrowUpRight, RefreshCw, Check, Ban, Landmark, X, Printer, Share2, FileSpreadsheet } from "lucide-react";
 import type { Language } from "../../i18n";
 import { supabase } from "../../lib/supabase";
@@ -8,6 +9,12 @@ import { getErpScope, getDatabaseError, localDateString, fetchAllRows } from "..
 import DateRangeFilter from "../../components/DateRangeFilter";
 import { printElementAsA4, shareElementAsPdf } from "../../lib/pdf";
 import { downloadExcelFile } from "../../lib/export";
+
+
+async function cachedRows<T>(query:any,key:string,force=false):Promise<{data:T[]|null;error:any|null}>{
+ const data=await getOrLoadCached(key,async()=>{const result=await fetchAllRows<T>(query);if(result.error)throw result.error;return result.data||[];},{force});
+ return {data,error:null};
+}
 
 type CashBox={id:string;account_code:string;name_ar:string;name_en:string;currency_code:string;gl_account_id:string;is_active:boolean};
 type BankAccount={id:string;bank_code:string;bank_name_ar:string;bank_name_en:string;account_name:string;account_number:string|null;iban:string|null;currency_code:string;gl_account_id:string;is_active:boolean};
@@ -67,18 +74,19 @@ export default function TreasuryPage({language,canWrite=true,canSetup=false}:{la
   const getter=getters[sortState.key];if(!getter)return rows;
   return [...rows].sort((a,b)=>{const x=getter(a),y=getter(b);const cmp=typeof x==="number"&&typeof y==="number"?x-y:String(x??"").localeCompare(String(y??""),ar?"ar":"en",{numeric:true,sensitivity:"base"});return sortState.direction==="asc"?cmp:-cmp;});
  }
- async function load(){
+ async function load(force=false){
   if(!db){setError("Supabase is not configured.");setLoading(false);return;}
   setLoading(true);setError("");
   try{
    const scope=await getErpScope();
+   const referenceKey=`treasury-reference:${scope.userId}:${scope.organizationId}:${scope.branchId}:`;
    // Shared, compact reference data required by every treasury tab.
    const [cash,banksResult,walletResult,currencyResult,accountResult,balanceResult,organizationResult,voucherCountResult]=await Promise.all([
-    fetchAllRows(db.from("cash_boxes").select("id,account_code,name_ar,name_en,currency_code,gl_account_id,is_active").eq("branch_id",scope.branchId).order("account_code")),
-    fetchAllRows(db.from("bank_accounts").select("id,bank_code,bank_name_ar,bank_name_en,account_name,account_number,iban,currency_code,gl_account_id,is_active").eq("branch_id",scope.branchId).is("wallet_account_id",null).order("bank_code")),
-    fetchAllRows(db.from("wallet_accounts").select("id,wallet_code,provider_code,name_ar,name_en,currency_code,gl_account_id,legacy_bank_account_id,is_active").eq("branch_id",scope.branchId).order("wallet_code")),
-    fetchAllRows(db.from("currencies").select("code,name_ar,name_en,decimal_places").eq("is_active",true).order("code")),
-    fetchAllRows(db.from("chart_of_accounts").select("id,account_code,name_ar,name_en,account_type,allow_posting,is_active").eq("organization_id",scope.organizationId).eq("is_active",true).eq("allow_posting",true).order("account_code")),
+    cachedRows(db.from("cash_boxes").select("id,account_code,name_ar,name_en,currency_code,gl_account_id,is_active").eq("branch_id",scope.branchId).order("account_code"),referenceKey+"cash-boxes",force),
+    cachedRows(db.from("bank_accounts").select("id,bank_code,bank_name_ar,bank_name_en,account_name,account_number,iban,currency_code,gl_account_id,is_active").eq("branch_id",scope.branchId).is("wallet_account_id",null).order("bank_code"),referenceKey+"bank-accounts",force),
+    cachedRows(db.from("wallet_accounts").select("id,wallet_code,provider_code,name_ar,name_en,currency_code,gl_account_id,legacy_bank_account_id,is_active").eq("branch_id",scope.branchId).order("wallet_code"),referenceKey+"wallet-accounts",force),
+    cachedRows(db.from("currencies").select("code,name_ar,name_en,decimal_places").eq("is_active",true).order("code"),referenceKey+"currencies",force),
+    cachedRows(db.from("chart_of_accounts").select("id,account_code,name_ar,name_en,account_type,allow_posting,is_active").eq("organization_id",scope.organizationId).eq("is_active",true).eq("allow_posting",true).order("account_code"),referenceKey+"chart-of-accounts",force),
     db.rpc("get_treasury_balances",{p_branch_id:scope.branchId}),
     db.from("organizations").select("base_currency,logo_path").eq("id",scope.organizationId).single(),
     db.from("cash_documents").select("id",{count:"exact",head:true}).eq("branch_id",scope.branchId)
@@ -112,7 +120,7 @@ export default function TreasuryPage({language,canWrite=true,canSetup=false}:{la
    if(tab==="vouchers"||tab==="reconciliation"){
     const [voucherResult,partyResult]=await Promise.all([
      fetchAllRows(db.from("cash_documents").select("id,document_number,document_date,document_type,party_id,payment_method,cash_box_id,bank_account_id,currency_code,exchange_rate,amount,reference_number,notes,status,journal_id,posted_at").eq("branch_id",scope.branchId).order("document_date",{ascending:false})),
-     fetchAllRows(db.from("parties").select("id,party_code,name_ar,name_en,party_kind,phone").eq("organization_id",scope.organizationId).eq("is_active",true).order("party_code"))
+     cachedRows(db.from("parties").select("id,party_code,name_ar,name_en,party_kind,phone").eq("organization_id",scope.organizationId).eq("is_active",true).order("party_code"),referenceKey+"parties",force)
     ]);
     if(voucherResult.error)throw voucherResult.error;
     if(partyResult.error)throw partyResult.error;
@@ -161,7 +169,7 @@ export default function TreasuryPage({language,canWrite=true,canSetup=false}:{la
    }
   }catch(e){setError(getDatabaseError(e,language));}finally{setLoading(false);}
  }
- useErpRealtimeRefresh(() => { void load(); }, ["cash_documents","cash_transfers","journals","documents","bank_accounts","cash_boxes"]);
+ useErpRealtimeRefresh(() => { invalidateQueryCache("treasury-reference:"); void load(true); }, ["cash_documents","cash_transfers","journals","documents","bank_accounts","cash_boxes","wallet_accounts","parties","currencies","chart_of_accounts"]);
  useEffect(()=>{void load();},[language,tab]);
  const partyName=(id:string)=>{const p=parties.find(x=>x.id===id);return p?(ar?p.name_ar:(p.name_en||p.name_ar)):"—";};
   const selectedVoucherShareMessage=selectedVoucher?(ar?`مرحباً ${partyName(selectedVoucher.party_id)}، مرفق ${selectedVoucher.document_type==="receipt"?t.receipt:selectedVoucher.document_type==="payment"?t.payment:selectedVoucher.document_type==="customer_refund"?t.customerRefund:t.supplierRefund} رقم ${selectedVoucher.document_number} بتاريخ ${formatDate(selectedVoucher.document_date)} بقيمة ${Number(selectedVoucher.amount).toLocaleString(ar?"ar-EG":"en-US",{minimumFractionDigits:2,maximumFractionDigits:2})+" "+selectedVoucher.currency_code}.`:`Hello ${partyName(selectedVoucher.party_id)}, please find ${selectedVoucher.document_type==="receipt"?t.receipt:selectedVoucher.document_type==="payment"?t.payment:selectedVoucher.document_type==="customer_refund"?t.customerRefund:t.supplierRefund} ${selectedVoucher.document_number} dated ${formatDate(selectedVoucher.document_date)} for ${Number(selectedVoucher.amount).toLocaleString(ar?"ar-EG":"en-US",{minimumFractionDigits:2,maximumFractionDigits:2})+" "+selectedVoucher.currency_code}.`):"";
@@ -263,7 +271,7 @@ export default function TreasuryPage({language,canWrite=true,canSetup=false}:{la
    }else{
     result=await db.rpc("create_cash_document_multi_tender_draft",{p_organization_id:scope.organizationId,p_branch_id:scope.branchId,p_document_type:kind,p_document_number:number,p_document_date:draft.document_date,p_party_id:draft.party_id,p_currency_code:draft.currency_code,p_exchange_rate:rate,p_amount:amount,p_reference_number:draft.reference_number||null,p_notes:draft.notes||null,p_allocations:[{invoice_document_id:draft.invoice_id,allocated_amount:amount}],p_tenders});
    }
-   if(result.error)throw result.error;setModal(null);setNotice(t.saved);await load();
+   if(result.error)throw result.error;setModal(null);setNotice(t.saved);invalidateQueryCache("treasury-reference:");await load(true);
   }catch(e){setError(getDatabaseError(e,language));}finally{setSaving(false);}
  }
  async function openVoucherDetails(v:Voucher){
@@ -392,7 +400,7 @@ export default function TreasuryPage({language,canWrite=true,canSetup=false}:{la
  }
 
  return <section>
-  <div className="module-toolbar"><div><h2>{t.title}</h2><p>{t.subtitle}</p></div><div className="catalog-actions">{(tab==="vouchers"||tab==="transfers"||tab==="cash"||tab==="banks"||tab==="wallets")&&<button className="catalog-button" onClick={exportTreasury}><FileSpreadsheet size={15}/>{ar?"تصدير Excel":"Export Excel"}</button>}<div className="user-search"><Search size={16}/><input className="catalog-search" value={query} onChange={e=>setQuery(e.target.value)} placeholder={t.search}/></div><button className="catalog-button" onClick={()=>void load()}><RefreshCw size={15}/>{t.refresh}</button>{canWrite&&<><button className="catalog-button primary" onClick={()=>openVoucher("receipt")}><Plus size={15}/>{t.addReceipt}</button><button className="catalog-button" onClick={()=>openVoucher("payment")}><Plus size={15}/>{t.addPayment}</button></>}</div></div>
+  <div className="module-toolbar"><div><h2>{t.title}</h2><p>{t.subtitle}</p></div><div className="catalog-actions">{(tab==="vouchers"||tab==="transfers"||tab==="cash"||tab==="banks"||tab==="wallets")&&<button className="catalog-button" onClick={exportTreasury}><FileSpreadsheet size={15}/>{ar?"تصدير Excel":"Export Excel"}</button>}<div className="user-search"><Search size={16}/><input className="catalog-search" value={query} onChange={e=>setQuery(e.target.value)} placeholder={t.search}/></div><button className="catalog-button" onClick={()=>void load(true)}><RefreshCw size={15}/>{t.refresh}</button>{canWrite&&<><button className="catalog-button primary" onClick={()=>openVoucher("receipt")}><Plus size={15}/>{t.addReceipt}</button><button className="catalog-button" onClick={()=>openVoucher("payment")}><Plus size={15}/>{t.addPayment}</button></>}</div></div>
   {notice&&<div className="auth-message success">{notice}</div>}{error&&<div className="auth-message error" role="alert">{error}</div>}
   <div className="catalog-summary"><button type="button" className="treasury-summary-card" onClick={()=>setTab("cash")}><span>{t.cashTotal}</span><strong>{fmt(cashTotal,baseCurrency)}</strong></button><button type="button" className="treasury-summary-card" onClick={()=>setTab("banks")}><span>{t.bankTotal}</span><strong>{fmt(bankTotal,baseCurrency)}</strong></button><button type="button" className="treasury-summary-card" onClick={()=>setTab("wallets")}><span>{ar?"إجمالي أرصدة المحافظ":"Total Wallet Balance"}</span><strong>{fmt(walletTotal,baseCurrency)}</strong></button><button type="button" className="treasury-summary-card" onClick={()=>setTab("vouchers")}><span>{t.vouchersCount}</span><strong>{voucherCount}</strong></button></div>
   <div className="inventory-tabs">{(["cash","banks","wallets","vouchers","transfers","reconciliation"] as const).map(v=><button key={v} className={tab===v?"selected":""} onClick={()=>setTab(v)}>{t[v]}</button>)}</div>
