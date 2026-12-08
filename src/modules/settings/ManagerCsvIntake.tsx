@@ -59,9 +59,16 @@ function parseCsv(input: string): string[][] {
   return rows.filter(r=>r.some(v=>v.trim()!==""));
 }
 function parseDate(value: string): string | null {
-  const m=value.trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
-  if (!m) return null;
-  return `${m[3]}-${m[2].padStart(2,"0")}-${m[1].padStart(2,"0")}`;
+  const input=value.trim();
+  const iso=input.match(/^(\\d{4})-(\\d{1,2})-(\\d{1,2})(?:[T\\s].*)?$/);
+  const localized=input.match(/^(\\d{1,2})\\/(\\d{1,2})\\/(\\d{4})(?:[T\\s].*)?$/);
+  const year=iso?Number(iso[1]):localized?Number(localized[3]):0;
+  const month=iso?Number(iso[2]):localized?Number(localized[2]):0;
+  const day=iso?Number(iso[3]):localized?Number(localized[1]):0;
+  if(!year||!month||!day)return null;
+  const date=new Date(Date.UTC(year,month-1,day));
+  if(date.getUTCFullYear()!==year||date.getUTCMonth()!==month-1||date.getUTCDate()!==day)return null;
+  return `${year}-${String(month).padStart(2,"0")}-${String(day).padStart(2,"0")}`;
 }
 function parseMoney(value: string): number {
   const clean=value.replace(/[\u200e\u200f\u202a-\u202e\s]/g,"").replace(/ج\.م|EGP|,/gi,"").replace(/[^0-9.\-]/g,"");
