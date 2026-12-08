@@ -767,3 +767,10 @@ Added date-range controls to subcontractor custody valuation and the detailed cu
 - Cloudflare preview build logs identified the exact failure: the configured `npx wrangler preview` deploy command rejected `wrangler.jsonc` because it lacked a `previews` block. Added `"previews": {}` to the existing Wrangler configuration and a CI contract for it.
 - Production safety: Cloudflare Workers Builds had automatic production deployment enabled with `npx wrangler deploy`. Since this request authorizes merge but not production release, the production deploy command was changed to a harmless echo command. Automatic builds remain enabled; production deployment is disabled until explicit release approval. The PR preview deploy command remains `npx wrangler preview`.
 - CI run 1260 passed for the PDF changes. A new CI run is pending for the preview configuration and final contract check. Cloudflare preview build is being checked separately before PR merge.
+
+
+## 2026-12-08 — تحسين سحب الجداول أفقيًا
+- إضافة سحب أفقي للجداول بالماوس على الكمبيوتر مع إبقاء التمرير الأصلي باللمس على الهاتف.
+- استثناء الأزرار والروابط وحقول الإدخال من السحب حتى لا تتعطل إجراءات الصفوف أو أزرار فرز الأعمدة.
+- إضافة اختبارات ثابتة ضمن فحص تخطيط الموبايل للتحقق من السحب وعدم اعتراض تفاعلات الجدول.
+- لم تُجرَ أي تغييرات على قاعدة البيانات في هذه الخطوة.
