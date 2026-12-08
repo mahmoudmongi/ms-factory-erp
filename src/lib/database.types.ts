@@ -158,6 +158,7 @@ export type Database = {
           iban: string | null
           id: string
           is_active: boolean
+          wallet_account_id: string | null
         }
         ComputedFields: never
         Insert: {
@@ -172,6 +173,7 @@ export type Database = {
           iban?: string | null
           id?: string
           is_active?: boolean
+          wallet_account_id?: string | null
         }
         Update: {
           account_name?: string
@@ -206,6 +208,13 @@ export type Database = {
             columns: ["gl_account_id"]
             isOneToOne: false
             referencedRelation: "chart_of_accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "bank_accounts_wallet_account_id_fkey"
+            columns: ["wallet_account_id"]
+            isOneToOne: true
+            referencedRelation: "wallet_accounts"
             referencedColumns: ["id"]
           },
         ]
@@ -500,6 +509,91 @@ export type Database = {
           },
         ]
       }
+      wallet_accounts: {
+        Row: {
+          branch_id: string
+          created_at: string
+          currency_code: string
+          gl_account_id: string
+          id: string
+          is_active: boolean
+          legacy_bank_account_id: string
+          name_ar: string
+          name_en: string
+          organization_id: string
+          provider_code: string
+          wallet_code: string
+          wallet_number: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          branch_id: string
+          created_at?: string
+          currency_code: string
+          gl_account_id: string
+          id?: string
+          is_active?: boolean
+          legacy_bank_account_id?: string
+          name_ar: string
+          name_en: string
+          organization_id: string
+          provider_code?: string
+          wallet_code: string
+          wallet_number?: string | null
+        }
+        Update: {
+          branch_id?: string
+          created_at?: string
+          currency_code?: string
+          gl_account_id?: string
+          id?: string
+          is_active?: boolean
+          legacy_bank_account_id?: string
+          name_ar?: string
+          name_en?: string
+          organization_id?: string
+          provider_code?: string
+          wallet_code?: string
+          wallet_number?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "wallet_accounts_branch_id_fkey"
+            columns: ["branch_id"]
+            isOneToOne: false
+            referencedRelation: "branches"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "wallet_accounts_currency_code_fkey"
+            columns: ["currency_code"]
+            isOneToOne: false
+            referencedRelation: "currencies"
+            referencedColumns: ["code"]
+          },
+          {
+            foreignKeyName: "wallet_accounts_gl_account_id_fkey"
+            columns: ["gl_account_id"]
+            isOneToOne: false
+            referencedRelation: "chart_of_accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "wallet_accounts_legacy_bank_account_id_fkey"
+            columns: ["legacy_bank_account_id"]
+            isOneToOne: true
+            referencedRelation: "bank_accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "wallet_accounts_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       cash_boxes: {
         Row: {
           account_code: string
@@ -649,6 +743,7 @@ export type Database = {
           approved_at: string | null
           approved_by: string | null
           bank_account_id: string | null
+          wallet_account_id: string | null
           branch_id: string
           cash_box_id: string | null
           created_at: string
@@ -674,6 +769,7 @@ export type Database = {
           approved_at?: string | null
           approved_by?: string | null
           bank_account_id?: string | null
+          wallet_account_id?: string | null
           branch_id: string
           cash_box_id?: string | null
           created_at?: string
@@ -698,6 +794,7 @@ export type Database = {
           approved_at?: string | null
           approved_by?: string | null
           bank_account_id?: string | null
+          wallet_account_id?: string | null
           branch_id?: string
           cash_box_id?: string | null
           created_at?: string
@@ -781,6 +878,13 @@ export type Database = {
             referencedRelation: "parties"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "cash_documents_wallet_account_id_fkey"
+            columns: ["wallet_account_id"]
+            isOneToOne: false
+            referencedRelation: "wallet_accounts"
+            referencedColumns: ["id"]
+          },
         ]
       }
       cash_transfers: {
@@ -791,6 +895,7 @@ export type Database = {
           created_by: string | null
           currency_code: string
           destination_bank_account_id: string | null
+          destination_wallet_account_id: string | null
           destination_cash_box_id: string | null
           destination_type: string
           exchange_rate: number
@@ -801,6 +906,7 @@ export type Database = {
           posted_at: string | null
           reference_number: string | null
           source_bank_account_id: string | null
+          source_wallet_account_id: string | null
           source_cash_box_id: string | null
           source_type: string
           status: string
@@ -815,6 +921,7 @@ export type Database = {
           created_by?: string | null
           currency_code: string
           destination_bank_account_id?: string | null
+          destination_wallet_account_id?: string | null
           destination_cash_box_id?: string | null
           destination_type: string
           exchange_rate: number
@@ -825,6 +932,7 @@ export type Database = {
           posted_at?: string | null
           reference_number?: string | null
           source_bank_account_id?: string | null
+          source_wallet_account_id?: string | null
           source_cash_box_id?: string | null
           source_type: string
           status?: string
@@ -916,6 +1024,20 @@ export type Database = {
             columns: ["source_cash_box_id"]
             isOneToOne: false
             referencedRelation: "cash_boxes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cash_transfers_source_wallet_account_id_fkey"
+            columns: ["source_wallet_account_id"]
+            isOneToOne: false
+            referencedRelation: "wallet_accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cash_transfers_destination_wallet_account_id_fkey"
+            columns: ["destination_wallet_account_id"]
+            isOneToOne: false
+            referencedRelation: "wallet_accounts"
             referencedColumns: ["id"]
           },
         ]
@@ -4521,6 +4643,7 @@ export type Database = {
         Row: {
           amount: number
           bank_account_id: string | null
+          wallet_account_id: string | null
           branch_id: string
           cash_box_id: string | null
           created_at: string
@@ -4537,6 +4660,7 @@ export type Database = {
         Insert: {
           amount: number
           bank_account_id?: string | null
+          wallet_account_id?: string | null
           branch_id: string
           cash_box_id?: string | null
           created_at?: string
@@ -4619,6 +4743,13 @@ export type Database = {
             columns: ["organization_id"]
             isOneToOne: false
             referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "treasury_opening_balances_wallet_account_id_fkey"
+            columns: ["wallet_account_id"]
+            isOneToOne: false
+            referencedRelation: "wallet_accounts"
             referencedColumns: ["id"]
           },
         ]
