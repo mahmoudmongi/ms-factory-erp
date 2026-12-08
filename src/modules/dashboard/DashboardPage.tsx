@@ -195,7 +195,7 @@ export default function DashboardPage({language,onNavigate,widgetKeys,chartKeys,
   finally{setDetailLoading(false);}
  }
  useErpRealtimeRefresh(() => { invalidateQueryCache("erp-dashboard:"); if(isActive)void load(true); }, ["documents","stock_movements","journals","cash_documents","cash_transfers","sales_deliveries","purchase_receipts","sales_returns","purchase_returns","stock_counts","stock_transfers","production_orders","subcontract_jobs","cash_boxes","bank_accounts","treasury_opening_balances","warehouses","cost_centers"]);
- useEffect(()=>{if(isActive)void load();},[isActive,language,dateRange.from,dateRange.to,view]);
+ useEffect(()=>{void load();},[language,dateRange.from,dateRange.to,view]);
  const monthly=useMemo<Monthly[]>(()=>{
   const months:Monthly[]=[];const now=new Date();
   const endDate=dateRange.to?new Date(dateRange.to+"T00:00:00"):now;
