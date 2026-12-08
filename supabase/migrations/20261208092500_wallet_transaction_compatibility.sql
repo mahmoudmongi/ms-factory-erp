@@ -28,9 +28,8 @@ declare
   v_legacy_id uuid;
   v_legacy_code text;
 begin
-  v_legacy_code := 'LEGACY-WALLET-' || regexp_replace(upper(new.wallet_code), '[^A-Z0-9]+', '-', 'g');
-
   if new.legacy_bank_account_id is null then
+    v_legacy_code := 'LEGACY-WALLET-' || regexp_replace(upper(new.wallet_code), '[^A-Z0-9]+', '-', 'g');
     select ba.id into v_legacy_id
     from public.bank_accounts ba
     where ba.branch_id = new.branch_id and ba.bank_code = v_legacy_code;
@@ -46,10 +45,7 @@ begin
         new.gl_account_id, new.is_active
       ) returning id into v_legacy_id;
     end if;
-
-    update public.wallet_accounts
-      set legacy_bank_account_id = v_legacy_id
-      where id = new.id and legacy_bank_account_id is null;
+    new.legacy_bank_account_id := v_legacy_id;
   else
     update public.bank_accounts
       set bank_name_ar = new.name_ar,
@@ -62,15 +58,17 @@ begin
       where id = new.legacy_bank_account_id
         and branch_id = new.branch_id;
   end if;
-
   return new;
 end;
 $function$;
 
 revoke all on function private.sync_wallet_legacy_bank_account() from public, anon, authenticated;
 drop trigger if exists wallet_accounts_sync_legacy_bank on public.wallet_accounts;
-create trigger wallet_accounts_sync_legacy_bank
-after insert or update of wallet_code, name_ar, name_en, wallet_number, currency_code, gl_account_id, is_active, legacy_bank_account_id
+create trigger wallet_accounts_sync_legacy_bank_insert
+before insert on public.wallet_accounts
+for each row execute function private.sync_wallet_legacy_bank_account();
+create trigger wallet_accounts_sync_legacy_bank_update
+before update of wallet_code, name_ar, name_en, wallet_number, currency_code, gl_account_id, is_active, legacy_bank_account_id
 on public.wallet_accounts
 for each row execute function private.sync_wallet_legacy_bank_account();
 
