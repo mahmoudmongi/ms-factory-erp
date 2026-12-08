@@ -81,6 +81,69 @@ where wallet_code = 'WALLET-MAHMOUD' and legacy_bank_account_id is null;
 alter table public.wallet_accounts
   alter column legacy_bank_account_id set not null;
 
+create or replace function private.guard_wallet_deactivation()
+returns trigger
+language plpgsql
+security definer
+set search_path to ''
+as $function$
+declare
+  v_balance numeric;
+begin
+  if old.is_active and not new.is_active then
+    select coalesce(sum(jl.debit - jl.credit), 0)
+      into v_balance
+    from public.journal_lines jl
+    join public.journals j on j.id = jl.journal_id
+    where jl.account_id = old.gl_account_id
+      and j.branch_id = old.branch_id
+      and j.status = 'posted';
+
+    if abs(round(coalesce(v_balance, 0), 2)) > 0.005 then
+      raise exception 'Wallet cannot be deactivated while its posted balance is non-zero' using errcode='23514';
+    end if;
+
+    if exists (
+      select 1 from public.cash_documents cd
+      where cd.branch_id = old.branch_id
+        and cd.status in ('draft','approved')
+        and (
+          cd.wallet_account_id = old.id
+          or cd.bank_account_id = old.legacy_bank_account_id
+          or exists (
+            select 1 from public.cash_document_tenders t
+            where t.cash_document_id = cd.id
+              and (t.wallet_account_id = old.id or t.bank_account_id = old.legacy_bank_account_id)
+          )
+        )
+    ) then
+      raise exception 'Wallet cannot be deactivated while pending vouchers use it' using errcode='23514';
+    end if;
+
+    if exists (
+      select 1 from public.cash_transfers tr
+      where tr.branch_id = old.branch_id
+        and tr.status = 'draft'
+        and (
+          tr.source_wallet_account_id = old.id
+          or tr.destination_wallet_account_id = old.id
+          or tr.source_bank_account_id = old.legacy_bank_account_id
+          or tr.destination_bank_account_id = old.legacy_bank_account_id
+        )
+    ) then
+      raise exception 'Wallet cannot be deactivated while pending transfers use it' using errcode='23514';
+    end if;
+  end if;
+
+  return new;
+end;
+$function$;
+revoke all on function private.guard_wallet_deactivation() from public, anon, authenticated;
+drop trigger if exists wallet_accounts_guard_deactivation on public.wallet_accounts;
+create trigger wallet_accounts_guard_deactivation
+before update of is_active on public.wallet_accounts
+for each row execute function private.guard_wallet_deactivation();
+
 create or replace function private.sync_cash_document_wallet_link()
 returns trigger
 language plpgsql
