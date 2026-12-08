@@ -5,6 +5,7 @@ import type { Json, Tables } from "../../lib/database.types";
 import { supabase } from "../../lib/supabase";
 import DateRangeFilter from "../../components/DateRangeFilter";
 import { getErpScope, fetchAllRows } from "../../lib/erp";
+import { getOrLoadCached, invalidateQueryCache } from "../../lib/queryCache";
 import { useErpRealtimeRefresh } from "../../lib/realtime";
 
 type ProductRow = Tables<"products">;
@@ -106,43 +107,49 @@ export default function ProductsPage({ language,canWrite=true }: { language: Lan
   const [notice, setNotice] = useState("");
   const [draft, setDraft] = useState({ sku:"", warehouseId:"", nameAr:"", nameEn:"", kind:"raw_material" as ProductKind, unit:"", barcode:"", reorder:"0", sizes:"", colors:"" });
 
-  async function load() {
+  async function load(force=false) {
     if (!supabase) { setError(t.config); setLoading(false); return; }
+    const client=supabase;
     setLoading(true); setError("");
     try {
       const scope=await getErpScope();
-      // Page through large reference tables instead of silently truncating at the
-      // PostgREST row limit. Variant reads are scoped to the products in this org.
-      const [p,u,w,pt,activeCount,variantCount] = await Promise.all([
-        supabase.from("products").select("*",{count:"exact"}).order("sku").range(0,productPageSize-1),
-        fetchAllRows<UnitRow>(supabase.from("units_of_measure").select("*").eq("is_active", true).order("code")),
-        fetchAllRows<WarehouseOption>(supabase.from("warehouses").select("id,code,name_ar,name_en").eq("branch_id",scope.branchId).eq("is_active",true).order("code")),
-        fetchAllRows<ProductTypeOption>((supabase as any).from("product_types").select("code,name_ar,name_en,is_active").eq("organization_id",scope.organizationId).eq("is_active",true).order("code")),
-        supabase.from("products").select("id",{count:"exact",head:true}).eq("is_active",true),
-        supabase.from("product_variants").select("id",{count:"exact",head:true})
-      ]);
-      for (const result of [p,u,w,pt,activeCount,variantCount]) if (result.error) throw result.error;
-      const productRows=p.data||[];
-      setProductTotal(p.count||0);setActiveProductTotal(activeCount.count||0);setVariantTotal(variantCount.count||0);
-      setProductOffset(productRows.length);setHasMoreProducts((p.count||0)>productRows.length);
-      const productIds=productRows.map(item=>item.id);
-      const v=productIds.length
-        ? await fetchAllRows<VariantRow>(supabase.from("product_variants").select("*").in("product_id",productIds))
-        : {data:[],error:null};
-      if(v.error)throw v.error;
-      const variantsByProduct=new Map<string,VariantRow[]>();
-      for(const variant of v.data||[]){
-        const rows=variantsByProduct.get(variant.product_id)||[];
-        rows.push(variant);variantsByProduct.set(variant.product_id,rows);
-      }
-      setProducts(productRows.map(item=>({...item,variants:variantsByProduct.get(item.id)||[]})));
-      setUnits(u.data||[]);
-      setProductTypes(pt.data||[]);
-      setWarehouses(w.data||[]);
-      if (!draft.unit && u.data?.length) setDraft(current => ({ ...current, unit: u.data![0].code }));
-      if (!draft.warehouseId && w.data?.length) setDraft(current => ({ ...current, warehouseId: current.warehouseId || w.data![0].id }));
-    } catch (loadError) {
-      setError(loadError instanceof Error ? loadError.message : t.loadError);
+      const cacheKey=`products:${scope.userId}:${scope.organizationId}:${scope.branchId}`;
+      const snapshot=await getOrLoadCached(cacheKey,async()=>{
+        // Reference data and the first product page share one scoped snapshot.
+        const [p,u,w,pt,activeCount,variantCount] = await Promise.all([
+          client.from("products").select("*",{count:"exact"}).order("sku").order("id").range(0,productPageSize-1),
+          fetchAllRows<UnitRow>(client.from("units_of_measure").select("*").eq("is_active",true).order("code")),
+          fetchAllRows<WarehouseOption>(client.from("warehouses").select("id,code,name_ar,name_en").eq("branch_id",scope.branchId).eq("is_active",true).order("code")),
+          fetchAllRows<ProductTypeOption>((client as any).from("product_types").select("code,name_ar,name_en,is_active").eq("organization_id",scope.organizationId).eq("is_active",true).order("code")),
+          client.from("products").select("id",{count:"exact",head:true}).eq("is_active",true),
+          client.from("product_variants").select("id",{count:"exact",head:true})
+        ]);
+        for (const result of [p,u,w,pt,activeCount,variantCount]) if(result.error) throw result.error;
+        const productRows=p.data||[];
+        const productIds=productRows.map(item=>item.id);
+        const variants=productIds.length
+          ? await fetchAllRows<VariantRow>(client.from("product_variants").select("*").in("product_id",productIds))
+          : {data:[],error:null};
+        if(variants.error)throw variants.error;
+        const variantsByProduct=new Map<string,VariantRow[]>();
+        for(const variant of variants.data||[]){
+          const rows=variantsByProduct.get(variant.product_id)||[];
+          rows.push(variant);variantsByProduct.set(variant.product_id,rows);
+        }
+        return {
+          products:productRows.map(item=>({...item,variants:variantsByProduct.get(item.id)||[]})),
+          productTotal:p.count||0,activeProductTotal:activeCount.count||0,variantTotal:variantCount.count||0,
+          units:u.data||[],productTypes:pt.data||[],warehouses:w.data||[]
+        };
+      },{force,ttlMs:5*60*1000});
+      setProducts(snapshot.products);
+      setProductTotal(snapshot.productTotal);setActiveProductTotal(snapshot.activeProductTotal);setVariantTotal(snapshot.variantTotal);
+      setProductOffset(snapshot.products.length);setHasMoreProducts(snapshot.productTotal>snapshot.products.length);
+      setUnits(snapshot.units);setProductTypes(snapshot.productTypes);setWarehouses(snapshot.warehouses);
+      if(!draft.unit&&snapshot.units.length)setDraft(current=>({...current,unit:snapshot.units[0].code}));
+      if(!draft.warehouseId&&snapshot.warehouses.length)setDraft(current=>({...current,warehouseId:current.warehouseId||snapshot.warehouses[0].id}));
+    } catch(loadError) {
+      setError(loadError instanceof Error?loadError.message:t.loadError);
     } finally {
       setLoading(false);
     }
@@ -168,7 +175,7 @@ export default function ProductsPage({ language,canWrite=true }: { language: Lan
     finally{setLoadingMore(false);}
   }
 
-  useErpRealtimeRefresh(() => { void load(); }, ["stock_movements","warehouses"]);
+  useErpRealtimeRefresh(() => { invalidateQueryCache("products:"); void load(true); }, ["stock_movements","warehouses"]);
   useEffect(() => { void load(); }, []);
 
   const filtered = useMemo(() => products.filter(p => {
@@ -217,14 +224,14 @@ export default function ProductsPage({ language,canWrite=true }: { language: Lan
     } else {
       setNotice(editingId?(ar?"تم تحديث بيانات الصنف.":"Item updated."):(ar?("تم حفظ الصنف بالكود "+generatedSku):("Item saved with code "+generatedSku))); setShowForm(false);setEditingId("");
       setDraft({ sku:"", warehouseId:warehouses[0]?.id||"", nameAr:"", nameEn:"", kind:"raw_material", unit:units[0]?.code ?? "", barcode:"", reorder:"0", sizes:"", colors:"" });
-      await load();
+      invalidateQueryCache("products:"); await load(true);
     }
     setBusy(false);
   }
 
   function openCreate(){setEditingId("");setDraft({sku:"",warehouseId:warehouses[0]?.id||"",nameAr:"",nameEn:"",kind:"raw_material",unit:units[0]?.code??"",barcode:"",reorder:"0",sizes:"",colors:""});setError("");setNotice("");setShowForm(true);}
   function openEdit(item:ProductView){setEditingId(item.id);setDraft({sku:item.sku,warehouseId:"",nameAr:item.name_ar,nameEn:item.name_en||"",kind:item.product_kind as ProductKind,unit:item.base_unit,barcode:item.barcode||"",reorder:String(item.reorder_level),sizes:"",colors:""});setError("");setNotice("");setShowForm(true);}
-  async function toggleActive(item:ProductView){if(!supabase||!canWrite)return;setBusy(true);setError("");setNotice("");const {error}=await supabase.from("products").update({is_active:!item.is_active}).eq("id",item.id);if(error)setError(error.message);else{setNotice(ar?(item.is_active?"تم إيقاف الصنف.":"تم تفعيل الصنف."):(item.is_active?"Item deactivated.":"Item activated."));await load();}setBusy(false);}
+  async function toggleActive(item:ProductView){if(!supabase||!canWrite)return;setBusy(true);setError("");setNotice("");const {error}=await supabase.from("products").update({is_active:!item.is_active}).eq("id",item.id);if(error)setError(error.message);else{invalidateQueryCache("products:");setNotice(ar?(item.is_active?"تم إيقاف الصنف.":"تم تفعيل الصنف."):(item.is_active?"Item deactivated.":"Item activated."));await load(true);}setBusy(false);}
   async function addVariant(event:FormEvent<HTMLFormElement>){
     event.preventDefault();if(!supabase||!canWrite||!selected)return;
     const size=variantDraft.size.trim().toUpperCase(),color=variantDraft.color.trim().toUpperCase(),barcode=variantDraft.barcode.trim();
