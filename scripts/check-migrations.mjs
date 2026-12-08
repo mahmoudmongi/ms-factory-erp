@@ -27,9 +27,12 @@ const policyConsolidation = readMigration("20261208041000_consolidate_quality_re
 const managerBatch = readMigration("20261208032000_prepare_manager_purchase_invoice_batch.sql");
 
 for (const functionName of ["create_fixed_asset", "post_fixed_asset_depreciation", "post_fixed_asset_depreciation_batch"]) {
-  const wrapperStart = fixedAssetSecurity.indexOf(`create or replace function public.${functionName}`);
+  const lowerSecuritySql = fixedAssetSecurity.toLowerCase();
+  const wrapperStart = lowerSecuritySql.indexOf(`create or replace function public.${functionName}`);
   assert.notEqual(wrapperStart, -1, `Missing public wrapper for ${functionName}`);
-  const wrapper = fixedAssetSecurity.slice(wrapperStart, fixedAssetSecurity.indexOf("$wrapper$", wrapperStart) + 10);
+  const wrapperEnd = lowerSecuritySql.indexOf("$wrapper$", wrapperStart) + 10;
+  assert.ok(wrapperEnd >= 10, `Missing SQL wrapper body for ${functionName}`);
+  const wrapper = lowerSecuritySql.slice(wrapperStart, wrapperEnd);
   assert.match(wrapper, /security invoker/i, `${functionName} must remain SECURITY INVOKER`);
 }
 for (const functionName of ["create_fixed_asset_impl", "post_fixed_asset_depreciation_impl", "post_fixed_asset_depreciation_batch_impl"]) {
