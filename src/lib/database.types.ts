@@ -4868,6 +4868,7 @@ export type Database = {
           warehouse_name_ar: string | null
           warehouse_name_en: string | null
         }
+        ComputedFields: never
         Relationships: []
       }
       purchase_invoice_source_reservations: {
@@ -4876,6 +4877,7 @@ export type Database = {
           reserved_quantity: number
           source_line_id: string
         }
+        ComputedFields: never
         Relationships: []
       }
       sales_invoice_source_reservations: {
@@ -4884,6 +4886,7 @@ export type Database = {
           reserved_quantity: number
           source_line_id: string
         }
+        ComputedFields: never
         Relationships: []
       }
       subcontractor_custody_statement: {
