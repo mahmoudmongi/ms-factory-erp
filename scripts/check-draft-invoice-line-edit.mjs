@@ -2,11 +2,11 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const read = (path) => readFileSync(path, "utf8");
-const invoiceMigration = read("supabase/migrations/20261208070000_update_draft_invoice_line.sql");
-const invoiceFixMigration = read("supabase/migrations/20261208073000_sync_draft_purchase_invoice_allocations.sql");
-const voucherMigration = read("supabase/migrations/20261208074000_require_journal_for_voucher_invoice_match.sql");
-const voucherGlMigration = read("supabase/migrations/20261208075000_cash_voucher_general_ledger_matching.sql");
-const voucherMultiMigration = read("supabase/migrations/20261208078000_multi_allocation_cash_vouchers.sql");
+const invoiceMigration = read("supabase/migrations/20261208070316_update_draft_invoice_line.sql");
+const invoiceFixMigration = read("supabase/migrations/20261208071833_sync_draft_purchase_invoice_allocations.sql");
+const voucherMigration = read("supabase/migrations/20261208071855_require_journal_for_voucher_invoice_match.sql");
+const voucherGlMigration = read("supabase/migrations/20261208072523_cash_voucher_general_ledger_matching.sql");
+const voucherMultiMigration = read("supabase/migrations/20261208073611_multi_allocation_cash_vouchers.sql");
 const purchase = read("src/modules/trading/PurchaseInvoicePage.tsx");
 const sales = read("src/modules/trading/SalesInvoicePage.tsx");
 const treasury = read("src/modules/treasury/TreasuryPage.tsx");
