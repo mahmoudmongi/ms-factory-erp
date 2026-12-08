@@ -222,3 +222,12 @@
   .branch-selector { min-width:0; width:100%; max-width:100%; padding:6px 4px; font-size:11px; }
   .topbar-spacer { display:none; }
 }
+
+
+/* Keep the last content row reachable above the fixed bottom navigation. */
+@media (max-width:760px){
+ .app{height:100dvh;min-height:100svh;grid-template-rows:64px minmax(0,1fr) calc(68px + env(safe-area-inset-bottom));}
+ .layout,.layout.sidebar-hidden,.layout.sidebar-collapsed{min-height:0;}
+ .content{padding-bottom:calc(100px + env(safe-area-inset-bottom))!important;scroll-padding-bottom:calc(100px + env(safe-area-inset-bottom));-webkit-overflow-scrolling:touch;}
+ .mobile-bottom-nav{height:calc(68px + env(safe-area-inset-bottom));min-height:calc(68px + env(safe-area-inset-bottom));max-height:calc(68px + env(safe-area-inset-bottom));}
+}
