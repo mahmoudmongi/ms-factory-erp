@@ -59,14 +59,14 @@ export default function PurchaseReceivingPage({ language,canWrite=true }: { lang
    const [o,l,p,pa,w,r] = await Promise.all([
     fetchAllRows(supabase.from("documents").select("id,document_number,document_date,party_id,status").eq("branch_id",scope.branchId).eq("document_type","purchase_order").in("status",["approved","partially_received","received"]).order("document_date",{ascending:false})),
     fetchAllRows(supabase.from("document_lines").select("id,document_id,product_id,variant_id,quantity,unit_price,discount_amount")),
-    cachedRows(supabase.from("products").select("id,sku,name_ar,name_en,base_unit").eq("is_active",true).order("sku"),referenceKey+"products",force),
-    cachedRows(supabase.from("parties").select("id,name_ar,name_en,party_code").order("party_code"),referenceKey+"parties",force),
-    cachedRows(supabase.from("warehouses").select("id,code,name_ar,name_en,warehouse_type").eq("branch_id",scope.branchId).eq("is_active",true).order("code"),referenceKey+"warehouses",force),
+    cachedRows<Pick<Tables<"products">,"id"|"sku"|"name_ar"|"name_en"|"base_unit">>(supabase.from("products").select("id,sku,name_ar,name_en,base_unit").eq("is_active",true).order("sku"),referenceKey+"products",force),
+    cachedRows<Party>(supabase.from("parties").select("id,name_ar,name_en,party_code").order("party_code"),referenceKey+"parties",force),
+    cachedRows<Warehouse>(supabase.from("warehouses").select("id,code,name_ar,name_en,warehouse_type").eq("branch_id",scope.branchId).eq("is_active",true).order("code"),referenceKey+"warehouses",force),
     fetchAllRows(supabase.from("purchase_receipts").select("id,receipt_number,receipt_date,purchase_order_id,warehouse_id,status").eq("branch_id",scope.branchId).order("created_at",{ascending:false}))
    ]);
    if(o.error) throw o.error; if(l.error) throw l.error; if(p.error) throw p.error; if(pa.error) throw pa.error; if(w.error) throw w.error; if(r.error) throw r.error;
    const productRows=p.data||[],productIds=productRows.map(x=>x.id);
-   const unitResult=productIds.length?await cachedRows(supabase.from("product_units").select("id,product_id,unit_code,conversion_to_base,is_purchase_unit,is_sales_unit").in("product_id",productIds),referenceKey+"product-units",force):{data:[],error:null};
+   const unitResult=productIds.length?await cachedRows<UnitMapping>(supabase.from("product_units").select("id,product_id,unit_code,conversion_to_base,is_purchase_unit,is_sales_unit").in("product_id",productIds),referenceKey+"product-units",force):{data:[],error:null};
    if(unitResult.error)throw unitResult.error;
    const unitMap=new Map<string,UnitMapping[]>();
    for(const unit of (unitResult.data||[]) as UnitMapping[]){const list=unitMap.get(unit.product_id)||[];list.push(unit);unitMap.set(unit.product_id,list);}
