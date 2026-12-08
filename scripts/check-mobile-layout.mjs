@@ -39,7 +39,7 @@ assert.match(mobile, /\.mobile-bottom-nav\s*\{[^}]*grid-row:\s*3/s, "Bottom navi
 assert.match(mobile, /\.content\s*\{[^}]*height:\s*100%;[^}]*min-height:\s*0;[^}]*overflow-y:\s*auto/s, "Content must fill and scroll within the reserved viewport row");
 assert.match(mobile, /\.content\s*\{[^}]*-webkit-overflow-scrolling:\s*touch/s, "Mobile page scrolling must use native momentum scrolling");
 assert.match(mobile, /\.modal-backdrop\s*\{[^}]*overflow-y:\s*auto/s, "Long modal overlays must remain scrollable");
-assert.match(mobile, /\.catalog-modal,\.catalog-modal\.wide,\.document-detail-modal\s*\{[^}]*overflow-y:\s*auto/s, "Long document details and forms must remain scrollable");
+assert.match(base, /\.catalog-modal,\.catalog-modal\.wide,\.document-detail-modal\s*\{[^}]*overflow-y:\s*auto/s, "Long document details and forms must remain scrollable");
 
 assert.match(mobile, /inset-block:\s*64px\s+calc\(62px\s*\+\s*env\(safe-area-inset-bottom\)\)/, "Sidebar drawer must stop above the bottom navigation");
 assert.doesNotMatch(base, /\.mobile-bottom-nav\s*\{\s*position:\s*fixed/, "Legacy fixed bottom navigation must not be reintroduced");
