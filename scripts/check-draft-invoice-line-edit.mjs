@@ -78,7 +78,7 @@ assert.match(treasury, /p_account_allocations/);
 assert.match(treasury, /General ledger allocations|توزيع على حسابات دفتر الأستاذ/);
 for (const ui of [purchase, sales]) {
   assert.match(ui, /product_search/);
-  assert.match(ui, /<datalist id=\{\`invoice-products-\$\{line\.id\}\`\}/);
+  assert.ok(ui.includes("<datalist id={`invoice-products-${line.id}`}>"));
   assert.match(ui, /Search item code or name|ابحث بكود أو اسم الصنف/);
   assert.match(ui, /lineErrors\[line\.id\]/);
   assert.match(ui, /role="alert"/);
