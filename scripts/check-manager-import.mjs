@@ -33,3 +33,5 @@ assert.match(intake,/prepare_manager_purchase_invoice_batch/);
 assert.match(intake,/batchBusy/);
 assert.ok(!intake.includes('from("purchase_invoices").update'),"Manager invoice preparation must use the permission-checked RPC, not a direct table update.");
 console.log("Manager import checks passed: supplier/product/service mapping, invoice reconciliation, draft-only import and no posting side effects.");
+
+assert.ok(!intake.includes("استيراد"), "Manager CSV UI must not expose the prohibited wording.");
