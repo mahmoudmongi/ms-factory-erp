@@ -13,9 +13,10 @@ for (const token of ["balances:", "movements:", "transfers:", "counts:", "valuat
   assert.ok(source.includes(token), "Missing sort options for inventory tab " + token);
 }
 assert.match(source, /aria-label=\{ar\?"ترتيب حسب":"Sort by"\}/, "Sort selector must have an accessible bilingual label");
-for (const token of ["sortedBalances.map", "sortedMoves.map", "sortedTransfers.map", "sortedCounts.map", "sortedFifo.map", "sortedValuations.map"]) {
+for (const token of ["sortedBalances.map(x=><tr", "sortedMoves.map(m=><tr", "sortedTransfers.map(x=><tr", "sortedValuations.map(x=><tr", "sortedFifo.map((x,i)=>"]) {
   assert.ok(source.includes(token), "Visible rows must use sorted results: " + token);
 }
+assert.ok(source.includes("sortedCounts.map(x=><option"), "Stock count selector must use sorted count records");
 for (const token of ["sortedBalances.map(x=>[", "sortedMoves.map(m=>[", "sortedTransfers.map(x=>[", "sortedCounts.map(x=>[", "sortedFifo.map(x=>[", "sortedValuations.map(x=>["]) {
   assert.ok(source.includes(token), "Excel export must preserve current sorting: " + token);
 }
