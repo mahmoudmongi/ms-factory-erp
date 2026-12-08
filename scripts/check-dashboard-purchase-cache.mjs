@@ -3,7 +3,6 @@ import { readFileSync } from "node:fs";
 
 const dashboard=readFileSync("src/modules/dashboard/DashboardPage.tsx","utf8");
 const purchases=readFileSync("src/modules/trading/PurchaseInvoicePage.tsx","utf8");
-const realtime=readFileSync("src/lib/realtime.ts","utf8");
 assert.ok(dashboard.includes('import { getOrLoadCached, invalidateQueryCache } from "../../lib/queryCache";'),"Dashboard must use the shared scoped query cache.");
 assert.ok(dashboard.includes('const dashboardKey=`erp-dashboard:${scope.userId}:${scope.organizationId}:${scope.branchId}:`;'),"Dashboard cache keys must be isolated by user, organization and branch.");
 assert.ok(dashboard.includes("ttlMs:15_000"),"Dashboard operational data must use a short freshness window.");
