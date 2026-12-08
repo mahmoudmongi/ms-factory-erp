@@ -3,6 +3,7 @@ import { strict as assert } from "node:assert";
 
 const purchase = readFileSync("src/modules/trading/PurchaseInvoicePage.tsx", "utf8");
 const sales = readFileSync("src/modules/trading/SalesInvoicePage.tsx", "utf8");
+const migration = readFileSync("supabase/migrations/20261208094701_auto_post_linked_invoices.sql", "utf8");
 
 function assertAutoPostCompatibility(source, createRpc, postRpc, label) {
   const createAt = source.indexOf(`const {data:invoiceId,error:createError}=await supabase.rpc("${createRpc}"`);
@@ -23,5 +24,7 @@ assertAutoPostCompatibility(purchase, "create_purchase_invoice_draft", "post_pur
 assertAutoPostCompatibility(sales, "create_sales_invoice_draft", "post_sales_invoice", "Sales");
 assert.match(purchase, /create_purchase_invoice_one_step/);
 assert.match(sales, /create_sales_invoice_one_step/);
+assert.match(migration, /private\.create_purchase_invoice_draft_impl\([\s\S]*?PERFORM private\.post_purchase_invoice_impl\(v_invoice_id\)/, "Purchase create and posting must share one database transaction");
+assert.match(migration, /private\.create_sales_invoice_draft_impl\([\s\S]*?PERFORM private\.post_sales_invoice_impl\(v_invoice_id\)/, "Sales create and posting must share one database transaction");
 
 console.log("Purchase/sales derived invoice auto-post compatibility checks passed.");
