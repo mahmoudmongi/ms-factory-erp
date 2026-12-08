@@ -133,7 +133,7 @@ export default function ProductsPage({ language,canWrite=true }: { language: Lan
           client.from("product_variants").select("id",{count:"exact",head:true})
         ]);
         for (const result of [p,u,w,pt,activeCount,variantCount]) if(result.error) throw result.error;
-        const productRows=p.data||[];
+        const productRows=(p.data||[]) as Array<ProductRow & {variant_count:number}>;
         const productIds=productRows.map(item=>item.id);
         const variants=productIds.length
           ? await fetchAllRows<VariantRow>(client.from("product_variants").select("*").in("product_id",productIds))
@@ -177,7 +177,7 @@ export default function ProductsPage({ language,canWrite=true }: { language: Lan
       const sortColumns:Record<string,string>={sku:"sku",name:ar?"name_ar":"name_en",kind:"product_kind",unit:"base_unit",barcode:"barcode",reorder:"reorder_level",active:"is_active",variants:"variant_count"};
       const page=await productQuery.order(sortColumns[sortKey]||"sku",{ascending:sortDirection==="asc",nullsFirst:false}).order("id").range(from,to);
       if(page.error)throw page.error;
-      const rows=page.data||[];
+      const rows=(page.data||[]) as Array<ProductRow & {variant_count:number}>;
       const ids=rows.map(row=>row.id);
       const variantPage=ids.length?await fetchAllRows<VariantRow>(supabase.from("product_variants").select("*").in("product_id",ids)):{data:[],error:null};
       if(variantPage.error)throw variantPage.error;
