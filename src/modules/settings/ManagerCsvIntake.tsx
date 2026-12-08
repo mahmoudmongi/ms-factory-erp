@@ -57,12 +57,28 @@ export default function ManagerCsvIntake({language,canWrite}:{language:Language;
   const [branchId,setBranchId]=useState("");
   const [file,setFile]=useState<File|null>(null);
   const [busy,setBusy]=useState(false);
+  const [batchBusy,setBatchBusy]=useState(false);
+  const [batchResult,setBatchResult]=useState<{prepared:number;skipped_cost_conflict:number;skipped_warehouse_conflict:number;skipped_other:number;posted:number;stock_movements_created:number}|null>(null);
   const [error,setError]=useState("");
   const [notice,setNotice]=useState("");
   const [progress,setProgress]=useState(0);
   const [summary,setSummary]=useState<{rows:number;groups:number;debit:number;credit:number;duplicates:number}|null>(null);
   useEffect(()=>{let alive=true;(async()=>{try{const scope=await getErpScope();const {data,error}=await db.from("branches").select("id,code,name_ar,name_en").eq("organization_id",scope.organizationId).eq("is_active",true).order("code");if(error)throw error;if(alive){setBranches(data||[]);setBranchId((data||[]).find((b:Branch)=>b.id===scope.branchId)?.id||(data||[])[0]?.id||"");}}catch(e){if(alive)setError(getDatabaseError(e,language));}})();return()=>{alive=false;};},[language]);
   const selectedName=useMemo(()=>branches.find(b=>b.id===branchId)?.name_ar||"",[branches,branchId]);
+  async function preparePurchaseBatch(){
+    if(!branchId||!db||!canWrite||batchBusy)return;
+    setBatchBusy(true);setError("");setNotice("");setBatchResult(null);
+    try{
+      const {data,error}=await db.rpc("prepare_manager_purchase_invoice_batch",{p_branch_id:branchId});
+      if(error)throw error;
+      const result=data as {prepared:number;skipped_cost_conflict:number;skipped_warehouse_conflict:number;skipped_other:number;posted:number;stock_movements_created:number};
+      setBatchResult(result);
+      setNotice(ar
+        ? "تم تجهيز "+result.prepared+" فاتورة كمسودات مع توزيع الكميات المقبولة. لم يتم ترحيل أي فاتورة أو إنشاء حركات مخزون."
+        : "Prepared "+result.prepared+" invoices as drafts with accepted-quantity allocations. No invoices were posted and no stock movements were created.");
+    }catch(e){setError(getDatabaseError(e,language));}
+    finally{setBatchBusy(false);}
+  }
   async function upload(){
     if(!file||!branchId||!db||!canWrite)return;
     setBusy(true);setError("");setNotice("");setProgress(0);setSummary(null);
@@ -111,6 +127,17 @@ export default function ManagerCsvIntake({language,canWrite}:{language:Language;
       <label className="full">{ar?"ملف CSV UTF-8":"UTF-8 CSV file"}<input type="file" accept=".csv,text/csv" onChange={e=>{setFile(e.target.files?.[0]||null);setSummary(null);setNotice("");setError("");}} disabled={busy}/></label>
     </div>
     <div className="notice"><span className="notice-dot"/>{ar?"هذه الخطوة تحفظ نسخة المصدر ومفاتيح منع التكرار فقط. لن تُنشأ فواتير أو سندات أو قيود أو حركات مخزون في هذه الخطوة.":"This step stores source rows and an idempotency key only. It does not create invoices, vouchers, journals or stock movements."}</div>
+    <div className="notice"><span className="notice-dot"/>{ar?"بعد تأكيد أن كمية السطر هي الكمية المستلمة والمقبولة بالكامل، يمكن تجهيز فواتير الشراء المطابقة دفعة واحدة. الفواتير ذات اختلاف التكلفة أو أكثر من مخزن ستظل دون تغيير.":"After confirming each line quantity is fully received and accepted, matching purchase invoices can be prepared in one batch. Invoices with cost or multi-warehouse conflicts remain unchanged."}</div>
+    <div className="catalog-form-actions"><button className="catalog-button primary" type="button" onClick={()=>void preparePurchaseBatch()} disabled={!branchId||batchBusy||!canWrite}><ShieldCheck size={15}/>{batchBusy?(ar?"جارٍ تجهيز الدفعة…":"Preparing batch…"):(ar?"تجهيز فواتير الشراء المطابقة دفعة واحدة":"Prepare matching purchase invoices in one batch")}</button></div>
+    {batchResult&&<div className="table-wrap"><table><tbody>
+      <tr><th>{ar?"فواتير تم تجهيزها":"Prepared invoices"}</th><td>{batchResult.prepared}</td></tr>
+      <tr><th>{ar?"اختلاف في تكلفة البنود":"Cost conflicts"}</th><td>{batchResult.skipped_cost_conflict}</td></tr>
+      <tr><th>{ar?"تعارض المخازن":"Warehouse conflicts"}</th><td>{batchResult.skipped_warehouse_conflict}</td></tr>
+      <tr><th>{ar?"تعارضات أخرى":"Other conflicts"}</th><td>{batchResult.skipped_other}</td></tr>
+      <tr><th>{ar?"فواتير تم ترحيلها":"Invoices posted"}</th><td>{batchResult.posted}</td></tr>
+      <tr><th>{ar?"حركات مخزون منشأة":"Stock movements created"}</th><td>{batchResult.stock_movements_created}</td></tr>
+    </tbody></table></div>
+
     {busy&&<div className="notice">{ar?"جارٍ حفظ الصفوف":"Staging rows"} · {progress}% <progress value={progress} max="100" style={{width:"100%"}}/></div>}
     {error&&<div className="auth-message error" role="alert">{error}</div>}
     {notice&&<div className="auth-message success" role="status">{notice}</div>}
