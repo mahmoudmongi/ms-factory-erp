@@ -1,0 +1,28 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+const read = (path) => readFileSync(path, "utf8");
+const page = read("src/modules/production/SubcontractingPage.tsx");
+const jobsMigration = read("supabase/migrations/20261204121912_secure_subcontracting_workflow.sql");
+const custodyMigration = read("supabase/migrations/20261204202540_subcontract_operation_custody_ledger.sql");
+const externalOperationsMigration = read("supabase/migrations/20261204202536_subcontract_job_external_operations.sql");
+
+assert.match(page, /legacyUnposted=receiptRows\.length===0&&Number\(j\.received_quantity\)>0/);
+assert.match(page, /no stock receipt is recorded; inventory remains unchanged/i);
+assert.match(page, /mats\.some\(m=>Number\(m\.sent_quantity\)<Number\(m\.planned_quantity\)\)/);
+assert.match(page, /dispatch_subcontract_materials/);
+assert.match(page, /record_subcontract_material_usage/);
+assert.match(page, /receive_subcontract_output/);
+
+assert.match(jobsMigration, /where subcontract_job_id=p_job_id and sent_quantity<planned_quantity for update loop/i);
+assert.match(jobsMigration, /for update/i);
+assert.match(jobsMigration, /sent_quantity=sent_quantity\+v_qty/i);
+assert.match(jobsMigration, /v_already_received\+p_received_quantity>v_job\.planned_quantity/i);
+assert.match(jobsMigration, /check\(consumed_quantity\+returned_quantity\+waste_quantity<=sent_quantity\)/i);
+
+assert.match(externalOperationsMigration, /production_operations_single_parent_check/i);
+assert.match(externalOperationsMigration, /subcontract_job_id/);
+assert.match(custodyMigration, /operation_transaction_id uuid not null unique/i);
+assert.match(custodyMigration, /movement_type text not null check \(movement_type in \('dispatch','receipt'\)\)/i);
+
+console.log("Subcontracting checks passed: legacy acceptances stay unposted, dispatch is bounded by unsent materials, receipts cannot exceed planned output, and custody transactions are uniquely linked.");
