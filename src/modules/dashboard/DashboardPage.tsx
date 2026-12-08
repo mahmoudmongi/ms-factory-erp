@@ -160,7 +160,7 @@ export default function DashboardPage({language,onNavigate,widgetKeys,chartKeys}
    }catch{setProfitCashSnapshot(null);}
    try{
     const [stockRows,organizationForStock]=await Promise.all([
-     fetchAll(supabase.from("inventory_valuation").select("product_id,warehouse_id,warehouse_name_ar,warehouse_name_en,quantity_on_hand,inventory_value").eq("branch_id",scope.branchId).gt("quantity_on_hand",0)),
+     cachedRows<any>(supabase.from("inventory_valuation").select("product_id,warehouse_id,warehouse_name_ar,warehouse_name_en,quantity_on_hand,inventory_value").eq("branch_id",scope.branchId).gt("quantity_on_hand",0),dashboardKey+"inventory-valuation",force),
      supabase.from("organizations").select("base_currency").eq("id",scope.organizationId).single()
     ]);
     const stockByWarehouse=new Map<string,{label:string;value:number}>();
