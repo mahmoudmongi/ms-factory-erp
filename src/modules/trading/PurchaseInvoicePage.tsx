@@ -134,7 +134,7 @@ export default function PurchaseInvoicePage({language,canWrite=true}:{language:L
   }catch(e){setError(getDatabaseError(e,language));}finally{entryLoadInFlight.current=false;setEntryLoading(false);}
  }
 
- useErpRealtimeRefresh(()=>{void load();if(show||selectedInvoice)void loadEntryData(true);},["documents","stock_movements","journals","purchase_receipts","purchase_receipt_lines","purchase_returns","cash_documents","products","product_variants","product_units","purchase_invoice_allocations"]);
+ useErpRealtimeRefresh(async()=>{await load();if(show||selectedInvoice)await loadEntryData(true);},["documents","stock_movements","journals","purchase_receipts","purchase_receipt_lines","purchase_returns","cash_documents","products","product_variants","product_units","purchase_invoice_allocations"]);
  useEffect(()=>{void load();},[language]);
  useEffect(()=>{if((show||selectedInvoice)&&!entryLoaded)void loadEntryData();},[show,selectedInvoice,entryLoaded,language]);
  const receiptById=(id:string)=>receipts.find(x=>x.id===id);
