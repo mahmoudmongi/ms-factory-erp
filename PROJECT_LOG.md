@@ -904,4 +904,14 @@ Added date-range controls to subcontractor custody valuation and the detailed cu
 - **الإصلاح الجذري:**
   - حُدّث `.env.example` (و`.env.local` المحلي غير المُتتبّع) ليشير إلى QA ‏`kgnucuzqiauufyiageez` بمفتاحه العام نفسه المستخرج من حزمة Worker التطوير، مع تعليق يمنع استخدام مشروع المنشور في التطوير المحلي.
   - أُعيد ضبط نطاق خادم Supabase MCP في إعدادات OpenCode العامة على `project_ref=kgnucuzqiauufyiageez` (يتطلب إعادة تسجيل دخول OAuth من الواجهة).
-- الخطوة التالية: تدقيق ترحيلات QA ‏`kgnu…` للقراءة فقط ثم تطبيق الناقص الآمن هناك بنفس التصنيف، دون إعادة أي كتابة على `zscq…`.
+- الخطوة التالية: تدقيق ترحيلات QA ‏`kgnu…` للقراءة فقط ثم تطبيق الناقص الآمن هناك بنفس التصنيف، دون إعادة أي كتابة على `zscq…`。
+
+### تدقيق QA الحقيقية وتطبيق الناقص الفعلي (3 ترحيلات فقط)
+- بعد إعادة ضبط اتصال Supabase MCP على QA ‏`kgnucuzqiauufyiageez`: ‏264 ترحيلًا مسجلًا و100 جدول عام، والفترتان الماليتان 2026 **مفتوحتان فعليًا** (`open` ×2) كما أفاد المطوّر — بخلاف مشروع المنشور حيث كانتا مقفلتين.
+- QA متقدمة على ملفات المستودع في قواعد أساسية طُبّقت عليها مباشرة سابقًا: جداول `wallet_accounts` و`fixed_assets` و`custom_field_definitions` موجودة فعليًا، وسلسلة Manager Import كاملة مطبقة (5 دفعات استيراد و5 جداول خاصة)، بما فيها `convert_legacy_manager_orders_to_subcontract_jobs` و`hold_negative_zipper_opening_balance` و`consolidate_quality_read_policies` و`fixed_asset_security_invoker_wrappers`. ملحوظة نظافة مستودع: هذه القواعد الأساسية غير موجودة كملفات في `supabase/migrations` المحلية وتحتاج عمل توثيق/استيراد منفصل لاحق؛ لكنها موجودة وتعمل على QA، فلا حاجة لأي كتابة في مشروع المنشور.
+- بالمطابقة اللاحقية اتضح أن أغلب ترحيلات ديسمبر مسجلة أصلًا على QA (`treasury_voucher_register_views` و`treasury_transfer_register_view` — والعروض `cash_voucher_register`/`cash_transfer_register` موجودة — و`product_register_variant_sort` و`remove_unused_invoice_register_sort_index` و`update_draft_invoice_line` حتى `update_draft_trade_document_line`). **الناقص الفعلي ثلاثة ملفات فقط** طُبّقت بنجاح عبر MCP بعد فحصها (لا تعليمات مدمّرة؛ الأول استبدال دالة خاصة واحدة دون تنفيذ أي استيراد):
+  - `preserve_manager_purchase_invoice_numbers`
+  - `phase2_auto_stock_effect` — التحقق في `pg_proc`: دوال الفاتورة المباشرة أصبحت بـ10 معاملات تشمل `p_auto_stock_effect boolean`.
+  - `posted_sales_invoice_edit_with_reversal` — التحقق: `private.edit_posted_sales_invoice_impl` موجودة بمنطق القيد العكسي، والدالة العامة `edit_posted_sales_invoice` غلاف يستدعيها بنفس التوقيع.
+- إجمالي الترحيلات المسجلة في QA الآن 267. أكّد المطوّر أيضًا أن فرع `development-next` المنشور للمعاينة (Dev Worker) متصل بقاعدة QA نفسها، بما يطابق حزمته والبيئة المحلية المصححة الآن.
+- الخطوة التالية: اختبار حي لسلوكيات Phase 2 عبر التطبيق (الفترة مفتوحة)، ومراجعة شاملة لتنسيق واجهة الموبايل.
