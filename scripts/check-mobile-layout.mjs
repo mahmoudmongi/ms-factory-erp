@@ -70,12 +70,14 @@ assert.match(polish, /-webkit-overflow-scrolling:\s*touch/, "Tables must retain 
 const mobilePolish = readFileSync("src/ux-polish.css", "utf8");
 assert.match(mobilePolish, /--mobile-control-height:\s*38px/, "Mobile controls must use a compact consistent height");
 assert.match(mobilePolish, /button, \.primary-button, \.catalog-button[\s\S]*?min-height:\s*var\(--mobile-control-height\)/, "Primary and secondary actions must share compact mobile sizing");
-assert.match(mobilePolish, /\.icon-button, button\[aria-label\][\s\S]*?width:\s*36px/, "Icon actions must not expand to full-width mobile buttons");
+assert.match(mobilePolish, /\.menu-toggle, .theme-toggle, .icon-button[\s\S]*?width:\s*36px/, "Icon actions must not expand to full-width mobile buttons");
+assert.doesNotMatch(mobilePolish, /button\[aria-label\][^{]*\{[^}]*width:\s*36px/, "Labeled buttons must never be squeezed to a fixed square width on mobile");
+assert.match(mobilePolish, /td button\.catalog-button:not\(\.icon-only-action\)\s*\{[^}]*width:\s*auto !important/, "Labeled table action buttons must keep their natural width");
 assert.match(mobilePolish, /\.catalog-form, \.form-grid[\s\S]*?grid-template-columns:\s*minmax\(0, 1fr\) !important/, "Complex forms must collapse into a readable mobile column");
 assert.match(mobilePolish, /\.table-wrap table[\s\S]*?min-width:\s*680px/, "Dense tables must scroll inside their own container on phones");
 assert.match(mobilePolish, /\.modal-backdrop[\s\S]*?align-items:\s*flex-end/, "Mobile dialogs must anchor to the bottom and remain reachable");
 assert.match(mobilePolish, /@media \(max-width: 380px\)/, "Very narrow phones must receive an additional layout pass");
 assert.match(mobilePolish, /\.erp-period-bar\s*\{[^}]*flex-wrap:\s*nowrap[^}]*overflow-x:\s*auto/s, "Period chips must form one swipeable row on phones instead of stacked rows eating the screen");
-assert.match(mobilePolish, /\.catalog-filters\s*\{[^}]*display:\s*flex !important[^}]*flex-wrap:\s*nowrap !important[^}]*overflow-x:\s*auto !important/s, "Register filters must collapse into one swipeable row on phones");
+assert.match(mobilePolish, /\.catalog-filters\s*\{[^}]*flex-wrap:\s*wrap !important[^}]*overflow:\s*visible !important/s, "Register filters (search, selects, dates) must wrap neatly on phones instead of a clipped swipe row");
 assert.match(mobilePolish, /\.period-filter-actions\s*\{[^}]*flex-wrap:\s*nowrap !important[^}]*overflow-x:\s*auto/s, "Reports period actions must stay one swipeable row on phones");
-assert.match(mobilePolish, /\.report-filter-fields\s*\{[^}]*flex-wrap:\s*nowrap[^}]*overflow-x:\s*auto/s, "Report date/search labels must collapse into one swipeable row on phones");
+assert.match(mobilePolish, /\.report-filter-fields\s*\{[^}]*flex-wrap:\s*wrap !important[^}]*overflow:\s*visible !important/s, "Report date/search fields must wrap on phones instead of clipping the date inputs");

@@ -51,6 +51,7 @@ export type InvoiceDocumentData = {
 const BORDER = "#d7e2ee";
 const ZEBRA = "#f3f7fb";
 const MUTED = "#63748a";
+const NEGATIVE = "#c62828";
 
 function el<K extends keyof HTMLElementTagNameMap>(
   tag: K,
@@ -88,11 +89,14 @@ function appendCompanyFooter(root: HTMLElement, name: string, address?: string |
 
 export function buildInvoiceDocumentElement(data: InvoiceDocumentData, options?: { shared?: boolean }): HTMLElement {
   const ar = data.language === "ar";
-  const locale = ar ? "ar-EG-u-nu-latn" : "en-US";
+  const locale = ar ? "en-US" : "en-US";
+  // Isolate negative numbers so the minus stays before the digits in RTL
+  // documents (otherwise bidi renders "-1,234.00" as "1,234.00-").
+  const isolate = (s: string) => (s.startsWith("-") ? `\u2066${s}\u2069` : s);
   const money = (value: number) =>
-    new Intl.NumberFormat(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value || 0);
+    isolate(new Intl.NumberFormat(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value || 0));
   const qty = (value: number) =>
-    new Intl.NumberFormat(locale, { maximumFractionDigits: 3 }).format(value || 0);
+    isolate(new Intl.NumberFormat(locale, { maximumFractionDigits: 3 }).format(value || 0));
 
   // Official documents keep a restrained formal navy palette in both
   // directions — never the app's colorful section accents.
@@ -203,9 +207,9 @@ export function buildInvoiceDocumentElement(data: InvoiceDocumentData, options?:
   data.lines.forEach((line, index) => {
     const tr = document.createElement("tr");
     if (index % 2 === 1) tr.style.background = ZEBRA;
-    const cell = (text: string, align: "start" | "end", bold = false) => {
+    const cell = (text: string, align: "start" | "end", bold = false, negative = false) => {
       const td = el("td", {
-        padding: "9px 12px", fontSize: "14.5px", color: "#26384d", overflowWrap: "anywhere", whiteSpace: "normal",
+        padding: "9px 12px", fontSize: "14.5px", color: negative ? NEGATIVE : "#26384d", overflowWrap: "anywhere", whiteSpace: "normal",
         textAlign: align as CanvasTextAlign, border: `1px solid ${BORDER}`, verticalAlign: "top",
         fontWeight: bold ? "bold" : "normal",
       }, text);
@@ -222,11 +226,11 @@ export function buildInvoiceDocumentElement(data: InvoiceDocumentData, options?:
       nameCell.appendChild(el("div", { fontSize: "12px", color: MUTED, marginTop: "2px" }, line.variant));
     }
     tr.appendChild(nameCell);
-    cell(qty(line.quantity), "end");
+    cell(qty(line.quantity), "end", false, line.quantity < 0);
     cell(line.unit || "—", "end");
-    cell(money(line.unitPrice), "end");
-    cell(line.discount > 0 ? money(line.discount) : "—", "end");
-    cell(money(line.total), "end", true);
+    cell(money(line.unitPrice), "end", false, line.unitPrice < 0);
+    cell(line.discount > 0 ? money(line.discount) : "—", "end", false, line.discount < 0);
+    cell(money(line.total), "end", true, line.total < 0);
     tbody.appendChild(tr);
   });
   table.appendChild(tbody);
@@ -235,12 +239,12 @@ export function buildInvoiceDocumentElement(data: InvoiceDocumentData, options?:
   // Totals box.
   const totalsWrap = el("div", { display: "flex", justifyContent: "flex-end", marginTop: "18px" });
   const totals = el("div", { width: "320px" });
-  const totalRow = (label: string, value: string, strong = false, highlighted = false, toneColor?: string) => {
+  const totalRow = (label: string, value: string, strong = false, highlighted = false, toneColor?: string, negative = false) => {
     const row = el("div", {
       display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: "16px",
       padding: "7px 10px", fontSize: strong ? "17px" : "14.5px",
       fontWeight: strong ? "bold" : "normal",
-      color: toneColor || (highlighted ? ACCENT_DARK : "#33475e"),
+      color: negative ? NEGATIVE : toneColor || (highlighted ? ACCENT_DARK : "#33475e"),
       background: highlighted ? ACCENT_TINT_STRONG : "transparent",
       borderBottom: highlighted ? "none" : `1px dashed ${BORDER}`,
       borderRadius: highlighted ? "4px" : "0",
@@ -249,11 +253,11 @@ export function buildInvoiceDocumentElement(data: InvoiceDocumentData, options?:
     row.append(el("span", {}, label), el("span", {}, value));
     totals.appendChild(row);
   };
-  totalRow(ar ? "الإجمالي الفرعي" : "Subtotal", `${money(subtotal)} ${data.currency}`);
-  if (discountTotal > 0) totalRow(ar ? "الخصم" : "Discount", `${money(discountTotal)} ${data.currency}`);
-  totalRow(ar ? "الإجمالي" : "Total", `${money(grandTotal)} ${data.currency}`, true, true);
-  if (data.paid !== undefined && ((data.paid || 0) > 0 || (data.payments?.length || 0) > 0)) totalRow(ar ? "المدفوع" : "Paid", `${money(data.paid)} ${data.currency}`, false, false, "#1d4e79");
-  if (data.outstanding !== undefined) totalRow(ar ? "المستحق" : "Due Amount", `${money(data.outstanding)} ${data.currency}`, true, false, "#1d4e79");
+  totalRow(ar ? "الإجمالي الفرعي" : "Subtotal", `${money(subtotal)} ${data.currency}`, false, false, undefined, subtotal < 0);
+  if (discountTotal > 0) totalRow(ar ? "الخصم" : "Discount", `${money(discountTotal)} ${data.currency}`, false, false, undefined, discountTotal < 0);
+  totalRow(ar ? "الإجمالي" : "Total", `${money(grandTotal)} ${data.currency}`, true, true, undefined, grandTotal < 0);
+  if (data.paid !== undefined && ((data.paid || 0) > 0 || (data.payments?.length || 0) > 0)) totalRow(ar ? "المدفوع" : "Paid", `${money(data.paid)} ${data.currency}`, false, false, "#1d4e79", (data.paid || 0) < 0);
+  if (data.outstanding !== undefined) totalRow(ar ? "المستحق" : "Due Amount", `${money(data.outstanding)} ${data.currency}`, true, false, "#1d4e79", data.outstanding < 0);
   totalsWrap.appendChild(totals);
   root.appendChild(totalsWrap);
 
@@ -292,16 +296,16 @@ export function buildInvoiceDocumentElement(data: InvoiceDocumentData, options?:
         paidSum += payment.amount || 0;
         const tr = document.createElement("tr");
         if (index % 2 === 1) tr.style.background = ZEBRA;
-        const cells: Array<[string, string]> = [
-          [String(index + 1), "start"],
-          [payment.number, "start"],
-          [payment.dateLabel, "start"],
-          [`${money(payment.amount)} ${data.currency}`, "end"],
-          [payment.statusLabel || "—", "end"],
+        const cells: Array<[string, string, boolean]> = [
+          [String(index + 1), "start", false],
+          [payment.number, "start", false],
+          [payment.dateLabel, "start", false],
+          [`${money(payment.amount)} ${data.currency}`, "end", payment.amount < 0],
+          [payment.statusLabel || "—", "end", false],
         ];
-        for (const [text, align] of cells) {
+        for (const [text, align, negative] of cells) {
           tr.appendChild(el("td", {
-            padding: "8px 10px", fontSize: "13.5px", color: "#26384d", overflowWrap: "anywhere", whiteSpace: "normal",
+            padding: "8px 10px", fontSize: "13.5px", color: negative ? NEGATIVE : "#26384d", overflowWrap: "anywhere", whiteSpace: "normal",
             textAlign: align as CanvasTextAlign, border: `1px solid ${BORDER}`, verticalAlign: "top",
           }, text));
         }
@@ -314,7 +318,7 @@ export function buildInvoiceDocumentElement(data: InvoiceDocumentData, options?:
       }, ar ? "إجمالي المسدد" : "Total Paid");
       footLabel.colSpan = 3;
       const footValue = el("td", {
-        padding: "8px 12px", fontSize: "14px", fontWeight: "bold", color: "#1d4e79", textAlign: "end" as CanvasTextAlign,
+        padding: "8px 12px", fontSize: "14px", fontWeight: "bold", color: paidSum < 0 ? NEGATIVE : "#1d4e79", textAlign: "end" as CanvasTextAlign,
         border: `1px solid ${BORDER}`, background: ACCENT_TINT_STRONG,
       }, `${money(paidSum)} ${data.currency}`);
       const footTail = el("td", { border: `1px solid ${BORDER}`, background: ACCENT_TINT_STRONG });
@@ -413,9 +417,12 @@ export type StatementDocumentData = {
 
 export function buildStatementDocumentElement(data: StatementDocumentData, options?: { shared?: boolean }): HTMLElement {
   const ar = data.language === "ar";
-  const locale = ar ? "ar-EG-u-nu-latn" : "en-US";
+  const locale = ar ? "en-US" : "en-US";
+  // Isolate negative numbers so the minus stays before the digits in RTL
+  // documents (otherwise bidi renders "-1,234.00" as "1,234.00-").
+  const isolate = (s: string) => (s.startsWith("-") ? `\u2066${s}\u2069` : s);
   const money = (value: number) =>
-    new Intl.NumberFormat(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value || 0);
+    isolate(new Intl.NumberFormat(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value || 0));
   const ACCENT = "#2f6fb2";
   const ACCENT_DARK = "#1d4e79";
   const ACCENT_TINT_STRONG = "#d9e4f0";
@@ -541,19 +548,19 @@ export function buildStatementDocumentElement(data: StatementDocumentData, optio
   data.rows.forEach((row, index) => {
     const tr = document.createElement("tr");
     if (index % 2 === 1) tr.style.background = ZEBRA;
-    const cells: Array<[string, string, boolean]> = [
-      [String(index + 1), "start", false],
-      [row.dateLabel, "start", false],
-      [row.number, "start", false],
-      [row.typeLabel, "start", false],
-      [row.debit > 0 ? money(row.debit) : "—", "end", false],
-      [row.credit > 0 ? money(row.credit) : "—", "end", false],
-      [money(row.balance), "end", true],
-      ...(showCurrencyColumn ? [[row.currency, "end", false] as [string, string, boolean]] : []),
+    const cells: Array<[string, string, boolean, boolean]> = [
+      [String(index + 1), "start", false, false],
+      [row.dateLabel, "start", false, false],
+      [row.number, "start", false, false],
+      [row.typeLabel, "start", false, false],
+      [row.debit > 0 ? money(row.debit) : "—", "end", false, row.debit < 0],
+      [row.credit > 0 ? money(row.credit) : "—", "end", false, row.credit < 0],
+      [money(row.balance), "end", true, row.balance < 0],
+      ...(showCurrencyColumn ? [[row.currency, "end", false, false] as [string, string, boolean, boolean]] : []),
     ];
-    for (const [text, align, bold] of cells) {
+    for (const [text, align, bold, negative] of cells) {
       tr.appendChild(el("td", {
-        padding: "8px 10px", fontSize: "13.5px", color: "#26384d", overflowWrap: "anywhere", whiteSpace: "normal",
+        padding: "8px 10px", fontSize: "13.5px", color: negative ? NEGATIVE : "#26384d", overflowWrap: "anywhere", whiteSpace: "normal",
         textAlign: align as CanvasTextAlign, border: `1px solid ${BORDER}`, verticalAlign: "top",
         fontWeight: bold ? "bold" : "normal",
       }, text));
@@ -576,8 +583,8 @@ export function buildStatementDocumentElement(data: StatementDocumentData, optio
       });
       row.append(
         el("span", { fontWeight: "bold" }, total.currency),
-        el("span", {}, `${ar ? "مدين" : "Debit"}: ${money(total.debit)}`),
-        el("span", {}, `${ar ? "دائن" : "Credit"}: ${money(total.credit)}`),
+        el("span", { color: total.debit < 0 ? NEGATIVE : undefined }, `${ar ? "مدين" : "Debit"}: ${money(total.debit)}`),
+        el("span", { color: total.credit < 0 ? NEGATIVE : undefined }, `${ar ? "دائن" : "Credit"}: ${money(total.credit)}`),
       );
       totals.appendChild(row);
       const closing = el("div", {
@@ -587,7 +594,7 @@ export function buildStatementDocumentElement(data: StatementDocumentData, optio
       const closingLabel = ar
         ? (total.balance >= 0 ? `الرصيد الختامي (${total.currency}) — لنا` : `الرصيد الختامي (${total.currency}) — علينا`)
         : (total.balance >= 0 ? `Closing Balance (${total.currency}) — Receivable` : `Closing Balance (${total.currency}) — Payable`);
-      closing.append(el("span", {}, closingLabel), el("span", {}, money(Math.abs(total.balance))));
+      closing.append(el("span", {}, closingLabel), el("span", { color: total.balance < 0 ? NEGATIVE : undefined }, money(Math.abs(total.balance))));
       totals.appendChild(closing);
     }
     totalsWrap.appendChild(totals);

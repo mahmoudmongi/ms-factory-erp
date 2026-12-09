@@ -158,7 +158,7 @@ export default function ManagerCsvIntake({language,canWrite,canPreparePurchases=
       setBatches((Array.isArray(batchRows)?batchRows:[]) as ImportBatch[]);
       setSelectedBatchId(String(batchId));
       setSummary({rows:rows.length,groups:refs.size,unreferencedRows,debit,credit,balanceDifference,duplicates});
-      setNotice(ar?`تم حفظ ${rows.length.toLocaleString("ar-EG")} صفًا في سجل المراجعة للفرع ${selectedName}. لم يتم إنشاء أو ترحيل مستندات بعد.`:`Staged ${rows.length.toLocaleString()} source rows for ${selectedName}. No ERP documents have been created or posted yet.`);
+      setNotice(ar?`تم حفظ ${rows.length.toLocaleString("en-US")} صفًا في سجل المراجعة للفرع ${selectedName}. لم يتم إنشاء أو ترحيل مستندات بعد.`:`Staged ${rows.length.toLocaleString("en-US")} source rows for ${selectedName}. No ERP documents have been created or posted yet.`);
     } catch(e) { setError(getDatabaseError(e,language)); }
     finally { setBusy(false); }
   }
@@ -175,22 +175,22 @@ export default function ManagerCsvIntake({language,canWrite,canPreparePurchases=
       <div className="catalog-form">
         <label className="full">{ar?"دفعة المصدر":"Source batch"}<select value={selectedBatchId} onChange={e=>{setSelectedBatchId(e.target.value);setBatchReview(null);}} disabled={reviewBusy}>
           <option value="">{ar?"اختر دفعة":"Select a batch"}</option>
-          {batches.map(b=><option key={b.id} value={b.id}>{b.source_filename} · {Number(b.source_row_count||0).toLocaleString()} · {b.source_format}</option>)}
+          {batches.map(b=><option key={b.id} value={b.id}>{b.source_filename} · {Number(b.source_row_count||0).toLocaleString("en-US")} · {b.source_format}</option>)}
         </select></label>
       </div>
       {reviewBusy&&<div className="notice">{ar?"جارٍ تحميل ملخص الدفعة…":"Loading batch review…"}</div>}
-      {batchReview&&<><div className="notice"><span className="notice-dot"/>{batchReview.batch.source_filename} · {batchReview.batch.parse_status} · {batchReview.batch.date_from?formatDate(batchReview.batch.date_from):"—"} → {batchReview.batch.date_to?formatDate(batchReview.batch.date_to):"—"} · {Number(batchReview.batch.source_row_count||0).toLocaleString()} {ar?"صف مصدر":"source rows"} · {Number(batchReview.batch.transaction_group_count||0).toLocaleString()} {ar?"مجموعة":"groups"}</div>
+      {batchReview&&<><div className="notice"><span className="notice-dot"/>{batchReview.batch.source_filename} · {batchReview.batch.parse_status} · {batchReview.batch.date_from?formatDate(batchReview.batch.date_from):"—"} → {batchReview.batch.date_to?formatDate(batchReview.batch.date_to):"—"} · {Number(batchReview.batch.source_row_count||0).toLocaleString("en-US")} {ar?"صف مصدر":"source rows"} · {Number(batchReview.batch.transaction_group_count||0).toLocaleString("en-US")} {ar?"مجموعة":"groups"}</div>
         <div className="table-wrap"><table><thead><tr>
           <th>{ar?"نوع المستند":"Document type"}</th><th>{ar?"صفوف المصدر":"Source rows"}</th><th>{ar?"مجموعات":"Groups"}</th><th>{ar?"بمرجع":"With reference"}</th><th>{ar?"محفوظة":"Staged"}</th><th>{ar?"مرتبطة":"Linked"}</th><th>{ar?"غير مرتبطة":"Pending"}</th><th>{ar?"مدين":"Debit"}</th><th>{ar?"دائن":"Credit"}</th><th>{ar?"غير معلّمة":"Unmarked"}</th><th>{ar?"التوازن":"Balance"}</th>
         </tr></thead><tbody>{batchReview.document_types.map(row=><tr key={row.document_type}>
           <td>{documentTypeLabels[row.document_type]?.[ar?"ar":"en"]||row.document_type}</td>
-          <td>{Number(row.source_rows||0).toLocaleString()}</td><td>{Number(row.transaction_count||0).toLocaleString()}</td><td>{Number(row.referenced_groups||0).toLocaleString()}</td>
-          <td>{Number(row.staged_rows||0).toLocaleString()}</td><td>{Number(row.linked_rows||0).toLocaleString()}</td><td>{Number(row.pending_rows||0).toLocaleString()}</td>
-          <td>{row.debit_total==null?"—":Number(row.debit_total).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})}</td>
-          <td>{row.credit_total==null?"—":Number(row.credit_total).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})}</td>
-          <td>{Number(row.unmarked_detail_rows||0).toLocaleString()}</td>
+          <td className={((Number(row.source_rows||0))<0?"negative-value":"")}>{Number(row.source_rows||0).toLocaleString("en-US")}</td><td className={((Number(row.transaction_count||0))<0?"negative-value":"")}>{Number(row.transaction_count||0).toLocaleString("en-US")}</td><td className={((Number(row.referenced_groups||0))<0?"negative-value":"")}>{Number(row.referenced_groups||0).toLocaleString("en-US")}</td>
+          <td className={((Number(row.staged_rows||0))<0?"negative-value":"")}>{Number(row.staged_rows||0).toLocaleString("en-US")}</td><td className={((Number(row.linked_rows||0))<0?"negative-value":"")}>{Number(row.linked_rows||0).toLocaleString("en-US")}</td><td className={((Number(row.pending_rows||0))<0?"negative-value":"")}>{Number(row.pending_rows||0).toLocaleString("en-US")}</td>
+          <td>{row.debit_total==null?"—":Number(row.debit_total).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})}</td>
+          <td>{row.credit_total==null?"—":Number(row.credit_total).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})}</td>
+          <td className={((Number(row.unmarked_detail_rows||0))<0?"negative-value":"")}>{Number(row.unmarked_detail_rows||0).toLocaleString("en-US")}</td>
           <td>{row.balanced==null?"—":row.balanced?(ar?"متوازن":"Balanced"):(ar?"مراجعة":"Review")}</td>
-        </tr>)}</tbody></table></div>
+        </tr>)}</tbody><tfoot><tr><th>{ar?"الإجمالي":"Total"}: {batchReview.document_types.length}</th><th>{batchReview.document_types.reduce((s,row)=>s+Number(row.source_rows||0),0).toLocaleString("en-US")}</th><th>{batchReview.document_types.reduce((s,row)=>s+Number(row.transaction_count||0),0).toLocaleString("en-US")}</th><th>{batchReview.document_types.reduce((s,row)=>s+Number(row.referenced_groups||0),0).toLocaleString("en-US")}</th><th>{batchReview.document_types.reduce((s,row)=>s+Number(row.staged_rows||0),0).toLocaleString("en-US")}</th><th>{batchReview.document_types.reduce((s,row)=>s+Number(row.linked_rows||0),0).toLocaleString("en-US")}</th><th>{batchReview.document_types.reduce((s,row)=>s+Number(row.pending_rows||0),0).toLocaleString("en-US")}</th><th>{batchReview.document_types.every(row=>row.debit_total!=null)?batchReview.document_types.reduce((s,row)=>s+Number(row.debit_total||0),0).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2}):"—"}</th><th>{batchReview.document_types.every(row=>row.credit_total!=null)?batchReview.document_types.reduce((s,row)=>s+Number(row.credit_total||0),0).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2}):"—"}</th><th>{batchReview.document_types.reduce((s,row)=>s+Number(row.unmarked_detail_rows||0),0).toLocaleString("en-US")}</th><th/></tr></tfoot></table></div>
       </>}
     </div>}
     <div className="notice"><span className="notice-dot"/>{ar?"هذه الخطوة تحفظ نسخة المصدر ومفاتيح منع التكرار فقط. لن تُنشأ فواتير أو سندات أو قيود أو حركات مخزون في هذه الخطوة.":"This step stores source rows and an idempotency key only. It does not create invoices, vouchers, journals or stock movements."}</div>
@@ -209,15 +209,15 @@ export default function ManagerCsvIntake({language,canWrite,canPreparePurchases=
     {error&&<div className="auth-message error" role="alert">{error}</div>}
     {notice&&<div className="auth-message success" role="status">{notice}</div>}
     {summary&&<div className="table-wrap"><table><tbody>
-      <tr><th>{ar?"الصفوف":"Rows"}</th><td>{summary.rows.toLocaleString()}</td></tr>
-      <tr><th>{ar?"مجموعات المعاملات":"Transaction groups"}</th><td>{summary.groups.toLocaleString()}</td></tr>
-      <tr><th>{ar?"صفوف بلا مرجع مستندي":"Rows without a document reference"}</th><td>{summary.unreferencedRows.toLocaleString()}</td></tr>
-      <tr><th>{ar?"إجمالي المدين":"Total debit"}</th><td>{summary.debit.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})} EGP</td></tr>
-      <tr><th>{ar?"إجمالي الدائن":"Total credit"}</th><td>{summary.credit.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})} EGP</td></tr>
-      <tr><th>{ar?"فرق المدين والدائن":"Debit-credit difference"}</th><td>{summary.balanceDifference.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})} EGP</td></tr>
+      <tr><th>{ar?"الصفوف":"Rows"}</th><td className={((summary.rows)<0?"negative-value":"")}>{summary.rows.toLocaleString("en-US")}</td></tr>
+      <tr><th>{ar?"مجموعات المعاملات":"Transaction groups"}</th><td className={((summary.groups)<0?"negative-value":"")}>{summary.groups.toLocaleString("en-US")}</td></tr>
+      <tr><th>{ar?"صفوف بلا مرجع مستندي":"Rows without a document reference"}</th><td className={((summary.unreferencedRows)<0?"negative-value":"")}>{summary.unreferencedRows.toLocaleString("en-US")}</td></tr>
+      <tr><th>{ar?"إجمالي المدين":"Total debit"}</th><td>{summary.debit.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})} EGP</td></tr>
+      <tr><th>{ar?"إجمالي الدائن":"Total credit"}</th><td>{summary.credit.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})} EGP</td></tr>
+      <tr><th>{ar?"فرق المدين والدائن":"Debit-credit difference"}</th><td>{summary.balanceDifference.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})} EGP</td></tr>
       <tr><th>{ar?"الصفوف المتطابقة المكررة":"Exact duplicate rows"}</th><td>{summary.duplicates}</td></tr>
     </tbody></table></div>}
-    {summary&&summary.unreferencedRows>0&&<div className="notice"><span className="notice-dot"/>{ar?`${summary.unreferencedRows.toLocaleString("ar-EG")} صفًا بلا مرجع رقمي؛ جرى تجميعها بالطابع الزمني للمصدر، ويجب مراجعة هذه المطابقة قبل إنشاء المستندات.`:`${summary.unreferencedRows.toLocaleString()} rows have no numeric reference. They are grouped by source timestamp and must be reviewed before document creation.`}</div>}
+    {summary&&summary.unreferencedRows>0&&<div className="notice"><span className="notice-dot"/>{ar?`${summary.unreferencedRows.toLocaleString("en-US")} صفًا بلا مرجع رقمي؛ جرى تجميعها بالطابع الزمني للمصدر، ويجب مراجعة هذه المطابقة قبل إنشاء المستندات.`:`${summary.unreferencedRows.toLocaleString("en-US")} rows have no numeric reference. They are grouped by source timestamp and must be reviewed before document creation.`}</div>}
     {summary&&summary.balanceDifference>0.01&&<div className="notice"><span className="notice-dot"/>{ar?"إجمالي المدين لا يساوي إجمالي الدائن؛ أوقف إنشاء المستندات حتى تتم المطابقة.":"Debit and credit totals differ; stop document creation until reconciled."}</div>}
     <div className="catalog-form-actions"><button className="catalog-button primary" type="button" onClick={()=>void upload()} disabled={!file||!branchId||busy||batchBusy||!canWrite}><FileUp size={15}/>{busy?(ar?"جارٍ الرفع…":"Uploading…"):(ar?"رفع وحفظ المصدر":"Upload and stage source")}</button></div>
   </div>;

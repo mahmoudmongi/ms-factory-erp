@@ -567,7 +567,7 @@ html body #root .erp-period-filter>button.selected {
     white-space: normal;
   }
   button svg, .catalog-button svg, .primary-button svg { width: 16px; height: 16px; flex: 0 0 auto; }
-  .menu-toggle, .theme-toggle, .icon-button, button[aria-label]:not(.sidebar-scrim),
+  .menu-toggle, .theme-toggle, .icon-button,
   .table-action, .row-action, .workspace-tab-close {
     width: 36px;
     min-width: 36px;
@@ -940,8 +940,9 @@ html body #root .erp-period-dates .erp-date-shell input { width: 100% !important
   html body #root .report-filters input:not([type="checkbox"]):not([type="radio"]),
   html body #root .report-filters select { min-height: 36px !important; padding: 6px 10px !important; }
 }
-/* Row actions are icon-only and compact so the actions column stays narrow.
-   The accessible name and tooltip carry the action label. */
+/* Close (×) buttons only are icon-only and compact; every action button
+   (edit/post/approve/save/print/share...) carries a visible text label
+   beside its icon. */
 html body #root .catalog-button.icon-only-action {
   width: 32px !important;
   min-width: 32px !important;
@@ -1188,4 +1189,252 @@ html[data-theme="dark"] body #root button.selected:not(.clear-filters-button):no
   align-items: center;
   justify-content: flex-end;
   gap: 8px;
+}
+
+/* Warehouse picker inside document details (draft sales/purchase invoice
+   warehouse selector and any other full-row meta picker): one compact
+   inline row — label, a ~260px select and its save button side by side —
+   instead of a full-width stacked block. Applies wherever a document
+   carries a warehouse selector in its detail meta. */
+html body #root .document-detail-meta .full {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+}
+html body #root .document-detail-meta .full .catalog-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 8px;
+  min-width: 0;
+}
+html body #root .document-detail-meta .full .catalog-actions select {
+  width: min(260px, 100%);
+  flex: 0 1 260px;
+  min-width: 0;
+  min-height: 36px;
+}
+
+/* Negative numbers are red everywhere (balances, variances, differences,
+   over-settlements) so they are unmistakable at a glance. */
+html body #root .negative-value {
+  color: #c62828 !important;
+  font-weight: 800;
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+html[dir="rtl"] body #root td.negative-value,
+html[dir="rtl"] body #root th.negative-value {
+  text-align: right;
+}
+html[data-theme="dark"] body #root .negative-value {
+  color: #ff8a80 !important;
+}
+
+/* Totals footer row for every table: a distinct band at the end of the
+   register with the totals of its numeric columns. */
+html body #root table tfoot th {
+  padding: 10px 12px;
+  border-top: 2px solid var(--erp-border, #d9e0ea);
+  background: #eef3fa;
+  color: #1d4e79;
+  font-weight: 800;
+}
+html[data-theme="dark"] body #root table tfoot th {
+  background: rgba(49, 95, 174, 0.18);
+  color: #dbe7ff;
+  border-top-color: #527cc4;
+}
+html body #root table tfoot th.negative-value {
+  color: #c62828 !important;
+}
+html[data-theme="dark"] body #root table tfoot th.negative-value {
+  color: #ff8a80 !important;
+}
+
+/* Labeled action buttons must keep their natural width and never be
+   squeezed to icon size (legacy icon-only widths still linger in earlier
+   layers for the document bars): natural width on wide screens, wrapping
+   to neat equal rows on narrow ones. Close (×) buttons are exempt. */
+html body #root .catalog-form-actions,
+html body #root .document-detail-actions,
+html body #root .document-detail-heading .catalog-actions.invoice-print-actions {
+  flex-wrap: wrap !important;
+}
+html body #root .catalog-form-actions .catalog-button:not(.icon-only-action),
+html body #root .document-detail-actions .catalog-button:not(.icon-only-action),
+html body #root .document-detail-heading .catalog-actions .catalog-button:not(.icon-only-action) {
+  flex: 0 0 auto !important;
+  width: auto !important;
+  /* never shrink below the label: a long label wraps to its own row
+     instead of being clipped */
+  min-width: auto !important;
+  white-space: nowrap;
+}
+@media (max-width: 640px) {
+  html body #root .catalog-form-actions .catalog-button:not(.icon-only-action),
+  html body #root .document-detail-actions .catalog-button:not(.icon-only-action) {
+    flex: 1 1 140px !important;
+  }
+}
+
+/* Warehouse picker row: label + compact select + natural-width save
+   button on one line (wrapping only on very narrow screens). */
+html body #root .document-detail-meta .full {
+  flex-wrap: nowrap;
+}
+html body #root .document-detail-meta .full .catalog-actions {
+  flex: 0 1 auto;
+}
+html body #root .document-detail-meta .full .catalog-actions select {
+  flex: 1 1 140px !important;
+  width: auto !important;
+  max-width: 260px;
+}
+html body #root .document-detail-meta .full .catalog-actions .catalog-button {
+  flex: 0 0 auto !important;
+  width: auto !important;
+  white-space: nowrap;
+}
+
+/* Document-detail details, verified on desktop and phone widths:
+   compact meta boxes (no tall empty cards), two columns even on very
+   narrow phones, warehouse label/select/button at one height on one
+   line, and footer actions two abreast on phones instead of stacked. */
+html body #root .document-detail-meta > div {
+  padding: 8px 10px;
+  gap: 2px;
+}
+html body #root .document-detail-meta strong { line-height: 1.4; }
+@media (max-width: 380px) {
+  html body #root .document-detail-meta { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+html body #root .document-detail-meta .full > small {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+html body #root .document-detail-meta .full .catalog-actions select {
+  height: 42px;
+  min-height: 42px !important;
+}
+html body #root .document-detail-meta .full .catalog-actions .catalog-button {
+  height: 42px;
+  min-height: 42px !important;
+}
+@media (max-width: 640px) {
+  html body #root .catalog-form-actions .catalog-button:not(.icon-only-action),
+  html body #root .document-detail-actions .catalog-button:not(.icon-only-action) {
+    flex: 1 1 120px !important;
+  }
+}
+html body #root td .catalog-actions .catalog-button:not(.icon-only-action) {
+  min-height: 36px;
+  padding: 6px 10px;
+  white-space: nowrap;
+}
+
+/* Labeled action buttons always size to their text — never a fixed
+   square. (A legacy mobile rule squeezed every button[aria-label] to
+   36px; it is removed above, and this final layer guarantees natural
+   width/height for every labeled catalog button in every table, bar
+   and toolbar, on desktop and phone alike.) */
+html body #root td button.catalog-button:not(.icon-only-action) {
+  width: auto !important;
+  height: auto;
+}
+html body #root td .catalog-button:not(.icon-only-action) {
+  flex: 0 0 auto !important;
+  min-height: 36px;
+  white-space: nowrap;
+}
+html body #root td .catalog-actions > .catalog-button:not(.icon-only-action) {
+  min-width: auto !important;
+}
+
+/* Search inputs with a leading icon: the text must clear the icon.
+   Specificity must beat the global input padding !important rule
+   (html body #root input:not(...) pads every input 10px 12px). */
+html body #root .catalog-actions .user-search .catalog-search,
+html body #root .catalog-actions input.catalog-search {
+  padding-inline-start: 34px !important;
+}
+
+/* Summary/metric card rows and filter bars must wrap into neat grids on
+   phones instead of horizontal scrollers that clip card text at the
+   viewport edge (dashboard KPIs, treasury/report summary cards, register
+   filters with search+selects, report date fields). Period chips and tab
+   rows keep their intentional single-row swipe. */
+@media (max-width: 760px) {
+  html body #root .metrics,
+  html body #root .catalog-summary {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    overflow: visible !important;
+  }
+  html body #root .metrics > *,
+  html body #root .catalog-summary > * {
+    min-width: 0 !important;
+  }
+  html body #root .metrics > *:nth-child(odd):last-child,
+  html body #root .catalog-summary > *:nth-child(odd):last-child {
+    grid-column: 1 / -1;
+  }
+  html body #root .report-filter-fields {
+    flex-wrap: wrap !important;
+    overflow: visible !important;
+  }
+  html body #root .report-filter-fields > * {
+    flex: 1 1 140px !important;
+    min-width: 0 !important;
+  }
+  html body #root .catalog-filters {
+    flex-wrap: wrap !important;
+    overflow: visible !important;
+  }
+  html body #root .catalog-filters > input,
+  html body #root .catalog-filters > select {
+    flex: 1 1 150px;
+    min-width: 0;
+  }
+  /* Section tab rows wrap onto neat chip rows on phones instead of
+     clipping the partially-visible tab's label mid-word. The reports
+     tab strip (23 reports) keeps its single-row swipe. */
+  html body #root .inventory-tabs:not(.report-tabs) {
+    flex-wrap: wrap !important;
+    overflow: visible !important;
+  }
+  html body #root .inventory-tabs:not(.report-tabs) > * {
+    flex: 0 1 auto;
+    min-width: 0;
+  }
+  /* The sort-direction toggle must stay a small square button beside
+     its select, not stretch across a whole filter row. */
+  html body #root .warehouse-sort-control {
+    flex: 0 0 auto !important;
+  }
+  html body #root .sort-direction-button,
+  html body #root .warehouse-sort-control .catalog-button {
+    flex: 0 0 42px !important;
+    width: 42px !important;
+    min-width: 42px !important;
+  }
+  html body #root .catalog-actions > select:has(+ .sort-direction-button) {
+    flex: 1 1 120px !important;
+  }
+}
+
+/* Intentional swipe rows (period chips, reports tab strip) keep their
+   swipe on phones but without a visible scrollbar under the chips. */
+@media (max-width: 760px) {
+  html body #root .erp-period-bar,
+  html body #root .period-filter-actions,
+  html body #root .report-tabs {
+    scrollbar-width: none !important;
+  }
+  html body #root .erp-period-bar::-webkit-scrollbar,
+  html body #root .period-filter-actions::-webkit-scrollbar,
+  html body #root .report-tabs::-webkit-scrollbar {
+    display: none !important;
+  }
 }
