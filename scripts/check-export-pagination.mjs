@@ -31,11 +31,11 @@ assert.match(dashboard, /view==="analytics"\?cachedRows<\{document_date:string;d
 assert.ok(!dashboard.includes(".limit(5000)"), "Dashboard analytics must not silently truncate at a large fixed limit");
 
 const salesInvoice = readFileSync("src/modules/trading/SalesInvoicePage.tsx", "utf8");
-assert.ok(salesInvoice.includes('from("sales_invoice_source_reservations")'), "Sales invoice reservations must use the branch-scoped aggregate reservation view");
-assert.ok(salesInvoice.includes('select("source_line_id,reserved_quantity")'), "Sales invoice reservations must load aggregated source quantities");
+assert.ok(!salesInvoice.includes('from("sales_invoice_source_reservations")'), "Sales invoice page must not load delivery reservations after direct-invoice simplification");
+assert.ok(!salesInvoice.includes('select("source_line_id,reserved_quantity")'), "Sales invoice page must not load aggregated reservation quantities");
 const invoiceRegisterMigration = readFileSync("supabase/migrations/20261208130000_invoice_register_server_query.sql", "utf8");
 assert.match(invoiceRegisterMigration, /a\.delivery_line_id as source_line_id[\s\S]*sum\(a\.quantity\)/, "Sales reservation view must aggregate delivery-line reservations in PostgreSQL");
-assert.ok(readFileSync("src/modules/trading/PurchaseInvoicePage.tsx", "utf8").includes('from("purchase_invoice_source_reservations")'), "Purchase invoice reservations must use the branch-scoped aggregate reservation view");
+assert.ok(!readFileSync("src/modules/trading/PurchaseInvoicePage.tsx", "utf8").includes('from("purchase_invoice_source_reservations")'), "Purchase invoice page must not load receipt reservations after direct-invoice simplification");
 assert.ok(!salesInvoice.includes('select("invoice_line_id,undefined")'), "Malformed allocation projection must not return undefined fields");
 
 console.log("Export pagination contracts passed for trade, returns, treasury, parties, accounting, HR and manufacturing registers.");

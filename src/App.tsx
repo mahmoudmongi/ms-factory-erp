@@ -100,7 +100,7 @@ export default function App() {
   // data-labels (document detail lines) are preserved.
   useEffect(()=>{
     const labelTables=()=>{
-      document.querySelectorAll<HTMLTableElement>(".catalog-table-panel table, .document-detail-modal table, .party-statement-modal table").forEach(table=>{
+      document.querySelectorAll<HTMLTableElement>(".catalog-table-panel table, .document-detail-modal table, .party-statement-modal table, .settings-panel table").forEach(table=>{
         // label hidden tab panels too so switching tabs keeps card labels
         const heads=[...table.querySelectorAll<HTMLElement>("thead th")].map(th=>(th.innerText||"").replace(/[↑↓▲▼↕↔]/g,"").replace(/\s+/g," ").trim());
         if(!heads.length)return;

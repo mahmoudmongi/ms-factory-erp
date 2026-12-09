@@ -143,15 +143,14 @@
   .metric-card { min-width:0;  border-radius:11px; }
   .metric-card strong {  overflow-wrap:anywhere; }
   .panel,.catalog-table-panel { min-width:0;  }
-  .table-wrap { max-width:100%; overflow-x:auto; -webkit-overflow-scrolling:touch; }
-  .table-wrap table { min-width:680px; }
+
   .catalog-form { grid-template-columns:minmax(0,1fr);  }
   .catalog-form .full { grid-column:1; }
   .catalog-form input,.catalog-form select,.catalog-form textarea {  font-size:16px; }
   .one-step-line { display:grid; grid-template-columns:minmax(0,1fr); gap:9px; padding:12px; }
   .one-step-line label:first-child { grid-column:1; }
-  .inventory-tabs,.settings-nav { display:flex; max-width:100%; overflow-x:auto; flex-wrap:nowrap; gap:6px; padding-bottom:5px; -webkit-overflow-scrolling:touch; }
-  .inventory-tabs button,.settings-nav button { flex:0 0 auto; min-height:38px; white-space:nowrap; }
+  .settings-nav { display:flex; max-width:100%; overflow-x:auto; flex-wrap:nowrap; gap:6px; padding-bottom:5px; -webkit-overflow-scrolling:touch; }
+  .settings-nav button { flex:0 0 auto; min-height:38px; white-space:nowrap; }
   .workspace-tabs { margin:0 0 10px;  }
   .workspace-tab>button {  }
   .modal-backdrop { align-items:flex-end; padding:0; }

@@ -16,7 +16,7 @@ for (const [name, source, reservationView] of [
   for (const field of ["document_number", "document_date", "party_id", "currency_code", "warehouse_id", "invoice_total"]) {
     assert.ok(source.includes(field), name + " missing server filter/sort field " + field);
   }
-  assert.ok(source.includes('from("' + reservationView + '")'), name + " must use aggregated source reservations rather than loading every invoice allocation");
+  assert.ok(!source.includes('from("' + reservationView + '")'), name + " must not load source reservations after direct-invoice simplification");
   assert.match(source, /fetchAllRows<any>\(buildInvoiceRegisterQuery/, name + " export must stream all filtered pages from the server query");
   assert.match(source, /invoicePageSize=50/, name + " must use bounded page sizes");
   assert.match(source, /filteredInvoices\.map/, name + " must render the already sorted server page");

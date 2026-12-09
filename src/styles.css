@@ -208,7 +208,7 @@ input, select, textarea { max-width:100%; }
 .content { min-width:0; }
 .panel, .metric-card, .catalog-modal, .auth-card { min-width:0; }
 .table-wrap { max-width:100%; -webkit-overflow-scrolling:touch; overscroll-behavior-inline:contain; }
-table { min-width:600px; }
+
 @media (max-width:1024px) {
   .topbar { padding-inline:18px; }
   .layout { grid-template-columns:220px minmax(0,1fr); }
@@ -1149,10 +1149,10 @@ html[data-theme="dark"] .notice-dot { background:#8aaeff; }
  .catalog-summary {  gap:8px; margin:10px 0; }
  .catalog-summary article { min-width:0;  }
  .catalog-summary article strong {  }
- .inventory-tabs { max-width:100%; overflow-x:auto; white-space:nowrap; }
+ 
  .panel { min-width:0; }
  .catalog-table-panel { width:100%; overflow:hidden; }
- .catalog-table-panel .table-wrap { max-width:100%; overflow-x:auto; -webkit-overflow-scrolling:touch; }
+ 
  .catalog-table-panel table {  }
  .catalog-modal,.catalog-modal.wide { width:calc(100vw - 18px); max-width:none; max-height:calc(100dvh - 28px); overflow-y:auto; padding:15px 12px; border-radius:15px; }
  .catalog-form { grid-template-columns:minmax(0,1fr);  }

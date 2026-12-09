@@ -806,6 +806,19 @@ html[data-theme="dark"] .metric-card .metric-icon { background: color-mix(in srg
    being squeezed to a 50% flex basis (which clipped labels). */
 .table-wrap td .catalog-actions { flex-wrap: wrap; }
 .table-wrap td .catalog-actions > * { flex: 0 0 auto; width: auto; }
+/* Wider screens: row actions stay one compact inline group with natural
+   labeled widths — never stacked or squeezed into a narrow column. */
+@media (min-width: 761px) {
+  html body #root .table-wrap td > .catalog-actions {
+    display: inline-flex !important; flex-wrap: nowrap !important;
+    gap: 6px; align-items: center;
+  }
+  html body #root .table-wrap td > .catalog-actions > * {
+    flex: 0 0 auto !important; width: auto !important; min-width: 0;
+  }
+  html body #root .table-wrap td:has(> .catalog-actions),
+  html body #root .table-wrap td:has(> .catalog-button) { white-space: nowrap; }
+}
 
 /* Compact filter bars (final layer): filters must never eat the screen.
    Period choices become one chip row that swipes sideways on phones (the
@@ -1595,4 +1608,61 @@ html body #root .catalog-actions input.catalog-search {
   }
   .catalog-table-panel .table-wrap tfoot th { display: block; width: auto; border: 0; padding: 2px 0; text-align: start; }
   .catalog-table-panel .table-wrap tfoot th:empty { display: none; }
+}
+
+/* Settings tables fit their panel at every width: no forced wide minimums,
+   inputs shrink to the cell, and on phones they become the same labeled
+   cards as the registers (labels injected by App.tsx via data-label). */
+html body #root .settings-panel .table-wrap { overflow-x: auto; }
+html body #root .settings-panel table { min-width: 0 !important; }
+html body #root .settings-panel th,
+html body #root .settings-panel td { white-space: normal; }
+html body #root .settings-panel td input,
+html body #root .settings-panel td select { width: 100%; min-width: 0; box-sizing: border-box; }
+@media (max-width: 760px) {
+  html body #root .settings-panel .table-wrap { overflow: visible !important; }
+  html body #root .settings-panel table {
+    display: block !important; width: 100% !important; min-width: 0 !important;
+    border: 0; background: transparent;
+  }
+  html body #root .settings-panel thead { display: none !important; }
+  html body #root .settings-panel tbody { display: grid !important; gap: 9px; width: 100%; }
+  html body #root .settings-panel tbody tr {
+    display: grid !important; grid-template-columns: minmax(0, 1fr); width: 100%;
+    background: var(--erp-surface); border: 1px solid var(--erp-border);
+    border-radius: 11px; padding: 4px 2px;
+  }
+  html body #root .settings-panel tbody td {
+    display: grid !important; grid-template-columns: minmax(0, 1fr); gap: 4px 8px;
+    align-items: baseline; padding: 6px 11px; border: 0;
+    border-bottom: 1px dashed var(--erp-border); white-space: normal; text-align: end;
+    font-size: 12.5px; width: auto !important; min-width: 0 !important;
+  }
+  html body #root .settings-panel tbody td[data-label] { grid-template-columns: minmax(0, 38%) minmax(0, 1fr); }
+  html body #root .settings-panel tbody td:last-child { border-bottom: 0; }
+  html body #root .settings-panel tbody td::before {
+    content: attr(data-label); grid-column: 1; text-align: start;
+    font-size: 12px; font-weight: 700; color: var(--erp-muted); overflow-wrap: anywhere;
+  }
+  html body #root .settings-panel tbody td:not([data-label])::before { display: none; }
+  html body #root .settings-panel tbody td[colspan] {
+    text-align: center; border-bottom: 0; color: var(--erp-muted); padding: 16px 11px;
+  }
+  html body #root .settings-panel tbody td[colspan]::before { display: none; }
+  html body #root .settings-panel tbody td:has(> input:not([type="checkbox"]), > select, > textarea) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  html body #root .settings-panel tbody td > input,
+  html body #root .settings-panel tbody td > select,
+  html body #root .settings-panel tbody td > textarea { width: 100%; min-width: 0; box-sizing: border-box; }
+  html body #root .settings-panel tfoot { display: block; margin-top: 9px; }
+  html body #root .settings-panel tfoot tr {
+    display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 8px 11px;
+    border: 1px solid var(--erp-border); border-radius: 11px; background: var(--erp-surface-soft);
+  }
+  html body #root .settings-panel tfoot th { display: block; width: auto; border: 0; padding: 2px 0; text-align: start; }
+  html body #root .settings-panel tfoot th:empty { display: none; }
+  /* Row actions inside settings cards wrap as an inline group, not stacked full-width. */
+  html body #root .settings-panel .table-wrap tbody td .catalog-actions { flex-wrap: wrap; }
+  html body #root .settings-panel .table-wrap tbody td .catalog-actions > * { flex: 0 0 auto; width: auto; }
 }

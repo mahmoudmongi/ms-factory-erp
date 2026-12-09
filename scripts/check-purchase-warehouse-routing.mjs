@@ -22,7 +22,7 @@ assert.match(page, /selectedInvoiceWarehouseOptions/);
 assert.match(page, /const warehouseProducts=products\.filter\(product=>expectedWarehouseType\(product\.product_kind\)===selectedOneStepWarehouse\?\.warehouse_type\)/);
 assert.doesNotMatch(page, /const warehouseProducts=products\.filter\(product=>\(product\.default_warehouse_id===oneStepDraft\.warehouse_id/);
 assert.match(page, /set_purchase_invoice_draft_warehouse/);
-assert.match(page, /warehouse_id:v\.warehouse_id/);
+assert.match(page, /setOneStepDraft\(v=>\(\{\.\.\.v,currency_code:v\.currency_code\|\|baseCurrency/);
 assert.doesNotMatch(page, /warehouse_id:v\.warehouse_id\s*\|\|\s*\(w\.data\?\.\[0\]\?\.id/);
 
 assert.match(packageJson.scripts["check:all"], /check:purchase-warehouse-routing/);
