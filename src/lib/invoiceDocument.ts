@@ -250,7 +250,7 @@ export function buildInvoiceDocumentElement(data: InvoiceDocumentData, options?:
       borderRadius: highlighted ? "4px" : "0",
       marginTop: highlighted ? "4px" : "0",
     });
-    row.append(el("span", {}, label), el("span", {}, value));
+    row.append(el("span", { whiteSpace: "nowrap" }, label), el("span", { whiteSpace: "nowrap", flexShrink: "0" }, value));
     totals.appendChild(row);
   };
   totalRow(ar ? "الإجمالي الفرعي" : "Subtotal", `${money(subtotal)} ${data.currency}`, false, false, undefined, subtotal < 0);
@@ -329,9 +329,12 @@ export function buildInvoiceDocumentElement(data: InvoiceDocumentData, options?:
     }
   }
 
-  if (data.notes) {
+  const cleanNotes = data.notes
+    ? data.notes.split(" | ").map(segment => segment.trim()).filter(segment => segment && !/^(Imported from Manager|Manager (API|source))/i.test(segment) && !/source (status|balance due|line item IDs)/i.test(segment)).join(" | ")
+    : "";
+  if (cleanNotes) {
     const notes = el("div", { marginTop: "22px", fontSize: "13.5px", color: MUTED });
-    notes.append(el("span", { fontWeight: "bold", color: "#33475e" }, `${ar ? "ملاحظات" : "Notes"}: `), document.createTextNode(data.notes));
+    notes.append(el("span", { fontWeight: "bold", color: "#33475e" }, `${ar ? "ملاحظات" : "Notes"}: `), document.createTextNode(cleanNotes));
     root.appendChild(notes);
   }
 
@@ -582,9 +585,9 @@ export function buildStatementDocumentElement(data: StatementDocumentData, optio
         fontSize: "14.5px", color: "#33475e", borderBottom: `1px dashed ${BORDER}`,
       });
       row.append(
-        el("span", { fontWeight: "bold" }, total.currency),
-        el("span", { color: total.debit < 0 ? NEGATIVE : undefined }, `${ar ? "مدين" : "Debit"}: ${money(total.debit)}`),
-        el("span", { color: total.credit < 0 ? NEGATIVE : undefined }, `${ar ? "دائن" : "Credit"}: ${money(total.credit)}`),
+        el("span", { fontWeight: "bold", whiteSpace: "nowrap" }, total.currency),
+        el("span", { whiteSpace: "nowrap", color: total.debit < 0 ? NEGATIVE : undefined }, `${ar ? "مدين" : "Debit"}: ${money(total.debit)}`),
+        el("span", { whiteSpace: "nowrap", color: total.credit < 0 ? NEGATIVE : undefined }, `${ar ? "دائن" : "Credit"}: ${money(total.credit)}`),
       );
       totals.appendChild(row);
       const closing = el("div", {
@@ -594,7 +597,7 @@ export function buildStatementDocumentElement(data: StatementDocumentData, optio
       const closingLabel = ar
         ? (total.balance >= 0 ? `الرصيد الختامي (${total.currency}) — لنا` : `الرصيد الختامي (${total.currency}) — علينا`)
         : (total.balance >= 0 ? `Closing Balance (${total.currency}) — Receivable` : `Closing Balance (${total.currency}) — Payable`);
-      closing.append(el("span", {}, closingLabel), el("span", { color: total.balance < 0 ? NEGATIVE : undefined }, money(Math.abs(total.balance))));
+      closing.append(el("span", { whiteSpace: "nowrap" }, closingLabel), el("span", { whiteSpace: "nowrap", flexShrink: "0", color: total.balance < 0 ? NEGATIVE : undefined }, money(Math.abs(total.balance))));
       totals.appendChild(closing);
     }
     totalsWrap.appendChild(totals);

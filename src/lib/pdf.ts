@@ -92,7 +92,7 @@ async function canvasJpeg(canvas: HTMLCanvasElement) {
   return new Uint8Array(await blob.arrayBuffer());
 }
 
-function makePdf(pageImages: Uint8Array[], imageWidth: number, imageHeight: number) {
+function makePdf(pageImages: Uint8Array[], imageWidth: number, pagePixelHeights: number[]) {
   const encoder = new TextEncoder();
   const parts: Uint8Array[] = [];
   const offsets: number[] = [0];
@@ -121,8 +121,13 @@ function makePdf(pageImages: Uint8Array[], imageWidth: number, imageHeight: numb
     const pageId = 3 + index * 3;
     const contentId = pageId + 1;
     const imageId = pageId + 2;
-    object(pageId, () => pushText("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /XObject << /Im0 " + imageId + " 0 R >> >> /Contents " + contentId + " 0 R >>"));
-    const stream = "q\n595.28 0 0 841.89 0 0 cm\n/Im0 Do\nQ";
+    // Fit the page height to the rendered slice (still A4 width) so a short
+    // document is not shrunk into the top of a mostly blank A4 page. Full
+    // slices keep the exact A4 height (imageWidth x 841.89/595.28 points).
+    const imageHeight = pagePixelHeights[index] || 0;
+    const pageHeightPt = imageWidth > 0 ? Math.max(1, 595.28 * imageHeight / imageWidth) : 841.89;
+    object(pageId, () => pushText("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 " + pageHeightPt.toFixed(2) + "] /Resources << /XObject << /Im0 " + imageId + " 0 R >> >> /Contents " + contentId + " 0 R >>"));
+    const stream = "q\n595.28 0 0 " + pageHeightPt.toFixed(2) + " 0 0 cm\n/Im0 Do\nQ";
     object(contentId, () => pushText("<< /Length " + encoder.encode(stream).length + " >>\nstream\n" + stream + "\nendstream"));
     object(imageId, () => {
       pushText("<< /Type /XObject /Subtype /Image /Width " + imageWidth + " /Height " + imageHeight + " /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length " + jpeg.length + " >>\nstream\n");
@@ -190,19 +195,20 @@ export async function shareElementAsPdf(element: HTMLElement, filename: string, 
     fullContext.fillRect(0, 0, width, fullHeight);
     fullContext.drawImage(image, 0, 0, width, fullHeight);
     const pagePixelHeight = Math.floor(width * 841.89 / 595.28);
-    const pageImages: Uint8Array[] = [];
+    const pageImages: { jpeg: Uint8Array; height: number }[] = [];
     for (let top = 0; top < fullHeight; top += pagePixelHeight) {
+      const sliceHeight = Math.min(pagePixelHeight, fullHeight - top);
       const page = document.createElement("canvas");
       page.width = width;
-      page.height = pagePixelHeight;
+      page.height = sliceHeight;
       const context = page.getContext("2d");
       if (!context) throw new Error("Canvas is not supported in this browser");
       context.fillStyle = "#ffffff";
-      context.fillRect(0, 0, width, pagePixelHeight);
-      context.drawImage(fullCanvas, 0, top, width, Math.min(pagePixelHeight, fullHeight - top), 0, 0, width, Math.min(pagePixelHeight, fullHeight - top));
-      pageImages.push(await canvasJpeg(page));
+      context.fillRect(0, 0, width, sliceHeight);
+      context.drawImage(fullCanvas, 0, top, width, sliceHeight, 0, 0, width, sliceHeight);
+      pageImages.push({ jpeg: await canvasJpeg(page), height: sliceHeight });
     }
-    const pagePdf = makePdf(pageImages, width, pagePixelHeight);
+    const pagePdf = makePdf(pageImages.map(p => p.jpeg), width, pageImages.map(p => p.height));
     const safeName = filename.toLowerCase().endsWith(".pdf") ? filename : filename + ".pdf";
     const file = new File([pagePdf], safeName, { type: "application/pdf" });
     const shareNavigator = navigator as Navigator & { canShare?: (data: { files: File[] }) => boolean; share?: (data: ShareData) => Promise<void> };

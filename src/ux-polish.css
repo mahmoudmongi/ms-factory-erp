@@ -1438,3 +1438,161 @@ html body #root .catalog-actions input.catalog-search {
     display: none !important;
   }
 }
+
+/* Purchase item picker row (search field + quick-create button). */
+.purchase-item-select { display: flex; gap: 8px; align-items: flex-end; }
+.purchase-item-select .product-picker { flex: 1; min-width: 0; }
+.product-picker-list { z-index: 120; }
+
+/* Mobile: invoice form line fields pair up two per row (quantity next to
+   price, etc.) instead of stacking one per row; the item picker spans the
+   full card width above them. */
+@media (max-width: 760px) {
+  .one-step-line { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  .one-step-line > label:first-child { grid-column: 1 / -1; }
+  .one-step-line > button { justify-self: end; }
+}
+
+/* Mobile: list filters wrap onto stacked rows instead of a sideways swipe
+   row, so every control is visible without horizontal scrolling. */
+@media (max-width: 760px) {
+  html body #root .catalog-filters { flex-wrap: wrap !important; overflow-x: visible !important; }
+  html body #root .catalog-filters > * { flex: 1 1 44% !important; min-width: 0 !important; }
+  html body #root .catalog-filters > input { flex-basis: 100% !important; }
+  html body #root .erp-period-filter { flex-wrap: wrap !important; }
+  html body #root .erp-period-filter > * { flex: 1 1 28% !important; min-width: 0 !important; }
+}
+
+/* Mobile: document detail lines become full-width cards inside the modal.
+   No sideways scrolling: the item picker spans the card, the remaining
+   fields pair up two per row under their labels (data-label), and the
+   totals band wraps under the cards. The modal itself scrolls, so the
+   item dropdown can overflow over the following fields. */
+@media (max-width: 760px) {
+  .document-detail-lines { max-height: none !important; overflow: visible !important; }
+  .document-detail-lines table, .document-detail-lines tbody,
+  .document-detail-lines tr, .document-detail-lines td, .document-detail-lines th {
+    display: block; width: 100%; min-width: 0 !important; box-sizing: border-box;
+  }
+  .document-detail-lines thead { display: none; }
+  .document-detail-lines tbody tr {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 10px;
+    padding: 10px; margin: 0 0 10px; border: 1px solid var(--erp-border);
+    border-radius: 12px; background: var(--erp-surface);
+  }
+  .document-detail-lines tbody td { border: 0; padding: 2px 0; min-width: 0; overflow-wrap: anywhere; }
+  .document-detail-lines tbody td:first-child { grid-column: 1 / -1; }
+  .document-detail-lines tbody td[data-label]::before {
+    content: attr(data-label); display: block; margin-bottom: 3px;
+    font-size: 11px; font-weight: 700; color: var(--erp-muted);
+  }
+  .document-detail-lines tbody td:first-child[data-label]::before { display: none; }
+  .document-detail-lines td input, .document-detail-lines td select {
+    width: 100%; min-width: 0; box-sizing: border-box;
+  }
+  .document-detail-lines tfoot tr {
+    display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 8px 10px;
+    border: 1px solid var(--erp-border); border-radius: 12px; background: var(--erp-surface-soft);
+  }
+  .document-detail-lines tfoot th { display: block; width: auto; border: 0; padding: 2px 0; text-align: start; }
+  .document-detail-lines tfoot th:empty { display: none; }
+}
+
+/* Mobile document screens (invoices, treasury vouchers, party statements,
+   dashboard document preview): every table inside a document detail view
+   becomes full-width cards with labeled fields — no sideways scrolling
+   anywhere in the document view, all data visible within the phone width.
+   The modal itself scrolls vertically. Print/PDF clones are unaffected
+   because pdf.ts rewrites the clone styles inline at print width. */
+@media (max-width: 760px) {
+  .document-detail-modal .table-wrap, .party-statement-modal .table-wrap {
+    max-height: none !important; overflow: visible !important;
+  }
+  .document-detail-modal table, .document-detail-modal tbody,
+  .document-detail-modal tr, .document-detail-modal td, .document-detail-modal th,
+  .party-statement-modal table, .party-statement-modal tbody,
+  .party-statement-modal tr, .party-statement-modal td, .party-statement-modal th {
+    display: block; width: 100%; min-width: 0 !important; box-sizing: border-box;
+  }
+  .document-detail-modal thead, .party-statement-modal thead { display: none; }
+  .document-detail-modal tbody tr, .party-statement-modal tbody tr {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 10px;
+    padding: 10px; margin: 0 0 10px; border: 1px solid var(--erp-border);
+    border-radius: 12px; background: var(--erp-surface);
+  }
+  .document-detail-modal tbody td, .party-statement-modal tbody td {
+    border: 0; padding: 2px 0; min-width: 0; overflow-wrap: anywhere;
+  }
+  .document-detail-modal tbody td:first-child, .party-statement-modal tbody td:first-child { grid-column: 1 / -1; }
+  .document-detail-modal tbody td[data-label]::before,
+  .party-statement-modal tbody td[data-label]::before {
+    content: attr(data-label); display: block; margin-bottom: 3px;
+    font-size: 11px; font-weight: 700; color: var(--erp-muted);
+  }
+  .document-detail-modal tbody td:first-child[data-label]::before,
+  .party-statement-modal tbody td:first-child[data-label]::before { display: none; }
+  .document-detail-modal td input, .document-detail-modal td select,
+  .party-statement-modal td input, .party-statement-modal td select {
+    width: 100%; min-width: 0; box-sizing: border-box;
+  }
+  .document-detail-modal tfoot tr, .party-statement-modal tfoot tr {
+    display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 8px 10px;
+    border: 1px solid var(--erp-border); border-radius: 12px; background: var(--erp-surface-soft);
+  }
+  .document-detail-modal tfoot th, .party-statement-modal tfoot th {
+    display: block; width: auto; border: 0; padding: 2px 0; text-align: start;
+  }
+  .document-detail-modal tfoot th:empty, .party-statement-modal tfoot th:empty { display: none; }
+}
+
+/* Mobile register cards (same pattern as the MSFactory app): every register
+   table on document screens (sales/purchase invoices, treasury vouchers and
+   the other catalog registers) becomes stacked cards whose rows show the
+   column label (injected as data-label from the header) beside the value.
+   No sideways scrolling on phones; all data stays visible on screen. Cells
+   without a label (action cells, empty-state rows) span the full card. */
+@media (max-width: 760px) {
+  .catalog-table-panel .table-wrap { overflow: visible !important; max-height: none !important; }
+  .catalog-table-panel .table-wrap table {
+    display: block !important; width: 100% !important; min-width: 0 !important;
+    border: 0; background: transparent;
+  }
+  .catalog-table-panel .table-wrap thead { display: none !important; }
+  .catalog-table-panel .table-wrap tbody { display: grid !important; gap: 9px; width: 100%; }
+  .catalog-table-panel .table-wrap tbody tr {
+    display: grid !important; grid-template-columns: minmax(0, 1fr); width: 100%;
+    background: var(--erp-surface); border: 1px solid var(--erp-border);
+    border-radius: 11px; padding: 4px 2px;
+  }
+  .catalog-table-panel .table-wrap tbody td {
+    display: grid !important; grid-template-columns: minmax(0, 1fr); gap: 4px 8px;
+    align-items: baseline; padding: 6px 11px; border: 0;
+    border-bottom: 1px dashed var(--erp-border); white-space: normal; text-align: end;
+    font-size: 12.5px; width: auto !important; min-width: 0 !important;
+  }
+  .catalog-table-panel .table-wrap tbody td[data-label] { grid-template-columns: minmax(0, 38%) minmax(0, 1fr); }
+  .catalog-table-panel .table-wrap tbody td:last-child { border-bottom: 0; }
+  .catalog-table-panel .table-wrap tbody td::before {
+    content: attr(data-label); grid-column: 1; text-align: start;
+    font-size: 12px; font-weight: 700; color: var(--erp-muted); overflow-wrap: anywhere;
+  }
+  .catalog-table-panel .table-wrap tbody td:not([data-label])::before { display: none; }
+  .catalog-table-panel .table-wrap tbody td[colspan] {
+    text-align: center; border-bottom: 0; color: var(--erp-muted); padding: 16px 11px;
+  }
+  .catalog-table-panel .table-wrap tbody td[colspan]::before { display: none; }
+  .catalog-table-panel .table-wrap tbody td:has(> input:not([type="checkbox"]), > select, > textarea) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .catalog-table-panel .table-wrap tbody td > input[type="checkbox"] { justify-self: end; }
+  .catalog-table-panel .table-wrap tbody td > input,
+  .catalog-table-panel .table-wrap tbody td > select,
+  .catalog-table-panel .table-wrap tbody td > textarea { width: 100%; min-width: 0; box-sizing: border-box; }
+  .catalog-table-panel .table-wrap tfoot { display: block; margin-top: 9px; }
+  .catalog-table-panel .table-wrap tfoot tr {
+    display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 8px 11px;
+    border: 1px solid var(--erp-border); border-radius: 11px; background: var(--erp-surface-soft);
+  }
+  .catalog-table-panel .table-wrap tfoot th { display: block; width: auto; border: 0; padding: 2px 0; text-align: start; }
+  .catalog-table-panel .table-wrap tfoot th:empty { display: none; }
+}

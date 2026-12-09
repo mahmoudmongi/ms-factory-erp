@@ -1,0 +1,93 @@
+import { useEffect, useRef, useState } from "react";
+
+export type SearchSelectOption = { id: string; name: string; searchText?: string };
+
+/**
+ * Type-to-search dropdown for form fields that used to be long native
+ * <select> lists. The field starts empty with a hint placeholder; typing
+ * filters the list to options containing the text. Picking emits the id;
+ * free text that does not exactly match an option emits "" so a stale
+ * selection can never be submitted silently.
+ */
+export default function SearchSelect({ value, onChange, options, placeholder, emptyText, required, disabled, ariaLabel }: {
+  value: string;
+  onChange: (id: string) => void;
+  options: SearchSelectOption[];
+  placeholder?: string;
+  emptyText?: string;
+  required?: boolean;
+  disabled?: boolean;
+  ariaLabel?: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const [highlight, setHighlight] = useState(0);
+  const [text, setText] = useState(() => options.find(o => o.id === value)?.name || "");
+  const focusedRef = useRef(false);
+
+  useEffect(() => {
+    if (!focusedRef.current) setText(options.find(o => o.id === value)?.name || "");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [value]);
+
+  const query = text.trim().toLowerCase();
+  const filtered = (query
+    ? options.filter(o => `${o.name} ${o.searchText || ""}`.toLowerCase().includes(query))
+    : options).slice(0, 12);
+
+  function pick(option: SearchSelectOption) {
+    setText(option.name);
+    onChange(option.id);
+    setOpen(false);
+  }
+
+  function handleText(next: string) {
+    setText(next);
+    const exact = options.find(o => o.name === next.trim());
+    onChange(exact?.id || "");
+    setOpen(true);
+    setHighlight(0);
+  }
+
+  return (
+    <div className="product-picker">
+      <input
+        type="text"
+        role="combobox"
+        aria-expanded={open}
+        aria-label={ariaLabel}
+        value={text}
+        placeholder={placeholder}
+        required={required}
+        disabled={disabled}
+        autoComplete="off"
+        onFocus={() => { focusedRef.current = true; setOpen(true); setHighlight(0); }}
+        onChange={e => handleText(e.target.value)}
+        onBlur={() => {
+          focusedRef.current = false;
+          window.setTimeout(() => {
+            setOpen(false);
+            setText(options.find(o => o.id === value)?.name || "");
+          }, 140);
+        }}
+        onKeyDown={e => {
+          if (e.key === "ArrowDown") { e.preventDefault(); setOpen(true); setHighlight(h => Math.min(h + 1, Math.max(filtered.length - 1, 0))); }
+          else if (e.key === "ArrowUp") { e.preventDefault(); setHighlight(h => Math.max(h - 1, 0)); }
+          else if (e.key === "Enter" && open && filtered[highlight]) { e.preventDefault(); pick(filtered[highlight]); }
+          else if (e.key === "Escape") setOpen(false);
+        }}
+      />
+      {open && (
+        <div className="product-picker-list" role="listbox">
+          {filtered.length ? filtered.map((o, i) => (
+            <button key={o.id} type="button" role="option" aria-selected={i === highlight}
+              className={i === highlight ? "active" : ""}
+              onMouseDown={e => { e.preventDefault(); pick(o); }}
+              onMouseEnter={() => setHighlight(i)}>
+              {o.name}
+            </button>
+          )) : <div className="product-picker-empty">{emptyText || "لا توجد نتائج مطابقة"}</div>}
+        </div>
+      )}
+    </div>
+  );
+}

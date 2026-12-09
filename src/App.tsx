@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import WorkspaceErrorBoundary from "./components/WorkspaceErrorBoundary";
 import type { Session } from "@supabase/supabase-js";
 import {
@@ -51,7 +51,76 @@ export default function App() {
   const [active, setActive] = useState<TranslationKey>(initialPage);
   const [openPageTabs,setOpenPageTabs]=useState<TranslationKey[]>([initialPage]);
   const [warmPageKeys,setWarmPageKeys]=useState<TranslationKey[]>([]);
-  function openPageInTab(key:TranslationKey){setOpenPageTabs(tabs=>tabs.includes(key)?tabs:[...tabs,key]);setActive(key);}
+  const [exitConfirmOpen,setExitConfirmOpen]=useState(false);
+  const activeRef=useRef(active);
+  const leavingAppRef=useRef(false);
+  const historySeededRef=useRef(false);
+  function openPageInTab(key:TranslationKey){setOpenPageTabs(tabs=>tabs.includes(key)?tabs:[...tabs,key]);setActive(key);if(activeRef.current!==key){activeRef.current=key;history.pushState({erpPage:key},"",`?page=${encodeURIComponent(key)}`);}}
+  useEffect(()=>{activeRef.current=active;},[active]);
+  // Browser/Android back walks the in-app page history first. Pressing back
+  // while already on the home (dashboard) screen asks for exit confirmation
+  // instead of dropping out of the app. A seed dashboard entry sits below
+  // the start page so the at-home back press is intercepted by popstate.
+  useEffect(()=>{
+    if(!historySeededRef.current){
+      historySeededRef.current=true;
+      history.replaceState({erpPage:initialPage},"",`?page=${encodeURIComponent(initialPage)}`);
+      history.pushState({erpSeed:true,erpPage:"dashboard"},"",`?page=dashboard`);
+      history.pushState({erpPage:initialPage},"",`?page=${encodeURIComponent(initialPage)}`);
+    }
+    const onPop=(event:PopStateEvent)=>{
+      if(leavingAppRef.current)return;
+      const state=event.state as {erpPage?:string;erpSeed?:boolean}|null;
+      if(state?.erpSeed){
+        const wasHome=activeRef.current==="dashboard";
+        setActive("dashboard");
+        setOpenPageTabs(tabs=>tabs.includes("dashboard")?tabs:[...tabs,"dashboard"]);
+        history.pushState({erpPage:"dashboard"},"",`?page=dashboard`);
+        if(wasHome)setExitConfirmOpen(true);
+        return;
+      }
+      const requested=(state?.erpPage||new URLSearchParams(window.location.search).get("page")||"dashboard") as TranslationKey;
+      const target=navigation.some(item=>item.key===requested)?requested:"dashboard";
+      setActive(target);
+      setOpenPageTabs(tabs=>tabs.includes(target)?tabs:[...tabs,target]);
+    };
+    window.addEventListener("popstate",onPop);
+    return ()=>window.removeEventListener("popstate",onPop);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[]);
+  function confirmExitApp(){
+    setExitConfirmOpen(false);
+    leavingAppRef.current=true;
+    history.go(-2);
+    window.setTimeout(()=>{if(leavingAppRef.current)window.location.href="about:blank";},450);
+  }
+  // Mobile register cards (same approach as the MSFactory app): copy each
+  // table header into its cells as data-label so the ≤760px card layout can
+  // show labeled "field: value" rows with no sideways scrolling. Explicit
+  // data-labels (document detail lines) are preserved.
+  useEffect(()=>{
+    const labelTables=()=>{
+      document.querySelectorAll<HTMLTableElement>(".catalog-table-panel table, .document-detail-modal table, .party-statement-modal table").forEach(table=>{
+        // label hidden tab panels too so switching tabs keeps card labels
+        const heads=[...table.querySelectorAll<HTMLElement>("thead th")].map(th=>(th.innerText||"").replace(/[↑↓▲▼↕↔]/g,"").replace(/\s+/g," ").trim());
+        if(!heads.length)return;
+        table.querySelectorAll<HTMLElement>("tbody tr").forEach(tr=>{
+          [...tr.children].forEach((cell,i)=>{
+            const el=cell as HTMLTableCellElement;
+            if(el.colSpan>1||el.dataset.label)return;
+            const label=heads[i]||"";
+            if(label&&!/^(إجراءات|actions)$/i.test(label))el.dataset.label=label;
+          });
+        });
+      });
+    };
+    let raf=0;
+    const schedule=()=>{cancelAnimationFrame(raf);raf=requestAnimationFrame(labelTables);};
+    labelTables();
+    const observer=new MutationObserver(schedule);
+    observer.observe(document.getElementById("root")||document.body,{childList:true,subtree:true});
+    return ()=>{cancelAnimationFrame(raf);observer.disconnect();};
+  },[active]);
   const [warehouseTab, setWarehouseTab] = useState<"warehouses"|"products"|"inventory">("warehouses");
   const [productionTab, setProductionTab] = useState<"inHouse"|"subcontracting"|"externalStages"|"quality">("inHouse");
   const [sidebarOpen, setSidebarOpen] = useState(() => { const mode=localStorage.getItem("ms-factory-sidebar-mode"); return mode ? mode !== "hidden" : window.matchMedia("(min-width: 761px)").matches; });
@@ -432,7 +501,7 @@ export default function App() {
           {session&&<div className="sidebar-signout"><button className="nav-item signout-button" onClick={()=>void supabase?.auth.signOut()}><LogOut size={18}/><span>{isArabic?"تسجيل الخروج":"Sign out"}</span></button></div>}
         </aside>
         <main key={activeBranchId} className="content" data-readonly={activeReadOnly?"true":"false"}>{activeReadOnly&&<div className="read-only-banner">{isArabic?"وضع القراءة فقط — يمكنك استعراض البيانات والبحث دون إجراء تعديلات":"Read-only mode — you can browse and search but cannot make changes"}</div>}
-          <div className="workspace-tabs" role="tablist" aria-label={isArabic?"الصفحات المفتوحة":"Open pages"}>{openPageTabs.map(key=><div key={key} className={`workspace-tab ${active===key?"active":""}`}><button type="button" role="tab" aria-selected={active===key} onClick={()=>setActive(key)}>{t[key]}</button>{openPageTabs.length>1&&<button type="button" className="workspace-tab-close" aria-label={isArabic?"إغلاق الصفحة":"Close page"} onClick={()=>{const next=openPageTabs.filter(item=>item!==key);setOpenPageTabs(next);setWarmPageKeys(keys=>keys.filter(item=>item!==key));if(active===key)setActive(next[next.length-1]||"dashboard");}}>×</button>}</div>)}</div>
+          <div className="workspace-tabs" role="tablist" aria-label={isArabic?"الصفحات المفتوحة":"Open pages"}>{openPageTabs.map(key=><div key={key} className={`workspace-tab ${active===key?"active":""}`}><button type="button" role="tab" aria-selected={active===key} onClick={()=>openPageInTab(key)}>{t[key]}</button>{openPageTabs.length>1&&<button type="button" className="workspace-tab-close" aria-label={isArabic?"إغلاق الصفحة":"Close page"} onClick={()=>{const next=openPageTabs.filter(item=>item!==key);setOpenPageTabs(next);setWarmPageKeys(keys=>keys.filter(item=>item!==key));if(active===key)openPageInTab(next[next.length-1]||"dashboard");}}>×</button>}</div>)}</div>
           <Suspense fallback={<div className="page-loading"><img src="/icons/ms-factory.svg" alt=""/><span>{isArabic?"جارٍ تحميل الوحدة…":"Loading module…"}</span><span className="page-loading-bar"><i/></span></div>}>
           {(openPageTabs.includes("dashboard")||warmPageKeys.includes("dashboard"))&&<div hidden={active!=="dashboard"}><Suspense fallback={<div className="page-loading"><img src="/icons/ms-factory.svg" alt=""/><span>{isArabic?"جارٍ تجهيز الصفحة…":"Preparing page…"}</span><span className="page-loading-bar"><i/></span></div>}><DashboardPage isActive={active==="dashboard"} language={language} widgetKeys={dashboardWidgetKeys} chartKeys={dashboardChartKeys} onNavigate={key=>{if(key==="products"){setWarehouseTab("products");openPageInTab("warehouses");}else if(key==="warehouses"){setWarehouseTab("warehouses");openPageInTab("warehouses");}else openPageInTab(key);}}/></Suspense></div>}
           {(openPageTabs.includes("purchases")||warmPageKeys.includes("purchases"))&&<div hidden={active!=="purchases"}><Suspense fallback={<div className="page-loading"><img src="/icons/ms-factory.svg" alt=""/><span>{isArabic?"جارٍ تجهيز الصفحة…":"Preparing page…"}</span><span className="page-loading-bar"><i/></span></div>}><TradingPage isActive={active==="purchases"} language={language} kind="purchases" workflowVisibleKeys={workflowVisibleKeys} canWrite={moduleAccessLevels.purchases==="write"} canTreasuryView={!!moduleAccessLevels.treasury} canSettle={moduleAccessLevels.treasury==="write"}/></Suspense></div>}
@@ -466,6 +535,7 @@ export default function App() {
           <button className={mobileDrawerOpen?"active":""} aria-controls="erp-sidebar" aria-expanded={mobileDrawerOpen} onClick={()=>setMobileDrawerOpen(v=>!v)}><MoreHorizontal size={21}/><span>{isArabic?"مزيد":"More"}</span></button>
         </div>
       </nav>
+      {exitConfirmOpen&&<div className="modal-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget)setExitConfirmOpen(false);}}><div className="catalog-modal" role="dialog" aria-modal="true" aria-label={isArabic?"تأكيد الخروج":"Confirm exit"}><h2>{isArabic?"الخروج من التطبيق؟":"Leave the app?"}</h2><p>{isArabic?"أنت الآن في الشاشة الرئيسية. هل تريد الخروج من نظام MS Factory؟":"You are on the home screen. Do you want to exit MS Factory?"}</p><div className="catalog-form-actions"><button type="button" className="catalog-button" onClick={()=>setExitConfirmOpen(false)}>{isArabic?"إلغاء":"Cancel"}</button><button type="button" className="catalog-button signout-button" onClick={confirmExitApp}>{isArabic?"خروج":"Exit"}</button></div></div></div>}
       {showPasswordUpdate && supabase && session && <PasswordUpdateModal client={supabase} language={language} onClose={() => setShowPasswordUpdate(false)} />}
     </div>
   );

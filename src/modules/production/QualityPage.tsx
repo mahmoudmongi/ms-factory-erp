@@ -4,6 +4,7 @@ import type { Language } from "../../i18n";
 import { supabase } from "../../lib/supabase";
 import { getErpScope, getDatabaseError, fetchAllRows } from "../../lib/erp";
 import { useErpRealtimeRefresh } from "../../lib/realtime";
+import SearchSelect from "../../components/SearchSelect";
 
 type SourceType = "production_order" | "subcontract_job";
 type Source = { id:string; code:string; product_id:string; planned_quantity:number; status:string; source_type:SourceType };
@@ -240,7 +241,7 @@ export default function QualityPage({language}:{language:Language}){
     </form>
     <form onSubmit={recordReworkMaterial}>
      <h4>{text("حركة خامات الإصلاح","Repair material transaction")}</h4><div className="form-grid">
-      <label>{text("الخامة","Material")}<select required value={materialDraft.product_id} onChange={e=>setMaterialDraft(v=>({...v,product_id:e.target.value,variant_id:""}))}><option value="">{text("اختر الخامة","Select material")}</option>{reworkProducts.map(p=><option key={p.id} value={p.id}>{p.sku} · {ar?p.name_ar:p.name_en} ({p.base_unit})</option>)}</select></label>
+      <label>{text("الخامة","Material")}<SearchSelect required value={materialDraft.product_id} onChange={id=>setMaterialDraft(v=>({...v,product_id:id,variant_id:""}))} placeholder={text("ابحث بالكود أو اسم الخامة…","Search by code or material name…")} emptyText={text("لا توجد خامات مطابقة","No matching materials")} options={reworkProducts.map(p=>({id:p.id,name:`${p.sku||""} · ${ar?p.name_ar:p.name_en} (${p.base_unit})`,searchText:`${p.sku||""} ${p.name_ar||""} ${p.name_en||""}`}))}/></label>
       {reworkVariants.some(v=>v.product_id===materialDraft.product_id)&&<label>{text("المقاس / اللون","Size / color")}<select required value={materialDraft.variant_id} onChange={e=>setMaterialDraft(v=>({...v,variant_id:e.target.value}))}><option value="">{text("اختر المتغير","Select variant")}</option>{reworkVariants.filter(v=>v.product_id===materialDraft.product_id).map(v=><option key={v.id} value={v.id}>{[v.size_code,v.color_code].filter(Boolean).join(" / ")||v.barcode||v.id.slice(0,8)}</option>)}</select></label>}
       <label>{text("نوع الحركة","Movement")}<select value={materialDraft.movement_type} onChange={e=>setMaterialDraft(v=>({...v,movement_type:e.target.value}))}><option value="issued">{text("صرف من المخزن","Issue from warehouse")}</option><option value="returned">{text("إرجاع للمخزن","Return to warehouse")}</option><option value="consumed">{text("مستهلك في الإصلاح","Consumed in repair")}</option><option value="waste">{text("هالك إصلاح","Repair waste")}</option></select></label>
       {["issued","returned"].includes(materialDraft.movement_type)&&<label>{text("المخزن","Warehouse")}<select required value={materialDraft.warehouse_id} onChange={e=>setMaterialDraft(v=>({...v,warehouse_id:e.target.value}))}><option value="">{text("اختر المخزن","Select warehouse")}</option>{reworkWarehouses.map(w=><option key={w.id} value={w.id}>{w.code} · {ar?w.name_ar:w.name_en}</option>)}</select></label>}
