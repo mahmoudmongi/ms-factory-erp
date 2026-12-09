@@ -1029,3 +1029,10 @@ Added date-range controls to subcontractor custody valuation and the detailed cu
 
 ### التحقق
 - `npx tsc -b` و`npm run check:all` و`npm run build` و`npm run test:db` ناجحة؛ تحقق بصري بالمتصفح (نهاري/ليلي): أزرق المفعّل، وردي المسح والخروج، أحمر الخروج الليلي، أخضر التصدير، اختصار أكواد الأطراف (`M-A403`...)، وترتيب أزرار كشف الحساب.
+
+## 2026-12-09 — نطاق عمل Agent مستقل: feat/quality-rework-materials-costs
+- الفرع `feat/quality-rework-materials-costs` أُنشئ من `development-next` عند `dc4ec5f` بموافقة صريحة ومسبقة من المستخدم على الاسم، ويعمل في worktree مستقل لا يشاركه Agent آخر.
+- المهمة: البند الأول في ترتيب التسليم المعتمد (2026-12-07) — خامات وتكاليف إعادة التشغيل وربطها بتكلفة التصنيع (فحص الجودة والعيوب وإعادة التشغيل)، وفق مواصفة `docs/QUALITY-REWORK-WORKFLOW.md`.
+- الملفات المسموحة: ملفات جديدة تحت `supabase/migrations/` و`src/modules/production/` و`src/lib/` و`scripts/` عند الحاجة، وتحديث `docs/QUALITY-REWORK-WORKFLOW.md`. يُمنع أثناء التوازي تعديل الملفات المشتركة: `src/App.tsx`، `src/ux-polish.css`، `src/mobile-ux-overrides.css`، `PROJECT_RULES.md`، `package.json`، `package-lock.json`، و`docs/DELIVERY_ROADMAP.md`؛ ويُحدَّث `PROJECT_LOG.md` بنتائج التنفيذ عند الدمج فقط.
+- قاعدة البيانات: مشروع QA `kgnucuzqiauufyiageez` فقط؛ كل migration جديدة بتوقيت فريد، وتُطبَّق مرة واحدة بعد التنسيق، ولا يُلمس Production. كل اختبارات الكتابة داخل `BEGIN/ROLLBACK` مع إثبات عدم بقاء بيانات.
+- بوابة التسليم: عرض معاينة للمستخدم قبل أي دمج، ونجاح `npm run check:all` و`npm run build` قبل اعتماد النتيجة.

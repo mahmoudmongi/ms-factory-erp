@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
 const helper = read("../src/lib/realtime.ts");
 const app = read("../src/App.tsx");
-const migration = read("../supabase/migrations/20261205232125_branch_scoped_realtime_events.sql");
+const migrationDir = join(process.cwd(), "supabase", "migrations");
 
 assert.match(helper, /\.channel\(\`ms-erp-branch:/);
 assert.match(helper, /event: "\*", schema: "public", table, filter: \`branch_id=eq\./);
@@ -15,11 +16,18 @@ assert.match(helper, /setTimeout\(\(\) => \{/);
 assert.match(app, /subscribeToBranchRealtime\(supabase, activeBranchId/);
 
 const helperBlock = helper.match(/const branchScopedTables = \[([\s\S]*?)\] as const;/)?.[1];
-const migrationBlock = migration.match(/v_tables text\[\] := array\[([\s\S]*?)\];/)?.[1];
 assert.ok(helperBlock, "branch-scoped table list must exist");
-assert.ok(migrationBlock, "publication migration table list must exist");
+const publishedTables = new Set();
+for (const file of readdirSync(migrationDir).filter((name) => name.endsWith(".sql"))) {
+  const sql = readFileSync(join(migrationDir, file), "utf8");
+  if (!sql.includes("alter publication supabase_realtime add table")) continue;
+  for (const block of sql.matchAll(/array\[([\s\S]*?)\]/g)) {
+    for (const name of block[1].matchAll(/'([a-z_]+)'/g)) publishedTables.add(name[1]);
+  }
+}
+assert.ok(publishedTables.size > 0, "publication migration table list must exist");
 const helperTables = [...helperBlock.matchAll(/"([a-z_]+)"/g)].map((m) => m[1]).sort();
-const migrationTables = [...migrationBlock.matchAll(/'([a-z_]+)'/g)].map((m) => m[1]).sort();
+const migrationTables = [...publishedTables].sort();
 assert.deepEqual(helperTables, migrationTables, "client subscriptions and publication migration must target the same tables");
 assert.equal(new Set(helperTables).size, helperTables.length, "Realtime table list must not contain duplicates");
 
