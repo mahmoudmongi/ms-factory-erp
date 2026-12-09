@@ -1,5 +1,5 @@
 import { formatDate, shortDocumentNumber } from "../../lib/format";
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Plus, Search, X, FileText, CheckCircle2, Save } from "lucide-react";
 import PurchaseReceivingPage from "./PurchaseReceivingPage";
 import SalesDeliveryPage from "./SalesDeliveryPage";
@@ -75,7 +75,19 @@ export default function TradingPage({language,kind,canWrite=true,canTreasuryView
    setDraftLines(v=>v.length?v.map(line=>{const product=productRowsWithVariants.find(x=>x.id===line.product)||productRowsWithVariants[0];return {...line,product:line.product||(product?.id||""),productSearch:line.productSearch||(product?productSearchLabel(product):""),variant:line.variant||(product?.variants[0]?.id||"")};}):[{product:productRowsWithVariants[0]?.id||"",productSearch:productRowsWithVariants[0]?productSearchLabel(productRowsWithVariants[0]):"",variant:productRowsWithVariants[0]?.variants[0]?.id||"",quantity:"1",price:"0",discount:"0"}]);
   }catch(e){setError(getDatabaseError(e,language));}finally{setLoading(false);}
  }
- useEffect(()=>{void load();},[language,kind]);
+ // Orders data (parties/products/orders/variants) is only needed by the
+  // orders tab. The default view is invoices, whose page loads its own data —
+  // loading orders here as well wasted ~6 requests on every entry to
+  // sales/purchases and competed with the invoices load for bandwidth.
+  const ordersLoadedKeyRef=useRef("");
+  useEffect(()=>{
+   const view=isSales?salesView:purchaseView;
+   if(view!=="orders")return;
+   const key=`${kind}:${language}`;
+   if(ordersLoadedKeyRef.current===key)return;
+   ordersLoadedKeyRef.current=key;
+   void load();
+  },[language,kind,salesView,purchaseView]);
  useErpRealtimeRefresh(()=>{if(kind==="purchases"&&purchaseView!=="invoices"){invalidateQueryCache("erp-reference:");invalidateQueryCache("erp-purchase-operational:");}},["documents","purchase_receipts","purchase_returns","cash_documents","stock_movements","journals","products","product_variants","product_units","parties","warehouses","currencies","units_of_measure"]);
  const availableParties=parties.filter(p=>isSales?p.party_kind==="customer"||p.party_kind==="both":p.party_kind==="supplier"||p.party_kind==="both");
  const total=draftLines.reduce((sum,line)=>{const quantity=Number(line.quantity)||0,price=Number(line.price)||0,discount=Number(line.discount)||0;return sum+Math.max(0,quantity*price-discount);},0);

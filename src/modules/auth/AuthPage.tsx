@@ -3,11 +3,14 @@ import { Eye, EyeOff } from "lucide-react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "../../lib/database.types";
 import type { Language } from "../../i18n";
+import { companyBrandTitle, companyDisplayName, companyLogoSrc, getCachedBranding } from "../../lib/branding";
 
 type Props = {
   client: SupabaseClient<Database>;
   language: Language;
   onLanguageChange: () => void;
+  logoUrl?: string;
+  companyName?: string;
 };
 
 const copy = {
@@ -59,7 +62,11 @@ const copy = {
   },
 };
 
-export default function AuthPage({ client, language, onLanguageChange }: Props) {
+export default function AuthPage({ client, language, onLanguageChange, logoUrl, companyName }: Props) {
+  const branding = getCachedBranding();
+  const brandLogoSrc = logoUrl && logoUrl !== "/icons/ms-factory.svg" ? logoUrl : companyLogoSrc(branding);
+  const brandName = companyName && companyName !== "MS Factory" ? companyName : companyDisplayName(branding, language);
+  const brandTitle = companyName && companyName !== "MS Factory" ? brandName : companyBrandTitle(branding, language);
   const [mode, setMode] = useState<"login" | "forgot">("login");
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
@@ -117,8 +124,8 @@ export default function AuthPage({ client, language, onLanguageChange }: Props) 
   return (
     <main className="auth-screen" dir={language === "ar" ? "rtl" : "ltr"} lang={language}>
       <section className="auth-card">
-        <div className="auth-brand-mark"><img src="/icons/ms-factory.svg" alt="MS Factory" /></div>
-        <h1>{t.brand}</h1>
+        <div className="auth-brand-mark"><img src={brandLogoSrc} alt={brandName} /></div>
+        <h1>{brandTitle}</h1>
         <p className="auth-subtitle">{t.subtitle}</p>
         <div className="auth-heading">
           <div>

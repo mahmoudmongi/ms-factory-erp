@@ -5,7 +5,7 @@ const dashboard=readFileSync("src/modules/dashboard/DashboardPage.tsx","utf8");
 const purchases=readFileSync("src/modules/trading/PurchaseInvoicePage.tsx","utf8");
 assert.ok(dashboard.includes('import { getOrLoadCached, invalidateQueryCache } from "../../lib/queryCache";'),"Dashboard must use the shared scoped query cache.");
 assert.ok(dashboard.includes('const dashboardKey=`erp-dashboard:${scope.userId}:${scope.organizationId}:${scope.branchId}:`;'),"Dashboard cache keys must be isolated by user, organization and branch.");
-assert.ok(dashboard.includes("ttlMs:15_000"),"Dashboard operational data must use a short freshness window.");
+assert.ok(dashboard.includes("ttlMs:120_000"),"Dashboard operational data must use a 120s freshness window (realtime invalidation forces load(true) on any change, so a 15s TTL only caused refetch storms on navigation).");
 assert.ok(dashboard.includes('invalidateQueryCache("erp-dashboard:"); if(isActive)void load(true);'),"Realtime updates must invalidate hidden dashboard data without background loading.");
 assert.ok(dashboard.includes('useEffect(()=>{void load();},[language,dateRange.from,dateRange.to,view]);'),"Dashboard must not reload solely because its preserved workspace becomes visible.");
 assert.ok(dashboard.includes('dashboardKey+"inventory-valuation",force'),"Inventory valuation must also be cached rather than fetched on every dashboard load.");
@@ -17,6 +17,6 @@ assert.ok(purchases.includes('useEffect(()=>{const timer=window.setTimeout(()=>v
 assert.ok(purchases.includes('invalidateQueryCache("erp-reference:");invalidateQueryCache("erp-purchase-operational:");'),"Creating an item must invalidate affected reference and operational caches.");
 assert.ok(purchases.includes('await load(true);'),"Purchase mutations must force-refresh operational data after saving/posting.");
 const trading=readFileSync("src/modules/trading/TradingPage.tsx","utf8");
-assert.ok(trading.includes('useEffect(()=>{void load();},[language,kind]);') && trading.includes('isActive={isActive}'),"Trading page must not reload solely because its preserved workspace becomes visible; child realtime refresh remains visibility-aware.");
+assert.ok(trading.includes('ordersLoadedKeyRef') && trading.includes('if(view!=="orders")return;') && trading.includes('isActive={isActive}'),"Trading page must load orders data only when the orders tab opens (never on mount for the default invoices view) and must not reload solely because its preserved workspace becomes visible; child realtime refresh remains visibility-aware.");
 assert.ok(trading.includes('kind==="purchases"&&purchaseView!=="invoices"') && trading.includes('invalidateQueryCache("erp-purchase-operational:")'),"Purchase cache must be invalidated even when the invoice tab is unmounted.");
 console.log("Dashboard and purchasing cache contracts passed: scoped keys, short TTL, forced refresh, realtime invalidation and mutation invalidation.");

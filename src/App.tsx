@@ -26,10 +26,11 @@ import AuthPage from "./modules/auth/AuthPage";
 import PasswordUpdateModal from "./modules/auth/PasswordUpdateModal";
 import { isSupabaseConfigured, supabase } from "./lib/supabase";
 import { installWesternDigits } from "./lib/westernDigits";
-import { getErpScope } from "./lib/erp";
+import { clearErpScopeCache, getErpScope, primeErpScopeCache } from "./lib/erp";
 import { subscribeToBranchRealtime } from "./lib/realtime";
+import { cacheBranding, companyBrandTitle, companyDisplayName, companyLogoSrc, getCachedBranding, type CompanyBranding } from "./lib/branding";
 
-type BranchOption = { id:string; code:string; name_ar:string; name_en:string };
+type BranchOption = { id:string; code:string; name_ar:string; name_en:string; organization_id?:string };
 
 const navigation: { key: TranslationKey; icon: typeof LayoutDashboard }[] = [
   { key: "dashboard", icon: LayoutDashboard }, { key: "sales", icon: ShoppingCart },
@@ -40,8 +41,8 @@ const navigation: { key: TranslationKey; icon: typeof LayoutDashboard }[] = [
   { key: "settings", icon: Settings },
 ];
 
-function SessionSplash({ message }: { message: string }) {
-  return <main className="session-splash"><img src="/icons/ms-factory.svg" alt="MS Factory" /><h1>MS Factory</h1><p className="session-splash-sub">نظام إدارة المصنع</p><div className="session-splash-bar"><span /></div><p className="session-splash-msg">{message}</p></main>;
+function SessionSplash({ message, logoUrl, companyName, subtitle }: { message: string; logoUrl: string; companyName: string; subtitle: string }) {
+  return <main className="session-splash"><img src={logoUrl} alt={companyName} /><h1>{companyName}</h1><p className="session-splash-sub">{subtitle}</p><div className="session-splash-bar"><span /></div><p className="session-splash-msg">{message}</p></main>;
 }
 
 export default function App() {
@@ -155,7 +156,7 @@ export default function App() {
   const [touchStart, setTouchStart] = useState<{x:number;y:number;action:"open"|"close"}|null>(null);
   const [session, setSession] = useState<Session | null>(null);
   const [preferencesLoadedFor, setPreferencesLoadedFor] = useState<string | null>(null);
-  const [companyLogo,setCompanyLogo]=useState("");
+  const [companyBranding,setCompanyBranding]=useState<CompanyBranding>(()=>getCachedBranding());
   const [branches, setBranches] = useState<BranchOption[]>([]);
   const [activeBranchId, setActiveBranchId] = useState(() => localStorage.getItem("ms-factory-active-branch") || "");
   const [authReady, setAuthReady] = useState(!isSupabaseConfigured);
@@ -166,6 +167,11 @@ export default function App() {
   const [showPasswordUpdate, setShowPasswordUpdate] = useState(false);
   const t = translations[language];
   const isArabic = language === "ar";
+  const companyName = companyDisplayName(companyBranding, language);
+  const brandTitle = companyBrandTitle(companyBranding, language);
+  function applyBranding(patch: Partial<CompanyBranding>) {
+    setCompanyBranding(cacheBranding(patch));
+  }
   const isMobileViewport = window.matchMedia("(max-width: 760px)").matches;
   const sidebarMode = !sidebarOpen ? "hidden" : sidebarCollapsed ? "collapsed" : "fixed";
   const nextSidebarModeLabel = sidebarMode === "fixed" ? (isArabic ? "طي القائمة الجانبية" : "Collapse sidebar") : sidebarMode === "collapsed" ? (isArabic ? "إخفاء القائمة الجانبية" : "Hide sidebar") : (isArabic ? "فتح القائمة الجانبية وتثبيتها" : "Open and pin sidebar");
@@ -181,36 +187,19 @@ export default function App() {
       return (ai<0?999:ai)-(bi<0?999:bi);
     });
   const visibleNavigation = authorizedNavigation.filter(({key})=>key==="settings"||navigationVisibleKeys===null||navigationVisibleKeys.includes(key));
-  // Warm authorized workspaces in the background after the first screen is visible.
-  // One workspace is mounted at a time so its data requests do not delay first paint.
-  const authorizedPageKey = authorizedNavigation.map(({key})=>key).join("|");
-  useEffect(()=>{
-    if(!session || accessState!=="allowed" || !authorizedPageKey)return;
-    const queue=authorizedPageKey.split("|").filter((key):key is TranslationKey=>!!key&&key!==active);
-    let timer=0;
-    let index=0;
-    const warmNext=()=>{
-      if(index>=queue.length)return;
-      const key=queue[index++];
-      setWarmPageKeys(current=>current.includes(key)?current:[...current,key]);
-      if(index<queue.length)timer=window.setTimeout(warmNext,450);
-    };
-    timer=window.setTimeout(warmNext,700);
-    return ()=>window.clearTimeout(timer);
-  },[session?.user.id,accessState,activeBranchId,authorizedPageKey]);
+  // Workspaces are loaded LAZILY on first visit only (see openPageInTab +
+  // openPageTabs keep-alive below). Nothing is warmed, mounted, or prefetched
+  // in the background at login: mounting every module after sign-in used to
+  // fire ~100 database requests across all tables and download every JS chunk
+  // before the user opened a single screen — the login slowness and data
+  // consumption reported by the owner. A workspace keeps its state once
+  // visited (openPageTabs), so revisits stay instant without entry cost.
   // Once the workspace has opened, later permission re-checks (e.g. switching
   // branch) must not kick the user back to the full-screen loading gate.
   useEffect(()=>{if(accessState==="allowed")setHasEnteredWorkspace(true);},[accessState]);
   useEffect(()=>{if(!session)setHasEnteredWorkspace(false);},[session]);
-  // Prefetch every lazy workspace chunk in the background so first visits
-  // never wait on chunk downloads.
-  useEffect(()=>{
-    if(!session||accessState!=="allowed")return;
-    const timer=window.setTimeout(()=>{
-      [()=>import("./modules/products/ProductsPage"),()=>import("./modules/warehouses/WarehousesPage"),()=>import("./modules/inventory/InventoryPage"),()=>import("./modules/parties/PartiesPage"),()=>import("./modules/trading/TradingPage"),()=>import("./modules/production/ProductionPage"),()=>import("./modules/production/ProductionStagesPage"),()=>import("./modules/accounting/AccountingPage"),()=>import("./modules/treasury/TreasuryPage"),()=>import("./modules/users/UsersPage"),()=>import("./modules/hr/HRPage"),()=>import("./modules/settings/SettingsPage"),()=>import("./modules/reports/ReportsPage"),()=>import("./modules/dashboard/DashboardPage")].forEach(load=>{void load().catch(()=>{});});
-    },2500);
-    return ()=>window.clearTimeout(timer);
-  },[session?.user.id,accessState,activeBranchId]);
+  // No background chunk prefetch at login (see the lazy-workspace note above):
+  // each module's JS downloads only when the user actually opens it.
 
   const shortcutCandidates = authorizedNavigation.filter(({key})=>key!=="settings");
   const selectedBottomKeys = bottomKeys.filter(key=>shortcutCandidates.some(item=>item.key===key)).slice(0,bottomCount);
@@ -274,14 +263,19 @@ export default function App() {
 
   // Presentation preferences are scoped to the signed-in profile, not a browser.
   // A user-id guard prevents the previous user's state being written while a new
-  // profile's preferences are still loading.
+  // profile's preferences are still loading. The first save-effect run after a
+  // load only establishes the sync baseline (no network write): re-saving the
+  // just-loaded values on every login was a wasted write per entry.
+  const prefsSyncBaselineRef = useRef<string | null>(null);
   useEffect(() => {
     if (!session || !supabase) {
       setPreferencesLoadedFor(null);
+      prefsSyncBaselineRef.current = null;
       return;
     }
     let alive = true;
     setPreferencesLoadedFor(null);
+    prefsSyncBaselineRef.current = null;
     void (async () => {
       const { data, error } = await (supabase as any)
         .from("profiles")
@@ -322,6 +316,10 @@ export default function App() {
     localStorage.setItem("ms-factory-workflows-visible", JSON.stringify(workflowVisibleKeys));
     localStorage.setItem("ms-factory-navigation-order", JSON.stringify(navigationOrder));
     if (navigationVisibleKeys !== null) localStorage.setItem("ms-factory-navigation-visible", JSON.stringify(navigationVisibleKeys));
+    const serialized = JSON.stringify(ui_preferences);
+    if (prefsSyncBaselineRef.current === null) { prefsSyncBaselineRef.current = serialized; return; }
+    if (prefsSyncBaselineRef.current === serialized) return;
+    prefsSyncBaselineRef.current = serialized;
     void (supabase as any).from("profiles").update({ ui_preferences }).eq("id", session.user.id)
       .then(({ error }: { error: unknown }) => {
         if (error) window.dispatchEvent(new CustomEvent("ms-ui-preferences-sync-error"));
@@ -331,34 +329,41 @@ export default function App() {
 
   useEffect(() => installWesternDigits(document.body), []);
   useEffect(()=>{
-    const handleLogoUpdate=(event:Event)=>setCompanyLogo((event as CustomEvent<string>).detail||"");
+    const handleLogoUpdate=(event:Event)=>applyBranding({ logoUrl: (event as CustomEvent<string>).detail || "" });
+    const handleBrandingUpdate=(event:Event)=>applyBranding((event as CustomEvent<Partial<CompanyBranding>>).detail || {});
     window.addEventListener("ms-company-logo-updated",handleLogoUpdate);
-    return ()=>window.removeEventListener("ms-company-logo-updated",handleLogoUpdate);
+    window.addEventListener("ms-company-branding-updated",handleBrandingUpdate);
+    return ()=>{window.removeEventListener("ms-company-logo-updated",handleLogoUpdate);window.removeEventListener("ms-company-branding-updated",handleBrandingUpdate);};
   },[]);
 
 
   useEffect(() => {
-    if(!supabase||!session){setCompanyLogo("");return;}
+    // No session (sign-in screen / splash): keep the cached branding from
+    // Settings so the real company logo and name show immediately.
+    if(!supabase||!session)return;
     let alive=true;
     void (async()=>{try{
       const scope=await getErpScope();
-      const {data,error}=await (supabase as any).from("organizations").select("logo_path").eq("id",scope.organizationId).maybeSingle();
-      if(error||!data?.logo_path){if(alive)setCompanyLogo("");return;}
-      const url=supabase.storage.from("ms-factory-branding").getPublicUrl(data.logo_path).data.publicUrl;
-      if(alive)setCompanyLogo(url);
-    }catch{if(alive)setCompanyLogo("");}})();
+      const {data,error}=await (supabase as any).from("organizations").select("logo_path,name_ar,name_en").eq("id",scope.organizationId).maybeSingle();
+      if(error||!data){return;}
+      const url=data.logo_path?supabase.storage.from("ms-factory-branding").getPublicUrl(data.logo_path).data.publicUrl:"";
+      if(alive)applyBranding({ logoUrl: url, nameAr: data.name_ar || "", nameEn: data.name_en || "" });
+    }catch{/* transient fetch failure: the cached Settings branding stays on screen */}})();
     return ()=>{alive=false;};
   },[session,activeBranchId]);
 
   useEffect(()=>{
-    if(!companyLogo)return;
+    const logoSrc=companyLogoSrc(companyBranding);
     let favicon=document.querySelector<HTMLLinkElement>('link[rel~="icon"]');
     if(!favicon){favicon=document.createElement("link");favicon.rel="icon";document.head.appendChild(favicon);}
-    favicon.href=companyLogo;
+    favicon.href=logoSrc;
     let apple=document.querySelector<HTMLLinkElement>('link[rel="apple-touch-icon"]');
     if(!apple){apple=document.createElement("link");apple.rel="apple-touch-icon";document.head.appendChild(apple);}
-    apple.href=companyLogo;
-  },[companyLogo]);
+    apple.href=logoSrc;
+    document.title=brandTitle;
+    const appleTitle=document.querySelector<HTMLMetaElement>('meta[name="apple-mobile-web-app-title"]');
+    if(appleTitle)appleTitle.content=companyName;
+  },[companyBranding,companyName,brandTitle]);
 
 
 
@@ -369,7 +374,7 @@ export default function App() {
       if (alive) { setSession(data.session); setAuthReady(true); }
     });
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, nextSession) => {
-      if (event === "SIGNED_OUT" || event === "SIGNED_IN") clearQueryCache();
+      if (event === "SIGNED_OUT" || event === "SIGNED_IN") { clearQueryCache(); clearErpScopeCache(); }
       setSession(nextSession);
       setAuthReady(true);
       if (event === "PASSWORD_RECOVERY") setShowPasswordUpdate(true);
@@ -402,7 +407,7 @@ export default function App() {
         setAllowedModules([]); setModuleAccessLevels({}); setBranches([]); setAccessState("pending"); return;
       }
       const {data: branchRows, error: branchLookupError} = await client.from("branches")
-        .select("id,code,name_ar,name_en").in("id", branchIds).eq("is_active", true).order("code");
+        .select("id,code,name_ar,name_en,organization_id").in("id", branchIds).eq("is_active", true).order("code");
       if (!alive) return;
       if (branchLookupError) {
         setAllowedModules([]); setModuleAccessLevels({}); setBranches([]); setAccessState("error"); return;
@@ -417,6 +422,13 @@ export default function App() {
       if (selectedBranchId !== activeBranchId) {
         localStorage.setItem("ms-factory-active-branch", selectedBranchId);
         setActiveBranchId(selectedBranchId);
+      }
+      // Seed the scope cache with the branch just validated above so the
+      // first workspace load starts fetching screen data immediately instead
+      // of repeating the grants + branch round-trips.
+      const selectedBranchRow = availableBranches.find(branch => branch.id === selectedBranchId);
+      if (selectedBranchRow?.organization_id) {
+        primeErpScopeCache({ organizationId: selectedBranchRow.organization_id, branchId: selectedBranchId, userId: session.user.id });
       }
       const {data: moduleRows, error: moduleError} = await client.rpc("get_my_module_access", {p_branch_id: selectedBranchId});
       if (!alive) return;
@@ -476,17 +488,17 @@ export default function App() {
     setLanguage(next);
   }
 
-  if (isSupabaseConfigured && !authReady) return <SessionSplash message={isArabic ? "جارٍ التحقق من جلسة الدخول…" : "Checking your session…"} />;
-  if (isSupabaseConfigured && !session && supabase) return <AuthPage client={supabase} language={language} onLanguageChange={toggleLanguage} />;
-  if (isSupabaseConfigured && session && accessState === "checking" && !hasEnteredWorkspace) return <SessionSplash message={isArabic ? "جارٍ التحقق من صلاحيات الحساب…" : "Checking account permissions…"} />;
-  if (isSupabaseConfigured && session && accessState === "error") return <main className="auth-screen" dir={isArabic ? "rtl" : "ltr"}><section className="auth-card"><img className="auth-card-logo" src="/icons/ms-factory.svg" alt="MS Factory" /><h1>MS Factory ERP</h1><h2>{isArabic ? "تعذر التحقق من صلاحيات الحساب" : "Unable to verify account permissions"}</h2><p>{isArabic ? "لم يتم فتح النظام حفاظاً على أمان البيانات. حدث خطأ أثناء قراءة صلاحيات الحساب أو الفرع. سجّل الخروج ثم حاول مرة أخرى، وإذا استمرت المشكلة أبلغ مدير النظام." : "The system remains locked to protect your data. An error occurred while reading account or branch permissions. Sign out and try again; contact the system administrator if the problem persists."}</p><button className="auth-submit signout-button" onClick={() => void supabase?.auth.signOut()}>{isArabic ? "تسجيل الخروج" : "Sign out"}</button></section></main>;
-  if (isSupabaseConfigured && session && accessState === "pending") return <main className="auth-screen" dir={isArabic ? "rtl" : "ltr"}><section className="auth-card"><img className="auth-card-logo" src="/icons/ms-factory.svg" alt="MS Factory" /><h1>MS Factory ERP</h1><h2>{isArabic ? "الحساب في انتظار اعتماد المدير" : "Account awaiting administrator approval"}</h2><p>{isArabic ? "تم تسجيل الدخول، لكن هذا الحساب لا يملك دوراً أو فرعاً مخصصاً بعد. تواصل مع مدير النظام لإسناد الصلاحيات." : "You are signed in, but this account has not been assigned a role or branch yet. Contact the system administrator to assign a role and branch."}</p><button className="auth-submit signout-button" onClick={() => void supabase?.auth.signOut()}>{isArabic ? "تسجيل الخروج" : "Sign out"}</button></section></main>;
+  if (isSupabaseConfigured && !authReady) return <SessionSplash message={isArabic ? "جارٍ التحقق من جلسة الدخول…" : "Checking your session…"} logoUrl={companyLogoSrc(companyBranding)} companyName={companyName} subtitle={isArabic ? "نظام إدارة المصنع" : "Factory Management System"} />;
+  if (isSupabaseConfigured && !session && supabase) return <AuthPage client={supabase} language={language} onLanguageChange={toggleLanguage} logoUrl={companyLogoSrc(companyBranding)} companyName={companyName} />;
+  if (isSupabaseConfigured && session && accessState === "checking" && !hasEnteredWorkspace) return <SessionSplash message={isArabic ? "جارٍ التحقق من صلاحيات الحساب…" : "Checking account permissions…"} logoUrl={companyLogoSrc(companyBranding)} companyName={companyName} subtitle={isArabic ? "نظام إدارة المصنع" : "Factory Management System"} />;
+  if (isSupabaseConfigured && session && accessState === "error") return <main className="auth-screen" dir={isArabic ? "rtl" : "ltr"}><section className="auth-card"><img className="auth-card-logo" src={companyLogoSrc(companyBranding)} alt={companyName} /><h1>{brandTitle}</h1><h2>{isArabic ? "تعذر التحقق من صلاحيات الحساب" : "Unable to verify account permissions"}</h2><p>{isArabic ? "لم يتم فتح النظام حفاظاً على أمان البيانات. حدث خطأ أثناء قراءة صلاحيات الحساب أو الفرع. سجّل الخروج ثم حاول مرة أخرى، وإذا استمرت المشكلة أبلغ مدير النظام." : "The system remains locked to protect your data. An error occurred while reading account or branch permissions. Sign out and try again; contact the system administrator if the problem persists."}</p><button className="auth-submit signout-button" onClick={() => void supabase?.auth.signOut()}>{isArabic ? "تسجيل الخروج" : "Sign out"}</button></section></main>;
+  if (isSupabaseConfigured && session && accessState === "pending") return <main className="auth-screen" dir={isArabic ? "rtl" : "ltr"}><section className="auth-card"><img className="auth-card-logo" src={companyLogoSrc(companyBranding)} alt={companyName} /><h1>{brandTitle}</h1><h2>{isArabic ? "الحساب في انتظار اعتماد المدير" : "Account awaiting administrator approval"}</h2><p>{isArabic ? "تم تسجيل الدخول، لكن هذا الحساب لا يملك دوراً أو فرعاً مخصصاً بعد. تواصل مع مدير النظام لإسناد الصلاحيات." : "You are signed in, but this account has not been assigned a role or branch yet. Contact the system administrator to assign a role and branch."}</p><button className="auth-submit signout-button" onClick={() => void supabase?.auth.signOut()}>{isArabic ? "تسجيل الخروج" : "Sign out"}</button></section></main>;
 
   return (
     <div className="app" dir={isArabic ? "rtl" : "ltr"} lang={language}>
       <header className="topbar">
         <div className="sidebar-menu-control"><button className="menu-toggle" data-mobile-drawer-toggle aria-expanded={isMobileViewport?mobileDrawerOpen:sidebarOpen} aria-controls="erp-sidebar" aria-label={isMobileViewport?(mobileDrawerOpen?(isArabic?"إغلاق القائمة الجانبية":"Close navigation"):(isArabic?"فتح القائمة الجانبية":"Open navigation")):nextSidebarModeLabel} title={isMobileViewport?(isArabic?"فتح أو إغلاق القائمة الجانبية":"Open or close navigation"):nextSidebarModeLabel} onClick={()=>{if(isMobileViewport){setMobileDrawerOpen(v=>!v);}else{cycleDesktopSidebarMode();}}}><Menu size={20}/></button></div>
-        <div className="brand-mark">{companyLogo?<img src={companyLogo} alt="Company logo"/>:<img src="/icons/ms-factory.svg" alt="MS Factory"/>}</div>
+        <div className="brand-mark"><img src={companyLogoSrc(companyBranding)} alt={companyName}/></div>
         <div className="brand-copy"><strong>{t.appName}</strong><span>{t.subtitle}</span></div>
         {branches.length>1&&<label className="branch-selector-wrap"><span>{isArabic?"الفرع":"Branch"}</span><select className="branch-selector" value={activeBranchId} onChange={e=>changeActiveBranch(e.target.value)}>{branches.map(branch=><option key={branch.id} value={branch.id}>{branch.code} · {isArabic?branch.name_ar:branch.name_en||branch.name_ar}</option>)}</select></label>}
         <div className="topbar-spacer" />
@@ -504,30 +516,30 @@ export default function App() {
         </aside>
         <main key={activeBranchId} className="content" data-readonly={activeReadOnly?"true":"false"}>{activeReadOnly&&<div className="read-only-banner">{isArabic?"وضع القراءة فقط — يمكنك استعراض البيانات والبحث دون إجراء تعديلات":"Read-only mode — you can browse and search but cannot make changes"}</div>}
           <div className="workspace-tabs" role="tablist" aria-label={isArabic?"الصفحات المفتوحة":"Open pages"}>{openPageTabs.map(key=><div key={key} className={`workspace-tab ${active===key?"active":""}`}><button type="button" role="tab" aria-selected={active===key} onClick={()=>openPageInTab(key)}>{t[key]}</button>{openPageTabs.length>1&&<button type="button" className="workspace-tab-close" aria-label={isArabic?"إغلاق الصفحة":"Close page"} onClick={()=>{const next=openPageTabs.filter(item=>item!==key);setOpenPageTabs(next);setWarmPageKeys(keys=>keys.filter(item=>item!==key));if(active===key)openPageInTab(next[next.length-1]||"dashboard");}}>×</button>}</div>)}</div>
-          <Suspense fallback={<div className="page-loading"><img src="/icons/ms-factory.svg" alt=""/><span>{isArabic?"جارٍ تحميل الوحدة…":"Loading module…"}</span><span className="page-loading-bar"><i/></span></div>}>
-          {(openPageTabs.includes("dashboard")||warmPageKeys.includes("dashboard"))&&<div hidden={active!=="dashboard"}><Suspense fallback={<div className="page-loading"><img src="/icons/ms-factory.svg" alt=""/><span>{isArabic?"جارٍ تجهيز الصفحة…":"Preparing page…"}</span><span className="page-loading-bar"><i/></span></div>}><DashboardPage isActive={active==="dashboard"} language={language} widgetKeys={dashboardWidgetKeys} chartKeys={dashboardChartKeys} onNavigate={key=>{if(key==="products"){setWarehouseTab("products");openPageInTab("warehouses");}else if(key==="warehouses"){setWarehouseTab("warehouses");openPageInTab("warehouses");}else openPageInTab(key);}}/></Suspense></div>}
-          {(openPageTabs.includes("purchases")||warmPageKeys.includes("purchases"))&&<div hidden={active!=="purchases"}><Suspense fallback={<div className="page-loading"><img src="/icons/ms-factory.svg" alt=""/><span>{isArabic?"جارٍ تجهيز الصفحة…":"Preparing page…"}</span><span className="page-loading-bar"><i/></span></div>}><TradingPage isActive={active==="purchases"} language={language} kind="purchases" workflowVisibleKeys={workflowVisibleKeys} canWrite={moduleAccessLevels.purchases==="write"} canTreasuryView={!!moduleAccessLevels.treasury} canSettle={moduleAccessLevels.treasury==="write"}/></Suspense></div>}
+          <Suspense fallback={<div className="page-loading"><img src={companyLogoSrc(companyBranding)} alt=""/><span>{isArabic?"جارٍ تحميل الوحدة…":"Loading module…"}</span><span className="page-loading-bar"><i/></span></div>}>
+          {(openPageTabs.includes("dashboard")||warmPageKeys.includes("dashboard"))&&<div hidden={active!=="dashboard"}><Suspense fallback={<div className="page-loading"><img src={companyLogoSrc(companyBranding)} alt=""/><span>{isArabic?"جارٍ تجهيز الصفحة…":"Preparing page…"}</span><span className="page-loading-bar"><i/></span></div>}><DashboardPage isActive={active==="dashboard"} language={language} widgetKeys={dashboardWidgetKeys} chartKeys={dashboardChartKeys} onNavigate={key=>{if(key==="products"){setWarehouseTab("products");openPageInTab("warehouses");}else if(key==="warehouses"){setWarehouseTab("warehouses");openPageInTab("warehouses");}else openPageInTab(key);}}/></Suspense></div>}
+          {(openPageTabs.includes("purchases")||warmPageKeys.includes("purchases"))&&<div hidden={active!=="purchases"}><Suspense fallback={<div className="page-loading"><img src={companyLogoSrc(companyBranding)} alt=""/><span>{isArabic?"جارٍ تجهيز الصفحة…":"Preparing page…"}</span><span className="page-loading-bar"><i/></span></div>}><TradingPage isActive={active==="purchases"} language={language} kind="purchases" workflowVisibleKeys={workflowVisibleKeys} canWrite={moduleAccessLevels.purchases==="write"} canTreasuryView={!!moduleAccessLevels.treasury} canSettle={moduleAccessLevels.treasury==="write"}/></Suspense></div>}
           
           {(openPageTabs.includes("warehouses")||warmPageKeys.includes("warehouses"))&&<div hidden={active!=="warehouses"}><section>
             <div className="module-toolbar"><div><h2>{isArabic?"إدارة المخازن":"Warehouse Management"}</h2><p>{isArabic?"المخازن والأصناف وحركات وأرصدة المخزون في مكان واحد":"Warehouses, products, movements and stock balances in one place"}</p></div></div>
             <div className="inventory-tabs warehouse-hub-tabs">
               {(["warehouses","products","inventory"] as const).filter(k=>k==="warehouses"?allowedModules.includes("warehouses"):k==="products"?allowedModules.includes("products"):allowedModules.includes("inventory")).map(k=><button key={k} className={warehouseTab===k?"selected":""} onClick={()=>setWarehouseTab(k)}>{({warehouses:isArabic?"المخازن":"Warehouses",products:isArabic?"الأصناف":"Items",inventory:isArabic?"الحركات والأرصدة":"Movements & Balances"})[k]}</button>)}
             </div>
-            <div hidden={warehouseTab!=="warehouses"}><WorkspaceErrorBoundary title={isArabic?"المخازن":"Warehouses"} language={language}><Suspense fallback={<div className="page-loading"><img src="/icons/ms-factory.svg" alt=""/><span>{isArabic?"جارٍ تجهيز الصفحة…":"Preparing page…"}</span><span className="page-loading-bar"><i/></span></div>}><WarehousesPage language={language}/></Suspense></WorkspaceErrorBoundary></div><div hidden={warehouseTab!=="products"}><WorkspaceErrorBoundary title={isArabic?"الأصناف":"Items"} language={language}><Suspense fallback={<div className="page-loading"><img src="/icons/ms-factory.svg" alt=""/><span>{isArabic?"جارٍ تجهيز الصفحة…":"Preparing page…"}</span><span className="page-loading-bar"><i/></span></div>}><ProductsPage language={language} canWrite={moduleAccessLevels.products==="write"}/></Suspense></WorkspaceErrorBoundary></div><div hidden={warehouseTab!=="inventory"}><WorkspaceErrorBoundary title={isArabic?"حركات المخزون":"Inventory"} language={language}><Suspense fallback={<div className="page-loading"><img src="/icons/ms-factory.svg" alt=""/><span>{isArabic?"جارٍ تجهيز الصفحة…":"Preparing page…"}</span><span className="page-loading-bar"><i/></span></div>}><InventoryPage language={language}/></Suspense></WorkspaceErrorBoundary></div>
+            <div hidden={warehouseTab!=="warehouses"}><WorkspaceErrorBoundary title={isArabic?"المخازن":"Warehouses"} language={language}><Suspense fallback={<div className="page-loading"><img src={companyLogoSrc(companyBranding)} alt=""/><span>{isArabic?"جارٍ تجهيز الصفحة…":"Preparing page…"}</span><span className="page-loading-bar"><i/></span></div>}><WarehousesPage language={language}/></Suspense></WorkspaceErrorBoundary></div><div hidden={warehouseTab!=="products"}><WorkspaceErrorBoundary title={isArabic?"الأصناف":"Items"} language={language}><Suspense fallback={<div className="page-loading"><img src={companyLogoSrc(companyBranding)} alt=""/><span>{isArabic?"جارٍ تجهيز الصفحة…":"Preparing page…"}</span><span className="page-loading-bar"><i/></span></div>}><ProductsPage language={language} canWrite={moduleAccessLevels.products==="write"}/></Suspense></WorkspaceErrorBoundary></div><div hidden={warehouseTab!=="inventory"}><WorkspaceErrorBoundary title={isArabic?"حركات المخزون":"Inventory"} language={language}><Suspense fallback={<div className="page-loading"><img src={companyLogoSrc(companyBranding)} alt=""/><span>{isArabic?"جارٍ تجهيز الصفحة…":"Preparing page…"}</span><span className="page-loading-bar"><i/></span></div>}><InventoryPage language={language}/></Suspense></WorkspaceErrorBoundary></div>
           </section></div>}
           {(openPageTabs.includes("manufacturing")||warmPageKeys.includes("manufacturing"))&&<div hidden={active!=="manufacturing"}><section>
             <div className="module-toolbar"><div><h2>{isArabic?"التصنيع":"Manufacturing"}</h2><p>{isArabic?"التصنيع الداخلي والتشغيل لدى الغير ومراحل التشغيل الخارجية":"In-house and outsourced manufacturing workflows"}</p></div></div>
             <div className="inventory-tabs"><>{allowedModules.includes("production")&&<button className={productionTab==="inHouse"?"selected":""} onClick={()=>setProductionTab("inHouse")}>{isArabic?"التصنيع الداخلي":"In-house Manufacturing"}</button>}{(allowedModules.includes("production")||allowedModules.includes("subcontracting"))&&<button className={productionTab==="externalStages"?"selected":""} onClick={()=>setProductionTab("externalStages")}>{isArabic?"مراحل التشغيل الخارجية":"External Operations"}</button>}{allowedModules.includes("subcontracting")&&<button className={productionTab==="subcontracting"?"selected":""} onClick={()=>setProductionTab("subcontracting")}>{isArabic?"التصنيع لدى الغير":"Subcontracting"}</button>}{allowedModules.includes("quality")&&<button className={productionTab==="quality"?"selected":""} onClick={()=>setProductionTab("quality")}>{isArabic?"الجودة وإعادة التشغيل":"Quality & Rework"}</button>}</></div>
-            <div hidden={productionTab!=="inHouse"}><Suspense fallback={<div className="page-loading"><img src="/icons/ms-factory.svg" alt=""/><span>{isArabic?"جارٍ تجهيز الصفحة…":"Preparing page…"}</span><span className="page-loading-bar"><i/></span></div>}><ProductionPage language={language} kind="inHouse"/></Suspense></div><div hidden={productionTab!=="subcontracting"}><Suspense fallback={<div className="page-loading"><img src="/icons/ms-factory.svg" alt=""/><span>{isArabic?"جارٍ تجهيز الصفحة…":"Preparing page…"}</span><span className="page-loading-bar"><i/></span></div>}><ProductionPage language={language} kind="subcontracting"/></Suspense></div><div hidden={productionTab!=="externalStages"}><Suspense fallback={<div className="page-loading"><img src="/icons/ms-factory.svg" alt=""/><span>{isArabic?"جارٍ تجهيز الصفحة…":"Preparing page…"}</span><span className="page-loading-bar"><i/></span></div>}><ProductionStagesPage language={language} canWriteProduction={moduleAccessLevels.production==="write"} canWriteSubcontracting={moduleAccessLevels.subcontracting==="write"}/></Suspense></div><div hidden={productionTab!=="quality"}><Suspense fallback={<div className="page-loading"><img src="/icons/ms-factory.svg" alt=""/><span>{isArabic?"جارٍ تجهيز الصفحة…":"Preparing page…"}</span><span className="page-loading-bar"><i/></span></div>}><ProductionPage language={language} kind="quality"/></Suspense></div>
+            <div hidden={productionTab!=="inHouse"}><Suspense fallback={<div className="page-loading"><img src={companyLogoSrc(companyBranding)} alt=""/><span>{isArabic?"جارٍ تجهيز الصفحة…":"Preparing page…"}</span><span className="page-loading-bar"><i/></span></div>}><ProductionPage language={language} kind="inHouse"/></Suspense></div><div hidden={productionTab!=="subcontracting"}><Suspense fallback={<div className="page-loading"><img src={companyLogoSrc(companyBranding)} alt=""/><span>{isArabic?"جارٍ تجهيز الصفحة…":"Preparing page…"}</span><span className="page-loading-bar"><i/></span></div>}><ProductionPage language={language} kind="subcontracting"/></Suspense></div><div hidden={productionTab!=="externalStages"}><Suspense fallback={<div className="page-loading"><img src={companyLogoSrc(companyBranding)} alt=""/><span>{isArabic?"جارٍ تجهيز الصفحة…":"Preparing page…"}</span><span className="page-loading-bar"><i/></span></div>}><ProductionStagesPage language={language} canWriteProduction={moduleAccessLevels.production==="write"} canWriteSubcontracting={moduleAccessLevels.subcontracting==="write"}/></Suspense></div><div hidden={productionTab!=="quality"}><Suspense fallback={<div className="page-loading"><img src={companyLogoSrc(companyBranding)} alt=""/><span>{isArabic?"جارٍ تجهيز الصفحة…":"Preparing page…"}</span><span className="page-loading-bar"><i/></span></div>}><ProductionPage language={language} kind="quality"/></Suspense></div>
           </section></div>}
-          {(openPageTabs.includes("sales")||warmPageKeys.includes("sales"))&&<div hidden={active!=="sales"}><Suspense fallback={<div className="page-loading"><img src="/icons/ms-factory.svg" alt=""/><span>{isArabic?"جارٍ تجهيز الصفحة…":"Preparing page…"}</span><span className="page-loading-bar"><i/></span></div>}><TradingPage language={language} kind="sales" workflowVisibleKeys={workflowVisibleKeys} canWrite={moduleAccessLevels.sales==="write"} canTreasuryView={!!moduleAccessLevels.treasury} canSettle={moduleAccessLevels.treasury==="write"}/></Suspense></div>}
-          {(openPageTabs.includes("parties")||warmPageKeys.includes("parties"))&&<div hidden={active!=="parties"}><Suspense fallback={<div className="page-loading"><img src="/icons/ms-factory.svg" alt=""/><span>{isArabic?"جارٍ تجهيز الصفحة…":"Preparing page…"}</span><span className="page-loading-bar"><i/></span></div>}><PartiesPage language={language} canWrite={moduleAccessLevels.parties==="write"}/></Suspense></div>}
-          {(openPageTabs.includes("accounting")||warmPageKeys.includes("accounting"))&&<div hidden={active!=="accounting"}><Suspense fallback={<div className="page-loading"><img src="/icons/ms-factory.svg" alt=""/><span>{isArabic?"جارٍ تجهيز الصفحة…":"Preparing page…"}</span><span className="page-loading-bar"><i/></span></div>}><AccountingPage language={language} canWrite={moduleAccessLevels.accounting==="write"} canManageSettings={moduleAccessLevels.settings==="write"} hideAccounts/></Suspense></div>}
-          {(openPageTabs.includes("treasury")||warmPageKeys.includes("treasury"))&&<div hidden={active!=="treasury"}><Suspense fallback={<div className="page-loading"><img src="/icons/ms-factory.svg" alt=""/><span>{isArabic?"جارٍ تجهيز الصفحة…":"Preparing page…"}</span><span className="page-loading-bar"><i/></span></div>}><TreasuryPage language={language} canWrite={moduleAccessLevels.treasury==="write"} canSetup={moduleAccessLevels.settings==="write"}/></Suspense></div>}
-          {(openPageTabs.includes("hr")||warmPageKeys.includes("hr"))&&<div hidden={active!=="hr"}><Suspense fallback={<div className="page-loading"><img src="/icons/ms-factory.svg" alt=""/><span>{isArabic?"جارٍ تجهيز الصفحة…":"Preparing page…"}</span><span className="page-loading-bar"><i/></span></div>}><HRPage language={language} branchId={activeBranchId} canWrite={moduleAccessLevels.hr==="write"} canCreateUsers={moduleAccessLevels.users==="write"} canPostPayroll={moduleAccessLevels.hr==="write"&&moduleAccessLevels.accounting==="write"} canDisbursePayroll={moduleAccessLevels.hr==="write"&&moduleAccessLevels.treasury==="write"} canPostPayrollDisbursement={moduleAccessLevels.hr==="write"&&moduleAccessLevels.accounting==="write"&&moduleAccessLevels.treasury==="write"}/></Suspense></div>}
-          {(openPageTabs.includes("users")||warmPageKeys.includes("users"))&&<div hidden={active!=="users"}><Suspense fallback={<div className="page-loading"><img src="/icons/ms-factory.svg" alt=""/><span>{isArabic?"جارٍ تجهيز الصفحة…":"Preparing page…"}</span><span className="page-loading-bar"><i/></span></div>}><UsersPage language={language} canWrite={moduleAccessLevels.users==="write"}/></Suspense></div>}
-          {(openPageTabs.includes("settings")||warmPageKeys.includes("settings"))&&<div hidden={active!=="settings"}><Suspense fallback={<div className="page-loading"><img src="/icons/ms-factory.svg" alt=""/><span>{isArabic?"جارٍ تجهيز الصفحة…":"Preparing page…"}</span><span className="page-loading-bar"><i/></span></div>}><SettingsPage canManageSettings={moduleAccessLevels.settings==="write"} canPreparePurchases={moduleAccessLevels.purchases==="write"} language={language} onChangePassword={()=>setShowPasswordUpdate(true)} onChangeLanguage={toggleLanguage} bottomCount={bottomCount} onBottomCountChange={value=>{setBottomCount(value);localStorage.setItem("ms-factory-bottom-count",String(value));}} bottomKeys={effectiveBottomKeys} onBottomKeysChange={keys=>{setBottomKeys(keys);localStorage.setItem("ms-factory-bottom-keys",JSON.stringify(keys));}} navigationKeys={authorizedNavigation.map(item=>item.key)} navigationVisibleKeys={navigationVisibleKeys??authorizedNavigation.map(item=>item.key)} onNavigationVisibleKeysChange={keys=>{const next=keys as TranslationKey[];setNavigationVisibleKeys(next);localStorage.setItem("ms-factory-navigation-visible",JSON.stringify(next));}} onMoveNavigation={moveNavigation} dashboardWidgetKeys={dashboardWidgetKeys} onDashboardWidgetKeysChange={keys=>{setDashboardWidgetKeys(keys);localStorage.setItem("ms-factory-dashboard-widgets",JSON.stringify(keys));}} dashboardChartKeys={dashboardChartKeys} onDashboardChartKeysChange={keys=>{setDashboardChartKeys(keys);localStorage.setItem("ms-factory-dashboard-charts",JSON.stringify(keys));}} workflowVisibleKeys={workflowVisibleKeys} onWorkflowVisibleKeysChange={keys=>{setWorkflowVisibleKeys(keys);localStorage.setItem("ms-factory-workflows-visible",JSON.stringify(keys));}}/></Suspense></div>}
-          {(openPageTabs.includes("reports")||warmPageKeys.includes("reports"))&&<div hidden={active!=="reports"}><Suspense fallback={<div className="page-loading"><img src="/icons/ms-factory.svg" alt=""/><span>{isArabic?"جارٍ تجهيز الصفحة…":"Preparing page…"}</span><span className="page-loading-bar"><i/></span></div>}><ReportsPage language={language}/></Suspense></div>}
+          {(openPageTabs.includes("sales")||warmPageKeys.includes("sales"))&&<div hidden={active!=="sales"}><Suspense fallback={<div className="page-loading"><img src={companyLogoSrc(companyBranding)} alt=""/><span>{isArabic?"جارٍ تجهيز الصفحة…":"Preparing page…"}</span><span className="page-loading-bar"><i/></span></div>}><TradingPage language={language} kind="sales" workflowVisibleKeys={workflowVisibleKeys} canWrite={moduleAccessLevels.sales==="write"} canTreasuryView={!!moduleAccessLevels.treasury} canSettle={moduleAccessLevels.treasury==="write"}/></Suspense></div>}
+          {(openPageTabs.includes("parties")||warmPageKeys.includes("parties"))&&<div hidden={active!=="parties"}><Suspense fallback={<div className="page-loading"><img src={companyLogoSrc(companyBranding)} alt=""/><span>{isArabic?"جارٍ تجهيز الصفحة…":"Preparing page…"}</span><span className="page-loading-bar"><i/></span></div>}><PartiesPage language={language} canWrite={moduleAccessLevels.parties==="write"}/></Suspense></div>}
+          {(openPageTabs.includes("accounting")||warmPageKeys.includes("accounting"))&&<div hidden={active!=="accounting"}><Suspense fallback={<div className="page-loading"><img src={companyLogoSrc(companyBranding)} alt=""/><span>{isArabic?"جارٍ تجهيز الصفحة…":"Preparing page…"}</span><span className="page-loading-bar"><i/></span></div>}><AccountingPage language={language} canWrite={moduleAccessLevels.accounting==="write"} canManageSettings={moduleAccessLevels.settings==="write"} hideAccounts/></Suspense></div>}
+          {(openPageTabs.includes("treasury")||warmPageKeys.includes("treasury"))&&<div hidden={active!=="treasury"}><Suspense fallback={<div className="page-loading"><img src={companyLogoSrc(companyBranding)} alt=""/><span>{isArabic?"جارٍ تجهيز الصفحة…":"Preparing page…"}</span><span className="page-loading-bar"><i/></span></div>}><TreasuryPage language={language} canWrite={moduleAccessLevels.treasury==="write"} canSetup={moduleAccessLevels.settings==="write"}/></Suspense></div>}
+          {(openPageTabs.includes("hr")||warmPageKeys.includes("hr"))&&<div hidden={active!=="hr"}><Suspense fallback={<div className="page-loading"><img src={companyLogoSrc(companyBranding)} alt=""/><span>{isArabic?"جارٍ تجهيز الصفحة…":"Preparing page…"}</span><span className="page-loading-bar"><i/></span></div>}><HRPage language={language} branchId={activeBranchId} canWrite={moduleAccessLevels.hr==="write"} canCreateUsers={moduleAccessLevels.users==="write"} canPostPayroll={moduleAccessLevels.hr==="write"&&moduleAccessLevels.accounting==="write"} canDisbursePayroll={moduleAccessLevels.hr==="write"&&moduleAccessLevels.treasury==="write"} canPostPayrollDisbursement={moduleAccessLevels.hr==="write"&&moduleAccessLevels.accounting==="write"&&moduleAccessLevels.treasury==="write"}/></Suspense></div>}
+          {(openPageTabs.includes("users")||warmPageKeys.includes("users"))&&<div hidden={active!=="users"}><Suspense fallback={<div className="page-loading"><img src={companyLogoSrc(companyBranding)} alt=""/><span>{isArabic?"جارٍ تجهيز الصفحة…":"Preparing page…"}</span><span className="page-loading-bar"><i/></span></div>}><UsersPage language={language} canWrite={moduleAccessLevels.users==="write"}/></Suspense></div>}
+          {(openPageTabs.includes("settings")||warmPageKeys.includes("settings"))&&<div hidden={active!=="settings"}><Suspense fallback={<div className="page-loading"><img src={companyLogoSrc(companyBranding)} alt=""/><span>{isArabic?"جارٍ تجهيز الصفحة…":"Preparing page…"}</span><span className="page-loading-bar"><i/></span></div>}><SettingsPage canManageSettings={moduleAccessLevels.settings==="write"} canPreparePurchases={moduleAccessLevels.purchases==="write"} language={language} onChangePassword={()=>setShowPasswordUpdate(true)} onChangeLanguage={toggleLanguage} bottomCount={bottomCount} onBottomCountChange={value=>{setBottomCount(value);localStorage.setItem("ms-factory-bottom-count",String(value));}} bottomKeys={effectiveBottomKeys} onBottomKeysChange={keys=>{setBottomKeys(keys);localStorage.setItem("ms-factory-bottom-keys",JSON.stringify(keys));}} navigationKeys={authorizedNavigation.map(item=>item.key)} navigationVisibleKeys={navigationVisibleKeys??authorizedNavigation.map(item=>item.key)} onNavigationVisibleKeysChange={keys=>{const next=keys as TranslationKey[];setNavigationVisibleKeys(next);localStorage.setItem("ms-factory-navigation-visible",JSON.stringify(next));}} onMoveNavigation={moveNavigation} dashboardWidgetKeys={dashboardWidgetKeys} onDashboardWidgetKeysChange={keys=>{setDashboardWidgetKeys(keys);localStorage.setItem("ms-factory-dashboard-widgets",JSON.stringify(keys));}} dashboardChartKeys={dashboardChartKeys} onDashboardChartKeysChange={keys=>{setDashboardChartKeys(keys);localStorage.setItem("ms-factory-dashboard-charts",JSON.stringify(keys));}} workflowVisibleKeys={workflowVisibleKeys} onWorkflowVisibleKeysChange={keys=>{setWorkflowVisibleKeys(keys);localStorage.setItem("ms-factory-workflows-visible",JSON.stringify(keys));}}/></Suspense></div>}
+          {(openPageTabs.includes("reports")||warmPageKeys.includes("reports"))&&<div hidden={active!=="reports"}><Suspense fallback={<div className="page-loading"><img src={companyLogoSrc(companyBranding)} alt=""/><span>{isArabic?"جارٍ تجهيز الصفحة…":"Preparing page…"}</span><span className="page-loading-bar"><i/></span></div>}><ReportsPage language={language}/></Suspense></div>}
           </Suspense>
         </main>
       </div>

@@ -62,7 +62,7 @@ const companyLogoUrl=company.logo_path&&db?db.storage.from("ms-factory-branding"
   setSaving(true);setError("");setNotice("");
   try{
    const {data:savedRows,error}=await db.from("organizations").update({name_ar:company.name_ar.trim(),name_en:company.name_en.trim(),tax_number:company.tax_number.trim()||null,address:company.address.trim()||null,base_currency:company.base_currency}).eq("id",organizationId).select("id");
-   if(error)throw error;if(!savedRows?.length)throw new Error(ar?"لم تُحفظ التغييرات — تحقق من صلاحية «إدارة الإعدادات».":"Changes were not saved — check the Settings management permission.");setNotice(t.saved);await load();
+   if(error)throw error;if(!savedRows?.length)throw new Error(ar?"لم تُحفظ التغييرات — تحقق من صلاحية «إدارة الإعدادات».":"Changes were not saved — check the Settings management permission.");setNotice(t.saved);window.dispatchEvent(new CustomEvent("ms-company-branding-updated",{detail:{logoUrl:companyLogoUrl,nameAr:company.name_ar.trim(),nameEn:company.name_en.trim()}}));await load();
   }catch(e){setError(getDatabaseError(e,language));}finally{setSaving(false);}
  }
  async function uploadCompanyLogo(file?:File){

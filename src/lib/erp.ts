@@ -7,14 +7,37 @@ export type ErpScope = { organizationId: string; branchId: string; userId: strin
  * Never assume that the organization or the MAIN branch is the user's scope.
  * Respect the UI's persisted branch selection only after validating it against
  * the authenticated user's grants; otherwise fall back to the first grant.
+ *
+ * The user id comes from the LOCAL session (supabase.auth.getSession) — never
+ * the server-validated user lookup, which is a network round-trip on every
+ * call — and the resolved scope is cached in memory per user + preferred
+ * branch. Every module load used to repeat that lookup + the grants query
+ * (3 sequential requests, dozens of times per login). RLS still enforces
+ * access server-side on every request; this cache only avoids re-deriving
+ * which branch the signed-in user already operates on. It is cleared on
+ * sign-in/sign-out (see App.tsx) and re-derives instantly when the persisted
+ * branch selection changes.
  */
-export async function getErpScope(): Promise<ErpScope> {
-  if (!supabase) throw new Error("Supabase is not configured.");
+let scopeCache: { key: string; promise: Promise<ErpScope> } | null = null;
 
-  const { data: userResult, error: userError } = await supabase.auth.getUser();
-  if (userError) throw userError;
-  const userId = userResult.user?.id;
-  if (!userId) throw new Error("An authenticated user is required.");
+export function clearErpScopeCache(): void {
+  scopeCache = null;
+}
+
+/**
+ * Seed the cache with a scope the caller already validated (App.tsx fetches
+ * the user's active branches while checking module access). Without this,
+ * the first workspace load repeats grants + branch lookups that the login
+ * flow just performed — two sequential round-trips (~1s) before any screen
+ * data starts loading.
+ */
+export function primeErpScopeCache(scope: ErpScope): void {
+  const preferredBranchId = localStorage.getItem("ms-factory-active-branch");
+  scopeCache = { key: `${scope.userId}:${preferredBranchId || ""}`, promise: Promise.resolve(scope) };
+}
+
+async function resolveErpScope(userId: string, preferredBranchId: string | null): Promise<ErpScope> {
+  if (!supabase) throw new Error("Supabase is not configured.");
 
   const { data: grants, error: grantsError } = await supabase
     .from("user_branch_access")
@@ -22,7 +45,6 @@ export async function getErpScope(): Promise<ErpScope> {
     .eq("user_id", userId)
     .order("branch_id");
   if (grantsError) throw grantsError;
-  const preferredBranchId = localStorage.getItem("ms-factory-active-branch");
   const branchId = grants?.some(grant => grant.branch_id === preferredBranchId)
     ? preferredBranchId : grants?.[0]?.branch_id;
   if (!branchId) throw new Error("No branch is assigned to this account.");
@@ -36,6 +58,24 @@ export async function getErpScope(): Promise<ErpScope> {
   if (!branch?.is_active) throw new Error("The assigned branch is unavailable or inactive.");
 
   return { organizationId: branch.organization_id, branchId: branch.id, userId };
+}
+
+export async function getErpScope(): Promise<ErpScope> {
+  if (!supabase) throw new Error("Supabase is not configured.");
+
+  const { data: sessionData } = await supabase.auth.getSession();
+  const userId = sessionData.session?.user?.id;
+  if (!userId) throw new Error("An authenticated user is required.");
+
+  const preferredBranchId = localStorage.getItem("ms-factory-active-branch");
+  const key = `${userId}:${preferredBranchId || ""}`;
+  if (scopeCache?.key === key) return scopeCache.promise;
+
+  const promise = resolveErpScope(userId, preferredBranchId);
+  scopeCache = { key, promise };
+  // A failed resolution must never be served from cache.
+  promise.catch(() => { if (scopeCache?.promise === promise) scopeCache = null; });
+  return promise;
 }
 
 export function getDatabaseError(error: unknown, language: "ar" | "en"): string {

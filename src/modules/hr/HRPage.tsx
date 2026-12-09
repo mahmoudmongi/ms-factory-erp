@@ -4,7 +4,7 @@ import { useErpRealtimeRefresh } from "../../lib/realtime";
 import { Plus, X, FileSpreadsheet, Pencil, LogIn, UserX, Clock, LogOut, Check, XCircle, HandCoins, Calculator, Stamp, Wallet, Ban, Save } from "lucide-react";
 import type { Language } from "../../i18n";
 import { supabase } from "../../lib/supabase";
-import { getDatabaseError, localDateString, fetchAllRows } from "../../lib/erp";
+import { getErpScope, getDatabaseError, localDateString, fetchAllRows } from "../../lib/erp";
 import DateRangeFilter from "../../components/DateRangeFilter";
 import { downloadExcelFile } from "../../lib/export";
 import DateInput from "../../components/DateInput";
@@ -53,11 +53,8 @@ export default function HRPage({language,branchId,canWrite=true,canCreateUsers=f
   if(!db||!branchId){setLoading(false);return;}
   setLoading(true);setError("");
   try{
-   const b=await db.from("branches").select("organization_id").eq("id",branchId).single();if(b.error)throw b.error;
-   setOrganizationId(b.data.organization_id);
-   const org=await db.from("organizations").select("base_currency").eq("id",b.data.organization_id).single();if(org.error)throw org.error;
-   const currency=org.data.base_currency||"EGP";
-   setEmployeeDraft(v=>({...v,currency_code:currency}));setAdvanceDraft(v=>({...v,currency_code:currency}));
+   const scope=await getErpScope();
+   setOrganizationId(scope.organizationId);
    const results=await Promise.all([
     fetchAllRows(db.from("hr_departments").select("*").eq("branch_id",branchId).eq("is_active",true).order("code")),
     fetchAllRows(db.from("hr_positions").select("*").eq("branch_id",branchId).eq("is_active",true).order("code")),
@@ -68,13 +65,22 @@ export default function HRPage({language,branchId,canWrite=true,canCreateUsers=f
     fetchAllRows(db.from("hr_employee_advances").select("*").eq("branch_id",branchId).order("advance_date",{ascending:false})),
     fetchAllRows(db.from("hr_payroll_periods").select("*").eq("branch_id",branchId).order("period_start",{ascending:false})),
     fetchAllRows(db.from("hr_payroll_items").select("*").order("employee_id")),
-    fetchAllRows(db.from("roles").select("id,code,name_ar,name_en").order("code"))
+    fetchAllRows(db.from("roles").select("id,code,name_ar,name_en").order("code")),
+    db.from("organizations").select("base_currency").eq("id",scope.organizationId).single(),
+    fetchAllRows(db.from("hr_attendance_penalty_policies").select("*").eq("branch_id",branchId).order("effective_from",{ascending:false})),
+    fetchAllRows(db.from("hr_payroll_journals").select("payroll_period_id,journal_id,currency_code,exchange_rate,journals(journal_number,status)").eq("branch_id",branchId))
    ]);
-   for(const r of results)if(r.error)throw r.error;
-   const policyResult=await fetchAllRows(db.from("hr_attendance_penalty_policies").select("*").eq("branch_id",branchId).order("effective_from",{ascending:false}));
+   // results[11] (penalty policies) and results[12] (payroll journals) keep
+   // their original tolerant handling below (missing-table / link failures
+   // degrade to empty lists), so they are excluded from this strict loop.
+   for(let ri=0;ri<results.length;ri++){if(ri===11||ri===12)continue;const r=results[ri];if(r.error)throw r.error;}
+   const org=results[10];if(org.error)throw org.error;
+   const currency=(org.data as any)?.base_currency||"EGP";
+   setEmployeeDraft(v=>({...v,currency_code:currency}));setAdvanceDraft(v=>({...v,currency_code:currency}));
+   const policyResult=results[11];
    if(policyResult.error&&!["42P01","PGRST205"].includes(policyResult.error.code))throw policyResult.error;
    setPolicies(policyResult.data||[]);
-   const journalLinks=await fetchAllRows(db.from("hr_payroll_journals").select("payroll_period_id,journal_id,currency_code,exchange_rate,journals(journal_number,status)").eq("branch_id",branchId));
+   const journalLinks=results[12];
    setPayrollJournals(journalLinks.error?[]:(journalLinks.data||[]));
    const [disbursementResult,cashResult,bankResult]=await Promise.all([
     fetchAllRows(db.from("hr_payroll_disbursements").select("id,payroll_period_id,disbursement_number,disbursement_date,payment_method,currency_code,amount,status,journal_id,reference_number,journals(journal_number,status)").eq("branch_id",branchId).order("created_at",{ascending:false})),

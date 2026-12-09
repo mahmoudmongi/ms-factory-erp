@@ -1001,17 +1001,20 @@ html body #root .metric-card strong { font-size: 16px !important; margin-top: 2p
   html body #root .metrics .metric-card { flex: 0 0 150px !important; min-width: 150px !important; }
 }
 
-/* Branded session splash + page loading (logo, company name, progress bar). */
-.session-splash { min-height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 24px; text-align: center; color: #fff; background: linear-gradient(160deg, #14213d 0%, #1d2f52 55%, #2f6fb2 130%); font-family: "Segoe UI", Tahoma, Arial, sans-serif; }
-.session-splash img { width: 92px; height: 92px; border-radius: 24px; box-shadow: 0 18px 40px rgba(0,0,0,.35); animation: erpSplashPulse 1.8s ease-in-out infinite; }
-.session-splash h1 { font-size: 26px; font-weight: 800; margin: 4px 0 0; }
-.session-splash-sub { color: #c9d8f2; font-size: 14px; margin: 0; }
-.session-splash-bar, .page-loading-bar { width: min(240px, 70vw); height: 6px; border-radius: 999px; background: rgba(127,160,220,.35); overflow: hidden; }
-.session-splash-bar > span, .page-loading-bar > i { display: block; height: 100%; width: 40%; border-radius: 999px; background: linear-gradient(90deg, #d5b36a, #f2d492); animation: erpSplashSlideRtl 1.15s ease-in-out infinite; }
+/* Branded session splash + page loading: the same surface, ink and primary
+   as the program itself (theme vars — light and dark), showing the COMPANY
+   logo and name from Settings (lib/branding cache) with the loading bar in
+   the program primary color. No separate navy/gold identity. */
+.session-splash { min-height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 24px; text-align: center; color: var(--erp-text); background: var(--erp-bg); font-family: "Segoe UI", Tahoma, Arial, sans-serif; }
+.session-splash img { width: 92px; height: 92px; padding: 10px; box-sizing: border-box; object-fit: contain; border-radius: 24px; background: var(--erp-surface); box-shadow: 0 10px 28px rgba(23,36,58,.16); animation: erpSplashPulse 1.8s ease-in-out infinite; }
+.session-splash h1 { font-size: 26px; font-weight: 800; margin: 4px 0 0; color: var(--erp-text); }
+.session-splash-sub { color: var(--erp-muted); font-size: 14px; margin: 0; }
+.session-splash-bar, .page-loading-bar { width: min(240px, 70vw); height: 6px; border-radius: 999px; background: var(--erp-border); overflow: hidden; }
+.session-splash-bar > span, .page-loading-bar > i { display: block; height: 100%; width: 40%; border-radius: 999px; background: var(--erp-primary); animation: erpSplashSlideRtl 1.15s ease-in-out infinite; }
 [dir="ltr"] .session-splash-bar > span, [dir="ltr"] .page-loading-bar > i { animation-name: erpSplashSlide; }
-.session-splash-msg { color: #c9d8f2; font-size: 13px; margin: 0; }
+.session-splash-msg { color: var(--erp-muted); font-size: 13px; margin: 0; }
 .page-loading { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 42px 16px; color: var(--erp-muted); font-size: 13px; }
-.page-loading img { width: 46px; height: 46px; border-radius: 12px; animation: erpSplashPulse 1.8s ease-in-out infinite; }
+.page-loading img { width: 46px; height: 46px; padding: 5px; box-sizing: border-box; object-fit: contain; border-radius: 12px; background: var(--erp-surface); animation: erpSplashPulse 1.8s ease-in-out infinite; }
 @keyframes erpSplashPulse { 0%,100% { transform: scale(1); } 50% { transform: scale(1.05); } }
 @keyframes erpSplashSlide { 0% { transform: translateX(160%); } 100% { transform: translateX(-260%); } }
 @keyframes erpSplashSlideRtl { 0% { transform: translateX(-160%); } 100% { transform: translateX(260%); } }

@@ -8,6 +8,7 @@ import { supabase } from "../../lib/supabase";
 import { getErpScope, getDatabaseError } from "../../lib/erp";
 import { getOrLoadCached, invalidateQueryCache } from "../../lib/queryCache";
 import DateRangeFilter from "../../components/DateRangeFilter";
+import { companyDisplayName, getCachedBranding } from "../../lib/branding";
 
 type DocumentRow={id:string;document_number:string;document_type:string;document_date:string;status:string;party_id:string|null;currency_code:string};
 type Stats={products:number;warehouses:number;parties:number;documents:number;salesInvoices:number;purchaseInvoices:number};
@@ -21,8 +22,8 @@ type InventorySnapshot={currency:string;value:number;items:number};
 type RankRow={label:string;value:number};
 type OutputSnapshot={planned:number;accepted:number};
 async function fetchAll(query:any){const rows:any[]=[];let offset=0;while(true){const {data,error}=await query.range(offset,offset+999);if(error)throw error;const page=data||[];rows.push(...page);if(page.length<1000)break;offset+=1000;}return rows;}
-async function cachedRows<T>(query:any,key:string,force=false){return getOrLoadCached<T[]>(key,async()=>fetchAll(query),{force,ttlMs:15_000});}
-async function cachedResult<T>(query:any,key:string,force=false):Promise<T>{return getOrLoadCached<T>(key,async()=>{const result=await query;if(result.error)throw result.error;return result;},{force,ttlMs:15_000});}
+async function cachedRows<T>(query:any,key:string,force=false){return getOrLoadCached<T[]>(key,async()=>fetchAll(query),{force,ttlMs:120_000});}
+async function cachedResult<T>(query:any,key:string,force=false):Promise<T>{return getOrLoadCached<T>(key,async()=>{const result=await query;if(result.error)throw result.error;return result;},{force,ttlMs:120_000});}
 const copy={
  ar:{title:"لوحة التحكم",subtitle:"ملخص مباشر للبيانات المسجلة في قاعدة بيانات الشركة",products:"الأصناف",warehouses:"المخازن",parties:"العملاء والموردون",documents:"المستندات",salesInvoices:"قيمة المبيعات المرحلة",purchaseInvoices:"قيمة المشتريات",recent:"أحدث المستندات",number:"رقم المستند",type:"النوع",date:"التاريخ",status:"الحالة",empty:"لا توجد مستندات مسجلة حتى الآن.",loading:"جارٍ تحميل ملخص النظام...",refresh:"تحديث",error:"تعذر تحميل ملخص النظام.",sales:"بيع",sales_order:"أمر بيع",sales_invoice:"فاتورة بيع",purchase:"شراء",purchase_order:"أمر شراء",purchase_invoice:"فاتورة شراء",draft:"مسودة",posted:"مرحل",cancelled:"ملغي",other:"مستند",active:"مسجل",notConfigured:"إعداد الاتصال بقاعدة البيانات غير مكتمل.",analytics:"مركز التحليلات",trend:"حركة المستندات خلال آخر 6 أشهر",volume:"عدد المستندات",open:"فتح التفاصيل",noChart:"لا توجد بيانات كافية لعرض الرسم البياني.",period:"آخر 6 أشهر",comparison:"مقارنة البيع والشراء",typeDistribution:"توزيع المستندات حسب النوع",salesLabel:"مبيعات",purchasesLabel:"مشتريات",financialSnapshot:"ملخص القيم المالية",lastSixMonths:"آخر 6 أشهر",salesValue:"قيمة المبيعات المرحلة",purchaseValue:"قيمة المشتريات المرحلة",dueAlerts:"تنبيهات الاستحقاق",overdue:"متأخر السداد",dueSoon:"مستحق خلال 7 أيام",topCustomersChart:"أفضل العملاء حسب المبيعات",topProductsChart:"أفضل الأصناف حسب المبيعات",productionChart:"إنتاج التصنيع الداخلي",subcontractingChart:"إنتاج التصنيع لدى الغير",warehouseChart:"قيمة المخزون حسب المخزن",planned:"المخطط",accepted:"المقبول"},
  en:{title:"Dashboard",subtitle:"Live summary of records stored in the company database",products:"Items",warehouses:"Warehouses",parties:"Customers & Suppliers",documents:"Documents",salesInvoices:"Posted sales value",purchaseInvoices:"Purchase value",recent:"Recent Documents",number:"Document No.",type:"Type",date:"Date",status:"Status",empty:"No documents have been recorded yet.",loading:"Loading system summary...",refresh:"Refresh",error:"Unable to load the dashboard.",sales:"Sales",sales_order:"Sales Order",sales_invoice:"Sales Invoice",purchase:"Purchase",purchase_order:"Purchase Order",purchase_invoice:"Purchase Invoice",draft:"Draft",posted:"Posted",cancelled:"Cancelled",other:"Document",active:"Recorded",notConfigured:"Database connection is not configured.",analytics:"Analytics Center",trend:"Document activity over the last 6 months",volume:"Documents",open:"Open details",noChart:"Not enough data to display this chart.",period:"Last 6 months",comparison:"Sales vs Purchases",typeDistribution:"Documents by type",salesLabel:"Sales",purchasesLabel:"Purchases",financialSnapshot:"Financial Snapshot",lastSixMonths:"Last 6 months",salesValue:"Posted Sales Value",purchaseValue:"Posted Purchase Value",dueAlerts:"Payment Due Alerts",overdue:"Overdue",dueSoon:"Due within 7 days",topCustomersChart:"Top Customers by Sales",topProductsChart:"Top Products by Sales",productionChart:"In-house Production Output",subcontractingChart:"Subcontracting Output",warehouseChart:"Stock Value by Warehouse",planned:"Planned",accepted:"Accepted"}
@@ -104,6 +105,12 @@ export default function DashboardPage({language,onNavigate,widgetKeys,chartKeys,
     const bank= (bankAccounts.data||[]).reduce((sum:any,row:any)=>sum+(balanceMap.get(row.gl_account_id)||0),0);
     setTreasurySnapshot({currency:organization.data?.base_currency||"EGP",cash,bank});
    }else setTreasurySnapshot(null);
+   // First paint first: counts, recent documents, finance totals and treasury
+   // above are enough for the opening screen. The heavier snapshots below
+   // (AR/AP aging, profit/cash over all journals, inventory valuation) load
+   // immediately after in the same pass - they must not delay first paint.
+   setLoading(false);
+   await new Promise(resolve=>setTimeout(resolve,60));
    try{
     const asOf=new Date().toISOString().slice(0,10);
     let invoiceDocs:any[];
@@ -163,10 +170,8 @@ export default function DashboardPage({language,onNavigate,widgetKeys,chartKeys,
     }else setProfitCashSnapshot({currency:organization?.data?.base_currency||"EGP",revenue:0,costs:0,expenses:0,net:0,cashIn:0,cashOut:0});
    }catch{setProfitCashSnapshot(null);}
    try{
-    const [stockRows,organizationForStock]=await Promise.all([
-     cachedRows<any>(supabase.from("inventory_valuation").select("product_id,warehouse_id,warehouse_name_ar,warehouse_name_en,quantity_on_hand,inventory_value").eq("branch_id",scope.branchId).gt("quantity_on_hand",0),dashboardKey+"inventory-valuation",force),
-     supabase.from("organizations").select("base_currency").eq("id",scope.organizationId).single()
-    ]);
+    const stockRows=await cachedRows<any>(supabase.from("inventory_valuation").select("product_id,warehouse_id,warehouse_name_ar,warehouse_name_en,quantity_on_hand,inventory_value").eq("branch_id",scope.branchId).gt("quantity_on_hand",0),dashboardKey+"inventory-valuation",force);
+    const organizationForStock=organization;
     const stockByWarehouse=new Map<string,{label:string;value:number}>();
     for(const row of stockRows){
      const current=stockByWarehouse.get(row.warehouse_id)||{label:String(ar?(row.warehouse_name_ar):(row.warehouse_name_en||row.warehouse_name_ar)),value:0};
@@ -202,7 +207,8 @@ export default function DashboardPage({language,onNavigate,widgetKeys,chartKeys,
  useEffect(()=>{void load();},[language,dateRange.from,dateRange.to,view]);
  const buildDetailDocument=():InvoiceDocumentData=>{
    const partyName=documentDetail?.party?(ar?documentDetail.party.name_ar:(documentDetail.party.name_en||documentDetail.party.name_ar)):"—";
-   return {kind:documentDetail?.document_type==="purchase_invoice"?"purchase":"sales",language:ar?"ar":"en",companyName:"MS Factory",logoUrl:"/icons/ms-factory.svg",
+   const branding=getCachedBranding();
+   return {kind:documentDetail?.document_type==="purchase_invoice"?"purchase":"sales",language:ar?"ar":"en",companyName:companyDisplayName(branding,ar?"ar":"en"),logoUrl:branding.logoUrl||undefined,
     partyName,documentNumber:shortDocumentNumber(documentDetail?.document_number||""),documentDateLabel:formatDate(documentDetail?.document_date||""),
     statusLabel:statusName(documentDetail?.status||""),currency:documentDetail?.currency_code||baseCurrency,
     lines:(documentDetail?.lines||[]).map((line:any)=>({name:(ar?line.product?.name_ar:(line.product?.name_en||line.product?.name_ar))||line.product?.sku||"—",variant:[line.variant?.size_code,line.variant?.color_code].filter(Boolean).join(" / ")||undefined,quantity:Number(line.quantity)||0,unitPrice:Number(line.unit_price)||0,discount:Number(line.discount_amount)||0,total:Number(line.line_total)||0})),

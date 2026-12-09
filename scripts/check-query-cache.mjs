@@ -11,7 +11,7 @@ assert.match(cache, /inFlight\.get\(key\)/, "Concurrent requests must be dedupli
 assert.match(cache, /requestEpoch === cacheEpoch/, "Responses from before logout must not repopulate cache");
 assert.match(cache, /requestVersion === \(keyVersions\.get\(key\) \?\? 0\)/, "Responses from before invalidation must not repopulate cache");
 assert.match(cache, /key\.startsWith\(prefix\)/, "Namespace invalidation must clear scoped entries");
-assert.match(app, /event === "SIGNED_OUT" \|\| event === "SIGNED_IN"\) clearQueryCache\(\)/, "Authentication boundaries must clear cached reference data");
+assert.match(app, /event === "SIGNED_OUT" \|\| event === "SIGNED_IN"\) \{ clearQueryCache\(\); clearErpScopeCache\(\); \}/, "Authentication boundaries must clear cached reference data and the cached ERP scope together.");
 assert.match(parties, /parties:\$\{scope\.userId\}:\$\{scope\.organizationId\}:\$\{scope\.branchId\}/, "Party cache must be isolated by user, organization and branch");
 assert.match(products, /products:"\+scope\.userId\+":"\+scope\.organizationId\+":"\+scope\.branchId/, "Product cache must be isolated by user, organization and branch");
 

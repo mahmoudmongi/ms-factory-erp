@@ -125,25 +125,28 @@ export default function SalesInvoicePage({language,canWrite=true}:{language:Lang
    setCompanyInfo({nameAr:org.data?.name_ar||"",nameEn:org.data?.name_en||"",address:org.data?.address||"",tax:org.data?.tax_number||""});
    setUnits((unitResult.data||[]) as Unit[]);
    const productRows=p.data||[],productIds=productRows.map(x=>x.id);
-   const variantResult=productIds.length?await cachedRows<Variant>(supabase.from("product_variants").select("id,product_id,size_code,color_code,barcode").in("product_id",productIds),referenceKey+"product-variants",force):{data:[],error:null};
+   const invoiceRows=(i.data||[]).map((row:any)=>({...row,id:row.document_id})) as Invoice[];
+   const invoiceIds=invoiceRows.map(x=>x.id);
+   // Variants, product units and the register meta/lines/settlements depend
+   // only on phase-1 results (productIds / invoiceIds) — fetch them in ONE
+   // parallel batch instead of three sequential round-trips.
+   const [variantResult,productUnitResult,meta,invLines,settlementResult]=await Promise.all([
+    productIds.length?cachedRows<Variant>(supabase.from("product_variants").select("id,product_id,size_code,color_code,barcode").in("product_id",productIds),referenceKey+"product-variants",force):{data:[],error:null},
+    productIds.length?cachedRows<UnitMapping>(supabase.from("product_units").select("id,product_id,unit_code,conversion_to_base,is_purchase_unit,is_sales_unit").in("product_id",productIds),referenceKey+"product-units",force):{data:[],error:null},
+    invoiceIds.length?fetchAllRows(supabase.from("sales_invoices").select("document_id,sales_order_id,journal_id,warehouse_id").in("document_id",invoiceIds)):{data:[],error:null},
+    invoiceIds.length?fetchAllRows(supabase.from("document_lines").select("id,document_id,product_id,variant_id,quantity,unit_price,discount_amount,line_total,unit_code,conversion_to_base,legacy_source_item_name").in("document_id",invoiceIds)):{data:[],error:null},
+    invoiceIds.length?fetchAllRows(supabase.from("invoice_settlement_status").select("invoice_document_id,invoice_total,paid_amount,returned_amount,outstanding_amount,payment_status").in("invoice_document_id",invoiceIds)):{data:[],error:null},
+   ]);
    if(variantResult.error)throw variantResult.error;
+   if(productUnitResult.error)throw productUnitResult.error;
+   if(meta.error)throw meta.error;if(invLines.error)throw invLines.error;if(settlementResult.error)throw settlementResult.error;
    const variantRows=(variantResult.data||[]) as Variant[],variantMap=new Map<string,Variant[]>();
    for(const variant of variantRows){const list=variantMap.get(variant.product_id)||[];list.push(variant);variantMap.set(variant.product_id,list);}
-   const productUnitResult=productIds.length?await cachedRows<UnitMapping>(supabase.from("product_units").select("id,product_id,unit_code,conversion_to_base,is_purchase_unit,is_sales_unit").in("product_id",productIds),referenceKey+"product-units",force):{data:[],error:null};
-   if(productUnitResult.error)throw productUnitResult.error;
    const unitMap=new Map<string,UnitMapping[]>();
    for(const unit of (productUnitResult.data||[]) as UnitMapping[]){const list=unitMap.get(unit.product_id)||[];list.push(unit);unitMap.set(unit.product_id,list);}
    const productRowsWithVariants=productRows.map(product=>({...product,variants:variantMap.get(product.id)||[],units:unitMap.get(product.id)||[]})) as Product[];
    setSetupMissing((coa.count||0)<6||(period.count||0)===0);
-   const invoiceRows=(i.data||[]).map((row:any)=>({...row,id:row.document_id})) as Invoice[];
    setInvoiceTotalCount(i.count||0);setPostedInvoiceCount(postedCountResult.count||0);setDraftInvoiceCount(draftCountResult.count||0);
-   const invoiceIds=invoiceRows.map(x=>x.id);
-   const [meta,invLines,settlementResult]=await Promise.all([
-    invoiceIds.length?fetchAllRows(supabase.from("sales_invoices").select("document_id,sales_order_id,journal_id,warehouse_id").in("document_id",invoiceIds)):{data:[],error:null},
-      invoiceIds.length?fetchAllRows(supabase.from("document_lines").select("id,document_id,product_id,variant_id,quantity,unit_price,discount_amount,line_total,unit_code,conversion_to_base,legacy_source_item_name").in("document_id",invoiceIds)):{data:[],error:null},
-    invoiceIds.length?fetchAllRows(supabase.from("invoice_settlement_status").select("invoice_document_id,invoice_total,paid_amount,returned_amount,outstanding_amount,payment_status").in("invoice_document_id",invoiceIds)):{data:[],error:null},
-      ]);
-   if(meta.error)throw meta.error;if(invLines.error)throw invLines.error;if(settlementResult.error)throw settlementResult.error;
    const invoiceLineRows=(invLines.data||[]) as InvoiceLine[];
    
    setInvoices(invoiceRows);setInvoiceMeta((meta.data||[]) as InvoiceMeta[]);setSettlements((settlementResult.data||[]) as InvoiceSettlement[]);
