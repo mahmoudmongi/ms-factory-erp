@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const migration = readFileSync(
-  "supabase/migrations/20261205232103_edit_posted_sales_invoice_in_place.sql",
+  "supabase/migrations/20261209100000_posted_sales_invoice_edit_with_reversal.sql",
   "utf8"
 );
 const invoiceUi = readFileSync("src/modules/trading/SalesInvoicePage.tsx", "utf8");
@@ -21,45 +21,75 @@ for (const fragment of [
   "public.edit_posted_sales_invoice",
   "for update",
   "private.has_permission('sales.post'",
+  "private.has_permission('accounting.journal.create'",
   "private.has_permission('accounting.journal.post'",
   "financial_periods",
   "status = 'open'",
   "sales_returns",
   "cash_document_allocations",
+  "sales_party_credit_exposure",
+  "Credit limit exceeded",
   "line_total = round(v_qty * v_price - v_discount, 2)",
   "account_code = '1200'",
   "account_code = '4100'",
-  "sales_invoice.edited_in_place",
-  "'journal_reversal_created', false"
+  "Product lines cannot be added or removed",
+  "A reversed journal cannot be edited",
 ]) {
   assert.ok(migration.includes(fragment), "Missing posted invoice edit safeguard: " + fragment);
 }
+
+// The original posted journal must never be edited or deleted; corrections are
+// recorded as a posted reversal plus a new posted adjusted journal.
+for (const fragment of [
+  "insert into public.journals(",
+  "reversal_of",
+  "perform private.post_journal_impl(v_reversal_id)",
+  "private.create_journal_draft_impl(",
+  "perform private.post_journal_impl(v_adjusted_id)",
+  "v_reversal_date date := current_date",
+  "'journal.reversed'",
+  "sales_invoice.edited_with_reversal",
+  "'journal_reversal_created', true",
+  "set journal_id = v_adjusted_id",
+]) {
+  assert.ok(migration.includes(fragment), "Missing reversal safeguard: " + fragment);
+}
 assert.ok(
-  !/insert\s+into\s+public\.journals/i.test(migration),
-  "Posted invoice edit must not create a replacement or reversal journal"
+  migration.includes("generic reverse_journal RPC is intentionally"),
+  "The migration must explain why it builds an invoice-specific reversal"
 );
 assert.ok(
-  migration.includes("Product lines cannot be added or removed") &&
-  migration.includes("A reversed journal cannot be edited"),
-  "Posted invoice edit must preserve the original document and journal identity"
+  !/update\s+public\.journal_lines/i.test(migration),
+  "Posted invoice edit must not edit original journal lines in place"
 );
+assert.ok(
+  !/delete\s+from\s+public\.journals/i.test(migration),
+  "Posted invoice edit must never delete the original journal"
+);
+
 for (const fragment of [
   '"edit_posted_sales_invoice"',
   "openPostedInvoiceEditor",
   "savePostedInvoiceEdit",
   "editReason",
   "editWarning",
-  "t.editPosted"
+  "t.editPosted",
 ]) {
   assert.ok(invoiceUi.includes(fragment), "Missing posted invoice edit UI integration: " + fragment);
 }
+assert.ok(
+  invoiceUi.includes("قيد عكسي وقيد معدَّل جديد") &&
+    invoiceUi.includes("reversal plus a new adjusted journal"),
+  "The edit warning must explain that a reversal and adjusted journal are created"
+);
+
 for (const fragment of [
   "private.edit_posted_purchase_invoice_details_impl",
   "public.edit_posted_purchase_invoice_details",
   "financial_periods",
   "status = 'open'",
   "purchase_invoice.details_edited_in_place",
-  "'journal_reversal_created', false"
+  "'journal_reversal_created', false",
 ]) {
   assert.ok(purchaseMigration.includes(fragment), "Missing posted purchase invoice safeguard: " + fragment);
 }
@@ -73,7 +103,7 @@ for (const fragment of [
   "savePostedInvoiceEdit",
   "editDueDate",
   "editNotes",
-  "editReason"
+  "editReason",
 ]) {
   assert.ok(purchaseUi.includes(fragment), "Missing purchase invoice edit UI integration: " + fragment);
 }
@@ -87,5 +117,5 @@ assert.ok(
     allocationLockMigration.includes("Duplicate invoice allocations are not allowed"),
   "The invoice allocation lock must serialize edits, reserve drafts and reject duplicate invoice rows"
 );
-console.log("Posted sales invoice edit contract checks passed.");
+console.log("Posted sales invoice reversal edit and purchase metadata edit contracts passed.");
 console.log("Database execution and transaction rollback tests are still required before production.");

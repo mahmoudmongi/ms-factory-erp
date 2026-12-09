@@ -6,31 +6,40 @@ const keyVersions = new Map<string, number>();
 let cacheEpoch = 0;
 
 /**
- * Small in-memory query cache for reference data.
+ * Small in-memory query cache for reference data (SWR-lite).
  * Keys MUST include the authenticated data scope (organization/branch/user).
  * Failed requests are never cached; concurrent identical requests are deduplicated.
  */
 export async function getOrLoadCached<T>(
   key: string,
   loader: () => Promise<T>,
-  options: { ttlMs?: number; force?: boolean } = {},
+  options: { ttlMs?: number; force?: boolean; staleMs?: number } = {},
 ): Promise<T> {
   const ttlMs = options.ttlMs ?? 5 * 60 * 1000;
+  const staleMs = options.staleMs ?? 24 * 60 * 60 * 1000; // allow serving stale up to 24h
   if (!options.force) {
     const cached = entries.get(key) as CacheEntry<T> | undefined;
-    if (cached && cached.expiresAt > Date.now()) return cached.value;
-    if (cached) entries.delete(key);
+    const now = Date.now();
+    if (cached && cached.expiresAt > now) return cached.value;
+    if (cached && cached.expiresAt + staleMs > now) {
+      // Serve stale immediately, revalidate in background (no await)
+      void revalidate(key, loader, ttlMs);
+      return cached.value;
+    }
+    if (cached) entries.delete(key); // too old to serve, load fresh below
     const pending = inFlight.get(key) as Promise<T> | undefined;
     if (pending) return pending;
   } else {
     keyVersions.set(key, (keyVersions.get(key) ?? 0) + 1);
   }
+  return revalidate(key, loader, ttlMs);
+}
 
+function revalidate<T>(key: string, loader: () => Promise<T>, ttlMs: number): Promise<T> {
   const requestEpoch = cacheEpoch;
   const requestVersion = keyVersions.get(key) ?? 0;
   const request = loader()
     .then((value) => {
-      // A response started before invalidation/logout must never repopulate the cache.
       if (requestEpoch === cacheEpoch && requestVersion === (keyVersions.get(key) ?? 0)) {
         entries.set(key, { value, expiresAt: Date.now() + ttlMs });
       }

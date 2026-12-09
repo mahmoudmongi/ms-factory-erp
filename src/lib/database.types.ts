@@ -5540,6 +5540,7 @@ export type Database = {
       }
       create_purchase_invoice_one_step: {
         Args: {
+          p_auto_stock_effect?: boolean
           p_branch_id: string
           p_currency_code: string
           p_exchange_rate: number
@@ -5599,6 +5600,7 @@ export type Database = {
       }
       create_sales_invoice_one_step: {
         Args: {
+          p_auto_stock_effect?: boolean
           p_branch_id: string
           p_currency_code: string
           p_exchange_rate: number

@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
+import { formatDate } from "../../lib/format";
 import { AlertTriangle, Package, Plus, Search, X, Pencil, Power, ArrowLeftRight, Printer } from "lucide-react";
 import type { Language } from "../../i18n";
 import type { Json, Tables } from "../../lib/database.types";
@@ -25,7 +26,7 @@ const copy = {
     sku:"كود الصنف", warehouse:"المخزن الأساسي", autoSku:"سيتم توليد كود الصنف تلقائياً من كود الفرع والمخزن عند الحفظ.", name:"اسم الصنف", kind:"النوع", unit:"الوحدة الأساسية", barcode:"الباركود",
     reorder:"حد إعادة الطلب", variants:"المقاسات والألوان", unitMappings:"وحدات التحويل", conversion:"معامل التحويل إلى الوحدة الأساسية",purchaseUnit:"وحدة شراء",salesUnit:"وحدة بيع",addUnit:"إضافة وحدة",saveUnit:"حفظ التحويل",noMappings:"لا توجد وحدات تحويل إضافية.", total:"إجمالي الأصناف", active:"أصناف نشطة",
     create:"حفظ الصنف", cancel:"إلغاء", nameAr:"الاسم بالعربية", nameEn:"الاسم بالإنجليزية",
-    sizes:"المقاسات (افصل بفاصلة)", colors:"الألوان (افصل بفاصلة)", variantCount:"متغير",size:"المقاس",color:"اللون",addVariant:"إضافة متغير",saveBarcode:"حفظ الباركود",
+    sizes:"المقاسات (افصل بفاصلة)", colors:"الألوان (افصل بفاصلة)", variantCount:"متغير",size:"المقاس",color:"اللون",addVariant:"إضافة متغير",saveBarcode:"حفظ الباركود",movement:"حركة الصنف",movements:"الحركات",movementReport:"تقرير حركة الصنف",runningBalance:"الرصيد التراكمي",sourceDocument:"المستند المصدر",noMovements:"لا توجد حركات لهذا الصنف.",
     noVariants:"لا توجد متغيرات", required:"أدخل كود الصنف والاسم العربي والوحدة.",
     duplicate:"كود الصنف مستخدم بالفعل.", saved:"تم حفظ الصنف في قاعدة البيانات.",
     empty:"لا توجد أصناف مطابقة.", loading:"جارٍ تحميل الأصناف...",
@@ -41,7 +42,7 @@ const copy = {
     sku:"Item Code", warehouse:"Default Warehouse", autoSku:"The item code is generated automatically from the branch and warehouse codes when saved.", name:"Item Name", kind:"Type", unit:"Base Unit", barcode:"Barcode",
     reorder:"Reorder Level", variants:"Size / Color Variants", unitMappings:"Unit Conversions", conversion:"Conversion to base unit",purchaseUnit:"Purchase unit",salesUnit:"Sales unit",addUnit:"Add Unit",saveUnit:"Save Conversion",noMappings:"No additional units configured.", total:"Total Items", active:"Active Items",
     create:"Save Item", cancel:"Cancel", nameAr:"Arabic Name", nameEn:"English Name",
-    sizes:"Sizes (comma separated)", colors:"Colors (comma separated)", variantCount:"variant(s)",size:"Size",color:"Color",addVariant:"Add Variant",saveBarcode:"Save Barcode",
+    sizes:"Sizes (comma separated)", colors:"Colors (comma separated)", variantCount:"variant(s)",size:"Size",color:"Color",addVariant:"Add Variant",saveBarcode:"Save Barcode",movement:"Item Movement",movements:"Movements",movementReport:"Item Movement Report",runningBalance:"Running Balance",sourceDocument:"Source Document",noMovements:"No movements for this item.",
     noVariants:"No variants", required:"Enter item code, Arabic name and base unit.",
     duplicate:"Item code already exists.", saved:"Item saved to the database.",
     empty:"No items match your search.", loading:"Loading items...",
@@ -94,6 +95,9 @@ export default function ProductsPage({ language,canWrite=true }: { language: Lan
   const [showColumnPicker,setShowColumnPicker]=useState(false);
   const [showForm, setShowForm] = useState(false);
   const [selected, setSelected] = useState<ProductView | null>(null);
+  const [movementProduct,setMovementProduct]=useState<ProductView | null>(null);
+  const [productMovements,setProductMovements]=useState<any[]>([]);
+  const [movementLoading,setMovementLoading]=useState(false);
   const [variantDraft,setVariantDraft]=useState({size:"",color:"",barcode:""});
   const [variantSaving,setVariantSaving]=useState(false);
   const [unitProduct,setUnitProduct]=useState<ProductView|null>(null);
@@ -107,6 +111,27 @@ export default function ProductsPage({ language,canWrite=true }: { language: Lan
   const [notice, setNotice] = useState("");
   const [draft, setDraft] = useState({ sku:"", warehouseId:"", nameAr:"", nameEn:"", kind:"raw_material" as ProductKind, unit:"", barcode:"", reorder:"0", sizes:"", colors:"" });
   const [columnPreferencesReady,setColumnPreferencesReady]=useState(false);
+
+  const movementProductRows=productMovements.length?productMovements.reduce((rows:any,m:any)=>{const previous=rows.length?rows[rows.length-1].running:0;return [...rows,{...m,running:previous+Number(m.quantity_in||0)-Number(m.quantity_out||0)}];},[]):[];
+  const movementProductTotals=productMovements.reduce((acc:any,m:any)=>({incoming:acc.incoming+Number(m.quantity_in||0),outgoing:acc.outgoing+Number(m.quantity_out||0)}),{incoming:0,outgoing:0});
+
+  useEffect(()=>{
+    if(!movementProduct||!supabase){setProductMovements([]);setMovementLoading(false);return;}
+    let alive=true;setMovementLoading(true);
+    void (async()=>{
+      try{
+        const scope=await getErpScope();
+        const rows=await fetchAllRows((supabase as any).from("stock_movements").select("id,movement_date,movement_type,quantity_in,quantity_out,product_id,warehouse_id,unit_code,unit_cost,variant_id,source_document_id,purchase_receipt_id,purchase_return_id,sales_return_id,transfer_id,stock_count_id,production_order_id,production_receipt_id,subcontract_job_id,subcontract_job_receipt_id").eq("branch_id",scope.branchId).eq("product_id",movementProduct.id).order("movement_date",{ascending:true}).order("id"));
+        const movements=(rows.data||[]) as any[];
+        const docIds=[...new Set(movements.map(m=>m.source_document_id).filter(Boolean))];
+        const docs=docIds.length?await fetchAllRows((supabase as any).from("documents").select("id,document_number").in("id",docIds)):{data:[],error:null};
+        const docMap=new Map((docs.data||[]).map((d:any)=>[d.id,d.document_number]));
+        if(alive)setProductMovements(movements.map(m=>({...m,sourceLabel:m.source_document_id?(docMap.get(m.source_document_id)||m.source_document_id.slice(0,8)):"—"})));
+      }catch{if(alive)setProductMovements([]);}
+      finally{if(alive)setMovementLoading(false);}
+    })();
+    return ()=>{alive=false;};
+  },[movementProduct]);
 
   useEffect(()=>{
     let alive=true;
@@ -355,7 +380,7 @@ export default function ProductsPage({ language,canWrite=true }: { language: Lan
           <option value="all">{t.all}</option>{productTypes.map(type=><option key={type.code} value={type.code}>{ar?type.name_ar:(type.name_en||type.name_ar)}</option>)}
         </select>
       </div>
-      <div className="table-wrap"><table><thead><tr>{(["sku","name","kind","unit","barcode","reorder","variants","unitMappings","active"] as const).filter(key=>visibleColumns[key]).map(key=><th key={key}><button type="button" className="table-sort-button" onClick={()=>toggleSort(key)}>{labels[key]} {sortKey===key?(sortDirection==="asc"?"↑":"↓"):"↕"}</button></th>)}{canWrite&&visibleColumns.actions&&<th>{t.actions}</th>}</tr></thead>
+      <div className="table-wrap"><table><thead><tr>{(["sku","name","kind","unit","barcode","reorder","variants","unitMappings","active"] as const).filter(key=>visibleColumns[key]).map(key=><th key={key}><button type="button" className="table-sort-button" onClick={()=>toggleSort(key)}>{labels[key]} {sortKey===key?(sortDirection==="asc"?"↑":"↓"):"↕"}</button></th>)}<th>{t.movement}</th>{canWrite&&visibleColumns.actions&&<th>{t.actions}</th>}</tr></thead>
         <tbody>{sorted.map(p=><tr key={p.id}>
           {visibleColumns.sku&&<td className="document-number"><div style={{display:"flex",alignItems:"center",gap:6}}><span>{p.sku}</span><button type="button" className="catalog-button" style={{padding:"4px 6px"}} onClick={()=>printLabels(p)} title={t.printLabels} aria-label={t.printLabels}><Printer size={13}/></button></div></td>}
           {visibleColumns.name&&<td className="product-name-cell"><strong>{ar?p.name_ar:(p.name_en||p.name_ar)}</strong><small>{ar?(p.name_en||""):p.name_ar}</small></td>}
@@ -364,7 +389,7 @@ export default function ProductsPage({ language,canWrite=true }: { language: Lan
           {visibleColumns.barcode&&<td>{p.barcode||"—"}</td>}{visibleColumns.reorder&&<td>{Number(p.reorder_level).toLocaleString(ar?"ar-EG":"en-US")}</td>}
           {visibleColumns.variants&&<td>{p.product_kind==="finished_good"?<button className="catalog-button" style={{padding:"5px 8px",fontSize:11}} onClick={()=>{setSelected(p);setVariantDraft({size:"",color:"",barcode:""});setError("");}}>{p.variant_count?p.variant_count+" "+t.variantCount:t.variants}</button>:p.variant_count?<button className="catalog-button" onClick={()=>setSelected(p)}>{p.variant_count} {t.variantCount}</button>:"—"}</td>}
           {visibleColumns.unitMappings&&<td><button className="catalog-button" style={{padding:"5px 8px",fontSize:11}} onClick={()=>void openUnitMappings(p)}><ArrowLeftRight size={13}/>{t.unitMappings}</button></td>}
-          {visibleColumns.active&&<td><span className={`stock-pill ${p.is_active?"":"low"}`}>{p.is_active?t.activeLabel:t.inactiveLabel}</span></td>}{canWrite&&visibleColumns.actions&&<td><div className="catalog-actions"><button className="catalog-button" disabled={busy} onClick={()=>openEdit(p)} title={t.edit}><Pencil size={13}/></button><button className="catalog-button" disabled={busy} onClick={()=>void toggleActive(p)} title={p.is_active?t.deactivate:t.activate}><Power size={13}/>{p.is_active?t.deactivate:t.activate}</button></div></td>}
+          {visibleColumns.active&&<td><span className={`stock-pill ${p.is_active?"":"low"}`}>{p.is_active?t.activeLabel:t.inactiveLabel}</span></td>}<td><button type="button" className="catalog-button" style={{padding:"4px 6px"}} onClick={()=>setMovementProduct(p)}>{t.movement}</button></td>{canWrite&&visibleColumns.actions&&<td><div className="catalog-actions"><button className="catalog-button" disabled={busy} onClick={()=>openEdit(p)} title={t.edit}><Pencil size={13}/></button><button className="catalog-button" disabled={busy} onClick={()=>void toggleActive(p)} title={p.is_active?t.deactivate:t.activate}><Power size={13}/>{p.is_active?t.deactivate:t.activate}</button></div></td>}
         </tr>)}</tbody>
       </table><div style={{display:"flex",justifyContent:"flex-end",padding:"8px"}}><button type="button" className="catalog-button" onClick={()=>setShowColumnPicker(v=>!v)}>{ar?"اختيار الأعمدة":"Choose columns"}</button></div>{showColumnPicker&&<div style={{display:"flex",flexWrap:"wrap",gap:12,padding:"8px 12px"}}>{Object.entries(labels).filter(([key])=>key!=="actions"||canWrite).map(([key,label])=><label key={key} style={{display:"inline-flex",alignItems:"center",gap:5}}><input type="checkbox" checked={!!visibleColumns[key]} onChange={e=>setVisibleColumns(v=>({...v,[key]:e.target.checked}))}/>{label}</label>)}</div>}
       {hasMoreProducts&&<div className="table-pagination"><span>{ar?`تم تحميل ${products.length} من ${productTotal} صنف`:`Loaded ${products.length} of ${productTotal} items`}</span><button type="button" className="catalog-button" onClick={loadMoreProducts} disabled={loadingMore}>{loadingMore?(ar?"جارٍ التحميل...":"Loading..."):(ar?"تحميل المزيد":"Load more")}</button></div>}
@@ -401,5 +426,6 @@ export default function ProductsPage({ language,canWrite=true }: { language: Lan
       <div className="catalog-form-actions"><button type="button" className="catalog-button" onClick={()=>setShowForm(false)}>{t.cancel}</button><button type="submit" disabled={busy||!units.length||(!editingId&&!warehouses.length)} className="catalog-button primary"><Plus size={15}/>{busy?"…":editingId?t.update:t.create}</button></div>
       </form>
     </div></div>}
+    {movementProduct&&<div className="modal-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget)setMovementProduct(null);}}><div className="catalog-modal wide" role="dialog" aria-modal="true"><div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}><div><h2>{t.movementReport}</h2><p>{ar?movementProduct.name_ar:movementProduct.name_en||movementProduct.name_ar} · {movementProduct.sku}</p></div><button className="catalog-button" onClick={()=>setMovementProduct(null)} aria-label={t.cancel}><X size={17}/></button></div>{movementLoading?<div className="empty-state">{t.loading}</div>:productMovements.length===0?<div className="empty-state">{t.noMovements}</div>:<div className="table-wrap"><table><thead><tr><th>{ar?"التاريخ":"Date"}</th><th>{ar?"النوع":"Type"}</th><th>{t.warehouse}</th><th>{ar?"وارد":"Inbound"}</th><th>{ar?"منصرف":"Outbound"}</th><th>{t.unit}</th><th>{t.runningBalance}</th><th>{t.sourceDocument}</th></tr></thead><tbody>{movementProductRows.map((m:any)=><tr key={m.id}><td>{formatDate(m.movement_date)}</td><td>{m.movement_type}</td><td>{warehouses.find(w=>w.id===m.warehouse_id)?.[ar?"name_ar":"name_en"]||m.warehouse_id?.slice(0,8)||"—"}</td><td>{Number(m.quantity_in||0).toLocaleString(ar?"ar-EG":"en-US",{minimumFractionDigits:2,maximumFractionDigits:4})}</td><td>{Number(m.quantity_out||0).toLocaleString(ar?"ar-EG":"en-US",{minimumFractionDigits:2,maximumFractionDigits:4})}</td><td>{m.unit_code||"—"}</td><td>{Number(m.running||0).toLocaleString(ar?"ar-EG":"en-US",{minimumFractionDigits:2,maximumFractionDigits:4})}</td><td>{m.sourceLabel||"—"}</td></tr>)}</tbody></table>{movementProductRows.length>0&&<div style={{paddingTop:8,fontWeight:600}}>{ar?"إجمالي وارد / إجمالي منصرف: ":"Total Inbound / Outbound: "}{Number(movementProductTotals.incoming||0).toLocaleString(ar?"ar-EG":"en-US")} / {Number(movementProductTotals.outgoing||0).toLocaleString(ar?"ar-EG":"en-US")}</div>}</div>}</div></div>}
   </section>;
 }
