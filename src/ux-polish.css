@@ -806,3 +806,178 @@ html[data-theme="dark"] .metric-card .metric-icon { background: color-mix(in srg
    being squeezed to a 50% flex basis (which clipped labels). */
 .table-wrap td .catalog-actions { flex-wrap: wrap; }
 .table-wrap td .catalog-actions > * { flex: 0 0 auto; width: auto; }
+
+/* Compact filter bars (final layer): filters must never eat the screen.
+   Period choices become one chip row that swipes sideways on phones (the
+   same pattern as the module tabs), custom dates drop into a single slim
+   row underneath only when needed, and the register/report filter groups
+   collapse into one swipeable row instead of stacked full-width rows. */
+html body #root .erp-period-filter { display: block; margin: 8px 0; }
+.erp-period-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.erp-period-bar > button {
+  flex: 0 0 auto;
+  min-height: 36px;
+  padding: 6px 12px;
+  border: 1px solid var(--erp-border);
+  border-radius: 10px;
+  color: var(--erp-text);
+  background: var(--erp-surface);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.erp-period-bar > button.selected {
+  color: var(--erp-primary);
+  border-color: color-mix(in srgb, var(--erp-primary) 45%, var(--erp-border));
+  background: var(--erp-primary-soft);
+  font-weight: 700;
+}
+.erp-period-dates { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
+.erp-period-dates label { display: flex; align-items: center; gap: 6px; color: var(--erp-muted); font-size: 12.5px; font-weight: 600; }
+/* Reports labels stay direct flex children on desktop; phones turn them into
+   one swipeable strip (see the max-width:760px block below). */
+.report-filter-fields { display: contents; }
+html body #root .erp-period-dates input:not([type="checkbox"]):not([type="radio"]) { width: 165px; min-height: 36px !important; padding: 6px 10px !important; }
+/* Date controls always read dd/mm/yyyy while keeping the native picker. */
+.erp-date-shell { position: relative; display: block; width: 100%; min-width: 0; }
+.erp-date-shell > input[type="date"] { width: 100%; }
+.erp-date-shell .erp-date-face {
+  position: absolute;
+  left: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  direction: ltr;
+  pointer-events: none;
+  font: inherit;
+  color: var(--erp-text);
+  white-space: nowrap;
+}
+.erp-date-shell[data-empty="true"] .erp-date-face { color: var(--erp-muted); }
+.erp-date-shell:not(.is-focused) > input[type="date"]::-webkit-datetime-edit { color: transparent; }
+html body #root .erp-period-dates .erp-date-shell { flex: 1; min-width: 0; }
+html body #root .erp-period-dates .erp-date-shell input { width: 100% !important; }
+@media (max-width: 760px) {
+  html body #root .erp-period-filter { display: block; }
+  .erp-period-bar {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: thin;
+    padding-bottom: 4px;
+  }
+  .erp-period-bar > button { min-height: 33px; padding: 5px 11px; font-size: 12.5px; }
+  .erp-period-dates { flex-wrap: nowrap; margin-top: 5px; }
+  .erp-period-dates label { flex: 1 1 0; min-width: 0; }
+  html body #root .erp-period-dates input:not([type="checkbox"]):not([type="radio"]) { width: auto; flex: 1; min-width: 0; min-height: 34px !important; padding: 5px 8px !important; }
+  /* Reports period chips: one swipeable row instead of 3 stacked rows. */
+  .period-filter-actions {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: thin;
+    gap: 6px !important;
+    padding-bottom: 4px;
+  }
+  html body #root .reports-page .period-filter-actions button { flex: 0 0 auto !important; min-height: 33px !important; padding: 5px 11px !important; white-space: nowrap; }
+  .report-filters { display: block !important; margin: 6px 0; padding: 8px 10px; }
+  html body #root .reports-page .report-filter-fields {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    gap: 6px;
+    margin-top: 5px;
+    padding-bottom: 2px;
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: thin;
+  }
+  html body #root .reports-page .report-filter-fields label {
+    display: flex !important;
+    flex: 0 0 auto !important;
+    width: auto !important;
+    align-items: center;
+    gap: 5px;
+    font-size: 11px;
+    white-space: nowrap;
+  }
+  html body #root .reports-page .report-filter-fields label > input,
+  html body #root .reports-page .report-filter-fields label > select { flex: 0 0 auto !important; width: auto !important; min-width: 0; }
+  html body #root .reports-page .report-filter-fields label > .erp-date-shell { flex: 0 0 136px !important; width: 136px !important; }
+  html body #root .reports-page .report-filter-fields label > input:not([type="date"]) { width: 170px !important; }
+  html body #root .reports-page .report-filter-fields label > select { max-width: 160px; }
+  html body #root .report-filters input:not([type="checkbox"]):not([type="radio"]),
+  html body #root .report-filters select { min-height: 34px !important; padding: 5px 9px !important; }
+  /* Invoice/return register filters: one swipeable row, fixed control widths. */
+  .catalog-filters {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    overflow-x: auto !important;
+    overscroll-behavior-inline: contain;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: thin;
+    gap: 7px !important;
+    margin: 0 0 8px !important;
+    padding-bottom: 5px;
+  }
+  .catalog-filters > * { flex: 0 0 auto !important; width: auto !important; min-width: 0 !important; }
+  .catalog-filters > input { flex-basis: 175px !important; }
+  .catalog-filters > input[type="number"] { flex-basis: 118px !important; }
+  .catalog-filters > select { flex-basis: 152px !important; }
+  .catalog-filters > button { flex-basis: auto !important; white-space: nowrap; }
+  html body #root .catalog-filters input:not([type="checkbox"]):not([type="radio"]),
+  html body #root .catalog-filters select { min-height: 34px !important; padding: 5px 10px !important; }
+  .catalog-filters > button { min-height: 33px; padding: 5px 11px; }
+}
+@media (min-width: 761px) {
+  /* Desktop registers keep the wrapping grid, just tighter. */
+  .catalog-filters { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)) !important; gap: 8px !important; margin-bottom: 8px !important; }
+  html body #root .catalog-filters input:not([type="checkbox"]):not([type="radio"]),
+  html body #root .catalog-filters select { min-height: 36px !important; padding: 6px 10px !important; }
+  html body #root .report-filters input:not([type="checkbox"]):not([type="radio"]),
+  html body #root .report-filters select { min-height: 36px !important; padding: 6px 10px !important; }
+}
+/* Row actions are icon-only and compact so the actions column stays narrow.
+   The accessible name and tooltip carry the action label. */
+html body #root .catalog-button.icon-only-action {
+  width: 32px !important;
+  min-width: 32px !important;
+  height: 32px !important;
+  min-height: 32px !important;
+  padding: 0 !important;
+  justify-content: center !important;
+  flex: 0 0 auto !important;
+}
+html body #root .catalog-button.icon-only-action > svg { flex: 0 0 auto; }
+html body #root td .catalog-actions { gap: 4px !important; flex-wrap: nowrap !important; }
+/* Summary stat boxes stay compact on every screen so registers start higher. */
+html body #root .catalog-summary { gap: 6px !important; margin-bottom: 8px !important; }
+html body #root .catalog-summary article { padding: 6px 9px !important; border-radius: 9px !important; }
+html body #root .reports-page .catalog-summary article { min-height: 0 !important; }
+html body #root .catalog-summary article span { font-size: 11px !important; line-height: 1.35 !important; }
+html body #root .catalog-summary article strong { font-size: 15px !important; margin-top: 1px !important; line-height: 1.2 !important; }
+/* Dashboard metric boxes follow the same compact rhythm. */
+html body #root .metric-card { padding: 8px 10px !important; min-height: 0 !important; }
+html body #root .metric-card > span, html body #root .metric-card > small { font-size: 11px !important; line-height: 1.35 !important; }
+html body #root .metric-card strong { font-size: 16px !important; margin-top: 2px !important; line-height: 1.25 !important; }
+/* Summary boxes share one swipeable row with a readable minimum width so
+   long amounts never wrap digit by digit. */
+@media (max-width: 760px) {
+  html body #root .catalog-summary,
+  html body #root .metrics {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    gap: 6px !important;
+    margin-bottom: 8px !important;
+    overflow-x: auto !important;
+    overscroll-behavior-inline: contain;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: thin;
+    padding-bottom: 2px;
+  }
+  html body #root .catalog-summary article { flex: 1 1 0 !important; min-width: 104px !important; }
+  html body #root .metrics .metric-card { flex: 0 0 150px !important; min-width: 150px !important; }
+}

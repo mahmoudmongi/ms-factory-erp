@@ -25,6 +25,7 @@ assert.ok(app.includes("dy<90")&&app.includes("setTouchStart(null)"),"Swipe must
 assert.ok(mobile.includes(".layout.sidebar-visible .sidebar:not(.mobile-open)")&&mobile.includes(".layout.sidebar-hidden .sidebar:not(.mobile-open)"),"Desktop sidebar visibility preference must not force the mobile drawer open");
 assert.ok(app.includes("Keep sidebar open")&&app.includes("Collapse sidebar")&&app.includes("Hide sidebar"),"Sidebar must support pinned, collapsed and hidden modes");
 assert.ok(app.includes('href={`?page=${encodeURIComponent(key)}`} target="_blank"'),"Navigation items must expose a real new-tab URL");
+assert.ok(app.includes("onAuxClick")&&app.includes('window.open(`?page=${encodeURIComponent(key)}`,"_blank"'),"Middle-clicking a sidebar item must open that page in its own browser tab");
 assert.ok(app.includes("e.button===0")&&app.includes("openPageInTab(key)"),"Normal left click must stay inside the SPA");
 
 assert.match(mobile, /grid-template-rows:\s*64px\s+minmax\(0,1fr\)\s+calc\(62px\s*\+\s*env\(safe-area-inset-bottom\)\)/, "Mobile shell must reserve a dedicated bottom-nav row");
@@ -74,3 +75,7 @@ assert.match(mobilePolish, /\.catalog-form, \.form-grid[\s\S]*?grid-template-col
 assert.match(mobilePolish, /\.table-wrap table[\s\S]*?min-width:\s*680px/, "Dense tables must scroll inside their own container on phones");
 assert.match(mobilePolish, /\.modal-backdrop[\s\S]*?align-items:\s*flex-end/, "Mobile dialogs must anchor to the bottom and remain reachable");
 assert.match(mobilePolish, /@media \(max-width: 380px\)/, "Very narrow phones must receive an additional layout pass");
+assert.match(mobilePolish, /\.erp-period-bar\s*\{[^}]*flex-wrap:\s*nowrap[^}]*overflow-x:\s*auto/s, "Period chips must form one swipeable row on phones instead of stacked rows eating the screen");
+assert.match(mobilePolish, /\.catalog-filters\s*\{[^}]*display:\s*flex !important[^}]*flex-wrap:\s*nowrap !important[^}]*overflow-x:\s*auto !important/s, "Register filters must collapse into one swipeable row on phones");
+assert.match(mobilePolish, /\.period-filter-actions\s*\{[^}]*flex-wrap:\s*nowrap !important[^}]*overflow-x:\s*auto/s, "Reports period actions must stay one swipeable row on phones");
+assert.match(mobilePolish, /\.report-filter-fields\s*\{[^}]*flex-wrap:\s*nowrap[^}]*overflow-x:\s*auto/s, "Report date/search labels must collapse into one swipeable row on phones");

@@ -1,6 +1,7 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
 import App from "./App";
+import { installDateInputLocale } from "./lib/dateInputLocale";
 import "./styles.css";
 import "./mobile-ux-overrides.css";
 import "./ux-polish.css";
@@ -14,6 +15,8 @@ if ("serviceWorker" in navigator && import.meta.env.PROD) {
     });
   });
 }
+
+installDateInputLocale();
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>

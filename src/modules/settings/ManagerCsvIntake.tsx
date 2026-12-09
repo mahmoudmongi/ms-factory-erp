@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { FileUp, ShieldCheck } from "lucide-react";
 import { supabase } from "../../lib/supabase";
 import { getErpScope, getDatabaseError } from "../../lib/erp";
+import { formatDate } from "../../lib/format";
 import type { Language } from "../../i18n";
 
 type Branch = { id: string; code: string; name_ar: string; name_en: string };
@@ -178,7 +179,7 @@ export default function ManagerCsvIntake({language,canWrite,canPreparePurchases=
         </select></label>
       </div>
       {reviewBusy&&<div className="notice">{ar?"جارٍ تحميل ملخص الدفعة…":"Loading batch review…"}</div>}
-      {batchReview&&<><div className="notice"><span className="notice-dot"/>{batchReview.batch.source_filename} · {batchReview.batch.parse_status} · {batchReview.batch.date_from||"—"} → {batchReview.batch.date_to||"—"} · {Number(batchReview.batch.source_row_count||0).toLocaleString()} {ar?"صف مصدر":"source rows"} · {Number(batchReview.batch.transaction_group_count||0).toLocaleString()} {ar?"مجموعة":"groups"}</div>
+      {batchReview&&<><div className="notice"><span className="notice-dot"/>{batchReview.batch.source_filename} · {batchReview.batch.parse_status} · {batchReview.batch.date_from?formatDate(batchReview.batch.date_from):"—"} → {batchReview.batch.date_to?formatDate(batchReview.batch.date_to):"—"} · {Number(batchReview.batch.source_row_count||0).toLocaleString()} {ar?"صف مصدر":"source rows"} · {Number(batchReview.batch.transaction_group_count||0).toLocaleString()} {ar?"مجموعة":"groups"}</div>
         <div className="table-wrap"><table><thead><tr>
           <th>{ar?"نوع المستند":"Document type"}</th><th>{ar?"صفوف المصدر":"Source rows"}</th><th>{ar?"مجموعات":"Groups"}</th><th>{ar?"بمرجع":"With reference"}</th><th>{ar?"محفوظة":"Staged"}</th><th>{ar?"مرتبطة":"Linked"}</th><th>{ar?"غير مرتبطة":"Pending"}</th><th>{ar?"مدين":"Debit"}</th><th>{ar?"دائن":"Credit"}</th><th>{ar?"غير معلّمة":"Unmarked"}</th><th>{ar?"التوازن":"Balance"}</th>
         </tr></thead><tbody>{batchReview.document_types.map(row=><tr key={row.document_type}>

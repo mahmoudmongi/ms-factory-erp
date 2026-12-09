@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { Language } from "../i18n";
 import { localDateString } from "../lib/erp";
+import DateInput from "./DateInput";
 
 type Period="today"|"week"|"month"|"year"|"custom"|"all";
 export default function DateRangeFilter({language,onChange,onExport}:{language:Language;onChange:(from:string,to:string)=>void;onExport?:()=>void}){
@@ -23,6 +24,7 @@ export default function DateRangeFilter({language,onChange,onExport}:{language:L
  }
  function update(a:string,b:string){setFrom(a);setTo(b);onChange(a,b);}
  return <div className="erp-period-filter" dir="ltr">
+  <div className="erp-period-bar">
   {onExport&&<button type="button" onClick={onExport}>{ar?"تصدير Excel":"Export Excel"}</button>}
   <button type="button" className={period==="all"?"selected":""} onClick={()=>choose("all")}>{ar?"مسح الفلاتر":"Clear filters"}</button>
   <button type="button" className={period==="custom"?"selected":""} onClick={()=>choose("custom")}>{ar?"تحديد الفترة":"Select period"}</button>
@@ -30,6 +32,7 @@ export default function DateRangeFilter({language,onChange,onExport}:{language:L
   <button type="button" className={period==="month"?"selected":""} onClick={()=>choose("month")}>{ar?"الشهر":"Month"}</button>
   <button type="button" className={period==="week"?"selected":""} onClick={()=>choose("week")}>{ar?"الأسبوع":"Week"}</button>
   <button type="button" className={period==="today"?"selected":""} onClick={()=>choose("today")}>{ar?"اليوم":"Today"}</button>
-  {period==="custom"&&<><label dir={ar?"rtl":"ltr"}>{ar?"من":"From"}<input type="date" value={from} onChange={e=>update(e.target.value,to)}/></label><label dir={ar?"rtl":"ltr"}>{ar?"إلى":"To"}<input type="date" value={to} min={from||undefined} onChange={e=>update(from,e.target.value)}/></label></>}
+  </div>
+  {period==="custom"&&<div className="erp-period-dates"><label dir={ar?"rtl":"ltr"}>{ar?"من":"From"}<DateInput type="date" value={from} onChange={e=>update(e.target.value,to)}/></label><label dir={ar?"rtl":"ltr"}>{ar?"إلى":"To"}<DateInput type="date" value={to} min={from||undefined} onChange={e=>update(from,e.target.value)}/></label></div>}
  </div>;
 }

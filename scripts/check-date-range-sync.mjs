@@ -9,6 +9,11 @@ assert.match(source, /const \[from,setFrom\]=useState\(""\)/, "Default start dat
 assert.match(source, /const \[to,setTo\]=useState\(""\)/, "Default end date must be blank");
 const dashboard = readFileSync("src/modules/dashboard/DashboardPage.tsx", "utf8");
 assert.match(dashboard, /\[dateRange,setDateRange\]=useState\(\{from:"",to:""\}\)/);
+const formatter = readFileSync("src/lib/format.ts", "utf8");
+assert.match(formatter, /`\$\{day\}\/\$\{month\}\/\$\{value\.getFullYear\(\)\}`/, "Date formatter must render dd/mm/yyyy");
+assert.ok(readFileSync("src/main.tsx", "utf8").includes("installDateInputLocale()"), "Native date pickers must be installed with the day-first locale");
+assert.ok(readFileSync("src/lib/dateInputLocale.ts", "utf8").includes('"en-GB"'), "Date pickers must use the dd/mm/yyyy locale");
+assert.ok(!readFileSync("src/modules/dashboard/DashboardPage.tsx", "utf8").includes("<p>{selectedDocument.document_date}</p>"), "Dashboard document dates must use the shared formatter");
 const reports = readFileSync("src/modules/reports/ReportsPage.tsx", "utf8");
 assert.match(reports, /\[from,setFrom\]=useState\(""\)/);
 assert.match(reports, /function withDateRange\(query:any,column:string\)/);
@@ -23,4 +28,6 @@ const toolbar = source.slice(source.indexOf('return <div className="erp-period-f
 const expected = ["onExport&&", "Clear filters", "Select period", "Year", "Month", "Week", "Today"];
 let previous = -1;
 for (const token of expected) { const index = toolbar.indexOf(token); assert.ok(index > previous, "Toolbar order must remain Export → Clear → Period → Year → Month → Week → Today"); previous = index; }
+assert.ok(source.includes('className="erp-period-bar"'), "Period chips must live in one compact bar instead of stacking rows");
+assert.ok(source.includes('className="erp-period-dates"'), "Custom dates must sit in one slim row under the period bar");
 console.log("Date range all-history defaults and newest-first ordering checks passed.");
