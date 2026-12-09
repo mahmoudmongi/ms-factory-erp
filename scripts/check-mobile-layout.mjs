@@ -87,7 +87,11 @@ assert.doesNotMatch(mobilePolish, /^\.table-wrap td \.catalog-actions \{/m, "Leg
 assert.match(mobilePolish, /\.modal-backdrop[\s\S]*?align-items:\s*flex-end/, "Mobile dialogs must anchor to the bottom and remain reachable");
 assert.match(mobilePolish, /@media \(max-width: 380px\)/, "Very narrow phones must receive an additional layout pass");
 assert.match(mobilePolish, /\.erp-period-bar\s*\{[^}]*flex-wrap:\s*nowrap[^}]*overflow-x:\s*auto/s, "Period chips must form one swipeable row on phones instead of stacked rows eating the screen");
-assert.match(mobilePolish, /\.catalog-filters\s*\{[^}]*flex-wrap:\s*wrap !important[^}]*overflow:\s*visible !important/s, "Register filters (search, selects, dates) must wrap neatly on phones instead of a clipped swipe row");
+// After CSS de-confliction the two declarations have separate single owners
+// (flex-wrap in the later register-filters block, overflow in the earlier
+// one) — assert each effective owner instead of same-block co-location.
+assert.match(mobilePolish, /\.catalog-filters[^{]*\{[^}]*flex-wrap:\s*wrap !important/s, "Register filters (search, selects, dates) must wrap neatly on phones instead of a clipped swipe row");
+assert.match(mobilePolish, /\.catalog-filters[^{]*\{[^}]*overflow:\s*visible !important/s, "Register filters must not clip as a swipe row on phones (overflow visible owner)");
 assert.match(mobilePolish, /\.period-filter-actions\s*\{[^}]*flex-wrap:\s*nowrap !important[^}]*overflow-x:\s*auto/s, "Reports period actions must stay one swipeable row on phones");
 assert.match(mobilePolish, /\.report-filter-fields\s*\{[^}]*flex-wrap:\s*wrap !important[^}]*overflow:\s*visible !important/s, "Report date/search fields must wrap on phones instead of clipping the date inputs");
 assert.match(mobilePolish, /@media \(min-width: 761px\)[\s\S]*?\.table-wrap td input:not\(\[type="checkbox"\]\):not\(\[type="radio"\]\)[\s\S]*?width:\s*100%;\s*min-width:\s*0/, "Desktop editable tables must shrink cell controls to their cell (default-width numeric inputs squeezed the item column and forced sideways scrolling)");

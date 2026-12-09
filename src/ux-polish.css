@@ -25,9 +25,7 @@ html[data-theme="dark"] {
   --erp-primary-soft: #263b5c;
   --erp-shadow: 0 6px 22px rgba(0, 0, 0, .16);
 }
-html, body, button, input, select, textarea {
-  font-family: "Times New Roman", "Noto Naskh Arabic", "Traditional Arabic", serif;
-}
+
 html { color-scheme: light; }
 html[data-theme="dark"] { color-scheme: dark; }
 body, #root, .app { background: var(--erp-bg); color: var(--erp-text); }
@@ -74,12 +72,13 @@ button:disabled { opacity: .58; cursor: not-allowed; }
   margin: 8px 0 16px;
 }
 .module-toolbar h2 { color: var(--erp-text); font-size: clamp(18px, 1.4vw, 21px); letter-spacing: -.2px; }
-.panel, .metric-card, .catalog-summary article, .warehouse-card, .settings-nav button,
-.document-detail-meta>div, .document-detail-total, .reconciliation-workspace,
-.stock-count-add-line, .one-step-line {
+.panel, .metric-card, .catalog-summary article, .warehouse-card, .document-detail-meta>div, .document-detail-total, .reconciliation-workspace, .stock-count-add-line, .one-step-line {
   border-color: var(--erp-border);
   border-radius: var(--erp-radius);
   background: var(--erp-surface);
+  box-shadow: var(--erp-shadow);
+}
+.settings-nav button {
   box-shadow: var(--erp-shadow);
 }
 .panel { padding: clamp(14px, 1.6vw, 21px); }
@@ -148,18 +147,19 @@ button:disabled { opacity: .58; cursor: not-allowed; }
   background: var(--erp-surface);
 }
 .catalog-button:not(.primary):hover { border-color: #91a9d4; background: var(--erp-surface-soft); }
-input:not([type="checkbox"]):not([type="radio"]),
-select, textarea {
-  border-radius: 9px;
+
+.catalog-search, .catalog-form input, .catalog-form select, .report-filters input, .report-filters select {
+  color: var(--erp-text);
+  border-color: var(--erp-border);
+  background: var(--erp-surface);
 }
-.catalog-search, .catalog-form input, .catalog-form select, .catalog-form textarea,
-.report-filters input, .report-filters select {
+.catalog-form textarea {
   min-height: 42px;
   color: var(--erp-text);
   border-color: var(--erp-border);
   background: var(--erp-surface);
 }
-input:focus, select:focus, textarea:focus {
+input:focus {
   outline: none;
   border-color: #6e95df !important;
   box-shadow: 0 0 0 3px rgba(55, 105, 195, .14);
@@ -191,16 +191,8 @@ html[data-theme="dark"] .settings-nav button.active, html[data-theme="dark"] .da
   background: var(--erp-surface);
   box-shadow: var(--erp-shadow);
 }
-.erp-period-filter>button, .period-filter-actions button {
-  min-height: 38px;
-  border-radius: 9px;
-}
-html[data-theme="dark"] .period-filter-actions button,
-html[data-theme="dark"] .erp-period-filter>button {
-  color: #d4deec;
-  border-color: var(--erp-border);
-  background: var(--erp-surface-soft);
-}
+
+
 html[data-theme="dark"] .period-filter-actions button.selected,
 html[data-theme="dark"] .erp-period-filter>button.selected {
   color: #c5d7ff;
@@ -234,20 +226,20 @@ html[data-theme="dark"] .catalog-modal h2, html[data-theme="dark"] .catalog-moda
 /* Mobile: content remains scrollable above a reserved navigation row. */
 @media (max-width: 760px) {
   .content {
-    padding: 14px 12px calc(24px + env(safe-area-inset-bottom));
+    
     scroll-padding-bottom: calc(24px + env(safe-area-inset-bottom));
   }
   .workspace-tabs { gap: 6px; margin-bottom: 15px; padding-bottom: 9px; }
   .workspace-tab>button { min-height: 40px; padding: 8px 11px; font-size: 13px; }
   .module-toolbar {  margin: 5px 0 13px; }
   .module-toolbar h2 {  }
-  .module-toolbar p { font-size: 12px; }
+  
   .catalog-actions {  }
   .catalog-actions>* { min-width: 0; }
-  .catalog-button, .primary-button { min-height: 44px; }
-  .catalog-summary { gap: 8px; }
+  
+  
   .catalog-summary article { border-radius: 12px; }
-  .panel { padding: 13px; }
+  
   .mobile-bottom-nav {
     border-top: 1px solid var(--erp-border);
     box-shadow: 0 -4px 18px rgba(15, 25, 45, .08);
@@ -259,7 +251,7 @@ html[data-theme="dark"] .catalog-modal h2, html[data-theme="dark"] .catalog-moda
   .sidebar .nav-item { font-size: 13px; }
 }
 @media (min-width: 761px) {
-  .content { padding: clamp(22px, 2.1vw, 34px) clamp(22px, 2.4vw, 38px) 42px; }
+  
   .module-toolbar { margin-top: 4px; }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -326,12 +318,19 @@ html body #root .one-step-auto-stock { display: flex; flex-direction: row; align
 html body #root .one-step-auto-stock input { width: 16px; height: 16px; min-height: 0; flex: 0 0 16px; margin: 0; padding: 0; }
 .product-picker { position: relative; min-width: 0; }
 .product-picker > input { width: 100%; }
-.product-picker-list { position: absolute; inset-inline: 0; top: calc(100% + 4px); z-index: 80; max-height: 248px; overflow-y: auto; padding: 4px; border: 1px solid var(--erp-border); border-radius: 10px; background: var(--erp-surface); box-shadow: 0 14px 34px rgba(15, 25, 45, .20); }
+.product-picker-list { position: absolute; inset-inline: 0; top: calc(100% + 4px);  max-height: 248px; overflow-y: auto; padding: 4px; border: 1px solid var(--erp-border); border-radius: 10px; background: var(--erp-surface); box-shadow: 0 14px 34px rgba(15, 25, 45, .20); }
 .product-picker-list button { display: flex; align-items: center; width: 100%; min-height: 36px; padding: 6px 10px; border: 0; border-radius: 7px; background: transparent; color: var(--erp-text); font: inherit; text-align: start; cursor: pointer; }
 .product-picker-list button.active, .product-picker-list button:hover { background: var(--erp-surface-soft); }
 .product-picker-empty { padding: 10px; color: var(--erp-muted); font-size: 12.5px; }
 .table-wrap td .catalog-button, .table-wrap td .primary-button { min-height: 30px; padding: 4px 10px; font-size: 12.5px; white-space: nowrap; }
-.table-wrap th, .table-wrap td { padding: 7px 10px; }
+
+/* Code cells (document numbers, SKUs, journal/return/receipt codes…) always
+   stay on ONE line on desktop: the base table already inherits nowrap, and
+   this rule owns it explicitly so no later card/wrap rule can break a code
+   mid-string. Display values are shortened at the source for Manager codes
+   (shortDocumentNumber), so these cells are short. */
+.table-wrap td.document-number, .table-container td.document-number,
+.report-table-wrap td.document-number, .data-grid-wrap td.document-number { white-space: nowrap; }
 .report-filters input, .report-filters select,
 .catalog-form input, .catalog-form select,
 .catalog-search {
@@ -404,7 +403,7 @@ html[data-theme="dark"] body #root textarea {
   border-color: var(--erp-border) !important;
 }
 html body #root .erp-period-filter {
-  display: flex;
+  
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
@@ -542,10 +541,14 @@ html body #root .erp-period-filter>button.selected {
   html, body, #root { max-width: 100%; }
   body { font-size: 14px; line-height: 1.55; }
   .content { box-sizing: border-box; padding-inline: 12px; }
-  .content > *, .content section, .content article, .panel,
-  .module-toolbar, .catalog-actions, .catalog-summary, .metrics,
-  .report-filters, .settings-layout, .form-grid { min-width: 0; max-width: 100%; }
-  .page-heading { margin: 2px 0 13px; }
+  .content > *, .content section, .content article, .panel, .module-toolbar, .catalog-summary, .metrics, .report-filters, .settings-layout, .form-grid {
+  min-width: 0;
+  max-width: 100%;
+}
+.catalog-actions {
+  max-width: 100%;
+}
+  
   .page-heading h1 { font-size: 20px; line-height: 1.35; overflow-wrap: anywhere; }
   .page-heading p { font-size: 12px; line-height: 1.55; }
   .module-toolbar { gap: 9px; }
@@ -608,15 +611,19 @@ html body #root .erp-period-filter>button.selected {
     min-width: 0;
   }
   .catalog-form label, .report-filters label, .form-grid label { min-width: 0; }
-  input:not([type="checkbox"]):not([type="radio"]),
-  select, textarea, .catalog-form input, .catalog-form select,
-  .catalog-form textarea, .report-filters input, .report-filters select {
-    box-sizing: border-box;
-    width: 100%;
-    min-width: 0;
-    min-height: 40px;
-    font-size: 16px;
-  }
+  input:not([type="checkbox"]):not([type="radio"]), select, .catalog-form input, .catalog-form select, .catalog-form textarea, .report-filters input, .report-filters select {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 40px;
+  font-size: 16px;
+}
+textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  font-size: 16px;
+}
   textarea { min-height: 88px; }
 
   /* Tables become labeled cards below (final layers): no sideways scroll and
@@ -624,25 +631,32 @@ html body #root .erp-period-filter>button.selected {
      dates/numbers at the viewport edge in every table not yet carded
      (dashboard recent documents, treasury registers, modal tables). The
      wrap itself never scrolls sideways; the page/modal scrolls vertically. */
-  .table-wrap, .catalog-table-panel .table-wrap,
-  .report-table-wrap, .data-grid-wrap, .table-container {
-    display: block;
-    width: 100%;
-    max-width: 100%;
-    overflow-x: visible;
-    overflow-y: visible;
-    overscroll-behavior-inline: contain;
-  }
+  .table-wrap, .catalog-table-panel .table-wrap {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  overflow-x: visible;
+  overflow-y: visible;
+  overscroll-behavior-inline: contain;
+}
+.report-table-wrap, .data-grid-wrap, .table-container {
+  display: block;
+  overflow-x: visible;
+  overflow-y: visible;
+  overscroll-behavior-inline: contain;
+}
   th, td { padding: 8px 9px; font-size: 12px; line-height: 1.45; }
   th { white-space: nowrap; }
-  td { overflow-wrap: anywhere; }
+  /* Anywhere-breaks are for names/notes only — never code cells, which stay
+     on one line (see the document-number rules in the card blocks below). */
+  td:not(.document-number) { overflow-wrap: anywhere; }
   td button { min-height: 32px; padding: 5px 7px; font-size: 12px; }
 
   /* Summary cards and charts use a stable two-column rhythm. */
-  .metrics, .catalog-summary, .dashboard-financial-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px;
-  }
+  .metrics, .catalog-summary {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
   .metric-card, .catalog-summary article { min-width: 0; padding: 10px; }
   .metric-card { min-height: 84px; }
   .metric-card strong, .catalog-summary article strong { font-size: 17px; overflow-wrap: anywhere; }
@@ -655,17 +669,25 @@ html body #root .erp-period-filter>button.selected {
   /* Dialogs are flush bottom sheets: full width, anchored to the bottom
      edge, rounded only at the top so no floating gap is left below. */
   .modal-backdrop { padding: 0; align-items: flex-end; }
-  .catalog-modal, .catalog-modal.wide, .document-detail-modal,
-  .barcode-camera-modal {
-    box-sizing: border-box;
-    width: 100%;
-    max-width: none;
-    max-height: calc(100dvh - env(safe-area-inset-top));
-    overflow-x: hidden;
-    overflow-y: auto;
-    padding: 14px 12px calc(14px + env(safe-area-inset-bottom));
-    border-radius: 18px 18px 0 0;
-  }
+  .catalog-modal, .catalog-modal.wide, .document-detail-modal {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: none;
+  max-height: calc(100dvh - env(safe-area-inset-top));
+  overflow-x: hidden;
+  overflow-y: auto;
+  border-radius: 18px 18px 0 0;
+}
+.barcode-camera-modal {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: none;
+  max-height: calc(100dvh - env(safe-area-inset-top));
+  overflow-x: hidden;
+  overflow-y: auto;
+  padding: 14px 12px calc(14px + env(safe-area-inset-bottom));
+  border-radius: 18px 18px 0 0;
+}
   .auth-card {
     box-sizing: border-box;
     width: min(100%, 560px);
@@ -676,14 +698,14 @@ html body #root .erp-period-filter>button.selected {
     padding: 20px 16px calc(16px + env(safe-area-inset-bottom));
     border-radius: 16px;
   }
-  .document-detail-meta { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+  .document-detail-meta { grid-template-columns: repeat(2, minmax(0, 1fr));  }
   .document-detail-meta > * { min-width: 0; overflow-wrap: anywhere; }
   .one-step-line { min-width: 0; }
   .one-step-line input, .one-step-line select { min-width: 0; }
   .erp-period-filter { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .erp-period-filter label { grid-column: 1 / -1; }
   .erp-period-filter > *:last-child, .module-toolbar .catalog-actions > *:last-child { grid-column: 1 / -1; }
-  .report-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 10px; }
+  .report-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px;  }
   .report-filters label { grid-column: auto !important; }
 }
 @media (max-width: 380px) {
@@ -984,7 +1006,7 @@ html body #root .metric-card strong { font-size: 16px !important; margin-top: 2p
 @media (max-width: 760px) {
   html body #root .catalog-summary,
   html body #root .metrics {
-    display: flex !important;
+    
     flex-wrap: nowrap !important;
     gap: 6px !important;
     margin-bottom: 8px !important;
@@ -1035,9 +1057,11 @@ html body #root .product-editor-modal .catalog-form-actions { position: static; 
 /* Header action bars and same-function buttons are unified everywhere. */
 .module-toolbar .catalog-actions { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .module-toolbar .catalog-actions .catalog-button { height: 36px; }
-.catalog-button.export-excel-button { color: #11703c; border-color: #bfe6cf; background: #e9f7ef; }
-.catalog-button.export-excel-button:hover { background: #dcf2e5; }
-html[data-theme="dark"] .catalog-button.export-excel-button { color: #7ee2a8; border-color: #21563a; background: rgba(22,101,52,.25); }
+.catalog-button.export-excel-button {
+  border-color: #bfe6cf;
+}
+
+
 
 /* Compact dashboard financial cards: less scroll, amounts on one line. */
 .dashboard-financial-summary { margin-top: 10px; }
@@ -1053,7 +1077,9 @@ html[data-theme="dark"] .catalog-button.export-excel-button { color: #7ee2a8; bo
 }
 
 /* Document detail modal actions (open in register / share / print). */
-.document-detail-actions { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; margin-top: 14px; }
+.document-detail-actions {
+  margin-top: 14px;
+}
 
 /* Modals must cover the sticky topbar (z-index 30), the sidebar (42) and the
    mobile topbar-options state (also 60) without relying on DOM-order ties. */
@@ -1217,7 +1243,7 @@ html[data-theme="dark"] body #root button.selected:not(.clear-filters-button):no
 html body #root .document-detail-meta .full {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
+  
   gap: 6px 10px;
 }
 html body #root .document-detail-meta .full .catalog-actions {
@@ -1228,10 +1254,10 @@ html body #root .document-detail-meta .full .catalog-actions {
   min-width: 0;
 }
 html body #root .document-detail-meta .full .catalog-actions select {
-  width: min(260px, 100%);
-  flex: 0 1 260px;
+  
+  
   min-width: 0;
-  min-height: 36px;
+  
 }
 
 /* Negative numbers are red everywhere (balances, variances, differences,
@@ -1291,10 +1317,7 @@ html body #root .document-detail-heading .catalog-actions .catalog-button:not(.i
   white-space: nowrap;
 }
 @media (max-width: 640px) {
-  html body #root .catalog-form-actions .catalog-button:not(.icon-only-action),
-  html body #root .document-detail-actions .catalog-button:not(.icon-only-action) {
-    flex: 1 1 140px !important;
-  }
+  
 }
 
 /* Warehouse picker row: label + compact select + natural-width save
@@ -1407,9 +1430,8 @@ html body #root .catalog-actions input.catalog-search {
     min-width: 0 !important;
   }
   html body #root .catalog-filters {
-    flex-wrap: wrap !important;
-    overflow: visible !important;
-  }
+  overflow: visible !important;
+}
   html body #root .catalog-filters > input,
   html body #root .catalog-filters > select {
     flex: 1 1 150px;
@@ -1517,9 +1539,27 @@ html body #root .catalog-actions input.catalog-search {
   .table-container tbody td, .report-table-wrap tbody td, .data-grid-wrap tbody td {
     display: grid !important; grid-template-columns: minmax(0, 1fr); gap: 4px 8px;
     align-items: baseline; padding: 6px 11px; border: 0;
-    border-bottom: 1px dashed var(--erp-border); white-space: normal !important;
-    overflow-wrap: anywhere; text-align: end;
+    border-bottom: 1px dashed var(--erp-border); text-align: end;
     font-size: 12.5px; width: auto !important; min-width: 0 !important;
+  }
+  /* Wrapping is owned here for ordinary cells only; code cells
+     (.document-number) are excluded at the source so a SKU/document code
+     can never split across lines inside its card value column. */
+  .table-wrap:not(.document-detail-lines) tbody td:not(.document-number),
+  .table-container tbody td:not(.document-number), .report-table-wrap tbody td:not(.document-number), .data-grid-wrap tbody td:not(.document-number) {
+    white-space: normal !important; overflow-wrap: anywhere;
+  }
+  .table-wrap:not(.document-detail-lines) tbody td.document-number,
+  .table-container tbody td.document-number, .report-table-wrap tbody td.document-number, .data-grid-wrap tbody td.document-number {
+    white-space: nowrap !important; overflow-wrap: normal;
+  }
+  /* Plain-text code cells clip instead of ever pushing the card sideways;
+     cells holding buttons/controls keep their natural one-line layout. */
+  .table-wrap:not(.document-detail-lines) tbody td.document-number:not(:has(button, input, select, .catalog-actions)),
+  .table-container tbody td.document-number:not(:has(button, input, select, .catalog-actions)),
+  .report-table-wrap tbody td.document-number:not(:has(button, input, select, .catalog-actions)),
+  .data-grid-wrap tbody td.document-number:not(:has(button, input, select, .catalog-actions)) {
+    overflow: hidden; text-overflow: ellipsis;
   }
   .table-wrap:not(.document-detail-lines) tbody td[data-label],
   .table-container tbody td[data-label],
@@ -1775,9 +1815,14 @@ html body #root .catalog-actions input.catalog-search {
   .catalog-table-panel .table-wrap tbody td {
     display: grid !important; grid-template-columns: minmax(0, 1fr); gap: 4px 8px;
     align-items: baseline; padding: 6px 11px; border: 0;
-    border-bottom: 1px dashed var(--erp-border); white-space: normal; text-align: end;
+    border-bottom: 1px dashed var(--erp-border); text-align: end;
     font-size: 12.5px; width: auto !important; min-width: 0 !important;
   }
+  /* Same ownership split as the generic cards above: ordinary cells wrap,
+     code cells (.document-number) never break mid-code. */
+  .catalog-table-panel .table-wrap tbody td:not(.document-number) { white-space: normal; overflow-wrap: anywhere; }
+  .catalog-table-panel .table-wrap tbody td.document-number { white-space: nowrap; overflow-wrap: normal; }
+  .catalog-table-panel .table-wrap tbody td.document-number:not(:has(button, input, select, .catalog-actions)) { overflow: hidden; text-overflow: ellipsis; }
   .catalog-table-panel .table-wrap tbody td[data-label] { grid-template-columns: minmax(0, 38%) minmax(0, 1fr); }
   .catalog-table-panel .table-wrap tbody td:last-child { border-bottom: 0; }
   .catalog-table-panel .table-wrap tbody td::before {

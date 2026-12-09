@@ -23,19 +23,41 @@ export function currencyLabel(value: string | null | undefined, arabic: boolean)
   return code;
 }
 
-/** Shortens Manager-imported document numbers for display the way they were
- *  coded in Manager sales ("M-S-138" — three digits). Purchases become
- *  "M-P-110". Native app codes (SI-/PI-...) pass through unchanged, and the
- *  original reference stays untouched in the database and official documents. */
+/** Shortens Manager-imported codes for display the way they were coded in
+ *  Manager sales ("M-S-138" — three digits). Purchases become "M-P-110";
+ *  hex SKUs/party codes ("MGR-019DA21665957C5E") become "M-7C5E"; journal
+ *  codes ("MGR-JE-...") become "M-JE-XXXX"; cash receipts ("MGR-R-...")
+ *  become "M-R-XXXX"; QA codes ("MGR-QA-RCPT-373") become "M-RCPT-373";
+ *  word codes ("MGR-SVC-SUBCONTRACT") drop the MGR- prefix. Native app
+ *  codes (SI-/PI-...) pass through unchanged. Display only — the stored
+ *  value is never modified — so this helper is applied at every display,
+ *  export, print and share site for any code field (sku, barcode aside,
+ *  document/journal/receipt/return/delivery numbers, party/warehouse/
+ *  operation codes, employee/asset/period codes). Search inputs keep the
+ *  raw value and additionally index this shortened form. */
 export function shortDocumentNumber(value: string | null | undefined): string {
   const number = String(value ?? "").trim();
-  const purchase = /^MGR-PUR-(?:\d{8}-)?[^-]*?(\d+)(?:-[0-9A-Za-z]{6})?$/i.exec(number);
+  if (!/^MGR-/i.test(number)) return number;
+  const rest = number.slice(4);
+  const purchase = /^PUR-(?:\d{8}-)?[^-]*?(\d+)(?:-[0-9A-Za-z]{6})?$/i.exec(rest);
   if (purchase) return `M-P-${purchase[1].padStart(3, "0")}`;
-  const sales = /^MGR-S-(\d+)$/i.exec(number);
+  const sales = /^S-(\d+)$/i.exec(rest);
   if (sales) return `M-S-${sales[1].padStart(3, "0")}`;
-  const managerOrder = /^MGR-MO-([0-9A-F]+)$/i.exec(number);
+  const qaTyped = /^QA-([A-Z]+)-(\d+)$/i.exec(rest);
+  if (qaTyped) return `M-${qaTyped[1].toUpperCase()}-${qaTyped[2]}`;
+  const managerOrder = /^MO-([0-9A-F]+)$/i.exec(rest);
   if (managerOrder) return `M-${managerOrder[1].slice(-4).toUpperCase()}`;
-  const managerHex = /^MGR-([0-9A-F]{12,})$/i.exec(number);
+  const journal = /^JE-([0-9A-F]{6,})$/i.exec(rest);
+  if (journal) return `M-JE-${journal[1].slice(-4).toUpperCase()}`;
+  const receipt = /^R-([0-9A-F]{6,})$/i.exec(rest);
+  if (receipt) return `M-R-${receipt[1].slice(-4).toUpperCase()}`;
+  const managerHex = /^([0-9A-F]{8,})$/i.exec(rest);
   if (managerHex) return `M-${managerHex[1].slice(-4).toUpperCase()}`;
-  return number;
+  if (/^[A-Z][A-Z0-9]*(?:-[A-Z][A-Z0-9]*)+$/i.test(rest) && !/\d/.test(rest)) return rest.toUpperCase();
+  const typed = /^([A-Z]+)-.*-(\d+)$/i.exec(rest);
+  if (typed) return `M-${typed[1].toUpperCase()}-${typed[2]}`;
+  return `M-${rest}`;
 }
+
+/** Display alias: same shortening for every code field, not only documents. */
+export const shortCode = shortDocumentNumber;
