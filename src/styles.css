@@ -101,7 +101,7 @@ td {  }
 .catalog-form input, .catalog-form select { width:100%; min-width:0; padding:10px; border:1px solid #dfe5ee; border-radius:8px; outline:none; color:#27344c; background:#fff; font:inherit; }
 .catalog-form .full { grid-column:1/-1; }
 .catalog-form-actions { display:flex; justify-content:flex-end; gap:9px; margin-top:18px; }
-@media(max-width:650px) { .catalog-summary { grid-template-columns:1fr; } .catalog-search { min-width:0; width:100%; } .catalog-actions { width:100%; } .catalog-actions .catalog-search { flex:1; } .catalog-form { grid-template-columns:1fr; } .catalog-form .full { grid-column:auto; } }
+@media(max-width:650px) { .catalog-summary { grid-template-columns:1fr; } .catalog-search { min-width:0; width:100%; } .module-toolbar .catalog-actions { width:100%; } .module-toolbar .catalog-actions .catalog-search { flex:1; } .catalog-form { grid-template-columns:1fr; } .catalog-form .full { grid-column:auto; } }
 
 
 /* Warehouse management module */
@@ -240,8 +240,8 @@ input, select, textarea { max-width:100%; }
   .metric-icon { width:30px; height:30px; }
   .page-heading h1 { font-size:21px; }
   .module-toolbar { align-items:stretch; }
-  .catalog-actions { flex-wrap:wrap; }
-  .catalog-actions > * { min-width:0; }
+  .module-toolbar .catalog-actions, .catalog-form-actions { flex-wrap:wrap; }
+  .module-toolbar .catalog-actions > *, .catalog-form-actions > * { min-width:0; }
   .catalog-search { width:100%; }
   .catalog-summary { gap:8px; }
   .report-filters { display:grid; grid-template-columns:1fr; }
@@ -1144,8 +1144,8 @@ html[data-theme="dark"] .notice-dot { background:#8aaeff; }
  .module-toolbar { align-items:stretch; flex-direction:column;  margin-bottom:12px; }
  .module-toolbar>div:first-child { min-width:0; }
  .module-toolbar h2 {  }
- .catalog-actions { width:100%; flex-wrap:wrap;  }
- .catalog-actions .catalog-search { width:100%; min-width:0; }
+ .module-toolbar .catalog-actions, .catalog-form-actions { width:100%; flex-wrap:wrap;  }
+ .module-toolbar .catalog-actions .catalog-search { width:100%; min-width:0; }
  .catalog-summary {  gap:8px; margin:10px 0; }
  .catalog-summary article { min-width:0;  }
  .catalog-summary article strong {  }

@@ -132,9 +132,9 @@
   .module-toolbar { display:grid; grid-template-columns:minmax(0,1fr);  align-items:stretch; margin-bottom:12px; }
   .module-toolbar>div:first-child h2 { font-size:19px; margin:0 0 4px; }
   .module-toolbar>div:first-child p { font-size:12px; line-height:1.5; }
-  .module-toolbar .catalog-actions,.catalog-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; width:100%; }
-  .catalog-actions>* { min-width:0; width:100%; }
-  .catalog-actions .catalog-search,.user-search { grid-column:1/-1; width:100%; }
+  .module-toolbar .catalog-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; width:100%; }
+  .module-toolbar .catalog-actions>* { min-width:0; width:100%; }
+  .module-toolbar .catalog-actions .catalog-search,.user-search { grid-column:1/-1; width:100%; }
   .catalog-button {  justify-content:center; white-space:normal; }
   .catalog-summary { display:grid;  gap:8px; margin:10px 0; }
   .catalog-summary article { min-width:0;   }

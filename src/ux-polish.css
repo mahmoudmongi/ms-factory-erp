@@ -682,14 +682,14 @@ html body #root .erp-period-filter>button.selected {
   .one-step-line input, .one-step-line select { min-width: 0; }
   .erp-period-filter { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .erp-period-filter label { grid-column: 1 / -1; }
-  .erp-period-filter > *:last-child, .catalog-actions > *:last-child { grid-column: 1 / -1; }
+  .erp-period-filter > *:last-child, .module-toolbar .catalog-actions > *:last-child { grid-column: 1 / -1; }
   .report-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 10px; }
   .report-filters label { grid-column: auto !important; }
 }
 @media (max-width: 380px) {
   .content { padding-inline: 9px; }
   .page-heading h1 { font-size: 18px; }
-  .catalog-actions > button, .toolbar-actions > button { flex: 1 1 calc(50% - 7px); }
+  .module-toolbar .catalog-actions > button, .toolbar-actions > button { flex: 1 1 calc(50% - 7px); }
   .metric-card, .catalog-summary article { padding: 8px; }
   .metric-card strong, .catalog-summary article strong { font-size: 15px; }
   .document-detail-meta { grid-template-columns: minmax(0, 1fr); }
@@ -801,10 +801,9 @@ html[data-theme="dark"] .metric-card .metric-icon { background: color-mix(in srg
 }
 .catalog-form label { gap: 4px; }
 .table-wrap th, .table-wrap td { padding: 6px 9px; }
-/* Row actions inside narrow cells keep their natural text width instead of
-   being squeezed to a 50% flex basis (which clipped labels). */
-.table-wrap td .catalog-actions { flex-wrap: wrap; }
-.table-wrap td .catalog-actions > * { flex: 0 0 auto; width: auto; }
+/* Legacy global td-action wrap rule removed at source (it competed with the
+   mobile card rules): td actions are owned solely by the desktop rule below
+   and the ≤760px one-row card rules further down. */
 /* Wider screens: row actions stay one compact inline group with natural
    labeled widths — never stacked or squeezed into a narrow column. */
 @media (min-width: 761px) {
