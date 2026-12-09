@@ -438,6 +438,7 @@ export default function TreasuryPage({language,canWrite=true,canSetup=false}:{la
    const result=await shareElementAsPdf(voucherPdfRef.current,selectedVoucher.document_number,selectedVoucherShareMessage);
    if(result==="shared")setNotice(ar?"تم فتح مشاركة ملف PDF؛ اختر واتساب لإرساله.":"PDF share sheet opened; choose WhatsApp to send it.");
    else if(result==="downloaded")setNotice(ar?"تم تنزيل ملف PDF. أرفقه يدويًا في محادثة واتساب.":"PDF downloaded. Attach it manually in your WhatsApp chat.");
+   else if(result==="printed")setNotice(ar?"تم فتح مستند الطباعة — احفظه بصيغة PDF.":"Print document opened — save it as PDF.");
   }catch(error){setError(error instanceof Error?error.message:(ar?"تعذر إنشاء ملف PDF.":"Could not create the PDF file."));}
   finally{setPdfBusy(false);}
  }

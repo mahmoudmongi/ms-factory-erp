@@ -128,7 +128,6 @@
     border:0;
     background:#0b142866;
   }
-  .warehouse-hub-tabs { top:0; }
   .content .catalog-form-actions { position:sticky; bottom:0; background:var(--surface,#fff); padding:10px 0 calc(8px + env(safe-area-inset-bottom)); }
   .module-toolbar { display:grid; grid-template-columns:minmax(0,1fr);  align-items:stretch; margin-bottom:12px; }
   .module-toolbar>div:first-child h2 { font-size:19px; margin:0 0 4px; }

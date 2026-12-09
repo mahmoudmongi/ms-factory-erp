@@ -1,4 +1,4 @@
-type PdfShareResult = "shared" | "downloaded" | "cancelled";
+type PdfShareResult = "shared" | "downloaded" | "cancelled" | "printed";
 
 function copyComputedStyles(source: Element, target: Element) {
   const computed = getComputedStyle(source);
@@ -69,7 +69,7 @@ export async function printElementAsA4(element: HTMLElement, title: string): Pro
   await inlineImageSources(clone);
   const safeTitle = title.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
   const direction = clone.dir || document.documentElement.dir || "rtl";
-  const styles = "@page{size:A4;margin:12mm}*{box-sizing:border-box!important;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}html,body{margin:0!important;padding:0!important;width:100%!important;background:#fff!important;color:#111!important}body{font-family:'Times New Roman',serif;font-size:11pt;line-height:1.45}table{width:100%!important;border-collapse:collapse!important}th,td{overflow-wrap:anywhere}tr{break-inside:avoid}img{max-width:100%;height:auto}.document-detail-lines,.table-wrap{max-height:none!important;height:auto!important;overflow:visible!important}.catalog-modal,.party-statement-modal{position:static!important;inset:auto!important;width:100%!important;min-width:0!important;max-width:none!important;max-height:none!important;height:auto!important;overflow:visible!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;box-shadow:none!important;transform:none!important}";
+  const styles = "@page{size:A4;margin:12mm}*{box-sizing:border-box!important;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}html,body{margin:0!important;padding:0!important;width:100%!important;background:#fff!important;color:#111!important}body{font-family:'Times New Roman',serif;font-size:11pt;line-height:1.45}table{width:100%!important;border-collapse:collapse!important}th,td{overflow-wrap:anywhere!important;word-break:break-word;white-space:normal!important}tr{break-inside:avoid}img{max-width:100%;height:auto}.document-detail-lines,.table-wrap{max-height:none!important;height:auto!important;overflow:visible!important}.catalog-modal,.party-statement-modal{position:static!important;inset:auto!important;width:100%!important;min-width:0!important;max-width:none!important;max-height:none!important;height:auto!important;overflow:visible!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;box-shadow:none!important;transform:none!important}.inv-doc-meta-row>div{width:auto!important;min-width:0!important}";
   printWindow.onload = () => { printWindow.focus(); printWindow.print(); };
   printWindow.document.open();
   printWindow.document.write('<!doctype html><html lang="' + (direction === "rtl" ? "ar" : "en") + '" dir="' + direction + '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>' + safeTitle + '</title><style>' + styles + '</style></head><body>' + clone.outerHTML + '</body></html>');
@@ -138,6 +138,16 @@ function makePdf(pageImages: Uint8Array[], imageWidth: number, imageHeight: numb
 }
 
 export async function shareElementAsPdf(element: HTMLElement, filename: string, shareText = ""): Promise<PdfShareResult> {
+  // Browsers without the Web Share API (desktop Chrome/Firefox in this
+  // environment) cannot receive a shared file, and a downloaded raster PDF
+  // is just a picture of the document. Open the real A4 document instead so
+  // the user saves a true text PDF from the print dialog.
+  const earlyShare = navigator as Navigator & { share?: (data: ShareData) => Promise<void> };
+  if (!earlyShare.share) {
+    try {
+      if (await printElementAsA4(element, filename)) return "printed";
+    } catch { /* fall through to raster + download */ }
+  }
   await document.fonts.ready;
   const clone = element.cloneNode(true) as HTMLElement;
   clone.querySelectorAll(".invoice-print-actions").forEach(node => node.remove());
@@ -159,7 +169,10 @@ export async function shareElementAsPdf(element: HTMLElement, filename: string, 
   const outputHeight = Math.max(1, Math.ceil(element.scrollHeight * width / element.getBoundingClientRect().width));
   const html = new XMLSerializer().serializeToString(clone);
   const svg = '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xhtml="http://www.w3.org/1999/xhtml" width="' + width + '" height="' + outputHeight + '"><foreignObject width="100%" height="100%"><div xmlns="http://www.w3.org/1999/xhtml" style="width:' + element.getBoundingClientRect().width + 'px;height:' + element.scrollHeight + 'px;background:#fff;color:#111;font-family:Times New Roman,serif;">' + html + '</div></foreignObject></svg>';
-  const svgUrl = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml;charset=utf-8" }));
+  // NOTE: SVG <foreignObject> loaded from a blob: URL taints the canvas in
+  // Chromium (toBlob throws "Tainted canvases may not be exported"), while the
+  // same SVG as a data: URL stays origin-clean. Always rasterize from data:.
+  const svgUrl = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
   try {
     const image = new Image();
     image.src = svgUrl;
@@ -193,13 +206,28 @@ export async function shareElementAsPdf(element: HTMLElement, filename: string, 
     const safeName = filename.toLowerCase().endsWith(".pdf") ? filename : filename + ".pdf";
     const file = new File([pagePdf], safeName, { type: "application/pdf" });
     const shareNavigator = navigator as Navigator & { canShare?: (data: { files: File[] }) => boolean; share?: (data: ShareData) => Promise<void> };
-    if (shareNavigator.share && shareNavigator.canShare?.({ files: [file] })) {
+    // Open the native share sheet whenever the browser offers it: the mobile
+    // sheet receives the PDF file itself; desktop browsers that cannot share
+    // files still open their share picker with the document title/message
+    // instead of silently downloading. Download is only the last fallback
+    // for browsers with no Web Share support at all.
+    if (shareNavigator.share) {
+      const title = safeName.replace(/\.pdf$/i, "");
+      if (shareNavigator.canShare?.({ files: [file] })) {
+        try {
+          await shareNavigator.share({ files: [file], title, ...(shareText ? { text: shareText } : {}) });
+          return "shared";
+        } catch (error) {
+          if (error instanceof DOMException && error.name === "AbortError") return "cancelled";
+          // fall through to the text share picker below
+        }
+      }
       try {
-        await shareNavigator.share({ files: [file], title: safeName.replace(/\.pdf$/i, ""), ...(shareText ? { text: shareText } : {}) });
+        await shareNavigator.share({ title, ...(shareText ? { text: shareText } : {}) });
         return "shared";
       } catch (error) {
         if (error instanceof DOMException && error.name === "AbortError") return "cancelled";
-        throw error;
+        // fall through to download
       }
     }
     const url = URL.createObjectURL(pagePdf);
@@ -211,8 +239,13 @@ export async function shareElementAsPdf(element: HTMLElement, filename: string, 
     anchor.remove();
     window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
     return "downloaded";
-  } finally {
-    URL.revokeObjectURL(svgUrl);
+  } catch (error) {
+    // Last resort: if rasterization is blocked (tainted canvas / image load),
+    // open the standalone A4 print document so the user can save it as PDF.
+    try {
+      if (await printElementAsA4(element, filename)) return "downloaded";
+    } catch { /* fall through to the original error */ }
+    throw error;
   }
 }
 

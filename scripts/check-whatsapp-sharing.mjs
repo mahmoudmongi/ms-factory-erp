@@ -27,8 +27,10 @@ assert.ok(
   "Browsers without file sharing must download the actual PDF"
 );
 
+const invoiceDocument = readFileSync("src/lib/invoiceDocument.ts", "utf8");
+assert.ok(invoiceDocument.includes("shareElementAsPdf(element, filename, shareText)"), "Clean invoice document must share the actual PDF file");
 for (const { path, source } of invoicePages) {
-  assert.ok(source.includes("shareElementAsPdf("), path + " must share the actual PDF file");
+  assert.ok(source.includes("shareInvoiceDocument("), path + " must share the actual PDF file");
   assert.ok(source.includes("مشاركة PDF") || source.includes("Share PDF"), path + " must label the action as PDF sharing");
   assert.ok(!source.includes("buildWhatsAppUrl("), path + " must not build a WhatsApp chat URL");
   assert.ok(!source.includes("window.open(selected"), path + " must not open a WhatsApp chat");
@@ -41,7 +43,7 @@ assert.ok(!treasury.includes("buildWhatsAppUrl("), "Treasury must not open a Wha
 assert.ok(!treasury.includes("window.open(selectedVoucher"), "Treasury must not navigate directly to WhatsApp");
 assert.ok(returns.includes("shareElementAsPdf("), "Sales and purchase returns must share the actual PDF file");
 assert.ok(returns.includes("مشاركة PDF"), "Return PDF action must use the exact requested label");
-assert.ok(parties.includes("shareElementAsPdf("), "Party account statements must share the actual PDF file");
+assert.ok(parties.includes("shareStatementDocument("), "Party account statements must share the actual PDF file");
 assert.ok(parties.includes("exportStatement()"), "Party account statements must be exportable");
 assert.ok(parties.includes('x.document_type==="customer_refund"')&&parties.includes('x.document_type==="supplier_refund"'),"Customer and supplier refund vouchers must be reflected in party statements");
 assert.ok(parties.includes("downloadExcelFile("), "Party lists and statements must export an Excel workbook");

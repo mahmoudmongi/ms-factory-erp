@@ -59,8 +59,8 @@ const companyLogoUrl=company.logo_path&&db?db.storage.from("ms-factory-branding"
   if(!company.name_ar.trim()||!company.name_en.trim()){setError(t.required);return;}
   setSaving(true);setError("");setNotice("");
   try{
-   const {error}=await db.from("organizations").update({name_ar:company.name_ar.trim(),name_en:company.name_en.trim(),tax_number:company.tax_number.trim()||null,address:company.address.trim()||null,base_currency:company.base_currency}).eq("id",organizationId);
-   if(error)throw error;setNotice(t.saved);await load();
+   const {data:savedRows,error}=await db.from("organizations").update({name_ar:company.name_ar.trim(),name_en:company.name_en.trim(),tax_number:company.tax_number.trim()||null,address:company.address.trim()||null,base_currency:company.base_currency}).eq("id",organizationId).select("id");
+   if(error)throw error;if(!savedRows?.length)throw new Error(ar?"لم تُحفظ التغييرات — تحقق من صلاحية «إدارة الإعدادات».":"Changes were not saved — check the Settings management permission.");setNotice(t.saved);await load();
   }catch(e){setError(getDatabaseError(e,language));}finally{setSaving(false);}
  }
  async function uploadCompanyLogo(file?:File){
@@ -72,8 +72,9 @@ const companyLogoUrl=company.logo_path&&db?db.storage.from("ms-factory-branding"
    const path=organizationId+"/company-logo-"+Date.now()+"."+ext;
    const {error:uploadError}=await db.storage.from("ms-factory-branding").upload(path,file,{upsert:true,contentType:file.type});
    if(uploadError)throw uploadError;
-   const {error:updateError}=await db.from("organizations").update({logo_path:path}).eq("id",organizationId);
+   const {data:updatedRows,error:updateError}=await db.from("organizations").update({logo_path:path}).eq("id",organizationId).select("id,logo_path");
    if(updateError)throw updateError;
+   if(!updatedRows?.length||updatedRows[0].logo_path!==path)throw new Error(ar?"تم رفع الصورة لكن لم تُحفظ في بيانات الشركة — تحقق من صلاحية «إدارة الإعدادات».":"The image uploaded but was not saved to the company record — check the Settings management permission.");
    if(company.logo_path)await db.storage.from("ms-factory-branding").remove([company.logo_path]);
    const publicUrl=db.storage.from("ms-factory-branding").getPublicUrl(path).data.publicUrl;window.dispatchEvent(new CustomEvent("ms-company-logo-updated",{detail:publicUrl}));setCompany(v=>({...v,logo_path:path}));setNotice(ar?"تم تحديث شعار الشركة.":"Company logo updated.");
   }catch(e){setError(getDatabaseError(e,language));}finally{setSaving(false);}
