@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 const read = (path) => readFileSync(path, "utf8");
 const invoiceMigration = read("supabase/migrations/20261208070316_update_draft_invoice_line.sql");
 const invoiceFixMigration = read("supabase/migrations/20261208071833_sync_draft_purchase_invoice_allocations.sql");
+const salesGuardFixMigration = read("supabase/migrations/20261210120000_fix_draft_invoice_line_sales_guard.sql");
 const voucherMigration = read("supabase/migrations/20261208071855_require_journal_for_voucher_invoice_match.sql");
 const voucherGlMigration = read("supabase/migrations/20261208072523_cash_voucher_general_ledger_matching.sql");
 const voucherMultiMigration = read("supabase/migrations/20261208073611_multi_allocation_cash_vouchers.sql");
@@ -33,6 +34,8 @@ assert.match(invoiceFixMigration, /quantity=case when v_doc\.document_type='purc
 assert.match(invoiceFixMigration, /accepted_quantity is distinct from v_line\.accepted_quantity/);
 assert.match(invoiceFixMigration, /delete from public\.purchase_invoice_allocations/);
 assert.match(invoiceFixMigration, /round\(\(v_line_total\/\(p_accepted_quantity\*p_conversion_to_base\)\)\*v_doc\.exchange_rate,6\)/);
+assert.match(salesGuardFixMigration, /p_quantity is distinct from v_line\.quantity or p_unit_code is distinct from coalesce\(v_line\.unit_code,v_product\.base_unit\)/, "Sales delivery-link guard must compare quantity to quantity and unit_code to unit_code");
+assert.doesNotMatch(salesGuardFixMigration, /p_quantity is distinct from coalesce\(v_line\.unit_code/, "Sales guard must never compare numeric quantity to the text unit_code coalesce (42883 in QA)");
 
 for (const ui of [purchase, sales]) {
   assert.match(ui, /draftLineEdits/);

@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "../../lib/database.types";
 import type { Language } from "../../i18n";
+import { getDatabaseError } from "../../lib/erp";
 
 type Props = {
   client: SupabaseClient<Database>;
@@ -32,7 +33,7 @@ export default function PasswordUpdateModal({ client, language, onClose }: Props
     const { error: updateError } = await client.auth.updateUser({ password });
     setBusy(false);
     if (updateError) {
-      setError(updateError.message);
+      setError(getDatabaseError(updateError,language));
       return;
     }
     setSuccess(true);

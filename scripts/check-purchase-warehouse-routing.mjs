@@ -53,8 +53,13 @@ assert.match(page, /options\.length===1\?options\[0\]:null/, "Detail suggestion 
 assert.match(page, /if\(!oneStepEligibleWarehouseTypes\.length\)return;/, "One-step suggestion must stay silent when lines share no usual warehouse");
 assert.match(page, /options\.length===1&&oneStepDraft\.warehouse_id!==options\[0\]\.id/, "One-step auto-fill must fire only when exactly one warehouse of the expected type exists");
 assert.match(page, /async function assignOnlyEligibleWarehouse\(id:string\)/, "Purchase posting must auto-assign the single suggested warehouse before posting");
-assert.match(page, /await assignOnlyEligibleWarehouse\(id\);const \{error\}=await supabase\.rpc\("post_purchase_invoice"/, "Purchase register post must assign the single suggested warehouse before calling post_purchase_invoice");
+assert.match(page, /const effectiveWarehouse=pickedWarehouse\|\|await assignOnlyEligibleWarehouse\(id\);/, "Purchase post must persist the warehouse picked in the open detail, else auto-assign only the single suggested warehouse, and use its id as the effective warehouse");
+assert.match(page, /if\(!effectiveWarehouse\)\{setError\(ar\?"اختر مخزن الاستلام/, "Purchase post must stop with a clear Arabic instruction when the draft has no warehouse instead of failing inside post_purchase_invoice");
+assert.match(page, /const \{error\}=await supabase\.rpc\("post_purchase_invoice"/, "Purchase post must call post_purchase_invoice only after a warehouse is effective");
 assert.match(page, /set_purchase_invoice_draft_warehouse",\{p_invoice_id:id,p_warehouse_id:options\[0\]\.id\}/, "Purchase auto-assign must persist via set_purchase_invoice_draft_warehouse with the single suggested warehouse");
+assert.match(page, /async function persistDraftLineQuantitiesBeforePost\(id:string\)/, "Purchase post must persist draft line quantities before posting (imported drafts carry NULL received/accepted/rejected)");
+assert.ok(page.indexOf("await persistDraftLineQuantitiesBeforePost(id);") < page.indexOf('rpc("post_purchase_invoice"'), "Line quantities must be persisted before post_purchase_invoice is called");
+assert.match(page, /line\.accepted_quantity==null\?String\(line\.quantity\)/, "Register posting must default NULL accepted quantity to the line quantity (the editor's visible default)");
 
 assert.match(packageJson.scripts["check:all"], /check:purchase-warehouse-routing/);
 assert.ok(packageJson.scripts["check:purchase-warehouse-routing"]);

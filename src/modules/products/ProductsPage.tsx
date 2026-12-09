@@ -5,7 +5,7 @@ import type { Language } from "../../i18n";
 import type { Json, Tables } from "../../lib/database.types";
 import { supabase } from "../../lib/supabase";
 import DateRangeFilter from "../../components/DateRangeFilter";
-import { getErpScope, fetchAllRows } from "../../lib/erp";
+import { getErpScope, getDatabaseError, fetchAllRows } from "../../lib/erp";
 import { getOrLoadCached, invalidateQueryCache } from "../../lib/queryCache";
 import { useErpRealtimeRefresh } from "../../lib/realtime";
 
@@ -216,7 +216,7 @@ export default function ProductsPage({ language,canWrite=true }: { language: Lan
       if(!draft.unit&&snapshot.units.length)setDraft(current=>({...current,unit:snapshot.units[0].code}));
       if(!draft.warehouseId&&snapshot.warehouses.length)setDraft(current=>({...current,warehouseId:current.warehouseId||snapshot.warehouses[0].id}));
     } catch(loadError) {
-      setError(loadError instanceof Error?loadError.message:t.loadError);
+      setError(getDatabaseError(loadError,language));
     } finally {
       setLoading(false);
     }
@@ -245,7 +245,7 @@ export default function ProductsPage({ language,canWrite=true }: { language: Lan
       setProducts(current=>{const existing=new Set(current.map(row=>row.id));return [...current,...rows.filter(row=>!existing.has(row.id)).map(row=>({...row,variants:byProduct.get(row.id)||[]}))];});
       setProductOffset(from+rows.length);
       setHasMoreProducts(rows.length===productPageSize);
-    }catch(loadError){setError(loadError instanceof Error?loadError.message:t.loadError);}
+    }catch(loadError){setError(getDatabaseError(loadError,language));}
     finally{setLoadingMore(false);}
   }
 
@@ -288,7 +288,7 @@ export default function ProductsPage({ language,canWrite=true }: { language: Lan
       generatedSku=result.data?.[0]?.sku||"";
     }
     if (saveError) {
-      setError(saveError.code === "23505" ? t.duplicate : saveError.message);
+      setError(saveError.code === "23505" ? t.duplicate : getDatabaseError(saveError,language));
     } else {
       setNotice(editingId?(ar?"تم تحديث بيانات الصنف.":"Item updated."):(ar?("تم حفظ الصنف بالكود "+generatedSku):("Item saved with code "+generatedSku))); setShowForm(false);setEditingId("");
       setDraft({ sku:"", warehouseId:warehouses[0]?.id||"", nameAr:"", nameEn:"", kind:"raw_material", unit:units[0]?.code ?? "", barcode:"", reorder:"0", sizes:"", colors:"" });
@@ -299,7 +299,7 @@ export default function ProductsPage({ language,canWrite=true }: { language: Lan
 
   function openCreate(){setEditingId("");setDraft({sku:"",warehouseId:warehouses[0]?.id||"",nameAr:"",nameEn:"",kind:"raw_material",unit:units[0]?.code??"",barcode:"",reorder:"0",sizes:"",colors:""});setError("");setNotice("");setShowForm(true);}
   function openEdit(item:ProductView){setEditingId(item.id);setDraft({sku:item.sku,warehouseId:"",nameAr:item.name_ar,nameEn:item.name_en||"",kind:item.product_kind as ProductKind,unit:item.base_unit,barcode:item.barcode||"",reorder:String(item.reorder_level),sizes:"",colors:""});setError("");setNotice("");setShowForm(true);}
-  async function toggleActive(item:ProductView){if(!supabase||!canWrite)return;setBusy(true);setError("");setNotice("");const {error}=await supabase.from("products").update({is_active:!item.is_active}).eq("id",item.id);if(error)setError(error.message);else{invalidateQueryCache("products:");setNotice(ar?(item.is_active?"تم إيقاف الصنف.":"تم تفعيل الصنف."):(item.is_active?"Item deactivated.":"Item activated."));await load(true);}setBusy(false);}
+  async function toggleActive(item:ProductView){if(!supabase||!canWrite)return;setBusy(true);setError("");setNotice("");const {error}=await supabase.from("products").update({is_active:!item.is_active}).eq("id",item.id);if(error)setError(getDatabaseError(error,language));else{invalidateQueryCache("products:");setNotice(ar?(item.is_active?"تم إيقاف الصنف.":"تم تفعيل الصنف."):(item.is_active?"Item deactivated.":"Item activated."));await load(true);}setBusy(false);}
   async function addVariant(event:FormEvent<HTMLFormElement>){
     event.preventDefault();if(!supabase||!canWrite||!selected)return;
     const size=variantDraft.size.trim().toUpperCase(),color=variantDraft.color.trim().toUpperCase(),barcode=variantDraft.barcode.trim();
@@ -307,21 +307,21 @@ export default function ProductsPage({ language,canWrite=true }: { language: Lan
     if(selected.variants.some(v=>(v.size_code||"").toUpperCase()===size&&(v.color_code||"").toUpperCase()===color)){setError(ar?"هذا المقاس واللون مضافان بالفعل.":"This size and color already exist.");return;}
     setVariantSaving(true);setError("");
     const {data,error}=await supabase.from("product_variants").insert({product_id:selected.id,size_code:size,color_code:color,barcode:barcode||null,attributes:{}}).select("*").single();
-    if(error)setError(error.code==="23505"?(ar?"المتغير أو الباركود مستخدم بالفعل.":"Variant or barcode already exists."):error.message);
+    if(error)setError(error.code==="23505"?(ar?"المتغير أو الباركود مستخدم بالفعل.":"Variant or barcode already exists."):getDatabaseError(error,language));
     else{invalidateQueryCache("products:");const next={...selected,variants:[...selected.variants,data as VariantRow]};setSelected(next);setProducts(rows=>rows.map(item=>item.id===selected.id?next:item));setVariantDraft({size:"",color:"",barcode:""});setNotice(ar?"تمت إضافة المتغير.":"Variant added.");}
     setVariantSaving(false);
   }
   async function saveVariantBarcode(variant:VariantRow,barcode:string){
     if(!supabase||!canWrite)return;setVariantSaving(true);setError("");
     const {error}=await supabase.from("product_variants").update({barcode:barcode.trim()||null}).eq("id",variant.id);
-    if(error)setError(error.code==="23505"?(ar?"الباركود مستخدم بالفعل.":"Barcode already exists."):error.message);
+    if(error)setError(error.code==="23505"?(ar?"الباركود مستخدم بالفعل.":"Barcode already exists."):getDatabaseError(error,language));
     else{invalidateQueryCache("products:");const next={...selected!,variants:selected!.variants.map(v=>v.id===variant.id?{...v,barcode:barcode.trim()||null}:v)};setSelected(next);setProducts(rows=>rows.map(item=>item.id===next.id?next:item));setNotice(ar?"تم تحديث الباركود.":"Barcode updated.");}
     setVariantSaving(false);
   }
   async function openUnitMappings(item:ProductView){
     if(!supabase)return;setError("");setUnitProduct(item);setProductUnits([]);
     const {data,error}=await supabase.from("product_units").select("*").eq("product_id",item.id).order("unit_code");
-    if(error){setError(error.message);return;}
+    if(error){setError(getDatabaseError(error,language));return;}
     const rows=(data||[]) as ProductUnitRow[];setProductUnits(rows);
     const first=units.find(unit=>unit.code!==item.base_unit&&!rows.some(row=>row.unit_code===unit.code));
     setUnitDraft({unit_code:first?.code||"",conversion:"1",purchase:true,sales:true});
@@ -332,14 +332,14 @@ export default function ProductsPage({ language,canWrite=true }: { language: Lan
     if(!unitDraft.unit_code||unitDraft.unit_code===unitProduct.base_unit||!Number.isFinite(conversion)||conversion<=0){setError(ar?"اختر وحدة مختلفة ومعامل تحويل أكبر من صفر.":"Choose a different unit and a conversion factor greater than zero.");return;}
     setUnitSaving(true);setError("");
     const {data,error}=await supabase.from("product_units").insert({product_id:unitProduct.id,unit_code:unitDraft.unit_code,conversion_to_base:conversion,is_base:false,is_purchase_unit:unitDraft.purchase,is_sales_unit:unitDraft.sales}).select("*").single();
-    if(error)setError(error.code==="23505"?(ar?"وحدة التحويل مضافة بالفعل.":"This unit is already configured."):error.message);
+    if(error)setError(error.code==="23505"?(ar?"وحدة التحويل مضافة بالفعل.":"This unit is already configured."):getDatabaseError(error,language));
     else{setProductUnits(rows=>[...rows,data as ProductUnitRow].sort((a,b)=>a.unit_code.localeCompare(b.unit_code)));const next=units.find(unit=>unit.code!==unitProduct.base_unit&&!productUnits.some(row=>row.unit_code===unit.code)&&unit.code!==unitDraft.unit_code);setUnitDraft({unit_code:next?.code||"",conversion:"1",purchase:true,sales:true});}
     setUnitSaving(false);
   }
   async function saveUnitMapping(row:ProductUnitRow){
     if(!supabase||!canWrite)return;setUnitSaving(true);setError("");
     const {error}=await supabase.from("product_units").update({conversion_to_base:row.conversion_to_base,is_purchase_unit:row.is_purchase_unit,is_sales_unit:row.is_sales_unit}).eq("id",row.id);
-    if(error)setError(error.message);else setNotice(ar?"تم حفظ معامل التحويل.":"Conversion saved.");
+    if(error)setError(getDatabaseError(error,language));else setNotice(ar?"تم حفظ معامل التحويل.":"Conversion saved.");
     setUnitSaving(false);
   }
 

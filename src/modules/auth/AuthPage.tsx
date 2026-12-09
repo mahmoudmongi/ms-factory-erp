@@ -4,6 +4,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "../../lib/database.types";
 import type { Language } from "../../i18n";
 import { companyBrandTitle, companyDisplayName, companyLogoSrc, getCachedBranding } from "../../lib/branding";
+import { getDatabaseError } from "../../lib/erp";
 
 type Props = {
   client: SupabaseClient<Database>;
@@ -107,7 +108,7 @@ export default function AuthPage({ client, language, onLanguageChange, logoUrl, 
         setNotice(t.recoverySent);
       }
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : t.error);
+      setError(getDatabaseError(cause,language));
     } finally {
       setBusy(false);
     }

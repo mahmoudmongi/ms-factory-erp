@@ -332,20 +332,59 @@ async function createPurchaseItem(e:FormEvent<HTMLFormElement>){
    }catch(e){setError(getDatabaseError(e,language));}finally{setSaving(false);}
    return;
   }
-  async function assignOnlyEligibleWarehouse(id:string){
-   if(!supabase||metaByInvoice.get(id)?.warehouse_id)return;
+  async function assignOnlyEligibleWarehouse(id:string):Promise<string|null>{
+   const existingWarehouse=metaByInvoice.get(id)?.warehouse_id||null;
+   if(!supabase||existingWarehouse)return existingWarehouse;
    const lineTypes=invoiceLines.filter(l=>l.document_id===id).map(l=>allowedWarehouseTypes(products.find(p=>p.id===l.product_id)?.product_kind||""));
-   if(!lineTypes.length||lineTypes.some(types=>!types.length))return;
+   if(!lineTypes.length||lineTypes.some(types=>!types.length))return null;
    const eligibleTypes=lineTypes.reduce((a,types)=>a.filter(x=>types.includes(x)));
-   if(!eligibleTypes.length)return;
+   if(!eligibleTypes.length)return null;
    const options=warehouses.filter(w=>eligibleTypes.includes(w.warehouse_type));
-   if(options.length!==1)return;
+   if(options.length!==1)return null;
    const {error}=await supabase.rpc("set_purchase_invoice_draft_warehouse",{p_invoice_id:id,p_warehouse_id:options[0].id});
    if(error)throw error;
+   return options[0].id;
+  }
+  // Imported purchase drafts may carry NULL received/accepted/rejected
+  // quantities. The detail editor only *shows* the defaults
+  // (received=quantity, accepted=quantity, rejected=0) until "Save line" is
+  // pressed, so posting straight from the detail (or the register) used to
+  // fail inside post_purchase_invoice with "allocation is incomplete".
+  // Persist the visible/defaulted quantities first — the same values the
+  // editor presents — then let posting proceed.
+  async function persistDraftLineQuantitiesBeforePost(id:string){
+   if(!supabase)return;
+   const isOpen=selectedInvoice?.id===id;
+   const sourceLines=isOpen?selectedInvoiceDetailLines:invoiceLines.filter(line=>line.document_id===id);
+   for(const line of sourceLines){
+    const draft=isOpen?draftLineEdit(line):null;
+    const needsPersist=line.received_quantity==null||line.accepted_quantity==null||line.rejected_quantity==null||(draft!==null&&dirtyLineIds.includes(line.id));
+    if(!needsPersist)continue;
+    const product=products.find(p=>p.id===(draft?draft.product_id:line.product_id));
+    if(!product)throw new Error(ar?"اختر صنفاً صحيحاً من دليل الأصناف.":"Select a valid catalog item.");
+    const unitCode=draft?draft.unit_code:(line.unit_code||product.base_unit);
+    const unit=product.base_unit===unitCode?{conversion_to_base:1}:product.units.find(u=>u.unit_code===unitCode&&u.is_purchase_unit);
+    if(!unit)throw new Error(ar?"وحدة الشراء غير معرفة للصنف المختار.":"The selected purchase unit is not configured for this item.");
+    const {error}=await (supabase as any).rpc("update_draft_invoice_line",{p_invoice_id:id,p_line_id:line.id,p_product_id:product.id,p_variant_id:(draft?draft.variant_id:(line.variant_id||""))||null,p_quantity:Number(draft?draft.quantity:String(line.quantity)),p_unit_price:Number(draft?draft.unit_price:String(line.unit_price)),p_discount_amount:Number(draft?draft.discount_amount:String(line.discount_amount)),p_unit_code:unitCode,p_conversion_to_base:Number(unit.conversion_to_base),p_received_quantity:Number(draft?draft.received_quantity:(line.received_quantity==null?String(line.quantity):String(line.received_quantity))),p_accepted_quantity:Number(draft?draft.accepted_quantity:(line.accepted_quantity==null?String(line.quantity):String(line.accepted_quantity))),p_rejected_quantity:Number(draft?draft.rejected_quantity:(line.rejected_quantity==null?"0":String(line.rejected_quantity)))});
+    if(error)throw error;
+   }
   }
   async function post(id:string){if(!canWrite)return;
   if(!supabase)return;setPosting(id);setError("");setNotice("");
-  try{await assignOnlyEligibleWarehouse(id);const {error}=await supabase.rpc("post_purchase_invoice",{p_invoice_id:id});if(error)throw error;if(selectedInvoice?.id===id)setSelectedInvoice(v=>v?{...v,status:"posted"}:v);setNotice(t.postedMsg);await load(true);}
+  try{
+   // A warehouse picked in the open detail (the select only stages it until
+   // "Save warehouse") is persisted here before posting, and a draft with no
+   // warehouse at all stops with a clear instruction instead of failing
+   // inside the posting RPC ("requires an active receiving warehouse").
+   const pickedWarehouse=selectedInvoice?.id===id?draftWarehouse:"";
+   if(pickedWarehouse&&pickedWarehouse!==metaByInvoice.get(id)?.warehouse_id){
+    const {error:warehouseError}=await supabase.rpc("set_purchase_invoice_draft_warehouse",{p_invoice_id:id,p_warehouse_id:pickedWarehouse});
+    if(warehouseError)throw warehouseError;
+   }
+   const effectiveWarehouse=pickedWarehouse||await assignOnlyEligibleWarehouse(id);
+   if(!effectiveWarehouse){setError(ar?"اختر مخزن الاستلام من قائمة «المخزن» في تفاصيل الفاتورة أولاً، ثم رحّل الفاتورة.":"Choose the receiving warehouse in the invoice details first, then post the invoice.");return;}
+   await persistDraftLineQuantitiesBeforePost(id);
+    const {error}=await supabase.rpc("post_purchase_invoice",{p_invoice_id:id});if(error)throw error;if(selectedInvoice?.id===id)setSelectedInvoice(v=>v?{...v,status:"posted"}:v);setNotice(t.postedMsg);await load(true);}
   catch(e){setError(getDatabaseError(e,language));}finally{setPosting("");}
  }
  async function cancel(id:string){if(!canWrite)return;
@@ -403,7 +442,7 @@ async function createPurchaseItem(e:FormEvent<HTMLFormElement>){
    if(result==="shared")setNotice(ar?"تم فتح خيارات مشاركة ملف PDF.":"PDF sharing options opened.");
    else if(result==="downloaded")setNotice(ar?"تم تنزيل ملف PDF على جهازك.":"PDF downloaded to your device.");
    else if(result==="printed")setNotice(ar?"تم فتح مستند الطباعة — احفظه بصيغة PDF.":"Print document opened — save it as PDF.");
-  }catch(error){setError(error instanceof Error?error.message:(ar?"تعذر إنشاء ملف PDF.":"Could not create the PDF file."));}
+  }catch(error){setError(getDatabaseError(error,language));}
   finally{setPdfBusy(false);}
  }
 

@@ -152,7 +152,7 @@ export function getDatabaseError(error: unknown, language: "ar" | "en"): string 
       ? "أحد الحسابات المستخدمة غير نشط أو لا يقبل الترحيل. افتح دليل الحسابات، وراجع الحساب المحدد وتأكد من تفعيله والسماح بالترحيل."
       : "A journal account is inactive or does not allow posting. Review the selected account in the chart of accounts.";
   }
-  if (/duplicate key|unique constraint|already exists/i.test(diagnostic)) {
+  if (code === "23505" || /duplicate key|unique constraint|already exists/i.test(diagnostic)) {
     return language === "ar" ? "هذه البيانات مسجلة بالفعل. راجع الكود أو رقم المستند وحاول مرة أخرى." : "This record already exists. Check the code or document number and try again.";
   }
   if (/row-level security|permission denied|not allowed|insufficient privilege/i.test(diagnostic) || code === "42501") {
@@ -169,12 +169,64 @@ export function getDatabaseError(error: unknown, language: "ar" | "en"): string 
       ? "لا يمكن ترحيل فاتورة الشراء لأن الكمية المقبولة لم تُحدد أو لم تُوزع بالكامل على بنود المخزون. راجع الكمية المستلمة والمقبولة وتوزيعها على البنود؛ هذا ليس دليلاً على وجود عجز في رصيد المخزون."
       : "The purchase invoice cannot be posted because accepted quantities are missing or not fully allocated to inventory lines. Review received/accepted quantities and their allocations; this does not indicate an existing stock shortage.";
   }
+  if (/requires an active receiving warehouse|requires an active warehouse|no (active )?(receiving |issue )?warehouse|warehouse is required|missing warehouse/i.test(diagnostic)) {
+    return language === "ar" ? "اختر مخزن الاستلام/الصرف النشط من قائمة «المخزن» في تفاصيل الفاتورة أولاً ثم أعد محاولة الترحيل. الفاتورة بلا مخزن لا يمكن ترحيلها." : "Choose an active receiving/issue warehouse in the invoice details first, then retry posting. An invoice without a warehouse cannot be posted.";
+  }
+  if (/invalid login credentials|invalid email or password|invalid username or password/i.test(diagnostic)) {
+    return language === "ar" ? "بيانات الدخول غير صحيحة. تأكد من البريد الإلكتروني أو اسم المستخدم وكلمة المرور ثم حاول مرة أخرى." : "The sign-in credentials are invalid. Check the email/username and password, then try again.";
+  }
+  if (/email not confirmed/i.test(diagnostic)) {
+    return language === "ar" ? "الحساب غير مفعّل بعد. أكّد البريد الإلكتروني أولاً من رابط التفعيل ثم سجّل الدخول." : "This account is not confirmed yet. Confirm the email first, then sign in.";
+  }
+  if (/password should be at least|password.*too short|weak password|password.*at least \d+ characters/i.test(diagnostic)) {
+    return language === "ar" ? "كلمة المرور ضعيفة أو قصيرة جدًا. اختر كلمة مرور أطول وأقوى ثم حاول مرة أخرى." : "The password is too short or too weak. Choose a longer, stronger password and try again.";
+  }
+  if (/session (is )?(expired|not found)|token (is )?(expired|invalid)|jwt expired|invalid jwt|expired.*otp|invalid otp|invalid verification/i.test(diagnostic)) {
+    return language === "ar" ? "انتهت جلسة الدخول أو رمز التحقق غير صالح. سجّل الدخول مرة أخرى ونفّذ العملية من جديد." : "Your session or verification code has expired or is invalid. Sign in again and retry.";
+  }
+  if (/failed to fetch|networkerror|network request failed|load failed|fetch failed/i.test(diagnostic)) {
+    return language === "ar" ? "تعذر الاتصال بالخادم. تحقق من اتصال الإنترنت ثم أعد المحاولة." : "Could not reach the server. Check your internet connection and try again.";
+  }
+  if (code === "429" || /too many requests|rate limit/i.test(diagnostic)) {
+    return language === "ar" ? "تم إرسال طلبات كثيرة في وقت قصير. انتظر لحظات ثم حاول مرة أخرى." : "Too many requests in a short time. Wait a moment and try again.";
+  }
+  if (code === "23503" || /foreign key|violates foreign key/i.test(diagnostic)) {
+    return language === "ar" ? "لا يمكن حفظ العملية لأن بيانات مرتبطة بها مفقودة أو محذوفة (مثل عميل أو مورد أو صنف أو مخزن غير موجود). راجع الاختيارات المرتبطة ثم حاول مرة أخرى." : "The operation references a missing or deleted record (such as a party, item or warehouse). Review the linked selections and try again.";
+  }
+  if (code === "23502" || /null value in column/i.test(diagnostic)) {
+    return language === "ar" ? "أحد الحقول الإلزامية فارغ. راجع البيانات المدخلة واملأ الحقول المطلوبة ثم حاول مرة أخرى." : "A required field is empty. Review the entered data, fill the required fields and try again.";
+  }
+  if (code === "23514") {
+    return language === "ar" ? "البيانات المدخلة لا تستوفي قواعد التحقق (مثل قيم سالبة أو كمية أو سعر غير منطقي أو حالة غير مسموحة). راجع الحقول المدخلة ثم حاول مرة أخرى." : "The entered data violates a validation rule (such as a negative value, an invalid quantity/price or a disallowed state). Review the fields and try again.";
+  }
+  if (code === "22P02" || /invalid input syntax/i.test(diagnostic)) {
+    return language === "ar" ? "صيغة أحد الحقول غير صحيحة (رقم أو تاريخ أو معرّف). راجع القيم المدخلة ثم حاول مرة أخرى." : "A field value has an invalid format (number, date or identifier). Review the entered values and try again.";
+  }
+  if (code === "PGRST116" || /results contain 0 rows|no rows returned/i.test(diagnostic)) {
+    return language === "ar" ? "السجل المطلوب غير موجود. أعد تحميل الشاشة وتأكد من اختيارك ثم حاول مرة أخرى." : "The requested record was not found. Reload the screen, check your selection and try again.";
+  }
+  if (/already (posted|approved|cancelled|canceled)|has already been (posted|cancelled|canceled)|is already (posted|cancelled|canceled)/i.test(diagnostic)) {
+    return language === "ar" ? "هذه العملية مرحّلة أو معتمدة بالفعل (أو ملغاة) ولا يمكن تنفيذ هذا الإجراء عليها مرة أخرى. حدّث الشاشة لرؤية حالتها الحالية." : "This document is already posted/approved (or cancelled), so the action cannot be repeated. Refresh the screen to see its current state.";
+  }
+  if (/quantity must|amount must|must be (greater than|positive|non-negative|at least)|cannot exceed|exceeds the (available|outstanding|remaining|allowed)/i.test(diagnostic)) {
+    return language === "ar" ? "الكمية أو المبلغ المدخل غير صالح: يجب أن يكون ضمن الحد المسموح ولا يتجاوز المتاح أو المستحق. راجع الكمية والمبلغ ثم حاول مرة أخرى." : "The entered quantity or amount is invalid: it must be within the allowed limit and not exceed what is available or outstanding. Review the quantity and amount, then try again.";
+  }
+  if (/object not found|bucket not found|storage (error|object)/i.test(diagnostic)) {
+    return language === "ar" ? "تعذر العثور على الملف المخزّن أو حفظه. أعد المحاولة، وإذا تكرر الخطأ أعد اختيار الملف." : "The stored file could not be found or saved. Try again, or choose the file again if it persists.";
+  }
+  if (/not found|does not exist/i.test(diagnostic)) {
+    return language === "ar" ? "العنصر المطلوب غير موجود أو تم حذفه. أعد تحميل الشاشة وتأكد من الاختيار ثم حاول مرة أخرى." : "The requested item does not exist or was deleted. Reload the screen, check the selection and try again.";
+  }
   if (/stock|inventory|quantity.*(available|insufficient)|negative/i.test(diagnostic)) {
     return language === "ar" ? "تعذر إتمام العملية بسبب رصيد المخزون أو كمية الصنف. راجع المخزن والكمية المتاحة." : "The operation failed because of stock availability or item quantity. Check the selected warehouse and available quantity.";
   }
   if (language === "ar") {
-    if (message) return "تعذر تنفيذ العملية: " + message + (details && details !== message ? " — " + details : "") + (code ? " (كود: " + code + ")" : "");
-    return "حدث خطأ غير محدد من قاعدة البيانات. أعد المحاولة، وإذا تكرر أرسل تفاصيل الخطأ إلى الدعم.";
+    // Arabic errors already written by the app stay as-is; anything else
+    // (raw Postgres/PostgREST/browser English) is shown as a clear Arabic
+    // message with its error code so the user can see where it failed,
+    // never as raw English text.
+    if (/[\u0600-\u06FF]/.test(message)) return message + (details && details !== message && /[\u0600-\u06FF]/.test(details) ? " — " + details : "");
+    return "حدث خطأ أثناء تنفيذ العملية" + (code ? " (كود الخطأ: " + code + ")" : "") + ". أعد المحاولة، وإذا تكرر الخطأ أرسل لقطة منه إلى الدعم لتحديد مكانه.";
   }
   return diagnostic || (code ? "Database error (" + code + ")." : "An unexpected database error occurred. Please try again.");
 }

@@ -288,22 +288,35 @@ export default function SalesInvoicePage({language,canWrite=true}:{language:Lang
    return;
   }
   function invoiceActionError(e:unknown){const message=e&&typeof e==="object"&&"message" in e?String((e as {message?:unknown}).message??""):String(e??"");if(message.includes("Credit limit exceeded"))return ar?"لا يمكن ترحيل الفاتورة لأن مديونية العميل الحالية مضافاً إليها هذه الفاتورة ستتجاوز حد الائتمان المسجل. راجع حد الائتمان أو حصّل جزءاً من المستحقات أولاً.":message;return getDatabaseError(e,language);}
- async function assignOnlyEligibleWarehouse(id:string){
-   if(!supabase||metaByInvoice.get(id)?.warehouse_id)return;
+ async function assignOnlyEligibleWarehouse(id:string):Promise<string|null>{
+   const existingWarehouse=metaByInvoice.get(id)?.warehouse_id||null;
+   if(!supabase||existingWarehouse)return existingWarehouse;
    const lines=invoiceLines.filter(l=>l.document_id===id);
-   if(lines.some(l=>l.product_id&&!products.find(p=>p.id===l.product_id)))return;
+   if(lines.some(l=>l.product_id&&!products.find(p=>p.id===l.product_id)))return null;
    const lineTypes=lines.map(l=>allowedWarehouseTypes(products.find(p=>p.id===l.product_id)?.product_kind||""));
-   if(!lineTypes.length||lineTypes.some(types=>!types.length))return;
+   if(!lineTypes.length||lineTypes.some(types=>!types.length))return null;
    const eligibleTypes=lineTypes.reduce((a,types)=>a.filter(x=>types.includes(x)));
-   if(!eligibleTypes.length)return;
+   if(!eligibleTypes.length)return null;
    const options=warehouses.filter(w=>eligibleTypes.includes(w.warehouse_type));
-   if(options.length!==1)return;
+   if(options.length!==1)return null;
    const {error}=await supabase.rpc("set_sales_invoice_draft_warehouse",{p_invoice_id:id,p_warehouse_id:options[0].id});
    if(error)throw error;
+   return options[0].id;
   }
  async function post(id:string){if(!canWrite)return;
   if(!supabase)return;setPosting(id);setError("");setNotice("");
-  try{await assignOnlyEligibleWarehouse(id);const {error}=await supabase.rpc("post_sales_invoice",{p_invoice_id:id});if(error)throw error;if(selectedInvoice?.id===id)setSelectedInvoice(v=>v?{...v,status:"posted"}:v);setNotice(t.postedMsg);await load();}
+  try{
+   // Same contract as purchases: persist a warehouse picked in the open
+   // detail before posting, and stop with a clear instruction when the
+   // draft has no warehouse at all instead of failing inside the RPC.
+   const pickedWarehouse=selectedInvoice?.id===id?draftWarehouse:"";
+   if(pickedWarehouse&&pickedWarehouse!==metaByInvoice.get(id)?.warehouse_id){
+    const {error:warehouseError}=await supabase.rpc("set_sales_invoice_draft_warehouse",{p_invoice_id:id,p_warehouse_id:pickedWarehouse});
+    if(warehouseError)throw warehouseError;
+   }
+   const effectiveWarehouse=pickedWarehouse||await assignOnlyEligibleWarehouse(id);
+   if(!effectiveWarehouse){setError(ar?"اختر مخزن الصرف من قائمة «المخزن» في تفاصيل الفاتورة أولاً، ثم رحّل الفاتورة.":"Choose the issue warehouse in the invoice details first, then post the invoice.");return;}
+   const {error}=await supabase.rpc("post_sales_invoice",{p_invoice_id:id});if(error)throw error;if(selectedInvoice?.id===id)setSelectedInvoice(v=>v?{...v,status:"posted"}:v);setNotice(t.postedMsg);await load();}
   catch(e){setError(invoiceActionError(e));}finally{setPosting("");}
  }
  async function cancel(id:string){if(!canWrite)return;
@@ -351,7 +364,7 @@ export default function SalesInvoicePage({language,canWrite=true}:{language:Lang
    if(result==="shared")setNotice(ar?"تم فتح خيارات مشاركة ملف PDF.":"PDF sharing options opened.");
    else if(result==="downloaded")setNotice(ar?"تم تنزيل ملف PDF على جهازك.":"PDF downloaded to your device.");
    else if(result==="printed")setNotice(ar?"تم فتح مستند الطباعة — احفظه بصيغة PDF.":"Print document opened — save it as PDF.");
-  }catch(error){setError(error instanceof Error?error.message:(ar?"تعذر إنشاء ملف PDF.":"Could not create the PDF file."));}
+  }catch(error){setError(getDatabaseError(error,language));}
   finally{setPdfBusy(false);}
  }
 

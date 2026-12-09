@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 
 const app = readFileSync("src/App.tsx", "utf8");
 const erp = readFileSync("src/lib/erp.ts", "utf8");
@@ -63,4 +63,27 @@ assert.doesNotMatch(hrPage, /db\.from\("branches"\)\.select\("organization_id"\)
 assert.match(hrPage, /const policyResult=results\[11\];/, "HRPage penalty policies must come from the parallel batch (index 11).");
 assert.match(hrPage, /if\(ri===11\|\|ri===12\)continue;/, "HRPage tolerant results (policies/journals) must stay excluded from the strict error loop.");
 
-console.log("Login performance contracts passed: no login warming/prefetch, cached+primed scope from local session, dashboard first-paint-first with 120s cache, branded splash in program colors, lazy orders load, parallel invoice/HR phases.");
+// --- Errors must reach the user in Arabic, never as raw English text -------
+// getDatabaseError maps Postgres/PostgREST/auth/browser failures to clear
+// Arabic guidance; every screen must route its errors through it instead of
+// displaying error.message directly.
+function walkSources(dir) {
+  const out = [];
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const full = `${dir}/${entry.name}`;
+    if (entry.isDirectory()) out.push(...walkSources(full));
+    else if (/\.(ts|tsx)$/.test(entry.name)) out.push(full);
+  }
+  return out;
+}
+const rawErrorSites = [];
+for (const file of [...walkSources("src/modules"), ...walkSources("src/components"), "src/App.tsx"]) {
+  const src = readFileSync(file, "utf8");
+  if (/set\w*Error\([^)]*\.message/.test(src) || /\{error\.message\}/.test(src)) rawErrorSites.push(file);
+}
+assert.deepEqual(rawErrorSites, [], "Every user-visible error must go through getDatabaseError (Arabic); displaying raw .message is banned.");
+assert.doesNotMatch(erp, /return "تعذر تنفيذ العملية: " \+ message/, "Arabic fallback must not echo the raw English message.");
+assert.match(erp, /حدث خطأ أثناء تنفيذ العملية/, "Arabic fallback must be a clear Arabic message (with error code).");
+assert.match(erp, /بيانات الدخول غير صحيحة/, "Auth failures must be mapped to Arabic guidance.");
+
+console.log("Login performance contracts passed: no login warming/prefetch, cached+primed scope from local session, dashboard first-paint-first with 120s cache, branded splash in program colors, lazy orders load, parallel invoice/HR phases, Arabic user errors via getDatabaseError (no raw .message sites).");

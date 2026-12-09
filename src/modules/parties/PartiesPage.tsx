@@ -7,7 +7,7 @@ import type { Tables } from "../../lib/database.types";
 import { supabase } from "../../lib/supabase";
 import DateRangeFilter from "../../components/DateRangeFilter";
 import { printStatementDocument, shareStatementDocument, type StatementDocumentData } from "../../lib/invoiceDocument";
-import { fetchAllRows, getErpScope } from "../../lib/erp";
+import { fetchAllRows, getErpScope, getDatabaseError } from "../../lib/erp";
 import { getOrLoadCached, invalidateQueryCache } from "../../lib/queryCache";
 import { Share2, FileSpreadsheet, Printer } from "lucide-react";
 import { downloadExcelFile } from "../../lib/export";
@@ -48,7 +48,7 @@ export default function PartiesPage({language,canWrite=true}:{language:Language;
    },{force,ttlMs:5*60*1000});
    setOrganizationId(snapshot.organizationId);setBaseCurrency(snapshot.baseCurrency);setRows(snapshot.rows);
    setCompanyInfo({nameAr:snapshot.companyNameAr||"",nameEn:snapshot.companyNameEn||"",address:snapshot.companyAddress||"",tax:snapshot.companyTax||"",logoUrl:snapshot.companyLogoPath?client.storage.from("ms-factory-branding").getPublicUrl(snapshot.companyLogoPath).data.publicUrl:""});
-  }catch(e){setError(e instanceof Error?e.message:t.loadError);}
+  }catch(e){setError(getDatabaseError(e,language));}
   finally{setLoading(false);}
  }
  useErpRealtimeRefresh(() => { invalidateQueryCache("parties:"); void load(true); }, ["documents","cash_documents","sales_returns","purchase_returns"]);
@@ -82,7 +82,7 @@ export default function PartiesPage({language,canWrite=true}:{language:Language;
   };
  }
  async function printStatementA4(){const data=buildStatementDocumentData();if(!data||!selectedParty)return;const opened=await printStatementDocument(data,"كشف-حساب-"+selectedParty.party_code);if(!opened)window.print();}
- async function shareStatementPdf(){const data=buildStatementDocumentData();if(!data||!selectedParty)return;setPdfBusy(true);setStatementError("");try{const result=await shareStatementDocument(data,"كشف-حساب-"+selectedParty.party_code,ar?"كشف حساب الطرف "+selectedParty.name_ar:"Party statement "+selectedParty.name_en);if(result==="downloaded")setNotice(ar?"تم تنزيل كشف الحساب PDF.":"Statement PDF downloaded.");else if(result==="shared")setNotice(ar?"تم فتح خيارات مشاركة كشف الحساب.":"Statement sharing options opened.");else if(result==="printed")setNotice(ar?"تم فتح مستند الطباعة — احفظه بصيغة PDF.":"Print document opened — save it as PDF.");}catch(e){setStatementError(e instanceof Error?e.message:(ar?"تعذر تجهيز PDF.":"Could not prepare PDF."));}finally{setPdfBusy(false);}}
+ async function shareStatementPdf(){const data=buildStatementDocumentData();if(!data||!selectedParty)return;setPdfBusy(true);setStatementError("");try{const result=await shareStatementDocument(data,"كشف-حساب-"+selectedParty.party_code,ar?"كشف حساب الطرف "+selectedParty.name_ar:"Party statement "+selectedParty.name_en);if(result==="downloaded")setNotice(ar?"تم تنزيل كشف الحساب PDF.":"Statement PDF downloaded.");else if(result==="shared")setNotice(ar?"تم فتح خيارات مشاركة كشف الحساب.":"Statement sharing options opened.");else if(result==="printed")setNotice(ar?"تم فتح مستند الطباعة — احفظه بصيغة PDF.":"Print document opened — save it as PDF.");}catch(e){setStatementError(getDatabaseError(e,language));}finally{setPdfBusy(false);}}
 
  function openCreate(){setEditingId("");setDraft({code:"",nameAr:"",nameEn:"",kind:"customer",phone:"",email:"",tax:"",creditLimit:"0"});setError("");setNotice("");setShow(true);}
  function openEdit(p:PartyRow){setEditingId(p.id);setDraft({code:p.party_code,nameAr:p.name_ar,nameEn:p.name_en||"",kind:p.party_kind as PartyKind,phone:p.phone||"",email:p.email||"",tax:p.tax_number||"",creditLimit:String(p.credit_limit)});setError("");setNotice("");setShow(true);}
@@ -106,10 +106,10 @@ export default function PartiesPage({language,canWrite=true}:{language:Language;
    const cashItems=(cash.data||[]).filter(x=>x.status==="posted").map(x=>({id:x.id,date:x.document_date,number:x.document_number,type:x.document_type==="receipt"?(ar?"سند قبض":"Receipt"):x.document_type==="payment"?(ar?"سند صرف":"Payment"):x.document_type==="customer_refund"?(ar?"رد نقدي للعميل":"Customer Refund"):(ar?"تحصيل رد مورد":"Supplier Refund"),status:x.status,currency:x.currency_code,debit:x.document_type==="payment"||x.document_type==="supplier_refund"?Number(x.amount):0,credit:x.document_type==="receipt"||x.document_type==="customer_refund"?Number(x.amount):0}));
    const all=[...docItems,...cashItems].sort((a,b)=>a.date.localeCompare(b.date)||a.number.localeCompare(b.number));
    const balances=new Map<string,number>();setMovements(all.map(x=>{const balance=(balances.get(x.currency)||0)+x.debit-x.credit;balances.set(x.currency,balance);return {...x,balance};}));
-  }catch(e){setStatementError(e instanceof Error?e.message:(ar?"تعذر تحميل كشف الحساب.":"Could not load account statement."));}
+  }catch(e){setStatementError(getDatabaseError(e,language));}
   finally{setStatementLoading(false);}
  }
- async function toggleActive(p:PartyRow){if(!supabase||!canWrite)return;setBusy(true);setError("");setNotice("");const {error}=await supabase.from("parties").update({is_active:!p.is_active}).eq("id",p.id);if(error)setError(error.message);else{invalidateQueryCache("parties:");setNotice(ar?(p.is_active?"تم إيقاف الطرف.":"تم تفعيل الطرف."):(p.is_active?"Party deactivated.":"Party activated."));await load(true);}setBusy(false);}
+ async function toggleActive(p:PartyRow){if(!supabase||!canWrite)return;setBusy(true);setError("");setNotice("");const {error}=await supabase.from("parties").update({is_active:!p.is_active}).eq("id",p.id);if(error)setError(getDatabaseError(error,language));else{invalidateQueryCache("parties:");setNotice(ar?(p.is_active?"تم إيقاف الطرف.":"تم تفعيل الطرف."):(p.is_active?"Party deactivated.":"Party activated."));await load(true);}setBusy(false);}
  async function submit(e:FormEvent<HTMLFormElement>){
   e.preventDefault();if(!supabase)return;
   if(!draft.code.trim()||!draft.nameAr.trim()||!organizationId){setError(t.required);return;}
@@ -118,7 +118,7 @@ export default function PartiesPage({language,canWrite=true}:{language:Language;
   const result=editingId
    ? await supabase.from("parties").update(values).eq("id",editingId)
    : await supabase.from("parties").insert({...values,organization_id:organizationId});
-  if(result.error)setError(result.error.code==="23505"?t.duplicate:result.error.message);
+  if(result.error)setError(result.error.code==="23505"?t.duplicate:getDatabaseError(result.error,language));
   else{setNotice(editingId?(ar?"تم تحديث بيانات الطرف.":"Party updated."):t.saved);setShow(false);setEditingId("");setDraft({code:"",nameAr:"",nameEn:"",kind:"customer",phone:"",email:"",tax:"",creditLimit:"0"});invalidateQueryCache("parties:");await load(true);}
   setBusy(false);
  }

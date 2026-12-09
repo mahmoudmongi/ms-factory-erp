@@ -1,5 +1,6 @@
 import { Component, type ErrorInfo, type ReactNode } from "react";
 import type { Language } from "../i18n";
+import { getDatabaseError } from "../lib/erp";
 
 type Props = { title: string; language: Language; children: ReactNode };
 type State = { error: Error | null };
@@ -22,7 +23,7 @@ export default class WorkspaceErrorBoundary extends Component<Props, State> {
       return <section className="module-panel" role="alert" aria-live="assertive">
         <div className="auth-message error">
           <strong>{ar ? `حدث خطأ أثناء فتح قسم ${this.props.title}` : `The ${this.props.title} section encountered an error`}</strong>
-          <p>{error.message}</p>
+          <p>{getDatabaseError(error,this.props.language)}</p>
         </div>
         <button type="button" className="catalog-button" onClick={() => this.setState({ error: null })}>
           {ar ? "إعادة المحاولة" : "Try again"}

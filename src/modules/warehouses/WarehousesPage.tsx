@@ -3,7 +3,7 @@ import { useErpRealtimeRefresh } from "../../lib/realtime";
 import { MapPin, Plus, Search, Warehouse, X } from "lucide-react";
 import type { Language } from "../../i18n";
 import type { Tables } from "../../lib/database.types";
-import { getErpScope } from "../../lib/erp";
+import { getErpScope, getDatabaseError } from "../../lib/erp";
 import { supabase } from "../../lib/supabase";
 import { currencyLabel } from "../../lib/format";
 import { getOrLoadCached, invalidateQueryCache } from "../../lib/queryCache";
@@ -37,7 +37,7 @@ export default function WarehousesPage({language}:{language:Language}){
    },{force});
    setBranchId(scope.branchId);setRows(warehouseRows);
   } catch (loadError) {
-   setError(loadError instanceof Error?loadError.message:t.loadError);
+   setError(getDatabaseError(loadError,language));
   }
   setLoading(false);
  }
@@ -49,7 +49,7 @@ export default function WarehousesPage({language}:{language:Language}){
   if(!draft.code.trim()||!draft.nameAr.trim()||!branchId){setError(t.required);return;}
   setBusy(true);setError("");setNotice("");
   const {error:saveError}=await supabase.from("warehouses").insert({branch_id:branchId,code:draft.code.trim().toUpperCase(),name_ar:draft.nameAr.trim(),name_en:draft.nameEn.trim()||draft.nameAr.trim(),warehouse_type:draft.kind,location:draft.location.trim()});
-  if(saveError)setError(saveError.code==="23505"?t.duplicate:saveError.message);
+  if(saveError)setError(saveError.code==="23505"?t.duplicate:getDatabaseError(saveError,language));
   else{invalidateQueryCache("warehouses:");setNotice(t.saved);setShow(false);setDraft({code:"",nameAr:"",nameEn:"",kind:"raw_materials",location:""});await load(true);}
   setBusy(false);
  }
@@ -65,7 +65,7 @@ export default function WarehousesPage({language}:{language:Language}){
    if(error)throw error;
    setWarehouseItems(data||[]);
    if(org.data?.base_currency)setWarehouseCurrency(org.data.base_currency);
-  }catch(openError){setError(openError instanceof Error?openError.message:t.loadError);}
+  }catch(openError){setError(getDatabaseError(openError,language));}
   setWarehouseItemsLoading(false);
  }
  return <section>
