@@ -59,3 +59,8 @@ active==="manufacturing" ? (productionTab==="subcontracting"?"subcontracting":pr
 - `npm run check:migrations`، `node scripts/check-quality-workflow.mjs`، `npm run check:all`، `npm run build`، وفحص Edge Function يجب أن تنجح قبل عرض المعاينة.
 - اختبارات SQL داخل `BEGIN/ROLLBACK` على QA موثقة في `docs/QUALITY-REWORK-WORKFLOW.md` من عمل سابق؛ لم تُعَد في هذه الدفعة، ولا تُعتبر نتيجة فحص مصري بديلاً عنها.
 - يُعرض للمستخدم ملخص واضح قبل أي دمج أو نشر.
+
+## حالة الدمج — 2026-12-09
+- الالتزام `d75829b` على `feat/quality-rework-materials-costs` مدفوع إلى `origin`، والمعاينة عُرضت للمستخدم ووافق على الدمج.
+- الدمج **مؤجل** بقرار المستخدم لأن مساحة العمل الرئيسية على `development-next` كانت مشغولة في ذلك الوقت بأعمال غير محفوظة لـ Agent آخر (تعديلات على `src/ux-polish.css` وصفحات متعددة). لا يجوز العمل أو الدمج في نفس المجلد بالتوازي.
+- عند توفر المجلد: يطبّق المُدمِج التغييرات الواردة أعلاه في `src/App.tsx` و`package.json`، ثم يدمج الفرع في `development-next`، ويشغّل `npm run check:all` و`npm run build` ويفحص النتيجة قبل أي دمج تالٍ. لا نشر إلى Production بدون موافقة منفصلة.
