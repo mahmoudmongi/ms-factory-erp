@@ -46,3 +46,22 @@ jobs:
         run: deno install --config supabase/functions/deno.json
       - name: Typecheck Supabase Edge Functions
         run: deno check --config supabase/functions/deno.json supabase/functions/admin-create-user/index.ts supabase/functions/username-login/index.ts
+
+  db-invariants:
+    # Replays every Supabase migration on a disposable in-process Postgres
+    # (PGlite) and asserts accounting balances and branch-scoped RLS.
+    # Never connects to a real QA or Production Supabase project.
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install dependencies
+        run: npm ci
+      - name: Verify environment isolation (no Production Supabase URL)
+        run: npm run check:env-isolation
+      - name: Run database accounting + RLS invariants
+        run: npm run test:db

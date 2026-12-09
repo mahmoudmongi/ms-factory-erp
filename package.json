@@ -54,7 +54,9 @@
     "check:hr-table-sorting": "node scripts/check-hr-table-sorting.mjs",
     "check:production-table-sorting": "node scripts/check-production-table-sorting.mjs",
     "check:accounting-table-sorting": "node scripts/check-accounting-table-sorting.mjs",
-    "check:phase2-auto-stock": "node scripts/check-phase2-auto-stock.mjs"
+    "check:phase2-auto-stock": "node scripts/check-phase2-auto-stock.mjs",
+    "test:db": "node --test tests/db/*.test.mjs",
+    "check:env-isolation": "node scripts/check-env-isolation.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.89.0",
@@ -63,6 +65,7 @@
     "react-dom": "19.0.0"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.3",
     "@types/react": "19.0.3",
     "@types/react-dom": "19.0.2",
     "@vitejs/plugin-react": "4.3.4",
