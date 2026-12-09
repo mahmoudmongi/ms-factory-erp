@@ -5,4 +5,5 @@ supabase/.temp/
 .env.*
 !.env.example
 *.local
+backups-local/
 .DS_Store

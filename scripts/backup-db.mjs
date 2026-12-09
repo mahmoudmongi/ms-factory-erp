@@ -1,0 +1,180 @@
+#!/usr/bin/env node
+// MS Factory ERP — automated database backup (QA first, Production later).
+//
+// Dumps the Supabase Postgres database with pg_dump (custom format),
+// writes a SHA-256 manifest next to the dump, and uploads both to a
+// private Backblaze B2 bucket over the S3-compatible API (via AWS CLI).
+// Secrets come ONLY from environment variables — never commit them:
+//   DATABASE_URL   Supabase connection string (direct connection, port 5432)
+//   B2_BUCKET      private bucket name
+//   B2_KEY_ID      Backblaze B2 application key ID (scoped to the bucket)
+//   B2_APP_KEY     Backblaze B2 application key secret
+//   B2_REGION      bucket region, e.g. us-west-001 (default)
+// Options:
+//   --dry-run          validate configuration and print the plan, no connect
+//   --local-only       keep dump+manifest locally, skip the B2 upload
+//   --out-dir <dir>    local output directory (default: backups-local)
+//   --retain-days <n>  delete B2 backups older than n days (default: 30)
+// See docs/BACKUP_RUNBOOK.md for setup and restore instructions.
+import { spawnSync } from 'node:child_process';
+import { createReadStream, existsSync, mkdirSync, statSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { basename, join } from 'node:path';
+
+const args = process.argv.slice(2);
+const hasFlag = (flag) => args.includes(flag);
+const flagValue = (flag) => {
+  const i = args.indexOf(flag);
+  return i >= 0 && args[i + 1] ? args[i + 1] : undefined;
+};
+
+const dryRun = hasFlag('--dry-run');
+const localOnly = hasFlag('--local-only');
+const outDir = flagValue('--out-dir') || process.env.BACKUP_DIR || 'backups-local';
+const retainDays = Number(flagValue('--retain-days') || process.env.RETAIN_DAYS || 30);
+const label = process.env.BACKUP_LABEL || 'qa';
+const databaseUrl = process.env.DATABASE_URL || process.env.QA_DATABASE_URL || '';
+const b2 = {
+  bucket: process.env.B2_BUCKET || '',
+  keyId: process.env.B2_KEY_ID || '',
+  appKey: process.env.B2_APP_KEY || '',
+  region: process.env.B2_REGION || 'us-west-001',
+};
+b2.endpoint = process.env.B2_ENDPOINT || `https://s3.${b2.region}.backblazeb2.com`;
+const pgDumpBin = process.env.PG_DUMP_BIN || 'pg_dump';
+
+function run(cmd, cmdArgs, opts = {}) {
+  return spawnSync(cmd, cmdArgs, { encoding: 'utf8', ...opts });
+}
+function redact(url) {
+  return String(url).replace(/\/\/([^:]*):[^@]*@/, '//$1:***@');
+}
+
+const stamp = new Date().toISOString().replace('T', '-').slice(0, 19).replace(/:/g, '-');
+const base = `ms-factory-erp-${label}-${stamp}`;
+const dumpPath = join(outDir, `${base}.dump`);
+const manifestPath = join(outDir, `${base}.manifest.json`);
+
+console.log(`Backup plan: label=${label}`);
+console.log(`  database : ${databaseUrl ? redact(databaseUrl) : '(missing DATABASE_URL)'}`);
+console.log(`  dump     : ${dumpPath}`);
+console.log(`  manifest : ${manifestPath}`);
+console.log(`  target   : ${localOnly ? 'local only' : `s3://${b2.bucket || '(missing B2_BUCKET)'}/backups/${basename(dumpPath)} via ${b2.endpoint}`}`);
+console.log(`  retention: ${retainDays} days`);
+
+const missing = [];
+if (!databaseUrl) missing.push('DATABASE_URL — Supabase connection string (Settings → Database → Connection string)');
+if (!localOnly) {
+  if (!b2.bucket) missing.push('B2_BUCKET — private Backblaze B2 bucket name');
+  if (!b2.keyId) missing.push('B2_KEY_ID — B2 application key ID');
+  if (!b2.appKey) missing.push('B2_APP_KEY — B2 application key secret');
+}
+const pgVersion = run(pgDumpBin, ['--version']);
+const pgDumpOk = !pgVersion.error && pgVersion.status === 0;
+if (!pgDumpOk) missing.push(`pg_dump not found (install PostgreSQL client tools; looked for "${pgDumpBin}")`);
+
+if (missing.length) {
+  console.error(`\nMissing configuration:\n - ${missing.join('\n - ')}`);
+  if (dryRun) {
+    console.log('\nDry run only — not connecting. Set the values above (see docs/BACKUP_RUNBOOK.md).');
+    process.exit(0);
+  }
+  process.exit(1);
+}
+if (dryRun) {
+  console.log('\nDry run: configuration looks complete. Re-run without --dry-run to take the backup.');
+  process.exit(0);
+}
+
+mkdirSync(outDir, { recursive: true });
+
+console.log('\nRunning pg_dump (custom format)...');
+const dump = run(pgDumpBin, ['-Fc', '--no-owner', '--no-privileges', '--file', dumpPath, databaseUrl]);
+if (dump.status !== 0) {
+  console.error('pg_dump failed:');
+  console.error((dump.stderr || '').trim());
+  process.exit(1);
+}
+if (!existsSync(dumpPath) || statSync(dumpPath).size === 0) {
+  console.error(`pg_dump produced no file at ${dumpPath}`);
+  process.exit(1);
+}
+const sizeBytes = statSync(dumpPath).size;
+console.log(`Dump written: ${dumpPath} (${sizeBytes} bytes)`);
+
+const sha256 = await new Promise((resolve, reject) => {
+  const hash = createHash('sha256');
+  const stream = createReadStream(dumpPath);
+  stream.on('data', (chunk) => hash.update(chunk));
+  stream.on('error', reject);
+  stream.on('end', () => resolve(hash.digest('hex')));
+});
+
+let tocEntries = null;
+const restoreList = run(process.env.PG_RESTORE_BIN || 'pg_restore', ['--list', dumpPath]);
+if (!restoreList.error && restoreList.status === 0) {
+  tocEntries = String(restoreList.stdout || '').split('\n').filter(Boolean).length;
+}
+const gitShaRun = run('git', ['rev-parse', 'HEAD']);
+const gitSha = process.env.GITHUB_SHA
+  || (!gitShaRun.error && gitShaRun.status === 0 ? String(gitShaRun.stdout).trim() : null);
+
+const manifest = {
+  database_label: label,
+  database_url_redacted: redact(databaseUrl),
+  created_at: new Date().toISOString(),
+  file: basename(dumpPath),
+  size_bytes: sizeBytes,
+  sha256,
+  pg_dump_version: String(pgVersion.stdout || '').trim().split('\n')[0] || null,
+  toc_entries: tocEntries,
+  git_sha: gitSha,
+  retain_days: retainDays,
+};
+writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`, 'utf8');
+console.log(`Manifest written: ${manifestPath} (sha256=${sha256})`);
+
+if (!localOnly) {
+  const awsVersion = run('aws', ['--version']);
+  if (awsVersion.error || awsVersion.status !== 0) {
+    console.error('\nAWS CLI not found — needed for the B2 S3 upload. Install it, or re-run with --local-only.');
+    process.exit(1);
+  }
+  const awsEnv = {
+    ...process.env,
+    AWS_ACCESS_KEY_ID: b2.keyId,
+    AWS_SECRET_ACCESS_KEY: b2.appKey,
+    AWS_DEFAULT_REGION: b2.region,
+    AWS_REGION: b2.region,
+  };
+  const upload = (localPath, key) => {
+    console.log(`Uploading ${basename(localPath)} → s3://${b2.bucket}/${key}`);
+    const r = run('aws', ['s3', 'cp', localPath, `s3://${b2.bucket}/${key}`, '--endpoint-url', b2.endpoint], { env: awsEnv });
+    if (r.status !== 0) {
+      console.error(`Upload failed for ${localPath}:`);
+      console.error((r.stderr || r.stdout || '').trim());
+      process.exit(1);
+    }
+  };
+  upload(dumpPath, `backups/${basename(dumpPath)}`);
+  upload(manifestPath, `backups/${basename(manifestPath)}`);
+
+  if (Number.isFinite(retainDays) && retainDays > 0) {
+    console.log(`Pruning backups older than ${retainDays} day(s)...`);
+    const list = run('aws', ['s3', 'ls', `s3://${b2.bucket}/backups/`, '--recursive', '--endpoint-url', b2.endpoint], { env: awsEnv });
+    if (!list.error && list.status === 0) {
+      const cutoff = Date.now() - retainDays * 24 * 60 * 60 * 1000;
+      for (const line of String(list.stdout || '').split('\n')) {
+        const m = line.match(/^(\d{4}-\d{2}-\d{2})\s+(\d{2}:\d{2}:\d{2})\s+\d+\s+(.+)$/);
+        if (!m) continue;
+        const when = new Date(`${m[1]}T${m[2]}Z`).getTime();
+        if (when < cutoff) {
+          console.log(`  deleting ${m[4]}`);
+          run('aws', ['s3', 'rm', `s3://${b2.bucket}/${m[4]}`, '--endpoint-url', b2.endpoint], { env: awsEnv });
+        }
+      }
+    }
+  }
+}
+
+console.log('\nBackup completed successfully.');

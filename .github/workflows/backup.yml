@@ -1,0 +1,50 @@
+name: Database Backup (QA)
+
+# Automated logical backup of the QA Supabase Postgres database to a
+# private Backblaze B2 bucket. Secrets live in GitHub Actions secrets ONLY:
+#   QA_DATABASE_URL, B2_BUCKET, B2_KEY_ID, B2_APP_KEY, B2_REGION
+# See docs/BACKUP_RUNBOOK.md. NOTE: GitHub only runs `schedule` triggers
+# from the default branch, so the daily cron starts once development-next
+# replaces main; manual runs (workflow_dispatch) work from any branch.
+on:
+  schedule:
+    - cron: '17 2 * * *'
+  workflow_dispatch:
+    inputs:
+      retain_days:
+        description: 'Retention in days (older B2 backups are deleted)'
+        required: false
+        default: '30'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: database-backup-qa
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install PostgreSQL client tools
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client
+      - name: Dump QA database and upload to Backblaze B2
+        env:
+          DATABASE_URL: ${{ secrets.QA_DATABASE_URL }}
+          B2_BUCKET: ${{ secrets.B2_BUCKET }}
+          B2_KEY_ID: ${{ secrets.B2_KEY_ID }}
+          B2_APP_KEY: ${{ secrets.B2_APP_KEY }}
+          B2_REGION: ${{ secrets.B2_REGION }}
+          RETAIN_DAYS: ${{ inputs.retain_days || '30' }}
+        run: node scripts/backup-db.mjs
+      - name: Job summary
+        if: success()
+        run: echo "QA backup completed and uploaded to Backblaze B2 (see docs/BACKUP_RUNBOOK.md)." >> "$GITHUB_STEP_SUMMARY"

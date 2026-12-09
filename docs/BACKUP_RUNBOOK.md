@@ -1,0 +1,56 @@
+# النسخ الاحتياطي الآلي لقاعدة البيانات — دليل الإعداد والتشغيل والاستعادة
+
+النطاق الحالي: قاعدة **QA** (`kgnucuzqiauufyiageez`). عند الانتقال للإنتاج لاحقاً تُضاف أسرار منفصلة تماماً لقاعدة Production وباكت مستقل — لا تُخلط الأسرار أبداً.
+
+الآلية: `scripts/backup-db.mjs` يأخذ نسخة منطقية (`pg_dump` بصيغة custom) من Postgres، ويكتب بجانبها manifest فيه SHA-256 والحجم وGit SHA وعدد عناصر TOC، ثم يرفع الاثنين إلى باكت **Backblaze B2** خاص عبر S3-compatible API، ويحذف من الباكت ما تجاوز عمره `RETAIN_DAYS` (افتراضي 30 يوماً). التشغيل الآلي عبر `.github/workflows/backup.yml` (يومياً 02:17 UTC + تشغيل يدوي).
+
+> **ملاحظة GitHub**: الجدولة (`schedule`) تعمل فقط من الفرع الافتراضي للمستودع. حالياً الافتراضي هو `main`، لذا تبدأ الجدولة اليومية فعلياً بعد استبدال `main` بهذا الفرع كما هو مخطط. **التشغيل اليدوي يعمل فوراً** من أي فرع.
+
+## الإعداد مرة واحدة فقط
+
+### 1) سر اتصال قاعدة QA — `QA_DATABASE_URL`
+1. افتح Supabase Dashboard لمشروع QA.
+2. من **Project Settings → Database → Connection string** اختر **URI** للاتصال المباشر (Direct connection، منفذ 5432) وانسخ السلسلة (فيها كلمة مرور قاعدة البيانات).
+3. في GitHub: **Settings → Secrets and variables → Actions → New repository secret** باسم `QA_DATABASE_URL` والصقها.
+
+لا تضع هذه السلسلة في الكود أو `.env` مرفوع للمستودع أبداً — المستودع عام.
+
+### 2) Backblaze B2 — `B2_BUCKET` / `B2_KEY_ID` / `B2_APP_KEY` / `B2_REGION`
+1. أنشئ Bucket **خاص (Private)** — الاسم المقترح: `ms-factory-erp-backups` — ودوّن منطقته (مثلاً `us-west-001`).
+2. من **App Keys → Add a New Application Key**: القدرات `listFiles` و`writeFiles` و`deleteFiles`، ومحددة بهذا الباكت فقط (ليست Master Key).
+3. احفظ الأسرار في GitHub بنفس أسماء الخطوة السابقة: `B2_BUCKET`، `B2_KEY_ID`، `B2_APP_KEY`، و`B2_REGION` (سر أو Variable).
+
+## التشغيل
+- **يدوياً من GitHub**: Actions ← **Database Backup (QA)** ← Run workflow (يمكن ضبط `retain_days`).
+- **من جهازك محلياً**: ثبّت أدوات PostgreSQL client (فيها `pg_dump`) ثم في PowerShell:
+  ```powershell
+  $env:DATABASE_URL = '<connection string>'
+  $env:B2_BUCKET = 'ms-factory-erp-backups'; $env:B2_KEY_ID = '...'; $env:B2_APP_KEY = '...'; $env:B2_REGION = 'us-west-001'
+  npm run backup:db            # نسخة + رفع
+  npm run backup:db -- --dry-run      # تحقق من الإعدادات فقط
+  npm run backup:db -- --local-only   # نسخة محلية فقط في backups-local/
+  ```
+  الرفع يحتاج AWS CLI مثبتاً؛ بدونه يعمل `--local-only`.
+
+## المخرجات والاحتفاظ
+- في الباكت تحت `backups/`: `ms-factory-erp-qa-<التاريخ-الوقت>.dump` وملف `.manifest.json` مرافق (SHA-256، الحجم، git_sha، عدد عناصر TOC، تاريخ الإنشاء).
+- عند كل نسخة ناجحة تُحذف تلقائياً نسخ B2 الأقدم من `RETAIN_DAYS` (افتراضي 30 يوماً). يمكن أيضاً إضافة Lifecycle Rule في B2 كطبقة ثانية.
+
+## اختبار استعادة (إلزامي قبل اعتبار النسخ عاملاً وبعده دورياً)
+1. نزّل أحدث `.dump` و`.manifest.json` من الباكت.
+2. طابق SHA-256: `Get-FileHash <file> -Algorithm SHA256` وقارنه بقيمة manifest.
+3. سلامة البنية: `pg_restore --list <file>` يجب أن يعرض عناصر دون خطأ.
+4. الاستعادة على **Postgres فارغ مؤقت** (محلي أو حاوية أو قاعدة Supabase Branch جديدة) — **لا تستعد فوق QA الحية** إلا بقرار صريح بعد أخذ نسخة أحدث، ولا فوق Production دون موافقة منفصلة:
+   ```bash
+   pg_restore --dbname='<temp connection string>' --no-owner --clean --if-exists ms-factory-erp-qa-<...>.dump
+   ```
+5. عدّ جداول وسجلات محورية (مثلاً `organizations` و`journals` و`journal_lines`) وقارن الأعداد والمجاميع المتوقعة.
+   ملاحظة: النسخة المنطقية لا تشمل الأدوار المُدارة من Supabase (`auth`/`storage`)؛ الاستعادة التشغيلية الكاملة تتم على مشروع Supabase جديد بعد تهيئته، والاختبار أعلاه يثبت سلامة الملف ومحتواه.
+
+## الأمان
+- الأسرار في GitHub Secrets فقط؛ الباكت **Private** دائماً.
+- دوّر مفتاح B2 دورياً وفور أي اشتباه، وألغِ أي مفتاح مكشوف فوراً.
+- مجلد `backups-local/` المحلي مُضاف إلى `.gitignore` — لا ترفع أي نسخة للمستودع.
+
+## عند الفشل
+رسالة الـWorkflow ستسرد المتغيرات الناقصة صراحة. تحقق من: وجود الأسرار الخمسة، صحة منطقة الباكت و`B2_REGION`، وأن مفتاح التطبيق له صلاحيات الباكت الثلاث.
