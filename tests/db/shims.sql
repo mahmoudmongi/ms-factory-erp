@@ -79,58 +79,8 @@ create table if not exists private.manager_import_source_rows (
   raw_cells jsonb not null default '{}'::jsonb,
   unique (batch_id, source_row_number)
 );
-create table if not exists public.custom_field_definitions (
-  id uuid primary key default gen_random_uuid(),
-  organization_id uuid not null,
-  entity_type text not null,
-  field_key text not null,
-  field_type text not null default 'text',
-  is_active boolean not null default true,
-  is_required boolean not null default false,
-  sort_order integer not null default 0,
-  created_at timestamptz not null default now()
-);
-create table if not exists public.custom_field_values (
-  id uuid primary key default gen_random_uuid(),
-  field_id uuid not null references public.custom_field_definitions(id) on delete cascade,
-  entity_id uuid not null,
-  value jsonb
-);
-create or replace function private.resolve_custom_field_scope(p_entity_type text, p_entity_id uuid)
-returns table (branch_id uuid, organization_id uuid, manage_permission text)
-language sql stable
-as $$ select null::uuid, null::uuid, 'settings.manage'::text $$;
-
--- Live-project objects that were created outside the committed migration history.
-create table if not exists public.wallet_accounts (
-  id uuid primary key default gen_random_uuid(),
-  organization_id uuid not null,
-  branch_id uuid,
-  code text not null,
-  name_ar text not null,
-  name_en text not null,
-  gl_account_id uuid,
-  is_active boolean not null default true,
-  created_at timestamptz not null default now()
-);
-create table if not exists public.fixed_assets (
-  id uuid primary key default gen_random_uuid(),
-  organization_id uuid not null,
-  branch_id uuid not null,
-  asset_code text not null,
-  name_ar text not null,
-  name_en text not null,
-  acquisition_date date,
-  in_service_date date,
-  acquisition_cost numeric(20,4) not null default 0,
-  residual_value numeric(20,4) not null default 0,
-  useful_life_months integer not null default 1,
-  asset_account_id uuid,
-  accumulated_depreciation_account_id uuid,
-  depreciation_expense_account_id uuid,
-  cost_center_id uuid,
-  created_by uuid,
-  status text not null default 'active',
-  accumulated_depreciation numeric(20,4) not null default 0,
-  created_at timestamptz not null default now()
-);
+-- Custom fields, electronic wallets and fixed assets used to be live-project-only
+-- objects. Their DDL is now committed as real migrations
+-- (20261207110534 custom fields, 20261208091818 wallet accounts,
+-- 20261207070408 fixed assets), so the shim tables were removed: keeping them
+-- would mask migration drift and make the replay pass against a fake schema.
