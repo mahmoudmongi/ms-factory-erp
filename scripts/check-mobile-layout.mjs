@@ -79,6 +79,8 @@ assert.match(mobilePolish, /\.table-wrap:not\(\.document-detail-lines\) table[\s
 assert.match(mobilePolish, /\.table-container table[\s\S]*?min-width:\s*0 !important/, "Quality tables must also fit the phone width as labeled cards");
 assert.ok(app.includes('querySelectorAll<HTMLTableElement>("#root table")'), "Card labels (data-label) must be injected for every table in the app, not only catalog registers");
 assert.match(mobilePolish, /\.catalog-modal\.wide\s*\{[^}]*width:\s*min\(920px/, "Wide modals must actually be wide on desktop so document/statement tables do not sideways-scroll");
+assert.match(mobilePolish, /\.catalog-table-panel \.table-wrap tbody td > \.catalog-actions \{[^}]*flex-wrap:\s*nowrap !important/, "Mobile card row actions must stay in ONE compact row (equal shares) — never stacked into extra scroll-eating rows");
+assert.match(mobilePolish, /\.data-grid-wrap tbody td > \.catalog-actions \{[^}]*flex-wrap:\s*nowrap !important/, "Generic mobile card row actions must also stay in one row");
 assert.match(mobilePolish, /\.modal-backdrop[\s\S]*?align-items:\s*flex-end/, "Mobile dialogs must anchor to the bottom and remain reachable");
 assert.match(mobilePolish, /@media \(max-width: 380px\)/, "Very narrow phones must receive an additional layout pass");
 assert.match(mobilePolish, /\.erp-period-bar\s*\{[^}]*flex-wrap:\s*nowrap[^}]*overflow-x:\s*auto/s, "Period chips must form one swipeable row on phones instead of stacked rows eating the screen");

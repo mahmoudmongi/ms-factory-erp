@@ -1565,8 +1565,10 @@ html body #root .catalog-actions input.catalog-search {
   .data-grid-wrap tbody td > textarea {
     width: 100% !important; min-width: 0 !important; box-sizing: border-box;
   }
-  /* Action cells: label on its own line, labeled buttons full card width
-     below it, wrapping freely — never clipped in the narrow value column. */
+  /* Action cells: label on its own line, then all labeled buttons in ONE
+     row (equal shares, never wrapping to a second line and never clipped);
+     button text wraps inside its own button only when the card is very
+     narrow. Close (icon-only) buttons keep their natural small width. */
   html body #root .table-wrap:not(.document-detail-lines) tbody td:has(> .catalog-actions),
   html body #root .table-container tbody td:has(> .catalog-actions),
   html body #root .report-table-wrap tbody td:has(> .catalog-actions),
@@ -1575,17 +1577,23 @@ html body #root .catalog-actions input.catalog-search {
   html body #root .table-container tbody td > .catalog-actions,
   html body #root .report-table-wrap tbody td > .catalog-actions,
   html body #root .data-grid-wrap tbody td > .catalog-actions {
-    display: flex; flex-wrap: wrap !important; align-items: center;
+    display: flex; flex-wrap: nowrap !important; align-items: stretch;
     width: 100%; max-width: 100%; min-width: 0;
   }
   html body #root .table-wrap:not(.document-detail-lines) tbody td > .catalog-actions > *,
   html body #root .table-container tbody td > .catalog-actions > *,
   html body #root .report-table-wrap tbody td > .catalog-actions > *,
   html body #root .data-grid-wrap tbody td > .catalog-actions > * {
-    flex: 0 1 auto !important; width: auto !important; max-width: 100%; min-width: 0 !important;
+    flex: 1 1 0 !important; width: auto !important; max-width: 100%; min-width: 0 !important;
+  }
+  html body #root .table-wrap:not(.document-detail-lines) tbody td > .catalog-actions > .icon-only-action,
+  html body #root .table-container tbody td > .catalog-actions > .icon-only-action,
+  html body #root .report-table-wrap tbody td > .catalog-actions > .icon-only-action,
+  html body #root .data-grid-wrap tbody td > .catalog-actions > .icon-only-action {
+    flex: 0 0 auto !important;
   }
   html body #root .table-wrap:not(.document-detail-lines) tbody td > .catalog-actions > select,
-  html body #root .table-container tbody td > .catalog-actions > select { flex: 1 1 150px !important; }
+  html body #root .table-container tbody td > .catalog-actions > select { flex: 1 1 0 !important; min-width: 0 !important; }
   html body #root .table-wrap:not(.document-detail-lines) tbody td > .catalog-actions .catalog-button:not(.icon-only-action),
   html body #root .table-wrap:not(.document-detail-lines) tbody td > .catalog-button:not(.icon-only-action),
   html body #root .table-container tbody td > .catalog-actions .catalog-button:not(.icon-only-action),
@@ -1649,14 +1657,17 @@ html body #root .catalog-actions input.catalog-search {
   .document-detail-lines td input, .document-detail-lines td select {
     width: 100%; min-width: 0; box-sizing: border-box;
   }
-  /* Line actions (e.g. save-line buttons) span the card and wrap freely. */
+  /* Line actions (e.g. save-line buttons) span the card in one row. */
   html body #root .document-detail-lines tbody td:has(> .catalog-actions) { grid-column: 1 / -1; }
   html body #root .document-detail-lines tbody td > .catalog-actions {
-    display: flex; flex-wrap: wrap !important; align-items: center;
+    display: flex; flex-wrap: nowrap !important; align-items: stretch;
     width: 100%; max-width: 100%; min-width: 0;
   }
   html body #root .document-detail-lines tbody td > .catalog-actions > * {
-    flex: 0 1 auto !important; width: auto !important; max-width: 100%; min-width: 0 !important;
+    flex: 1 1 0 !important; width: auto !important; max-width: 100%; min-width: 0 !important;
+  }
+  html body #root .document-detail-lines tbody td > .catalog-actions > .icon-only-action {
+    flex: 0 0 auto !important;
   }
   html body #root .document-detail-lines tbody td > .catalog-actions .catalog-button:not(.icon-only-action),
   html body #root .document-detail-lines tbody td > .catalog-button:not(.icon-only-action) {
@@ -1708,17 +1719,21 @@ html body #root .catalog-actions input.catalog-search {
     width: 100%; min-width: 0; box-sizing: border-box;
   }
   /* Any action cell inside a document/statement card spans the card width
-     and wraps — labeled buttons are never clipped by a half-width cell. */
+     in one row — labeled buttons are never clipped by a half-width cell. */
   html body #root .document-detail-modal tbody td:has(> .catalog-actions),
   html body #root .party-statement-modal tbody td:has(> .catalog-actions) { grid-column: 1 / -1; }
   html body #root .document-detail-modal tbody td > .catalog-actions,
   html body #root .party-statement-modal tbody td > .catalog-actions {
-    display: flex; flex-wrap: wrap !important; align-items: center;
+    display: flex; flex-wrap: nowrap !important; align-items: stretch;
     width: 100%; max-width: 100%; min-width: 0;
   }
   html body #root .document-detail-modal tbody td > .catalog-actions > *,
   html body #root .party-statement-modal tbody td > .catalog-actions > * {
-    flex: 0 1 auto !important; width: auto !important; max-width: 100%; min-width: 0 !important;
+    flex: 1 1 0 !important; width: auto !important; max-width: 100%; min-width: 0 !important;
+  }
+  html body #root .document-detail-modal tbody td > .catalog-actions > .icon-only-action,
+  html body #root .party-statement-modal tbody td > .catalog-actions > .icon-only-action {
+    flex: 0 0 auto !important;
   }
   html body #root .document-detail-modal tbody td > .catalog-actions .catalog-button:not(.icon-only-action),
   html body #root .party-statement-modal tbody td > .catalog-actions .catalog-button:not(.icon-only-action),
@@ -1779,16 +1794,21 @@ html body #root .catalog-actions input.catalog-search {
   .catalog-table-panel .table-wrap tbody td > input,
   .catalog-table-panel .table-wrap tbody td > select,
   .catalog-table-panel .table-wrap tbody td > textarea { width: 100%; min-width: 0; box-sizing: border-box; }
-  /* Action cells: the label takes its own line and the labeled buttons get
-     the full card width below it, wrapping as needed — never clipped by the
-     narrow 62% value column (sales posting/cancel buttons were cut off). */
+  /* Action cells: the label takes its own line and the labeled buttons sit
+     in ONE compact row across the full card width (equal shares) — never
+     stacked, never clipped by the narrow 62% value column (sales/purchases
+     posting/cancel buttons were cut off). Saves a full button row of
+     vertical scrolling per card. */
   html body #root .catalog-table-panel .table-wrap tbody td:has(> .catalog-actions) { grid-template-columns: minmax(0, 1fr); }
   html body #root .catalog-table-panel .table-wrap tbody td > .catalog-actions {
-    display: flex; flex-wrap: wrap !important; align-items: center;
+    display: flex; flex-wrap: nowrap !important; align-items: stretch;
     width: 100%; max-width: 100%; min-width: 0;
   }
   html body #root .catalog-table-panel .table-wrap tbody td > .catalog-actions > * {
-    flex: 0 1 auto !important; width: auto !important; max-width: 100%; min-width: 0 !important;
+    flex: 1 1 0 !important; width: auto !important; max-width: 100%; min-width: 0 !important;
+  }
+  html body #root .catalog-table-panel .table-wrap tbody td > .catalog-actions > .icon-only-action {
+    flex: 0 0 auto !important;
   }
   html body #root .catalog-table-panel .table-wrap tbody td > .catalog-actions .catalog-button:not(.icon-only-action),
   html body #root .catalog-table-panel .table-wrap tbody td > .catalog-button:not(.icon-only-action) {
@@ -1857,14 +1877,17 @@ html body #root .settings-panel td select { width: 100%; min-width: 0; box-sizin
   html body #root .settings-panel tfoot th { display: block; width: auto; border: 0; padding: 2px 0; text-align: start; }
   html body #root .settings-panel tfoot th:empty { display: none; }
   /* Row actions inside settings cards get the full card width under their
-     label and wrap as needed — no clipped buttons in the narrow value column. */
+     label in one compact row — no stacked rows, no clipped buttons. */
   html body #root .settings-panel .table-wrap tbody td:has(> .catalog-actions) { grid-template-columns: minmax(0, 1fr); }
   html body #root .settings-panel .table-wrap tbody td > .catalog-actions {
-    display: flex; flex-wrap: wrap !important; align-items: center;
+    display: flex; flex-wrap: nowrap !important; align-items: stretch;
     width: 100%; max-width: 100%; min-width: 0;
   }
   html body #root .settings-panel .table-wrap tbody td > .catalog-actions > * {
-    flex: 0 1 auto !important; width: auto !important; max-width: 100%; min-width: 0 !important;
+    flex: 1 1 0 !important; width: auto !important; max-width: 100%; min-width: 0 !important;
+  }
+  html body #root .settings-panel .table-wrap tbody td > .catalog-actions > .icon-only-action {
+    flex: 0 0 auto !important;
   }
   html body #root .settings-panel .table-wrap tbody td > .catalog-actions .catalog-button:not(.icon-only-action),
   html body #root .settings-panel .table-wrap tbody td > .catalog-button:not(.icon-only-action) {
