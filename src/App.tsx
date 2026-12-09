@@ -53,7 +53,7 @@ export default function App() {
   const [warmPageKeys,setWarmPageKeys]=useState<TranslationKey[]>([]);
   function openPageInTab(key:TranslationKey){setOpenPageTabs(tabs=>tabs.includes(key)?tabs:[...tabs,key]);setActive(key);}
   const [warehouseTab, setWarehouseTab] = useState<"warehouses"|"products"|"inventory">("warehouses");
-  const [productionTab, setProductionTab] = useState<"inHouse"|"subcontracting"|"externalStages">("inHouse");
+  const [productionTab, setProductionTab] = useState<"inHouse"|"subcontracting"|"externalStages"|"quality">("inHouse");
   const [sidebarOpen, setSidebarOpen] = useState(() => { const mode=localStorage.getItem("ms-factory-sidebar-mode"); return mode ? mode !== "hidden" : window.matchMedia("(min-width: 761px)").matches; });
   const [mobileDrawerOpen,setMobileDrawerOpen]=useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => localStorage.getItem("ms-factory-sidebar-mode") === "collapsed");
@@ -104,7 +104,7 @@ export default function App() {
     else { setSidebarOpen(true); setSidebarCollapsed(false); }
   }
   const authorizedNavigation = navigation
-    .filter(({key}) => key === "warehouses" ? ["warehouses","products","inventory"].some(x=>allowedModules.includes(x)) : key === "manufacturing" ? ["production","subcontracting"].some(x=>allowedModules.includes(x)) : allowedModules.includes(key))
+    .filter(({key}) => key === "warehouses" ? ["warehouses","products","inventory"].some(x=>allowedModules.includes(x)) : key === "manufacturing" ? ["production","subcontracting","quality"].some(x=>allowedModules.includes(x)) : allowedModules.includes(key))
     .sort((a,b) => {
       const ai=navigationOrder.indexOf(a.key), bi=navigationOrder.indexOf(b.key);
       return (ai<0?999:ai)-(bi<0?999:bi);
@@ -360,15 +360,16 @@ export default function App() {
         : moduleCodes.includes("sales") ? "sales"
         : moduleCodes.includes("purchases") ? "purchases"
         : ["warehouses","products","inventory"].some(code=>moduleCodes.includes(code)) ? "warehouses"
-        : ["production","subcontracting"].some(code=>moduleCodes.includes(code)) ? "manufacturing"
+        : ["production","subcontracting","quality"].some(code=>moduleCodes.includes(code)) ? "manufacturing"
         : moduleCodes.includes("parties") ? "parties"
         : moduleCodes.includes("accounting") ? "accounting"
         : moduleCodes.includes("treasury") ? "treasury"
         : moduleCodes.includes("reports") ? "reports"
         : moduleCodes.includes("users") ? "users" : moduleCodes.includes("hr") ? "hr" : "settings";
-      setActive(current => moduleCodes.includes(current) || (current==="warehouses"&&["warehouses","products","inventory"].some(code=>moduleCodes.includes(code))) || (current==="manufacturing"&&["production","subcontracting"].some(code=>moduleCodes.includes(code))) ? current : nextActive);
+      setActive(current => moduleCodes.includes(current) || (current==="warehouses"&&["warehouses","products","inventory"].some(code=>moduleCodes.includes(code))) || (current==="manufacturing"&&["production","subcontracting","quality"].some(code=>moduleCodes.includes(code))) ? current : nextActive);
       if (moduleCodes.includes("warehouses")) setWarehouseTab("warehouses"); else if (moduleCodes.includes("products")) setWarehouseTab("products"); else if (moduleCodes.includes("inventory")) setWarehouseTab("inventory");
-      if (!moduleCodes.includes("production") && moduleCodes.includes("subcontracting")) setProductionTab("subcontracting");
+      if (moduleCodes.includes("quality") && !moduleCodes.includes("production") && !moduleCodes.includes("subcontracting")) setProductionTab("quality");
+      else if (!moduleCodes.includes("production") && moduleCodes.includes("subcontracting")) setProductionTab("subcontracting");
       setAccessState("allowed");
     });
     return () => { alive = false; };
@@ -381,7 +382,7 @@ export default function App() {
     });
   }, [session?.user.id, activeBranchId, accessState]);
 
-  const activePermissionModule = active==="warehouses" ? (warehouseTab==="inventory"?"inventory":warehouseTab==="warehouses"?"warehouses":warehouseTab==="products"?"products":allowedModules.includes("products")?"products":"warehouses") : active==="manufacturing" ? (productionTab==="subcontracting"?"subcontracting":productionTab==="externalStages"?"externalStages":"production") : active;
+  const activePermissionModule = active==="warehouses" ? (warehouseTab==="inventory"?"inventory":warehouseTab==="warehouses"?"warehouses":warehouseTab==="products"?"products":allowedModules.includes("products")?"products":"warehouses") : active==="manufacturing" ? (productionTab==="subcontracting"?"subcontracting":productionTab==="externalStages"?"externalStages":productionTab==="quality"?(moduleAccessLevels.quality?"quality":(moduleAccessLevels.production==="write"||!allowedModules.includes("subcontracting")?"production":"subcontracting")):"production") : active;
   const activeReadOnly = activePermissionModule==="externalStages" ? moduleAccessLevels.production!=="write"&&moduleAccessLevels.subcontracting!=="write" : moduleAccessLevels[activePermissionModule]==="read";
   function changeActiveBranch(branchId:string) {
     if(branchId===activeBranchId)return;
@@ -445,8 +446,8 @@ export default function App() {
           </section></div>}
           {(openPageTabs.includes("manufacturing")||warmPageKeys.includes("manufacturing"))&&<div hidden={active!=="manufacturing"}><section>
             <div className="module-toolbar"><div><h2>{isArabic?"التصنيع":"Manufacturing"}</h2><p>{isArabic?"التصنيع الداخلي والتشغيل لدى الغير ومراحل التشغيل الخارجية":"In-house and outsourced manufacturing workflows"}</p></div></div>
-            <div className="inventory-tabs"><>{allowedModules.includes("production")&&<button className={productionTab==="inHouse"?"selected":""} onClick={()=>setProductionTab("inHouse")}>{isArabic?"التصنيع الداخلي":"In-house Manufacturing"}</button>}{(allowedModules.includes("production")||allowedModules.includes("subcontracting"))&&<button className={productionTab==="externalStages"?"selected":""} onClick={()=>setProductionTab("externalStages")}>{isArabic?"مراحل التشغيل الخارجية":"External Operations"}</button>}{allowedModules.includes("subcontracting")&&<button className={productionTab==="subcontracting"?"selected":""} onClick={()=>setProductionTab("subcontracting")}>{isArabic?"التصنيع لدى الغير":"Subcontracting"}</button>}</></div>
-            <div hidden={productionTab!=="inHouse"}><Suspense fallback={<div className="page-loading"><img src="/icons/ms-factory.svg" alt=""/><span>{isArabic?"جارٍ تجهيز الصفحة…":"Preparing page…"}</span><span className="page-loading-bar"><i/></span></div>}><ProductionPage language={language} kind="inHouse"/></Suspense></div><div hidden={productionTab!=="subcontracting"}><Suspense fallback={<div className="page-loading"><img src="/icons/ms-factory.svg" alt=""/><span>{isArabic?"جارٍ تجهيز الصفحة…":"Preparing page…"}</span><span className="page-loading-bar"><i/></span></div>}><ProductionPage language={language} kind="subcontracting"/></Suspense></div><div hidden={productionTab!=="externalStages"}><Suspense fallback={<div className="page-loading"><img src="/icons/ms-factory.svg" alt=""/><span>{isArabic?"جارٍ تجهيز الصفحة…":"Preparing page…"}</span><span className="page-loading-bar"><i/></span></div>}><ProductionStagesPage language={language} canWriteProduction={moduleAccessLevels.production==="write"} canWriteSubcontracting={moduleAccessLevels.subcontracting==="write"}/></Suspense></div>
+            <div className="inventory-tabs"><>{allowedModules.includes("production")&&<button className={productionTab==="inHouse"?"selected":""} onClick={()=>setProductionTab("inHouse")}>{isArabic?"التصنيع الداخلي":"In-house Manufacturing"}</button>}{(allowedModules.includes("production")||allowedModules.includes("subcontracting"))&&<button className={productionTab==="externalStages"?"selected":""} onClick={()=>setProductionTab("externalStages")}>{isArabic?"مراحل التشغيل الخارجية":"External Operations"}</button>}{allowedModules.includes("subcontracting")&&<button className={productionTab==="subcontracting"?"selected":""} onClick={()=>setProductionTab("subcontracting")}>{isArabic?"التصنيع لدى الغير":"Subcontracting"}</button>}{allowedModules.includes("quality")&&<button className={productionTab==="quality"?"selected":""} onClick={()=>setProductionTab("quality")}>{isArabic?"الجودة وإعادة التشغيل":"Quality & Rework"}</button>}</></div>
+            <div hidden={productionTab!=="inHouse"}><Suspense fallback={<div className="page-loading"><img src="/icons/ms-factory.svg" alt=""/><span>{isArabic?"جارٍ تجهيز الصفحة…":"Preparing page…"}</span><span className="page-loading-bar"><i/></span></div>}><ProductionPage language={language} kind="inHouse"/></Suspense></div><div hidden={productionTab!=="subcontracting"}><Suspense fallback={<div className="page-loading"><img src="/icons/ms-factory.svg" alt=""/><span>{isArabic?"جارٍ تجهيز الصفحة…":"Preparing page…"}</span><span className="page-loading-bar"><i/></span></div>}><ProductionPage language={language} kind="subcontracting"/></Suspense></div><div hidden={productionTab!=="externalStages"}><Suspense fallback={<div className="page-loading"><img src="/icons/ms-factory.svg" alt=""/><span>{isArabic?"جارٍ تجهيز الصفحة…":"Preparing page…"}</span><span className="page-loading-bar"><i/></span></div>}><ProductionStagesPage language={language} canWriteProduction={moduleAccessLevels.production==="write"} canWriteSubcontracting={moduleAccessLevels.subcontracting==="write"}/></Suspense></div><div hidden={productionTab!=="quality"}><Suspense fallback={<div className="page-loading"><img src="/icons/ms-factory.svg" alt=""/><span>{isArabic?"جارٍ تجهيز الصفحة…":"Preparing page…"}</span><span className="page-loading-bar"><i/></span></div>}><ProductionPage language={language} kind="quality"/></Suspense></div>
           </section></div>}
           {(openPageTabs.includes("sales")||warmPageKeys.includes("sales"))&&<div hidden={active!=="sales"}><Suspense fallback={<div className="page-loading"><img src="/icons/ms-factory.svg" alt=""/><span>{isArabic?"جارٍ تجهيز الصفحة…":"Preparing page…"}</span><span className="page-loading-bar"><i/></span></div>}><TradingPage language={language} kind="sales" workflowVisibleKeys={workflowVisibleKeys} canWrite={moduleAccessLevels.sales==="write"} canTreasuryView={!!moduleAccessLevels.treasury} canSettle={moduleAccessLevels.treasury==="write"}/></Suspense></div>}
           {(openPageTabs.includes("parties")||warmPageKeys.includes("parties"))&&<div hidden={active!=="parties"}><Suspense fallback={<div className="page-loading"><img src="/icons/ms-factory.svg" alt=""/><span>{isArabic?"جارٍ تجهيز الصفحة…":"Preparing page…"}</span><span className="page-loading-bar"><i/></span></div>}><PartiesPage language={language} canWrite={moduleAccessLevels.parties==="write"}/></Suspense></div>}
