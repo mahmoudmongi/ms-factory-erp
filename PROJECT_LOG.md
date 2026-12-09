@@ -872,3 +872,28 @@ Added date-range controls to subcontractor custody valuation and the detailed cu
 - المحافظة على اختبارات العقود كلها: لم يُغيَّر أي نص أو استعلام تعتمد عليه فحوصات `check-invoice-settlement` و`check-inventory-workflows` و`check-draft-invoice-line-edit` و`check-posted-invoice-edit`.
 - نجح `npm run typecheck` و`npm run build` بالكامل (كل فحوصات العقود + Vite) بعد الإضافات.
 - ملحوظة: التحقق هنا فحوصات عقود وبناء؛ لم تُجرَّب الواجهة فعلياً على قاعدة QA لعدم توفر اتصال/صلاحية نشر في هذه البيئة.
+
+## 2026-12-09 — تطبيق الترحيلات على QA عبر Supabase MCP
+
+### الاتصال
+- وُصّل خادم Supabase MCP الرسمي (`https://mcp.supabase.com/mcp`) في إعدادات OpenCode العامة على جهاز المطوّر، مقيّدًا بمشروع QA فقط (`project_ref=zscquwqjcjdzswbwzvsc`) وبمجموعتَي `database,docs`، مع تسجيل دخول OAuth من المتصفح — بدون أي توكن في الشات أو الملفات.
+- رُفع الـ commit السابق `de03909` إلى `origin/development-next` بنجاح.
+
+### مراجعة الترحيلات الناقصة (58 ملفًا)
+- قورنت ملفات `supabase/migrations` المحلية (209 ملفات) بسجل الترحيلات الفعلي في قاعدة QA (كان 151 ترحيلًا)، مع مطابقة الأسماء اللاحقية لأن التطبيق السابق عبر MCP ولّد أرقام إصدار بتوقيت التطبيق لا بتوقيت اسم الملف.
+- الناقص الحقيقي 58 ملفًا من `20261206173813` حتى `20261209100000`، وفُحص كل ملف لاكتشاف التعليمات المدمّرة (`DROP TABLE`/`TRUNCATE`) — لا يوجد أيٌّ منها؛ أغلب `INSERT/DELETE` داخل أجسام دوال، والباقي جداول جديدة أو آراء قراءة.
+
+### ما طُبّق فعليًا (26 ترحيلًا)
+- ترحيلا Phase 2: `phase2_auto_stock_effect` (أصبحت دوال الفاتورة المباشرة بقبول `p_auto_stock_effect boolean`) و`posted_sales_invoice_edit_with_reversal` — نجحا وتحققنا من التوقيعات الجديدة في `pg_proc`.
+- عروض ودوال التشغيل الأساسية التي تعتمد عليها الواجهة: `invoice_register` (+التحسين والفهارس)، `product_register`، جدول `cash_document_account_allocations` مع سلسلة مطابقة سندات الخزنة والقيود والتخصيص المتعدد، دوال تعديل بنود المسودات (`update_draft_invoice_line` حتى `update_draft_trade_document_line`)، `auto_post_linked_invoices`، `invoice_draft_warehouse_rpc`، `restore_cancelled_purchase_invoice_draft`، `journal_draft_edit_and_details`، `document_attachment_access_rpc`، حارس نوع مخزن المشتريات، إصلاحات أمان (`revoke_anon_public_table_privileges`، `fix_cost_center_org_scope_rls`، `secure_subcontract_workflow_search_path`).
+
+### ما أُجّل ولم يُطبّق (32 ملفًا) — بأسباب موثّقة
+- **مجموعة Manager Import (26 ملفًا):** مكتوبة ضد قاعدة بيانات أخرى ببيانات حقيقية ولا يمكن إعادة تشغيلها على QA: جداولها الأساسية (`manager_import_batches` إلخ) غير موجودة في QA ولا ينشئها أي ملف محلي، وملف `convert_legacy_manager_orders_to_subcontract_jobs` يحمل UUIDs ثابتة لشركة مختلفة ويشترط 28 أمر إنتاج ويحذفها، وملف `hold_negative_zipper_opening_balance` يشترط صفًّا بكمية ‎-920‎ من بيانات لم تُزرع في السلسلة. تحتاج قرارًا مستقلًا إن أُريد اختبار استيراد Manager على QA.
+- **ترحيلات تعتمد على قواعد أساسية مفقودة من سلسلة المشروع نفسها (6 ملفات):** `fix_custom_field_value_validation` (لا يوجد `custom_field_definitions`)، `fixed_asset_security_invoker_wrappers` (لا يوجد `fixed_assets`)، `consolidate_quality_read_policies` (عمود `production_rework_order_id` غير موجود)، `treasury_voucher_register_views` و`treasury_transfer_register_view` (لا يوجد جدول `wallet_accounts` ولا عمود `wallet_account_id` رغم اعتماد واجهة الخزنة والأنواع المولّدة عليها)، `revoke_public_execute_from_private_trigger_functions` (يعتمد على دالة Manager المؤجّلة). هذه فجوات في سلسلة الترحيلات المحلية يجب سدّها بترحيلات إنشاء أساسية منفصلة ومراجعة قبل أي تطبيق.
+
+### ملاحظات
+- أرقام إصدار ترحيلات MCP تُولّد بالثانية؛ التطبيق المتتابع السريع داخل الثانية الواحدة يصطدم بـ `schema_migrations_pkey`، لذا يُترك فاصل زمني قصير بين كل ترحيلين.
+- نقل ملفات SQL تم محليًا (خادم ملفات مؤقت على `127.0.0.1` من مجلد `supabase/migrations` يغذّي أداة MCP مباشرة) دون نسخ المحتوى عبر المحادثة؛ أُوقف بعد الانتهاء.
+- إجمالي الترحيلات المسجّلة في QA الآن 177.
+- فترتا 2026 الماليتان في QA مقفلتان؛ اختبار فعلي لترحيل فاتورة أو تعديلها يتطلب فتح فترة من داخل التطبيق أولًا.
+- لم تُجرَّب بعد سلوكيات Phase 2 فعليًا عبر الواجهة (فاتورة بدون علامة = مسودة بلا مخزون، مع العلامة = مرحلة، تعديل فاتورة مرحلة = قيد عكسي + قيد معدّل) — الخطوة التالية عند فتح الفترة المالية.
