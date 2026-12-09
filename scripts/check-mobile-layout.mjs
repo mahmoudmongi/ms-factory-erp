@@ -74,7 +74,11 @@ assert.match(mobilePolish, /\.menu-toggle, .theme-toggle, .icon-button[\s\S]*?wi
 assert.doesNotMatch(mobilePolish, /button\[aria-label\][^{]*\{[^}]*width:\s*36px/, "Labeled buttons must never be squeezed to a fixed square width on mobile");
 assert.match(mobilePolish, /td button\.catalog-button:not\(\.icon-only-action\)\s*\{[^}]*width:\s*auto !important/, "Labeled table action buttons must keep their natural width");
 assert.match(mobilePolish, /\.catalog-form, \.form-grid[\s\S]*?grid-template-columns:\s*minmax\(0, 1fr\) !important/, "Complex forms must collapse into a readable mobile column");
-assert.match(mobilePolish, /\.table-wrap table[\s\S]*?min-width:\s*680px/, "Dense tables must scroll inside their own container on phones");
+assert.doesNotMatch(mobilePolish, /\.table-wrap table[^{]*\{[^}]*min-width:\s*680px/, "No table may force a 680px sideways scroll on phones (clipped dates/numbers)");
+assert.match(mobilePolish, /\.table-wrap:not\(\.document-detail-lines\) table[\s\S]*?min-width:\s*0 !important/, "Every wrapped table must fit the phone width as labeled cards with no sideways scrolling");
+assert.match(mobilePolish, /\.table-container table[\s\S]*?min-width:\s*0 !important/, "Quality tables must also fit the phone width as labeled cards");
+assert.ok(app.includes('querySelectorAll<HTMLTableElement>("#root table")'), "Card labels (data-label) must be injected for every table in the app, not only catalog registers");
+assert.match(mobilePolish, /\.catalog-modal\.wide\s*\{[^}]*width:\s*min\(920px/, "Wide modals must actually be wide on desktop so document/statement tables do not sideways-scroll");
 assert.match(mobilePolish, /\.modal-backdrop[\s\S]*?align-items:\s*flex-end/, "Mobile dialogs must anchor to the bottom and remain reachable");
 assert.match(mobilePolish, /@media \(max-width: 380px\)/, "Very narrow phones must receive an additional layout pass");
 assert.match(mobilePolish, /\.erp-period-bar\s*\{[^}]*flex-wrap:\s*nowrap[^}]*overflow-x:\s*auto/s, "Period chips must form one swipeable row on phones instead of stacked rows eating the screen");

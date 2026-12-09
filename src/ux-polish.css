@@ -619,25 +619,24 @@ html body #root .erp-period-filter>button.selected {
   }
   textarea { min-height: 88px; }
 
-  /* Tables stay data-dense but legible; only the table scrolls horizontally. */
+  /* Tables become labeled cards below (final layers): no sideways scroll and
+     no forced 680px minimum anywhere on phones — a wide minimum here clipped
+     dates/numbers at the viewport edge in every table not yet carded
+     (dashboard recent documents, treasury registers, modal tables). The
+     wrap itself never scrolls sideways; the page/modal scrolls vertically. */
   .table-wrap, .catalog-table-panel .table-wrap,
-  .report-table-wrap, .data-grid-wrap {
+  .report-table-wrap, .data-grid-wrap, .table-container {
     display: block;
     width: 100%;
     max-width: 100%;
-    overflow-x: auto;
+    overflow-x: visible;
     overflow-y: visible;
-    -webkit-overflow-scrolling: touch;
     overscroll-behavior-inline: contain;
-    scrollbar-width: thin;
   }
-  .table-wrap table, .catalog-table-panel table,
-  .report-table-wrap table, .data-grid-wrap table { min-width: 680px; }
   th, td { padding: 8px 9px; font-size: 12px; line-height: 1.45; }
   th { white-space: nowrap; }
   td { overflow-wrap: anywhere; }
   td button { min-height: 32px; padding: 5px 7px; font-size: 12px; }
-  .table-wrap td:last-child { white-space: nowrap; }
 
   /* Summary cards and charts use a stable two-column rhythm. */
   .metrics, .catalog-summary, .dashboard-financial-grid {
@@ -966,7 +965,11 @@ html body #root .catalog-button.icon-only-action {
   flex: 0 0 auto !important;
 }
 html body #root .catalog-button.icon-only-action > svg { flex: 0 0 auto; }
-html body #root td .catalog-actions { gap: 4px !important; flex-wrap: nowrap !important; }
+/* Gap only here: one-line nowrap row actions belong to the min-width:761px
+   rule above; on phones this must NOT force nowrap, or labeled action
+   buttons overflow/clip inside mobile cards (flex-wrap: wrap at line ~807
+   governs phones and non-card tables). */
+html body #root td .catalog-actions { gap: 4px !important; }
 /* Summary stat boxes stay compact on every screen so registers start higher. */
 html body #root .catalog-summary { gap: 6px !important; margin-bottom: 8px !important; }
 html body #root .catalog-summary article { padding: 6px 9px !important; border-radius: 9px !important; }
@@ -1476,6 +1479,149 @@ html body #root .catalog-actions input.catalog-search {
   html body #root .erp-period-filter > * { flex: 1 1 28% !important; min-width: 0 !important; }
 }
 
+/* Mobile generic table cards (base layer for every table not covered by the
+   more specific document/catalog/settings card rules below, which still win
+   in their contexts): dashboard recent documents, treasury cash/wallet/bank/
+   voucher/transfer/reconciliation registers, quality .table-container
+   tables, HR setup/policy tables, modal tables (warehouse items, item
+   movements, product variants/units, journal lines...), Manager intake
+   summaries. Every labeled cell shows "label: value" with NO sideways
+   scrolling and NO clipped dates/numbers at any phone width. Labels come
+   from App.tsx data-label injection (now applied to every table). */
+@media (max-width: 760px) {
+  .table-wrap:not(.document-detail-lines), .table-container,
+  .report-table-wrap, .data-grid-wrap {
+    overflow: visible !important; max-height: none !important;
+    width: 100%; max-width: 100%;
+  }
+  .table-wrap:not(.document-detail-lines) table,
+  .table-container table, .report-table-wrap table, .data-grid-wrap table {
+    display: block !important; width: 100% !important; min-width: 0 !important;
+    border: 0; background: transparent;
+  }
+  .table-wrap:not(.document-detail-lines) thead,
+  .table-container thead, .report-table-wrap thead, .data-grid-wrap thead { display: none !important; }
+  .table-wrap:not(.document-detail-lines) tbody,
+  .table-container tbody, .report-table-wrap tbody, .data-grid-wrap tbody {
+    display: grid !important; gap: 9px; width: 100%;
+  }
+  .table-wrap:not(.document-detail-lines) tbody tr,
+  .table-container tbody tr, .report-table-wrap tbody tr, .data-grid-wrap tbody tr {
+    display: grid !important; grid-template-columns: minmax(0, 1fr); width: 100%;
+    background: var(--erp-surface); border: 1px solid var(--erp-border);
+    border-radius: 11px; padding: 4px 2px;
+  }
+  .table-wrap:not(.document-detail-lines) tbody td,
+  .table-container tbody td, .report-table-wrap tbody td, .data-grid-wrap tbody td {
+    display: grid !important; grid-template-columns: minmax(0, 1fr); gap: 4px 8px;
+    align-items: baseline; padding: 6px 11px; border: 0;
+    border-bottom: 1px dashed var(--erp-border); white-space: normal !important;
+    overflow-wrap: anywhere; text-align: end;
+    font-size: 12.5px; width: auto !important; min-width: 0 !important;
+  }
+  .table-wrap:not(.document-detail-lines) tbody td[data-label],
+  .table-container tbody td[data-label],
+  .report-table-wrap tbody td[data-label], .data-grid-wrap tbody td[data-label] {
+    grid-template-columns: minmax(0, 38%) minmax(0, 1fr);
+  }
+  .table-wrap:not(.document-detail-lines) tbody td:last-child,
+  .table-container tbody td:last-child,
+  .report-table-wrap tbody td:last-child, .data-grid-wrap tbody td:last-child { border-bottom: 0; }
+  .table-wrap:not(.document-detail-lines) tbody td::before,
+  .table-container tbody td::before,
+  .report-table-wrap tbody td::before, .data-grid-wrap tbody td::before {
+    content: attr(data-label); grid-column: 1; text-align: start;
+    font-size: 12px; font-weight: 700; color: var(--erp-muted); overflow-wrap: anywhere;
+  }
+  .table-wrap:not(.document-detail-lines) tbody td:not([data-label])::before,
+  .table-container tbody td:not([data-label])::before,
+  .report-table-wrap tbody td:not([data-label])::before,
+  .data-grid-wrap tbody td:not([data-label])::before { display: none; }
+  .table-wrap:not(.document-detail-lines) tbody td[colspan],
+  .table-container tbody td[colspan],
+  .report-table-wrap tbody td[colspan], .data-grid-wrap tbody td[colspan] {
+    text-align: center; border-bottom: 0; color: var(--erp-muted); padding: 16px 11px;
+  }
+  .table-wrap:not(.document-detail-lines) tbody td[colspan]::before,
+  .table-container tbody td[colspan]::before,
+  .report-table-wrap tbody td[colspan]::before,
+  .data-grid-wrap tbody td[colspan]::before { display: none; }
+  .table-wrap:not(.document-detail-lines) tbody td:has(> input:not([type="checkbox"]), > select, > textarea),
+  .table-container tbody td:has(> input:not([type="checkbox"]), > select, > textarea),
+  .report-table-wrap tbody td:has(> input:not([type="checkbox"]), > select, > textarea),
+  .data-grid-wrap tbody td:has(> input:not([type="checkbox"]), > select, > textarea) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .table-wrap:not(.document-detail-lines) tbody td > input[type="checkbox"],
+  .table-container tbody td > input[type="checkbox"] { justify-self: end; }
+  .table-wrap:not(.document-detail-lines) tbody td > input,
+  .table-wrap:not(.document-detail-lines) tbody td > select,
+  .table-wrap:not(.document-detail-lines) tbody td > textarea,
+  .table-container tbody td > input, .table-container tbody td > select,
+  .table-container tbody td > textarea,
+  .report-table-wrap tbody td > input, .report-table-wrap tbody td > select,
+  .report-table-wrap tbody td > textarea,
+  .data-grid-wrap tbody td > input, .data-grid-wrap tbody td > select,
+  .data-grid-wrap tbody td > textarea {
+    width: 100% !important; min-width: 0 !important; box-sizing: border-box;
+  }
+  /* Action cells: label on its own line, labeled buttons full card width
+     below it, wrapping freely — never clipped in the narrow value column. */
+  html body #root .table-wrap:not(.document-detail-lines) tbody td:has(> .catalog-actions),
+  html body #root .table-container tbody td:has(> .catalog-actions),
+  html body #root .report-table-wrap tbody td:has(> .catalog-actions),
+  html body #root .data-grid-wrap tbody td:has(> .catalog-actions) { grid-template-columns: minmax(0, 1fr); }
+  html body #root .table-wrap:not(.document-detail-lines) tbody td > .catalog-actions,
+  html body #root .table-container tbody td > .catalog-actions,
+  html body #root .report-table-wrap tbody td > .catalog-actions,
+  html body #root .data-grid-wrap tbody td > .catalog-actions {
+    display: flex; flex-wrap: wrap !important; align-items: center;
+    width: 100%; max-width: 100%; min-width: 0;
+  }
+  html body #root .table-wrap:not(.document-detail-lines) tbody td > .catalog-actions > *,
+  html body #root .table-container tbody td > .catalog-actions > *,
+  html body #root .report-table-wrap tbody td > .catalog-actions > *,
+  html body #root .data-grid-wrap tbody td > .catalog-actions > * {
+    flex: 0 1 auto !important; width: auto !important; max-width: 100%; min-width: 0 !important;
+  }
+  html body #root .table-wrap:not(.document-detail-lines) tbody td > .catalog-actions > select,
+  html body #root .table-container tbody td > .catalog-actions > select { flex: 1 1 150px !important; }
+  html body #root .table-wrap:not(.document-detail-lines) tbody td > .catalog-actions .catalog-button:not(.icon-only-action),
+  html body #root .table-wrap:not(.document-detail-lines) tbody td > .catalog-button:not(.icon-only-action),
+  html body #root .table-container tbody td > .catalog-actions .catalog-button:not(.icon-only-action),
+  html body #root .table-container tbody td > .catalog-button:not(.icon-only-action),
+  html body #root .report-table-wrap tbody td > .catalog-button:not(.icon-only-action),
+  html body #root .data-grid-wrap tbody td > .catalog-button:not(.icon-only-action) {
+    max-width: 100%; white-space: normal !important;
+  }
+  html body #root .table-wrap:not(.document-detail-lines) tbody td > .catalog-button:not(.icon-only-action),
+  html body #root .table-container tbody td > .catalog-button:not(.icon-only-action) { justify-self: end; }
+  /* Direct item-name buttons (inventory balances) wrap inside the card. */
+  .table-wrap:not(.document-detail-lines) tbody td > button.catalog-button:not(.icon-only-action),
+  .table-container tbody td > button.catalog-button:not(.icon-only-action) {
+    max-width: 100%; white-space: normal !important; text-align: start;
+  }
+  .table-wrap:not(.document-detail-lines) tfoot, .table-container tfoot,
+  .report-table-wrap tfoot, .data-grid-wrap tfoot { display: block; margin-top: 9px; }
+  .table-wrap:not(.document-detail-lines) tfoot tr, .table-container tfoot tr,
+  .report-table-wrap tfoot tr, .data-grid-wrap tfoot tr {
+    display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 8px 11px;
+    border: 1px solid var(--erp-border); border-radius: 11px; background: var(--erp-surface-soft);
+  }
+  .table-wrap:not(.document-detail-lines) tfoot th, .table-container tfoot th,
+  .report-table-wrap tfoot th, .data-grid-wrap tfoot th {
+    display: block; width: auto; border: 0; padding: 2px 0; text-align: start;
+  }
+  .table-wrap:not(.document-detail-lines) tfoot th:empty, .table-container tfoot th:empty,
+  .report-table-wrap tfoot th:empty, .data-grid-wrap tfoot th:empty { display: none; }
+  /* Dashboard financial amounts may wrap at the currency instead of
+     overflowing their half-width card on small phones. */
+  .dashboard-financial-card b { white-space: normal; overflow-wrap: anywhere; }
+  /* Nested expanded line tables (accounting journal lines in a colspan cell)
+     stay full-width inside their host cell instead of forcing it wider. */
+  .table-wrap:not(.document-detail-lines) tbody td .table-wrap { width: 100%; }
+}
+
 /* Mobile: document detail lines become full-width cards inside the modal.
    No sideways scrolling: the item picker spans the card, the remaining
    fields pair up two per row under their labels (data-label), and the
@@ -1502,6 +1648,19 @@ html body #root .catalog-actions input.catalog-search {
   .document-detail-lines tbody td:first-child[data-label]::before { display: none; }
   .document-detail-lines td input, .document-detail-lines td select {
     width: 100%; min-width: 0; box-sizing: border-box;
+  }
+  /* Line actions (e.g. save-line buttons) span the card and wrap freely. */
+  html body #root .document-detail-lines tbody td:has(> .catalog-actions) { grid-column: 1 / -1; }
+  html body #root .document-detail-lines tbody td > .catalog-actions {
+    display: flex; flex-wrap: wrap !important; align-items: center;
+    width: 100%; max-width: 100%; min-width: 0;
+  }
+  html body #root .document-detail-lines tbody td > .catalog-actions > * {
+    flex: 0 1 auto !important; width: auto !important; max-width: 100%; min-width: 0 !important;
+  }
+  html body #root .document-detail-lines tbody td > .catalog-actions .catalog-button:not(.icon-only-action),
+  html body #root .document-detail-lines tbody td > .catalog-button:not(.icon-only-action) {
+    max-width: 100%; white-space: normal !important;
   }
   .document-detail-lines tfoot tr {
     display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 8px 10px;
@@ -1547,6 +1706,25 @@ html body #root .catalog-actions input.catalog-search {
   .document-detail-modal td input, .document-detail-modal td select,
   .party-statement-modal td input, .party-statement-modal td select {
     width: 100%; min-width: 0; box-sizing: border-box;
+  }
+  /* Any action cell inside a document/statement card spans the card width
+     and wraps — labeled buttons are never clipped by a half-width cell. */
+  html body #root .document-detail-modal tbody td:has(> .catalog-actions),
+  html body #root .party-statement-modal tbody td:has(> .catalog-actions) { grid-column: 1 / -1; }
+  html body #root .document-detail-modal tbody td > .catalog-actions,
+  html body #root .party-statement-modal tbody td > .catalog-actions {
+    display: flex; flex-wrap: wrap !important; align-items: center;
+    width: 100%; max-width: 100%; min-width: 0;
+  }
+  html body #root .document-detail-modal tbody td > .catalog-actions > *,
+  html body #root .party-statement-modal tbody td > .catalog-actions > * {
+    flex: 0 1 auto !important; width: auto !important; max-width: 100%; min-width: 0 !important;
+  }
+  html body #root .document-detail-modal tbody td > .catalog-actions .catalog-button:not(.icon-only-action),
+  html body #root .party-statement-modal tbody td > .catalog-actions .catalog-button:not(.icon-only-action),
+  html body #root .document-detail-modal tbody td > .catalog-button:not(.icon-only-action),
+  html body #root .party-statement-modal tbody td > .catalog-button:not(.icon-only-action) {
+    max-width: 100%; white-space: normal !important;
   }
   .document-detail-modal tfoot tr, .party-statement-modal tfoot tr {
     display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 8px 10px;
@@ -1601,6 +1779,22 @@ html body #root .catalog-actions input.catalog-search {
   .catalog-table-panel .table-wrap tbody td > input,
   .catalog-table-panel .table-wrap tbody td > select,
   .catalog-table-panel .table-wrap tbody td > textarea { width: 100%; min-width: 0; box-sizing: border-box; }
+  /* Action cells: the label takes its own line and the labeled buttons get
+     the full card width below it, wrapping as needed — never clipped by the
+     narrow 62% value column (sales posting/cancel buttons were cut off). */
+  html body #root .catalog-table-panel .table-wrap tbody td:has(> .catalog-actions) { grid-template-columns: minmax(0, 1fr); }
+  html body #root .catalog-table-panel .table-wrap tbody td > .catalog-actions {
+    display: flex; flex-wrap: wrap !important; align-items: center;
+    width: 100%; max-width: 100%; min-width: 0;
+  }
+  html body #root .catalog-table-panel .table-wrap tbody td > .catalog-actions > * {
+    flex: 0 1 auto !important; width: auto !important; max-width: 100%; min-width: 0 !important;
+  }
+  html body #root .catalog-table-panel .table-wrap tbody td > .catalog-actions .catalog-button:not(.icon-only-action),
+  html body #root .catalog-table-panel .table-wrap tbody td > .catalog-button:not(.icon-only-action) {
+    max-width: 100%; white-space: normal !important;
+  }
+  html body #root .catalog-table-panel .table-wrap tbody td > .catalog-button:not(.icon-only-action) { justify-self: end; }
   .catalog-table-panel .table-wrap tfoot { display: block; margin-top: 9px; }
   .catalog-table-panel .table-wrap tfoot tr {
     display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 8px 11px;
@@ -1662,7 +1856,28 @@ html body #root .settings-panel td select { width: 100%; min-width: 0; box-sizin
   }
   html body #root .settings-panel tfoot th { display: block; width: auto; border: 0; padding: 2px 0; text-align: start; }
   html body #root .settings-panel tfoot th:empty { display: none; }
-  /* Row actions inside settings cards wrap as an inline group, not stacked full-width. */
-  html body #root .settings-panel .table-wrap tbody td .catalog-actions { flex-wrap: wrap; }
-  html body #root .settings-panel .table-wrap tbody td .catalog-actions > * { flex: 0 0 auto; width: auto; }
+  /* Row actions inside settings cards get the full card width under their
+     label and wrap as needed — no clipped buttons in the narrow value column. */
+  html body #root .settings-panel .table-wrap tbody td:has(> .catalog-actions) { grid-template-columns: minmax(0, 1fr); }
+  html body #root .settings-panel .table-wrap tbody td > .catalog-actions {
+    display: flex; flex-wrap: wrap !important; align-items: center;
+    width: 100%; max-width: 100%; min-width: 0;
+  }
+  html body #root .settings-panel .table-wrap tbody td > .catalog-actions > * {
+    flex: 0 1 auto !important; width: auto !important; max-width: 100%; min-width: 0 !important;
+  }
+  html body #root .settings-panel .table-wrap tbody td > .catalog-actions .catalog-button:not(.icon-only-action),
+  html body #root .settings-panel .table-wrap tbody td > .catalog-button:not(.icon-only-action) {
+    max-width: 100%; white-space: normal !important;
+  }
+  html body #root .settings-panel .table-wrap tbody td > .catalog-button:not(.icon-only-action) { justify-self: end; }
+}
+
+/* Wide modals are actually wide on desktop: document details, party
+   statements, warehouse items and movement reports carry 6-8 column tables
+   that were squeezed (and sideways-scrolled) inside the standard 520px
+   dialog width. Phones keep the full-width bottom sheet above. */
+@media (min-width: 761px) {
+  html body #root .catalog-modal.wide { width: min(920px, calc(100vw - 48px)); }
+  html body #root .catalog-modal.wide.user-modal { width: min(780px, calc(100vw - 48px)); }
 }

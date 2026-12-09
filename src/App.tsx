@@ -96,11 +96,13 @@ export default function App() {
   }
   // Mobile register cards (same approach as the MSFactory app): copy each
   // table header into its cells as data-label so the ≤760px card layout can
-  // show labeled "field: value" rows with no sideways scrolling. Explicit
-  // data-labels (document detail lines) are preserved.
+  // show labeled "field: value" rows with no sideways scrolling. Applies to
+  // EVERY table in the app (registers, dashboard, treasury, modals, quality,
+  // settings) so no table is left to sideways-scroll or clip on phones.
+  // Explicit data-labels (document detail lines) are preserved.
   useEffect(()=>{
     const labelTables=()=>{
-      document.querySelectorAll<HTMLTableElement>(".catalog-table-panel table, .document-detail-modal table, .party-statement-modal table, .settings-panel table").forEach(table=>{
+      document.querySelectorAll<HTMLTableElement>("#root table").forEach(table=>{
         // label hidden tab panels too so switching tabs keeps card labels
         const heads=[...table.querySelectorAll<HTMLElement>("thead th")].map(th=>(th.innerText||"").replace(/[↑↓▲▼↕↔]/g,"").replace(/\s+/g," ").trim());
         if(!heads.length)return;
