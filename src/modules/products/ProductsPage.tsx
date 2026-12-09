@@ -382,7 +382,7 @@ export default function ProductsPage({ language,canWrite=true }: { language: Lan
       </div>
       <div className="table-wrap"><table><thead><tr>{(["sku","name","kind","unit","barcode","reorder","variants","unitMappings","active"] as const).filter(key=>visibleColumns[key]).map(key=><th key={key}><button type="button" className="table-sort-button" onClick={()=>toggleSort(key)}>{labels[key]} {sortKey===key?(sortDirection==="asc"?"↑":"↓"):"↕"}</button></th>)}<th>{t.movement}</th>{canWrite&&visibleColumns.actions&&<th>{t.actions}</th>}</tr></thead>
         <tbody>{sorted.map(p=><tr key={p.id}>
-          {visibleColumns.sku&&<td className="document-number"><div style={{display:"flex",alignItems:"center",gap:6}}><span>{p.sku}</span><button type="button" className="catalog-button icon-only-action" style={{padding:"4px 6px"}} onClick={()=>printLabels(p)} title={t.printLabels} aria-label={t.printLabels}><Printer size={16}/></button></div></td>}
+          {visibleColumns.sku&&<td className="document-number"><div style={{display:"flex",alignItems:"center",gap:6}}><span>{p.sku}</span><button type="button" className="catalog-button" style={{padding:"4px 6px"}} onClick={()=>printLabels(p)} title={t.printLabels} aria-label={t.printLabels}><Printer size={15}/>{t.printLabels}</button></div></td>}
           {visibleColumns.name&&<td className="product-name-cell"><strong>{ar?p.name_ar:(p.name_en||p.name_ar)}</strong><small>{ar?(p.name_en||""):p.name_ar}</small></td>}
           {visibleColumns.kind&&<td><span className="type-chip">{kindLabel(p.product_kind)}</span></td>}
           {visibleColumns.unit&&<td>{units.find(u=>u.code===p.base_unit)?.[ar?"name_ar":"name_en"] ?? p.base_unit}</td>}

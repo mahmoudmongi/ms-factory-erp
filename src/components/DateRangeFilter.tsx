@@ -41,7 +41,7 @@ export default function DateRangeFilter({language,onChange,onExport}:{language:L
  return <div className="erp-period-filter" dir="ltr">
   <div className="erp-period-bar">
   {onExport&&<button type="button" className="catalog-button export-excel-button" onClick={onExport}><FileSpreadsheet size={15}/>{ar?"تصدير Excel":"Export Excel"}</button>}
-  <button type="button" className={period==="all"?"selected":""} onClick={()=>choose("all")}>{ar?"مسح الفلاتر":"Clear filters"}</button>
+  <button type="button" className={period==="all"?"selected clear-filters-button":"clear-filters-button"} onClick={()=>choose("all")}>{ar?"مسح الفلاتر":"Clear filters"}</button>
   <button type="button" className={period==="custom"?"selected":""} onClick={()=>choose("custom")}>{ar?"تحديد الفترة":"Select period"}</button>
   <button type="button" className={period==="year"?"selected":""} onClick={()=>choose("year")} title={ar?"اضغط مرة أخرى للسنة السابقة":"Click again for the previous year"}>{ar?"السنة":"Year"}</button>
   <button type="button" className={period==="month"?"selected":""} onClick={()=>choose("month")} title={ar?"اضغط مرة أخرى للشهر السابق":"Click again for the previous month"}>{ar?"الشهر":"Month"}</button>

@@ -1044,3 +1044,148 @@ html[data-theme="dark"] .catalog-button.export-excel-button { color: #7ee2a8; bo
    modal body scrolls, on every screen size and theme. */
 .document-detail-modal .document-detail-heading { position: sticky; top: 0; z-index: 5; background: var(--erp-surface, #fff); padding: 2px 0 8px; }
 .document-detail-modal .document-detail-heading .catalog-button { color: var(--erp-text, #202b40); flex: 0 0 auto; }
+
+/* Canonical action-button system: the same function has the same form and
+   colors on every screen (toolbars, filter bars, modals and auth).
+   Export Excel = soft green .export-excel-button, Clear filters = pink
+   .clear-filters-button, Sign out = pink (light) / red (dark) .signout-button,
+   Print = .primary, Share = plain, Save/Add/Post = .primary. */
+.catalog-button.export-excel-button,
+.erp-period-bar > button.catalog-button.export-excel-button,
+.period-filter-actions > button.catalog-button.export-excel-button {
+  min-height: 42px;
+  padding: 8px 14px;
+  border-radius: 10px;
+  color: #11703c;
+  border: 1px solid #bfe6cf;
+  background: #e9f7ef;
+  font-size: 13.5px;
+  font-weight: 650;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.catalog-button.export-excel-button:hover,
+.erp-period-bar > button.catalog-button.export-excel-button:hover,
+.period-filter-actions > button.catalog-button.export-excel-button:hover { background: #dcf2e5; }
+html[data-theme="dark"] .catalog-button.export-excel-button,
+html[data-theme="dark"] .erp-period-bar > button.catalog-button.export-excel-button,
+html[data-theme="dark"] .period-filter-actions > button.catalog-button.export-excel-button {
+  color: #7ee2a8;
+  border-color: #21563a;
+  background: rgba(22, 101, 52, .25);
+}
+html[data-theme="dark"] .catalog-button.export-excel-button:hover { background: rgba(22, 101, 52, .4); }
+
+.catalog-button.clear-filters-button,
+.erp-period-bar > button.clear-filters-button,
+.period-filter-actions > button.clear-filters-button {
+  color: #c2185b;
+  border-color: #f8bbd0;
+  background: #fce4ec;
+  font-weight: 650;
+}
+.catalog-button.clear-filters-button:hover,
+.erp-period-bar > button.clear-filters-button:hover,
+.period-filter-actions > button.clear-filters-button:hover { background: #f8bbd0; }
+.erp-period-bar > button.clear-filters-button.selected,
+.period-filter-actions > button.clear-filters-button.selected {
+  color: #ad1457;
+  border-color: #ec407a;
+  background: #f8bbd0;
+  font-weight: 700;
+}
+html[data-theme="dark"] .catalog-button.clear-filters-button,
+html[data-theme="dark"] .erp-period-bar > button.clear-filters-button,
+html[data-theme="dark"] .period-filter-actions > button.clear-filters-button {
+  color: #f48fb1;
+  border-color: #6d2c46;
+  background: rgba(194, 24, 91, .25);
+}
+html[data-theme="dark"] .catalog-button.clear-filters-button:hover,
+html[data-theme="dark"] .erp-period-bar > button.clear-filters-button:hover,
+html[data-theme="dark"] .period-filter-actions > button.clear-filters-button:hover { background: rgba(194, 24, 91, .4); }
+
+html body #root .sidebar-signout .signout-button {
+  color: #c2185b;
+  background: #fce4ec;
+  border: 1px solid #f8bbd0;
+}
+html body #root .sidebar-signout .signout-button:hover { background: #f8bbd0; }
+html[data-theme="dark"] body #root .sidebar-signout .signout-button {
+  color: #ff8a80;
+  background: rgba(211, 47, 47, .22);
+  border: 1px solid #8e2424;
+}
+html[data-theme="dark"] body #root .sidebar-signout .signout-button:hover { background: rgba(211, 47, 47, .38); }
+html body #root .auth-submit.signout-button {
+  color: #c2185b;
+  background: #fce4ec;
+  border: 1px solid #f8bbd0;
+  box-shadow: none;
+}
+html body #root .auth-submit.signout-button:hover { background: #f8bbd0; }
+html[data-theme="dark"] body #root .auth-submit.signout-button {
+  color: #ff8a80;
+  background: rgba(211, 47, 47, .25);
+  border-color: #8e2424;
+}
+
+@media (max-width: 760px) {
+  html body #root .reports-page .period-filter-actions > button.export-excel-button,
+  html body #root .erp-period-bar > button.export-excel-button {
+    min-height: 42px !important;
+    padding: 8px 14px !important;
+    border-radius: 10px !important;
+    font-size: 13.5px !important;
+    font-weight: 650 !important;
+  }
+}
+
+/* Active filter/tab state: a pressed (selected) filter button is solid blue
+   with white text on every screen, so the active filter is obvious at a
+   glance. Applies to period chips, report filters and all tab/filter rows
+   that use the shared .selected class. Pink clear-filters and green export
+   buttons keep their own function colors even when selected. */
+html body #root button.selected:not(.clear-filters-button):not(.export-excel-button) {
+  color: #fff;
+  background: #2859bd;
+  border-color: #2859bd;
+  font-weight: 700;
+}
+html body #root button.selected:not(.clear-filters-button):not(.export-excel-button):hover {
+  background: #214da7;
+  border-color: #214da7;
+}
+html[data-theme="dark"] body #root button.selected:not(.clear-filters-button):not(.export-excel-button) {
+  color: #fff;
+  background: #315fae;
+  border-color: #527cc4;
+}
+html[data-theme="dark"] body #root button.selected:not(.clear-filters-button):not(.export-excel-button):hover {
+  background: #2a549f;
+}
+
+/* Document action bars (invoice/voucher/return/statement modals and the
+   dashboard document view): one neat wrapping row everywhere — record
+   actions first, then labeled Print (primary) and Share PDF (plain), with
+   equal heights and clean wrapping on narrow screens. */
+.catalog-form-actions.invoice-print-actions,
+.document-detail-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.catalog-form-actions.invoice-print-actions .catalog-button,
+.document-detail-actions .catalog-button { min-height: 42px; }
+.document-detail-heading .catalog-actions.invoice-print-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
