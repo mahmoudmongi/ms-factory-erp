@@ -3,9 +3,9 @@ name: Database Backup (QA)
 # Automated logical backup of the QA Supabase Postgres database to a
 # private Backblaze B2 bucket. Secrets live in GitHub Actions secrets ONLY:
 #   QA_DATABASE_URL, B2_BUCKET, B2_KEY_ID, B2_APP_KEY, B2_REGION
-# See docs/BACKUP_RUNBOOK.md. NOTE: GitHub only runs `schedule` triggers
-# from the default branch, so the daily cron starts once development-next
-# replaces main; manual runs (workflow_dispatch) work from any branch.
+# See docs/BACKUP_RUNBOOK.md. NOTE: GitHub only runs schedule and
+# workflow_dispatch workflows from the default branch, so both start
+# once development-next replaces main (as planned).
 on:
   schedule:
     - cron: '17 2 * * *'
