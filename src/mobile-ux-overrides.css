@@ -161,13 +161,13 @@
   html[data-theme="dark"] .mobile-bottom-nav {   box-shadow:0 -5px 22px #0005; }
 }
 @media (min-width:761px) {
-  .layout { grid-template-columns:292px minmax(0,1fr); }
+  .layout { grid-template-columns:260px minmax(0,1fr); }
   .layout.sidebar-hidden { grid-template-columns:0 minmax(0,1fr); }
   .layout.sidebar-collapsed { grid-template-columns:76px minmax(0,1fr); }
   .sidebar { width:100%; min-width:0; }
 }
 @media (min-width:761px) and (max-width:1024px) {
-  .layout { grid-template-columns:260px minmax(0,1fr); }
+  .layout { grid-template-columns:232px minmax(0,1fr); }
   .layout.sidebar-hidden { grid-template-columns:0 minmax(0,1fr); }
   .layout.sidebar-collapsed { grid-template-columns:70px minmax(0,1fr); }
 }
@@ -187,17 +187,8 @@
 }
 
 
-/* Keep the mobile popover outside the clipped header without changing the drawer geometry. */
 @media (max-width:760px) {
-  .topbar.sidebar-options-open {
-    z-index: 60;
-    overflow: visible;
-  }
   .sidebar-menu-control { align-self: center; }
-  .sidebar-mode-menu {
-    top: calc(100% + 7px);
-    min-width: 188px;
-  }
   .sidebar nav { flex: 1 1 auto; min-height: 0; align-content: start; }
   .sidebar-footer { min-width: 0; }
   .sidebar-footer span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

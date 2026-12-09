@@ -57,7 +57,6 @@ export default function App() {
   const [sidebarOpen, setSidebarOpen] = useState(() => { const mode=localStorage.getItem("ms-factory-sidebar-mode"); return mode ? mode !== "hidden" : window.matchMedia("(min-width: 761px)").matches; });
   const [mobileDrawerOpen,setMobileDrawerOpen]=useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => localStorage.getItem("ms-factory-sidebar-mode") === "collapsed");
-  const [sidebarMenuOpen,setSidebarMenuOpen]=useState(false);
   useEffect(()=>{localStorage.setItem("ms-factory-sidebar-mode",!sidebarOpen?"hidden":sidebarCollapsed?"collapsed":"fixed");},[sidebarOpen,sidebarCollapsed]);
   useEffect(()=>{const media=window.matchMedia("(max-width: 760px)");const closeDrawer=()=>{if(!media.matches)setMobileDrawerOpen(false);};media.addEventListener("change",closeDrawer);return()=>media.removeEventListener("change",closeDrawer);},[]);
   useEffect(()=>{if(!mobileDrawerOpen)return;const onKeyDown=(event:KeyboardEvent)=>{if(event.key==="Escape")setMobileDrawerOpen(false);};document.addEventListener("keydown",onKeyDown);return()=>document.removeEventListener("keydown",onKeyDown);},[mobileDrawerOpen]);
@@ -96,6 +95,14 @@ export default function App() {
   const [showPasswordUpdate, setShowPasswordUpdate] = useState(false);
   const t = translations[language];
   const isArabic = language === "ar";
+  const isMobileViewport = window.matchMedia("(max-width: 760px)").matches;
+  const sidebarMode = !sidebarOpen ? "hidden" : sidebarCollapsed ? "collapsed" : "fixed";
+  const nextSidebarModeLabel = sidebarMode === "fixed" ? (isArabic ? "طي القائمة الجانبية" : "Collapse sidebar") : sidebarMode === "collapsed" ? (isArabic ? "إخفاء القائمة الجانبية" : "Hide sidebar") : (isArabic ? "فتح القائمة الجانبية وتثبيتها" : "Open and pin sidebar");
+  function cycleDesktopSidebarMode(){
+    if(sidebarMode === "fixed") setSidebarCollapsed(true);
+    else if(sidebarMode === "collapsed"){ setSidebarOpen(false); setSidebarCollapsed(false); }
+    else { setSidebarOpen(true); setSidebarCollapsed(false); }
+  }
   const authorizedNavigation = navigation
     .filter(({key}) => key === "warehouses" ? ["warehouses","products","inventory"].some(x=>allowedModules.includes(x)) : key === "manufacturing" ? ["production","subcontracting"].some(x=>allowedModules.includes(x)) : allowedModules.includes(key))
     .sort((a,b) => {
@@ -406,7 +413,7 @@ export default function App() {
   return (
     <div className="app" dir={isArabic ? "rtl" : "ltr"} lang={language}>
       <header className="topbar">
-        <div className="sidebar-menu-control"><button className="menu-toggle" data-mobile-drawer-toggle aria-expanded={window.matchMedia("(max-width: 760px)").matches?mobileDrawerOpen:sidebarMenuOpen} aria-controls="erp-sidebar" aria-label={isArabic ? (mobileDrawerOpen?"إغلاق القائمة الجانبية":"فتح القائمة الجانبية") : (mobileDrawerOpen?"Close navigation":"Open navigation")} title={isArabic?"فتح أو إغلاق القائمة الجانبية":"Open or close navigation"} onClick={()=>{if(window.matchMedia("(max-width: 760px)").matches){setSidebarMenuOpen(false);setMobileDrawerOpen(v=>!v);}else{setSidebarMenuOpen(v=>!v);}}}><Menu size={20}/></button>{sidebarMenuOpen&&<div className="sidebar-mode-menu" role="menu"><button role="menuitem" onClick={()=>{setSidebarOpen(true);setSidebarCollapsed(false);setSidebarMenuOpen(false);}}>{isArabic?"تثبيت القائمة":"Keep sidebar open"}</button><button role="menuitem" onClick={()=>{setSidebarOpen(true);setSidebarCollapsed(true);setSidebarMenuOpen(false);}}>{isArabic?"طي القائمة":"Collapse sidebar"}</button><button role="menuitem" onClick={()=>{setSidebarOpen(false);setSidebarCollapsed(false);setSidebarMenuOpen(false);}}>{isArabic?"إخفاء القائمة":"Hide sidebar"}</button></div>}</div>
+        <div className="sidebar-menu-control"><button className="menu-toggle" data-mobile-drawer-toggle aria-expanded={isMobileViewport?mobileDrawerOpen:sidebarOpen} aria-controls="erp-sidebar" aria-label={isMobileViewport?(mobileDrawerOpen?(isArabic?"إغلاق القائمة الجانبية":"Close navigation"):(isArabic?"فتح القائمة الجانبية":"Open navigation")):nextSidebarModeLabel} title={isMobileViewport?(isArabic?"فتح أو إغلاق القائمة الجانبية":"Open or close navigation"):nextSidebarModeLabel} onClick={()=>{if(isMobileViewport){setMobileDrawerOpen(v=>!v);}else{cycleDesktopSidebarMode();}}}><Menu size={20}/></button></div>
         <div className="brand-mark">{companyLogo?<img src={companyLogo} alt="Company logo"/>:<img src="/icons/ms-factory.svg" alt="MS Factory"/>}</div>
         <div className="brand-copy"><strong>{t.appName}</strong><span>{t.subtitle}</span></div>
         {branches.length>1&&<label className="branch-selector-wrap"><span>{isArabic?"الفرع":"Branch"}</span><select className="branch-selector" value={activeBranchId} onChange={e=>changeActiveBranch(e.target.value)}>{branches.map(branch=><option key={branch.id} value={branch.id}>{branch.code} · {isArabic?branch.name_ar:branch.name_en||branch.name_ar}</option>)}</select></label>}

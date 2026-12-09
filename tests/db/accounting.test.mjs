@@ -88,6 +88,20 @@ test('schema replay: authenticated has no direct INSERT on stock_movements', asy
   await db.close();
 });
 
+test('profile ui_preferences can be updated by its owner', async () => {
+  const db = await openDb();
+  const { rows } = await db.query(`
+    select has_column_privilege('authenticated','public.profiles','ui_preferences','UPDATE') as allowed
+  `);
+  assert.equal(rows[0].allowed, true);
+  await asUser(db, USER_A);
+  await db.exec(`update public.profiles set ui_preferences='{"darkMode":true}'::jsonb where id='${USER_A}'`);
+  await asSuperuser(db);
+  const after = await db.query(`select ui_preferences from public.profiles where id='${USER_A}'`);
+  assert.equal(after.rows[0].ui_preferences.darkMode, true);
+  await db.close();
+});
+
 test('journal posting rejects unbalanced lines (SQLSTATE 23514)', async () => {
   const db = await openDb();
   const journalId = await createJournal(db, BRANCH_A, { unbalanced: true });

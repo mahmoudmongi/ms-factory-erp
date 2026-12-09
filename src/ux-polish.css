@@ -1036,8 +1036,9 @@ html[data-theme="dark"] .catalog-button.export-excel-button { color: #7ee2a8; bo
 /* Document detail modal actions (open in register / share / print). */
 .document-detail-actions { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; margin-top: 14px; }
 
-/* Modals must cover the sticky topbar (z-index 30) and sidebar (42). */
-.modal-backdrop { z-index: 60; }
+/* Modals must cover the sticky topbar (z-index 30), the sidebar (42) and the
+   mobile topbar-options state (also 60) without relying on DOM-order ties. */
+.modal-backdrop { z-index: 100; }
 
 /* Keep the document-detail heading (and its × close button) pinned while the
    modal body scrolls, on every screen size and theme. */

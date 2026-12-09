@@ -9,10 +9,10 @@ const app = readFileSync("src/App.tsx", "utf8");
 
 assert.match(main, /import "\.\/styles\.css";\s*import "\.\/mobile-ux-overrides\.css";/, "Mobile overrides must load after base styles");
 assert.ok(app.includes('localStorage.getItem("ms-factory-sidebar-mode")'),"Sidebar mode must persist between reloads");
-assert.ok(app.includes("sidebar-mode-menu"),"Sidebar must expose explicit display modes");
+assert.ok(app.includes("cycleDesktopSidebarMode")&&!app.includes("sidebar-mode-menu"),"Desktop menu button must cycle pinned → collapsed → hidden directly (no popover menu)");
 assert.ok(app.includes("data-mobile-drawer-toggle")&&app.includes('setMobileDrawerOpen(v=>!v)'),"Top-bar menu button must toggle the independent mobile drawer");
 assert.ok(app.includes("const [mobileDrawerOpen,setMobileDrawerOpen]=useState(false)"),"Mobile drawer state must not inherit desktop sidebar preferences");
-assert.ok(app.includes('aria-expanded={window.matchMedia("(max-width: 760px)").matches?mobileDrawerOpen:sidebarMenuOpen}'),"Menu expanded state must reflect the active viewport behavior");
+assert.ok(app.includes('aria-expanded={isMobileViewport?mobileDrawerOpen:sidebarOpen}'),"Menu expanded state must reflect the active viewport behavior");
 assert.ok(app.includes('aria-controls="erp-sidebar"')&&app.includes('id="erp-sidebar"'),"Menu button must be associated with the sidebar drawer");
 assert.ok(app.includes('matches)setMobileDrawerOpen(false)'),"Selecting a navigation item must close the mobile drawer");
 assert.ok(app.includes('event.key==="Escape"')&&app.includes('setMobileDrawerOpen(false)'),"Escape must close the mobile drawer");
@@ -23,7 +23,7 @@ assert.ok(app.includes("isArabic?x>window.innerWidth-40:x<40"),"Edge swipe must 
 assert.ok(app.includes('touchStart.action==="open"?(isArabic?dx< -70:dx>70):(isArabic?dx>70:dx< -70)'),"Opening and closing swipe directions must respect RTL/LTR layout");
 assert.ok(app.includes("dy<90")&&app.includes("setTouchStart(null)"),"Swipe must reject mostly vertical gestures and always clear its gesture state");
 assert.ok(mobile.includes(".layout.sidebar-visible .sidebar:not(.mobile-open)")&&mobile.includes(".layout.sidebar-hidden .sidebar:not(.mobile-open)"),"Desktop sidebar visibility preference must not force the mobile drawer open");
-assert.ok(app.includes("Keep sidebar open")&&app.includes("Collapse sidebar")&&app.includes("Hide sidebar"),"Sidebar must support pinned, collapsed and hidden modes");
+assert.ok(app.includes("Open and pin sidebar")&&app.includes("Collapse sidebar")&&app.includes("Hide sidebar"),"Sidebar must support pinned, collapsed and hidden modes");
 assert.ok(app.includes('href={`?page=${encodeURIComponent(key)}`} target="_blank"'),"Navigation items must expose a real new-tab URL");
 assert.ok(!app.includes("onAuxClick")&&app.includes('target="_blank"'),"Middle-clicking a sidebar item must use the native new-tab anchor (no manual window.open that can double-open)");
 assert.ok(app.includes("e.button===0")&&app.includes("openPageInTab(key)"),"Normal left click must stay inside the SPA");
