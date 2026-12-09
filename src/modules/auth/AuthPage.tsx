@@ -31,6 +31,7 @@ const copy = {
     language: "English",
     recoverySent: "إذا كان البريد مسجلاً، فسيصلك رابط استعادة كلمة المرور. افتح الرابط لاختيار كلمة مرور جديدة.",
     error: "تعذر إكمال العملية. راجع البيانات وحاول مرة أخرى.",
+    invalidCredentials: "اسم المستخدم أو كلمة المرور غير صحيحة. تأكد من اسم المستخدم المسجل حرفيًا، واكتب كلمة المرور يدويًا بدل تعبئة المتصفح التلقائية.",
     security: "يتم تأمين الدخول والتحقق من صلاحيات المستخدم والفرع قبل إتاحة بيانات النظام.",
   },
   en: {
@@ -53,6 +54,7 @@ const copy = {
     language: "العربية",
     recoverySent: "If the email is registered, a password recovery link will arrive. Open the link to choose a new password.",
     error: "The request could not be completed. Check your details and try again.",
+    invalidCredentials: "Invalid username or password. Check the registered username exactly, and type the password manually instead of browser autofill.",
     security: "Sign-in is secured, and user and branch permissions are checked before system data is available.",
   },
 };
@@ -77,7 +79,16 @@ export default function AuthPage({ client, language, onLanguageChange }: Props) 
       if (mode === "login") {
         localStorage.setItem("ms-factory-remember-me", rememberMe ? "true" : "false");
         const { data, error: invokeError } = await client.functions.invoke("username-login", { body: { username: identifier.trim(), password } });
-        if (invokeError) throw invokeError;
+        if (invokeError) {
+          // FunctionsHttpError carries the real server response on `context`;
+          // its message is only the generic "non-2xx" text, so read the body.
+          let serverMessage = "";
+          try {
+            const context = (invokeError as { context?: Response }).context;
+            if (context?.json) serverMessage = String((await context.json())?.error ?? "");
+          } catch { /* fall through to the localized generic message */ }
+          throw new Error(serverMessage === "Invalid username or password" ? t.invalidCredentials : serverMessage || t.error);
+        }
         if (!data?.access_token || !data?.refresh_token) throw new Error(data?.error || t.error);
         const { error: sessionError } = await client.auth.setSession({ access_token: data.access_token, refresh_token: data.refresh_token });
         if (sessionError) throw sessionError;
