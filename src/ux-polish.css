@@ -1903,3 +1903,36 @@ html body #root .settings-panel td select { width: 100%; min-width: 0; box-sizin
   html body #root .catalog-modal.wide { width: min(920px, calc(100vw - 48px)); }
   html body #root .catalog-modal.wide.user-modal { width: min(780px, calc(100vw - 48px)); }
 }
+
+/* Desktop editable tables (≥761px): cell controls shrink to their cell.
+   The mobile card rules above already force width:100%/min-width:0 on table
+   inputs, but on desktop no such rule existed anywhere (settings tables
+   aside), so numeric inputs kept their default ~226px width, blew every
+   editable column wide, squeezed the item column to a sliver with clipped
+   names, and pushed the table into sideways scrolling inside its modal —
+   the document-detail lines table was the visible case, but the same
+   defect lurked in every editor table (posted-invoice edits, returns,
+   production stages, HR setup, stock counts...). One canonical rule for
+   all table wrappers fixes the whole class at the source; checkboxes and
+   radios keep their natural size. */
+@media (min-width: 761px) {
+  html body #root .table-wrap td input:not([type="checkbox"]):not([type="radio"]),
+  html body #root .table-wrap td select,
+  html body #root .table-wrap td textarea,
+  html body #root .table-container td input:not([type="checkbox"]):not([type="radio"]),
+  html body #root .table-container td select,
+  html body #root .table-container td textarea,
+  html body #root .report-table-wrap td input:not([type="checkbox"]):not([type="radio"]),
+  html body #root .report-table-wrap td select,
+  html body #root .report-table-wrap td textarea,
+  html body #root .data-grid-wrap td input:not([type="checkbox"]):not([type="radio"]),
+  html body #root .data-grid-wrap td select,
+  html body #root .data-grid-wrap td textarea {
+    width: 100%; min-width: 0; box-sizing: border-box;
+  }
+  /* Document-detail line editors fill the modal width with the item column
+     taking the widest share, so long item names read in full instead of
+     clipping while the numeric columns stay compact. */
+  html body #root .document-detail-lines table { width: 100%; }
+  html body #root .document-detail-lines th:first-child { width: 22%; }
+}

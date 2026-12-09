@@ -86,8 +86,7 @@ for (const ui of [purchase, sales]) {
   assert.match(ui, /Search item code or name|ابحث بكود أو اسم الصنف/);
   assert.match(ui, /lineErrors\[line\.id\]/);
   assert.match(ui, /const candidates=products;/);
-  assert.match(ui, /warehouseMismatch/);
-  assert.match(ui, /invoice-line-warning/);
+  assert.doesNotMatch(ui, /warehouseMismatch/, "Any warehouse must be selectable freely — no kind-mismatch warning or save block on draft lines");
   assert.match(ui, /selectedInvoiceDraftTotal/);
   assert.match(ui, /role="alert"/);
 }
