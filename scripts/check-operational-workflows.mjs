@@ -271,7 +271,7 @@ assert.ok(partiesPage.includes("DateRangeFilter") && partiesPage.includes("p.cre
 const reportsPage = readFileSync("src/modules/reports/ReportsPage.tsx", "utf8");
 const reportPeriodRow = reportsPage.match(/<div className="period-filter-actions" dir="ltr">([\s\S]*?)<\/div>/)?.[1] || "";
 const reportActionOrder = [
-  'className="period-export-button"',
+  'className="catalog-button export-excel-button"',
   "onClick={clearPeriod}",
   'periodType==="custom"',
   'periodType==="year"',

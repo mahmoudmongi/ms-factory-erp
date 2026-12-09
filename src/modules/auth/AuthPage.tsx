@@ -16,7 +16,7 @@ const copy = {
     subtitle: "نظام إدارة تجارة وتصنيع الملابس",
     login: "تسجيل الدخول",
     forgot: "استعادة كلمة المرور",
-    introLogin: "سجّل الدخول للمتابعة إلى نظام المصنع",
+    introLogin: "سجّل الدخول للمتابعة إلى نظام الشركة",
     introForgot: "أدخل بريدك الإلكتروني وسنرسل لك رابطاً آمناً لاختيار كلمة مرور جديدة.",
     email: "البريد الإلكتروني",
     username: "اسم المستخدم",
@@ -117,7 +117,7 @@ export default function AuthPage({ client, language, onLanguageChange }: Props) 
   return (
     <main className="auth-screen" dir={language === "ar" ? "rtl" : "ltr"} lang={language}>
       <section className="auth-card">
-        <div className="auth-brand-mark">MS</div>
+        <div className="auth-brand-mark"><img src="/icons/ms-factory.svg" alt="MS Factory" /></div>
         <h1>{t.brand}</h1>
         <p className="auth-subtitle">{t.subtitle}</p>
         <div className="auth-heading">

@@ -13,9 +13,31 @@
     <link rel="apple-touch-icon" sizes="180x180" href="/icons/ms-factory.svg" />
     <meta name="description" content="MS Factory ERP - Garment business and manufacturing management" />
     <title>MS Factory ERP</title>
+    <style>
+      /* Branded startup splash shown until React mounts (no external CSS yet). */
+      #root .erp-splash { min-height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 24px; background: linear-gradient(160deg, #14213d 0%, #1d2f52 55%, #2f6fb2 130%); color: #fff; font-family: "Segoe UI", Tahoma, Arial, sans-serif; text-align: center; }
+      #root .erp-splash-logo { width: 92px; height: 92px; border-radius: 24px; box-shadow: 0 18px 40px rgba(0,0,0,.35); animation: erpSplashPulse 1.8s ease-in-out infinite; }
+      #root .erp-splash-name { font-size: 26px; font-weight: 800; letter-spacing: .4px; margin: 0; }
+      #root .erp-splash-sub { font-size: 14px; color: #c9d8f2; margin: 0; }
+      #root .erp-splash-bar { width: min(240px, 70vw); height: 6px; border-radius: 999px; background: rgba(255,255,255,.18); overflow: hidden; margin-top: 6px; }
+      #root .erp-splash-bar > span { display: block; height: 100%; width: 40%; border-radius: 999px; background: linear-gradient(90deg, #d5b36a, #f2d492); animation: erpSplashSlide 1.15s ease-in-out infinite; }
+      #root .erp-splash-text { font-size: 13px; color: #c9d8f2; margin: 0; }
+      @keyframes erpSplashPulse { 0%,100% { transform: scale(1); } 50% { transform: scale(1.05); } }
+      @keyframes erpSplashSlide { 0% { transform: translateX(160%); } 100% { transform: translateX(-260%); } }
+      [dir="rtl"] #root .erp-splash-bar > span { animation-name: erpSplashSlideRtl; }
+      @keyframes erpSplashSlideRtl { 0% { transform: translateX(-160%); } 100% { transform: translateX(260%); } }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div class="erp-splash" aria-label="MS Factory">
+        <img class="erp-splash-logo" src="/icons/ms-factory.svg" alt="MS Factory" />
+        <p class="erp-splash-name">MS Factory</p>
+        <p class="erp-splash-sub">نظام إدارة المصنع</p>
+        <div class="erp-splash-bar"><span></span></div>
+        <p class="erp-splash-text">جاري التحميل…</p>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

@@ -15,14 +15,27 @@ export function formatDate(value: string | Date | null | undefined): string {
   return `${String(parsed.getDate()).padStart(2,"0")}/${String(parsed.getMonth()+1).padStart(2,"0")}/${parsed.getFullYear()}`;
 }
 
-/** Shortens Manager-imported document numbers for display so they match the
- *  native sales/purchase code style (e.g. PI-20261206-000110). The original
- *  reference stays untouched in the database and on official documents. */
+/** Display label for a currency code: Egyptian pounds read "ج.م" in Arabic;
+ *  every other currency keeps its ISO code. */
+export function currencyLabel(value: string | null | undefined, arabic: boolean): string {
+  const code = String(value ?? "").trim().toUpperCase();
+  if (code === "EGP") return arabic ? "ج.م" : "EGP";
+  return code;
+}
+
+/** Shortens Manager-imported document numbers for display the way they were
+ *  coded in Manager sales ("M-S-138" — three digits). Purchases become
+ *  "M-P-110". Native app codes (SI-/PI-...) pass through unchanged, and the
+ *  original reference stays untouched in the database and official documents. */
 export function shortDocumentNumber(value: string | null | undefined): string {
   const number = String(value ?? "").trim();
-  const purchase = /^MGR-PUR-(\d{8})-(\d+)-PURXLS$/i.exec(number);
-  if (purchase) return `PI-${purchase[1]}-${purchase[2].padStart(6, "0")}`;
+  const purchase = /^MGR-PUR-(?:\d{8}-)?[^-]*?(\d+)(?:-[0-9A-Za-z]{6})?$/i.exec(number);
+  if (purchase) return `M-P-${purchase[1].padStart(3, "0")}`;
   const sales = /^MGR-S-(\d+)$/i.exec(number);
-  if (sales) return `SI-${sales[1].padStart(6, "0")}`;
+  if (sales) return `M-S-${sales[1].padStart(3, "0")}`;
+  const managerOrder = /^MGR-MO-([0-9A-F]+)$/i.exec(number);
+  if (managerOrder) return `M-${managerOrder[1].slice(-4).toUpperCase()}`;
+  const managerHex = /^MGR-([0-9A-F]{12,})$/i.exec(number);
+  if (managerHex) return `M-${managerHex[1].slice(-4).toUpperCase()}`;
   return number;
 }

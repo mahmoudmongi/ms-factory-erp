@@ -25,7 +25,7 @@ assert.ok(app.includes("dy<90")&&app.includes("setTouchStart(null)"),"Swipe must
 assert.ok(mobile.includes(".layout.sidebar-visible .sidebar:not(.mobile-open)")&&mobile.includes(".layout.sidebar-hidden .sidebar:not(.mobile-open)"),"Desktop sidebar visibility preference must not force the mobile drawer open");
 assert.ok(app.includes("Keep sidebar open")&&app.includes("Collapse sidebar")&&app.includes("Hide sidebar"),"Sidebar must support pinned, collapsed and hidden modes");
 assert.ok(app.includes('href={`?page=${encodeURIComponent(key)}`} target="_blank"'),"Navigation items must expose a real new-tab URL");
-assert.ok(app.includes("onAuxClick")&&app.includes('window.open(`?page=${encodeURIComponent(key)}`,"_blank"'),"Middle-clicking a sidebar item must open that page in its own browser tab");
+assert.ok(!app.includes("onAuxClick")&&app.includes('target="_blank"'),"Middle-clicking a sidebar item must use the native new-tab anchor (no manual window.open that can double-open)");
 assert.ok(app.includes("e.button===0")&&app.includes("openPageInTab(key)"),"Normal left click must stay inside the SPA");
 
 assert.match(mobile, /grid-template-rows:\s*64px\s+minmax\(0,1fr\)\s+calc\(62px\s*\+\s*env\(safe-area-inset-bottom\)\)/, "Mobile shell must reserve a dedicated bottom-nav row");

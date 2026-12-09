@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { Plus, RefreshCw, ShieldCheck, X, Search, KeyRound, Pencil } from "lucide-react";
+import { Plus, ShieldCheck, X, Search, KeyRound, Pencil } from "lucide-react";
 import type { Language } from "../../i18n";
 import { supabase } from "../../lib/supabase";
 import { getDatabaseError } from "../../lib/erp";
@@ -100,7 +100,7 @@ export default function UsersPage({language,canWrite=true}:{language:Language;ca
  }
  const roleName=(r:Role|null)=>r?(ar?r.name_ar:r.name_en||r.name_ar):"—";
  return <section>
-  <div className="module-toolbar"><div><h2>{t.title}</h2><p>{t.subtitle}</p></div><div className="catalog-actions"><div className="user-search"><Search size={16}/><input className="catalog-search" value={query} onChange={e=>setQuery(e.target.value)} placeholder={t.search}/></div><button className="catalog-button" onClick={()=>void load()}><RefreshCw size={15}/>{t.refresh}</button>{canWrite&&<button className="catalog-button primary" onClick={openCreate}><Plus size={16}/>{t.add}</button>}</div></div>
+  <div className="module-toolbar"><div><h2>{t.title}</h2><p>{t.subtitle}</p></div><div className="catalog-actions"><div className="user-search"><Search size={16}/><input className="catalog-search" value={query} onChange={e=>setQuery(e.target.value)} placeholder={t.search}/></div>{canWrite&&<button className="catalog-button primary" onClick={openCreate}><Plus size={16}/>{t.add}</button>}</div></div>
   <div className="catalog-summary"><article><span>{t.usersCount}</span><strong>{users.length}</strong></article><article><span>{t.rolesCount}</span><strong>{roles.length}</strong></article><article><span>{t.active}</span><strong>{users.filter(u=>u.is_active&&u.email_confirmed).length}</strong></article></div>
   {notice&&<div className="auth-message success">{notice}</div>}{error&&<div className="auth-message error" role="alert">{error}</div>}
   <div className="panel catalog-table-panel"><div className="table-wrap"><table><thead><tr><th>{sortHeader(t.name,"username")}</th><th>{sortHeader(t.email,"email")}</th><th>{sortHeader(t.role,"role")}</th><th>{sortHeader(t.branch,"branches")}</th><th>{sortHeader(t.status,"status")}</th>{canWrite&&<th>{ar?"إجراءات":"Actions"}</th>}</tr></thead><tbody>{filtered.map(u=><tr key={u.id}><td>{u.username||u.display_name}</td><td dir="ltr">{u.email||"—"}</td><td><span className="type-chip">{roleName(u.role)}</span></td><td>{u.branches.length?u.branches.map(branch=>branch.code+" · "+(ar?branch.name_ar:branch.name_en||branch.name_ar)).join(" / "):"—"}</td><td><span className={u.is_active&&u.email_confirmed?"stock-pill":"stock-pill low"}>{!u.is_active?t.inactive:u.email_confirmed?t.active:t.pending}</span></td>{canWrite&&<td><button className="catalog-button icon-only-action" onClick={()=>openEdit(u)} title={t.edit} aria-label={t.edit}><Pencil size={16}/></button></td>}</tr>)}</tbody></table>{loading&&<div className="empty-state">{t.loading}</div>}{!loading&&!filtered.length&&<div className="empty-state">{t.empty}</div>}</div></div>

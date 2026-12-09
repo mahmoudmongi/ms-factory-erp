@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { Language } from "../i18n";
 import { localDateString } from "../lib/erp";
 import DateInput from "./DateInput";
+import { FileSpreadsheet } from "lucide-react";
 
 type Period="today"|"week"|"month"|"year"|"custom"|"all";
 export default function DateRangeFilter({language,onChange,onExport}:{language:Language;onChange:(from:string,to:string)=>void;onExport?:()=>void}){
@@ -12,7 +13,21 @@ export default function DateRangeFilter({language,onChange,onExport}:{language:L
  const onChangeRef=useRef(onChange);onChangeRef.current=onChange;
  const initialRange=useRef({from,to});
  useEffect(()=>{onChangeRef.current(initialRange.current.from,initialRange.current.to);},[]);
+ function parseLocal(value:string){const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(value);return m?new Date(Number(m[1]),Number(m[2])-1,Number(m[3])):null;}
+ function stepMonth(date:Date){const day=date.getDate();date.setDate(1);date.setMonth(date.getMonth()-1);date.setDate(Math.min(day,new Date(date.getFullYear(),date.getMonth()+1,0).getDate()));}
+ function stepYear(date:Date){const day=date.getDate();date.setDate(1);date.setFullYear(date.getFullYear()-1);date.setDate(Math.min(day,new Date(date.getFullYear(),date.getMonth()+1,0).getDate()));}
  function choose(next:Period){
+  // Clicking the active chip again steps the whole range one period back:
+  // Today -> previous day, Week -> previous week, Month/Year likewise.
+  if(next===period&&(next==="today"||next==="week"||next==="month"||next==="year")&&from&&to){
+   const a=parseLocal(from),b=parseLocal(to);
+   if(a&&b){
+    if(next==="today"){a.setDate(a.getDate()-1);b.setDate(b.getDate()-1);}
+    else if(next==="week"){a.setDate(a.getDate()-7);b.setDate(b.getDate()-7);}
+    else if(next==="month"||next==="year"){(next==="month"?stepMonth:stepYear)(a);(next==="month"?stepMonth:stepYear)(b);}
+    const na=localDateString(a),nb=localDateString(b);setFrom(na);setTo(nb);onChange(na,nb);return;
+   }
+  }
   setPeriod(next);
   if(next==="all"){setFrom("");setTo("");onChange("","");return;}
   if(next==="custom"){onChange(from,to);return;}
@@ -25,13 +40,13 @@ export default function DateRangeFilter({language,onChange,onExport}:{language:L
  function update(a:string,b:string){setFrom(a);setTo(b);onChange(a,b);}
  return <div className="erp-period-filter" dir="ltr">
   <div className="erp-period-bar">
-  {onExport&&<button type="button" onClick={onExport}>{ar?"تصدير Excel":"Export Excel"}</button>}
+  {onExport&&<button type="button" className="catalog-button export-excel-button" onClick={onExport}><FileSpreadsheet size={15}/>{ar?"تصدير Excel":"Export Excel"}</button>}
   <button type="button" className={period==="all"?"selected":""} onClick={()=>choose("all")}>{ar?"مسح الفلاتر":"Clear filters"}</button>
   <button type="button" className={period==="custom"?"selected":""} onClick={()=>choose("custom")}>{ar?"تحديد الفترة":"Select period"}</button>
-  <button type="button" className={period==="year"?"selected":""} onClick={()=>choose("year")}>{ar?"السنة":"Year"}</button>
-  <button type="button" className={period==="month"?"selected":""} onClick={()=>choose("month")}>{ar?"الشهر":"Month"}</button>
-  <button type="button" className={period==="week"?"selected":""} onClick={()=>choose("week")}>{ar?"الأسبوع":"Week"}</button>
-  <button type="button" className={period==="today"?"selected":""} onClick={()=>choose("today")}>{ar?"اليوم":"Today"}</button>
+  <button type="button" className={period==="year"?"selected":""} onClick={()=>choose("year")} title={ar?"اضغط مرة أخرى للسنة السابقة":"Click again for the previous year"}>{ar?"السنة":"Year"}</button>
+  <button type="button" className={period==="month"?"selected":""} onClick={()=>choose("month")} title={ar?"اضغط مرة أخرى للشهر السابق":"Click again for the previous month"}>{ar?"الشهر":"Month"}</button>
+  <button type="button" className={period==="week"?"selected":""} onClick={()=>choose("week")} title={ar?"اضغط مرة أخرى للأسبوع السابق":"Click again for the previous week"}>{ar?"الأسبوع":"Week"}</button>
+  <button type="button" className={period==="today"?"selected":""} onClick={()=>choose("today")} title={ar?"اضغط مرة أخرى لليوم السابق":"Click again for the previous day"}>{ar?"اليوم":"Today"}</button>
   </div>
   {period==="custom"&&<div className="erp-period-dates"><label dir={ar?"rtl":"ltr"}>{ar?"من":"From"}<DateInput type="date" value={from} onChange={e=>update(e.target.value,to)}/></label><label dir={ar?"rtl":"ltr"}>{ar?"إلى":"To"}<DateInput type="date" value={to} min={from||undefined} onChange={e=>update(from,e.target.value)}/></label></div>}
  </div>;

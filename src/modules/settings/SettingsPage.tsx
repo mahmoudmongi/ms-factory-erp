@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { Plus, Settings, Building2, Coins, X, KeyRound, ShieldCheck, RefreshCw, Languages, ArrowUp, ArrowDown, Ruler, Package, FileUp } from "lucide-react";
+import { Plus, Settings, Building2, Coins, X, KeyRound, ShieldCheck, Languages, ArrowUp, ArrowDown, Ruler, Package, FileUp } from "lucide-react";
 import { translations, type Language } from "../../i18n";
 import { supabase } from "../../lib/supabase";
 import { getErpScope, getDatabaseError, localDateString } from "../../lib/erp";
@@ -116,7 +116,7 @@ const companyLogoUrl=company.logo_path&&db?db.storage.from("ms-factory-branding"
  }
  const tabs=[{id:"company",label:t.company,icon:Building2},{id:"branches",label:t.branches,icon:Building2},{id:"currencies",label:t.currencies,icon:Coins},{id:"appearance",label:t.appearance,icon:Settings},{id:"units",label:ar?"وحدات القياس":"Units of Measure",icon:Ruler},{id:"itemTypes",label:t.itemTypes,icon:Package},{id:"accounts",label:ar?"دليل الحسابات":"Chart of Accounts",icon:ShieldCheck},{id:"security",label:t.security,icon:ShieldCheck},{id:"managerCsv",label:ar?"ملف معاملات Manager":"Manager CSV",icon:FileUp}] as const;
  return <section>
-  <div className="module-toolbar"><div><h2>{t.title}</h2><p>{t.subtitle}</p></div><button className="catalog-button" onClick={()=>void load()} disabled={loading}><RefreshCw size={15}/>{t.refresh}</button></div>
+  <div className="module-toolbar"><div><h2>{t.title}</h2><p>{t.subtitle}</p></div></div>
   <div className="settings-layout"><nav className="settings-nav">{tabs.map(({id,label,icon:Icon})=><button key={id} className={tab===id?"selected":""} onClick={()=>setTab(id)}><Icon size={16}/>{label}</button>)}</nav>
    <div className="panel settings-panel">
     {loading&&<div className="empty-state">{t.loading}</div>}

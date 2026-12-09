@@ -9,7 +9,7 @@ assert.ok(dashboard.includes("ttlMs:15_000"),"Dashboard operational data must us
 assert.ok(dashboard.includes('invalidateQueryCache("erp-dashboard:"); if(isActive)void load(true);'),"Realtime updates must invalidate hidden dashboard data without background loading.");
 assert.ok(dashboard.includes('useEffect(()=>{void load();},[language,dateRange.from,dateRange.to,view]);'),"Dashboard must not reload solely because its preserved workspace becomes visible.");
 assert.ok(dashboard.includes('dashboardKey+"inventory-valuation",force'),"Inventory valuation must also be cached rather than fetched on every dashboard load.");
-assert.ok(dashboard.includes('onClick={()=>void load(true)}'),"Manual dashboard refresh must bypass cached data.");
+assert.ok(!dashboard.includes('<RefreshCw'),"Dashboard must not offer a manual refresh button; realtime invalidation and date-range changes reload data.");
 assert.ok(purchases.includes('const operationalKey=`erp-purchase-operational:${scope.userId}:${scope.organizationId}:${scope.branchId}:`;'),"Purchase operational cache keys must be scoped.");
 assert.ok(purchases.includes('ttlMs=15_000') && purchases.includes('operationalKey+"register:"+filterKey'),"Purchase invoice register and operational queries must use a short-lived cache.");
 assert.ok(purchases.includes('invalidateQueryCache("erp-purchase-operational:"); if(isActive)void load(true);'),"Realtime updates must invalidate hidden purchase data without background loading.");

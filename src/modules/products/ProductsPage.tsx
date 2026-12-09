@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { formatDate } from "../../lib/format";
+import { shortDocumentNumber, formatDate } from "../../lib/format";
 import { AlertTriangle, Package, Plus, Search, X, Pencil, Power, ArrowLeftRight, Printer, Layers, History, Save } from "lucide-react";
 import type { Language } from "../../i18n";
 import type { Json, Tables } from "../../lib/database.types";
@@ -125,7 +125,7 @@ export default function ProductsPage({ language,canWrite=true }: { language: Lan
         const movements=(rows.data||[]) as any[];
         const docIds=[...new Set(movements.map(m=>m.source_document_id).filter(Boolean))];
         const docs=docIds.length?await fetchAllRows((supabase as any).from("documents").select("id,document_number").in("id",docIds)):{data:[],error:null};
-        const docMap=new Map((docs.data||[]).map((d:any)=>[d.id,d.document_number]));
+        const docMap=new Map((docs.data||[]).map((d:any)=>[d.id,shortDocumentNumber(d.document_number)]));
         if(alive)setProductMovements(movements.map(m=>({...m,sourceLabel:m.source_document_id?(docMap.get(m.source_document_id)||m.source_document_id.slice(0,8)):"—"})));
       }catch{if(alive)setProductMovements([]);}
       finally{if(alive)setMovementLoading(false);}

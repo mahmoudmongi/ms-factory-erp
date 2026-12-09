@@ -979,5 +979,67 @@ html body #root .metric-card strong { font-size: 16px !important; margin-top: 2p
     padding-bottom: 2px;
   }
   html body #root .catalog-summary article { flex: 1 1 0 !important; min-width: 104px !important; }
+  html body #root .catalog-summary .treasury-summary-card { flex: 0 0 158px !important; min-width: 158px !important; padding: 8px 10px !important; }
+  html body #root .catalog-summary .treasury-summary-card span { font-size: 11px !important; line-height: 1.35 !important; }
+  html body #root .catalog-summary .treasury-summary-card strong { font-size: 15px !important; margin-top: 1px !important; line-height: 1.2 !important; white-space: nowrap; }
   html body #root .metrics .metric-card { flex: 0 0 150px !important; min-width: 150px !important; }
 }
+
+/* Branded session splash + page loading (logo, company name, progress bar). */
+.session-splash { min-height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 24px; text-align: center; color: #fff; background: linear-gradient(160deg, #14213d 0%, #1d2f52 55%, #2f6fb2 130%); font-family: "Segoe UI", Tahoma, Arial, sans-serif; }
+.session-splash img { width: 92px; height: 92px; border-radius: 24px; box-shadow: 0 18px 40px rgba(0,0,0,.35); animation: erpSplashPulse 1.8s ease-in-out infinite; }
+.session-splash h1 { font-size: 26px; font-weight: 800; margin: 4px 0 0; }
+.session-splash-sub { color: #c9d8f2; font-size: 14px; margin: 0; }
+.session-splash-bar, .page-loading-bar { width: min(240px, 70vw); height: 6px; border-radius: 999px; background: rgba(127,160,220,.35); overflow: hidden; }
+.session-splash-bar > span, .page-loading-bar > i { display: block; height: 100%; width: 40%; border-radius: 999px; background: linear-gradient(90deg, #d5b36a, #f2d492); animation: erpSplashSlideRtl 1.15s ease-in-out infinite; }
+[dir="ltr"] .session-splash-bar > span, [dir="ltr"] .page-loading-bar > i { animation-name: erpSplashSlide; }
+.session-splash-msg { color: #c9d8f2; font-size: 13px; margin: 0; }
+.page-loading { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 42px 16px; color: var(--erp-muted); font-size: 13px; }
+.page-loading img { width: 46px; height: 46px; border-radius: 12px; animation: erpSplashPulse 1.8s ease-in-out infinite; }
+@keyframes erpSplashPulse { 0%,100% { transform: scale(1); } 50% { transform: scale(1.05); } }
+@keyframes erpSplashSlide { 0% { transform: translateX(160%); } 100% { transform: translateX(-260%); } }
+@keyframes erpSplashSlideRtl { 0% { transform: translateX(-160%); } 100% { transform: translateX(260%); } }
+.auth-card-logo { width: 64px; height: 64px; border-radius: 16px; display: block; margin: 0 auto 10px; }
+.auth-brand-mark img { width: 100%; height: 100%; object-fit: cover; border-radius: inherit; display: block; }
+
+/* Currency suffixes (e.g. ج.م) stay visually secondary to the amount. */
+.currency-suffix { font-size: .68em; font-weight: 600; opacity: .78; }
+
+/* Theme toggle icon is colorful in both modes. */
+html[data-theme="light"] .theme-toggle { color: #a89bff; background: rgba(146,124,255,.16); }
+html[data-theme="dark"] .theme-toggle { color: #fbbf24; background: rgba(251,191,36,.16); }
+
+/* Form footers (save buttons) follow the scroll on desktop and mobile. */
+html body #root .content .catalog-form-actions { position: sticky; bottom: 0; z-index: 6; margin-top: 14px; padding: 10px 0 calc(6px + env(safe-area-inset-bottom)); background: var(--erp-surface, #fff); border-top: 1px solid var(--erp-border); }
+html body #root .product-editor-modal .catalog-form-actions { position: static; border-top: none; background: transparent; padding: 0; }
+
+/* Header action bars and same-function buttons are unified everywhere. */
+.module-toolbar .catalog-actions { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.module-toolbar .catalog-actions .catalog-button { height: 36px; }
+.catalog-button.export-excel-button { color: #11703c; border-color: #bfe6cf; background: #e9f7ef; }
+.catalog-button.export-excel-button:hover { background: #dcf2e5; }
+html[data-theme="dark"] .catalog-button.export-excel-button { color: #7ee2a8; border-color: #21563a; background: rgba(22,101,52,.25); }
+
+/* Compact dashboard financial cards: less scroll, amounts on one line. */
+.dashboard-financial-summary { margin-top: 10px; }
+.dashboard-financial-summary .panel-heading { margin-bottom: 5px; }
+.dashboard-financial-card { min-height: 0; padding: 7px 10px; gap: 2px; }
+.dashboard-financial-card > strong { font-size: 11.5px; }
+.dashboard-financial-card > div { margin-top: 1px; }
+.dashboard-financial-card b { white-space: nowrap; }
+@media (max-width: 760px) {
+  .dashboard-financial-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+  .dashboard-financial-card > div { flex-direction: row; align-items: baseline; }
+  .dashboard-financial-card b { font-size: 12.5px; }
+}
+
+/* Document detail modal actions (open in register / share / print). */
+.document-detail-actions { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; margin-top: 14px; }
+
+/* Modals must cover the sticky topbar (z-index 30) and sidebar (42). */
+.modal-backdrop { z-index: 60; }
+
+/* Keep the document-detail heading (and its × close button) pinned while the
+   modal body scrolls, on every screen size and theme. */
+.document-detail-modal .document-detail-heading { position: sticky; top: 0; z-index: 5; background: var(--erp-surface, #fff); padding: 2px 0 8px; }
+.document-detail-modal .document-detail-heading .catalog-button { color: var(--erp-text, #202b40); flex: 0 0 auto; }
