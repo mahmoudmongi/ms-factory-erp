@@ -2,6 +2,7 @@ import React from "react";
 import ReactDOM from "react-dom/client";
 import App from "./App";
 import { installDateInputLocale } from "./lib/dateInputLocale";
+import { installGlobalErrorLogging, logAppError } from "./lib/errorLog";
 import "./styles.css";
 import "./mobile-ux-overrides.css";
 import "./ux-polish.css";
@@ -12,11 +13,13 @@ if ("serviceWorker" in navigator && import.meta.env.PROD) {
   window.addEventListener("load", () => {
     void navigator.serviceWorker.register("/sw.js").catch((error) => {
       console.error("MS Factory offline shell registration failed", error);
+      void logAppError(error, "service-worker");
     });
   });
 }
 
 installDateInputLocale();
+installGlobalErrorLogging();
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>

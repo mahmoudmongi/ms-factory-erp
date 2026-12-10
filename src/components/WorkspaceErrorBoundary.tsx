@@ -1,6 +1,7 @@
 import { Component, type ErrorInfo, type ReactNode } from "react";
 import type { Language } from "../i18n";
 import { getDatabaseError } from "../lib/erp";
+import { logAppError } from "../lib/errorLog";
 
 type Props = { title: string; language: Language; children: ReactNode };
 type State = { error: Error | null };
@@ -14,6 +15,7 @@ export default class WorkspaceErrorBoundary extends Component<Props, State> {
 
   componentDidCatch(error: Error, info: ErrorInfo) {
     console.error(`[MS Factory ERP] ${this.props.title} workspace crashed`, error, info.componentStack);
+    void logAppError(error, "react-boundary", { title: this.props.title, componentStack: info.componentStack });
   }
 
   render() {
