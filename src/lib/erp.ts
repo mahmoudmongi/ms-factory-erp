@@ -196,6 +196,39 @@ export function getDatabaseError(error: unknown, language: "ar" | "en"): string 
   if (code === "23502" || /null value in column/i.test(diagnostic)) {
     return language === "ar" ? "أحد الحقول الإلزامية فارغ. راجع البيانات المدخلة واملأ الحقول المطلوبة ثم حاول مرة أخرى." : "A required field is empty. Review the entered data, fill the required fields and try again.";
   }
+  if (/linked to a goods receipt or purchase order/i.test(diagnostic)) {
+    return language === "ar" ? "لا يمكن تعديل بنود هذه الفاتورة هنا لأنها مرتبطة بإذن استلام أو أمر شراء. عدّل المستند المصدر (إذن الاستلام أو أمر الشراء)، أو عدّل التاريخ والملاحظات فقط من هنا." : "This invoice's lines are linked to a goods receipt or purchase order and cannot be changed here. Edit the source document, or change only the date and notes here.";
+  }
+  if (/has a supplier return; edit is blocked/i.test(diagnostic)) {
+    return language === "ar" ? "لا يمكن تعديل هذه الفاتورة لأن عليها مرتجع مورد. ألغِ المرتجع أولاً، أو عدّل الفاتورة قبل إنشاء المرتجع." : "This invoice has a supplier return, so editing is blocked. Cancel the return first, or edit the invoice before creating the return.";
+  }
+  if (/payments exceed the revised invoice total|posted or reserved supplier payments/i.test(diagnostic)) {
+    return language === "ar" ? "المدفوعات المرحّلة أو المحجوزة على هذه الفاتورة أكبر من الإجمالي المعدَّل. ارفع إجمالي الفاتورة أو ألغِ أحد سندات الدفع أولاً ثم أعد المحاولة." : "Posted or reserved payments on this invoice exceed the revised total. Raise the invoice total or cancel a payment voucher first, then retry.";
+  }
+  if (/received quantity must equal accepted plus rejected/i.test(diagnostic)) {
+    return language === "ar" ? "الكمية الواردة يجب أن تساوي المقبول + المرفوض وأن تكون أكبر من صفر. راجع كميات كل بند ثم أعد المحاولة." : "Received quantity must equal accepted plus rejected and stay positive. Review every line's quantities and retry.";
+  }
+  if (/unit price, discount or accepted quantity is invalid|each line requires valid quantities/i.test(diagnostic)) {
+    return language === "ar" ? "سعر الوحدة أو الخصم أو الكمية المقبولة غير صالح في أحد البنود. راجع الأسعار والخصومات بحيث تبقى قيمة كل بند موجبة." : "Unit price, discount or accepted quantity is invalid on a line. Review prices and discounts so every line value stays positive.";
+  }
+  if (/cannot be added or removed from a posted invoice/i.test(diagnostic)) {
+    return language === "ar" ? "لا يمكن إضافة بنود أو حذفها من فاتورة مرحلة. عدّل الكميات والأسعار والخصومات في البنود الموجودة فقط." : "Lines cannot be added to or removed from a posted invoice. Edit quantities, prices and discounts on the existing lines only.";
+  }
+  if (/invoice total must remain positive/i.test(diagnostic)) {
+    return language === "ar" ? "إجمالي الفاتورة المعدَّل يجب أن يبقى أكبر من صفر. راجع الكميات والأسعار والخصومات." : "The revised invoice total must stay positive. Review quantities, prices and discounts.";
+  }
+  if (/due date cannot be earlier than the invoice date/i.test(diagnostic)) {
+    return language === "ar" ? "تاريخ الاستحقاق لا يمكن أن يسبق تاريخ الفاتورة. صحّح أحد التاريخين ثم أعد المحاولة." : "Due date cannot be earlier than the invoice date. Correct one of the dates and retry.";
+  }
+  if (/invoice line unit configuration is incomplete/i.test(diagnostic)) {
+    return language === "ar" ? "إعداد وحدة أحد بنود الفاتورة ناقص (الوحدة أو معامل التحويل للأساسية). راجع بطاقة الصنف والوحدة المستخدمة في البند." : "A line's unit setup is incomplete (unit or conversion to base). Review the item record and the unit used on the line.";
+  }
+  if (/reversed journal cannot be edited|original posted journal is missing/i.test(diagnostic)) {
+    return language === "ar" ? "القيد الأصلي للفاتورة مفقود أو معكوس بالفعل، فلا يمكن تعديل الفاتورة الآن. حدّث الشاشة ثم حاول مرة أخرى." : "The original posted journal is missing or already reversed, so the invoice cannot be edited now. Refresh the screen and retry.";
+  }
+  if (/only posted purchase invoices can be edited/i.test(diagnostic)) {
+    return language === "ar" ? "يمكن تعديل الفاتورة المرحلة فقط من هذا المسار. حدّث الشاشة لرؤية حالة الفاتورة الحالية." : "Only a posted purchase invoice can be edited this way. Refresh the screen to see the invoice's current status.";
+  }
   if (code === "23514") {
     return language === "ar" ? "البيانات المدخلة لا تستوفي قواعد التحقق (مثل قيم سالبة أو كمية أو سعر غير منطقي أو حالة غير مسموحة). راجع الحقول المدخلة ثم حاول مرة أخرى." : "The entered data violates a validation rule (such as a negative value, an invalid quantity/price or a disallowed state). Review the fields and try again.";
   }

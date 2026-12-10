@@ -274,6 +274,7 @@ export default function ProductsPage({ language,canWrite=true }: { language: Lan
     if(editingId){
       const result=await supabase.from("products").update({
         sku:draft.sku.trim().toUpperCase(),name_ar:draft.nameAr.trim(),name_en:draft.nameEn.trim()||null,
+        product_kind:draft.kind,base_unit:draft.unit,
         barcode:draft.barcode.trim()||null,reorder_level:Math.max(0,Number(draft.reorder)||0)
       }).eq("id",editingId);
       saveError=result.error;
@@ -411,10 +412,10 @@ export default function ProductsPage({ language,canWrite=true }: { language: Lan
       <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12}}><div><h2 id="product-modal-title">{editingId?t.edit:t.add}</h2><p>{t.subtitle}</p></div><button className="catalog-button icon-only-action" onClick={()=>setShowForm(false)} aria-label={t.cancel}><X size={17}/></button></div>
       <form onSubmit={submit}><div className="catalog-form">
         {editingId?<label>{t.sku}<input autoFocus dir="ltr" value={draft.sku} onChange={e=>setDraft({...draft,sku:e.target.value})}/></label>:<><label>{t.warehouse}<select autoFocus value={draft.warehouseId} onChange={e=>setDraft({...draft,warehouseId:e.target.value})} required><option value="">—</option>{warehouses.map(w=><option key={w.id} value={w.id}>{ar?w.name_ar:(w.name_en||w.name_ar)}</option>)}</select></label><div className="full"><small className="operation-subtitle">{t.autoSku}</small></div></>}
-        <label>{t.kind}<select disabled={!!editingId} value={draft.kind} onChange={e=>setDraft({...draft,kind:e.target.value as ProductKind})}>{productTypes.map(type=><option key={type.code} value={type.code}>{ar?type.name_ar:(type.name_en||type.name_ar)}</option>)}</select></label>
+        <label>{t.kind}<select value={draft.kind} onChange={e=>setDraft({...draft,kind:e.target.value as ProductKind})}>{productTypes.map(type=><option key={type.code} value={type.code}>{ar?type.name_ar:(type.name_en||type.name_ar)}</option>)}</select></label>
         <label>{t.nameAr}<input value={draft.nameAr} onChange={e=>setDraft({...draft,nameAr:e.target.value})}/></label>
         <label>{t.nameEn}<input dir="ltr" value={draft.nameEn} onChange={e=>setDraft({...draft,nameEn:e.target.value})}/></label>
-        <label>{t.unit}<select disabled={!!editingId} value={draft.unit} onChange={e=>setDraft({...draft,unit:e.target.value})}><option value="">{t.unit}</option>{units.map(u=><option key={u.code} value={u.code}>{ar?u.name_ar:(u.name_en||u.name_ar)}</option>)}</select></label>
+        <label>{t.unit}<select value={draft.unit} onChange={e=>setDraft({...draft,unit:e.target.value})}><option value="">{t.unit}</option>{units.map(u=><option key={u.code} value={u.code}>{ar?u.name_ar:(u.name_en||u.name_ar)}</option>)}</select></label>
         <label>{t.reorder}<input type="number" min="0" step="0.0001" value={draft.reorder} onChange={e=>setDraft({...draft,reorder:e.target.value})}/></label>
         <label className="full">{t.barcode}<input dir="ltr" value={draft.barcode} onChange={e=>setDraft({...draft,barcode:e.target.value})}/></label>
         {!editingId&&draft.kind==="finished_good"&&<><label>{t.sizes}<input value={draft.sizes} onChange={e=>setDraft({...draft,sizes:e.target.value})}/></label><label>{t.colors}<input value={draft.colors} onChange={e=>setDraft({...draft,colors:e.target.value})}/></label></>}

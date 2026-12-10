@@ -15,6 +15,7 @@ import { supabase } from "../../lib/supabase";
 import { getErpScope, getDatabaseError, localDateString } from "../../lib/erp";
 import { useErpRealtimeRefresh } from "../../lib/realtime";
 import { invalidateQueryCache } from "../../lib/queryCache";
+import { takeDocumentIntent } from "../../lib/documentIntent";
 
 type Kind="sales"|"purchases";
 type Party=Pick<Tables<"parties">,"id"|"party_code"|"name_ar"|"name_en"|"party_kind">;
@@ -35,7 +36,7 @@ export default function TradingPage({language,kind,canWrite=true,canTreasuryView
  const [query,setQuery]=useState(""),[dateRange,setDateRange]=useState({from:"",to:""}),[show,setShow]=useState(false),[selectedDocument,setSelectedDocument]=useState<DocumentView|null>(null),[loading,setLoading]=useState(true),[saving,setSaving]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState("");
  const [draftParty,setDraftParty]=useState(""),[draftLines,setDraftLines]=useState<DraftLine[]>([{product:"",productSearch:"",variant:"",quantity:"1",price:"0",discount:"0"}]);
  const [documentLineEdits,setDocumentLineEdits]=useState<Record<string,DocumentLineDraft>>({}),[documentLineSaving,setDocumentLineSaving]=useState(""),[documentLineErrors,setDocumentLineErrors]=useState<Record<string,string>>({}),[documentDirtyLineIds,setDocumentDirtyLineIds]=useState<string[]>([]);
- const [purchaseView,setPurchaseView]=useState<"orders"|"receipts"|"invoices"|"returns">("invoices"),[salesView,setSalesView]=useState<"orders"|"deliveries"|"invoices"|"returns">("invoices"),[approvingId,setApprovingId]=useState(""),[approvingSalesId,setApprovingSalesId]=useState("");
+ const [purchaseView,setPurchaseView]=useState<"orders"|"receipts"|"invoices"|"returns">("invoices"),[salesView,setSalesView]=useState<"orders"|"deliveries"|"invoices"|"returns">("invoices"),[approvingId,setApprovingId]=useState(""),[approvingSalesId,setApprovingSalesId]=useState(""),[intentDocumentId,setIntentDocumentId]=useState("");
  function productSearchLabel(product:Product){return ar?product.name_ar:(product.name_en||product.name_ar);}
  function updateDraftProductSearch(index:number,value:string){const match=products.find(p=>productSearchLabel(p).normalize("NFKC").toLocaleLowerCase()===value.normalize("NFKC").toLocaleLowerCase()||p.sku.normalize("NFKC").toLocaleLowerCase()===value.normalize("NFKC").toLocaleLowerCase());updateDraftLine(index,{productSearch:value,product:match?.id||"",variant:match?.variants[0]?.id||""});}
  function documentLineDraft(line:Line&{product:Product|null}):DocumentLineDraft{return documentLineEdits[line.id]||{product:line.product_id,productSearch:line.product?productSearchLabel(line.product):"",variant:line.variant_id||"",quantity:String(line.quantity),price:String(line.unit_price),discount:String(line.discount_amount)};}
@@ -88,6 +89,17 @@ export default function TradingPage({language,kind,canWrite=true,canTreasuryView
    ordersLoadedKeyRef.current=key;
    void load();
   },[language,kind,salesView,purchaseView]);
+  useEffect(()=>{
+   const apply=()=>{
+    const intent=takeDocumentIntent(kind);
+    if(!intent)return;
+    setIntentDocumentId(intent.id);
+    if(kind==="sales")setSalesView("invoices");else setPurchaseView("invoices");
+   };
+   apply();
+   window.addEventListener("ms-document-intent",apply);
+   return ()=>window.removeEventListener("ms-document-intent",apply);
+  },[kind]);
  useErpRealtimeRefresh(()=>{if(kind==="purchases"&&purchaseView!=="invoices"){invalidateQueryCache("erp-reference:");invalidateQueryCache("erp-purchase-operational:");}},["documents","purchase_receipts","purchase_returns","cash_documents","stock_movements","journals","products","product_variants","product_units","parties","warehouses","currencies","units_of_measure"]);
  const availableParties=parties.filter(p=>isSales?p.party_kind==="customer"||p.party_kind==="both":p.party_kind==="supplier"||p.party_kind==="both");
  const total=draftLines.reduce((sum,line)=>{const quantity=Number(line.quantity)||0,price=Number(line.price)||0,discount=Number(line.discount)||0;return sum+Math.max(0,quantity*price-discount);},0);
@@ -131,8 +143,8 @@ export default function TradingPage({language,kind,canWrite=true,canTreasuryView
    setShow(false);setNotice(t.saved);setDraftLines([{product:products[0]?.id||"",productSearch:products[0]?productSearchLabel(products[0]):"",variant:products[0]?.variants[0]?.id||"",quantity:"1",price:"0",discount:"0"}]);await load();
   }catch(e){setError(getDatabaseError(e,language));}finally{setSaving(false);}
  }
- if(kind==="sales"&&salesView!=="orders")return <section><div className="inventory-tabs">{workflowVisibleKeys.includes("salesDeliveries")&&<button className={salesView==="deliveries"?"selected":""} onClick={()=>setSalesView("deliveries")}>{t.deliveriesTab}</button>}<button className={salesView==="invoices"?"selected":""} onClick={()=>setSalesView("invoices")}>{t.invoicesTab}</button>{<button className={salesView==="returns"?"selected":""} onClick={()=>setSalesView("returns")}>{t.returnsTab}</button>}</div>{salesView==="deliveries"?<SalesDeliveryPage language={language} canWrite={canWrite}/>:salesView==="invoices"?<SalesInvoicePage language={language} canWrite={canWrite}/>:<ReturnsPage kind="sales" language={language} canWrite={canWrite} canTreasuryView={canTreasuryView} canSettle={canSettle}/>}</section>;
- if(kind==="purchases"&&purchaseView!=="orders")return <section><div className="inventory-tabs">{workflowVisibleKeys.includes("purchaseReceipts")&&<button className={purchaseView==="receipts"?"selected":""} onClick={()=>setPurchaseView("receipts")}>{t.receiptsTab}</button>}<button className={purchaseView==="invoices"?"selected":""} onClick={()=>setPurchaseView("invoices")}>{t.purchaseInvoicesTab}</button>{<button className={purchaseView==="returns"?"selected":""} onClick={()=>setPurchaseView("returns")}>{t.returnsTab}</button>}</div>{purchaseView==="receipts"?<PurchaseReceivingPage language={language} canWrite={canWrite}/>:purchaseView==="invoices"?<PurchaseInvoicePage language={language} canWrite={canWrite} isActive={isActive}/>:<ReturnsPage kind="purchases" language={language} canWrite={canWrite} canTreasuryView={canTreasuryView} canSettle={canSettle}/>}</section>;
+ if(kind==="sales"&&salesView!=="orders")return <section><div className="inventory-tabs">{workflowVisibleKeys.includes("salesDeliveries")&&<button className={salesView==="deliveries"?"selected":""} onClick={()=>setSalesView("deliveries")}>{t.deliveriesTab}</button>}<button className={salesView==="invoices"?"selected":""} onClick={()=>setSalesView("invoices")}>{t.invoicesTab}</button>{<button className={salesView==="returns"?"selected":""} onClick={()=>setSalesView("returns")}>{t.returnsTab}</button>}</div>{salesView==="deliveries"?<SalesDeliveryPage language={language} canWrite={canWrite}/>:salesView==="invoices"?<SalesInvoicePage language={language} canWrite={canWrite} initialDocumentId={intentDocumentId} onDocumentOpened={()=>setIntentDocumentId("")}/>:<ReturnsPage kind="sales" language={language} canWrite={canWrite} canTreasuryView={canTreasuryView} canSettle={canSettle}/>}</section>;
+ if(kind==="purchases"&&purchaseView!=="orders")return <section><div className="inventory-tabs">{workflowVisibleKeys.includes("purchaseReceipts")&&<button className={purchaseView==="receipts"?"selected":""} onClick={()=>setPurchaseView("receipts")}>{t.receiptsTab}</button>}<button className={purchaseView==="invoices"?"selected":""} onClick={()=>setPurchaseView("invoices")}>{t.purchaseInvoicesTab}</button>{<button className={purchaseView==="returns"?"selected":""} onClick={()=>setPurchaseView("returns")}>{t.returnsTab}</button>}</div>{purchaseView==="receipts"?<PurchaseReceivingPage language={language} canWrite={canWrite}/>:purchaseView==="invoices"?<PurchaseInvoicePage language={language} canWrite={canWrite} isActive={isActive} initialDocumentId={intentDocumentId} onDocumentOpened={()=>setIntentDocumentId("")}/>:<ReturnsPage kind="purchases" language={language} canWrite={canWrite} canTreasuryView={canTreasuryView} canSettle={canSettle}/>}</section>;
  const partyName=(p:Party|null)=>p?(ar?p.name_ar:(p.name_en||p.name_ar)):"—";
  const productName=(p:Product|null)=>p?(ar?p.name_ar:(p.name_en||p.name_ar)):"—";
  const variantName=(line:Line&{product:Product|null})=>{const v=line.product?.variants.find(x=>x.id===line.variant_id);return v?[v.size_code,v.color_code].filter(Boolean).join(" / "):"";};

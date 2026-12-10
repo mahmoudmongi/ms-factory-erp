@@ -7,7 +7,7 @@ const migration = readFileSync(
 );
 const invoiceUi = readFileSync("src/modules/trading/SalesInvoicePage.tsx", "utf8");
 const purchaseMigration = readFileSync(
-  "supabase/migrations/20261205232113_edit_posted_purchase_invoice_details.sql",
+  "supabase/migrations/20261210150000_edit_posted_purchase_invoice_full.sql",
   "utf8"
 );
 const purchaseUi = readFileSync("src/modules/trading/PurchaseInvoicePage.tsx", "utf8");
@@ -84,23 +84,37 @@ assert.ok(
 );
 
 for (const fragment of [
-  "private.edit_posted_purchase_invoice_details_impl",
-  "public.edit_posted_purchase_invoice_details",
+  "private.edit_posted_purchase_invoice_impl",
+  "public.edit_posted_purchase_invoice",
   "financial_periods",
   "status = 'open'",
-  "purchase_invoice.details_edited_in_place",
-  "'journal_reversal_created', false",
+  "purchase_invoice.edited_with_reversal",
+  "'journal_reversal_created', true",
+  "'stock_movements_rebuilt', true",
+  "linked to a goods receipt or purchase order",
+  "purchase_returns",
+  "perform private.post_journal_impl(v_reversal_id)",
+  "perform private.post_journal_impl(v_adjusted_id)",
+  "set journal_id = v_adjusted_id",
+  "movement_type = 'purchase_invoice'",
+  "from public.journal_lines jl",
+  "purchase_invoice_allocations",
 ]) {
   assert.ok(purchaseMigration.includes(fragment), "Missing posted purchase invoice safeguard: " + fragment);
 }
 assert.ok(
-  !/insert\s+into\s+public\.journals/i.test(purchaseMigration),
-  "Purchase invoice metadata edit must not create a journal"
+  !/delete\s+from\s+public\.journals/i.test(purchaseMigration),
+  "Purchase invoice full edit must never delete the original journal"
 );
 for (const fragment of [
-  '"edit_posted_purchase_invoice_details"',
+  '"edit_posted_purchase_invoice"',
+  "p_lines",
   "openPostedInvoiceEditor",
   "savePostedInvoiceEdit",
+  "editDate",
+  "editLines",
+  "editLinesLocked",
+  "linesLocked",
   "editDueDate",
   "editNotes",
   "editReason",
@@ -117,5 +131,5 @@ assert.ok(
     allocationLockMigration.includes("Duplicate invoice allocations are not allowed"),
   "The invoice allocation lock must serialize edits, reserve drafts and reject duplicate invoice rows"
 );
-console.log("Posted sales invoice reversal edit and purchase metadata edit contracts passed.");
+console.log("Posted sales invoice reversal edit and full posted purchase invoice edit contracts passed.");
 console.log("Database execution and transaction rollback tests are still required before production.");

@@ -9,7 +9,10 @@ assert.match(treasury, /from\("bank_accounts"\)[\s\S]*?is\("wallet_account_id",n
 assert.match(treasury, /"wallets"\|"vouchers"/, "Wallets must be a separate treasury tab");
 assert.match(treasury, /walletTotal=wallets\.filter\(x=>x\.is_active\)/, "Wallet balances must have a separate total");
 assert.match(treasury, /onClick=\{\(\)=>setTab\("wallets"\)\}/, "Wallet total must navigate to wallet details");
-assert.match(treasury, /method==="wallet"\?wallets:banks/, "Wallet tender selection must use dedicated wallet records");
+assert.match(treasury, /method==="wallet"\?wallets:line\.payment_method==="bank"\|\|line\.payment_method==="check"\?banks:\[\]/, "Wallet tender selection must use dedicated wallet records and unchosen methods must offer no accounts");
+assert.match(treasury, /source_type==="wallet"\?wallets:transferDraft\.source_type==="bank"\?banks:\[\]/, "Transfer source accounts must come from the explicitly chosen type with no preset accounts");
+assert.doesNotMatch(treasury, /payment_method:"cash",account_id:""/, "Tender lines must not preset the cash method");
+assert.doesNotMatch(treasury, /account_code:"CASH-01"|bank_code:"BANK-01"/, "New cash/bank forms must not preset codes");
 assert.match(treasury, /payment_method==="wallet"\?\(wallets\.find\(w=>w\.id===line\.account_id\)\?\.legacy_bank_account_id\|\|null\)/, "Wallet vouchers must pass the mapped ledger-compatible bank account to existing RPCs");
 assert.match(treasury, /wallet_account_id,currency_code,exchange_rate,amount,reference_number/, "Voucher details must read the explicit wallet reference");
 assert.match(treasury, /from\("wallet_accounts"\)\.update\(\{is_active:!x\.is_active\}\)/, "Wallets must be deactivatable/reactivatable through the guarded database update");

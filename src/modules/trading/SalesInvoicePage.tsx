@@ -37,7 +37,7 @@ const copy={
  en:{title:"Customer Invoices",subtitle:"Create and post a sales invoice directly without a sales order or delivery note.",new:"New Invoice",number:"Invoice No.",print:"Print / PDF",date:"Date",order:"Sales Order",delivery:"Delivery Note",item:"Item",qty:"Invoiced Qty",remaining:"Remaining to Invoice",total:"Total",status:"Status",draft:"Draft",posted:"Posted",cancelled:"Cancelled",create:"Save Invoice",post:"Post Invoice",cancel:"Cancel Draft",cancelledMsg:"Draft cancelled and delivery quantity released.",saved:"Invoice saved as a draft.",postedMsg:"Invoice and accounting journal posted.",loading:"Loading…",empty:"No invoices found.",refresh:"Refresh",choose:"Select delivery line",required:"Select a customer and warehouse, then enter valid items, quantities, prices and discounts.",party:"Customer",warehouse:"Issue Warehouse",product:"Item",variant:"Size / Color",barcodeScan:"Scan item barcode and press Enter",price:"Unit Price",discount:"Discount",oneStepPosted:"Sales invoice, inventory issue and accounting journal were posted directly without creating an order or delivery note.",oneStepDraftSaved:"Sales invoice was saved as a draft with no stock or accounting effect. You can post it later from the invoice register.",noDeliveries:"No uninvoiced delivered quantities are available.",actions:"Actions",posting:"Posting…",cancelling:"Cancelling…",journal:"Journal No.",paid:"Paid",returned:"Returned",outstanding:"Outstanding",paymentStatus:"Payment status",settled:"Settled",partial:"Partially settled",unpaid:"Unpaid",setup:"Set up the chart of accounts and an open financial period before posting invoices. See General Ledger.",editPosted:"Edit Posted Invoice",searchInvoices:"Search invoice number or customer",allStatuses:"All statuses",invoiceCount:"Invoice count",postedCount:"Posted invoices",draftCount:"Draft invoices",editReason:"Reason for edit",saveEdit:"Save Changes",editing:"Saving changes…",editWarning:"This revises line prices and discounts while keeping the original journal unchanged and posting a reversal plus a new adjusted journal dated today. Quantities and items cannot change; linked receipts are preserved.",edited:"Invoice updated with a new reversal and adjusted journal; an audit record was saved."}
 };
 
-export default function SalesInvoicePage({language,canWrite=true}:{language:Language;canWrite?:boolean}){
+export default function SalesInvoicePage({language,canWrite=true,initialDocumentId="",onDocumentOpened}:{language:Language;canWrite?:boolean;initialDocumentId?:string;onDocumentOpened?:()=>void}){
  const ar=language==="ar",t=copy[language];
  const [invoices,setInvoices]=useState<Invoice[]>([]),[invoiceMeta,setInvoiceMeta]=useState<InvoiceMeta[]>([]),[settlements,setSettlements]=useState<InvoiceSettlement[]>([]);
   const [invoiceLines,setInvoiceLines]=useState<InvoiceLine[]>([]);
@@ -271,6 +271,13 @@ export default function SalesInvoicePage({language,canWrite=true}:{language:Lang
   setDraftLineEdits(Object.fromEntries(invoiceLines.filter(line=>line.document_id===invoice.id).map(line=>[line.id,{product_search:(()=>{const p=products.find(x=>x.id===line.product_id);return p?productSearchLabel(p):"";})(),product_id:line.product_id,variant_id:line.variant_id||"",quantity:String(line.quantity),unit_price:String(line.unit_price),discount_amount:String(line.discount_amount),unit_code:line.unit_code||products.find(p=>p.id===line.product_id)?.base_unit||"",conversion_to_base:String(line.conversion_to_base||1)}])));
   setError("");setNotice("");setLineErrors({});setSelectedInvoice(invoice);
  }
+ useEffect(()=>{
+  if(!initialDocumentId)return;
+  const invoice=invoices.find(item=>item.id===initialDocumentId);
+  if(!invoice)return;
+  openInvoiceDetails(invoice);
+  onDocumentOpened?.();
+ },[initialDocumentId,invoices.length]);
 
  async function create(e:FormEvent<HTMLFormElement>){
   e.preventDefault();if(!supabase||!canWrite)return;
