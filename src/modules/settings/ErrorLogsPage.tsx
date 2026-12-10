@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Bug, Eye, Trash2, X } from "lucide-react";
-import type { Language } from "../../i18n";
+import { Bug, Eye, X } from "lucide-react";
+import { translations, type Language } from "../../i18n";
 import { supabase } from "../../lib/supabase";
 import { getDatabaseError } from "../../lib/erp";
 import DateRangeFilter from "../../components/DateRangeFilter";
@@ -23,8 +23,9 @@ type ErrorLogRow = {
 const copy = {
   ar: {
     title: "سجل الأخطاء",
-    subtitle: "كل خطأ برمجي يحدث في البرنامج يُسجَّل هنا تلقائياً. راجِع الأخطاء يومياً، صحِّح السبب، ثم امسح السجل.",
+    subtitle: "كل خطأ برمجي يحدث في البرنامج يُسجَّل هنا تلقائياً مع عدّاد تكرار. تُراجَع الأخطاء وتُصحَّح أسبابها وتُمسح تلقائياً كل يوم 5 صباحاً بتوقيت القاهرة ضمن مهمة يومية، وهذه الشاشة للاطّلاع فقط.",
     total: "إجمالي الأخطاء",
+    totalOccurrences: "إجمالي التكرارات",
     today: "أخطاء اليوم",
     latest: "آخر خطأ",
     search: "ابحث في رسالة الخطأ أو التفاصيل أو الصفحة...",
@@ -34,19 +35,17 @@ const copy = {
     page: "الصفحة",
     user: "المستخدم",
     message: "الخطأ",
+    occurrences: "مرات التكرار",
     actions: "الإجراءات",
     details: "التفاصيل",
-    clear: "مسح الأخطاء",
-    clearTitle: "مسح سجل الأخطاء",
-    clearBody: "سيتم حذف كل الأخطاء المسجلة حالياً نهائياً. لا تستخدم المسح إلا بعد مراجعة الأخطاء وتصحيح أسبابها.",
     cancel: "إلغاء",
-    confirmClear: "مسح الكل",
     empty: "لا توجد أخطاء مسجلة.",
     loading: "جارٍ تحميل سجل الأخطاء...",
-    cleared: "تم مسح سجل الأخطاء.",
     noUser: "—",
-    stack: "Stack trace",
-    context: "بيانات إضافية",
+    explainTitle: "شرح الخطأ بلغة بسيطة",
+    screenName: "الشاشة",
+    whatHappened: "ماذا حدث",
+    suggestedAction: "الإجراء المقترح",
     userAgent: "المتصفح",
     url: "الرابط",
     config: "اتصال قاعدة البيانات غير متاح.",
@@ -60,8 +59,9 @@ const copy = {
   },
   en: {
     title: "Error Log",
-    subtitle: "Every programming error in the application is recorded here automatically. Review daily, fix the cause, then clear the log.",
+    subtitle: "Every programming error in the application is recorded here automatically with an occurrence counter. Errors are reviewed, their causes fixed, and the log cleared automatically every day at 5:00 AM Cairo time as a daily task; this screen is view-only.",
     total: "Total errors",
+    totalOccurrences: "Total occurrences",
     today: "Today's errors",
     latest: "Latest error",
     search: "Search the message, details or page...",
@@ -71,19 +71,17 @@ const copy = {
     page: "Page",
     user: "User",
     message: "Error",
+    occurrences: "Occurrences",
     actions: "Actions",
     details: "Details",
-    clear: "Clear errors",
-    clearTitle: "Clear error log",
-    clearBody: "All currently recorded errors will be permanently deleted. Clear only after reviewing the errors and fixing their causes.",
     cancel: "Cancel",
-    confirmClear: "Clear all",
     empty: "No errors recorded.",
     loading: "Loading error log...",
-    cleared: "Error log cleared.",
     noUser: "—",
-    stack: "Stack trace",
-    context: "Context",
+    explainTitle: "Plain-language explanation",
+    screenName: "Screen",
+    whatHappened: "What happened",
+    suggestedAction: "Suggested action",
     userAgent: "Browser",
     url: "URL",
     config: "Database connection is unavailable.",
@@ -101,10 +99,68 @@ function formatDateTime(value: string): string {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "—";
   const pad = (n: number) => String(n).padStart(2, "0");
-  return `${pad(date.getDate())}/${pad(date.getMonth() + 1)}/${date.getFullYear()} ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
+  const hours24 = date.getHours();
+  const meridiem = hours24 >= 12 ? "PM" : "AM";
+  const hours12 = hours24 % 12 || 12;
+  return `${pad(date.getDate())}/${pad(date.getMonth() + 1)}/${date.getFullYear()} ${pad(hours12)}:${pad(date.getMinutes())} ${meridiem}`;
 }
 
-export default function ErrorLogsPage({ language, canClear }: { language: Language; canClear: boolean }) {
+/** Screen name shown in the app's own language for a stored ?page= key. */
+function screenNameFor(pageKey: string | null, language: Language): string {
+  if (!pageKey) return "—";
+  const labels = translations[language] as Record<string, string>;
+  return labels[pageKey] || pageKey;
+}
+
+/** Plain-language explanation of a logged error: which screen, what it means, what to do. */
+function explainError(row: ErrorLogRow, language: Language): { screen: string; what: string; action: string } {
+  const ar = language === "ar";
+  const screen = screenNameFor(row.page_key, language);
+  const pick = (arabic: string, english: string) => (ar ? arabic : english);
+  const text = `${row.message} ${row.stack || ""}`;
+  if (/ChunkLoadError|dynamically imported module|Importing a module script failed|Failed to fetch dynamically/i.test(text)) {
+    return {
+      screen,
+      what: pick("حدث هذا غالباً لأن المتصفح كان يحمّل ملفات نسخة قديمة من البرنامج بعد نشر تحديث جديد، فلم يجد أحد الملفات التي تغيّر اسمها.", "This usually happens when the browser was loading files from an older app version right after a new deployment, so a renamed file was not found."),
+      action: pick("أعد تحميل الصفحة وغالباً لن يتكرر. الأخطاء المتكررة تعالجها المراجعة اليومية التلقائية وتصحّح أسبابها ثم تمسح سجلها.", "Reload the page; it usually will not recur. Recurring errors are handled by the automatic daily review, which fixes their causes and clears them."),
+    };
+  }
+  if (/ResizeObserver loop/i.test(text)) {
+    return {
+      screen,
+      what: pick("تنبيه شكلي من المتصفح عن حلقة تغيير حجم مؤقتة، ولا يؤثر عادة على استخدام الشاشة.", "A harmless browser layout notice about a temporary resize loop; it normally does not affect using the screen."),
+      action: pick("غالباً لا يحتاج أي إجراء. إن تكرر كثيراً ستعالجه المراجعة اليومية التلقائية.", "Usually needs no action. If it repeats often, the automatic daily review will handle it."),
+    };
+  }
+  if (/Failed to fetch|NetworkError|Load failed|Network request failed/i.test(text)) {
+    return {
+      screen,
+      what: pick("تعذّر الوصول إلى خادم قاعدة البيانات أو الشبكة أثناء تنفيذ الشاشة، فتوقف الطلب قبل اكتماله.", "The app could not reach the database server or network while the screen was running, so the request stopped before completing."),
+      action: pick("تحقق من اتصال الإنترنت ومن حالة خدمة قاعدة البيانات، ثم أعد تحميل الشاشة.", "Check the internet connection and database service status, then reload the screen."),
+    };
+  }
+  if (/Cannot read propert|is not a function|not an object|undefined is not/i.test(text)) {
+    return {
+      screen,
+      what: pick("حاولت الشاشة قراءة بيانات أو استدعاء دالة غير موجودة (غالباً لأن البيانات لم تُحمّل بعد أو تغيّرت بنيتها)، فتوقفت عن العمل.", "The screen tried to read missing data or call a missing function (usually because data had not loaded yet or its shape changed), so it stopped."),
+      action: pick("سيُفحص هذا الخطأ في المراجعة اليومية التلقائية ويُحدَّد موضعه الدقيق من بياناته التقنية المحفوظة، ثم يُصحَّح السبب ويُمسح سجلّه.", "This error will be examined in the automatic daily review, pinpointed from its stored technical data, then fixed and cleared."),
+    };
+  }
+  if (/PGRST|permission denied|violates|foreign key|42P01|42501|23503|PostgREST/i.test(text)) {
+    return {
+      screen,
+      what: pick("رفضت قاعدة البيانات العملية (صلاحيات غير كافية، أو سجل مرتبط ببيانات أخرى، أو جدول/دالة غير موجودة في هذه البيئة).", "The database refused the operation (insufficient permission, a record linked to other data, or a missing table/function in this environment)."),
+      action: pick("سيُفحص كود الخطأ في المراجعة اليومية التلقائية، وتُتحقق الصلاحيات والجداول والدوال المطلوبة، ويُصحَّح السبب ثم يُمسح السجل.", "The daily automatic review will examine the error code, verify the required permissions, tables and functions, then fix the cause and clear the log."),
+    };
+  }
+  return {
+    screen,
+    what: pick("خطأ برمجي أثناء تنفيذ هذه الشاشة في المتصفح. ستتم مراجعته وتصحيحه تلقائياً ضمن مهمة المراجعة اليومية (5 صباحاً بتوقيت القاهرة).", "A programming error while this screen was running in the browser. It will be reviewed and fixed automatically by the daily review task (5:00 AM Cairo time)."),
+    action: pick("لا حاجة لأي إجراء منك. ستُراجَع بيانات الخطأ التقنية المحفوظة، ويُصحَّح السبب، ثم يُمسح السجل بعد الإصلاح.", "No action needed from you. The stored technical data will be reviewed, the cause fixed, and the log cleared afterwards."),
+  };
+}
+
+export default function ErrorLogsPage({ language }: { language: Language }) {
   const ar = language === "ar";
   const t = copy[language];
   const db = supabase as any;
@@ -112,14 +168,11 @@ export default function ErrorLogsPage({ language, canClear }: { language: Langua
   const [userNames, setUserNames] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
   const [search, setSearch] = useState("");
   const [sourceFilter, setSourceFilter] = useState("");
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
   const [selected, setSelected] = useState<ErrorLogRow | null>(null);
-  const [confirmClearOpen, setConfirmClearOpen] = useState(false);
-  const [clearing, setClearing] = useState(false);
 
   async function load() {
     if (!db) { setError(t.config); setLoading(false); return; }
@@ -172,49 +225,41 @@ export default function ErrorLogsPage({ language, canClear }: { language: Langua
     });
   }, [rows, search, sourceFilter, dateFrom, dateTo]);
 
+  // Identical errors are aggregated into one row with an occurrence counter.
+  const groupKey = (row: ErrorLogRow) => `${row.source}|${row.page_key || ""}|${row.message}`;
+  const groups = useMemo(() => {
+    const map = new Map<string, { key: string; count: number; latest: ErrorLogRow }>();
+    for (const row of filtered) {
+      const key = groupKey(row);
+      const existing = map.get(key);
+      if (existing) existing.count += 1;
+      else map.set(key, { key, count: 1, latest: row });
+    }
+    return [...map.values()];
+  }, [filtered]);
+
+  const totalDistinct = useMemo(() => new Set(rows.map((row) => groupKey(row))).size, [rows]);
   const todayCount = useMemo(() => {
     const today = new Date().toISOString().slice(0, 10);
-    return rows.filter((row) => row.occurred_at.slice(0, 10) === today).length;
+    return new Set(rows.filter((row) => row.occurred_at.slice(0, 10) === today).map((row) => groupKey(row))).size;
   }, [rows]);
 
-  async function clearAll() {
-    if (!db || !canClear) return;
-    setClearing(true);
-    setError("");
-    setNotice("");
-    try {
-      const result = await db.from("error_logs").delete().not("id", "is", null);
-      if (result.error) throw result.error;
-      setConfirmClearOpen(false);
-      setRows([]);
-      setSelected(null);
-      setNotice(t.cleared);
-    } catch (e) {
-      setError(getDatabaseError(e, language));
-    } finally {
-      setClearing(false);
-    }
-  }
-
   const sourceLabel = (source: string) => t.sourceLabels[source] || source;
+  const explanation = selected ? explainError(selected, language) : null;
 
   return (
-    <div>
+    <div className="error-logs-page">
       <div className="module-toolbar" style={{ padding: 0, margin: "0 0 14px" }}>
         <div>
           <h2>{t.title}</h2>
           <p>{t.subtitle}</p>
         </div>
-        <div className="catalog-actions">
-          <button type="button" className="catalog-button" disabled={!canClear || clearing || !rows.length} onClick={() => setConfirmClearOpen(true)}>
-            <Trash2 size={15} />{t.clear}
-          </button>
-        </div>
       </div>
       <div className="catalog-summary">
-        <article><span>{t.total}</span><strong>{rows.length.toLocaleString("en-US")}</strong></article>
+        <article><span>{t.total}</span><strong>{totalDistinct.toLocaleString("en-US")}</strong></article>
         <article><span>{t.today}</span><strong>{todayCount.toLocaleString("en-US")}</strong></article>
         <article><span>{t.latest}</span><strong>{rows[0] ? formatDateTime(rows[0].occurred_at) : "—"}</strong></article>
+        <article><span>{t.totalOccurrences}</span><strong>{rows.length.toLocaleString("en-US")}</strong></article>
       </div>
       <div className="report-filters">
         <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t.search} aria-label={t.search} />
@@ -224,22 +269,22 @@ export default function ErrorLogsPage({ language, canClear }: { language: Langua
         <DateRangeFilter language={language} onChange={(from, to) => { setDateFrom(from); setDateTo(to); }} />
       </div>
       {error && <div className="auth-message error" role="alert">{error}</div>}
-      {notice && <div className="auth-message success">{notice}</div>}
       <div className="table-wrap">
         <table>
           <thead>
-            <tr><th>{t.time}</th><th>{t.source}</th><th>{t.page}</th><th>{t.user}</th><th>{t.message}</th><th>{t.actions}</th></tr>
+            <tr><th>{t.time}</th><th>{t.source}</th><th>{t.page}</th><th>{t.user}</th><th>{t.message}</th><th>{t.occurrences}</th><th>{t.actions}</th></tr>
           </thead>
           <tbody>
-            {filtered.map((row) => (
-              <tr key={row.id}>
-                <td>{formatDateTime(row.occurred_at)}</td>
-                <td><span className="type-chip">{sourceLabel(row.source)}</span></td>
-                <td>{row.page_key || "—"}</td>
-                <td>{row.user_id ? (userNames[row.user_id] || row.user_id.slice(0, 8)) : t.noUser}</td>
-                <td dir="auto" style={{ maxWidth: 420 }}>{row.message}</td>
+            {groups.map((group) => (
+              <tr key={group.key}>
+                <td style={{ whiteSpace: "nowrap" }}>{formatDateTime(group.latest.occurred_at)}</td>
+                <td><span className="type-chip">{sourceLabel(group.latest.source)}</span></td>
+                <td>{screenNameFor(group.latest.page_key, language)}</td>
+                <td>{group.latest.user_id ? (userNames[group.latest.user_id] || group.latest.user_id.slice(0, 8)) : t.noUser}</td>
+                <td dir="auto" style={{ maxWidth: 420 }}>{group.latest.message}</td>
+                <td><span className="type-chip">×{group.count.toLocaleString("en-US")}</span></td>
                 <td>
-                  <button type="button" className="catalog-button" onClick={() => setSelected(row)}>
+                  <button type="button" className="catalog-button" onClick={() => setSelected(group.latest)}>
                     <Eye size={15} />{t.details}
                   </button>
                 </td>
@@ -247,11 +292,11 @@ export default function ErrorLogsPage({ language, canClear }: { language: Langua
             ))}
           </tbody>
           <tfoot>
-            <tr><th>{ar ? "الإجمالي" : "Total"}: {filtered.length.toLocaleString("en-US")}</th><th /><th /><th /><th /><th /></tr>
+            <tr><th>{ar ? `الإجمالي: ${groups.length.toLocaleString("en-US")} خطأ · ${filtered.length.toLocaleString("en-US")} تكرار` : `Total: ${groups.length.toLocaleString("en-US")} errors · ${filtered.length.toLocaleString("en-US")} occurrences`}</th><th /><th /><th /><th /><th /><th /></tr>
           </tfoot>
         </table>
         {loading && <div className="empty-state">{t.loading}</div>}
-        {!loading && !filtered.length && <div className="empty-state">{t.empty}</div>}
+        {!loading && !groups.length && <div className="empty-state">{t.empty}</div>}
       </div>
 
       {selected && (
@@ -264,20 +309,16 @@ export default function ErrorLogsPage({ language, canClear }: { language: Langua
             <div className="document-detail-meta">
               <div><small>{t.time}</small><strong>{formatDateTime(selected.occurred_at)}</strong></div>
               <div><small>{t.source}</small><strong>{sourceLabel(selected.source)}</strong></div>
-              <div><small>{t.page}</small><strong>{selected.page_key || "—"}</strong></div>
+              <div><small>{t.page}</small><strong>{screenNameFor(selected.page_key, language)}</strong></div>
               <div><small>{t.user}</small><strong>{selected.user_id ? (userNames[selected.user_id] || selected.user_id) : t.noUser}</strong></div>
             </div>
             <p dir="auto" style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{selected.message}</p>
-            {selected.stack && (
+            {explanation && (
               <>
-                <h3>{t.stack}</h3>
-                <pre dir="ltr" style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere", fontSize: 12, maxHeight: 280, overflow: "auto" }}>{selected.stack}</pre>
-              </>
-            )}
-            {selected.context && Object.keys(selected.context).length > 0 && (
-              <>
-                <h3>{t.context}</h3>
-                <pre dir="ltr" style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere", fontSize: 12, maxHeight: 200, overflow: "auto" }}>{JSON.stringify(selected.context, null, 2)}</pre>
+                <h3>{t.explainTitle}</h3>
+                <p><strong>{t.screenName}:</strong> {explanation.screen}{selected.page_key ? ` (${selected.page_key})` : ""}</p>
+                <p><strong>{t.whatHappened}:</strong> {explanation.what}</p>
+                <p><strong>{t.suggestedAction}:</strong> {explanation.action}</p>
               </>
             )}
             {selected.page_url && <p><strong>{t.url}:</strong> <span dir="ltr">{selected.page_url}</span></p>}
@@ -289,19 +330,6 @@ export default function ErrorLogsPage({ language, canClear }: { language: Langua
         </div>
       )}
 
-      {confirmClearOpen && (
-        <div className="modal-backdrop" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget && !clearing) setConfirmClearOpen(false); }}>
-          <div className="catalog-modal" role="dialog" aria-modal="true" aria-label={t.clearTitle}>
-            <h2>{t.clearTitle}</h2>
-            <p>{t.clearBody}</p>
-            <p><strong>{rows.length.toLocaleString("en-US")}</strong></p>
-            <div className="catalog-form-actions">
-              <button type="button" className="catalog-button" disabled={clearing} onClick={() => setConfirmClearOpen(false)}>{t.cancel}</button>
-              <button type="button" className="catalog-button signout-button" disabled={clearing} onClick={() => void clearAll()}>{clearing ? "…" : t.confirmClear}</button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

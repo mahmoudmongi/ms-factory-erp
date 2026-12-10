@@ -2051,3 +2051,18 @@ html body #root .settings-panel td select { width: 100%; min-width: 0; box-sizin
   white-space: nowrap;
   cursor: pointer;
 }
+
+/* Error Log screen (Settings): coordinated filter bar. Desktop gets one
+   calm row (search grows, source fixed, period filter full-width below);
+   phones keep the shared stacked block layout with full-width fields.
+   Scoped to this screen only — no shared filter rule is overridden. */
+@media (min-width: 761px) {
+  .error-logs-page .report-filters { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 10px; }
+  .error-logs-page .report-filters > input { flex: 1 1 240px; min-width: 0; }
+  .error-logs-page .report-filters > .hint-select { flex: 0 1 220px; min-width: 0; }
+  .error-logs-page .erp-period-filter { flex: 1 1 100%; min-width: 0; }
+}
+@media (max-width: 760px) {
+  .error-logs-page .report-filters > input,
+  .error-logs-page .report-filters > .hint-select { display: block; width: 100%; margin-bottom: 8px; }
+}

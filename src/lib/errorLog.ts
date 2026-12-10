@@ -108,7 +108,12 @@ export async function flushQueuedErrors(): Promise<void> {
  * never recurses into itself.
  */
 export async function logAppError(error: unknown, source: string, context: Record<string, unknown> = {}): Promise<void> {
-  if (reporting) return;
+  if (reporting) {
+    // Another report is in flight: retry shortly instead of dropping this
+    // one. The per-minute dedupe below prevents any retry loop.
+    setTimeout(() => { void logAppError(error, source, context); }, 250);
+    return;
+  }
   const { message, stack } = describe(error);
   const pageKey = (() => {
     try {
