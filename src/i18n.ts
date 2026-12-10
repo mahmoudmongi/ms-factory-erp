@@ -36,7 +36,7 @@ export const translations = {
     inProgress: "قيد التشغيل",
     open: "مفتوح",
     language: "English",
-    welcome: "مرحباً بك في نظام إدارة المصنع",
+    welcome: "مرحباً بك",
     demoNotice: "هذه بيانات تجريبية للمعاينة وليست بيانات تشغيل فعلية.",
   },
   en: {
@@ -74,7 +74,7 @@ export const translations = {
     inProgress: "In progress",
     open: "Open",
     language: "العربية",
-    welcome: "Welcome to your factory management system",
+    welcome: "Welcome",
     demoNotice: "These are sample preview figures, not live operational data.",
   },
 } as const;

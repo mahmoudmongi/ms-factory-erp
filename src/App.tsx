@@ -41,8 +41,10 @@ const navigation: { key: TranslationKey; icon: typeof LayoutDashboard }[] = [
   { key: "settings", icon: Settings },
 ];
 
-function SessionSplash({ message, logoUrl, companyName, subtitle }: { message: string; logoUrl: string; companyName: string; subtitle: string }) {
-  return <main className="session-splash"><img src={logoUrl} alt={companyName} /><h1>{companyName}</h1><p className="session-splash-sub">{subtitle}</p><div className="session-splash-bar"><span /></div><p className="session-splash-msg">{message}</p></main>;
+function SessionSplash({ message, logoUrl, companyName }: { message: string; logoUrl: string; companyName: string }) {
+  const hasDots = /(…|\.\.\.)$/.test(message);
+  const baseText = hasDots ? message.replace(/(…|\.\.\.)$/, "") : message;
+  return <main className="session-splash"><img src={logoUrl} alt={companyName} /><h1>{companyName}</h1><div className="session-splash-bar"><span /></div><p className="session-splash-msg">{baseText}{hasDots&&<span className="session-splash-dots" aria-hidden="true"><span>.</span><span>.</span><span>.</span></span>}</p></main>;
 }
 
 export default function App() {
@@ -53,6 +55,7 @@ export default function App() {
   const [openPageTabs,setOpenPageTabs]=useState<TranslationKey[]>([initialPage]);
   const [warmPageKeys,setWarmPageKeys]=useState<TranslationKey[]>([]);
   const [exitConfirmOpen,setExitConfirmOpen]=useState(false);
+  const [signOutConfirmOpen,setSignOutConfirmOpen]=useState(false);
   const activeRef=useRef(active);
   const leavingAppRef=useRef(false);
   const historySeededRef=useRef(false);
@@ -94,6 +97,10 @@ export default function App() {
     leavingAppRef.current=true;
     history.go(-2);
     window.setTimeout(()=>{if(leavingAppRef.current)window.location.href="about:blank";},450);
+  }
+  function confirmSignOutApp(){
+    setSignOutConfirmOpen(false);
+    void supabase?.auth.signOut();
   }
   // Mobile register cards (same approach as the MSFactory app): copy each
   // table header into its cells as data-label so the ≤760px card layout can
@@ -487,12 +494,13 @@ export default function App() {
     localStorage.setItem("ms-factory-language", next);
     setLanguage(next);
   }
+  const signOutConfirmModal = signOutConfirmOpen ? <div className="modal-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget)setSignOutConfirmOpen(false);}}><div className="catalog-modal" role="dialog" aria-modal="true" aria-label={isArabic?"تأكيد تسجيل الخروج":"Confirm sign out"}><h2>{isArabic?"هل تريد تسجيل الخروج؟":"Do you want to sign out?"}</h2><div className="catalog-form-actions"><button type="button" className="catalog-button" onClick={()=>setSignOutConfirmOpen(false)}>{isArabic?"إلغاء":"Cancel"}</button><button type="button" className="catalog-button signout-button" onClick={confirmSignOutApp}>{isArabic?"تسجيل الخروج":"Sign out"}</button></div></div></div> : null;
 
-  if (isSupabaseConfigured && !authReady) return <SessionSplash message={isArabic ? "جارٍ التحقق من جلسة الدخول…" : "Checking your session…"} logoUrl={companyLogoSrc(companyBranding)} companyName={companyName} subtitle={isArabic ? "نظام إدارة المصنع" : "Factory Management System"} />;
+  if (isSupabaseConfigured && !authReady) return <SessionSplash message={isArabic ? "جارٍ التحقق من جلسة الدخول…" : "Checking your session…"} logoUrl={companyLogoSrc(companyBranding)} companyName={brandTitle} />;
   if (isSupabaseConfigured && !session && supabase) return <AuthPage client={supabase} language={language} onLanguageChange={toggleLanguage} logoUrl={companyLogoSrc(companyBranding)} companyName={companyName} />;
-  if (isSupabaseConfigured && session && accessState === "checking" && !hasEnteredWorkspace) return <SessionSplash message={isArabic ? "جارٍ التحقق من صلاحيات الحساب…" : "Checking account permissions…"} logoUrl={companyLogoSrc(companyBranding)} companyName={companyName} subtitle={isArabic ? "نظام إدارة المصنع" : "Factory Management System"} />;
-  if (isSupabaseConfigured && session && accessState === "error") return <main className="auth-screen" dir={isArabic ? "rtl" : "ltr"}><section className="auth-card"><img className="auth-card-logo" src={companyLogoSrc(companyBranding)} alt={companyName} /><h1>{brandTitle}</h1><h2>{isArabic ? "تعذر التحقق من صلاحيات الحساب" : "Unable to verify account permissions"}</h2><p>{isArabic ? "لم يتم فتح النظام حفاظاً على أمان البيانات. حدث خطأ أثناء قراءة صلاحيات الحساب أو الفرع. سجّل الخروج ثم حاول مرة أخرى، وإذا استمرت المشكلة أبلغ مدير النظام." : "The system remains locked to protect your data. An error occurred while reading account or branch permissions. Sign out and try again; contact the system administrator if the problem persists."}</p><button className="auth-submit signout-button" onClick={() => void supabase?.auth.signOut()}>{isArabic ? "تسجيل الخروج" : "Sign out"}</button></section></main>;
-  if (isSupabaseConfigured && session && accessState === "pending") return <main className="auth-screen" dir={isArabic ? "rtl" : "ltr"}><section className="auth-card"><img className="auth-card-logo" src={companyLogoSrc(companyBranding)} alt={companyName} /><h1>{brandTitle}</h1><h2>{isArabic ? "الحساب في انتظار اعتماد المدير" : "Account awaiting administrator approval"}</h2><p>{isArabic ? "تم تسجيل الدخول، لكن هذا الحساب لا يملك دوراً أو فرعاً مخصصاً بعد. تواصل مع مدير النظام لإسناد الصلاحيات." : "You are signed in, but this account has not been assigned a role or branch yet. Contact the system administrator to assign a role and branch."}</p><button className="auth-submit signout-button" onClick={() => void supabase?.auth.signOut()}>{isArabic ? "تسجيل الخروج" : "Sign out"}</button></section></main>;
+  if (isSupabaseConfigured && session && accessState === "checking" && !hasEnteredWorkspace) return <SessionSplash message={isArabic ? "جارٍ التحقق من صلاحيات الحساب…" : "Checking account permissions…"} logoUrl={companyLogoSrc(companyBranding)} companyName={brandTitle} />;
+  if (isSupabaseConfigured && session && accessState === "error") return <><main className="auth-screen" dir={isArabic ? "rtl" : "ltr"}><section className="auth-card"><img className="auth-card-logo" src={companyLogoSrc(companyBranding)} alt={companyName} /><h1>{brandTitle}</h1><h2>{isArabic ? "تعذر التحقق من صلاحيات الحساب" : "Unable to verify account permissions"}</h2><p>{isArabic ? "لم يتم فتح النظام حفاظاً على أمان البيانات. حدث خطأ أثناء قراءة صلاحيات الحساب أو الفرع. سجّل الخروج ثم حاول مرة أخرى، وإذا استمرت المشكلة أبلغ مدير النظام." : "The system remains locked to protect your data. An error occurred while reading account or branch permissions. Sign out and try again; contact the system administrator if the problem persists."}</p><button className="auth-submit signout-button" onClick={() => setSignOutConfirmOpen(true)}>{isArabic ? "تسجيل الخروج" : "Sign out"}</button></section></main>{signOutConfirmModal}</>;
+  if (isSupabaseConfigured && session && accessState === "pending") return <><main className="auth-screen" dir={isArabic ? "rtl" : "ltr"}><section className="auth-card"><img className="auth-card-logo" src={companyLogoSrc(companyBranding)} alt={companyName} /><h1>{brandTitle}</h1><h2>{isArabic ? "الحساب في انتظار اعتماد المدير" : "Account awaiting administrator approval"}</h2><p>{isArabic ? "تم تسجيل الدخول، لكن هذا الحساب لا يملك دوراً أو فرعاً مخصصاً بعد. تواصل مع مدير النظام لإسناد الصلاحيات." : "You are signed in, but this account has not been assigned a role or branch yet. Contact the system administrator to assign a role and branch."}</p><button className="auth-submit signout-button" onClick={() => setSignOutConfirmOpen(true)}>{isArabic ? "تسجيل الخروج" : "Sign out"}</button></section></main>{signOutConfirmModal}</>;
 
   return (
     <div className="app" dir={isArabic ? "rtl" : "ltr"} lang={language}>
@@ -512,7 +520,7 @@ export default function App() {
           <div className="sidebar-caption">{isArabic ? "القائمة الرئيسية" : "MAIN MENU"}</div>
           <nav>{visibleNavigation.map(({key,icon:Icon})=><a key={key} data-navkey={key} href={`?page=${encodeURIComponent(key)}`} target="_blank" rel="noopener" title={t[key]} aria-current={active===key?"page":undefined} className={`nav-item ${active===key?"active":""}`} onClick={e=>{if(e.button===0&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&!e.altKey){e.preventDefault();openPageInTab(key);if(window.matchMedia("(max-width: 760px)").matches)setMobileDrawerOpen(false);}}}><Icon size={18} strokeWidth={1.9}/><span>{t[key]}</span></a>)}</nav>
           
-          {session&&<div className="sidebar-signout"><button className="nav-item signout-button" onClick={()=>void supabase?.auth.signOut()}><LogOut size={18}/><span>{isArabic?"تسجيل الخروج":"Sign out"}</span></button></div>}
+          {session&&<div className="sidebar-signout"><button className="nav-item signout-button" onClick={()=>setSignOutConfirmOpen(true)}><LogOut size={18}/><span>{isArabic?"تسجيل الخروج":"Sign out"}</span></button></div>}
         </aside>
         <main key={activeBranchId} className="content" data-readonly={activeReadOnly?"true":"false"}>{activeReadOnly&&<div className="read-only-banner">{isArabic?"وضع القراءة فقط — يمكنك استعراض البيانات والبحث دون إجراء تعديلات":"Read-only mode — you can browse and search but cannot make changes"}</div>}
           <div className="workspace-tabs" role="tablist" aria-label={isArabic?"الصفحات المفتوحة":"Open pages"}>{openPageTabs.map(key=><div key={key} className={`workspace-tab ${active===key?"active":""}`}><button type="button" role="tab" aria-selected={active===key} onClick={()=>openPageInTab(key)}>{t[key]}</button>{openPageTabs.length>1&&<button type="button" className="workspace-tab-close" aria-label={isArabic?"إغلاق الصفحة":"Close page"} onClick={()=>{const next=openPageTabs.filter(item=>item!==key);setOpenPageTabs(next);setWarmPageKeys(keys=>keys.filter(item=>item!==key));if(active===key)openPageInTab(next[next.length-1]||"dashboard");}}>×</button>}</div>)}</div>
@@ -549,7 +557,7 @@ export default function App() {
           <button className={mobileDrawerOpen?"active":""} aria-controls="erp-sidebar" aria-expanded={mobileDrawerOpen} onClick={()=>setMobileDrawerOpen(v=>!v)}><MoreHorizontal size={21}/><span>{isArabic?"مزيد":"More"}</span></button>
         </div>
       </nav>
-      {exitConfirmOpen&&<div className="modal-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget)setExitConfirmOpen(false);}}><div className="catalog-modal" role="dialog" aria-modal="true" aria-label={isArabic?"تأكيد الخروج":"Confirm exit"}><h2>{isArabic?"الخروج من التطبيق؟":"Leave the app?"}</h2><p>{isArabic?"أنت الآن في الشاشة الرئيسية. هل تريد الخروج من نظام MS Factory؟":"You are on the home screen. Do you want to exit MS Factory?"}</p><div className="catalog-form-actions"><button type="button" className="catalog-button" onClick={()=>setExitConfirmOpen(false)}>{isArabic?"إلغاء":"Cancel"}</button><button type="button" className="catalog-button signout-button" onClick={confirmExitApp}>{isArabic?"خروج":"Exit"}</button></div></div></div>}
+      {signOutConfirmModal}{exitConfirmOpen&&<div className="modal-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget)setExitConfirmOpen(false);}}><div className="catalog-modal" role="dialog" aria-modal="true" aria-label={isArabic?"تأكيد الخروج":"Confirm exit"}><h2>{isArabic?"الخروج من التطبيق؟":"Leave the app?"}</h2><p>{isArabic?"أنت الآن في الشاشة الرئيسية. هل تريد الخروج من نظام MS Factory؟":"You are on the home screen. Do you want to exit MS Factory?"}</p><div className="catalog-form-actions"><button type="button" className="catalog-button" onClick={()=>setExitConfirmOpen(false)}>{isArabic?"إلغاء":"Cancel"}</button><button type="button" className="catalog-button signout-button" onClick={confirmExitApp}>{isArabic?"خروج":"Exit"}</button></div></div></div>}
       {showPasswordUpdate && supabase && session && <PasswordUpdateModal client={supabase} language={language} onClose={() => setShowPasswordUpdate(false)} />}
     </div>
   );
