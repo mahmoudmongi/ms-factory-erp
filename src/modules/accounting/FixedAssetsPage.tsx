@@ -5,6 +5,7 @@ import { supabase } from "../../lib/supabase";
 import { getErpScope, getDatabaseError, localDateString } from "../../lib/erp";
 import { downloadExcelFile } from "../../lib/export";
 import { shortDocumentNumber, formatDate  } from "../../lib/format";
+import PlaceholderSelect from "../../components/PlaceholderSelect";
 
 type Account={id:string;account_code:string;name_ar:string;name_en:string;account_type:string;is_active:boolean;allow_posting:boolean};
 type CostCenter={id:string;code:string;name_ar:string;name_en:string|null;is_active:boolean};
@@ -77,10 +78,10 @@ export default function FixedAssetsPage({language,canWrite=true}:{language:Langu
    <label className="full">{t.nameAr}<input value={draft.nameAr} onChange={e=>setDraft(v=>({...v,nameAr:e.target.value}))} required/></label><label className="full">{t.nameEn}<input value={draft.nameEn} onChange={e=>setDraft(v=>({...v,nameEn:e.target.value}))} required/></label>
    <label>{t.service}<input type="date" value={draft.service} onChange={e=>setDraft(v=>({...v,service:e.target.value}))} required/></label><label>{t.cost}<input type="number" min="0.01" step="0.01" value={draft.cost} onChange={e=>setDraft(v=>({...v,cost:e.target.value}))} required/></label>
    <label>{t.residual}<input type="number" min="0" step="0.01" value={draft.residual} onChange={e=>setDraft(v=>({...v,residual:e.target.value}))} required/></label><label>{t.life}<input type="number" min="1" step="1" value={draft.life} onChange={e=>setDraft(v=>({...v,life:e.target.value}))} required/></label>
-   <label>{t.assetAccount}<select value={draft.assetAccount} onChange={e=>setDraft(v=>({...v,assetAccount:e.target.value}))} required><option value="">—</option>{accounts.filter(a=>a.account_type==="asset").map(a=><option key={a.id} value={a.id}>{a.account_code} · {ar?a.name_ar:a.name_en}</option>)}</select></label>
-   <label>{t.accumAccount}<select value={draft.accumAccount} onChange={e=>setDraft(v=>({...v,accumAccount:e.target.value}))} required><option value="">—</option>{accounts.filter(a=>a.account_type==="asset").map(a=><option key={a.id} value={a.id}>{a.account_code} · {ar?a.name_ar:a.name_en}</option>)}</select></label>
-   <label>{t.expenseAccount}<select value={draft.expenseAccount} onChange={e=>setDraft(v=>({...v,expenseAccount:e.target.value}))} required><option value="">—</option>{accounts.filter(a=>a.account_type==="expense").map(a=><option key={a.id} value={a.id}>{a.account_code} · {ar?a.name_ar:a.name_en}</option>)}</select></label>
-   <label>{t.costCenter}<select value={draft.costCenter} onChange={e=>setDraft(v=>({...v,costCenter:e.target.value}))}><option value="">—</option>{centers.map(c=><option key={c.id} value={c.id}>{c.code} · {ar?c.name_ar:c.name_en||c.name_ar}</option>)}</select></label>
+   <label>{t.assetAccount}<PlaceholderSelect value={draft.assetAccount} required hint={ar?"اختر الحساب":"Select account"} onChange={e=>setDraft(v=>({...v,assetAccount:e.target.value}))}>{accounts.filter(a=>a.account_type==="asset").map(a=><option key={a.id} value={a.id}>{a.account_code} · {ar?a.name_ar:a.name_en}</option>)}</PlaceholderSelect></label>
+   <label>{t.accumAccount}<PlaceholderSelect value={draft.accumAccount} required hint={ar?"اختر الحساب":"Select account"} onChange={e=>setDraft(v=>({...v,accumAccount:e.target.value}))}>{accounts.filter(a=>a.account_type==="asset").map(a=><option key={a.id} value={a.id}>{a.account_code} · {ar?a.name_ar:a.name_en}</option>)}</PlaceholderSelect></label>
+   <label>{t.expenseAccount}<PlaceholderSelect value={draft.expenseAccount} required hint={ar?"اختر الحساب":"Select account"} onChange={e=>setDraft(v=>({...v,expenseAccount:e.target.value}))}>{accounts.filter(a=>a.account_type==="expense").map(a=><option key={a.id} value={a.id}>{a.account_code} · {ar?a.name_ar:a.name_en}</option>)}</PlaceholderSelect></label>
+   <label>{t.costCenter}<PlaceholderSelect value={draft.costCenter} hint={ar?"بدون مركز تكلفة":"No cost center"} onChange={e=>setDraft(v=>({...v,costCenter:e.target.value}))}>{centers.map(c=><option key={c.id} value={c.id}>{c.code} · {ar?c.name_ar:c.name_en||c.name_ar}</option>)}</PlaceholderSelect></label>
   </div><div className="catalog-form-actions"><button type="button" className="catalog-button" onClick={()=>setShow(false)}>{t.cancel}</button><button className="catalog-button primary" disabled={saving||!canWrite||!accounts.some(a=>a.account_type==="asset")||!accounts.some(a=>a.account_type==="expense")}>{saving?"…":t.create}</button></div></form></div></div>}
  </section>;
 }

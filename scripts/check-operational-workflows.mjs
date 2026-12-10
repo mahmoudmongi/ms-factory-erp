@@ -346,7 +346,7 @@ assert.ok(stages.includes("p_warehouse_id:sendDraft.warehouse_id"), "Every exter
 assert.ok(!stages.includes("شكري اسعد"), "External stage defaults must not hard-code a contractor.");
 assert.ok(stages.includes("dispatchableQuantity(op)"), "Stage dispatch quantity must be capped by prior accepted output.");
 assert.ok(databaseTypes.includes("create_external_subcontract_operation") && databaseTypes.includes("dispatch_subcontract_external_operation") && databaseTypes.includes("receive_subcontract_external_operation"), "External subcontract RPC typings must exist.");
-assert.ok(stages.includes('contractor_id:kind==="subcontract"&&first&&"subcontractor_id" in first'), "Selecting a subcontract job must default its own subcontractor as the stage provider.");
+assert.ok(stages.includes('contractor_id:draft.parent_type==="subcontract"&&row&&"subcontractor_id" in row'), "Selecting a subcontract job must default its own subcontractor as the stage provider (explicit pick only; no open-time preset).");
 assert.ok(stages.includes('orders.filter(o=>["draft","released","in_progress"].includes(o.status))'), "Stage creation must not offer completed production orders.");
 
 assert.ok(!subcontracting.includes("استيراد") && !stages.includes("استيراد"), "Subcontracting screens must not expose the prohibited wording.");

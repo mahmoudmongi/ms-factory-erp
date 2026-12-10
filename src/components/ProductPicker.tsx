@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { ChevronDown, X } from "lucide-react";
 
 export type ProductPickerOption = { id: string; name: string; searchText?: string };
 
@@ -15,6 +16,7 @@ export default function ProductPicker({ products, value, onChange, onPick, place
 }) {
   const [open, setOpen] = useState(false);
   const [highlight, setHighlight] = useState(0);
+  const inputRef = useRef<HTMLInputElement>(null);
   const query = value.trim().toLowerCase();
   const filtered = (query
     ? products.filter(p => `${p.name} ${p.searchText || ""}`.toLowerCase().includes(query))
@@ -26,9 +28,17 @@ export default function ProductPicker({ products, value, onChange, onPick, place
     setOpen(false);
   }
 
+  function clearSelection() {
+    onChange("");
+    setOpen(true);
+    setHighlight(0);
+    inputRef.current?.focus();
+  }
+
   return (
     <div className="product-picker">
       <input
+        ref={inputRef}
         type="text"
         role="combobox"
         aria-expanded={open}
@@ -48,6 +58,21 @@ export default function ProductPicker({ products, value, onChange, onPick, place
           else if (e.key === "Escape") setOpen(false);
         }}
       />
+      {!value && (
+        <span className="search-select-chevron" aria-hidden="true"><ChevronDown size={16} /></span>
+      )}
+      {value && !disabled && (
+        <button
+          type="button"
+          className="search-select-clear"
+          aria-label="إفراغ الاختيار"
+          title="إفراغ الاختيار"
+          onMouseDown={e => e.preventDefault()}
+          onClick={clearSelection}
+        >
+          <X size={14} />
+        </button>
+      )}
       {open && (
         <div className="product-picker-list" role="listbox">
           {filtered.length ? filtered.map((p, i) => (

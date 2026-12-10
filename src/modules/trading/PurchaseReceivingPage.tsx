@@ -4,6 +4,7 @@ import { CheckCircle2, Plus, Search, X, FileSpreadsheet, Share2 } from "lucide-r
 import type { Json, Tables } from "../../lib/database.types";
 import type { Language } from "../../i18n";
 import DateRangeFilter from "../../components/DateRangeFilter";
+import PlaceholderSelect from "../../components/PlaceholderSelect";
 import { getDatabaseError, getErpScope, localDateString, fetchAllRows } from "../../lib/erp";
 import { supabase } from "../../lib/supabase";
 import { downloadExcelFile } from "../../lib/export";
@@ -98,7 +99,7 @@ export default function PurchaseReceivingPage({ language,canWrite=true }: { lang
 
  function openNew() {
   setEntries({}); setError(""); setNotice("");
-  setSelectedOrder(receivableOrders[0]?.id||""); setSelectedWarehouse(warehouses[0]?.id||"");
+  setSelectedOrder(""); setSelectedWarehouse("");
   setShow(true);
  }
  function updateEntry(id:string,key:keyof Entry,value:string) {
@@ -159,8 +160,8 @@ export default function PurchaseReceivingPage({ language,canWrite=true }: { lang
   </tbody><tfoot><tr><th>{ar?"الإجمالي":"Total"}: {visibleReceipts.length}</th><th/><th/><th/><th/><th/></tr></tfoot></table>{loading&&<div className="empty-state">{t.loading}</div>}{!loading&&!visibleReceipts.length&&<div className="empty-state">{t.empty}</div>}</div></div>
   {show&&<div className="modal-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget)setShow(false);}}><div className="catalog-modal" role="dialog" aria-modal="true" style={{maxWidth:900}}><div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}><h2>{t.add}</h2><button className="catalog-button icon-only-action" onClick={()=>setShow(false)}><X size={17}/></button></div>
    <form onSubmit={submit}><div className="catalog-form">
-    <label>{t.order}<select value={selectedOrder} onChange={e=>{setSelectedOrder(e.target.value);setEntries({});}} required><option value="">{t.chooseOrder}</option>{receivableOrders.map(o=><option key={o.id} value={o.id}>{shortDocumentNumber(o.document_number)} · {partyName(o.party_id)}</option>)}</select></label>
-    <label>{t.warehouse}<select value={selectedWarehouse} onChange={e=>setSelectedWarehouse(e.target.value)} required><option value="">{t.chooseWarehouse}</option>{warehouses.map(w=><option key={w.id} value={w.id}>{w.code} · {ar?w.name_ar:w.name_en}</option>)}</select></label>
+    <label>{t.order}<PlaceholderSelect value={selectedOrder} required hint={t.chooseOrder} label={t.order} onChange={e=>{setSelectedOrder(e.target.value);setEntries({});}}>{receivableOrders.map(o=><option key={o.id} value={o.id}>{shortDocumentNumber(o.document_number)} · {partyName(o.party_id)}</option>)}</PlaceholderSelect></label>
+    <label>{t.warehouse}<PlaceholderSelect value={selectedWarehouse} required hint={t.chooseWarehouse} label={t.warehouse} onChange={e=>setSelectedWarehouse(e.target.value)}>{warehouses.map(w=><option key={w.id} value={w.id}>{w.code} · {ar?w.name_ar:w.name_en}</option>)}</PlaceholderSelect></label>
    </div>
    <p className="caption">{t.unitConversionPending}</p><div className="table-wrap" style={{marginTop:16}}><table><thead><tr><th>{t.item}</th><th>{t.ordered}</th><th>{t.receivedBefore}</th><th>{t.remaining}</th><th>{t.unit}</th><th>{t.receivedNow}</th><th>{t.accepted}</th><th>{t.rejected}</th></tr></thead><tbody>
     {selectedLines.map(line=>{const p=productMap.get(line.product_id),remaining=Number(line.quantity)-(receivedMap[line.id]||0),entry=entries[line.id]||{received:"",accepted:"",rejected:"",unitCode:p?.base_unit||"",conversion:"1"},conversion=Number(entry.conversion)||1;return <tr key={line.id}><td>{name(p)}<small style={{display:"block",color:"#8792a5"}}>{p?.base_unit}</small></td><td className={((Number(line.quantity))<0?"negative-value":"")}>{Number(line.quantity).toLocaleString("en-US")}</td><td className={(((receivedMap[line.id]||0))<0?"negative-value":"")}>{(receivedMap[line.id]||0).toLocaleString("en-US")}</td><td className={((remaining)<0?"negative-value":"")}>{remaining.toLocaleString("en-US")}</td><td><select value={entry.unitCode} onChange={e=>updateEntry(line.id,"unitCode",e.target.value)}><option value={p?.base_unit||""}>{p?.base_unit}</option>{p?.units.filter(unit=>purchaseUnitConversionEnabled&&unit.is_purchase_unit).map(unit=><option key={unit.id} value={unit.unit_code}>{unit.unit_code} × {unit.conversion_to_base}</option>)}</select></td><td><input aria-label={t.receivedNow} type="number" min="0" max={remaining/conversion} step="0.0001" value={entry.received} onChange={e=>updateEntry(line.id,"received",e.target.value)} /></td><td><input aria-label={t.accepted} type="number" min="0" max={Number(entry.received)||0} step="0.0001" value={entry.accepted} onChange={e=>updateEntry(line.id,"accepted",e.target.value)} /></td><td><input aria-label={t.rejected} type="number" min="0" max={Number(entry.received)||0} step="0.0001" value={entry.rejected} onChange={e=>updateEntry(line.id,"rejected",e.target.value)} /></td></tr>;})}

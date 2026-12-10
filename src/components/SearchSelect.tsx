@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { ChevronDown, X } from "lucide-react";
 
 export type SearchSelectOption = { id: string; name: string; searchText?: string };
 
@@ -9,7 +10,7 @@ export type SearchSelectOption = { id: string; name: string; searchText?: string
  * free text that does not exactly match an option emits "" so a stale
  * selection can never be submitted silently.
  */
-export default function SearchSelect({ value, onChange, options, placeholder, emptyText, required, disabled, ariaLabel }: {
+export default function SearchSelect({ value, onChange, options, placeholder, emptyText, required, disabled, ariaLabel, clearLabel }: {
   value: string;
   onChange: (id: string) => void;
   options: SearchSelectOption[];
@@ -18,11 +19,13 @@ export default function SearchSelect({ value, onChange, options, placeholder, em
   required?: boolean;
   disabled?: boolean;
   ariaLabel?: string;
+  clearLabel?: string;
 }) {
   const [open, setOpen] = useState(false);
   const [highlight, setHighlight] = useState(0);
   const [text, setText] = useState(() => options.find(o => o.id === value)?.name || "");
   const focusedRef = useRef(false);
+  const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (!focusedRef.current) setText(options.find(o => o.id === value)?.name || "");
@@ -48,9 +51,18 @@ export default function SearchSelect({ value, onChange, options, placeholder, em
     setHighlight(0);
   }
 
+  function clearSelection() {
+    setText("");
+    onChange("");
+    setOpen(true);
+    setHighlight(0);
+    inputRef.current?.focus();
+  }
+
   return (
     <div className="product-picker">
       <input
+        ref={inputRef}
         type="text"
         role="combobox"
         aria-expanded={open}
@@ -76,6 +88,21 @@ export default function SearchSelect({ value, onChange, options, placeholder, em
           else if (e.key === "Escape") setOpen(false);
         }}
       />
+      {!text && (
+        <span className="search-select-chevron" aria-hidden="true"><ChevronDown size={16} /></span>
+      )}
+      {text && !disabled && (
+        <button
+          type="button"
+          className="search-select-clear"
+          aria-label={clearLabel || "إفراغ الاختيار"}
+          title={clearLabel || "إفراغ الاختيار"}
+          onMouseDown={e => e.preventDefault()}
+          onClick={clearSelection}
+        >
+          <X size={14} />
+        </button>
+      )}
       {open && (
         <div className="product-picker-list" role="listbox">
           {filtered.length ? filtered.map((o, i) => (

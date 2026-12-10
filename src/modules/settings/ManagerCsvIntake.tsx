@@ -4,6 +4,7 @@ import { supabase } from "../../lib/supabase";
 import { getErpScope, getDatabaseError } from "../../lib/erp";
 import { formatDate } from "../../lib/format";
 import type { Language } from "../../i18n";
+import PlaceholderSelect from "../../components/PlaceholderSelect";
 
 type Branch = { id: string; code: string; name_ar: string; name_en: string };
 type ImportBatch = { id:string; source_filename:string; source_format:string; source_row_count:number; transaction_group_count:number; date_from:string|null; date_to:string|null; parse_status:string; imported_at:string };
@@ -167,16 +168,15 @@ export default function ManagerCsvIntake({language,canWrite,canPreparePurchases=
     {!canWrite&&<div className="notice"><ShieldCheck size={15}/>{ar?"تحتاج صلاحية إدارة الإعدادات على الفرع المختار.":"Settings management permission is required for the selected branch."}</div>}
     {!canPreparePurchases&&<div className="notice"><ShieldCheck size={15}/>{ar?"تحتاج صلاحية إنشاء أو إدارة المشتريات لتجهيز فواتير الشراء.":"Purchase create/manage permission is required to prepare purchase invoices."}</div>}
     <div className="catalog-form">
-      <label>{ar?"الفرع المستهدف":"Target branch"}<select value={branchId} onChange={e=>{setBranchId(e.target.value);setSelectedBatchId("");setBatchReview(null);setBatchResult(null);setNotice("");setError("");}} disabled={busy||batchBusy}><option value="">{ar?"اختر الفرع":"Select branch"}</option>{branches.map(b=><option key={b.id} value={b.id}>{b.code} · {ar?b.name_ar:b.name_en}</option>)}</select></label>
+      <label>{ar?"الفرع المستهدف":"Target branch"}<PlaceholderSelect value={branchId} disabled={busy||batchBusy} hint={ar?"اختر الفرع":"Select branch"} label={ar?"الفرع المستهدف":"Target branch"} onChange={e=>{setBranchId(e.target.value);setSelectedBatchId("");setBatchReview(null);setBatchResult(null);setNotice("");setError("");}}>{branches.map(b=><option key={b.id} value={b.id}>{b.code} · {ar?b.name_ar:b.name_en}</option>)}</PlaceholderSelect></label>
       <label className="full">{ar?"ملف CSV UTF-8":"UTF-8 CSV file"}<input type="file" accept=".csv,text/csv" onChange={e=>{setFile(e.target.files?.[0]||null);setSummary(null);setNotice("");setError("");}} disabled={busy||batchBusy}/></label>
     </div>
     {canWrite&&batches.length>0&&<div className="panel" style={{marginTop:16}}>
       <div className="panel-heading"><div><h3>{ar?"مراجعة جميع دفعات Manager":"Review all Manager batches"}</h3><p>{ar?"ملخص قراءة فقط لكل أنواع المستندات والصفوف المرتبطة؛ لا يتم الترحيل من هذه الشاشة.":"Read-only summary of every source document type and linked row; this screen does not post transactions."}</p></div><ShieldCheck size={18}/></div>
       <div className="catalog-form">
-        <label className="full">{ar?"دفعة المصدر":"Source batch"}<select value={selectedBatchId} onChange={e=>{setSelectedBatchId(e.target.value);setBatchReview(null);}} disabled={reviewBusy}>
-          <option value="">{ar?"اختر دفعة":"Select a batch"}</option>
+        <label className="full">{ar?"دفعة المصدر":"Source batch"}<PlaceholderSelect value={selectedBatchId} disabled={reviewBusy} hint={ar?"اختر دفعة":"Select a batch"} label={ar?"دفعة المصدر":"Source batch"} onChange={e=>{setSelectedBatchId(e.target.value);setBatchReview(null);}}>
           {batches.map(b=><option key={b.id} value={b.id}>{b.source_filename} · {Number(b.source_row_count||0).toLocaleString("en-US")} · {b.source_format}</option>)}
-        </select></label>
+        </PlaceholderSelect></label>
       </div>
       {reviewBusy&&<div className="notice">{ar?"جارٍ تحميل ملخص الدفعة…":"Loading batch review…"}</div>}
       {batchReview&&<><div className="notice"><span className="notice-dot"/>{batchReview.batch.source_filename} · {batchReview.batch.parse_status} · {batchReview.batch.date_from?formatDate(batchReview.batch.date_from):"—"} → {batchReview.batch.date_to?formatDate(batchReview.batch.date_to):"—"} · {Number(batchReview.batch.source_row_count||0).toLocaleString("en-US")} {ar?"صف مصدر":"source rows"} · {Number(batchReview.batch.transaction_group_count||0).toLocaleString("en-US")} {ar?"مجموعة":"groups"}</div>
