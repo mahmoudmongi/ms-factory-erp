@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import WorkspaceErrorBoundary from "./components/WorkspaceErrorBoundary";
+import TableColumnPicker from "./components/TableColumnPicker";
 import type { Session } from "@supabase/supabase-js";
 import {
   Banknote, Boxes, Calculator, ChartNoAxesCombined, Factory,
@@ -522,7 +523,7 @@ export default function App() {
           
           {session&&<div className="sidebar-signout"><button className="nav-item signout-button" onClick={()=>setSignOutConfirmOpen(true)}><LogOut size={18}/><span>{isArabic?"تسجيل الخروج":"Sign out"}</span></button></div>}
         </aside>
-        <main key={activeBranchId} className="content" data-readonly={activeReadOnly?"true":"false"}>{activeReadOnly&&<div className="read-only-banner">{isArabic?"وضع القراءة فقط — يمكنك استعراض البيانات والبحث دون إجراء تعديلات":"Read-only mode — you can browse and search but cannot make changes"}</div>}
+        <main key={activeBranchId} className="content" data-readonly={activeReadOnly?"true":"false"}><TableColumnPicker ar={isArabic}/>{activeReadOnly&&<div className="read-only-banner">{isArabic?"وضع القراءة فقط — يمكنك استعراض البيانات والبحث دون إجراء تعديلات":"Read-only mode — you can browse and search but cannot make changes"}</div>}
           <div className="workspace-tabs" role="tablist" aria-label={isArabic?"الصفحات المفتوحة":"Open pages"}>{openPageTabs.map(key=><div key={key} className={`workspace-tab ${active===key?"active":""}`}><button type="button" role="tab" aria-selected={active===key} onClick={()=>openPageInTab(key)}>{t[key]}</button>{openPageTabs.length>1&&<button type="button" className="workspace-tab-close" aria-label={isArabic?"إغلاق الصفحة":"Close page"} onClick={()=>{const next=openPageTabs.filter(item=>item!==key);setOpenPageTabs(next);setWarmPageKeys(keys=>keys.filter(item=>item!==key));if(active===key)openPageInTab(next[next.length-1]||"dashboard");}}>×</button>}</div>)}</div>
           <Suspense fallback={<div className="page-loading"><img src={companyLogoSrc(companyBranding)} alt=""/><span>{isArabic?"جارٍ تحميل الوحدة…":"Loading module…"}</span><span className="page-loading-bar"><i/></span></div>}>
           {(openPageTabs.includes("dashboard")||warmPageKeys.includes("dashboard"))&&<div hidden={active!=="dashboard"}><Suspense fallback={<div className="page-loading"><img src={companyLogoSrc(companyBranding)} alt=""/><span>{isArabic?"جارٍ تجهيز الصفحة…":"Preparing page…"}</span><span className="page-loading-bar"><i/></span></div>}><DashboardPage isActive={active==="dashboard"} language={language} widgetKeys={dashboardWidgetKeys} chartKeys={dashboardChartKeys} onNavigate={key=>{if(key==="products"){setWarehouseTab("products");openPageInTab("warehouses");}else if(key==="warehouses"){setWarehouseTab("warehouses");openPageInTab("warehouses");}else openPageInTab(key);}}/></Suspense></div>}

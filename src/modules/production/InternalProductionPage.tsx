@@ -95,7 +95,7 @@ export default function InternalProductionPage({language}:{language:Language}){
  const productCode=(id:string)=>products.find(x=>x.id===id)?.sku||id.slice(0,8);
  const unitName=(code:string)=>{const u=units.find(x=>x.code===code);return u?(ar?u.name_ar:u.name_en):code;};
  const productUnitOptions=(id:string)=>{const p=products.find(x=>x.id===id);if(!p)return [];const extras=productUnits.filter(x=>x.product_id===id&&!x.is_base&&x.unit_code!==p.base_unit);return [{unit_code:p.base_unit,conversion_to_base:1},...extras.map(x=>({unit_code:x.unit_code,conversion_to_base:Number(x.conversion_to_base)}))];};
- const variantName=(id:string)=>{const v=variants.find(x=>x.id===id);return v?[v.size_code,v.color_code].filter(Boolean).join(" · ")||v.barcode||id.slice(0,8):id.slice(0,8);};
+ const variantName=(id:string)=>{const v=variants.find(x=>x.id===id);return v?[v.size_code,v.color_code].filter(Boolean).join(" · ")||id.slice(0,8):id.slice(0,8);};
  const productVariants=(id:string)=>variants.filter(v=>v.product_id===id);
  const warehouseName=(id:string)=>{const w=warehouses.find(x=>x.id===id);return w?(ar?w.name_ar:(w.name_en||w.name_ar)):id;};
  const activeBoms=boms.filter(x=>x.is_active);

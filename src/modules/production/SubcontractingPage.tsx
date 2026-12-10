@@ -94,7 +94,7 @@ export default function SubcontractingPage({language}:{language:Language}){
  useErpRealtimeRefresh(() => { invalidateQueryCache("erp-reference:"); void load(true); }, ["subcontract_jobs","subcontract_job_materials","subcontract_job_receipts","stock_movements","products","product_variants","product_units","parties","warehouses","units_of_measure"]);
  useEffect(()=>{void load();},[language]);
  const productName=(id:string)=>{const p=products.find(x=>x.id===id);return p?(ar?p.name_ar:(p.name_en||p.name_ar)):id.slice(0,8);};
- const variantName=(id:string)=>{const v=variants.find(x=>x.id===id);return v?[v.size_code,v.color_code].filter(Boolean).join(" · ")||v.barcode||id.slice(0,8):id.slice(0,8);};
+ const variantName=(id:string)=>{const v=variants.find(x=>x.id===id);return v?[v.size_code,v.color_code].filter(Boolean).join(" · ")||id.slice(0,8):id.slice(0,8);};
  const productVariants=(id:string)=>variants.filter(v=>v.product_id===id);
  const unitName=(code:string)=>{const u=units.find(x=>x.code===code);return u?(ar?u.name_ar:u.name_en):code;};
  const productUnitOptions=(id:string)=>{const p=products.find(x=>x.id===id);if(!p)return [];const extras=productUnits.filter(x=>x.product_id===id&&!x.is_base&&x.unit_code!==p.base_unit);return [{unit_code:p.base_unit,conversion_to_base:1},...extras.map(x=>({unit_code:x.unit_code,conversion_to_base:Number(x.conversion_to_base)}))];};

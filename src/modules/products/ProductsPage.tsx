@@ -34,7 +34,7 @@ const copy = {
     loadError:"تعذر تحميل الأصناف. تحقق من صلاحيات الحساب والاتصال.",
     config:"إعدادات الاتصال بقاعدة البيانات غير مكتملة.",
     activeLabel:"نشط", inactiveLabel:"موقوف", noUnits:"لا توجد وحدات قياس نشطة. أضف الوحدات أولاً من الإعدادات.",
-    notCalculated:"يُحسب بعد تفعيل حركات المخزون", variantsHint:"لإنشاء المقاسات والألوان، اكتب القيم وافصل بينها بفواصل.", printLabels:"طباعة باركود", barcodeMissing:"لا يوجد باركود للصنف أو لمتغيراته. أضف باركوداً أولاً."
+    notCalculated:"يُحسب بعد تفعيل حركات المخزون", variantsHint:"لإنشاء المقاسات والألوان، اكتب القيم وافصل بينها بفواصل.", printLabels:"طباعة باركود", barcodeMissing:"لا يوجد باركود لهذا الصنف. أضف باركود الصنف أولاً."
   },
   en: {
     title:"Item Catalog", subtitle:"Manage raw materials, accessories, manufactured and purchased goods",
@@ -50,7 +50,7 @@ const copy = {
     loadError:"Could not load items. Check account permissions and connection.",
     config:"Database connection is not configured.",
     activeLabel:"Active", inactiveLabel:"Inactive", noUnits:"No active units. Add units in settings first.",
-    notCalculated:"Calculated after inventory movements are enabled", variantsHint:"Enter sizes and colors separated by commas.", printLabels:"Print barcode", barcodeMissing:"No barcode exists for this item or its variants. Add a barcode first."
+    notCalculated:"Calculated after inventory movements are enabled", variantsHint:"Enter sizes and colors separated by commas.", printLabels:"Print barcode", barcodeMissing:"No barcode exists for this item. Add the item barcode first."
   }
 };
 
@@ -99,7 +99,7 @@ export default function ProductsPage({ language,canWrite=true }: { language: Lan
   const [movementProduct,setMovementProduct]=useState<ProductView | null>(null);
   const [productMovements,setProductMovements]=useState<any[]>([]);
   const [movementLoading,setMovementLoading]=useState(false);
-  const [variantDraft,setVariantDraft]=useState({size:"",color:"",barcode:""});
+  const [variantDraft,setVariantDraft]=useState({size:"",color:""});
   const [variantSaving,setVariantSaving]=useState(false);
   const [unitProduct,setUnitProduct]=useState<ProductView|null>(null);
   const [productUnits,setProductUnits]=useState<ProductUnitRow[]>([]);
@@ -302,20 +302,13 @@ export default function ProductsPage({ language,canWrite=true }: { language: Lan
   async function toggleActive(item:ProductView){if(!supabase||!canWrite)return;setBusy(true);setError("");setNotice("");const {error}=await supabase.from("products").update({is_active:!item.is_active}).eq("id",item.id);if(error)setError(getDatabaseError(error,language));else{invalidateQueryCache("products:");setNotice(ar?(item.is_active?"تم إيقاف الصنف.":"تم تفعيل الصنف."):(item.is_active?"Item deactivated.":"Item activated."));await load(true);}setBusy(false);}
   async function addVariant(event:FormEvent<HTMLFormElement>){
     event.preventDefault();if(!supabase||!canWrite||!selected)return;
-    const size=variantDraft.size.trim().toUpperCase(),color=variantDraft.color.trim().toUpperCase(),barcode=variantDraft.barcode.trim();
+    const size=variantDraft.size.trim().toUpperCase(),color=variantDraft.color.trim().toUpperCase();
     if(!size||!color){setError(ar?"أدخل المقاس واللون حتى لا يتكرر المتغير.":"Enter both size and color to keep variants unique.");return;}
     if(selected.variants.some(v=>(v.size_code||"").toUpperCase()===size&&(v.color_code||"").toUpperCase()===color)){setError(ar?"هذا المقاس واللون مضافان بالفعل.":"This size and color already exist.");return;}
     setVariantSaving(true);setError("");
-    const {data,error}=await supabase.from("product_variants").insert({product_id:selected.id,size_code:size,color_code:color,barcode:barcode||null,attributes:{}}).select("*").single();
-    if(error)setError(error.code==="23505"?(ar?"المتغير أو الباركود مستخدم بالفعل.":"Variant or barcode already exists."):getDatabaseError(error,language));
-    else{invalidateQueryCache("products:");const next={...selected,variants:[...selected.variants,data as VariantRow]};setSelected(next);setProducts(rows=>rows.map(item=>item.id===selected.id?next:item));setVariantDraft({size:"",color:"",barcode:""});setNotice(ar?"تمت إضافة المتغير.":"Variant added.");}
-    setVariantSaving(false);
-  }
-  async function saveVariantBarcode(variant:VariantRow,barcode:string){
-    if(!supabase||!canWrite)return;setVariantSaving(true);setError("");
-    const {error}=await supabase.from("product_variants").update({barcode:barcode.trim()||null}).eq("id",variant.id);
-    if(error)setError(error.code==="23505"?(ar?"الباركود مستخدم بالفعل.":"Barcode already exists."):getDatabaseError(error,language));
-    else{invalidateQueryCache("products:");const next={...selected!,variants:selected!.variants.map(v=>v.id===variant.id?{...v,barcode:barcode.trim()||null}:v)};setSelected(next);setProducts(rows=>rows.map(item=>item.id===next.id?next:item));setNotice(ar?"تم تحديث الباركود.":"Barcode updated.");}
+    const {data,error}=await supabase.from("product_variants").insert({product_id:selected.id,size_code:size,color_code:color,barcode:null,attributes:{}}).select("*").single();
+    if(error)setError(error.code==="23505"?(ar?"هذا المقاس واللون مضافان بالفعل.":"This size and color already exist."):getDatabaseError(error,language));
+    else{invalidateQueryCache("products:");const next={...selected,variants:[...selected.variants,data as VariantRow]};setSelected(next);setProducts(rows=>rows.map(item=>item.id===selected.id?next:item));setVariantDraft({size:"",color:""});setNotice(ar?"تمت إضافة المتغير.":"Variant added.");}
     setVariantSaving(false);
   }
   async function openUnitMappings(item:ProductView){
@@ -344,8 +337,7 @@ export default function ProductsPage({ language,canWrite=true }: { language: Lan
   }
 
   function printLabels(item:ProductView){
-    const variantLabels=item.variants.filter(variant=>variant.barcode?.trim()).map(variant=>({barcode:variant.barcode!.trim(),detail:[variant.size_code,variant.color_code].filter(Boolean).join(" / ")}));
-    const labels=variantLabels.length?variantLabels:(item.barcode?.trim()?[{barcode:item.barcode.trim(),detail:""}]:[]);
+    const labels=item.barcode?.trim()?[{barcode:item.barcode.trim(),detail:""}]:[];
     const supported=labels.filter(label=>code39Svg(label.barcode));
     if(!supported.length){setError(ar?"لا يوجد باركود صالح للطباعة. يدعم الملصق Code 39: الأرقام والحروف الإنجليزية الكبيرة وبعض الرموز.":"No printable barcode. Code 39 supports digits, uppercase English letters and selected symbols.");return;}
     const popup=window.open("","_blank","width=1000,height=750");
@@ -387,7 +379,7 @@ export default function ProductsPage({ language,canWrite=true }: { language: Lan
           {visibleColumns.kind&&<td><span className="type-chip">{kindLabel(p.product_kind)}</span></td>}
           {visibleColumns.unit&&<td>{units.find(u=>u.code===p.base_unit)?.[ar?"name_ar":"name_en"] ?? p.base_unit}</td>}
           {visibleColumns.barcode&&<td>{shortDocumentNumber(p.barcode||"—")}</td>}{visibleColumns.reorder&&<td className={((Number(p.reorder_level))<0?"negative-value":"")}>{Number(p.reorder_level).toLocaleString("en-US")}</td>}
-          {visibleColumns.variants&&<td>{p.product_kind==="finished_good"?<button className="catalog-button" onClick={()=>{setSelected(p);setVariantDraft({size:"",color:"",barcode:""});setError("");}} title={p.variant_count?`${p.variant_count} ${t.variantCount}`:t.variants} aria-label={p.variant_count?`${p.variant_count} ${t.variantCount}`:t.variants}><Layers size={15}/>{p.variant_count?`${p.variant_count} ${t.variantCount}`:t.variants}</button>:p.variant_count?<button className="catalog-button" onClick={()=>setSelected(p)} title={`${p.variant_count} ${t.variantCount}`} aria-label={`${p.variant_count} ${t.variantCount}`}><Layers size={15}/>{`${p.variant_count} ${t.variantCount}`}</button>:"—"}</td>}
+          {visibleColumns.variants&&<td>{p.product_kind==="finished_good"?<button className="catalog-button" onClick={()=>{setSelected(p);setVariantDraft({size:"",color:""});setError("");}} title={p.variant_count?`${p.variant_count} ${t.variantCount}`:t.variants} aria-label={p.variant_count?`${p.variant_count} ${t.variantCount}`:t.variants}><Layers size={15}/>{p.variant_count?`${p.variant_count} ${t.variantCount}`:t.variants}</button>:p.variant_count?<button className="catalog-button" onClick={()=>setSelected(p)} title={`${p.variant_count} ${t.variantCount}`} aria-label={`${p.variant_count} ${t.variantCount}`}><Layers size={15}/>{`${p.variant_count} ${t.variantCount}`}</button>:"—"}</td>}
           {visibleColumns.unitMappings&&<td><button className="catalog-button" onClick={()=>void openUnitMappings(p)} title={t.unitMappings} aria-label={t.unitMappings}><ArrowLeftRight size={15}/>{t.unitMappings}</button></td>}
           {visibleColumns.active&&<td><span className={`stock-pill ${p.is_active?"":"low"}`}>{p.is_active?t.activeLabel:t.inactiveLabel}</span></td>}{visibleColumns.actions&&<td><div className="catalog-actions"><button type="button" className="catalog-button" style={{overflowWrap:"normal"}} onClick={e=>{e.stopPropagation();printLabels(p);}} title={t.printLabels} aria-label={t.printLabels}><Printer size={15}/>{t.printLabels}</button>{canWrite&&<><button className="catalog-button" style={{overflowWrap:"normal"}} disabled={busy} onClick={()=>openEdit(p)} title={t.edit} aria-label={t.edit}><Pencil size={15}/>{t.edit}</button><button className="catalog-button" style={{overflowWrap:"normal"}} disabled={busy} onClick={()=>void toggleActive(p)} title={p.is_active?t.deactivate:t.activate} aria-label={p.is_active?t.deactivate:t.activate}><Power size={15}/>{p.is_active?t.deactivate:t.activate}</button></>}</div></td>}
         </tr>)}</tbody><tfoot><tr>{visibleColumns.sku&&<th>{ar?"الإجمالي":"Total"}: {sorted.length}</th>}{visibleColumns.name&&<th/>}{visibleColumns.kind&&<th/>}{visibleColumns.unit&&<th/>}{visibleColumns.barcode&&<th/>}{visibleColumns.reorder&&<th>{sorted.reduce((s,p)=>s+Number(p.reorder_level||0),0).toLocaleString("en-US")}</th>}{visibleColumns.variants&&<th/>}{visibleColumns.unitMappings&&<th/>}{visibleColumns.active&&<th/>}{visibleColumns.actions&&<th/>}</tr></tfoot></table><div style={{display:"flex",justifyContent:"flex-end",padding:"8px"}}><button type="button" className="catalog-button" onClick={()=>setShowColumnPicker(v=>!v)}>{ar?"اختيار الأعمدة":"Choose columns"}</button></div>{showColumnPicker&&<div style={{display:"flex",flexWrap:"wrap",gap:12,padding:"8px 12px"}}>{Object.entries(labels).map(([key,label])=><label key={key} style={{display:"inline-flex",alignItems:"center",gap:5}}><input type="checkbox" checked={!!visibleColumns[key]} onChange={e=>setVisibleColumns(v=>({...v,[key]:e.target.checked}))}/>{label}</label>)}</div>}
@@ -405,7 +397,7 @@ export default function ProductsPage({ language,canWrite=true }: { language: Lan
     </div></div>}
     {selected&&<div className="modal-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget)setSelected(null);}}><div className="catalog-modal" role="dialog" aria-modal="true">
       <div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}><div><h2>{t.variants}</h2><p>{ar?selected.name_ar:selected.name_en||selected.name_ar} · {shortDocumentNumber(selected.sku)}</p></div><button className="catalog-button icon-only-action" onClick={()=>setSelected(null)} aria-label={t.cancel}><X size={17}/></button></div>
-      {selected.variants.length?<div className="table-wrap"><table><thead><tr><th>{t.size}</th><th>{t.color}</th><th>{t.barcode}</th>{canWrite&&<th>{t.actions}</th>}</tr></thead><tbody>{selected.variants.map(v=><tr key={v.id}><td>{v.size_code||"—"}</td><td>{v.color_code||"—"}</td><td>{canWrite?<input dir="ltr" defaultValue={v.barcode||""} key={v.id+":"+(v.barcode||"")} onBlur={e=>{if(e.target.value!==(v.barcode||""))void saveVariantBarcode(v,e.target.value);}}/>:v.barcode||"—"}</td>{canWrite&&<td><span className="caption">{ar?"يُحفظ الباركود عند مغادرة الحقل":"Barcode saves when leaving the field"}</span></td>}</tr>)}</tbody><tfoot><tr><th>{ar?"الإجمالي":"Total"}: {selected.variants.length}</th><th/><th/>{canWrite&&<th/>}</tr></tfoot></table></div>:<div className="empty-state">{t.noVariants}</div>}{canWrite&&<form onSubmit={addVariant}><div className="catalog-form"><label>{t.size}<input value={variantDraft.size} onChange={e=>setVariantDraft(v=>({...v,size:e.target.value}))} required/></label><label>{t.color}<input value={variantDraft.color} onChange={e=>setVariantDraft(v=>({...v,color:e.target.value}))} required/></label><label className="full">{t.barcode}<input dir="ltr" value={variantDraft.barcode} onChange={e=>setVariantDraft(v=>({...v,barcode:e.target.value}))}/></label></div><div className="catalog-form-actions"><button type="button" className="catalog-button" onClick={()=>setSelected(null)}>{t.cancel}</button><button type="submit" className="catalog-button primary" disabled={variantSaving}>{variantSaving?"…":t.addVariant}</button></div></form>}{!canWrite&&<div className="catalog-form-actions"><button className="catalog-button" onClick={()=>setSelected(null)}>{t.cancel}</button></div>}
+      {selected.variants.length?<div className="table-wrap"><table><thead><tr><th>{t.size}</th><th>{t.color}</th></tr></thead><tbody>{selected.variants.map(v=><tr key={v.id}><td>{v.size_code||"—"}</td><td>{v.color_code||"—"}</td></tr>)}</tbody><tfoot><tr><th>{ar?"الإجمالي":"Total"}: {selected.variants.length}</th><th/></tr></tfoot></table></div>:<div className="empty-state">{t.noVariants}</div>}{canWrite&&<form onSubmit={addVariant}><div className="catalog-form"><label>{t.size}<input value={variantDraft.size} onChange={e=>setVariantDraft(v=>({...v,size:e.target.value}))} required/></label><label>{t.color}<input value={variantDraft.color} onChange={e=>setVariantDraft(v=>({...v,color:e.target.value}))} required/></label></div><div className="catalog-form-actions"><button type="button" className="catalog-button" onClick={()=>setSelected(null)}>{t.cancel}</button><button type="submit" className="catalog-button primary" disabled={variantSaving}>{variantSaving?"…":t.addVariant}</button></div></form>}{!canWrite&&<div className="catalog-form-actions"><button className="catalog-button" onClick={()=>setSelected(null)}>{t.cancel}</button></div>}
     </div></div>}
     {showForm&&<div className="modal-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget)setShowForm(false);}}><div className="catalog-modal product-editor-modal" role="dialog" aria-modal="true" aria-labelledby="product-modal-title">
       <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12}}><div><h2 id="product-modal-title">{editingId?t.edit:t.add}</h2><p>{t.subtitle}</p></div><button className="catalog-button icon-only-action" onClick={()=>setShowForm(false)} aria-label={t.cancel}><X size={17}/></button></div>

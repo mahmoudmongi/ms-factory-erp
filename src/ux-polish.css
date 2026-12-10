@@ -2022,3 +2022,32 @@ html body #root .settings-panel td select { width: 100%; min-width: 0; box-sizin
     gap: 10px;
   }
 }
+
+/* Table column chooser (generalized, above every main listing table):
+   a compact end-aligned button; its panel expands inline with checkboxes. */
+.table-col-picker-bar {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  padding: 8px 8px 0;
+}
+.table-col-picker-panel {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  align-items: center;
+  padding: 8px 12px;
+  border: 1px solid var(--erp-border);
+  border-radius: 10px;
+  background: var(--erp-surface-soft);
+  font-size: 13px;
+}
+.table-col-picker-panel[hidden] { display: none; }
+.table-col-picker-option {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+  cursor: pointer;
+}

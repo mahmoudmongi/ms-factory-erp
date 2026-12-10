@@ -83,7 +83,7 @@ export default function ProductionStagesPage({language,canWriteProduction=false,
  const contractors=parties.filter(p=>["subcontractor","supplier","both"].includes(p.party_kind));
  const orderMap=useMemo(()=>new Map(orders.map(o=>[o.id,o])),[orders]);const jobMap=useMemo(()=>new Map(subcontractJobs.map(j=>[j.id,j])),[subcontractJobs]);
  const partyName=(id:string|null)=>{const p=parties.find(x=>x.id===id);return p?(ar?p.name_ar:(p.name_en||p.name_ar)):"—";};
- const variantName=(id:string|null)=>{if(!id)return "—";const v=variants.find(x=>x.id===id);return v?[v.size_code,v.color_code].filter(Boolean).join(" · ")||v.barcode||id.slice(0,8):id.slice(0,8);};
+ const variantName=(id:string|null)=>{if(!id)return "—";const v=variants.find(x=>x.id===id);return v?[v.size_code,v.color_code].filter(Boolean).join(" · ")||id.slice(0,8):id.slice(0,8);};
  const warehouseName=(id:string|null)=>{const w=warehouses.find(x=>x.id===id);return w?(ar?w.name_ar:(w.name_en||w.name_ar)):"—";};
  const history=(id:string)=>transactions.filter(x=>x.production_operation_id===id);
  const custodyHistory=(id:string)=>custodyTransactions.filter(x=>x.production_operation_id===id);

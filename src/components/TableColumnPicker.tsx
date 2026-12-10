@@ -1,0 +1,194 @@
+import { useEffect } from "react";
+import { supabase } from "../lib/supabase";
+import { getErpScope } from "../lib/erp";
+
+// Generalizes the products table column chooser to every main listing table:
+// a visible "اختيار الأعمدة" button above each table (outside modals/detail
+// editors, which stay untouched) toggles its columns by header position.
+// Hidden column indexes are saved per signed-in user in
+// profiles.ui_preferences.tableColumns under a key derived from the page and
+// the table's header labels, mirroring the products contract. The products
+// table keeps its own built-in chooser and is detected/skipped here.
+export default function TableColumnPicker({ ar }: { ar: boolean }) {
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    const buttonText = ar ? "اختيار الأعمدة" : "Choose columns";
+    const fallbackLabel = (index: number) => (ar ? `عمود ${index + 1}` : `Column ${index + 1}`);
+    let hiddenByKey: Record<string, number[]> = {};
+    let userId = "";
+    let saveTimer: ReturnType<typeof setTimeout> | undefined;
+    let disposed = false;
+
+    const pageKey = () => {
+      try {
+        return new URLSearchParams(window.location.search).get("page") || "app";
+      } catch {
+        return "app";
+      }
+    };
+
+    const headerLabels = (table: HTMLTableElement): string[] => {
+      const headerRow = table.querySelector("thead tr");
+      if (!headerRow) return [];
+      return [...headerRow.querySelectorAll("th")].map((th) =>
+        (th.textContent || "").replace(/[↕↑↓]/g, "").replace(/\s+/g, " ").trim()
+      );
+    };
+
+    const storageKey = (labels: string[]) => `${pageKey()}:${labels.join("|")}`;
+
+    const applyHidden = (table: HTMLTableElement, labels: string[]) => {
+      const hidden = new Set(hiddenByKey[storageKey(labels)] || []);
+      table.querySelectorAll("tr").forEach((row) => {
+        let index = 0;
+        row.querySelectorAll("th, td").forEach((cell) => {
+          const element = cell as HTMLElement & { colSpan?: number };
+          const span = element.colSpan || 1;
+          // Full-width spanning rows (empty states/colspan notes) stay visible.
+          element.style.display = span > 1 ? "" : hidden.has(index) ? "none" : "";
+          index += span;
+        });
+      });
+    };
+
+    const scheduleSave = () => {
+      if (!supabase || !userId) return;
+      if (saveTimer) clearTimeout(saveTimer);
+      saveTimer = setTimeout(() => {
+        void (async () => {
+          try {
+            const client = supabase as any;
+            const { data } = await client.from("profiles").select("ui_preferences").eq("id", userId).maybeSingle();
+            const current = data?.ui_preferences && typeof data.ui_preferences === "object" ? data.ui_preferences : {};
+            const next = { ...current, tableColumns: { ...(current.tableColumns || {}), ...hiddenByKey } };
+            await client.from("profiles").update({ ui_preferences: next }).eq("id", userId);
+          } catch {
+            /* Preferences are best-effort; the screen keeps working without them. */
+          }
+        })();
+      }, 700);
+    };
+
+    const enhance = (table: HTMLTableElement) => {
+      if (table.closest(".catalog-modal, .modal-backdrop, .document-detail-modal")) return;
+      if (table.hasAttribute("data-skip-col-picker")) return;
+      const labels = headerLabels(table);
+      if (labels.length < 2 || labels.every((label) => !label)) return;
+      const key = storageKey(labels);
+
+      // The products table already ships its own chooser inside its wrap.
+      const wrap = table.closest(".table-wrap");
+      const chooserScope = wrap || table.parentElement;
+      const hasOwnChooser = chooserScope
+        ? [...chooserScope.querySelectorAll("button")].some((b) => ["اختيار الأعمدة", "Choose columns"].includes((b.textContent || "").trim()))
+        : false;
+      if (!table.dataset.colPickerReady && hasOwnChooser) return;
+
+      if (table.dataset.colPickerReady === key) {
+        applyHidden(table, labels);
+        return;
+      }
+
+      // Headers changed (different report/tab): rebuild this table's chooser.
+      table.previousElementSibling?.classList?.contains("table-col-picker-bar") && table.previousElementSibling.remove();
+      wrap?.previousElementSibling?.classList?.contains("table-col-picker-bar") && wrap.previousElementSibling.remove();
+      delete table.dataset.colPickerReady;
+
+      const bar = document.createElement("div");
+      bar.className = "table-col-picker-bar";
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "catalog-button table-col-picker-button";
+      button.textContent = buttonText;
+      const panel = document.createElement("div");
+      panel.className = "table-col-picker-panel";
+      panel.hidden = true;
+
+      const hidden = new Set(hiddenByKey[key] || []);
+      labels.forEach((label, index) => {
+        const option = document.createElement("label");
+        option.className = "table-col-picker-option";
+        const checkbox = document.createElement("input");
+        checkbox.type = "checkbox";
+        checkbox.checked = !hidden.has(index);
+        checkbox.addEventListener("change", () => {
+          const current = new Set(hiddenByKey[key] || []);
+          if (checkbox.checked) current.delete(index);
+          else {
+            // Keep at least one column visible so the table never blanks out.
+            if (current.size >= labels.length - 1) {
+              checkbox.checked = true;
+              return;
+            }
+            current.add(index);
+          }
+          hiddenByKey[key] = [...current].sort((a, b) => a - b);
+          applyHidden(table, headerLabels(table));
+          scheduleSave();
+        });
+        option.appendChild(checkbox);
+        option.appendChild(document.createTextNode(label || fallbackLabel(index)));
+        panel.appendChild(option);
+      });
+
+      button.addEventListener("click", () => {
+        panel.hidden = !panel.hidden;
+      });
+      bar.appendChild(button);
+      bar.appendChild(panel);
+
+      const anchor = wrap || table;
+      if (anchor.parentNode) anchor.parentNode.insertBefore(bar, anchor);
+      table.dataset.colPickerReady = key;
+      applyHidden(table, labels);
+    };
+
+    const scan = () => {
+      if (disposed) return;
+      document.querySelectorAll("table").forEach((table) => enhance(table as HTMLTableElement));
+    };
+
+    // Load this user's saved choices, then apply them to every table.
+    void (async () => {
+      if (!supabase) return;
+      try {
+        const scope = await getErpScope();
+        userId = scope.userId;
+        const { data } = await (supabase as any).from("profiles").select("ui_preferences").eq("id", scope.userId).maybeSingle();
+        const saved = data?.ui_preferences?.tableColumns;
+        if (saved && typeof saved === "object" && !Array.isArray(saved)) hiddenByKey = saved;
+      } catch {
+        /* Keep showing all columns when preferences cannot be read. */
+      }
+      scan();
+    })();
+
+    scan();
+
+    let queued = false;
+    const observer = new MutationObserver(() => {
+      if (queued) return;
+      queued = true;
+      requestAnimationFrame(() => {
+        queued = false;
+        scan();
+      });
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+
+    return () => {
+      disposed = true;
+      observer.disconnect();
+      if (saveTimer) clearTimeout(saveTimer);
+      document.querySelectorAll(".table-col-picker-bar").forEach((bar) => bar.remove());
+      document.querySelectorAll("table[data-col-picker-ready]").forEach((table) => {
+        delete (table as HTMLElement).dataset.colPickerReady;
+        table.querySelectorAll("th, td").forEach((cell) => {
+          (cell as HTMLElement).style.display = "";
+        });
+      });
+    };
+  }, [ar]);
+
+  return null;
+}
