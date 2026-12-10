@@ -2066,3 +2066,34 @@ html body #root .settings-panel td select { width: 100%; min-width: 0; box-sizin
   .error-logs-page .report-filters > input,
   .error-logs-page .report-filters > .hint-select { display: block; width: 100%; margin-bottom: 8px; }
 }
+
+/* Attachments & product images: hidden image icon opens a properly sized
+   viewer (image fits viewport, PDF full-width readable height). Scoped to
+   attachment classes only; shared button/modal rules stay untouched. */
+.product-image-button { min-width: 32px; min-height: 32px; padding: 5px 7px; }
+.attachment-panel { margin-top: 16px; border-top: 1px solid var(--erp-border); padding-top: 12px; }
+.attachment-panel-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.attachment-panel-head h3 { display: inline-flex; align-items: center; gap: 7px; margin: 0; font-size: 15px; color: var(--erp-text); }
+.attachment-count { min-width: 22px; padding: 1px 7px; border-radius: 999px; background: var(--erp-surface-soft); color: var(--erp-muted); font-size: 12px; text-align: center; }
+.attachment-panel-hint { margin: 6px 0 10px; color: var(--erp-muted); font-size: 12.5px; line-height: 1.6; }
+.attachment-list { display: flex; flex-direction: column; gap: 8px; }
+.attachment-row { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--erp-border); border-radius: 10px; background: var(--erp-surface); min-width: 0; }
+.attachment-row-icon { display: inline-flex; color: var(--erp-muted); flex: 0 0 auto; }
+.attachment-row-meta { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.attachment-row-meta strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13.5px; color: var(--erp-text); }
+.attachment-row-meta small { color: var(--erp-muted); font-size: 12px; }
+.attachment-row-actions { display: inline-flex; align-items: center; gap: 6px; flex: 0 0 auto; }
+.attachment-viewer { display: flex; flex-direction: column; max-height: calc(100dvh - 40px); }
+.attachment-viewer-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; min-width: 0; }
+.attachment-viewer-head strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.attachment-viewer-actions { display: inline-flex; align-items: center; gap: 6px; flex: 0 0 auto; }
+.attachment-viewer-image { display: block; width: 100%; height: auto; max-height: calc(100dvh - 150px); object-fit: contain; border-radius: 8px; background: #fff; }
+.attachment-viewer-frame { display: block; width: 100%; height: min(74dvh, 900px); border: 1px solid var(--erp-border); border-radius: 8px; background: #fff; }
+.product-image-field { display: flex; flex-direction: column; gap: 8px; }
+.product-image-field img { width: 120px; height: 120px; object-fit: cover; border-radius: 10px; border: 1px solid var(--erp-border); background: #fff; }
+.product-image-check { display: inline-flex !important; flex-direction: row; align-items: center; gap: 7px; }
+@media (max-width: 760px) {
+  .attachment-row { flex-wrap: wrap; }
+  .attachment-viewer-frame { height: 72dvh; }
+  .attachment-viewer-image { max-height: 70dvh; }
+}

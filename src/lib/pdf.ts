@@ -170,10 +170,15 @@ export async function shareElementAsPdf(element: HTMLElement, filename: string, 
     background: "#ffffff", color: "#111111"
   });
   await inlineImageSources(clone);
-  const width = Math.max(600, Math.ceil(element.getBoundingClientRect().width * 2));
-  const outputHeight = Math.max(1, Math.ceil(element.scrollHeight * width / element.getBoundingClientRect().width));
+  const rectWidth = Math.max(1, element.getBoundingClientRect().width);
+  const width = Math.max(600, Math.ceil(rectWidth * 2));
+  // The raster canvas is `scale`x the element; the serialized clone must be
+  // scaled by the same factor inside the SVG viewport, otherwise the
+  // document renders in the top-left quarter with white space everywhere.
+  const scale = width / rectWidth;
+  const outputHeight = Math.max(1, Math.ceil(element.scrollHeight * scale));
   const html = new XMLSerializer().serializeToString(clone);
-  const svg = '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xhtml="http://www.w3.org/1999/xhtml" width="' + width + '" height="' + outputHeight + '"><foreignObject width="100%" height="100%"><div xmlns="http://www.w3.org/1999/xhtml" style="width:' + element.getBoundingClientRect().width + 'px;height:' + element.scrollHeight + 'px;background:#fff;color:#111;font-family:Times New Roman,serif;">' + html + '</div></foreignObject></svg>';
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xhtml="http://www.w3.org/1999/xhtml" width="' + width + '" height="' + outputHeight + '"><foreignObject width="100%" height="100%"><div xmlns="http://www.w3.org/1999/xhtml" style="width:' + rectWidth + 'px;height:' + element.scrollHeight + 'px;transform:scale(' + scale + ');transform-origin:top left;background:#fff;color:#111;font-family:Times New Roman,serif;">' + html + '</div></foreignObject></svg>';
   // NOTE: SVG <foreignObject> loaded from a blob: URL taints the canvas in
   // Chromium (toBlob throws "Tainted canvases may not be exported"), while the
   // same SVG as a data: URL stays origin-clean. Always rasterize from data:.

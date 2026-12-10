@@ -1,4 +1,5 @@
 import { printElementAsA4, shareElementAsPdf } from "./pdf";
+import { currencyLabel } from "./format";
 
 /**
  * Clean, Manager-style A4 invoice document built from real invoice data.
@@ -10,6 +11,8 @@ import { printElementAsA4, shareElementAsPdf } from "./pdf";
 export type InvoiceDocumentLine = {
   name: string;
   variant?: string;
+  /** Optional product image URL shown beside the item name. */
+  imageUrl?: string;
   quantity: number;
   unit?: string;
   unitPrice: number;
@@ -97,6 +100,7 @@ export function buildInvoiceDocumentElement(data: InvoiceDocumentData, options?:
     isolate(new Intl.NumberFormat(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value || 0));
   const qty = (value: number) =>
     isolate(new Intl.NumberFormat(locale, { maximumFractionDigits: 3 }).format(value || 0));
+  const curr = currencyLabel(data.currency, ar);
 
   // Official documents keep a restrained formal navy palette in both
   // directions — never the app's colorful section accents.
@@ -221,10 +225,26 @@ export function buildInvoiceDocumentElement(data: InvoiceDocumentData, options?:
       padding: "9px 12px", fontSize: "14.5px", color: "#26384d", overflowWrap: "anywhere", whiteSpace: "normal",
       border: `1px solid ${BORDER}`, verticalAlign: "top",
     });
-    nameCell.textContent = line.name;
-    if (line.variant) {
-      nameCell.appendChild(el("div", { fontSize: "12px", color: MUTED, marginTop: "2px" }, line.variant));
+    const nameWrapStyle: Partial<CSSStyleDeclaration> = line.imageUrl
+      ? { display: "flex", alignItems: "flex-start", gap: "9px" }
+      : {};
+    const nameWrap = el("div", nameWrapStyle);
+    if (line.imageUrl) {
+      const thumb = el("img", {
+        display: "block", width: "38px", height: "38px", flexShrink: "0",
+        objectFit: "cover", borderRadius: "5px", border: `1px solid ${BORDER}`, background: "#ffffff",
+      });
+      thumb.src = line.imageUrl;
+      thumb.alt = "";
+      nameWrap.appendChild(thumb);
     }
+    const nameText = el("div", {});
+    nameText.appendChild(document.createTextNode(line.name));
+    if (line.variant) {
+      nameText.appendChild(el("div", { fontSize: "12px", color: MUTED, marginTop: "2px" }, line.variant));
+    }
+    nameWrap.appendChild(nameText);
+    nameCell.appendChild(nameWrap);
     tr.appendChild(nameCell);
     cell(qty(line.quantity), "end", false, line.quantity < 0);
     cell(line.unit || "—", "end");
@@ -253,11 +273,11 @@ export function buildInvoiceDocumentElement(data: InvoiceDocumentData, options?:
     row.append(el("span", { whiteSpace: "nowrap" }, label), el("span", { whiteSpace: "nowrap", flexShrink: "0" }, value));
     totals.appendChild(row);
   };
-  totalRow(ar ? "الإجمالي الفرعي" : "Subtotal", `${money(subtotal)} ${data.currency}`, false, false, undefined, subtotal < 0);
-  if (discountTotal > 0) totalRow(ar ? "الخصم" : "Discount", `${money(discountTotal)} ${data.currency}`, false, false, undefined, discountTotal < 0);
-  totalRow(ar ? "الإجمالي" : "Total", `${money(grandTotal)} ${data.currency}`, true, true, undefined, grandTotal < 0);
-  if (data.paid !== undefined && ((data.paid || 0) > 0 || (data.payments?.length || 0) > 0)) totalRow(ar ? "المدفوع" : "Paid", `${money(data.paid)} ${data.currency}`, false, false, "#1d4e79", (data.paid || 0) < 0);
-  if (data.outstanding !== undefined) totalRow(ar ? "المستحق" : "Due Amount", `${money(data.outstanding)} ${data.currency}`, true, false, "#1d4e79", data.outstanding < 0);
+  totalRow(ar ? "الإجمالي الفرعي" : "Subtotal", `${money(subtotal)} ${curr}`, false, false, undefined, subtotal < 0);
+  if (discountTotal > 0) totalRow(ar ? "الخصم" : "Discount", `${money(discountTotal)} ${curr}`, false, false, undefined, discountTotal < 0);
+  totalRow(ar ? "الإجمالي" : "Total", `${money(grandTotal)} ${curr}`, true, true, undefined, grandTotal < 0);
+  if (data.paid !== undefined && ((data.paid || 0) > 0 || (data.payments?.length || 0) > 0)) totalRow(ar ? "المدفوع" : "Paid", `${money(data.paid)} ${curr}`, false, false, "#1d4e79", (data.paid || 0) < 0);
+  if (data.outstanding !== undefined) totalRow(ar ? "المستحق" : "Due Amount", `${money(data.outstanding)} ${curr}`, true, false, "#1d4e79", data.outstanding < 0);
   totalsWrap.appendChild(totals);
   root.appendChild(totalsWrap);
 
@@ -300,7 +320,7 @@ export function buildInvoiceDocumentElement(data: InvoiceDocumentData, options?:
           [String(index + 1), "start", false],
           [payment.number, "start", false],
           [payment.dateLabel, "start", false],
-          [`${money(payment.amount)} ${data.currency}`, "end", payment.amount < 0],
+          [`${money(payment.amount)} ${curr}`, "end", payment.amount < 0],
           [payment.statusLabel || "—", "end", false],
         ];
         for (const [text, align, negative] of cells) {
@@ -320,7 +340,7 @@ export function buildInvoiceDocumentElement(data: InvoiceDocumentData, options?:
       const footValue = el("td", {
         padding: "8px 12px", fontSize: "14px", fontWeight: "bold", color: paidSum < 0 ? NEGATIVE : "#1d4e79", textAlign: "end" as CanvasTextAlign,
         border: `1px solid ${BORDER}`, background: ACCENT_TINT_STRONG,
-      }, `${money(paidSum)} ${data.currency}`);
+      }, `${money(paidSum)} ${curr}`);
       const footTail = el("td", { border: `1px solid ${BORDER}`, background: ACCENT_TINT_STRONG });
       footRow.append(footLabel, footValue, footTail);
       payBody.appendChild(footRow);
@@ -559,7 +579,7 @@ export function buildStatementDocumentElement(data: StatementDocumentData, optio
       [row.debit > 0 ? money(row.debit) : "—", "end", false, row.debit < 0],
       [row.credit > 0 ? money(row.credit) : "—", "end", false, row.credit < 0],
       [money(row.balance), "end", true, row.balance < 0],
-      ...(showCurrencyColumn ? [[row.currency, "end", false, false] as [string, string, boolean, boolean]] : []),
+      ...(showCurrencyColumn ? [[currencyLabel(row.currency, ar), "end", false, false] as [string, string, boolean, boolean]] : []),
     ];
     for (const [text, align, bold, negative] of cells) {
       tr.appendChild(el("td", {
@@ -585,7 +605,7 @@ export function buildStatementDocumentElement(data: StatementDocumentData, optio
         fontSize: "14.5px", color: "#33475e", borderBottom: `1px dashed ${BORDER}`,
       });
       row.append(
-        el("span", { fontWeight: "bold", whiteSpace: "nowrap" }, total.currency),
+        el("span", { fontWeight: "bold", whiteSpace: "nowrap" }, currencyLabel(total.currency, ar)),
         el("span", { whiteSpace: "nowrap", color: total.debit < 0 ? NEGATIVE : undefined }, `${ar ? "مدين" : "Debit"}: ${money(total.debit)}`),
         el("span", { whiteSpace: "nowrap", color: total.credit < 0 ? NEGATIVE : undefined }, `${ar ? "دائن" : "Credit"}: ${money(total.credit)}`),
       );
@@ -595,8 +615,8 @@ export function buildStatementDocumentElement(data: StatementDocumentData, optio
         fontSize: "16px", fontWeight: "bold", color: ACCENT_DARK, background: ACCENT_TINT_STRONG, borderRadius: "8px",
       });
       const closingLabel = ar
-        ? (total.balance >= 0 ? `الرصيد الختامي (${total.currency}) — لنا` : `الرصيد الختامي (${total.currency}) — علينا`)
-        : (total.balance >= 0 ? `Closing Balance (${total.currency}) — Receivable` : `Closing Balance (${total.currency}) — Payable`);
+        ? (total.balance >= 0 ? `الرصيد الختامي (${currencyLabel(total.currency, ar)}) — لنا` : `الرصيد الختامي (${currencyLabel(total.currency, ar)}) — علينا`)
+        : (total.balance >= 0 ? `Closing Balance (${currencyLabel(total.currency, ar)}) — Receivable` : `Closing Balance (${currencyLabel(total.currency, ar)}) — Payable`);
       closing.append(el("span", { whiteSpace: "nowrap" }, closingLabel), el("span", { whiteSpace: "nowrap", flexShrink: "0", color: total.balance < 0 ? NEGATIVE : undefined }, money(Math.abs(total.balance))));
       totals.appendChild(closing);
     }

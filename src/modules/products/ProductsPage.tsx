@@ -9,6 +9,8 @@ import PlaceholderSelect from "../../components/PlaceholderSelect";
 import { getErpScope, getDatabaseError, fetchAllRows } from "../../lib/erp";
 import { getOrLoadCached, invalidateQueryCache } from "../../lib/queryCache";
 import { useErpRealtimeRefresh } from "../../lib/realtime";
+import { deleteAttachment, isImageMime, listLatestAttachments, resolveAttachmentUrl, resolveProductImageUrls, uploadAttachment, type DocumentAttachment } from "../../lib/attachments";
+import { AttachmentViewer, ProductImageButton, type AttachmentViewTarget } from "../../components/attachments";
 
 type ProductRow = Tables<"products">;
 type VariantRow = Tables<"product_variants">;
@@ -106,6 +108,12 @@ export default function ProductsPage({ language,canWrite=true }: { language: Lan
   const [unitDraft,setUnitDraft]=useState({unit_code:"",conversion:"1",purchase:true,sales:true});
   const [unitSaving,setUnitSaving]=useState(false);
   const [editingId,setEditingId]=useState("");
+  const [productImages,setProductImages]=useState<Record<string,string>>({});
+  const [imageViewer,setImageViewer]=useState<AttachmentViewTarget|null>(null);
+  const [pendingImage,setPendingImage]=useState<File|null>(null);
+  const [pendingImageUrl,setPendingImageUrl]=useState("");
+  const [editingImage,setEditingImage]=useState<DocumentAttachment|null>(null);
+  const [editingImageUrl,setEditingImageUrl]=useState("");
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -250,6 +258,8 @@ export default function ProductsPage({ language,canWrite=true }: { language: Lan
 
   useErpRealtimeRefresh(() => { invalidateQueryCache("products:"); void load(true); }, ["stock_movements","warehouses","products","product_variants","units_of_measure","product_types"]);
   useEffect(() => { const handle=window.setTimeout(()=>{ void load(true); },250); return ()=>window.clearTimeout(handle); }, [query,filter,dateRange.from,dateRange.to,sortKey,sortDirection]);
+  useEffect(()=>{ let alive=true; if(!products.length){setProductImages({});return;} resolveProductImageUrls(products.map(p=>p.id)).then(map=>{if(alive)setProductImages(Object.fromEntries(map));}).catch(()=>{if(alive)setProductImages({});}); return ()=>{alive=false;}; },[products]);
+  useEffect(()=>()=>{ if(pendingImageUrl) URL.revokeObjectURL(pendingImageUrl); },[pendingImageUrl]);
 
   const filtered=products;
   const sorted=products;
@@ -262,6 +272,8 @@ export default function ProductsPage({ language,canWrite=true }: { language: Lan
     event.preventDefault();
     if (!supabase) { setError(t.config); return; }
     if ((editingId&&!draft.sku.trim()) || (!editingId&&!draft.warehouseId) || !draft.nameAr.trim() || !draft.unit) { setError(t.required); return; }
+    const wantsImage = draft.kind==="finished_good"||draft.kind==="purchased_good";
+    if (pendingImage && (!wantsImage || !isImageMime(pendingImage.type) || pendingImage.size<1 || pendingImage.size>20*1024*1024)) { setError(ar?"صورة الصنف يجب أن تكون ملف صورة بحجم لا يتجاوز 20 ميجابايت.":"The item image must be an image file up to 20 MB."); return; }
     const sizes = draft.sizes.split(",").map(v=>v.trim()).filter(Boolean);
     const colors = draft.colors.split(",").map(v=>v.trim()).filter(Boolean);
     const variants: Json[] = draft.kind === "finished_good"
@@ -270,6 +282,7 @@ export default function ProductsPage({ language,canWrite=true }: { language: Lan
     setBusy(true); setError(""); setNotice("");
     let saveError: {code?:string;message:string}|null=null;
     let generatedSku="";
+    let savedProductId=editingId;
     if(editingId){
       const result=await supabase.from("products").update({
         sku:draft.sku.trim().toUpperCase(),name_ar:draft.nameAr.trim(),name_en:draft.nameEn.trim()||null,
@@ -286,19 +299,29 @@ export default function ProductsPage({ language,canWrite=true }: { language: Lan
       });
       saveError=result.error;
       generatedSku=result.data?.[0]?.sku||"";
+      savedProductId=result.data?.[0]?.id||"";
     }
     if (saveError) {
       setError(saveError.code === "23505" ? t.duplicate : getDatabaseError(saveError,language));
     } else {
+      let imageError="";
+      if (pendingImage && wantsImage && savedProductId) {
+        try {
+          await uploadAttachment("product", savedProductId, pendingImage, ar?"صورة الصنف":"Product image");
+          if (editingImage && editingImage.id) await deleteAttachment(editingImage).catch(()=>undefined);
+        } catch { imageError=ar?"تم حفظ الصنف لكن تعذر رفع الصورة. افتح تعديل الصنف وارفع الصورة مرة أخرى.":"Item saved but the image could not be uploaded. Edit the item and upload the image again."; }
+      }
+      setPendingImage(null); setPendingImageUrl(""); setEditingImage(null); setEditingImageUrl("");
       setNotice(editingId?(ar?"تم تحديث بيانات الصنف.":"Item updated."):(ar?("تم حفظ الصنف بالكود "+generatedSku):("Item saved with code "+generatedSku))); setShowForm(false);setEditingId("");
       setDraft({ sku:"", warehouseId:"", nameAr:"", nameEn:"", kind:"raw_material", unit:"", barcode:"", reorder:"0", sizes:"", colors:"" });
       invalidateQueryCache("products:"); await load(true);
+      if (imageError) setError(imageError);
     }
     setBusy(false);
   }
 
-  function openCreate(){setEditingId("");setDraft({sku:"",warehouseId:"",nameAr:"",nameEn:"",kind:"raw_material",unit:"",barcode:"",reorder:"0",sizes:"",colors:""});setError("");setNotice("");setShowForm(true);}
-  function openEdit(item:ProductView){setEditingId(item.id);setDraft({sku:item.sku,warehouseId:"",nameAr:item.name_ar,nameEn:item.name_en||"",kind:item.product_kind as ProductKind,unit:item.base_unit,barcode:item.barcode||"",reorder:String(item.reorder_level),sizes:"",colors:""});setError("");setNotice("");setShowForm(true);}
+  function openCreate(){setEditingId("");setDraft({sku:"",warehouseId:"",nameAr:"",nameEn:"",kind:"raw_material",unit:"",barcode:"",reorder:"0",sizes:"",colors:""});setPendingImage(null);setPendingImageUrl("");setEditingImage(null);setEditingImageUrl("");setError("");setNotice("");setShowForm(true);}
+  function openEdit(item:ProductView){setEditingId(item.id);setDraft({sku:item.sku,warehouseId:"",nameAr:item.name_ar,nameEn:item.name_en||"",kind:item.product_kind as ProductKind,unit:item.base_unit,barcode:item.barcode||"",reorder:String(item.reorder_level),sizes:"",colors:""});setPendingImage(null);setPendingImageUrl("");setEditingImage(null);setEditingImageUrl("");setError("");setNotice("");setShowForm(true); void (async()=>{ try{ const latest=await listLatestAttachments("product",[item.id]); const row=latest.get(item.id)||null; if(!row) return; const url=await resolveAttachmentUrl(row.storage_path); setEditingImage(row); setEditingImageUrl(url); }catch{ /* image is optional */ } })();}
   async function toggleActive(item:ProductView){if(!supabase||!canWrite)return;setBusy(true);setError("");setNotice("");const {error}=await supabase.from("products").update({is_active:!item.is_active}).eq("id",item.id);if(error)setError(getDatabaseError(error,language));else{invalidateQueryCache("products:");setNotice(ar?(item.is_active?"تم إيقاف الصنف.":"تم تفعيل الصنف."):(item.is_active?"Item deactivated.":"Item activated."));await load(true);}setBusy(false);}
   async function addVariant(event:FormEvent<HTMLFormElement>){
     event.preventDefault();if(!supabase||!canWrite||!selected)return;
@@ -372,8 +395,9 @@ export default function ProductsPage({ language,canWrite=true }: { language: Lan
           <option value="all">{t.all}</option>{productTypes.map(type=><option key={type.code} value={type.code}>{ar?type.name_ar:(type.name_en||type.name_ar)}</option>)}
         </select>
       </div>
-      <div className="table-wrap"><table><thead><tr>{(["sku","name","kind","unit","barcode","reorder","variants","unitMappings","active"] as const).filter(key=>visibleColumns[key]).map(key=><th key={key}><button type="button" className="table-sort-button" onClick={()=>toggleSort(key)}>{labels[key]} {sortKey===key?(sortDirection==="asc"?"↑":"↓"):"↕"}</button></th>)}{visibleColumns.actions&&<th>{t.actions}</th>}</tr></thead>
+      <div className="table-wrap"><table><thead><tr><th aria-label={ar?"صورة الصنف":"Item image"}/>{(["sku","name","kind","unit","barcode","reorder","variants","unitMappings","active"] as const).filter(key=>visibleColumns[key]).map(key=><th key={key}><button type="button" className="table-sort-button" onClick={()=>toggleSort(key)}>{labels[key]} {sortKey===key?(sortDirection==="asc"?"↑":"↓"):"↕"}</button></th>)}{visibleColumns.actions&&<th>{t.actions}</th>}</tr></thead>
         <tbody>{sorted.map(p=><tr key={p.id} title={t.movement} style={{cursor:"pointer"}} onClick={e=>{if((e.target as HTMLElement).closest("button,a,input,select,textarea,label,[role='button']"))return;setMovementProduct(p);}}>
+          <td>{productImages[p.id]&&<ProductImageButton label={`${ar?"عرض صورة":"View image of"} ${ar?p.name_ar:(p.name_en||p.name_ar)}`} onOpen={()=>setImageViewer({url:productImages[p.id],title:ar?p.name_ar:(p.name_en||p.name_ar),mime:"image/jpeg"})}/>}</td>
           {visibleColumns.sku&&<td className="document-number">{shortDocumentNumber(p.sku)}</td>}
           {visibleColumns.name&&<td className="product-name-cell"><strong>{ar?p.name_ar:(p.name_en||p.name_ar)}</strong><small>{ar?(p.name_en||""):p.name_ar}</small></td>}
           {visibleColumns.kind&&<td><span className="type-chip">{kindLabel(p.product_kind)}</span></td>}
@@ -382,7 +406,7 @@ export default function ProductsPage({ language,canWrite=true }: { language: Lan
           {visibleColumns.variants&&<td>{p.product_kind==="finished_good"?<button className="catalog-button" onClick={()=>{setSelected(p);setVariantDraft({size:"",color:""});setError("");}} title={p.variant_count?`${p.variant_count} ${t.variantCount}`:t.variants} aria-label={p.variant_count?`${p.variant_count} ${t.variantCount}`:t.variants}><Layers size={15}/>{p.variant_count?`${p.variant_count} ${t.variantCount}`:t.variants}</button>:p.variant_count?<button className="catalog-button" onClick={()=>setSelected(p)} title={`${p.variant_count} ${t.variantCount}`} aria-label={`${p.variant_count} ${t.variantCount}`}><Layers size={15}/>{`${p.variant_count} ${t.variantCount}`}</button>:"—"}</td>}
           {visibleColumns.unitMappings&&<td><button className="catalog-button" onClick={()=>void openUnitMappings(p)} title={t.unitMappings} aria-label={t.unitMappings}><ArrowLeftRight size={15}/>{t.unitMappings}</button></td>}
           {visibleColumns.active&&<td><span className={`stock-pill ${p.is_active?"":"low"}`}>{p.is_active?t.activeLabel:t.inactiveLabel}</span></td>}{visibleColumns.actions&&<td><div className="catalog-actions"><button type="button" className="catalog-button" style={{overflowWrap:"normal"}} onClick={e=>{e.stopPropagation();printLabels(p);}} title={t.printLabels} aria-label={t.printLabels}><Printer size={15}/>{t.printLabels}</button>{canWrite&&<><button className="catalog-button" style={{overflowWrap:"normal"}} disabled={busy} onClick={()=>openEdit(p)} title={t.edit} aria-label={t.edit}><Pencil size={15}/>{t.edit}</button><button className="catalog-button" style={{overflowWrap:"normal"}} disabled={busy} onClick={()=>void toggleActive(p)} title={p.is_active?t.deactivate:t.activate} aria-label={p.is_active?t.deactivate:t.activate}><Power size={15}/>{p.is_active?t.deactivate:t.activate}</button></>}</div></td>}
-        </tr>)}</tbody><tfoot><tr>{visibleColumns.sku&&<th>{ar?"الإجمالي":"Total"}: {sorted.length}</th>}{visibleColumns.name&&<th/>}{visibleColumns.kind&&<th/>}{visibleColumns.unit&&<th/>}{visibleColumns.barcode&&<th/>}{visibleColumns.reorder&&<th>{sorted.reduce((s,p)=>s+Number(p.reorder_level||0),0).toLocaleString("en-US")}</th>}{visibleColumns.variants&&<th/>}{visibleColumns.unitMappings&&<th/>}{visibleColumns.active&&<th/>}{visibleColumns.actions&&<th/>}</tr></tfoot></table><div style={{display:"flex",justifyContent:"flex-end",padding:"8px"}}><button type="button" className="catalog-button" onClick={()=>setShowColumnPicker(v=>!v)}>{ar?"اختيار الأعمدة":"Choose columns"}</button></div>{showColumnPicker&&<div style={{display:"flex",flexWrap:"wrap",gap:12,padding:"8px 12px"}}>{Object.entries(labels).map(([key,label])=><label key={key} style={{display:"inline-flex",alignItems:"center",gap:5}}><input type="checkbox" checked={!!visibleColumns[key]} onChange={e=>setVisibleColumns(v=>({...v,[key]:e.target.checked}))}/>{label}</label>)}</div>}
+        </tr>)}</tbody><tfoot><tr><th/>{visibleColumns.sku&&<th>{ar?"الإجمالي":"Total"}: {sorted.length}</th>}{visibleColumns.name&&<th/>}{visibleColumns.kind&&<th/>}{visibleColumns.unit&&<th/>}{visibleColumns.barcode&&<th/>}{visibleColumns.reorder&&<th>{sorted.reduce((s,p)=>s+Number(p.reorder_level||0),0).toLocaleString("en-US")}</th>}{visibleColumns.variants&&<th/>}{visibleColumns.unitMappings&&<th/>}{visibleColumns.active&&<th/>}{visibleColumns.actions&&<th/>}</tr></tfoot></table><div style={{display:"flex",justifyContent:"flex-end",padding:"8px"}}><button type="button" className="catalog-button" onClick={()=>setShowColumnPicker(v=>!v)}>{ar?"اختيار الأعمدة":"Choose columns"}</button></div>{showColumnPicker&&<div style={{display:"flex",flexWrap:"wrap",gap:12,padding:"8px 12px"}}>{Object.entries(labels).map(([key,label])=><label key={key} style={{display:"inline-flex",alignItems:"center",gap:5}}><input type="checkbox" checked={!!visibleColumns[key]} onChange={e=>setVisibleColumns(v=>({...v,[key]:e.target.checked}))}/>{label}</label>)}</div>}
       {hasMoreProducts&&<div className="table-pagination"><span>{ar?`تم تحميل ${products.length} من ${productTotal} صنف`:`Loaded ${products.length} of ${productTotal} items`}</span><button type="button" className="catalog-button" onClick={loadMoreProducts} disabled={loadingMore}>{loadingMore?(ar?"جارٍ التحميل...":"Loading..."):(ar?"تحميل المزيد":"Load more")}</button></div>}
       {loading&&<div className="empty-state">{t.loading}</div>}
       {!loading&&filtered.length===0&&<div className="empty-state"><AlertTriangle size={19}/><div>{t.empty}</div></div>}
@@ -409,6 +433,7 @@ export default function ProductsPage({ language,canWrite=true }: { language: Lan
         <label>{t.unit}<PlaceholderSelect value={draft.unit} hint={ar?"اختر الوحدة":"Select unit"} label={t.unit} onChange={e=>setDraft({...draft,unit:e.target.value})}>{units.map(u=><option key={u.code} value={u.code}>{ar?u.name_ar:(u.name_en||u.name_ar)}</option>)}</PlaceholderSelect></label>
         <label>{t.reorder}<input type="number" min="0" step="0.0001" value={draft.reorder} onChange={e=>setDraft({...draft,reorder:e.target.value})}/></label>
         <label className="full">{t.barcode}<input dir="ltr" value={draft.barcode} onChange={e=>setDraft({...draft,barcode:e.target.value})}/></label>
+        {(draft.kind==="finished_good"||draft.kind==="purchased_good")&&<div className="full product-image-field"><span>{ar?"صورة الصنف":"Item image"}</span>{(pendingImageUrl||editingImageUrl)&&<img src={pendingImageUrl||editingImageUrl} alt={ar?"صورة الصنف":"Item image"}/>}<label className="catalog-button product-image-check"><input type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={e=>{const file=e.target.files?.[0]||null;setPendingImage(file);setPendingImageUrl(file?URL.createObjectURL(file):"");}}/><span>{pendingImage?(ar?"تغيير الصورة المختارة":"Change selected image"):(editingImage?(ar?"استبدال الصورة الحالية":"Replace current image"):(ar?"رفع صورة الصنف":"Upload item image"))}</span></label>{pendingImage&&<button type="button" className="catalog-button" onClick={()=>{setPendingImage(null);setPendingImageUrl("");}}>{ar?"إلغاء الاختيار":"Clear selection"}</button>}<small className="operation-subtitle">{ar?"تظهر أيقونة صورة صغيرة بجانب الصنف في الجدول والفواتير، والضغط عليها يعرض الصورة بحجم مناسب.":"A small image icon appears beside the item in the table and invoices; clicking it shows the image at a proper size."}</small></div>}
         {!editingId&&draft.kind==="finished_good"&&<><label>{t.sizes}<input value={draft.sizes} onChange={e=>setDraft({...draft,sizes:e.target.value})}/></label><label>{t.colors}<input value={draft.colors} onChange={e=>setDraft({...draft,colors:e.target.value})}/></label></>}
       </div>
       {!editingId&&draft.kind==="finished_good"&&<p style={{fontSize:11,color:"#8792a5"}}>{t.variantsHint}</p>}
@@ -418,5 +443,6 @@ export default function ProductsPage({ language,canWrite=true }: { language: Lan
       </form>
     </div></div>}
     {movementProduct&&<div className="modal-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget)setMovementProduct(null);}}><div className="catalog-modal wide" role="dialog" aria-modal="true"><div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}><div><h2>{t.movementReport}</h2><p>{ar?movementProduct.name_ar:movementProduct.name_en||movementProduct.name_ar} · {shortDocumentNumber(movementProduct.sku)}</p></div><button className="catalog-button icon-only-action" onClick={()=>setMovementProduct(null)} aria-label={t.cancel}><X size={17}/></button></div>{movementLoading?<div className="empty-state">{t.loading}</div>:productMovements.length===0?<div className="empty-state">{t.noMovements}</div>:<div className="table-wrap"><table><thead><tr><th>{ar?"التاريخ":"Date"}</th><th>{ar?"النوع":"Type"}</th><th>{t.warehouse}</th><th>{ar?"وارد":"Inbound"}</th><th>{ar?"منصرف":"Outbound"}</th><th>{t.unit}</th><th>{t.runningBalance}</th><th>{t.sourceDocument}</th></tr></thead><tbody>{movementProductRows.map((m:any)=><tr key={m.id}><td>{formatDate(m.movement_date)}</td><td>{m.movement_type}</td><td>{warehouses.find(w=>w.id===m.warehouse_id)?.[ar?"name_ar":"name_en"]||m.warehouse_id?.slice(0,8)||"—"}</td><td className={((Number(m.quantity_in||0))<0?"negative-value":"")}>{Number(m.quantity_in||0).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:4})}</td><td className={((Number(m.quantity_out||0))<0?"negative-value":"")}>{Number(m.quantity_out||0).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:4})}</td><td>{m.unit_code||"—"}</td><td className={((Number(m.running||0))<0?"negative-value":"")}>{Number(m.running||0).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:4})}</td><td>{m.sourceLabel||"—"}</td></tr>)}</tbody><tfoot><tr><th>{ar?"الإجمالي":"Total"}: {movementProductRows.length}</th><th/><th/><th>{movementProductRows.reduce((s:number,m:any)=>s+Number(m.quantity_in||0),0).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:4})}</th><th>{movementProductRows.reduce((s:number,m:any)=>s+Number(m.quantity_out||0),0).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:4})}</th><th/><th>{movementProductRows.length?Number(movementProductRows[movementProductRows.length-1].running||0).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:4}):"—"}</th><th/></tr></tfoot></table>{movementProductRows.length>0&&<div style={{paddingTop:8,fontWeight:600}}>{ar?"إجمالي وارد / إجمالي منصرف: ":"Total Inbound / Outbound: "}{Number(movementProductTotals.incoming||0).toLocaleString("en-US")} / {Number(movementProductTotals.outgoing||0).toLocaleString("en-US")}</div>}</div>}</div></div>}
+    {imageViewer&&<AttachmentViewer target={imageViewer} language={language} onClose={()=>setImageViewer(null)}/>}
   </section>;
 }
