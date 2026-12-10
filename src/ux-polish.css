@@ -2092,6 +2092,13 @@ html body #root .settings-panel td select { width: 100%; min-width: 0; box-sizin
 .product-image-field { display: flex; flex-direction: column; gap: 8px; }
 .product-image-field img { width: 120px; height: 120px; object-fit: cover; border-radius: 10px; border: 1px solid var(--erp-border); background: #fff; }
 .product-image-check { display: inline-flex !important; flex-direction: row; align-items: center; gap: 7px; }
+.product-barcode-row { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 14px; }
+.product-barcode-field { flex: 1 1 260px; min-width: 0; }
+.product-barcode-input-row { display: flex; align-items: center; gap: 8px; }
+.product-barcode-input-row input { flex: 1; min-width: 0; }
+.product-image-inline { flex: 1 1 260px; min-width: 0; }
+.product-name-link, .balance-value-link { background: none; border: 0; padding: 0; margin: 0; font: inherit; color: inherit; cursor: pointer; text-align: start; }
+.product-name-link:hover strong, .balance-value-link:hover { text-decoration: underline; }
 @media (max-width: 760px) {
   .attachment-row { flex-wrap: wrap; }
   .attachment-viewer-frame { height: 72dvh; }

@@ -41,6 +41,24 @@ assert.match(products, /draft\.kind==="finished_good"\|\|draft\.kind==="purchase
 assert.match(products, /ProductImageButton/);
 assert.match(products, /uploadAttachment\("product", savedProductId/);
 assert.match(products, /<AttachmentViewer/);
+assert.match(products, /BarcodeCameraScanner/);
+assert.match(products, /setBarcodeScannerOpen\(true\)/);
+assert.match(products, /product-barcode-row/);
+assert.match(products, /searchCameraOpen/);
+// --- Products table: name opens edit card; current-balance column opens movement report.
+assert.match(products, /product-name-link/);
+assert.match(products, /onClick=\{e=>\{e\.stopPropagation\(\);openEdit\(p\);}}><strong>/);
+assert.match(products, /balance:true/);
+assert.match(products, /inventory_valuation/);
+assert.match(products, /quantity_on_hand/);
+assert.match(products, /balance-value-link/);
+assert.match(products, /onClick=\{e=>\{e\.stopPropagation\(\);setMovementProduct\(p\);}}>/);
+assert.match(products, /visibleColumns\.balance&&<th\/>/);
+const inventory = readFileSync("src/modules/inventory/InventoryPage.tsx", "utf8");
+assert.match(inventory, /BarcodeCameraScanner/);
+assert.match(inventory, /setCameraOpen\(true\)/);
+assert.match(purchase, /newProductCameraOpen/);
+assert.match(purchase, /setNewProductCameraOpen\(true\)/);
 
 // --- Invoice screens: attachments panel + line image icon + document imageUrl.
 for (const page of [sales, purchase]) {
