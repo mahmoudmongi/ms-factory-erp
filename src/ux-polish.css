@@ -2104,3 +2104,7 @@ html body #root .settings-panel td select { width: 100%; min-width: 0; box-sizin
   .attachment-viewer-frame { height: 72dvh; }
   .attachment-viewer-image { max-height: 70dvh; }
 }
+
+/* Small trash icon beside the product image in the product editor:
+   compact padding so the icon button stays beside the thumbnail. */
+.product-image-field .product-image-delete { padding: 5px 9px; line-height: 1; }

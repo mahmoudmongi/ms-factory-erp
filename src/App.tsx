@@ -3,7 +3,7 @@ import WorkspaceErrorBoundary from "./components/WorkspaceErrorBoundary";
 import TableColumnPicker from "./components/TableColumnPicker";
 import type { Session } from "@supabase/supabase-js";
 import {
-  Banknote, Boxes, Calculator, ChartNoAxesCombined, Factory,
+  Banknote, Boxes, Calculator, ChartNoAxesCombined, Factory, History,
   LayoutDashboard, Settings, ShieldCheck, ShoppingBag, ShoppingCart,
   Users, UserRound, LogOut, Menu, MoreHorizontal, Moon, Sun,
 } from "lucide-react";
@@ -22,6 +22,7 @@ const UsersPage = lazy(() => import("./modules/users/UsersPage"));
 const HRPage = lazy(() => import("./modules/hr/HRPage"));
 const SettingsPage = lazy(() => import("./modules/settings/SettingsPage"));
 const ReportsPage = lazy(() => import("./modules/reports/ReportsPage"));
+const MovementTimelinePage = lazy(() => import("./modules/reports/MovementTimelinePage"));
 const DashboardPage = lazy(() => import("./modules/dashboard/DashboardPage"));
 import AuthPage from "./modules/auth/AuthPage";
 import PasswordUpdateModal from "./modules/auth/PasswordUpdateModal";
@@ -38,7 +39,7 @@ const navigation: { key: TranslationKey; icon: typeof LayoutDashboard }[] = [
   { key: "purchases", icon: ShoppingBag }, { key: "warehouses", icon: Boxes },
   { key: "manufacturing", icon: Factory }, { key: "parties", icon: Users },
   { key: "accounting", icon: Calculator }, { key: "treasury", icon: Banknote },
-  { key: "reports", icon: ChartNoAxesCombined }, { key: "hr", icon: UserRound }, { key: "users", icon: ShieldCheck },
+  { key: "reports", icon: ChartNoAxesCombined }, { key: "timeline", icon: History }, { key: "hr", icon: UserRound }, { key: "users", icon: ShieldCheck },
   { key: "settings", icon: Settings },
 ];
 
@@ -59,6 +60,8 @@ export default function App() {
   const [signOutConfirmOpen,setSignOutConfirmOpen]=useState(false);
   const activeRef=useRef(active);
   const leavingAppRef=useRef(false);
+  const modalEntryCountRef=useRef(0);
+  const modalPopConsumedRef=useRef(0);
   const historySeededRef=useRef(false);
   function openPageInTab(key:TranslationKey){setOpenPageTabs(tabs=>tabs.includes(key)?tabs:[...tabs,key]);setActive(key);if(activeRef.current!==key){activeRef.current=key;history.pushState({erpPage:key},"",`?page=${encodeURIComponent(key)}`);}}
   useEffect(()=>{activeRef.current=active;},[active]);
@@ -73,9 +76,16 @@ export default function App() {
       history.pushState({erpSeed:true,erpPage:"dashboard"},"",`?page=dashboard`);
       history.pushState({erpPage:initialPage},"",`?page=${encodeURIComponent(initialPage)}`);
     }
+    const closeTopModal=()=>{
+      const roots=[...document.querySelectorAll<HTMLElement>('.catalog-modal,[role="dialog"],.barcode-camera-modal')].filter(el=>el.getClientRects().length>0&&!el.parentElement?.closest('.catalog-modal,[role="dialog"],.barcode-camera-modal'));
+      const top=roots[roots.length-1]; if(!top)return false;
+      const btn=top.querySelector<HTMLButtonElement>('button[aria-label="إغلاق"],button[aria-label="Close"]')||[...top.querySelectorAll("button")].find(b=>["×","✕","إغلاق","Close"].includes((b.textContent||"").trim()))||top.querySelector<HTMLButtonElement>("button");
+      if(!btn)return false; btn.click(); return true;
+    };
     const onPop=(event:PopStateEvent)=>{
       if(leavingAppRef.current)return;
-      const state=event.state as {erpPage?:string;erpSeed?:boolean}|null;
+      const state=event.state as {erpPage?:string;erpSeed?:boolean;erpModal?:boolean}|null;
+      if(state?.erpModal){ modalEntryCountRef.current=Math.max(0,modalEntryCountRef.current-1); if(closeTopModal()) modalPopConsumedRef.current+=1; return; }
       if(state?.erpSeed){
         const wasHome=activeRef.current==="dashboard";
         setActive("dashboard");
@@ -92,6 +102,22 @@ export default function App() {
     window.addEventListener("popstate",onPop);
     return ()=>window.removeEventListener("popstate",onPop);
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[]);
+  // Floating windows share the browser history: opening one pushes an entry,
+  // so one back press closes only the topmost window (one step) instead of
+  // leaving the page. Closing a window by hand consumes its entry silently.
+  useEffect(()=>{
+    const roots=()=>[...document.querySelectorAll<HTMLElement>('.catalog-modal,[role="dialog"],.barcode-camera-modal')].filter(el=>el.getClientRects().length>0&&!el.parentElement?.closest('.catalog-modal,[role="dialog"],.barcode-camera-modal'));
+    let last=0,scheduled=false;
+    const sync=()=>{ scheduled=false; const count=roots().length;
+      if(count>last){ const add=count-last; for(let i=0;i<add;i++){ history.pushState({erpModal:true},"",window.location.href); modalEntryCountRef.current+=1; } }
+      else if(count<last){ let steps=last-count; if(modalPopConsumedRef.current>0){ const used=Math.min(steps,modalPopConsumedRef.current); modalPopConsumedRef.current-=used; steps-=used; } for(let i=0;i<steps;i++){ if(modalEntryCountRef.current>0){ modalEntryCountRef.current-=1; history.back(); } } }
+      last=count; };
+    const queue=()=>{ if(!scheduled){ scheduled=true; requestAnimationFrame(sync); } };
+    const observer=new MutationObserver(queue);
+    observer.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:["class","style","hidden"]});
+    queue();
+    return ()=>observer.disconnect();
   },[]);
   function confirmExitApp(){
     setExitConfirmOpen(false);
@@ -189,7 +215,7 @@ export default function App() {
     else { setSidebarOpen(true); setSidebarCollapsed(false); }
   }
   const authorizedNavigation = navigation
-    .filter(({key}) => key === "warehouses" ? ["warehouses","products","inventory"].some(x=>allowedModules.includes(x)) : key === "manufacturing" ? ["production","subcontracting","quality"].some(x=>allowedModules.includes(x)) : allowedModules.includes(key))
+    .filter(({key}) => key === "timeline" ? ["sales","purchases","treasury"].some(x=>allowedModules.includes(x)) : key === "warehouses" ? ["warehouses","products","inventory"].some(x=>allowedModules.includes(x)) : key === "manufacturing" ? ["production","subcontracting","quality"].some(x=>allowedModules.includes(x)) : allowedModules.includes(key))
     .sort((a,b) => {
       const ai=navigationOrder.indexOf(a.key), bi=navigationOrder.indexOf(b.key);
       return (ai<0?999:ai)-(bi<0?999:bi);
@@ -549,6 +575,7 @@ export default function App() {
           {(openPageTabs.includes("users")||warmPageKeys.includes("users"))&&<div hidden={active!=="users"}><Suspense fallback={<div className="page-loading"><img src={companyLogoSrc(companyBranding)} alt=""/><span>{isArabic?"جارٍ تجهيز الصفحة…":"Preparing page…"}</span><span className="page-loading-bar"><i/></span></div>}><UsersPage language={language} canWrite={moduleAccessLevels.users==="write"}/></Suspense></div>}
           {(openPageTabs.includes("settings")||warmPageKeys.includes("settings"))&&<div hidden={active!=="settings"}><Suspense fallback={<div className="page-loading"><img src={companyLogoSrc(companyBranding)} alt=""/><span>{isArabic?"جارٍ تجهيز الصفحة…":"Preparing page…"}</span><span className="page-loading-bar"><i/></span></div>}><SettingsPage canManageSettings={moduleAccessLevels.settings==="write"} canPreparePurchases={moduleAccessLevels.purchases==="write"} language={language} onChangePassword={()=>setShowPasswordUpdate(true)} onChangeLanguage={toggleLanguage} bottomCount={bottomCount} onBottomCountChange={value=>{setBottomCount(value);localStorage.setItem("ms-factory-bottom-count",String(value));}} bottomKeys={effectiveBottomKeys} onBottomKeysChange={keys=>{setBottomKeys(keys);localStorage.setItem("ms-factory-bottom-keys",JSON.stringify(keys));}} navigationKeys={authorizedNavigation.map(item=>item.key)} navigationVisibleKeys={navigationVisibleKeys??authorizedNavigation.map(item=>item.key)} onNavigationVisibleKeysChange={keys=>{const next=keys as TranslationKey[];setNavigationVisibleKeys(next);localStorage.setItem("ms-factory-navigation-visible",JSON.stringify(next));}} onMoveNavigation={moveNavigation} dashboardWidgetKeys={dashboardWidgetKeys} onDashboardWidgetKeysChange={keys=>{setDashboardWidgetKeys(keys);localStorage.setItem("ms-factory-dashboard-widgets",JSON.stringify(keys));}} dashboardChartKeys={dashboardChartKeys} onDashboardChartKeysChange={keys=>{setDashboardChartKeys(keys);localStorage.setItem("ms-factory-dashboard-charts",JSON.stringify(keys));}} workflowVisibleKeys={workflowVisibleKeys} onWorkflowVisibleKeysChange={keys=>{setWorkflowVisibleKeys(keys);localStorage.setItem("ms-factory-workflows-visible",JSON.stringify(keys));}}/></Suspense></div>}
           {(openPageTabs.includes("reports")||warmPageKeys.includes("reports"))&&<div hidden={active!=="reports"}><Suspense fallback={<div className="page-loading"><img src={companyLogoSrc(companyBranding)} alt=""/><span>{isArabic?"جارٍ تجهيز الصفحة…":"Preparing page…"}</span><span className="page-loading-bar"><i/></span></div>}><ReportsPage language={language}/></Suspense></div>}
+          {(openPageTabs.includes("timeline")||warmPageKeys.includes("timeline"))&&<div hidden={active!=="timeline"}><Suspense fallback={<div className="page-loading"><img src={companyLogoSrc(companyBranding)} alt=""/><span>{isArabic?"جارٍ تجهيز الصفحة…":"Preparing page…"}</span><span className="page-loading-bar"><i/></span></div>}><MovementTimelinePage language={language} canSalesWrite={moduleAccessLevels.sales==="write"} canPurchasesWrite={moduleAccessLevels.purchases==="write"} canTreasuryWrite={moduleAccessLevels.treasury==="write"}/></Suspense></div>}
           </Suspense></WorkspaceErrorBoundary>
         </main>
       </div>

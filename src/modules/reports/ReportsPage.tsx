@@ -232,11 +232,11 @@ export default function ReportsPage({language}:{language:Language}){
      const recvTotal=agingResult.reduce((n,x)=>n+Number(x.inflow||0),0),payTotal=agingResult.reduce((n,x)=>n+Number(x.outflow||0),0);
      setRows(agingResult);setMetrics({total:recvTotal,count:agingResult.length,average:recvTotal-payTotal,secondary:payTotal,extra:agingResult.reduce((n,x)=>n+Number(x.value||0),0)});
     }else if(report==="dailyCashFlow"){
-     const vouchers=await fetchAll(withDateRange(supabase.from("cash_documents").select("document_date,document_type,amount,exchange_rate").eq("branch_id",scope.branchId).eq("status","posted"),"document_date").order("document_date").order("id"));
+     const vouchers=await fetchAll(withDateRange(supabase.from("cash_documents").select("document_date,document_type,amount,exchange_rate").eq("branch_id",scope.branchId).eq("status","posted"),"document_date").order("document_date",{ascending:false}).order("id",{ascending:false}));
      if(vouchers.error)throw vouchers.error;
      const dailyGrouped=new Map<string,{inflow:number;outflow:number}>();
      for(const v of vouchers.data||[]){const g=dailyGrouped.get(v.document_date)||{inflow:0,outflow:0};const amt=Number(v.amount||0)*Number(v.exchange_rate||1);if(v.document_type==="receipt"||v.document_type==="supplier_refund")g.inflow+=amt;else g.outflow+=amt;dailyGrouped.set(v.document_date,g);}
-     const dailyResult:Row[]=[...dailyGrouped.entries()].sort((a,b)=>a[0].localeCompare(b[0])).map(([date,g])=>({id:date,date,inflow:g.inflow,outflow:g.outflow,balance:g.inflow-g.outflow}));
+     const dailyResult:Row[]=[...dailyGrouped.entries()].sort((a,b)=>b[0].localeCompare(a[0])).map(([date,g])=>({id:date,date,inflow:g.inflow,outflow:g.outflow,balance:g.inflow-g.outflow}));
      const inflowTotal=dailyResult.reduce((n,x)=>n+Number(x.inflow||0),0),outflowTotal=dailyResult.reduce((n,x)=>n+Number(x.outflow||0),0);
      setRows(dailyResult);setMetrics({total:inflowTotal,count:dailyResult.length,average:inflowTotal-outflowTotal,secondary:outflowTotal});
     }else if(report==="lowStock"){
