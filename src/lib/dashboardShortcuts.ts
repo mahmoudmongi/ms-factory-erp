@@ -3,13 +3,13 @@
 // the create action lives). Which shortcuts appear — and in which order —
 // is a per-user preference configured in Settings (Appearance tab) and
 // persisted like the other dashboard preferences (ui_preferences).
-export type DashboardShortcut = { key: string; page: string; labelAr: string; labelEn: string };
+export type DashboardShortcut = { key: string; page: string; labelAr: string; labelEn: string; voucherSide?: "receipt" | "payment" };
 
 export const DASHBOARD_SHORTCUTS: DashboardShortcut[] = [
   { key: "newPurchaseInvoice", page: "purchases", labelAr: "فاتورة شراء جديدة", labelEn: "New Purchase Invoice" },
   { key: "newSalesInvoice", page: "sales", labelAr: "فاتورة بيع جديدة", labelEn: "New Sales Invoice" },
-  { key: "newReceiptVoucher", page: "treasury", labelAr: "سند قبض جديد", labelEn: "New Receipt Voucher" },
-  { key: "newPaymentVoucher", page: "treasury", labelAr: "سند صرف جديد", labelEn: "New Payment Voucher" },
+  { key: "newReceiptVoucher", page: "vouchers", voucherSide: "receipt", labelAr: "سند قبض جديد", labelEn: "New Receipt Voucher" },
+  { key: "newPaymentVoucher", page: "vouchers", voucherSide: "payment", labelAr: "سند صرف جديد", labelEn: "New Payment Voucher" },
   { key: "newTransfer", page: "treasury", labelAr: "تحويل خزينة جديد", labelEn: "New Treasury Transfer" },
   { key: "purchaseOrder", page: "purchases", labelAr: "أمر شراء جديد", labelEn: "New Purchase Order" },
   { key: "salesOrder", page: "sales", labelAr: "أمر بيع جديد", labelEn: "New Sales Order" },

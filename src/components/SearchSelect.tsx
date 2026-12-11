@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { ChevronDown, X } from "lucide-react";
 import type { Language } from "../i18n";
 
-export type SearchSelectOption = { id: string; name: string; searchText?: string };
+export type SearchSelectOption = { id: string; name: string; searchText?: string; meta?: string };
 
 /**
  * Type-to-search dropdown for form fields that used to be long native
@@ -114,7 +114,8 @@ export default function SearchSelect({ value, onChange, options, placeholder, em
               className={i === highlight ? "active" : ""}
               onMouseDown={e => { e.preventDefault(); pick(o); }}
               onMouseEnter={() => setHighlight(i)}>
-              {o.name}
+              <span>{o.name}</span>
+              {o.meta && <small className="search-select-meta">{o.meta}</small>}
             </button>
           )) : <div className="product-picker-empty">{emptyText || defaultEmptyText}</div>}
         </div>

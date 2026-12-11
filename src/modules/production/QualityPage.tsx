@@ -110,7 +110,8 @@ export default function QualityPage({language}:{language:Language}){
  useEffect(()=>{void load();},[language]);
  useErpRealtimeRefresh(()=>{void load();},["production_orders","subcontract_jobs","production_receipts","subcontract_job_receipts","quality_inspections","quality_dispositions","production_rework_orders","quality_rework_material_transactions","production_cost_entries","subcontract_job_costs"]);
  const filteredSources=useMemo(()=>sources.filter(x=>x.source_type===sourceType),[sources,sourceType]);
- const sourceName=(_type:SourceType,id:string)=>{const code=sources.find(x=>x.id===id)?.code;return code?shortDocumentNumber(code):"—";};
+ const productLabelFor=(productId:string)=>{const p=reworkProducts.find(x=>x.id===productId);return p?(shortDocumentNumber(p.sku)+" · "+(ar?p.name_ar:(p.name_en||p.name_ar))):"—";};
+ const sourceName=(_type:SourceType,id:string)=>{const src=sources.find(x=>x.id===id);return src?(shortDocumentNumber(src.code)+" · "+productLabelFor(src.product_id)):"—";};
  const label=(code:DefectCode)=>ar?code.name_ar:code.name_en;
  function resetDraft(){setInspectionNumber("QI-"+new Date().getFullYear()+"-"+Date.now().toString().slice(-6));setPresentedQuantity("");setInspector("");setDefectDrafts([{defect_code_id:codes.find(c=>c.is_active)?.id||"",affected_quantity:"",severity:codes.find(c=>c.is_active)?.default_severity||"medium",operation_stage:"",defect_location:""}]);setPreviousInspectionId("");setReworkOrderId("");setInspectionType("full");}
  async function createInspection(e:FormEvent<HTMLFormElement>){
@@ -211,7 +212,7 @@ export default function QualityPage({language}:{language:Language}){
   <form className="catalog-form" onSubmit={createInspection}>
    <h3><Plus size={17}/>{text("تسجيل فحص جديد","New Inspection")}</h3>{!canInspect&&!canApprove&&!canRework&&!canCatalog&&<p>{text("صلاحية قراءة فقط؛ لا يمكن تسجيل قرارات أو تغييرات.","Read-only access; changes are disabled.")}</p>}
    <div className="form-grid">
-    <label>{text("أمر الإنتاج / التعهيد","Production / subcontract job")}<PlaceholderSelect required value={sourceId} hint={text("اختر الأمر","Select job")} onChange={e=>setSourceId(e.target.value)}>{filteredSources.map(x=><option key={x.id} value={x.id}>{shortDocumentNumber(x.code)} · {sourceStatusLabel(x.status)}</option>)}</PlaceholderSelect></label>
+    <label>{text("أمر الإنتاج / التعهيد","Production / subcontract job")}<PlaceholderSelect required value={sourceId} hint={text("اختر الأمر","Select job")} onChange={e=>setSourceId(e.target.value)}>{filteredSources.map(x=><option key={x.id} value={x.id}>{productLabelFor(x.product_id)} · {shortDocumentNumber(x.code)} · {sourceStatusLabel(x.status)}</option>)}</PlaceholderSelect></label>
     <label>{text("نوع الفحص","Inspection type")}<select value={inspectionType} onChange={e=>setInspectionType(e.target.value as any)}><option value="full">{text("كامل","Full")}</option><option value="sample">{text("عينة","Sample")}</option><option value="reinspection">{text("إعادة فحص بعد الإصلاح","Reinspection")}</option></select></label>
     <label>{text("رقم الفحص","Inspection no.")}<input required value={inspectionNumber} onChange={e=>setInspectionNumber(e.target.value)} placeholder="QI-2026-0001"/></label>
     <label>{text("الكمية المعروضة للفحص","Presented quantity")}<input required type="number" min="0.000001" step="0.000001" value={presentedQuantity} onChange={e=>setPresentedQuantity(e.target.value)}/></label>

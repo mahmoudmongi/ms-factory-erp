@@ -5266,6 +5266,18 @@ export type Database = {
         }
         Returns: string
       }
+      add_production_cost_after_receipt: {
+        Args: {
+          p_amount: number
+          p_cost_date: string
+          p_cost_type: string
+          p_currency_code: string
+          p_description: string
+          p_exchange_rate: number
+          p_order_id: string
+        }
+        Returns: string
+      }
       add_stock_count_line: {
         Args: {
           p_product_id: string
@@ -5286,6 +5298,22 @@ export type Database = {
           p_job_id: string
         }
         Returns: string
+      }
+      add_subcontract_job_cost_after_receipt: {
+        Args: {
+          p_amount: number
+          p_cost_date: string
+          p_cost_type: string
+          p_currency_code: string
+          p_description: string
+          p_exchange_rate: number
+          p_job_id: string
+        }
+        Returns: string
+      }
+      add_subcontract_job_materials: {
+        Args: { p_job_id: string; p_materials: Json }
+        Returns: undefined
       }
       approve_cash_document: {
         Args: { p_cash_document_id: string }
@@ -5333,6 +5361,10 @@ export type Database = {
       }
       complete_bank_reconciliation: {
         Args: { p_reconciliation_id: string }
+        Returns: undefined
+      }
+      complete_subcontract_job_without_materials: {
+        Args: { p_job_id: string }
         Returns: undefined
       }
       create_bank_reconciliation: {

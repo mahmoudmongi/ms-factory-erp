@@ -34,7 +34,7 @@ export default function FixedAssetsPage({language,canWrite=true}:{language:Langu
     db.from("organizations").select("base_currency").eq("id",scope.organizationId).single(),
     db.from("chart_of_accounts").select("id,account_code,name_ar,name_en,account_type,is_active,allow_posting").eq("organization_id",scope.organizationId).eq("is_active",true).eq("allow_posting",true).order("account_code"),
     db.from("cost_centers").select("id,code,name_ar,name_en,is_active").eq("branch_id",scope.branchId).eq("is_active",true).order("code"),
-    db.from("fixed_assets").select("id,asset_code,name_ar,name_en,acquisition_date,in_service_date,acquisition_cost,residual_value,useful_life_months,asset_account_id,accumulated_depreciation_account_id,depreciation_expense_account_id,cost_center_id,status").eq("branch_id",scope.branchId).order("asset_code"),
+    db.from("fixed_assets").select("id,asset_code,name_ar,name_en,acquisition_date,in_service_date,acquisition_cost,residual_value,useful_life_months,asset_account_id,accumulated_depreciation_account_id,depreciation_expense_account_id,cost_center_id,status").eq("branch_id",scope.branchId).order("acquisition_date",{ascending:false}),
     db.from("fixed_asset_depreciations").select("id,asset_id,period_start,depreciation_amount,journal_id").eq("branch_id",scope.branchId).order("period_start",{ascending:false})
    ]);
    for(const x of [org,a,c,fa,d])if(x.error)throw x.error;
