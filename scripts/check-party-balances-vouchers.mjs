@@ -41,7 +41,7 @@ assert.match(searchSelect, /search-select-meta/, "SearchSelect must render the m
 assert.match(css, /\.search-select-meta/, "Meta label must be styled");
 for (const [name, source] of [["treasury", treasury], ["sales", sales], ["purchase", purchase], ["trading", trading]]) {
   assert.match(source, /usePartyBalances\(\)/, `${name} party pickers must load balances`);
-  assert.match(source, /partyBalanceLabel\(partyBalances\.get\(p\.id\),baseCurrency\)/, `${name} party pickers must show the balance beside the party name`);
+  assert.match(source, /partyBalanceLabel\(partyBalances\.get\(p\.id\),baseCurrency(?:,ar)?\)/, `${name} party pickers must show the balance beside the party name`);
 }
 
 // Vouchers live on their own page; the treasury home no longer hosts the

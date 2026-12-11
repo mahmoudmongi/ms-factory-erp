@@ -1171,6 +1171,8 @@ export type Database = {
           document_number: string
           document_type: string
           exchange_rate: number
+          header_discount_amount: number
+          header_discount_rate: number
           id: string
           notes: string | null
           organization_id: string
@@ -1190,6 +1192,8 @@ export type Database = {
           document_number: string
           document_type: string
           exchange_rate?: number
+          header_discount_amount?: number
+          header_discount_rate?: number
           id?: string
           notes?: string | null
           organization_id: string
@@ -1208,6 +1212,8 @@ export type Database = {
           document_number?: string
           document_type?: string
           exchange_rate?: number
+          header_discount_amount?: number
+          header_discount_rate?: number
           id?: string
           notes?: string | null
           organization_id?: string
@@ -4850,6 +4856,7 @@ export type Database = {
           document_number: string
           document_type: string
           due_date: string | null
+          header_discount_amount: number
           invoice_total: number
           journal_id: string | null
           notes: string | null

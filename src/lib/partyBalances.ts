@@ -4,6 +4,7 @@ import type { Database } from "./database.types";
 import { fetchAllRows, getErpScope } from "./erp";
 import { getOrLoadCached } from "./queryCache";
 import { supabase } from "./supabase";
+import { formatPartyBalance } from "./money";
 
 /**
  * Unified party balances in the organization base currency.
@@ -30,18 +31,18 @@ export function partyMovementSign(documentType: string, partyKind?: string | nul
     case "purchase_return":
       return 1;
     case "payment":
-    case "supplier_refund":
+    case "customer_refund":
       return 1;
     case "receipt":
-    case "customer_refund":
+    case "supplier_refund":
       return -1;
     default:
       return 0;
   }
 }
 
-export function partyBalanceLabel(balance: number | undefined, currency: string): string {
-  return `${(balance || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${currency}`;
+export function partyBalanceLabel(balance: number | undefined, currency: string, arabic = false): string {
+  return formatPartyBalance(balance, currency, arabic);
 }
 
 /** Loads the shared party-balance map for the current ERP scope (cached). */
@@ -79,13 +80,13 @@ export async function fetchPartyBalancesMap(
       balances.set(partyId, (balances.get(partyId) || 0) + signedBaseAmount);
     };
 
-    const [partyResult, docResult, cashResult] = await Promise.all([
+    const [partyResult, docResult, cashResult, salesReturnResult, purchaseReturnResult] = await Promise.all([
       fetchAllRows<{ id: string; party_kind: string }>(
         (client as any).from("parties").select("id,party_kind").eq("organization_id", scope.organizationId),
       ),
-      fetchAllRows<{ id: string; party_id: string | null; document_type: string; exchange_rate: number | null }>(
+      fetchAllRows<{ id: string; party_id: string | null; document_type: string; exchange_rate: number | null; header_discount_amount: number | null }>(
         (client as any).from("documents")
-          .select("id,party_id,document_type,exchange_rate")
+          .select("id,party_id,document_type,exchange_rate,header_discount_amount")
           .eq("branch_id", scope.branchId)
           .eq("status", "posted")
           .not("party_id", "is", null),
@@ -97,10 +98,26 @@ export async function fetchPartyBalancesMap(
           .eq("status", "posted")
           .not("party_id", "is", null),
       ),
+      fetchAllRows<{ party_id: string | null; total_amount: number; exchange_rate: number | null }>(
+        (client as any).from("sales_returns")
+          .select("party_id,total_amount,exchange_rate")
+          .eq("branch_id", scope.branchId)
+          .eq("status", "posted")
+          .not("party_id", "is", null),
+      ),
+      fetchAllRows<{ party_id: string | null; total_amount: number; exchange_rate: number | null }>(
+        (client as any).from("purchase_returns")
+          .select("party_id,total_amount,exchange_rate")
+          .eq("branch_id", scope.branchId)
+          .eq("status", "posted")
+          .not("party_id", "is", null),
+      ),
     ]);
     if (partyResult.error) throw partyResult.error;
     if (docResult.error) throw docResult.error;
     if (cashResult.error) throw cashResult.error;
+    if (salesReturnResult.error) throw salesReturnResult.error;
+    if (purchaseReturnResult.error) throw purchaseReturnResult.error;
 
     const kindByParty = new Map((partyResult.data || []).map((p) => [p.id, p.party_kind]));
     const documents = docResult.data || [];
@@ -116,7 +133,7 @@ export async function fetchPartyBalancesMap(
       for (const doc of documents) {
         const sign = partyMovementSign(doc.document_type, kindByParty.get(doc.party_id || ""));
         if (!sign) continue;
-        add(doc.party_id, sign * (totals.get(doc.id) || 0) * rateOf(doc.exchange_rate));
+        add(doc.party_id, sign * Math.max(0, (totals.get(doc.id) || 0) - Number(doc.header_discount_amount || 0)) * rateOf(doc.exchange_rate));
       }
     }
 
@@ -124,6 +141,20 @@ export async function fetchPartyBalancesMap(
       const sign = partyMovementSign(cash.document_type, kindByParty.get(cash.party_id || ""));
       if (!sign) continue;
       add(cash.party_id, sign * Number(cash.amount || 0) * rateOf(cash.exchange_rate));
+    }
+
+    // Posted returns live in their own tables (sales_returns/purchase_returns)
+    // and post to the same control accounts (1200/2100), so they must count
+    // in the balance with the same sign rules as the statement.
+    for (const ret of salesReturnResult.data || []) {
+      const sign = partyMovementSign("sales_return", kindByParty.get(ret.party_id || ""));
+      if (!sign) continue;
+      add(ret.party_id, sign * Number(ret.total_amount || 0) * rateOf(ret.exchange_rate));
+    }
+    for (const ret of purchaseReturnResult.data || []) {
+      const sign = partyMovementSign("purchase_return", kindByParty.get(ret.party_id || ""));
+      if (!sign) continue;
+      add(ret.party_id, sign * Number(ret.total_amount || 0) * rateOf(ret.exchange_rate));
     }
 
     return balances;

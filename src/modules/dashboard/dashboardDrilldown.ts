@@ -172,7 +172,7 @@ export async function loadDashboardDrilldown(key: string, ctx: DrillContext): Pr
 
   if (key === "salesInvoices" || key === "purchaseInvoices") {
     const type = key === "salesInvoices" ? "sales_invoice" : "purchase_invoice";
-    const docs = await all<any>(applyPeriod(dbc.from("documents").select("id,document_number,document_date,party_id,currency_code").eq("branch_id", ctx.branchId).eq("document_type", type).eq("status", "posted")).order("document_date", { ascending: false }));
+    const docs = await all<any>(applyPeriod(dbc.from("documents").select("id,document_number,document_date,party_id,currency_code,header_discount_amount").eq("branch_id", ctx.branchId).eq("document_type", type).eq("status", "posted")).order("document_date", { ascending: false }));
     const ids = docs.map((row) => row.id);
     const lines = ids.length ? await all<any>(dbc.from("document_lines").select("document_id,line_total").in("document_id", ids)) : [];
     const totals = new Map<string, number>();
@@ -195,7 +195,7 @@ export async function loadDashboardDrilldown(key: string, ctx: DrillContext): Pr
         date: row.document_date,
         party: row.party_id ? partyMap.get(row.party_id) || "—" : "—",
         currency: currencyLabel(row.currency_code, arText),
-        total: totals.get(row.id) || 0,
+        total: Math.max(0, (totals.get(row.id) || 0) - Number(row.header_discount_amount || 0)),
       })),
       currency: currencies.length === 1 ? currencies[0] : undefined,
       showTotals: currencies.length <= 1,
@@ -346,7 +346,7 @@ export async function loadDashboardDrilldown(key: string, ctx: DrillContext): Pr
 
   if (key === "receivables" || key === "payables" || key === "overdue" || key === "dueSoon" || key === "overdueSales" || key === "overduePurchases") {
     const type = key === "payables" || key === "overduePurchases" ? "purchase_invoice" : "sales_invoice";
-    const docs = await all<any>(dbc.from("documents").select("id,document_number,document_date,due_date,party_id,currency_code,exchange_rate").eq("branch_id", ctx.branchId).eq("status", "posted").eq("document_type", type).lte("document_date", asOf).order("document_date", { ascending: false }));
+    const docs = await all<any>(dbc.from("documents").select("id,document_number,document_date,due_date,party_id,currency_code,exchange_rate,header_discount_amount").eq("branch_id", ctx.branchId).eq("status", "posted").eq("document_type", type).lte("document_date", asOf).order("document_date", { ascending: false }));
     const ids = docs.map((row) => row.id);
     let lines: any[] = [], allocations: any[] = [], cashDocs: any[] = [], returns: any[] = [], returnAllocations: any[] = [];
     if (ids.length) {
@@ -384,7 +384,7 @@ export async function loadDashboardDrilldown(key: string, ctx: DrillContext): Pr
     const today = asOf;
     const soon = new Date(new Date(asOf + "T00:00:00").getTime() + 7 * 86400000).toISOString().slice(0, 10);
     const rows = docs.map((doc) => {
-      const remaining = Math.max(0, (totals.get(doc.id) || 0) - (paid.get(doc.id) || 0) - (returned.get(doc.id) || 0) + (refunded.get(doc.id) || 0));
+      const remaining = Math.max(0, (totals.get(doc.id) || 0) - Number(doc.header_discount_amount || 0) - (paid.get(doc.id) || 0) - (returned.get(doc.id) || 0) + (refunded.get(doc.id) || 0));
       return {
         number: doc.document_number,
         date: doc.document_date,
@@ -572,7 +572,7 @@ export async function loadDashboardDrilldown(key: string, ctx: DrillContext): Pr
 
   if (key.startsWith("currency:")) {
     const code = key.slice("currency:".length);
-    const docs = await all<any>(applyPeriod(dbc.from("documents").select("id,document_number,document_date,document_type,party_id,currency_code").eq("branch_id", ctx.branchId).eq("status", "posted").in("document_type", invoiceTypes).eq("currency_code", code)).order("document_date", { ascending: false }));
+    const docs = await all<any>(applyPeriod(dbc.from("documents").select("id,document_number,document_date,document_type,party_id,currency_code,header_discount_amount").eq("branch_id", ctx.branchId).eq("status", "posted").in("document_type", invoiceTypes).eq("currency_code", code)).order("document_date", { ascending: false }));
     const ids = docs.map((row) => row.id);
     const lines = ids.length ? await all<any>(dbc.from("document_lines").select("document_id,line_total").in("document_id", ids)) : [];
     const totals = new Map<string, number>();
@@ -594,7 +594,7 @@ export async function loadDashboardDrilldown(key: string, ctx: DrillContext): Pr
         type: invoiceName(row.document_type, ctx),
         date: row.document_date,
         party: row.party_id ? partyMap.get(row.party_id) || "—" : "—",
-        total: totals.get(row.id) || 0,
+        total: Math.max(0, (totals.get(row.id) || 0) - Number(row.header_discount_amount || 0)),
       })),
       currency: code,
     };

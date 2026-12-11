@@ -48,7 +48,7 @@ assert.match(dashboard, /className="[^"]*line-chart"/, "Dashboard must include a
 assert.match(dashboard, /className="[^"]*grouped-chart"/, "Dashboard must include grouped bars");
 assert.match(dashboard, /className="donut-chart"/, "Dashboard must include a donut chart");
 assert.match(dashboard, /className="ranking-chart"/, "Dashboard must include ranking bars");
-assert.ok(dashboard.includes('baseValue=Number(line.line_total)*salesInfo.exchangeRate'), "Ranking totals must be normalized to the organization base currency");
+assert.ok(dashboard.includes('baseValue=effectiveLine*salesInfo.exchangeRate'), "Ranking totals must be normalized to the organization base currency");
 assert.ok(dashboard.includes("baseCurrency"), "Ranking charts must identify the currency used");
 assert.match(base, /html\[data-theme="dark"\][\s\S]*?\.auth-screen/, "Dark theme must cover authentication surfaces");
 

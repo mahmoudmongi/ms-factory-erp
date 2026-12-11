@@ -46,6 +46,8 @@ export type InvoiceDocumentData = {
   lines: InvoiceDocumentLine[];
   paid?: number;
   outstanding?: number;
+  /** Whole-invoice (header) discount in document currency, if any. */
+  headerDiscount?: number;
   /** Actual settlement vouchers allocated to this invoice (posted only). */
   payments?: InvoiceDocumentPayment[];
   notes?: string;
@@ -111,7 +113,8 @@ export function buildInvoiceDocumentElement(data: InvoiceDocumentData, options?:
 
   const subtotal = data.lines.reduce((sum, l) => sum + l.quantity * l.unitPrice, 0);
   const discountTotal = data.lines.reduce((sum, l) => sum + (l.discount || 0), 0);
-  const grandTotal = data.lines.reduce((sum, l) => sum + l.total, 0);
+  const headerDiscount = Math.max(0, Number(data.headerDiscount || 0));
+  const grandTotal = data.lines.reduce((sum, l) => sum + l.total, 0) - headerDiscount;
 
   const root = el("div", {
     width: "794px",
@@ -274,7 +277,8 @@ export function buildInvoiceDocumentElement(data: InvoiceDocumentData, options?:
     totals.appendChild(row);
   };
   totalRow(ar ? "الإجمالي الفرعي" : "Subtotal", `${money(subtotal)} ${curr}`, false, false, undefined, subtotal < 0);
-  if (discountTotal > 0) totalRow(ar ? "الخصم" : "Discount", `${money(discountTotal)} ${curr}`, false, false, undefined, discountTotal < 0);
+  if (discountTotal > 0) totalRow(ar ? "خصم البنود" : "Line Discounts", `${money(discountTotal)} ${curr}`, false, false, undefined, discountTotal < 0);
+  if (headerDiscount > 0) totalRow(ar ? "خصم الفاتورة" : "Invoice Discount", `${money(headerDiscount)} ${curr}`, false, false, undefined, headerDiscount < 0);
   totalRow(ar ? "الإجمالي" : "Total", `${money(grandTotal)} ${curr}`, true, true, undefined, grandTotal < 0);
   if (data.paid !== undefined && ((data.paid || 0) > 0 || (data.payments?.length || 0) > 0)) totalRow(ar ? "المدفوع" : "Paid", `${money(data.paid)} ${curr}`, false, false, "#1d4e79", (data.paid || 0) < 0);
   if (data.outstanding !== undefined) totalRow(ar ? "المستحق" : "Due Amount", `${money(data.outstanding)} ${curr}`, true, false, "#1d4e79", data.outstanding < 0);

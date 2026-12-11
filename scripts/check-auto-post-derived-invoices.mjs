@@ -11,8 +11,8 @@ const migration = readFileSync("supabase/migrations/20261208094701_auto_post_lin
 // called from these pages any more. Their DB implementations (and the
 // auto-post transaction) are kept for compatibility and asserted below.
 function assertDirectInvoiceCompatibility(source, oneStepRpc, postRpc, derivedRpc, label) {
-  assert.ok(source.includes(`supabase.rpc("${oneStepRpc}"`), `${label}: direct one-step creation RPC must exist`);
-  assert.ok(!source.includes(`supabase.rpc("${derivedRpc}"`), `${label}: derived creation RPC must not be called from the invoice page`);
+  assert.ok(source.includes(`rpc("${oneStepRpc}"`), `${label}: direct one-step creation RPC must exist`);
+  assert.ok(!source.includes(`rpc("${derivedRpc}"`), `${label}: derived creation RPC must not be called from the invoice page`);
   assert.ok(!source.includes("t.existingMode") && !source.includes("t.oneStepMode"), `${label}: invoice source tabs must be removed`);
   assert.ok(source.includes(`supabase.rpc("${postRpc}"`), `${label}: manual posting for pre-existing drafts must remain available`);
 }
