@@ -23,6 +23,7 @@ assert.match(app, /MutationObserver/);
 assert.match(app, /MovementTimelinePage/);
 assert.match(app, /key: "timeline"/);
 assert.match(app, /key === "timeline" \? \["sales","purchases","treasury"\]/);
+assert.match(app, /current==="timeline"&&\["sales","purchases","treasury"\]\.some\(code=>moduleCodes\.includes\(code\)\)/);
 assert.match(i18n, /timeline: "سجل الحركات"/);
 assert.match(i18n, /timeline: "Movement Timeline"/);
 
