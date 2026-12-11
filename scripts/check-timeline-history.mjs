@@ -18,6 +18,7 @@ assert.match(app, /erpModal/);
 assert.match(app, /closeTopModal/);
 assert.match(app, /modalEntryCountRef/);
 assert.match(app, /modalPopConsumedRef/);
+assert.match(app, /modalSilentBackRef/);
 assert.match(app, /MutationObserver/);
 assert.match(app, /MovementTimelinePage/);
 assert.match(app, /key: "timeline"/);
@@ -39,10 +40,12 @@ assert.match(warehouses, /\[\.\.\.itemMovementRows\]\.reverse\(\)\.map/);
 assert.match(reports, /\.sort\(\(a,b\)=>b\[0\]\.localeCompare\(a\[0\]\)\)/);
 assert.match(reports, /order\("document_date",\{ascending:false\}\)/);
 
-// --- Treasury: cancelled voucher/transfer restore wired to RPCs.
-assert.match(treasury, /restore_cancelled_cash_document/);
-assert.match(treasury, /restore_cancelled_cash_transfer/);
-assert.match(treasury, /RotateCcw/);
+// --- Restore lives ONLY in the timeline (user decision): the treasury
+//     screen keeps approve/post/cancel, no restore button or RPC wiring.
+assert.doesNotMatch(treasury, /void action\(v\.id,"restore"\)/);
+assert.doesNotMatch(treasury, /void transferAction\(v\.id,"restore"\)/);
+assert.doesNotMatch(treasury, /restore_cancelled_cash_document/);
+assert.doesNotMatch(treasury, /restore_cancelled_cash_transfer/);
 
 // --- Timeline page: merged operations newest-first + cancel/restore/delete.
 assert.match(timeline, /delete_operation_permanently/);
@@ -57,6 +60,15 @@ assert.match(timeline, /cancel_cash_transfer/);
 assert.match(timeline, /useErpRealtimeRefresh/);
 assert.match(timeline, /b\.date\.localeCompare\(a\.date\)/);
 assert.match(timeline, /<tfoot>/);
+// --- Row click opens the operation itself (invoice lines / voucher allocations
+//     + tenders / transfer accounts, read-only detail modal with print).
+assert.match(timeline, /openDetail\(row\)/);
+assert.match(timeline, /clickable-document-row/);
+assert.match(timeline, /document-detail-modal/);
+assert.match(timeline, /printInvoiceDocument/);
+assert.match(timeline, /cash_document_tenders/);
+assert.match(timeline, /cash_document_account_allocations/);
+assert.match(timeline, /cash_transfers.*select\("\*"\)/s);
 
 // --- Migration: restore RPCs + permanent delete with permission gates.
 assert.match(migration, /public\.restore_cancelled_cash_document\(/);

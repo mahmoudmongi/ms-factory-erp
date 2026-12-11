@@ -62,6 +62,8 @@ export default function App() {
   const leavingAppRef=useRef(false);
   const modalEntryCountRef=useRef(0);
   const modalPopConsumedRef=useRef(0);
+  const modalSilentBackRef=useRef(0);
+  const modalLastCountRef=useRef(0);
   const historySeededRef=useRef(false);
   function openPageInTab(key:TranslationKey){setOpenPageTabs(tabs=>tabs.includes(key)?tabs:[...tabs,key]);setActive(key);if(activeRef.current!==key){activeRef.current=key;history.pushState({erpPage:key},"",`?page=${encodeURIComponent(key)}`);}}
   useEffect(()=>{activeRef.current=active;},[active]);
@@ -85,7 +87,9 @@ export default function App() {
     const onPop=(event:PopStateEvent)=>{
       if(leavingAppRef.current)return;
       const state=event.state as {erpPage?:string;erpSeed?:boolean;erpModal?:boolean}|null;
-      if(state?.erpModal){ modalEntryCountRef.current=Math.max(0,modalEntryCountRef.current-1); if(closeTopModal()) modalPopConsumedRef.current+=1; return; }
+      if(modalSilentBackRef.current>0){ modalSilentBackRef.current-=1; return; }
+      if(state?.erpModal){ return; }
+      if(modalEntryCountRef.current>0&&closeTopModal()){ modalEntryCountRef.current-=1; modalPopConsumedRef.current+=1; return; }
       if(state?.erpSeed){
         const wasHome=activeRef.current==="dashboard";
         setActive("dashboard");
@@ -108,16 +112,16 @@ export default function App() {
   // leaving the page. Closing a window by hand consumes its entry silently.
   useEffect(()=>{
     const roots=()=>[...document.querySelectorAll<HTMLElement>('.catalog-modal,[role="dialog"],.barcode-camera-modal')].filter(el=>el.getClientRects().length>0&&!el.parentElement?.closest('.catalog-modal,[role="dialog"],.barcode-camera-modal'));
-    let last=0,scheduled=false;
-    const sync=()=>{ scheduled=false; const count=roots().length;
+    let scheduled=false,raf=0;
+    const sync=()=>{ scheduled=false; const count=roots().length; const last=modalLastCountRef.current;
       if(count>last){ const add=count-last; for(let i=0;i<add;i++){ history.pushState({erpModal:true},"",window.location.href); modalEntryCountRef.current+=1; } }
-      else if(count<last){ let steps=last-count; if(modalPopConsumedRef.current>0){ const used=Math.min(steps,modalPopConsumedRef.current); modalPopConsumedRef.current-=used; steps-=used; } for(let i=0;i<steps;i++){ if(modalEntryCountRef.current>0){ modalEntryCountRef.current-=1; history.back(); } } }
-      last=count; };
-    const queue=()=>{ if(!scheduled){ scheduled=true; requestAnimationFrame(sync); } };
+      else if(count<last){ let steps=last-count; if(modalPopConsumedRef.current>0){ const used=Math.min(steps,modalPopConsumedRef.current); modalPopConsumedRef.current-=used; steps-=used; } for(let i=0;i<steps;i++){ if(modalEntryCountRef.current>0){ modalEntryCountRef.current-=1; modalSilentBackRef.current+=1; history.back(); } } }
+      modalLastCountRef.current=count; };
+    const queue=()=>{ if(!scheduled){ scheduled=true; raf=requestAnimationFrame(sync); } };
     const observer=new MutationObserver(queue);
     observer.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:["class","style","hidden"]});
     queue();
-    return ()=>observer.disconnect();
+    return ()=>{ observer.disconnect(); cancelAnimationFrame(raf); };
   },[]);
   function confirmExitApp(){
     setExitConfirmOpen(false);

@@ -103,8 +103,10 @@ begin
   insert into public.audit_log(organization_id,branch_id,actor_id,action,entity_type,entity_id,before_data,after_data)
   values(v_org,v_branch,auth.uid(),'operation.permanently_deleted',p_kind,p_id,v_snapshot,jsonb_build_object('deleted',true));
 
+  perform set_config('storage.allow_delete_query','true',true);
   delete from storage.objects o where o.bucket_id='ms-factory-attachments'
    and o.name in (select storage_path from public.document_attachments where entity_id=p_id);
+  perform set_config('storage.allow_delete_query','false',true);
   delete from public.document_attachments where entity_id=p_id;
 
   delete from public.cash_document_allocations where invoice_document_id=p_id;
@@ -167,8 +169,10 @@ begin
   insert into public.audit_log(organization_id,branch_id,actor_id,action,entity_type,entity_id,before_data,after_data)
   values(v_org,v_branch,auth.uid(),'operation.permanently_deleted',p_kind,p_id,v_snapshot,jsonb_build_object('deleted',true));
 
+  perform set_config('storage.allow_delete_query','true',true);
   delete from storage.objects o where o.bucket_id='ms-factory-attachments'
    and o.name in (select storage_path from public.document_attachments where entity_id=p_id);
+  perform set_config('storage.allow_delete_query','false',true);
   delete from public.document_attachments where entity_id=p_id;
 
   delete from public.bank_reconciliation_lines where cash_document_id=p_id;
