@@ -1506,13 +1506,17 @@ html body #root .catalog-actions input.catalog-search {
 .purchase-item-select .product-picker { flex: 1; min-width: 0; }
 .product-picker-list { z-index: 120; }
 
+/* Space-saving: line action buttons (e.g. remove-item) sit compactly in
+   their own grid cell at the row end — never a full-width row of their own. */
+html body #root .one-step-line > button { justify-self: end; padding: 5px 10px; }
+
 /* Mobile: invoice form line fields pair up two per row (quantity next to
    price, etc.) instead of stacking one per row; the item picker spans the
    full card width above them. */
 @media (max-width: 760px) {
   .one-step-line { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
   .one-step-line > label:first-child { grid-column: 1 / -1; }
-  .one-step-line > button { justify-self: end; }
+  .one-step-line > button { justify-self: end; align-self: end; padding: 5px 10px; }
 }
 
 /* Mobile: list filters wrap onto stacked rows instead of a sideways swipe
@@ -2108,3 +2112,11 @@ html body #root .settings-panel td select { width: 100%; min-width: 0; box-sizin
 /* Small trash icon beside the product image in the product editor:
    compact padding so the icon button stays beside the thumbnail. */
 .product-image-field .product-image-delete { padding: 5px 9px; line-height: 1; }
+
+/* Dashboard quick-action shortcuts: compact wrapping row of buttons under
+   the page heading; which shortcuts appear and their order come from the
+   per-user preference configured in Settings (Appearance tab). */
+.dashboard-shortcuts { margin: 0 0 14px; }
+.dashboard-shortcuts > strong { display: block; margin-bottom: 8px; font-size: 14px; }
+.dashboard-shortcuts-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.dashboard-shortcuts-row .dashboard-shortcut { display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; }

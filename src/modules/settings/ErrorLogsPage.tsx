@@ -28,7 +28,7 @@ const copy = {
     totalOccurrences: "إجمالي التكرارات",
     today: "أخطاء اليوم",
     latest: "آخر خطأ",
-    search: "ابحث في رسالة الخطأ أو التفاصيل أو الصفحة...",
+    search: "ابحث في الخطأ أو الصفحة...",
     allSources: "كل المصادر",
     time: "الوقت",
     source: "المصدر",
@@ -39,6 +39,8 @@ const copy = {
     actions: "الإجراءات",
     details: "التفاصيل",
     cancel: "إلغاء",
+    retry: "إعادة المحاولة",
+    close: "إغلاق",
     empty: "لا توجد أخطاء مسجلة.",
     loading: "جارٍ تحميل سجل الأخطاء...",
     noUser: "—",
@@ -64,7 +66,7 @@ const copy = {
     totalOccurrences: "Total occurrences",
     today: "Today's errors",
     latest: "Latest error",
-    search: "Search the message, details or page...",
+    search: "Search the error or page...",
     allSources: "All sources",
     time: "Time",
     source: "Source",
@@ -75,6 +77,8 @@ const copy = {
     actions: "Actions",
     details: "Details",
     cancel: "Cancel",
+    retry: "Retry",
+    close: "Close",
     empty: "No errors recorded.",
     loading: "Loading error log...",
     noUser: "—",
@@ -188,7 +192,7 @@ export default function ErrorLogsPage({ language }: { language: Language }) {
         const profiles = await db.from("profiles").select("id,username,display_name").in("id", userIds);
         if (!profiles.error) {
           const names: Record<string, string> = {};
-          for (const profile of profiles.data || []) names[profile.id] = profile.username || profile.display_name || profile.id.slice(0, 8);
+          for (const profile of profiles.data || []) { const displayName = profile.username || profile.display_name; if (displayName) names[profile.id] = displayName; }
           setUserNames(names);
         }
       }
@@ -220,7 +224,7 @@ export default function ErrorLogsPage({ language }: { language: Language }) {
       const day = row.occurred_at.slice(0, 10);
       if (dateFrom && day < dateFrom) return false;
       if (dateTo && day > dateTo) return false;
-      if (needle && ![row.message, row.stack || "", row.page_key || "", row.page_url || "", row.source].join(" ").toLowerCase().includes(needle)) return false;
+      if (needle && ![row.message, row.page_key || "", row.source].join(" ").toLowerCase().includes(needle)) return false;
       return true;
     });
   }, [rows, search, sourceFilter, dateFrom, dateTo]);
@@ -263,12 +267,12 @@ export default function ErrorLogsPage({ language }: { language: Language }) {
       </div>
       <div className="report-filters">
         <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t.search} aria-label={t.search} />
-        <PlaceholderSelect value={sourceFilter} hint={t.allSources} label={t.source} onChange={(e) => setSourceFilter(e.target.value)}>
+        <PlaceholderSelect value={sourceFilter} hint={t.allSources} label={t.source} language={language} onChange={(e) => setSourceFilter(e.target.value)}>
           {sources.map((source) => <option key={source} value={source}>{sourceLabel(source)}</option>)}
         </PlaceholderSelect>
-        <DateRangeFilter language={language} onChange={(from, to) => { setDateFrom(from); setDateTo(to); }} />
+        <DateRangeFilter language={language} value={{ from: dateFrom, to: dateTo }} onChange={(from, to) => { setDateFrom(from); setDateTo(to); }} />
       </div>
-      {error && <div className="auth-message error" role="alert">{error}</div>}
+      {error && <div className="auth-message error" role="alert">{error} <button type="button" className="catalog-button" onClick={() => void load()}>{t.retry}</button></div>}
       <div className="table-wrap">
         <table>
           <thead>
@@ -280,8 +284,8 @@ export default function ErrorLogsPage({ language }: { language: Language }) {
                 <td style={{ whiteSpace: "nowrap" }}>{formatDateTime(group.latest.occurred_at)}</td>
                 <td><span className="type-chip">{sourceLabel(group.latest.source)}</span></td>
                 <td>{screenNameFor(group.latest.page_key, language)}</td>
-                <td>{group.latest.user_id ? (userNames[group.latest.user_id] || group.latest.user_id.slice(0, 8)) : t.noUser}</td>
-                <td dir="auto" style={{ maxWidth: 420 }}>{group.latest.message}</td>
+                <td>{group.latest.user_id ? (userNames[group.latest.user_id] || t.noUser) : t.noUser}</td>
+                <td dir="auto" style={{ maxWidth: 420 }}>{explainError(group.latest, language).what}</td>
                 <td><span className="type-chip">×{group.count.toLocaleString("en-US")}</span></td>
                 <td>
                   <button type="button" className="catalog-button" onClick={() => setSelected(group.latest)}>
@@ -304,27 +308,24 @@ export default function ErrorLogsPage({ language }: { language: Language }) {
           <div className="catalog-modal wide" role="dialog" aria-modal="true" aria-label={t.title}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
               <div style={{ display: "flex", alignItems: "center", gap: 8 }}><Bug size={19} /><h2>{t.details}</h2></div>
-              <button type="button" className="catalog-button icon-only-action" onClick={() => setSelected(null)} aria-label={t.cancel}><X size={17} /></button>
+              <button type="button" className="catalog-button icon-only-action" onClick={() => setSelected(null)} aria-label={t.close}><X size={17} /></button>
             </div>
             <div className="document-detail-meta">
               <div><small>{t.time}</small><strong>{formatDateTime(selected.occurred_at)}</strong></div>
               <div><small>{t.source}</small><strong>{sourceLabel(selected.source)}</strong></div>
               <div><small>{t.page}</small><strong>{screenNameFor(selected.page_key, language)}</strong></div>
-              <div><small>{t.user}</small><strong>{selected.user_id ? (userNames[selected.user_id] || selected.user_id) : t.noUser}</strong></div>
+              <div><small>{t.user}</small><strong>{selected.user_id ? (userNames[selected.user_id] || t.noUser) : t.noUser}</strong></div>
             </div>
-            <p dir="auto" style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{selected.message}</p>
             {explanation && (
               <>
                 <h3>{t.explainTitle}</h3>
-                <p><strong>{t.screenName}:</strong> {explanation.screen}{selected.page_key ? ` (${selected.page_key})` : ""}</p>
+                <p><strong>{t.screenName}:</strong> {explanation.screen}</p>
                 <p><strong>{t.whatHappened}:</strong> {explanation.what}</p>
                 <p><strong>{t.suggestedAction}:</strong> {explanation.action}</p>
               </>
             )}
-            {selected.page_url && <p><strong>{t.url}:</strong> <span dir="ltr">{selected.page_url}</span></p>}
-            {selected.user_agent && <p><strong>{t.userAgent}:</strong> <span dir="ltr">{selected.user_agent}</span></p>}
             <div className="catalog-form-actions">
-              <button type="button" className="catalog-button" onClick={() => setSelected(null)}>{t.cancel}</button>
+              <button type="button" className="catalog-button" onClick={() => setSelected(null)}>{t.close}</button>
             </div>
           </div>
         </div>

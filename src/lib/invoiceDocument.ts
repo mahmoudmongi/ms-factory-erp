@@ -258,7 +258,7 @@ export function buildInvoiceDocumentElement(data: InvoiceDocumentData, options?:
 
   // Totals box.
   const totalsWrap = el("div", { display: "flex", justifyContent: "flex-end", marginTop: "18px" });
-  const totals = el("div", { width: "320px" });
+  const totals = el("div", { width: "360px", maxWidth: "100%" });
   const totalRow = (label: string, value: string, strong = false, highlighted = false, toneColor?: string, negative = false) => {
     const row = el("div", {
       display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: "16px",
@@ -367,7 +367,7 @@ export function buildInvoiceDocumentElement(data: InvoiceDocumentData, options?:
   } else {
     const signatures = el("div", { display: "flex", justifyContent: "space-between", gap: "48px", marginTop: "52px" });
     for (const label of [
-      ar ? "توقيع العميل" : "Customer Signature",
+      data.kind === "purchase" ? (ar ? "توقيع المورد" : "Supplier Signature") : (ar ? "توقيع العميل" : "Customer Signature"),
       ar ? "توقيع الشركة" : "Authorized Signature",
     ]) {
       const box = el("div", { width: "240px", textAlign: "center" });

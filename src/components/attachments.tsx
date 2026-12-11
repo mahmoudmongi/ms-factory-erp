@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   Download,
   ExternalLink,
@@ -68,7 +69,7 @@ export function AttachmentViewer({
   onClose: () => void;
 }) {
   const ar = language === "ar";
-  return (
+  return createPortal(
     <div
       className="modal-backdrop attachment-viewer-backdrop"
       role="presentation"
@@ -120,7 +121,8 @@ export function AttachmentViewer({
           </div>
         )}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 
@@ -195,8 +197,8 @@ export function DocumentAttachmentsPanel({
       setError(
         message === "UNSUPPORTED_ATTACHMENT_TYPE"
           ? ar
-            ? "نوع الملف غير مسموح. ارفع صورة أو PDF أو مستنداً مكتبياً."
-            : "This file type is not allowed. Upload an image, PDF or office document."
+            ? "نوع الملف غير مسموح. ارفع صورة أو PDF أو مستنداً مكتبياً (Word/Excel) أو ملف CSV أو نصياً."
+            : "This file type is not allowed. Upload an image, PDF, office document (Word/Excel), CSV or text file."
           : message === "ATTACHMENT_TOO_LARGE"
             ? ar
               ? "حجم الملف يتجاوز الحد الأقصى (20 ميجابايت)."
@@ -266,7 +268,7 @@ export function DocumentAttachmentsPanel({
               className="catalog-button"
               disabled={busy}
               onClick={() => inputRef.current?.click()}
-              title={ar ? "رفع صورة أو PDF (الموقّع من العميل مثلاً)" : "Upload an image or PDF (e.g. client-signed)"}
+              title={ar ? "رفع مرفق: صورة أو PDF أو مستند مكتبي أو CSV أو ملف نصي" : "Upload an attachment: image, PDF, office document, CSV or text file"}
             >
               <Upload size={15} />
               {busy ? (ar ? "جارٍ العمل…" : "Working…") : ar ? "رفع مرفق" : "Upload attachment"}
@@ -276,8 +278,8 @@ export function DocumentAttachmentsPanel({
       </div>
       <p className="attachment-panel-hint">
         {ar
-          ? "صور أو ملفات PDF مرفقة بهذا المستند (مثل نسخة موقعة من العميل) — بحد أقصى 20 ميجابايت للملف."
-          : "Images or PDF files attached to this document (e.g. a client-signed copy) — up to 20 MB per file."}
+          ? "صور أو ملفات PDF أو مستندات مكتبية (Word/Excel) أو ملفات CSV أو نصية مرفقة بهذا المستند (مثل نسخة موقعة من العميل) — بحد أقصى 20 ميجابايت للملف."
+          : "Images, PDF, office documents (Word/Excel), CSV or text files attached to this document (e.g. a client-signed copy) — up to 20 MB per file."}
       </p>
       {error && (
         <div className="auth-message error" role="alert">
@@ -310,6 +312,8 @@ export function DocumentAttachmentsPanel({
                     className="catalog-button primary"
                     disabled={busy}
                     onClick={() => void remove(row)}
+                    title={ar ? `تأكيد حذف ${row.file_name}` : `Confirm deleting ${row.file_name}`}
+                    aria-label={ar ? `تأكيد حذف ${row.file_name}` : `Confirm deleting ${row.file_name}`}
                   >
                     {ar ? "تأكيد الحذف" : "Confirm delete"}
                   </button>

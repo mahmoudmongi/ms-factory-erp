@@ -1,14 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Ban, Printer, RotateCcw, Trash2, X } from "lucide-react";
+import { Ban, Printer, RotateCcw, Share2, Trash2, X } from "lucide-react";
 import type { Language } from "../../i18n";
 import { supabase } from "../../lib/supabase";
 import { fetchAllRows, getDatabaseError, getErpScope } from "../../lib/erp";
 import { useErpRealtimeRefresh } from "../../lib/realtime";
-import { currencyLabel, formatDate, shortDocumentNumber } from "../../lib/format";
+import { currencyLabel, formatDate, shortDocumentNumber, shortJournalNumber } from "../../lib/format";
 import DateRangeFilter from "../../components/DateRangeFilter";
 import { companyDisplayName, getCachedBranding } from "../../lib/branding";
-import { printInvoiceDocument, type InvoiceDocumentData } from "../../lib/invoiceDocument";
-import { printElementAsA4 } from "../../lib/pdf";
+import { printInvoiceDocument, shareInvoiceDocument, type InvoiceDocumentData } from "../../lib/invoiceDocument";
+import { printElementAsA4, shareElementAsPdf } from "../../lib/pdf";
 
 type Kind = "sales_invoice" | "purchase_invoice" | "cash_document" | "cash_transfer";
 type Row = { kind: Kind; subType?: string; id: string; number: string; date: string; status: string; party: string; amount: number | null; currency: string };
@@ -33,12 +33,14 @@ export default function MovementTimelinePage({ language, canSalesWrite, canPurch
   const detailRef = useRef<HTMLDivElement>(null);
   const t = {
     title: ar ? "سجل الحركات الزمني" : "Movement Timeline",
-    subtitle: ar ? "كل الفواتير والسندات والتحويلات مرتبة من الأحدث للأقدم، مع التراجع عن أي حركة أو حذفها نهائياً بكل آثارها." : "All invoices, vouchers and transfers newest first, with undo or permanent deletion of any operation and all its effects.",
+    subtitle: ar ? "كل الفواتير والسندات والتحويلات مرتبة من الأحدث للأقدم. افتح أي حركة لعرض تفاصيلها، وألغِها أو استعدها وفق حالتها، أو احذفها نهائياً عند الحاجة." : "All invoices, vouchers and transfers newest first. Open any operation for its details, cancel or restore it according to its status, or delete it permanently when needed.",
     total: ar ? "إجمالي الحركات" : "Total operations", posted: ar ? "مرحّلة" : "Posted", cancelled: ar ? "ملغية" : "Cancelled", drafts: ar ? "مسودات / معتمدة" : "Drafts / approved",
     kind: ar ? "النوع" : "Type", date: ar ? "التاريخ" : "Date", number: ar ? "الرقم" : "Number", party: ar ? "الطرف" : "Party", amount: ar ? "المبلغ" : "Amount", status: ar ? "الحالة" : "Status", actions: ar ? "الإجراءات" : "Actions",
     all: ar ? "الكل" : "All", search: ar ? "بحث برقم المستند أو الطرف" : "Search document number or party",
     cancelOp: ar ? "إلغاء الحركة" : "Cancel operation", restore: ar ? "استعادة" : "Restore", deleteFinal: ar ? "حذف نهائي" : "Delete permanently",
     confirmCancel: ar ? "تأكيد الإلغاء" : "Confirm cancel", confirmRestore: ar ? "تأكيد الاستعادة" : "Confirm restore", confirmDelete: ar ? "تأكيد الحذف النهائي" : "Confirm permanent deletion",
+    deleteWarning: ar ? "ستُحذف هذه الحركة نهائياً مع كل آثارها المحاسبية والمخزنية والنقدية المرتبطة بها، ولا يمكن التراجع عن الحذف.": "This operation will be permanently deleted with all its accounting, stock and cash effects. Deletion cannot be undone.",
+    shareL: ar ? "مشاركة PDF" : "Share PDF",
     cancel: ar ? "إلغاء" : "Cancel", empty: ar ? "لا توجد حركات مطابقة." : "No matching operations.", loading: ar ? "جارٍ تحميل الحركات…" : "Loading operations…",
     done: ar ? "تم تنفيذ الإجراء بنجاح." : "Operation completed successfully.",
     details: ar ? "تفاصيل الحركة" : "Operation details", item: ar ? "الصنف" : "Item", variant: ar ? "المقاس/اللون" : "Variant", qty: ar ? "الكمية" : "Qty", unitPrice: ar ? "سعر الوحدة" : "Unit price", discount: ar ? "الخصم" : "Discount", totalL: ar ? "الإجمالي" : "Total",
@@ -90,7 +92,7 @@ export default function MovementTimelinePage({ language, canSalesWrite, canPurch
         ...(((vouchersR.data || []) as any[]).map((v: any) => ({ kind: "cash_document" as Kind, subType: v.document_type, id: v.id, number: v.document_number, date: v.document_date, status: v.status, party: partyMap.get(v.party_id) || "—", amount: Number(v.amount || 0), currency: v.currency_code || "" }))),
         ...(((transfersR.error ? [] : transfersR.data || []) as any[]).map((v: any) => ({ kind: "cash_transfer" as Kind, id: v.id, number: v.transfer_number, date: v.transfer_date, status: v.status, party: "—", amount: Number(v.amount || 0), currency: v.currency_code || "" }))),
       ];
-      merged.sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id));
+      merged.sort((a, b) => b.date.localeCompare(a.date) || b.number.localeCompare(a.number, undefined, { numeric: true }) || b.id.localeCompare(a.id));
       setRows(merged);
     } catch (loadError) { setError(getDatabaseError(loadError, language)); }
     setLoading(false);
@@ -143,7 +145,7 @@ export default function MovementTimelinePage({ language, canSalesWrite, canPurch
     setBusyKey("");
   }
 
-  const methodLabel = (m: string) => m === "cash" ? (ar ? "نقدي" : "Cash") : m === "bank" ? (ar ? "تحويل بنكي" : "Bank transfer") : m === "check" ? (ar ? "شيك" : "Cheque") : m === "wallet" ? (ar ? "محفظة إلكترونية" : "E-wallet") : m === "mixed" ? (ar ? "متعدد المصادر" : "Mixed") : m || "—";
+  const methodLabel = (m: string) => m === "cash" ? (ar ? "نقدي" : "Cash") : m === "bank" ? (ar ? "تحويل بنكي" : "Bank transfer") : m === "check" ? (ar ? "شيك" : "Cheque") : m === "wallet" ? (ar ? "محفظة إلكترونية" : "E-wallet") : m === "mixed" ? (ar ? "متعدد المصادر" : "Mixed") : m ? (ar ? "وسيلة سداد" : "Payment method") : "—";
 
   async function openDetail(row: Row) {
     if (!supabase) return;
@@ -167,7 +169,11 @@ export default function MovementTimelinePage({ language, canSalesWrite, canPurch
         if (products.error) throw products.error;
         if (variants.error) throw variants.error;
         const productMap = new Map((products.data || []).map((x: any) => [x.id, x])), variantMap = new Map((variants.data || []).map((x: any) => [x.id, x]));
-        setDetail({ ...doc.data, party, lines: lineRows.map((line: any) => ({ ...line, product: productMap.get(line.product_id), variant: variantMap.get(line.variant_id || "") })) });
+        const extTable = row.kind === "sales_invoice" ? "sales_invoices" : "purchase_invoices";
+        const ext = await db.from(extTable).select("journal_id").eq("document_id", row.id).maybeSingle();
+        let journalNumber: string | null = null;
+        if (!ext.error && ext.data?.journal_id) { const jr = await db.from("journals").select("journal_number").eq("id", ext.data.journal_id).maybeSingle(); if (!jr.error) journalNumber = jr.data?.journal_number || null; }
+        setDetail({ ...doc.data, party, journalNumber, lines: lineRows.map((line: any) => ({ ...line, product: productMap.get(line.product_id), variant: variantMap.get(line.variant_id || "") })) });
       } else if (row.kind === "cash_document") {
         const scope = await getErpScope();
         const [doc, allocs, acctAllocs, tenders, cashBoxesR, banksR, walletsR] = await Promise.all([
@@ -189,7 +195,9 @@ export default function MovementTimelinePage({ language, canSalesWrite, canPurch
         const acctRows = (acctAllocs.data || []) as any[];
         const accountNames = new Map<string, string>();
         if (acctRows.length) { const acc = await fetchAllRows(db.from("chart_of_accounts").select("id,account_code,name_ar,name_en").in("id", [...new Set(acctRows.map((a: any) => a.account_id))])); for (const x of (acc.data || []) as any[]) accountNames.set(x.id, `${x.account_code || ""} · ${ar ? x.name_ar : (x.name_en || x.name_ar)}`); }
-        setDetail({ ...d, party, allocations: allocRows, invoiceNumbers, accountAllocations: acctRows, accountNames, tenders: (tenders.data || []) as any[], cashBoxes: (cashBoxesR.data || []) as any[], banks: (banksR.data || []) as any[], wallets: (walletsR.data || []) as any[] });
+        let journalNumber: string | null = null;
+        if (d.journal_id) { const jr = await db.from("journals").select("journal_number").eq("id", d.journal_id).maybeSingle(); if (!jr.error) journalNumber = jr.data?.journal_number || null; }
+        setDetail({ ...d, party, journalNumber, allocations: allocRows, invoiceNumbers, accountAllocations: acctRows, accountNames, tenders: (tenders.data || []) as any[], cashBoxes: (cashBoxesR.data || []) as any[], banks: (banksR.data || []) as any[], wallets: (walletsR.data || []) as any[] });
       } else {
         const scope = await getErpScope();
         const [doc, cashBoxesR, banksR, walletsR] = await Promise.all([
@@ -199,7 +207,9 @@ export default function MovementTimelinePage({ language, canSalesWrite, canPurch
           fetchAllRows(db.from("wallet_accounts").select("id,name_ar,name_en").eq("branch_id", scope.branchId)),
         ]);
         if (doc.error) throw doc.error;
-        setDetail({ ...doc.data, cashBoxes: (cashBoxesR.data || []) as any[], banks: (banksR.data || []) as any[], wallets: (walletsR.data || []) as any[] });
+        let transferJournalNumber: string | null = null;
+        if (doc.data.journal_id) { const jr = await db.from("journals").select("journal_number").eq("id", doc.data.journal_id).maybeSingle(); if (!jr.error) transferJournalNumber = jr.data?.journal_number || null; }
+        setDetail({ ...doc.data, journalNumber: transferJournalNumber, cashBoxes: (cashBoxesR.data || []) as any[], banks: (banksR.data || []) as any[], wallets: (walletsR.data || []) as any[] });
       }
     } catch (detailErr) { setDetailError(getDatabaseError(detailErr, language)); }
     setDetailLoading(false);
@@ -225,6 +235,22 @@ export default function MovementTimelinePage({ language, canSalesWrite, canPurch
       void printInvoiceDocument(data).then(opened => { if (!opened) window.print(); });
     } else if (detailRef.current) {
       void printElementAsA4(detailRef.current, shortDocumentNumber(detailRow.number)).then(opened => { if (!opened) window.print(); });
+    }
+  }
+
+  function shareDetail() {
+    if (!detailRow || !detail) return;
+    if (detailRow.kind === "sales_invoice" || detailRow.kind === "purchase_invoice") {
+      const branding = getCachedBranding();
+      const partyName = detail.party ? (ar ? detail.party.name_ar : (detail.party.name_en || detail.party.name_ar)) : "—";
+      const data: InvoiceDocumentData = { kind: detailRow.kind === "purchase_invoice" ? "purchase" : "sales", language: ar ? "ar" : "en", companyName: companyDisplayName(branding, ar ? "ar" : "en"), logoUrl: branding.logoUrl || undefined,
+        partyName, documentNumber: shortDocumentNumber(detail.document_number || ""), documentDateLabel: formatDate(detail.document_date || ""),
+        statusLabel: statusLabel(detail.status || ""), currency: detail.currency_code || detailRow.currency,
+        lines: (detail.lines || []).map((line: any) => ({ name: (ar ? line.product?.name_ar : (line.product?.name_en || line.product?.name_ar)) || line.product?.sku || "—", variant: [line.variant?.size_code, line.variant?.color_code].filter(Boolean).join(" / ") || undefined, quantity: Number(line.quantity) || 0, unitPrice: Number(line.unit_price) || 0, discount: Number(line.discount_amount) || 0, total: Number(line.line_total) || 0 })),
+        notes: detail.notes || undefined };
+      void shareInvoiceDocument(data, `${ar ? "مرفق" : "Please find"} ${shortDocumentNumber(detailRow.number)} · ${formatDate(detailRow.date)}`);
+    } else if (detailRef.current) {
+      void shareElementAsPdf(detailRef.current, shortDocumentNumber(detailRow.number), `${ar ? "مرفق" : "Please find"} ${shortDocumentNumber(detailRow.number)} · ${formatDate(detailRow.date)}`);
     }
   }
 
@@ -262,7 +288,7 @@ export default function MovementTimelinePage({ language, canSalesWrite, canPurch
               {!writer && "—"}
             </>}
             {isConfirm && <>
-              <button type="button" className="catalog-button primary" disabled={busyKey === key} onClick={() => void act(row, confirm.action)}>{confirm.action === "delete" ? t.confirmDelete : confirm.action === "cancel" ? t.confirmCancel : t.confirmRestore}</button>
+              <button type="button" className="catalog-button primary" disabled={busyKey === key} title={confirm.action === "delete" ? t.deleteWarning : undefined} onClick={() => void act(row, confirm.action)}>{confirm.action === "delete" ? t.confirmDelete : confirm.action === "cancel" ? t.confirmCancel : t.confirmRestore}</button>
               <button type="button" className="catalog-button" disabled={busyKey === key} onClick={() => setConfirm(null)}>{t.cancel}</button>
             </>}
           </div></td>
@@ -273,24 +299,24 @@ export default function MovementTimelinePage({ language, canSalesWrite, canPurch
     {loading && <div className="empty-state">{t.loading}</div>}
     {!loading && !filtered.length && <div className="empty-state">{t.empty}</div>}
     </div></div>
-    {detailRow && <div className="modal-backdrop document-detail-backdrop" role="presentation" onMouseDown={e => { if (e.target === e.currentTarget && !detailLoading) setDetailRow(null); }}><div ref={detailRef} className="catalog-modal wide document-detail-modal" role="dialog" aria-modal="true"><div className="document-detail-heading"><div><span className="eyebrow">{t.details}</span><h2>{shortDocumentNumber(detailRow.number)}</h2><p>{kindLabel(detailRow)} · {formatDate(detailRow.date)}</p></div><div className="catalog-actions"><button type="button" className="catalog-button primary" disabled={detailLoading || !!detailError || !detail} onClick={printDetail} title={t.printL} aria-label={t.printL}><Printer size={15}/>{t.printL}</button><button type="button" className="catalog-button icon-only-action" onClick={() => setDetailRow(null)} disabled={detailLoading} title={t.closeL} aria-label={t.closeL}><X size={17}/></button></div></div>
+    {detailRow && <div className="modal-backdrop document-detail-backdrop" role="presentation" onMouseDown={e => { if (e.target === e.currentTarget && !detailLoading) setDetailRow(null); }}><div ref={detailRef} className="catalog-modal wide document-detail-modal" role="dialog" aria-modal="true"><div className="document-detail-heading"><div><span className="eyebrow">{t.details}</span><h2>{shortDocumentNumber(detailRow.number)}</h2><p>{kindLabel(detailRow)} · {formatDate(detailRow.date)}</p></div><div className="catalog-actions"><button type="button" className="catalog-button primary" disabled={detailLoading || !!detailError || !detail} onClick={printDetail} title={t.printL} aria-label={t.printL}><Printer size={15}/>{t.printL}</button><button type="button" className="catalog-button" disabled={detailLoading || !!detailError || !detail} onClick={shareDetail} title={t.shareL} aria-label={t.shareL}><Share2 size={15}/>{t.shareL}</button><button type="button" className="catalog-button icon-only-action" onClick={() => setDetailRow(null)} disabled={detailLoading} title={t.closeL} aria-label={t.closeL}><X size={17}/></button></div></div>
     {detailLoading && <div className="empty-state">{t.loading}</div>}
     {detailError && <div className="auth-message error" role="alert">{detailError}</div>}
     {!detailLoading && !detailError && detail && (detailRow.kind === "sales_invoice" || detailRow.kind === "purchase_invoice") && <>
-      <div className="document-detail-meta"><div><small>{t.kind}</small><strong>{kindLabel(detailRow)}</strong></div><div><small>{t.date}</small><strong>{formatDate(detail.document_date)}</strong></div><div><small>{t.party}</small><strong>{detail.party ? (ar ? detail.party.name_ar : (detail.party.name_en || detail.party.name_ar)) : "—"}</strong></div><div><small>{t.status}</small><strong>{statusLabel(detail.status)}</strong></div></div>
+      <div className="document-detail-meta"><div><small>{t.kind}</small><strong>{kindLabel(detailRow)}</strong></div><div><small>{t.date}</small><strong>{formatDate(detail.document_date)}</strong></div><div><small>{t.party}</small><strong>{detail.party ? (ar ? detail.party.name_ar : (detail.party.name_en || detail.party.name_ar)) : "—"}</strong></div><div><small>{t.status}</small><strong>{statusLabel(detail.status)}</strong></div><div><small>{t.journalL}</small><strong>{shortJournalNumber(detail.journalNumber) || "—"}</strong></div></div>
       {detail.notes && <p>{detail.notes}</p>}
       <div className="table-wrap document-detail-lines"><table><thead><tr><th>{t.item}</th><th>{t.variant}</th><th>{t.qty}</th><th>{t.unitPrice}</th><th>{t.discount}</th><th>{t.amount}</th></tr></thead><tbody>{(detail.lines || []).map((line: any) => <tr key={line.id}><td data-label={t.item}>{(ar ? line.product?.name_ar : (line.product?.name_en || line.product?.name_ar)) || line.product?.sku || "—"}</td><td data-label={t.variant}>{[line.variant?.size_code, line.variant?.color_code].filter(Boolean).join(" / ") || "—"}</td><td data-label={t.qty}>{Number(line.quantity).toLocaleString("en-US")}</td><td data-label={t.unitPrice}>{fmt(Number(line.unit_price || 0))}</td><td data-label={t.discount}>{fmt(Number(line.discount_amount || 0))}</td><td data-label={t.amount}>{fmt(Number(line.line_total || 0))}</td></tr>)}</tbody><tfoot><tr><th>{`${t.totalL}: ${(detail.lines || []).length}`}</th><th/><th/><th/><th/><th>{fmt((detail.lines || []).reduce((s: number, l: any) => s + Number(l.line_total || 0), 0))} <span className="currency-suffix">{currencyLabel(detail.currency_code || detailRow.currency, ar)}</span></th></tr></tfoot></table></div>
     </>}
     {!detailLoading && !detailError && detail && detailRow.kind === "cash_document" && <>
-      <div className="document-detail-meta"><div><small>{t.kind}</small><strong>{kindLabel(detailRow)}</strong></div><div><small>{t.party}</small><strong>{detail.party ? (ar ? detail.party.name_ar : (detail.party.name_en || detail.party.name_ar)) : "—"}</strong></div><div><small>{t.methodL}</small><strong>{methodLabel(detail.payment_method || "")}</strong></div><div><small>{t.status}</small><strong>{statusLabel(detail.status)}</strong></div><div><small>{t.accountL}</small><strong>{accountLabel(detail, detail.cash_box_id, detail.bank_account_id, detail.wallet_account_id)}</strong></div><div><small>{t.referenceL}</small><strong>{detail.reference_number || "—"}</strong></div><div><small>{t.journalL}</small><strong>{detail.journal_id ? detail.journal_id.slice(0, 8) : "—"}</strong></div></div>
+      <div className="document-detail-meta"><div><small>{t.kind}</small><strong>{kindLabel(detailRow)}</strong></div><div><small>{t.party}</small><strong>{detail.party ? (ar ? detail.party.name_ar : (detail.party.name_en || detail.party.name_ar)) : "—"}</strong></div><div><small>{t.methodL}</small><strong>{methodLabel(detail.payment_method || "")}</strong></div><div><small>{t.status}</small><strong>{statusLabel(detail.status)}</strong></div><div><small>{t.accountL}</small><strong>{accountLabel(detail, detail.cash_box_id, detail.bank_account_id, detail.wallet_account_id)}</strong></div><div><small>{t.referenceL}</small><strong>{detail.reference_number || "—"}</strong></div><div><small>{t.journalL}</small><strong>{shortJournalNumber(detail.journalNumber) || "—"}</strong></div></div>
       {detail.notes && <p>{detail.notes}</p>}
-      {(detail.allocations || []).length > 0 && <><h3>{t.invAlloc}</h3><div className="table-wrap document-detail-lines"><table><thead><tr><th>{t.number}</th><th>{t.amount}</th></tr></thead><tbody>{detail.allocations.map((a: any, i: number) => <tr key={i}><td data-label={t.number} className="document-number">{shortDocumentNumber(detail.invoiceNumbers.get(a.invoice_document_id) || a.invoice_document_id)}</td><td data-label={t.amount}>{fmt(Number(a.allocated_amount || 0))}</td></tr>)}</tbody><tfoot><tr><th>{`${t.totalL}: ${detail.allocations.length}`}</th><th>{fmt(detail.allocations.reduce((s: number, a: any) => s + Number(a.allocated_amount || 0), 0))} <span className="currency-suffix">{currencyLabel(detail.currency_code || detailRow.currency, ar)}</span></th></tr></tfoot></table></div></>}
-      {(detail.accountAllocations || []).length > 0 && <><h3>{t.acctAlloc}</h3><div className="table-wrap document-detail-lines"><table><thead><tr><th>{t.accountL}</th><th>{t.amount}</th><th>{t.notesL}</th></tr></thead><tbody>{detail.accountAllocations.map((a: any, i: number) => <tr key={i}><td data-label={t.accountL}>{detail.accountNames.get(a.account_id) || a.account_id}</td><td data-label={t.amount}>{fmt(Number(a.allocated_amount || 0))}</td><td data-label={t.notesL}>{a.memo || "—"}</td></tr>)}</tbody><tfoot><tr><th>{`${t.totalL}: ${detail.accountAllocations.length}`}</th><th>{fmt(detail.accountAllocations.reduce((s: number, a: any) => s + Number(a.allocated_amount || 0), 0))} <span className="currency-suffix">{currencyLabel(detail.currency_code || detailRow.currency, ar)}</span></th><th/></tr></tfoot></table></div></>}
+      {(detail.allocations || []).length > 0 && <><h3>{t.invAlloc}</h3><div className="table-wrap document-detail-lines"><table><thead><tr><th>{t.number}</th><th>{t.amount}</th></tr></thead><tbody>{detail.allocations.map((a: any, i: number) => <tr key={i}><td data-label={t.number} className="document-number">{shortDocumentNumber(detail.invoiceNumbers.get(a.invoice_document_id) || "—")}</td><td data-label={t.amount}>{fmt(Number(a.allocated_amount || 0))}</td></tr>)}</tbody><tfoot><tr><th>{`${t.totalL}: ${detail.allocations.length}`}</th><th>{fmt(detail.allocations.reduce((s: number, a: any) => s + Number(a.allocated_amount || 0), 0))} <span className="currency-suffix">{currencyLabel(detail.currency_code || detailRow.currency, ar)}</span></th></tr></tfoot></table></div></>}
+      {(detail.accountAllocations || []).length > 0 && <><h3>{t.acctAlloc}</h3><div className="table-wrap document-detail-lines"><table><thead><tr><th>{t.accountL}</th><th>{t.amount}</th><th>{t.notesL}</th></tr></thead><tbody>{detail.accountAllocations.map((a: any, i: number) => <tr key={i}><td data-label={t.accountL}>{detail.accountNames.get(a.account_id) || "—"}</td><td data-label={t.amount}>{fmt(Number(a.allocated_amount || 0))}</td><td data-label={t.notesL}>{a.memo || "—"}</td></tr>)}</tbody><tfoot><tr><th>{`${t.totalL}: ${detail.accountAllocations.length}`}</th><th>{fmt(detail.accountAllocations.reduce((s: number, a: any) => s + Number(a.allocated_amount || 0), 0))} <span className="currency-suffix">{currencyLabel(detail.currency_code || detailRow.currency, ar)}</span></th><th/></tr></tfoot></table></div></>}
       {(detail.tenders || []).length > 0 && <><h3>{t.tendersL}</h3><div className="table-wrap document-detail-lines"><table><thead><tr><th>{t.methodL}</th><th>{t.accountL}</th><th>{t.amount}</th><th>{t.referenceL}</th></tr></thead><tbody>{detail.tenders.map((td: any, i: number) => <tr key={i}><td data-label={t.methodL}>{methodLabel(td.payment_method || "")}</td><td data-label={t.accountL}>{accountLabel(detail, td.cash_box_id, td.bank_account_id, td.wallet_account_id)}</td><td data-label={t.amount}>{fmt(Number(td.amount || 0))}</td><td data-label={t.referenceL}>{td.reference_number || "—"}</td></tr>)}</tbody><tfoot><tr><th>{`${t.totalL}: ${detail.tenders.length}`}</th><th/><th>{fmt(detail.tenders.reduce((s: number, x: any) => s + Number(x.amount || 0), 0))} <span className="currency-suffix">{currencyLabel(detail.currency_code || detailRow.currency, ar)}</span></th><th/></tr></tfoot></table></div></>}
       <div className="document-detail-total"><span>{t.amount}</span><strong>{fmt(Number(detail.amount || 0))} <span className="currency-suffix">{currencyLabel(detail.currency_code || detailRow.currency, ar)}</span></strong></div>
     </>}
     {!detailLoading && !detailError && detail && detailRow.kind === "cash_transfer" && <>
-      <div className="document-detail-meta"><div><small>{t.kind}</small><strong>{kindLabel(detailRow)}</strong></div><div><small>{t.date}</small><strong>{formatDate(detail.transfer_date)}</strong></div><div><small>{t.status}</small><strong>{statusLabel(detail.status)}</strong></div><div><small>{t.sourceL}</small><strong>{accountLabel(detail, detail.source_cash_box_id, detail.source_bank_account_id, detail.source_wallet_account_id)}</strong></div><div><small>{t.destinationL}</small><strong>{accountLabel(detail, detail.destination_cash_box_id, detail.destination_bank_account_id, detail.destination_wallet_account_id)}</strong></div><div><small>{t.referenceL}</small><strong>{detail.reference_number || "—"}</strong></div><div><small>{t.journalL}</small><strong>{detail.journal_id ? detail.journal_id.slice(0, 8) : "—"}</strong></div></div>
+      <div className="document-detail-meta"><div><small>{t.kind}</small><strong>{kindLabel(detailRow)}</strong></div><div><small>{t.date}</small><strong>{formatDate(detail.transfer_date)}</strong></div><div><small>{t.status}</small><strong>{statusLabel(detail.status)}</strong></div><div><small>{t.sourceL}</small><strong>{accountLabel(detail, detail.source_cash_box_id, detail.source_bank_account_id, detail.source_wallet_account_id)}</strong></div><div><small>{t.destinationL}</small><strong>{accountLabel(detail, detail.destination_cash_box_id, detail.destination_bank_account_id, detail.destination_wallet_account_id)}</strong></div><div><small>{t.referenceL}</small><strong>{detail.reference_number || "—"}</strong></div><div><small>{t.journalL}</small><strong>{shortJournalNumber(detail.journalNumber) || "—"}</strong></div></div>
       {detail.notes && <p>{detail.notes}</p>}
       <div className="document-detail-total"><span>{t.amount}</span><strong>{fmt(Number(detail.amount || 0))} <span className="currency-suffix">{currencyLabel(detail.currency_code || detailRow.currency, ar)}</span></strong></div>
     </>}

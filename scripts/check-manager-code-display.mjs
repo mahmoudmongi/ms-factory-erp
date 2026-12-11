@@ -7,8 +7,10 @@ import { join } from "node:path";
 // M-<QA type>-### …). Stored values, payloads, sort keys, barcode scans and
 // editable inputs stay raw; search indexes keep the raw value and add the
 // shortened form. This guard bans the raw display patterns creeping back.
+// EXCEPTION: `barcode` is deliberately NOT in FIELDS — barcodes are shown
+// full for scanning, camera matching and label printing (never shortened).
 
-const FIELDS = ["sku", "barcode", "document_number", "journal_number", "receipt_number", "return_number", "delivery_number", "transfer_number", "count_number", "order_number", "job_number", "disbursement_number", "party_code", "warehouse_code", "operation_code", "contractor_code", "employee_number", "asset_code", "period_code", "source_party_code", "destination_party_code", "source_warehouse_code", "destination_warehouse_code"];
+const FIELDS = ["sku", "document_number", "journal_number", "receipt_number", "return_number", "delivery_number", "transfer_number", "count_number", "order_number", "job_number", "disbursement_number", "party_code", "warehouse_code", "operation_code", "contractor_code", "employee_number", "asset_code", "period_code", "source_party_code", "destination_party_code", "source_warehouse_code", "destination_warehouse_code"];
 const CHAIN = "[A-Za-z_$][\\w$]*(?:(?:\\?\\.|\\.)[A-Za-z_$][\\w$]*)*?(?:\\?\\.|\\.)(?:" + FIELDS.join("|") + ")\\b";
 const FALLBACK = "(?:\\s*\\|\\|\\s*(?:\"[^\"]*\"|'[^']*'|null|[A-Za-z_$][\\w$.]*))*";
 

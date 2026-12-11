@@ -43,7 +43,7 @@ assert.match(page, /const warehouseProducts=products;/, "One-step item candidate
 assert.match(page, /options=\{warehouses\.map\(w=>\(\{id:w\.id/, "One-step warehouse picker must list ALL warehouses");
 assert.doesNotMatch(page, /const warehouseProducts=products\.filter\(product=>\(product\.default_warehouse_id===oneStepDraft\.warehouse_id/);
 assert.match(page, /set_purchase_invoice_draft_warehouse/);
-assert.match(page, /setOneStepDraft\(v=>\(\{\.\.\.v,currency_code:v\.currency_code\|\|baseCurrency/);
+assert.doesNotMatch(page, /currency_code:v\.currency_code\|\|baseCurrency/, "Currency must start empty with no prefill (audit item 3: no default values)");
 assert.doesNotMatch(page, /warehouse_id:v\.warehouse_id\s*\|\|\s*\(w\.data\?\.\[0\]\?\.id/);
 // Suggestion auto-fill (never a restriction): when lines leave exactly ONE
 // usually-matching warehouse, pre-select / auto-assign it; the user can still

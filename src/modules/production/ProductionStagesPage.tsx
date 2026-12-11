@@ -34,7 +34,7 @@ export default function ProductionStagesPage({language,canWriteProduction=false,
  const [sendDraft,setSendDraft]=useState({quantity:"",warehouse_id:"",date:localDateString(),notes:""});
  const [receiveDraft,setReceiveDraft]=useState({quantity:"",rejected:"0",warehouse_id:"",cost:"0",currency:"",rate:"1",date:localDateString(),notes:""});
  async function load(){
-  if(!db){setError("Supabase is not configured");setLoading(false);return;}
+  if(!db){setError(ar?"اتصال قاعدة البيانات غير مهيأ. تحقق من إعدادات الاتصال ثم حاول مرة أخرى.":"Supabase is not configured.");setLoading(false);return;}
   setLoading(true);setError("");
   try{
    const scope=await getErpScope();
@@ -83,7 +83,7 @@ export default function ProductionStagesPage({language,canWriteProduction=false,
  const contractors=parties.filter(p=>["subcontractor","supplier","both"].includes(p.party_kind));
  const orderMap=useMemo(()=>new Map(orders.map(o=>[o.id,o])),[orders]);const jobMap=useMemo(()=>new Map(subcontractJobs.map(j=>[j.id,j])),[subcontractJobs]);
  const partyName=(id:string|null)=>{const p=parties.find(x=>x.id===id);return p?(ar?p.name_ar:(p.name_en||p.name_ar)):"—";};
- const variantName=(id:string|null)=>{if(!id)return "—";const v=variants.find(x=>x.id===id);return v?[v.size_code,v.color_code].filter(Boolean).join(" · ")||id.slice(0,8):id.slice(0,8);};
+ const variantName=(id:string|null)=>{if(!id)return "—";const v=variants.find(x=>x.id===id);return v?[v.size_code,v.color_code].filter(Boolean).join(" · ")||"—":"—";};
  const warehouseName=(id:string|null)=>{const w=warehouses.find(x=>x.id===id);return w?(ar?w.name_ar:(w.name_en||w.name_ar)):"—";};
  const history=(id:string)=>transactions.filter(x=>x.production_operation_id===id);
  const custodyHistory=(id:string)=>custodyTransactions.filter(x=>x.production_operation_id===id);
@@ -124,13 +124,13 @@ export default function ProductionStagesPage({language,canWriteProduction=false,
      <label className="full">{t.notes}<input value={draft.notes} onChange={e=>setDraft(v=>({...v,notes:e.target.value}))}/></label>
     </div>:modal==="send"?<div className="catalog-form">
      <label>{t.quantity}<input type="number" min="0.0001" max={Math.max(0,Number(active?.planned_quantity)-Number(active?.sent_quantity))} step="0.0001" value={sendDraft.quantity} onChange={e=>setSendDraft(v=>({...v,quantity:e.target.value}))} required/></label>
-     <label>{t.warehouse}<PlaceholderSelect value={sendDraft.warehouse_id} required hint={ar?"اختر المخزن":"Select warehouse"} label={t.warehouse} onChange={e=>setSendDraft(v=>({...v,warehouse_id:e.target.value}))}>{warehouses.map(w=><option key={w.id} value={w.id}>{w.code} · {ar?w.name_ar:(w.name_en||w.name_ar)}</option>)}</PlaceholderSelect></label>
+     <label>{t.warehouse}<PlaceholderSelect value={sendDraft.warehouse_id} required hint={ar?"اختر المخزن":"Select warehouse"} label={t.warehouse} onChange={e=>setSendDraft(v=>({...v,warehouse_id:e.target.value}))}>{warehouses.map(w=><option key={w.id} value={w.id}>{shortDocumentNumber(w.code)} · {ar?w.name_ar:(w.name_en||w.name_ar)}</option>)}</PlaceholderSelect></label>
      <label>{t.date}<DateInput type="date" value={sendDraft.date} onChange={e=>setSendDraft(v=>({...v,date:e.target.value}))}/></label>
      <label>{t.notes}<input value={sendDraft.notes} onChange={e=>setSendDraft(v=>({...v,notes:e.target.value}))}/></label>
     </div>:<div className="catalog-form">
      <label>{t.quantity}<input type="number" min="0" step="0.0001" value={receiveDraft.quantity} onChange={e=>setReceiveDraft(v=>({...v,quantity:e.target.value}))} required/></label>
      <label>{t.rejected}<input type="number" min="0" step="0.0001" value={receiveDraft.rejected} onChange={e=>setReceiveDraft(v=>({...v,rejected:e.target.value}))}/></label>
-     <label>{t.warehouse}<PlaceholderSelect value={receiveDraft.warehouse_id} required hint={ar?"اختر المخزن":"Select warehouse"} label={t.warehouse} onChange={e=>setReceiveDraft(v=>({...v,warehouse_id:e.target.value}))}>{warehouses.map(w=><option key={w.id} value={w.id}>{w.code} · {ar?w.name_ar:(w.name_en||w.name_ar)}</option>)}</PlaceholderSelect></label>
+     <label>{t.warehouse}<PlaceholderSelect value={receiveDraft.warehouse_id} required hint={ar?"اختر المخزن":"Select warehouse"} label={t.warehouse} onChange={e=>setReceiveDraft(v=>({...v,warehouse_id:e.target.value}))}>{warehouses.map(w=><option key={w.id} value={w.id}>{shortDocumentNumber(w.code)} · {ar?w.name_ar:(w.name_en||w.name_ar)}</option>)}</PlaceholderSelect></label>
      <label>{t.cost}<MoneyInput suffix={currencyLabel(receiveDraft.currency,ar)} type="number" min="0" step="0.01" value={receiveDraft.cost} onChange={e=>setReceiveDraft(v=>({...v,cost:e.target.value}))}/></label>
      <label>{t.currency}<input maxLength={3} value={receiveDraft.currency} onChange={e=>setReceiveDraft(v=>({...v,currency:e.target.value.toUpperCase()}))}/></label>
      <label>{t.rate}<input type="number" min="0.000001" step="0.000001" value={receiveDraft.rate} onChange={e=>setReceiveDraft(v=>({...v,rate:e.target.value}))}/></label>

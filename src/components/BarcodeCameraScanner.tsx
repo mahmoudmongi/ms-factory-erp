@@ -38,8 +38,8 @@ export default function BarcodeCameraScanner({language,onDetected,onClose}:{lang
   return ()=>{alive=false;stop();};
  },[ar]);
  return <div className="modal-backdrop barcode-camera-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget)onClose();}}>
-  <div className="catalog-modal barcode-camera-modal" role="dialog" aria-modal="true">
-   <div className="document-detail-heading"><h2><Camera size={18} style={{verticalAlign:"middle",marginInlineEnd:8}}/>{ar?"مسح الباركود بالكاميرا":"Scan barcode with camera"}</h2><button type="button" className="catalog-button icon-only-action" onClick={onClose}><X size={17}/></button></div>
+  <div className="catalog-modal barcode-camera-modal" role="dialog" aria-modal="true" aria-label={ar?"مسح الباركود بالكاميرا":"Scan barcode with camera"}>
+   <div className="document-detail-heading"><h2><Camera size={18} style={{verticalAlign:"middle",marginInlineEnd:8}}/>{ar?"مسح الباركود بالكاميرا":"Scan barcode with camera"}</h2><button type="button" className="catalog-button icon-only-action" onClick={onClose} title={ar?"إغلاق":"Close"} aria-label={ar?"إغلاق":"Close"}><X size={17}/></button></div>
    <video ref={videoRef} className="barcode-camera-video" playsInline muted/>
    <p className="barcode-camera-message" role="status">{message}</p>
   </div>

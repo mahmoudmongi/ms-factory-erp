@@ -4,8 +4,8 @@ import { getErpScope } from "../lib/erp";
 
 // Generalizes the products table column chooser to every main listing table:
 // a visible "اختيار الأعمدة" button above each table (outside modals/detail
-// editors, which stay untouched) toggles its columns by header position.
-// Hidden column indexes are saved per signed-in user in
+// editors, which stay untouched) toggles its columns by header label.
+// Hidden columns are saved by header label per signed-in user in
 // profiles.ui_preferences.tableColumns under a key derived from the page and
 // the table's header labels, mirroring the products contract. The products
 // table keeps its own built-in chooser and is detected/skipped here.
@@ -14,10 +14,11 @@ export default function TableColumnPicker({ ar }: { ar: boolean }) {
     if (typeof document === "undefined") return;
     const buttonText = ar ? "اختيار الأعمدة" : "Choose columns";
     const fallbackLabel = (index: number) => (ar ? `عمود ${index + 1}` : `Column ${index + 1}`);
-    let hiddenByKey: Record<string, number[]> = {};
+    let hiddenByKey: Record<string, Array<number | string>> = {};
     let userId = "";
     let saveTimer: ReturnType<typeof setTimeout> | undefined;
     let disposed = false;
+    let panelSequence = 0;
 
     const pageKey = () => {
       try {
@@ -37,15 +38,46 @@ export default function TableColumnPicker({ ar }: { ar: boolean }) {
 
     const storageKey = (labels: string[]) => `${pageKey()}:${labels.join("|")}`;
 
+    // Stable column identity: the header label (with an occurrence suffix for
+    // duplicate labels, and a positional fallback only for unlabeled headers).
+    // Legacy saved choices were column indexes; those migrate to label keys
+    // the first time a table's choices are rewritten.
+    const columnKeysFor = (labels: string[]): string[] => {
+      const seen = new Map<string, number>();
+      return labels.map((label, index) => {
+        if (!label) return `__column_${index + 1}`;
+        const occurrence = (seen.get(label) || 0) + 1;
+        seen.set(label, occurrence);
+        return occurrence > 1 ? `${label}~${occurrence}` : label;
+      });
+    };
+
+    const hiddenKeysFor = (labels: string[], stored: Array<number | string> | undefined): Set<string> => {
+      const keys = columnKeysFor(labels);
+      const result = new Set<string>();
+      for (const entry of stored || []) {
+        if (typeof entry === "number") {
+          const migrated = keys[entry];
+          if (migrated) result.add(migrated);
+        } else {
+          result.add(entry);
+        }
+      }
+      return result;
+    };
+
     const applyHidden = (table: HTMLTableElement, labels: string[]) => {
-      const hidden = new Set(hiddenByKey[storageKey(labels)] || []);
+      const stored = hiddenByKey[storageKey(labels)] || [];
+      const hiddenLabels = new Set(stored.filter((entry): entry is string => typeof entry === "string"));
+      const hiddenIndexes = new Set(stored.filter((entry): entry is number => typeof entry === "number"));
+      const keys = columnKeysFor(labels);
       table.querySelectorAll("tr").forEach((row) => {
         let index = 0;
         row.querySelectorAll("th, td").forEach((cell) => {
           const element = cell as HTMLElement & { colSpan?: number };
           const span = element.colSpan || 1;
           // Full-width spanning rows (empty states/colspan notes) stay visible.
-          element.style.display = span > 1 ? "" : hidden.has(index) ? "none" : "";
+          element.style.display = span > 1 ? "" : hiddenLabels.has(keys[index]) || hiddenIndexes.has(index) ? "none" : "";
           index += span;
         });
       });
@@ -103,26 +135,33 @@ export default function TableColumnPicker({ ar }: { ar: boolean }) {
       const panel = document.createElement("div");
       panel.className = "table-col-picker-panel";
       panel.hidden = true;
+      panel.id = `table-col-picker-panel-${++panelSequence}`;
+      button.setAttribute("aria-haspopup", "true");
+      button.setAttribute("aria-expanded", "false");
+      button.setAttribute("aria-controls", panel.id);
+      button.setAttribute("aria-label", buttonText);
 
-      const hidden = new Set(hiddenByKey[key] || []);
+      const columnKeys = columnKeysFor(labels);
+      const hidden = hiddenKeysFor(labels, hiddenByKey[key]);
       labels.forEach((label, index) => {
         const option = document.createElement("label");
         option.className = "table-col-picker-option";
         const checkbox = document.createElement("input");
         checkbox.type = "checkbox";
-        checkbox.checked = !hidden.has(index);
+        checkbox.checked = !hidden.has(columnKeys[index]);
+        checkbox.setAttribute("aria-label", label || fallbackLabel(index));
         checkbox.addEventListener("change", () => {
-          const current = new Set(hiddenByKey[key] || []);
-          if (checkbox.checked) current.delete(index);
+          const current = hiddenKeysFor(labels, hiddenByKey[key]);
+          if (checkbox.checked) current.delete(columnKeys[index]);
           else {
             // Keep at least one column visible so the table never blanks out.
             if (current.size >= labels.length - 1) {
               checkbox.checked = true;
               return;
             }
-            current.add(index);
+            current.add(columnKeys[index]);
           }
-          hiddenByKey[key] = [...current].sort((a, b) => a - b);
+          hiddenByKey[key] = [...current];
           applyHidden(table, headerLabels(table));
           scheduleSave();
         });
@@ -133,6 +172,7 @@ export default function TableColumnPicker({ ar }: { ar: boolean }) {
 
       button.addEventListener("click", () => {
         panel.hidden = !panel.hidden;
+        button.setAttribute("aria-expanded", String(!panel.hidden));
       });
       bar.appendChild(button);
       bar.appendChild(panel);

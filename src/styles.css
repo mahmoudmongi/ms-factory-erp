@@ -1134,7 +1134,7 @@ html[data-theme="dark"] .notice-dot { background:#8aaeff; }
  .one-step-lines { min-width:0; }
  .one-step-line { display:grid;  gap:9px;  border:1px solid var(--border,#e5eaf1); border-radius:11px; }
  .one-step-line>label:first-child { grid-column:1/-1; }
- .one-step-line>button { grid-column:1/-1; justify-content:center; }
+ .one-step-line>button { justify-self:end; }
  .catalog-form-actions { position:sticky;     }
  .workspace-tabs { margin-inline:-2px; }
  .workspace-tab>button {   }
@@ -1263,7 +1263,7 @@ html[data-theme="dark"] .notice-dot { background:#8aaeff; }
   .voucher-match-account-row {
     grid-template-columns: minmax(0, 1fr) minmax(90px, .7fr);
   }
-  .voucher-match-row > button { grid-column: 1 / -1; }
+  .voucher-match-row > button { justify-self: end; padding: 5px 10px; }
   .voucher-match-footer { align-items: stretch; flex-direction: column; }
 }
 

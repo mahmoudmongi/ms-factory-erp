@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { ChevronDown, X } from "lucide-react";
+import type { Language } from "../i18n";
 
 export type SearchSelectOption = { id: string; name: string; searchText?: string };
 
@@ -10,7 +11,7 @@ export type SearchSelectOption = { id: string; name: string; searchText?: string
  * free text that does not exactly match an option emits "" so a stale
  * selection can never be submitted silently.
  */
-export default function SearchSelect({ value, onChange, options, placeholder, emptyText, required, disabled, ariaLabel, clearLabel }: {
+export default function SearchSelect({ value, onChange, options, placeholder, emptyText, required, disabled, ariaLabel, clearLabel, language }: {
   value: string;
   onChange: (id: string) => void;
   options: SearchSelectOption[];
@@ -20,7 +21,10 @@ export default function SearchSelect({ value, onChange, options, placeholder, em
   disabled?: boolean;
   ariaLabel?: string;
   clearLabel?: string;
+  language?: Language;
 }) {
+  const defaultClearLabel = language === "en" ? "Clear selection" : "إفراغ الاختيار";
+  const defaultEmptyText = language === "en" ? "No matching results" : "لا توجد نتائج مطابقة";
   const [open, setOpen] = useState(false);
   const [highlight, setHighlight] = useState(0);
   const [text, setText] = useState(() => options.find(o => o.id === value)?.name || "");
@@ -95,8 +99,8 @@ export default function SearchSelect({ value, onChange, options, placeholder, em
         <button
           type="button"
           className="search-select-clear"
-          aria-label={clearLabel || "إفراغ الاختيار"}
-          title={clearLabel || "إفراغ الاختيار"}
+          aria-label={clearLabel || defaultClearLabel}
+          title={clearLabel || defaultClearLabel}
           onMouseDown={e => e.preventDefault()}
           onClick={clearSelection}
         >
@@ -112,7 +116,7 @@ export default function SearchSelect({ value, onChange, options, placeholder, em
               onMouseEnter={() => setHighlight(i)}>
               {o.name}
             </button>
-          )) : <div className="product-picker-empty">{emptyText || "لا توجد نتائج مطابقة"}</div>}
+          )) : <div className="product-picker-empty">{emptyText || defaultEmptyText}</div>}
         </div>
       )}
     </div>

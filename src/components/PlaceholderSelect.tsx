@@ -1,5 +1,6 @@
 import type { ChangeEvent, ReactNode } from "react";
 import { X } from "lucide-react";
+import type { Language } from "../i18n";
 
 // A select that starts truly empty: the hint text is rendered as inactive
 // background text (like an input placeholder), never as a selected option.
@@ -9,7 +10,7 @@ import { X } from "lucide-react";
 // and only the muted ::after background hint is visible — exactly one hint.
 // While empty the box shows the dropdown arrow; once filled, the arrow is
 // replaced by a small × that clears the selection in one tap.
-export default function PlaceholderSelect({ value, disabled, required, onChange, hint, label, clearLabel, className = "", children }: {
+export default function PlaceholderSelect({ value, disabled, required, onChange, hint, label, clearLabel, language, className = "", children }: {
   value: string;
   disabled?: boolean;
   required?: boolean;
@@ -17,9 +18,11 @@ export default function PlaceholderSelect({ value, disabled, required, onChange,
   hint: string;
   label?: string;
   clearLabel?: string;
+  language?: Language;
   className?: string;
   children: ReactNode;
 }) {
+  const defaultClearLabel = clearLabel || (language === "en" ? "Clear selection" : "إفراغ الاختيار");
   function clearSelection() {
     onChange({ target: { value: "" }, currentTarget: { value: "" } } as unknown as ChangeEvent<HTMLSelectElement>);
   }
@@ -33,8 +36,8 @@ export default function PlaceholderSelect({ value, disabled, required, onChange,
         <button
           type="button"
           className="search-select-clear"
-          aria-label={clearLabel || "إفراغ الاختيار"}
-          title={clearLabel || "إفراغ الاختيار"}
+          aria-label={defaultClearLabel}
+          title={defaultClearLabel}
           onMouseDown={e => e.preventDefault()}
           onClick={clearSelection}
         >

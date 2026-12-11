@@ -61,3 +61,24 @@ export function shortDocumentNumber(value: string | null | undefined): string {
 
 /** Display alias: same shortening for every code field, not only documents. */
 export const shortCode = shortDocumentNumber;
+
+/** Shortens a real journal number for display in journal columns. Journal
+ *  numbers are built by prefixing the source document number, which repeats
+ *  the type: purchase invoice PI-2026-000123 posts journal
+ *  "PI-JV-PI-2026-000123" → shown "PI-JV-2026-000123". Cash vouchers post
+ *  "JV-RCPT-2026-000123" → shown "RCPT-2026-000123" (the column already says
+ *  "Journal"). Manager journals delegate to the MGR- shortening above.
+ *  Display only — stored journal_number is never modified — and any other
+ *  shape (manual journals) passes through unchanged. */
+export function shortJournalNumber(value: string | null | undefined): string {
+  const number = String(value ?? "").trim();
+  if (!number) return "";
+  if (/^MGR-/i.test(number)) return shortDocumentNumber(number);
+  const duplicated = /^([A-Z]{2})-JV-\1-(.+)$/i.exec(number);
+  if (duplicated) return `${duplicated[1].toUpperCase()}-JV-${duplicated[2]}`;
+  const stock = /^JV-STOCK-[A-Z]+-(\d{4}-.+)$/i.exec(number);
+  if (stock) return `STOCK-${stock[1]}`;
+  const voucher = /^JV-([A-Z]+)-(\d{4})-(\d+)$/i.exec(number);
+  if (voucher) return `${voucher[1].toUpperCase()}-${voucher[2]}-${voucher[3]}`;
+  return number;
+}

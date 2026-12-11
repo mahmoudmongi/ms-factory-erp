@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { FileUp, ShieldCheck } from "lucide-react";
 import { supabase } from "../../lib/supabase";
 import { getErpScope, getDatabaseError } from "../../lib/erp";
-import { formatDate } from "../../lib/format";
+import { formatDate, currencyLabel } from "../../lib/format";
 import type { Language } from "../../i18n";
 import PlaceholderSelect from "../../components/PlaceholderSelect";
 
@@ -88,6 +88,7 @@ export default function ManagerCsvIntake({language,canWrite,canPreparePurchases=
   const [file,setFile]=useState<File|null>(null);
   const [busy,setBusy]=useState(false);
   const [batchBusy,setBatchBusy]=useState(false);
+  const [confirmPrepare,setConfirmPrepare]=useState(false);
   const [batchResult,setBatchResult]=useState<{prepared:number;skipped_cost_conflict:number;skipped_warehouse_conflict:number;skipped_other:number;posted:number;stock_movements_created:number}|null>(null);
   const [error,setError]=useState("");
   const [notice,setNotice]=useState("");
@@ -104,7 +105,7 @@ export default function ManagerCsvIntake({language,canWrite,canPreparePurchases=
 
   async function preparePurchaseBatch(){
     if(!branchId||!db||!canPreparePurchases||batchBusy)return;
-    setBatchBusy(true);setError("");setNotice("");setBatchResult(null);
+    setBatchBusy(true);setConfirmPrepare(false);setError("");setNotice("");setBatchResult(null);
     try{
       const {data,error}=await db.rpc("prepare_manager_purchase_invoice_batch",{p_branch_id:branchId});
       if(error)throw error;
@@ -168,13 +169,13 @@ export default function ManagerCsvIntake({language,canWrite,canPreparePurchases=
     {!canWrite&&<div className="notice"><ShieldCheck size={15}/>{ar?"تحتاج صلاحية إدارة الإعدادات على الفرع المختار.":"Settings management permission is required for the selected branch."}</div>}
     {!canPreparePurchases&&<div className="notice"><ShieldCheck size={15}/>{ar?"تحتاج صلاحية إنشاء أو إدارة المشتريات لتجهيز فواتير الشراء.":"Purchase create/manage permission is required to prepare purchase invoices."}</div>}
     <div className="catalog-form">
-      <label>{ar?"الفرع المستهدف":"Target branch"}<PlaceholderSelect value={branchId} disabled={busy||batchBusy} hint={ar?"اختر الفرع":"Select branch"} label={ar?"الفرع المستهدف":"Target branch"} onChange={e=>{setBranchId(e.target.value);setSelectedBatchId("");setBatchReview(null);setBatchResult(null);setNotice("");setError("");}}>{branches.map(b=><option key={b.id} value={b.id}>{b.code} · {ar?b.name_ar:b.name_en}</option>)}</PlaceholderSelect></label>
+      <label>{ar?"الفرع المستهدف":"Target branch"}<PlaceholderSelect value={branchId} disabled={busy||batchBusy} hint={ar?"اختر الفرع":"Select branch"} label={ar?"الفرع المستهدف":"Target branch"} language={language} onChange={e=>{setBranchId(e.target.value);setSelectedBatchId("");setBatchReview(null);setBatchResult(null);setConfirmPrepare(false);setNotice("");setError("");}}>{branches.map(b=><option key={b.id} value={b.id}>{b.code} · {ar?b.name_ar:b.name_en}</option>)}</PlaceholderSelect></label>
       <label className="full">{ar?"ملف CSV UTF-8":"UTF-8 CSV file"}<input type="file" accept=".csv,text/csv" onChange={e=>{setFile(e.target.files?.[0]||null);setSummary(null);setNotice("");setError("");}} disabled={busy||batchBusy}/></label>
     </div>
     {canWrite&&batches.length>0&&<div className="panel" style={{marginTop:16}}>
       <div className="panel-heading"><div><h3>{ar?"مراجعة جميع دفعات Manager":"Review all Manager batches"}</h3><p>{ar?"ملخص قراءة فقط لكل أنواع المستندات والصفوف المرتبطة؛ لا يتم الترحيل من هذه الشاشة.":"Read-only summary of every source document type and linked row; this screen does not post transactions."}</p></div><ShieldCheck size={18}/></div>
       <div className="catalog-form">
-        <label className="full">{ar?"دفعة المصدر":"Source batch"}<PlaceholderSelect value={selectedBatchId} disabled={reviewBusy} hint={ar?"اختر دفعة":"Select a batch"} label={ar?"دفعة المصدر":"Source batch"} onChange={e=>{setSelectedBatchId(e.target.value);setBatchReview(null);}}>
+        <label className="full">{ar?"دفعة المصدر":"Source batch"}<PlaceholderSelect value={selectedBatchId} disabled={reviewBusy} hint={ar?"اختر دفعة":"Select a batch"} label={ar?"دفعة المصدر":"Source batch"} language={language} onChange={e=>{setSelectedBatchId(e.target.value);setBatchReview(null);}}>
           {batches.map(b=><option key={b.id} value={b.id}>{b.source_filename} · {Number(b.source_row_count||0).toLocaleString("en-US")} · {b.source_format}</option>)}
         </PlaceholderSelect></label>
       </div>
@@ -195,7 +196,8 @@ export default function ManagerCsvIntake({language,canWrite,canPreparePurchases=
     </div>}
     <div className="notice"><span className="notice-dot"/>{ar?"هذه الخطوة تحفظ نسخة المصدر ومفاتيح منع التكرار فقط. لن تُنشأ فواتير أو سندات أو قيود أو حركات مخزون في هذه الخطوة.":"This step stores source rows and an idempotency key only. It does not create invoices, vouchers, journals or stock movements."}</div>
     <div className="notice"><span className="notice-dot"/>{ar?"بعد تأكيد أن كمية السطر هي الكمية المستلمة والمقبولة بالكامل، يمكن تجهيز فواتير الشراء المطابقة دفعة واحدة. الفواتير ذات اختلاف التكلفة أو أكثر من مخزن ستظل دون تغيير.":"After confirming each line quantity is fully received and accepted, matching purchase invoices can be prepared in one batch. Invoices with cost or multi-warehouse conflicts remain unchanged."}</div>
-    <div className="catalog-form-actions"><button className="catalog-button primary" type="button" onClick={()=>void preparePurchaseBatch()} disabled={!branchId||batchBusy||busy||!canPreparePurchases}><ShieldCheck size={15}/>{batchBusy?(ar?"جارٍ تجهيز الدفعة…":"Preparing batch…"):(ar?"تجهيز فواتير الشراء المطابقة دفعة واحدة":"Prepare matching purchase invoices in one batch")}</button></div>
+    <div className="catalog-form-actions"><button className="catalog-button primary" type="button" onClick={()=>setConfirmPrepare(true)} disabled={!branchId||batchBusy||busy||!canPreparePurchases}><ShieldCheck size={15}/>{batchBusy?(ar?"جارٍ تجهيز الدفعة…":"Preparing batch…"):(ar?"تجهيز فواتير الشراء المطابقة دفعة واحدة":"Prepare matching purchase invoices in one batch")}</button></div>
+    {confirmPrepare&&<div className="notice" role="alertdialog" aria-label={ar?"تأكيد تجهيز فواتير الشراء":"Confirm preparing purchase invoices"}><span className="notice-dot"/>{ar?`سيتم تجهيز فواتير الشراء المطابقة دفعة واحدة في الفرع ${selectedName||"المختار"} كمسودات فقط، بناءً على الكميات المستلمة والمقبولة بالكامل. الفواتير ذات اختلاف التكلفة أو أكثر من مخزن ستُتخطى دون تغيير، ولن يتم ترحيل أي فاتورة أو إنشاء حركات مخزون.`:`Matching purchase invoices will be prepared in one batch for branch ${selectedName||"the selected branch"} as drafts only, based on fully received and accepted quantities. Invoices with cost conflicts or more than one warehouse will be skipped unchanged, and no invoice will be posted or stock movements created.`}<div className="catalog-form-actions"><button className="catalog-button primary" type="button" onClick={()=>void preparePurchaseBatch()} disabled={!branchId||batchBusy||busy||!canPreparePurchases}>{ar?"تأكيد التجهيز":"Confirm preparation"}</button><button className="catalog-button" type="button" onClick={()=>setConfirmPrepare(false)}>{ar?"إلغاء":"Cancel"}</button></div></div>}
     {batchResult&&<div className="table-wrap"><table><tbody>
       <tr><th>{ar?"فواتير تم تجهيزها":"Prepared invoices"}</th><td>{batchResult.prepared}</td></tr>
       <tr><th>{ar?"اختلاف في تكلفة البنود":"Cost conflicts"}</th><td>{batchResult.skipped_cost_conflict}</td></tr>
@@ -212,9 +214,9 @@ export default function ManagerCsvIntake({language,canWrite,canPreparePurchases=
       <tr><th>{ar?"الصفوف":"Rows"}</th><td className={((summary.rows)<0?"negative-value":"")}>{summary.rows.toLocaleString("en-US")}</td></tr>
       <tr><th>{ar?"مجموعات المعاملات":"Transaction groups"}</th><td className={((summary.groups)<0?"negative-value":"")}>{summary.groups.toLocaleString("en-US")}</td></tr>
       <tr><th>{ar?"صفوف بلا مرجع مستندي":"Rows without a document reference"}</th><td className={((summary.unreferencedRows)<0?"negative-value":"")}>{summary.unreferencedRows.toLocaleString("en-US")}</td></tr>
-      <tr><th>{ar?"إجمالي المدين":"Total debit"}</th><td>{summary.debit.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})} EGP</td></tr>
-      <tr><th>{ar?"إجمالي الدائن":"Total credit"}</th><td>{summary.credit.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})} EGP</td></tr>
-      <tr><th>{ar?"فرق المدين والدائن":"Debit-credit difference"}</th><td>{summary.balanceDifference.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})} EGP</td></tr>
+      <tr><th>{ar?"إجمالي المدين":"Total debit"}</th><td>{summary.debit.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})} {currencyLabel("EGP", ar)}</td></tr>
+      <tr><th>{ar?"إجمالي الدائن":"Total credit"}</th><td>{summary.credit.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})} {currencyLabel("EGP", ar)}</td></tr>
+      <tr><th>{ar?"فرق المدين والدائن":"Debit-credit difference"}</th><td>{summary.balanceDifference.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})} {currencyLabel("EGP", ar)}</td></tr>
       <tr><th>{ar?"الصفوف المتطابقة المكررة":"Exact duplicate rows"}</th><td>{summary.duplicates}</td></tr>
     </tbody></table></div>}
     {summary&&summary.unreferencedRows>0&&<div className="notice"><span className="notice-dot"/>{ar?`${summary.unreferencedRows.toLocaleString("en-US")} صفًا بلا مرجع رقمي؛ جرى تجميعها بالطابع الزمني للمصدر، ويجب مراجعة هذه المطابقة قبل إنشاء المستندات.`:`${summary.unreferencedRows.toLocaleString("en-US")} rows have no numeric reference. They are grouped by source timestamp and must be reviewed before document creation.`}</div>}

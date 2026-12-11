@@ -1,6 +1,8 @@
 import { fetchAllRows } from "../../lib/erp";
 import type { Language } from "../../i18n";
 import { supabase } from "../../lib/supabase";
+import { currencyLabel } from "../../lib/format";
+import { docStatusLabel } from "../../lib/labels";
 
 export type DrillFormat = "text" | "number" | "currency" | "qty" | "date";
 
@@ -30,8 +32,44 @@ const ar = (ctx: DrillContext) => ctx.language === "ar";
 const label = (ctx: DrillContext, row: any) =>
   ar(ctx) ? row?.name_ar || row?.name_en || "" : row?.name_en || row?.name_ar || "";
 
-function db() {
-  if (!supabase) throw new Error("Database connection is not configured.");
+function productKindLabel(kind: string, ctx: DrillContext) {
+  const map: Record<string, [string, string]> = {
+    raw_material: ["خامات", "Raw material"],
+    accessory: ["إكسسوار", "Accessory"],
+    finished_good: ["منتج مصنع", "Finished good"],
+    purchased_good: ["بضاعة مشتراة", "Purchased good"],
+    service: ["خدمة", "Service"],
+  };
+  const found = map[kind];
+  return found ? (ar(ctx) ? found[0] : found[1]) : (ar(ctx) ? "صنف" : "Item");
+}
+
+function warehouseKindLabel(kind: string, ctx: DrillContext) {
+  const map: Record<string, [string, string]> = {
+    raw_materials: ["خامات", "Raw materials"],
+    work_in_progress: ["تحت التشغيل", "Work in progress"],
+    finished_goods: ["منتج تام", "Finished goods"],
+    purchased_goods: ["بضاعة مشتراة", "Purchased goods"],
+    scrap: ["هالك", "Scrap"],
+    subcontractor: ["عهدة لدى الغير", "Subcontractor custody"],
+  };
+  const found = map[kind];
+  return found ? (ar(ctx) ? found[0] : found[1]) : (ar(ctx) ? "مخزن" : "Warehouse");
+}
+
+function partyKindLabel(kind: string, ctx: DrillContext) {
+  const map: Record<string, [string, string]> = {
+    customer: ["عميل", "Customer"],
+    supplier: ["مورد", "Supplier"],
+    both: ["عميل ومورد", "Customer & supplier"],
+    subcontractor: ["مصنع / ورشة تشغيل", "Subcontractor"],
+  };
+  const found = map[kind];
+  return found ? (ar(ctx) ? found[0] : found[1]) : (ar(ctx) ? "طرف" : "Party");
+}
+
+function db(ctx: DrillContext) {
+  if (!supabase) throw new Error(ar(ctx) ? "اتصال قاعدة البيانات غير مهيأ. تحقق من إعدادات الاتصال ثم حاول مرة أخرى." : "Database connection is not configured. Check the connection settings and try again.");
   return supabase;
 }
 
@@ -46,11 +84,11 @@ const invoiceTypes = ["sales_invoice", "purchase_invoice"];
 function invoiceName(type: string, ctx: DrillContext) {
   if (type === "sales_invoice") return ar(ctx) ? "فاتورة بيع" : "Sales invoice";
   if (type === "purchase_invoice") return ar(ctx) ? "فاتورة شراء" : "Purchase invoice";
-  return type;
+  return ar(ctx) ? "مستند" : "Document";
 }
 
 export async function loadDashboardDrilldown(key: string, ctx: DrillContext): Promise<Drilldown> {
-  const dbc = db();
+  const dbc = db(ctx);
   const arText = ar(ctx);
 
   if (key === "products") {
@@ -63,7 +101,7 @@ export async function loadDashboardDrilldown(key: string, ctx: DrillContext): Pr
         { key: "kind", label: arText ? "النوع" : "Type" },
         { key: "unit", label: arText ? "الوحدة" : "Unit" },
       ],
-      rows: rows.map((row) => ({ sku: row.sku, name: label(ctx, row), kind: row.product_kind, unit: row.base_unit })),
+      rows: rows.map((row) => ({ sku: row.sku, name: label(ctx, row), kind: productKindLabel(row.product_kind, ctx), unit: row.base_unit })),
       showTotals: false,
     };
   }
@@ -78,7 +116,7 @@ export async function loadDashboardDrilldown(key: string, ctx: DrillContext): Pr
         { key: "kind", label: arText ? "النوع" : "Type" },
         { key: "active", label: arText ? "الحالة" : "Status" },
       ],
-      rows: rows.map((row) => ({ code: row.code, name: label(ctx, row), kind: row.warehouse_type, active: row.is_active ? (arText ? "فعال" : "Active") : (arText ? "موقوف" : "Inactive") })),
+      rows: rows.map((row) => ({ code: row.code, name: label(ctx, row), kind: warehouseKindLabel(row.warehouse_type, ctx), active: row.is_active ? (arText ? "فعال" : "Active") : (arText ? "موقوف" : "Inactive") })),
       showTotals: false,
     };
   }
@@ -93,7 +131,7 @@ export async function loadDashboardDrilldown(key: string, ctx: DrillContext): Pr
         { key: "kind", label: arText ? "النوع" : "Type" },
         { key: "active", label: arText ? "الحالة" : "Status" },
       ],
-      rows: rows.map((row) => ({ code: row.party_code, name: label(ctx, row), kind: row.party_kind, active: row.is_active ? (arText ? "فعال" : "Active") : (arText ? "موقوف" : "Inactive") })),
+      rows: rows.map((row) => ({ code: row.party_code, name: label(ctx, row), kind: partyKindLabel(row.party_kind, ctx), active: row.is_active ? (arText ? "فعال" : "Active") : (arText ? "موقوف" : "Inactive") })),
       showTotals: false,
     };
   }
@@ -117,7 +155,7 @@ export async function loadDashboardDrilldown(key: string, ctx: DrillContext): Pr
         type: invoiceName(row.document_type, ctx),
         date: row.document_date,
         party: row.party_id ? partyMap.get(row.party_id) || "—" : "—",
-        status: row.status,
+        status: docStatusLabel(row.status, arText, true),
       })),
       showTotals: false,
     };
@@ -147,7 +185,7 @@ export async function loadDashboardDrilldown(key: string, ctx: DrillContext): Pr
         number: row.document_number,
         date: row.document_date,
         party: row.party_id ? partyMap.get(row.party_id) || "—" : "—",
-        currency: row.currency_code,
+        currency: currencyLabel(row.currency_code, arText),
         total: totals.get(row.id) || 0,
       })),
       currency: currencies.length === 1 ? currencies[0] : undefined,
@@ -299,7 +337,7 @@ export async function loadDashboardDrilldown(key: string, ctx: DrillContext): Pr
 
   if (key === "receivables" || key === "payables" || key === "overdue" || key === "dueSoon") {
     const type = key === "receivables" || key === "overdue" || key === "dueSoon" ? "sales_invoice" : "purchase_invoice";
-    const docs = await all<any>(dbc.from("documents").select("id,document_number,document_date,due_date,party_id,currency_code,exchange_rate").eq("branch_id", ctx.branchId).eq("status", "posted").eq("document_type", type));
+    const docs = await all<any>(dbc.from("documents").select("id,document_number,document_date,due_date,party_id,currency_code,exchange_rate").eq("branch_id", ctx.branchId).eq("status", "posted").eq("document_type", type).order("document_date", { ascending: false }));
     const ids = docs.map((row) => row.id);
     let lines: any[] = [], allocations: any[] = [], cashDocs: any[] = [], returns: any[] = [], returnAllocations: any[] = [];
     if (ids.length) {
@@ -343,7 +381,7 @@ export async function loadDashboardDrilldown(key: string, ctx: DrillContext): Pr
         date: doc.document_date,
         party: doc.party_id ? partyMap.get(doc.party_id) || "—" : "—",
         due: doc.due_date || doc.document_date,
-        currency: doc.currency_code,
+        currency: currencyLabel(doc.currency_code, arText),
         remaining,
         base: remaining * Number(doc.exchange_rate || 1),
       };
@@ -387,7 +425,7 @@ export async function loadDashboardDrilldown(key: string, ctx: DrillContext): Pr
     const parties = partyIds.length ? await all<any>(dbc.from("parties").select("id,name_ar,name_en").in("id", partyIds)) : [];
     const partyMap = new Map(parties.map((party: any) => [party.id, label(ctx, party)]));
     return {
-      title: arText ? `فواتير بعملة ${code}` : `Invoices in ${code}`,
+      title: arText ? `فواتير بعملة ${currencyLabel(code, arText)}` : `Invoices in ${currencyLabel(code, arText)}`,
       columns: [
         { key: "number", label: arText ? "رقم الفاتورة" : "Invoice No." },
         { key: "type", label: arText ? "النوع" : "Type" },

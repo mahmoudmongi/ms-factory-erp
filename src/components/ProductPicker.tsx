@@ -1,9 +1,10 @@
 import { useRef, useState } from "react";
 import { ChevronDown, X } from "lucide-react";
+import type { Language } from "../i18n";
 
 export type ProductPickerOption = { id: string; name: string; searchText?: string };
 
-export default function ProductPicker({ products, value, onChange, onPick, placeholder, emptyText, required, disabled, ariaLabel }: {
+export default function ProductPicker({ products, value, onChange, onPick, placeholder, emptyText, required, disabled, ariaLabel, clearLabel, language }: {
   products: ProductPickerOption[];
   value: string;
   onChange: (text: string) => void;
@@ -13,7 +14,11 @@ export default function ProductPicker({ products, value, onChange, onPick, place
   required?: boolean;
   disabled?: boolean;
   ariaLabel?: string;
+  clearLabel?: string;
+  language?: Language;
 }) {
+  const defaultClearLabel = clearLabel || (language === "en" ? "Clear selection" : "إفراغ الاختيار");
+  const defaultEmptyText = emptyText || (language === "en" ? "No matching results" : "لا توجد نتائج مطابقة");
   const [open, setOpen] = useState(false);
   const [highlight, setHighlight] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -65,8 +70,8 @@ export default function ProductPicker({ products, value, onChange, onPick, place
         <button
           type="button"
           className="search-select-clear"
-          aria-label="إفراغ الاختيار"
-          title="إفراغ الاختيار"
+          aria-label={defaultClearLabel}
+          title={defaultClearLabel}
           onMouseDown={e => e.preventDefault()}
           onClick={clearSelection}
         >
@@ -82,7 +87,7 @@ export default function ProductPicker({ products, value, onChange, onPick, place
               onMouseEnter={() => setHighlight(i)}>
               {p.name}
             </button>
-          )) : <div className="product-picker-empty">{emptyText || "لا توجد نتائج مطابقة"}</div>}
+          )) : <div className="product-picker-empty">{defaultEmptyText}</div>}
         </div>
       )}
     </div>
