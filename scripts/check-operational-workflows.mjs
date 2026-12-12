@@ -188,7 +188,8 @@ for (const fragment of [
   assert.ok(treasuryAccountGuard.toLowerCase().includes(fragment.toLowerCase()), "Missing treasury GL mapping guard: " + fragment);
 }
 assert.ok(treasury.includes("a.is_active&&a.allow_posting&&a.account_type===\"asset\""), "Treasury UI must only offer active posting asset accounts");
-assert.ok(treasury.includes("isValidTreasuryGlAccount(x.gl_account_id)"), "Treasury UI must disable opening balances for invalid GL mappings");
+assert.ok(treasury.includes("isValidTreasuryGlAccount(cashDraft.gl_account_id)") && treasury.includes("isValidTreasuryGlAccount(bankDraft.gl_account_id)"), "Treasury UI must validate GL mappings when saving cash/bank accounts");
+assert.ok(!treasury.includes('{!isValidTreasuryGlAccount(x.gl_account_id)&&<span className="stock-pill">{t.invalidGlAccount}</span>}'), "Treasury tables must not show invalid-GL pills on rows");
 console.log("Treasury GL mapping contract checks passed: active posting asset accounts only, enforced by database trigger and UI.");
 
 
@@ -348,5 +349,10 @@ assert.ok(stages.includes("dispatchableQuantity(op)"), "Stage dispatch quantity 
 assert.ok(databaseTypes.includes("create_external_subcontract_operation") && databaseTypes.includes("dispatch_subcontract_external_operation") && databaseTypes.includes("receive_subcontract_external_operation"), "External subcontract RPC typings must exist.");
 assert.ok(stages.includes('contractor_id:draft.parent_type==="subcontract"&&row&&"subcontractor_id" in row'), "Selecting a subcontract job must default its own subcontractor as the stage provider (explicit pick only; no open-time preset).");
 assert.ok(stages.includes('orders.filter(o=>["draft","released","in_progress"].includes(o.status))'), "Stage creation must not offer completed production orders.");
+assert.ok(subcontracting.includes('parties.filter(p=>p.party_kind==="subcontractor")'), "Subcontract factory picker must only offer parties classified as factory/workshop.");
+assert.ok(stages.includes('parties.filter(p=>p.party_kind==="subcontractor")') && stages.includes('x.party_kind==="subcontractor"'), "External stage contractor picker and default must only offer parties classified as factory/workshop.");
+assert.ok(!subcontracting.includes('["subcontractor","supplier","both"]') && !stages.includes('["subcontractor","supplier","both"]'), "Manufacturing execution pickers must not offer customers or suppliers as contracted factories.");
+const subcontractorKindMigration = readFileSync("supabase/migrations/20261212190000_subcontractor_party_kind_only.sql", "utf8");
+assert.ok((subcontractorKindMigration.match(/party_kind='subcontractor'/g)||[]).length===3 && !subcontractorKindMigration.includes("party_kind in ('subcontractor','supplier','both')"), "Subcontract execution RPCs must accept only factory/workshop parties.");
 
 assert.ok(!subcontracting.includes("استيراد") && !stages.includes("استيراد"), "Subcontracting screens must not expose the prohibited wording.");

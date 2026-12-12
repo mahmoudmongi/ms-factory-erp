@@ -14,6 +14,7 @@ import { AttachmentViewer, ProductImageButton, type AttachmentViewTarget } from 
 import BarcodeCameraScanner from "../../components/BarcodeCameraScanner";
 import { movementTypeLabel } from "../../lib/labels";
 import { downloadExcelFile } from "../../lib/export";
+import { useCreateIntent } from "../../lib/createIntent";
 
 type ProductRow = Tables<"products">;
 type VariantRow = Tables<"product_variants">;
@@ -95,8 +96,8 @@ export default function ProductsPage({ language,canWrite=true }: { language: Lan
   const [query, setQuery] = useState("");
   const [dateRange,setDateRange]=useState({from:"",to:""});
   const [filter, setFilter] = useState("all");
-  const [sortKey,setSortKey]=useState("sku");
-  const [sortDirection,setSortDirection]=useState<"asc"|"desc">("asc");
+  const [sortKey,setSortKey]=useState("balance");
+  const [sortDirection,setSortDirection]=useState<"asc"|"desc">("desc");
   const [visibleColumns,setVisibleColumns]=useState<Record<string,boolean>>({image:true,sku:true,name:true,kind:true,unit:true,barcode:true,reorder:true,balance:true,variants:true,unitMappings:true,active:true,actions:true});
   const [showColumnPicker,setShowColumnPicker]=useState(false);
   const [showForm, setShowForm] = useState(false);
@@ -198,7 +199,7 @@ export default function ProductsPage({ language,canWrite=true }: { language: Lan
         if(dateRange.from)productQuery=productQuery.gte("created_at",dateRange.from+"T00:00:00");
         if(dateRange.to)productQuery=productQuery.lte("created_at",dateRange.to+"T23:59:59.999");
         if(needle){const clauses=["sku","name_ar","name_en","barcode"].map(column=>column+".ilike.%"+needle+"%");if(/^m-/i.test(needle)){const tail=needle.slice(2).trim();if(tail)clauses.push("sku.ilike.%"+tail+"%","barcode.ilike.%"+tail+"%");}productQuery=productQuery.or(clauses.join(","));}
-        const sortColumns:Record<string,string>={sku:"sku",name:ar?"name_ar":"name_en",kind:"product_kind",unit:"base_unit",barcode:"barcode",reorder:"reorder_level",active:"is_active",variants:"variant_count"};
+        const sortColumns:Record<string,string>={sku:"sku",name:ar?"name_ar":"name_en",kind:"product_kind",unit:"base_unit",barcode:"barcode",reorder:"reorder_level",active:"is_active",variants:"variant_count",balance:"current_balance"};
         productQuery=productQuery.order(sortColumns[sortKey]||"sku",{ascending:sortDirection==="asc",nullsFirst:false}).order("id");
         const [p,u,w,pt,activeCount,variantCount] = await Promise.all([
           productQuery.range(0,productPageSize-1),
@@ -252,7 +253,7 @@ export default function ProductsPage({ language,canWrite=true }: { language: Lan
       if(dateRange.from)productQuery=productQuery.gte("created_at",dateRange.from+"T00:00:00");
       if(dateRange.to)productQuery=productQuery.lte("created_at",dateRange.to+"T23:59:59.999");
       if(needle){const clauses=["sku","name_ar","name_en","barcode"].map(column=>column+".ilike.%"+needle+"%");if(/^m-/i.test(needle)){const tail=needle.slice(2).trim();if(tail)clauses.push("sku.ilike.%"+tail+"%","barcode.ilike.%"+tail+"%");}productQuery=productQuery.or(clauses.join(","));}
-      const sortColumns:Record<string,string>={sku:"sku",name:ar?"name_ar":"name_en",kind:"product_kind",unit:"base_unit",barcode:"barcode",reorder:"reorder_level",active:"is_active",variants:"variant_count"};
+      const sortColumns:Record<string,string>={sku:"sku",name:ar?"name_ar":"name_en",kind:"product_kind",unit:"base_unit",barcode:"barcode",reorder:"reorder_level",active:"is_active",variants:"variant_count",balance:"current_balance"};
       const page=await productQuery.order(sortColumns[sortKey]||"sku",{ascending:sortDirection==="asc",nullsFirst:false}).order("id").range(from,to);
       if(page.error)throw page.error;
       const rows=(page.data||[]) as Array<ProductRow & {variant_count:number}>;
@@ -276,11 +277,11 @@ export default function ProductsPage({ language,canWrite=true }: { language: Lan
   useEffect(()=>()=>{ if(pendingImageUrl) URL.revokeObjectURL(pendingImageUrl); },[pendingImageUrl]);
 
   const filtered=products;
-  const sorted=products;
+  const sorted=sortKey==="balance"?[...products].sort((a,b)=>{const diff=Number(productBalances[a.id]||0)-Number(productBalances[b.id]||0);return (sortDirection==="asc"?diff:-diff)||a.sku.localeCompare(b.sku);}):products;
   const kindLabel = (kind: string) => productTypes.find(type=>type.code===kind)?.[ar?"name_ar":"name_en"]||productTypes.find(type=>type.code===kind)?.name_ar||kind;
 
   const labels:Record<string,string>={image:ar?"الصورة":"Image",sku:t.sku,name:t.name,kind:t.kind,unit:t.unit,barcode:t.barcode,reorder:t.reorder,balance:ar?"الرصيد الحالي":"Current Balance",variants:t.variants,unitMappings:t.unitMappings,active:t.active,actions:t.actions};
-  function toggleSort(key:string){if(sortKey===key)setSortDirection(v=>v==="asc"?"desc":"asc");else{setSortKey(key);setSortDirection("asc");}}
+  function toggleSort(key:string){if(sortKey===key)setSortDirection(v=>v==="asc"?"desc":"asc");else{setSortKey(key);setSortDirection(key==="balance"?"desc":"asc");}}
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -345,6 +346,8 @@ export default function ProductsPage({ language,canWrite=true }: { language: Lan
     setNotice(ar?"ستُحذف الصورة الحالية عند حفظ التعديلات. إلغاء النموذج سيبقيها كما هي.":"The current image will be deleted when you save. Cancelling the form keeps it unchanged.");
   }
   function openCreate(){setEditingId("");setDraft({sku:"",warehouseId:"",nameAr:"",nameEn:"",kind:"raw_material",unit:"",barcode:"",reorder:"0",sizes:"",colors:""});setPendingImage(null);setPendingImageUrl("");setEditingImage(null);setEditingImageUrl("");setImageDeleteConfirm(false);setPendingImageDelete(false);setError("");setNotice("");setShowForm(true);}
+ // Dashboard shortcut: same action as this page's own "Add item" button.
+ useCreateIntent("newProduct", () => { if (canWrite) openCreate(); });
   function openEdit(item:ProductView){setEditingId(item.id);setDraft({sku:item.sku,warehouseId:"",nameAr:item.name_ar,nameEn:item.name_en||"",kind:item.product_kind as ProductKind,unit:item.base_unit,barcode:item.barcode||"",reorder:String(item.reorder_level),sizes:"",colors:""});setPendingImage(null);setPendingImageUrl("");setEditingImage(null);setEditingImageUrl("");setImageDeleteConfirm(false);setPendingImageDelete(false);setError("");setNotice("");setShowForm(true); void (async()=>{ try{ const latest=await listLatestAttachments("product",[item.id]); const row=latest.get(item.id)||null; if(!row) return; const url=await resolveAttachmentUrl(row.storage_path); setEditingImage(row); setEditingImageUrl(url); }catch{ /* image is optional */ } })();}
   async function toggleActive(item:ProductView){if(!supabase||!canWrite)return;setBusy(true);setError("");setNotice("");const {error}=await supabase.from("products").update({is_active:!item.is_active}).eq("id",item.id);if(error)setError(getDatabaseError(error,language));else{invalidateQueryCache("products:");setNotice(ar?(item.is_active?"تم إيقاف الصنف.":"تم تفعيل الصنف."):(item.is_active?"Item deactivated.":"Item activated."));await load(true);}setBusy(false);}
   async function addVariant(event:FormEvent<HTMLFormElement>){
@@ -403,7 +406,7 @@ export default function ProductsPage({ language,canWrite=true }: { language: Lan
           <Search size={16} style={{position:"absolute",insetInlineStart:11,color:"#8792a5"}}/>
           <input className="catalog-search" style={{paddingInlineStart:34}} value={query} onChange={e=>setQuery(e.target.value)} placeholder={t.search}/><button type="button" className="catalog-button icon-only-action" style={{marginInlineStart:6}} onClick={()=>setSearchCameraOpen(true)} title={ar?"مسح باركود بكاميرا الموبايل للبحث":"Scan barcode with phone camera to search"} aria-label={ar?"مسح باركود بكاميرا الموبايل للبحث":"Scan barcode with phone camera to search"}><Camera size={16}/></button>
         </div>
-        <button type="button" className="catalog-button export-excel-button" onClick={()=>downloadExcelFile("Products",[t.sku,t.name,t.kind,t.unit,t.barcode,t.reorder,ar?"الرصيد الحالي":"Current Balance",t.active],sorted.map(p=>[shortDocumentNumber(p.sku),ar?p.name_ar:(p.name_en||p.name_ar),kindLabel(p.product_kind),units.find(u=>u.code===p.base_unit)?.[ar?"name_ar":"name_en"]||p.base_unit,p.barcode||"",Number(p.reorder_level||0),Number(productBalances[p.id]||0),p.is_active?t.activeLabel:t.inactiveLabel]))}>{ar?"تصدير Excel":"Export Excel"}</button>
+        <button type="button" className="catalog-button export-excel-button" onClick={()=>downloadExcelFile("Products",[t.sku,t.name,t.kind,t.unit,t.barcode,t.reorder,ar?"الرصيد الحالي":"Current Balance",t.active],sorted.map(p=>[shortDocumentNumber(p.sku),ar?p.name_ar:(p.name_en||p.name_ar),kindLabel(p.product_kind),units.find(u=>u.code===p.base_unit)?.[ar?"name_ar":"name_en"]||p.base_unit,p.barcode||"",Number(p.reorder_level||0),p.product_kind==="service"?0:Number(productBalances[p.id]||0),p.is_active?t.activeLabel:t.inactiveLabel]))}>{ar?"تصدير Excel":"Export Excel"}</button>
         {canWrite&&<button className="catalog-button primary" onClick={openCreate}><Plus size={16}/>{t.add}</button>}
       </div>
     </div>
@@ -427,7 +430,7 @@ export default function ProductsPage({ language,canWrite=true }: { language: Lan
           {visibleColumns.name&&<td className="product-name-cell">{canWrite?<button type="button" className="product-name-link" title={t.edit} aria-label={`${t.edit}: ${ar?p.name_ar:(p.name_en||p.name_ar)}`} onClick={e=>{e.stopPropagation();openEdit(p);}}><strong>{ar?p.name_ar:(p.name_en||p.name_ar)}</strong></button>:<strong>{ar?p.name_ar:(p.name_en||p.name_ar)}</strong>}<small>{ar?(p.name_en||""):p.name_ar}</small></td>}
           {visibleColumns.kind&&<td><span className="type-chip">{kindLabel(p.product_kind)}</span></td>}
           {visibleColumns.unit&&<td>{units.find(u=>u.code===p.base_unit)?.[ar?"name_ar":"name_en"] ?? p.base_unit}</td>}
-          {visibleColumns.barcode&&<td>{p.barcode||"—"}</td>}{visibleColumns.reorder&&<td className={((Number(p.reorder_level))<0?"negative-value":"")}>{Number(p.reorder_level).toLocaleString("en-US")}</td>}{visibleColumns.balance&&<td className={((Number(productBalances[p.id]||0))<0?"negative-value":"")}><button type="button" className="balance-value-link" title={t.movementReport} aria-label={`${t.movementReport}: ${ar?p.name_ar:(p.name_en||p.name_ar)}`} onClick={e=>{e.stopPropagation();setMovementProduct(p);}}>{Number(productBalances[p.id]||0).toLocaleString("en-US",{maximumFractionDigits:3})}</button></td>}
+          {visibleColumns.barcode&&<td>{p.barcode||"—"}</td>}{visibleColumns.reorder&&<td className={((Number(p.reorder_level))<0?"negative-value":"")}>{Number(p.reorder_level).toLocaleString("en-US")}</td>}{visibleColumns.balance&&<td className={((Number(productBalances[p.id]||0))<0?"negative-value":"")}>{p.product_kind==="service"?"—":<button type="button" className="balance-value-link" title={t.movementReport} aria-label={`${t.movementReport}: ${ar?p.name_ar:(p.name_en||p.name_ar)}`} onClick={e=>{e.stopPropagation();setMovementProduct(p);}}>{Number(productBalances[p.id]||0).toLocaleString("en-US",{maximumFractionDigits:3})}</button>}</td>}
           {visibleColumns.variants&&<td>{p.product_kind==="finished_good"?<button className="catalog-button" onClick={()=>{setSelected(p);setVariantDraft({size:"",color:""});setError("");}} title={p.variant_count?`${p.variant_count} ${t.variantCount}`:t.variants} aria-label={p.variant_count?`${p.variant_count} ${t.variantCount}`:t.variants}><Layers size={15}/>{p.variant_count?`${p.variant_count} ${t.variantCount}`:t.variants}</button>:p.variant_count?<button className="catalog-button" onClick={()=>setSelected(p)} title={`${p.variant_count} ${t.variantCount}`} aria-label={`${p.variant_count} ${t.variantCount}`}><Layers size={15}/>{`${p.variant_count} ${t.variantCount}`}</button>:"—"}</td>}
           {visibleColumns.unitMappings&&<td><button className="catalog-button" onClick={()=>void openUnitMappings(p)} title={t.unitMappings} aria-label={t.unitMappings}><ArrowLeftRight size={15}/>{t.unitMappings}</button></td>}
           {visibleColumns.active&&<td><span className={`stock-pill ${p.is_active?"":"low"}`}>{p.is_active?t.activeLabel:t.inactiveLabel}</span></td>}{visibleColumns.actions&&<td><div className="catalog-actions"><button type="button" className="catalog-button" style={{overflowWrap:"normal"}} onClick={e=>{e.stopPropagation();printLabels(p);}} title={t.printLabels} aria-label={t.printLabels}><Printer size={15}/>{t.printLabels}</button>{canWrite&&<><button className="catalog-button" style={{overflowWrap:"normal"}} disabled={busy} onClick={()=>openEdit(p)} title={t.edit} aria-label={t.edit}><Pencil size={15}/>{t.edit}</button><button className="catalog-button" style={{overflowWrap:"normal"}} disabled={busy} onClick={()=>void toggleActive(p)} title={p.is_active?t.deactivate:t.activate} aria-label={p.is_active?t.deactivate:t.activate}><Power size={15}/>{p.is_active?t.deactivate:t.activate}</button></>}</div></td>}

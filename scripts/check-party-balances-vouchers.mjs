@@ -5,6 +5,8 @@ const read = (path) => readFileSync(path, "utf8");
 const packageJson = JSON.parse(read("package.json"));
 
 const balances = read("src/lib/partyBalances.ts");
+const money = read("src/lib/money.ts");
+const invoiceDocument = read("src/lib/invoiceDocument.ts");
 const parties = read("src/modules/parties/PartiesPage.tsx");
 const searchSelect = read("src/components/SearchSelect.tsx");
 const css = read("src/ux-polish.css");
@@ -17,6 +19,8 @@ const trading = read("src/modules/trading/TradingPage.tsx");
 const mpoMigration = read("supabase/migrations/20261212100000_fix_m_po_26_status.sql");
 const warehousesMigration = read("supabase/migrations/20261212090000_default_warehouses_and_wallet_merge.sql");
 const walletNameMigration = read("supabase/migrations/20261212110000_wallet_bank_alias_display_name.sql");
+const journalPartyMigration = read("supabase/migrations/20261212170000_journal_line_party_attribution.sql");
+const journalExportMigration = read("supabase/migrations/20261212171000_journal_line_party_from_manager_export.sql");
 
 // Unified party balances: posted documents + posted cash documents in the
 // base currency, with the statement sign convention (debit +, credit -).
@@ -26,6 +30,33 @@ assert.match(balances, /partyMovementSign/, "Movement sign mapping must be share
 assert.match(balances, /from\("documents"\)/, "Balances must include posted documents");
 assert.match(balances, /from\("cash_documents"\)/, "Balances must include posted cash documents");
 assert.match(balances, /\.eq\("status", "posted"\)/, "Only posted movements may affect balances");
+assert.match(balances, /\.eq\("organization_id", scope\.organizationId\)/, "Party balances must aggregate posted movements across the organization (same ledger principle as item balances)");
+assert.doesNotMatch(balances, /\.eq\("branch_id", scope\.branchId\)/, "Party balances must not be limited to the current branch");
+assert.match(balances, /case "sales_return":[\s\S]*?return -1;/, "A sales return must always credit the customer (1200), whatever the party kind");
+assert.match(money, /partyDisplayBalance/, "Party balances must render signed by party nature (supplier/subcontractor flipped)");
+assert.doesNotMatch(money, /لنا|علينا/, "Money formatting must not use receivable/payable side wording for parties");
+assert.doesNotMatch(invoiceDocument, /لنا|علينا/, "Printed statements must not use receivable/payable side wording for parties");
+
+// Manual journals attributed per line (Manager.io style): posted journal
+// lines on 1200/2100 carrying journal_lines.party_id count in the balance
+// with their raw debit-positive sign; journals linked to a source document
+// are excluded so nothing double counts; the statement shows them too.
+assert.match(journalPartyMigration, /add column if not exists party_id/, "Journal lines must carry an optional party attribution column");
+assert.match(journalPartyMigration, /قيد مصاحب لفاتورة \(بيع\|شراء\) رقم/, "Companion import journals must be attributed to their invoice party by number");
+assert.match(journalPartyMigration, /Reversal of/, "Companion reversals must inherit the original line attribution");
+assert.match(journalPartyMigration, /MGR-C69396F7938E/, "Named Khoulio settlement journals must be attributed to Khoulio");
+assert.match(journalPartyMigration, /not exists \(select 1 from public\.sales_invoices/, "Attribution backfill must never touch journals linked to source documents");
+assert.match(balances, /from\("journal_lines"\)\.select\("journal_id,party_id,debit,credit"\)/, "Balances must read attributed journal lines on the control accounts");
+assert.match(balances, /\.in\("account_code", \["1200", "2100"\]\)/, "Only 1200/2100 journal lines may enter party balances");
+assert.match(balances, /linkedJournals\.has\(line\.journal_id\)/, "Journals already represented by a source document must be excluded from balances");
+assert.match(balances, /"journal_lines"/, "Party balances must refresh live when attributed journal lines change");
+assert.match(parties, /قيد يومية/, "Party statement must label manual journal movements");
+assert.match(parties, /\.eq\("party_id",party\.id\)\.in\("account_code",\["1200","2100"\]\)/, "Party statement must load the party's attributed journal lines");
+assert.match(parties, /m\.type==="journal"/, "Party statement source viewer must open attributed journals");
+assert.match(journalExportMigration, /jp_party_stage/, "Manager-export attribution must stage the exported manual-journal lines");
+assert.match(journalExportMigration, /file_n = 1 and db_n = 1/, "Export attribution must apply only on unique date/account/amount keys");
+assert.match(journalExportMigration, /مصنع MS Factory/, "Export attribution must cover the factory party named in the export");
+assert.match(journalExportMigration, /MGR-JRN-097/, "Date-shifted journal must be covered by the journal-number keyed fix");
 
 // Parties register: balance column, highest-first default sort (positive,
 // then zero, then negative), and balance in the Excel export.
@@ -35,13 +66,22 @@ assert.match(parties, /sortDirection.*useState<"asc"\|"desc">\("desc"\)/, "Parti
 assert.match(parties, /sortHeader\(t\.balance,"balance"\)/, "Parties table must expose a sortable balance column");
 assert.match(parties, /partyBalances\.get\(p\.id\)\|\|0/, "Parties rows/export must render the computed balance");
 
+// Voucher invoice picker: posted returns reduce the collectible/payable
+// remainder (same netting as invoice_settlement_status), and cash refunds
+// already paid against a return add back — otherwise returned amounts
+// showed as still outstanding and could be collected/paid twice.
+assert.match(treasury, /from\("sales_returns"\)\.select\("id,sales_invoice_document_id,total_amount"\)/, "Voucher picker must load posted sales returns per invoice");
+assert.match(treasury, /from\("purchase_returns"\)\.select\("id,purchase_invoice_document_id,total_amount"\)/, "Voucher picker must load posted purchase returns per invoice");
+assert.match(treasury, /cash_document_return_allocations/, "Voucher picker must load cash refunds paid against returns");
+assert.match(treasury, /-\(returnedByInvoice\.get\(x\.id\)\|\|0\)\+\(refundedByInvoice\.get\(x\.id\)\|\|0\)/, "Voucher picker totals must be net of posted returns (refunds added back)");
+
 // Pickers show the party balance next to the name without changing matching.
 assert.match(searchSelect, /meta\?: string/, "SearchSelect must support an optional meta label");
 assert.match(searchSelect, /search-select-meta/, "SearchSelect must render the meta label");
 assert.match(css, /\.search-select-meta/, "Meta label must be styled");
 for (const [name, source] of [["treasury", treasury], ["sales", sales], ["purchase", purchase], ["trading", trading]]) {
   assert.match(source, /usePartyBalances\(\)/, `${name} party pickers must load balances`);
-  assert.match(source, /partyBalanceLabel\(partyBalances\.get\(p\.id\),baseCurrency(?:,ar)?\)/, `${name} party pickers must show the balance beside the party name`);
+  assert.match(source, /partyBalanceLabel\(partyBalances\.get\(p\.id\),baseCurrency,ar,p\.party_kind\)/, `${name} party pickers must show the balance beside the party name, signed by party nature`);
 }
 
 // Vouchers live on their own page; the treasury home no longer hosts the
@@ -52,6 +92,11 @@ assert.match(treasury, /initialVoucherSide/, "Vouchers page must open on the req
 assert.doesNotMatch(treasury, /id:"vouchers"|id: "vouchers"/, "Treasury home must not host the vouchers tab");
 assert.match(accounting, /post_treasury_opening_balance/, "Opening balance must be posted from the chart of accounts");
 assert.match(accounting, /treasury_opening_balances/, "Chart of accounts must know which accounts already have an opening balance");
+// Journal lines for the whole ledger must be fetched in small id chunks:
+// one giant journal_id IN list overflows PostgREST/Warp request headers
+// (PGRSTX00 "Request headers too large") once the journal count grows.
+assert.match(accounting, /ids\.slice\(i,i\+40\)/, "Accounting journal lines must be fetched in 40-id chunks");
+assert.doesNotMatch(accounting, /\.in\("journal_id",ids\)/, "Accounting must not send every journal id in a single request");
 
 // Data fixes shipped as guarded migrations.
 assert.match(mpoMigration, /M-PO-26/, "M-PO-26 migration must target the imported order");
@@ -76,6 +121,7 @@ const manufacturingMigration = read("supabase/migrations/20261212120000_manufact
 const costTypesMigration = read("supabase/migrations/20261212130000_widen_manufacturing_cost_types.sql");
 const drilldown = read("src/modules/dashboard/dashboardDrilldown.ts");
 const dashboard = read("src/modules/dashboard/DashboardPage.tsx");
+const reports = read("src/modules/reports/ReportsPage.tsx");
 const settingsPage = read("src/modules/settings/SettingsPage.tsx");
 
 assert.match(internalProd, /useState<"created"/, "Internal production must default to newest-first by creation date");
@@ -122,6 +168,11 @@ assert.match(drilldown, /key === "manufactured"/, "Drilldown must expose receive
 assert.match(drilldown, /overduePurchases/, "Overdue drilldown must split purchases from sales");
 assert.match(drilldown, /inPeriod\(row\.journal_date\)/, "Journal drilldowns must respect the selected period");
 assert.match(dashboard, /from:dateRange\.from/, "Dashboard must pass the period into drilldowns");
+assert.match(dashboard, /fetchPartyBalancesMap/, "Dashboard outstanding totals must use the shared party ledger");
+assert.match(dashboard, /ledgerReceivables/, "Dashboard receivables/payables must come from signed party-ledger positives/negatives, including on-account vouchers");
+assert.match(balances, /asOf\?\.lte|asOf \? .*\.lte\("document_date", asOf\)/, "Party ledger must support an inclusive as-of cutoff for historical snapshots");
+assert.match(reports, /fetchPartyBalancesMap/, "Reports party summary must use the shared party ledger");
+assert.match(reports, /ledgerBalances/, "Reports party totals must come from ledger balances (invoices - vouchers - returns), not capped per-invoice remainders");
 assert.match(dashboard, /sales_returns/, "Finance totals must be net of posted sales returns");
 assert.match(dashboard, /purchase_returns/, "Finance totals must be net of posted purchase returns");
 assert.match(dashboard, /withDashboardDateRange\(supabase\.from\("journals"\)/, "Profit/cash snapshot must respect the selected period");

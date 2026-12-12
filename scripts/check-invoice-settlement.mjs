@@ -28,7 +28,7 @@ for (const page of [sales, purchases]) {
  assert.match(page, /from\("invoice_settlement_status"\)/);
  assert.match(page, /settlementAmount\(i\.id,"paid_amount"\)/);
  assert.match(page, /settlementAmount\(i\.id,"returned_amount"\)/);
- assert.match(page, /settlementAmount\(i\.id,"outstanding_amount"\)/);
+ assert.ok(/settlementAmount\(i\.id,"outstanding_amount"\)/.test(page) || /invoiceOutstanding\(i\.id\)/.test(page), "Outstanding must come from settlement status or the derived invoice outstanding");
  assert.ok(page.includes("{t.paymentStatus}") || page.includes('invoiceSortHeader(t.paymentStatus,"payment")'), "Settlement status column must remain visible when the table is sortable");
  assert.match(page, /\{currencyLabel\(i\.currency_code,ar\)\}/);
  assert.match(page, /settlementAmount\(i\.id,"paid_amount"\)/);
@@ -36,6 +36,17 @@ for (const page of [sales, purchases]) {
 }
 assert.match(types, /invoice_settlement_status: \{/);
 assert.match(types, /outstanding_amount: number \| null/);
+
+const invoiceDocument = readFileSync("src/lib/invoiceDocument.ts", "utf8");
+assert.match(purchases, /fetchPurchaseAdditionalCosts/, "Purchase invoices must load companion-journal additional costs");
+assert.match(purchases, /MGRJV-P/, "Companion lookup must key by the MGRJV-P<n> journal number");
+assert.match(purchases, /Reversal of MGRJV-P/, "Reversed companions must net to zero in the additional-cost lines");
+assert.match(purchases, /invoiceAdditionalCosts\.map/, "Additional costs must render as total lines in the invoice detail");
+assert.match(purchases, /additionalCosts:invoiceAdditionalCosts\.filter\(cost=>cost\.account_code!=="6120"\)\.map/, "Printed purchase invoices must include the non-shipping additional-cost lines");
+assert.match(purchases, /c\.account_code!=="6120"/, "Shipping must stay out of the amount due to the supplier while remaining visible in the invoice detail");
+assert.match(purchases, /invoiceOutstanding\(i\.id\)/, "Purchase list outstanding must derive from the total including non-shipping additional costs");
+assert.match(invoiceDocument, /additionalCostsTotal/, "Invoice document total must include companion additional costs");
+assert.match(invoiceDocument, /for \(const cost of additionalCosts\) totalRow/, "Invoice document must print one total row per additional-cost account");
 
 const invoiceTotal = 1000, paid = 400, returned = 100;
 assert.equal(Math.max(0, invoiceTotal - paid - returned), 500);

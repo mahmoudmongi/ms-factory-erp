@@ -1,5 +1,6 @@
 import { printElementAsA4, shareElementAsPdf } from "./pdf";
 import { currencyLabel } from "./format";
+import { partyDisplayBalance } from "./money";
 
 /**
  * Clean, Manager-style A4 invoice document built from real invoice data.
@@ -27,6 +28,14 @@ export type InvoiceDocumentPayment = {
   statusLabel?: string;
 };
 
+/** One signed non-invoice-line amount from an imported companion journal
+ *  (shipping, bank charges, subcontracting, sundries, purchase discounts…),
+ *  labelled by its chart-of-accounts name. */
+export type InvoiceDocumentAdditionalCost = {
+  label: string;
+  amount: number;
+};
+
 export type InvoiceDocumentData = {
   kind: "sales" | "purchase";
   language: "ar" | "en";
@@ -48,6 +57,8 @@ export type InvoiceDocumentData = {
   outstanding?: number;
   /** Whole-invoice (header) discount in document currency, if any. */
   headerDiscount?: number;
+  /** Companion-journal additional costs/discounts in document currency. */
+  additionalCosts?: InvoiceDocumentAdditionalCost[];
   /** Actual settlement vouchers allocated to this invoice (posted only). */
   payments?: InvoiceDocumentPayment[];
   notes?: string;
@@ -114,7 +125,9 @@ export function buildInvoiceDocumentElement(data: InvoiceDocumentData, options?:
   const subtotal = data.lines.reduce((sum, l) => sum + l.quantity * l.unitPrice, 0);
   const discountTotal = data.lines.reduce((sum, l) => sum + (l.discount || 0), 0);
   const headerDiscount = Math.max(0, Number(data.headerDiscount || 0));
-  const grandTotal = data.lines.reduce((sum, l) => sum + l.total, 0) - headerDiscount;
+  const additionalCosts = (data.additionalCosts || []).filter(cost => Math.abs(Number(cost.amount || 0)) > 0.005);
+  const additionalCostsTotal = additionalCosts.reduce((sum, cost) => sum + Number(cost.amount || 0), 0);
+  const grandTotal = data.lines.reduce((sum, l) => sum + l.total, 0) - headerDiscount + additionalCostsTotal;
 
   const root = el("div", {
     width: "794px",
@@ -279,6 +292,7 @@ export function buildInvoiceDocumentElement(data: InvoiceDocumentData, options?:
   totalRow(ar ? "الإجمالي الفرعي" : "Subtotal", `${money(subtotal)} ${curr}`, false, false, undefined, subtotal < 0);
   if (discountTotal > 0) totalRow(ar ? "خصم البنود" : "Line Discounts", `${money(discountTotal)} ${curr}`, false, false, undefined, discountTotal < 0);
   if (headerDiscount > 0) totalRow(ar ? "خصم الفاتورة" : "Invoice Discount", `${money(headerDiscount)} ${curr}`, false, false, undefined, headerDiscount < 0);
+  for (const cost of additionalCosts) totalRow(cost.label, `${money(cost.amount)} ${curr}`, false, false, undefined, cost.amount < 0);
   totalRow(ar ? "الإجمالي" : "Total", `${money(grandTotal)} ${curr}`, true, true, undefined, grandTotal < 0);
   if (data.paid !== undefined && ((data.paid || 0) > 0 || (data.payments?.length || 0) > 0)) totalRow(ar ? "المدفوع" : "Paid", `${money(data.paid)} ${curr}`, false, false, "#1d4e79", (data.paid || 0) < 0);
   if (data.outstanding !== undefined) totalRow(ar ? "المستحق" : "Due Amount", `${money(data.outstanding)} ${curr}`, true, false, "#1d4e79", data.outstanding < 0);
@@ -411,6 +425,7 @@ export type StatementDocumentRow = {
   dateLabel: string;
   number: string;
   typeLabel: string;
+  description?: string;
   debit: number;
   credit: number;
   balance: number;
@@ -433,6 +448,9 @@ export type StatementDocumentData = {
   partyName: string;
   partyCode: string;
   partyKindLabel: string;
+  /** Raw party kind ("customer"|"supplier"|"both"|"subcontractor") used to
+   *  sign the running/closing balances by party nature. */
+  partyKind?: string;
   partyPhone?: string | null;
   partyEmail?: string | null;
   partyTaxNumber?: string | null;
@@ -579,10 +597,10 @@ export function buildStatementDocumentElement(data: StatementDocumentData, optio
       [String(index + 1), "start", false, false],
       [row.dateLabel, "start", false, false],
       [row.number, "start", false, false],
-      [row.typeLabel, "start", false, false],
+      [row.description&&row.description!==row.typeLabel?row.typeLabel+" — "+row.description:row.typeLabel, "start", false, false],
       [row.debit > 0 ? money(row.debit) : "—", "end", false, row.debit < 0],
       [row.credit > 0 ? money(row.credit) : "—", "end", false, row.credit < 0],
-      [money(row.balance), "end", true, row.balance < 0],
+      [money(partyDisplayBalance(row.balance, data.partyKind)), "end", true, partyDisplayBalance(row.balance, data.partyKind) < 0],
       ...(showCurrencyColumn ? [[currencyLabel(row.currency, ar), "end", false, false] as [string, string, boolean, boolean]] : []),
     ];
     for (const [text, align, bold, negative] of cells) {
@@ -619,9 +637,9 @@ export function buildStatementDocumentElement(data: StatementDocumentData, optio
         fontSize: "16px", fontWeight: "bold", color: ACCENT_DARK, background: ACCENT_TINT_STRONG, borderRadius: "8px",
       });
       const closingLabel = ar
-        ? (total.balance >= 0 ? `الرصيد الختامي (${currencyLabel(total.currency, ar)}) — لنا` : `الرصيد الختامي (${currencyLabel(total.currency, ar)}) — علينا`)
-        : (total.balance >= 0 ? `Closing Balance (${currencyLabel(total.currency, ar)}) — Receivable` : `Closing Balance (${currencyLabel(total.currency, ar)}) — Payable`);
-      closing.append(el("span", { whiteSpace: "nowrap" }, closingLabel), el("span", { whiteSpace: "nowrap", flexShrink: "0", color: total.balance < 0 ? NEGATIVE : undefined }, money(Math.abs(total.balance))));
+        ? `الرصيد الختامي (${currencyLabel(total.currency, ar)})`
+        : `Closing Balance (${currencyLabel(total.currency, ar)})`;
+      closing.append(el("span", { whiteSpace: "nowrap" }, closingLabel), el("span", { whiteSpace: "nowrap", flexShrink: "0", color: partyDisplayBalance(total.balance, data.partyKind) < 0 ? NEGATIVE : undefined }, money(partyDisplayBalance(total.balance, data.partyKind))));
       totals.appendChild(closing);
     }
     totalsWrap.appendChild(totals);

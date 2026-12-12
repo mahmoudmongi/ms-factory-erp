@@ -14,6 +14,7 @@ import { supabase } from "../../lib/supabase";
 import { downloadExcelFile } from "../../lib/export";
 import { printElementAsA4, shareElementAsPdf } from "../../lib/pdf";
 import DateInput from "../../components/DateInput";
+import { useCreateIntent } from "../../lib/createIntent";
 
 type Kind = "sales" | "purchases";
 type Document = { id:string; document_number:string; document_date:string; party_id:string|null; status:string };
@@ -176,6 +177,12 @@ export default function ReturnsPage({language,kind,canWrite=true,canTreasuryView
  const partyMap=useMemo(()=>new Map(parties.map(x=>[x.id,x])),[parties]);
  const warehouseMap=useMemo(()=>new Map(warehouses.map(x=>[x.id,x])),[warehouses]);
  const invoiceOptions=invoices.filter(inv=>allocations.some(x=>x.invoice_document_id===inv.id&&Number(x.available_quantity)>0));
+ // Dashboard shortcut: same action as this page's own create button (openCreate).
+ const retryReturnIntent = useCreateIntent(isSales ? "salesReturn" : "purchaseReturn", () => {
+  if (loading || !invoiceOptions.length) return false;
+  openCreate();
+ });
+ useEffect(() => { if (!loading && invoiceOptions.length) retryReturnIntent(); }, [loading, invoiceOptions.length]);
  const warehouseOptions=useMemo(()=>{
   if(isSales)return warehouses;
   const ids=new Set(allocations.filter(x=>x.invoice_document_id===invoiceId&&Number(x.available_quantity)>0&&x.warehouse_id).map(x=>x.warehouse_id as string));

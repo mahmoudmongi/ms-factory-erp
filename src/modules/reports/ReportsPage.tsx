@@ -8,6 +8,7 @@ import { getErpScope, getDatabaseError, localDateString, localDateBoundaryIso } 
 import DateInput from "../../components/DateInput";
 import { downloadExcelFile } from "../../lib/export";
 import SearchSelect from "../../components/SearchSelect";
+import { fetchPartyBalancesMap } from "../../lib/partyBalances";
 
 type Report="sales"|"purchases"|"returns"|"treasury"|"inventory"|"production"|"subcontracting"|"trialBalance"|"balanceSheet"|"incomeStatement"|"cashFlow"|"arAging"|"apAging"|"payroll"|"topCustomers"|"topSuppliers"|"topProducts"|"profitability"|"partyAging"|"dailyCashFlow"|"lowStock"|"movementLedger"|"treasuryBalances";
 type Row={id:string;document?:string;date?:string;party?:string;amount?:number;currency?:string;status?:string;sku?:string;item?:string;warehouse?:string;quantity?:number;value?:number;planned?:number;received?:number;accepted?:number;rejected?:number;cost?:number;accountCode?:string;account?:string;category?:string;bucket?:string;debit?:number;credit?:number;balance?:number;opening?:number;inflow?:number;outflow?:number;closing?:number};
@@ -231,7 +232,14 @@ export default function ReportsPage({language}:{language:Language}){
        g.docs++;if(dueDate<g.oldest)g.oldest=dueDate;if(dueDate<asOfDate)g.overdue+=baseAmount;
        grouped.set(d.party_id||"",g);}
      }
-     const agingResult:Row[]=[...grouped.entries()].map(([id,g])=>({id,party:partyNameMap2.get(id)||"—",inflow:g.receivable,outflow:g.payable,balance:g.receivable-g.payable,quantity:g.docs,date:g.oldest,value:g.overdue}));
+     // Party totals follow the shared party ledger (posted invoices - posted
+     // vouchers - posted returns through the as-of date, organization-wide),
+     // so unallocated receipts/payments and return credits count too. The
+     // per-invoice loop above only supplies doc count / oldest due / overdue.
+     let ledgerBalances:Map<string,number>|null=null;
+     try{ledgerBalances=await fetchPartyBalancesMap({organizationId:scope.organizationId,branchId:scope.branchId,userId:scope.userId},false,supabase as any,asOfDate);}catch{ledgerBalances=null;}
+     if(ledgerBalances){for(const [pid,raw] of ledgerBalances){const g=grouped.get(pid)||{receivable:0,payable:0,docs:0,oldest:"",overdue:0};g.receivable=raw>0?raw:0;g.payable=raw<0?-raw:0;grouped.set(pid,g);}for(const pid of grouped.keys()){if(!ledgerBalances.has(pid)){const g=grouped.get(pid);if(g){g.receivable=0;g.payable=0;}}}}
+     const agingResult:Row[]=[...grouped.entries()].map(([id,g])=>({id,party:partyNameMap2.get(id)||"—",inflow:g.receivable,outflow:g.payable,balance:g.receivable-g.payable,quantity:g.docs,date:g.oldest,value:g.overdue})).filter(x=>Math.abs(Number(x.balance||0))>0.005||Number(x.quantity||0)>0);
      agingResult.sort((a,b)=>Math.abs(Number(b.balance||0))-Math.abs(Number(a.balance||0)));
      const recvTotal=agingResult.reduce((n,x)=>n+Number(x.inflow||0),0),payTotal=agingResult.reduce((n,x)=>n+Number(x.outflow||0),0);
      setRows(agingResult);setMetrics({total:recvTotal,count:agingResult.length,average:recvTotal-payTotal,secondary:payTotal,extra:agingResult.reduce((n,x)=>n+Number(x.value||0),0)});

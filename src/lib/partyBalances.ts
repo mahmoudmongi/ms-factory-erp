@@ -2,23 +2,42 @@ import { createClient } from "@supabase/supabase-js";
 import { useEffect, useState } from "react";
 import type { Database } from "./database.types";
 import { fetchAllRows, getErpScope } from "./erp";
-import { getOrLoadCached } from "./queryCache";
+import { getOrLoadCached, invalidateQueryCache } from "./queryCache";
+import { useErpRealtimeRefresh } from "./realtime";
 import { supabase } from "./supabase";
 import { formatPartyBalance } from "./money";
 
 /**
  * Unified party balances in the organization base currency.
  *
+ * One ledger principle for every party balance (the same way item balances
+ * sum every stock movement): the balance is the signed sum of ALL posted
+ * movements of the party across the organization — posted sales/purchase
+ * invoices (net of the header discount), posted cash documents (receipts,
+ * payments and cash refunds of returns) and posted sales/purchase returns,
+ * each converted at its exchange rate. Example for a customer: sales
+ * invoice 1,000 -> balance 1,000; receipt voucher 200 -> 800; sales return
+ * 100 -> 700. Suppliers mirror it (purchase invoice -, payment +,
+ * purchase return + in raw debit-positive terms).
+ *
+ * Manual journal lines carrying an explicit party attribution
+ * (journal_lines.party_id, the Manager.io way) on the 1200/2100 control
+ * accounts count too, with their raw debit-positive sign — the amounts are
+ * already in base currency. Settlements, discounts and account settlements
+ * recorded as journals rather than cash documents therefore land in the
+ * balance. Journals already linked to an invoice, cash document or return
+ * are excluded so nothing counts twice.
+ *
  * The sign convention mirrors the party statement (PartiesPage): debit is
- * positive, credit is negative. Posted documents contribute their line
- * totals and posted cash documents contribute their amounts, each converted
- * at the document exchange rate. Customers therefore show a positive
- * receivable balance and suppliers a negative (payable) balance.
+ * positive, credit is negative. Customers therefore show a positive
+ * receivable balance and suppliers a negative (payable) balance before
+ * display flipping by party nature (see partyDisplayBalance in money.ts).
  */
 export type PartyBalanceScope = { organizationId: string; branchId: string; userId?: string };
 
 /** +1 = debit movement, -1 = credit movement, 0 = not a balance movement. */
-export function partyMovementSign(documentType: string, partyKind?: string | null): number {
+export function partyMovementSign(documentType: string, _partyKind?: string | null): number {
+  // _partyKind kept for API compatibility; no sign depends on it any more.
   switch (documentType) {
     case "sales_invoice":
     case "sales":
@@ -27,7 +46,9 @@ export function partyMovementSign(documentType: string, partyKind?: string | nul
     case "purchase":
       return -1;
     case "sales_return":
-      return partyKind === "customer" ? -1 : 1;
+      // A sales return always credits the customer control account (1200),
+      // whatever the party kind: it reduces what the customer owes us.
+      return -1;
     case "purchase_return":
       return 1;
     case "payment":
@@ -41,13 +62,19 @@ export function partyMovementSign(documentType: string, partyKind?: string | nul
   }
 }
 
-export function partyBalanceLabel(balance: number | undefined, currency: string, arabic = false): string {
-  return formatPartyBalance(balance, currency, arabic);
+export function partyBalanceLabel(balance: number | undefined, currency: string, arabic = false, partyKind?: string | null): string {
+  return formatPartyBalance(balance, currency, arabic, partyKind);
+}
+
+/** Drop every cached party-balance map so the next read reloads fresh. */
+export function invalidatePartyBalances(): void {
+  invalidateQueryCache("party-balances:");
 }
 
 /** Loads the shared party-balance map for the current ERP scope (cached). */
 export function usePartyBalances(): Map<string, number> {
   const [balances, setBalances] = useState<Map<string, number>>(new Map());
+  const [version, setVersion] = useState(0);
   useEffect(() => {
     let active = true;
     (async () => {
@@ -58,7 +85,14 @@ export function usePartyBalances(): Map<string, number> {
       } catch { /* balance badges are decorative; the selector still works without them */ }
     })();
     return () => { active = false; };
-  }, []);
+  }, [version]);
+  // Balances change whenever a document, voucher or return is posted —
+  // including from other pages — so reload on the same realtime feed the
+  // other modules use instead of serving a stale cached map.
+  useErpRealtimeRefresh(() => {
+    invalidatePartyBalances();
+    setVersion((v) => v + 1);
+  }, ["documents", "cash_documents", "sales_returns", "purchase_returns", "journals", "journal_lines"]);
   return balances;
 }
 
@@ -71,8 +105,9 @@ export async function fetchPartyBalancesMap(
   scope: PartyBalanceScope,
   force = false,
   client: ReturnType<typeof createClient<Database>> = supabase as ReturnType<typeof createClient<Database>>,
+  asOf?: string,
 ): Promise<Map<string, number>> {
-  const key = `party-balances:${scope.userId || "scope"}:${scope.organizationId}:${scope.branchId}`;
+  const key = `party-balances:${scope.userId || "scope"}:${scope.organizationId}:${scope.branchId}:${asOf || "all"}`;
   return getOrLoadCached<Map<string, number>>(key, async () => {
     const balances = new Map<string, number>();
     const add = (partyId: string | null | undefined, signedBaseAmount: number) => {
@@ -80,37 +115,43 @@ export async function fetchPartyBalancesMap(
       balances.set(partyId, (balances.get(partyId) || 0) + signedBaseAmount);
     };
 
+    // Optional as-of cutoff (inclusive) keeps historical snapshots honest:
+    // a balance "through" a date sums only movements dated on/before it.
+    const docQuery = (client as any).from("documents")
+      .select("id,party_id,document_type,exchange_rate,header_discount_amount")
+      .eq("organization_id", scope.organizationId)
+      .eq("status", "posted")
+      .not("party_id", "is", null);
+    const cashQuery = (client as any).from("cash_documents")
+      .select("party_id,document_type,amount,exchange_rate")
+      .eq("organization_id", scope.organizationId)
+      .eq("status", "posted")
+      .not("party_id", "is", null);
+    const salesReturnQuery = (client as any).from("sales_returns")
+      .select("party_id,total_amount,exchange_rate")
+      .eq("organization_id", scope.organizationId)
+      .eq("status", "posted")
+      .not("party_id", "is", null);
+    const purchaseReturnQuery = (client as any).from("purchase_returns")
+      .select("party_id,total_amount,exchange_rate")
+      .eq("organization_id", scope.organizationId)
+      .eq("status", "posted")
+      .not("party_id", "is", null);
     const [partyResult, docResult, cashResult, salesReturnResult, purchaseReturnResult] = await Promise.all([
       fetchAllRows<{ id: string; party_kind: string }>(
         (client as any).from("parties").select("id,party_kind").eq("organization_id", scope.organizationId),
       ),
       fetchAllRows<{ id: string; party_id: string | null; document_type: string; exchange_rate: number | null; header_discount_amount: number | null }>(
-        (client as any).from("documents")
-          .select("id,party_id,document_type,exchange_rate,header_discount_amount")
-          .eq("branch_id", scope.branchId)
-          .eq("status", "posted")
-          .not("party_id", "is", null),
+        asOf ? docQuery.lte("document_date", asOf) : docQuery,
       ),
       fetchAllRows<{ party_id: string | null; document_type: string; amount: number; exchange_rate: number | null }>(
-        (client as any).from("cash_documents")
-          .select("party_id,document_type,amount,exchange_rate")
-          .eq("branch_id", scope.branchId)
-          .eq("status", "posted")
-          .not("party_id", "is", null),
+        asOf ? cashQuery.lte("document_date", asOf) : cashQuery,
       ),
       fetchAllRows<{ party_id: string | null; total_amount: number; exchange_rate: number | null }>(
-        (client as any).from("sales_returns")
-          .select("party_id,total_amount,exchange_rate")
-          .eq("branch_id", scope.branchId)
-          .eq("status", "posted")
-          .not("party_id", "is", null),
+        asOf ? salesReturnQuery.lte("return_date", asOf) : salesReturnQuery,
       ),
       fetchAllRows<{ party_id: string | null; total_amount: number; exchange_rate: number | null }>(
-        (client as any).from("purchase_returns")
-          .select("party_id,total_amount,exchange_rate")
-          .eq("branch_id", scope.branchId)
-          .eq("status", "posted")
-          .not("party_id", "is", null),
+        asOf ? purchaseReturnQuery.lte("return_date", asOf) : purchaseReturnQuery,
       ),
     ]);
     if (partyResult.error) throw partyResult.error;
@@ -157,6 +198,42 @@ export async function fetchPartyBalancesMap(
       add(ret.party_id, sign * Number(ret.total_amount || 0) * rateOf(ret.exchange_rate));
     }
 
+    // Manual journals attributed per line (journal_lines.party_id) on the
+    // 1200/2100 control accounts: settlements, discounts and account
+    // settlements recorded as journals belong in the party balance with
+    // their raw debit-positive sign (already base currency). Journals
+    // linked to a source document are already represented by that document,
+    // so they are excluded to avoid double counting.
+    const journalQuery = (client as any).from("journals")
+      .select("id,journal_date")
+      .eq("organization_id", scope.organizationId)
+      .eq("status", "posted");
+    const [journalResult, attributedResult, linkedSalesInvoices, linkedPurchaseInvoices, linkedCashDocuments, linkedSalesReturns, linkedPurchaseReturns] = await Promise.all([
+      fetchAllRows<{ id: string; journal_date: string }>(asOf ? journalQuery.lte("journal_date", asOf) : journalQuery),
+      fetchAllRows<{ journal_id: string; party_id: string | null; debit: number; credit: number }>(
+        (client as any).from("journal_lines").select("journal_id,party_id,debit,credit").in("account_code", ["1200", "2100"]).not("party_id", "is", null),
+      ),
+      fetchAllRows<{ journal_id: string | null }>((client as any).from("sales_invoices").select("journal_id").not("journal_id", "is", null)),
+      fetchAllRows<{ journal_id: string | null }>((client as any).from("purchase_invoices").select("journal_id").not("journal_id", "is", null)),
+      fetchAllRows<{ journal_id: string | null }>((client as any).from("cash_documents").select("journal_id").eq("organization_id", scope.organizationId).not("journal_id", "is", null)),
+      fetchAllRows<{ journal_id: string | null }>((client as any).from("sales_returns").select("journal_id").eq("organization_id", scope.organizationId).not("journal_id", "is", null)),
+      fetchAllRows<{ journal_id: string | null }>((client as any).from("purchase_returns").select("journal_id").eq("organization_id", scope.organizationId).not("journal_id", "is", null)),
+    ]);
+    if (journalResult.error) throw journalResult.error;
+    if (attributedResult.error) throw attributedResult.error;
+    const postedJournals = new Set((journalResult.data || []).map((j) => j.id));
+    const linkedJournals = new Set<string>();
+    for (const linked of [linkedSalesInvoices, linkedPurchaseInvoices, linkedCashDocuments, linkedSalesReturns, linkedPurchaseReturns]) {
+      if (linked.error) throw linked.error;
+      for (const row of linked.data || []) if (row.journal_id) linkedJournals.add(row.journal_id);
+    }
+    for (const line of attributedResult.data || []) {
+      if (!postedJournals.has(line.journal_id) || linkedJournals.has(line.journal_id)) continue;
+      add(line.party_id, Number(line.debit || 0) - Number(line.credit || 0));
+    }
+
     return balances;
-  }, { force });
+  // Short TTL and no stale serving: balances must reflect postings made
+  // from any page as soon as they happen (see usePartyBalances realtime).
+  }, { force, ttlMs: 60_000, staleMs: 0 });
 }

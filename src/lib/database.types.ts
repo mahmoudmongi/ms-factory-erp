@@ -1359,6 +1359,7 @@ export type Database = {
           exchange_rate: number
           id: string
           journal_id: string
+          party_id: string | null
         }
         ComputedFields: never
         Insert: {
@@ -1372,6 +1373,7 @@ export type Database = {
           exchange_rate?: number
           id?: string
           journal_id: string
+          party_id?: string | null
         }
         Update: {
           account_code?: string
@@ -1384,6 +1386,7 @@ export type Database = {
           exchange_rate?: number
           id?: string
           journal_id?: string
+          party_id?: string | null
         }
         Relationships: [
           {
@@ -1412,6 +1415,13 @@ export type Database = {
             columns: ["journal_id"]
             isOneToOne: false
             referencedRelation: "journals"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "journal_lines_party_id_fkey"
+            columns: ["party_id"]
+            isOneToOne: false
+            referencedRelation: "parties"
             referencedColumns: ["id"]
           },
         ]
@@ -4973,6 +4983,7 @@ export type Database = {
           barcode: string | null
           base_unit: string
           created_at: string
+          current_balance: number
           default_warehouse_id: string | null
           id: string
           is_active: boolean

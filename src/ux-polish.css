@@ -63,15 +63,32 @@ button:disabled { opacity: .58; cursor: not-allowed; }
 .content { color: var(--erp-text); }
 
 /* Page hierarchy and common surfaces */
-.page-heading { margin-bottom: 18px; }
-.page-heading h1 { color: var(--erp-text); letter-spacing: -.35px; line-height: 1.3; }
+.page-heading { margin-bottom: 10px; align-items: center; }
+/* The brand already sits in the top bar; the eyebrow only repeated it and
+   pushed the dashboard content down. */
+.page-heading .eyebrow { display: none; }
+.page-heading h1 { color: var(--erp-text); letter-spacing: -.35px; line-height: 1.3; font-size: 24px; }
+.page-heading > div:first-child { min-width: 0; }
 .page-heading p, .module-toolbar p { color: var(--erp-muted); line-height: 1.65; }
+.page-heading p { margin: 2px 0 0; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .eyebrow { color: var(--erp-muted); font-weight: 650; }
 .module-toolbar {
   align-items: center;
-  margin: 8px 0 16px;
+  margin: 2px 0 10px;
 }
-.module-toolbar h2 { color: var(--erp-text); font-size: clamp(18px, 1.4vw, 21px); letter-spacing: -.2px; }
+.module-toolbar h2 { color: var(--erp-text); font-size: clamp(20px, 1.5vw, 24px); letter-spacing: -.2px; }
+/* Desktop toolbars keep title, hint, tabs and actions on one row so the data
+   starts higher; the hint truncates instead of pushing the actions to a
+   second row. */
+@media (min-width: 900px) {
+  .module-toolbar { flex-wrap: nowrap; }
+  .module-toolbar > div:first-child { display: flex; align-items: center; flex-wrap: nowrap; gap: 10px; min-width: 0; flex: 1 1 auto; }
+  .module-toolbar > div:first-child > h2 { margin: 0; flex: 0 0 auto; }
+  .module-toolbar > div:first-child > p { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .module-toolbar > div:first-child > .inventory-tabs { flex: 0 0 auto; margin: 0; padding: 0; border: 0; }
+  .module-toolbar .catalog-actions,
+  .module-toolbar > button { flex: 0 0 auto; flex-wrap: nowrap; }
+}
 .panel, .metric-card, .catalog-summary article, .warehouse-card, .document-detail-meta>div, .document-detail-total, .reconciliation-workspace, .stock-count-add-line, .one-step-line {
   border-color: var(--erp-border);
   border-radius: var(--erp-radius);
@@ -91,8 +108,8 @@ button:disabled { opacity: .58; cursor: not-allowed; }
 /* Tabs: inactive tabs must remain readable in both themes. */
 .workspace-tabs {
   gap: 7px;
-  margin: 0 0 20px;
-  padding: 0 0 10px;
+  margin: 0 0 6px;
+  padding: 0 0 6px;
   border-color: var(--erp-border);
   scrollbar-width: thin;
 }
@@ -454,6 +471,10 @@ html body #root .erp-period-filter>button.selected {
 
 /* Treasury overview cards are navigable summaries, not static labels. */
 .catalog-summary { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+/* Registers with exactly three totals (count / posted / draft) fill the row
+   instead of leaving an empty fourth track. Four-card summaries (treasury)
+   keep the contract above unchanged. */
+.catalog-summary:has(> article:nth-child(3):last-child) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .catalog-summary .treasury-summary-card {
   display:flex;
   min-width:0;
@@ -503,6 +524,7 @@ html body #root .erp-period-filter>button.selected {
   gap:6px;
   border:0;
   padding:0;
+  min-height:0;
   color:inherit;
   background:transparent;
   font:inherit;
@@ -655,8 +677,11 @@ textarea {
      on one line (see the document-number rules in the card blocks below). */
   td:not(.document-number) { overflow-wrap: anywhere; }
   td button { min-height: 32px; padding: 5px 7px; font-size: 12px; }
+  /* Touch targets on phones stay comfortable even though desktop row
+     actions are compact (30px global rule below in the cascade order). */
+  html body #root td .catalog-button:not(.icon-only-action) { min-height: 36px !important; padding: 6px 10px !important; }
 
-  /* Summary cards and charts use a stable two-column rhythm. */
+  /* Summary cards and charts keep a stable two-column rhythm. */
   .metrics, .catalog-summary {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
@@ -727,6 +752,7 @@ textarea {
   align-items:center;
   gap:5px;
   padding:4px 2px;
+  min-height:0;
   border:0;
   color:inherit;
   background:transparent;
@@ -806,19 +832,23 @@ html[data-theme="dark"] .metric-card .metric-icon { background: color-mix(in srg
 }
 /* Density: reclaim vertical chrome on desktop. */
 @media (min-width: 761px) {
-  .content { padding: 16px clamp(12px, 1.6vw, 24px) 22px; }
-  .page-heading { margin-bottom: 12px; }
-  .panel { padding: 14px 16px; }
-  .metric-card { min-height: 98px; }
+  .content { padding: 12px clamp(10px, 1.3vw, 20px) 16px; }
+  .page-heading { margin-bottom: 10px; }
+  .panel { padding: 12px 14px; }
+  .metric-card { min-height: 86px; }
   .catalog-modal { padding: 16px; }
   .erp-period-filter { margin: 8px 0; gap: 6px; }
-  .module-toolbar { margin-bottom: 10px; }
+  .module-toolbar { margin-bottom: 8px; }
   .warehouse-hub-tabs { padding: 5px 0; margin-bottom: 6px; }
+  /* The report type strip is a single swipeable row on desktop too; wrapping
+     it used to cost three rows of vertical space above every report. */
+  html body #root .report-tabs { flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-inline: contain; }
 }
 /* Density: same reclaim inside the mobile shell (bottom clearance kept). */
 @media (max-width: 760px) {
   .content { padding: 12px 10px 24px; }
   .page-heading { margin: 2px 0 10px; }
+  .page-heading p { white-space: normal; }
   .panel { padding: 11px; }
   .catalog-modal, .catalog-modal.wide, .document-detail-modal { padding: 12px 10px calc(12px + env(safe-area-inset-bottom)); }
   .erp-period-filter { margin: 8px 0; gap: 6px; }
@@ -971,7 +1001,7 @@ html body #root .erp-period-dates .erp-date-shell input { width: 100% !important
 }
 @media (min-width: 761px) {
   /* Desktop registers keep the wrapping grid, just tighter. */
-  .catalog-filters { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)) !important; gap: 8px !important; margin-bottom: 8px !important; }
+  .catalog-filters { display: grid !important; grid-template-columns: repeat(auto-fit, minmax(132px, 1fr)) !important; gap: 7px !important; margin-bottom: 7px !important; }
   html body #root .catalog-filters input:not([type="checkbox"]):not([type="radio"]),
   html body #root .catalog-filters select { min-height: 36px !important; padding: 6px 10px !important; }
   html body #root .report-filters input:not([type="checkbox"]):not([type="radio"]),
@@ -1109,8 +1139,8 @@ html body #root .product-editor-modal .catalog-form-actions { position: static; 
 .catalog-button.export-excel-button,
 .erp-period-bar > button.catalog-button.export-excel-button,
 .period-filter-actions > button.catalog-button.export-excel-button {
-  min-height: 42px;
-  padding: 8px 14px;
+  min-height: 38px;
+  padding: 6px 12px;
   border-radius: 10px;
   color: #11703c;
   border: 1px solid #bfe6cf;
@@ -1393,8 +1423,8 @@ html body #root .document-detail-meta .full .catalog-actions .catalog-button {
   }
 }
 html body #root td .catalog-actions .catalog-button:not(.icon-only-action) {
-  min-height: 38px;
-  padding: 6px 10px;
+  min-height: 30px;
+  padding: 4px 10px;
   white-space: nowrap;
 }
 
@@ -1409,7 +1439,7 @@ html body #root td button.catalog-button:not(.icon-only-action) {
 }
 html body #root td .catalog-button:not(.icon-only-action) {
   flex: 0 0 auto !important;
-  min-height: 36px;
+  min-height: 30px;
   white-space: nowrap;
 }
 html body #root td .catalog-actions > .catalog-button:not(.icon-only-action) {
@@ -1511,6 +1541,15 @@ html body #root .catalog-actions input.catalog-search {
    their own grid cell at the row end — never a full-width row of their own. */
 html body #root .one-step-line > button { justify-self: end; padding: 5px 10px; }
 
+/* Line discount: amount and percentage share one compact row instead of
+   stacking and stretching the invoice line to double height. */
+html body #root .one-step-line .one-step-discount {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(46px, .55fr);
+  gap: 6px;
+}
+html body #root .one-step-line .one-step-discount input { width: 100%; min-width: 0; }
+
 /* Mobile: invoice form line fields pair up two per row (quantity next to
    price, etc.) instead of stacking one per row; the item picker spans the
    full card width above them. */
@@ -1525,7 +1564,13 @@ html body #root .one-step-line > button { justify-self: end; padding: 5px 10px; 
 @media (max-width: 760px) {
   html body #root .catalog-filters { flex-wrap: wrap !important; overflow-x: visible !important; }
   html body #root .catalog-filters > * { flex: 1 1 44% !important; min-width: 0 !important; }
-  html body #root .catalog-filters > input { flex-basis: 100% !important; }
+  html body #root .catalog-filters > input[type="number"] { flex: 1 1 44% !important; }
+  html body #root .catalog-filters > input:not([type="number"]):not([type="checkbox"]):not([type="radio"]) { flex-basis: 100% !important; }
+  html body #root .catalog-filters > input[type="checkbox"],
+  html body #root .catalog-filters > input[type="radio"] { flex: 0 0 auto !important; }
+  /* An action button never stretches across the row, so the filter panel
+     keeps its height for the table. */
+  html body #root .catalog-filters > button { flex: 0 0 auto !important; }
   html body #root .erp-period-filter { flex-wrap: wrap !important; }
   html body #root .erp-period-filter > * { flex: 1 1 28% !important; min-width: 0 !important; }
 }
@@ -1979,6 +2024,50 @@ html body #root .settings-panel td select { width: 100%; min-width: 0; box-sizin
   html body #root .catalog-modal.wide.user-modal { width: min(780px, calc(100vw - 48px)); }
 }
 
+/* Toolbar date fields (accounting financial-statement "from/to" dates):
+   the label sits beside its date box on the same line as the neighbouring
+   select/button, instead of stacking above it and pushing the box down. */
+html body #root .module-toolbar .catalog-actions > label:has(> .erp-date-shell) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--erp-muted);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+html body #root .module-toolbar .catalog-actions > label:has(> .erp-date-shell) > .erp-date-shell {
+  flex: 0 0 130px;
+  width: 130px;
+}
+/* That toolbar also packs a report-type select, both date fields, the run
+   button and hide-zero toggles: on narrower screens it may wrap onto a
+   second line instead of squeezing the heading out of the row. */
+html body #root .module-toolbar .catalog-actions:has(> label > .erp-date-shell) {
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+}
+
+/* Subcontract job entry follows the internal production order pattern:
+   a compact sheet (not the 920px wide dialog), header fields three-across
+   (number, planned, expected return) then factory/product paired, and each
+   material line on one row (material, unit, qty — plus variant when the
+   item carries sizes) instead of wrapping onto a second row. */
+@media (min-width: 761px) {
+  html body #root .catalog-modal.subcontract-create-modal { width: min(700px, calc(100vw - 48px)); }
+  html body #root .catalog-form.subcontract-head-form { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  /* Factory takes one column; the finished product search spans the other
+     two so the second row leaves no empty third column. */
+  html body #root .catalog-form.subcontract-head-form > label:nth-child(5) { grid-column: span 2; }
+  html body #root .catalog-form.subcontract-material-line {
+    grid-template-columns: minmax(0, 1.6fr) minmax(0, .8fr) minmax(0, .6fr);
+  }
+  html body #root .catalog-form.subcontract-material-line:has(> label:nth-of-type(4)) {
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, .9fr) minmax(0, .7fr) minmax(0, .55fr);
+  }
+}
+
 /* Desktop editable tables (≥761px): cell controls shrink to their cell.
    The mobile card rules above already force width:100%/min-width:0 on table
    inputs, but on desktop no such rule existed anywhere (settings tables
@@ -2034,8 +2123,13 @@ html body #root .settings-panel td select { width: 100%; min-width: 0; box-sizin
   display: flex;
   flex-direction: column;
   align-items: flex-end;
-  gap: 8px;
-  padding: 8px 8px 0;
+  gap: 6px;
+  padding: 3px 8px 0;
+}
+.table-col-picker-button {
+  min-height: 28px;
+  padding: 3px 10px;
+  font-size: 12px;
 }
 .table-col-picker-panel {
   display: flex;
@@ -2102,7 +2196,7 @@ html body #root .settings-panel td select { width: 100%; min-width: 0; box-sizin
 .product-barcode-input-row { display: flex; align-items: center; gap: 8px; }
 .product-barcode-input-row input { flex: 1; min-width: 0; }
 .product-image-inline { flex: 1 1 260px; min-width: 0; }
-.product-name-link, .balance-value-link { background: none; border: 0; padding: 0; margin: 0; font: inherit; color: inherit; cursor: pointer; text-align: start; }
+.product-name-link, .balance-value-link { background: none; border: 0; padding: 0; margin: 0; min-height: 0; font: inherit; color: inherit; cursor: pointer; text-align: start; }
 .product-name-link:hover strong, .balance-value-link:hover { text-decoration: underline; }
 @media (max-width: 760px) {
   .attachment-row { flex-wrap: wrap; }
@@ -2121,3 +2215,167 @@ html body #root .settings-panel td select { width: 100%; min-width: 0; box-sizin
 .dashboard-shortcuts > strong { display: block; margin-bottom: 8px; font-size: 14px; }
 .dashboard-shortcuts-row { display: flex; flex-wrap: wrap; gap: 8px; }
 .dashboard-shortcuts-row .dashboard-shortcut { display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; }
+/* =========================================================================
+   Density pass — desktop and phone (Dec 2026 review)
+   Goal: give the data the screen. Every rule below owns selectors that no
+   earlier block in this file declares, so the single-owner contract holds.
+   ========================================================================= */
+
+/* Desktop listing tables scroll inside their panel: the header row stays
+   visible while scrolling and the horizontal scrollbar is always reachable
+   at the bottom edge (it used to sit after the last of 50 rows). */
+@media (min-width: 761px) {
+  html body #root .catalog-table-panel .table-wrap {
+    max-height: calc(100dvh - 400px);
+    overflow: auto;
+    overscroll-behavior-inline: contain;
+  }
+  html body #root .catalog-table-panel .table-wrap thead th {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    background: var(--erp-surface);
+    box-shadow: inset 0 -1px 0 var(--erp-border);
+  }
+  /* The document number (first column) stays pinned while the rest scrolls
+     sideways, so a row never loses its identity. */
+  html body #root .catalog-table-panel .table-wrap tbody td:first-child,
+  html body #root .catalog-table-panel .table-wrap tfoot th:first-child {
+    position: sticky;
+    inset-inline-start: 0;
+    z-index: 2;
+    background: var(--erp-surface);
+    border-inline-end: 1px solid var(--erp-border);
+  }
+  /* Header cell of that pinned column sits above both sticky layers. */
+  html body #root .catalog-table-panel .table-wrap thead th:first-child {
+    position: sticky;
+    inset-inline-start: 0;
+    z-index: 4;
+    background: var(--erp-surface);
+    border-inline-end: 1px solid var(--erp-border);
+  }
+  html body #root .catalog-table-panel .table-wrap tbody td,
+  html body #root .catalog-table-panel .table-wrap tbody th { padding: 6px 9px; }
+  html body #root .catalog-table-panel .table-wrap tbody td { font-size: 13px; }
+}
+
+/* Sales invoice entry: a wide sheet on desktop and one compact row per line
+   (item, unit, size, qty, price, discount) instead of six stacked fields. */
+@media (min-width: 761px) {
+  html body #root .catalog-modal.invoice-entry-modal {
+    width: min(1120px, calc(100vw - 40px));
+    max-height: 92vh;
+  }
+  /* Header fields share one row: customer, date, warehouse and currency;
+     a foreign-currency invoice adds the exchange rate as a fifth field. */
+  html body #root .invoice-entry-modal .invoice-head-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.7fr) minmax(0, .9fr) minmax(0, 1.3fr) minmax(0, .95fr);
+    gap: 12px;
+    align-items: end;
+  }
+  html body #root .invoice-entry-modal .invoice-head-grid:has(> label:nth-child(5)) {
+    grid-template-columns: minmax(0, 1.7fr) minmax(0, .85fr) minmax(0, 1.25fr) minmax(0, .9fr) minmax(0, .75fr);
+  }
+  html body #root .invoice-entry-modal .invoice-head-grid > label { min-width: 0; }
+  /* Stock-posting flag and barcode scanner share the next row. */
+  html body #root .invoice-entry-modal .invoice-tools-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    gap: 12px;
+    align-items: end;
+  }
+  html body #root .invoice-entry-modal .invoice-tools-row > label { min-width: 0; }
+  html body #root .invoice-entry-modal .one-step-auto-stock { align-self: stretch; }
+  /* Subtotal and net total sit side by side instead of stacking. */
+  html body #root .invoice-entry-modal .invoice-total-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+  html body #root .invoice-entry-modal .invoice-total-row .invoice-net-total { margin-top: 0; }
+  html body #root .invoice-entry-modal .one-step-line {
+    grid-template-columns: minmax(180px, 2.2fr) repeat(3, minmax(0, 1fr)) minmax(118px, 1.1fr) minmax(96px, auto);
+  }
+  html body #root .invoice-entry-modal .one-step-line:has(> button:nth-child(7)) {
+    grid-template-columns: minmax(170px, 1.9fr) repeat(4, minmax(0, 1fr)) minmax(118px, 1fr) minmax(96px, auto);
+  }
+  html body #root .invoice-entry-modal .one-step-line > label:first-child { grid-column: auto; }
+  /* Purchase lines add unit (always) and variant (when the item has sizes) to
+     the sales layout — received/accepted/rejected/price stay on the same row
+     instead of wrapping under the item picker. */
+  html body #root .invoice-entry-modal.purchase-entry-modal .one-step-line:has(> button:nth-child(8)) {
+    grid-template-columns: minmax(180px, 2fr) minmax(96px, .8fr) repeat(4, minmax(0, .75fr)) minmax(118px, 1fr) minmax(96px, auto);
+  }
+  html body #root .invoice-entry-modal.purchase-entry-modal .one-step-line:has(> button:nth-child(9)) {
+    grid-template-columns: minmax(170px, 1.9fr) minmax(90px, .75fr) minmax(110px, .9fr) repeat(4, minmax(0, .7fr)) minmax(112px, 1fr) minmax(92px, auto);
+  }
+}
+
+@media (max-width: 760px) {
+  html body #root .invoice-entry-modal .invoice-head-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  html body #root .invoice-entry-modal .invoice-head-grid > label:first-child { grid-column: 1 / -1; }
+  /* Currency without an exchange rate fills the row instead of leaving a gap. */
+  html body #root .invoice-entry-modal .invoice-head-grid > label:last-child:nth-child(4) { grid-column: 1 / -1; }
+  html body #root .invoice-entry-modal .invoice-tools-row { display: grid; gap: 10px; }
+  /* Scanner input and camera button stay on one line on the phone. */
+  html body #root .invoice-entry-modal .barcode-scan-controls { flex-direction: row; align-items: stretch; }
+  html body #root .invoice-entry-modal .barcode-scan-controls .catalog-button { flex: 0 0 auto; padding-inline: 10px; }
+  html body #root .invoice-entry-modal .invoice-total-row { display: grid; gap: 10px; }
+  /* Remove-line action spans the row and aligns to the card edge. */
+  html body #root .invoice-entry-modal .one-step-line > button { grid-column: 1 / -1; }
+  html body #root .invoice-entry-modal .invoice-net-total {
+    flex-direction: row;
+    align-items: center;
+    margin-top: 0;
+    padding: 10px 12px;
+  }
+  html body #root .invoice-entry-modal .invoice-net-total strong { font-size: 16px; }
+}
+
+/* Phone registers: a compact card per document — number + status on the
+   first line, customer on the second, date + total on the third, and the
+   outstanding balance on the fourth. Low-value columns stay in the desktop
+   table and are hidden here instead of becoming ten label/value rows. */
+@media (max-width: 760px) {
+  html body #root table.register-compact tbody tr {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "num status"
+      "party party"
+      "date total"
+      "out out"
+      "actions actions";
+    gap: 3px 10px;
+    padding: 9px 12px;
+  }
+  html body #root table.register-compact tbody td {
+    display: block !important;
+    width: auto !important;
+    padding: 0 !important;
+    border: 0 !important;
+    text-align: start;
+    font-size: 12.5px;
+  }
+  html body #root table.register-compact tbody td::before { display: none !important; }
+  html body #root table.register-compact tbody td:nth-child(4),
+  html body #root table.register-compact tbody td:nth-child(6),
+  html body #root table.register-compact tbody td:nth-child(7),
+  html body #root table.register-compact tbody td:nth-child(9),
+  html body #root table.register-compact tbody td:nth-child(11) { display: none !important; }
+  html body #root table.register-compact tbody td:nth-child(1) { grid-area: num; font-weight: 700; font-size: 13.5px; }
+  html body #root table.register-compact tbody td:nth-child(2) { grid-area: party; color: var(--erp-muted); white-space: normal; }
+  html body #root table.register-compact tbody td:nth-child(3) { grid-area: date; color: var(--erp-muted); }
+  html body #root table.register-compact tbody td:nth-child(5) { grid-area: total; font-weight: 700; font-size: 14px; text-align: end; }
+  html body #root table.register-compact tbody td:nth-child(8) { grid-area: out; color: var(--erp-muted); font-size: 11.5px; }
+  html body #root table.register-compact tbody td:nth-child(8)::before { content: attr(data-label) ": "; display: inline !important; font-weight: 600; }
+  html body #root table.register-compact tbody td:nth-child(10) { grid-area: status; justify-self: end; }
+  html body #root table.register-compact tbody td:nth-child(12) { grid-area: actions; }
+  html body #root table.register-compact tbody td:nth-child(12):not(:has(.catalog-button)) { display: none !important; }
+}

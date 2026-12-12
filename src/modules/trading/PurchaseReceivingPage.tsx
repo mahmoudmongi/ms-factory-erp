@@ -13,6 +13,7 @@ import { downloadExcelFile } from "../../lib/export";
 import { shareSummaryAsPdf } from "../../lib/pdf";
 import { getOrLoadCached, invalidateQueryCache } from "../../lib/queryCache";
 import { useErpRealtimeRefresh } from "../../lib/realtime";
+import { useCreateIntent } from "../../lib/createIntent";
 
 
 async function cachedRows<T>(query:any,key:string,force=false):Promise<{data:T[]|null;error:any|null}>{
@@ -96,6 +97,12 @@ export default function PurchaseReceivingPage({ language,canWrite=true }: { lang
  const partyMap = useMemo(()=>new Map(parties.map(x=>[x.id,x])),[parties]);
  const orderMap = useMemo(()=>new Map(orders.map(x=>[x.id,x])),[orders]);
  const receivableOrders = orders.filter(x=>x.status==="approved"||x.status==="partially_received");
+ // Dashboard shortcut: same action as this page's own create button (openNew).
+ const retryReceiptIntent = useCreateIntent("goodsReceipt", () => {
+  if (loading || !receivableOrders.length || !warehouses.length) return false;
+  openNew();
+ });
+ useEffect(() => { if (!loading && receivableOrders.length && warehouses.length) retryReceiptIntent(); }, [loading, receivableOrders.length, warehouses.length]);
  const selectedLines = lines.filter(x=>x.document_id===selectedOrder && Number(x.quantity)>(receivedMap[x.id]||0));
  const visibleReceipts = receipts.filter(r=>(!dateRange.from||r.receipt_date>=dateRange.from)&&(!dateRange.to||r.receipt_date<=dateRange.to)&&[r.receipt_number,shortDocumentNumber(r.receipt_number),orderMap.get(r.purchase_order_id)?.document_number||"",shortDocumentNumber(orderMap.get(r.purchase_order_id)?.document_number||""),...lines.filter(l=>l.document_id===r.purchase_order_id).flatMap(l=>{const p=productMap.get(l.product_id);return p?[p.sku,shortDocumentNumber(p.sku),p.barcode||"",p.name_ar,p.name_en||""]:[];})].some(x=>x.toLowerCase().includes(query.trim().toLowerCase())));
 

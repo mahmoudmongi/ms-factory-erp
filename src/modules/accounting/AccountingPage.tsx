@@ -97,9 +97,9 @@ export default function AccountingPage({language,canWrite=true,canManageSettings
    if(a.error)throw a.error;if(p.error)throw p.error;if(j.error)throw j.error;if(org.error)throw org.error;if(cc.error)throw cc.error;if(cb.error)throw cb.error;if(wa.error)throw wa.error;if(ba.error)throw ba.error;if(ob.error)throw ob.error;
    setBaseCurrency(org.data.base_currency||"EGP");
    const ids=(j.data||[]).map(x=>x.id);
-   const lr=ids.length?await fetchAllRows(supabase.from("journal_lines").select("journal_id,account_id,account_code,cost_center_id,debit,credit,description").in("journal_id",ids)):{data:[],error:null};
-   if(lr.error)throw lr.error;
-   setAccounts((a.data||[]) as Account[]);setPeriods((p.data||[]) as Period[]);setJournals((j.data||[]) as Journal[]);setLines((lr.data||[]) as JournalLine[]);setCostCenters((cc.data||[]) as CostCenter[]);
+   const lineRows:JournalLine[]=[];let lineError:unknown=null;for(let i=0;i<ids.length;i+=40){const part=await fetchAllRows(supabase.from("journal_lines").select("journal_id,account_id,account_code,cost_center_id,debit,credit,description").in("journal_id",ids.slice(i,i+40)));if(part.error){lineError=part.error;break;}lineRows.push(...((part.data||[]) as JournalLine[]));}
+   if(lineError)throw lineError;
+   setAccounts((a.data||[]) as Account[]);setPeriods((p.data||[]) as Period[]);setJournals((j.data||[]) as Journal[]);setLines(lineRows);setCostCenters((cc.data||[]) as CostCenter[]);
     setTreasuryLinks([...((cb.data||[]) as any[]).filter(x=>x.gl_account_id).map(x=>({kind:"cash" as const,id:x.id,gl_account_id:x.gl_account_id,name_ar:x.name_ar||"",name_en:x.name_en||"",code:x.account_code||"",currency_code:x.currency_code||org.data.base_currency||"EGP"})),...((ba.data||[]) as any[]).filter(x=>x.gl_account_id).map(x=>({kind:"bank" as const,id:x.id,gl_account_id:x.gl_account_id,name_ar:x.bank_name_ar||x.account_name||"",name_en:x.bank_name_en||x.account_name||"",code:x.bank_code||"",currency_code:x.currency_code||org.data.base_currency||"EGP"})),...((wa.data||[]) as any[]).filter(x=>x.gl_account_id).map(x=>({kind:"wallet" as const,id:x.id,gl_account_id:x.gl_account_id,name_ar:x.name_ar||"",name_en:x.name_en||"",code:x.wallet_code||"",currency_code:x.currency_code||org.data.base_currency||"EGP",legacy_bank_account_id:x.legacy_bank_account_id||null}))]);
     setOpeningLinks((ob.data||[]) as {cash_box_id:string|null;bank_account_id:string|null}[]);
    const postingAccounts=(a.data||[]).filter(x=>x.is_active&&x.allow_posting);

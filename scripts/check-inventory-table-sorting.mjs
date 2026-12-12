@@ -2,8 +2,9 @@ import { readFileSync } from "node:fs";
 import { strict as assert } from "node:assert";
 
 const source = readFileSync("src/modules/inventory/InventoryPage.tsx", "utf8");
-assert.match(source, /\[sortKey,setSortKey\]=useState\("sku"\)/, "Inventory must retain a selected sort key");
-assert.match(source, /\[sortDirection,setSortDirection\]=useState<"asc"\|"desc">\("asc"\)/, "Inventory must support both sort directions");
+assert.match(source, /\[sortKey,setSortKey\]=useState\("qty"\)/, "Inventory balances must default to quantity sorting (highest first)");
+assert.match(source, /\[sortDirection,setSortDirection\]=useState<"asc"\|"desc">\("desc"\)/, "Inventory must default to descending order for balances");
+assert.ok(source.includes('p.product_kind==="service"') || source.includes("product_kind===\"service\""), "Services must be excluded from warehouse balances");
 assert.match(source, /function sortRows<T>\(rows:T\[\]\)/, "Inventory sorting must preserve source arrays");
 assert.match(source, /localeCompare\(String\(right\?\?""\),ar\?"ar":"en",\{numeric:true,sensitivity:"base"\}\)/, "Inventory text sorting must respect Arabic/English locale and numeric values");
 for (const token of ["sortedBalances", "sortedMoves", "sortedTransfers", "sortedCounts", "sortedFifo", "sortedValuations"]) {
