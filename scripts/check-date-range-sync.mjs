@@ -25,7 +25,7 @@ assert.match(parties, /order\("document_date",\{ascending:false\}\)/);
 const hr = readFileSync("src/modules/hr/HRPage.tsx", "utf8");
 assert.doesNotMatch(hr, /gte\("work_date",today\(\)\.slice\(0,8\)/);
 const toolbar = source.slice(source.indexOf('return <div className="erp-period-filter"'));
-const expected = ["onExport&&", "Clear filters", "Select period", "Year", "Month", "Week", "Today"];
+const expected = ["onExport&&", "Clear period", "Select period", "Year", "Month", "Week", "Today"];
 let previous = -1;
 for (const token of expected) { const index = toolbar.indexOf(token); assert.ok(index > previous, "Toolbar order must remain Export → Clear → Period → Year → Month → Week → Today"); previous = index; }
 assert.ok(source.includes('className="erp-period-bar"'), "Period chips must live in one compact bar instead of stacking rows");

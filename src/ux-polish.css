@@ -451,8 +451,9 @@ html body #root .erp-period-filter>button.selected {
 }
 
 
-/* Wide tables: native touch scrolling plus mouse drag on desktop. */
-.table-wrap {
+/* Wide tables: native touch scrolling plus mouse drag on desktop.
+   .table-container (quality registers) gets the same scroll containment. */
+.table-wrap, .table-container {
   max-width: 100%;
   overflow-x: auto;
   overscroll-behavior-inline: contain;
@@ -637,6 +638,25 @@ html body #root .erp-period-filter>button.selected {
     min-width: 0;
   }
   .catalog-form label, .report-filters label, .form-grid label { min-width: 0; }
+  /* Modal forms keep their desktop field pairing on phones: two fields per
+     row, full width only for marked-full fields, search pickers and
+     textareas — instead of one field per row for every control. */
+  html body #root .catalog-modal .catalog-form,
+  html body #root .catalog-modal .form-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+  html body #root .catalog-modal .catalog-form > *,
+  html body #root .catalog-modal .form-grid > * {
+    grid-column: auto;
+  }
+  html body #root .catalog-modal .catalog-form > .full,
+  html body #root .catalog-modal .form-grid > .full,
+  html body #root .catalog-modal .catalog-form > label:has(.product-picker),
+  html body #root .catalog-modal .catalog-form > label:has(textarea),
+  html body #root .catalog-modal .form-grid > label:has(.product-picker),
+  html body #root .catalog-modal .form-grid > label:has(textarea) {
+    grid-column: 1 / -1;
+  }
   input:not([type="checkbox"]):not([type="radio"]), select, .catalog-form input, .catalog-form select, .catalog-form textarea, .report-filters input, .report-filters select {
   box-sizing: border-box;
   width: 100%;
@@ -1474,6 +1494,14 @@ html body #root .catalog-actions input.catalog-search {
   html body #root .catalog-summary > *:nth-child(odd):last-child {
     grid-column: 1 / -1;
   }
+  /* Register summaries (invoice counts) fit one phone row of three
+     instead of wrapping the third card across a second row. */
+  html body #root .catalog-summary.register-summary:has(> article:nth-child(3):last-child) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  html body #root .catalog-summary.register-summary > *:nth-child(odd):last-child {
+    grid-column: auto;
+  }
   html body #root .report-filter-fields {
     flex-wrap: wrap !important;
     overflow: visible !important;
@@ -1571,6 +1599,10 @@ html body #root .one-step-line .one-step-discount input { width: 100%; min-width
   /* An action button never stretches across the row, so the filter panel
      keeps its height for the table. */
   html body #root .catalog-filters > button { flex: 0 0 auto !important; }
+  /* Invoice register: amount fields and the clear button share one row
+     instead of leaving the button alone on its own row. */
+  html body #root .catalog-filters.register-filters > input[type="number"] { flex: 1 1 30% !important; }
+  html body #root .catalog-filters.register-filters > button { flex: 1 1 33% !important; }
   html body #root .erp-period-filter { flex-wrap: wrap !important; }
   html body #root .erp-period-filter > * { flex: 1 1 28% !important; min-width: 0 !important; }
 }
@@ -2022,6 +2054,24 @@ html body #root .settings-panel td select { width: 100%; min-width: 0; box-sizin
 @media (min-width: 761px) {
   html body #root .catalog-modal.wide { width: min(920px, calc(100vw - 48px)); }
   html body #root .catalog-modal.wide.user-modal { width: min(780px, calc(100vw - 48px)); }
+  /* Standard entry sheets breathe at 640px instead of the cramped legacy
+     520px dialog; wide/detail/entry variants keep their own sizes above
+     via higher-specificity selectors. */
+  html body #root .catalog-modal { width: min(640px, calc(100vw - 40px)); }
+  /* Wide entry sheets have room for three short fields per row (dates,
+     amounts, selects); marked-full fields still span the row. */
+  html body #root .catalog-modal.wide .catalog-form { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  html body #root .catalog-modal.wide .form-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  /* .form-grid had mobile rules only: page/inline forms (e.g. quality
+     rework sections) stacked one field per row on desktop. Give it the
+     same two-column pairing as .catalog-form outside modals. */
+  html body #root .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  /* Quality page sections nest .form-grid / .table-container / whole forms
+     inside a two-column .catalog-form; without spanning they collapse to
+     quarter-width cells instead of full-width rows. */
+  html body #root .catalog-form > .form-grid,
+  html body #root .catalog-form > form,
+  html body #root .catalog-form > .table-container { grid-column: 1 / -1; }
 }
 
 /* Toolbar date fields (accounting financial-statement "from/to" dates):
@@ -2066,6 +2116,14 @@ html body #root .module-toolbar .catalog-actions:has(> label > .erp-date-shell) 
   html body #root .catalog-form.subcontract-material-line:has(> label:nth-of-type(4)) {
     grid-template-columns: minmax(0, 1.4fr) minmax(0, .9fr) minmax(0, .7fr) minmax(0, .55fr);
   }
+  /* Internal production BOM and usage entry follow the same one-row line
+     pattern: BOM header fields paired above, then each material on one row
+     (material, [variant], unit, qty, waste); usage rows are a fixed set
+     (material text, consumed, returned, waste qty, warehouse). */
+  html body #root .catalog-form.production-bom-line { grid-template-columns: minmax(180px, 2fr) repeat(2, minmax(0, 1fr)) minmax(0, .7fr); }
+  html body #root .catalog-form.production-bom-line:has(> label:nth-of-type(5)) { grid-template-columns: minmax(170px, 1.9fr) repeat(3, minmax(0, 1fr)) minmax(0, .7fr); }
+  html body #root .catalog-modal.wide .catalog-form.production-usage-line { grid-template-columns: minmax(190px, 1.8fr) repeat(3, minmax(0, 1fr)) minmax(120px, 1.2fr); }
+  html body #root .catalog-modal.wide .catalog-form.production-usage-line > label.full { grid-column: auto; }
 }
 
 /* Desktop editable tables (≥761px): cell controls shrink to their cell.
@@ -2311,6 +2369,14 @@ html body #root .module-toolbar .catalog-actions:has(> label > .erp-date-shell) 
   html body #root .invoice-entry-modal.purchase-entry-modal .one-step-line:has(> button:nth-child(9)) {
     grid-template-columns: minmax(170px, 1.9fr) minmax(90px, .75fr) minmax(110px, .9fr) repeat(4, minmax(0, .7fr)) minmax(112px, 1fr) minmax(92px, auto);
   }
+  /* Manufacturing order entry and returns entry reuse the invoice one-step
+     row with their own cell counts: item, [variant], qty, price, discount,
+     remove — and product text, qty, [accepted, rejected] or unit cost. */
+  html body #root .invoice-entry-modal.trade-order-modal .one-step-line { grid-template-columns: minmax(170px, 2fr) repeat(3, minmax(0, .8fr)) minmax(96px, auto); }
+  html body #root .invoice-entry-modal.trade-order-modal .one-step-line:has(> label:nth-of-type(5)) { grid-template-columns: minmax(160px, 1.9fr) repeat(4, minmax(0, .8fr)) minmax(96px, auto); }
+  html body #root .invoice-entry-modal.return-entry-modal .one-step-line { grid-template-columns: minmax(190px, 1.8fr) repeat(2, minmax(0, 1fr)); }
+  html body #root .invoice-entry-modal.return-entry-modal .one-step-line:has(> label:nth-of-type(3)) { grid-template-columns: minmax(190px, 1.8fr) repeat(3, minmax(0, 1fr)); }
+  html body #root .invoice-entry-modal.return-entry-modal .one-step-line > div:first-child { grid-column: auto; }
 }
 
 @media (max-width: 760px) {
@@ -2329,6 +2395,9 @@ html body #root .module-toolbar .catalog-actions:has(> label > .erp-date-shell) 
   html body #root .invoice-entry-modal .invoice-total-row { display: grid; gap: 10px; }
   /* Remove-line action spans the row and aligns to the card edge. */
   html body #root .invoice-entry-modal .one-step-line > button { grid-column: 1 / -1; }
+  /* Returns lines start with a product text block (not a label): it spans
+     the card like the invoice item picker on phones. */
+  html body #root .invoice-entry-modal.return-entry-modal .one-step-line > div:first-child { grid-column: 1 / -1; }
   html body #root .invoice-entry-modal .invoice-net-total {
     flex-direction: row;
     align-items: center;
