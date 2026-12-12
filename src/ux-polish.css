@@ -1020,12 +1020,26 @@ html body #root .erp-period-dates .erp-date-shell input { width: 100% !important
   .catalog-filters > button { min-height: 33px; padding: 5px 11px; }
 }
 @media (min-width: 761px) {
-  /* Desktop registers keep the wrapping grid, just tighter. */
-  .catalog-filters { display: grid !important; grid-template-columns: repeat(auto-fit, minmax(132px, 1fr)) !important; gap: 7px !important; margin-bottom: 7px !important; }
+  /* Register/report inputs keep the taller desktop hit area at every width. */
   html body #root .catalog-filters input:not([type="checkbox"]):not([type="radio"]),
   html body #root .catalog-filters select { min-height: 36px !important; padding: 6px 10px !important; }
   html body #root .report-filters input:not([type="checkbox"]):not([type="radio"]),
   html body #root .report-filters select { min-height: 36px !important; padding: 6px 10px !important; }
+}
+@media (min-width: 1101px) {
+  /* Wide desktop registers: the wrapping grid fits every control. */
+  .catalog-filters { display: grid !important; grid-template-columns: repeat(auto-fit, minmax(132px, 1fr)) !important; gap: 7px !important; margin-bottom: 7px !important; }
+}
+@media (min-width: 761px) and (max-width: 1100px) {
+  /* Tablet registers (e.g. 816px): one swipeable row like phones, instead
+     of the grid wrapping controls onto a second row that pushes the
+     register table well down the page. */
+  .catalog-filters { display: flex !important; flex-wrap: nowrap !important; overflow-x: auto !important; overscroll-behavior-inline: contain; -webkit-overflow-scrolling: touch; scrollbar-width: thin; gap: 7px !important; margin: 0 0 7px !important; padding-bottom: 5px; }
+  .catalog-filters > * { flex: 0 0 auto !important; width: auto !important; min-width: 0 !important; }
+  .catalog-filters > input { flex-basis: 175px !important; }
+  .catalog-filters > input[type="number"] { flex-basis: 118px !important; }
+  .catalog-filters > select { flex-basis: 152px !important; }
+  .catalog-filters > button { flex-basis: auto !important; white-space: nowrap; min-height: 36px; }
 }
 /* Close (×) buttons only are icon-only and compact; every action button
    (edit/post/approve/save/print/share...) carries a visible text label
@@ -2066,12 +2080,14 @@ html body #root .settings-panel td select { width: 100%; min-width: 0; box-sizin
      rework sections) stacked one field per row on desktop. Give it the
      same two-column pairing as .catalog-form outside modals. */
   html body #root .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-  /* Quality page sections nest .form-grid / .table-container / whole forms
-     inside a two-column .catalog-form; without spanning they collapse to
-     quarter-width cells instead of full-width rows. */
+  /* Quality page sections nest .form-grid / .catalog-table-panel (formerly
+     .table-container) / whole forms inside a two-column .catalog-form;
+     without spanning they collapse to quarter-width cells instead of
+     full-width rows. */
   html body #root .catalog-form > .form-grid,
   html body #root .catalog-form > form,
-  html body #root .catalog-form > .table-container { grid-column: 1 / -1; }
+  html body #root .catalog-form > .table-container,
+  html body #root .catalog-form > .catalog-table-panel { grid-column: 1 / -1; }
 }
 
 /* Toolbar date fields (accounting financial-statement "from/to" dates):
@@ -2120,8 +2136,8 @@ html body #root .module-toolbar .catalog-actions:has(> label > .erp-date-shell) 
      pattern: BOM header fields paired above, then each material on one row
      (material, [variant], unit, qty, waste); usage rows are a fixed set
      (material text, consumed, returned, waste qty, warehouse). */
-  html body #root .catalog-form.production-bom-line { grid-template-columns: minmax(180px, 2fr) repeat(2, minmax(0, 1fr)) minmax(0, .7fr); }
-  html body #root .catalog-form.production-bom-line:has(> label:nth-of-type(5)) { grid-template-columns: minmax(170px, 1.9fr) repeat(3, minmax(0, 1fr)) minmax(0, .7fr); }
+  html body #root .catalog-form.production-bom-line { grid-template-columns: minmax(180px, 2fr) repeat(2, minmax(0, 1fr)) minmax(0, .7fr) minmax(96px, auto); }
+  html body #root .catalog-form.production-bom-line:has(> label:nth-of-type(5)) { grid-template-columns: minmax(170px, 1.9fr) repeat(3, minmax(0, 1fr)) minmax(0, .7fr) minmax(96px, auto); }
   html body #root .catalog-modal.wide .catalog-form.production-usage-line { grid-template-columns: minmax(190px, 1.8fr) repeat(3, minmax(0, 1fr)) minmax(120px, 1.2fr); }
   html body #root .catalog-modal.wide .catalog-form.production-usage-line > label.full { grid-column: auto; }
 }
@@ -2372,8 +2388,8 @@ html body #root .module-toolbar .catalog-actions:has(> label > .erp-date-shell) 
   /* Manufacturing order entry and returns entry reuse the invoice one-step
      row with their own cell counts: item, [variant], qty, price, discount,
      remove — and product text, qty, [accepted, rejected] or unit cost. */
-  html body #root .invoice-entry-modal.trade-order-modal .one-step-line { grid-template-columns: minmax(170px, 2fr) repeat(3, minmax(0, .8fr)) minmax(96px, auto); }
-  html body #root .invoice-entry-modal.trade-order-modal .one-step-line:has(> label:nth-of-type(5)) { grid-template-columns: minmax(160px, 1.9fr) repeat(4, minmax(0, .8fr)) minmax(96px, auto); }
+  html body #root .invoice-entry-modal.trade-order-modal .one-step-line { grid-template-columns: minmax(170px, 2fr) repeat(4, minmax(0, .8fr)) minmax(96px, auto); }
+  html body #root .invoice-entry-modal.trade-order-modal .one-step-line:has(> label:nth-of-type(6)) { grid-template-columns: minmax(160px, 1.9fr) repeat(5, minmax(0, .8fr)) minmax(96px, auto); }
   html body #root .invoice-entry-modal.return-entry-modal .one-step-line { grid-template-columns: minmax(190px, 1.8fr) repeat(2, minmax(0, 1fr)); }
   html body #root .invoice-entry-modal.return-entry-modal .one-step-line:has(> label:nth-of-type(3)) { grid-template-columns: minmax(190px, 1.8fr) repeat(3, minmax(0, 1fr)); }
   html body #root .invoice-entry-modal.return-entry-modal .one-step-line > div:first-child { grid-column: auto; }
