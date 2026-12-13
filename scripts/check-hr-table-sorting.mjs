@@ -8,7 +8,7 @@ assert.match(source, /sortDirection==="asc"\?1:-1/, "HR sorting must support bot
 for (const token of ["sortedEmployees", "sortedAttendanceEmployees", "sortedLeaves", "sortedAdvances", "sortedPayrolls", "sortedDisbursements"]) {
   assert.ok(source.includes(token), "Missing sorted HR register " + token);
 }
-for (const token of ["sortedEmployees.map(e=><tr", "sortedAttendanceEmployees.map(e=>{", "sortedLeaves.map(l=><tr", "sortedAdvances.map(a=><tr", "sortedPayrolls.map(p=><tr", "sortedDisbursements.map(d=><tr"]) {
+for (const token of ["visibleEmployees.map(e=><tr", "visibleAttendanceEmployees.map(e=>{", "visibleLeaves.map(l=><tr", "visibleAdvances.map(a=><tr", "visiblePayrolls.map(p=><tr", "visibleDisbursements.map(d=><tr"]) {
   assert.ok(source.includes(token), "Rendered HR register must use sorted rows: " + token);
 }
 assert.match(source, /aria-label=\{ar\?"ترتيب حسب":"Sort by"\}/, "Sort selector must have a bilingual accessible label");

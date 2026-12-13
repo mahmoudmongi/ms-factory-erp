@@ -139,13 +139,17 @@ export default function App() {
   // Mobile register cards (same approach as the MSFactory app): copy each
   // table header into its cells as data-label so the ≤760px card layout can
   // show labeled "field: value" rows with no sideways scrolling. Applies to
-  // EVERY table in the app (registers, dashboard, treasury, modals, quality,
-  // settings) so no table is left to sideways-scroll or clip on phones.
-  // Explicit data-labels (document detail lines) are preserved.
+  // every VISIBLE table in the app (registers, dashboard, treasury, modals,
+  // quality, settings) so no table is left to sideways-scroll or clip on
+  // phones. Warmed pages stay mounted under `hidden` containers: their
+  // tables are skipped here (the hidden-attribute observer below relabels
+  // them the moment they become visible) instead of rescanning every cell
+  // of every hidden page on each keystroke. Explicit data-labels (document
+  // detail lines) are preserved.
   useEffect(()=>{
     const labelTables=()=>{
       document.querySelectorAll<HTMLTableElement>("#root table").forEach(table=>{
-        // label hidden tab panels too so switching tabs keeps card labels
+        if(table.closest("[hidden]")||table.getClientRects().length===0)return;
         const heads=[...table.querySelectorAll<HTMLElement>("thead th")].map(th=>(th.innerText||"").replace(/[↑↓▲▼↕↔]/g,"").replace(/\s+/g," ").trim());
         if(!heads.length)return;
         table.querySelectorAll<HTMLElement>("tbody tr").forEach(tr=>{
@@ -162,7 +166,7 @@ export default function App() {
     const schedule=()=>{cancelAnimationFrame(raf);raf=requestAnimationFrame(labelTables);};
     labelTables();
     const observer=new MutationObserver(schedule);
-    observer.observe(document.getElementById("root")||document.body,{childList:true,subtree:true});
+    observer.observe(document.getElementById("root")||document.body,{childList:true,subtree:true,attributes:true,attributeFilter:["hidden"]});
     return ()=>{cancelAnimationFrame(raf);observer.disconnect();};
   },[active]);
   const [warehouseTab, setWarehouseTab] = useState<"warehouses"|"products"|"inventory">("warehouses");

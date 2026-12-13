@@ -45,7 +45,7 @@ export default function FixedAssetsPage({language,canWrite=true}:{language:Langu
  }
  useEffect(()=>{void load();},[language]);
  const totals=useMemo(()=>{const m=new Map<string,number>();for(const d of depreciations)m.set(d.asset_id,(m.get(d.asset_id)||0)+Number(d.depreciation_amount));return m;},[depreciations]);
- const filtered=assets.filter(a=>[a.asset_code,shortDocumentNumber(a.asset_code),a.name_ar,a.name_en].some(v=>v.toLowerCase().includes(query.toLowerCase())));
+ const filtered=useMemo(()=>assets.filter(a=>[a.asset_code,shortDocumentNumber(a.asset_code),a.name_ar,a.name_en].some(v=>v.toLowerCase().includes(query.toLowerCase()))),[assets,query]);
  const disposeBook=disposeAsset?Math.max(0,Math.round((Number(disposeAsset.acquisition_cost)-Number(totals.get(disposeAsset.id)||0))*100)/100):0;
  const disposeDiff=Math.round((Number(disposeDraft.proceeds||0)-disposeBook)*100)/100;
  async function save(e:FormEvent<HTMLFormElement>){
