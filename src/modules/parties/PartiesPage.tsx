@@ -46,7 +46,7 @@ export default function PartiesPage({language,canWrite=true,isActive=true}:{lang
    const snapshot=await getOrLoadCached(cacheKey,async()=>{
     const [org,parties]=await Promise.all([
      (client as any).from("organizations").select("id,base_currency,name_ar,name_en,address,tax_number,logo_path").eq("id",scope.organizationId).single(),
-     fetchAllRows(client.from("parties").select("*").order("party_code"))
+     fetchAllRows(client.from("parties").select("id,party_code,name_ar,name_en,party_kind,phone,email,tax_number,credit_limit,is_active,created_at").order("party_code"))
     ]);
     if(org.error)throw org.error;
     if(parties.error)throw parties.error;

@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import { getInitialLanguage, translations, type Language, type TranslationKey } from "./i18n";
 import { clearQueryCache } from "./lib/queryCache";
+import { clearReferencePreloadSchedule, preloadForNavigation, scheduleReferencePreload } from "./lib/referencePreload";
 const ProductsPage = lazy(() => import("./modules/products/ProductsPage"));
 const WarehousesPage = lazy(() => import("./modules/warehouses/WarehousesPage"));
 const InventoryPage = lazy(() => import("./modules/inventory/InventoryPage"));
@@ -68,6 +69,13 @@ export default function App() {
   const modalSilentBackRef=useRef(0);
   const modalLastCountRef=useRef(0);
   const historySeededRef=useRef(false);
+  // Boot phases for the startup splash + a console timing log ([boot] lines).
+  // Purely diagnostic: naming the current phase lets a slow sign-in show
+  // whether the wait is the local session, the branch grant, or module access.
+  const bootStartedAtRef=useRef(performance.now());
+  const bootLoggedRef=useRef(new Set<string>());
+  const [bootPhase,setBootPhase]=useState<"session"|"branches"|"modules"|"ready">("session");
+  function markBootPhase(phase:string){if(bootLoggedRef.current.has(phase))return;bootLoggedRef.current.add(phase);console.info(`[boot] ${phase}: ${Math.round(performance.now()-bootStartedAtRef.current)}ms`);}
   function openPageInTab(key:TranslationKey){setOpenPageTabs(tabs=>tabs.includes(key)?tabs:[...tabs,key]);setActive(key);if(activeRef.current!==key){activeRef.current=key;history.pushState({erpPage:key},"",`?page=${encodeURIComponent(key)}`);}}
   useEffect(()=>{activeRef.current=active;},[active]);
   // Browser/Android back walks the in-app page history first. Pressing back
@@ -432,10 +440,12 @@ export default function App() {
     if (!supabase) return;
     let alive = true;
     void supabase.auth.getSession().then(({ data }) => {
-      if (alive) { setSession(data.session); setAuthReady(true); }
+      if (alive) { setSession(data.session); setAuthReady(true); markBootPhase("session-ready"); setBootPhase("branches"); }
     });
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, nextSession) => {
-      if (event === "SIGNED_OUT" || event === "SIGNED_IN") { clearQueryCache(); clearErpScopeCache(); }
+      if (event === "SIGNED_OUT" || event === "SIGNED_IN") { clearQueryCache(); clearErpScopeCache(); clearReferencePreloadSchedule(); }
+      if (event === "SIGNED_OUT") { bootLoggedRef.current.clear(); bootStartedAtRef.current=performance.now(); setBootPhase("session"); }
+      else if (event === "SIGNED_IN") { markBootPhase("session-ready"); setBootPhase("branches"); }
       setSession(nextSession);
       setAuthReady(true);
       if (event === "PASSWORD_RECOVERY") setShowPasswordUpdate(true);
@@ -451,6 +461,7 @@ export default function App() {
     const client = supabase;
     let alive = true;
     setAccessState("checking");
+    setBootPhase("branches");
     void Promise.all([
       client.from("profiles").select("is_active").eq("id", session.user.id).maybeSingle(),
       client.from("user_roles").select("role_id").eq("user_id", session.user.id),
@@ -491,6 +502,7 @@ export default function App() {
       if (selectedBranchRow?.organization_id) {
         primeErpScopeCache({ organizationId: selectedBranchRow.organization_id, branchId: selectedBranchId, userId: session.user.id });
       }
+      setBootPhase("modules");
       const {data: moduleRows, error: moduleError} = await client.rpc("get_my_module_access", {p_branch_id: selectedBranchId});
       if (!alive) return;
       if (moduleError) {
@@ -515,6 +527,7 @@ export default function App() {
       if (moduleCodes.includes("quality") && !moduleCodes.includes("production") && !moduleCodes.includes("subcontracting")) setProductionTab("quality");
       else if (!moduleCodes.includes("production") && moduleCodes.includes("subcontracting")) setProductionTab("subcontracting");
       setAccessState("allowed");
+      markBootPhase("permissions-ready"); setBootPhase("ready");
     });
     return () => { alive = false; };
   }, [session, activeBranchId, accessRetryNonce]);
@@ -525,6 +538,19 @@ export default function App() {
       window.dispatchEvent(new CustomEvent("ms-erp-realtime-status", { detail: { status, error: Boolean(error) } }));
     });
   }, [session?.user.id, activeBranchId, accessState]);
+
+  // Post-login idle warming of REFERENCE cache entries only (never mounts a
+  // workspace, never downloads transaction history): the scoped entries the
+  // invoice/treasury/catalog pickers reuse are filled at idle so the first
+  // visit to those screens skips their reference round trips. Nothing here
+  // blocks first paint — scheduling happens after workspace entry, execution
+  // is requestIdleCallback-gated and skipped on Save-Data/2G/3G connections.
+  useEffect(()=>{
+    if(accessState!=="allowed"||!session||!activeBranchId)return;
+    const branch=branches.find(item=>item.id===activeBranchId);
+    if(!branch?.organization_id)return;
+    scheduleReferencePreload({userId:session.user.id,organizationId:branch.organization_id,branchId:activeBranchId});
+  },[accessState,session?.user.id,activeBranchId,branches]);
 
   const activePermissionModule = active==="vouchers" ? "treasury" : active==="warehouses" ? (warehouseTab==="inventory"?"inventory":warehouseTab==="warehouses"?"warehouses":warehouseTab==="products"?"products":allowedModules.includes("products")?"products":"warehouses") : active==="manufacturing" ? (productionTab==="subcontracting"?"subcontracting":productionTab==="externalStages"?"externalStages":productionTab==="quality"?(moduleAccessLevels.quality?"quality":(moduleAccessLevels.production==="write"||!allowedModules.includes("subcontracting")?"production":"subcontracting")):"production") : active;
   const activeReadOnly = activePermissionModule==="externalStages" ? moduleAccessLevels.production!=="write"&&moduleAccessLevels.subcontracting!=="write" : moduleAccessLevels[activePermissionModule]==="read";
@@ -552,7 +578,7 @@ export default function App() {
 
   if (isSupabaseConfigured && !authReady) return <SessionSplash message={isArabic ? "جارٍ التحقق من جلسة الدخول…" : "Checking your session…"} logoUrl={companyLogoSrc(companyBranding)} companyName={brandTitle} />;
   if (isSupabaseConfigured && !session && supabase) return <AuthPage client={supabase} language={language} onLanguageChange={toggleLanguage} logoUrl={companyLogoSrc(companyBranding)} companyName={companyName} />;
-  if (isSupabaseConfigured && session && accessState === "checking" && !hasEnteredWorkspace) return <SessionSplash message={isArabic ? "جارٍ التحقق من صلاحيات الحساب…" : "Checking account permissions…"} logoUrl={companyLogoSrc(companyBranding)} companyName={brandTitle} />;
+  if (isSupabaseConfigured && session && accessState === "checking" && !hasEnteredWorkspace) return <SessionSplash message={isArabic ? (bootPhase==="modules" ? "جارٍ التحقق من صلاحيات الوحدات…" : bootPhase==="branches" ? "جارٍ التحقق من فروع الحساب وصلاحياته…" : "جارٍ التحقق من صلاحيات الحساب…") : (bootPhase==="modules" ? "Checking module permissions…" : bootPhase==="branches" ? "Checking account branches and permissions…" : "Checking account permissions…")} logoUrl={companyLogoSrc(companyBranding)} companyName={brandTitle} />;
   if (isSupabaseConfigured && session && accessState === "error") return <><main className="auth-screen" dir={isArabic ? "rtl" : "ltr"}><section className="auth-card"><img className="auth-card-logo" src={companyLogoSrc(companyBranding)} alt={companyName} /><h1>{brandTitle}</h1><h2>{isArabic ? "تعذر التحقق من صلاحيات الحساب" : "Unable to verify account permissions"}</h2><p>{isArabic ? "لم يتم فتح النظام حفاظاً على أمان البيانات. حدث خطأ أثناء قراءة صلاحيات الحساب أو الفرع. حاول مرة أخرى باستخدام زر إعادة المحاولة، أو سجّل الخروج ثم حاول مجدداً، وإذا استمرت المشكلة أبلغ مدير النظام." : "The system remains locked to protect your data. An error occurred while reading account or branch permissions. Try again with the retry button, or sign out and try again; contact the system administrator if the problem persists."}</p><button className="auth-submit" onClick={() => { setAccessState("checking"); setAccessRetryNonce(n => n + 1); }}>{isArabic ? "إعادة المحاولة" : "Retry"}</button><button className="auth-submit signout-button" onClick={() => setSignOutConfirmOpen(true)}>{isArabic ? "تسجيل الخروج" : "Sign out"}</button></section></main>{signOutConfirmModal}</>;
   if (isSupabaseConfigured && session && accessState === "pending") return <><main className="auth-screen" dir={isArabic ? "rtl" : "ltr"}><section className="auth-card"><img className="auth-card-logo" src={companyLogoSrc(companyBranding)} alt={companyName} /><h1>{brandTitle}</h1><h2>{isArabic ? "الحساب في انتظار اعتماد المدير" : "Account awaiting administrator approval"}</h2><p>{isArabic ? "تم تسجيل الدخول، لكن هذا الحساب لا يملك دوراً أو فرعاً مخصصاً بعد. تواصل مع مدير النظام لإسناد الصلاحيات." : "You are signed in, but this account has not been assigned a role or branch yet. Contact the system administrator to assign a role and branch."}</p><button className="auth-submit signout-button" onClick={() => setSignOutConfirmOpen(true)}>{isArabic ? "تسجيل الخروج" : "Sign out"}</button></section></main>{signOutConfirmModal}</>;
 
@@ -572,12 +598,12 @@ export default function App() {
         {mobileDrawerOpen && <button className="sidebar-scrim" aria-label={isArabic?"إغلاق القائمة":"Close menu"} onClick={()=>setMobileDrawerOpen(false)}/>}
         <aside id="erp-sidebar" className={`sidebar ${mobileDrawerOpen?"mobile-open":""}`}>
           <div className="sidebar-caption">{isArabic ? "القائمة الرئيسية" : "MAIN MENU"}</div>
-          <nav>{visibleNavigation.map(({key,icon:Icon})=><a key={key} data-navkey={key} href={`?page=${encodeURIComponent(key)}`} target="_blank" rel="noopener" title={t[key]} aria-current={active===key?"page":undefined} className={`nav-item ${active===key?"active":""}`} onClick={e=>{if(e.button===0&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&!e.altKey){e.preventDefault();openPageInTab(key);if(window.matchMedia("(max-width: 760px)").matches)setMobileDrawerOpen(false);}}}><Icon size={18} strokeWidth={1.9}/><span>{t[key]}</span></a>)}</nav>
+          <nav>{visibleNavigation.map(({key,icon:Icon})=><a key={key} data-navkey={key} href={`?page=${encodeURIComponent(key)}`} target="_blank" rel="noopener" title={t[key]} aria-current={active===key?"page":undefined} className={`nav-item ${active===key?"active":""}`} onMouseEnter={()=>preloadForNavigation(key)} onFocus={()=>preloadForNavigation(key)} onClick={e=>{if(e.button===0&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&!e.altKey){e.preventDefault();openPageInTab(key);if(window.matchMedia("(max-width: 760px)").matches)setMobileDrawerOpen(false);}}}><Icon size={18} strokeWidth={1.9}/><span>{t[key]}</span></a>)}</nav>
           
           {session&&<div className="sidebar-signout"><button className="nav-item signout-button" onClick={()=>setSignOutConfirmOpen(true)}><LogOut size={18}/><span>{isArabic?"تسجيل الخروج":"Sign out"}</span></button></div>}
         </aside>
         <main key={activeBranchId} className="content" data-readonly={activeReadOnly?"true":"false"}><TableColumnPicker ar={isArabic}/>{activeReadOnly&&<div className="read-only-banner">{isArabic?"وضع القراءة فقط — يمكنك استعراض البيانات والبحث دون إجراء تعديلات":"Read-only mode — you can browse and search but cannot make changes"}</div>}
-          {openPageTabs.length>1&&<div className="workspace-tabs" role="tablist" aria-label={isArabic?"الصفحات المفتوحة":"Open pages"}>{openPageTabs.map(key=><div key={key} className={`workspace-tab ${active===key?"active":""}`}><button type="button" role="tab" aria-selected={active===key} onClick={()=>openPageInTab(key)}>{t[key]}</button>{openPageTabs.length>1&&<button type="button" className="workspace-tab-close" aria-label={isArabic?"إغلاق الصفحة":"Close page"} onClick={()=>{const next=openPageTabs.filter(item=>item!==key);setOpenPageTabs(next);setWarmPageKeys(keys=>keys.filter(item=>item!==key));if(active===key)openPageInTab(next[next.length-1]||"dashboard");}}>×</button>}</div>)}</div>}
+          {openPageTabs.length>1&&<div className="workspace-tabs" role="tablist" aria-label={isArabic?"الصفحات المفتوحة":"Open pages"}>{openPageTabs.map(key=><div key={key} className={`workspace-tab ${active===key?"active":""}`}><button type="button" role="tab" aria-selected={active===key} onMouseEnter={()=>preloadForNavigation(key)} onFocus={()=>preloadForNavigation(key)} onClick={()=>openPageInTab(key)}>{t[key]}</button>{openPageTabs.length>1&&<button type="button" className="workspace-tab-close" aria-label={isArabic?"إغلاق الصفحة":"Close page"} onClick={()=>{const next=openPageTabs.filter(item=>item!==key);setOpenPageTabs(next);setWarmPageKeys(keys=>keys.filter(item=>item!==key));if(active===key)openPageInTab(next[next.length-1]||"dashboard");}}>×</button>}</div>)}</div>}
           <WorkspaceErrorBoundary title={isArabic?"مساحة العمل":"Workspace"} language={language}><Suspense fallback={<div className="page-loading"><img src={companyLogoSrc(companyBranding)} alt=""/><span>{isArabic?"جارٍ تحميل الوحدة…":"Loading module…"}</span><span className="page-loading-bar"><i/></span></div>}>
           {(openPageTabs.includes("dashboard")||warmPageKeys.includes("dashboard"))&&<div hidden={active!=="dashboard"}><Suspense fallback={<div className="page-loading"><img src={companyLogoSrc(companyBranding)} alt=""/><span>{isArabic?"جارٍ تجهيز الصفحة…":"Preparing page…"}</span><span className="page-loading-bar"><i/></span></div>}><DashboardPage isActive={active==="dashboard"} language={language} widgetKeys={dashboardWidgetKeys} chartKeys={dashboardChartKeys} shortcutKeys={dashboardShortcutKeys} onNavigate={(key,side,shortcutKey)=>{if(shortcutKey)setCreateIntent(shortcutKey);if(side)setVoucherInitialSide(side);if(key==="products"){setWarehouseTab("products");openPageInTab("warehouses");}else if(key==="warehouses"){setWarehouseTab("warehouses");openPageInTab("warehouses");}else if(key==="inventory"){setWarehouseTab("inventory");openPageInTab("warehouses");}else openPageInTab(key);}}/></Suspense></div>}
           {(openPageTabs.includes("purchases")||warmPageKeys.includes("purchases"))&&<div hidden={active!=="purchases"}><Suspense fallback={<div className="page-loading"><img src={companyLogoSrc(companyBranding)} alt=""/><span>{isArabic?"جارٍ تجهيز الصفحة…":"Preparing page…"}</span><span className="page-loading-bar"><i/></span></div>}><TradingPage isActive={active==="purchases"} language={language} kind="purchases" workflowVisibleKeys={workflowVisibleKeys} canWrite={moduleAccessLevels.purchases==="write"} canTreasuryView={!!moduleAccessLevels.treasury} canSettle={moduleAccessLevels.treasury==="write"}/></Suspense></div>}
@@ -607,7 +633,7 @@ export default function App() {
         </main>
       </div>
       <nav className="mobile-bottom-nav">
-        {effectiveBottomKeys.map(key=>{const item=visibleNavigation.find(n=>n.key===key);if(!item)return null;const Icon=item.icon;return <button key={key} data-navkey={key} className={active===key?"active":""} onClick={()=>{openPageInTab(key);setMobileDrawerOpen(false);}}><Icon size={19}/><span>{t[key]}</span></button>;})}
+        {effectiveBottomKeys.map(key=>{const item=visibleNavigation.find(n=>n.key===key);if(!item)return null;const Icon=item.icon;return <button key={key} data-navkey={key} className={active===key?"active":""} onMouseEnter={()=>preloadForNavigation(key)} onFocus={()=>preloadForNavigation(key)} onClick={()=>{openPageInTab(key);setMobileDrawerOpen(false);}}><Icon size={19}/><span>{t[key]}</span></button>;})}
         <div className="bottom-more-wrap">
           <button className={mobileDrawerOpen?"active":""} aria-controls="erp-sidebar" aria-expanded={mobileDrawerOpen} onClick={()=>setMobileDrawerOpen(v=>!v)}><MoreHorizontal size={21}/><span>{isArabic?"مزيد":"More"}</span></button>
         </div>

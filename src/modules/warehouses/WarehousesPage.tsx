@@ -34,7 +34,7 @@ export default function WarehousesPage({language,isActive=true}:{language:Langua
    const scope=await getErpScope();
    const cacheKey=`warehouses:${scope.userId}:${scope.organizationId}:${scope.branchId}`;
    const warehouseRows=await getOrLoadCached(cacheKey,async()=>{
-    const {data,error}=await client.from("warehouses").select("*").eq("branch_id",scope.branchId).order("code").order("id");
+    const {data,error}=await client.from("warehouses").select("id,code,name_ar,name_en,warehouse_type,location,is_active").eq("branch_id",scope.branchId).order("code").order("id");
     if(error)throw error;
     return (data??[]) as WarehouseRow[];
    },{force});
