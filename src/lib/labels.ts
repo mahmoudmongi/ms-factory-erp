@@ -58,6 +58,10 @@ export function docStatusLabel(status: string | null | undefined, ar: boolean, f
     case "closed": return ar ? "مغلق" : "Closed";
     case "received": return ar ? "تم الاستلام" : "Received";
     case "delivered": return ar ? "تم التسليم" : "Delivered";
+    case "partially_received": return ar ? "استُلم جزئياً" : "Partially received";
+    case "partially_delivered": return ar ? "سُلّم جزئياً" : "Partially delivered";
+    case "ready_to_receive": return ar ? "جاهز للاستلام" : "Ready to receive";
+    case "ready": return ar ? "جاهز" : "Ready";
     case "rejected": return ar ? "مرفوض" : "Rejected";
     case "overdue": return ar ? "متأخر" : "Overdue";
     default: return "—";

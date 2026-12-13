@@ -2,11 +2,15 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const migration = readFileSync(
-  "supabase/migrations/20261209100000_posted_sales_invoice_edit_with_reversal.sql",
+  "supabase/migrations/20261213120000_fix_posted_sales_edit_header_discount.sql",
   "utf8"
 );
 const invoiceUi = readFileSync("src/modules/trading/SalesInvoicePage.tsx", "utf8");
 const purchaseMigration = readFileSync(
+  "supabase/migrations/20261213152000_guard_purchase_edit_fifo_rebuild.sql",
+  "utf8"
+);
+const purchaseWrapperMigration = readFileSync(
   "supabase/migrations/20261210150000_edit_posted_purchase_invoice_full.sql",
   "utf8"
 );
@@ -83,9 +87,12 @@ assert.ok(
   "The edit warning must explain that a reversal and adjusted journal are created"
 );
 
+assert.ok(
+  purchaseWrapperMigration.includes("public.edit_posted_purchase_invoice"),
+  "Public purchase edit wrapper must exist"
+);
 for (const fragment of [
   "private.edit_posted_purchase_invoice_impl",
-  "public.edit_posted_purchase_invoice",
   "financial_periods",
   "status = 'open'",
   "purchase_invoice.edited_with_reversal",
@@ -131,5 +138,15 @@ assert.ok(
     allocationLockMigration.includes("Duplicate invoice allocations are not allowed"),
   "The invoice allocation lock must serialize edits, reserve drafts and reject duplicate invoice rows"
 );
+for (const fragment of [
+  "stock_cost_layers",
+  "l.source_movement_id = m.id",
+  "count(l.id) = 0",
+  "quantity_remaining",
+  "already consumed from stock (FIFO)",
+  "set layer_date = p_document_date",
+]) {
+  assert.ok(purchaseMigration.includes(fragment), "Missing FIFO rebuild guard safeguard: " + fragment);
+}
 console.log("Posted sales invoice reversal edit and full posted purchase invoice edit contracts passed.");
 console.log("Database execution and transaction rollback tests are still required before production.");

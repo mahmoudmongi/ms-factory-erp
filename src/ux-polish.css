@@ -2464,3 +2464,29 @@ html body #root .module-toolbar .catalog-actions:has(> label > .erp-date-shell) 
   html body #root table.register-compact tbody td:nth-child(12) { grid-area: actions; }
   html body #root table.register-compact tbody td:nth-child(12):not(:has(.catalog-button)) { display: none !important; }
 }
+
+/* Reports: the type list is a sidebar beside the report (desktop/tablet)
+   instead of a one-row tab strip; phones keep one swipeable row above it.
+   Layout properties live only in their media block, the shared look only
+   in the base rules, so each selector+property has a single owner. */
+html body #root .report-sidebar { display: flex; flex-direction: column; gap: 10px; padding: 10px; border: 1px solid var(--border, #e2e8f0); border-radius: 13px; background: var(--surface, #fff); }
+html body #root .report-sidebar-group { display: flex; flex-direction: column; gap: 4px; }
+html body #root .report-sidebar-group h3 { margin: 2px 4px 4px; color: var(--muted, #64748b); font-size: 11px; font-weight: 800; }
+html body #root .report-sidebar button { padding: 8px 11px; border: 1px solid transparent; border-radius: 9px; background: transparent; color: var(--text, #27344c); font: inherit; font-size: 12.5px; text-align: start; cursor: pointer; }
+html body #root .report-sidebar button.selected { border-color: #b9cafa; background: #edf3ff; color: #2457c5; font-weight: 700; }
+@media (min-width: 761px) {
+  html body #root .reports-workspace { display: grid; grid-template-columns: 232px minmax(0, 1fr); gap: 12px; align-items: start; }
+  html body #root .report-sidebar { position: sticky; top: 12px; max-height: calc(100vh - 24px); overflow-y: auto; }
+  html body #root .reports-workspace-main { min-width: 0; }
+}
+@media (max-width: 760px) {
+  html body #root .reports-workspace { display: block; }
+  html body #root .report-sidebar { flex-direction: row; overflow-x: auto; overscroll-behavior-inline: contain; margin-bottom: 12px; padding: 7px; }
+  html body #root .report-sidebar-group { flex-direction: row; align-items: center; gap: 6px; }
+  html body #root .report-sidebar-group h3 { margin: 0 2px; white-space: nowrap; }
+  html body #root .report-sidebar button { flex: 0 0 auto; white-space: nowrap; }
+}
+@media print {
+  html body #root .report-sidebar { display: none !important; }
+  html body #root .reports-workspace { display: block !important; }
+}
