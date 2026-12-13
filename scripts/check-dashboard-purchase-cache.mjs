@@ -19,4 +19,9 @@ assert.ok(purchases.includes('await load(true);'),"Purchase mutations must force
 const trading=readFileSync("src/modules/trading/TradingPage.tsx","utf8");
 assert.ok(trading.includes('ordersLoadedKeyRef') && trading.includes('if(view!=="orders")return;') && trading.includes('isActive={isActive}'),"Trading page must load orders data only when the orders tab opens (never on mount for the default invoices view) and must not reload solely because its preserved workspace becomes visible; child realtime refresh remains visibility-aware.");
 assert.ok(trading.includes('kind==="purchases"&&purchaseView!=="invoices"') && trading.includes('invalidateQueryCache("erp-purchase-operational:")'),"Purchase cache must be invalidated even when the invoice tab is unmounted.");
-console.log("Dashboard and purchasing cache contracts passed: scoped keys, short TTL, forced refresh, realtime invalidation and mutation invalidation.");
+assert.ok(dashboard.includes("cachedInRows"),"Dashboard unbounded .in() id lists must load through the 40-id chunked loader (request-URI length guard).");
+assert.ok(!dashboard.includes('.in("journal_id",journalIds)')&&!dashboard.includes('.in("journal_id",histIds)'),"Dashboard must not send every journal id in a single request URI (live HTTP 500 at 417 ids).");
+const drilldown=readFileSync("src/modules/dashboard/dashboardDrilldown.ts","utf8");
+assert.ok(drilldown.includes("allInChunks"),"Dashboard drilldowns must fetch journal/invoice lines through the chunked loader.");
+assert.ok(!drilldown.includes('.in("journal_id", jids)')&&!drilldown.includes('.in("journal_id", ids)'),"Drilldowns must not send every journal id in a single request URI.");
+console.log("Dashboard and purchasing cache contracts passed: scoped keys, short TTL, forced refresh, realtime invalidation, mutation invalidation and chunked .in() URI guard.");
