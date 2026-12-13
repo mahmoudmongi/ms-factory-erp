@@ -1003,3 +1003,33 @@ test('period closing transfers the result to retained earnings (ACC-H04)', async
   assert.equal(Number(bal.rows.find(r => r.account_code === '3200').closing_credit), 700);
   await db.close();
 });
+
+test('FIFO: a later dearer receipt does not reprice older layers (ACC-H06 follow-up)', async () => {
+  const db = await openDb();
+  // seedTaxSalesInvoice stocks 10 units @40 (2026-12-01) with a draft direct
+  // sales invoice for 10. Add a second, dearer layer 10 @60 (2026-12-02) and
+  // raise the sale to 15 units: FIFO COGS = 10*40 + 5*60 = 700, whereas the
+  // old weighted average would charge 15*50 = 750.
+  const a = await seedTaxSalesInvoice(db, 'FIFO');
+  await asSuperuser(db);
+  await db.exec(`
+    insert into public.stock_movements(organization_id,branch_id,warehouse_id,product_id,movement_date,movement_type,quantity_in,quantity_out,unit_cost,created_by,entered_quantity,unit_code,conversion_to_base)
+    values ('${ORG_ID}','${BRANCH_A}','${a.WAREHOUSE}','${a.PRODUCT}','2026-12-02T00:00:00Z','purchase_invoice',10,0,60,'${USER_A}',10,'piece',1);
+    update public.document_lines set quantity=15, line_total=1500 where id='${a.LINE}';
+    update public.sales_invoice_allocations set quantity=15 where invoice_line_id='${a.LINE}';
+  `);
+  await asUser(db, USER_A);
+  await db.exec(`select private.post_sales_invoice_impl('${a.INVOICE}')`);
+  await asSuperuser(db);
+  const cogs = await db.query(`
+    select jl.debit from public.journal_lines jl
+    join public.sales_invoices si on si.journal_id=jl.journal_id
+    where si.document_id='${a.INVOICE}' and jl.account_code='5100'`);
+  assert.equal(Number(cogs.rows[0].debit), 700, 'FIFO relief must consume the old 40 layer first');
+  const layers = await db.query(`
+    select coalesce(sum(quantity_remaining),0) as qty, coalesce(sum(quantity_remaining*unit_cost),0) as val
+    from public.stock_cost_layers where warehouse_id='${a.WAREHOUSE}' and product_id='${a.PRODUCT}'`);
+  assert.equal(Number(layers.rows[0].qty), 5);
+  assert.equal(Number(layers.rows[0].val), 300, 'remaining stock is 5 units of the 60 layer');
+  await db.close();
+});
