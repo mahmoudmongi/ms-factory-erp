@@ -11,7 +11,7 @@ const labels={
  ar:{title:"وحدات القياس",subtitle:"دليل وحدات القياس المعتمد في قاعدة بيانات الشركة",search:"ابحث بالكود أو اسم الوحدة...",code:"كود الوحدة",nameAr:"الاسم بالعربية",nameEn:"الاسم بالإنجليزية",decimals:"الخانات العشرية",status:"الحالة",active:"نشطة",inactive:"موقوفة",total:"إجمالي الوحدات",used:"وحدات نشطة",empty:"لا توجد وحدات مطابقة.",loading:"جارٍ تحميل الوحدات...",note:"معامل التحويل بين وحدات الصنف يتم تعريفه على مستوى الصنف نفسه؛ لا نفترض أن كل رول أو عبوة لها نفس السعة.",edit:"تعديل الوحدة",save:"حفظ التعديلات",cancel:"إلغاء",required:"أدخل اسمي الوحدة وحدد الخانات العشرية من 0 إلى 6.",saved:"تم تحديث بيانات الوحدة.",notConfigured:"إعداد الاتصال بقاعدة البيانات غير مكتمل."},
  en:{title:"Units of Measure",subtitle:"Approved units of measure from the company database",search:"Search unit code or name...",code:"Unit Code",nameAr:"Arabic Name",nameEn:"English Name",decimals:"Decimal Places",status:"Status",active:"Active",inactive:"Inactive",total:"Total Units",used:"Active Units",empty:"No matching units.",loading:"Loading units...",note:"Item-specific conversion factors are defined per item; roll and package capacities are not assumed to be identical.",edit:"Edit unit",save:"Save changes",cancel:"Cancel",required:"Enter both unit names and choose 0 to 6 decimal places.",saved:"Unit details updated.",notConfigured:"Database connection is not configured."}
 };
-export default function UnitsPage({language,canWrite=false}:{language:Language;canWrite?:boolean}){
+export default function UnitsPage({language,canWrite=false,isActive=true}:{language:Language;canWrite?:boolean;isActive?:boolean}){
  const ar=language==="ar",t=labels[language];
  const [rows,setRows]=useState<Unit[]>([]),[query,setQuery]=useState(""),[loading,setLoading]=useState(true),[error,setError]=useState("");
  const [sortKey,setSortKey]=useState<"code"|"name_ar"|"name_en"|"decimal_places"|"is_active">("code"),[sortDirection,setSortDirection]=useState<"asc"|"desc">("asc");
@@ -27,7 +27,7 @@ export default function UnitsPage({language,canWrite=false}:{language:Language;c
   },{force});
   setRows(unitRows);
  }catch(e){setError(getDatabaseError(e,language));}finally{setLoading(false);}}
- useErpRealtimeRefresh(()=>{invalidateQueryCache("units:");void load(true);},["units_of_measure"]);
+ useErpRealtimeRefresh(()=>{invalidateQueryCache("units:");void load(true);},["units_of_measure"],isActive);
  useEffect(()=>{void load();},[language]);
  function openEdit(unit:Unit){setEditing(unit);setDraft({name_ar:unit.name_ar,name_en:unit.name_en,decimal_places:String(unit.decimal_places)});setError("");setNotice("");}
  async function saveUnit(event:FormEvent<HTMLFormElement>){

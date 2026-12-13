@@ -87,7 +87,7 @@ approve:"Approve",approved:"Approved",reference:"Reference",postSettlement:"Post
  }
 };
 
-export default function ReturnsPage({language,kind,canWrite=true,canTreasuryView=false,canSettle=false}:{language:Language;kind:Kind;canWrite?:boolean;canTreasuryView?:boolean;canSettle?:boolean}){
+export default function ReturnsPage({language,kind,canWrite=true,canTreasuryView=false,canSettle=false,isActive=true}:{language:Language;kind:Kind;canWrite?:boolean;canTreasuryView?:boolean;canSettle?:boolean;isActive?:boolean}){
  const ar=language==="ar",isSales=kind==="sales",t=copy[language];
  const [headers,setHeaders]=useState<ReturnHeader[]>([]),[invoices,setInvoices]=useState<Document[]>([]);
  const [allocations,setAllocations]=useState<ReturnableLine[]>([]),[parties,setParties]=useState<Party[]>([]),[warehouses,setWarehouses]=useState<Warehouse[]>([]),[cashBoxes,setCashBoxes]=useState<CashBox[]>([]),[banks,setBanks]=useState<BankAccount[]>([]),[settlements,setSettlements]=useState<Settlement[]>([]),[journalNumbers,setJournalNumbers]=useState<Map<string,string>>(new Map());
@@ -170,7 +170,7 @@ export default function ReturnsPage({language,kind,canWrite=true,canTreasuryView
  async function printReturn(){if(!selectedReturn||!returnPdfRef.current)return;const opened=await printElementAsA4(returnPdfRef.current,selectedReturn.return_number);if(!opened)window.print();}
  async function shareReturnPdf(){if(!returnPdfRef.current||!selectedReturn)return;setPdfBusy(true);setError("");try{const result=await shareElementAsPdf(returnPdfRef.current,shortDocumentNumber(selectedReturn.return_number),ar?"مستند مردود "+shortDocumentNumber(selectedReturn.return_number):"Return document "+shortDocumentNumber(selectedReturn.return_number));if(result==="downloaded")setNotice(ar?"تم تنزيل ملف PDF.":"PDF downloaded.");else if(result==="shared")setNotice(ar?"تم فتح خيارات مشاركة PDF.":"PDF share options opened.");else if(result==="printed")setNotice(ar?"تم فتح مستند الطباعة — احفظه بصيغة PDF.":"Print document opened — save it as PDF.");}catch(e){setError(getDatabaseError(e,language));}finally{setPdfBusy(false);}}
 
- useErpRealtimeRefresh(() => { void load(); }, ["documents","stock_movements","journals","sales_returns","purchase_returns","cash_documents"]);
+ useErpRealtimeRefresh(() => { void load(); }, ["documents","stock_movements","journals","sales_returns","purchase_returns","cash_documents"], isActive);
  useEffect(()=>{void load();},[language,kind,canTreasuryView]);
  useEffect(()=>{const ids=[...new Set([...headers.map(h=>h.journal_id),...settlements.map(s=>s.journal_id)].filter(Boolean))] as string[];const missing=ids.filter(id=>!journalNumbers.has(id));if(!missing.length||!supabase)return;let alive=true;supabase.from("journals").select("id,journal_number").in("id",missing).then(({data})=>{if(!alive||!data)return;setJournalNumbers(prev=>{const next=new Map(prev);data.forEach(j=>next.set(j.id,j.journal_number||""));return next;});});return ()=>{alive=false;};},[headers,settlements]);
 

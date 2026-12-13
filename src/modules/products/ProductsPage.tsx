@@ -84,7 +84,7 @@ function code39Svg(value:string){
  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${x+4} 48" role="img" aria-label="${value}"><g fill="#111">${bars.join("")}</g></svg>`;
 }
 function escapePrintText(value:string){const entities:Record<string,string>={"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"};return value.replace(/[&<>"']/g,char=>entities[char]||char);}
-export default function ProductsPage({ language,canWrite=true }: { language: Language; canWrite?:boolean }) {
+export default function ProductsPage({ language,canWrite=true,isActive=true }: { language: Language; canWrite?:boolean; isActive?:boolean }) {
   const ar = language === "ar", t = copy[language];
   const [products, setProducts] = useState<ProductView[]>([]);
   const [productTotal,setProductTotal]=useState(0),[activeProductTotal,setActiveProductTotal]=useState(0),[variantTotal,setVariantTotal]=useState(0);
@@ -271,7 +271,7 @@ export default function ProductsPage({ language,canWrite=true }: { language: Lan
     finally{setLoadingMore(false);}
   }
 
-  useErpRealtimeRefresh(() => { invalidateQueryCache("products:"); void load(true); }, ["stock_movements","warehouses","products","product_variants","units_of_measure","product_types"]);
+  useErpRealtimeRefresh(() => { invalidateQueryCache("products:"); void load(true); }, ["stock_movements","warehouses","products","product_variants","units_of_measure","product_types"], isActive);
   useEffect(() => { const handle=window.setTimeout(()=>{ void load(true); },250); return ()=>window.clearTimeout(handle); }, [query,filter,dateRange.from,dateRange.to,sortKey,sortDirection]);
   useEffect(()=>{ let alive=true; if(!products.length){setProductImages({});return;} resolveProductImageUrls(products.map(p=>p.id)).then(map=>{if(alive)setProductImages(Object.fromEntries(map));}).catch(()=>{if(alive)setProductImages({});}); return ()=>{alive=false;}; },[products]);
   useEffect(()=>()=>{ if(pendingImageUrl) URL.revokeObjectURL(pendingImageUrl); },[pendingImageUrl]);

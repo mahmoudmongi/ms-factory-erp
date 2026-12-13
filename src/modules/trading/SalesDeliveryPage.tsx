@@ -31,7 +31,7 @@ const copy = {
  en:{title:"Customer Deliveries",subtitle:"Create separate delivery notes from approved sales orders. Stock is deducted only when posted.",new:"New Delivery Note",order:"Sales Order",warehouse:"Warehouse",line:"Item",qty:"Delivered Quantity",number:"Delivery No.",date:"Date",status:"Status",draft:"Draft",posted:"Posted",create:"Save Draft",post:"Post & Issue Stock",cancel:"Cancel",empty:"No delivery notes found.",loading:"Loading…",required:"Complete the delivery details and quantity.",saved:"Delivery note saved as draft.",postedMsg:"Delivery note posted and stock issued.",noOrders:"No approved sales orders are available.",noWarehouses:"No active warehouses found.",error:"The operation could not be completed.",config:"Database connection is not configured. Check the connection settings and try again.",closeWithoutSaving:"Close without saving",refresh:"Refresh",selectOrder:"Select sales order",selectWarehouse:"Select warehouse",selectLine:"Select an order item",remaining:"Order remaining",choose:"Select",created:"Delivery note created",posting:"Posting…",cancelDraft:"Cancel Draft",cancelling:"Cancelling…",cancelled:"Cancelled",actions:"Actions"}
 };
 
-export default function SalesDeliveryPage({language,canWrite=true}:{language:Language;canWrite?:boolean}){
+export default function SalesDeliveryPage({language,canWrite=true,isActive=true}:{language:Language;canWrite?:boolean;isActive?:boolean}){
  const ar=language==="ar",t=copy[language];
  const [orders,setOrders]=useState<Order[]>([]),[lines,setLines]=useState<OrderLine[]>([]),[products,setProducts]=useState<Product[]>([]),[warehouses,setWarehouses]=useState<Warehouse[]>([]),[deliveries,setDeliveries]=useState<Delivery[]>([]),[reserved,setReserved]=useState<Record<string,number>>({});
  const [show,setShow]=useState(false),[dateRange,setDateRange]=useState({from:"",to:""}),[loading,setLoading]=useState(true),[saving,setSaving]=useState(false),[posting,setPosting]=useState(""),[cancelling,setCancelling]=useState(""),[error,setError]=useState(""),[notice,setNotice]=useState("");
@@ -68,7 +68,7 @@ export default function SalesDeliveryPage({language,canWrite=true}:{language:Lan
    
   }catch(e){setError(getDatabaseError(e,language));}finally{setLoading(false);}
  }
- useErpRealtimeRefresh(()=>{invalidateQueryCache("erp-reference:");void load(true);},["documents","sales_deliveries","products","warehouses"]);
+ useErpRealtimeRefresh(()=>{invalidateQueryCache("erp-reference:");void load(true);},["documents","sales_deliveries","products","warehouses"],isActive);
  useEffect(()=>{void load();},[language]);
  const selectedOrder=orders.find(x=>x.id===orderId);
  const orderLines=lines.filter(x=>x.document_id===orderId);

@@ -96,32 +96,69 @@ export function subscribeToBranchRealtime(
   };
 }
 
-/** Refresh only the data owned by the mounted module; never reload the browser or app shell. */
+/**
+ * Refresh only the data owned by the mounted module; never reload the browser or app shell.
+ * When the owning workspace is hidden (inactive tab) or the browser tab is hidden, the
+ * refresh is deferred: workspaces stay mounted (keep-alive), so reloading every hidden
+ * workspace on each colleague's posting wasted network/CPU in the background. A single
+ * coalesced refresh runs as soon as the workspace (or browser tab) becomes visible again.
+ */
 export function useErpRealtimeRefresh(
   refresh: () => void | Promise<void>,
   relevantTables?: readonly string[],
+  isActive = true,
 ) {
   const refreshRef = useRef(refresh);
   refreshRef.current = refresh;
+  const activeRef = useRef(isActive);
+  activeRef.current = isActive;
+  const pendingRef = useRef(false);
 
   const relevantKey = relevantTables?.join("|") ?? "*";
+
+  // Becoming visible again flushes exactly one coalesced refresh for changes
+  // that arrived while this workspace was hidden.
+  useEffect(() => {
+    if (!isActive || document.hidden || !pendingRef.current) return;
+    pendingRef.current = false;
+    void refreshRef.current();
+  }, [isActive]);
 
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const allowed = relevantKey === "*" ? null : new Set(relevantKey.split("|"));
+    const flushPending = () => {
+      if (!pendingRef.current || !activeRef.current || document.hidden) return;
+      pendingRef.current = false;
+      void refreshRef.current();
+    };
     const handler = (event: Event) => {
       const detail = (event as CustomEvent<ErpRealtimeChange>).detail;
       if (!detail || detail.branchId !== localStorage.getItem("ms-factory-active-branch")) return;
       if (allowed && detail.table !== "*" && !allowed.has(detail.table)) return;
+      if (!activeRef.current || document.hidden) {
+        pendingRef.current = true;
+        return;
+      }
       if (timer) clearTimeout(timer);
       timer = setTimeout(() => {
+        // The workspace may have been hidden during the debounce window.
+        if (!activeRef.current || document.hidden) {
+          pendingRef.current = true;
+          return;
+        }
         void refreshRef.current();
       }, 180);
     };
+    const onVisibilityChange = () => {
+      if (!document.hidden) flushPending();
+    };
 
     window.addEventListener("ms-erp-data-changed", handler);
+    document.addEventListener("visibilitychange", onVisibilityChange);
     return () => {
       window.removeEventListener("ms-erp-data-changed", handler);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
       if (timer) clearTimeout(timer);
     };
   }, [relevantKey]);

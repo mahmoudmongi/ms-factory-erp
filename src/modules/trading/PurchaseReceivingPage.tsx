@@ -36,7 +36,7 @@ const words = {
  en: { title:"Purchase Receiving & Inspection", subtitle:"Receive partially or fully against a purchase order. Accepted goods enter inventory only after posting.", order:"Purchase Order", warehouse:"Receiving Warehouse", date:"Receipt Date", number:"Receipt No.", item:"Item", ordered:"Ordered", receivedBefore:"Received", remaining:"Remaining", receivedNow:"Received Now", accepted:"Accepted", rejected:"Rejected", unit:"Unit", create:"Save Receipt Draft", add:"New Goods Receipt", post:"Post & Add Accepted Stock", posted:"Posted", draft:"Draft", cancel:"Cancel", empty:"No approved purchase orders or receipts found.", loading:"Loading receiving data...", saved:"Receipt saved as draft. Inventory was not changed.", postedOk:"Receipt posted and accepted quantities added to stock.", required:"Choose an order and warehouse, then enter valid quantities.", noOptions:"Approve a purchase order and add a warehouse and products first.", chooseOrder:"Choose an approved purchase order", chooseWarehouse:"Choose receiving warehouse", search:"Search receipt or purchase order...", status:"Status", actions:"Action", error:"The operation could not be completed.",config:"Database connection is not configured. Check the connection settings and try again.",closeWithoutSaving:"Close without saving",unitConversionPending:"Alternate purchase units are enabled and converted to the base unit before posting." }
 };
 
-export default function PurchaseReceivingPage({ language,canWrite=true }: { language: Language; canWrite?:boolean }) {
+export default function PurchaseReceivingPage({ language,canWrite=true,isActive=true }: { language: Language; canWrite?:boolean; isActive?:boolean }) {
  const ar = language === "ar", t = words[language];
  const [orders,setOrders] = useState<Order[]>([]);
  const [lines,setLines] = useState<OrderLine[]>([]);
@@ -90,7 +90,7 @@ export default function PurchaseReceivingPage({ language,canWrite=true }: { lang
   } catch(e) { setError(getDatabaseError(e,language)); }
   finally { setLoading(false); }
  }
- useErpRealtimeRefresh(()=>{invalidateQueryCache("erp-reference:");void load(true);},["documents","purchase_receipts","products","product_units","parties","warehouses"]);
+ useErpRealtimeRefresh(()=>{invalidateQueryCache("erp-reference:");void load(true);},["documents","purchase_receipts","products","product_units","parties","warehouses"],isActive);
  useEffect(()=>{ void load(); },[language]);
 
  const productMap = useMemo(()=>new Map(products.map(x=>[x.id,x])),[products]);

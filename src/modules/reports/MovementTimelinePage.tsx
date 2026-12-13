@@ -14,7 +14,7 @@ type Kind = "sales_invoice" | "purchase_invoice" | "cash_document" | "cash_trans
 type Row = { kind: Kind; subType?: string; id: string; number: string; date: string; status: string; party: string; amount: number | null; currency: string };
 type Action = "cancel" | "restore" | "delete";
 
-export default function MovementTimelinePage({ language, canSalesWrite, canPurchasesWrite, canTreasuryWrite }: { language: Language; canSalesWrite: boolean; canPurchasesWrite: boolean; canTreasuryWrite: boolean }) {
+export default function MovementTimelinePage({ language, canSalesWrite, canPurchasesWrite, canTreasuryWrite, isActive = true }: { language: Language; canSalesWrite: boolean; canPurchasesWrite: boolean; canTreasuryWrite: boolean; isActive?: boolean }) {
   const ar = language === "ar";
   const [rows, setRows] = useState<Row[]>([]);
   const [loading, setLoading] = useState(true);
@@ -99,8 +99,8 @@ export default function MovementTimelinePage({ language, canSalesWrite, canPurch
     setLoading(false);
   }
 
-  useEffect(() => { void load(); }, [dateRange.from, dateRange.to]);
-  useErpRealtimeRefresh(() => { void load(); }, ["documents", "cash_documents", "cash_transfers", "document_lines"]);
+  useEffect(() => { const timer = window.setTimeout(() => { void load(); }, 250); return () => window.clearTimeout(timer); }, [dateRange.from, dateRange.to]);
+  useErpRealtimeRefresh(() => { void load(); }, ["documents", "cash_documents", "cash_transfers", "document_lines"], isActive);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();

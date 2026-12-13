@@ -25,7 +25,7 @@ type ReworkWarehouse = { id:string; code:string; name_ar:string; name_en:string;
 type ReworkCostCenter = { id:string; code:string; name_ar:string; name_en:string|null };
 type DefectDraft = { defect_code_id:string; affected_quantity:string; severity:string; operation_stage:string; defect_location:string };
 
-export default function QualityPage({language}:{language:Language}){
+export default function QualityPage({language,isActive=true}:{language:Language;isActive?:boolean}){
  const ar=language==="ar";
  const [qualityAccess,setQualityAccess]=useState<QualityAccess>({can_view:false,can_inspect:false,can_approve:false,can_rework:false,can_manage_catalog:false});
  const canInspect=qualityAccess.can_inspect,canApprove=qualityAccess.can_approve,canRework=qualityAccess.can_rework,canCatalog=qualityAccess.can_manage_catalog;
@@ -108,7 +108,7 @@ export default function QualityPage({language}:{language:Language}){
   }catch(e){setError(getDatabaseError(e,language));}finally{setLoading(false);}
  }
  useEffect(()=>{void load();},[language]);
- useErpRealtimeRefresh(()=>{void load();},["production_orders","subcontract_jobs","production_receipts","subcontract_job_receipts","quality_inspections","quality_dispositions","production_rework_orders","quality_rework_material_transactions","production_cost_entries","subcontract_job_costs"]);
+ useErpRealtimeRefresh(()=>{void load();},["production_orders","subcontract_jobs","production_receipts","subcontract_job_receipts","quality_inspections","quality_dispositions","production_rework_orders","quality_rework_material_transactions","production_cost_entries","subcontract_job_costs"],isActive);
  const filteredSources=useMemo(()=>sources.filter(x=>x.source_type===sourceType),[sources,sourceType]);
  const productLabelFor=(productId:string)=>{const p=reworkProducts.find(x=>x.id===productId);return p?(shortDocumentNumber(p.sku)+" · "+(ar?p.name_ar:(p.name_en||p.name_ar))):"—";};
  const sourceName=(_type:SourceType,id:string)=>{const src=sources.find(x=>x.id===id);return src?(shortDocumentNumber(src.code)+" · "+productLabelFor(src.product_id)):"—";};

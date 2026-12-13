@@ -257,7 +257,7 @@ export default function DashboardPage({language,onNavigate,widgetKeys,chartKeys,
   }catch(e){setDetailError(getDatabaseError(e,language));}
   finally{setDetailLoading(false);}
  }
- useErpRealtimeRefresh(() => { invalidateQueryCache("erp-dashboard:"); if(isActive)void load(true); }, ["documents","stock_movements","journals","cash_documents","cash_transfers","sales_deliveries","purchase_receipts","sales_returns","purchase_returns","stock_counts","stock_transfers","production_orders","subcontract_jobs","cash_boxes","bank_accounts","treasury_opening_balances","warehouses","cost_centers"]);
+ useErpRealtimeRefresh(() => { invalidateQueryCache("erp-dashboard:"); if(isActive)void load(true); }, ["documents","stock_movements","journals","cash_documents","cash_transfers","sales_deliveries","purchase_receipts","sales_returns","purchase_returns","stock_counts","stock_transfers","production_orders","subcontract_jobs","cash_boxes","bank_accounts","treasury_opening_balances","warehouses","cost_centers"], isActive);
  async function openDrilldown(key:string){
   setDrilldown({title:"",loading:true,error:"",data:null});
   try{
