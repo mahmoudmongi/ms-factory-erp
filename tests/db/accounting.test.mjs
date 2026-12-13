@@ -1031,5 +1031,10 @@ test('FIFO: a later dearer receipt does not reprice older layers (ACC-H06 follow
     from public.stock_cost_layers where warehouse_id='${a.WAREHOUSE}' and product_id='${a.PRODUCT}'`);
   assert.equal(Number(layers.rows[0].qty), 5);
   assert.equal(Number(layers.rows[0].val), 300, 'remaining stock is 5 units of the 60 layer');
+  const valuation = await db.query(`
+    select quantity_on_hand, inventory_value from public.inventory_valuation
+    where warehouse_id='${a.WAREHOUSE}' and product_id='${a.PRODUCT}'`);
+  assert.equal(Number(valuation.rows[0].quantity_on_hand), 5);
+  assert.equal(Number(valuation.rows[0].inventory_value), 300, 'valuation view must read FIFO layers');
   await db.close();
 });
