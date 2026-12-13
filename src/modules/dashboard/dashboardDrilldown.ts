@@ -382,23 +382,28 @@ export async function loadDashboardDrilldown(key: string, ctx: DrillContext): Pr
     const type = key === "payables" || key === "overduePurchases" ? "purchase_invoice" : "sales_invoice";
     const docs = await all<any>(dbc.from("documents").select("id,document_number,document_date,due_date,party_id,currency_code,exchange_rate,header_discount_amount").eq("branch_id", ctx.branchId).eq("status", "posted").eq("document_type", type).lte("document_date", asOf).order("document_date", { ascending: false }));
     const ids = docs.map((row) => row.id);
-    let lines: any[] = [], allocations: any[] = [], cashDocs: any[] = [], returns: any[] = [], returnAllocations: any[] = [];
+    const partyIds = [...new Set(docs.map((row) => row.party_id).filter(Boolean))];
+    let lines: any[] = [], allocations: any[] = [], cashDocs: any[] = [], returns: any[] = [], parties: any[] = [];
     if (ids.length) {
-      [lines, allocations, cashDocs] = await Promise.all([
+      // Independent loads run together (lines, allocations, cash docs,
+      // returns, party names): one round instead of four sequential ones.
+      [lines, allocations, cashDocs, returns, parties] = await Promise.all([
         allInChunks<any>((chunk) => dbc.from("document_lines").select("document_id,line_total").in("document_id", chunk), ids),
         allInChunks<any>((chunk) => dbc.from("cash_document_allocations").select("cash_document_id,invoice_document_id,allocated_amount").in("invoice_document_id", chunk), ids),
         all<any>(dbc.from("cash_documents").select("id,status").eq("branch_id", ctx.branchId)),
+        type === "sales_invoice"
+          ? allInChunks<any>((chunk) => dbc.from("sales_returns").select("id,sales_invoice_document_id,total_amount").in("sales_invoice_document_id", chunk), ids)
+          : allInChunks<any>((chunk) => dbc.from("purchase_returns").select("id,purchase_invoice_document_id,total_amount").in("purchase_invoice_document_id", chunk), ids),
+        partyIds.length ? allInChunks<any>((chunk) => dbc.from("parties").select("id,name_ar,name_en").in("id", chunk), partyIds) : Promise.resolve([]),
       ]);
-      if (type === "sales_invoice") {
-        returns = await allInChunks<any>((chunk) => dbc.from("sales_returns").select("id,sales_invoice_document_id,total_amount").in("sales_invoice_document_id", chunk), ids);
-      } else {
-        returns = await allInChunks<any>((chunk) => dbc.from("purchase_returns").select("id,purchase_invoice_document_id,total_amount").in("purchase_invoice_document_id", chunk), ids);
-      }
-      const returnIds = returns.map((row) => row.id);
-      if (returnIds.length) {
-        returnAllocations = await all<any>(dbc.from("cash_document_return_allocations").select("cash_document_id,sales_return_id,purchase_return_id,allocated_amount").or(`sales_return_id.in.(${returnIds.join(",")}),purchase_return_id.in.(${returnIds.join(",")})`));
-      }
     }
+    const returnIds = returns.map((row) => row.id);
+    // Chunked like every other unbounded id list: the previous single
+    // `.or()` over all return ids had the same request-URI-length hazard
+    // that failed the dashboard journal-lines query with HTTP 500.
+    const returnAllocations = returnIds.length
+      ? await allInChunks<any>((chunk) => dbc.from("cash_document_return_allocations").select("cash_document_id,sales_return_id,purchase_return_id,allocated_amount").in(type === "sales_invoice" ? "sales_return_id" : "purchase_return_id", chunk), returnIds)
+      : [];
     const postedCash = new Set(cashDocs.filter((row) => row.status === "posted").map((row) => row.id));
     const totals = new Map<string, number>();
     for (const line of lines) totals.set(line.document_id, (totals.get(line.document_id) || 0) + Number(line.line_total || 0));
@@ -412,8 +417,6 @@ export async function loadDashboardDrilldown(key: string, ctx: DrillContext): Pr
       const invoiceId = returnInvoiceMap.get(row.sales_return_id || row.purchase_return_id);
       if (invoiceId) refunded.set(invoiceId, (refunded.get(invoiceId) || 0) + Number(row.allocated_amount || 0));
     }
-    const partyIds = [...new Set(docs.map((row) => row.party_id).filter(Boolean))];
-    const parties = partyIds.length ? await all<any>(dbc.from("parties").select("id,name_ar,name_en").in("id", partyIds)) : [];
     const partyMap = new Map(parties.map((party: any) => [party.id, label(ctx, party)]));
     const today = asOf;
     const soon = new Date(new Date(asOf + "T00:00:00").getTime() + 7 * 86400000).toISOString().slice(0, 10);

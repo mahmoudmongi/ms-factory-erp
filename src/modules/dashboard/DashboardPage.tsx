@@ -71,6 +71,14 @@ export default function DashboardPage({language,onNavigate,widgetKeys,chartKeys,
    for(const x of [p,w,pa,d,tr,si,pi])if(x.error)throw x.error;
    setStats({products:p.count||0,warehouses:w.count||0,parties:pa.count||0,documents:d.count||0,salesInvoices:si.count||0,purchaseInvoices:pi.count||0});
    setRecent((d.data||[]) as DocumentRow[]);setTrendRows((tr.data||[]) as {document_date:string;document_type:string;status:string}[]);
+   // Independent first-phase loads start now and overlap the finance
+   // chain below instead of waiting behind it: returns, treasury bundle,
+   // analytics names, and the production/subcontract receipt chains.
+   const returnsPromise=Promise.all([cachedRows<any>(withDashboardDateRange(supabase.from("sales_returns").select("currency_code,total_amount,exchange_rate,return_date").eq("branch_id",scope.branchId).eq("status","posted"),"return_date"),dashboardKey+"sales-returns:"+periodKey,force),cachedRows<any>(withDashboardDateRange(supabase.from("purchase_returns").select("currency_code,total_amount,exchange_rate,return_date").eq("branch_id",scope.branchId).eq("status","posted"),"return_date"),dashboardKey+"purchase-returns:"+periodKey,force)]);returnsPromise.catch(()=>{});
+   const treasuryPromise=Promise.all([cachedResult<any>(supabase.rpc("get_treasury_balances",{p_branch_id:scope.branchId}),dashboardKey+"treasury-balances",force),cachedResult<any>(supabase.from("cash_boxes").select("gl_account_id").eq("branch_id",scope.branchId).eq("is_active",true),dashboardKey+"cash-boxes",force),cachedResult<any>(supabase.from("bank_accounts").select("gl_account_id,wallet_account_id").eq("branch_id",scope.branchId).eq("is_active",true),dashboardKey+"bank-accounts-v2",force),cachedResult<any>(supabase.from("organizations").select("base_currency").eq("id",scope.organizationId).single(),dashboardKey+"organization",force)]);treasuryPromise.catch(()=>{});
+   const namesPromise=view==="analytics"?Promise.all([cachedRows<any>(supabase.from("parties").select("id,name_ar,name_en").eq("organization_id",scope.organizationId),dashboardKey+"party-names:"+language,force),cachedRows<any>(supabase.from("products").select("id,name_ar,name_en").eq("organization_id",scope.organizationId),dashboardKey+"product-names:"+language,force)]):null;if(namesPromise)namesPromise.catch(()=>{});
+   const productionPromise=view==="analytics"?(async()=>{const orders=await cachedRows<any>(withDashboardDateRange(supabase.from("production_orders").select("id,planned_quantity").eq("branch_id",scope.branchId),"created_at"),dashboardKey+"production-orders:"+periodKey,force);const orderIds=orders.map((row:any)=>row.id);const receipts=orderIds.length?await cachedInRows<any>((chunk)=>withDashboardDateRange(db.from("production_receipts").select("production_order_id,accepted_quantity").in("production_order_id",chunk),"receipt_date"),orderIds,dashboardKey+"production-receipts:"+periodKey,force):[];return{orders,receipts};})():null;if(productionPromise)productionPromise.catch(()=>{});
+   const subcontractPromise=view==="analytics"?(async()=>{const jobs=await cachedRows<any>(withDashboardDateRange(supabase.from("subcontract_jobs").select("id,planned_quantity").eq("branch_id",scope.branchId),"created_at"),dashboardKey+"subcontract-jobs:"+periodKey,force);const jobIds=jobs.map((row:any)=>row.id);const receipts=jobIds.length?await cachedInRows<any>((chunk)=>withDashboardDateRange(db.from("subcontract_job_receipts").select("subcontract_job_id,accepted_quantity").in("subcontract_job_id",chunk),"receipt_date"),jobIds,dashboardKey+"subcontract-receipts:"+periodKey,force):[];return{jobs,receipts};})():null;if(subcontractPromise)subcontractPromise.catch(()=>{});
    const financeDocs=await cachedRows<any>(withDashboardDateRange(supabase.from("documents").select("id,document_type,currency_code,party_id,exchange_rate,document_date,header_discount_amount").eq("branch_id",scope.branchId).eq("status","posted").in("document_type",["sales_invoice","purchase_invoice"]),"document_date"),dashboardKey+"finance-documents:"+periodKey,force);
    const financeIds=financeDocs.map((row:any)=>row.id);
    const financeLines=financeIds.length?await cachedInRows<any>((chunk)=>db.from("document_lines").select("document_id,product_id,line_total,quantity").in("document_id",chunk),financeIds,dashboardKey+"finance-lines:"+periodKey,force):[];
@@ -82,10 +90,7 @@ export default function DashboardPage({language,onNavigate,widgetKeys,chartKeys,
     const returnsByMonth:Record<string,{sales:number;purchases:number}>={};
     let salesReturnsBase=0,purchaseReturnsBase=0,salesReturnsCount=0,purchaseReturnsCount=0;
     try{
-     const [srRows,prRows]=await Promise.all([
-      cachedRows<any>(withDashboardDateRange(supabase.from("sales_returns").select("currency_code,total_amount,exchange_rate,return_date").eq("branch_id",scope.branchId).eq("status","posted"),"return_date"),dashboardKey+"sales-returns:"+periodKey,force),
-      cachedRows<any>(withDashboardDateRange(supabase.from("purchase_returns").select("currency_code,total_amount,exchange_rate,return_date").eq("branch_id",scope.branchId).eq("status","posted"),"return_date"),dashboardKey+"purchase-returns:"+periodKey,force)
-     ]);
+     const [srRows,prRows]=await returnsPromise;
      for(const r of srRows){salesReturnsCount++;const cur=returnsByCurrency.get(r.currency_code)||{sales:0,purchases:0};cur.sales+=Number(r.total_amount||0);returnsByCurrency.set(r.currency_code,cur);const base=Number(r.total_amount||0)*Number(r.exchange_rate||1);salesReturnsBase+=base;const mk=String(r.return_date||"").slice(0,7);if(/^\d{4}-\d{2}$/.test(mk)){(returnsByMonth[mk]=returnsByMonth[mk]||{sales:0,purchases:0}).sales+=base;}}
      for(const r of prRows){purchaseReturnsCount++;const cur=returnsByCurrency.get(r.currency_code)||{sales:0,purchases:0};cur.purchases+=Number(r.total_amount||0);returnsByCurrency.set(r.currency_code,cur);const base=Number(r.total_amount||0)*Number(r.exchange_rate||1);purchaseReturnsBase+=base;const mk=String(r.return_date||"").slice(0,7);if(/^\d{4}-\d{2}$/.test(mk)){(returnsByMonth[mk]=returnsByMonth[mk]||{sales:0,purchases:0}).purchases+=base;}}
     }catch{/* returns stay zero; gross totals still shown */}
@@ -101,10 +106,7 @@ export default function DashboardPage({language,onNavigate,widgetKeys,chartKeys,
    if(view==="analytics"){
     try{
      const salesDocs=financeDocs.filter((row:any)=>row.document_type==="sales_invoice");
-     const [partyRows,productRows]=await Promise.all([
-      cachedRows<any>(supabase.from("parties").select("id,name_ar,name_en").eq("organization_id",scope.organizationId),dashboardKey+"party-names:"+language,force),
-      cachedRows<any>(supabase.from("products").select("id,name_ar,name_en").eq("organization_id",scope.organizationId),dashboardKey+"product-names:"+language,force)
-     ]);
+     const [partyRows,productRows]=await namesPromise!;
      const partyNames=new Map(partyRows.map((row:any)=>[row.id,ar?(row.name_ar):(row.name_en||row.name_ar)]));
      const productNames=new Map(productRows.map((row:any)=>[row.id,ar?(row.name_ar):(row.name_en||row.name_ar)]));
      const salesDocMap=new Map(salesDocs.map((row:any)=>[row.id,{partyId:row.party_id,exchangeRate:Number(row.exchange_rate||1),headerDiscount:Number(row.header_discount_amount||0),subtotal:subtotalByDoc.get(row.id)||0}]));
@@ -117,24 +119,15 @@ export default function DashboardPage({language,onNavigate,widgetKeys,chartKeys,
    }else{setTopCustomers([]);setTopProducts([]);setTopProductsQty([]);}
    if(view==="analytics"){
     try{
-     const orders=await cachedRows<any>(withDashboardDateRange(supabase.from("production_orders").select("id,planned_quantity").eq("branch_id",scope.branchId),"created_at"),dashboardKey+"production-orders:"+periodKey,force);
-     const orderIds=orders.map((row:any)=>row.id);
-     const receipts=orderIds.length?await cachedInRows<any>((chunk)=>withDashboardDateRange(db.from("production_receipts").select("production_order_id,accepted_quantity").in("production_order_id",chunk),"receipt_date"),orderIds,dashboardKey+"production-receipts:"+periodKey,force):[];
+     const {orders,receipts}=await productionPromise!;
      setProductionSnapshot({planned:orders.reduce((sum:number,row:any)=>sum+Number(row.planned_quantity),0),accepted:receipts.reduce((sum:number,row:any)=>sum+Number(row.accepted_quantity),0)});
     }catch{setProductionSnapshot(null);}
     try{
-     const jobs=await cachedRows<any>(withDashboardDateRange(supabase.from("subcontract_jobs").select("id,planned_quantity").eq("branch_id",scope.branchId),"created_at"),dashboardKey+"subcontract-jobs:"+periodKey,force);
-     const jobIds=jobs.map((row:any)=>row.id);
-     const receipts=jobIds.length?await cachedInRows<any>((chunk)=>withDashboardDateRange(db.from("subcontract_job_receipts").select("subcontract_job_id,accepted_quantity").in("subcontract_job_id",chunk),"receipt_date"),jobIds,dashboardKey+"subcontract-receipts:"+periodKey,force):[];
+     const {jobs,receipts}=await subcontractPromise!;
      setSubcontractSnapshot({planned:jobs.reduce((sum:number,row:any)=>sum+Number(row.planned_quantity),0),accepted:receipts.reduce((sum:number,row:any)=>sum+Number(row.accepted_quantity),0)});
     }catch{setSubcontractSnapshot(null);}
    }else{setProductionSnapshot(null);setSubcontractSnapshot(null);}
-   const [treasuryBalances,cashAccounts,bankAccounts,organization]=await Promise.all([
-    cachedResult<any>(supabase.rpc("get_treasury_balances",{p_branch_id:scope.branchId}),dashboardKey+"treasury-balances",force),
-    cachedResult<any>(supabase.from("cash_boxes").select("gl_account_id").eq("branch_id",scope.branchId).eq("is_active",true),dashboardKey+"cash-boxes",force),
-    cachedResult<any>(supabase.from("bank_accounts").select("gl_account_id,wallet_account_id").eq("branch_id",scope.branchId).eq("is_active",true),dashboardKey+"bank-accounts-v2",force),
-    cachedResult<any>(supabase.from("organizations").select("base_currency").eq("id",scope.organizationId).single(),dashboardKey+"organization",force)
-   ]);
+   const [treasuryBalances,cashAccounts,bankAccounts,organization]=await treasuryPromise;
    if(!organization.error) setBaseCurrency(organization.data?.base_currency||"EGP");
     {setPeriodCounts({sales:financeDocs.filter((row:any)=>row.document_type==="sales_invoice").length,purchases:financeDocs.filter((row:any)=>row.document_type==="purchase_invoice").length,moves:financeDocs.length+salesReturnsCount+purchaseReturnsCount});if(!cashAccounts.error&&!bankAccounts.error)setCashBoxesCount((cashAccounts.data||[]).length+(bankAccounts.data||[]).filter((row:any)=>!row.wallet_account_id).length);}
    if(!treasuryBalances.error&&!cashAccounts.error&&!bankAccounts.error&&!organization.error){
@@ -149,8 +142,14 @@ export default function DashboardPage({language,onNavigate,widgetKeys,chartKeys,
    // immediately after in the same pass - they must not delay first paint.
    setLoading(false);
    await new Promise(resolve=>setTimeout(resolve,60));
-   try{
+   // Heavy snapshots are independent (AR/AP, profit/cash, inventory,
+   // analytics movements, low-stock counts): run them concurrently instead
+   // of sequentially, so each card appears when its own data lands rather
+   // than after every earlier block (was ~7.7s cold for net profit).
+   await Promise.all([
+   (async()=>{try{
     const asOf=dateRange.to||new Date().toISOString().slice(0,10);
+    const ledgerPromise=fetchPartyBalancesMap({organizationId:scope.organizationId,branchId:scope.branchId,userId:scope.userId},force,supabase as any,asOf);ledgerPromise.catch(()=>{});
     let invoiceDocs:any[];
     try{invoiceDocs=await cachedRows<any>(supabase.from("documents").select("id,document_type,exchange_rate,document_date,due_date,header_discount_amount").eq("branch_id",scope.branchId).eq("status","posted").in("document_type",["sales_invoice","purchase_invoice"]).lte("document_date",asOf),dashboardKey+"ar-ap-invoices",force);}
     catch{invoiceDocs=await cachedRows<any>(supabase.from("documents").select("id,document_type,exchange_rate,document_date,header_discount_amount").eq("branch_id",scope.branchId).eq("status","posted").in("document_type",["sales_invoice","purchase_invoice"]).lte("document_date",asOf),dashboardKey+"ar-ap-invoices-fallback",force);}
@@ -159,7 +158,7 @@ export default function DashboardPage({language,onNavigate,widgetKeys,chartKeys,
      // returns, including on-account payments), not per-invoice remainders.
      // The per-invoice loop below still drives the overdue/due-soon alerts.
      let ledgerReceivables:number|null=null,ledgerPayables=0;
-     try{const ledgerBalances=await fetchPartyBalancesMap({organizationId:scope.organizationId,branchId:scope.branchId,userId:scope.userId},force,supabase as any,asOf);ledgerReceivables=0;for(const rawBalance of ledgerBalances.values()){if(rawBalance>0)ledgerReceivables+=rawBalance;else if(rawBalance<0)ledgerPayables-=rawBalance;}}catch{ledgerReceivables=null;}
+     try{const ledgerBalances=await ledgerPromise;ledgerReceivables=0;for(const rawBalance of ledgerBalances.values()){if(rawBalance>0)ledgerReceivables+=rawBalance;else if(rawBalance<0)ledgerPayables-=rawBalance;}}catch{ledgerReceivables=null;}
      const invoiceIds=invoiceDocs.map((row:any)=>row.id);
     if(invoiceIds.length){
      const [invoiceLines,invoiceAllocations,salesReturns,purchaseReturns]=await Promise.all([
@@ -170,8 +169,8 @@ export default function DashboardPage({language,onNavigate,widgetKeys,chartKeys,
      ]);
      const returnRows=[...salesReturns.map((row:any)=>({...row,invoice_id:row.sales_invoice_document_id})),...purchaseReturns.map((row:any)=>({...row,invoice_id:row.purchase_invoice_document_id}))];
      const returnIds=returnRows.map((row:any)=>row.id);
-     const returnAllocations=returnIds.length?await cachedInRows<any>((chunk)=>db.from("cash_document_return_allocations").select("cash_document_id,sales_return_id,purchase_return_id,allocated_amount").in("sales_return_id",chunk),salesReturns.map((row:any)=>row.id).concat(["00000000-0000-0000-0000-000000000000"]),dashboardKey+"ar-ap-sales-return-allocations",force):[];
-     const purchaseReturnAllocations=returnIds.length?await cachedInRows<any>((chunk)=>db.from("cash_document_return_allocations").select("cash_document_id,sales_return_id,purchase_return_id,allocated_amount").in("purchase_return_id",chunk),purchaseReturns.map((row:any)=>row.id).concat(["00000000-0000-0000-0000-000000000000"]),dashboardKey+"ar-ap-purchase-return-allocations",force):[];
+     const returnAllocationsPromise=returnIds.length?cachedInRows<any>((chunk)=>db.from("cash_document_return_allocations").select("cash_document_id,sales_return_id,purchase_return_id,allocated_amount").in("sales_return_id",chunk),salesReturns.map((row:any)=>row.id).concat(["00000000-0000-0000-0000-000000000000"]),dashboardKey+"ar-ap-sales-return-allocations",force):Promise.resolve([] as any[]);returnAllocationsPromise.catch(()=>{});
+     const [returnAllocations,purchaseReturnAllocations]=await Promise.all([returnAllocationsPromise,returnIds.length?cachedInRows<any>((chunk)=>db.from("cash_document_return_allocations").select("cash_document_id,sales_return_id,purchase_return_id,allocated_amount").in("purchase_return_id",chunk),purchaseReturns.map((row:any)=>row.id).concat(["00000000-0000-0000-0000-000000000000"]),dashboardKey+"ar-ap-purchase-return-allocations",force):Promise.resolve([] as any[])]);
      const allReturnAllocations=[...returnAllocations,...purchaseReturnAllocations];
      const cashIds=[...new Set([...invoiceAllocations,...allReturnAllocations].map((row:any)=>row.cash_document_id))];
      const cashDocs=cashIds.length?await cachedInRows<any>((chunk)=>db.from("cash_documents").select("id,status").in("id",chunk),cashIds,dashboardKey+"ar-ap-cash-documents",force):[];
@@ -195,8 +194,8 @@ export default function DashboardPage({language,onNavigate,widgetKeys,chartKeys,
        setArApSnapshot({currency:baseCurrency,receivables,payables});
      setDueSnapshot({currency:baseCurrency,overdue,dueSoon,overdueCount,dueSoonCount,overdueSales,overdueSalesCount,overduePurchases,overduePurchasesCount});
     }else{const baseCurrency=organization?.data?.base_currency||"EGP";setArApSnapshot({currency:baseCurrency,receivables:ledgerReceivables??0,payables:ledgerPayables});setAgingRows([0,0,0,0,0].map((value:number,i:number)=>({label:(ar?["غير مستحقة بعد","1 إلى 30 يوم","31 إلى 60 يوم","61 إلى 90 يوم","أكثر من 90 يوم"]:["Not yet due","1 to 30 days","31 to 60 days","61 to 90 days","Over 90 days"])[i],value})));setDueSnapshot({currency:baseCurrency,overdue:0,dueSoon:0,overdueCount:0,dueSoonCount:0,overdueSales:0,overdueSalesCount:0,overduePurchases:0,overduePurchasesCount:0});}
-   }catch{setArApSnapshot(null);setDueSnapshot(null);setAgingRows([]);}
-   try{
+   }catch{setArApSnapshot(null);setDueSnapshot(null);setAgingRows([]);} })(),
+   (async()=>{try{
     const journals=await cachedRows<any>(withDashboardDateRange(supabase.from("journals").select("id,journal_date").eq("branch_id",scope.branchId).eq("status","posted"),"journal_date").order("journal_date",{ascending:false}),dashboardKey+"journals:"+periodKey,force);
     const journalIds=journals.map((row:any)=>row.id);
     if(journalIds.length){
@@ -230,8 +229,8 @@ export default function DashboardPage({language,onNavigate,widgetKeys,chartKeys,
         setTreasurySnapshot({currency:organization?.data?.base_currency||"EGP",cash:cashAsOf,bank:bankAsOf});
        }catch{setCashMonthly([]);}}
     }else setProfitCashSnapshot({currency:organization?.data?.base_currency||"EGP",revenue:0,costs:0,expenses:0,net:0,cashIn:0,cashOut:0});
-   }catch{setProfitCashSnapshot(null);setExpensesByAccount([]);setCashMonthly([]);}
-   try{
+   }catch{setProfitCashSnapshot(null);setExpensesByAccount([]);setCashMonthly([]);} })(),
+   (async()=>{try{
     const stockRows=await cachedRows<any>(supabase.from("inventory_valuation").select("product_id,warehouse_id,warehouse_name_ar,warehouse_name_en,quantity_on_hand,inventory_value").eq("branch_id",scope.branchId).gt("quantity_on_hand",0),dashboardKey+"inventory-valuation",force);
     const organizationForStock=organization;
     const stockByWarehouse=new Map<string,{label:string;value:number}>();
@@ -242,8 +241,8 @@ export default function DashboardPage({language,onNavigate,widgetKeys,chartKeys,
     if(view==="analytics")setTopWarehouses([...stockByWarehouse.values()].filter(row=>row.value>0).sort((a,b)=>b.value-a.value).slice(0,5));
     else setTopWarehouses([]);
     setInventorySnapshot({currency:organizationForStock.data?.base_currency||"EGP",value:stockRows.reduce((sum:number,row:any)=>sum+Number(row.inventory_value||0),0),items:new Set(stockRows.map((row:any)=>row.product_id)).size});
-   }catch{setInventorySnapshot(null);setTopWarehouses([]);}
-    try{
+   }catch{setInventorySnapshot(null);setTopWarehouses([]);} })(),
+    (async()=>{try{
      const movements=await cachedRows<any>(withDashboardDateRange(supabase.from("stock_movements").select("warehouse_id,movement_type,quantity_in,unit_cost,movement_date").eq("branch_id",scope.branchId).in("movement_type",["production_receipt","subcontract_receipt","purchase_invoice"]),"movement_date"),dashboardKey+"analytics-movements:"+periodKey,force);
      setManufacturedValue(movements.filter((row:any)=>row.movement_type==="production_receipt").reduce((sum:number,row:any)=>sum+Number(row.quantity_in||0)*Number(row.unit_cost||0),0));
       setProductionReceiptsCount(movements.filter((row:any)=>row.movement_type==="production_receipt").length);
@@ -255,8 +254,8 @@ export default function DashboardPage({language,onNavigate,widgetKeys,chartKeys,
      for(const row of movements.filter((row:any)=>row.movement_type==="purchase_invoice")){const wh:any=whMap.get(row.warehouse_id);const label=wh?shortDocumentNumber(wh.code||"")+" · "+(ar?wh.name_ar:(wh.name_en||wh.name_ar)):"—";byWarehouse.set(label,(byWarehouse.get(label)||0)+Number(row.quantity_in||0)*Number(row.unit_cost||0));}
      setPurchasesByWarehouse([...byWarehouse.entries()].map(([label,value])=>({label,value})).filter(row=>row.value>0).sort((a,b)=>b.value-a.value).slice(0,8));
       {const typeLabels:Record<string,[string,string]>={raw_materials:["خامات","Raw materials"],work_in_progress:["تحت التشغيل","Work in progress"],finished_goods:["منتج تام","Finished goods"],purchased_goods:["بضاعة مشتراة","Purchased goods"],scrap:["هالك","Scrap"],subcontractor:["عهدة لدى الغير","Subcontractor custody"]};const byType=new Map<string,number>();for(const row of movements.filter((row:any)=>row.movement_type==="purchase_invoice")){const wh:any=whMap.get(row.warehouse_id);const kind=String(wh?.warehouse_type||"other");const label=typeLabels[kind]?(ar?typeLabels[kind][0]:typeLabels[kind][1]):(ar?"أخرى":"Other");byType.set(label,(byType.get(label)||0)+Number(row.quantity_in||0)*Number(row.unit_cost||0));}setPurchasesByWarehouseType([...byType.entries()].map(([label,value])=>({label,value})).filter(row=>row.value>0).sort((a,b)=>b.value-a.value));}
-    }catch{setManufacturedValue(null);setPurchasesByWarehouse([]);setProductionReceiptsCount(null);setManufacturedByMonth({});setPurchasesByWarehouseType([]);}
-    try{
+    }catch{setManufacturedValue(null);setPurchasesByWarehouse([]);setProductionReceiptsCount(null);setManufacturedByMonth({});setPurchasesByWarehouseType([]);} })(),
+    (async()=>{try{
      const [reorderProducts,valuationRows,openProd,openSub,partyKindRows]=await Promise.all([
       cachedRows<any>(supabase.from("products").select("id,reorder_level").eq("organization_id",scope.organizationId).eq("is_active",true).gt("reorder_level",0),dashboardKey+"reorder-products",force),
       cachedRows<any>(supabase.from("inventory_valuation").select("product_id,quantity_on_hand").eq("branch_id",scope.branchId),dashboardKey+"valuation-all",force),
@@ -270,7 +269,7 @@ export default function DashboardPage({language,onNavigate,widgetKeys,chartKeys,
      setOpenOrdersCount((openProd.count||0)+(openSub.count||0));
       setStockUnitsTotal(valuationRows.reduce((sum:number,row:any)=>sum+Number(row.quantity_on_hand||0),0));
       setPartyKindCounts({customers:partyKindRows.filter((row:any)=>row.party_kind==="customer"||row.party_kind==="both").length,suppliers:partyKindRows.filter((row:any)=>row.party_kind==="supplier"||row.party_kind==="both").length});
-    }catch{setLowStockCount(null);setOpenOrdersCount(null);}
+    }catch{setLowStockCount(null);setOpenOrdersCount(null);} })()]);
   }catch(e){setError(getDatabaseError(e,language));}finally{setLoading(false);}
  }
  async function openDocument(row:DocumentRow){
@@ -320,7 +319,11 @@ export default function DashboardPage({language,onNavigate,widgetKeys,chartKeys,
   setDrilldown({title:"",loading:true,error:"",data:null});
   try{
    const scope=await getErpScope();
-   const data=await loadDashboardDrilldown(drillKey,{organizationId:scope.organizationId,branchId:scope.branchId,language,baseCurrency,from:dateRange.from||undefined,to:dateRange.to||undefined});
+   // Drilldown results reuse the cards' 120s scoped cache (key under the
+   // erp-dashboard: prefix, so realtime invalidation clears them too):
+   // reopening a card's details is then instant instead of a fresh
+   // multi-table aggregation on every click.
+   const data=await getOrLoadCached<Drilldown>(`erp-dashboard:${scope.userId}:${scope.organizationId}:${scope.branchId}:drilldown:${drillKey}:${dateRange.from||""}:${dateRange.to||""}:${language}:${baseCurrency}`,()=>loadDashboardDrilldown(drillKey,{organizationId:scope.organizationId,branchId:scope.branchId,language,baseCurrency,from:dateRange.from||undefined,to:dateRange.to||undefined}),{ttlMs:120_000});
    setDrilldown({title:data.title,loading:false,error:"",data});
   }catch(e){setDrilldown({title:"",loading:false,error:getDatabaseError(e,language),data:null});}
  }

@@ -24,4 +24,8 @@ assert.ok(!dashboard.includes('.in("journal_id",journalIds)')&&!dashboard.includ
 const drilldown=readFileSync("src/modules/dashboard/dashboardDrilldown.ts","utf8");
 assert.ok(drilldown.includes("allInChunks"),"Dashboard drilldowns must fetch journal/invoice lines through the chunked loader.");
 assert.ok(!drilldown.includes('.in("journal_id", jids)')&&!drilldown.includes('.in("journal_id", ids)'),"Drilldowns must not send every journal id in a single request URI.");
-console.log("Dashboard and purchasing cache contracts passed: scoped keys, short TTL, forced refresh, realtime invalidation, mutation invalidation and chunked .in() URI guard.");
+assert.ok(dashboard.includes("treasuryPromise=Promise.all")&&dashboard.includes("returnsPromise=Promise.all")&&dashboard.includes("namesPromise=view==="),"Dashboard first-phase independent loads (returns, treasury, analytics names, production/subcontract chains) must start early and overlap the finance chain instead of queuing behind it.");
+assert.ok(dashboard.includes("(async()=>{try{")&&dashboard.includes("})()]);"),"Heavy dashboard snapshots (AR/AP, profit/cash, inventory, analytics movements, low-stock) must load concurrently after first paint, not sequentially.");
+assert.ok(dashboard.includes(":drilldown:${drillKey}:"),"Drilldown results must reuse the scoped 120s dashboard cache so reopening a card's details does not re-run the full aggregation.");
+assert.ok(!drilldown.includes('returnIds.join(",")'),"Drilldown return allocations must be fetched in 40-id chunks, not joined into a single request URI.");
+console.log("Dashboard and purchasing cache contracts passed: scoped keys, short TTL, forced refresh, realtime invalidation, mutation invalidation, chunked .in() URI guard, concurrent snapshots and cached drilldowns.");
