@@ -648,6 +648,50 @@ test('rework waste and consumed materials discharge WIP (ACC-H08)', async () => 
   await db.close();
 });
 
+test('manual journal direction is enforced, supplier debit stays allowed (ACC-H10)', async () => {
+  const db = await openDb();
+  const AP = randomUUID();
+  await asSuperuser(db);
+  await db.exec(`
+    insert into public.chart_of_accounts(id,organization_id,account_code,name_ar,name_en,account_type,normal_balance)
+    values ('${AP}','${ORG_ID}','2100','موردون','AP','liability','credit');
+  `);
+  await asUser(db, USER_A);
+  const mk = (number, debitId, creditId) => db.query(`
+    select public.create_journal_draft('${ORG_ID}','${BRANCH_A}','${number}','2026-12-09','direction test',
+      '[{"account_id":"${debitId}","debit":100,"credit":0},{"account_id":"${creditId}","debit":0,"credit":100}]'::jsonb) as id
+  `);
+  // Debit to a credit-normal revenue account contradicts its nature -> reject.
+  const bad = await mk('JV-DIR-BAD', REVENUE_ID, CASH_ID);
+  await expectReject(
+    () => db.exec(`select public.post_journal('${bad.rows[0].id}')`),
+    'credit to cash / debit to revenue must be rejected for manual journals',
+    '23514',
+  );
+  // Debit to 2100 (settling/advancing a supplier) remains allowed (Q5).
+  const ok = await mk('JV-DIR-OK', AP, CASH_ID);
+  await db.exec(`select public.post_journal('${ok.rows[0].id}')`);
+  await asSuperuser(db);
+  const { rows } = await db.query(`select status,is_manual_entry from public.journals where id='${ok.rows[0].id}'`);
+  assert.equal(rows[0].status, 'posted');
+  assert.equal(rows[0].is_manual_entry, true);
+  await db.close();
+});
+
+test('system journals are exempt from manual direction (ACC-H10)', async () => {
+  const db = await openDb();
+  // Direct-inserted journal keeps is_manual_entry=false; posting a credit to
+  // cash (debit-normal) is a system-style correction and must still pass.
+  const journalId = await createJournal(db, BRANCH_A);
+  await asUser(db, USER_A);
+  await db.exec(`select public.post_journal('${journalId}')`);
+  await asSuperuser(db);
+  const { rows } = await db.query(`select status,is_manual_entry from public.journals where id='${journalId}'`);
+  assert.equal(rows[0].status, 'posted');
+  assert.equal(rows[0].is_manual_entry, false);
+  await db.close();
+});
+
 test('RLS: a branch user cannot read another branch’s journals', async () => {
   const db = await openDb();
   await createJournal(db, BRANCH_A);
@@ -662,5 +706,300 @@ test('RLS: a branch user cannot read another branch’s journals', async () => {
   const b = await db.query(`select id, branch_id from public.journals`);
   assert.ok(b.rows.length >= 1);
   assert.ok(b.rows.every(r => r.branch_id === BRANCH_B));
+  await db.close();
+});
+
+async function seedTaxSalesInvoice(db, suffix) {
+  const PARTY = randomUUID(); const PRODUCT = randomUUID(); const LINE = randomUUID();
+  const INVOICE = randomUUID(); const WAREHOUSE = randomUUID();
+  const ACCT = Object.fromEntries(['1200','4100','5100','1320','2200'].map(c => [c, randomUUID()]));
+  await asSuperuser(db);
+  await db.exec(`
+    update public.financial_periods set end_date = '2027-12-31' where organization_id = '${ORG_ID}';
+    insert into public.units_of_measure(code,name_ar,name_en) values ('piece','قطعة','Piece') on conflict (code) do nothing;
+    insert into public.product_types(organization_id,code,name_ar,name_en,is_system)
+    values ('${ORG_ID}','finished_good','منتج تام','Finished Good',true) on conflict (organization_id,code) do nothing;
+    insert into public.permissions(code,description_ar,description_en)
+    values ('sales.post','ترحيل المبيعات','Post sales'),('accounting.journal.post','ترحيل القيود','Post journals') on conflict (code) do nothing;
+    insert into public.role_permissions(role_id,permission_id)
+    select r.id,p.id from public.roles r cross join public.permissions p
+    where r.code='dbtest_accountant' and p.code in ('sales.post','accounting.journal.post') on conflict do nothing;
+    insert into public.parties(id,organization_id,party_code,name_ar,name_en,party_kind,credit_limit)
+    values ('${PARTY}','${ORG_ID}','CUST-${suffix}','عميل','Customer','customer',0);
+    insert into public.products(id,organization_id,sku,name_ar,product_kind,base_unit)
+    values ('${PRODUCT}','${ORG_ID}','FG-${suffix}','منتج','finished_good','piece');
+    insert into public.warehouses(id,branch_id,code,name_ar,name_en,warehouse_type)
+    values ('${WAREHOUSE}','${BRANCH_A}','WH-${suffix}','مخزن','Warehouse','finished_goods');
+    insert into public.chart_of_accounts(id,organization_id,account_code,name_ar,name_en,account_type,normal_balance)
+    values ('${ACCT['1200']}','${ORG_ID}','1200','عملاء','AR','asset','debit'),
+           ('${ACCT['4100']}','${ORG_ID}','4100','مبيعات','Sales','revenue','credit'),
+           ('${ACCT['5100']}','${ORG_ID}','5100','تكلفة بضاعة مباعة','COGS','cost_of_sales','debit'),
+           ('${ACCT['1320']}','${ORG_ID}','1320','مخزون إنتاج تام','FG','asset','debit'),
+           ('${ACCT['2200']}','${ORG_ID}','2200','ضريبة مخرجات','Output VAT','liability','credit')
+    on conflict (organization_id,account_code) do nothing;
+    insert into public.stock_movements(organization_id,branch_id,warehouse_id,product_id,movement_date,movement_type,quantity_in,quantity_out,unit_cost,created_by,entered_quantity,unit_code,conversion_to_base)
+    values ('${ORG_ID}','${BRANCH_A}','${WAREHOUSE}','${PRODUCT}','2026-12-01T00:00:00Z','purchase_invoice',10,0,40,'${USER_A}',10,'piece',1);
+    insert into public.documents(id,organization_id,branch_id,document_type,document_number,document_date,party_id,currency_code,exchange_rate,status)
+    values ('${INVOICE}','${ORG_ID}','${BRANCH_A}','sales_invoice','SI-${suffix}-1','2026-12-05','${PARTY}','EGP',1,'draft');
+    insert into public.document_lines(id,document_id,product_id,quantity,unit_price,discount_amount,line_total,unit_code,conversion_to_base)
+    values ('${LINE}','${INVOICE}','${PRODUCT}',10,100,0,1000,'piece',1);
+    insert into public.sales_invoices(document_id,sales_order_id,warehouse_id)
+    values ('${INVOICE}',null,'${WAREHOUSE}');
+    insert into public.sales_invoice_allocations(invoice_line_id,delivery_line_id,quantity)
+    values ('${LINE}',null,10);
+  `);
+  return { PARTY, PRODUCT, LINE, INVOICE, WAREHOUSE, ACCT };
+}
+
+test('VAT is dormant by default and posts correctly when enabled (ACC-C01)', async () => {
+  const db = await openDb();
+  const a = await seedTaxSalesInvoice(db, 'TAXOFF');
+  await asUser(db, USER_A);
+  await db.exec(`select private.post_sales_invoice_impl('${a.INVOICE}')`);
+  await asSuperuser(db);
+  let inv = await db.query(`select status,tax_amount from public.documents where id='${a.INVOICE}'`);
+  assert.equal(inv.rows[0].status, 'posted');
+  assert.equal(Number(inv.rows[0].tax_amount), 0, 'dormant org must store zero VAT');
+  let lines = await db.query(`
+    select jl.account_code,jl.debit,jl.credit from public.journal_lines jl
+    join public.sales_invoices si on si.journal_id=jl.journal_id where si.document_id='${a.INVOICE}'`);
+  assert.equal(lines.rows.some(r => r.account_code === '2200'), false, 'no VAT line while dormant');
+  assert.equal(Number(lines.rows.find(r => r.account_code === '1200').debit), 1000);
+  assert.equal(Number(lines.rows.find(r => r.account_code === '4100').credit), 1000);
+
+  // Enable VAT at 10% exclusive and post a second invoice: AR 1100, VAT 100.
+  const b = await seedTaxSalesInvoice(db, 'TAXON');
+  await db.exec(`update public.organizations set tax_enabled=true, default_tax_rate=10, tax_prices_inclusive=false where id='${ORG_ID}'`);
+  await asUser(db, USER_A);
+  await db.exec(`select private.post_sales_invoice_impl('${b.INVOICE}')`);
+  await asSuperuser(db);
+  inv = await db.query(`select tax_amount from public.documents where id='${b.INVOICE}'`);
+  assert.equal(Number(inv.rows[0].tax_amount), 100);
+  lines = await db.query(`
+    select jl.account_code,jl.debit,jl.credit from public.journal_lines jl
+    join public.sales_invoices si on si.journal_id=jl.journal_id where si.document_id='${b.INVOICE}'`);
+  assert.equal(Number(lines.rows.find(r => r.account_code === '1200').debit), 1100);
+  assert.equal(Number(lines.rows.find(r => r.account_code === '4100').credit), 1000);
+  assert.equal(Number(lines.rows.find(r => r.account_code === '2200').credit), 100);
+  const totals = lines.rows.reduce((acc, r) => ({ d: acc.d + Number(r.debit), c: acc.c + Number(r.credit) }), { d: 0, c: 0 });
+  assert.equal(totals.d, totals.c, 'taxed journal must balance');
+  await db.close();
+});
+
+test('purchase VAT posts input VAT when enabled (ACC-C01)', async () => {
+  const db = await openDb();
+  const PARTY = randomUUID(); const PRODUCT = randomUUID(); const LINE = randomUUID();
+  const INVOICE = randomUUID(); const WAREHOUSE = randomUUID();
+  const ACCT = Object.fromEntries(['2100','1300','1210'].map(c => [c, randomUUID()]));
+  await asSuperuser(db);
+  await db.exec(`
+    update public.financial_periods set end_date = '2027-12-31' where organization_id = '${ORG_ID}';
+    update public.organizations set tax_enabled=true, default_tax_rate=10, tax_prices_inclusive=false where id='${ORG_ID}';
+    insert into public.units_of_measure(code,name_ar,name_en) values ('piece','قطعة','Piece') on conflict (code) do nothing;
+    insert into public.product_types(organization_id,code,name_ar,name_en,is_system)
+    values ('${ORG_ID}','raw_material','خامة','Raw Material',true) on conflict (organization_id,code) do nothing;
+    insert into public.permissions(code,description_ar,description_en)
+    values ('purchases.post','ترحيل المشتريات','Post purchases'),('accounting.journal.post','ترحيل القيود','Post journals') on conflict (code) do nothing;
+    insert into public.role_permissions(role_id,permission_id)
+    select r.id,p.id from public.roles r cross join public.permissions p
+    where r.code='dbtest_accountant' and p.code in ('purchases.post','accounting.journal.post') on conflict do nothing;
+    insert into public.parties(id,organization_id,party_code,name_ar,name_en,party_kind)
+    values ('${PARTY}','${ORG_ID}','SUP-TAX','مورد','Supplier','supplier');
+    insert into public.products(id,organization_id,sku,name_ar,product_kind,base_unit)
+    values ('${PRODUCT}','${ORG_ID}','RM-TAX','خامة','raw_material','piece');
+    insert into public.warehouses(id,branch_id,code,name_ar,name_en,warehouse_type)
+    values ('${WAREHOUSE}','${BRANCH_A}','WH-TAX','مخزن','Warehouse','raw_materials');
+    insert into public.chart_of_accounts(id,organization_id,account_code,name_ar,name_en,account_type,normal_balance)
+    values ('${ACCT['2100']}','${ORG_ID}','2100','موردون','AP','liability','credit'),
+           ('${ACCT['1300']}','${ORG_ID}','1300','مخزون خامات','Raw Inventory','asset','debit'),
+           ('${ACCT['1210']}','${ORG_ID}','1210','ضريبة مدخلات','Input VAT','asset','debit');
+    insert into public.documents(id,organization_id,branch_id,document_type,document_number,document_date,party_id,currency_code,exchange_rate,status)
+    values ('${INVOICE}','${ORG_ID}','${BRANCH_A}','purchase_invoice','PI-TAX-1','2026-12-05','${PARTY}','EGP',1,'draft');
+    insert into public.document_lines(id,document_id,product_id,quantity,unit_price,discount_amount,line_total,received_quantity,accepted_quantity,rejected_quantity,unit_code,conversion_to_base)
+    values ('${LINE}','${INVOICE}','${PRODUCT}',10,100,0,1000,10,10,0,'piece',1);
+    insert into public.purchase_invoices(document_id,purchase_order_id,warehouse_id)
+    values ('${INVOICE}',null,'${WAREHOUSE}');
+    insert into public.purchase_invoice_allocations(invoice_line_id,receipt_line_id,quantity,unit_cost,unit_code,conversion_to_base)
+    values ('${LINE}',null,10,100,'piece',1);
+  `);
+  await asUser(db, USER_A);
+  await db.exec(`select private.post_purchase_invoice_impl('${INVOICE}')`);
+  await asSuperuser(db);
+  const lines = await db.query(`
+    select jl.account_code,jl.debit,jl.credit from public.journal_lines jl
+    join public.purchase_invoices pi on pi.journal_id=jl.journal_id where pi.document_id='${INVOICE}'`);
+  assert.equal(Number(lines.rows.find(r => r.account_code === '1300').debit), 1000);
+  assert.equal(Number(lines.rows.find(r => r.account_code === '1210').debit), 100);
+  assert.equal(Number(lines.rows.find(r => r.account_code === '2100').credit), 1100);
+  const inv = await db.query(`select tax_amount from public.documents where id='${INVOICE}'`);
+  assert.equal(Number(inv.rows[0].tax_amount), 100);
+  await db.close();
+});
+
+test('late production cost splits sold variance from on-hand inventory (ACC-H09)', async () => {
+  const db = await openDb();
+  const FG = randomUUID(); const ORDER = randomUUID();
+  const WH_FG = randomUUID();
+  const ACCT = Object.fromEntries(['1310','1320','2210','7300','7350'].map(c => [c, randomUUID()]));
+  await asSuperuser(db);
+  await db.exec(`
+    update public.financial_periods set end_date = '2027-12-31' where organization_id = '${ORG_ID}';
+    insert into public.units_of_measure(code,name_ar,name_en) values ('piece','قطعة','Piece') on conflict (code) do nothing;
+    insert into public.product_types(organization_id,code,name_ar,name_en,is_system)
+    values ('${ORG_ID}','finished_good','منتج تام','Finished Good',true) on conflict (organization_id,code) do nothing;
+    insert into public.permissions(code,description_ar,description_en)
+    values ('production.manage','إدارة الإنتاج','Manage production'),('inventory.move','حركة المخزون','Move inventory'),('accounting.journal.post','ترحيل القيود','Post journals') on conflict (code) do nothing;
+    insert into public.role_permissions(role_id,permission_id)
+    select r.id,p.id from public.roles r cross join public.permissions p
+    where r.code='dbtest_accountant' and p.code in ('production.manage','inventory.move','accounting.journal.post') on conflict do nothing;
+    insert into public.chart_of_accounts(id,organization_id,account_code,name_ar,name_en,account_type,normal_balance)
+    values ('${ACCT['1310']}','${ORG_ID}','1310','تحت التشغيل','WIP','asset','debit'),
+           ('${ACCT['1320']}','${ORG_ID}','1320','مخزون إنتاج تام','FG','asset','debit'),
+           ('${ACCT['2210']}','${ORG_ID}','2210','مصروفات تصنيع مستحقة','Manufacturing accruals','liability','credit'),
+           ('${ACCT['7300']}','${ORG_ID}','7300','هالك تصنيع','Scrap','cost_of_sales','debit'),
+           ('${ACCT['7350']}','${ORG_ID}','7350','فروق تكلفة لاحقة','Late variance','cost_of_sales','debit');
+    insert into public.products(id,organization_id,sku,name_ar,product_kind,base_unit)
+    values ('${FG}','${ORG_ID}','FG-H09','منتج','finished_good','piece');
+    insert into public.warehouses(id,branch_id,code,name_ar,name_en,warehouse_type)
+    values ('${WH_FG}','${BRANCH_A}','WH-H09F','مخزن تام','Finished','finished_goods');
+    insert into public.production_orders(id,organization_id,branch_id,order_number,product_id,planned_quantity,status)
+    values ('${ORDER}','${ORG_ID}','${BRANCH_A}','PO-H09-1','${FG}',10,'ready_to_receive');
+  `);
+  await asUser(db, USER_A);
+  await db.exec(`select private.receive_production_output_impl('${ORDER}','${WH_FG}',10,8,2,'2026-12-10','test receipt')`);
+  await asSuperuser(db);
+  const before = await db.query(`
+    select (select unit_cost from public.production_receipts where production_order_id='${ORDER}' limit 1) as receipt_cost,
+           (select unit_cost from public.stock_movements where production_order_id='${ORDER}' and movement_type='production_receipt' limit 1) as movement_cost`);
+  // Sell 3 of the 8 accepted units after receipt.
+  await db.exec(`
+    insert into public.stock_movements(organization_id,branch_id,warehouse_id,product_id,movement_date,movement_type,quantity_in,quantity_out,unit_cost,created_by,entered_quantity,unit_code,conversion_to_base)
+    values ('${ORG_ID}','${BRANCH_A}','${WH_FG}','${FG}','2026-12-11T00:00:00Z','sales_delivery',0,3,${Number(before.rows[0].movement_cost)},'${USER_A}',3,'piece',1);
+  `);
+  await asUser(db, USER_A);
+  // Late cost 100 over planned 10 -> delta 10/unit. Sold 3 -> Dr7350 30;
+  // on hand 5 -> Dr1320 50; rejected 2 -> Dr7300 20.
+  await db.exec(`select public.add_production_cost_after_receipt('${ORDER}','other','late freight',100,'EGP',1,'2026-12-15')`);
+  await asSuperuser(db);
+  const sumDesc = async (code, like) => {
+    const r = await db.query(`
+      select coalesce(sum(jl.debit),0) as d from public.journal_lines jl
+      join public.journals j on j.id=jl.journal_id
+      where jl.account_code='${code}' and j.description like '${like}%'`);
+    return Number(r.rows[0].d);
+  };
+  assert.equal(await sumDesc('1320', 'Production cost revaluation /'), 50);
+  assert.equal(await sumDesc('7350', 'Production cost variance on units already sold'), 30);
+  assert.equal(await sumDesc('7300', 'Production cost revaluation (waste)'), 20);
+  const after = await db.query(`
+    select (select unit_cost from public.production_receipts where production_order_id='${ORDER}' limit 1) as receipt_cost,
+           (select unit_cost from public.stock_movements where production_order_id='${ORDER}' and movement_type='production_receipt' limit 1) as movement_cost`);
+  assert.equal(Number(after.rows[0].receipt_cost), Number(before.rows[0].receipt_cost), 'receipt row must not be rewritten');
+  assert.equal(Number(after.rows[0].movement_cost) - Number(before.rows[0].movement_cost), 6.25,
+    'stock movement raised only for the on-hand share: 10 * 5/8');
+  await db.close();
+});
+
+test('payment voucher settles a party without any purchase invoice (ACC-H12/Q5/Q6)', async () => {
+  const db = await openDb();
+  const CONTRACTOR = randomUUID(); const SUPPLIER = randomUUID(); const CASH_BOX = randomUUID();
+  const AP = randomUUID(); const FUND_JOURNAL = randomUUID();
+  await asSuperuser(db);
+  await db.exec(`
+    insert into public.permissions(code,description_ar,description_en)
+    values ('settings.manage','x','x') on conflict (code) do nothing;
+    insert into public.chart_of_accounts(id,organization_id,account_code,name_ar,name_en,account_type,normal_balance)
+    values ('${AP}','${ORG_ID}','2100','موردون','AP','liability','credit');
+    insert into public.parties(id,organization_id,party_code,name_ar,name_en,party_kind)
+    values ('${CONTRACTOR}','${ORG_ID}','CON-H12','مقاول','Contractor','subcontractor'),
+           ('${SUPPLIER}','${ORG_ID}','SUP-H12','مورد','Supplier','supplier');
+    insert into public.cash_boxes(id,branch_id,account_code,name_ar,name_en,currency_code,gl_account_id)
+    values ('${CASH_BOX}','${BRANCH_A}','CB-H12','خزينة','Cash','EGP','${CASH_ID}');
+    -- Funding journal so the treasury source balance check passes.
+    insert into public.journals(id,organization_id,branch_id,journal_number,journal_date,description)
+    values ('${FUND_JOURNAL}','${ORG_ID}','${BRANCH_A}','J-H12-FUND','2026-12-02','funding');
+    insert into public.journal_lines(journal_id,account_code,account_id,debit,credit,currency_code)
+    values ('${FUND_JOURNAL}','1000','${CASH_ID}',10000,0,'EGP'),
+           ('${FUND_JOURNAL}','4000','${REVENUE_ID}',0,10000,'EGP');
+  `);
+  const fund = { rows: [{ id: FUND_JOURNAL }] };
+  await asUser(db, USER_A);
+  await db.exec(`select public.post_journal('${fund.rows[0].id}')`);
+  const payContractor = await db.query(`
+    select private.create_cash_document_draft_impl('${ORG_ID}','${BRANCH_A}','payment','CP-H12-1','2026-12-10','${CONTRACTOR}','cash','${CASH_BOX}',null,'EGP',1,500,null,'contractor settlement','[]'::jsonb) as id`);
+  await db.exec(`select public.approve_cash_document('${payContractor.rows[0].id}')`);
+  await db.exec(`select public.post_cash_document('${payContractor.rows[0].id}')`);
+  // Q5: advance/overpayment to a supplier, also without an invoice.
+  const advance = await db.query(`
+    select private.create_cash_document_draft_impl('${ORG_ID}','${BRANCH_A}','payment','CP-H12-2','2026-12-10','${SUPPLIER}','cash','${CASH_BOX}',null,'EGP',1,700,null,'supplier advance','[]'::jsonb) as id`);
+  await db.exec(`select public.approve_cash_document('${advance.rows[0].id}')`);
+  await db.exec(`select public.post_cash_document('${advance.rows[0].id}')`);
+  await asSuperuser(db);
+  const lines = await db.query(`
+    select jl.account_code,jl.debit,jl.credit,jl.party_id from public.journal_lines jl
+    join public.cash_documents cd on cd.journal_id=jl.journal_id
+    where cd.id in ('${payContractor.rows[0].id}','${advance.rows[0].id}')
+    order by cd.document_number,jl.account_code`);
+  const apLines = lines.rows.filter(r => r.account_code === '2100');
+  assert.equal(apLines.length, 2);
+  assert.equal(Number(apLines[0].debit), 500);
+  assert.equal(apLines[0].party_id, CONTRACTOR, 'contractor settlement must carry party attribution');
+  assert.equal(Number(apLines[1].debit), 700);
+  assert.equal(apLines[1].party_id, SUPPLIER, 'supplier advance must carry party attribution');
+  await db.close();
+});
+
+test('period closing transfers the result to retained earnings (ACC-H04)', async () => {
+  const db = await openDb();
+  const EXP = randomUUID(); const RET = randomUUID();
+  const J1 = randomUUID(); const J2 = randomUUID();
+  await asSuperuser(db);
+  await db.exec(`
+    update public.financial_periods set end_date='2026-12-10' where organization_id='${ORG_ID}';
+    insert into public.permissions(code,description_ar,description_en)
+    values ('settings.manage','إدارة الإعدادات','Manage settings'),('reports.view','عرض التقارير','View reports'),('accounting.view','عرض المحاسبة','View accounting') on conflict (code) do nothing;
+    insert into public.role_permissions(role_id,permission_id)
+    select r.id,p.id from public.roles r cross join public.permissions p
+    where r.code='dbtest_accountant' and p.code in ('settings.manage','reports.view','accounting.view') on conflict do nothing;
+    insert into public.chart_of_accounts(id,organization_id,account_code,name_ar,name_en,account_type,normal_balance)
+    values ('${EXP}','${ORG_ID}','5000','مصروفات','Expenses','expense','debit'),
+           ('${RET}','${ORG_ID}','3200','أرباح محتجزة','Retained Earnings','equity','credit');
+    insert into public.journals(id,organization_id,branch_id,journal_number,journal_date,description)
+    values ('${J1}','${ORG_ID}','${BRANCH_A}','J-H04-1','2026-12-05','sale');
+    insert into public.journal_lines(journal_id,account_code,account_id,debit,credit,currency_code)
+    values ('${J1}','1000','${CASH_ID}',1000,0,'EGP'),
+           ('${J1}','4000','${REVENUE_ID}',0,1000,'EGP');
+    insert into public.journals(id,organization_id,branch_id,journal_number,journal_date,description)
+    values ('${J2}','${ORG_ID}','${BRANCH_A}','J-H04-2','2026-12-06','expense');
+    insert into public.journal_lines(journal_id,account_code,account_id,debit,credit,currency_code)
+    values ('${J2}','5000','${EXP}',300,0,'EGP'),
+           ('${J2}','1000','${CASH_ID}',0,300,'EGP');
+  `);
+  await asUser(db, USER_A);
+  await db.exec(`select public.post_journal('${J1}')`);
+  await db.exec(`select public.post_journal('${J2}')`);
+  const closed = await db.query(`
+    select public.close_financial_period_with_closing(
+      (select id from public.financial_periods where organization_id='${ORG_ID}' limit 1),'CLOSE_PERIOD') as id`);
+  await asSuperuser(db);
+  const period = await db.query(`select status,closing_journal_id from public.financial_periods where organization_id='${ORG_ID}'`);
+  assert.equal(period.rows[0].status, 'closed');
+  assert.ok(period.rows[0].closing_journal_id);
+  const lines = await db.query(`
+    select jl.account_code,jl.debit,jl.credit from public.journal_lines jl
+    where jl.journal_id='${period.rows[0].closing_journal_id}' order by jl.account_code`);
+  const byCode = c => lines.rows.find(r => r.account_code === c);
+  assert.equal(Number(byCode('4000').debit), 1000, 'revenue closed by debit');
+  assert.equal(Number(byCode('5000').credit), 300, 'expense closed by credit');
+  assert.equal(Number(byCode('3200').credit), 700, 'net profit to retained earnings');
+  // Income statement of the closed period still shows the result (closing
+  // journals excluded), and the balance sheet does not double-count profit.
+  await asUser(db, USER_A);
+  const inc = await db.query(`select account_code,period_debit,period_credit from public.accounting_financial_statement('${BRANCH_A}','2026-12-01','2026-12-10','income_statement')`);
+  assert.equal(Number(inc.rows.find(r => r.account_code === '4000').period_credit), 1000);
+  assert.equal(Number(inc.rows.find(r => r.account_code === '5000').period_debit), 300);
+  const bal = await db.query(`select account_code,closing_credit,is_synthetic from public.accounting_financial_statement('${BRANCH_A}','2026-12-01','2026-12-10','balance_sheet')`);
+  assert.equal(bal.rows.some(r => r.account_code === '3999'), false, 'profit already in 3200 must not repeat as 3999');
+  assert.equal(Number(bal.rows.find(r => r.account_code === '3200').closing_credit), 700);
   await db.close();
 });
