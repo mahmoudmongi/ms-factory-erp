@@ -50,7 +50,8 @@ async function seed(db) {
 
     insert into public.chart_of_accounts(organization_id,account_code,name_ar,name_en,account_type,normal_balance)
     values ('${ORG}','1310','تحت التشغيل','WIP','asset','debit'),
-           ('${ORG}','2210','موردون','Suppliers','liability','credit');
+           ('${ORG}','2100','الموردون','Suppliers','liability','credit'),
+           ('${ORG}','2210','تكاليف تصنيع مستحقة','Accrued Manufacturing Costs','liability','credit');
     insert into public.financial_periods(organization_id,period_code,start_date,end_date,status)
     values ('${ORG}','OPS-2026-12','2026-12-01','2026-12-31','open');
 
