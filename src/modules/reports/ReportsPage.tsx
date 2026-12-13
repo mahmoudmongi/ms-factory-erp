@@ -1,7 +1,7 @@
 import { currencyLabel, shortDocumentNumber, formatDate } from "../../lib/format";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useErpRealtimeRefresh } from "../../lib/realtime";
-import { ChartNoAxesCombined, Printer, FileSpreadsheet } from "lucide-react";
+import { ChartNoAxesCombined, Printer, FileSpreadsheet, RefreshCw } from "lucide-react";
 import type { Language } from "../../i18n";
 import { supabase } from "../../lib/supabase";
 import { getErpScope, getDatabaseError, localDateString, localDateBoundaryIso } from "../../lib/erp";
@@ -28,7 +28,7 @@ async function fetchAll(query:any){
  while(true){const {data,error}=await query.range(offset,offset+999);if(error)throw error;const page=data||[];rows.push(...page);if(page.length<1000)break;offset+=1000;}
  return {data:rows,error:null};
 }
-export default function ReportsPage({language}:{language:Language}){
+export default function ReportsPage({language,isActive=true}:{language:Language;isActive?:boolean}){
  const ar=language==="ar",t=words[language];
  const movementLabel=(type:string)=>{const map:Record<string,string>={opening_balance:ar?"رصيد افتتاحي":"Opening balance",purchase_in:ar?"وارد شراء":"Purchase in",purchase:ar?"وارد شراء":"Purchase in",purchase_return:ar?"منصرف مرتجع شراء":"Purchase return out",purchase_return_out:ar?"منصرف مرتجع شراء":"Purchase return out",sales_out:ar?"منصرف بيع":"Sales out",sales:ar?"منصرف بيع":"Sales out",sales_return:ar?"وارد مرتجع بيع":"Sales return in",sales_return_in:ar?"وارد مرتجع بيع":"Sales return in",production_in:ar?"وارد إنتاج":"Production in",production_out:ar?"صرف إنتاج":"Production out",transfer_in:ar?"تحويل وارد":"Transfer in",transfer_out:ar?"تحويل منصرف":"Transfer out",stock_transfer_in:ar?"تحويل وارد":"Transfer in",stock_transfer_out:ar?"تحويل منصرف":"Transfer out",adjustment_in:ar?"تسوية وارد":"Adjustment in",adjustment_out:ar?"تسوية منصرف":"Adjustment out",stock_count_in:ar?"تسوية جرد وارد":"Count in",stock_count_out:ar?"تسوية جرد منصرف":"Count out",subcontract_in:ar?"وارد تصنيع لدى الغير":"Subcontract in",subcontract_out:ar?"صرف تصنيع لدى الغير":"Subcontract out",manual_in:ar?"إضافة يدوية":"Manual in",manual_out:ar?"صرف يدوي":"Manual out"};return map[type]||(ar?"حركة مخزون":"Stock movement");};
  const todayText=localDateString();
@@ -50,12 +50,33 @@ export default function ReportsPage({language}:{language:Language}){
  const [rows,setRows]=useState<Row[]>([]),[metrics,setMetrics]=useState<Metrics>({total:0,count:0,average:0,secondary:0});
  const [baseCurrency,setBaseCurrency]=useState("EGP"),[branchName,setBranchName]=useState(""),[companyLogoUrl,setCompanyLogoUrl]=useState(""),[loading,setLoading]=useState(true),[error,setError]=useState("");
  const [rowSearch,setRowSearch]=useState(""),[partyFilter,setPartyFilter]=useState("all"),[warehouseFilter,setWarehouseFilter]=useState("all"),[statusFilter,setStatusFilter]=useState("all");
+ // Last computed result per (scope, report, period, language), kept for 5 minutes:
+ // revisiting the same report shows the stored result instantly instead of
+ // downloading and re-aggregating every document/journal/stock movement again.
+ // Writes from realtime changes bypass the cache (load(true)); the stored
+ // result is only ever written after a successful load (see save effect below).
+ const REPORT_CACHE_TTL_MS=5*60*1000;
+ const reportCacheRef=useRef(new Map<string,{rows:Row[];metrics:Metrics;baseCurrency:string;branchName:string;companyLogoUrl:string;createdAt:number}>());
+ const loadedReportKeyRef=useRef("");
+ const [reportUpdatedAt,setReportUpdatedAt]=useState(0);
  const tabs:Report[]=["sales","purchases","returns","treasury","inventory","production","subcontracting","trialBalance","balanceSheet","incomeStatement","cashFlow","arAging","apAging","payroll","topCustomers","topSuppliers","topProducts","profitability","partyAging","dailyCashFlow","lowStock","movementLedger","treasuryBalances"];
- async function load(){
+ async function load(force=false){
   if(!supabase){setError(ar?"اتصال قاعدة البيانات غير مهيأ. تحقق من إعدادات الاتصال ثم حاول مرة أخرى.":"Database connection is not configured. Check the connection settings and try again.");setLoading(false);return;}
   setLoading(true);setError("");
+  let cacheKey="";
   try{
    const scope=await getErpScope();
+   cacheKey=`erp-report:${scope.userId}:${scope.organizationId}:${scope.branchId}:${report}:${from}:${to}:${language}`;
+   if(!force){
+    const cachedReport=reportCacheRef.current.get(cacheKey);
+    if(cachedReport&&Date.now()-cachedReport.createdAt<REPORT_CACHE_TTL_MS){
+     loadedReportKeyRef.current="";
+     setReportUpdatedAt(cachedReport.createdAt);
+     setRows(cachedReport.rows);setMetrics(cachedReport.metrics);setBaseCurrency(cachedReport.baseCurrency);setBranchName(cachedReport.branchName);setCompanyLogoUrl(cachedReport.companyLogoUrl);
+     return;
+    }
+    if(cachedReport)reportCacheRef.current.delete(cacheKey);
+   }
    const [org,branch]=await Promise.all([
     (supabase as any).from("organizations").select("base_currency,logo_path").eq("id",scope.organizationId).single(),
     supabase.from("branches").select("code,name_ar,name_en").eq("id",scope.branchId).single()
@@ -108,19 +129,12 @@ export default function ReportsPage({language}:{language:Language}){
     const result:Row[]=[...grouped.entries()].map(([id,row])=>({id,document:row.period.period_code,date:row.period.period_end,party:row.names.size<=3?[...row.names].join(", "):[...row.names].slice(0,3).join(", ")+(ar?" وآخرون":" + others"),category:row.currency,amount:row.amount,currency:row.currency,status:row.period.status}));
     const total=result.filter(row=>row.currency===currency).reduce((sum,row)=>sum+Number(row.amount||0),0);setRows(result);setMetrics({total,count:periods.data.length,average:periods.data.length?total/periods.data.length:0,secondary:new Set(items.data.map((x:any)=>x.employee_id)).size});
    }else if(report==="inventory"){
-    const [moves,products,warehouses]=await Promise.all([
-     fetchAll(supabase.from("stock_movements").select("product_id,warehouse_id,movement_date,quantity_in,quantity_out,unit_cost").eq("branch_id",scope.branchId).lte("movement_date",localDateBoundaryIso(to||todayText,true)).order("movement_date",{ascending:false}).order("id",{ascending:false})),
-     fetchAll(supabase.from("products").select("id,sku,name_ar,name_en").eq("organization_id",scope.organizationId).order("sku")),
-     fetchAll(supabase.from("warehouses").select("id,code,name_ar,name_en").eq("branch_id",scope.branchId).order("code"))
-    ]);
-    if(moves.error)throw moves.error;if(products.error)throw products.error;if(warehouses.error)throw warehouses.error;
-    const productMap=new Map((products.data||[]).map(x=>[x.id,x])),warehouseMap=new Map((warehouses.data||[]).map(x=>[x.id,x]));
-    const aggregate=new Map<string,{quantity:number;value:number}>();
-    for(const m of moves.data||[]){const key=m.product_id+"|"+m.warehouse_id;const row=aggregate.get(key)||{quantity:0,value:0};const net=Number(m.quantity_in)-Number(m.quantity_out);row.quantity+=net;row.value+=net*Number(m.unit_cost);aggregate.set(key,row);}
-    const result:Row[]=[];for(const [key,v] of aggregate){if(Math.abs(v.quantity)<0.000001)continue;const [pid,wid]=key.split("|");const p=productMap.get(pid),w=warehouseMap.get(wid);if(!p||!w)continue;result.push({id:key,sku:p.sku,item:ar?p.name_ar:(p.name_en||p.name_ar),warehouse:ar?w.name_ar:w.name_en,quantity:v.quantity,value:v.value});}
-    result.sort((a,b)=>(a.sku||"").localeCompare(b.sku||""));const totalValue=result.reduce((n,x)=>n+Number(x.value||0),0);
-    setRows(result);setMetrics({total:totalValue,count:result.length,average:result.length?totalValue/result.length:0,secondary:new Set(result.map(x=>x.sku).filter(Boolean)).size});
-   }else if(report==="production"){
+     const balances=await (supabase as any).rpc("inventory_branch_balances",{p_branch_id:scope.branchId,p_as_of:localDateBoundaryIso(to||todayText,true)});
+     if(balances.error)throw balances.error;
+     const result:Row[]=(balances.data||[]).filter((x:any)=>Math.abs(Number(x.quantity_on_hand||0))>=0.000001).map((x:any)=>({id:x.product_id+"|"+x.warehouse_id,sku:x.sku,item:ar?x.product_name_ar:(x.product_name_en||x.product_name_ar),warehouse:ar?x.warehouse_name_ar:(x.warehouse_name_en||x.warehouse_name_ar),quantity:Number(x.quantity_on_hand||0),value:Number(x.inventory_value||0)}));
+     result.sort((a,b)=>(a.sku||"").localeCompare(b.sku||""));const totalValue=result.reduce((n,x)=>n+Number(x.value||0),0);
+     setRows(result);setMetrics({total:totalValue,count:result.length,average:result.length?totalValue/result.length:0,secondary:new Set(result.map(x=>x.sku).filter(Boolean)).size});
+}else if(report==="production"){
     const [orders,products]=await Promise.all([
      fetchAll(withTimestampRange(supabase.from("production_orders").select("id,order_number,product_id,planned_quantity,status,created_at").eq("branch_id",scope.branchId).neq("status","draft").neq("status","cancelled"),"created_at").order("created_at",{ascending:false}).order("id")),
      supabase.from("products").select("id,sku,name_ar,name_en").eq("organization_id",scope.organizationId)
@@ -252,21 +266,13 @@ export default function ReportsPage({language}:{language:Language}){
      const inflowTotal=dailyResult.reduce((n,x)=>n+Number(x.inflow||0),0),outflowTotal=dailyResult.reduce((n,x)=>n+Number(x.outflow||0),0);
      setRows(dailyResult);setMetrics({total:inflowTotal,count:dailyResult.length,average:inflowTotal-outflowTotal,secondary:outflowTotal});
     }else if(report==="lowStock"){
-     const [stockProducts,stockWarehouses,stockMoves]=await Promise.all([
-      fetchAll(supabase.from("products").select("id,sku,name_ar,name_en,reorder_level").eq("organization_id",scope.organizationId).order("sku")),
-      fetchAll(supabase.from("warehouses").select("id,code,name_ar,name_en").eq("branch_id",scope.branchId).order("code")),
-      fetchAll(supabase.from("stock_movements").select("product_id,warehouse_id,quantity_in,quantity_out").eq("branch_id",scope.branchId).lte("movement_date",localDateBoundaryIso(to||todayText,true)).order("id"))
-     ]);
-     if(stockProducts.error)throw stockProducts.error;if(stockWarehouses.error)throw stockWarehouses.error;if(stockMoves.error)throw stockMoves.error;
-     const stockProductMap=new Map((stockProducts.data||[]).map(x=>[x.id,x])),stockWarehouseMap=new Map((stockWarehouses.data||[]).map(x=>[x.id,x]));
-     const stockAggregate=new Map<string,number>();
-     for(const m of stockMoves.data||[]){const key=m.product_id+"|"+m.warehouse_id;stockAggregate.set(key,(stockAggregate.get(key)||0)+Number(m.quantity_in)-Number(m.quantity_out));}
-     const lowResult:Row[]=[];
-     for(const [key,qty] of stockAggregate){const [pid,wid]=key.split("|");const p=stockProductMap.get(pid),w=stockWarehouseMap.get(wid);const reorder=Number(p?.reorder_level||0);if(!p||!w||reorder<=0||qty>reorder)continue;lowResult.push({id:key,sku:p.sku,item:ar?p.name_ar:(p.name_en||p.name_ar),warehouse:ar?w.name_ar:w.name_en,quantity:qty,balance:reorder,value:reorder-qty});}
+     const balances=await (supabase as any).rpc("inventory_branch_balances",{p_branch_id:scope.branchId,p_as_of:localDateBoundaryIso(to||todayText,true)});
+     if(balances.error)throw balances.error;
+     const lowResult:Row[]=(balances.data||[]).map((x:any)=>({id:x.product_id+"|"+x.warehouse_id,sku:x.sku,item:ar?x.product_name_ar:(x.product_name_en||x.product_name_ar),warehouse:ar?x.warehouse_name_ar:(x.warehouse_name_en||x.warehouse_name_ar),quantity:Number(x.quantity_on_hand||0),balance:Number(x.reorder_level||0),value:Number(x.reorder_level||0)-Number(x.quantity_on_hand||0)})).filter((x:Row)=>Number(x.balance||0)>0&&Number(x.quantity||0)<=Number(x.balance||0));
      lowResult.sort((a,b)=>(a.sku||"").localeCompare(b.sku||""));
      const qtySum=lowResult.reduce((n,x)=>n+Number(x.quantity||0),0),reorderSum=lowResult.reduce((n,x)=>n+Number(x.balance||0),0),deficitSum=lowResult.reduce((n,x)=>n+Number(x.value||0),0);
      setRows(lowResult);setMetrics({total:lowResult.length,count:lowResult.length,average:deficitSum,secondary:qtySum,extra:reorderSum});
-    }else if(report==="movementLedger"){
+}else if(report==="movementLedger"){
      const [ledgerMoves,ledgerProducts,ledgerWarehouses]=await Promise.all([
       fetchAll(withDateRange(supabase.from("stock_movements").select("id,movement_date,movement_type,quantity_in,quantity_out,product_id,warehouse_id,unit_cost").eq("branch_id",scope.branchId),"movement_date").order("movement_date",{ascending:false}).order("id",{ascending:false})),
       fetchAll(supabase.from("products").select("id,sku,name_ar,name_en").eq("organization_id",scope.organizationId).order("sku")),
@@ -331,66 +337,49 @@ export default function ReportsPage({language}:{language:Language}){
      result.push({id:d.id,document:shortDocumentNumber(d.document_number),date:dueDate,party:partyMap.get(d.party_id||"")||"—",amount:remaining*Number(d.exchange_rate||1),bucket,status:age>0?t.pending:t.open});
     }
     const total=result.reduce((n,x)=>n+Number(x.amount||0),0);setRows(result);setMetrics({total,count:result.length,average:result.length?total/result.length:0,secondary:result.filter(x=>x.bucket!==t.current).reduce((n,x)=>n+Number(x.amount||0),0)});
-   }else{
-    const [journals,accounts]=await Promise.all([
-     fetchAll(supabase.from("journals").select("id,journal_date").eq("branch_id",scope.branchId).eq("status","posted").lte("journal_date",to||todayText).order("journal_date",{ascending:false}).order("id")),
-     fetchAll(supabase.from("chart_of_accounts").select("id,account_code,name_ar,name_en,account_type").eq("organization_id",scope.organizationId).order("account_code"))
-    ]);
-    if(journals.error)throw journals.error;if(accounts.error)throw accounts.error;
-    const ids=(journals.data||[]).map(x=>x.id);
-    const lines=ids.length?await fetchByIds("journal_lines","journal_id,account_id,debit,credit","journal_id",ids,"journal_id"):{data:[],error:null};
-    if(lines.error)throw lines.error;
-    const dateMap=new Map((journals.data||[]).map(x=>[x.id,x.journal_date]));
-    const accountMap=new Map((accounts.data||[]).map(x=>[x.id,x]));
-    const agg=new Map<string,{debit:number;credit:number;periodDebit:number;periodCredit:number;opening:number;inflow:number;outflow:number}>();
-    for(const l of lines.data||[]){if(!l.account_id)continue;const a=agg.get(l.account_id)||{debit:0,credit:0,periodDebit:0,periodCredit:0,opening:0,inflow:0,outflow:0};const d=Number(l.debit),cr=Number(l.credit),date=dateMap.get(l.journal_id)||"";
-     a.debit+=d;a.credit+=cr;
-     if(date>=from){a.periodDebit+=d;a.periodCredit+=cr;a.inflow+=d;a.outflow+=cr;}else a.opening+=d-cr;
-     agg.set(l.account_id,a);
-    }
-    const accountRows=[...agg.entries()].map(([id,a])=>({account:accountMap.get(id),...a})).filter(x=>x.account);
-    if(report==="trialBalance"){
-     const result:Row[]=accountRows.map(x=>({id:x.account!.id,accountCode:x.account!.account_code,account:ar?x.account!.name_ar:x.account!.name_en,debit:Math.max(x.debit-x.credit,0),credit:Math.max(x.credit-x.debit,0),balance:x.debit-x.credit}));
-     result.sort((a,b)=>(a.accountCode||"").localeCompare(b.accountCode||""));
-     const debit=result.reduce((n,x)=>n+Number(x.debit||0),0),credit=result.reduce((n,x)=>n+Number(x.credit||0),0);
-     setRows(result);setMetrics({total:debit,count:result.length,average:0,secondary:credit});
-    }else if(report==="balanceSheet"){
-     const result:Row[]=[];let assets=0,liabilitiesEquity=0,netIncome=0;
-     for(const x of accountRows){const a=x.account!;const type=a.account_type;const balance=type==="asset"?x.debit-x.credit:type==="liability"||type==="equity"?x.credit-x.debit:0;
-      if(type==="asset"||type==="liability"||type==="equity"){if(Math.abs(balance)>0.005)result.push({id:a.id,accountCode:a.account_code,account:ar?a.name_ar:a.name_en,category:type==="asset"?t.assets:type==="liability"?t.liabilitiesEquity:t.equity,debit:Math.max(balance,0),credit:Math.max(-balance,0),balance});if(type==="asset")assets+=balance;else liabilitiesEquity+=balance;}
-      if(type==="revenue")netIncome+=x.credit-x.debit;else if(type==="expense"||type==="cost_of_sales")netIncome-=x.debit-x.credit;
-     }
-     if(Math.abs(netIncome)>0.005){result.push({id:"current-profit",accountCode:"—",account:t.currentProfit,category:t.equity,debit:netIncome<0?Math.abs(netIncome):0,credit:netIncome>0?netIncome:0,balance:netIncome});liabilitiesEquity+=netIncome;}
-     result.sort((a,b)=>(a.accountCode||"").localeCompare(b.accountCode||""));
-     setRows(result);setMetrics({total:assets,count:result.length,average:assets-liabilitiesEquity,secondary:liabilitiesEquity});
-    }else if(report==="incomeStatement"){
-     const result:Row[]=[];let revenue=0,costs=0,expenses=0;
-     for(const x of accountRows){const a=x.account!;const type=a.account_type;let amount=0;
-      if(type==="revenue")amount=x.periodCredit-x.periodDebit;
-      else if(type==="cost_of_sales")amount=x.periodDebit-x.periodCredit;
-      else if(type==="expense")amount=x.periodDebit-x.periodCredit;
-      else continue;
-      if(Math.abs(amount)>0.005)result.push({id:a.id,accountCode:a.account_code,account:ar?a.name_ar:a.name_en,category:type==="revenue"?t.revenue:type==="cost_of_sales"?t.cost:t.expenses,amount});
-      if(type==="revenue")revenue+=amount;else if(type==="cost_of_sales")costs+=amount;else expenses+=amount;
-     }
-     result.sort((a,b)=>(a.accountCode||"").localeCompare(b.accountCode||""));
-     setRows(result);setMetrics({total:revenue,count:result.length,average:revenue-costs-expenses,secondary:costs+expenses});
-    }else if(report==="cashFlow"){
-     const result:Row[]=[];
-     for(const x of accountRows){const a=x.account!;if(!(a.account_code.startsWith("10")||a.account_code.startsWith("11")))continue;
-      const closing=x.opening+x.periodDebit-x.periodCredit;
-      if(Math.abs(closing)+Math.abs(x.periodDebit)+Math.abs(x.periodCredit)<0.005)continue;
-      result.push({id:a.id,accountCode:a.account_code,account:ar?a.name_ar:a.name_en,opening:x.opening,inflow:x.periodDebit,outflow:x.periodCredit,closing});
-     }
-     result.sort((a,b)=>(a.accountCode||"").localeCompare(b.accountCode||""));
+   }else if(report==="cashFlow"){
+     const flow=await (supabase as any).rpc("accounting_cash_account_flow",{p_branch_id:scope.branchId,p_start_date:from||"1900-01-01",p_end_date:to||todayText});
+     if(flow.error)throw flow.error;
+     const result:Row[]=(flow.data||[]).filter((x:any)=>Math.abs(Number(x.closing_balance||0))+Math.abs(Number(x.cash_inflow||0))+Math.abs(Number(x.cash_outflow||0))>=0.005).map((x:any)=>({id:x.account_id,accountCode:x.account_code,account:ar?x.account_name_ar:(x.account_name_en||x.account_name_ar),opening:Number(x.opening_balance||0),inflow:Number(x.cash_inflow||0),outflow:Number(x.cash_outflow||0),closing:Number(x.closing_balance||0)}));
      setRows(result);setMetrics({total:result.reduce((n,x)=>n+Number(x.opening||0),0),count:result.length,average:result.reduce((n,x)=>n+Number(x.outflow||0),0),secondary:result.reduce((n,x)=>n+Number(x.inflow||0),0),extra:result.reduce((n,x)=>n+Number(x.closing||0),0)});
+    }else{
+     const statementType=report==="trialBalance"?"trial_balance":report==="balanceSheet"?"balance_sheet":"income_statement";
+     const stmt=await supabase.rpc("accounting_financial_statement",{p_branch_id:scope.branchId,p_start_date:from||"1900-01-01",p_end_date:to||todayText,p_statement_type:statementType});
+     if(stmt.error)throw stmt.error;
+     const data=(stmt.data||[]) as any[];
+     const finName=(x:any)=>ar?x.account_name_ar:(x.account_name_en||x.account_name_ar);
+     if(report==="trialBalance"){
+      const result:Row[]=data.map(x=>({id:x.account_id||x.account_code,accountCode:x.account_code,account:finName(x),debit:Number(x.closing_debit||0),credit:Number(x.closing_credit||0),balance:Number(x.closing_debit||0)-Number(x.closing_credit||0)}));
+      result.sort((a,b)=>(a.accountCode||"").localeCompare(b.accountCode||""));
+      const debit=result.reduce((n,x)=>n+Number(x.debit||0),0),credit=result.reduce((n,x)=>n+Number(x.credit||0),0);
+      setRows(result);setMetrics({total:debit,count:result.length,average:0,secondary:credit});
+ }else if(report==="balanceSheet"){
+      const result:Row[]=[];let assets=0,liabilitiesEquity=0;
+      for(const x of data){const amount=x.is_synthetic?Number(x.closing_credit||0)-Number(x.closing_debit||0):x.account_type==="asset"?Number(x.period_debit||0)-Number(x.period_credit||0):Number(x.period_credit||0)-Number(x.period_debit||0);if(x.account_type==="asset"&&!x.is_synthetic)assets+=amount;else liabilitiesEquity+=amount;if(Math.abs(amount)<=0.005)continue;result.push({id:x.account_id||x.account_code,accountCode:x.is_synthetic?"—":x.account_code,account:x.is_synthetic?t.currentProfit:finName(x),category:x.account_type==="asset"?t.assets:x.account_type==="liability"?t.liabilitiesEquity:t.equity,debit:Math.max(amount,0),credit:Math.max(-amount,0),balance:amount});}
+      result.sort((a,b)=>(a.accountCode||"").localeCompare(b.accountCode||""));
+      setRows(result);setMetrics({total:assets,count:result.length,average:assets-liabilitiesEquity,secondary:liabilitiesEquity});
+     }else{
+      const result:Row[]=[];let revenue=0,costs=0,expenses=0;
+      for(const x of data){const amount=x.account_type==="revenue"?Number(x.period_credit||0)-Number(x.period_debit||0):Number(x.period_debit||0)-Number(x.period_credit||0);if(x.account_type==="revenue")revenue+=amount;else if(x.account_type==="cost_of_sales")costs+=amount;else expenses+=amount;if(Math.abs(amount)<=0.005)continue;result.push({id:x.account_id||x.account_code,accountCode:x.account_code,account:finName(x),category:x.account_type==="revenue"?t.revenue:x.account_type==="cost_of_sales"?t.cost:t.expenses,amount});}
+      result.sort((a,b)=>(a.accountCode||"").localeCompare(b.accountCode||""));
+      setRows(result);setMetrics({total:revenue,count:result.length,average:revenue-costs-expenses,secondary:costs+expenses});
+     }
     }
-   }
-  }catch(e){setError(getDatabaseError(e,language));setRows([]);setMetrics({total:0,count:0,average:0,secondary:0});}
+loadedReportKeyRef.current=cacheKey;
+   }catch(e){loadedReportKeyRef.current="";setError(getDatabaseError(e,language));setRows([]);setMetrics({total:0,count:0,average:0,secondary:0});}
   finally{setLoading(false);}
  }
- useErpRealtimeRefresh(() => { void load(); }, ["documents","stock_movements","journals","cash_documents","cash_transfers","sales_returns","purchase_returns","production_orders","subcontract_jobs"]);
- useEffect(()=>{void load();},[report,from,to,language]);
+ useErpRealtimeRefresh(() => { void load(true); }, ["documents","stock_movements","journals","cash_documents","cash_transfers","sales_returns","purchase_returns","production_orders","subcontract_jobs"], isActive);
+ useEffect(()=>{const timer=window.setTimeout(()=>void load(),250);return ()=>window.clearTimeout(timer);},[report,from,to,language]);
+ // Persist only a successfully loaded result (loadedReportKeyRef is set at the
+ // end of a successful load and cleared on error/cache-hit), so an error or a
+ // stale previous report can never overwrite a good cached entry.
+ useEffect(()=>{
+  if(loading||!loadedReportKeyRef.current)return;
+  const savedAt=Date.now();
+  reportCacheRef.current.set(loadedReportKeyRef.current,{rows,metrics,baseCurrency,branchName,companyLogoUrl,createdAt:savedAt});
+  setReportUpdatedAt(savedAt);
+ },[loading,rows,metrics,baseCurrency,branchName,companyLogoUrl]);
  useEffect(()=>{setRowSearch("");setPartyFilter("all");setWarehouseFilter("all");setStatusFilter("all");},[report]);
  function printReport(){document.title=`MS-Factory-${report}-${from}-${to}`;window.print();}
  const filtered=useMemo(()=>rows.filter(row=>{
@@ -423,10 +412,10 @@ export default function ReportsPage({language}:{language:Language}){
  }
  return <section className="reports-page">
   <div className="company-print-header">{companyLogoUrl&&<img src={companyLogoUrl} alt={ar?"شعار الشركة":"Company logo"}/>}<strong>{t[report]}</strong><span>{from||to?dateFmt(from)+" — "+dateFmt(to):ar?"كل الفترة":"All time"}</span></div>
-  <div className="module-toolbar"><div><h2>{t.title}</h2><p>{t.subtitle}</p></div><div className="catalog-actions"><button className="catalog-button primary" onClick={printReport}><Printer size={15}/>{t.print}</button></div></div>
+  <div className="module-toolbar"><div><h2>{t.title}</h2><p>{t.subtitle}</p></div><div className="catalog-actions"><button className="catalog-button" disabled={loading} onClick={()=>void load(true)}><RefreshCw size={15}/>{t.refresh}</button><button className="catalog-button primary" onClick={printReport}><Printer size={15}/>{t.print}</button></div></div>
   <div className="report-filters"><div className="period-filter-actions" dir="ltr"><button className="catalog-button export-excel-button" onClick={exportExcel}><FileSpreadsheet size={15}/>{ar?"تصدير Excel":"Export Excel"}</button><button className="clear-filters-button" onClick={clearPeriod}>{t.clear}</button><button className={periodType==="custom"?"selected":""} onClick={()=>setPeriodType("custom")}>{ar?"تحديد الفترة":t.custom}</button><button className={periodType==="year"?"selected":""} onClick={()=>applyPeriod("year")}>{t.year}</button><button className={periodType==="month"?"selected":""} onClick={()=>applyPeriod("month")}>{t.month}</button><button className={periodType==="week"?"selected":""} onClick={()=>applyPeriod("week")}>{t.week}</button><button className={periodType==="today"?"selected":""} onClick={()=>applyPeriod("today")}>{t.today}</button></div><div className="report-filter-fields">{!asOfReport&&<label>{t.from}<DateInput type="date" value={from} max={to} onChange={e=>changeFrom(e.target.value)}/></label>}<label>{t.to}<DateInput type="date" value={to} min={from} onChange={e=>changeTo(e.target.value)}/></label><label>{t.branch}<input value={branchName} readOnly/></label><label>{ar?"بحث في النتائج":"Search results"}<input value={rowSearch} onChange={e=>setRowSearch(e.target.value)} placeholder={ar?"المستند أو الطرف أو الصنف أو الحساب":"Document, party, item or account"}/></label>{partyOptions.length>0&&["sales","purchases","arAging","apAging","subcontracting","returns","treasury","payroll","topCustomers","topSuppliers","partyAging"].includes(report)&&<label>{t.party}<SearchSelect value={partyFilter==="all"?"":partyFilter} placeholder={ar?"الطرف — اكتب للبحث (فارغ = الكل)":"Party — type to search (empty = all)"} onChange={id=>setPartyFilter(id||"all")} options={partyOptions.map(value=>({id:value,name:value}))}/></label>}{warehouseOptions.length>0&&report==="inventory"&&<label>{t.warehouse}<SearchSelect value={warehouseFilter==="all"?"":warehouseFilter} placeholder={ar?"المخزن — اكتب للبحث (فارغ = الكل)":"Warehouse — type to search (empty = all)"} onChange={id=>setWarehouseFilter(id||"all")} options={warehouseOptions.map(value=>({id:value,name:value}))}/></label>}{statusOptions.length>0&&<label>{t.status}<select value={statusFilter} onChange={e=>setStatusFilter(e.target.value)}><option value="all">{ar?"كل الحالات":"All statuses"}</option>{statusOptions.map(value=><option key={value} value={value}>{statusText(value)}</option>)}</select></label>}</div></div>
   <div className="inventory-tabs report-tabs">{tabs.map(v=><button key={v} className={report===v?"selected":""} onClick={()=>setReport(v)}>{t[v]}</button>)}</div>
-  <div className="module-toolbar"><div><h2>{heading}</h2><p>{branchName} · {asOfReport?(ar?"حتى تاريخ ":"As of ")+dateFmt(to||todayText):from||to?dateFmt(from)+" — "+dateFmt(to):ar?"كل الفترة":"All time"}</p></div><ChartNoAxesCombined size={21} color="#7e8ba2"/></div>
+  <div className="module-toolbar"><div><h2>{heading}</h2><p>{branchName} · {asOfReport?(ar?"حتى تاريخ ":"As of ")+dateFmt(to||todayText):from||to?dateFmt(from)+" — "+dateFmt(to):ar?"كل الفترة":"All time"}{reportUpdatedAt>0&&<span> · {ar?"آخر تحديث":"Last updated"} {new Date(reportUpdatedAt).toLocaleTimeString(ar?"ar-EG":"en-US",{hour:"2-digit",minute:"2-digit"})}</span>}</p></div><ChartNoAxesCombined size={21} color="#7e8ba2"/></div>
   <div className="catalog-summary">{metricLabels.map((label,i)=><article key={label}><span>{label}</span><strong>{metricValues[i]}</strong></article>)}</div>
   {(report==="trialBalance"||report==="balanceSheet")&&<div className="notice"><span className="notice-dot"/>{report==="trialBalance"?t.balanced:t.difference}: {money(report==="trialBalance"?metrics.total-metrics.secondary:metrics.average)}</div>}
   {error&&<div className="auth-message error" role="alert">{error}</div>}

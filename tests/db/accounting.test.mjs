@@ -1038,3 +1038,63 @@ test('FIFO: a later dearer receipt does not reprice older layers (ACC-H06 follow
   assert.equal(Number(valuation.rows[0].inventory_value), 300, 'valuation view must read FIFO layers');
   await db.close();
 });
+
+test('server report aggregates: journal totals, account ledger, cash flow and inventory balances', async () => {
+  const db = await openDb();
+  const PRODUCT = randomUUID(); const WAREHOUSE = randomUUID();
+  const J_OLD = randomUUID(); const J_NEW = randomUUID(); const J_DRAFT = randomUUID();
+  await asSuperuser(db);
+  await db.exec(`
+    insert into public.permissions(code,description_ar,description_en)
+    values ('reports.view','عرض التقارير','View reports'),('accounting.view','عرض المحاسبة','View accounting'),('inventory.view','عرض المخزون','View inventory') on conflict (code) do nothing;
+    insert into public.role_permissions(role_id,permission_id)
+    select r.id,p.id from public.roles r cross join public.permissions p
+    where r.code='dbtest_accountant' and p.code in ('reports.view','accounting.view','inventory.view') on conflict do nothing;
+    insert into public.units_of_measure(code,name_ar,name_en) values ('piece','قطعة','Piece') on conflict (code) do nothing;
+    insert into public.product_types(organization_id,code,name_ar,name_en,is_system)
+    values ('${ORG_ID}','raw_material','خامة','Raw Material',true) on conflict (organization_id,code) do nothing;
+    insert into public.products(id,organization_id,sku,name_ar,name_en,product_kind,base_unit,reorder_level)
+    values ('${PRODUCT}','${ORG_ID}','RM-AGG','خامة مجمعة','Aggregated Material','raw_material','piece',10);
+    insert into public.warehouses(id,branch_id,code,name_ar,name_en,warehouse_type)
+    values ('${WAREHOUSE}','${BRANCH_A}','WH-AGG','مخزن أ','Warehouse A','raw_materials');
+    insert into public.stock_movements(organization_id,branch_id,warehouse_id,product_id,movement_date,movement_type,quantity_in,quantity_out,unit_cost,created_by,entered_quantity,unit_code,conversion_to_base)
+    values ('${ORG_ID}','${BRANCH_A}','${WAREHOUSE}','${PRODUCT}','2026-12-01T00:00:00Z','purchase_invoice',10,0,40,'${USER_A}',10,'piece',1),
+           ('${ORG_ID}','${BRANCH_A}','${WAREHOUSE}','${PRODUCT}','2026-12-05T00:00:00Z','sales_delivery',0,3,40,'${USER_A}',3,'piece',1);
+    insert into public.journals(id,organization_id,branch_id,journal_number,journal_date,description,status)
+    values ('${J_OLD}','${ORG_ID}','${BRANCH_A}','J-AGG-OLD','2026-11-15','old sale','posted'),
+           ('${J_NEW}','${ORG_ID}','${BRANCH_A}','J-AGG-NEW','2026-12-09','new sale','posted'),
+           ('${J_DRAFT}','${ORG_ID}','${BRANCH_A}','J-AGG-DRAFT','2026-12-10','draft only','draft');
+    insert into public.journal_lines(journal_id,account_code,account_id,debit,credit,currency_code)
+    values ('${J_OLD}','1000','${CASH_ID}',50,0,'EGP'),('${J_OLD}','4000','${REVENUE_ID}',0,50,'EGP'),
+           ('${J_NEW}','1000','${CASH_ID}',100,0,'EGP'),('${J_NEW}','4000','${REVENUE_ID}',0,100,'EGP'),
+           ('${J_DRAFT}','1000','${CASH_ID}',999,0,'EGP'),('${J_DRAFT}','4000','${REVENUE_ID}',0,999,'EGP');
+  `);
+  await asUser(db, USER_A);
+  const totals = await db.query(`select * from public.accounting_journal_totals('${BRANCH_A}','2026-12-01','2026-12-31')`);
+  assert.equal(Number(totals.rows[0].total_count), 2, 'draft + posted in range');
+  assert.equal(Number(totals.rows[0].posted_count), 1);
+  assert.equal(Number(totals.rows[0].total_debit), 100, 'draft lines must not enter totals');
+  assert.equal(Number(totals.rows[0].total_credit), 100);
+  const ledger = await db.query(`select * from public.accounting_account_ledger('${BRANCH_A}','${CASH_ID}','2026-12-01','2026-12-31')`);
+  assert.equal(ledger.rows.length, 1, 'only the December posted cash line');
+  assert.equal(ledger.rows[0].journal_number, 'J-AGG-NEW');
+  assert.equal(Number(ledger.rows[0].opening_balance), 50, 'November movement is the opening balance');
+  const flow = await db.query(`select * from public.accounting_cash_account_flow('${BRANCH_A}','2026-12-01','2026-12-31')`);
+  const cash = flow.rows.find(r => r.account_code === '1000');
+  assert.equal(Number(cash.opening_balance), 50);
+  assert.equal(Number(cash.cash_inflow), 100);
+  assert.equal(Number(cash.cash_outflow), 0);
+  assert.equal(Number(cash.closing_balance), 150);
+  const balances = await db.query(`select * from public.inventory_branch_balances('${BRANCH_A}','2026-12-31T23:59:59Z'::timestamptz)`);
+  assert.equal(balances.rows.length, 1);
+  assert.equal(Number(balances.rows[0].quantity_on_hand), 7);
+  assert.equal(Number(balances.rows[0].inventory_value), 280);
+  assert.equal(Number(balances.rows[0].reorder_level), 10);
+  await asUser(db, USER_B);
+  await expectReject(
+    () => db.query(`select * from public.accounting_account_ledger('${BRANCH_A}','${CASH_ID}','2026-12-01','2026-12-31')`),
+    'branch B user must not read branch A ledger (RLS hides branch A, so it reports not found)',
+    'P0002',
+  );
+  await db.close();
+});
