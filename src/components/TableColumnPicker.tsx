@@ -103,6 +103,9 @@ export default function TableColumnPicker({ ar }: { ar: boolean }) {
 
     const enhance = (table: HTMLTableElement) => {
       if (table.closest(".catalog-modal, .modal-backdrop, .document-detail-modal")) return;
+      // Settings page mini-tables (branches/currencies/types) don't need a
+      // column chooser — it only serves main listing pages with real tables.
+      if (table.closest(".settings-panel")) return;
       if (table.hasAttribute("data-skip-col-picker")) return;
       const labels = headerLabels(table);
       if (labels.length < 2 || labels.every((label) => !label)) return;

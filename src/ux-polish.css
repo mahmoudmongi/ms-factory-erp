@@ -377,7 +377,7 @@ input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
 .table-wrap td.document-number, .table-container td.document-number,
 .report-table-wrap td.document-number, .data-grid-wrap td.document-number { white-space: nowrap; }
 .report-filters input, .report-filters select,
-.catalog-form input, .catalog-form select,
+.catalog-form input:not([type="checkbox"]):not([type="radio"]), .catalog-form select,
 .catalog-search {
   min-height: var(--erp-control-height);
   border-radius: var(--erp-control-radius) !important;
@@ -699,7 +699,7 @@ html body #root .erp-period-filter>button.selected {
   html body #root .catalog-modal .form-grid > label:has(textarea) {
     grid-column: 1 / -1;
   }
-  input:not([type="checkbox"]):not([type="radio"]), select, .catalog-form input, .catalog-form select, .catalog-form textarea, .report-filters input, .report-filters select {
+  input:not([type="checkbox"]):not([type="radio"]), select, .catalog-form input:not([type="checkbox"]):not([type="radio"]), .catalog-form select, .catalog-form textarea, .report-filters input, .report-filters select {
   box-sizing: border-box;
   width: 100%;
   min-width: 0;
@@ -2530,5 +2530,3 @@ html body #root .report-sidebar button.selected { border-color: color-mix(in srg
 html body #root .settings-section-toggle { display: inline-flex; align-items: center; gap: 7px; padding: 7px 10px; border: 1px solid var(--erp-border); border-radius: 9px; background: var(--erp-surface); color: var(--erp-text); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
 html body #root .settings-section-toggle:hover { border-color: var(--erp-primary); color: var(--erp-primary); }
 html body #root .settings-collapsible.is-collapsed > :not(.settings-section-toggle) { display: none !important; }
-html body #root .settings-panel-toggle { display: inline-flex; align-items: center; gap: 8px; margin-bottom: 12px; padding: 8px 12px; border: 1px solid var(--erp-border); border-radius: 9px; background: var(--erp-primary-soft); color: var(--erp-primary); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
-html body #root .settings-panel.settings-panel-collapsed > :not(.settings-panel-toggle):not(.empty-state) { display: none !important; }
