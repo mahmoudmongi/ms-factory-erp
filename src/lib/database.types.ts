@@ -4818,6 +4818,7 @@ export type Database = {
           due_date: string | null
           invoice_document_id: string | null
           invoice_total: number | null
+          journal_settled_amount: number | null
           organization_id: string | null
           outstanding_amount: number | null
           paid_amount: number | null

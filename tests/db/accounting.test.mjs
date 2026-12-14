@@ -1171,6 +1171,87 @@ test('payment voucher settles a party without any purchase invoice (ACC-H12/Q5/Q
   await db.close();
 });
 
+test('refund vouchers post control accounts in the correct direction and revalidate at posting (20261214120000)', async () => {
+  const db = await openDb();
+  const AR = randomUUID(); const AP = randomUUID(); const CUST = randomUUID(); const SUPP = randomUUID();
+  const CASH_BOX = randomUUID(); const WH = randomUUID(); const PROD = randomUUID();
+  const SI2 = randomUUID(); const PI2 = randomUUID(); const SR2 = randomUUID(); const PR2 = randomUUID();
+  const J_SI = randomUUID(); const J_SR = randomUUID(); const J_PR = randomUUID(); const FUND = randomUUID();
+  const REC = randomUUID(); const PAY = randomUUID(); const CREF = randomUUID(); const SREF = randomUUID();
+  await asSuperuser(db);
+  await db.exec(`
+    insert into public.chart_of_accounts(id,organization_id,account_code,name_ar,name_en,account_type,normal_balance)
+    values ('${AR}','${ORG_ID}','1200','عملاء','AR','asset','debit'),
+           ('${AP}','${ORG_ID}','2100','موردون','AP','liability','credit');
+    insert into public.parties(id,organization_id,party_code,name_ar,name_en,party_kind)
+    values ('${CUST}','${ORG_ID}','C-REF','عميل استرداد','Refund Customer','customer'),
+           ('${SUPP}','${ORG_ID}','S-REF','مورد استرداد','Refund Supplier','supplier');
+    insert into public.cash_boxes(id,branch_id,account_code,name_ar,name_en,currency_code,gl_account_id)
+    values ('${CASH_BOX}','${BRANCH_A}','CB-REF','خزينة استرداد','Refund Cash','EGP','${CASH_ID}');
+    insert into public.warehouses(id,branch_id,code,name_ar,name_en,warehouse_type)
+    values ('${WH}','${BRANCH_A}','WH-REF','مخزن استرداد','Refund WH','finished_goods');
+    insert into public.units_of_measure(code,name_ar,name_en) values ('piece','قطعة','Piece') on conflict (code) do nothing;
+    insert into public.product_types(organization_id,code,name_ar,name_en,is_system)
+    values ('${ORG_ID}','finished_good','منتج تام','Finished Good',true) on conflict (organization_id,code) do nothing;
+    insert into public.products(id,organization_id,sku,name_ar,name_en,product_kind,base_unit)
+    values ('${PROD}','${ORG_ID}','FG-REF','منتج استرداد','Refund Product','finished_good','piece');
+    insert into public.documents(id,organization_id,branch_id,document_type,document_number,document_date,party_id,currency_code,exchange_rate,status)
+    values ('${SI2}','${ORG_ID}','${BRANCH_A}','sales_invoice','SI-REF-1','2026-12-05','${CUST}','EGP',1,'posted'),
+           ('${PI2}','${ORG_ID}','${BRANCH_A}','purchase_invoice','PI-REF-1','2026-12-05','${SUPP}','EGP',1,'posted');
+    insert into public.document_lines(document_id,product_id,quantity,unit_price,discount_amount,line_total)
+    values ('${SI2}','${PROD}',1,100,0,100),('${PI2}','${PROD}',1,100,0,100);
+    insert into public.journals(id,organization_id,branch_id,journal_number,journal_date,description,status)
+    values ('${J_SI}','${ORG_ID}','${BRANCH_A}','J-REF-SI','2026-12-05','sale','posted'),
+           ('${J_SR}','${ORG_ID}','${BRANCH_A}','J-REF-SR','2026-12-06','sales return','posted'),
+           ('${J_PR}','${ORG_ID}','${BRANCH_A}','J-REF-PR','2026-12-06','purchase return','posted'),
+           ('${FUND}','${ORG_ID}','${BRANCH_A}','J-REF-FUND','2026-12-02','funding','posted');
+    insert into public.journal_lines(journal_id,account_code,account_id,debit,credit,currency_code)
+    values ('${FUND}','1000','${CASH_ID}',10000,0,'EGP'),
+           ('${FUND}','4000','${REVENUE_ID}',0,10000,'EGP');
+    insert into public.sales_invoices(document_id,journal_id,posted_at) values ('${SI2}','${J_SI}',now());
+    insert into public.purchase_invoices(document_id,warehouse_id) values ('${PI2}','${WH}');
+    insert into public.sales_returns(id,organization_id,branch_id,party_id,sales_invoice_document_id,warehouse_id,return_number,return_date,currency_code,exchange_rate,total_amount,status,journal_id)
+    values ('${SR2}','${ORG_ID}','${BRANCH_A}','${CUST}','${SI2}','${WH}','SR-REF-1','2026-12-06','EGP',1,40,'posted','${J_SR}');
+    insert into public.purchase_returns(id,organization_id,branch_id,party_id,purchase_invoice_document_id,warehouse_id,return_number,return_date,currency_code,exchange_rate,total_amount,status,journal_id)
+    values ('${PR2}','${ORG_ID}','${BRANCH_A}','${SUPP}','${PI2}','${WH}','PR-REF-1','2026-12-06','EGP',1,40,'posted','${J_PR}');
+    insert into public.cash_documents(id,organization_id,branch_id,document_type,document_number,document_date,payment_method,cash_box_id,party_id,currency_code,exchange_rate,amount,status)
+    values ('${REC}','${ORG_ID}','${BRANCH_A}','receipt','REC-REF-1','2026-12-07','cash','${CASH_BOX}','${CUST}','EGP',1,100,'posted'),
+           ('${PAY}','${ORG_ID}','${BRANCH_A}','payment','PAY-REF-1','2026-12-07','cash','${CASH_BOX}','${SUPP}','EGP',1,100,'posted'),
+           ('${CREF}','${ORG_ID}','${BRANCH_A}','customer_refund','CREF-1','2026-12-10','cash','${CASH_BOX}','${CUST}','EGP',1,40,'approved'),
+           ('${SREF}','${ORG_ID}','${BRANCH_A}','supplier_refund','SREF-1','2026-12-10','cash','${CASH_BOX}','${SUPP}','EGP',1,40,'approved');
+    insert into public.cash_document_allocations(cash_document_id,invoice_document_id,allocated_amount)
+    values ('${REC}','${SI2}',100),('${PAY}','${PI2}',100);
+    insert into public.cash_document_return_allocations(cash_document_id,sales_return_id,allocated_amount)
+    values ('${CREF}','${SR2}',40);
+    insert into public.cash_document_return_allocations(cash_document_id,purchase_return_id,allocated_amount)
+    values ('${SREF}','${PR2}',40);
+  `);
+  await asUser(db, USER_A);
+  await expectReject(
+    () => db.exec(`select private.create_cash_document_draft_impl('${ORG_ID}','${BRANCH_A}','receipt','REC-OVER','2026-12-10','${CUST}','cash','${CASH_BOX}',null,'EGP',1,10,null,'over allocation','[{"invoice_document_id":"${SI2}","allocated_amount":10}]'::jsonb)`),
+    'draft allocation above the unified net outstanding must be rejected at creation',
+    '23514',
+  );
+  await db.exec(`select public.post_cash_document('${CREF}')`);
+  await db.exec(`select public.post_cash_document('${SREF}')`);
+  await asSuperuser(db);
+  const lines = await db.query(`
+    select cd.document_number,jl.account_code,jl.debit,jl.credit,jl.party_id from public.journal_lines jl
+    join public.cash_documents cd on cd.journal_id=jl.journal_id
+    where cd.id in ('${CREF}','${SREF}') order by cd.document_number,jl.account_code`);
+  const custControl = lines.rows.find(r => r.document_number === 'CREF-1' && r.account_code === '1200');
+  assert.ok(custControl, 'customer refund journal must hit 1200');
+  assert.equal(Number(custControl.debit), 40, 'customer_refund must DEBIT 1200 (receivable reinstated)');
+  assert.equal(Number(custControl.credit), 0);
+  assert.equal(custControl.party_id, CUST);
+  const suppControl = lines.rows.find(r => r.document_number === 'SREF-1' && r.account_code === '2100');
+  assert.ok(suppControl, 'supplier refund journal must hit 2100');
+  assert.equal(Number(suppControl.credit), 40, 'supplier_refund must CREDIT 2100 (payable reduced)');
+  assert.equal(Number(suppControl.debit), 0);
+  assert.equal(suppControl.party_id, SUPP);
+  await db.close();
+});
+
 test('period closing transfers the result to retained earnings (ACC-H04)', async () => {
   const db = await openDb();
   const EXP = randomUUID(); const RET = randomUUID();
@@ -1326,9 +1407,9 @@ test('dashboard server aggregates match the previous client aggregation semantic
   const AR = randomUUID(); const AP = randomUUID(); const EXP = randomUUID(); const COGS = randomUUID(); const BANK = randomUUID();
   const CUSTOMER = randomUUID(); const SUPPLIER = randomUUID(); const SUB = randomUUID();
   const PRODUCT = randomUUID(); const WAREHOUSE = randomUUID(); const CASH_BOX = randomUUID();
-  const SI = randomUUID(); const PI = randomUUID(); const SR = randomUUID(); const PR = randomUUID();
+  const SI = randomUUID(); const PI = randomUUID(); const SR = randomUUID(); const PR = randomUUID(); const SRD = randomUUID();
   const CD_REC = randomUUID(); const CD_PAY = randomUUID(); const CD_REF = randomUUID();
-  const J_SALE = randomUUID(); const J_CASH_IN = randomUUID(); const J_CASH_OUT = randomUUID(); const J_NOV = randomUUID(); const J_MANUAL = randomUUID(); const J_LINKED = randomUUID();
+  const J_SALE = randomUUID(); const J_CASH_IN = randomUUID(); const J_CASH_OUT = randomUUID(); const J_NOV = randomUUID(); const J_MANUAL = randomUUID(); const J_LINKED = randomUUID(); const J_MAN_C = randomUUID(); const J_MAN_P = randomUUID(); const MISC = randomUUID();
   const PO_DEC = randomUUID(); const PO_NOV = randomUUID(); const JOB_DEC = randomUUID(); const JOB_NOV = randomUUID();
   const WIP = randomUUID(); const FG_ACCT = randomUUID();
   const PRC_DEC = randomUUID(); const PRC_NOV = randomUUID(); const SJRC_DEC = randomUUID(); const SJRC_NOV = randomUUID();
@@ -1346,7 +1427,8 @@ test('dashboard server aggregates match the previous client aggregation semantic
            ('${COGS}','${ORG_ID}','5100','تكلفة مبيعات','COGS','cost_of_sales','debit'),
            ('${BANK}','${ORG_ID}','1010','بنك','Bank','asset','debit'),
            ('${WIP}','${ORG_ID}','1310','تحت التشغيل','WIP','asset','debit'),
-           ('${FG_ACCT}','${ORG_ID}','1320','مخزون إنتاج تام','Finished Goods','asset','debit');
+           ('${FG_ACCT}','${ORG_ID}','1320','مخزون إنتاج تام','Finished Goods','asset','debit'),
+           ('${MISC}','${ORG_ID}','5990','متنوع','Miscellaneous','expense','debit');
     insert into public.financial_periods(organization_id,period_code,start_date,end_date,status)
     values ('${ORG_ID}','DBTEST-2026-11','2026-11-01','2026-11-30','open');
     insert into public.parties(id,organization_id,party_code,name_ar,name_en,party_kind,credit_limit)
@@ -1363,9 +1445,9 @@ test('dashboard server aggregates match the previous client aggregation semantic
     insert into public.cash_boxes(id,branch_id,account_code,name_ar,name_en,currency_code,gl_account_id)
     values ('${CASH_BOX}','${BRANCH_A}','CASH-DASH','خزينة لوحة','Dash Cash','EGP','${CASH_ID}');
     insert into public.currencies(code,name_ar,name_en) values ('USD','دولار أمريكي','US Dollar') on conflict do nothing;
-    insert into public.documents(id,organization_id,branch_id,document_type,document_number,document_date,due_date,party_id,currency_code,exchange_rate,status,header_discount_amount)
-    values ('${SI}','${ORG_ID}','${BRANCH_A}','sales_invoice','SI-DASH-1','2026-12-05','2026-12-20','${CUSTOMER}','EGP',1,'posted',20),
-           ('${PI}','${ORG_ID}','${BRANCH_A}','purchase_invoice','PI-DASH-1','2026-12-06','2026-12-25','${SUPPLIER}','USD',2,'posted',10);
+    insert into public.documents(id,organization_id,branch_id,document_type,document_number,document_date,due_date,party_id,currency_code,exchange_rate,status,header_discount_amount,tax_amount)
+    values ('${SI}','${ORG_ID}','${BRANCH_A}','sales_invoice','SI-DASH-1','2026-12-05','2026-12-20','${CUSTOMER}','EGP',1,'posted',20,70),
+           ('${PI}','${ORG_ID}','${BRANCH_A}','purchase_invoice','PI-DASH-1','2026-12-06','2026-12-25','${SUPPLIER}','USD',2,'posted',10,0);
     insert into public.document_lines(document_id,product_id,quantity,unit_price,discount_amount,line_total)
     values ('${SI}','${PRODUCT}',2,475,0,950),
            ('${PI}','${PRODUCT}',3,100,0,220);
@@ -1375,7 +1457,9 @@ test('dashboard server aggregates match the previous client aggregation semantic
            ('${J_CASH_OUT}','${ORG_ID}','${BRANCH_A}','J-DASH-OUT','2026-12-10','cash out','posted'),
            ('${J_NOV}','${ORG_ID}','${BRANCH_A}','J-DASH-NOV','2026-11-15','nov bank','posted'),
            ('${J_MANUAL}','${ORG_ID}','${BRANCH_A}','J-DASH-MAN','2026-12-15','manual party','posted'),
-           ('${J_LINKED}','${ORG_ID}','${BRANCH_A}','J-DASH-LINK','2026-12-16','linked party','posted');
+           ('${J_LINKED}','${ORG_ID}','${BRANCH_A}','J-DASH-LINK','2026-12-16','linked party','posted'),
+           ('${J_MAN_C}','${ORG_ID}','${BRANCH_A}','J-DASH-MANC','2026-12-17','manual customer settlement','posted'),
+           ('${J_MAN_P}','${ORG_ID}','${BRANCH_A}','J-DASH-MANP','2026-12-18','manual supplier settlement','posted');
     insert into public.journal_lines(journal_id,account_code,account_id,debit,credit,currency_code,party_id)
     values ('${J_SALE}','1200','${AR}',930,0,'EGP','${CUSTOMER}'),
            ('${J_SALE}','4000','${REVENUE_ID}',0,1000,'EGP',null),
@@ -1389,13 +1473,20 @@ test('dashboard server aggregates match the previous client aggregation semantic
            ('${J_MANUAL}','1200','${AR}',20,0,'EGP','${CUSTOMER}'),
            ('${J_MANUAL}','4000','${REVENUE_ID}',0,20,'EGP',null),
            ('${J_LINKED}','1200','${AR}',999,0,'EGP','${CUSTOMER}'),
-           ('${J_LINKED}','4000','${REVENUE_ID}',0,999,'EGP',null);
+           ('${J_LINKED}','4000','${REVENUE_ID}',0,999,'EGP',null),
+           ('${J_MAN_C}','1200','${AR}',0,100,'EGP','${CUSTOMER}'),
+           ('${J_MAN_C}','5990','${MISC}',100,0,'EGP',null),
+           ('${J_MAN_P}','2100','${AP}',60,0,'EGP','${SUPPLIER}'),
+           ('${J_MAN_P}','5990','${MISC}',0,60,'EGP',null);
     insert into public.sales_invoices(document_id,journal_id,posted_at) values ('${SI}','${J_SALE}',now());
     insert into public.purchase_invoices(document_id,warehouse_id) values ('${PI}','${WAREHOUSE}');
     insert into public.sales_returns(id,organization_id,branch_id,party_id,sales_invoice_document_id,warehouse_id,return_number,return_date,currency_code,exchange_rate,total_amount,status)
     values ('${SR}','${ORG_ID}','${BRANCH_A}','${CUSTOMER}','${SI}','${WAREHOUSE}','SR-DASH-1','2026-12-07','EGP',1,100,'posted');
     insert into public.purchase_returns(id,organization_id,branch_id,party_id,purchase_invoice_document_id,warehouse_id,return_number,return_date,currency_code,exchange_rate,total_amount,status)
     values ('${PR}','${ORG_ID}','${BRANCH_A}','${SUPPLIER}','${PI}','${WAREHOUSE}','PR-DASH-1','2026-12-08','USD',2,30,'posted');
+    -- Draft return: must NOT reduce outstanding anywhere (20261214120000).
+    insert into public.sales_returns(id,organization_id,branch_id,party_id,sales_invoice_document_id,warehouse_id,return_number,return_date,currency_code,exchange_rate,total_amount,status)
+    values ('${SRD}','${ORG_ID}','${BRANCH_A}','${CUSTOMER}','${SI}','${WAREHOUSE}','SR-DASH-DRAFT','2026-12-08','EGP',1,50,'draft');
     insert into public.cash_documents(id,organization_id,branch_id,document_type,document_number,document_date,payment_method,cash_box_id,party_id,currency_code,exchange_rate,amount,status,journal_id)
     values ('${CD_REC}','${ORG_ID}','${BRANCH_A}','receipt','REC-DASH-1','2026-12-09','cash','${CASH_BOX}','${CUSTOMER}','EGP',1,200,'posted','${J_LINKED}'),
            ('${CD_PAY}','${ORG_ID}','${BRANCH_A}','payment','PAY-DASH-1','2026-12-10','cash','${CASH_BOX}','${SUPPLIER}','EGP',1,100,'posted',null),
@@ -1430,14 +1521,24 @@ test('dashboard server aggregates match the previous client aggregation semantic
   await asUser(db, USER_A);
   const balances = await db.query(`select * from public.party_balances('${ORG_ID}','2026-12-31')`);
   const balanceByParty = Object.fromEntries(balances.rows.map(r => [r.party_id, Number(r.balance)]));
-  assert.equal(balanceByParty[CUSTOMER], 675, 'customer: 930 -200 -100 +25 +20 manual, linked 999 excluded');
-  assert.equal(balanceByParty[SUPPLIER], -260, 'supplier: -420 +100 +60');
+  assert.equal(balanceByParty[CUSTOMER], 645, 'customer: 1000 (950 lines -20 header +70 tax) -200 -100 +25 +20 manual debit -100 manual credit settlement, linked 999 excluded');
+  assert.equal(balanceByParty[SUPPLIER], -200, 'supplier: -420 +100 +60 return +60 manual debit settlement');
   const outstanding = await db.query(`select * from public.dashboard_invoice_outstanding('${BRANCH_A}','2026-12-31')`);
   const si = outstanding.rows.find(r => r.invoice_id === SI); const pi = outstanding.rows.find(r => r.invoice_id === PI);
-  assert.equal(Number(si.invoice_total), 930); assert.equal(Number(si.remaining), 705);
-  assert.equal(Number(si.paid_amount), 150); assert.equal(Number(si.returned_amount), 100); assert.equal(Number(si.refunded_amount), 25);
+  assert.equal(Number(si.invoice_total), 1000, 'net total includes tax_amount (dormant-zero on live data)');
+  assert.equal(Number(si.remaining), 695, 'draft return SRD (50) must not reduce outstanding; manual FIFO pool 80 (100 credit - 20 debit) applies to SI');
+  assert.equal(Number(si.paid_amount), 230, 'paid includes the 80 manual-journal FIFO settlement');
+  assert.equal(Number(si.returned_amount), 100); assert.equal(Number(si.refunded_amount), 25);
+  const settlement = await db.query(`select * from public.invoice_settlement_status where invoice_document_id='${SI}'`);
+  assert.equal(settlement.rows.length, 1);
+  assert.equal(Number(settlement.rows[0].invoice_total), 1000, 'settlement view uses the same unified net total');
+  assert.equal(Number(settlement.rows[0].paid_amount), 230);
+  assert.equal(Number(settlement.rows[0].journal_settled_amount), 80, 'settlement view exposes the manual FIFO portion separately');
+  assert.equal(Number(settlement.rows[0].returned_amount), 100);
+  assert.equal(Number(settlement.rows[0].outstanding_amount), 695, 'settlement view adds posted refunds back and nets manual settlements like the dashboard function');
+  assert.equal(settlement.rows[0].payment_status, 'partial');
   assert.equal(si.document_number, 'SI-DASH-1'); assert.equal(si.currency_code, 'EGP');
-  assert.equal(Number(pi.invoice_total), 210); assert.equal(Number(pi.remaining), 100); assert.equal(Number(pi.exchange_rate), 2);
+  assert.equal(Number(pi.invoice_total), 210); assert.equal(Number(pi.remaining), 70, 'manual debit pool 60 base = 30 USD at rate 2 applies FIFO to PI'); assert.equal(Number(pi.paid_amount), 110); assert.equal(Number(pi.exchange_rate), 2);
   const finance = await db.query(`select * from public.dashboard_finance_summary('${BRANCH_A}','2026-12-01','2026-12-31')`);
   const egp = finance.rows.find(r => r.row_kind === 'currency' && r.currency_code === 'EGP');
   const usd = finance.rows.find(r => r.row_kind === 'currency' && r.currency_code === 'USD');

@@ -119,7 +119,7 @@ export default function TreasuryPage({language,canWrite=true,canSetup=false,vouc
   // total = invoice_total - returned + refunded, outstanding = total - reserved.
   const [partyResult,settlementResult,reservationResult]=await Promise.all([
    cachedRows<Party>(db.from("parties").select("id,party_code,name_ar,name_en,party_kind,phone").eq("organization_id",scope.organizationId).eq("is_active",true).order("party_code"),referenceKey+"parties",force),
-   cachedRows<any>(db.from("invoice_settlement_status").select("invoice_document_id,document_type,party_id,currency_code,document_date,due_date,invoice_total,returned_amount,outstanding_amount").eq("branch_id",scope.branchId).or("outstanding_amount.gt.0.005,returned_amount.gt.0.005").order("document_date",{ascending:false}),referenceKey+"open-invoices",force),
+   cachedRows<any>(db.from("invoice_settlement_status").select("invoice_document_id,document_type,party_id,currency_code,document_date,due_date,invoice_total,returned_amount,outstanding_amount,journal_settled_amount").eq("branch_id",scope.branchId).or("outstanding_amount.gt.0.005,returned_amount.gt.0.005").order("document_date",{ascending:false}),referenceKey+"open-invoices",force),
    cachedRows<any>(db.from("cash_invoice_allocation_reservations").select("invoice_document_id,reserved_amount").eq("branch_id",scope.branchId),referenceKey+"reservations",force)
   ]);
   for(const r of [partyResult,settlementResult,reservationResult])if(r.error)throw r.error;
@@ -128,7 +128,7 @@ export default function TreasuryPage({language,canWrite=true,canSetup=false,vouc
   // (reserved amounts), even when fully settled, so allocation rows and the
   // voucher match panel keep their invoice number/total instead of "—".
   const reservedInvoiceIds=[...new Set(((reservationResult.data||[]) as any[]).map((x:any)=>x.invoice_document_id).filter(Boolean))];
-  const reservedSettlement=reservedInvoiceIds.length?await fetchRowsInChunks<any>((chunk)=>db.from("invoice_settlement_status").select("invoice_document_id,document_type,party_id,currency_code,document_date,due_date,invoice_total,returned_amount,outstanding_amount").in("invoice_document_id",chunk),reservedInvoiceIds):{data:[],error:null} as any;
+  const reservedSettlement=reservedInvoiceIds.length?await fetchRowsInChunks<any>((chunk)=>db.from("invoice_settlement_status").select("invoice_document_id,document_type,party_id,currency_code,document_date,due_date,invoice_total,returned_amount,outstanding_amount,journal_settled_amount").in("invoice_document_id",chunk),reservedInvoiceIds):{data:[],error:null} as any;
   if(reservedSettlement.error)throw reservedSettlement.error;
   const settlementById=new Map<string,any>();
   for(const row of [...settlementRows,...((reservedSettlement.data||[]) as any[])])if(!settlementById.has(row.invoice_document_id))settlementById.set(row.invoice_document_id,row);
@@ -169,9 +169,11 @@ export default function TreasuryPage({language,canWrite=true,canSetup=false,vouc
   const partyRows=(partyResult.data||[]) as Party[];
   setParties(partyRows);
   // "total" here is the collectible/payable remainder base: invoice value
-  // net of posted returns, plus refunds already paid against those returns.
+  // net of posted returns, plus refunds already paid against those returns,
+  // minus manual-journal settlements already attributed to the party
+  // (journal_settled_amount, FIFO oldest-first in the settlement view).
   // Picker outstanding is total - reserved, matching the settlement view.
-  setInvoices(allSettlementRows.map((x:any)=>{const doc=docById.get(x.invoice_document_id);return {...x,id:x.invoice_document_id,document_number:doc?.document_number||"",exchange_rate:Number(doc?.exchange_rate||1),notes:doc?.notes??null,total:Math.max(0,Number(x.invoice_total||0)-(returnedByInvoice.get(x.invoice_document_id)||0)+(refundedByInvoice.get(x.invoice_document_id)||0)),reserved:reservedByInvoice.get(x.invoice_document_id)||0};}).filter((x:any)=>x.document_number));
+  setInvoices(allSettlementRows.map((x:any)=>{const doc=docById.get(x.invoice_document_id);return {...x,id:x.invoice_document_id,document_number:doc?.document_number||"",exchange_rate:Number(doc?.exchange_rate||1),notes:doc?.notes??null,total:Math.max(0,Number(x.invoice_total||0)-(returnedByInvoice.get(x.invoice_document_id)||0)+(refundedByInvoice.get(x.invoice_document_id)||0)-Number(x.journal_settled_amount||0)),reserved:reservedByInvoice.get(x.invoice_document_id)||0};}).filter((x:any)=>x.document_number));
   return partyRows;
  }
  async function load(force=false){

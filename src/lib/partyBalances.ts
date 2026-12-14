@@ -133,7 +133,7 @@ export async function fetchPartyBalancesMap(
     // Optional as-of cutoff (inclusive) keeps historical snapshots honest:
     // a balance "through" a date sums only movements dated on/before it.
     const docQuery = (client as any).from("documents")
-      .select("id,party_id,document_type,exchange_rate,header_discount_amount")
+      .select("id,party_id,document_type,exchange_rate,header_discount_amount,tax_amount")
       .eq("organization_id", scope.organizationId)
       .eq("status", "posted")
       .not("party_id", "is", null);
@@ -156,7 +156,7 @@ export async function fetchPartyBalancesMap(
       fetchAllRows<{ id: string; party_kind: string }>(
         (client as any).from("parties").select("id,party_kind").eq("organization_id", scope.organizationId),
       ),
-      fetchAllRows<{ id: string; party_id: string | null; document_type: string; exchange_rate: number | null; header_discount_amount: number | null }>(
+      fetchAllRows<{ id: string; party_id: string | null; document_type: string; exchange_rate: number | null; header_discount_amount: number | null; tax_amount: number | null }>(
         asOf ? docQuery.lte("document_date", asOf) : docQuery,
       ),
       fetchAllRows<{ party_id: string | null; document_type: string; amount: number; exchange_rate: number | null }>(
@@ -187,7 +187,7 @@ export async function fetchPartyBalancesMap(
       for (const doc of documents) {
         const sign = partyMovementSign(doc.document_type, kindByParty.get(doc.party_id || ""));
         if (!sign) continue;
-        add(doc.party_id, sign * Math.max(0, (totals.get(doc.id) || 0) - Number(doc.header_discount_amount || 0)) * rateOf(doc.exchange_rate));
+        add(doc.party_id, sign * Math.max(0, (totals.get(doc.id) || 0) - Number(doc.header_discount_amount || 0) + Number(doc.tax_amount || 0)) * rateOf(doc.exchange_rate));
       }
     }
 

@@ -20,6 +20,7 @@ export type Drilldown = {
   rows: Record<string, unknown>[];
   currency?: string;
   showTotals?: boolean;
+  note?: string;
 };
 
 export type DrillContext = {
@@ -373,8 +374,8 @@ export async function loadDashboardDrilldown(key: string, ctx: DrillContext): Pr
     };
   }
 
-  if (key === "receivables" || key === "payables" || key === "overdue" || key === "dueSoon" || key === "overdueSales" || key === "overduePurchases") {
-    const type = key === "payables" || key === "overduePurchases" ? "purchase_invoice" : "sales_invoice";
+  if (key === "overdue" || key === "dueSoon" || key === "overdueSales" || key === "overduePurchases") {
+    const type = key === "overduePurchases" ? "purchase_invoice" : "sales_invoice";
     const outstanding = await rpcAll(dbc, "dashboard_invoice_outstanding", { p_branch_id: ctx.branchId, p_as_of_date: asOf });
     const docs = outstanding.filter((row: any) => row.document_type === type);
     const partyIds = [...new Set(docs.map((row: any) => row.party_id).filter(Boolean))];
@@ -388,7 +389,7 @@ export async function loadDashboardDrilldown(key: string, ctx: DrillContext): Pr
         number: doc.document_number,
         date: doc.document_date,
         party: doc.party_id ? partyMap.get(doc.party_id) || "—" : "—",
-        due: doc.due_date || doc.document_date,
+        due: doc.due_date || null,
         currency: currencyLabel(doc.currency_code, arText),
         remaining,
         base: remaining * Number(doc.exchange_rate || 1),
@@ -396,8 +397,8 @@ export async function loadDashboardDrilldown(key: string, ctx: DrillContext): Pr
     });
     const filtered = rows.filter((row) => {
       if (row.remaining <= 0.005) return false;
-      if (key === "overdue" || key === "overdueSales" || key === "overduePurchases") return row.due < today;
-      if (key === "dueSoon") return row.due >= today && row.due <= soon;
+      if (key === "overdue" || key === "overdueSales" || key === "overduePurchases") return !!row.due && row.due < today;
+      if (key === "dueSoon") return !!row.due && row.due >= today && row.due <= soon;
       return true;
     });
     const titles: Record<string, string> = {
@@ -421,6 +422,9 @@ export async function loadDashboardDrilldown(key: string, ctx: DrillContext): Pr
       ],
       rows: filtered,
       currency: ctx.baseCurrency,
+      note: arText
+        ? "المبالغ من الفواتير المفتوحة بعد سنداتها المخصّصة وتسويات القيود اليومية المرحّلة المُسنَدة للطرف نفسه (تُطبَّق على الأقدم أولًا)، فتطابق إجمالي المفتوح رصيدَ الطرف في الدفاتر (مستحق من/لـ)."
+        : "Amounts are open invoices after their allocated vouchers and posted manual-journal settlements attributed to the same party (applied oldest first), so the open total matches the ledger party balance (receivables/payables).",
     };
   }
 
