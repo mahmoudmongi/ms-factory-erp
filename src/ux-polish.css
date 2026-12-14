@@ -191,11 +191,6 @@ button:disabled { opacity: .58; cursor: not-allowed; }
 }
 .catalog-button:not(.primary):hover { border-color: #91a9d4; background: var(--erp-surface-soft); }
 
-.catalog-search, .catalog-form input, .catalog-form select, .report-filters input, .report-filters select {
-  color: var(--erp-text);
-  border-color: var(--erp-border);
-  background: var(--erp-surface);
-}
 .catalog-form textarea {
   min-height: 42px;
   color: var(--erp-text);
@@ -315,28 +310,6 @@ html[data-theme="dark"] {
 html, body, button, input, select, textarea {
   font-family: "Times New Roman", "Noto Naskh Arabic", "Traditional Arabic", serif;
 }
-input:not([type="checkbox"]):not([type="radio"]),
-select,
-textarea {
-  box-sizing: border-box;
-  min-width: 0;
-  min-height: var(--erp-control-height);
-  padding: 7px 12px;
-  border: 1px solid var(--erp-border) !important;
-  border-radius: var(--erp-control-radius) !important;
-  color: var(--erp-text) !important;
-  background-color: var(--erp-control-bg) !important;
-  box-shadow: none;
-  font: inherit;
-  line-height: 1.35;
-}
-input:not([type="checkbox"]):not([type="radio"]):focus,
-select:focus,
-textarea:focus {
-  outline: none;
-  border-color: #7899d7 !important;
-  box-shadow: 0 0 0 3px rgba(55, 105, 195, .13) !important;
-}
 input::placeholder, textarea::placeholder { color: var(--erp-muted); opacity: .88; }
 .hint-select { position: relative; display: block; min-width: 0; }
 .hint-select > select { width: 100%; }
@@ -376,12 +349,6 @@ input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
    (shortDocumentNumber), so these cells are short. */
 .table-wrap td.document-number, .table-container td.document-number,
 .report-table-wrap td.document-number, .data-grid-wrap td.document-number { white-space: nowrap; }
-.report-filters input, .report-filters select,
-.catalog-form input:not([type="checkbox"]):not([type="radio"]), .catalog-form select,
-.catalog-search {
-  min-height: var(--erp-control-height);
-  border-radius: var(--erp-control-radius) !important;
-}
 .erp-period-filter>button, .period-filter-actions button {
   min-height: var(--erp-control-height);
   border: 1px solid var(--erp-border);
@@ -413,6 +380,7 @@ html body #root textarea {
   -webkit-appearance: none !important;
   appearance: none !important;
   box-sizing: border-box !important;
+  min-width: 0 !important;
   min-height: 38px !important;
   padding: 7px 12px !important;
   border: 1px solid var(--erp-border) !important;
