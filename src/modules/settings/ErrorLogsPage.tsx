@@ -308,7 +308,7 @@ export default function ErrorLogsPage({ language }: { language: Language }) {
           <div className="catalog-modal wide" role="dialog" aria-modal="true" aria-label={t.title}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
               <div style={{ display: "flex", alignItems: "center", gap: 8 }}><Bug size={19} /><h2>{t.details}</h2></div>
-              <button type="button" className="catalog-button icon-only-action" onClick={() => setSelected(null)} aria-label={t.close}><X size={17} /></button>
+              <button type="button" className="catalog-button icon-only-action" onClick={() => setSelected(null)} title={t.close} aria-label={t.close}><X size={17} /></button>
             </div>
             <div className="document-detail-meta">
               <div><small>{t.time}</small><strong>{formatDateTime(selected.occurred_at)}</strong></div>
