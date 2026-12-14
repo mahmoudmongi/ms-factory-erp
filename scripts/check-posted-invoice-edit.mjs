@@ -19,6 +19,18 @@ const allocationLockMigration = readFileSync(
   "supabase/migrations/20261205232122_lock_invoice_during_cash_allocation.sql",
   "utf8"
 );
+const productionEditMigration = readFileSync(
+  "supabase/migrations/20261213162000_production_plan_receipt_edit.sql",
+  "utf8"
+);
+const partyWarehouseMigration = readFileSync(
+  "supabase/migrations/20261213163000_posted_invoice_party_warehouse_edit.sql",
+  "utf8"
+);
+const cashEditMigration = readFileSync(
+  "supabase/migrations/20261213164000_posted_cash_document_transfer_edit.sql",
+  "utf8"
+);
 
 for (const fragment of [
   "private.edit_posted_sales_invoice_impl",
@@ -174,6 +186,73 @@ for (const fragment of [
 assert.ok(
   !/delete from public\.stock_movements/i.test(migration),
   "Sales quantity edits must use compensating movements, never delete the original outbound movements"
+);
+// Production / subcontract / external-operation plan and receipt edits
+// (20261213162000): the accepted quantity can never drop below the sold /
+// consumed quantity derived from the FIFO layer, the receipt movement is
+// adjusted by delta (never deleted) and compensating manufacturing
+// journals keep GL and subledger equal.
+for (const fragment of [
+  "private.edit_production_order_plan_impl",
+  "private.edit_production_receipt_impl",
+  "private.edit_subcontract_job_plan_impl",
+  "private.edit_subcontract_receipt_impl",
+  "private.edit_external_operation_plan_impl",
+  "public.edit_production_receipt",
+  "public.edit_subcontract_receipt",
+  "public.edit_external_operation_plan",
+  "source_movement_id = m.id",
+  "quantity_remaining = quantity_remaining + v_delta_accepted",
+  "private.create_manufacturing_journal(",
+  "errcode = 'P0001'",
+  "sent_quantity",
+  "production_receipt.edited",
+  "subcontract_receipt.edited",
+]) {
+  assert.ok(productionEditMigration.includes(fragment), "Missing production receipt/plan edit safeguard: " + fragment);
+}
+assert.ok(
+  !/delete\s+from\s+public\.stock_movements/i.test(productionEditMigration),
+  "Production receipt edits must adjust the receipt movement by delta, never delete it"
+);
+// Posted invoice party/warehouse dimension edits (20261213163000): separate
+// RPCs keep the full editors' signatures intact; party changes re-attribute
+// the control journal line and are refused with settlement history.
+for (const fragment of [
+  "private.edit_posted_purchase_invoice_party_warehouse_impl",
+  "private.edit_posted_sales_invoice_party_warehouse_impl",
+  "public.edit_posted_purchase_invoice_party_warehouse",
+  "public.edit_posted_sales_invoice_party_warehouse",
+  "account_code = '2100'",
+  "account_code = '1200'",
+  "private.sales_party_credit_exposure",
+  "private.fifo_unit_cost(v_new_warehouse",
+  "update public.stock_cost_layers set warehouse_id = v_new_warehouse",
+  "purchase_invoice.party_warehouse_edited",
+  "sales_invoice.party_warehouse_edited",
+]) {
+  assert.ok(partyWarehouseMigration.includes(fragment), "Missing posted invoice party/warehouse edit safeguard: " + fragment);
+}
+// Posted cash voucher / transfer edits (20261213164000): reversal plus
+// adjusted journal, allocations revalidated, transfer source balance
+// re-guarded after the reversal.
+for (const fragment of [
+  "private.edit_posted_cash_document_impl",
+  "private.edit_posted_cash_transfer_impl",
+  "public.edit_posted_cash_document",
+  "public.edit_posted_cash_transfer",
+  "private.validate_cash_document_allocations_with_gl_impl(v_doc.id)",
+  "treasury-source:",
+  "treasury.voucher.edited",
+  "treasury.transfer.edited",
+  "perform private.post_journal_impl(v_reversal_id)",
+  "perform private.post_journal_impl(v_adjusted_id)",
+]) {
+  assert.ok(cashEditMigration.includes(fragment), "Missing posted cash edit safeguard: " + fragment);
+}
+assert.ok(
+  !/delete\s+from\s+public\.journals/i.test(cashEditMigration),
+  "Posted cash edits must reverse journals, never delete them"
 );
 console.log("Posted sales invoice reversal edit and full posted purchase invoice edit contracts passed.");
 console.log("Database execution and transaction rollback tests are still required before production.");

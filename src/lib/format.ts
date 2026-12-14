@@ -62,6 +62,20 @@ export function shortDocumentNumber(value: string | null | undefined): string {
 /** Display alias: same shortening for every code field, not only documents. */
 export const shortCode = shortDocumentNumber;
 
+/** Strips Manager-import reference prefixes from free-text notes/descriptions
+ *  for display ("Manager production ref 25 MGR-642129B7FB — فاتورة تطريز…"
+ *  shows just "فاتورة تطريز…"). Repeated leading import segments are removed;
+ *  ordinary text passes through unchanged. Display only — the stored
+ *  notes/description is never modified, and edit fields keep the raw value. */
+export function cleanDisplayNote(value: string | null | undefined): string {
+  let text = String(value ?? "").trim();
+  const importedPrefix = /^(?:manager\b[^—–\n]{0,80}?mgr-[a-z0-9][a-z0-9-]*\s*(?:—|–|-|$)\s*|manager\b[^—–\n]{0,40}?\bref\s*\d+\s*(?:mgr-[a-z0-9][a-z0-9-]*\s*)?(?:—|–|-|$)\s*|mgr-[a-z0-9][a-z0-9-]*\s*(?:—|–|-|$)\s*)/i;
+  while (importedPrefix.test(text)) text = text.replace(importedPrefix, "").trim();
+  text = text.replace(/\s*(?:—|–|-)\s*manager\b[^—–\n]{0,80}?mgr-[a-z0-9][a-z0-9-]*\s*$/i, "").trim();
+  text = text.replace(/\s*(?:—|–|-)\s*manager\b[^—–\n]{0,40}?\bref\s*\d+\s*(?:mgr-[a-z0-9][a-z0-9-]*\s*)?$/i, "").trim();
+  return text;
+}
+
 /** Shortens a real journal number for display in journal columns. Journal
  *  numbers are built by prefixing the source document number, which repeats
  *  the type: purchase invoice PI-2026-000123 posts journal

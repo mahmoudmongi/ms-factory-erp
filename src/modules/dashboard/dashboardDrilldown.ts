@@ -703,7 +703,7 @@ export async function loadDashboardDrilldown(key: string, ctx: DrillContext): Pr
       all<any>(dbc.from("warehouses").select("id,code,name_ar,name_en").eq("branch_id", ctx.branchId)),
       all<any>(dbc.from("products").select("id,sku,name_ar,name_en").eq("organization_id", ctx.organizationId)),
     ]);
-    const wmap = new Map(whs.map((w: any) => [w.id, w.code ? w.code + " · " + label(ctx, w) : label(ctx, w)]));
+    const wmap = new Map(whs.map((w: any) => [w.id, label(ctx, w)]));
     const pmap = new Map(prods.map((p: any) => [p.id, p.sku + " · " + label(ctx, p)]));
     return {
       title: arText ? "حركات المخزون" : "Stock movements",

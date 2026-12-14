@@ -71,8 +71,8 @@ export function docStatusLabel(status: string | null | undefined, ar: boolean, f
 /** Payment settlement status stored on invoice_register.payment_status. */
 export function paymentStatusLabel(status: string | null | undefined, ar: boolean): string {
   switch (status) {
-    case "paid": return ar ? "مسددة" : "Paid";
-    case "partially_paid": return ar ? "مسددة جزئياً" : "Partially paid";
+    case "paid": case "settled": return ar ? "مسددة" : "Paid";
+    case "partially_paid": case "partial": return ar ? "مسددة جزئياً" : "Partially paid";
     case "unpaid": return ar ? "غير مسددة" : "Unpaid";
     case "overdue": return ar ? "متأخرة" : "Overdue";
     default: return status ? docStatusLabel(status, ar) : "—";

@@ -187,7 +187,7 @@ export default function ReturnsPage({language,kind,canWrite=true,canTreasuryView
  },[isSales,warehouses,allocations,invoiceId]);
  const linesForInvoice=allocations.filter(x=>x.invoice_document_id===invoiceId&&Number(x.available_quantity)>0&&(isSales||x.warehouse_id===warehouseId));
  const partyName=(id:string)=>{const p=partyMap.get(id);return p?(ar?p.name_ar:(p.name_en||p.name_ar)): "—";};
- const warehouseName=(id:string)=>{const w=warehouseMap.get(id);return w?(w.code+" · "+(ar?w.name_ar:(w.name_en||w.name_ar))):"—";};
+ const warehouseName=(id:string)=>{const w=warehouseMap.get(id);return w?(ar?w.name_ar:(w.name_en||w.name_ar)):"—";};
  const productName=(line:ReturnableLine)=>ar?line.product_name_ar:(line.product_name_en||line.product_name_ar);
  const variantName=(line:ReturnableLine)=>[line.size_code,line.color_code].filter(Boolean).join(" · ");
  const filteredHeaders=useMemo(()=>headers.filter(h=>{

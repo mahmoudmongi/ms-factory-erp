@@ -1,4 +1,4 @@
-import {shortDocumentNumber, formatDate, currencyLabel } from "../../lib/format";
+import {shortDocumentNumber, formatDate, currencyLabel, cleanDisplayNote } from "../../lib/format";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useErpRealtimeRefresh } from "../../lib/realtime";
 import { Mail, Phone, Plus, Search, X, Pencil, Power } from "lucide-react";
@@ -128,7 +128,7 @@ export default function PartiesPage({language,canWrite=true,isActive=true}:{lang
     const amount=Math.max(0,(totals.get(d.id)||0)-Number((d as any).header_discount_amount||0));const type=d.document_type;
     const debit=type==="sales_invoice"||type==="sales"?amount:type==="purchase_return"?amount:0;
     const credit=type==="purchase_invoice"||type==="purchase"||type==="sales_return"?amount:0;
-    return {id:d.id,date:d.document_date,number:d.document_number,type,description:[itemsSummary(d.id),(d as any).notes].filter(Boolean).join(" — ")||statementTypeLabel(type),status:d.status,currency:d.currency_code,debit,credit};
+    return {id:d.id,date:d.document_date,number:d.document_number,type,description:[itemsSummary(d.id),cleanDisplayNote((d as any).notes)].filter(Boolean).join(" — ")||statementTypeLabel(type),status:d.status,currency:d.currency_code,debit,credit};
    });
    const cashItems=(cash.data||[]).filter(x=>x.status==="posted").map(x=>({id:x.id,date:x.document_date,number:x.document_number,type:x.document_type,status:x.status,currency:x.currency_code,debit:x.document_type==="payment"||x.document_type==="customer_refund"?Number(x.amount):0,credit:x.document_type==="receipt"||x.document_type==="supplier_refund"?Number(x.amount):0,description:(()=>{const parts=[paymentMethodLabel(x.payment_method,ar)];const allocs=allocationsByCash.get(x.id);if(allocs&&allocs.length)parts.push((ar?"تسوية ":"Settled ")+allocs.join(ar?"، ":": "));if(x.reference_number)parts.push(String(x.reference_number));if(x.notes)parts.push(String(x.notes));return parts.filter(Boolean).join(" · ");})()}));
    const salesReturnItems=((salesReturns.data||[]) as any[]).map(r=>{const amount=Number(r.total_amount||0);return {id:r.id,date:r.return_date,number:r.return_number,type:"sales_return",description:[r.sales_invoice_document_id&&docNumberById.get(r.sales_invoice_document_id)?((ar?"مرتجع من فاتورة ":"Return of invoice ")+docNumberById.get(r.sales_invoice_document_id)):"",r.reason,r.notes].filter(Boolean).join(" · ")||statementTypeLabel("sales_return"),status:r.status,currency:r.currency_code,debit:0,credit:amount};});
@@ -155,7 +155,7 @@ export default function PartiesPage({language,canWrite=true,isActive=true}:{lang
      const linkedJournals=new Set<string>();
      for(const r of [linkedSalesInvoices,linkedPurchaseInvoices,linkedCashDocuments,linkedSalesReturns,linkedPurchaseReturns])for(const row of (((r as any).data||[]) as any[]))if(row.journal_id)linkedJournals.add(row.journal_id);
      const journalById=new Map<string,any>(((journalRows.data||[]) as any[]).map((j:any)=>[j.id,j]));
-     journalItems=((attributedLines.data||[]) as any[]).filter((l:any)=>{const j=journalById.get(l.journal_id);return j&&j.status==="posted"&&!linkedJournals.has(l.journal_id);}).map((l:any)=>{const j=journalById.get(l.journal_id);const signed=Number(l.debit||0)-Number(l.credit||0);return {id:j.id,date:j.journal_date,number:j.journal_number,type:"journal",description:j.description||statementTypeLabel("journal"),status:j.status,currency:l.currency_code,debit:Math.max(0,signed),credit:Math.max(0,-signed)};});
+     journalItems=((attributedLines.data||[]) as any[]).filter((l:any)=>{const j=journalById.get(l.journal_id);return j&&j.status==="posted"&&!linkedJournals.has(l.journal_id);}).map((l:any)=>{const j=journalById.get(l.journal_id);const signed=Number(l.debit||0)-Number(l.credit||0);return {id:j.id,date:j.journal_date,number:j.journal_number,type:"journal",description:cleanDisplayNote(j.description)||statementTypeLabel("journal"),status:j.status,currency:l.currency_code,debit:Math.max(0,signed),credit:Math.max(0,-signed)};});
     }
     const all=[...docItems,...cashItems,...salesReturnItems,...purchaseReturnItems,...journalItems].sort((a,b)=>a.date.localeCompare(b.date)||a.number.localeCompare(b.number));
    const balances=new Map<string,number>();setMovements(all.map(x=>{const balance=(balances.get(x.currency)||0)+x.debit-x.credit;balances.set(x.currency,balance);return {...x,balance};}));

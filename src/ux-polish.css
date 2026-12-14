@@ -1455,8 +1455,8 @@ html body #root .document-detail-meta .full .catalog-actions .catalog-button {
    narrow phones, warehouse label/select/button at one height on one
    line, and footer actions two abreast on phones instead of stacked. */
 html body #root .document-detail-meta > div {
-  padding: 8px 10px;
-  gap: 2px;
+  padding: 5px 8px;
+  gap: 1px;
 }
 html body #root .document-detail-meta strong { line-height: 1.4; }
 @media (max-width: 380px) {
