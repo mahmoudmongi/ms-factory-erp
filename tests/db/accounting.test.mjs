@@ -1537,6 +1537,36 @@ test('dashboard server aggregates match the previous client aggregation semantic
   assert.equal(Number(settlement.rows[0].returned_amount), 100);
   assert.equal(Number(settlement.rows[0].outstanding_amount), 695, 'settlement view adds posted refunds back and nets manual settlements like the dashboard function');
   assert.equal(settlement.rows[0].payment_status, 'partial');
+  // Helper is definer-only (no direct EXECUTE for authenticated users):
+  // assert its values as superuser — SI 80 EGP, PI 60 base / rate 2 = 30.
+  await asSuperuser(db);
+  assert.equal(Number((await db.query(`select private.invoice_manual_settlement_amount('${SI}') as amt`)).rows[0].amt), 80, 'manual FIFO helper matches the settlement view allocation');
+  assert.equal(Number((await db.query(`select private.invoice_manual_settlement_amount('${PI}') as amt`)).rows[0].amt), 30, 'manual FIFO helper converts base pool 60 at PI rate 2');
+  await asUser(db, USER_A);
+  await expectReject(
+    () => db.exec(`select private.create_cash_document_draft_impl('${ORG_ID}','${BRANCH_A}','receipt','REC-MANUAL-OVER','2026-12-20','${CUSTOMER}','cash','${CASH_BOX}',null,'EGP',1,700,null,null,'[{"invoice_document_id":"${SI}","allocated_amount":700}]'::jsonb)`),
+    'draft allocation must not exceed outstanding after manual FIFO settlement (695)',
+    '23514',
+  );
+  // Exactly at the post-FIFO outstanding (695) must be accepted.
+  const exactDraftId = (await db.query(`select private.create_cash_document_draft_impl('${ORG_ID}','${BRANCH_A}','receipt','REC-MANUAL-EXACT','2026-12-20','${CUSTOMER}','cash','${CASH_BOX}',null,'EGP',1,695,null,null,'[{"invoice_document_id":"${SI}","allocated_amount":695}]'::jsonb)`)).rows[0].create_cash_document_draft_impl;
+  assert.ok(exactDraftId, 'draft allocation exactly at the post-FIFO outstanding must be accepted');
+  // Posting-time validator must reject the same over-allocation (700)
+  // when a voucher reaches it with allocations already attached.
+  const badVoucher = randomUUID();
+  await asSuperuser(db);
+  await db.exec(`
+    insert into public.cash_documents(id,organization_id,branch_id,document_type,document_number,document_date,payment_method,cash_box_id,party_id,currency_code,exchange_rate,amount,status)
+    values ('${badVoucher}','${ORG_ID}','${BRANCH_A}','receipt','REC-MANUAL-BAD','2026-12-20','cash','${CASH_BOX}','${CUSTOMER}','EGP',1,700,'approved');
+    insert into public.cash_document_allocations(cash_document_id,invoice_document_id,allocated_amount)
+    values ('${badVoucher}','${SI}',700);
+  `);
+  await asUser(db, USER_A);
+  await expectReject(
+    () => db.exec(`select private.validate_cash_document_allocations_impl('${badVoucher}')`),
+    'posting validator must reject allocations above outstanding after manual FIFO settlement',
+    '23514',
+  );
   assert.equal(si.document_number, 'SI-DASH-1'); assert.equal(si.currency_code, 'EGP');
   assert.equal(Number(pi.invoice_total), 210); assert.equal(Number(pi.remaining), 70, 'manual debit pool 60 base = 30 USD at rate 2 applies FIFO to PI'); assert.equal(Number(pi.paid_amount), 110); assert.equal(Number(pi.exchange_rate), 2);
   const finance = await db.query(`select * from public.dashboard_finance_summary('${BRANCH_A}','2026-12-01','2026-12-31')`);
