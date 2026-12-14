@@ -2124,14 +2124,24 @@ test('purchase freight is capitalized into inventory cost and accrued to 2240, n
   `);
   const line = (qty, price) => `[{"product_id":"${PRODUCT}","received_quantity":${qty},"accepted_quantity":${qty},"rejected_quantity":0,"unit_price":${price},"discount_amount":0,"unit_code":"piece","conversion_to_base":1}]`;
 
-  // One-step with immediate posting: goods 10 x 50 = 500, freight 100.
+  // One-step with immediate posting: goods 10 x 50 = 500, freight 100 itemized.
   await asUser(db, USER_A);
-  const created = await db.query(`select public.create_purchase_invoice_one_step('${ORG_ID}','${BRANCH_A}','${PARTY}','${WAREHOUSE}','PI-FRT-1','2026-12-05','EGP',1,'${line(10, 50)}'::jsonb,true,0,100) as id`);
+  await expectReject(
+    () => db.exec(`select public.create_purchase_invoice_one_step('${ORG_ID}','${BRANCH_A}','${PARTY}','${WAREHOUSE}','PI-FRT-X','2026-12-05','EGP',1,'${line(10, 50)}'::jsonb,true,0,100,'[{"description":"شحن","amount":90}]'::jsonb)`),
+    'freight lines total must equal the freight amount', '22023');
+  const created = await db.query(`select public.create_purchase_invoice_one_step('${ORG_ID}','${BRANCH_A}','${PARTY}','${WAREHOUSE}','PI-FRT-1','2026-12-05','EGP',1,'${line(10, 50)}'::jsonb,true,0,100,'[{"description":"شحن","amount":70},{"description":"إكراميات","amount":30}]'::jsonb) as id`);
   const invoiceId = created.rows[0].id;
   await asSuperuser(db);
   const doc = (await db.query(`select status,freight_amount from public.documents where id='${invoiceId}'`)).rows[0];
   assert.equal(doc.status, 'posted');
   assert.equal(Number(doc.freight_amount), 100);
+  const freightRows = (await db.query(`select description,amount,currency_code,sort_order from public.purchase_invoice_freight_lines where document_id='${invoiceId}' order by sort_order`)).rows;
+  assert.equal(freightRows.length, 2, 'both freight items are recorded on the invoice');
+  assert.equal(freightRows[0].description, 'شحن');
+  assert.equal(Number(freightRows[0].amount), 70);
+  assert.equal(freightRows[1].description, 'إكراميات');
+  assert.equal(Number(freightRows[1].amount), 30);
+  assert.equal(freightRows[0].currency_code, 'EGP');
   const movement = (await db.query(`select quantity_in,unit_cost from public.stock_movements where source_document_id='${invoiceId}' and movement_type='purchase_invoice'`)).rows;
   assert.equal(movement.length, 1);
   assert.equal(Number(movement[0].quantity_in), 10);
@@ -2148,7 +2158,7 @@ test('purchase freight is capitalized into inventory cost and accrued to 2240, n
 
   // Draft first (no stock effect), then post from the register path.
   await asUser(db, USER_A);
-  const draft = await db.query(`select public.create_purchase_invoice_one_step('${ORG_ID}','${BRANCH_A}','${PARTY}','${WAREHOUSE}','PI-FRT-2','2026-12-06','EGP',1,'${line(4, 50)}'::jsonb,false,0,50) as id`);
+  const draft = await db.query(`select public.create_purchase_invoice_one_step('${ORG_ID}','${BRANCH_A}','${PARTY}','${WAREHOUSE}','PI-FRT-2','2026-12-06','EGP',1,'${line(4, 50)}'::jsonb,false,0,50,'[{"description":"شحن","amount":50}]'::jsonb) as id`);
   const draftId = draft.rows[0].id;
   await asSuperuser(db);
   assert.equal((await db.query(`select count(*) n from public.stock_movements where source_document_id='${draftId}'`)).rows[0].n, 0, 'draft creates no stock movement');
