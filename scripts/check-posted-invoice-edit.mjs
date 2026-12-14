@@ -2,12 +2,12 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const migration = readFileSync(
-  "supabase/migrations/20261213120000_fix_posted_sales_edit_header_discount.sql",
+  "supabase/migrations/20261213161000_full_posted_sales_invoice_edit.sql",
   "utf8"
 );
 const invoiceUi = readFileSync("src/modules/trading/SalesInvoicePage.tsx", "utf8");
 const purchaseMigration = readFileSync(
-  "supabase/migrations/20261213152000_guard_purchase_edit_fifo_rebuild.sql",
+  "supabase/migrations/20261213160000_full_posted_purchase_invoice_edit.sql",
   "utf8"
 );
 const purchaseWrapperMigration = readFileSync(
@@ -33,7 +33,7 @@ for (const fragment of [
   "cash_document_allocations",
   "sales_party_credit_exposure",
   "Credit limit exceeded",
-  "line_total = round(v_qty * v_price - v_discount, 2)",
+  "line_total = round(v_new_qty * v_price - v_discount, 2)",
   "account_code = '1200'",
   "account_code = '4100'",
   "Product lines cannot be added or removed",
@@ -148,5 +148,32 @@ for (const fragment of [
 ]) {
   assert.ok(purchaseMigration.includes(fragment), "Missing FIFO rebuild guard safeguard: " + fragment);
 }
+// Full-edit extensions (20261213160000 purchase / 20261213161000 sales):
+// header discount edits, purchase free-line product/unit changes and
+// add/remove under the FIFO guard, sales direct-only quantity deltas via
+// compensating movements (never touching the original outbound movements).
+for (const fragment of [
+  "p_header_discount numeric default null",
+  "v_new_product_id",
+  "v_remove_line",
+  "Lines cannot be added to an invoice linked to a purchase order",
+  "already consumed from stock (FIFO)",
+]) {
+  assert.ok(purchaseMigration.includes(fragment), "Missing full purchase edit safeguard: " + fragment);
+}
+for (const fragment of [
+  "p_header_discount numeric default null",
+  "private.fifo_unit_cost(v_meta.warehouse_id",
+  "pg_advisory_xact_lock(hashtextextended(v_lock_key, 0))",
+  "Quantities can only be changed on direct invoices without delivery allocations",
+  "sales_invoice_allocations",
+  "current_date::timestamptz, 'sales_invoice'",
+]) {
+  assert.ok(migration.includes(fragment), "Missing full sales edit safeguard: " + fragment);
+}
+assert.ok(
+  !/delete from public\.stock_movements/i.test(migration),
+  "Sales quantity edits must use compensating movements, never delete the original outbound movements"
+);
 console.log("Posted sales invoice reversal edit and full posted purchase invoice edit contracts passed.");
 console.log("Database execution and transaction rollback tests are still required before production.");

@@ -131,4 +131,39 @@ assert.match(shukri, /MGR-125A85F50130/, "Party must resolve by Shukri's Manager
 assert.match(shukri, /jl\.credit = 1700/, "Only the exact 1700 companion credit may be attributed");
 assert.equal(1600 + 100, 1700, "Payment split (bank+wallet) must mirror the invoice split (work+shipping)");
 
+// External-operation receipts: the service cost entered at receipt
+// (embroidery, manufacturing at a third party, ...) must be owed to the
+// operation's contractor, not left in the party-less 2210 accrual. Both
+// receive functions redirect the cost journal's credit line to 2100
+// attributed to contractor_party_id; without a contractor the 2210
+// fallback stays.
+const extCostAp = readFileSync("supabase/migrations/20261212191000_external_operation_cost_to_contractor_ap.sql", "utf8");
+for (const fn of ["receive_subcontract_external_operation_impl", "receive_external_production_operation_impl"]) {
+  assert.match(extCostAp, new RegExp(`create or replace function private\\.${fn}`), `${fn} must be redefined`);
+  const revoke = new RegExp(`revoke all on function private\\.${fn}\\(uuid,numeric,numeric,uuid,numeric,text,numeric,date,text\\) from public, anon, authenticated`);
+  assert.match(extCostAp, revoke, `${fn} must revoke direct execute before re-granting`);
+}
+assert.ok((extCostAp.match(/party_id\s*=\s*v_op\.contractor_party_id/g) || []).length >= 2, "Both receive paths must attribute the credit line to the contractor");
+assert.ok((extCostAp.match(/account_code\s*=\s*'2100'/g) || []).length >= 4, "Both receive paths must resolve and post the 2100 payable account");
+assert.ok((extCostAp.match(/account_code\s*=\s*'2210'/g) || []).length >= 2, "Only the trigger's original 2210 credit line may be redirected");
+assert.match(extCostAp, /outsourced_operation/, "Redirect must stay scoped to outsourced-operation service costs");
+
+// Hook factory (supplier): purchase documents 79/81 were never imported
+// (only unrelated sales invoices carry those numbers), so companions
+// MGRJV-P79 (Cr2100 1260, 19/05/2026) and MGRJV-P81 (Cr2100 2480,
+// 20/05/2026) stayed unattributed while their settlement MGR-JRN-069
+// (Dr2100 1260 + 2480 to Hook / Cr1200 3740 to عبد الرحمن الجمل) counted
+// against Hook alone, understating his payable by exactly 3740.
+// Attributing the two companion credits restores 107615.02 (Manager's
+// round 107615; the 0.02 is a pre-existing fractional purchase total)
+// and leaves عبد الرحمن الجمل at exactly zero.
+const hook = readFileSync("supabase/migrations/20261213150000_attribute_p79_p81_companions_to_hook.sql", "utf8");
+assert.match(hook, /journal_number in \('MGRJV-P79', 'MGRJV-P81'\)/, "Both Hook companions must be keyed by journal number");
+assert.match(hook, /journal_number = 'MGR-JRN-069'/, "Attribution must be guarded by the matching settlement journal");
+assert.match(hook, /MGR-5F875F44FF37/, "Party must resolve by Hook's Manager party code");
+assert.match(hook, /jl\.credit = 1260/, "Only the exact P79 companion credit may be attributed");
+assert.match(hook, /jl\.credit = 2480/, "Only the exact P81 companion credit may be attributed");
+assert.equal(1260 + 2480, 3740, "Settlement debits must mirror the two companion credits");
+assert.equal(Math.round((103875.02 + 3740) * 100) / 100, 107615.02, "Hook payable must land on 107615.02 after attribution");
+
 console.log("Account housing checks passed.");

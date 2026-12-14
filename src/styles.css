@@ -412,7 +412,7 @@ input, select, textarea { max-width:100%; }
 .nav-order-actions button:disabled { opacity:.2; cursor:default; }
 .dashboard-actions { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
 .dashboard-tabs { display:flex; gap:5px; padding:4px; border:1px solid #e3e8f0; border-radius:10px; background:#fff; }
-.dashboard-tabs button { display:flex; align-items:center; gap:6px;  padding:6px 10px; border:0;    font-size:12px; }
+.dashboard-tabs button { display:flex; align-items:center; gap:6px;  padding:4px 10px; border:0;    font-size:12px; }
 .dashboard-tabs button.selected {   font-weight:bold; }
 .metric-card-clickable { width:100%; border:1px solid #e7ebf1; text-align:start; font:inherit; cursor:pointer; transition:transform .15s ease,box-shadow .15s ease; }
 .metric-card-clickable:hover { transform:translateY(-2px); box-shadow:0 9px 24px #17203312; }

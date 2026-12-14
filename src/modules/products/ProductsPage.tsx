@@ -284,7 +284,7 @@ export default function ProductsPage({ language,canWrite=true,isActive=true }: {
   const kindLabel = (kind: string) => productTypes.find(type=>type.code===kind)?.[ar?"name_ar":"name_en"]||productTypes.find(type=>type.code===kind)?.name_ar||kind;
 
   const labels:Record<string,string>={image:ar?"الصورة":"Image",sku:t.sku,name:t.name,kind:t.kind,unit:t.unit,barcode:t.barcode,reorder:t.reorder,balance:ar?"الرصيد الحالي":"Current Balance",variants:t.variants,unitMappings:t.unitMappings,active:t.active,actions:t.actions};
-  function toggleSort(key:string){if(sortKey===key)setSortDirection(v=>v==="asc"?"desc":"asc");else{setSortKey(key);setSortDirection(key==="balance"?"desc":"asc");}}
+  function toggleSort(key:string){if(sortKey!==key){setSortKey(key);setSortDirection("desc");}else if(sortDirection==="desc")setSortDirection("asc");else{setSortKey("balance");setSortDirection("desc");}}
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -426,7 +426,7 @@ export default function ProductsPage({ language,canWrite=true,isActive=true }: {
           <option value="all">{t.all}</option>{productTypes.map(type=><option key={type.code} value={type.code}>{ar?type.name_ar:(type.name_en||type.name_ar)}</option>)}
         </select>
       </div>
-      <div className="table-wrap"><table><thead><tr>{visibleColumns.image!==false&&<th aria-label={ar?"صورة الصنف":"Item image"}/>}{(["sku","name","kind","unit","barcode","reorder","balance","variants","unitMappings","active"] as const).filter(key=>visibleColumns[key]).map(key=><th key={key}><button type="button" className="table-sort-button" onClick={()=>toggleSort(key)}>{labels[key]} {sortKey===key?(sortDirection==="asc"?"↑":"↓"):"↕"}</button></th>)}{visibleColumns.actions&&<th>{t.actions}</th>}</tr></thead>
+      <div className="table-wrap"><table><thead><tr>{visibleColumns.image!==false&&<th aria-label={ar?"صورة الصنف":"Item image"}/>}{(["sku","name","kind","unit","barcode","reorder","balance","variants","unitMappings","active"] as const).filter(key=>visibleColumns[key]).map(key=><th key={key}><button type="button" className={`table-sort-button${sortKey===key?" active":""}`} onClick={()=>toggleSort(key)} aria-label={`${labels[key]}: ${sortKey===key?(sortDirection==="asc"?"ascending":"descending"):"sort"}`}>{labels[key]}</button></th>)}{visibleColumns.actions&&<th>{t.actions}</th>}</tr></thead>
         <tbody>{visibleProducts.map(p=><tr key={p.id} title={t.movement} style={{cursor:"pointer"}} onClick={e=>{if((e.target as HTMLElement).closest("button,a,input,select,textarea,label,[role='button']"))return;setMovementProduct(p);}}>
           <td>{visibleColumns.image!==false&&productImages[p.id]&&<ProductImageButton label={`${ar?"عرض صورة":"View image of"} ${ar?p.name_ar:(p.name_en||p.name_ar)}`} onOpen={()=>setImageViewer({url:productImages[p.id],title:ar?p.name_ar:(p.name_en||p.name_ar),mime:"image/jpeg"})}/>}</td>
           {visibleColumns.sku&&<td className="document-number">{shortDocumentNumber(p.sku)}</td>}

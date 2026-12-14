@@ -103,7 +103,7 @@ export default function TreasuryPage({language,canWrite=true,canSetup=false,vouc
   const ascending=hasTransferSort?sortState.direction==="asc":false;
   return q.order(sortColumn,{ascending,nullsFirst:false}).order("id",{ascending:true});
  }
- function sortableTh(label:string,key:string){return <th key={key}><button type="button" className="table-sort-trigger" onClick={()=>setSortState(v=>v.key===key?{key,direction:v.direction==="asc"?"desc":"asc"}:{key,direction:"asc"})}>{label} {sortState.key===key?(sortState.direction==="asc"?"↑":"↓"):"↕"}</button></th>;}
+ function sortableTh(label:string,key:string){return <th key={key}><button type="button" className={`table-sort-trigger${sortState.key===key?" active":""}`} onClick={()=>setSortState(v=>v.key!==key?{key,direction:"desc"}:v.direction==="desc"?{key,direction:"asc"}:{key:"",direction:"asc"})} aria-label={`${label}: ${sortState.key===key?(sortState.direction==="asc"?"ascending":"descending"):"sort"}`}>{label}</button></th>;}
  function sortTableRows<T>(rows:T[],getters:Record<string,(row:T)=>unknown>):T[]{
   const getter=getters[sortState.key];if(!getter)return rows;
   return [...rows].sort((a,b)=>{const x=getter(a),y=getter(b);const cmp=typeof x==="number"&&typeof y==="number"?x-y:String(x??"").localeCompare(String(y??""),ar?"ar":"en",{numeric:true,sensitivity:"base"});return sortState.direction==="asc"?cmp:-cmp;});

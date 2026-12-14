@@ -11,7 +11,8 @@ assert.ok(tableStart >= 0 && tableEnd > tableStart, "Products table must render"
 assert.ok(picker > tableEnd, "Column chooser control must appear after the products table");
 assert.match(source, /function toggleSort\(key:string\)/, "Product table must expose a reusable sort toggle");
 assert.match(source, /onClick=\{\(\)=>toggleSort\(key\)\}/, "Column headers must be clickable sort controls");
-assert.match(source, /sortDirection==="asc"\?"↑":"↓"/, "Sort direction must be visible to the user");
+assert.doesNotMatch(source, /sortDirection==="asc"\?"↑":"↓"/, "Sort headers must not show arrow glyphs; the active column is underlined instead");
+assert.match(source, /table-sort-button\$\{sortKey===key\?" active":""\}/, "The active sort column must be marked without an arrow glyph");
 assert.match(source, /setVisibleColumns\(v=>\(\{\.\.\.v,\[key\]:e\.target\.checked\}\)\)/, "Column chooser must update visible columns");
 assert.match(source, /tableColumns\?\.products/, "Product column preferences must load from the signed-in profile");
 assert.match(source, /tableColumns:\s*\{\.\.\.\(current\.tableColumns\|\|\{\}\),products:visibleColumns\}/, "Product column visibility must persist in the per-user profile preferences");

@@ -132,8 +132,18 @@ button:disabled { opacity: .58; cursor: not-allowed; }
   scrollbar-width: thin;
   scrollbar-color: var(--erp-border) transparent;
 }
-.inventory-tabs button, .settings-nav button, .dashboard-tabs button {
+.inventory-tabs button, .settings-nav button {
   min-height: 40px;
+  border-radius: 10px;
+  color: var(--erp-muted);
+  border-color: var(--erp-border);
+  background: var(--erp-surface);
+}
+/* Dashboard view tabs are a compact segmented control: thinner than the
+   standard 38-40px buttons (design-foundation button basis), split from
+   the grouped tab rule above so only .dashboard-tabs changes. */
+.dashboard-tabs button {
+  min-height: 32px;
   border-radius: 10px;
   color: var(--erp-muted);
   border-color: var(--erp-border);
@@ -538,6 +548,19 @@ html body #root .erp-period-filter>button.selected {
   outline-offset:3px;
   border-radius:3px;
 }
+/* Active sort column and clickable account codes: permanent underline in
+   the primary colour, replacing any arrow glyph next to header text. */
+.table-sort-trigger.active {
+  color: var(--erp-primary);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.report-account-link {
+  color: var(--erp-primary);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  font-weight: 650;
+}
 
 
 .table-pagination {
@@ -781,6 +804,7 @@ textarea {
   white-space:nowrap;
 }
 .table-sort-button:hover { color:var(--erp-primary); }
+.table-sort-button.active { color:var(--erp-primary); text-decoration:underline; text-underline-offset:3px; }
 .table-sort-button:focus-visible { outline:2px solid var(--erp-primary); outline-offset:2px; border-radius:4px; }
 
 /* === Lively section icons + maximum space density (final layer) === */
@@ -2475,9 +2499,11 @@ html body #root .report-sidebar-group h3 { margin: 2px 4px 4px; color: var(--mut
 html body #root .report-sidebar button { padding: 8px 11px; border: 1px solid transparent; border-radius: 9px; background: transparent; color: var(--text, #27344c); font: inherit; font-size: 12.5px; text-align: start; cursor: pointer; }
 html body #root .report-sidebar button.selected { border-color: #b9cafa; background: #edf3ff; color: #2457c5; font-weight: 700; }
 @media (min-width: 761px) {
-  html body #root .reports-workspace { display: grid; grid-template-columns: 232px minmax(0, 1fr); gap: 12px; align-items: start; }
+  html body #root .reports-workspace { display: grid; grid-template-columns: 208px minmax(0, 1fr); gap: 12px; align-items: start; }
   html body #root .report-sidebar { position: sticky; top: 12px; max-height: calc(100vh - 24px); overflow-y: auto; }
   html body #root .reports-workspace-main { min-width: 0; }
+  html body #root .reports-workspace.reports-sidebar-hidden { grid-template-columns: minmax(0, 1fr); }
+  html body #root .reports-workspace.reports-sidebar-hidden .report-sidebar { display: none; }
 }
 @media (max-width: 760px) {
   html body #root .reports-workspace { display: block; }
@@ -2485,6 +2511,7 @@ html body #root .report-sidebar button.selected { border-color: #b9cafa; backgro
   html body #root .report-sidebar-group { flex-direction: row; align-items: center; gap: 6px; }
   html body #root .report-sidebar-group h3 { margin: 0 2px; white-space: nowrap; }
   html body #root .report-sidebar button { flex: 0 0 auto; white-space: nowrap; }
+  html body #root .reports-workspace.reports-sidebar-hidden .report-sidebar { display: none; }
 }
 @media print {
   html body #root .report-sidebar { display: none !important; }

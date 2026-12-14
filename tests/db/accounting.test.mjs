@@ -523,6 +523,228 @@ test('editing a posted purchase invoice honours the header discount (ACC-H02)', 
   await db.close();
 });
 
+test('full edit of a posted purchase invoice: product change, added line, header discount (ACC-H14)', async () => {
+  const db = await openDb();
+  const PARTY = randomUUID();
+  const PRODUCT_A = randomUUID();
+  const PRODUCT_B = randomUUID();
+  const LINE = randomUUID();
+  const INVOICE = randomUUID();
+  const JOURNAL = randomUUID();
+  const WAREHOUSE = randomUUID();
+  const ACCT = Object.fromEntries(['2100', '1300', '1320', '4910'].map(code => [code, randomUUID()]));
+  await asSuperuser(db);
+  await db.exec(`
+    update public.financial_periods set end_date = '2027-12-31' where organization_id = '${ORG_ID}';
+    insert into public.units_of_measure(code,name_ar,name_en) values ('piece','قطعة','Piece') on conflict (code) do nothing;
+    insert into public.product_types(organization_id,code,name_ar,name_en,is_system)
+    values ('${ORG_ID}','raw_material','خامة','Raw Material',true),
+           ('${ORG_ID}','finished_good','منتج تام','Finished Good',true)
+    on conflict (organization_id,code) do nothing;
+    insert into public.permissions(code,description_ar,description_en) values ('purchases.post','ترحيل المشتريات','Post purchases') on conflict (code) do nothing;
+    insert into public.role_permissions(role_id,permission_id)
+    select r.id,p.id from public.roles r cross join public.permissions p
+    where r.code='dbtest_accountant' and p.code='purchases.post' on conflict do nothing;
+    insert into public.parties(id,organization_id,party_code,name_ar,name_en,party_kind)
+    values ('${PARTY}','${ORG_ID}','SUP-H14','مورد','Supplier','supplier');
+    insert into public.products(id,organization_id,sku,name_ar,product_kind,base_unit)
+    values ('${PRODUCT_A}','${ORG_ID}','RM-H14A','خامة أ','raw_material','piece'),
+           ('${PRODUCT_B}','${ORG_ID}','FG-H14B','منتج ب','finished_good','piece');
+    insert into public.warehouses(id,branch_id,code,name_ar,name_en,warehouse_type)
+    values ('${WAREHOUSE}','${BRANCH_A}','WH-H14','مخزن','Warehouse','raw_materials');
+    insert into public.chart_of_accounts(id,organization_id,account_code,name_ar,name_en,account_type,normal_balance)
+    values ('${ACCT['2100']}','${ORG_ID}','2100','موردون','AP','liability','credit'),
+           ('${ACCT['1300']}','${ORG_ID}','1300','مخزون خامات','Raw Inventory','asset','debit'),
+           ('${ACCT['1320']}','${ORG_ID}','1320','مخزون إنتاج تام','Finished Goods','asset','debit'),
+           ('${ACCT['4910']}','${ORG_ID}','4910','خصومات مكتسبة','Purchase Discounts','revenue','credit');
+    -- Original posting: 10 x 100 on raw material, header 20 -> AP/inventory 980.
+    insert into public.documents(id,organization_id,branch_id,document_type,document_number,document_date,party_id,currency_code,exchange_rate,status,header_discount_amount)
+    values ('${INVOICE}','${ORG_ID}','${BRANCH_A}','purchase_invoice','PI-H14-1','2026-12-05','${PARTY}','EGP',1,'posted',20);
+    insert into public.document_lines(id,document_id,product_id,quantity,unit_price,discount_amount,line_total,received_quantity,accepted_quantity,rejected_quantity,unit_code,conversion_to_base)
+    values ('${LINE}','${INVOICE}','${PRODUCT_A}',10,100,0,1000,10,10,0,'piece',1);
+    insert into public.journals(id,organization_id,branch_id,journal_number,journal_date,description,status)
+    values ('${JOURNAL}','${ORG_ID}','${BRANCH_A}','PI-JV-PI-H14-1','2026-12-05','Supplier invoice','posted');
+    insert into public.journal_lines(journal_id,account_code,account_id,debit,credit,currency_code,exchange_rate,description)
+    values ('${JOURNAL}','1300','${ACCT['1300']}',980,0,'EGP',1,'Accepted inventory received'),
+           ('${JOURNAL}','2100','${ACCT['2100']}',0,980,'EGP',1,'Accounts payable');
+    insert into public.purchase_invoices(document_id,purchase_order_id,warehouse_id,journal_id,posted_at)
+    values ('${INVOICE}',null,'${WAREHOUSE}','${JOURNAL}',now());
+    insert into public.purchase_invoice_allocations(invoice_line_id,receipt_line_id,quantity,unit_cost,unit_code,conversion_to_base)
+    values ('${LINE}',null,10,98,'piece',1);
+    insert into public.stock_movements(organization_id,branch_id,warehouse_id,product_id,movement_date,movement_type,quantity_in,quantity_out,unit_cost,source_document_id,created_by,entered_quantity,unit_code,conversion_to_base,journal_id)
+    values ('${ORG_ID}','${BRANCH_A}','${WAREHOUSE}','${PRODUCT_A}','2026-12-05T00:00:00Z','purchase_invoice',10,0,98,'${INVOICE}','${USER_A}',10,'piece',1,'${JOURNAL}');
+  `);
+  await asUser(db, USER_A);
+  // Full edit: line 1 becomes the finished good, a new raw-material line is
+  // added (5 x 50), header discount 20 -> 100. Gross 1250, net 1150; free
+  // allocations re-spread by 1150/1250 so inventory stays on the net basis:
+  // 1320 = 920, 1300 = 230, AP = 1150, no 4910.
+  await db.exec(`
+    select public.edit_posted_purchase_invoice(
+      '${INVOICE}','2026-12-05',null,'',
+      '[{"id":"${LINE}","product_id":"${PRODUCT_B}","received_quantity":10,"accepted_quantity":10,"rejected_quantity":0,"unit_price":100,"discount_amount":0},
+        {"product_id":"${PRODUCT_A}","received_quantity":5,"accepted_quantity":5,"rejected_quantity":0,"unit_price":50,"discount_amount":0,"unit_code":"piece","conversion_to_base":1}]'::jsonb,
+      'full edit correction', 100
+    )
+  `);
+  await asSuperuser(db);
+  const j = await db.query(`
+    select jl.account_code, jl.debit, jl.credit from public.purchase_invoices pi
+    join public.journal_lines jl on jl.journal_id = pi.journal_id
+    where pi.document_id = '${INVOICE}' order by jl.account_code, jl.id
+  `);
+  const byCode = code => j.rows.find(r => r.account_code === code);
+  assert.equal(Number(byCode('2100').credit), 1150, 'AP must be net of the revised header discount');
+  assert.equal(Number(byCode('1320').debit), 920, 'changed finished-good line must land on 1320 net');
+  assert.equal(Number(byCode('1300').debit), 230, 'added raw-material line must land on 1300 net');
+  assert.equal(byCode('4910'), undefined, 'no discount-income line on the net basis');
+  const lines = await db.query(`
+    select count(*)::int as n from public.document_lines where document_id = '${INVOICE}'
+  `);
+  assert.equal(lines.rows[0].n, 2, 'the added line must exist');
+  const changed = await db.query(`select product_id from public.document_lines where id = '${LINE}'`);
+  assert.equal(changed.rows[0].product_id, PRODUCT_B, 'the existing line product must be changed');
+  const doc = await db.query(`select header_discount_amount from public.documents where id = '${INVOICE}'`);
+  assert.equal(Number(doc.rows[0].header_discount_amount), 100);
+  const moves = await db.query(`
+    select coalesce(sum(quantity_in),0)::float as qty_in, count(*)::int as n
+    from public.stock_movements where source_document_id = '${INVOICE}' and movement_type = 'purchase_invoice'
+  `);
+  assert.equal(moves.rows[0].n, 2, 'stock movements must be rebuilt for both lines');
+  assert.equal(moves.rows[0].qty_in, 15);
+  await db.close();
+});
+
+test('full edit of a posted direct sales invoice: quantity delta and header discount (ACC-H15)', async () => {
+  const db = await openDb();
+  const PARTY = randomUUID();
+  const PRODUCT = randomUUID();
+  const LINE = randomUUID();
+  const INVOICE = randomUUID();
+  const JOURNAL = randomUUID();
+  const WAREHOUSE = randomUUID();
+  const ACCT = Object.fromEntries(['1200', '4100', '4110', '5100', '1320'].map(code => [code, randomUUID()]));
+  await asSuperuser(db);
+  await db.exec(`
+    update public.financial_periods set end_date = '2027-12-31' where organization_id = '${ORG_ID}';
+    insert into public.units_of_measure(code,name_ar,name_en) values ('piece','قطعة','Piece') on conflict (code) do nothing;
+    insert into public.product_types(organization_id,code,name_ar,name_en,is_system)
+    values ('${ORG_ID}','finished_good','منتج تام','Finished Good',true) on conflict (organization_id,code) do nothing;
+    insert into public.permissions(code,description_ar,description_en) values ('sales.post','ترحيل المبيعات','Post sales') on conflict (code) do nothing;
+    insert into public.role_permissions(role_id,permission_id)
+    select r.id,p.id from public.roles r cross join public.permissions p
+    where r.code='dbtest_accountant' and p.code='sales.post' on conflict do nothing;
+    insert into public.parties(id,organization_id,party_code,name_ar,name_en,party_kind,credit_limit)
+    values ('${PARTY}','${ORG_ID}','CUST-H15','عميل اختبار','Test Customer','customer',0);
+    insert into public.products(id,organization_id,sku,name_ar,product_kind,base_unit)
+    values ('${PRODUCT}','${ORG_ID}','FG-H15','منتج اختبار','finished_good','piece');
+    insert into public.warehouses(id,branch_id,code,name_ar,name_en,warehouse_type)
+    values ('${WAREHOUSE}','${BRANCH_A}','WH-H15','مخزن','Warehouse','finished_goods');
+    insert into public.chart_of_accounts(id,organization_id,account_code,name_ar,name_en,account_type,normal_balance)
+    values ('${ACCT['1200']}','${ORG_ID}','1200','عملاء','AR','asset','debit'),
+           ('${ACCT['4100']}','${ORG_ID}','4100','مبيعات','Sales','revenue','credit'),
+           ('${ACCT['4110']}','${ORG_ID}','4110','خصومات مسموح بها','Sales Discounts','revenue','debit'),
+           ('${ACCT['5100']}','${ORG_ID}','5100','تكلفة بضاعة مباعة','COGS','cost_of_sales','debit'),
+           ('${ACCT['1320']}','${ORG_ID}','1320','مخزون إنتاج تام','Finished Goods','asset','debit');
+    -- Original direct posting: 10 x 100, line discount 50, header 20 ->
+    -- AR 930, revenue 1000, discounts 70, COGS 400 (allocation cost 40).
+    insert into public.documents(id,organization_id,branch_id,document_type,document_number,document_date,party_id,currency_code,exchange_rate,status,header_discount_amount)
+    values ('${INVOICE}','${ORG_ID}','${BRANCH_A}','sales_invoice','SI-H15-1','2026-12-05','${PARTY}','EGP',1,'posted',20);
+    insert into public.document_lines(id,document_id,product_id,quantity,unit_price,discount_amount,line_total,unit_code,conversion_to_base)
+    values ('${LINE}','${INVOICE}','${PRODUCT}',10,100,50,950,'piece',1);
+    insert into public.journals(id,organization_id,branch_id,journal_number,journal_date,description,status)
+    values ('${JOURNAL}','${ORG_ID}','${BRANCH_A}','SI-JV-SI-H15-1','2026-12-05','Sales invoice SI-H15-1','posted');
+    insert into public.journal_lines(journal_id,account_code,account_id,debit,credit,currency_code,exchange_rate,description)
+    values ('${JOURNAL}','1200','${ACCT['1200']}',930,0,'EGP',1,'Accounts receivable'),
+           ('${JOURNAL}','4100','${ACCT['4100']}',0,1000,'EGP',1,'Sales revenue'),
+           ('${JOURNAL}','4110','${ACCT['4110']}',70,0,'EGP',1,'Sales discounts given'),
+           ('${JOURNAL}','5100','${ACCT['5100']}',400,0,'EGP',1,'Cost of goods sold'),
+           ('${JOURNAL}','1320','${ACCT['1320']}',0,400,'EGP',1,'Inventory issued');
+    insert into public.sales_invoices(document_id,warehouse_id,journal_id,posted_at)
+    values ('${INVOICE}','${WAREHOUSE}','${JOURNAL}',now());
+    insert into public.sales_invoice_allocations(invoice_line_id,delivery_line_id,quantity,unit_cost)
+    values ('${LINE}',null,10,40);
+    -- Stock: a 100-unit layer at 40, of which the original posting took 10.
+    insert into public.stock_movements(organization_id,branch_id,warehouse_id,product_id,movement_date,movement_type,quantity_in,quantity_out,unit_cost,created_by,entered_quantity,unit_code,conversion_to_base)
+    values ('${ORG_ID}','${BRANCH_A}','${WAREHOUSE}','${PRODUCT}','2026-12-01T00:00:00Z','purchase_invoice',100,0,40,'${USER_A}',100,'piece',1);
+    insert into public.stock_movements(organization_id,branch_id,warehouse_id,product_id,movement_date,movement_type,quantity_in,quantity_out,unit_cost,source_document_id,created_by,entered_quantity,unit_code,conversion_to_base,journal_id)
+    values ('${ORG_ID}','${BRANCH_A}','${WAREHOUSE}','${PRODUCT}','2026-12-05T00:00:00Z','sales_invoice',0,10,40,'${INVOICE}','${USER_A}',10,'piece',1,'${JOURNAL}');
+  `);
+  await asUser(db, USER_A);
+  // Increase quantity 10 -> 12 and header discount 20 -> 50: gross 1200,
+  // discounts 100, AR 1100, COGS 400 + 2 x 40 = 480 via a compensating
+  // outbound movement dated today; the original movement stays untouched.
+  await db.exec(`
+    select public.edit_posted_sales_invoice(
+      p_invoice_id => '${INVOICE}',
+      p_lines => '[{"id":"${LINE}","quantity":12,"unit_price":100,"discount_amount":50}]'::jsonb,
+      p_reason => 'quantity and header discount correction',
+      p_header_discount => 50
+    )
+  `);
+  await asSuperuser(db);
+  let j = await db.query(`
+    select jl.account_code, jl.debit, jl.credit from public.sales_invoices si
+    join public.journal_lines jl on jl.journal_id = si.journal_id
+    where si.document_id = '${INVOICE}' order by jl.account_code, jl.id
+  `);
+  let byCode = code => j.rows.find(r => r.account_code === code);
+  assert.equal(Number(byCode('1200').debit), 1100, 'AR must reflect quantity and header-discount changes');
+  assert.equal(Number(byCode('4100').credit), 1200);
+  assert.equal(Number(byCode('4110').debit), 100);
+  assert.equal(Number(byCode('5100').debit), 480, 'COGS must absorb the compensating outbound cost');
+  assert.equal(Number(byCode('1320').credit), 480);
+  let moves = await db.query(`
+    select coalesce(sum(quantity_out),0)::float as qty_out, coalesce(sum(quantity_in),0)::float as qty_in
+    from public.stock_movements where source_document_id = '${INVOICE}' and movement_type = 'sales_invoice'
+  `);
+  assert.equal(moves.rows[0].qty_out, 12, 'original 10 plus compensating 2 outbound');
+  assert.equal(moves.rows[0].qty_in, 0);
+  const alloc = await db.query(`
+    select quantity, unit_cost from public.sales_invoice_allocations where invoice_line_id = '${LINE}'
+  `);
+  assert.equal(Number(alloc.rows[0].quantity), 12);
+  assert.equal(Number(alloc.rows[0].unit_cost), 40);
+  const layer = await db.query(`
+    select coalesce(sum(quantity_remaining),0)::float as remaining from public.stock_cost_layers
+    where warehouse_id = '${WAREHOUSE}' and product_id = '${PRODUCT}'
+  `);
+  assert.equal(layer.rows[0].remaining, 88, 'FIFO layer must be relieved by the compensating outbound');
+
+  // Decrease back 12 -> 11: compensating inbound 1 at the original cost 40,
+  // gross 1050, discounts 100, AR 1000, COGS 440.
+  await asUser(db, USER_A);
+  await db.exec(`
+    select public.edit_posted_sales_invoice(
+      p_invoice_id => '${INVOICE}',
+      p_lines => '[{"id":"${LINE}","quantity":11,"unit_price":100,"discount_amount":50}]'::jsonb,
+      p_reason => 'quantity decrease correction'
+    )
+  `);
+  await asSuperuser(db);
+  j = await db.query(`
+    select jl.account_code, jl.debit, jl.credit from public.sales_invoices si
+    join public.journal_lines jl on jl.journal_id = si.journal_id
+    where si.document_id = '${INVOICE}' order by jl.account_code, jl.id
+  `);
+  byCode = code => j.rows.find(r => r.account_code === code);
+  assert.equal(Number(byCode('1200').debit), 1000);
+  assert.equal(Number(byCode('5100').debit), 440, 'COGS must release the returned unit cost');
+  assert.equal(Number(byCode('1320').credit), 440);
+  moves = await db.query(`
+    select coalesce(sum(quantity_out),0)::float as qty_out, coalesce(sum(quantity_in),0)::float as qty_in
+    from public.stock_movements where source_document_id = '${INVOICE}' and movement_type = 'sales_invoice'
+  `);
+  assert.equal(moves.rows[0].qty_out, 12);
+  assert.equal(moves.rows[0].qty_in, 1, 'decrease must arrive as a compensating inbound movement');
+  const layer2 = await db.query(`
+    select coalesce(sum(quantity_remaining),0)::float as remaining from public.stock_cost_layers
+    where warehouse_id = '${WAREHOUSE}' and product_id = '${PRODUCT}'
+  `);
+  assert.equal(layer2.rows[0].remaining, 89, 'the returned unit must create a fresh layer');
+  await db.close();
+});
+
 test('posting re-validates cost-center scope (ACC-H11)', async () => {
   const db = await openDb();
   const JOURNAL = randomUUID();
