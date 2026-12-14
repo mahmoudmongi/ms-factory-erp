@@ -117,7 +117,6 @@ button:disabled { opacity: .58; cursor: not-allowed; }
 .panel { padding: clamp(14px, 1.6vw, 21px); }
 .panel-heading h2 { color: var(--erp-text); }
 .panel-heading p, .metric-top, .metric-card small { color: var(--erp-muted); }
-.metric-card { min-height: 124px; }
 .metric-card strong, .catalog-summary strong { color: var(--erp-text); font-variant-numeric: tabular-nums; }
 .metric-icon { border-radius: 11px; }
 
@@ -268,11 +267,7 @@ html[data-theme="dark"] .catalog-modal h2, html[data-theme="dark"] .catalog-moda
     scroll-padding-bottom: calc(24px + env(safe-area-inset-bottom));
   }
   .workspace-tabs { gap: 6px; margin-bottom: 15px; padding-bottom: 9px; }
-  .workspace-tab>button { min-height: 40px; padding: 8px 11px; font-size: 13px; }
   .module-toolbar {  margin: 5px 0 13px; }
-  .module-toolbar h2 {  }
-  
-  .catalog-actions {  }
   .catalog-actions>* { min-width: 0; }
   
   
@@ -285,7 +280,6 @@ html[data-theme="dark"] .catalog-modal h2, html[data-theme="dark"] .catalog-moda
   .mobile-bottom-nav button { min-height: 0; }
   .mobile-bottom-nav button.active { border-radius: 11px; }
   html[data-theme="dark"] .mobile-bottom-nav { background: var(--erp-surface); border-color: var(--erp-border); }
-  .sidebar, .sidebar-collapsed .sidebar { width: min(56vw, 213px); max-width: 213px; }
   .sidebar .nav-item { font-size: 13px; }
 }
 @media (min-width: 761px) {
@@ -363,11 +357,7 @@ html[data-theme="dark"] .period-filter-actions button {
   border-color: var(--erp-border);
 }
 @media (max-width:760px) {
-  :root { --erp-control-height: 38px; }
-  input:not([type="checkbox"]):not([type="radio"]),
-  select, textarea { width: 100%; font-size: 16px; }
   .report-filters { align-items: stretch; }
-  .report-filters label { min-width: 0; }
   .report-filters label input, .report-filters label select { width: 100%; }
 }
 
@@ -496,19 +486,13 @@ html body #root .erp-period-filter>button.selected {
   font-size:22px;
   font-variant-numeric:tabular-nums;
 }
-@media (max-width: 760px) {
-  .catalog-summary {  }
-}
 
 
 /* Product editor actions stay in normal flow instead of covering scrolled fields. */
 .product-editor-modal .catalog-form-actions {
-  position: static;
   inset: auto;
   z-index: auto;
   margin-top: 16px;
-  padding: 0;
-  background: transparent;
 }
 
 
@@ -630,9 +614,6 @@ html body #root .erp-period-filter>button.selected {
   .document-actions > button, .modal-actions > button,
   .form-actions > button { flex: 0 1 auto; min-width: 0; }
   .catalog-actions .catalog-search, .catalog-actions .user-search { flex: 1 1 100%; }
-  /* Inside a scrollable dialog the footer must stay in normal flow: a sticky
-     bar there floated above the last table rows and hid them behind buttons. */
-  .catalog-modal .catalog-form-actions { position: static; }
   .catalog-form-actions button { flex: 1 1 110px; }
 
   /* Forms and filters: one readable column where labels would otherwise crush. */
@@ -711,12 +692,7 @@ textarea {
   html body #root td .catalog-button:not(.icon-only-action) { min-height: 36px !important; padding: 6px 10px !important; }
 
   /* Summary cards and charts keep a stable two-column rhythm. */
-  .metrics, .catalog-summary {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-}
-  .metric-card, .catalog-summary article { min-width: 0; padding: 10px; }
-  .metric-card { min-height: 84px; }
+  .metric-card, .catalog-summary article { min-width: 0; }
   .metric-card strong, .catalog-summary article strong { font-size: 17px; overflow-wrap: anywhere; }
   .panel, .catalog-table-panel, .report-filters { border-radius: 11px; }
   .workspace-tabs, .inventory-tabs, .settings-nav, .dashboard-tabs,
@@ -772,7 +748,6 @@ textarea {
   .module-toolbar .catalog-actions > button, .toolbar-actions > button { flex: 1 1 calc(50% - 7px); }
   .metric-card, .catalog-summary article { padding: 8px; }
   .metric-card strong, .catalog-summary article strong { font-size: 15px; }
-  .document-detail-meta { grid-template-columns: minmax(0, 1fr); }
 }
 
 /* Accessible table sorting controls */
@@ -865,7 +840,6 @@ html[data-theme="dark"] .metric-card .metric-icon { background: color-mix(in srg
   .content { padding: 12px clamp(10px, 1.3vw, 20px) 16px; }
   .page-heading { margin-bottom: 10px; }
   .panel { padding: 12px 14px; }
-  .metric-card { min-height: 86px; }
   .catalog-modal { padding: 16px; }
   .erp-period-filter { margin: 8px 0; gap: 6px; }
   .module-toolbar { margin-bottom: 8px; }
@@ -961,7 +935,6 @@ html body #root .erp-period-dates .erp-date-shell input { width: 100% !important
     overflow-x: auto;
     overscroll-behavior-inline: contain;
     -webkit-overflow-scrolling: touch;
-    scrollbar-width: thin;
     padding-bottom: 4px;
   }
   .erp-period-bar > button { min-height: 33px; padding: 5px 11px; font-size: 12.5px; }
@@ -975,7 +948,6 @@ html body #root .erp-period-dates .erp-date-shell input { width: 100% !important
     overflow-x: auto;
     overscroll-behavior-inline: contain;
     -webkit-overflow-scrolling: touch;
-    scrollbar-width: thin;
     gap: 6px !important;
     padding-bottom: 4px;
   }
@@ -1011,8 +983,6 @@ html body #root .erp-period-dates .erp-date-shell input { width: 100% !important
   /* Invoice/return register filters: one swipeable row, fixed control widths. */
   .catalog-filters {
     display: flex !important;
-    flex-wrap: nowrap !important;
-    overflow-x: auto !important;
     overscroll-behavior-inline: contain;
     -webkit-overflow-scrolling: touch;
     scrollbar-width: thin;
@@ -1020,11 +990,8 @@ html body #root .erp-period-dates .erp-date-shell input { width: 100% !important
     margin: 0 0 8px !important;
     padding-bottom: 5px;
   }
-  .catalog-filters > * { flex: 0 0 auto !important; width: auto !important; min-width: 0 !important; }
-  .catalog-filters > input { flex-basis: 175px !important; }
-  .catalog-filters > input[type="number"] { flex-basis: 118px !important; }
-  .catalog-filters > select { flex-basis: 152px !important; }
-  .catalog-filters > button { flex-basis: auto !important; white-space: nowrap; }
+  .catalog-filters > * { width: auto !important; }
+  .catalog-filters > button { white-space: nowrap; }
   html body #root .catalog-filters input:not([type="checkbox"]):not([type="radio"]),
   html body #root .catalog-filters select { min-height: 34px !important; padding: 5px 10px !important; }
   .catalog-filters > button { min-height: 33px; padding: 5px 11px; }
@@ -1321,7 +1288,6 @@ html[data-theme="dark"] body #root button.selected:not(.clear-filters-button):no
 .catalog-form-actions.invoice-print-actions,
 .document-detail-actions {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
   gap: 8px;
@@ -1330,7 +1296,6 @@ html[data-theme="dark"] body #root button.selected:not(.clear-filters-button):no
 .document-detail-actions .catalog-button { min-height: 38px; }
 .document-detail-heading .catalog-actions.invoice-print-actions {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
   gap: 8px;
@@ -1416,9 +1381,6 @@ html body #root .document-detail-heading .catalog-actions .catalog-button:not(.i
      instead of being clipped */
   min-width: auto !important;
   white-space: nowrap;
-}
-@media (max-width: 640px) {
-  
 }
 
 /* Warehouse picker row: label + compact select + natural-width save
@@ -2329,8 +2291,6 @@ html body #root .module-toolbar .catalog-actions:has(> label > .erp-date-shell) 
      background over the neighbouring column while scrolling sideways and cut
      the supplier/party text behind it (phone + narrow window). Rows scroll as
      one unit instead. */
-  html body #root .catalog-table-panel .table-wrap tbody td,
-  html body #root .catalog-table-panel .table-wrap tbody th { padding: 6px 9px; }
   html body #root .catalog-table-panel .table-wrap tbody td { font-size: 13px; }
 }
 

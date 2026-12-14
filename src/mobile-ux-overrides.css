@@ -52,9 +52,6 @@
     justify-content:space-around;
     gap:2px;
     width:100%;
-    height:calc(62px + env(safe-area-inset-bottom));
-    min-height:calc(62px + env(safe-area-inset-bottom));
-    max-height:calc(62px + env(safe-area-inset-bottom));
     margin:0;
     padding:5px 7px calc(5px + env(safe-area-inset-bottom));
     
@@ -72,12 +69,10 @@
     align-items:center;
     justify-content:center;
     gap:3px;
-    padding:4px 2px;
     border:0;
     border-radius:8px;
     color:#748097;
     background:transparent;
-    font-size:10px;
   }
   .mobile-bottom-nav button.active { color:#2457c5; background:#edf2ff; }
   .mobile-bottom-nav button span {
@@ -128,7 +123,6 @@
     border:0;
     background:#0b142866;
   }
-  .content .catalog-form-actions { position:sticky; bottom:0; background:var(--surface,#fff); padding:10px 0 calc(8px + env(safe-area-inset-bottom)); }
   .module-toolbar { display:grid; grid-template-columns:minmax(0,1fr);  align-items:stretch; margin-bottom:12px; }
   .module-toolbar>div:first-child h2 { font-size:19px; margin:0 0 4px; }
   .module-toolbar>div:first-child p { font-size:12px; line-height:1.5; }
@@ -147,16 +141,11 @@
   .catalog-form { grid-template-columns:minmax(0,1fr);  }
   .catalog-form .full { grid-column:1; }
   .catalog-form input,.catalog-form select,.catalog-form textarea {  font-size:16px; }
-  .one-step-line { display:grid; grid-template-columns:minmax(0,1fr); gap:9px; padding:12px; }
+  .one-step-line { display:grid; gap:9px; padding:12px; }
   .one-step-line label:first-child { grid-column:1; }
   .settings-nav { display:flex; max-width:100%; overflow-x:auto; flex-wrap:nowrap; gap:6px; padding-bottom:5px; -webkit-overflow-scrolling:touch; }
   .settings-nav button { flex:0 0 auto; min-height:38px; white-space:nowrap; }
-  .workspace-tabs { margin:0 0 10px;  }
-  .workspace-tab>button {  }
   .modal-backdrop { align-items:flex-end; padding:0; }
-  .catalog-modal,.catalog-modal.wide {  max-width:none; }
-  .document-detail-meta {  }
-  .erp-period-filter {  }
   html[data-theme="dark"] .mobile-bottom-nav {   box-shadow:0 -5px 22px #0005; }
 }
 @media (min-width:761px) {
