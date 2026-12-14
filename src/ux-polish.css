@@ -10,6 +10,14 @@
   --erp-border: #dce3ed;
   --erp-primary: #2859bd;
   --erp-primary-soft: #eaf1ff;
+  --erp-success-text: #16845b;
+  --erp-success-bg: #e8f7ef;
+  --erp-warning-text: #a66b12;
+  --erp-warning-bg: #fff4df;
+  --erp-danger-text: #b23b46;
+  --erp-danger-bg: #fff0f0;
+  --erp-info-text: #526a94;
+  --erp-info-bg: #edf2fb;
   --erp-shadow: 0 5px 18px rgba(22, 38, 65, .055);
   --erp-radius: 14px;
 }
@@ -23,6 +31,14 @@ html[data-theme="dark"] {
   --erp-border: #3a4a62;
   --erp-primary: #83aaff;
   --erp-primary-soft: #263b5c;
+  --erp-success-text: #8ee0bd;
+  --erp-success-bg: #1c443a;
+  --erp-warning-text: #ffd49a;
+  --erp-warning-bg: #49391f;
+  --erp-danger-text: #ffb4b4;
+  --erp-danger-bg: #4a292f;
+  --erp-info-text: #a9c3ff;
+  --erp-info-bg: #263b5c;
   --erp-shadow: 0 6px 22px rgba(0, 0, 0, .16);
 }
 
@@ -2489,7 +2505,7 @@ html body #root .report-sidebar { display: flex; flex-direction: column; gap: 10
 html body #root .report-sidebar-group { display: flex; flex-direction: column; gap: 4px; }
 html body #root .report-sidebar-group h3 { margin: 2px 4px 4px; color: var(--muted, #64748b); font-size: 11px; font-weight: 800; }
 html body #root .report-sidebar button { padding: 8px 11px; border: 1px solid transparent; border-radius: 9px; background: transparent; color: var(--text, #27344c); font: inherit; font-size: 12.5px; text-align: start; cursor: pointer; }
-html body #root .report-sidebar button.selected { border-color: #b9cafa; background: #edf3ff; color: #2457c5; font-weight: 700; }
+html body #root .report-sidebar button.selected { border-color: color-mix(in srgb, var(--erp-primary) 45%, var(--erp-border)); background: var(--erp-primary-soft); color: var(--erp-primary); font-weight: 700; }
 @media (min-width: 761px) {
   html body #root .reports-workspace { display: grid; grid-template-columns: 208px minmax(0, 1fr); gap: 12px; align-items: start; }
   html body #root .report-sidebar { position: sticky; top: 12px; max-height: calc(100vh - 24px); overflow-y: auto; }
@@ -2509,3 +2525,10 @@ html body #root .report-sidebar button.selected { border-color: #b9cafa; backgro
   html body #root .report-sidebar { display: none !important; }
   html body #root .reports-workspace { display: block !important; }
 }
+
+/* Settings: sections start folded; the +/- toggle (and only it) stays visible. */
+html body #root .settings-section-toggle { display: inline-flex; align-items: center; gap: 7px; padding: 7px 10px; border: 1px solid var(--erp-border); border-radius: 9px; background: var(--erp-surface); color: var(--erp-text); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+html body #root .settings-section-toggle:hover { border-color: var(--erp-primary); color: var(--erp-primary); }
+html body #root .settings-collapsible.is-collapsed > :not(.settings-section-toggle) { display: none !important; }
+html body #root .settings-panel-toggle { display: inline-flex; align-items: center; gap: 8px; margin-bottom: 12px; padding: 8px 12px; border: 1px solid var(--erp-border); border-radius: 9px; background: var(--erp-primary-soft); color: var(--erp-primary); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+html body #root .settings-panel.settings-panel-collapsed > :not(.settings-panel-toggle):not(.empty-state) { display: none !important; }

@@ -40,7 +40,7 @@
         <img class="erp-splash-logo" id="erp-splash-logo" src="/icons/ms-factory.svg" alt="MS Factory ERP" />
         <p class="erp-splash-name" id="erp-splash-name">MS Factory ERP</p>
         <div class="erp-splash-bar"><span></span></div>
-        <p class="erp-splash-text">جارٍ التحميل<span class="erp-splash-dots" aria-hidden="true"><span>.</span><span>.</span><span>.</span></span></p>
+        <p class="erp-splash-text" id="erp-splash-text">جارٍ التحميل<span class="erp-splash-dots" aria-hidden="true"><span>.</span><span>.</span><span>.</span></span></p>
       </div>
       <script>
         // Company identity from Settings (cached by lib/branding.ts): show the
@@ -50,6 +50,10 @@
           if (localStorage.getItem("ms-factory-theme") === "dark") splash.dataset.theme = "dark";
           var branding = JSON.parse(localStorage.getItem("ms-factory-branding") || "null");
           var lang = localStorage.getItem("ms-factory-language") === "en" ? "en" : "ar";
+          document.documentElement.lang = lang;
+          document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
+          var splashText = document.getElementById("erp-splash-text");
+          if (splashText && splashText.firstChild) splashText.firstChild.nodeValue = lang === "ar" ? "جارٍ التحميل" : "Loading";
           var name = (lang === "ar" ? branding && branding.nameAr || branding && branding.nameEn : branding && branding.nameEn || branding && branding.nameAr) || "";
           if (branding && branding.logoUrl) document.getElementById("erp-splash-logo").src = branding.logoUrl;
           if (name) {

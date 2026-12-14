@@ -67,9 +67,10 @@ th {   }
 td {  }
 .document-number { color: #2457c5; font-weight: bold; }
 .status { display: inline-block; padding: 2px 8px; border-radius: 20px; font-size: 11px; line-height: 1.5; }
-.status-completed { color: #16845b; background: #e8f7ef; }
-.status-inProgress { color: #a66b12; background: #fff4df; }
-.status-open { color: #526a94; background: #edf2fb; }
+.status-completed, .status-approved { color: var(--erp-success-text,#16845b); background: var(--erp-success-bg,#e8f7ef); }
+.status-inProgress { color: var(--erp-warning-text,#a66b12); background: var(--erp-warning-bg,#fff4df); }
+.status-open { color: var(--erp-info-text,#526a94); background: var(--erp-info-bg,#edf2fb); }
+.status-cancelled, .status-closed { color: var(--erp-danger-text,#b23b46); background: var(--erp-danger-bg,#fff0f0); }
 .shortcuts-panel { display: flex; flex-direction: column; }
 .shortcut { display: flex; align-items: center; gap: 11px; width: 100%; padding: 12px 10px; border: 1px solid #edf0f4; border-radius: 9px; margin-top: 8px; text-align: start; color: #45536b; background: #fff; }
 .shortcut:hover { border-color: #cbd8f5; background: #f8faff; }
@@ -100,11 +101,12 @@ td {  }
 .catalog-table-panel th, .catalog-table-panel td { padding:14px 10px; }
 .product-name-cell strong { display:block; color:#26334a; font-size:13px; }
 .product-name-cell small { display:block; margin-top:3px; color:#8a95a7; font-size:11px; }
-.stock-pill { display:inline-block; padding:5px 9px; border-radius:20px; color:#16845b; background:#e8f7ef; font-size:11px; }
-.stock-pill.low { color:#a66b12; background:#fff4df; }
-.stock-pill.out { color:#b23b46; background:#fff0f0; }
-.type-chip { display:inline-block; padding:5px 8px; border-radius:6px; color:#526a94; background:#edf2fb; font-size:11px; }
+.stock-pill { display:inline-block; padding:5px 9px; border-radius:20px; color:var(--erp-success-text,#16845b); background:var(--erp-success-bg,#e8f7ef); font-size:11px; }
+.stock-pill.low { color:var(--erp-warning-text,#a66b12); background:var(--erp-warning-bg,#fff4df); }
+.stock-pill.out { color:var(--erp-danger-text,#b23b46); background:var(--erp-danger-bg,#fff0f0); }
+.type-chip { display:inline-block; padding:5px 8px; border-radius:6px; color:var(--erp-info-text,#526a94); background:var(--erp-info-bg,#edf2fb); font-size:11px; }
 .empty-state { padding:35px 15px; text-align:center;  font-size:13px; }
+.load-more { padding:10px 14px; text-align:center; }
 .modal-backdrop { position:fixed; inset:0; z-index:20; display:grid; place-items:center; padding:18px; background:#101a2c80; }
 .catalog-modal { width:min(520px,100%); max-height:90vh; overflow:auto; padding:22px;  background:#fff;  }
 .catalog-modal h2 { margin:0 0 5px; color:#202b40; font-size:20px; }
@@ -138,8 +140,8 @@ button, input, select, textarea { font: inherit; }
 .inventory-tabs button { padding:9px 14px; border:1px solid #e1e7f0;    }
 .inventory-tabs button.selected {    font-weight:bold; }
 .movement-type { display:inline-flex; align-items:center; gap:4px; padding:5px 8px; border-radius:20px; font-size:11px; }
-.movement-type.in { color:#16845b; background:#e8f7ef; }
-.movement-type.out { color:#a66b12; background:#fff4df; }
+.movement-type.in { color:var(--erp-success-text,#16845b); background:var(--erp-success-bg,#e8f7ef); }
+.movement-type.out { color:var(--erp-warning-text,#a66b12); background:var(--erp-warning-bg,#fff4df); }
 
 
 /* Role permission matrix */
@@ -316,8 +318,8 @@ input, select, textarea { max-width:100%; }
 
 /* User administration */
 .user-search { position:relative; display:flex; align-items:center; }
-.user-search svg { position:absolute; inset-inline-start:10px; color:#8792a5; }
-.user-search .catalog-search { padding-inline-start:32px; }
+.user-search svg { position:absolute; inset-inline-start:11px; color:#8792a5; }
+.user-search .catalog-search { padding-inline-start:34px; }
 .catalog-modal.wide.user-modal { width:min(780px,100%); }
 .user-modal-head, .user-permissions-head { display:flex; align-items:center; justify-content:space-between; gap:12px; }
 .user-modal-head p, .user-permissions-head p { margin:5px 0 15px; color:#8792a5; font-size:12px; }
@@ -887,10 +889,10 @@ html[data-theme="dark"] .mobile-bottom-nav button.active { color:#b9ceff; backgr
 html[data-theme="dark"] .read-only-banner,
 html[data-theme="dark"] .notice { color:#d6e0ef; background:#202d42; border-color:#40516b; }
 html[data-theme="dark"] .auth-message { color:#dce4f1; background:#202d42; border-color:#40516b; }
-html[data-theme="dark"] .status-open { color:#e9c27c; background:#49391f; }
-html[data-theme="dark"] .status-completed { color:#8ee0bd; background:#1c443a; }
-html[data-theme="dark"] .status-inProgress { color:#a9c3ff; background:#263b5c; }
-html[data-theme="dark"] .status-cancelled { color:#ffb4b4; background:#4a292f; }
+html[data-theme="dark"] .status-open { color:var(--erp-info-text,#a9c3ff); background:var(--erp-info-bg,#263b5c); }
+html[data-theme="dark"] .status-completed, html[data-theme="dark"] .status-approved { color:var(--erp-success-text,#8ee0bd); background:var(--erp-success-bg,#1c443a); }
+html[data-theme="dark"] .status-inProgress { color:var(--erp-warning-text,#ffd49a); background:var(--erp-warning-bg,#49391f); }
+html[data-theme="dark"] .status-cancelled, html[data-theme="dark"] .status-closed { color:var(--erp-danger-text,#ffb4b4); background:var(--erp-danger-bg,#4a292f); }
 html[data-theme="dark"] .bar-track,
 html[data-theme="dark"] .type-distribution-track { background:var(--chart-track); }
 html[data-theme="dark"] .chart-axis-label { fill:var(--chart-label); }
@@ -943,14 +945,17 @@ html[data-theme="dark"] .permission-toggle { color:#dce6f4; background:#202d42; 
 html[data-theme="dark"] .permission-toggle.allowed { color:#b9ceff; background:#263b5c; border-color:#46628e; }
 html[data-theme="dark"] .warehouse-status { color:#8ee0bd; }
 html[data-theme="dark"] .warehouse-status.inactive { color:#ffd49a; }
-html[data-theme="dark"] .stock-pill { color:#8ee0bd; background:#1c443a; }
-html[data-theme="dark"] .stock-pill.low { color:#ffd49a; background:#49391f; }
-html[data-theme="dark"] .stock-pill.out { color:#ffb4b4; background:#4a292f; }
-html[data-theme="dark"] .type-chip { color:#c5d6f8; background:#263b5c; }
-html[data-theme="dark"] .movement-type.in,
+html[data-theme="dark"] .stock-pill { color:var(--erp-success-text,#8ee0bd); background:var(--erp-success-bg,#1c443a); }
+html[data-theme="dark"] .stock-pill.low { color:var(--erp-warning-text,#ffd49a); background:var(--erp-warning-bg,#49391f); }
+html[data-theme="dark"] .stock-pill.out { color:var(--erp-danger-text,#ffb4b4); background:var(--erp-danger-bg,#4a292f); }
+html[data-theme="dark"] .type-chip { color:var(--erp-info-text,#a9c3ff); background:var(--erp-info-bg,#263b5c); }
+html[data-theme="dark"] .movement-type.in { color:var(--erp-success-text,#8ee0bd); background:var(--erp-success-bg,#1c443a); }
 html[data-theme="dark"] .stock-count-workspace .positive-value { color:#8ee0bd; }
-html[data-theme="dark"] .movement-type.out,
+html[data-theme="dark"] .movement-type.out { color:var(--erp-warning-text,#ffd49a); background:var(--erp-warning-bg,#49391f); }
 html[data-theme="dark"] .stock-count-workspace .negative-value { color:#ffaaaa; }
+html[data-theme="dark"] .treasury-invoice-balance { background:#202d42; border-color:#40516b; }
+html[data-theme="dark"] .treasury-invoice-balance strong { color:#a9c3ff; }
+html[data-theme="dark"] .one-step-auto-stock { background:#202d42; border-color:#40516b; color:#e5eaf3; }
 html[data-theme="dark"] .auth-message.error { color:#ffb4b4; background:transparent; }
 html[data-theme="dark"] .auth-message.success { color:#8ee0bd; background:#1c443a; border-color:#2e6657; }
 html[data-theme="dark"] .signout-action { color:#ffb4b4; background:#4a292f; }
