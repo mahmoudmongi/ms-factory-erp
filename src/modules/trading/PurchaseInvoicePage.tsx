@@ -209,7 +209,7 @@ export default function PurchaseInvoicePage({language,canWrite=true,isActive=tru
  const invoicePageSize=50;
  const [baseCurrency,setBaseCurrency]=useState("EGP");
  const partyBalances=usePartyBalances();
- const [oneStepDraft,setOneStepDraft]=useState({party_id:"",warehouse_id:"",currency_code:"",exchange_rate:"",auto_stock_effect:true,header_discount_rate:"",header_discount_amount:""});
+ const [oneStepDraft,setOneStepDraft]=useState({party_id:"",warehouse_id:"",currency_code:"",exchange_rate:"",auto_stock_effect:true,header_discount_rate:"",header_discount_amount:"",freight_amount:""});
  const [oneStepDate,setOneStepDate]=useState(localDateString());
  const [oneStepLines,setOneStepLines]=useState<{id:string;product_id:string;product_search:string;variant_id:string;quantity:string;accepted:string;rejected:string;price:string;discount:string;unit_code:string;conversion_to_base:string}[]>([{id:"line-1",product_id:"",product_search:"",variant_id:"",quantity:"",accepted:"",rejected:"",price:"",discount:"",unit_code:"",conversion_to_base:"1"}]);
 
@@ -344,7 +344,7 @@ async function createPurchaseItem(e:FormEvent<HTMLFormElement>){
   if(options.length===1&&oneStepDraft.warehouse_id!==options[0].id)setOneStepDraft(v=>v.warehouse_id===options[0].id?v:{...v,warehouse_id:options[0].id});
  },[oneStepEligibleWarehouseTypes,warehouses,oneStepDraft.warehouse_id]);
  const invoiceSubtotalAfterLineDiscounts=oneStepLines.reduce((sum,line)=>{const received=Math.max(0,Number(line.quantity)||0),accepted=Math.max(0,Number(line.accepted)||0),price=Math.max(0,Number(line.price)||0),discount=Math.max(0,Number(line.discount)||0);return sum+Math.max(0,accepted*price-(received>0?discount*accepted/received:0));},0);
- const oneStepHeaderDiscount=Math.max(0,Number(oneStepDraft.header_discount_amount)||0);
+ const oneStepHeaderDiscount=Math.max(0,Number(oneStepDraft.header_discount_amount)||0);const oneStepFreight=Math.max(0,Number(oneStepDraft.freight_amount)||0);
  const invoiceNetTotal=Math.max(0,invoiceSubtotalAfterLineDiscounts-oneStepHeaderDiscount);
  const metaByInvoice=new Map(invoiceMeta.map(x=>[x.document_id,x]));
  useEffect(()=>{const ids=[...new Set(invoiceMeta.map(m=>m.journal_id).filter(Boolean))] as string[];const missing=ids.filter(id=>!journalNumbers.has(id));if(!missing.length||!supabase)return;let alive=true;fetchRowsInChunks<any>((chunk)=>(supabase as any).from("journals").select("id,journal_number").in("id",chunk),missing).then(({data})=>{if(!alive||!data)return;setJournalNumbers(prev=>{const next=new Map(prev);data.forEach(j=>next.set(j.id,j.journal_number||""));return next;});});return ()=>{alive=false;};},[invoiceMeta]);
@@ -472,7 +472,7 @@ async function createPurchaseItem(e:FormEvent<HTMLFormElement>){
    try{
     const scope=await getErpScope();
     const number="PI-"+(oneStepDate||localDateString()).replaceAll("-","")+"-"+crypto.randomUUID().slice(0,6).toUpperCase();
-    const {error}=await (supabase as any).rpc("create_purchase_invoice_one_step",{p_organization_id:scope.organizationId,p_branch_id:scope.branchId,p_party_id:oneStepDraft.party_id,p_warehouse_id:oneStepDraft.warehouse_id,p_invoice_number:number,p_invoice_date:oneStepDate||localDateString(),p_currency_code:oneStepDraft.currency_code,p_exchange_rate:oneStepDraft.currency_code===baseCurrency?1:Number(oneStepDraft.exchange_rate),p_lines:linePayload as Json,p_auto_stock_effect:oneStepDraft.auto_stock_effect,p_header_discount_amount:oneStepHeaderDiscount});
+    const {error}=await (supabase as any).rpc("create_purchase_invoice_one_step",{p_organization_id:scope.organizationId,p_branch_id:scope.branchId,p_party_id:oneStepDraft.party_id,p_warehouse_id:oneStepDraft.warehouse_id,p_invoice_number:number,p_invoice_date:oneStepDate||localDateString(),p_currency_code:oneStepDraft.currency_code,p_exchange_rate:oneStepDraft.currency_code===baseCurrency?1:Number(oneStepDraft.exchange_rate),p_lines:linePayload as Json,p_auto_stock_effect:oneStepDraft.auto_stock_effect,p_header_discount_amount:oneStepHeaderDiscount,p_freight_amount:oneStepFreight});
     if(error)throw error;setShow(false);setNotice(oneStepDraft.auto_stock_effect?t.oneStepPosted:t.oneStepDraftSaved);await load(true);
    }catch(e){setError(getDatabaseError(e,language));}finally{setSaving(false);}
    return;
@@ -657,6 +657,7 @@ async function createPurchaseItem(e:FormEvent<HTMLFormElement>){
    </div>
    <div className="full voucher-amount-row"><label>{ar?"خصم الفاتورة (%)":"Invoice Discount (%)"}<input type="number" min="0" max="100" step="0.01" dir="ltr" value={oneStepDraft.header_discount_rate} onChange={e=>{const ratev=e.target.value;setOneStepDraft(v=>({...v,header_discount_rate:ratev,header_discount_amount:String(Math.round(invoiceSubtotalAfterLineDiscounts*Math.max(0,Number(ratev)||0))/100)}));}}/></label>
    <label>{ar?"خصم الفاتورة (مبلغ)":"Invoice Discount (Amount)"}<input type="number" min="0" step="0.01" dir="ltr" value={oneStepDraft.header_discount_amount} onChange={e=>{const amountv=e.target.value;setOneStepDraft(v=>({...v,header_discount_amount:amountv,header_discount_rate:invoiceSubtotalAfterLineDiscounts>0?String(Math.round(Number(amountv||0)/invoiceSubtotalAfterLineDiscounts*10000)/100):""}));}}/></label>
+   <label>{ar?"مصروفات شحن وإكراميات":"Freight & Handling"}<input type="number" min="0" step="0.01" dir="ltr" value={oneStepDraft.freight_amount} onChange={e=>setOneStepDraft(v=>({...v,freight_amount:e.target.value}))} placeholder="0.00" title={ar?"يُرسمل في تكلفة البضاعة ولا يُضاف لمستحق المورد":"Capitalized into inventory cost; not added to the supplier payable"}/></label>
    </div><div className="full invoice-total-row"><div className="invoice-net-total"><span>{ar?"الإجمالي بعد خصم البنود":"Subtotal after line discounts"}</span><strong>{invoiceSubtotalAfterLineDiscounts.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})} {currencyLabel(oneStepDraft.currency_code,ar)}</strong></div><div className="invoice-net-total"><span>{ar?"صافي الفاتورة بعد الخصم":"Invoice total after discount"}</span><strong className={((invoiceNetTotal)<0?"negative-value":"")}>{invoiceNetTotal.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})} {currencyLabel(oneStepDraft.currency_code,ar)}</strong></div></div>
    
   </div><div className="catalog-form-actions"><button type="button" className="catalog-button" onClick={()=>setShow(false)}>{t.closeWithoutSaving}</button><button type="submit" className="catalog-button primary" disabled={!canWrite||saving||(!oneStepDraft.party_id||!oneStepDraft.warehouse_id||!oneStepLines.length||oneStepLines.some(line=>!line.product_id))}>{saving?"…":oneStepDraft.auto_stock_effect?(ar?"حفظ وترحيل الفاتورة":"Save & Post Invoice"):(ar?"حفظ كمسودة":"Save as Draft")}</button></div></form></div></div>}

@@ -1171,6 +1171,7 @@ export type Database = {
           document_number: string
           document_type: string
           exchange_rate: number
+          freight_amount: number
           header_discount_amount: number
           header_discount_rate: number
           id: string
@@ -5595,6 +5596,7 @@ export type Database = {
           p_branch_id: string
           p_currency_code: string
           p_exchange_rate: number
+          p_freight_amount?: number
           p_invoice_date: string
           p_invoice_number: string
           p_lines: Json

@@ -2092,3 +2092,78 @@ test('posted cash transfer edit reverses, re-guards the source balance and repos
   assert.equal(Number(srcLine.credit), 150);
   await db.close();
 });
+
+test('purchase freight is capitalized into inventory cost and accrued to 2240, never to the supplier payable', async () => {
+  const db = await openDb();
+  const PARTY = randomUUID(); const PRODUCT = randomUUID(); const WAREHOUSE = randomUUID();
+  const ACCT = Object.fromEntries(['2100','1300','2240'].map(c => [c, randomUUID()]));
+  await asSuperuser(db);
+  await db.exec(`
+    update public.financial_periods set end_date = '2027-12-31' where organization_id = '${ORG_ID}';
+    insert into public.currencies(code,name_ar,name_en) values ('EGP','جنيه مصري','Egyptian Pound') on conflict (code) do nothing;
+    insert into public.units_of_measure(code,name_ar,name_en) values ('piece','قطعة','Piece') on conflict (code) do nothing;
+    insert into public.product_types(organization_id,code,name_ar,name_en,is_system)
+    values ('${ORG_ID}','raw_material','خامة','Raw Material',true) on conflict (organization_id,code) do nothing;
+    insert into public.permissions(code,description_ar,description_en)
+    values ('purchases.create','إنشاء المشتريات','Create purchases'),('purchases.post','ترحيل المشتريات','Post purchases'),
+           ('inventory.move','حركة المخزون','Move inventory'),('accounting.journal.post','ترحيل القيود','Post journals')
+    on conflict (code) do nothing;
+    insert into public.role_permissions(role_id,permission_id)
+    select r.id,p.id from public.roles r cross join public.permissions p
+    where r.code='dbtest_accountant' and p.code in ('purchases.create','purchases.post','inventory.move','accounting.journal.post') on conflict do nothing;
+    insert into public.parties(id,organization_id,party_code,name_ar,name_en,party_kind)
+    values ('${PARTY}','${ORG_ID}','SUP-FRT','مورد','Supplier','supplier');
+    insert into public.products(id,organization_id,sku,name_ar,product_kind,base_unit)
+    values ('${PRODUCT}','${ORG_ID}','RM-FRT','خامة','raw_material','piece');
+    insert into public.warehouses(id,branch_id,code,name_ar,name_en,warehouse_type)
+    values ('${WAREHOUSE}','${BRANCH_A}','WH-FRT','مخزن','Warehouse','raw_materials');
+    insert into public.chart_of_accounts(id,organization_id,account_code,name_ar,name_en,account_type,normal_balance)
+    values ('${ACCT['2100']}','${ORG_ID}','2100','موردون','AP','liability','credit'),
+           ('${ACCT['1300']}','${ORG_ID}','1300','مخزون خامات','Raw Inventory','asset','debit'),
+           ('${ACCT['2240']}','${ORG_ID}','2240','شحن وبضائع مستحقة','Freight Payable','liability','credit');
+  `);
+  const line = (qty, price) => `[{"product_id":"${PRODUCT}","received_quantity":${qty},"accepted_quantity":${qty},"rejected_quantity":0,"unit_price":${price},"discount_amount":0,"unit_code":"piece","conversion_to_base":1}]`;
+
+  // One-step with immediate posting: goods 10 x 50 = 500, freight 100.
+  await asUser(db, USER_A);
+  const created = await db.query(`select public.create_purchase_invoice_one_step('${ORG_ID}','${BRANCH_A}','${PARTY}','${WAREHOUSE}','PI-FRT-1','2026-12-05','EGP',1,'${line(10, 50)}'::jsonb,true,0,100) as id`);
+  const invoiceId = created.rows[0].id;
+  await asSuperuser(db);
+  const doc = (await db.query(`select status,freight_amount from public.documents where id='${invoiceId}'`)).rows[0];
+  assert.equal(doc.status, 'posted');
+  assert.equal(Number(doc.freight_amount), 100);
+  const movement = (await db.query(`select quantity_in,unit_cost from public.stock_movements where source_document_id='${invoiceId}' and movement_type='purchase_invoice'`)).rows;
+  assert.equal(movement.length, 1);
+  assert.equal(Number(movement[0].quantity_in), 10);
+  assert.equal(Number(movement[0].unit_cost), 60, 'freight is capitalized pro-rata into the received unit cost');
+  let jlines = (await db.query(`
+    select jl.account_code,jl.debit,jl.credit from public.journal_lines jl
+    join public.purchase_invoices pi on pi.journal_id=jl.journal_id where pi.document_id='${invoiceId}'`)).rows;
+  assert.equal(Number(jlines.find(r => r.account_code === '1300').debit), 600);
+  assert.equal(Number(jlines.find(r => r.account_code === '2100').credit), 500, 'supplier payable excludes freight');
+  assert.equal(Number(jlines.find(r => r.account_code === '2240').credit), 100, 'freight accrues to Freight Payable');
+  assert.equal(jlines.some(r => r.account_code === '4910'), false, 'no purchase-discount line on a freight invoice');
+  let totals = jlines.reduce((acc, r) => ({ d: acc.d + Number(r.debit), c: acc.c + Number(r.credit) }), { d: 0, c: 0 });
+  assert.equal(totals.d, totals.c, 'freight journal must balance');
+
+  // Draft first (no stock effect), then post from the register path.
+  await asUser(db, USER_A);
+  const draft = await db.query(`select public.create_purchase_invoice_one_step('${ORG_ID}','${BRANCH_A}','${PARTY}','${WAREHOUSE}','PI-FRT-2','2026-12-06','EGP',1,'${line(4, 50)}'::jsonb,false,0,50) as id`);
+  const draftId = draft.rows[0].id;
+  await asSuperuser(db);
+  assert.equal((await db.query(`select count(*) n from public.stock_movements where source_document_id='${draftId}'`)).rows[0].n, 0, 'draft creates no stock movement');
+  await asUser(db, USER_A);
+  await db.exec(`select public.post_purchase_invoice('${draftId}')`);
+  await asSuperuser(db);
+  const draftMovement = (await db.query(`select unit_cost from public.stock_movements where source_document_id='${draftId}' and movement_type='purchase_invoice'`)).rows;
+  assert.equal(Number(draftMovement[0].unit_cost), 62.5, 'draft freight capitalizes at posting time');
+  jlines = (await db.query(`
+    select jl.account_code,jl.debit,jl.credit from public.journal_lines jl
+    join public.purchase_invoices pi on pi.journal_id=jl.journal_id where pi.document_id='${draftId}'`)).rows;
+  assert.equal(Number(jlines.find(r => r.account_code === '1300').debit), 250);
+  assert.equal(Number(jlines.find(r => r.account_code === '2100').credit), 200);
+  assert.equal(Number(jlines.find(r => r.account_code === '2240').credit), 50);
+  totals = jlines.reduce((acc, r) => ({ d: acc.d + Number(r.debit), c: acc.c + Number(r.credit) }), { d: 0, c: 0 });
+  assert.equal(totals.d, totals.c, 'draft-posted freight journal must balance');
+  await db.close();
+});
