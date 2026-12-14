@@ -1,57 +1,299 @@
-# AGENTS.md — ms-factory-erp
+# AGENTS.md — MS Factory ERP
 
-Arabic-first ERP (React 19 + TypeScript + Vite; Supabase backend; built `dist/` served as Cloudflare Workers static assets). One app, not a monorepo. Code identifiers are English; UI copy and docs are Arabic; `ar` is RTL/default, `en` is complete LTR. `PROJECT_RULES.md` is binding — read it before changing anything.
+> **مرجع ملزم لكل وكيل ذكاء اصطناعي** (الوكيل الرئيسي أو الفرعي) يعمل على هذا المشروع.
+> **ترتيب المرجعية عند أي تعارض:** `PROJECT_RULES.md` أولاً، ثم هذا الملف، ثم `docs/DELIVERY_ROADMAP.md`، ثم بقية ملفات `docs/`.
+> آخر تحديث: 2026-12-14. يحل هذا الملف محل النسخة الإنجليزية السابقة بعد دمج كل قواعدها الصحيحة هنا؛ لا تُحذف قاعدة إلا إذا كانت متعارضة أو غير صحيحة، وأي تعارض يُوثَّق في القسم 16.
 
-## Commands
+---
 
-- `npm ci` — install (Node 20+; CI pins Node 20).
-- `npm run dev` — Vite dev server. `npm run preview` — preview the built app.
-- `npm run typecheck` — `tsc -b --pretty`; fast feedback. TS is strict (`noUnusedLocals`/`noUnusedParameters`), so unused code fails the build.
-- There is **no `lint` or frontend unit-test script** — do not invent `npm run lint`/`npm test`.
-- `npm run build` — `tsc -b && vite build`, but `prebuild` first runs `npm run check:all` (57 chained `scripts/check-*.mjs` static contract checks), so a build can fail on a contract check, not TypeScript.
-- Single contract check: `npm run check:<name>` (e.g. `check:ui`, `check:operations`, `check:inventory`, `check:css-conflicts`; full list in `package.json`). These are source-contract checks, **not** browser E2E.
-- `npm run test:db` — `node --test tests/db/*.test.mjs` (PGlite). Safe: replays `supabase/migrations` in-process on a disposable Postgres, never connects to QA/Prod. The 4 migrations in `DATA_DEPENDENT_MIGRATIONS` (`tests/db/harness.mjs`) are skipped — they depend on live Manager.io data. Single test: `node --test tests/db/<name>.test.mjs`.
-- Edge Functions in `supabase/functions/` are **Deno**, not covered by `npm run typecheck`. After editing them run CI's exact check: `deno install --config supabase/functions/deno.json` then `deno check --config supabase/functions/deno.json supabase/functions/admin-create-user/index.ts supabase/functions/username-login/index.ts`. CI hardcodes those two files — a new function is not checked until `.github/workflows/ci.yml` is updated.
-- CI (`.github/workflows/ci.yml`) order: `check:all` → `npm audit --audit-level=high` → `npm run build` (which re-runs `check:all` via `prebuild`), plus separate Deno edge-functions and db-invariants (`check:env-isolation` + `test:db`) jobs.
+## 1. تعريف المشروع
 
-## Environment & boundaries
+- **الاسم:** MS Factory ERP.
+- **النوع:** نظام ERP متكامل لمصنع وتجارة الملابس الجاهزة — محاسبي وتشغيلي وإداري في نظام واحد.
+- **النطاق:** شراء وبيع الملابس الجاهزة، التصنيع الداخلي، والتصنيع لدى الغير (Subcontracting) كمسار تشغيل مستقل ومتكامل — وليس ملاحظة على أمر شراء.
+- **اللغات:** العربية هي الافتراضية، والإنجليزية لغة كاملة ثانية. RTL للعربية وLTR للإنجليزية، والاتجاه يتبدل مع اللغة عبر `document.documentElement.dir`.
+- **الخط:** Times New Roman مع بدائل عربية (Noto Naskh Arabic، Traditional Arabic). تغيير الخط يحتاج موافقة صريحة.
+- **التقنيات الفعلية:** React 19 + TypeScript 5.7 + Vite 6 (SPA)، Supabase (Auth + Postgres + RPC + RLS)، Cloudflare Workers لنشر `dist/`، Node.js 20+ وnpm. لا توجد مكتبة Routing ولا مكتبة State خارجية.
+- **الوحدات المستهدفة:** لوحة التحكم، المبيعات، المشتريات والاستلام، الأصناف والمتغيرات، المخازن والمخزون، التصنيع الداخلي، التصنيع لدى الغير، الحسابات العامة، الخزينة والبنوك، الأطراف، المستخدمون والصلاحيات، الموافقات، التقارير، العملات وأسعار الصرف، التدقيق والنسخ الاحتياطي.
+- **قرارات تأسيس ملزمة:** كيان قانوني واحد، وفرع نشط واحد حالياً مع تصميم قابل للتوسع لعدة فروع، عدد مستخدمين متوقع 10–30، دعم تعدد العملات وسجل تدقيق وصلاحيات تفصيلية، النسخ الاحتياطي المستهدف Backblaze عبر خدمة خلفية آمنة.
+- **حالة المشروع:** **غير جاهز للإنتاج.** وجود الشاشة أو الجدول أو الدالة لا يعني اكتمال الوظيفة، ونجاح البناء لا يعني جاهزية قواعد العمل. مرجع الحالة الحالي هو `docs/DELIVERY_ROADMAP.md` وأحدث تحقق موثق في `PROJECT_LOG.md`.
+- **خارج النطاق تماماً:** مشروع HR القديم؛ لا يُستخدم ولا يُعدَّل ولا تُجلب منه بيانات.
 
-- Copy `.env.example` → `.env.local`; set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`. **Never** put `service_role` or secrets in `VITE_*` variables.
-- Run `npm run check:env-isolation` before applying migrations or deploying: it fails if an env file points at Production. (It exists because 26 migrations were once applied to Prod instead of QA — see `scripts/check-env-isolation.mjs`.)
-- QA Supabase project: `kgnucuzqiauufyiageez`. Dev Worker: `ms-factory-erp-dev` via `wrangler.dev.jsonc`.
-- Dev deploy: `npm run build` then `npx wrangler deploy --config wrangler.dev.jsonc`. **Never** use `wrangler.jsonc` (prod worker `ms-factory-erp`) in the dev cycle.
-- **Work on `development-next` only.** Do **not** modify `main`, Production, or prod Supabase (`zscquwqjcjdzswbwzvsc`) without separate explicit approval.
-- **Do not create a git branch (or parallel-agent worktree) without prior explicit user approval** (`PROJECT_RULES.md` rule 11 + parallel-agent rules: one agent per worktree/folder, shared files edited only by one integrator).
-- Project is **not production-ready**; never insert demo/seed balances into production.
-- Record business decisions and *actual* verification in `PROJECT_LOG.md` (no fix counts as solved without a documented real test); current status lives in `docs/DELIVERY_ROADMAP.md`.
+---
 
-## Architecture
+## 2. قواعد العمل الأساسية
 
-- Entry: `src/main.tsx` → `src/App.tsx` (shell; manual `?page=` routing via `history.pushState` — no router library; theme/language; permission gating). Feature pages are `lazy()`-loaded and stay mounted (hidden) once opened/warmed (`warmPageKeys`/`openPageTabs`), so guard timers/subscriptions/effects that must only run on the visible page.
-- Feature pages live in `src/modules/<area>/` (some areas have several `*Page.tsx`, e.g. `trading/`, `production/`); shared UI in `src/components/`; helpers in `src/lib/`.
-- Supabase client (typed `Database`, `null` when env is unconfigured): `src/lib/supabase.ts`. Always resolve org/branch scope via `getErpScope()` in `src/lib/erp.ts` — never hardcode an organization/branch or assume "MAIN"; it derives scope from the signed-in user's branch grants.
-- i18n: add new strings to **both** `ar` and `en` in `src/i18n.ts` (`ar` is default and defines `TranslationKey`).
-- CSS load order is fixed: `src/styles.css` → `src/mobile-ux-overrides.css` → `src/ux-polish.css` (`src/main.tsx`).
+- لا تُنفَّذ تعديلات عشوائية أو جزئية دون فهم أثرها الكامل.
+- افهم الوظيفة الحالية قبل تعديلها: اقرأ المكوّن، ثم الخدمة/RPC، ثم جدول قاعدة البيانات والقيود المرتبطة.
+- راجع الوظائف المرتبطة بالتعديل (الشاشات، الخدمات، الجداول، التقارير، الصلاحيات) قبل الكتابة.
+- حافظ على التوافق بين جميع أجزاء النظام: الواجهة + الـ RPC + الـ schema + RLS + التقارير.
+- لا تكرر الأكواد، ولا تُنشئ حلاً بديلاً لوظيفة موجودة بالفعل؛ عدِّل المالك الأصلي من المصدر.
+- التزم بالأنماط المعمارية والتصميمية القائمة (`src/modules/<area>/`، `src/components/`، `src/lib/`، طبقات CSS الثلاث).
+- لا تُعتبر المهمة مكتملة لمجرد نجاح تنفيذ الكود؛ الاكتمال = تحقق فعلي موثق (قاعدة 7 في `PROJECT_RULES.md`).
+- عند اكتشاف مشكلة إضافية أثناء المهمة: سجّلها في القائمة، وأكمل المهمة الحالية أولاً، ثم عالجها.
+- لا تفترض وجود وظيفة أو تقنية لمجرد شيوعها في أنظمة ERP؛ تحقق من الكود والـ schema أولاً.
 
-## Data invariants
+---
 
-- Stock balances derive from `stock_movements`; **never** update a balance directly.
-- Post documents **only** through atomic RPCs (permissions, quantities, open period, one transaction).
-- **RLS is required** on every public table; posting/approval is audited. Respect the read-only (`data-readonly`) mode.
+## 3. فحص التأثيرات المرتبطة (Impact Analysis) — إلزامي قبل أي تعديل
 
-## Design
+1. حدد الوظيفة/المستند/الرصيد المطلوب تعديله بالاسم والمسار.
+2. ابحث عن كل ما يرتبط به:
+   - الشاشات والمكوّنات التي تستدعي الخدمة أو الـ hook أو مفتاح الكاش.
+   - دوال `src/lib/` والـ RPC في `supabase/functions/` أو `supabase/migrations/`.
+   - الجداول والأعمدة والـ views والـ triggers وسياسات RLS المرتبطة.
+   - التقارير والفلاتر والتصدير (`Excel`) والطباعة/PDF التي تقرأ نفس البيانات.
+   - فحوص العقود في `scripts/check-*.mjs` التي تمنع كسر هذا السلوك.
+3. صنّف التأثيرات مباشرة وغير مباشرة (مثال: تعديل عمود مخزون يؤثر على التقييم، تكلفة المبيعات، ميزان المراجعة، وتصدير المخزون).
+4. حدد الاختبارات اللازمة (contract check + `typecheck` + `test:db` + فحص حي عند اللزوم).
+5. نفّذ التعديل مع الحفاظ على الوظائف الأخرى.
+6. راجع كل التأثيرات بعد التنفيذ وسجّل النتيجة في `PROJECT_LOG.md`.
 
-- **Read `docs/DESIGN_FOUNDATION.md` before any UI change.** The approved design basis is the new sales-invoice modal (`.invoice-entry-modal`); unify other entry modals to it.
-- Buttons are semantic, not per-screen: export Excel = soft green, clear filters = pink, sign out = pink/red, active `.selected` = solid blue, save/post/add = primary blue. Document actions always print → share PDF → close, with text labels.
-- **CSS: one owner per (`@media` + selector + property).** Never add an override layer or leave shadowed declarations. `npm run check:css-conflicts` must pass.
-- Arabic default/RTL; English complete/LTR. Font is Times New Roman + Arabic fallbacks; changing it needs explicit approval.
-- Phone breakpoint is 760px: registers become cards (no horizontal scroll), totals stick, safe-area is respected. Test at 390px, 902px, 1440px.
+**ممنوع:** إصلاح مشكلة في شاشة على حساب إفساد وظيفة أخرى مرتبطة بها. لا تُعتبر المهمة منتهية قبل إثبات عدم التراجع.
 
-## Gotchas
+---
 
-- A new migration must replay on a clean DB (`npm run test:db`): give it a unique, ascending timestamp prefix (never reuse one — parallel work can collide, see `PROJECT_RULES.md`). Objects that exist only live need a shim in `tests/db/shims.sql` / `shims-post.sql` (applied just before `20261208041000_consolidate_quality_read_policies.sql`): Supabase-managed roles and `auth`/`storage` schemas, `private.manager_import_*` tables, live-only permissions (e.g. `accounting.journal.post`), and the wallet/rework columns added in `shims-post.sql`. **Do not** shim `wallet_accounts`, `fixed_assets`, or custom fields — they now have real migrations, and a shim table would mask drift (see comment in `shims.sql`). The 4 Manager.io-data-dependent migrations in `DATA_DEPENDENT_MIGRATIONS` are skipped on a clean DB.
-- Treat these shared files as sequential-edit zones (single integrator, never parallel): `src/App.tsx`, `src/ux-polish.css`, `PROJECT_RULES.md`, `PROJECT_LOG.md`, `package.json`/`package-lock.json`.
-- Query cache (`src/lib/queryCache.ts`): keys **must** include the authenticated scope (user/org/branch) or data leaks across scopes. Defaults are 5 min TTL / 24 h stale-while-revalidate, but the dashboard overrides with `ttlMs: 120_000` under `erp-dashboard:<userId>:<orgId>:<branchId>:` keys — reuse `getOrLoadCached` / `invalidateQueryCache` and the realtime hook instead of adding duplicate fetches.
-- Sales orders and draft invoices have no stock/accounting effect until approved/posted — do not assume saving is posting.
-- PWA service worker (`public/sw.js`) registers only in production builds and caches only the app shell + versioned `/assets/` — never Supabase/auth/RPC responses, and there is no offline posting. Do not debug it via `npm run dev`.
-- Shell/search safety (learned 2026-12-14 from a 58.7 GB runaway `node -e` output in this project): never write a search loop that can fail to advance its index - after `indexOf(needle, i)` always continue from `i + needle.length` (or `i + 1`), and add an iteration cap. Cap ad-hoc search/print output (`rg -m`, `Select-Object -First N`, slice limits) instead of printing unbounded matches, and prefer the dedicated grep/read tools over ad-hoc `node -e` scanners. If a shell command times out or is moved to the background, immediately check its `.out` file size and free disk space; if output keeps growing unboundedly, kill the whole process tree (PowerShell wrapper + child node) instead of letting it fill the disk.
+## 4. قواعد تصميم واجهات المستخدم UI/UX
+
+- **اقرأ `docs/DESIGN_FOUNDATION.md` قبل أي تغيير في الواجهة.** الشاشات المرجعية: لوحة التحكم، سجل المبيعات، ونموذج فاتورة العميل الجديدة (`.invoice-entry-modal`) — وتُوحَّد بقية نماذج الإدخال عليه.
+- نظام تصميم موحّد وهوية بصرية قائمة؛ لا نمط بديل لنفس الزر/اللون/المسافة، ولا طبقة CSS جديدة لتغطية القديم.
+- **الأزرار دلالية لا محلية:**
+  - تصدير Excel = أخضر فاتح (`.export-excel-button`).
+  - مسح الفلاتر = وردي (`.clear-filters-button`).
+  - تسجيل الخروج = وردي نهاراً/أحمر ليلاً (`.signout-button`).
+  - المحدد النشط = أزرق صلب بنص أبيض (`.selected`).
+  - حفظ/إضافة/ترحيل = اللون الأساسي (`.primary`).
+  - المستندات: طباعة ← مشاركة PDF ← إغلاق، بنصوص صريحة لا أيقونات فقط.
+- واجهات ERP عملية ومضغوطة: لا مساحات بيضاء كبيرة ولا تمدد رأسي غير ضروري. الجدول يبدأ عند ~280–380px على سطح المكتب، وربط الحقول على 2–4 أعمدة حسب طبيعة النموذج.
+- البيانات قبل الديكور: الرأس والفلاتر لا تأكلان مساحة الجدول.
+- توحيد الجداول والفلاتر والنوافذ المنبثقة ورسائل التنبيه وحالات التحميل/الفراغ/الخطأ.
+- الأرقام المالية: `font-variant-numeric: tabular-nums`، محاذاة واضحة، وخانات عشرية ثابتة.
+- **CSS: مالك واحد لكل (`@media` + selector + property).** لا إعلان مظلَّل، ولا تكرار داخل الطبقة الأخيرة `src/ux-polish.css`؛ ترتيب التحميل ثابت: `src/styles.css` → `src/mobile-ux-overrides.css` → `src/ux-polish.css`. `npm run check:css-conflicts` شرط للدمج.
+- الثيم: كل سطح جديد يُضاف لقواعد الوضع الليلي (`html[data-theme="dark"]`)، والتفضيل محفوظ في `localStorage` تحت `ms-factory-theme`.
+- الاستجابة: نقطة تحوّل الهاتف 760px (الجداول تصبح كروتاً، الإجماليات تُثبَّت، safe-area محترمة، لا تمرير أفقي مقطوع). اختبر 390px و902px و1440px.
+- العربية والإنجليزية واتجاه العرض في كل مكوّن؛ أي نص جديد يُضاف إلى `ar` و`en` معاً في `src/i18n.ts` (`ar` هي التي تعرّف `TranslationKey`).
+- لا تغيير في سلوك أي وظيفة أثناء تحسين شكلها إلا إذا كان جزءاً من المهمة المعتمدة.
+- لا تحذف أو تستبدل وظيفة قائمة لمجرد إعادة تصميم الواجهة.
+
+---
+
+## 5. قواعد المحاسبة والبيانات المالية
+
+- الالتزام بمبادئ المحاسبة والقيد المزدوج: **كل قيد مرحّل متوازن** (إجمالي المدين = إجمالي الدائن)، ويُرحَّل داخل database transaction واحدة.
+- لا تُنشأ قيود غير متوازنة، ولا تُخمَّن حسابات أو أرصدة أو تكاليف غير موثقة.
+- الفصل بين المسودة والمعتمد والمرحّل: حفظ المستند ليس ترحيلاً. أوامر البيع والشراء وفواتير المسودة لا أثر مخزني أو محاسبي قبل الاعتماد/الترحيل.
+- **المستند/القيد المرحّل غير قابل للتعديل أو الحذف**؛ التصحيح بقيد عكسي (reversal) أو تسوية معتمدة فقط، مع سبب وتاريخ وسجل تدقيق ومنع التكرار.
+- الترحيل يتطلب فترة مالية مفتوحة ومستخدماً مصرحاً؛ يُمنع الترحيل خارج فترة مفتوحة أو إلى فترة مغلقة.
+- كل عملية ترحيل تمر عبر RPC ذري (permissions + quantities + open period + transaction واحدة)؛ لا كتابة مباشرة إلى دفتر الحركات أو القيود.
+- الإيصالات/المدفوعات ترتبط بخزينة أو حساب بنكي صحيح وتنتج قيداً متوازناً عند الترحيل.
+- التخصيصات (allocations) لا تتجاوز مبلغ السند أو الرصيد المتبقي للفاتورة.
+- العملة وسعر الصرف يُحفظان على المستند المصدر، وتُحسب القيم بالعملة الأساسية باتساق.
+- **المبالغ والضرائب وأسعار الصرف بـ `Decimal`/`NUMERIC` فقط؛ يُمنع `float` و`double` تماماً.** لا حسابات مالية بنوع عائم.
+- ضريبة القيمة المضافة (14% عند انطباقها) تُحسب بالكود بـ Decimal/NUMERIC، وأي فاتورة بها فرق أكبر من **0.01** بين الإجمالي ومجموع السطور+الضريبة تُعلَّم بحالة `needs_review` (ولا يُخمَّن الفرق أو يُسوّى يدوياً).
+- أي تعديل يمسّ الأستاذ العام أو ميزان المراجعة أو قائمة الدخل أو المركز المالي أو التدفقات النقدية يجب مراجعة أثره على هذه التقارير قبل الادعاء بالاكتمال.
+- لا ترحيل مستندات فعلية أو تعديل أرصدة افتتاحية دون موافقة صريحة، ولا تغيير بيانات الإنتاج/المخزون/الحسابات لجعل الاختبارات تمر.
+
+---
+
+## 6. قواعد المخزون والتصنيع والتعهيد
+
+يجب مراعاة الترابط بين: الأصناف ووحدات القياس، المخازن وحركات المخزون، أوامر التشغيل والإنتاج، أوامر التعهيد والتصنيع لدى الغير، مراحل التشغيل الداخلية والخارجية، استهلاك الخامات، المنتجات التامة ونصف المصنعة، تكاليف التصنيع والتشغيل، فواتير المبيعات والمشتريات، ومردودات المبيعات والمشتريات.
+
+**ثوابت المخزون:**
+- أرصدة المخزون تُشتق من `stock_movements` فقط؛ **يُمنع تحديث رصيد مخزن مباشرة**.
+- تحويل المخزون يُرحّل حركة صادرة من المصدر وواردة إلى الوجهة في معاملة واحدة؛ الجرد الفعلي يُنشئ حركة تسوية بالفرق المعتمد ولا يستبدل الرصيد.
+- الكميات تُخزَّن بالوحدة الأساسية للصنف، ووحدات الشراء/الصرف البديلة تُستخدم بمعامل تحويل موجب إلى الأساس.
+- المقاس واللون يمثّلان متغيرات صنف (`variant`) وليسا أصنافاً مكررة.
+
+**ثوابت التصنيع الداخلي:**
+- أمر الإنتاج مرتبط بالمنتج النهائي ونسخة BOM مُصدَّرة؛ إصدار الخامات واستهلاكها ومرتجعها وهالكها واستلام المخرجات وتكاليف التشغيل تُسجَّل منفصلة.
+- الاستلام الجزئي مسموح مع فصل المقبول والمرفوض، وكل دفعة مرتبطة بحركة مخزون وقيد مستقل، والمرفوض يُحمَّل على حساب هالك التصنيع (7300).
+- لا تُحجز الخامات آلياً قبل الصرف إلا بتفعيل موثق؛ الانحراف بين المخطط والفعلي يُعالج بتحليل معتمد.
+
+**ثوابت التعهيد (لدى الغير):**
+- دورة مستقلة: إنشاء أمر التعهيد، تسليم الخامات للعهدة، إثبات المستلم، الاستهلاك والمرتجع والهالك، مراحل التشغيل، أجور المصنع، الاستلام النهائي (مقبول/مرفوض)، المطابقة والتسوية.
+- مطابقة الكميات إلزامية قبل الإغلاق: المرسل = المستهلك + المرتجع + الهالك + المتبقي بالعهدة.
+- الحركات والتكاليف لا تؤثر على المخزون أو المحاسبة إلا عند الترحيل.
+- يُمنع خلط مخزون المصنع الخارجي بمخزون الشركة دون حركة موثقة، ودفتر عهدة المتعهدين منفصل عن `stock_movements`.
+- قيود WIP تُنشأ تلقائياً: مخزون إلى إنتاج تحت التشغيل، تكلفة تشغيل مستحقة إلى WIP، ثم WIP إلى منتج تام (حساب التكاليف المستحقة 2210).
+
+---
+
+## 7. قواعد قاعدة البيانات
+
+- افحص الـ schema الحالي قبل إنشاء أو تعديل أي جدول/عمود/دالة: لا تكرار للجداول أو الأعمدة أو العلاقات.
+- حافظ على سلامة المفاتيح الأساسية والأجنبية والقيود (unique, check, not null) والتوافق مع البيانات الموجودة.
+- استخدم migrations منظمة قابلة للمراجعة في `supabase/migrations/`، بتوقيت **فريد تصاعدي** لا يُعاد استخدامه (قد يتصادم مع عمل متوازٍ).
+- كل migration جديدة يجب أن تُعاد على قاعدة نظيفة: `npm run test:db`. الاستثناء الوحيد migrations معتمدة على بيانات Manager.io الحية (المسجلة في `DATA_DEPENDENT_MIGRATIONS` داخل `tests/db/harness.mjs`) وتُتخطى هناك.
+- الكائنات الموجودة في البيئة الحية فقط تحتاج shim في `tests/db/shims.sql` أو `shims-post.sql` (أدوار Supabase ونظامي `auth`/`storage`، جداول `private.manager_import_*`، صلاحيات حية مثل `accounting.journal.post`، وأعمدة المحفظة/إعادة التشغيل). **لا تُضاف shims** لـ `wallet_accounts` أو `fixed_assets` أو الحقول المخصصة لأن لها migrations حقيقية وستخفي الانحراف.
+- لا تنفذ migrations على الإنتاج دون موافقة صريحة، ولا migrations غير مختبرة على QA المشترك أكثر من مرة.
+- لا حذف بيانات أو تغيير غير قابل للاسترجاع؛ كل اختبار بيانات يكون داخل معاملة `BEGIN/ROLLBACK` ولا يترك أثراً.
+- RLS إلزامية على كل جدول عام (public) مع سياسات مبنية على الصلاحيات ونطاق الفرع.
+- لا مفاتيح سرية أو بيانات اعتماد داخل الكود أو الـ migrations أو الواجهة.
+- يُمنع تحديث أرصدة المخزون أو القيود المرحّلة من طبقة العميل؛ الوصول عبر RPC فقط.
+- الأعداد المذكورة في الوثائق التاريخية (جداول/سياسات/migrations) لا تُستخدم كمرجع؛ تحقق من الحالة الحية أو من أحدث إدخال في `PROJECT_LOG.md`.
+
+---
+
+## 8. قواعد الأمان والصلاحيات
+
+- احترم نظام المستخدمين والأدوار والصلاحيات (`moduleAccessLevels` / `canWrite`) في الواجهة **وفي الخادم/RPC** معاً.
+- لا تتجاوز صلاحيات المستخدم داخل الواجهة ولا في قاعدة البيانات؛ إخفاء زر ليس تصريحاً، والتحقق الحقيقي في الـ RPC/RLS.
+- التحقق من المدخلات على الخادم (كميات، مبالغ، تواريخ، عملة، نطاق فرع، ملكية سجل).
+- لا تكشف بيانات غير مصرح بها في الاستعلامات أو الأخطاء أو الـ logs أو ملفات التصدير.
+- نطاق المنظمة/الفرع يُشتق دائماً عبر `getErpScope()` في `src/lib/erp.ts`؛ يُمنع تثبيت منظمة أو فرع أو افتراض "MAIN".
+- كل جدول عام عليه RLS، والسياسات مرتبطة بالصلاحية وعضوية الفرع؛ راجع السياسات عند أي تعديل على الجداول أو الخدمات.
+- صلاحيات `anon` محظورة على جداول/views العامة، ودوال `SECURITY DEFINER` يجب أن تكون `search_path` صريحة وغير قابلة للتنفيذ بواسطة `anon`.
+- الترحيل والاعتماد والعمليات الحساسة تُسجَّل في سجل التدقيق، مع احترام وضع القراءة فقط (`data-readonly`) عند عدم وجود صلاحية كتابة.
+- يُمنع منعاً باتاً وضع `service_role` أو أي مفتاح سري في متغيرات `VITE_*` أو في المتصفح.
+- مبدأ أقل صلاحية لكل دور؛ ولا تُمنح عضوية أدوار أو صلاحيات مرتفعة لتجاوز قيد تقني.
+
+---
+
+## 9. قواعد الاختبار والجودة
+
+قبل اعتبار أي تعديل مكتملاً:
+
+- نفّذ الفحوص المناسبة لنوع التعديل: `npm run typecheck` دائماً، و`npm run check:all` أو الفحص المفرد ذا الصلة (`npm run check:<name>`).
+- شغّل اختبارات قاعدة البيانات المتاحة عند مساسها بالـ schema/RPC: `npm run test:db` (`node --test tests/db/*.test.mjs`).
+- بعد تعديل Edge Functions (Deno) شغّل فحص CI نفسه: `deno install --config supabase/functions/deno.json` ثم `deno check --config supabase/functions/deno.json supabase/functions/admin-create-user/index.ts supabase/functions/username-login/index.ts` — CI يفحص هذين الملفين فقط، وأي دالة جديدة لا تُفحص حتى يُحدَّث `.github/workflows/ci.yml`.
+- راجع أخطاء TypeScript (صارم: `noUnusedLocals`/`noUnusedParameters`) وأخطاء الـ console عند التحميل.
+- اختبر الوظيفة من منظور المستخدم: المسار الكامل (إنشاء ← اعتماد ← ترحيل ← عرض/طباعة/تصدير)، وحالات الرفض (صلاحية غير كافية، فترة مغلقة، كمية غير متاحة، تكرار).
+- اختبر الحالات الاستثنائية: القيم الفارغة، الصفر، السالب، تعدد العملات، فرق 0.01، والانقطاع أثناء العملية.
+- تأكد من عدم تراجع الوظائف المرتبطة (انظر القسم 3)؛ ولا تكتفِ بنجاح فحص واحد.
+- وثّق الاختبارات التي لم تتمكن من تنفيذها وسببها بوضوح، ولا تدّعِ نجاح اختبار لم يُشغَّل فعلاً.
+- **لا يوجد `lint` ولا اختبارات وحدة أمامية في هذا المشروع**؛ لا تخترع `npm run lint` أو `npm test`. الفحوص المتاحة هي عقود المصدر (`scripts/check-*.mjs`) + `typecheck` + `test:db` + بناء `npm run build`.
+- نجاح CI ليس بديلاً عن اختبار القبول الحقيقي (مستخدم حقيقي، فرعان، صلاحيات، تزامن، فشل منتصف العملية).
+
+---
+
+## 10. قواعد Git والفروع
+
+- `main` هو الفرع المستقر، و`development-next` هو فرع التطوير الافتراضي.
+- لا تدمج تغييرات غير مراجعة، ولا تحذف فروعاً أو تُعدّل تاريخ Git (rebase/force-push) دون موافقة صريحة.
+- لا تنفذ Merge أو Push أو Deploy إلا إذا كانت ضمن مهمة مصرح بها؛ ولا تشغّل GitHub Actions أو تعيد تشغيلها من تلقاء نفسك.
+- **يُمنع إنشاء أي فرع Git جديد أو worktree دون موافقة صريحة ومسبقة من المستخدم** (`PROJECT_RULES.md` قاعدة 11). يجوز استكمال العمل على فرع قائم مصرح به واتجاه الدمج إلى `development-next` فقط.
+- يُمنع `force push` على `development-next`.
+- قبل أي دفع: `git fetch` ومقارنة الفرع مع البعيد؛ لا تكتب فوق عمل قائم.
+- الدمج في `development-next` يكون واحداً تلو الآخر، وبعد كل دمج يُشغَّل `npm run check:all` و`npm run build` ويُتحقق من النتيجة قبل التالي.
+- راجع `git diff` قبل أي commit، وتأكد من عدم وجود ملفات غير مقصودة أو أسرار أو بيانات حقيقية.
+- قبل أي commit في وحدات الحسابات أو المخزون أو الفواتير: شغّل `@erp-auditor` على `git diff` فقط (انظر القسم 12).
+
+---
+
+## 11. بيئات التشغيل والنشر
+
+- **بيئة QA** (الاختبار) هي Supabase project `kgnucuzqiauufyiageez` — المسموح الوحيد لأعمال التطوير والاختبار.
+- **بيئة الإنتاج** محمية: Supabase `zscquwqjcjdzswbwzvsc` وCloudflare Worker `ms-factory-erp`. ممنوع تعديل قاعدة بياناتها أو إعداداتها أو بياناتها.
+- يُمنع نشر Production أو دمجه دون موافقة صريحة ومنفصلة.
+- لا تخلط بيانات الاختبار بالبيانات الفعلية، ولا تُدرج أرصدة أو حسابات تجريبية في الإنتاج.
+- شغّل `npm run check:env-isolation` قبل تطبيق migrations أو النشر؛ يفشل إذا أشار أي ملف env إلى الإنتاج (يوجد بعد حادثة تطبيق 26 migration على الإنتاج بالخطأ — راجع `scripts/check-env-isolation.mjs`).
+- دورة التطوير تنشر فقط عبر `npx wrangler deploy --config wrangler.dev.jsonc` (Worker `ms-factory-erp-dev`، الرابط `https://ms-factory-erp-dev.msfsys.workers.dev`). **يُمنع استخدام `wrangler.jsonc`** في دورة التطوير.
+- نسخ `.env.example` إلى `.env.local` وضبط `VITE_SUPABASE_URL` و`VITE_SUPABASE_PUBLISHABLE_KEY` فقط؛ لا أسرار في `VITE_*`.
+- النشر لا يعني الجاهزية: نجاح نشر Worker أو CI يثبت فقط أن الحزمة بُنيت ونُشرت.
+
+---
+
+## 12. قواعد استخدام الوكلاء الفرعيين
+
+عند تقسيم العمل بين أكثر من وكيل:
+
+- حدّد لكل وكيل مهمة واضحة ونتيجة متوقعة قابلة للتحقق.
+- امنع تداخل المسؤوليات، وحدّد الملفات أو النطاقات التي يعمل عليها كل وكيل قبل البدء.
+- لا تسمح لوكيلين بتعديل الملفات نفسها بالتوازي دون تنسيق؛ كل وكيل في مجلد عمل/فرع مستقل، وواحد فقط يعمل في نفس المجلد.
+- الملفات المشتركة الحساسة **تُعدَّل بالتسلسل من مُدمِج واحد فقط**: `src/App.tsx`، `src/ux-polish.css`، `PROJECT_RULES.md`، `PROJECT_LOG.md`، `package.json` / `package-lock.json`، وكذلك `AGENTS.md`.
+- كل وكيل يعيد تقريراً بالملفات التي راجعها أو عدّلها، والاختبارات التي نفّذها فعلياً ونتائجها.
+- راجع مخرجات الوكلاء قبل اعتمادها؛ الوكيل الرئيسي مسؤول عن التكامل النهائي وحل التعارضات.
+- **تسلسل العمل المعتمد:**
+  - عند بدء أي ميزة جديدة: نادِ `@erp-architect` لوضع خطة الجداول والقيود أولاً، ثم `@erp-coder` للتنفيذ، ثم `@ui-builder` لو فيها شاشات.
+  - قبل أي `git commit` في وحدة الحسابات أو المخزون أو الفواتير: شغّل `@erp-auditor` على `git diff` فقط.
+- **تحليل الفواتير وكشوف الحساب:**
+  - شغّل `@invoice-extractor` أولاً.
+  - إذا رجّع خطأ أو rate limit أو أي قيمة `null` في `subtotal` أو `tax_amount` أو `total` أو فرق حسابي أكبر من 0.01: شغّل `@vision-fallback` على نفس الملف وقارن النتيجتين.
+  - لا يُعتمد ناتج واحد عند التعارض؛ يُسجَّل الفرق وتُعلَّم الفاتورة `needs_review`.
+- **الخصوصية:** استخدم بيانات تجريبية مموّهة دائماً مع النماذج المجانية، ولا ترسل بيانات عملاء أو أرقام حسابات حقيقية.
+- **مخرجات الأوامر:** لا تطبع مخرجات build أو test كاملة في الـ shell؛ اعرض آخر 40 سطراً أو الأخطاء فقط.
+
+---
+
+## 13. قواعد التوثيق والتسليم
+
+كل مهمة تنتهي بتقرير يتضمن:
+
+1. ما الذي تم تنفيذه؟
+2. ما الملفات التي تغيّرت؟
+3. ما الوظائف المتأثرة (شاشات/خدمات/جداول/تقارير/صلاحيات)؟
+4. ما الاختبارات التي نُفّذت فعلياً ونتائجها؟ وما الذي تعذّر تنفيذه وسببه؟
+5. ما المشكلات المتبقية والمخاطر؟
+6. هل توجد خطوات تحتاج موافقة المستخدم (migration على QA، نشر، دمج، بيانات حقيقية)؟
+
+- كل تحقق فعلي يُسجَّل في `PROJECT_LOG.md` مع الأمر المنفذ والنتيجة؛ لا يُعتبر أي إصلاح محلولاً بدون اختبار موثق.
+- كل قرار عمل جديد (سياسة ترحيل، توزيع تكلفة، سلوك مستند) يُسجَّل في `PROJECT_LOG.md` ليبقى مرجعاً دائماً.
+- حالة المشروع ومعايير القبول في `docs/DELIVERY_ROADMAP.md`؛ لا تُعاد كتابتها في تقارير عابرة.
+- لا يُغلق أي بند في الخارطة أو السجل بناءً على نجاح بناء أو وجود شاشة فقط.
+
+---
+
+## 14. قواعد خاصة بالمشروع (مستخلصة من ملفاته)
+
+1. لا تفترض أن أي وظيفة مكتملة لمجرد وجود شاشة لها.
+2. لا تعتبر البيانات التجريبية بيانات فعلية.
+3. لا تُنشئ بيانات محاسبية أو مخزنية أو إنتاجية افتراضية وتتعامل معها كبيانات حقيقية.
+4. لا تنفذ استيراداً أو ترحيلاً جماعياً للبيانات (Manager.io أو غيره) دون مراجعة وموافقة.
+5. لا تحذف أو تستبدل وظائف قائمة لمجرد إعادة تصميم الواجهة.
+6. حافظ على التوافق الكامل بين العربية والإنجليزية في كل مفتاح ترجمة.
+7. راجع خطة التسليم المعتمدة (`docs/DELIVERY_ROADMAP.md`) واعتبرها مرجع تحديد حالة اكتمال المشروع.
+8. المشروع غير جاهز للإنتاج؛ لا تروّج لنتيجة أو رابط كأنها نسخة إنتاج معتمدة.
+9. لا تُدرج أرصدة أو حسابات تجريبية في الإنتاج، ولا تنسخ حالة QA إلى بيئة إنتاج دون مراجعة وموافقة مستقلة.
+10. لا تعتمد أعداد الجداول/السياسات/migrations المذكورة تاريخياً في `README.md` أو `docs/ARCHITECTURE.md` كأرقام حالية.
+11. الالتزام بأساس التصميم الموحّد وقواعد الأزرار الملزمة في `PROJECT_RULES.md`.
+12. قاعدة إزالة التعارضات دائمة: عند وجود قيمتين متنازعتين (افتراضي/مخزّن، قواعد مكررة، مسارات متوازية) يُحسم مالك واحد من المصدر ويُوثَّق في `PROJECT_LOG.md`، ولا تُترك نسخة خاسرة صامتة.
+13. المستخدم ليس مبرمجاً: التقارير بلغة واضحة وشرح الأثر العملي، والاختيار يُطلب عند قرار عمل حقيقي فقط لا عند قرارات تقنية.
+14. المشروع واحد لا يُخلط بأي مشروع آخر، ولا يُوصل بأي مشروع Supabase غير مؤكد أنه خاص بهذا النظام.
+
+---
+
+## 15. حقائق فنية ملزمة (أوامر، معمارية، مخاطر)
+
+### أوامر معتمدة
+- `npm ci` للتثبيت (Node 20+؛ CI يثبت Node 20).
+- `npm run dev` (Vite)، و`npm run preview` للحزمة المبنية.
+- `npm run typecheck` = `tsc -b --pretty`.
+- `npm run build` = `tsc -b && vite build`، لكن `prebuild` يشغّل `npm run check:all` أولاً فيفشل البناء عند خرق أي عقد.
+- `npm run check:all` = 58 فحص عقد متسلسلاً (`scripts/check-*.mjs`)؛ والفحص المفرد `npm run check:<name>`.
+- `npm run test:db` = `node --test tests/db/*.test.mjs` (PGlite؛ يعيد تشغيل `supabase/migrations` على Postgres مؤقت ولا يتصل بـ QA/Prod).
+- `npm run check:env-isolation` قبل أي migration أو نشر.
+- CI (`.github/workflows/ci.yml`) على `main` و`development-next`: `check:all` ← `npm audit --audit-level=high` ← `npm run build`، مع وظيفتين منفصلتين لفحص Deno Edge Functions و`check:env-isolation` + `test:db`.
+
+### المعمارية الفعلية
+- المدخل `src/main.tsx` ← `src/App.tsx` (القشرة: توجيه يدوي بـ `?page=<key>` و`history.pushState`، بلا مكتبة Routing، مع الثيم واللغة وحجب الصلاحيات).
+- صفحات الوحدات في `src/modules/<area>/` وتُحمَّل بـ `lazy()` وتبقى مثبّتة (مخفية) بعد أول فتح (`warmPageKeys` / `openPageTabs`)؛ أي مؤقت أو اشتراك أو effect يجب أن يعمل فقط في الصفحة الظاهرة.
+- عميل Supabase في `src/lib/supabase.ts` (نوع `Database`، و`null` عند غياب الإعداد).
+- كاش الاستعلامات `src/lib/queryCache.ts`: المفاتيح **يجب** أن تتضمن نطاق المستخدم/المنظمة/الفرع، وإلا تسربت البيانات بين النطاقات. الافتراضي 5 دقائق TTL مع stale-while-revalidate 24 ساعة، ولوحة التحكم تتجاوز بـ `ttlMs: 120_000` تحت المفاتيح `erp-dashboard:<userId>:<orgId>:<branchId>:`. أعِد استخدام `getOrLoadCached` / `invalidateQueryCache` وhook الـ realtime، ولا تُضف جلباً مكرراً.
+- التصدير والطباعة: زر الطباعة/مشاركة PDF يتبعان ترتيب المستندات الموحّد، والتصدير Excel يمر عبر نفس مسار الفلترة.
+
+### مخاطر وثغرات يجب تجنبها
+- PWA (`public/sw.js`) يعمل في نسخة الإنتاج فقط، ويخزّن قشرة التطبيق و`/assets/` المصدَّرة فقط؛ لا يخزّن استجابات Supabase/Auth/RPC، ولا يوجد ترحيل بلا اتصال. لا تُصلحه عبر `npm run dev`.
+- بيانات المبيعات والمشتريات المسودة لا أثر لها على المخزون أو الحسابات قبل الاعتماد/الترحيل.
+- لا تُشغّل سكربت مسح بحثي غير محدود: بعد `indexOf(needle, i)` تابع دائماً من `i + needle.length` (أو `i + 1`) مع سقف تكرارات. حدّد مخرجات الطباعة (`rg -m`، `Select-Object -First N`، slicing) واستخدم أدوات القراءة/البحث المخصصة بدل `node -e` العشوائي. عند تجاوز أمر للوقت أو نقله للخلفية افحص فوراً حجم ملف `.out` والمساحة الحرة، واقتل شجرة العملية كاملة إذا استمر النمو بلا حد (حادثة 58.7GB في 2026-12-14).
+- عند تعديل CSS لا تُضف طبقة تجاوز رابعة؛ أصلح المالك من المصدر وشغّل `npm run check:css-conflicts`.
+- تواريخ migrations لا تُعاد؛ التصادم يمنع إعادة تشغيل `test:db`.
+
+---
+
+## 16. إدارة التعارضات بين التعليمات (موثقة)
+
+عند تعارض تعليمة قديمة مع تعليمة جديدة، لا تُحذف القديمة بصمت؛ يُسجَّل التعارض هنا ويُحسم وفق قواعد المشروع.
+
+| التعارض | الحسم المعتمد |
+|---|---|
+| «العمل على `development-next` فقط» مقابل سماح `PROJECT_RULES.md` قاعدة 5 باستكمال فرع قائم مصرح به (`feat/...`) والدمج إلى `development-next` | `development-next` هو الافتراضي. العمل على فرع قائم آخر يتطلب موافقة صريحة مسبقة، واتجاه الدمج إلى `development-next` فقط، ولا يُلمس `main` أو الإنتاج. |
+| توثيق «لا يوجد lint/اختبارات وحدة» مقابل قاعدة عامة «شغّل اختبارات الوحدة والتكامل» | الموجود فعلاً: `typecheck` + فحوص العقود + `test:db` + `build` + فحص Deno. لا تُخترع أوامر غير موجودة، واختبارات القبول الحية تبقى مطلوبة قبل الإعلان عن جاهزية. |
+| أعداد مختلفة للجداول/السياسات/migrations بين `README.md` و`docs/ARCHITECTURE.md` و`docs/DELIVERY_ROADMAP.md` | لا يُعتمد أي رقم تاريخي؛ المرجع هو أحدث تحقق مسجل في `PROJECT_LOG.md` أو فحص حي على QA فقط. |
+| `docs/ARCHITECTURE.md` يذكر تطبيق migrations على مشروع الإنتاج `zscquwqjcjdzswbwzvsc` (سياق تاريخي) مقابل سياسة QA الحالية | السياسة الحالية أعلى: أي migration أو اختبار على QA `kgnucuzqiauufyiageez` فقط، والإنتاج يتطلب موافقة منفصلة وصريحة. |
+| وجود نشر PWA حي على رابط الإنتاج مقابل أن المشروع «غير جاهز للإنتاج» | النشر دليل على نجاح حزمة، وليس على اكتمال قواعد العمل أو جاهزية الإنتاج. |
+| تعليمات إنجليزية سابقة داخل هذا الملف (أوامر، معمارية، مخاطر) | دُمجت كلها في الأقسام 1–15 دون حذف أي قاعدة صحيحة؛ وأي تعارض داخلي يُحسم بالجدول أعلاه. |
+
+---
+
+> **تذكير أخير:** أي خطوة تمسّ قاعدة البيانات أو الإنتاج أو النشر أو Git تحتاج موافقة صريحة من المستخدم. الالتزام بهذا الملف شرط لاعتماد أي عمل، والتحقق الفعلي الموثق هو المعيار الوحيد للاكتمال.
