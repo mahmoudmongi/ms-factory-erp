@@ -5,7 +5,7 @@ import { Plus, Search, ArrowDownLeft, ArrowUpRight, Camera, X, CheckCircle2, Fil
 import type { Language } from "../../i18n";
 import type { Tables } from "../../lib/database.types";
 import { supabase } from "../../lib/supabase";
-import { getErpScope, getDatabaseError, localDateString } from "../../lib/erp";
+import { getErpScope, getDatabaseError, localDateString, fetchRowsInChunks } from "../../lib/erp";
 import DateRangeFilter from "../../components/DateRangeFilter";
 import SearchSelect from "../../components/SearchSelect";
 import BarcodeCameraScanner from "../../components/BarcodeCameraScanner";
@@ -123,7 +123,7 @@ export default function InventoryPage({language,isActive=true}:{language:Languag
    ]);
    if(p.error)throw p.error;if(w.error)throw w.error;if(o.error)throw o.error;if(mt.error)throw mt.error;setMovementsTotal(mt.count||0);setMovementsHasMore((m||[]).length===MOVEMENT_PAGE_SIZE);
    const productRows=p.data||[],productIds=productRows.map(x=>x.id);
-   const unitResult=productIds.length?await supabase.from("product_units").select("id,product_id,unit_code,conversion_to_base,is_purchase_unit,is_sales_unit").in("product_id",productIds):{data:[],error:null};
+   const unitResult=productIds.length?await fetchRowsInChunks<UnitMapping>((chunk)=>(supabase as any).from("product_units").select("id,product_id,unit_code,conversion_to_base,is_purchase_unit,is_sales_unit").in("product_id",chunk),productIds):{data:[],error:null};
    if(unitResult.error)throw unitResult.error;
    const unitCatalogResult=await supabase.from("units_of_measure").select("code,name_ar,name_en").eq("is_active",true).order("code");
    if(!unitCatalogResult.error)setUnitCatalog(unitCatalogResult.data||[]);
@@ -131,9 +131,13 @@ export default function InventoryPage({language,isActive=true}:{language:Languag
    for(const unit of (unitResult.data||[]) as UnitMapping[]){const list=unitMap.get(unit.product_id)||[];list.push(unit);unitMap.set(unit.product_id,list);}
    const productRowsWithUnits=productRows.map(product=>({...product,units:unitMap.get(product.id)||[]})) as Product[];
    const transferIds=(tr||[]).map((x:any)=>x.id);
-   const lineRows=transferIds.length?await fetchAll(supabase.from("stock_transfer_lines").select("transfer_id,product_id,variant_id,entered_quantity,unit_code").in("transfer_id",transferIds).order("id")):[];
+   const transferLineResult=transferIds.length?await fetchRowsInChunks<any>((chunk)=>(supabase as any).from("stock_transfer_lines").select("transfer_id,product_id,variant_id,entered_quantity,unit_code").in("transfer_id",chunk).order("id"),transferIds):{data:[],error:null};
+   if(transferLineResult.error)throw transferLineResult.error;
+   const lineRows=transferLineResult.data||[];
    const countIds=(sc||[]).map((x:any)=>x.id);
-   const countLineRows=countIds.length?await fetchAll(supabase.from("stock_count_lines").select("id,stock_count_id,product_id,variant_id,system_quantity,counted_quantity,variance_quantity,unit_cost,unit_code,notes").in("stock_count_id",countIds).order("id")):[];
+   const countLineResult=countIds.length?await fetchRowsInChunks<any>((chunk)=>(supabase as any).from("stock_count_lines").select("id,stock_count_id,product_id,variant_id,system_quantity,counted_quantity,variance_quantity,unit_cost,unit_code,notes").in("stock_count_id",chunk).order("id"),countIds):{data:[],error:null};
+   if(countLineResult.error)throw countLineResult.error;
+   const countLineRows=countLineResult.data||[];
    const fifoResult=await supabase.rpc("inventory_fifo_aging",{p_branch_id:scope.branchId,p_as_of_date:localDateString()});if(fifoResult.error)throw fifoResult.error;
    const sourceMap:Record<string,string>={};
     const numberById=(rows:any[],field:string)=>new Map(rows.map(row=>[row.id,String(row[field]||"")]));

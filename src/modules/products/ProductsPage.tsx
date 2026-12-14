@@ -6,7 +6,7 @@ import type { Json, Tables } from "../../lib/database.types";
 import { supabase } from "../../lib/supabase";
 import DateRangeFilter from "../../components/DateRangeFilter";
 import PlaceholderSelect from "../../components/PlaceholderSelect";
-import { getErpScope, getDatabaseError, fetchAllRows } from "../../lib/erp";
+import { getErpScope, getDatabaseError, fetchAllRows, fetchRowsInChunks } from "../../lib/erp";
 import { getOrLoadCached, invalidateQueryCache } from "../../lib/queryCache";
 import { useErpRealtimeRefresh } from "../../lib/realtime";
 import { deleteAttachment, isImageMime, listLatestAttachments, resolveAttachmentUrl, resolveProductImageUrls, uploadAttachment, type DocumentAttachment } from "../../lib/attachments";
@@ -142,7 +142,7 @@ export default function ProductsPage({ language,canWrite=true,isActive=true }: {
         const rows=await fetchAllRows((supabase as any).from("stock_movements").select("id,movement_date,movement_type,quantity_in,quantity_out,product_id,warehouse_id,unit_code,unit_cost,variant_id,source_document_id,purchase_receipt_id,purchase_return_id,sales_return_id,transfer_id,stock_count_id,production_order_id,production_receipt_id,subcontract_job_id,subcontract_job_receipt_id").eq("branch_id",scope.branchId).eq("product_id",movementProduct.id).order("movement_date",{ascending:true}).order("id"));
         const movements=(rows.data||[]) as any[];
         const docIds=[...new Set(movements.map(m=>m.source_document_id).filter(Boolean))];
-        const docs=docIds.length?await fetchAllRows((supabase as any).from("documents").select("id,document_number").in("id",docIds)):{data:[],error:null};
+        const docs=docIds.length?await fetchRowsInChunks<any>((chunk)=>(supabase as any).from("documents").select("id,document_number").in("id",chunk),docIds):{data:[],error:null};
         const docMap=new Map((docs.data||[]).map((d:any)=>[d.id,shortDocumentNumber(d.document_number)]));
         if(alive)setProductMovements(movements.map(m=>({...m,sourceLabel:m.source_document_id?(docMap.get(m.source_document_id)||"—"):"—"})));
       }catch{if(alive)setProductMovements([]);}
@@ -213,10 +213,10 @@ export default function ProductsPage({ language,canWrite=true,isActive=true }: {
         const productRows=(p.data||[]) as Array<ProductRow & {variant_count:number}>;
         const productIds=productRows.map(item=>item.id);
         const variants=productIds.length
-          ? await fetchAllRows<VariantRow>(client.from("product_variants").select("*").in("product_id",productIds))
+          ? await fetchRowsInChunks<VariantRow>((chunk)=>client.from("product_variants").select("*").in("product_id",chunk),productIds)
           : {data:[],error:null};
         if(variants.error)throw variants.error;
-        const balanceRows=productIds.length?await fetchAllRows<{product_id:string;quantity_on_hand:number}>(client.from("inventory_valuation").select("product_id,quantity_on_hand").eq("branch_id",scope.branchId).in("product_id",productIds)):{data:[],error:null};
+        const balanceRows=productIds.length?await fetchRowsInChunks<{product_id:string;quantity_on_hand:number}>((chunk)=>client.from("inventory_valuation").select("product_id,quantity_on_hand").eq("branch_id",scope.branchId).in("product_id",chunk),productIds):{data:[],error:null};
         if(balanceRows.error)throw balanceRows.error;
         const balances:Record<string,number>={};
         for(const row of balanceRows.data||[])balances[row.product_id]=(balances[row.product_id]||0)+Number(row.quantity_on_hand||0);
@@ -258,10 +258,10 @@ export default function ProductsPage({ language,canWrite=true,isActive=true }: {
       if(page.error)throw page.error;
       const rows=(page.data||[]) as Array<ProductRow & {variant_count:number}>;
       const ids=rows.map(row=>row.id);
-      const variantPage=ids.length?await fetchAllRows<VariantRow>(supabase.from("product_variants").select("*").in("product_id",ids)):{data:[],error:null};
+      const variantPage=ids.length?await fetchRowsInChunks<VariantRow>((chunk)=>(supabase as any).from("product_variants").select("*").in("product_id",chunk),ids):{data:[],error:null};
       if(variantPage.error)throw variantPage.error;
       const moreBalances:Record<string,number>={};
-      if(ids.length){const scope=await getErpScope();const balancePage=await fetchAllRows<{product_id:string;quantity_on_hand:number}>(supabase.from("inventory_valuation").select("product_id,quantity_on_hand").eq("branch_id",scope.branchId).in("product_id",ids));if(balancePage.error)throw balancePage.error;for(const row of balancePage.data||[])moreBalances[row.product_id]=(moreBalances[row.product_id]||0)+Number(row.quantity_on_hand||0);setProductBalances(current=>({...current,...moreBalances}));}
+      if(ids.length){const scope=await getErpScope();const balancePage=await fetchRowsInChunks<{product_id:string;quantity_on_hand:number}>((chunk)=>(supabase as any).from("inventory_valuation").select("product_id,quantity_on_hand").eq("branch_id",scope.branchId).in("product_id",chunk),ids);if(balancePage.error)throw balancePage.error;for(const row of balancePage.data||[])moreBalances[row.product_id]=(moreBalances[row.product_id]||0)+Number(row.quantity_on_hand||0);setProductBalances(current=>({...current,...moreBalances}));}
       const byProduct=new Map<string,VariantRow[]>();
       for(const variant of variantPage.data||[]){const list=byProduct.get(variant.product_id)||[];list.push(variant);byProduct.set(variant.product_id,list);}
       setProducts(current=>{const existing=new Set(current.map(row=>row.id));return [...current,...rows.filter(row=>!existing.has(row.id)).map(row=>({...row,variants:byProduct.get(row.id)||[]}))];});

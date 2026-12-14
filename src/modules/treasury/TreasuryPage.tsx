@@ -5,7 +5,7 @@ import { getOrLoadCached, invalidateQueryCache } from "../../lib/queryCache";
 import { Plus, Search, ArrowDownLeft, ArrowUpRight, Check, Ban, Landmark, X, Printer, Share2, FileSpreadsheet, Stamp, Link2, Pencil, Save } from "lucide-react";
 import type { Language } from "../../i18n";
 import { supabase } from "../../lib/supabase";
-import { getErpScope, getDatabaseError, localDateString, fetchAllRows } from "../../lib/erp";
+import { getErpScope, getDatabaseError, localDateString, fetchAllRows, fetchRowsInChunks } from "../../lib/erp";
 import DateRangeFilter from "../../components/DateRangeFilter";
 import SearchSelect from "../../components/SearchSelect";
 import PlaceholderSelect from "../../components/PlaceholderSelect";
@@ -52,7 +52,7 @@ export default function TreasuryPage({language,canWrite=true,canSetup=false,vouc
  const [sortState,setSortState]=useState<{key:string;direction:"asc"|"desc"}>({key:"",direction:"asc"});
  const [cashBoxes,setCashBoxes]=useState<CashBox[]>([]),[banks,setBanks]=useState<BankAccount[]>([]),[wallets,setWallets]=useState<WalletAccount[]>([]),[vouchers,setVouchers]=useState<Voucher[]>([]),[transfers,setTransfers]=useState<Transfer[]>([]),[selectedVoucher,setSelectedVoucher]=useState<Voucher|null>(null),[selectedTransfer,setSelectedTransfer]=useState<Transfer|null>(null),[selectedTenders,setSelectedTenders]=useState<TenderRow[]>([]);const [journalNumbers,setJournalNumbers]=useState<Map<string,string>>(new Map());
  const [journalLines,setJournalLines]=useState<any[]>([]),[journalLinesJournalId,setJournalLinesJournalId]=useState(""),[journalLinesLoading,setJournalLinesLoading]=useState(false);
- useEffect(()=>{const ids=[...new Set([...vouchers.map(v=>v.journal_id),...transfers.map(v=>v.journal_id)].filter(Boolean) as string[])].filter(id=>!journalNumbers.has(id));if(!ids.length||!supabase)return;let cancelled=false;(async()=>{const r=await fetchAllRows((supabase as any).from("journals").select("id,journal_number").in("id",ids));if(cancelled||r.error)return;setJournalNumbers(prev=>{const next=new Map(prev);for(const x of (r.data||[]) as any[])next.set(x.id,x.journal_number);return next;});})();return ()=>{cancelled=true;};},[vouchers,transfers]);
+ useEffect(()=>{const ids=[...new Set([...vouchers.map(v=>v.journal_id),...transfers.map(v=>v.journal_id)].filter(Boolean) as string[])].filter(id=>!journalNumbers.has(id));if(!ids.length||!supabase)return;let cancelled=false;(async()=>{const r=await fetchRowsInChunks<any>((chunk)=>(supabase as any).from("journals").select("id,journal_number").in("id",chunk),ids);if(cancelled||r.error)return;setJournalNumbers(prev=>{const next=new Map(prev);for(const x of (r.data||[]) as any[])next.set(x.id,x.journal_number);return next;});})();return ()=>{cancelled=true;};},[vouchers,transfers]);
  const [voucherCount,setVoucherCount]=useState(0),[voucherListCount,setVoucherListCount]=useState(0),[voucherPage,setVoucherPage]=useState(0),[transferListCount,setTransferListCount]=useState(0),[transferPage,setTransferPage]=useState(0);
  const voucherPageSize=50;
  const voucherPdfRef=useRef<HTMLDivElement>(null);
@@ -112,16 +112,30 @@ export default function TreasuryPage({language,canWrite=true,canSetup=false,vouc
  // regardless of the active treasury tab (the receipt/payment buttons live in
  // the shared toolbar). Load them once per scope, then reuse the query cache.
  async function loadVoucherReferences(scope:{organizationId:string;branchId:string},referenceKey:string,force=false){
-  const [partyResult,invoiceResult,reservationResult]=await Promise.all([
+  // Picker universe comes from the server-side settlement view (open
+  // invoices only: outstanding or returned amounts), so totals/returns are
+  // aggregated in SQL instead of downloading every document line and posted
+  // return in branch history. Semantics below are unchanged:
+  // total = invoice_total - returned + refunded, outstanding = total - reserved.
+  const [partyResult,settlementResult,reservationResult]=await Promise.all([
    cachedRows<Party>(db.from("parties").select("id,party_code,name_ar,name_en,party_kind,phone").eq("organization_id",scope.organizationId).eq("is_active",true).order("party_code"),referenceKey+"parties",force),
-   cachedRows<any>(db.from("documents").select("id,document_number,document_date,document_type,party_id,currency_code,exchange_rate,header_discount_amount,due_date,notes").eq("branch_id",scope.branchId).eq("status","posted").in("document_type",["sales_invoice","purchase_invoice"]).order("document_date",{ascending:false}),referenceKey+"invoices",force),
+   cachedRows<any>(db.from("invoice_settlement_status").select("invoice_document_id,document_type,party_id,currency_code,document_date,due_date,invoice_total,returned_amount,outstanding_amount").eq("branch_id",scope.branchId).or("outstanding_amount.gt.0.005,returned_amount.gt.0.005").order("document_date",{ascending:false}),referenceKey+"open-invoices",force),
    cachedRows<any>(db.from("cash_invoice_allocation_reservations").select("invoice_document_id,reserved_amount").eq("branch_id",scope.branchId),referenceKey+"reservations",force)
   ]);
-  for(const r of [partyResult,invoiceResult,reservationResult])if(r.error)throw r.error;
-  const invoiceRows=(invoiceResult.data||[]) as any[],invoiceIds=invoiceRows.map(x=>x.id);
-  const lineRows=invoiceIds.length?await getOrLoadCached<{document_id:string;line_total:number}[]>(referenceKey+"invoice-lines",async()=>{const r=await fetchAllRows<{document_id:string;line_total:number}>(db.from("document_lines").select("document_id,line_total").in("document_id",invoiceIds));if(r.error)throw r.error;return r.data||[];},{force}):[];
-  const totalByInvoice=new Map<string,number>();
-  for(const line of lineRows)totalByInvoice.set(line.document_id,(totalByInvoice.get(line.document_id)||0)+Number(line.line_total));
+  for(const r of [partyResult,settlementResult,reservationResult])if(r.error)throw r.error;
+  const settlementRows=(settlementResult.data||[]) as any[];
+  // Display universe also includes invoices that already carry allocations
+  // (reserved amounts), even when fully settled, so allocation rows and the
+  // voucher match panel keep their invoice number/total instead of "—".
+  const reservedInvoiceIds=[...new Set(((reservationResult.data||[]) as any[]).map((x:any)=>x.invoice_document_id).filter(Boolean))];
+  const reservedSettlement=reservedInvoiceIds.length?await fetchRowsInChunks<any>((chunk)=>db.from("invoice_settlement_status").select("invoice_document_id,document_type,party_id,currency_code,document_date,due_date,invoice_total,returned_amount,outstanding_amount").in("invoice_document_id",chunk),reservedInvoiceIds):{data:[],error:null} as any;
+  if(reservedSettlement.error)throw reservedSettlement.error;
+  const settlementById=new Map<string,any>();
+  for(const row of [...settlementRows,...((reservedSettlement.data||[]) as any[])])if(!settlementById.has(row.invoice_document_id))settlementById.set(row.invoice_document_id,row);
+  const allSettlementRows=[...settlementById.values()],invoiceIds=allSettlementRows.map(x=>x.invoice_document_id);
+  const docResult=invoiceIds.length?await fetchRowsInChunks<any>((chunk)=>db.from("documents").select("id,document_number,exchange_rate,notes").in("id",chunk),invoiceIds):{data:[],error:null} as any;
+  if(docResult.error)throw docResult.error;
+  const docById=new Map<string,any>(((docResult.data||[]) as any[]).map(x=>[x.id,x]));
   const reservedByInvoice=new Map<string,number>();
   for(const row of (reservationResult.data||[]) as any[])reservedByInvoice.set(row.invoice_document_id,Number(row.reserved_amount||0));
   // Posted returns reduce what can still be collected/paid on an invoice
@@ -131,8 +145,8 @@ export default function TreasuryPage({language,canWrite=true,canSetup=false,vouc
   const returnedByInvoice=new Map<string,number>(),refundedByInvoice=new Map<string,number>();
   if(invoiceIds.length){
    const [salesReturnRows,purchaseReturnRows]=await Promise.all([
-    fetchAllRows<any>(db.from("sales_returns").select("id,sales_invoice_document_id,total_amount").eq("branch_id",scope.branchId).eq("status","posted").in("sales_invoice_document_id",invoiceIds)),
-    fetchAllRows<any>(db.from("purchase_returns").select("id,purchase_invoice_document_id,total_amount").eq("branch_id",scope.branchId).eq("status","posted").in("purchase_invoice_document_id",invoiceIds)),
+    fetchRowsInChunks<any>((chunk)=>db.from("sales_returns").select("id,sales_invoice_document_id,total_amount").eq("branch_id",scope.branchId).eq("status","posted").in("sales_invoice_document_id",chunk),invoiceIds),
+    fetchRowsInChunks<any>((chunk)=>db.from("purchase_returns").select("id,purchase_invoice_document_id,total_amount").eq("branch_id",scope.branchId).eq("status","posted").in("purchase_invoice_document_id",chunk),invoiceIds),
    ]);
    if(salesReturnRows.error)throw salesReturnRows.error;
    if(purchaseReturnRows.error)throw purchaseReturnRows.error;
@@ -140,14 +154,14 @@ export default function TreasuryPage({language,canWrite=true,canSetup=false,vouc
    for(const r of (salesReturnRows.data||[]) as any[]){returnInvoiceById.set(r.id,r.sales_invoice_document_id);salesReturnIds.push(r.id);returnedByInvoice.set(r.sales_invoice_document_id,(returnedByInvoice.get(r.sales_invoice_document_id)||0)+Number(r.total_amount||0));}
    for(const r of (purchaseReturnRows.data||[]) as any[]){returnInvoiceById.set(r.id,r.purchase_invoice_document_id);purchaseReturnIds.push(r.id);returnedByInvoice.set(r.purchase_invoice_document_id,(returnedByInvoice.get(r.purchase_invoice_document_id)||0)+Number(r.total_amount||0));}
    const [salesAllocRows,purchaseAllocRows]=await Promise.all([
-    salesReturnIds.length?fetchAllRows<any>(db.from("cash_document_return_allocations").select("cash_document_id,sales_return_id,allocated_amount").in("sales_return_id",salesReturnIds)):{data:[],error:null} as any,
-    purchaseReturnIds.length?fetchAllRows<any>(db.from("cash_document_return_allocations").select("cash_document_id,purchase_return_id,allocated_amount").in("purchase_return_id",purchaseReturnIds)):{data:[],error:null} as any,
+    salesReturnIds.length?fetchRowsInChunks<any>((chunk)=>db.from("cash_document_return_allocations").select("cash_document_id,sales_return_id,allocated_amount").in("sales_return_id",chunk),salesReturnIds):{data:[],error:null} as any,
+    purchaseReturnIds.length?fetchRowsInChunks<any>((chunk)=>db.from("cash_document_return_allocations").select("cash_document_id,purchase_return_id,allocated_amount").in("purchase_return_id",chunk),purchaseReturnIds):{data:[],error:null} as any,
    ]);
    if((salesAllocRows as any).error)throw (salesAllocRows as any).error;
    if((purchaseAllocRows as any).error)throw (purchaseAllocRows as any).error;
    const allocData=[...((salesAllocRows.data||[]) as any[]),...((purchaseAllocRows.data||[]) as any[])];
    const cashIds=[...new Set(allocData.map((r:any)=>r.cash_document_id).filter(Boolean))];
-   const cashRows=cashIds.length?await fetchAllRows<any>(db.from("cash_documents").select("id,status").in("id",cashIds)):{data:[],error:null} as any;
+   const cashRows=cashIds.length?await fetchRowsInChunks<any>((chunk)=>db.from("cash_documents").select("id,status").in("id",chunk),cashIds):{data:[],error:null} as any;
    if((cashRows as any).error)throw (cashRows as any).error;
    const postedCash=new Set(((cashRows.data||[]) as any[]).filter((r:any)=>r.status==="posted").map((r:any)=>r.id));
    for(const a of allocData as any[]){if(!postedCash.has(a.cash_document_id))continue;const invoiceId=returnInvoiceById.get(a.sales_return_id||a.purchase_return_id);if(invoiceId)refundedByInvoice.set(invoiceId,(refundedByInvoice.get(invoiceId)||0)+Number(a.allocated_amount||0));}
@@ -157,7 +171,7 @@ export default function TreasuryPage({language,canWrite=true,canSetup=false,vouc
   // "total" here is the collectible/payable remainder base: invoice value
   // net of posted returns, plus refunds already paid against those returns.
   // Picker outstanding is total - reserved, matching the settlement view.
-  setInvoices(invoiceRows.map((x:any)=>({...x,total:Math.max(0,(totalByInvoice.get(x.id)||0)-Number(x.header_discount_amount||0)-(returnedByInvoice.get(x.id)||0)+(refundedByInvoice.get(x.id)||0)),reserved:reservedByInvoice.get(x.id)||0})));
+  setInvoices(allSettlementRows.map((x:any)=>{const doc=docById.get(x.invoice_document_id);return {...x,id:x.invoice_document_id,document_number:doc?.document_number||"",exchange_rate:Number(doc?.exchange_rate||1),notes:doc?.notes??null,total:Math.max(0,Number(x.invoice_total||0)-(returnedByInvoice.get(x.invoice_document_id)||0)+(refundedByInvoice.get(x.invoice_document_id)||0)),reserved:reservedByInvoice.get(x.invoice_document_id)||0};}).filter((x:any)=>x.document_number));
   return partyRows;
  }
  async function load(force=false){
@@ -209,8 +223,8 @@ export default function TreasuryPage({language,canWrite=true,canSetup=false,vouc
     const voucherRows=(voucherResult.data||[]) as Voucher[],voucherIds=voucherRows.map(v=>v.id);
     setVouchers(voucherRows);setVoucherListCount(voucherResult.count||0);
     const [allocationResult,accountAllocationResult]=await Promise.all([
-     voucherIds.length?fetchAllRows(db.from("cash_document_allocations").select("cash_document_id,invoice_document_id,allocated_amount").in("cash_document_id",voucherIds)):{data:[],error:null},
-     voucherIds.length?fetchAllRows(db.from("cash_document_account_allocations").select("id,cash_document_id,account_id,allocated_amount,memo").in("cash_document_id",voucherIds)):{data:[],error:null}
+     voucherIds.length?fetchRowsInChunks<any>((chunk)=>db.from("cash_document_allocations").select("cash_document_id,invoice_document_id,allocated_amount").in("cash_document_id",chunk),voucherIds):{data:[],error:null},
+     voucherIds.length?fetchRowsInChunks<any>((chunk)=>db.from("cash_document_account_allocations").select("id,cash_document_id,account_id,allocated_amount,memo").in("cash_document_id",chunk),voucherIds):{data:[],error:null}
     ]);
     for(const r of [allocationResult,accountAllocationResult])if(r.error)throw r.error;
     setAllocations((allocationResult.data||[]) as Allocation[]);
@@ -233,7 +247,7 @@ export default function TreasuryPage({language,canWrite=true,canSetup=false,vouc
     const reconResult=bankIds.length?await fetchAllRows(db.from("bank_reconciliations").select("*").in("bank_account_id",bankIds).order("statement_date",{ascending:false})):{data:[],error:null};
     if(reconResult.error)throw reconResult.error;
     const reconIds=(reconResult.data||[]).map((x:Reconciliation)=>x.id);
-    const reconLineResult=reconIds.length?await fetchAllRows(db.from("bank_reconciliation_lines").select("*").in("reconciliation_id",reconIds).order("transaction_date",{ascending:false})):{data:[],error:null};
+    const reconLineResult=reconIds.length?await fetchRowsInChunks<any>((chunk)=>db.from("bank_reconciliation_lines").select("*").in("reconciliation_id",chunk).order("transaction_date",{ascending:false}),reconIds):{data:[],error:null};
     if(reconLineResult.error)throw reconLineResult.error;
     const transferHistory=await fetchAllRows(db.from("cash_transfers").select("*").eq("branch_id",scope.branchId).order("transfer_date",{ascending:false}));
     if(transferHistory.error)throw transferHistory.error;
@@ -259,7 +273,7 @@ export default function TreasuryPage({language,canWrite=true,canSetup=false,vouc
  const cashTotal=cashBoxes.filter(x=>x.is_active).reduce((n,x)=>n+baseBalanceFor(x.gl_account_id),0),bankTotal=banks.filter(x=>x.is_active).reduce((n,x)=>n+baseBalanceFor(x.gl_account_id),0),walletTotal=wallets.filter(x=>x.is_active).reduce((n,x)=>n+baseBalanceFor(x.gl_account_id),0);
  const filtered=vouchers;
  const filteredTransfers=transfers;
- async function fetchJournalMap(ids:string[]){const map=new Map(journalNumbers);const missing=[...new Set(ids.filter(Boolean))].filter(id=>!map.has(id));if(missing.length&&supabase){const jr=await fetchAllRows((supabase as any).from("journals").select("id,journal_number").in("id",missing));for(const x of (jr.data||[]) as any[])map.set(x.id,x.journal_number);}return map;}
+ async function fetchJournalMap(ids:string[]){const map=new Map(journalNumbers);const missing=[...new Set(ids.filter(Boolean))].filter(id=>!map.has(id));if(missing.length&&supabase){const jr=await fetchRowsInChunks<any>((chunk)=>(supabase as any).from("journals").select("id,journal_number").in("id",chunk),missing);for(const x of (jr.data||[]) as any[])map.set(x.id,x.journal_number);}return map;}
  async function exportTreasury(){
   if(tab==="vouchers"){
    try{

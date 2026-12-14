@@ -1,7 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { useEffect, useState } from "react";
 import type { Database } from "./database.types";
-import { fetchAllRows, getErpScope } from "./erp";
+import { fetchAllRows, fetchRowsInChunks, getErpScope } from "./erp";
 import { getOrLoadCached, invalidateQueryCache } from "./queryCache";
 import { useErpRealtimeRefresh } from "./realtime";
 import { supabase } from "./supabase";
@@ -109,6 +109,21 @@ export async function fetchPartyBalancesMap(
 ): Promise<Map<string, number>> {
   const key = `party-balances:${scope.userId || "scope"}:${scope.organizationId}:${scope.branchId}:${asOf || "all"}`;
   return getOrLoadCached<Map<string, number>>(key, async () => {
+    // Preferred path: the party_balances RPC aggregates the same ledger
+    // semantics in PostgreSQL. Fall back to the client aggregation below only
+    // when the migration has not been applied yet (missing function), so a
+    // preview deployed before QA stays functional instead of blank.
+    const rpcResult = await (client as any).rpc("party_balances", {
+      p_organization_id: scope.organizationId,
+      p_as_of_date: asOf || null,
+    });
+    if (!rpcResult.error) {
+      return new Map<string, number>((rpcResult.data || []).map((row: any) => [row.party_id, Number(row.balance || 0)]));
+    }
+    const rpcError = rpcResult.error;
+    const missingFunction = rpcError.code === "42883" || rpcError.code === "PGRST202" || /party_balances|Could not find the function/i.test(rpcError.message || "");
+    if (!missingFunction) throw rpcError;
+
     const balances = new Map<string, number>();
     const add = (partyId: string | null | undefined, signedBaseAmount: number) => {
       if (!partyId || !Number.isFinite(signedBaseAmount)) return;
@@ -165,9 +180,7 @@ export async function fetchPartyBalancesMap(
 
     if (documents.length) {
       const ids = documents.map((d) => d.id);
-      const lineResult = await fetchAllRows<{ document_id: string; line_total: number }>(
-        (client as any).from("document_lines").select("document_id,line_total").in("document_id", ids),
-      );
+      const lineResult = await fetchRowsInChunks<{ document_id: string; line_total: number }>((chunk) => (client as any).from("document_lines").select("document_id,line_total").in("document_id", chunk), ids);
       if (lineResult.error) throw lineResult.error;
       const totals = new Map<string, number>();
       for (const line of lineResult.data || []) totals.set(line.document_id, (totals.get(line.document_id) || 0) + Number(line.line_total || 0));

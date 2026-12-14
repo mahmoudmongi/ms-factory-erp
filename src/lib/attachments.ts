@@ -1,4 +1,5 @@
 import { supabase } from "./supabase";
+import { fetchRowsInChunks } from "./erp";
 
 /**
  * Document attachments on the private bucket `ms-factory-attachments`.
@@ -68,13 +69,13 @@ export async function listLatestAttachments(
   const result = new Map<string, DocumentAttachment>();
   const ids = [...new Set(entityIds.filter(Boolean))];
   if (!supabase || !ids.length) return result;
-  const { data, error } = await (supabase as any)
+  const { data, error } = await fetchRowsInChunks<DocumentAttachment>((chunk) => (supabase as any)
     .from("document_attachments")
     .select(ATTACHMENT_COLUMNS)
     .eq("entity_type", entityType)
-    .in("entity_id", ids)
+    .in("entity_id", chunk)
     .eq("status", "uploaded")
-    .order("created_at", { ascending: false });
+    .order("created_at", { ascending: false }), ids);
   throwIfError(error);
   for (const row of (data ?? []) as DocumentAttachment[]) {
     if (!result.has(row.entity_id)) result.set(row.entity_id, row);

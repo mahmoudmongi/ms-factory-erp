@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Ban, Printer, RotateCcw, Share2, Trash2, X } from "lucide-react";
 import type { Language } from "../../i18n";
 import { supabase } from "../../lib/supabase";
-import { fetchAllRows, getDatabaseError, getErpScope } from "../../lib/erp";
+import { fetchAllRows, fetchRowsInChunks, getDatabaseError, getErpScope } from "../../lib/erp";
 import { useErpRealtimeRefresh } from "../../lib/realtime";
 import { currencyLabel, formatDate, shortDocumentNumber, shortJournalNumber } from "../../lib/format";
 import DateRangeFilter from "../../components/DateRangeFilter";
@@ -164,8 +164,8 @@ export default function MovementTimelinePage({ language, canSalesWrite, canPurch
         if (doc.data.party_id) { const r = await db.from("parties").select("name_ar,name_en,party_code").eq("id", doc.data.party_id).maybeSingle(); if (!r.error) party = r.data; }
         const lineRows = lines.data || [], productIds = [...new Set(lineRows.map((x: any) => x.product_id))], variantIds = [...new Set(lineRows.map((x: any) => x.variant_id).filter(Boolean))];
         const [products, variants] = await Promise.all([
-          productIds.length ? db.from("products").select("id,sku,name_ar,name_en").in("id", productIds) : Promise.resolve({ data: [], error: null }),
-          variantIds.length ? db.from("product_variants").select("id,size_code,color_code").in("id", variantIds) : Promise.resolve({ data: [], error: null }),
+          productIds.length ? fetchRowsInChunks<any>((chunk)=>db.from("products").select("id,sku,name_ar,name_en").in("id", chunk), productIds as string[]) : Promise.resolve({ data: [], error: null }),
+          variantIds.length ? fetchRowsInChunks<any>((chunk)=>db.from("product_variants").select("id,size_code,color_code").in("id", chunk), variantIds as string[]) : Promise.resolve({ data: [], error: null }),
         ]);
         if (products.error) throw products.error;
         if (variants.error) throw variants.error;
@@ -192,10 +192,10 @@ export default function MovementTimelinePage({ language, canSalesWrite, canPurch
         if (d.party_id) { const r = await db.from("parties").select("name_ar,name_en").eq("id", d.party_id).maybeSingle(); if (!r.error) party = r.data; }
         const allocRows = (allocs.data || []) as any[];
         const invoiceNumbers = new Map<string, string>();
-        if (allocRows.length) { const inv = await fetchAllRows(db.from("documents").select("id,document_number").in("id", [...new Set(allocRows.map((a: any) => a.invoice_document_id))])); for (const x of (inv.data || []) as any[]) invoiceNumbers.set(x.id, x.document_number); }
+        if (allocRows.length) { const inv = await fetchRowsInChunks<any>((chunk)=>db.from("documents").select("id,document_number").in("id", chunk), [...new Set(allocRows.map((a: any) => a.invoice_document_id))]); for (const x of (inv.data || []) as any[]) invoiceNumbers.set(x.id, x.document_number); }
         const acctRows = (acctAllocs.data || []) as any[];
         const accountNames = new Map<string, string>();
-        if (acctRows.length) { const acc = await fetchAllRows(db.from("chart_of_accounts").select("id,account_code,name_ar,name_en").in("id", [...new Set(acctRows.map((a: any) => a.account_id))])); for (const x of (acc.data || []) as any[]) accountNames.set(x.id, `${x.account_code || ""} · ${ar ? x.name_ar : (x.name_en || x.name_ar)}`); }
+        if (acctRows.length) { const acc = await fetchRowsInChunks<any>((chunk)=>db.from("chart_of_accounts").select("id,account_code,name_ar,name_en").in("id", chunk), [...new Set(acctRows.map((a: any) => a.account_id))]); for (const x of (acc.data || []) as any[]) accountNames.set(x.id, `${x.account_code || ""} · ${ar ? x.name_ar : (x.name_en || x.name_ar)}`); }
         let journalNumber: string | null = null;
         if (d.journal_id) { const jr = await db.from("journals").select("journal_number").eq("id", d.journal_id).maybeSingle(); if (!jr.error) journalNumber = jr.data?.journal_number || null; }
         setDetail({ ...d, party, journalNumber, allocations: allocRows, invoiceNumbers, accountAllocations: acctRows, accountNames, tenders: (tenders.data || []) as any[], cashBoxes: (cashBoxesR.data || []) as any[], banks: (banksR.data || []) as any[], wallets: (walletsR.data || []) as any[] });

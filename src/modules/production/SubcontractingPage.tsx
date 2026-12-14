@@ -10,7 +10,7 @@ import PlaceholderSelect from "../../components/PlaceholderSelect";
 import MoneyInput from "../../components/MoneyInput";
 import type { Json, Tables } from "../../lib/database.types";
 import { supabase } from "../../lib/supabase";
-import { getErpScope, getDatabaseError, localDateString, fetchAllRows } from "../../lib/erp";
+import { getErpScope, getDatabaseError, localDateString, fetchAllRows, fetchRowsInChunks, fetchCachedRowsInChunks } from "../../lib/erp";
 import { shortDocumentNumber, formatDate, currencyLabel } from "../../lib/format";
 import { downloadExcelFile } from "../../lib/export";
 import DateInput from "../../components/DateInput";
@@ -83,13 +83,13 @@ export default function SubcontractingPage({language,isActive=true}:{language:La
    if(p.error)throw p.error;if(pa.error)throw pa.error;if(w.error)throw w.error;if(org.error)throw org.error;if(u.error)throw u.error;setCustodyError(c.error||cs.error?getDatabaseError(c.error||cs.error,language):"");
    setBaseCurrency(org.data.base_currency||"EGP");setCostDraft(v=>({...v,currency_code:v.currency_code||org.data.base_currency||"EGP"}));
    const productIds=(p.data||[]).map(x=>x.id);
-   const vr=productIds.length?await cachedRows<ProductVariant>(supabase.from("product_variants").select("id,product_id,size_code,color_code,barcode").in("product_id",productIds),referenceKey+"product-variants",force):{data:[],error:null};
-   const pu=productIds.length?await cachedRows<ProductUnit>(supabase.from("product_units").select("id,product_id,unit_code,conversion_to_base,is_base").in("product_id",productIds),referenceKey+"product-units",force):{data:[],error:null};
+   const vr=productIds.length?await fetchCachedRowsInChunks<ProductVariant>((chunk)=>(supabase as any).from("product_variants").select("id,product_id,size_code,color_code,barcode").in("product_id",chunk),productIds,referenceKey+"product-variants",{force}):{data:[],error:null};
+   const pu=productIds.length?await fetchCachedRowsInChunks<ProductUnit>((chunk)=>(supabase as any).from("product_units").select("id,product_id,unit_code,conversion_to_base,is_base").in("product_id",chunk),productIds,referenceKey+"product-units",{force}):{data:[],error:null};
    if(vr.error)throw vr.error;if(pu.error)throw pu.error;
    const [m,r,co]=await Promise.all([
-    ids.length?fetchAllRows(supabase.from("subcontract_job_materials").select("id,subcontract_job_id,material_product_id,variant_id,unit_code,source_unit_code,conversion_to_base,planned_quantity,sent_quantity,consumed_quantity,returned_quantity,waste_quantity,unit_cost").in("subcontract_job_id",ids)):{data:[],error:null},
-    ids.length?fetchAllRows(supabase.from("subcontract_job_receipts").select("id,subcontract_job_id,variant_id,received_quantity,accepted_quantity,rejected_quantity,unit_cost,receipt_date,stock_movement_id,journal_id,waste_journal_id").in("subcontract_job_id",ids)):{data:[],error:null},
-     ids.length?fetchAllRows(supabase.from("subcontract_job_costs").select("id,subcontract_job_id,cost_type,description,amount,currency_code,exchange_rate,cost_date,journal_id").in("subcontract_job_id",ids).order("cost_date",{ascending:false})):{data:[],error:null},
+    ids.length?fetchRowsInChunks<any>((chunk)=>(supabase as any).from("subcontract_job_materials").select("id,subcontract_job_id,material_product_id,variant_id,unit_code,source_unit_code,conversion_to_base,planned_quantity,sent_quantity,consumed_quantity,returned_quantity,waste_quantity,unit_cost").in("subcontract_job_id",chunk),ids):{data:[],error:null},
+    ids.length?fetchRowsInChunks<any>((chunk)=>(supabase as any).from("subcontract_job_receipts").select("id,subcontract_job_id,variant_id,received_quantity,accepted_quantity,rejected_quantity,unit_cost,receipt_date,stock_movement_id,journal_id,waste_journal_id").in("subcontract_job_id",chunk),ids):{data:[],error:null},
+     ids.length?fetchRowsInChunks<any>((chunk)=>(supabase as any).from("subcontract_job_costs").select("id,subcontract_job_id,cost_type,description,amount,currency_code,exchange_rate,cost_date,journal_id").in("subcontract_job_id",chunk).order("cost_date",{ascending:false}),ids):{data:[],error:null},
    ]);
    if(m.error)throw m.error;if(r.error)throw r.error;if(co.error)throw co.error;
    setJobs(jobRows);setProducts((p.data||[]) as Product[]);setVariants((vr.data||[]) as ProductVariant[]);setProductUnits((pu.data||[]) as ProductUnit[]);setUnits((u.data||[]) as Unit[]);setParties((pa.data||[]) as Party[]);setWarehouses((w.data||[]) as Warehouse[]);

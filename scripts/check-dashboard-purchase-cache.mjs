@@ -19,12 +19,17 @@ assert.ok(purchases.includes('await load(true);'),"Purchase mutations must force
 const trading=readFileSync("src/modules/trading/TradingPage.tsx","utf8");
 assert.ok(trading.includes('ordersLoadedKeyRef') && trading.includes('if(view!=="orders")return;') && trading.includes('isActive={isActive}'),"Trading page must load orders data only when the orders tab opens (never on mount for the default invoices view) and must not reload solely because its preserved workspace becomes visible; child realtime refresh remains visibility-aware.");
 assert.ok(trading.includes('kind==="purchases"&&purchaseView!=="invoices"') && trading.includes('invalidateQueryCache("erp-purchase-operational:")'),"Purchase cache must be invalidated even when the invoice tab is unmounted.");
-assert.ok(dashboard.includes("cachedInRows"),"Dashboard unbounded .in() id lists must load through the 40-id chunked loader (request-URI length guard).");
+for (const rpc of ["dashboard_finance_summary","dashboard_invoice_outstanding","dashboard_journal_account_totals","dashboard_cash_monthly","dashboard_production_summary","dashboard_stock_movement_summary"]) {
+  assert.ok(dashboard.includes(`rpc("${rpc}"`),`Dashboard cards must aggregate through the ${rpc} server function instead of downloading raw lines.`);
+}
+assert.ok(!dashboard.includes("finance-lines:")&&!dashboard.includes("ar-ap-lines")&&!dashboard.includes("ar-ap-allocations")&&!dashboard.includes("analytics-movements:"),"Dashboard must not fall back to downloading finance/document/journal lines for its cards.");
 assert.ok(!dashboard.includes('.in("journal_id",journalIds)')&&!dashboard.includes('.in("journal_id",histIds)'),"Dashboard must not send every journal id in a single request URI (live HTTP 500 at 417 ids).");
 const drilldown=readFileSync("src/modules/dashboard/dashboardDrilldown.ts","utf8");
 assert.ok(drilldown.includes("allInChunks"),"Dashboard drilldowns must fetch journal/invoice lines through the chunked loader.");
+assert.ok(drilldown.includes('rpcAll(dbc, "dashboard_journal_account_totals"')&&drilldown.includes('rpcAll(dbc, "dashboard_invoice_outstanding"'),"Heavy drilldowns must use the server aggregate functions instead of downloading journal/document lines.");
 assert.ok(!drilldown.includes('.in("journal_id", jids)')&&!drilldown.includes('.in("journal_id", ids)'),"Drilldowns must not send every journal id in a single request URI.");
-assert.ok(dashboard.includes("treasuryPromise=Promise.all")&&dashboard.includes("returnsPromise=Promise.all")&&dashboard.includes("namesPromise=view==="),"Dashboard first-phase independent loads (returns, treasury, analytics names, production/subcontract chains) must start early and overlap the finance chain instead of queuing behind it.");
+assert.ok(!drilldown.includes('.in("id", partyIds)')&&!drilldown.includes('.in("id", ids)'),"Drilldown party-name lookups must go through the 40-id chunked loader instead of one unbounded request URI.");
+assert.ok(dashboard.includes("treasuryPromise=Promise.all")&&dashboard.includes("returnsPromise=Promise.all")&&dashboard.includes('productionSummaryPromise=view==="analytics"'),"Dashboard first-phase independent loads (returns, treasury, production summary) must start early and overlap the finance chain instead of queuing behind it.");
 assert.ok(dashboard.includes("(async()=>{try{")&&dashboard.includes("})()]);"),"Heavy dashboard snapshots (AR/AP, profit/cash, inventory, analytics movements, low-stock) must load concurrently after first paint, not sequentially.");
 assert.ok(dashboard.includes(":drilldown:${drillKey}:"),"Drilldown results must reuse the scoped 120s dashboard cache so reopening a card's details does not re-run the full aggregation.");
 assert.ok(!drilldown.includes('returnIds.join(",")'),"Drilldown return allocations must be fetched in 40-id chunks, not joined into a single request URI.");

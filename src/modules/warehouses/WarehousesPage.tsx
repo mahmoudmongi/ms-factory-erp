@@ -3,7 +3,7 @@ import { useErpRealtimeRefresh } from "../../lib/realtime";
 import { MapPin, Plus, Search, Warehouse, X } from "lucide-react";
 import type { Language } from "../../i18n";
 import type { Tables } from "../../lib/database.types";
-import { getErpScope, getDatabaseError, fetchAllRows } from "../../lib/erp";
+import { getErpScope, getDatabaseError, fetchAllRows, fetchRowsInChunks } from "../../lib/erp";
 import { supabase } from "../../lib/supabase";
 import { shortDocumentNumber, currencyLabel, formatDate  } from "../../lib/format";
 import { getOrLoadCached, invalidateQueryCache } from "../../lib/queryCache";
@@ -85,7 +85,7 @@ export default function WarehousesPage({language,isActive=true}:{language:Langua
    if(movementResult.error)throw movementResult.error;
    const movements=(movementResult.data||[]) as any[];
    const docIds=[...new Set(movements.map(m=>m.source_document_id).filter(Boolean))];
-   const docs=docIds.length?await fetchAllRows<any>((supabase as any).from("documents").select("id,document_number").in("id",docIds)):{data:[],error:null};
+   const docs=docIds.length?await fetchRowsInChunks<any>((chunk)=>(supabase as any).from("documents").select("id,document_number").in("id",chunk),docIds):{data:[],error:null};
    const docMap=new Map((docs.data||[]).map((d:any)=>[d.id,shortDocumentNumber(d.document_number)]));
    setItemMovements(movements.map(m=>({...m,sourceLabel:m.source_document_id?(docMap.get(m.source_document_id)||"—"):"—"})));
   }catch{setItemMovements([]);}

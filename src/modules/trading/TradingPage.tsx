@@ -15,7 +15,7 @@ import SearchSelect from "../../components/SearchSelect";
 import PlaceholderSelect from "../../components/PlaceholderSelect";
 import type { Json, Tables } from "../../lib/database.types";
 import { supabase } from "../../lib/supabase";
-import { getErpScope, getDatabaseError, localDateString } from "../../lib/erp";
+import { getErpScope, getDatabaseError, localDateString, fetchRowsInChunks } from "../../lib/erp";
 import { useErpRealtimeRefresh } from "../../lib/realtime";
 import { invalidateQueryCache } from "../../lib/queryCache";
 import { takeDocumentIntent } from "../../lib/documentIntent";
@@ -67,9 +67,9 @@ export default function TradingPage({language,kind,canWrite=true,canTreasuryView
    setBaseCurrency(orgResult.data.base_currency||"EGP");
    const docs=documentResult.data||[],ids=docs.map(x=>x.id),productRows=productResult.data||[],productIds=productRows.map(x=>x.id);
    const [lineResult,variantResult,unitResult]=await Promise.all([
-    ids.length?supabase.from("document_lines").select("id,document_id,product_id,variant_id,quantity,unit_price,discount_amount,line_total").in("document_id",ids):{data:[],error:null},
-    productIds.length?supabase.from("product_variants").select("id,product_id,size_code,color_code,barcode").in("product_id",productIds):{data:[],error:null},
-     productIds.length?supabase.from("product_units").select("id,product_id,unit_code,conversion_to_base,is_purchase_unit,is_sales_unit").in("product_id",productIds):{data:[],error:null}
+    ids.length?fetchRowsInChunks<any>((chunk)=>(supabase as any).from("document_lines").select("id,document_id,product_id,variant_id,quantity,unit_price,discount_amount,line_total").in("document_id",chunk),ids):{data:[],error:null},
+    productIds.length?fetchRowsInChunks<Variant>((chunk)=>(supabase as any).from("product_variants").select("id,product_id,size_code,color_code,barcode").in("product_id",chunk),productIds):{data:[],error:null},
+     productIds.length?fetchRowsInChunks<UnitMapping>((chunk)=>(supabase as any).from("product_units").select("id,product_id,unit_code,conversion_to_base,is_purchase_unit,is_sales_unit").in("product_id",chunk),productIds):{data:[],error:null}
    ]);
    if(lineResult.error)throw lineResult.error;if(variantResult.error)throw variantResult.error;if(unitResult.error)throw unitResult.error;
    const lines=(lineResult.data||[]) as Line[],variantRows=(variantResult.data||[]) as Variant[];

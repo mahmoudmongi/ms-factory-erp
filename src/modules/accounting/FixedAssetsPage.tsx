@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Plus, CalendarClock, FileSpreadsheet } from "lucide-react";
 import type { Language } from "../../i18n";
 import { supabase } from "../../lib/supabase";
-import { getErpScope, getDatabaseError, localDateString } from "../../lib/erp";
+import { getErpScope, getDatabaseError, localDateString, fetchAllRows } from "../../lib/erp";
 import { downloadExcelFile } from "../../lib/export";
 import { shortDocumentNumber, formatDate, currencyLabel  } from "../../lib/format";
 import { docStatusLabel } from "../../lib/labels";
@@ -33,10 +33,10 @@ export default function FixedAssetsPage({language,canWrite=true}:{language:Langu
    const scope=await getErpScope();setOrganizationId(scope.organizationId);setBranchId(scope.branchId);
    const [org,a,c,fa,d]=await Promise.all([
     db.from("organizations").select("base_currency").eq("id",scope.organizationId).single(),
-    db.from("chart_of_accounts").select("id,account_code,name_ar,name_en,account_type,is_active,allow_posting").eq("organization_id",scope.organizationId).eq("is_active",true).eq("allow_posting",true).order("account_code"),
-    db.from("cost_centers").select("id,code,name_ar,name_en,is_active").eq("branch_id",scope.branchId).eq("is_active",true).order("code"),
-    db.from("fixed_assets").select("id,asset_code,name_ar,name_en,acquisition_date,in_service_date,acquisition_cost,residual_value,useful_life_months,asset_account_id,accumulated_depreciation_account_id,depreciation_expense_account_id,cost_center_id,disposal_date,disposal_proceeds,status").eq("branch_id",scope.branchId).order("acquisition_date",{ascending:false}),
-    db.from("fixed_asset_depreciations").select("id,asset_id,period_start,depreciation_amount,journal_id").eq("branch_id",scope.branchId).order("period_start",{ascending:false})
+    fetchAllRows(db.from("chart_of_accounts").select("id,account_code,name_ar,name_en,account_type,is_active,allow_posting").eq("organization_id",scope.organizationId).eq("is_active",true).eq("allow_posting",true).order("account_code")),
+    fetchAllRows(db.from("cost_centers").select("id,code,name_ar,name_en,is_active").eq("branch_id",scope.branchId).eq("is_active",true).order("code")),
+    fetchAllRows(db.from("fixed_assets").select("id,asset_code,name_ar,name_en,acquisition_date,in_service_date,acquisition_cost,residual_value,useful_life_months,asset_account_id,accumulated_depreciation_account_id,depreciation_expense_account_id,cost_center_id,disposal_date,disposal_proceeds,status").eq("branch_id",scope.branchId).order("acquisition_date",{ascending:false})),
+    fetchAllRows(db.from("fixed_asset_depreciations").select("id,asset_id,period_start,depreciation_amount,journal_id").eq("branch_id",scope.branchId).order("period_start",{ascending:false}))
    ]);
    for(const x of [org,a,c,fa,d])if(x.error)throw x.error;
    setCurrency(org.data.base_currency||"EGP");setAccounts(a.data||[]);setCenters(c.data||[]);setAssets(fa.data||[]);setDepreciations(d.data||[]);

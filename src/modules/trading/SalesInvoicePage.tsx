@@ -10,7 +10,7 @@ import PlaceholderSelect from "../../components/PlaceholderSelect";
 import type { Language } from "../../i18n";
 import type { Json, Tables } from "../../lib/database.types";
 import { supabase } from "../../lib/supabase";
-import { getErpScope, getDatabaseError, localDateString, fetchAllRows } from "../../lib/erp";
+import { getErpScope, getDatabaseError, localDateString, fetchAllRows, fetchRowsInChunks, fetchCachedRowsInChunks } from "../../lib/erp";
 import { printInvoiceDocument, shareInvoiceDocument, type InvoiceDocumentData } from "../../lib/invoiceDocument";
 import { downloadExcelFile } from "../../lib/export";
 import { useErpRealtimeRefresh } from "../../lib/realtime";
@@ -66,7 +66,7 @@ export default function SalesInvoicePage({language,canWrite=true,initialDocument
        const allocations=await fetchAllRows((supabase as any).from("cash_document_allocations").select("cash_document_id,allocated_amount").eq("invoice_document_id",selectedInvoice.id));
        const cashIds=(allocations.data||[]).map((r:any)=>r.cash_document_id);
        if(!cashIds.length){if(alive)setInvoiceVouchers([]);return;}
-       const vouchers=await fetchAllRows((supabase as any).from("cash_documents").select("id,document_number,document_date,status").in("id",cashIds));
+       const vouchers=await fetchRowsInChunks<any>((chunk)=>(supabase as any).from("cash_documents").select("id,document_number,document_date,status").in("id",chunk),cashIds);
        if(!alive)return;
        const byId=new Map((vouchers.data||[]).map((r:any)=>[r.id,r]));
        setInvoiceVouchers((allocations.data||[]).map((r:any)=>({id:r.cash_document_id,docNumber:(byId.get(r.cash_document_id) as any)?.document_number||"—",docDate:(byId.get(r.cash_document_id) as any)?.document_date||"",amount:Number(r.allocated_amount||0),status:(byId.get(r.cash_document_id) as any)?.status||""})).filter((v:any)=>v.status==="posted"));
@@ -141,11 +141,11 @@ export default function SalesInvoicePage({language,canWrite=true,initialDocument
    // only on phase-1 results (productIds / invoiceIds) — fetch them in ONE
    // parallel batch instead of three sequential round-trips.
    const [variantResult,productUnitResult,meta,invLines,settlementResult]=await Promise.all([
-    productIds.length?cachedRows<Variant>(supabase.from("product_variants").select("id,product_id,size_code,color_code,barcode").in("product_id",productIds),referenceKey+"product-variants",force):{data:[],error:null},
-    productIds.length?cachedRows<UnitMapping>(supabase.from("product_units").select("id,product_id,unit_code,conversion_to_base,is_purchase_unit,is_sales_unit").in("product_id",productIds),referenceKey+"product-units",force):{data:[],error:null},
-    invoiceIds.length?fetchAllRows(supabase.from("sales_invoices").select("document_id,sales_order_id,journal_id,warehouse_id").in("document_id",invoiceIds)):{data:[],error:null},
-    invoiceIds.length?fetchAllRows(supabase.from("document_lines").select("id,document_id,product_id,variant_id,quantity,unit_price,discount_amount,line_total,unit_code,conversion_to_base,legacy_source_item_name").in("document_id",invoiceIds)):{data:[],error:null},
-    invoiceIds.length?fetchAllRows(supabase.from("invoice_settlement_status").select("invoice_document_id,invoice_total,paid_amount,returned_amount,outstanding_amount,payment_status").in("invoice_document_id",invoiceIds)):{data:[],error:null},
+    productIds.length?fetchCachedRowsInChunks<Variant>((chunk)=>(supabase as any).from("product_variants").select("id,product_id,size_code,color_code,barcode").in("product_id",chunk),productIds,referenceKey+"product-variants",{force}):{data:[],error:null},
+    productIds.length?fetchCachedRowsInChunks<UnitMapping>((chunk)=>(supabase as any).from("product_units").select("id,product_id,unit_code,conversion_to_base,is_purchase_unit,is_sales_unit").in("product_id",chunk),productIds,referenceKey+"product-units",{force}):{data:[],error:null},
+    invoiceIds.length?fetchRowsInChunks<any>((chunk)=>(supabase as any).from("sales_invoices").select("document_id,sales_order_id,journal_id,warehouse_id").in("document_id",chunk),invoiceIds):{data:[],error:null},
+    invoiceIds.length?fetchRowsInChunks<any>((chunk)=>(supabase as any).from("document_lines").select("id,document_id,product_id,variant_id,quantity,unit_price,discount_amount,line_total,unit_code,conversion_to_base,legacy_source_item_name").in("document_id",chunk),invoiceIds):{data:[],error:null},
+    invoiceIds.length?fetchRowsInChunks<any>((chunk)=>(supabase as any).from("invoice_settlement_status").select("invoice_document_id,invoice_total,paid_amount,returned_amount,outstanding_amount,payment_status").in("invoice_document_id",chunk),invoiceIds):{data:[],error:null},
    ]);
    if(variantResult.error)throw variantResult.error;
    if(productUnitResult.error)throw productUnitResult.error;
@@ -188,7 +188,7 @@ export default function SalesInvoicePage({language,canWrite=true,initialDocument
  }
 
  const metaByInvoice=new Map(invoiceMeta.map(x=>[x.document_id,x]));
- useEffect(()=>{const ids=[...new Set(invoiceMeta.map(m=>m.journal_id).filter(Boolean))] as string[];const missing=ids.filter(id=>!journalNumbers.has(id));if(!missing.length||!supabase)return;let alive=true;supabase.from("journals").select("id,journal_number").in("id",missing).then(({data})=>{if(!alive||!data)return;setJournalNumbers(prev=>{const next=new Map(prev);data.forEach(j=>next.set(j.id,j.journal_number||""));return next;});});return ()=>{alive=false;};},[invoiceMeta]);
+ useEffect(()=>{const ids=[...new Set(invoiceMeta.map(m=>m.journal_id).filter(Boolean))] as string[];const missing=ids.filter(id=>!journalNumbers.has(id));if(!missing.length||!supabase)return;let alive=true;fetchRowsInChunks<any>((chunk)=>(supabase as any).from("journals").select("id,journal_number").in("id",chunk),missing).then(({data})=>{if(!alive||!data)return;setJournalNumbers(prev=>{const next=new Map(prev);data.forEach(j=>next.set(j.id,j.journal_number||""));return next;});});return ()=>{alive=false;};},[invoiceMeta]);
  const settlementByInvoice=new Map(settlements.map(x=>[x.invoice_document_id||"",x]));
  const settlementLabel=(id:string)=>{const status=settlementByInvoice.get(id)?.payment_status;return status==="settled"?t.settled:status==="partial"?t.partial:status==="unpaid"?t.unpaid:"—";};
  const settlementAmount=(id:string,key:"paid_amount"|"returned_amount"|"outstanding_amount")=>Number(settlementByInvoice.get(id)?.[key]||0);
@@ -206,7 +206,7 @@ export default function SalesInvoicePage({language,canWrite=true,initialDocument
   try{
    const result=await fetchAllRows<any>(buildInvoiceRegisterQuery("document_id,document_number,document_date,status,party_id,currency_code,warehouse_id,journal_id,invoice_total,paid_amount,returned_amount,outstanding_amount,payment_status,party_name_ar,party_name_en"));
    if(result.error)throw result.error;
-   const rows=result.data||[];const __jids=[...new Set(rows.map((r:any)=>r.journal_id).filter(Boolean))];const __jrows=__jids.length?await fetchAllRows<any>(supabase.from("journals").select("id,journal_number").in("id",__jids)):{data:[]};const __jmap=new Map((__jrows.data||[]).map((j:any)=>[j.id,j.journal_number]));
+   const rows=result.data||[];const __jids=[...new Set(rows.map((r:any)=>r.journal_id).filter(Boolean))];const __jrows=__jids.length?await fetchRowsInChunks<any>((chunk)=>(supabase as any).from("journals").select("id,journal_number").in("id",chunk),__jids):{data:[]};const __jmap=new Map((__jrows.data||[]).map((j:any)=>[j.id,j.journal_number]));
    downloadExcelFile("Sales-Invoices-"+new Date().toISOString().slice(0,10),["رقم المستند","التاريخ","الطرف","الإجمالي","المدفوع","المرتجع","المتبقي","حالة السداد","العملة","الحالة","رقم القيد"],rows.map((row:any)=>[shortDocumentNumber(row.document_number),formatDate(row.document_date),ar?row.party_name_ar:(row.party_name_en||row.party_name_ar),row.invoice_total,row.paid_amount,row.returned_amount,row.outstanding_amount,row.payment_status==="settled"?t.settled:row.payment_status==="partial"?t.partial:paymentStatusLabel(row.payment_status,ar),row.currency_code,docStatusLabel(row.status,ar,true),shortJournalNumber(__jmap.get(row.journal_id||""))]));
   }catch(e){setError(getDatabaseError(e,language));}finally{setLoading(false);}
  }

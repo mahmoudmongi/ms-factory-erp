@@ -7,7 +7,7 @@ import type { Tables } from "../../lib/database.types";
 import { supabase } from "../../lib/supabase";
 import DateRangeFilter from "../../components/DateRangeFilter";
 import { printStatementDocument, shareStatementDocument, type StatementDocumentData } from "../../lib/invoiceDocument";
-import { fetchAllRows, getErpScope, getDatabaseError } from "../../lib/erp";
+import { fetchAllRows, fetchRowsInChunks, getErpScope, getDatabaseError } from "../../lib/erp";
 import { getOrLoadCached, invalidateQueryCache } from "../../lib/queryCache";
 import { Share2, FileSpreadsheet, Printer } from "lucide-react";
 import { downloadExcelFile } from "../../lib/export";
@@ -101,25 +101,25 @@ export default function PartiesPage({language,canWrite=true,isActive=true}:{lang
   try{
    const scope=await getErpScope();
    const [docs,cash,salesReturns,purchaseReturns]=await Promise.all([
-    supabase.from("documents").select("id,document_number,document_date,document_type,status,currency_code,header_discount_amount,notes").eq("organization_id",scope.organizationId).eq("party_id",party.id).order("document_date",{ascending:false}),
-    supabase.from("cash_documents").select("id,document_number,document_date,document_type,amount,currency_code,status,payment_method,notes,reference_number").eq("organization_id",scope.organizationId).eq("party_id",party.id).order("document_date",{ascending:false}),
-    (supabase as any).from("sales_returns").select("id,return_number,return_date,total_amount,currency_code,status,reason,notes,sales_invoice_document_id").eq("organization_id",scope.organizationId).eq("party_id",party.id).eq("status","posted").order("return_date",{ascending:false}),
-    (supabase as any).from("purchase_returns").select("id,return_number,return_date,total_amount,currency_code,status,reason,notes,purchase_invoice_document_id").eq("organization_id",scope.organizationId).eq("party_id",party.id).eq("status","posted").order("return_date",{ascending:false})
+    fetchAllRows(supabase.from("documents").select("id,document_number,document_date,document_type,status,currency_code,header_discount_amount,notes").eq("organization_id",scope.organizationId).eq("party_id",party.id).order("document_date",{ascending:false})),
+    fetchAllRows(supabase.from("cash_documents").select("id,document_number,document_date,document_type,amount,currency_code,status,payment_method,notes,reference_number").eq("organization_id",scope.organizationId).eq("party_id",party.id).order("document_date",{ascending:false})),
+    fetchAllRows((supabase as any).from("sales_returns").select("id,return_number,return_date,total_amount,currency_code,status,reason,notes,sales_invoice_document_id").eq("organization_id",scope.organizationId).eq("party_id",party.id).eq("status","posted").order("return_date",{ascending:false})),
+    fetchAllRows((supabase as any).from("purchase_returns").select("id,return_number,return_date,total_amount,currency_code,status,reason,notes,purchase_invoice_document_id").eq("organization_id",scope.organizationId).eq("party_id",party.id).eq("status","posted").order("return_date",{ascending:false}))
    ]);
    if(docs.error)throw docs.error;if(cash.error)throw cash.error;if(salesReturns.error)throw salesReturns.error;if(purchaseReturns.error)throw purchaseReturns.error;
    const ids=(docs.data||[]).map(x=>x.id);let lineRows:any[]=[];
-   if(ids.length){const lines=await supabase.from("document_lines").select("document_id,line_total,product_id,quantity,legacy_source_item_name").in("document_id",ids);if(lines.error)throw lines.error;lineRows=lines.data||[];}
+   if(ids.length){const lines=await fetchRowsInChunks<any>((chunk)=>(supabase as any).from("document_lines").select("document_id,line_total,product_id,quantity,legacy_source_item_name").in("document_id",chunk),ids);if(lines.error)throw lines.error;lineRows=lines.data||[];}
    const totals=new Map<string,number>();for(const line of lineRows)totals.set(line.document_id,(totals.get(line.document_id)||0)+Number(line.line_total||0));
 
    const lineProductIds=[...new Set(lineRows.map((l:any)=>l.product_id).filter(Boolean))];const productNameMap=new Map<string,string>();
 
-   if(lineProductIds.length){const pr=await supabase.from("products").select("id,name_ar,name_en").in("id",lineProductIds as string[]);if(!pr.error)for(const p of (pr.data||[]) as any[])productNameMap.set(p.id,ar?p.name_ar:(p.name_en||p.name_ar));}
+   if(lineProductIds.length){const pr=await fetchRowsInChunks<any>((chunk)=>(supabase as any).from("products").select("id,name_ar,name_en").in("id",chunk),lineProductIds as string[]);if(!pr.error)for(const p of (pr.data||[]) as any[])productNameMap.set(p.id,ar?p.name_ar:(p.name_en||p.name_ar));}
 
    const docNumberById=new Map((docs.data||[]).map((d:any)=>[d.id,shortDocumentNumber(d.document_number)]));
 
    const itemsSummary=(docId:string)=>{const items=lineRows.filter((l:any)=>l.document_id===docId);if(!items.length)return "";const parts=items.slice(0,3).map((l:any)=>{const nm=productNameMap.get(l.product_id)||l.legacy_source_item_name||"";return nm?nm+" ×"+Number(l.quantity||0).toLocaleString("en-US",{maximumFractionDigits:3}):"";}).filter(Boolean);const extra=items.length>parts.length?" +"+(items.length-parts.length):"";return parts.join(ar?"، ":": ")+extra;};
 
-   const cashIds=(cash.data||[]).map((x:any)=>x.id);const allocationResult:any=cashIds.length?await supabase.from("cash_document_allocations").select("cash_document_id,invoice_document_id,allocated_amount").in("cash_document_id",cashIds):{data:[],error:null};
+   const cashIds=(cash.data||[]).map((x:any)=>x.id);const allocationResult:any=cashIds.length?await fetchRowsInChunks<any>((chunk)=>(supabase as any).from("cash_document_allocations").select("cash_document_id,invoice_document_id,allocated_amount").in("cash_document_id",chunk),cashIds):{data:[],error:null};
 
    const allocationsByCash=new Map<string,string[]>();
 
@@ -138,18 +138,18 @@ export default function PartiesPage({language,canWrite=true,isActive=true}:{lang
     // shown as movements so the running statement balance ends at the same
     // figure as the parties list. Journals linked to a source document are
     // already represented by that document and are excluded.
-    const attributedLines=await supabase.from("journal_lines").select("id,journal_id,debit,credit,currency_code").eq("party_id",party.id).in("account_code",["1200","2100"]);
+    const attributedLines=await fetchAllRows(supabase.from("journal_lines").select("id,journal_id,debit,credit,currency_code").eq("party_id",party.id).in("account_code",["1200","2100"]));
     if(attributedLines.error)throw attributedLines.error;
     const attributedJournalIds=[...new Set(((attributedLines.data||[]) as any[]).map((l:any)=>l.journal_id))];
     let journalItems:any[]=[];
     if(attributedJournalIds.length){
      const [journalRows,linkedSalesInvoices,linkedPurchaseInvoices,linkedCashDocuments,linkedSalesReturns,linkedPurchaseReturns]=await Promise.all([
-      supabase.from("journals").select("id,journal_number,journal_date,description,status").in("id",attributedJournalIds),
-      supabase.from("sales_invoices").select("journal_id").not("journal_id","is",null),
-      supabase.from("purchase_invoices").select("journal_id").not("journal_id","is",null),
-      supabase.from("cash_documents").select("journal_id").eq("organization_id",scope.organizationId).not("journal_id","is",null),
-      (supabase as any).from("sales_returns").select("journal_id").eq("organization_id",scope.organizationId).not("journal_id","is",null),
-      (supabase as any).from("purchase_returns").select("journal_id").eq("organization_id",scope.organizationId).not("journal_id","is",null),
+      fetchRowsInChunks<any>((chunk)=>(supabase as any).from("journals").select("id,journal_number,journal_date,description,status").in("id",chunk),attributedJournalIds),
+      fetchRowsInChunks<any>((chunk)=>(supabase as any).from("sales_invoices").select("journal_id").in("journal_id",chunk),attributedJournalIds),
+      fetchRowsInChunks<any>((chunk)=>(supabase as any).from("purchase_invoices").select("journal_id").in("journal_id",chunk),attributedJournalIds),
+      fetchRowsInChunks<any>((chunk)=>(supabase as any).from("cash_documents").select("journal_id").eq("organization_id",scope.organizationId).in("journal_id",chunk),attributedJournalIds),
+      fetchRowsInChunks<any>((chunk)=>(supabase as any).from("sales_returns").select("journal_id").eq("organization_id",scope.organizationId).in("journal_id",chunk),attributedJournalIds),
+      fetchRowsInChunks<any>((chunk)=>(supabase as any).from("purchase_returns").select("journal_id").eq("organization_id",scope.organizationId).in("journal_id",chunk),attributedJournalIds),
      ]);
      if(journalRows.error)throw journalRows.error;
      const linkedJournals=new Set<string>();
@@ -171,7 +171,7 @@ export default function PartiesPage({language,canWrite=true,isActive=true}:{lang
      const {data:lineData,error:lineError}=await supabase.from("journal_lines").select("*").eq("journal_id",m.id);if(lineError)throw lineError;
      const accountCodes=[...new Set(((lineData||[]) as any[]).map((l:any)=>l.account_code))];
      const accountNames=new Map<string,string>();
-     if(accountCodes.length){const ac=await supabase.from("chart_of_accounts").select("account_code,name_ar,name_en").in("account_code",accountCodes as string[]);if(!ac.error)for(const a of (ac.data||[]) as any[])accountNames.set(a.account_code,a.account_code+" — "+(ar?a.name_ar:(a.name_en||a.name_ar)));}
+     if(accountCodes.length){const ac=await fetchRowsInChunks<any>((chunk)=>(supabase as any).from("chart_of_accounts").select("account_code,name_ar,name_en").in("account_code",chunk),accountCodes as string[]);if(!ac.error)for(const a of (ac.data||[]) as any[])accountNames.set(a.account_code,a.account_code+" — "+(ar?a.name_ar:(a.name_en||a.name_ar)));}
      setSourceDoc({kind:"document",header:{...data,document_number:(data as any).journal_number,document_date:(data as any).journal_date,document_type:m.type},lines:((lineData||[]) as any[]).map((l:any)=>({id:l.id,productName:accountNames.get(l.account_code)||l.account_code,quantity:1,unit_price:Number(l.debit||0)-Number(l.credit||0),discount_amount:0,line_total:Number(l.debit||0)-Number(l.credit||0)}))});
     }else if(m.type==="sales_return"||m.type==="purchase_return"){
     const table=m.type==="sales_return"?"sales_returns":"purchase_returns",lineTable=m.type==="sales_return"?"sales_return_lines":"purchase_return_lines",fk=m.type==="sales_return"?"sales_return_id":"purchase_return_id";
@@ -179,7 +179,7 @@ export default function PartiesPage({language,canWrite=true,isActive=true}:{lang
     const {data:lineData,error:lineError}=await (supabase as any).from(lineTable).select("*").eq(fk,m.id);if(lineError)throw lineError;
     const productIds=[...new Set(((lineData||[]) as any[]).map(l=>l.product_id).filter(Boolean))];
     const names=new Map<string,string>();
-    if(productIds.length){const pr=await supabase.from("products").select("id,name_ar,name_en").in("id",productIds as string[]);if(!pr.error)for(const p of (pr.data||[]) as any[])names.set(p.id,ar?p.name_ar:(p.name_en||p.name_ar));}
+    if(productIds.length){const pr=await fetchRowsInChunks<any>((chunk)=>(supabase as any).from("products").select("id,name_ar,name_en").in("id",chunk),productIds as string[]);if(!pr.error)for(const p of (pr.data||[]) as any[])names.set(p.id,ar?p.name_ar:(p.name_en||p.name_ar));}
     setSourceDoc({kind:"document",header:{...data,document_number:data.return_number,document_date:data.return_date,document_type:m.type},lines:((lineData||[]) as any[]).map(l=>({id:l.id,productName:names.get(l.product_id)||"—",quantity:l.returned_quantity,unit_price:l.unit_price,discount_amount:0,line_total:l.line_total}))});
    }else if(cashTypes.includes(m.type)){
     const {data,error}=await supabase.from("cash_documents").select("*").eq("id",m.id).single();if(error)throw error;
@@ -189,7 +189,7 @@ export default function PartiesPage({language,canWrite=true,isActive=true}:{lang
     const {data:lineData,error:lineError}=await supabase.from("document_lines").select("id,product_id,quantity,unit_price,discount_amount,line_total,legacy_source_item_name").eq("document_id",m.id);if(lineError)throw lineError;
     const productIds=[...new Set(((lineData||[]) as any[]).map(l=>l.product_id).filter(Boolean))];
     const names=new Map<string,string>();
-    if(productIds.length){const pr=await supabase.from("products").select("id,name_ar,name_en").in("id",productIds as string[]);if(!pr.error)for(const p of (pr.data||[]) as any[])names.set(p.id,ar?p.name_ar:(p.name_en||p.name_ar));}
+    if(productIds.length){const pr=await fetchRowsInChunks<any>((chunk)=>(supabase as any).from("products").select("id,name_ar,name_en").in("id",chunk),productIds as string[]);if(!pr.error)for(const p of (pr.data||[]) as any[])names.set(p.id,ar?p.name_ar:(p.name_en||p.name_ar));}
     setSourceDoc({kind:"document",header:data,lines:((lineData||[]) as any[]).map(l=>({...l,productName:names.get(l.product_id)||l.legacy_source_item_name||"—"}))});
    }
   }catch(e){setSourceError(getDatabaseError(e,language));}

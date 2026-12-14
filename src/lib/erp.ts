@@ -1,4 +1,5 @@
 import { supabase } from "./supabase";
+import { getOrLoadCached } from "./queryCache";
 
 export type ErpScope = { organizationId: string; branchId: string; userId: string };
 
@@ -291,4 +292,48 @@ export async function fetchAllRows<T = any>(query: any, pageSize = 1000): Promis
     if (page.length < pageSize) break;
   }
   return { data: rows, error: null };
+}
+
+/**
+ * Fetch rows for an unbounded id list in 40-id chunks. PostgREST rejects
+ * very long request URIs (one `.in()` over ~417 journal ids failed HTTP 500
+ * on live QA), so catalog-wide product lists and journal exports must never
+ * be sent as a single `.in()`. The query builder is called fresh per chunk;
+ * each chunk is fully paginated by fetchAllRows.
+ */
+export async function fetchRowsInChunks<T = any>(
+  build: (chunk: string[]) => any,
+  ids: string[],
+  chunkSize = 40,
+): Promise<{ data: T[] | null; error: any | null }> {
+  if (!Number.isInteger(chunkSize) || chunkSize < 1 || chunkSize > 100) throw new Error("Chunk size must be between 1 and 100.");
+  const uniqueIds = [...new Set(ids.filter(Boolean))];
+  const chunks: string[][] = [];
+  for (let i = 0; i < uniqueIds.length; i += chunkSize) chunks.push(uniqueIds.slice(i, i + chunkSize));
+  const rows: T[] = [];
+  // Four chunk requests in flight at most: enough to avoid a long sequential
+  // chain on catalog-wide lists without flooding the API.
+  for (let i = 0; i < chunks.length; i += 4) {
+    const results = await Promise.all(chunks.slice(i, i + 4).map((chunk) => fetchAllRows<T>(build(chunk))));
+    for (const result of results) {
+      if (result.error) return { data: null, error: result.error };
+      rows.push(...(result.data || []));
+    }
+  }
+  return { data: rows, error: null };
+}
+
+/** Cached variant of fetchRowsInChunks for page reference-data loaders. */
+export async function fetchCachedRowsInChunks<T = any>(
+  build: (chunk: string[]) => any,
+  ids: string[],
+  key: string,
+  options: { force?: boolean; ttlMs?: number } = {},
+): Promise<{ data: T[] | null; error: any | null }> {
+  const data = await getOrLoadCached<T[]>(key, async () => {
+    const result = await fetchRowsInChunks<T>(build, ids);
+    if (result.error) throw result.error;
+    return result.data || [];
+  }, options);
+  return { data, error: null };
 }

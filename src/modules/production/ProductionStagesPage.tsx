@@ -4,7 +4,7 @@ import { useErpRealtimeRefresh } from "../../lib/realtime";
 import { Plus, Send, PackageCheck, History, X } from "lucide-react";
 import type { Language } from "../../i18n";
 import { supabase } from "../../lib/supabase";
-import { getErpScope, getDatabaseError, localDateString } from "../../lib/erp";
+import { getErpScope, getDatabaseError, localDateString, fetchRowsInChunks } from "../../lib/erp";
 import DateInput from "../../components/DateInput";
 import PlaceholderSelect from "../../components/PlaceholderSelect";
 import MoneyInput from "../../components/MoneyInput";
@@ -50,27 +50,36 @@ export default function ProductionStagesPage({language,canWriteProduction=false,
    for(const x of [o,sj,p,w,org,pr])if(x.error)throw x.error;
    setBaseCurrency(org.data.base_currency||"EGP");setReceiveDraft(v=>({...v,currency:v.currency||org.data.base_currency||"EGP"}));
    const orderIds=(o.data||[]).map((x:Order)=>x.id),jobIds=(sj.data||[]).map((x:SubcontractJob)=>x.id),productIds=[...(o.data||[]).map((x:Order)=>x.product_id),...(sj.data||[]).map((x:SubcontractJob)=>x.product_id)];
-   const variantResult=productIds.length?await db.from("product_variants").select("id,product_id,size_code,color_code,barcode").in("product_id",productIds):{data:[],error:null};
+   const variantResult=productIds.length?await fetchRowsInChunks<ProductVariant>((chunk)=>db.from("product_variants").select("id,product_id,size_code,color_code,barcode").in("product_id",chunk),productIds):{data:[],error:null};
    if(variantResult.error)throw variantResult.error;
    let op:any={data:[],error:null};
    let subcontractStagesReady=true;
    if(orderIds.length||jobIds.length){
-    const filters=[orderIds.length?`production_order_id.in.(${orderIds.join(",")})`:null,jobIds.length?`subcontract_job_id.in.(${jobIds.join(",")})`:null].filter(Boolean).join(",");
-    op=await db.from("production_operations").select("*").eq("operation_type","external").or(filters).order("sequence_no");
-    if(op.error&&jobIds.length){
+    // Never merge hundreds of UUIDs into one .or() filter: the request URI
+    // overflows PostgREST's limit (~210 orders + ~210 jobs). Fetch the two
+    // parents separately in 40-id chunks and merge here.
+    const [prodOps,subOps]=await Promise.all([
+     orderIds.length?fetchRowsInChunks<Operation>((chunk)=>db.from("production_operations").select("*").eq("operation_type","external").in("production_order_id",chunk).order("sequence_no"),orderIds):Promise.resolve({data:[],error:null} as any),
+     jobIds.length?fetchRowsInChunks<Operation>((chunk)=>db.from("production_operations").select("*").eq("operation_type","external").in("subcontract_job_id",chunk).order("sequence_no"),jobIds):Promise.resolve({data:[],error:null} as any),
+    ]);
+    if(subOps.error){
      subcontractStagesReady=false;
-     op=orderIds.length?await db.from("production_operations").select("*").eq("operation_type","external").in("production_order_id",orderIds).order("sequence_no"):{data:[],error:null};
+     if(prodOps.error)throw prodOps.error;
+     op={data:prodOps.data||[],error:null};
+    }else{
+     if(prodOps.error)throw prodOps.error;
+     op={data:[...(prodOps.data||[]),...(subOps.data||[])].sort((a:any,b:any)=>Number(a.sequence_no)-Number(b.sequence_no)),error:null};
     }
    }
    if(op.error)throw op.error;
    setExternalStagesSchemaReady(subcontractStagesReady);
    const opIds=(op.data||[]).map((x:Operation)=>x.id);
-   const tx=opIds.length?await db.from("production_operation_transactions").select("*").in("production_operation_id",opIds).order("transaction_date",{ascending:false}):{data:[],error:null};
+   const tx=opIds.length?await fetchRowsInChunks<Tx>((chunk)=>db.from("production_operation_transactions").select("*").in("production_operation_id",chunk).order("transaction_date",{ascending:false}),opIds):{data:[],error:null};
    if(tx.error)throw tx.error;
    let custodyRows:CustodyTx[]=[];
    let custodyReady=false;
    if(jobIds.length&&subcontractStagesReady){
-    const custody=await db.from("subcontract_operation_custody_transactions").select("*").in("subcontract_job_id",jobIds).order("transaction_date",{ascending:false});
+    const custody=await fetchRowsInChunks<CustodyTx>((chunk)=>db.from("subcontract_operation_custody_transactions").select("*").in("subcontract_job_id",chunk).order("transaction_date",{ascending:false}),jobIds);
     if(!custody.error){custodyRows=(custody.data||[]) as CustodyTx[];custodyReady=true;}
     else if(!["42P01","PGRST205","PGRST204"].includes(custody.error.code||""))throw custody.error;
    }

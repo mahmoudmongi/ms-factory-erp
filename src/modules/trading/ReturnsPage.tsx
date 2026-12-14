@@ -8,7 +8,7 @@ import DateRangeFilter from "../../components/DateRangeFilter";
 import SearchSelect from "../../components/SearchSelect";
 import PlaceholderSelect from "../../components/PlaceholderSelect";
 import MoneyInput from "../../components/MoneyInput";
-import { getDatabaseError, getErpScope, localDateString, fetchAllRows } from "../../lib/erp";
+import { getDatabaseError, getErpScope, localDateString, fetchAllRows, fetchRowsInChunks } from "../../lib/erp";
 import { useErpRealtimeRefresh } from "../../lib/realtime";
 import { supabase } from "../../lib/supabase";
 import { downloadExcelFile } from "../../lib/export";
@@ -125,17 +125,13 @@ export default function ReturnsPage({language,kind,canWrite=true,canTreasuryView
    if(partyResult.error)throw partyResult.error;if(warehouseResult.error)throw warehouseResult.error;if(orgResult.error)throw orgResult.error;
    if(cashResult.error)throw cashResult.error;if(bankResult.error)throw bankResult.error;
    const docs=(docResult.data||[]) as Document[],ids=docs.map(x=>x.id);
-   const allocationResult=ids.length?await fetchAllRows(db.from(isSales?"sales_returnable_allocations":"purchase_returnable_allocations")
-      .select("*").in("invoice_document_id",ids)):{data:[],error:null};
+   const allocationResult=ids.length?await fetchRowsInChunks<any>((chunk)=>db.from(isSales?"sales_returnable_allocations":"purchase_returnable_allocations").select("*").in("invoice_document_id",chunk),ids):{data:[],error:null};
    if(allocationResult.error)throw allocationResult.error;
    const returnIds=((headerResult.data||[]) as ReturnHeader[]).map(x=>x.id);
-   const settlementAllocResult=canTreasuryView&&returnIds.length?await fetchAllRows(db.from("cash_document_return_allocations")
-      .select("cash_document_id,sales_return_id,purchase_return_id,allocated_amount").in(isSales?"sales_return_id":"purchase_return_id",returnIds)):{data:[],error:null};
+   const settlementAllocResult=canTreasuryView&&returnIds.length?await fetchRowsInChunks<any>((chunk)=>db.from("cash_document_return_allocations").select("cash_document_id,sales_return_id,purchase_return_id,allocated_amount").in(isSales?"sales_return_id":"purchase_return_id",chunk),returnIds):{data:[],error:null};
    if(settlementAllocResult.error)throw settlementAllocResult.error;
    const settlementDocIds=[...new Set((settlementAllocResult.data||[]).map((x:any)=>x.cash_document_id))];
-   const settlementDocResult=settlementDocIds.length?await fetchAllRows(db.from("cash_documents")
-      .select("id,document_number,document_date,document_type,payment_method,cash_box_id,bank_account_id,currency_code,amount,status,journal_id")
-      .in("id",settlementDocIds)):{data:[],error:null};
+   const settlementDocResult=settlementDocIds.length?await fetchRowsInChunks<any>((chunk)=>db.from("cash_documents").select("id,document_number,document_date,document_type,payment_method,cash_box_id,bank_account_id,currency_code,amount,status,journal_id").in("id",chunk),settlementDocIds):{data:[],error:null};
    if(settlementDocResult.error)throw settlementDocResult.error;
    const settlementMap=new Map<string,any>((settlementAllocResult.data||[]).map((x:any)=>[x.cash_document_id,x]));
    const settlementRows=(settlementDocResult.data||[]).map((x:any)=>({
@@ -158,8 +154,8 @@ export default function ReturnsPage({language,kind,canWrite=true,canTreasuryView
    if(result.error)throw result.error;
    const lines=result.data||[],productIds=[...new Set(lines.map((line:any)=>line.product_id))],variantIds=[...new Set(lines.map((line:any)=>line.variant_id).filter(Boolean))];
    const [products,variants]=await Promise.all([
-    productIds.length?fetchAllRows(db.from("products").select("id,sku,name_ar,name_en").in("id",productIds)):Promise.resolve({data:[],error:null}),
-    variantIds.length?fetchAllRows(db.from("product_variants").select("id,size_code,color_code").in("id",variantIds)):Promise.resolve({data:[],error:null})
+    productIds.length?fetchRowsInChunks<any>((chunk)=>db.from("products").select("id,sku,name_ar,name_en").in("id",chunk),productIds):Promise.resolve({data:[],error:null}),
+    variantIds.length?fetchRowsInChunks<any>((chunk)=>db.from("product_variants").select("id,size_code,color_code").in("id",chunk),variantIds):Promise.resolve({data:[],error:null})
    ]);
    if(products.error)throw products.error;if(variants.error)throw variants.error;
    const productMap=new Map((products.data||[]).map((row:any)=>[row.id,row])),variantMap=new Map((variants.data||[]).map((row:any)=>[row.id,row]));
@@ -172,7 +168,7 @@ export default function ReturnsPage({language,kind,canWrite=true,canTreasuryView
 
  useErpRealtimeRefresh(() => { void load(); }, ["documents","stock_movements","journals","sales_returns","purchase_returns","cash_documents"], isActive);
  useEffect(()=>{void load();},[language,kind,canTreasuryView]);
- useEffect(()=>{const ids=[...new Set([...headers.map(h=>h.journal_id),...settlements.map(s=>s.journal_id)].filter(Boolean))] as string[];const missing=ids.filter(id=>!journalNumbers.has(id));if(!missing.length||!supabase)return;let alive=true;supabase.from("journals").select("id,journal_number").in("id",missing).then(({data})=>{if(!alive||!data)return;setJournalNumbers(prev=>{const next=new Map(prev);data.forEach(j=>next.set(j.id,j.journal_number||""));return next;});});return ()=>{alive=false;};},[headers,settlements]);
+ useEffect(()=>{const ids=[...new Set([...headers.map(h=>h.journal_id),...settlements.map(s=>s.journal_id)].filter(Boolean))] as string[];const missing=ids.filter(id=>!journalNumbers.has(id));if(!missing.length||!supabase)return;let alive=true;fetchRowsInChunks<any>((chunk)=>(supabase as any).from("journals").select("id,journal_number").in("id",chunk),missing).then(({data})=>{if(!alive||!data)return;setJournalNumbers(prev=>{const next=new Map(prev);data.forEach(j=>next.set(j.id,j.journal_number||""));return next;});});return ()=>{alive=false;};},[headers,settlements]);
 
  const invoiceMap=useMemo(()=>new Map(invoices.map(x=>[x.id,x])),[invoices]);
  const partyMap=useMemo(()=>new Map(parties.map(x=>[x.id,x])),[parties]);
@@ -210,7 +206,7 @@ export default function ReturnsPage({language,kind,canWrite=true,canTreasuryView
  const [shownRows,setShownRows]=useState(100);
  useEffect(()=>{setShownRows(100);},[returnSearch,returnStatus,returnParty,returnCurrency,returnWarehouse,returnMin,returnMax,dateRange,isSales]);
  const visibleHeaders=useMemo(()=>filteredHeaders.slice(0,shownRows),[filteredHeaders,shownRows]);
- async function exportReturns(){if(!supabase)return;const __jids=[...new Set(filteredHeaders.map((h:any)=>h.journal_id).filter(Boolean))];const __jrows=__jids.length?await fetchAllRows<any>(supabase.from("journals").select("id,journal_number").in("id",__jids)):{data:[]};const __jmap=new Map((__jrows.data||[]).map((j:any)=>[j.id,j.journal_number]));downloadExcelFile((isSales?"Sales-Returns-":"Purchase-Returns-")+new Date().toISOString().slice(0,10),[t.number,t.date,t.invoice,t.party,t.warehouse,t.total,ar?"العملة":"Currency",t.status,t.journal],filteredHeaders.map(h=>{const invoiceId=isSales?h.sales_invoice_document_id:h.purchase_invoice_document_id;return [shortDocumentNumber(h.return_number),formatDate(h.return_date),invoiceId?shortDocumentNumber(invoiceMap.get(invoiceId)?.document_number||""): "",partyName(h.party_id),warehouseName(h.warehouse_id),Number(h.total_amount),h.currency_code,docStatusLabel(h.status,ar),shortJournalNumber(__jmap.get(h.journal_id||""))]; }));}
+ async function exportReturns(){if(!supabase)return;const __jids=[...new Set(filteredHeaders.map((h:any)=>h.journal_id).filter(Boolean))];const __jrows=__jids.length?await fetchRowsInChunks<any>((chunk)=>(supabase as any).from("journals").select("id,journal_number").in("id",chunk),__jids):{data:[]};const __jmap=new Map((__jrows.data||[]).map((j:any)=>[j.id,j.journal_number]));downloadExcelFile((isSales?"Sales-Returns-":"Purchase-Returns-")+new Date().toISOString().slice(0,10),[t.number,t.date,t.invoice,t.party,t.warehouse,t.total,ar?"العملة":"Currency",t.status,t.journal],filteredHeaders.map(h=>{const invoiceId=isSales?h.sales_invoice_document_id:h.purchase_invoice_document_id;return [shortDocumentNumber(h.return_number),formatDate(h.return_date),invoiceId?shortDocumentNumber(invoiceMap.get(invoiceId)?.document_number||""): "",partyName(h.party_id),warehouseName(h.warehouse_id),Number(h.total_amount),h.currency_code,docStatusLabel(h.status,ar),shortJournalNumber(__jmap.get(h.journal_id||""))]; }));}
 
 
  function openCreate(){

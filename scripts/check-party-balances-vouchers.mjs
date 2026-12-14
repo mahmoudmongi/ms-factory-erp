@@ -27,6 +27,8 @@ const journalExportMigration = read("supabase/migrations/20261212171000_journal_
 assert.match(balances, /export async function fetchPartyBalancesMap/, "Shared party-balance loader must exist");
 assert.match(balances, /export function usePartyBalances/, "Selector hook must exist for party pickers");
 assert.match(balances, /partyMovementSign/, "Movement sign mapping must be shared");
+assert.match(balances, /rpc\("party_balances"/, "Party balances must prefer the server aggregate function");
+assert.match(balances, /42883[\s\S]*PGRST202/, "Party balances must fall back to the client aggregation only when the RPC migration is not applied yet");
 assert.match(balances, /from\("documents"\)/, "Balances must include posted documents");
 assert.match(balances, /from\("cash_documents"\)/, "Balances must include posted cash documents");
 assert.match(balances, /\.eq\("status", "posted"\)/, "Only posted movements may affect balances");
@@ -73,7 +75,9 @@ assert.match(parties, /partyBalances\.get\(p\.id\)\|\|0/, "Parties rows/export m
 assert.match(treasury, /from\("sales_returns"\)\.select\("id,sales_invoice_document_id,total_amount"\)/, "Voucher picker must load posted sales returns per invoice");
 assert.match(treasury, /from\("purchase_returns"\)\.select\("id,purchase_invoice_document_id,total_amount"\)/, "Voucher picker must load posted purchase returns per invoice");
 assert.match(treasury, /cash_document_return_allocations/, "Voucher picker must load cash refunds paid against returns");
-assert.match(treasury, /-\(returnedByInvoice\.get\(x\.id\)\|\|0\)\+\(refundedByInvoice\.get\(x\.id\)\|\|0\)/, "Voucher picker totals must be net of posted returns (refunds added back)");
+assert.match(treasury, /from\("invoice_settlement_status"\)/, "Voucher picker universe must come from the server settlement view (open invoices only)");
+assert.match(treasury, /Number\(x\.invoice_total\|\|0\)-\(returnedByInvoice\.get\(x\.invoice_document_id\)\|\|0\)\+\(refundedByInvoice\.get\(x\.invoice_document_id\)\|\|0\)/, "Voucher picker totals must be net of posted returns (refunds added back)");
+assert.doesNotMatch(treasury, /from\("document_lines"\)\.select\("document_id,line_total"\)\.in\("document_id",chunk\),invoiceIds/, "Voucher picker must not download every invoice line to compute totals");
 
 // Pickers show the party balance next to the name without changing matching.
 assert.match(searchSelect, /meta\?: string/, "SearchSelect must support an optional meta label");
@@ -166,7 +170,7 @@ assert.match(drilldown, /key === "lowStock"/, "Drilldown must expose low-stock i
 assert.match(drilldown, /key === "openOrders"/, "Drilldown must expose open manufacturing orders");
 assert.match(drilldown, /key === "manufactured"/, "Drilldown must expose received production value");
 assert.match(drilldown, /overduePurchases/, "Overdue drilldown must split purchases from sales");
-assert.match(drilldown, /inPeriod\(row\.journal_date\)/, "Journal drilldowns must respect the selected period");
+assert.match(drilldown, /dashboard_journal_account_totals[\s\S]*p_from_date: ctx\.from/, "Journal drilldowns must respect the selected period through the server totals function");
 assert.match(dashboard, /from:dateRange\.from/, "Dashboard must pass the period into drilldowns");
 assert.match(dashboard, /fetchPartyBalancesMap/, "Dashboard outstanding totals must use the shared party ledger");
 assert.match(dashboard, /ledgerReceivables/, "Dashboard receivables/payables must come from signed party-ledger positives/negatives, including on-account vouchers");
@@ -175,7 +179,7 @@ assert.match(reports, /fetchPartyBalancesMap/, "Reports party summary must use t
 assert.match(reports, /ledgerBalances/, "Reports party totals must come from ledger balances (invoices - vouchers - returns), not capped per-invoice remainders");
 assert.match(dashboard, /sales_returns/, "Finance totals must be net of posted sales returns");
 assert.match(dashboard, /purchase_returns/, "Finance totals must be net of posted purchase returns");
-assert.match(dashboard, /withDashboardDateRange\(supabase\.from\("journals"\)/, "Profit/cash snapshot must respect the selected period");
+assert.match(dashboard, /dashboard_journal_account_totals[\s\S]*p_from_date:dateRange\.from/, "Profit/cash snapshot must respect the selected period through the server totals function");
 assert.match(dashboard, /overdueSales/, "Alerts must split overdue sales");
 assert.match(dashboard, /lowStockCount/, "Alerts must include low-stock count");
 assert.match(dashboard, /openOrdersCount/, "Alerts must include open orders count");

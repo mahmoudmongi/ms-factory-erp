@@ -48,7 +48,10 @@ assert.match(dashboard, /className="[^"]*line-chart"/, "Dashboard must include a
 assert.match(dashboard, /className="[^"]*grouped-chart"/, "Dashboard must include grouped bars");
 assert.match(dashboard, /className="donut-chart"/, "Dashboard must include a donut chart");
 assert.match(dashboard, /className="ranking-chart"/, "Dashboard must include ranking bars");
-assert.ok(dashboard.includes('baseValue=effectiveLine*salesInfo.exchangeRate'), "Ranking totals must be normalized to the organization base currency");
+const dashboardAggregates = readFileSync("supabase/migrations/20261213154000_dashboard_server_aggregates.sql", "utf8");
+assert.ok(dashboard.includes('rpc("dashboard_finance_summary"'), "Dashboard ranking totals must come from the server-side finance summary RPC");
+assert.match(dashboardAggregates, /as base_value/, "Server ranking totals must be normalized to the organization base currency");
+assert.match(dashboardAggregates, /\* coalesce\(nullif\(d\.exchange_rate, 0\), 1\) as base_value/, "Server ranking totals must multiply document lines by exchange_rate (base-currency normalization)");
 assert.ok(dashboard.includes("baseCurrency"), "Ranking charts must identify the currency used");
 assert.match(base, /html\[data-theme="dark"\][\s\S]*?\.auth-screen/, "Dark theme must cover authentication surfaces");
 

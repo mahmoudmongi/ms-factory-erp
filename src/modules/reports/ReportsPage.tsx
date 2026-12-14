@@ -20,7 +20,7 @@ const words={
 async function fetchByIds(table:string,selection:string,field:string,ids:string[],orderBy:string){
  if(!supabase||!ids.length)return {data:[],error:null};
  const rows:any[]=[];
- for(let i=0;i<ids.length;i+=300){const q=(supabase as any).from(table).select(selection).in(field,ids.slice(i,i+300)).order(orderBy).order("id");const page=await fetchAll(q);rows.push(...page.data);}
+ for(let i=0;i<ids.length;i+=100){const q=(supabase as any).from(table).select(selection).in(field,ids.slice(i,i+100)).order(orderBy).order("id");const page=await fetchAll(q);rows.push(...page.data);}
  return {data:rows,error:null};
 }
 async function fetchAll(query:any){
@@ -119,7 +119,7 @@ export default function ReportsPage({language,isActive=true}:{language:Language;
     const periods=await fetchAll(withDateRange((supabase as any).from("hr_payroll_periods").select("id,period_code,period_end,status").eq("branch_id",scope.branchId).eq("status","posted"),"period_end").order("period_end",{ascending:false}));
     const periodIds=periods.data.map((row:any)=>row.id);
     const [items,employees]=await Promise.all([
-     periodIds.length?fetchAll((supabase as any).from("hr_payroll_items").select("payroll_period_id,employee_id,net_salary,currency_code").in("payroll_period_id",periodIds)):Promise.resolve({data:[],error:null}),
+     periodIds.length?fetchByIds("hr_payroll_items","payroll_period_id,employee_id,net_salary,currency_code","payroll_period_id",periodIds,"payroll_period_id"):Promise.resolve({data:[],error:null}),
      fetchAll((supabase as any).from("hr_employees").select("id,employee_number,full_name_ar,full_name_en").eq("branch_id",scope.branchId))
     ]);
     const employeeMap=new Map(employees.data.map((row:any)=>[row.id,ar?(row.full_name_ar||row.employee_number):(row.full_name_en||row.full_name_ar||row.employee_number)]));

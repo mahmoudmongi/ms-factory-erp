@@ -1098,3 +1098,165 @@ test('server report aggregates: journal totals, account ledger, cash flow and in
   );
   await db.close();
 });
+
+test('dashboard server aggregates match the previous client aggregation semantics', async () => {
+  const db = await openDb();
+  const AR = randomUUID(); const AP = randomUUID(); const EXP = randomUUID(); const COGS = randomUUID(); const BANK = randomUUID();
+  const CUSTOMER = randomUUID(); const SUPPLIER = randomUUID(); const SUB = randomUUID();
+  const PRODUCT = randomUUID(); const WAREHOUSE = randomUUID(); const CASH_BOX = randomUUID();
+  const SI = randomUUID(); const PI = randomUUID(); const SR = randomUUID(); const PR = randomUUID();
+  const CD_REC = randomUUID(); const CD_PAY = randomUUID(); const CD_REF = randomUUID();
+  const J_SALE = randomUUID(); const J_CASH_IN = randomUUID(); const J_CASH_OUT = randomUUID(); const J_NOV = randomUUID(); const J_MANUAL = randomUUID(); const J_LINKED = randomUUID();
+  const PO_DEC = randomUUID(); const PO_NOV = randomUUID(); const JOB_DEC = randomUUID(); const JOB_NOV = randomUUID();
+  const WIP = randomUUID(); const FG_ACCT = randomUUID();
+  const PRC_DEC = randomUUID(); const PRC_NOV = randomUUID(); const SJRC_DEC = randomUUID(); const SJRC_NOV = randomUUID();
+  await asSuperuser(db);
+  await db.exec(`
+    insert into public.permissions(code,description_ar,description_en)
+    values ('subcontracting.manage','إدارة التصنيع لدى الغير','Manage subcontracting') on conflict (code) do nothing;
+    insert into public.role_permissions(role_id,permission_id)
+    select r.id,p.id from public.roles r cross join public.permissions p
+    where r.code='dbtest_accountant' and p.code='subcontracting.manage' on conflict do nothing;
+    insert into public.chart_of_accounts(id,organization_id,account_code,name_ar,name_en,account_type,normal_balance)
+    values ('${AR}','${ORG_ID}','1200','عملاء','AR','asset','debit'),
+           ('${AP}','${ORG_ID}','2100','موردون','AP','liability','credit'),
+           ('${EXP}','${ORG_ID}','5000','مصروفات','Expenses','expense','debit'),
+           ('${COGS}','${ORG_ID}','5100','تكلفة مبيعات','COGS','cost_of_sales','debit'),
+           ('${BANK}','${ORG_ID}','1010','بنك','Bank','asset','debit'),
+           ('${WIP}','${ORG_ID}','1310','تحت التشغيل','WIP','asset','debit'),
+           ('${FG_ACCT}','${ORG_ID}','1320','مخزون إنتاج تام','Finished Goods','asset','debit');
+    insert into public.financial_periods(organization_id,period_code,start_date,end_date,status)
+    values ('${ORG_ID}','DBTEST-2026-11','2026-11-01','2026-11-30','open');
+    insert into public.parties(id,organization_id,party_code,name_ar,name_en,party_kind,credit_limit)
+    values ('${CUSTOMER}','${ORG_ID}','C-DASH','عميل لوحة','Dash Customer','customer',0),
+           ('${SUPPLIER}','${ORG_ID}','S-DASH','مورد لوحة','Dash Supplier','supplier',0),
+           ('${SUB}','${ORG_ID}','SUB-DASH','مصنع لوحة','Dash Subcontractor','subcontractor',0);
+    insert into public.units_of_measure(code,name_ar,name_en) values ('piece','قطعة','Piece') on conflict (code) do nothing;
+    insert into public.product_types(organization_id,code,name_ar,name_en,is_system)
+    values ('${ORG_ID}','finished_good','منتج تام','Finished Good',true) on conflict (organization_id,code) do nothing;
+    insert into public.products(id,organization_id,sku,name_ar,name_en,product_kind,base_unit)
+    values ('${PRODUCT}','${ORG_ID}','FG-DASH','منتج لوحة','Dash Product','finished_good','piece');
+    insert into public.warehouses(id,branch_id,code,name_ar,name_en,warehouse_type)
+    values ('${WAREHOUSE}','${BRANCH_A}','WH-DASH','مخزن لوحة','Dash Warehouse','finished_goods');
+    insert into public.cash_boxes(id,branch_id,account_code,name_ar,name_en,currency_code,gl_account_id)
+    values ('${CASH_BOX}','${BRANCH_A}','CASH-DASH','خزينة لوحة','Dash Cash','EGP','${CASH_ID}');
+    insert into public.currencies(code,name_ar,name_en) values ('USD','دولار أمريكي','US Dollar') on conflict do nothing;
+    insert into public.documents(id,organization_id,branch_id,document_type,document_number,document_date,due_date,party_id,currency_code,exchange_rate,status,header_discount_amount)
+    values ('${SI}','${ORG_ID}','${BRANCH_A}','sales_invoice','SI-DASH-1','2026-12-05','2026-12-20','${CUSTOMER}','EGP',1,'posted',20),
+           ('${PI}','${ORG_ID}','${BRANCH_A}','purchase_invoice','PI-DASH-1','2026-12-06','2026-12-25','${SUPPLIER}','USD',2,'posted',10);
+    insert into public.document_lines(document_id,product_id,quantity,unit_price,discount_amount,line_total)
+    values ('${SI}','${PRODUCT}',2,475,0,950),
+           ('${PI}','${PRODUCT}',3,100,0,220);
+    insert into public.journals(id,organization_id,branch_id,journal_number,journal_date,description,status)
+    values ('${J_SALE}','${ORG_ID}','${BRANCH_A}','J-DASH-SALE','2026-12-05','sale','posted'),
+           ('${J_CASH_IN}','${ORG_ID}','${BRANCH_A}','J-DASH-IN','2026-12-09','cash in','posted'),
+           ('${J_CASH_OUT}','${ORG_ID}','${BRANCH_A}','J-DASH-OUT','2026-12-10','cash out','posted'),
+           ('${J_NOV}','${ORG_ID}','${BRANCH_A}','J-DASH-NOV','2026-11-15','nov bank','posted'),
+           ('${J_MANUAL}','${ORG_ID}','${BRANCH_A}','J-DASH-MAN','2026-12-15','manual party','posted'),
+           ('${J_LINKED}','${ORG_ID}','${BRANCH_A}','J-DASH-LINK','2026-12-16','linked party','posted');
+    insert into public.journal_lines(journal_id,account_code,account_id,debit,credit,currency_code,party_id)
+    values ('${J_SALE}','1200','${AR}',930,0,'EGP','${CUSTOMER}'),
+           ('${J_SALE}','4000','${REVENUE_ID}',0,1000,'EGP',null),
+           ('${J_SALE}','5000','${EXP}',70,0,'EGP',null),
+           ('${J_CASH_IN}','1000','${CASH_ID}',300,0,'EGP',null),
+           ('${J_CASH_IN}','4000','${REVENUE_ID}',0,300,'EGP',null),
+           ('${J_CASH_OUT}','5000','${EXP}',40,0,'EGP',null),
+           ('${J_CASH_OUT}','1000','${CASH_ID}',0,40,'EGP',null),
+           ('${J_NOV}','1010','${BANK}',100,0,'EGP',null),
+           ('${J_NOV}','4000','${REVENUE_ID}',0,100,'EGP',null),
+           ('${J_MANUAL}','1200','${AR}',20,0,'EGP','${CUSTOMER}'),
+           ('${J_MANUAL}','4000','${REVENUE_ID}',0,20,'EGP',null),
+           ('${J_LINKED}','1200','${AR}',999,0,'EGP','${CUSTOMER}'),
+           ('${J_LINKED}','4000','${REVENUE_ID}',0,999,'EGP',null);
+    insert into public.sales_invoices(document_id,journal_id,posted_at) values ('${SI}','${J_SALE}',now());
+    insert into public.purchase_invoices(document_id,warehouse_id) values ('${PI}','${WAREHOUSE}');
+    insert into public.sales_returns(id,organization_id,branch_id,party_id,sales_invoice_document_id,warehouse_id,return_number,return_date,currency_code,exchange_rate,total_amount,status)
+    values ('${SR}','${ORG_ID}','${BRANCH_A}','${CUSTOMER}','${SI}','${WAREHOUSE}','SR-DASH-1','2026-12-07','EGP',1,100,'posted');
+    insert into public.purchase_returns(id,organization_id,branch_id,party_id,purchase_invoice_document_id,warehouse_id,return_number,return_date,currency_code,exchange_rate,total_amount,status)
+    values ('${PR}','${ORG_ID}','${BRANCH_A}','${SUPPLIER}','${PI}','${WAREHOUSE}','PR-DASH-1','2026-12-08','USD',2,30,'posted');
+    insert into public.cash_documents(id,organization_id,branch_id,document_type,document_number,document_date,payment_method,cash_box_id,party_id,currency_code,exchange_rate,amount,status,journal_id)
+    values ('${CD_REC}','${ORG_ID}','${BRANCH_A}','receipt','REC-DASH-1','2026-12-09','cash','${CASH_BOX}','${CUSTOMER}','EGP',1,200,'posted','${J_LINKED}'),
+           ('${CD_PAY}','${ORG_ID}','${BRANCH_A}','payment','PAY-DASH-1','2026-12-10','cash','${CASH_BOX}','${SUPPLIER}','EGP',1,100,'posted',null),
+           ('${CD_REF}','${ORG_ID}','${BRANCH_A}','customer_refund','REF-DASH-1','2026-12-11','cash','${CASH_BOX}','${CUSTOMER}','EGP',1,25,'posted',null);
+    insert into public.cash_document_allocations(cash_document_id,invoice_document_id,allocated_amount)
+    values ('${CD_REC}','${SI}',150), ('${CD_PAY}','${PI}',80);
+    insert into public.cash_document_return_allocations(cash_document_id,sales_return_id,allocated_amount)
+    values ('${CD_REF}','${SR}',25);
+    insert into public.production_orders(id,organization_id,branch_id,order_number,product_id,planned_quantity,status,created_at)
+    values ('${PO_DEC}','${ORG_ID}','${BRANCH_A}','PO-DASH-DEC','${PRODUCT}',10,'released','2026-12-01T00:00:00Z'),
+           ('${PO_NOV}','${ORG_ID}','${BRANCH_A}','PO-DASH-NOV','${PRODUCT}',99,'released','2026-11-01T00:00:00Z');
+    insert into public.production_receipts(id,production_order_id,product_id,warehouse_id,receipt_date,received_quantity,accepted_quantity,rejected_quantity,unit_cost)
+    values ('${PRC_DEC}','${PO_DEC}','${PRODUCT}','${WAREHOUSE}','2026-12-10',8,8,0,50),
+           ('${PRC_NOV}','${PO_NOV}','${PRODUCT}','${WAREHOUSE}','2026-12-11',77,77,0,50);
+    insert into public.subcontract_jobs(id,organization_id,branch_id,job_number,subcontractor_id,product_id,planned_quantity,status,created_at)
+    values ('${JOB_DEC}','${ORG_ID}','${BRANCH_A}','JOB-DASH-DEC','${SUB}','${PRODUCT}',20,'in_progress','2026-12-01T00:00:00Z'),
+           ('${JOB_NOV}','${ORG_ID}','${BRANCH_A}','JOB-DASH-NOV','${SUB}','${PRODUCT}',88,'in_progress','2026-11-01T00:00:00Z');
+    insert into public.subcontract_job_receipts(id,subcontract_job_id,product_id,warehouse_id,receipt_date,received_quantity,accepted_quantity,rejected_quantity,unit_cost)
+    values ('${SJRC_DEC}','${JOB_DEC}','${PRODUCT}','${WAREHOUSE}','2026-12-12',15,15,0,10),
+           ('${SJRC_NOV}','${JOB_NOV}','${PRODUCT}','${WAREHOUSE}','2026-12-13',66,66,0,10);
+  `);
+  // Manufacturing movement triggers authorize against auth.uid(); keep the
+  // superuser role for the direct inserts but present USER_A as the actor.
+  await db.exec(`select set_config('request.jwt.claim.sub', '${USER_A}', false)`);
+  await db.exec(`
+    insert into public.stock_movements(organization_id,branch_id,warehouse_id,product_id,movement_date,movement_type,quantity_in,quantity_out,unit_cost,created_by,entered_quantity,unit_code,conversion_to_base,production_order_id,production_receipt_id,subcontract_job_id,subcontract_job_receipt_id,source_document_id)
+    values ('${ORG_ID}','${BRANCH_A}','${WAREHOUSE}','${PRODUCT}','2026-12-10T00:00:00Z','production_receipt',8,0,50,'${USER_A}',8,'piece',1,'${PO_DEC}','${PRC_DEC}',null,null,null),
+           ('${ORG_ID}','${BRANCH_A}','${WAREHOUSE}','${PRODUCT}','2026-12-12T00:00:00Z','subcontract_receipt',15,0,10,'${USER_A}',15,'piece',1,null,null,'${JOB_DEC}','${SJRC_DEC}',null),
+           ('${ORG_ID}','${BRANCH_A}','${WAREHOUSE}','${PRODUCT}','2026-12-10T00:00:00Z','purchase_invoice',3,0,70,'${USER_A}',3,'piece',1,null,null,null,null,'${PI}'),
+           ('${ORG_ID}','${BRANCH_A}','${WAREHOUSE}','${PRODUCT}','2026-11-10T00:00:00Z','production_receipt',8,0,50,'${USER_A}',8,'piece',1,'${PO_NOV}','${PRC_NOV}',null,null,null);
+  `);
+  await asUser(db, USER_A);
+  const balances = await db.query(`select * from public.party_balances('${ORG_ID}','2026-12-31')`);
+  const balanceByParty = Object.fromEntries(balances.rows.map(r => [r.party_id, Number(r.balance)]));
+  assert.equal(balanceByParty[CUSTOMER], 675, 'customer: 930 -200 -100 +25 +20 manual, linked 999 excluded');
+  assert.equal(balanceByParty[SUPPLIER], -260, 'supplier: -420 +100 +60');
+  const outstanding = await db.query(`select * from public.dashboard_invoice_outstanding('${BRANCH_A}','2026-12-31')`);
+  const si = outstanding.rows.find(r => r.invoice_id === SI); const pi = outstanding.rows.find(r => r.invoice_id === PI);
+  assert.equal(Number(si.invoice_total), 930); assert.equal(Number(si.remaining), 705);
+  assert.equal(Number(si.paid_amount), 150); assert.equal(Number(si.returned_amount), 100); assert.equal(Number(si.refunded_amount), 25);
+  assert.equal(si.document_number, 'SI-DASH-1'); assert.equal(si.currency_code, 'EGP');
+  assert.equal(Number(pi.invoice_total), 210); assert.equal(Number(pi.remaining), 100); assert.equal(Number(pi.exchange_rate), 2);
+  const finance = await db.query(`select * from public.dashboard_finance_summary('${BRANCH_A}','2026-12-01','2026-12-31')`);
+  const egp = finance.rows.find(r => r.row_kind === 'currency' && r.currency_code === 'EGP');
+  const usd = finance.rows.find(r => r.row_kind === 'currency' && r.currency_code === 'USD');
+  assert.equal(Number(egp.sales_amount), 930); assert.equal(Number(egp.sales_returns), 100);
+  assert.equal(Number(usd.purchase_amount), 210); assert.equal(Number(usd.purchase_returns), 30);
+  const month = finance.rows.find(r => r.row_kind === 'month' && r.month_key === '2026-12');
+  assert.equal(Number(month.sales_amount), 930); assert.equal(Number(month.purchase_amount), 420);
+  assert.equal(Number(month.sales_returns), 100); assert.equal(Number(month.purchase_returns), 60);
+  const party = finance.rows.find(r => r.row_kind === 'party' && r.ref_id === CUSTOMER);
+  assert.equal(Number(party.total_amount), 930);
+  const pq = finance.rows.find(r => r.row_kind === 'product_qty' && r.ref_id === PRODUCT);
+  assert.equal(Number(pq.quantity), 2);
+  const counts = finance.rows.find(r => r.row_kind === 'counts');
+  assert.equal(Number(counts.sales_count), 1); assert.equal(Number(counts.purchase_count), 1);
+  const totals = await db.query(`select * from public.dashboard_journal_account_totals('${BRANCH_A}','2026-12-01','2026-12-31')`);
+  const byCode = Object.fromEntries(totals.rows.map(r => [r.account_code, r]));
+  assert.equal(Number(byCode['4000'].period_credit), 2319, 'December revenue includes manual and linked journals');
+  assert.equal(Number(byCode['5000'].period_debit), 110);
+  assert.equal(Number(byCode['1000'].period_debit), 300); assert.equal(Number(byCode['1000'].period_credit), 40);
+  assert.equal(byCode['1010'], undefined, 'November bank journal stays out of the December totals');
+  const monthly = await db.query(`select * from public.dashboard_cash_monthly('${BRANCH_A}','2026-12-31',array['${CASH_ID}']::uuid[],array['${BANK}']::uuid[])`);
+  assert.deepEqual(monthly.rows.map(r => [r.month_key, Number(r.cash_net), Number(r.bank_net)]), [['2026-11', 0, 100], ['2026-12', 260, 0]]);
+  const prod = await db.query(`select * from public.dashboard_production_summary('${BRANCH_A}','2026-12-01','2026-12-31')`);
+  const prodByKind = Object.fromEntries(prod.rows.map(r => [r.row_kind, r]));
+  assert.equal(Number(prodByKind.production.planned_quantity), 10); assert.equal(Number(prodByKind.production.accepted_quantity), 8);
+  assert.equal(Number(prodByKind.subcontract.planned_quantity), 20); assert.equal(Number(prodByKind.subcontract.accepted_quantity), 15);
+  const moves = await db.query(`select * from public.dashboard_stock_movement_summary('${BRANCH_A}','2026-12-01','2026-12-31')`);
+  const moveByType = Object.fromEntries(moves.rows.map(r => [r.movement_type, r]));
+  assert.equal(Number(moveByType.production_receipt.total_value), 400); assert.equal(Number(moveByType.production_receipt.movement_count), 1);
+  assert.equal(Number(moveByType.subcontract_receipt.total_value), 150);
+  assert.equal(Number(moveByType.purchase_invoice.total_value), 210);
+  await asUser(db, USER_B);
+  await expectReject(
+    () => db.query(`select * from public.dashboard_journal_account_totals('${BRANCH_A}','2026-12-01','2026-12-31')`),
+    'branch B user must not read branch A journal totals (RLS hides branch A, so it reports not found)',
+    'P0002',
+  );
+  await expectReject(
+    () => db.query(`select * from public.dashboard_finance_summary('${BRANCH_A}','2026-12-01','2026-12-31')`),
+    'branch B user must not read branch A finance summary (RLS hides branch A, so it reports not found)',
+    'P0002',
+  );
+  await db.close();
+});

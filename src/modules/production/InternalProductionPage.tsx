@@ -11,7 +11,7 @@ import PlaceholderSelect from "../../components/PlaceholderSelect";
 import MoneyInput from "../../components/MoneyInput";
 import type { Json, Tables } from "../../lib/database.types";
 import { supabase } from "../../lib/supabase";
-import { getErpScope, getDatabaseError, localDateString, fetchAllRows } from "../../lib/erp";
+import { getErpScope, getDatabaseError, localDateString, fetchAllRows, fetchRowsInChunks, fetchCachedRowsInChunks } from "../../lib/erp";
 import { downloadExcelFile } from "../../lib/export";
 import DateInput from "../../components/DateInput";
 import { useCreateIntent } from "../../lib/createIntent";
@@ -79,14 +79,14 @@ export default function InternalProductionPage({language,isActive=true}:{languag
    if(p.error)throw p.error;if(w.error)throw w.error;if(b.error)throw b.error;if(o.error)throw o.error;if(org.error)throw org.error;if(u.error)throw u.error;
    setBaseCurrency(org.data.base_currency||"EGP");setCostDraft(v=>({...v,currency_code:v.currency_code||org.data.base_currency||"EGP"}));
    const bomIds=(b.data||[]).map(x=>x.id),orderIds=(o.data||[]).map(x=>x.id),productIds=(p.data||[]).map(x=>x.id);
-   const vr=productIds.length?await cachedRows<ProductVariant>(supabase.from("product_variants").select("id,product_id,size_code,color_code,barcode").in("product_id",productIds),referenceKey+"product-variants",force):{data:[],error:null};
-   const pu=productIds.length?await cachedRows<ProductUnit>(supabase.from("product_units").select("id,product_id,unit_code,conversion_to_base,is_base").in("product_id",productIds),referenceKey+"product-units",force):{data:[],error:null};
+   const vr=productIds.length?await fetchCachedRowsInChunks<ProductVariant>((chunk)=>(supabase as any).from("product_variants").select("id,product_id,size_code,color_code,barcode").in("product_id",chunk),productIds,referenceKey+"product-variants",{force}):{data:[],error:null};
+   const pu=productIds.length?await fetchCachedRowsInChunks<ProductUnit>((chunk)=>(supabase as any).from("product_units").select("id,product_id,unit_code,conversion_to_base,is_base").in("product_id",chunk),productIds,referenceKey+"product-units",{force}):{data:[],error:null};
    if(vr.error)throw vr.error;if(pu.error)throw pu.error;
    const [bl,m,r,ce]=await Promise.all([
-    bomIds.length?fetchAllRows(supabase.from("bom_lines").select("id,bom_id,material_product_id,variant_id,quantity,expected_waste_percent,source_unit_code,conversion_to_base").in("bom_id",bomIds)):{data:[],error:null},
-    orderIds.length?fetchAllRows(supabase.from("production_order_materials").select("id,production_order_id,material_product_id,variant_id,unit_code,source_unit_code,conversion_to_base,planned_quantity,issued_quantity,consumed_quantity,returned_quantity,waste_quantity,unit_cost").in("production_order_id",orderIds)):{data:[],error:null},
-    orderIds.length?fetchAllRows(supabase.from("production_receipts").select("id,production_order_id,variant_id,received_quantity,accepted_quantity,rejected_quantity,unit_cost,receipt_date,stock_movement_id,journal_id,scrap_journal_id,created_at").in("production_order_id",orderIds)):{data:[],error:null},
-     orderIds.length?fetchAllRows(supabase.from("production_cost_entries").select("id,production_order_id,cost_type,description,amount,currency_code,exchange_rate,cost_date,journal_id").in("production_order_id",orderIds).order("cost_date",{ascending:false})):{data:[],error:null},
+    bomIds.length?fetchRowsInChunks<any>((chunk)=>(supabase as any).from("bom_lines").select("id,bom_id,material_product_id,variant_id,quantity,expected_waste_percent,source_unit_code,conversion_to_base").in("bom_id",chunk),bomIds):{data:[],error:null},
+    orderIds.length?fetchRowsInChunks<any>((chunk)=>(supabase as any).from("production_order_materials").select("id,production_order_id,material_product_id,variant_id,unit_code,source_unit_code,conversion_to_base,planned_quantity,issued_quantity,consumed_quantity,returned_quantity,waste_quantity,unit_cost").in("production_order_id",chunk),orderIds):{data:[],error:null},
+    orderIds.length?fetchRowsInChunks<any>((chunk)=>(supabase as any).from("production_receipts").select("id,production_order_id,variant_id,received_quantity,accepted_quantity,rejected_quantity,unit_cost,receipt_date,stock_movement_id,journal_id,scrap_journal_id,created_at").in("production_order_id",chunk),orderIds):{data:[],error:null},
+     orderIds.length?fetchRowsInChunks<any>((chunk)=>(supabase as any).from("production_cost_entries").select("id,production_order_id,cost_type,description,amount,currency_code,exchange_rate,cost_date,journal_id").in("production_order_id",chunk).order("cost_date",{ascending:false}),orderIds):{data:[],error:null},
    ]);
    if(bl.error)throw bl.error;if(m.error)throw m.error;if(r.error)throw r.error;if(ce.error)throw ce.error;
    setProducts((p.data||[]) as Product[]);setVariants((vr.data||[]) as ProductVariant[]);setProductUnits((pu.data||[]) as ProductUnit[]);setWarehouses((w.data||[]) as Warehouse[]);setUnits((u.data||[]) as Unit[]);setBoms((b.data||[]) as Bom[]);

@@ -5,7 +5,7 @@ import { useErpRealtimeRefresh } from "../../lib/realtime";
 import { Plus, X, FileSpreadsheet, Pencil, LogIn, UserX, Clock, LogOut, Check, XCircle, HandCoins, Calculator, Stamp, Wallet, Ban, Save } from "lucide-react";
 import type { Language } from "../../i18n";
 import { supabase } from "../../lib/supabase";
-import { getErpScope, getDatabaseError, localDateString, fetchAllRows } from "../../lib/erp";
+import { getErpScope, getDatabaseError, localDateString, fetchAllRows, fetchRowsInChunks } from "../../lib/erp";
 import DateRangeFilter from "../../components/DateRangeFilter";
 import { downloadExcelFile } from "../../lib/export";
 import DateInput from "../../components/DateInput";
@@ -69,7 +69,7 @@ export default function HRPage({language,branchId,canWrite=true,canCreateUsers=f
     fetchAllRows(db.from("hr_leave_requests").select("*").eq("branch_id",branchId).order("created_at",{ascending:false})),
     fetchAllRows(db.from("hr_employee_advances").select("*").eq("branch_id",branchId).order("advance_date",{ascending:false})),
     fetchAllRows(db.from("hr_payroll_periods").select("*").eq("branch_id",branchId).order("period_start",{ascending:false})),
-    fetchAllRows(db.from("hr_payroll_items").select("*").order("employee_id")),
+    Promise.resolve({data:[],error:null}) as any,
     fetchAllRows(db.from("roles").select("id,code,name_ar,name_en").order("code")),
     db.from("organizations").select("base_currency").eq("id",scope.organizationId).single(),
     fetchAllRows(db.from("hr_attendance_penalty_policies").select("*").eq("branch_id",branchId).order("effective_from",{ascending:false})),
@@ -96,7 +96,7 @@ export default function HRPage({language,branchId,canWrite=true,canCreateUsers=f
    if(cashResult.error)throw cashResult.error;if(bankResult.error)throw bankResult.error;
    setPayrollDisbursements(disbursementResult.data||[]);setCashBoxes(cashResult.data||[]);
    setBankAccounts((bankResult.data||[]).map((a:any)=>({...a,name_ar:a.bank_name_ar,name_en:a.bank_name_en,account_code:a.bank_code})));
-   setDepartments(results[0].data||[]);setPositions(results[1].data||[]);setShifts(results[2].data||[]);setEmployees(results[3].data||[]);setAttendance(results[4].data||[]);setLeaves(results[5].data||[]);setAdvances(results[6].data||[]);setPayrolls(results[7].data||[]);setPayrollItems(results[8].data||[]);setRoles(results[9].data||[]);setSelectedPayrollId(current=>(results[7].data||[]).some((p:Payroll)=>p.id===current)?current:(results[7].data||[])[0]?.id||"");
+   const periodIds=((results[7].data||[]) as Payroll[]).map(p=>p.id);const payrollItemsResult=periodIds.length?await fetchRowsInChunks<any>((chunk)=>db.from("hr_payroll_items").select("*").in("payroll_period_id",chunk).order("employee_id"),periodIds):{data:[],error:null} as any;if(payrollItemsResult.error)throw payrollItemsResult.error;setDepartments(results[0].data||[]);setPositions(results[1].data||[]);setShifts(results[2].data||[]);setEmployees(results[3].data||[]);setAttendance(results[4].data||[]);setLeaves(results[5].data||[]);setAdvances(results[6].data||[]);setPayrolls(results[7].data||[]);setPayrollItems(payrollItemsResult.data||[]);setRoles(results[9].data||[]);setSelectedPayrollId(current=>(results[7].data||[]).some((p:Payroll)=>p.id===current)?current:(results[7].data||[])[0]?.id||"");
   }catch(e){setError(getDatabaseError(e,language));}finally{setLoading(false);}
  }
  useErpRealtimeRefresh(() => { void load(); }, ["hr_attendance","hr_attendance_penalty_policies","hr_departments","hr_employee_advances","hr_employees","hr_leave_requests","hr_payroll_disbursements","hr_payroll_journals","hr_payroll_periods","hr_positions","hr_shifts"], isActive);

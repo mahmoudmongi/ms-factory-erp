@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Bug, Eye, X } from "lucide-react";
 import { translations, type Language } from "../../i18n";
 import { supabase } from "../../lib/supabase";
-import { getDatabaseError } from "../../lib/erp";
+import { getDatabaseError, fetchRowsInChunks } from "../../lib/erp";
 import DateRangeFilter from "../../components/DateRangeFilter";
 import PlaceholderSelect from "../../components/PlaceholderSelect";
 
@@ -189,7 +189,7 @@ export default function ErrorLogsPage({ language }: { language: Language }) {
       setRows(data);
       const userIds = [...new Set(data.map((row) => row.user_id).filter(Boolean))] as string[];
       if (userIds.length) {
-        const profiles = await db.from("profiles").select("id,username,display_name").in("id", userIds);
+        const profiles = await fetchRowsInChunks<any>((chunk) => db.from("profiles").select("id,username,display_name").in("id", chunk), userIds);
         if (!profiles.error) {
           const names: Record<string, string> = {};
           for (const profile of profiles.data || []) { const displayName = profile.username || profile.display_name; if (displayName) names[profile.id] = displayName; }
