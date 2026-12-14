@@ -227,3 +227,117 @@ test('production material issue: partial quantities per selected material line',
   assert.equal(ready.status, 'ready_to_receive');
   await db.close();
 });
+
+test('production order materials edit: guarded planned changes, removals, additions and audit', async () => {
+  const db = await openDb();
+  const MAT_A = randomUUID(); const MAT_B = randomUUID(); const MAT_C = randomUUID(); const MAT_D = randomUUID();
+  await asSuperuser(db);
+  await db.exec(`
+    insert into public.units_of_measure(code,name_ar,name_en)
+    values ('piece','قطعة','Piece') on conflict (code) do nothing;
+    insert into public.products(id,organization_id,sku,name_ar,product_kind,base_unit) values
+      ('${MAT_A}','${ORG}','RM-A','قماش','raw_material','piece'),
+      ('${MAT_B}','${ORG}','RM-B','بطانة','raw_material','piece'),
+      ('${MAT_C}','${ORG}','RM-C','خيط','raw_material','piece'),
+      ('${MAT_D}','${ORG}','RM-D','قماش رول','raw_material','meter');
+    insert into public.units_of_measure(code,name_ar,name_en)
+    values ('meter','متر','Meter'),('roll','رول','Roll') on conflict (code) do nothing;
+    insert into public.product_units(product_id,unit_code,conversion_to_base)
+    values ('${MAT_D}','meter',1),('${MAT_D}','roll',10);
+    insert into public.production_order_materials(production_order_id,material_product_id,unit_code,planned_quantity,issued_quantity,unit_cost)
+    values ('${ORDER}','${MAT_A}','piece',40,0,0),
+           ('${ORDER}','${MAT_B}','piece',10,5,8);
+  `);
+  const lineOf = async (productId) => (await db.query(`select id,planned_quantity,issued_quantity from public.production_order_materials where production_order_id='${ORDER}' and material_product_id='${productId}'`)).rows[0];
+  const lineA = await lineOf(MAT_A); const lineB = await lineOf(MAT_B);
+
+  await asUser(db, USER_A);
+  await expectReject(
+    () => db.exec(`select public.edit_production_order_materials('${ORDER}','[{"material_id":"${lineA.id}","planned_quantity":30}]'::jsonb,' ')`),
+    'edit without a reason must be rejected', '22023');
+  await expectReject(
+    () => db.exec(`select public.edit_production_order_materials('${ORDER}','[{"material_id":"${lineB.id}","planned_quantity":3}]'::jsonb,'تقليل')`),
+    'planned below issued must be rejected', '23514');
+  await expectReject(
+    () => db.exec(`select public.edit_production_order_materials('${ORDER}','[{"material_id":"${lineB.id}","remove":true}]'::jsonb,'حذف')`),
+    'removing an issued line must be rejected', '23514');
+
+  await db.exec(`select public.edit_production_order_materials('${ORDER}','[
+    {"material_id":"${lineA.id}","planned_quantity":30},
+    {"material_product_id":"${MAT_C}","planned_quantity":12,"unit_code":"piece","conversion_to_base":1}
+  ]'::jsonb,'تعديل خطة الخامات')`);
+  await asSuperuser(db);
+  assert.equal(Number((await lineOf(MAT_A)).planned_quantity), 30, 'planned quantity updated');
+  const addedC = await lineOf(MAT_C);
+  assert.equal(Number(addedC.planned_quantity), 12, 'new material line added');
+  assert.equal(Number(addedC.issued_quantity), 0);
+  const audit = (await db.query(`select count(*) n from public.audit_log where action='production_order.materials_edited' and entity_id='${ORDER}'`)).rows[0];
+  assert.equal(Number(audit.n), 1, 'materials edit is audited with before/after');
+
+  // Removing a never-issued line works; the issued line stays untouched.
+  await asUser(db, USER_A);
+  await db.exec(`select public.edit_production_order_materials('${ORDER}','[{"material_id":"${lineA.id}","remove":true}]'::jsonb,'إلغاء الخامة')`);
+  await asSuperuser(db);
+  assert.equal(await lineOf(MAT_A), undefined, 'never-issued line removed');
+  assert.equal(Number((await lineOf(MAT_B)).planned_quantity), 10);
+  assert.equal(Number((await lineOf(MAT_B)).issued_quantity), 5);
+
+  // A finished good (here also the order's own product) can never be a material.
+  await asUser(db, USER_A);
+  await expectReject(
+    () => db.exec(`select public.edit_production_order_materials('${ORDER}','[{"material_product_id":"${PRODUCT}","planned_quantity":5,"unit_code":"piece","conversion_to_base":1}]'::jsonb,'منتج تام')`),
+    'finished good as material must be rejected', '23514');
+
+  // Quantities entered in a non-base unit are stored converted to base:
+  // 2 rolls x 10 m = 20 m planned.
+  await db.exec(`select public.edit_production_order_materials('${ORDER}','[{"material_product_id":"${MAT_D}","planned_quantity":2,"unit_code":"roll","conversion_to_base":10}]'::jsonb,'إضافة قماش')`);
+  await asSuperuser(db);
+  const addedD = await lineOf(MAT_D);
+  assert.equal(Number(addedD.planned_quantity), 20, 'planned quantity is stored in the base unit');
+  const dRow = (await db.query(`select unit_code,source_unit_code,conversion_to_base from public.production_order_materials where id='${addedD.id}'`)).rows[0];
+  assert.equal(dRow.unit_code, 'meter');
+  assert.equal(dRow.source_unit_code, 'roll');
+  assert.equal(Number(dRow.conversion_to_base), 10);
+
+  // ready_to_receive is outside the editable status allowlist.
+  await db.exec(`update public.production_orders set status='ready_to_receive' where id='${ORDER}'`);
+  await asUser(db, USER_A);
+  await expectReject(
+    () => db.exec(`select public.edit_production_order_materials('${ORDER}','[{"material_id":"${lineB.id}","planned_quantity":12}]'::jsonb,'جاهز')`),
+    'edit while ready_to_receive must be rejected', '22023');
+  await asSuperuser(db);
+  await db.exec(`update public.production_orders set status='in_progress' where id='${ORDER}'`);
+
+  // Once output is received, materials are locked.
+  await db.exec(`
+    insert into public.production_receipts(production_order_id,product_id,warehouse_id,receipt_date,received_quantity,accepted_quantity)
+    values ('${ORDER}','${PRODUCT}','${WAREHOUSE}','2026-12-10',1,1);
+  `);
+  await asUser(db, USER_A);
+  await expectReject(
+    () => db.exec(`select public.edit_production_order_materials('${ORDER}','[{"material_id":"${lineB.id}","planned_quantity":12}]'::jsonb,'بعد الاستلام')`),
+    'materials edit after receipt must be rejected', '22023');
+  await db.close();
+});
+
+test('production order materials edit: lowering planned to the issued quantity completes the issue', async () => {
+  const db = await openDb();
+  const MATERIAL = randomUUID();
+  await asSuperuser(db);
+  await db.exec(`
+    insert into public.units_of_measure(code,name_ar,name_en)
+    values ('piece','قطعة','Piece') on conflict (code) do nothing;
+    insert into public.products(id,organization_id,sku,name_ar,product_kind,base_unit)
+    values ('${MATERIAL}','${ORG}','RM-ST','خامة','raw_material','piece');
+    insert into public.production_order_materials(production_order_id,material_product_id,unit_code,planned_quantity,issued_quantity,consumed_quantity,unit_cost)
+    values ('${ORDER}','${MATERIAL}','piece',12,10,10,5);
+    update public.production_orders set status='in_progress' where id='${ORDER}';
+  `);
+  const { rows } = await db.query(`select id from public.production_order_materials where production_order_id='${ORDER}'`);
+  await asUser(db, USER_A);
+  await db.exec(`select public.edit_production_order_materials('${ORDER}','[{"material_id":"${rows[0].id}","planned_quantity":10}]'::jsonb,'مطابقة المخطط للمصروف')`);
+  await asSuperuser(db);
+  const order = (await db.query(`select status from public.production_orders where id='${ORDER}'`)).rows[0];
+  assert.equal(order.status, 'ready_to_receive', 'completed issue flips the order to ready_to_receive instead of stranding it');
+  await db.close();
+});
