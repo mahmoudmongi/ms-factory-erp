@@ -6,6 +6,7 @@ insert into public.permissions(code,description_ar,description_en) values
  ('accounting.journal.post','ترحيل قيد','Post journal'),
  ('reports.view','عرض التقارير','Reports view'),
  ('inventory.view','عرض المخزون','Inventory view'),
+ ('inventory.move','حركة المخزون','Inventory move'),
  ('purchases.view','عرض المشتريات','Purchases view'),
  ('sales.view','عرض المبيعات','Sales view'),
  ('treasury.manage','إدارة الخزينة','Treasury manage'),

@@ -49,7 +49,8 @@ async function seed(db) {
     values ('${WAREHOUSE}','${BRANCH_A}','FG','مخزن تام','Finished Goods','finished_goods');
 
     insert into public.chart_of_accounts(organization_id,account_code,name_ar,name_en,account_type,normal_balance)
-    values ('${ORG}','1310','تحت التشغيل','WIP','asset','debit'),
+    values ('${ORG}','1300','مخزون الخامات','Raw Materials','asset','debit'),
+           ('${ORG}','1310','تحت التشغيل','WIP','asset','debit'),
            ('${ORG}','2100','الموردون','Suppliers','liability','credit'),
            ('${ORG}','2210','تكاليف تصنيع مستحقة','Accrued Manufacturing Costs','liability','credit');
     insert into public.financial_periods(organization_id,period_code,start_date,end_date,status)
@@ -160,5 +161,69 @@ test('RLS: external operation transactions are scoped to the order branch', asyn
   await asUser(db, USER_B);
   const { rows } = await db.query(`select id from public.production_operation_transactions`);
   assert.equal(rows.length, 0, 'other branch must not see operation transactions');
+  await db.close();
+});
+
+test('production material issue: partial quantities per selected material line', async () => {
+  const db = await openDb();
+  const MATERIAL = randomUUID();
+  await asSuperuser(db);
+  await db.exec(`
+    insert into public.units_of_measure(code,name_ar,name_en)
+    values ('piece','قطعة','Piece') on conflict (code) do nothing;
+    insert into public.products(id,organization_id,sku,name_ar,product_kind,base_unit)
+    values ('${MATERIAL}','${ORG}','RM-1','قماش','raw_material','piece');
+    insert into public.stock_movements(organization_id,branch_id,warehouse_id,product_id,movement_date,movement_type,
+      quantity_in,quantity_out,unit_cost,created_by,entered_quantity,unit_code,conversion_to_base)
+    values ('${ORG}','${BRANCH_A}','${WAREHOUSE}','${MATERIAL}','2026-01-01','opening',15,0,10,'${USER_A}',15,'piece',1),
+           ('${ORG}','${BRANCH_A}','${WAREHOUSE}','${MATERIAL}','2026-01-02','opening',85,0,20,'${USER_A}',85,'piece',1);
+    insert into public.production_order_materials(production_order_id,material_product_id,unit_code,planned_quantity)
+    values ('${ORDER}','${MATERIAL}','piece',40);
+  `);
+  const { rows } = await db.query(`select id from public.production_order_materials where production_order_id='${ORDER}'`);
+  const materialId = rows[0].id;
+
+  await asUser(db, USER_A);
+  await db.exec(`select public.issue_production_materials_selected('${ORDER}','${WAREHOUSE}','[{"material_id":"${materialId}","quantity":15}]'::jsonb)`);
+
+  await asSuperuser(db);
+  const material = (await db.query(`select issued_quantity from public.production_order_materials where id='${materialId}'`)).rows[0];
+  assert.equal(Number(material.issued_quantity), 15, 'only the requested quantity is issued');
+  const movements = (await db.query(`select quantity_out,unit_cost from public.stock_movements where production_order_id='${ORDER}' and product_id='${MATERIAL}'`)).rows;
+  assert.equal(movements.length, 1, 'one stock issue movement per selected line');
+  assert.equal(Number(movements[0].quantity_out), 15);
+  assert.equal(Number(movements[0].unit_cost), 10);
+  const order = (await db.query(`select status from public.production_orders where id='${ORDER}'`)).rows[0];
+  assert.equal(order.status, 'in_progress');
+
+  await asUser(db, USER_A);
+  await expectReject(
+    () => db.exec(`select public.issue_production_materials_selected('${ORDER}','${WAREHOUSE}','[{"material_id":"${materialId}","quantity":30}]'::jsonb)`),
+    'issue above the planned remaining must be rejected',
+    '23514',
+  );
+
+  // Using everything issued so far must NOT flip the order to ready_to_receive
+  // while planned quantities are still unissued.
+  await db.exec(`select public.record_production_material_usage('${ORDER}','[{"material_id":"${materialId}","consumed_quantity":15}]'::jsonb)`);
+  await asSuperuser(db);
+  const stillOpen = (await db.query(`select status from public.production_orders where id='${ORDER}'`)).rows[0];
+  assert.equal(stillOpen.status, 'in_progress', 'partially issued order stays in progress after usage');
+
+  // Issue the rest: the second FIFO batch costs 20, so unit_cost becomes the
+  // weighted average (15*10 + 25*20) / 40 = 16.25 across both batches.
+  await asUser(db, USER_A);
+  await db.exec(`select public.issue_production_materials_selected('${ORDER}','${WAREHOUSE}','[{"material_id":"${materialId}","quantity":25}]'::jsonb)`);
+  await asSuperuser(db);
+  const fullyIssued = (await db.query(`select issued_quantity,unit_cost from public.production_order_materials where id='${materialId}'`)).rows[0];
+  assert.equal(Number(fullyIssued.issued_quantity), 40);
+  assert.equal(Number(fullyIssued.unit_cost), 16.25, 'unit cost is the weighted average across issue batches');
+
+  // Using everything now completes the issue, so the order is ready to receive.
+  await asUser(db, USER_A);
+  await db.exec(`select public.record_production_material_usage('${ORDER}','[{"material_id":"${materialId}","consumed_quantity":25}]'::jsonb)`);
+  await asSuperuser(db);
+  const ready = (await db.query(`select status from public.production_orders where id='${ORDER}'`)).rows[0];
+  assert.equal(ready.status, 'ready_to_receive');
   await db.close();
 });

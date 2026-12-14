@@ -178,7 +178,10 @@ export default function App() {
     return ()=>{cancelAnimationFrame(raf);observer.disconnect();};
   },[active]);
   const [warehouseTab, setWarehouseTab] = useState<"warehouses"|"products"|"inventory">("warehouses");
-  const [productionTab, setProductionTab] = useState<"inHouse"|"subcontracting"|"externalStages"|"quality">("inHouse");
+  // Manufacturing opens on the subcontracting workspace by default: that is
+  // where the daily outsourced jobs live. Owners without the subcontracting
+  // permission fall back to in-house below so the tab is never blank.
+  const [productionTab, setProductionTab] = useState<"inHouse"|"subcontracting"|"externalStages"|"quality">("subcontracting");
   const [sidebarOpen, setSidebarOpen] = useState(() => { const mode=localStorage.getItem("ms-factory-sidebar-mode"); return mode ? mode !== "hidden" : window.matchMedia("(min-width: 761px)").matches; });
   const [mobileDrawerOpen,setMobileDrawerOpen]=useState(false);
   const [isMobileViewport,setIsMobileViewport]=useState(()=>window.matchMedia("(max-width: 760px)").matches);
@@ -246,6 +249,17 @@ export default function App() {
     });
   const visibleNavigation = authorizedNavigation.filter(({key})=>key==="settings"||navigationVisibleKeys===null||navigationVisibleKeys.includes(key));
   useEffect(()=>{if(accessState!=="allowed")return;const allowedKeys=new Set(authorizedNavigation.map(item=>item.key));setOpenPageTabs(tabs=>{const pruned=tabs.filter(key=>allowedKeys.has(key));const next=pruned.length||!allowedKeys.has(active)?pruned:[active];return next.length===tabs.length&&next.every((key,index)=>key===tabs[index])?tabs:next;});},[accessState,allowedModules,active,openPageTabs]);
+  // Keep the default manufacturing tab valid for the signed-in role.
+  useEffect(()=>{
+    if(accessState!=="allowed")return;
+    const has=(m:string)=>allowedModules.includes(m);
+    const valid=productionTab==="subcontracting"?has("subcontracting")
+      :productionTab==="inHouse"?has("production")
+      :productionTab==="externalStages"?has("externalStages")
+      :has("quality");
+    if(valid)return;
+    setProductionTab(has("subcontracting")?"subcontracting":has("production")?"inHouse":has("externalStages")?"externalStages":"quality");
+  },[accessState,allowedModules,productionTab]);
   // Workspaces are loaded LAZILY on first visit only (see openPageInTab +
   // openPageTabs keep-alive below). Nothing is warmed, mounted, or prefetched
   // in the background at login: mounting every module after sign-in used to

@@ -56,7 +56,7 @@ for (const rpc of [
   "create_bom_with_variant",
   "create_production_order_with_variant",
   "release_production_order",
-  "issue_production_materials",
+  "issue_production_materials_selected",
   "record_production_material_usage",
   "add_production_cost",
   "receive_production_output"

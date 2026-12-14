@@ -73,6 +73,14 @@ export function cleanDisplayNote(value: string | null | undefined): string {
   while (importedPrefix.test(text)) text = text.replace(importedPrefix, "").trim();
   text = text.replace(/\s*(?:—|–|-)\s*manager\b[^—–\n]{0,80}?mgr-[a-z0-9][a-z0-9-]*\s*$/i, "").trim();
   text = text.replace(/\s*(?:—|–|-)\s*manager\b[^—–\n]{0,40}?\bref\s*\d+\s*(?:mgr-[a-z0-9][a-z0-9-]*\s*)?$/i, "").trim();
+  // Import markers that are not part of what the owner typed: "استيراد Manager: …"
+  // and "· Manager payment ref 202" segments pasted into the statement text.
+  text = text.replace(/^(?:(?:استيراد|import)\s+)?manager\s*[:：]\s*/i, "").trim();
+  const segments = text.split(/\s*[·•]\s*/);
+  if (segments.length > 1) {
+    const kept = segments.filter(segment => !/^(?:(?:استيراد|import)\s+)?manager\b/i.test(segment.trim()));
+    if (kept.length) text = kept.join(" · ").trim();
+  }
   return text;
 }
 

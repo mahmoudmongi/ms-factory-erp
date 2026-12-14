@@ -5812,6 +5812,10 @@ export type Database = {
         Args: { p_order_id: string; p_warehouse_id: string }
         Returns: undefined
       }
+      issue_production_materials_selected: {
+        Args: { p_order_id: string; p_warehouse_id: string; p_lines: Json }
+        Returns: undefined
+      }
       match_bank_reconciliation_line: {
         Args: { p_cash_document_id: string; p_line_id: string }
         Returns: undefined
