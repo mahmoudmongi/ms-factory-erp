@@ -341,3 +341,110 @@ test('production order materials edit: lowering planned to the issued quantity c
   assert.equal(order.status, 'ready_to_receive', 'completed issue flips the order to ready_to_receive instead of stranding it');
   await db.close();
 });
+
+test('subcontract job materials edit: guarded planned changes, removals, additions and audit', async () => {
+  const db = await openDb();
+  const JOB = randomUUID(); const MAT_A = randomUUID(); const MAT_B = randomUUID(); const MAT_C = randomUUID();
+  await asSuperuser(db);
+  await db.exec(`
+    insert into public.units_of_measure(code,name_ar,name_en)
+    values ('piece','قطعة','Piece') on conflict (code) do nothing;
+    insert into public.permissions(code,description_ar,description_en)
+    values ('subcontracting.manage','إدارة التعهيد','Subcontracting manage') on conflict (code) do nothing;
+    insert into public.role_permissions(role_id,permission_id)
+    select r.id,p.id from public.roles r cross join public.permissions p
+    where r.code='ops_manager' and p.code='subcontracting.manage' on conflict do nothing;
+    insert into public.products(id,organization_id,sku,name_ar,product_kind,base_unit) values
+      ('${MAT_A}','${ORG}','SR-A','قماش','raw_material','piece'),
+      ('${MAT_B}','${ORG}','SR-B','بطانة','raw_material','piece'),
+      ('${MAT_C}','${ORG}','SR-C','خيط','raw_material','piece');
+    insert into public.subcontract_jobs(id,organization_id,branch_id,job_number,subcontractor_id,product_id,planned_quantity,expected_return_date,status)
+    values ('${JOB}','${ORG}','${BRANCH_A}','SJ-EDIT-1','${CONTRACTOR}','${PRODUCT}',100,'2026-12-20','in_progress');
+    insert into public.subcontract_job_materials(subcontract_job_id,material_product_id,unit_code,planned_quantity,sent_quantity,consumed_quantity,unit_cost)
+    values ('${JOB}','${MAT_A}','piece',40,0,0,0),
+           ('${JOB}','${MAT_B}','piece',10,5,5,8);
+  `);
+  const lineOf = async (productId) => (await db.query(`select id,planned_quantity,sent_quantity from public.subcontract_job_materials where subcontract_job_id='${JOB}' and material_product_id='${productId}'`)).rows[0];
+  const lineA = await lineOf(MAT_A); const lineB = await lineOf(MAT_B);
+
+  await asUser(db, USER_A);
+  await expectReject(
+    () => db.exec(`select public.edit_subcontract_job_materials('${JOB}','[{"material_id":"${lineA.id}","planned_quantity":30}]'::jsonb,' ')`),
+    'edit without a reason must be rejected', '22023');
+  await expectReject(
+    () => db.exec(`select public.edit_subcontract_job_materials('${JOB}','[{"material_id":"${lineB.id}","planned_quantity":3}]'::jsonb,'تقليل')`),
+    'planned below dispatched must be rejected', '23514');
+  await expectReject(
+    () => db.exec(`select public.edit_subcontract_job_materials('${JOB}','[{"material_id":"${lineB.id}","remove":true}]'::jsonb,'حذف')`),
+    'removing a dispatched line must be rejected', '23514');
+  await expectReject(
+    () => db.exec(`select public.edit_subcontract_job_materials('${JOB}','[{"material_product_id":"${PRODUCT}","planned_quantity":5,"unit_code":"piece","conversion_to_base":1}]'::jsonb,'منتج تام')`),
+    'finished good as material must be rejected', '23514');
+
+  await db.exec(`select public.edit_subcontract_job_materials('${JOB}','[
+    {"material_id":"${lineA.id}","planned_quantity":30},
+    {"material_product_id":"${MAT_C}","planned_quantity":12,"unit_code":"piece","conversion_to_base":1}
+  ]'::jsonb,'تعديل خامات التعهيد')`);
+  await asSuperuser(db);
+  assert.equal(Number((await lineOf(MAT_A)).planned_quantity), 30, 'planned quantity updated');
+  assert.equal(Number((await lineOf(MAT_C)).planned_quantity), 12, 'new material line added');
+  const audit = (await db.query(`select count(*) n from public.audit_log where action='subcontract_job.materials_edited' and entity_id='${JOB}'`)).rows[0];
+  assert.equal(Number(audit.n), 1, 'materials edit is audited with before/after');
+
+  await asUser(db, USER_A);
+  await db.exec(`select public.edit_subcontract_job_materials('${JOB}','[{"material_id":"${lineA.id}","remove":true}]'::jsonb,'إلغاء الخامة')`);
+  await asSuperuser(db);
+  assert.equal(await lineOf(MAT_A), undefined, 'never-dispatched line removed');
+  assert.equal(Number((await lineOf(MAT_B)).sent_quantity), 5);
+
+  await db.exec(`update public.subcontract_jobs set status='ready_to_receive' where id='${JOB}'`);
+  await asUser(db, USER_A);
+  await expectReject(
+    () => db.exec(`select public.edit_subcontract_job_materials('${JOB}','[{"material_id":"${lineB.id}","planned_quantity":12}]'::jsonb,'جاهز')`),
+    'edit while ready_to_receive must be rejected', '22023');
+  await asSuperuser(db);
+  await db.exec(`update public.subcontract_jobs set status='in_progress' where id='${JOB}'`);
+  await db.exec(`
+    insert into public.subcontract_job_receipts(subcontract_job_id,product_id,warehouse_id,receipt_date,received_quantity,accepted_quantity)
+    values ('${JOB}','${PRODUCT}','${WAREHOUSE}','2026-12-10',1,1);
+  `);
+  await asUser(db, USER_A);
+  await expectReject(
+    () => db.exec(`select public.edit_subcontract_job_materials('${JOB}','[{"material_id":"${lineB.id}","planned_quantity":12}]'::jsonb,'بعد الاستلام')`),
+    'materials edit after receipt must be rejected', '22023');
+  await db.close();
+});
+
+test('subcontract usage does not complete the job while dispatch remains, and the edit completes it', async () => {
+  const db = await openDb();
+  const JOB = randomUUID(); const MATERIAL = randomUUID();
+  await asSuperuser(db);
+  await db.exec(`
+    insert into public.units_of_measure(code,name_ar,name_en)
+    values ('piece','قطعة','Piece') on conflict (code) do nothing;
+    insert into public.permissions(code,description_ar,description_en)
+    values ('subcontracting.manage','إدارة التعهيد','Subcontracting manage') on conflict (code) do nothing;
+    insert into public.role_permissions(role_id,permission_id)
+    select r.id,p.id from public.roles r cross join public.permissions p
+    where r.code='ops_manager' and p.code='subcontracting.manage' on conflict do nothing;
+    insert into public.products(id,organization_id,sku,name_ar,product_kind,base_unit)
+    values ('${MATERIAL}','${ORG}','SR-G','خامة','raw_material','piece');
+    insert into public.subcontract_jobs(id,organization_id,branch_id,job_number,subcontractor_id,product_id,planned_quantity,expected_return_date,status)
+    values ('${JOB}','${ORG}','${BRANCH_A}','SJ-GUARD-1','${CONTRACTOR}','${PRODUCT}',100,'2026-12-20','in_progress');
+    insert into public.subcontract_job_materials(subcontract_job_id,material_product_id,unit_code,planned_quantity,sent_quantity,unit_cost)
+    values ('${JOB}','${MATERIAL}','piece',20,10,5);
+  `);
+  const { rows } = await db.query(`select id from public.subcontract_job_materials where subcontract_job_id='${JOB}'`);
+  await asUser(db, USER_A);
+  await db.exec(`select public.record_subcontract_material_usage('${JOB}','[{"material_id":"${rows[0].id}","consumed_quantity":10}]'::jsonb)`);
+  await asSuperuser(db);
+  let job = (await db.query(`select status from public.subcontract_jobs where id='${JOB}'`)).rows[0];
+  assert.equal(job.status, 'in_progress', 'usage must not complete the job while planned quantities remain undispatched');
+
+  await asUser(db, USER_A);
+  await db.exec(`select public.edit_subcontract_job_materials('${JOB}','[{"material_id":"${rows[0].id}","planned_quantity":10}]'::jsonb,'مطابقة المخطط للمرسل')`);
+  await asSuperuser(db);
+  job = (await db.query(`select status from public.subcontract_jobs where id='${JOB}'`)).rows[0];
+  assert.equal(job.status, 'ready_to_receive', 'lowering planned to dispatched completes the job');
+  await db.close();
+});
