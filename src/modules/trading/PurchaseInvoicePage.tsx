@@ -47,7 +47,7 @@ const copy={
  en:{title:"Supplier Invoices",subtitle:"Create a supplier invoice directly, record received/accepted/rejected quantities and add accepted goods to stock without a purchase order or receipt.",new:"New Supplier Invoice",number:"Invoice No.",print:"Print",closeWithoutSaving:"Close without saving",date:"Date",order:"Purchase Order",supplier:"Supplier",receipt:"Goods Receipt",item:"Item",qty:"Invoiced Qty",remaining:"Remaining to Invoice",total:"Total",status:"Status",draft:"Draft",posted:"Posted",cancelled:"Cancelled",create:"Save Invoice",post:"Post Invoice",cancel:"Cancel Draft",restore:"Restore Draft",cancelledMsg:"Draft cancelled and accepted receipt quantity released.",saved:"Supplier invoice saved as a draft.",postedMsg:"Supplier invoice and accounting journal posted.",loading:"Loading…",empty:"No supplier invoices found.",refresh:"Refresh",choose:"Select accepted receipt line",required:"Select a supplier and warehouse; accepted plus rejected must equal received, with valid prices and discounts.",product:"Item",variant:"Size / Color",barcodeScan:"Scan item barcode and press Enter",warehouse:"Receiving Warehouse",price:"Unit Price",discount:"Discount",received:"Received",accepted:"Accepted",rejected:"Rejected",oneStepPosted:"Supplier invoice was posted directly; accepted/rejected quantities were recorded and accepted stock was received without an order or receipt.",oneStepDraftSaved:"Supplier invoice was saved as a draft with no stock or accounting effect. You can post it later from the invoice register.",noReceipts:"No uninvoiced accepted quantities are available.",actions:"Actions",posting:"Posting…",cancelling:"Cancelling…",journal:"Journal No.",paid:"Paid",returned:"Returned",outstanding:"Outstanding",paymentStatus:"Payment status",settled:"Settled",partial:"Partially settled",unpaid:"Unpaid",setup:"Set up the chart of accounts and an open financial period before posting. See General Ledger.",variance:"The invoice value must match accepted inventory cost after discounts and exchange rate; purchase price variance requires a separate approval workflow.",dueDate:"Due Date",notes:"Notes",editPosted:"Edit Posted Invoice Details",editReason:"Reason for edit",saveEdit:"Save Changes",editing:"Saving changes…",editWarning:"Everything in the posted invoice can be edited: date, due date, quantities (received/accepted/rejected), unit price, line discount, invoice discount and notes. On free lines the product, variant and unit can also change and lines can be added or removed. When quantities or amounts change, the original journal is reversed, a replacement journal is posted and stock movements are rebuilt; the original journal remains in the audit history, and the edit is refused when any inbound FIFO layer of this invoice was already consumed from stock. Lines linked to a goods receipt or purchase order stay unchanged — edit their source document instead. The supplier and receiving warehouse can also be corrected here; a warehouse change is refused after any quantity was consumed, or when returns or payment vouchers are linked.",edited:"The posted invoice was fully updated and the edit was recorded in the audit log.",linesLocked:"Lines linked to a goods receipt or purchase order are locked here — edit the source document. Other lines remain editable, and the date and notes can always be changed.",linesHint:"Edit received, accepted, rejected, unit price and discount for each line. Accepted plus rejected must equal received, and every line value must stay positive.",searchInvoices:"Search invoice number or supplier",allStatuses:"All statuses",invoiceCount:"Invoice count",postedCount:"Posted invoices",draftCount:"Draft invoices"}
 };
 
-export default function PurchaseInvoicePage({language,canWrite=true,isActive=true,initialDocumentId="",onDocumentOpened}:{language:Language;canWrite?:boolean;isActive?:boolean;initialDocumentId?:string;onDocumentOpened?:()=>void}){
+export default function PurchaseInvoicePage({language,canWrite=false,isActive=true,initialDocumentId="",onDocumentOpened}:{language:Language;canWrite?:boolean;isActive?:boolean;initialDocumentId?:string;onDocumentOpened?:()=>void}){
  const ar=language==="ar",t=copy[language];
  const [invoices,setInvoices]=useState<Invoice[]>([]),[invoiceMeta,setInvoiceMeta]=useState<InvoiceMeta[]>([]),[settlements,setSettlements]=useState<InvoiceSettlement[]>([]),[journalNumbers,setJournalNumbers]=useState<Map<string,string>>(new Map());
  const [invoiceLines,setInvoiceLines]=useState<InvoiceLine[]>([]);
@@ -132,15 +132,29 @@ export default function PurchaseInvoicePage({language,canWrite=true,isActive=tru
   for(const target of targets){const raw=String(target.documentNumber||"").trim();if(/^\d+$/.test(raw))byNumber.set(raw,target.documentId);}
   if(!byNumber.size)return result;
   const companionNumbers=[...byNumber.keys()].map(n=>`MGRJV-P${n}`);
-  const [companionResult,reversalResult]=await Promise.all([
-   fetchRowsInChunks<any>((chunk)=>(supabase as any).from("journals").select("id,journal_number").in("journal_number",chunk).eq("status","posted"),companionNumbers),
-   fetchAllRows((supabase as any).from("journals").select("id,description").like("description","Reversal of MGRJV-P%").eq("status","posted")),
-  ]);
+  const scope=await getErpScope();
+  const companionResult=await fetchRowsInChunks<any>((chunk)=>(supabase as any).from("journals").select("id,journal_number").in("journal_number",chunk).eq("status","posted").eq("branch_id",scope.branchId),companionNumbers);
   if(companionResult.error)throw companionResult.error;
-  if(reversalResult.error)throw reversalResult.error;
   const journalInvoice=new Map<string,string>();
   for(const journal of companionResult.data||[]){const match=/^MGRJV-P(\d+)$/.exec(String(journal.journal_number||""));const documentId=match?byNumber.get(match[1]):undefined;if(documentId)journalInvoice.set(journal.id,documentId);}
-  for(const journal of reversalResult.data||[]){const match=/^Reversal of MGRJV-P(\d+)\s—/.exec(String(journal.description||""));const documentId=match?byNumber.get(match[1]):undefined;if(documentId)journalInvoice.set(journal.id,documentId);}
+  const companionIds=[...journalInvoice.keys()];
+  if(companionIds.length){
+   // Reversals link to their companion by reversal_of FK (indexed, chunked).
+   // Legacy Manager-imported reversal journals may only carry the
+   // "Reversal of MGRJV-P<n> — ..." description (see migration
+   // 20261212170000, which links them by description), so keep a
+   // branch-scoped description fallback and merge both paths. The previous
+   // org-wide LIKE scan could also attribute another branch's reversal
+   // with the same invoice number.
+   const [fkResult,descriptionResult]=await Promise.all([
+    fetchRowsInChunks<any>((chunk)=>(supabase as any).from("journals").select("id,reversal_of").in("reversal_of",chunk).eq("status","posted").eq("branch_id",scope.branchId),companionIds),
+    fetchAllRows((supabase as any).from("journals").select("id,description").like("description","Reversal of MGRJV-P%").eq("status","posted").eq("branch_id",scope.branchId)),
+   ]);
+   if(fkResult.error)throw fkResult.error;
+   if(descriptionResult.error)throw descriptionResult.error;
+   for(const journal of fkResult.data||[]){const documentId=journalInvoice.get(String(journal.reversal_of||""));if(documentId)journalInvoice.set(journal.id,documentId);}
+   for(const journal of descriptionResult.data||[]){if(journalInvoice.has(journal.id))continue;const match=/^Reversal of MGRJV-P(\d+)\s—/.exec(String(journal.description||""));const documentId=match?byNumber.get(match[1]):undefined;if(documentId)journalInvoice.set(journal.id,documentId);}
+  }
   const journalIds=[...journalInvoice.keys()];
   if(!journalIds.length)return result;
   const linesResult=await fetchRowsInChunks<any>((chunk)=>(supabase as any).from("journal_lines").select("journal_id,account_id,account_code,currency_code,debit,credit").in("journal_id",chunk).neq("account_code","2100"),journalIds);
@@ -215,7 +229,7 @@ export default function PurchaseInvoicePage({language,canWrite=true,isActive=tru
  const [invoicePage,setInvoicePage]=useState(0),[invoiceTotalCount,setInvoiceTotalCount]=useState(0),[postedInvoiceCount,setPostedInvoiceCount]=useState(0),[draftInvoiceCount,setDraftInvoiceCount]=useState(0);
  const invoicePageSize=50;
  const [baseCurrency,setBaseCurrency]=useState("EGP");
- const partyBalances=usePartyBalances();
+ const partyBalances=usePartyBalances(isActive);
  const [oneStepDraft,setOneStepDraft]=useState({party_id:"",warehouse_id:"",currency_code:"",exchange_rate:"",auto_stock_effect:true,header_discount_rate:"",header_discount_amount:""});
  const [freightLines,setFreightLines]=useState<Array<{description:string;amount:string}>>([]);
  const [oneStepDate,setOneStepDate]=useState(localDateString());
@@ -251,10 +265,10 @@ export default function PurchaseInvoicePage({language,canWrite=true,isActive=tru
     cachedResult<any>(buildInvoiceRegisterQuery("document_id,document_number,document_date,status,party_id,party_code,party_name_ar,party_name_en,currency_code,due_date,notes,warehouse_id,warehouse_name_ar,warehouse_name_en,journal_id,header_discount_amount,invoice_total,paid_amount,returned_amount,outstanding_amount,payment_status,search_text").eq("branch_id",scope.branchId).eq("document_type","purchase_invoice").range(invoicePage*invoicePageSize,(invoicePage+1)*invoicePageSize-1),operationalKey+"register:"+filterKey,force),
     cachedResult<any>(buildInvoiceRegisterQuery("document_id",true,"posted").eq("branch_id",scope.branchId).eq("document_type","purchase_invoice"),operationalKey+"posted-count:"+filterKey,force),
     cachedResult<any>(buildInvoiceRegisterQuery("document_id",true,"draft").eq("branch_id",scope.branchId).eq("document_type","purchase_invoice"),operationalKey+"draft-count:"+filterKey,force),
-       cachedRows<Pick<Tables<"products">,"id"|"name_ar"|"name_en"|"sku"|"barcode"|"default_warehouse_id"|"base_unit"|"product_kind">>(supabase.from("products").select("id,name_ar,name_en,sku,barcode,default_warehouse_id,base_unit,product_kind").eq("is_active",true),referenceKey+"products",force),
-    cachedRows<Party>(supabase.from("parties").select("id,party_code,name_ar,name_en,party_kind,phone").eq("is_active",true).order("party_code"),referenceKey+"parties",force),
+       cachedRows<Pick<Tables<"products">,"id"|"name_ar"|"name_en"|"sku"|"barcode"|"default_warehouse_id"|"base_unit"|"product_kind">>(supabase.from("products").select("id,sku,name_ar,name_en,barcode,base_unit,product_kind,default_warehouse_id").eq("organization_id",scope.organizationId).eq("is_active",true).order("sku"),referenceKey+"products",force),
+    cachedRows<Party>(supabase.from("parties").select("id,party_code,name_ar,name_en,party_kind,phone").eq("organization_id",scope.organizationId).eq("is_active",true).order("party_code"),referenceKey+"parties",force),
     cachedRows<Warehouse>(supabase.from("warehouses").select("id,code,name_ar,name_en,warehouse_type").eq("branch_id",scope.branchId).eq("is_active",true).order("code"),referenceKey+"warehouses",force),
-    cachedRows<Currency>(supabase.from("currencies").select("code,name_ar,name_en").eq("is_active",true).order("code"),referenceKey+"currencies",force),
+    cachedRows<Currency>(supabase.from("currencies").select("code,name_ar,name_en,decimal_places").eq("is_active",true).order("code"),referenceKey+"currencies",force),
     cachedRows<Unit>(supabase.from("units_of_measure").select("code,name_ar,name_en").eq("is_active",true).order("code"),referenceKey+"units",force),
     cachedResult<any>((supabase as any).from("organizations").select("base_currency,logo_path,name_ar,name_en,address,tax_number").eq("id",scope.organizationId).single(),operationalKey+"organization",force),
     cachedResult<any>(supabase.from("chart_of_accounts").select("account_code",{count:"exact",head:true}).eq("organization_id",scope.organizationId).in("account_code",["2100","1300","1320","1330"]),operationalKey+"chart-accounts",force),
@@ -274,7 +288,7 @@ export default function PurchaseInvoicePage({language,canWrite=true,isActive=tru
    // parallel batch instead of three sequential round-trips.
    const [variantResult,productUnitResult,meta,il,settlementResult]=await Promise.all([
     productIds.length?fetchCachedRowsInChunks<Variant>((chunk)=>(supabase as any).from("product_variants").select("id,product_id,size_code,color_code,barcode").in("product_id",chunk),productIds,referenceKey+"product-variants",{force}):{data:[],error:null},
-    productIds.length?fetchCachedRowsInChunks<UnitMapping>((chunk)=>(supabase as any).from("product_units").select("id,product_id,unit_code,conversion_to_base,is_purchase_unit,is_sales_unit").in("product_id",chunk),productIds,referenceKey+"product-units",{force}):{data:[],error:null},
+    productIds.length?fetchCachedRowsInChunks<UnitMapping>((chunk)=>(supabase as any).from("product_units").select("id,product_id,unit_code,conversion_to_base,is_base,is_purchase_unit,is_sales_unit").in("product_id",chunk),productIds,referenceKey+"product-units",{force}):{data:[],error:null},
     invoiceIds.length?fetchCachedRowsInChunks<InvoiceMeta>((chunk)=>(supabase as any).from("purchase_invoices").select("document_id,purchase_order_id,journal_id,warehouse_id").in("document_id",chunk),invoiceIds,operationalKey+"invoice-meta:"+invoiceIdsKey,{force,ttlMs:15_000}):{data:[],error:null},
     invoiceIds.length?fetchCachedRowsInChunks<InvoiceLine>((chunk)=>(supabase as any).from("document_lines").select("id,document_id,product_id,variant_id,quantity,unit_price,discount_amount,line_total,received_quantity,accepted_quantity,rejected_quantity,unit_code,conversion_to_base,legacy_source_item_name,purchase_invoice_allocations(receipt_line_id)").in("document_id",chunk),invoiceIds,operationalKey+"invoice-lines:"+invoiceIdsKey,{force,ttlMs:15_000}):{data:[],error:null},
     invoiceIds.length?fetchCachedRowsInChunks<InvoiceSettlement>((chunk)=>(supabase as any).from("invoice_settlement_status").select("invoice_document_id,invoice_total,paid_amount,returned_amount,outstanding_amount,payment_status").in("invoice_document_id",chunk),invoiceIds,operationalKey+"settlements:"+invoiceIdsKey,{force,ttlMs:15_000}):{data:[],error:null},
@@ -372,7 +386,7 @@ async function createPurchaseItem(e:FormEvent<HTMLFormElement>){
    const result=await fetchAllRows<any>(buildInvoiceRegisterQuery("document_id,document_number,document_date,status,party_id,currency_code,warehouse_id,journal_id,invoice_total,paid_amount,returned_amount,outstanding_amount,payment_status,party_name_ar,party_name_en"));
    if(result.error)throw result.error;
    const rows=result.data||[];const __jids=[...new Set(rows.map((r:any)=>r.journal_id).filter(Boolean))];const __jrows=__jids.length?await fetchRowsInChunks<any>((chunk)=>(supabase as any).from("journals").select("id,journal_number").in("id",chunk),__jids):{data:[]};const __jmap=new Map((__jrows.data||[]).map((j:any)=>[j.id,j.journal_number]));
-   downloadExcelFile("Purchase-Invoices-"+new Date().toISOString().slice(0,10),["رقم المستند","التاريخ","الطرف","الإجمالي","المدفوع","المرتجع","المتبقي","حالة السداد","العملة","الحالة","رقم القيد"],rows.map((row:any)=>[shortDocumentNumber(row.document_number),formatDate(row.document_date),ar?row.party_name_ar:(row.party_name_en||row.party_name_ar),row.invoice_total,row.paid_amount,row.returned_amount,row.outstanding_amount,row.payment_status==="settled"?t.settled:row.payment_status==="partial"?t.partial:paymentStatusLabel(row.payment_status,ar),row.currency_code,docStatusLabel(row.status,ar,true),shortJournalNumber(__jmap.get(row.journal_id||""))]));
+   downloadExcelFile("Purchase-Invoices-"+localDateString(),["رقم المستند","التاريخ","الطرف","الإجمالي","المدفوع","المرتجع","المتبقي","حالة السداد","العملة","الحالة","رقم القيد"],rows.map((row:any)=>[shortDocumentNumber(row.document_number),formatDate(row.document_date),ar?row.party_name_ar:(row.party_name_en||row.party_name_ar),row.invoice_total,row.paid_amount,row.returned_amount,row.outstanding_amount,row.payment_status==="settled"?t.settled:row.payment_status==="partial"?t.partial:paymentStatusLabel(row.payment_status,ar),row.currency_code,docStatusLabel(row.status,ar,true),shortJournalNumber(__jmap.get(row.journal_id||""))]));
   }catch(e){setError(getDatabaseError(e,language));}finally{setLoading(false);}
  }
  

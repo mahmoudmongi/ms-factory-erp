@@ -36,7 +36,7 @@ const words = {
  en: { title:"Purchase Receiving & Inspection", subtitle:"Receive partially or fully against a purchase order. Accepted goods enter inventory only after posting.", order:"Purchase Order", warehouse:"Receiving Warehouse", date:"Receipt Date", number:"Receipt No.", item:"Item", ordered:"Ordered", receivedBefore:"Received", remaining:"Remaining", receivedNow:"Received Now", accepted:"Accepted", rejected:"Rejected", unit:"Unit", create:"Save Receipt Draft", add:"New Goods Receipt", post:"Post & Add Accepted Stock", posted:"Posted", draft:"Draft", cancel:"Cancel", empty:"No approved purchase orders or receipts found.", loading:"Loading receiving data...", saved:"Receipt saved as draft. Inventory was not changed.", postedOk:"Receipt posted and accepted quantities added to stock.", required:"Choose an order and warehouse, then enter valid quantities.", noOptions:"Approve a purchase order and add a warehouse and products first.", chooseOrder:"Choose an approved purchase order", chooseWarehouse:"Choose receiving warehouse", search:"Search receipt or purchase order...", status:"Status", actions:"Action", error:"The operation could not be completed.",config:"Database connection is not configured. Check the connection settings and try again.",closeWithoutSaving:"Close without saving",unitConversionPending:"Alternate purchase units are enabled and converted to the base unit before posting." }
 };
 
-export default function PurchaseReceivingPage({ language,canWrite=true,isActive=true }: { language: Language; canWrite?:boolean; isActive?:boolean }) {
+export default function PurchaseReceivingPage({ language,canWrite=false,isActive=true }: { language: Language; canWrite?:boolean; isActive?:boolean }) {
  const ar = language === "ar", t = words[language];
  const [orders,setOrders] = useState<Order[]>([]);
  const [lines,setLines] = useState<OrderLine[]>([]);
@@ -62,8 +62,11 @@ export default function PurchaseReceivingPage({ language,canWrite=true,isActive=
    const referenceKey=`erp-reference:${scope.userId}:${scope.organizationId}:${scope.branchId}:`;
    const [o,p,pa,w,r] = await Promise.all([
     fetchAllRows(supabase.from("documents").select("id,document_number,document_date,party_id,status").eq("branch_id",scope.branchId).eq("document_type","purchase_order").in("status",["approved","partially_received","received"]).order("document_date",{ascending:false})),
-    cachedRows<Pick<Tables<"products">,"id"|"sku"|"name_ar"|"name_en"|"base_unit"|"barcode">>(supabase.from("products").select("id,sku,name_ar,name_en,base_unit,barcode").eq("is_active",true).order("sku"),referenceKey+"products",force),
-    cachedRows<Party>(supabase.from("parties").select("id,name_ar,name_en,party_code").order("party_code"),referenceKey+"parties",force),
+    cachedRows<Pick<Tables<"products">,"id"|"sku"|"name_ar"|"name_en"|"base_unit"|"barcode">>(supabase.from("products").select("id,sku,name_ar,name_en,barcode,base_unit,product_kind,default_warehouse_id").eq("organization_id",scope.organizationId).eq("is_active",true).order("sku"),referenceKey+"products",force),
+    // Receiving resolves party names for existing orders, including since-deactivated
+    // suppliers — a deliberately separate row set from the active-only eponymous
+    // "parties" key others share. Still invalidated by the erp-reference: prefix.
+    cachedRows<Party>(supabase.from("parties").select("id,party_code,name_ar,name_en,party_kind,phone").eq("organization_id",scope.organizationId).order("party_code"),referenceKey+"parties:all",force),
     cachedRows<Warehouse>(supabase.from("warehouses").select("id,code,name_ar,name_en,warehouse_type").eq("branch_id",scope.branchId).eq("is_active",true).order("code"),referenceKey+"warehouses",force),
     fetchAllRows(supabase.from("purchase_receipts").select("id,receipt_number,receipt_date,purchase_order_id,warehouse_id,status").eq("branch_id",scope.branchId).order("created_at",{ascending:false}))
    ]);
@@ -74,7 +77,7 @@ export default function PurchaseReceivingPage({ language,canWrite=true,isActive=
    const l=orderIds.length?await fetchRowsInChunks<OrderLine>((chunk)=>(supabase as any).from("document_lines").select("id,document_id,product_id,variant_id,quantity,unit_price,discount_amount").in("document_id",chunk),orderIds):{data:[],error:null} as any;
    if(l.error) throw l.error;
    const productRows=p.data||[],productIds=productRows.map(x=>x.id);
-   const unitResult=productIds.length?await fetchCachedRowsInChunks<UnitMapping>((chunk)=>(supabase as any).from("product_units").select("id,product_id,unit_code,conversion_to_base,is_purchase_unit,is_sales_unit").in("product_id",chunk),productIds,referenceKey+"product-units",{force}):{data:[],error:null};
+   const unitResult=productIds.length?await fetchCachedRowsInChunks<UnitMapping>((chunk)=>(supabase as any).from("product_units").select("id,product_id,unit_code,conversion_to_base,is_base,is_purchase_unit,is_sales_unit").in("product_id",chunk),productIds,referenceKey+"product-units",{force}):{data:[],error:null};
    if(unitResult.error)throw unitResult.error;
    const unitMap=new Map<string,UnitMapping[]>();
    for(const unit of (unitResult.data||[]) as UnitMapping[]){const list=unitMap.get(unit.product_id)||[];list.push(unit);unitMap.set(unit.product_id,list);}
@@ -95,7 +98,7 @@ export default function PurchaseReceivingPage({ language,canWrite=true,isActive=
   finally { setLoading(false); }
  }
  useErpRealtimeRefresh(()=>{invalidateQueryCache("erp-reference:");void load(true);},["documents","purchase_receipts","products","product_units","parties","warehouses"],isActive);
- useEffect(()=>{ void load(); },[language]);
+ useEffect(()=>{ if(isActive) void load(); },[language,isActive]);
 
  const productMap = useMemo(()=>new Map(products.map(x=>[x.id,x])),[products]);
  const partyMap = useMemo(()=>new Map(parties.map(x=>[x.id,x])),[parties]);

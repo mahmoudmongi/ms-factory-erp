@@ -26,7 +26,7 @@ assert.doesNotMatch(refLoader, /from\("document_lines"\)/, "Voucher invoice tota
 assert.match(refLoader, /referenceKey\+"open-invoices"/, "Invoice references must use the scoped treasury cache key");
 assert.match(load, /if\(tab==="transfers"\)\s*\{[\s\S]*?buildTransferRegisterQuery\(scope\.branchId/, "Transfer register must load through its server-side query only in the transfers tab");
 assert.match(load, /if\(tab==="reconciliation"\)\s*\{[\s\S]*?from\("bank_reconciliations"\)[\s\S]*?from\("bank_reconciliation_lines"\)[\s\S]*?from\("cash_transfers"\)/, "Reconciliation details and transfer matching history must load only in the reconciliation tab");
-assert.match(source, /useEffect\(\(\)=>\{const timer=window\.setTimeout\(\(\)=>void load\(\),250\)/, "Changing tabs and voucher filters must request the corresponding data set with debounce");
+assert.match(source, /useEffect\(\(\)=>\{const timer=window\.setTimeout\(\(\)=>\{if\(isActive\)void load\(\);\},250\)/, "Changing tabs and voucher filters must request the corresponding data set with debounce, deferred while the workspace is hidden and flushed on activation");
 assert.match(source, /<strong>\{voucherCount\}<\/strong>/, "Summary card must use the count-only voucher total");
 
 console.log("Treasury tab-scoped loading guards passed.");

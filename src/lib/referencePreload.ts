@@ -12,11 +12,13 @@ import { supabase } from "./supabase";
  * cache skips its reference round trips. Transactional/history data (journals,
  * movements, invoices, balances) is never preloaded here.
  *
- * Shared `erp-reference:` entries whose loaders disagree on select/filter
- * across pages (products, parties) are intentionally NOT preloaded: warming
- * them with one page's shape would silently change another page's picker.
- * The invoice group below only covers the keys whose loaders are byte-for-byte
- * identical in every consuming page (warehouses, units, currencies). Those
+ * Shared `erp-reference:` entries (products, parties, product-units, warehouses,
+ * currencies) now use one union-column select and the same active-row filter in
+ * every consuming page, so first-loader-wins can no longer shrink a picker's
+ * shape. Receiving keeps a separate active+inactive "parties:all" key for
+ * resolving names of since-deactivated suppliers. Products/parties are
+ * intentionally still NOT preloaded here (conservative: page-owned warming).
+ * The invoice group below only covers warehouses, units, currencies. Those
  * three lists are first requested through the light-bootstrap RPC
  * (`erp_light_bootstrap`, one small JSON: scope/branding/modules/references/
  * counts — never transaction history) with an 8s cap; when the RPC is absent
@@ -128,7 +130,7 @@ async function loadInvoiceReferences(db: any, scope: PreloadScope): Promise<void
   await Promise.all([
     cachedArray(referenceKey + "warehouses", db.from("warehouses").select("id,code,name_ar,name_en,warehouse_type").eq("branch_id", scope.branchId).eq("is_active", true).order("code")),
     cachedArray(referenceKey + "units", db.from("units_of_measure").select("code,name_ar,name_en").eq("is_active", true).order("code")),
-    cachedArray(referenceKey + "currencies", db.from("currencies").select("code,name_ar,name_en").eq("is_active", true).order("code")),
+    cachedArray(referenceKey + "currencies", db.from("currencies").select("code,name_ar,name_en,decimal_places").eq("is_active", true).order("code")),
   ]);
 }
 

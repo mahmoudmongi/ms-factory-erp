@@ -99,7 +99,7 @@ export default function MovementTimelinePage({ language, canSalesWrite, canPurch
     setLoading(false);
   }
 
-  useEffect(() => { const timer = window.setTimeout(() => { void load(); }, 250); return () => window.clearTimeout(timer); }, [dateRange.from, dateRange.to]);
+  useEffect(() => { const timer = window.setTimeout(() => { if(isActive) void load(); }, 250); return () => window.clearTimeout(timer); }, [dateRange.from, dateRange.to, isActive]);
   useErpRealtimeRefresh(() => { void load(); }, ["documents", "cash_documents", "cash_transfers", "document_lines"], isActive);
 
   const filtered = useMemo(() => {
@@ -289,7 +289,7 @@ export default function MovementTimelinePage({ language, canSalesWrite, canPurch
               {!writer && "—"}
             </>}
             {isConfirm && <>
-              <button type="button" className="catalog-button primary" disabled={busyKey === key} title={confirm.action === "delete" ? t.deleteWarning : undefined} onClick={() => void act(row, confirm.action)}>{confirm.action === "delete" ? t.confirmDelete : confirm.action === "cancel" ? t.confirmCancel : t.confirmRestore}</button>
+              <button type="button" className={`catalog-button ${confirm.action === "delete" ? "danger" : "primary"}`} disabled={busyKey === key} title={confirm.action === "delete" ? t.deleteWarning : undefined} onClick={() => void act(row, confirm.action)}>{confirm.action === "delete" ? t.confirmDelete : confirm.action === "cancel" ? t.confirmCancel : t.confirmRestore}</button>
               <button type="button" className="catalog-button" disabled={busyKey === key} onClick={() => setConfirm(null)}>{t.cancel}</button>
             </>}
           </div></td>

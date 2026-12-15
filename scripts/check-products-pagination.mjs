@@ -19,7 +19,7 @@ assert.match(source, /productQuery\.or\(/, "Catalog search must execute in Postg
 assert.match(source, /productQuery\.eq\("product_kind",filter\)/, "Product type filter must execute in PostgreSQL");
 assert.match(source, /productQuery\.gte\("created_at"/, "Start date filter must execute in PostgreSQL");
 assert.match(source, /productQuery\.lte\("created_at"/, "End date filter must execute in PostgreSQL");
-assert.match(source, /setTimeout\(\(\)=>\{ void load\(true\); \},250\)/, "Search and filter changes must refresh the server page");
+assert.match(source, /setTimeout\(\(\)=>\{ if\(isActive\) void load\(true\); \},250\)/, "Search and filter changes must refresh the server page, deferred while the warehouses hub tab is hidden and flushed on activation");
 assert.match(source, /fetchRowsInChunks<VariantRow>\(\(chunk\)=>client\.from\("product_variants"\)\.select\("\*"\)\.in\("product_id",chunk\),productIds\)/, "Variant loading must remain scoped to the currently loaded product page (chunked id lists)");
 assert.match(source, /setProductTotal\(snapshot\.productTotal\)/, "Summary total must use the cached server-side product count");
 assert.match(source, /getOrLoadCached\(cacheKey/, "Catalog and reference data must be cached by ERP scope");

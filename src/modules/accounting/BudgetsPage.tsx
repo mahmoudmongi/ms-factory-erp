@@ -21,7 +21,7 @@ function monthStart(month:string){return month+"-01";}
 function monthEnd(month:string){const parts=month.split("-").map(Number);return localDateString(new Date(parts[0],parts[1],0));}
 function fmt(value:number){return Number(value||0).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});}
 
-export default function BudgetsPage({language,canWrite=true}:{language:Language;canWrite?:boolean}){
+export default function BudgetsPage({language,canWrite=false}:{language:Language;canWrite?:boolean}){
  const ar=language==="ar",t=words[language],db=supabase as any;
  const [budgets,setBudgets]=useState<Budget[]>([]),[accounts,setAccounts]=useState<Account[]>([]),[centers,setCenters]=useState<CostCenter[]>([]);
  const [branchId,setBranchId]=useState(""),[organizationId,setOrganizationId]=useState(""),[currency,setCurrency]=useState("EGP");

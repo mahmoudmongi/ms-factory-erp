@@ -28,7 +28,7 @@ export default function UnitsPage({language,canWrite=false,isActive=true}:{langu
   setRows(unitRows);
  }catch(e){setError(getDatabaseError(e,language));}finally{setLoading(false);}}
  useErpRealtimeRefresh(()=>{invalidateQueryCache("units:");void load(true);},["units_of_measure"],isActive);
- useEffect(()=>{void load();},[language]);
+ useEffect(()=>{ if(isActive) void load(); },[language,isActive]);
  function openEdit(unit:Unit){setEditing(unit);setDraft({name_ar:unit.name_ar,name_en:unit.name_en,decimal_places:String(unit.decimal_places)});setError("");setNotice("");}
  async function saveUnit(event:FormEvent<HTMLFormElement>){
   event.preventDefault();if(!supabase||!editing)return;

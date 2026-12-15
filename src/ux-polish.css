@@ -189,6 +189,11 @@ button:disabled { opacity: .58; cursor: not-allowed; }
   background: var(--erp-surface);
 }
 .catalog-button:not(.primary):hover { border-color: #91a9d4; background: var(--erp-surface-soft); }
+/* Destructive confirmation actions (permanent delete): solid danger in both themes. */
+.catalog-button.danger { color: #fff; background: #b23b46; border-color: #8f1d38; }
+.catalog-button.danger:hover { background: #8f1d38; border-color: #8f1d38; }
+/* Inline form error text: theme token instead of hardcoded light-mode red. */
+.field-error { margin-top: 12px; color: var(--erp-danger-text); font-size: 12px; }
 
 .catalog-form textarea {
   min-height: 42px;

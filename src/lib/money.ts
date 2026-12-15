@@ -75,18 +75,6 @@ export function formatPartyBalance(
   return `${fmtSigned(display)} ${currencyLabel(currency, arabic)}`;
 }
 
-/** GL account balance: absolute amount + currency + مدين/دائن (Debit/Credit). */
-export function formatGlBalance(
-  balance: number | null | undefined,
-  currency: string | null | undefined,
-  arabic: boolean,
-): string {
-  const words = arabic ? GL_WORDS.ar : GL_WORDS.en;
-  const value = Number(balance ?? 0);
-  const side = Math.abs(value) < 0.005 ? words.settled : value > 0 ? words.debitSide : words.creditSide;
-  return `${fmtAbsMoney(value)} ${currencyLabel(currency, arabic)} — ${side}`;
-}
-
 /**
  * Running-balance cell for statements.
  * Party mode (default): signed display balance by party nature, no side word.

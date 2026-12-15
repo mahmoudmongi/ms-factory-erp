@@ -4,7 +4,7 @@ import { useErpRealtimeRefresh } from "../../lib/realtime";
 import { ChartNoAxesCombined, Printer, FileSpreadsheet, RefreshCw } from "lucide-react";
 import type { Language } from "../../i18n";
 import { supabase } from "../../lib/supabase";
-import { getErpScope, getDatabaseError, localDateString, localDateBoundaryIso } from "../../lib/erp";
+import { getErpScope, getDatabaseError, localDateString, localDateBoundaryIso, fetchAllRows, fetchRowsInChunks } from "../../lib/erp";
 import DateInput from "../../components/DateInput";
 import { downloadExcelFile } from "../../lib/export";
 import SearchSelect from "../../components/SearchSelect";
@@ -19,14 +19,13 @@ const words={
 };
 async function fetchByIds(table:string,selection:string,field:string,ids:string[],orderBy:string){
  if(!supabase||!ids.length)return {data:[],error:null};
- const rows:any[]=[];
- for(let i=0;i<ids.length;i+=100){const q=(supabase as any).from(table).select(selection).in(field,ids.slice(i,i+100)).order(orderBy).order("id");const page=await fetchAll(q);rows.push(...page.data);}
- return {data:rows,error:null};
+ const result=await fetchRowsInChunks<any>((chunk)=>(supabase as any).from(table).select(selection).in(field,chunk).order(orderBy).order("id"),ids,40);
+ if(result.error)throw result.error;
+ return {data:result.data||[],error:null};
 }
 async function fetchAll(query:any){
- const rows:any[]=[];let offset=0;
- while(true){const {data,error}=await query.range(offset,offset+999);if(error)throw error;const page=data||[];rows.push(...page);if(page.length<1000)break;offset+=1000;}
- return {data:rows,error:null};
+ const result=await fetchAllRows<any>(query);if(result.error)throw result.error;
+ return {data:result.data||[],error:null};
 }
 export default function ReportsPage({language,isActive=true}:{language:Language;isActive?:boolean}){
  const ar=language==="ar",t=words[language];
@@ -400,7 +399,7 @@ loadedReportKeyRef.current=cacheKey;
   finally{setLoading(false);}
  }
  useErpRealtimeRefresh(() => { void load(true); }, ["documents","stock_movements","journals","cash_documents","cash_transfers","sales_returns","purchase_returns","production_orders","subcontract_jobs"], isActive);
- useEffect(()=>{const timer=window.setTimeout(()=>void load(),250);return ()=>window.clearTimeout(timer);},[report,from,to,language]);
+ useEffect(()=>{const timer=window.setTimeout(()=>{if(isActive)void load();},250);return ()=>window.clearTimeout(timer);},[report,from,to,language,isActive]);
  // Persist only a successfully loaded result (loadedReportKeyRef is set at the
  // end of a successful load and cleared on error/cache-hit), so an error or a
  // stale previous report can never overwrite a good cached entry.

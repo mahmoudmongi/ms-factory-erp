@@ -1,4 +1,4 @@
-import { fetchAllRows } from "../../lib/erp";
+import { fetchAllRows, localDateString } from "../../lib/erp";
 import type { Language } from "../../i18n";
 import { supabase } from "../../lib/supabase";
 import { currencyLabel } from "../../lib/format";
@@ -114,7 +114,7 @@ export async function loadDashboardDrilldown(key: string, ctx: DrillContext): Pr
     if (ctx.to) query = query.lte(column, ctx.to);
     return query;
   };
-  const asOf = ctx.to || new Date().toISOString().slice(0, 10);
+  const asOf = ctx.to || localDateString();
   const partiesByIds = async (ids: string[], columns = "id,name_ar,name_en") =>
     allInChunks<any>((chunk) => dbc.from("parties").select(columns).in("id", chunk), ids);
   const journalAccountTotals = () =>
@@ -382,7 +382,7 @@ export async function loadDashboardDrilldown(key: string, ctx: DrillContext): Pr
     const parties = await partiesByIds(partyIds);
     const partyMap = new Map(parties.map((party: any) => [party.id, label(ctx, party)]));
     const today = asOf;
-    const soon = new Date(new Date(asOf + "T00:00:00").getTime() + 7 * 86400000).toISOString().slice(0, 10);
+    const soon = (() => { const d = new Date(asOf + "T00:00:00"); d.setDate(d.getDate() + 7); return localDateString(d); })();
     const rows = docs.map((doc: any) => {
       const remaining = Number(doc.remaining || 0);
       return {

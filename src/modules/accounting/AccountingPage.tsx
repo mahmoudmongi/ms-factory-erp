@@ -5,7 +5,7 @@ import { Plus, BookOpen, Calculator, CalendarDays, CheckCircle2, FileSpreadsheet
 import type { Language } from "../../i18n";
 import type { Json, Tables } from "../../lib/database.types";
 import { supabase } from "../../lib/supabase";
-import { getErpScope, getDatabaseError, localDateString, fetchAllRows } from "../../lib/erp";
+import { getErpScope, getDatabaseError, localDateString, fetchAllRows, fetchRowsInChunks } from "../../lib/erp";
 import { invalidateQueryCache } from "../../lib/queryCache";
 import { downloadExcelFile } from "../../lib/export";
 import DateRangeFilter from "../../components/DateRangeFilter";
@@ -63,7 +63,7 @@ const defaultLeaves:DefaultLeaf[]=[
  ["4900","أرباح فروق الجرد","Inventory Count Gains","revenue","credit","4000"],["6400","خسائر فروق الجرد","Inventory Count Losses","expense","debit","6000"]
 ];
 
-export default function AccountingPage({language,canWrite=true,canManageSettings=false,accountsOnly=false,hideAccounts=false,isActive=true}:{language:Language;canWrite?:boolean;canManageSettings?:boolean;accountsOnly?:boolean;hideAccounts?:boolean;isActive?:boolean}){
+export default function AccountingPage({language,canWrite=false,canManageSettings=false,accountsOnly=false,hideAccounts=false,isActive=true}:{language:Language;canWrite?:boolean;canManageSettings?:boolean;accountsOnly?:boolean;hideAccounts?:boolean;isActive?:boolean}){
  const ar=language==="ar",t=words[language];
  const [tab,setTab]=useState<"accounts"|"journals"|"periods"|"reports"|"cost_centers"|"fixed_assets"|"budgets">(hideAccounts&&!accountsOnly?"journals":"accounts");
  const [reportType,setReportType]=useState<ReportType>("trial_balance"),[reportStart,setReportStart]=useState(""),[reportEnd,setReportEnd]=useState(""),[statementRows,setStatementRows]=useState<StatementRow[]>([]),[costCenterReportRows,setCostCenterReportRows]=useState<CostCenterReportRow[]>([]),[cashFlowRows,setCashFlowRows]=useState<CashFlowRow[]>([]),[reportLoading,setReportLoading]=useState(false),[hideZero,setHideZero]=useState(true),[comparePrev,setComparePrev]=useState(false),[prevRows,setPrevRows]=useState<StatementRow[]|null>(null),[ledgerRow,setLedgerRow]=useState<StatementRow|null>(null),[expandedLedgerJournal,setExpandedLedgerJournal]=useState<string|null>(null);
@@ -226,7 +226,7 @@ export default function AccountingPage({language,canWrite=true,canManageSettings
   catch(e){setError(getDatabaseError(e,language));}finally{setReportLoading(false);}
  }
  useErpRealtimeRefresh(() => { void load(); }, ["journals","documents","cash_documents","sales_returns","purchase_returns","stock_movements"], isActive);
- useEffect(()=>{void load();},[language]);
+ useEffect(()=>{ if(isActive) void load(); },[language,isActive]);
   const firstJournalRangeRef=useRef(true);
   useEffect(()=>{
    if(firstJournalRangeRef.current){firstJournalRangeRef.current=false;return;}
@@ -251,11 +251,15 @@ export default function AccountingPage({language,canWrite=true,canManageSettings
  const totalCredit=journalTotals.credit;
  async function exportJournals(){
    try{
-    const ids=sortedJournals.filter(j=>!lines.some(l=>l.journal_id===j.id)).map(j=>j.id);
-    const fetched:JournalLine[]=[];
-    for(let i=0;i<ids.length;i+=40){const part=await fetchAllRows(supabase!.from("journal_lines").select("journal_id,account_id,account_code,cost_center_id,debit,credit,description").in("journal_id",ids.slice(i,i+40)));if(part.error)throw part.error;fetched.push(...((part.data||[]) as JournalLine[]));}
-    const allLines=[...lines.filter(l=>!ids.includes(l.journal_id)),...fetched];
-    downloadExcelFile("General-Ledger-Journals",[t.number,t.date,t.description,t.status,t.debit,t.credit,ar?"رقم القيد العكسي":"Reversal of"],sortedJournals.map(j=>{const journalLines=allLines.filter(line=>line.journal_id===j.id);return [shortDocumentNumber(j.journal_number),formatDate(j.journal_date),cleanDisplayNote(j.description),j.status,journalLines.reduce((sum,line)=>sum+Number(line.debit),0),journalLines.reduce((sum,line)=>sum+Number(line.credit),0),j.reversal_of||""]; }));
+    const loadedJournalIds=new Set(lines.map(l=>l.journal_id));
+     const ids=sortedJournals.filter(j=>!loadedJournalIds.has(j.id)).map(j=>j.id);
+    const fetchedResult=ids.length?await fetchRowsInChunks<JournalLine>((chunk)=>supabase!.from("journal_lines").select("journal_id,account_id,account_code,cost_center_id,debit,credit,description").in("journal_id",chunk),ids):{data:[],error:null};
+     if(fetchedResult.error)throw fetchedResult.error;
+     const fetched:JournalLine[]=(fetchedResult.data||[]) as JournalLine[];
+    const totalsByJournal=new Map<string,{debit:number;credit:number}>();
+     for(const line of [...lines,...fetched]){const total=totalsByJournal.get(line.journal_id)||{debit:0,credit:0};total.debit+=Number(line.debit);total.credit+=Number(line.credit);totalsByJournal.set(line.journal_id,total);}
+    
+    downloadExcelFile("General-Ledger-Journals",[t.number,t.date,t.description,t.status,t.debit,t.credit,ar?"رقم القيد العكسي":"Reversal of"],sortedJournals.map(j=>{const total=totalsByJournal.get(j.id);return [shortDocumentNumber(j.journal_number),formatDate(j.journal_date),cleanDisplayNote(j.description),j.status,total?.debit||0,total?.credit||0,j.reversal_of||""]; }));
    }catch(e){setError(getDatabaseError(e,language));}
   }
 

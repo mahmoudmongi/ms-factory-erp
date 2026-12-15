@@ -59,9 +59,6 @@ export function shortDocumentNumber(value: string | null | undefined): string {
   return `M-${rest}`;
 }
 
-/** Display alias: same shortening for every code field, not only documents. */
-export const shortCode = shortDocumentNumber;
-
 /** Strips Manager-import reference prefixes from free-text notes/descriptions
  *  for display ("Manager production ref 25 MGR-642129B7FB — فاتورة تطريز…"
  *  shows just "فاتورة تطريز…"). Repeated leading import segments are removed;

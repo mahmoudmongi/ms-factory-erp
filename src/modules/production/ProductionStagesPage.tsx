@@ -92,7 +92,7 @@ export default function ProductionStagesPage({language,canWriteProduction=false,
   }catch(e){setError(getDatabaseError(e,language));}finally{setLoading(false);}
  }
  useErpRealtimeRefresh(() => { void load(); }, ["production_orders","subcontract_jobs","stock_movements"], isActive);
- useEffect(()=>{void load();},[language]);
+ useEffect(()=>{ if(isActive) void load(); },[language,isActive]);
  const contractors=parties.filter(p=>p.party_kind==="subcontractor");
  const orderMap=useMemo(()=>new Map(orders.map(o=>[o.id,o])),[orders]);const jobMap=useMemo(()=>new Map(subcontractJobs.map(j=>[j.id,j])),[subcontractJobs]);
  const partyName=(id:string|null)=>{const p=parties.find(x=>x.id===id);return p?(ar?p.name_ar:(p.name_en||p.name_ar)):"—";};

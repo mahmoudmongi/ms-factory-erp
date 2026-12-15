@@ -309,7 +309,7 @@ export function DocumentAttachmentsPanel({
                 <span className="attachment-row-actions">
                   <button
                     type="button"
-                    className="catalog-button primary"
+                    className="catalog-button danger"
                     disabled={busy}
                     onClick={() => void remove(row)}
                     title={ar ? `تأكيد حذف ${row.file_name}` : `Confirm deleting ${row.file_name}`}

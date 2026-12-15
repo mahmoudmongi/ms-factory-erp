@@ -11,7 +11,8 @@ assert.doesNotMatch(app,/import\("\.\/modules\/products\/ProductsPage"\)[\s\S]*?
 assert.ok((app.match(/<Suspense fallback=/g)||[]).length>=15,"Each lazy workspace needs its own Suspense boundary so background imports never blank the active page.");
 assert.match(app,/WorkspaceErrorBoundary title=\{isArabic\?"المخازن":"Warehouses"\}/,"Warehouse rendering errors must be isolated and displayed instead of blanking the page.");
 for (const page of ["warehouses","manufacturing","sales","parties","accounting","treasury","hr","users","settings","reports"]) {
-  assert.ok(app.includes(`(openPageTabs.includes("${page}")||warmPageKeys.includes("${page}"))&&<div hidden={active!=="${page}"}>`), `${page} workspace must be mounted when opened or background-warmed.`);
+  assert.ok(app.includes(`(openPageTabs.includes("${page}"))&&<div hidden={active!=="${page}"}>`), `${page} workspace must mount on first open and stay mounted (hidden) afterwards.`);
 }
-assert.match(app,/setWarmPageKeys\(keys=>keys\.filter\(item=>item!==key\)\)/,"Closing a workspace tab must release its preloaded mount.");
+assert.doesNotMatch(app,/warmPageKeys/,"The never-populated warmPageKeys branch must stay removed; closing a tab unmounts it via openPageTabs.");
+assert.ok(app.includes("openPageTabs.filter(item=>item!==key)"),"Closing a workspace tab must release its mount from openPageTabs.");
 console.log("Workspace keep-alive contracts passed: workspaces load lazily on first visit (no login warming/prefetch), retain state on navigation and release on close.");

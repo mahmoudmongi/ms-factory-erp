@@ -6,7 +6,7 @@ import { DASHBOARD_SHORTCUTS } from "../../lib/dashboardShortcuts";
 import { printInvoiceDocument, shareInvoiceDocument, type InvoiceDocumentData } from "../../lib/invoiceDocument";
 import type { Language, TranslationKey } from "../../i18n";
 import { supabase } from "../../lib/supabase";
-import { getErpScope, getDatabaseError, fetchRowsInChunks } from "../../lib/erp";
+import { getErpScope, getDatabaseError, fetchRowsInChunks, fetchAllRows, localDateString } from "../../lib/erp";
 import { getOrLoadCached, invalidateQueryCache } from "../../lib/queryCache";
 import DateRangeFilter from "../../components/DateRangeFilter";
 import { companyDisplayName, getCachedBranding } from "../../lib/branding";
@@ -28,7 +28,7 @@ type InventorySnapshot={currency:string;value:number;items:number};
 type RankRow={label:string;value:number};
 type OutputSnapshot={planned:number;accepted:number};
 type ReturnsSnapshot={sales:number;purchases:number};
-async function fetchAll(query:any){const rows:any[]=[];let offset=0;while(true){const {data,error}=await query.range(offset,offset+999);if(error)throw error;const page=data||[];rows.push(...page);if(page.length<1000)break;offset+=1000;}return rows;}
+async function fetchAll(query:any){const result=await fetchAllRows<any>(query);if(result.error)throw result.error;return result.data||[];}
 async function cachedRows<T>(query:any,key:string,force=false){return getOrLoadCached<T[]>(key,async()=>fetchAll(query),{force,ttlMs:120_000});}
 async function cachedResult<T>(query:any,key:string,force=false):Promise<T>{return getOrLoadCached<T>(key,async()=>{const result=await query;if(result.error)throw result.error;return result;},{force,ttlMs:120_000});}
 const copy={
@@ -139,7 +139,7 @@ export default function DashboardPage({language,onNavigate,widgetKeys,chartKeys,
    // than after every earlier block (was ~7.7s cold for net profit).
    await Promise.all([
     (async()=>{try{
-     const asOf=dateRange.to||new Date().toISOString().slice(0,10);
+     const asOf=dateRange.to||localDateString();
      const ledgerPromise=fetchPartyBalancesMap({organizationId:scope.organizationId,branchId:scope.branchId,userId:scope.userId},force,supabase as any,asOf);ledgerPromise.catch(()=>{});
      const outstandingResult=await cachedResult<any>((supabase as any).rpc("dashboard_invoice_outstanding",{p_branch_id:scope.branchId,p_as_of_date:asOf}),dashboardKey+"invoice-outstanding:"+asOf,force);
      if(outstandingResult.error)throw outstandingResult.error;
@@ -147,7 +147,7 @@ export default function DashboardPage({language,onNavigate,widgetKeys,chartKeys,
      let ledgerReceivables:number|null=0,ledgerPayables=0;
      try{const ledgerBalances=await ledgerPromise;for(const rawBalance of ledgerBalances.values()){if(rawBalance>0)ledgerReceivables+=rawBalance;else if(rawBalance<0)ledgerPayables-=rawBalance;}}catch{ledgerReceivables=null;}
      let receivables=0,payables=0,overdue=0,dueSoon=0,overdueCount=0,dueSoonCount=0,overdueSales=0,overdueSalesCount=0,overduePurchases=0,overduePurchasesCount=0;const agingTotals=[0,0,0,0,0];
-     const dueSoonDate=new Date(new Date(asOf+"T00:00:00").getTime()+7*86400000).toISOString().slice(0,10);
+     const dueSoonDate=(()=>{const d=new Date(asOf+"T00:00:00");d.setDate(d.getDate()+7);return localDateString(d);})();
      for(const doc of invoiceRows){
       const remaining=Number(doc.remaining||0),outstanding=remaining*Number(doc.exchange_rate||1);
       if(doc.document_type==="sales_invoice"){receivables+=outstanding;if(remaining>0.005&&doc.due_date){const agingDue=doc.due_date;const agingDays=Math.floor((new Date(asOf+"T12:00:00").getTime()-new Date(agingDue+"T12:00:00").getTime())/86400000);const agingBand=agingDays<=0?0:agingDays<=30?1:agingDays<=60?2:agingDays<=90?3:4;agingTotals[agingBand]+=outstanding;}}
@@ -178,7 +178,7 @@ export default function DashboardPage({language,onNavigate,widgetKeys,chartKeys,
      setProfitCashSnapshot({currency:organization?.data?.base_currency||"EGP",revenue,costs,expenses,net:revenue-costs-expenses,cashIn,cashOut});
      const expenseRows=[...expenseTotals.values()].filter(row=>row.value!==0).sort((a,b)=>b.value-a.value);
      setExpensesByAccount([...expenseRows.slice(0,5),...(expenseRows.length>5?[{label:ar?"أخرى":"Other",value:expenseRows.slice(5).reduce((sum,row)=>sum+row.value,0)}]:[])]);
-     {const cashEnd=dateRange.to||new Date().toISOString().slice(0,10);try{
+     {const cashEnd=dateRange.to||localDateString();try{
        const monthlyResult=await cachedResult<any>((supabase as any).rpc("dashboard_cash_monthly",{p_branch_id:scope.branchId,p_to_date:cashEnd,p_cash_account_ids:[...cashOnlyIds],p_bank_account_ids:[...bankOnlyIds]}),dashboardKey+"cash-monthly:"+cashEnd+"-"+cashOnlyIds.size+"-"+bankOnlyIds.size,force);
        if(monthlyResult.error)throw monthlyResult.error;
        const monthRows:any[]=monthlyResult.data||[];

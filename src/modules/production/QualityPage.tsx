@@ -2,10 +2,11 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { ClipboardCheck, RefreshCw, Plus, CheckCircle2, Wrench, AlertTriangle } from "lucide-react";
 import type { Language } from "../../i18n";
 import { supabase } from "../../lib/supabase";
-import { getErpScope, getDatabaseError, fetchAllRows, fetchRowsInChunks } from "../../lib/erp";
+import { getErpScope, getDatabaseError, fetchAllRows, fetchRowsInChunks, localDateString } from "../../lib/erp";
 import { useErpRealtimeRefresh } from "../../lib/realtime";
 import SearchSelect from "../../components/SearchSelect";
 import PlaceholderSelect from "../../components/PlaceholderSelect";
+import DateInput from "../../components/DateInput";
 import {shortDocumentNumber, shortJournalNumber, currencyLabel, formatDate, cleanDisplayNote } from "../../lib/format";
 import { movementTypeLabel } from "../../lib/labels";
 
@@ -47,7 +48,7 @@ export default function QualityPage({language,isActive=true}:{language:Language;
  const [baseCurrency,setBaseCurrency]=useState("EGP"),[reworkCurrencies,setReworkCurrencies]=useState<string[]>(["EGP"]);
  const [selectedReworkId,setSelectedReworkId]=useState("");
  const [materialDraft,setMaterialDraft]=useState({product_id:"",variant_id:"",warehouse_id:"",movement_type:"issued",quantity:""});
- const [costDraft,setCostDraft]=useState({description:"",amount:"",currency_code:"",exchange_rate:"1",cost_date:new Date().toISOString().slice(0,10)});
+ const [costDraft,setCostDraft]=useState({description:"",amount:"",currency_code:"",exchange_rate:"1",cost_date:localDateString()});
  const [loading,setLoading]=useState(true),[saving,setSaving]=useState(false);
  const [error,setError]=useState(""),[notice,setNotice]=useState("");
  const [sourceId,setSourceId]=useState(""),[inspectionType,setInspectionType]=useState<"full"|"sample"|"reinspection">("full");
@@ -90,16 +91,18 @@ export default function QualityPage({language,isActive=true}:{language:Language;
     reworkIds.length?fetchRowsInChunks<any>((chunk)=>(supabase as any).from("subcontract_job_costs").select("id,production_rework_order_id,description,amount,currency_code,exchange_rate,cost_date,journal_id").in("production_rework_order_id",chunk),reworkIds):{data:[],error:null}
    ]);
    for(const x of [rm,pc,sc])if(x.error)throw x.error;
-   const dp=inspectionIds.length?await fetchRowsInChunks<any>((chunk)=>(supabase as any).from("quality_dispositions").select("id,inspection_id,decision,quantity").in("inspection_id",chunk),inspectionIds):{data:[],error:null};
+   const reworkCostJournalIds=[...new Set([...(pc.data||[]),...(sc.data||[])].map((x:any)=>x.journal_id).filter(Boolean))];
+   const [dp,df,reworkJournals]=await Promise.all([
+    inspectionIds.length?fetchRowsInChunks<any>((chunk)=>(supabase as any).from("quality_dispositions").select("id,inspection_id,decision,quantity").in("inspection_id",chunk),inspectionIds):{data:[],error:null},
+    inspectionIds.length?fetchRowsInChunks<any>((chunk)=>(supabase as any).from("quality_inspection_defects").select("id,inspection_id,defect_code_id,affected_quantity,severity,operation_stage,defect_location").in("inspection_id",chunk),inspectionIds):{data:[],error:null},
+    reworkCostJournalIds.length?fetchRowsInChunks<any>((chunk)=>(supabase as any).from("journals").select("id,journal_number").in("id",chunk),reworkCostJournalIds):{data:[],error:null}
+   ]);
    if(dp.error)throw dp.error;
-   const df=inspectionIds.length?await fetchRowsInChunks<any>((chunk)=>(supabase as any).from("quality_inspection_defects").select("id,inspection_id,defect_code_id,affected_quantity,severity,operation_stage,defect_location").in("inspection_id",chunk),inspectionIds):{data:[],error:null};
    if(df.error)throw df.error;
    const all:Source[]=[
     ...(orders.data||[]).map((x:any)=>({id:x.id,code:x.order_number,product_id:x.product_id,planned_quantity:Number(x.planned_quantity),status:x.status,source_type:"production_order" as const})),
     ...(jobs.data||[]).map((x:any)=>({id:x.id,code:x.job_number,product_id:x.product_id,planned_quantity:Number(x.planned_quantity),status:x.status,source_type:"subcontract_job" as const}))
    ];
-   const reworkCostJournalIds=[...new Set([...(pc.data||[]),...(sc.data||[])].map((x:any)=>x.journal_id).filter(Boolean))];
-   const reworkJournals=reworkCostJournalIds.length?await fetchRowsInChunks<any>((chunk)=>(supabase as any).from("journals").select("id,journal_number").in("id",chunk),reworkCostJournalIds):{data:[],error:null};
    const reworkJournalMap=new Map(((reworkJournals.data||[]) as any[]).map((x:any)=>[x.id,x.journal_number]));
    setOrganizationId(scope.organizationId);setSources(all);setCodes((dc.data||[]) as DefectCode[]);setInspections((qi.data||[]) as Inspection[]);setDispositions((dp.data||[]) as Disposition[]);setInspectionDefects((df.data||[]) as InspectionDefect[]);setReworks((rw.data||[]) as Rework[]);setReworkMaterials((rm.data||[]) as ReworkMaterialTransaction[]);setReworkCosts([...(pc.data||[]),...(sc.data||[])] as ReworkCostEntry[]);setReworkJournalNumbers(reworkJournalMap);setReworkProducts((products.data||[]) as ReworkProduct[]);setReworkVariants((variants.data||[]) as ReworkVariant[]);setReworkWarehouses((warehouses.data||[]) as ReworkWarehouse[]);setReworkCostCenters((costCenters.data||[]) as ReworkCostCenter[]);
    const base=(org.data as any)?.base_currency||"EGP";setBaseCurrency(base);const currencyCodes=(currencies.data||[]).map((x:any)=>x.code as string);setReworkCurrencies(currencyCodes.length?currencyCodes:[base]);setCostDraft(v=>{const chosen=currencyCodes.includes(v.currency_code)?v.currency_code:base;return {...v,currency_code:chosen,exchange_rate:chosen===base?"1":v.exchange_rate};});
@@ -107,7 +110,7 @@ export default function QualityPage({language,isActive=true}:{language:Language;
    if(dc.data?.length){const activeCodes=dc.data.filter((c:any)=>c.is_active);if(activeCodes.length)setDefectDrafts(rows=>rows.map(row=>row.defect_code_id?row:{...row,defect_code_id:activeCodes[0].id,severity:activeCodes[0].default_severity}));}
   }catch(e){setError(getDatabaseError(e,language));}finally{setLoading(false);}
  }
- useEffect(()=>{void load();},[language]);
+ useEffect(()=>{ if(isActive) void load(); },[language,isActive]);
  useErpRealtimeRefresh(()=>{void load();},["production_orders","subcontract_jobs","production_receipts","subcontract_job_receipts","quality_inspections","quality_dispositions","production_rework_orders","quality_rework_material_transactions","production_cost_entries","subcontract_job_costs"],isActive);
  const filteredSources=useMemo(()=>sources.filter(x=>x.source_type===sourceType),[sources,sourceType]);
  const productLabelFor=(productId:string)=>{const p=reworkProducts.find(x=>x.id===productId);return p?(shortDocumentNumber(p.sku)+" · "+(ar?p.name_ar:(p.name_en||p.name_ar))):"—";};
@@ -277,7 +280,7 @@ export default function QualityPage({language,isActive=true}:{language:Language;
       <label>{text("المبلغ","Amount")}<input required type="number" min="0.01" step="0.01" value={costDraft.amount} onChange={e=>setCostDraft(v=>({...v,amount:e.target.value}))}/></label>
       <label>{text("العملة","Currency")}<select value={costDraft.currency_code} onChange={e=>setCostDraft(v=>({...v,currency_code:e.target.value,exchange_rate:e.target.value===baseCurrency?"1":v.exchange_rate}))}>{reworkCurrencies.map(c=><option key={c} value={c}>{currencyLabel(c,ar)}</option>)}</select></label>
       <label>{text("سعر الصرف إلى العملة الأساسية","Exchange rate to base")}<input required type="number" min="0.000001" step="0.000001" value={costDraft.exchange_rate} onChange={e=>setCostDraft(v=>({...v,exchange_rate:e.target.value}))}/></label>
-      <label>{text("تاريخ التكلفة","Cost date")}<input required type="date" value={costDraft.cost_date} onChange={e=>setCostDraft(v=>({...v,cost_date:e.target.value}))}/></label>
+      <label>{text("تاريخ التكلفة","Cost date")}<DateInput required value={costDraft.cost_date} onChange={e=>setCostDraft(v=>({...v,cost_date:e.target.value}))}/></label>
      </div><div className="catalog-form-actions"><button className="catalog-button primary" disabled={!canRework||saving||rw.status==="completed"}>{text("حفظ تكلفة الإصلاح","Save repair cost")}</button></div>
     </form>
    </>;})()}

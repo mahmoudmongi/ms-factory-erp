@@ -72,7 +72,7 @@ export function invalidatePartyBalances(): void {
 }
 
 /** Loads the shared party-balance map for the current ERP scope (cached). */
-export function usePartyBalances(): Map<string, number> {
+export function usePartyBalances(isActive = true): Map<string, number> {
   const [balances, setBalances] = useState<Map<string, number>>(new Map());
   const [version, setVersion] = useState(0);
   useEffect(() => {
@@ -92,7 +92,7 @@ export function usePartyBalances(): Map<string, number> {
   useErpRealtimeRefresh(() => {
     invalidatePartyBalances();
     setVersion((v) => v + 1);
-  }, ["documents", "cash_documents", "sales_returns", "purchase_returns", "journals", "journal_lines"]);
+  }, ["documents", "cash_documents", "sales_returns", "purchase_returns", "journals", "journal_lines"], isActive);
   return balances;
 }
 

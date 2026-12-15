@@ -84,7 +84,7 @@ assert.match(searchSelect, /meta\?: string/, "SearchSelect must support an optio
 assert.match(searchSelect, /search-select-meta/, "SearchSelect must render the meta label");
 assert.match(css, /\.search-select-meta/, "Meta label must be styled");
 for (const [name, source] of [["treasury", treasury], ["sales", sales], ["purchase", purchase], ["trading", trading]]) {
-  assert.match(source, /usePartyBalances\(\)/, `${name} party pickers must load balances`);
+  assert.match(source, /usePartyBalances\(isActive\)/, `${name} party pickers must load balances visibility-aware (hidden pages defer realtime refetch to activation)`);
   assert.match(source, /partyBalanceLabel\(partyBalances\.get\(p\.id\),baseCurrency,ar,p\.party_kind\)/, `${name} party pickers must show the balance beside the party name, signed by party nature`);
 }
 
@@ -99,7 +99,7 @@ assert.match(accounting, /treasury_opening_balances/, "Chart of accounts must kn
 // Journal lines for the whole ledger must be fetched in small id chunks:
 // one giant journal_id IN list overflows PostgREST/Warp request headers
 // (PGRSTX00 "Request headers too large") once the journal count grows.
-assert.match(accounting, /ids\.slice\(i,i\+40\)/, "Accounting journal lines must be fetched in 40-id chunks");
+assert.match(accounting, /fetchRowsInChunks<JournalLine>\(\(chunk\)=>supabase!\.from\("journal_lines"\)/, "Accounting journal lines must be fetched through the shared 40-id chunked loader");
 assert.doesNotMatch(accounting, /\.in\("journal_id",ids\)/, "Accounting must not send every journal id in a single request");
 
 // Data fixes shipped as guarded migrations.

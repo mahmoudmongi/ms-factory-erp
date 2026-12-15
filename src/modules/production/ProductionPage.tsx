@@ -5,8 +5,8 @@ import QualityPage from "./QualityPage";
 
 type Kind="inHouse"|"subcontracting"|"quality";
 
-export default function ProductionPage({language,kind,isActive=true}:{language:Language;kind:Kind;isActive?:boolean}){
+export default function ProductionPage({language,kind,canWrite=false,isActive=true}:{language:Language;kind:Kind;canWrite?:boolean;isActive?:boolean}){
  return kind==="quality" ? <QualityPage language={language} isActive={isActive}/> : kind==="inHouse"
-  ? <InternalProductionPage language={language} isActive={isActive}/>
-  : <SubcontractingPage language={language} isActive={isActive}/>;
+  ? <InternalProductionPage language={language} canWrite={canWrite} isActive={isActive}/>
+  : <SubcontractingPage language={language} canWrite={canWrite} isActive={isActive}/>;
 }

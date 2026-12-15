@@ -167,15 +167,6 @@ export async function resolveProductImageUrls(
   return resolveEntityImageUrls("product", productIds, expiresInSeconds);
 }
 
-export async function fetchProductImagePaths(
-  productIds: string[],
-): Promise<Map<string, string>> {
-  const latest = await listLatestAttachments("product", productIds);
-  return new Map(
-    [...latest.entries()].map(([id, row]) => [id, row.storage_path]),
-  );
-}
-
 export async function resolveEntityImageUrls(
   entityType: string,
   entityIds: string[],

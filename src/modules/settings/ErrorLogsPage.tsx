@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Bug, Eye, X } from "lucide-react";
 import { translations, type Language } from "../../i18n";
 import { supabase } from "../../lib/supabase";
-import { getDatabaseError, fetchRowsInChunks } from "../../lib/erp";
+import { getDatabaseError, fetchRowsInChunks, localDateString } from "../../lib/erp";
 import DateRangeFilter from "../../components/DateRangeFilter";
 import PlaceholderSelect from "../../components/PlaceholderSelect";
 
@@ -164,7 +164,7 @@ function explainError(row: ErrorLogRow, language: Language): { screen: string; w
   };
 }
 
-export default function ErrorLogsPage({ language }: { language: Language }) {
+export default function ErrorLogsPage({ language, isActive = true }: { language: Language; isActive?: boolean }) {
   const ar = language === "ar";
   const t = copy[language];
   const db = supabase as any;
@@ -205,13 +205,17 @@ export default function ErrorLogsPage({ language }: { language: Language }) {
 
   const loadRef = useRef(load);
   loadRef.current = load;
-  useEffect(() => { void load(); }, [language]); // eslint-disable-line react-hooks/exhaustive-deps
+  const isActiveRef = useRef(isActive);
+  isActiveRef.current = isActive;
+  useEffect(() => { if (isActive) void load(); }, [language, isActive]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Live updates while the panel is open (new errors arrive / cleared elsewhere).
+  // While the host workspace is hidden, reloads are deferred to activation
+  // (the load effect above re-runs when isActive flips back).
   useEffect(() => {
     if (!db) return;
     const channel = db.channel("ms-error-logs-panel")
-      .on("postgres_changes", { event: "*", schema: "public", table: "error_logs" }, () => { void loadRef.current(); })
+      .on("postgres_changes", { event: "*", schema: "public", table: "error_logs" }, () => { if (isActiveRef.current) void loadRef.current(); })
       .subscribe();
     return () => { void db.removeChannel(channel); };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -244,8 +248,8 @@ export default function ErrorLogsPage({ language }: { language: Language }) {
 
   const totalDistinct = useMemo(() => new Set(rows.map((row) => groupKey(row))).size, [rows]);
   const todayCount = useMemo(() => {
-    const today = new Date().toISOString().slice(0, 10);
-    return new Set(rows.filter((row) => row.occurred_at.slice(0, 10) === today).map((row) => groupKey(row))).size;
+    const today = localDateString();
+    return new Set(rows.filter((row) => localDateString(new Date(row.occurred_at)) === today).map((row) => groupKey(row))).size;
   }, [rows]);
 
   const sourceLabel = (source: string) => t.sourceLabels[source] || source;

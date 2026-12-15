@@ -50,7 +50,9 @@ console.log("Treasury reference-cache contracts passed.");
 
 for (const [name, source, keys] of [
   ["sales delivery", salesDelivery, ["products", "warehouses"]],
-  ["purchase receiving", purchaseReceiving, ["products", "parties", "warehouses", "product-units"]],
+  // Receiving deliberately uses "parties:all" (active + inactive, for resolving
+  // names on existing orders) instead of the shared active-only "parties" key.
+  ["purchase receiving", purchaseReceiving, ["products", "parties:all", "warehouses", "product-units"]],
 ]) {
   assert.match(source, /async function cachedRows<T>/, name + " must use the shared typed cached query helper");
   assert.match(source, /getOrLoadCached<T\[\]>\(key/, name + " must preserve typed cache entries");

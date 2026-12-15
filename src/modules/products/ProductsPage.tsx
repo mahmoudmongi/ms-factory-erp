@@ -84,7 +84,7 @@ function code39Svg(value:string){
  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${x+4} 48" role="img" aria-label="${value}"><g fill="#111">${bars.join("")}</g></svg>`;
 }
 function escapePrintText(value:string){const entities:Record<string,string>={"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"};return value.replace(/[&<>"']/g,char=>entities[char]||char);}
-export default function ProductsPage({ language,canWrite=true,isActive=true }: { language: Language; canWrite?:boolean; isActive?:boolean }) {
+export default function ProductsPage({ language,canWrite=false,isActive=true }: { language: Language; canWrite?:boolean; isActive?:boolean }) {
   const ar = language === "ar", t = copy[language];
   const [products, setProducts] = useState<ProductView[]>([]);
   const [productTotal,setProductTotal]=useState(0),[activeProductTotal,setActiveProductTotal]=useState(0),[variantTotal,setVariantTotal]=useState(0);
@@ -212,11 +212,13 @@ export default function ProductsPage({ language,canWrite=true,isActive=true }: {
         for (const result of [p,u,w,pt,activeCount,variantCount]) if(result.error) throw result.error;
         const productRows=(p.data||[]) as Array<ProductRow & {variant_count:number}>;
         const productIds=productRows.map(item=>item.id);
-        const variants=productIds.length
-          ? await fetchRowsInChunks<VariantRow>((chunk)=>client.from("product_variants").select("*").in("product_id",chunk),productIds)
-          : {data:[],error:null};
+        const [variants,balanceRows]=await Promise.all([
+          productIds.length
+            ? fetchRowsInChunks<VariantRow>((chunk)=>client.from("product_variants").select("*").in("product_id",chunk),productIds)
+            : {data:[],error:null},
+          productIds.length?fetchRowsInChunks<{product_id:string;quantity_on_hand:number}>((chunk)=>client.from("inventory_valuation").select("product_id,quantity_on_hand").eq("branch_id",scope.branchId).in("product_id",chunk),productIds):{data:[],error:null}
+        ]);
         if(variants.error)throw variants.error;
-        const balanceRows=productIds.length?await fetchRowsInChunks<{product_id:string;quantity_on_hand:number}>((chunk)=>client.from("inventory_valuation").select("product_id,quantity_on_hand").eq("branch_id",scope.branchId).in("product_id",chunk),productIds):{data:[],error:null};
         if(balanceRows.error)throw balanceRows.error;
         const balances:Record<string,number>={};
         for(const row of balanceRows.data||[])balances[row.product_id]=(balances[row.product_id]||0)+Number(row.quantity_on_hand||0);
@@ -272,7 +274,7 @@ export default function ProductsPage({ language,canWrite=true,isActive=true }: {
   }
 
   useErpRealtimeRefresh(() => { invalidateQueryCache("products:"); void load(true); }, ["stock_movements","warehouses","products","product_variants","units_of_measure","product_types"], isActive);
-  useEffect(() => { const handle=window.setTimeout(()=>{ void load(true); },250); return ()=>window.clearTimeout(handle); }, [query,filter,dateRange.from,dateRange.to,sortKey,sortDirection]);
+  useEffect(() => { const handle=window.setTimeout(()=>{ if(isActive) void load(true); },250); return ()=>window.clearTimeout(handle); }, [query,filter,dateRange.from,dateRange.to,sortKey,sortDirection,isActive]);
   useEffect(()=>{ let alive=true; if(!products.length){setProductImages({});return;} resolveProductImageUrls(products.map(p=>p.id)).then(map=>{if(alive)setProductImages(Object.fromEntries(map));}).catch(()=>{if(alive)setProductImages({});}); return ()=>{alive=false;}; },[products]);
   useEffect(()=>()=>{ if(pendingImageUrl) URL.revokeObjectURL(pendingImageUrl); },[pendingImageUrl]);
 
@@ -470,8 +472,8 @@ export default function ProductsPage({ language,canWrite=true,isActive=true }: {
         {!editingId&&draft.kind==="finished_good"&&<><label>{t.sizes}<input value={draft.sizes} onChange={e=>setDraft({...draft,sizes:e.target.value})}/></label><label>{t.colors}<input value={draft.colors} onChange={e=>setDraft({...draft,colors:e.target.value})}/></label></>}
       </div>
       {!editingId&&draft.kind==="finished_good"&&<p style={{fontSize:11,color:"#8792a5"}}>{t.variantsHint}</p>}
-      {!units.length&&<p style={{fontSize:12,color:"#b23b46"}}>{t.noUnits}</p>}
-      {error&&<div style={{marginTop:12,color:"#b23b46",fontSize:12}}>{error}</div>}
+      {!units.length&&<p className="field-error">{t.noUnits}</p>}
+      {error&&<div className="field-error">{error}</div>}
       <div className="catalog-form-actions"><button type="button" className="catalog-button" onClick={()=>setShowForm(false)}>{t.cancel}</button><button type="submit" disabled={busy||!units.length||(!editingId&&!warehouses.length)} className="catalog-button primary"><Plus size={15}/>{busy?"…":editingId?t.update:t.create}</button></div>
       </form>
     </div></div>}
