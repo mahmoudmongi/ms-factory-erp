@@ -100,6 +100,7 @@ export default function ReturnsPage({language,kind,canWrite=false,canTreasuryVie
  const [returnSearch,setReturnSearch]=useState(""),[searchCameraOpen,setSearchCameraOpen]=useState(false),[returnStatus,setReturnStatus]=useState<"all"|"draft"|"posted"|"cancelled">("all"),[returnParty,setReturnParty]=useState(""),[returnCurrency,setReturnCurrency]=useState(""),[returnWarehouse,setReturnWarehouse]=useState(""),[returnMin,setReturnMin]=useState(""),[returnMax,setReturnMax]=useState("");
  const [invoiceId,setInvoiceId]=useState(""),[warehouseId,setWarehouseId]=useState(""),[returnDate,setReturnDate]=useState(localDateString());
  const [reason,setReason]=useState(""),[notes,setNotes]=useState(""),[lineDrafts,setLineDrafts]=useState<Record<string,DraftLine>>({});
+ const [invoicePaidTotals,setInvoicePaidTotals]=useState<Map<string,{paid:number;total:number}>>(new Map());
  const [settlementReturn,setSettlementReturn]=useState<ReturnHeader|null>(null),[settlementDraft,setSettlementDraft]=useState({payment_method:"cash",account_id:"",amount:"",date:localDateString(),reference:"",notes:""}),[settlementModal,setSettlementModal]=useState(false);
  const [selectedReturn,setSelectedReturn]=useState<ReturnHeader|null>(null),[returnDetailLines,setReturnDetailLines]=useState<any[]>([]),[returnDetailLoading,setReturnDetailLoading]=useState(false),[companyLogoUrl,setCompanyLogoUrl]=useState("");
  const db=supabase as any;
@@ -199,7 +200,11 @@ export default function ReturnsPage({language,kind,canWrite=false,canTreasuryVie
    let alive=true;
    const timer=window.setTimeout(()=>{void(async()=>{
     try{
-     const allocRes=ids.length?await fetchRowsInChunks<any>((chunk)=>db.from("cash_document_return_allocations").select("cash_document_id,sales_return_id,purchase_return_id,allocated_amount").in(isSales?"sales_return_id":"purchase_return_id",chunk),ids):{data:[],error:null};
+     const scope=await getErpScope();
+      const invIds=[...new Set(filteredHeaders.filter(h=>h.status==="posted").map(h=>isSales?h.sales_invoice_document_id:h.purchase_invoice_document_id).filter(Boolean))] as string[];
+      const paidRes=invIds.length?await (supabase as any).rpc("invoice_settlement_for_branch",{p_branch_id:scope.branchId,p_invoice_ids:invIds}):{data:[],error:null};
+      if(alive&&!paidRes.error)setInvoicePaidTotals(new Map(((paidRes.data||[]) as any[]).map((x:any)=>[x.invoice_document_id,{paid:Number(x.paid_amount||0),total:Number(x.invoice_total||0)}])));
+      const allocRes=ids.length?await fetchRowsInChunks<any>((chunk)=>db.from("cash_document_return_allocations").select("cash_document_id,sales_return_id,purchase_return_id,allocated_amount").in(isSales?"sales_return_id":"purchase_return_id",chunk),ids):{data:[],error:null};
      if(!alive||allocRes.error)return;
      const docIds=[...new Set(((allocRes.data||[]) as any[]).map((x:any)=>x.cash_document_id))];
      const docRes=docIds.length?await fetchRowsInChunks<any>((chunk)=>db.from("cash_documents").select("id,document_number,document_date,document_type,payment_method,cash_box_id,bank_account_id,currency_code,amount,status,journal_id").in("id",chunk),docIds):{data:[],error:null};
@@ -272,6 +277,18 @@ export default function ReturnsPage({language,kind,canWrite=false,canTreasuryVie
  const settlementReserved=(h:ReturnHeader)=>settlements.filter(s=>s.return_id===h.id&&["draft","approved","posted"].includes(s.status)).reduce((n,s)=>n+Number(s.amount),0);
  const settlementPosted=(h:ReturnHeader)=>settlements.filter(s=>s.return_id===h.id&&s.status==="posted").reduce((n,s)=>n+Number(s.amount),0);
  const settlementRemaining=(h:ReturnHeader)=>Math.max(0,Number(h.total_amount)-settlementReserved(h));
+  const returnInvoiceId=(h:ReturnHeader)=>isSales?h.sales_invoice_document_id:h.purchase_invoice_document_id;
+  // Server rule (validate_cash_document_allocations): a cash refund can never
+  // exceed what was actually paid toward the original invoice, net of all
+  // its returns and prior settlements. Mirror it here so the button/modal
+  // never promise an impossible refund.
+  const refundableAvailable=(h:ReturnHeader)=>{
+    const invId=returnInvoiceId(h); const st=invId?invoicePaidTotals.get(invId):undefined;
+    if(!st) return settlementRemaining(h);
+    const returnsTotal=headers.filter(x=>x.status==="posted"&&returnInvoiceId(x)===invId).reduce((sum,x)=>sum+Number(x.total_amount||0),0);
+    const settledTotal=settlements.filter(x=>["draft","approved","posted"].includes(x.status)&&headers.some(y=>y.id===x.return_id&&returnInvoiceId(y)===invId)).reduce((sum,x)=>sum+Number(x.amount||0),0);
+    return Math.max(0,Math.min(settlementRemaining(h), st.paid+returnsTotal-st.total-settledTotal));
+  };
  const settlementAccountOptions=settlementReturn?(settlementDraft.payment_method==="cash"
   ?cashBoxes.filter(x=>x.currency_code===settlementReturn.currency_code)
   :banks.filter(x=>x.currency_code===settlementReturn.currency_code)):[];
@@ -280,7 +297,7 @@ export default function ReturnsPage({language,kind,canWrite=false,canTreasuryVie
   const method=cash.length?"cash":"bank";
   const account_id=method==="cash"?(cash[0]?.id||""):(bank[0]?.id||"");
   setSettlementReturn(h);
-  setSettlementDraft({payment_method:method,account_id,amount:String(settlementRemaining(h)),date:localDateString(),reference:"",notes:""});
+  setSettlementDraft({payment_method:method,account_id,amount:String(refundableAvailable(h)),date:localDateString(),reference:"",notes:""});
   setError("");setNotice("");setSettlementModal(true);
  }
  async function submitSettlement(e:FormEvent<HTMLFormElement>){
@@ -304,8 +321,7 @@ export default function ReturnsPage({language,kind,canWrite=false,canTreasuryVie
    });
    if(error)throw error;
    setSettlementModal(false);setSettlementReturn(null);setNotice(t.settlementSaved);await load();
-  }catch(e){setError(getDatabaseError(e,language));}
-  finally{setSaving(false);}
+  }catch(e){const msg=(e as any)?.message||"";setError(msg.includes("paid credit balance")?(ar?"المبلغ يتجاوز ما دُفع فعلاً على الفاتورة الأصلية — الرد النقدي محدود بالمبلغ المدفوع، والباقي إشعار دائن.":"Amount exceeds what was actually paid on the original invoice — cash refunds are capped at the paid amount; the rest stays as credit."):getDatabaseError(e,language));}
  }
  async function runSettlementAction(id:string,action:"approve"|"post"|"cancel"){
   if(!canSettle)return;setSaving(true);setError("");setNotice("");
@@ -328,7 +344,7 @@ export default function ReturnsPage({language,kind,canWrite=false,canTreasuryVie
     <td className={((Number(h.total_amount))<0?"negative-value":"")}>{Number(h.total_amount).toLocaleString("en-US")} {currencyLabel(h.currency_code,ar)}</td>
     {canTreasuryView&&<><td className={((settlementPosted(h))<0?"negative-value":"")}>{settlementPosted(h).toLocaleString("en-US")} {currencyLabel(h.currency_code,ar)}</td><td className={((settlementRemaining(h))<0?"negative-value":"")}>{settlementRemaining(h).toLocaleString("en-US")} {currencyLabel(h.currency_code,ar)}</td></>}
     <td><span className={"status "+(h.status==="posted"?"status-approved":h.status==="cancelled"?"status-closed":"status-open")}>{h.status==="posted"?t.posted:h.status==="cancelled"?t.cancelled:t.draft}</span></td>
-    <td><div style={{display:"flex",gap:6,flexWrap:"wrap"}}>{h.status==="draft"&&canWrite?<><button className="catalog-button primary" disabled={saving} onClick={()=>void runAction(h.id,"post")} title={t.post} aria-label={t.post}><CheckCircle2 size={15}/>{t.post}</button><button className="catalog-button" disabled={saving} onClick={()=>void runAction(h.id,"cancel")} title={t.cancelDraft} aria-label={t.cancelDraft}><XCircle size={15}/>{t.cancelDraft}</button></>:h.status==="posted"&&canSettle?(settlementRemaining(h)>0.005?<button className="catalog-button primary" disabled={saving} onClick={()=>openSettlement(h)} title={t.settle} aria-label={t.settle}><HandCoins size={15}/>{t.settle}</button>:<span className="status status-approved">{t.settled}</span>):"—"}</div></td>
+    <td><div style={{display:"flex",gap:6,flexWrap:"wrap"}}>{h.status==="draft"&&canWrite?<><button className="catalog-button primary" disabled={saving} onClick={()=>void runAction(h.id,"post")} title={t.post} aria-label={t.post}><CheckCircle2 size={15}/>{t.post}</button><button className="catalog-button" disabled={saving} onClick={()=>void runAction(h.id,"cancel")} title={t.cancelDraft} aria-label={t.cancelDraft}><XCircle size={15}/>{t.cancelDraft}</button></>:h.status==="posted"&&canSettle?(settlementRemaining(h)<=0.005?<span className="status status-approved">{t.settled}</span>:refundableAvailable(h)>0.005?<button className="catalog-button primary" disabled={saving} onClick={()=>openSettlement(h)} title={t.settle} aria-label={t.settle}><HandCoins size={15}/>{t.settle}</button>:<span className="caption">{ar?"إشعار دائن — لا يوجد مبلغ مدفوع للرد":"Open credit — nothing paid to refund"}</span>):"—"}</div></td>
    </tr>;})}</tbody><tfoot><tr><th>{ar?"الإجمالي":"Total"}: {filteredHeaders.length}</th><th/><th/><th/><th/><th>{new Set(filteredHeaders.map(h=>h.currency_code)).size<=1?filteredHeaders.reduce((s,h)=>s+Number(h.total_amount||0),0).toLocaleString("en-US")+ " " + currencyLabel(filteredHeaders[0]?.currency_code||"",ar):"—"}</th>{canTreasuryView&&<><th>{new Set(filteredHeaders.map(h=>h.currency_code)).size<=1?filteredHeaders.reduce((s,h)=>s+settlementPosted(h),0).toLocaleString("en-US")+ " " + currencyLabel(filteredHeaders[0]?.currency_code||"",ar):"—"}</th><th>{new Set(filteredHeaders.map(h=>h.currency_code)).size<=1?filteredHeaders.reduce((s,h)=>s+settlementRemaining(h),0).toLocaleString("en-US")+ " " + currencyLabel(filteredHeaders[0]?.currency_code||"",ar):"—"}</th></>}<th/><th/></tr></tfoot></table>{visibleHeaders.length<filteredHeaders.length&&<div className="load-more"><button type="button" className="catalog-button" onClick={()=>setShownRows(v=>v+100)}>{ar?"عرض المزيد":"Show more"} ({visibleHeaders.length} / {filteredHeaders.length})</button></div>}{loading&&<div className="empty-state">{t.loading}</div>}{!loading&&headers.length===0&&<div className="empty-state">{t.empty}</div>}</div></div>
   {canTreasuryView&&<div className="panel catalog-table-panel"><h3>{t.settlement}</h3><div className="table-wrap"><table><thead><tr><th>{t.number}</th><th>{t.settlementNo}</th><th>{t.settlementDate}</th><th>{t.settlementType}</th><th>{t.settlementMethod}</th><th>{t.amount}</th><th>{t.status}</th><th>{t.journal}</th><th>{t.actions}</th></tr></thead><tbody>
    {settlements.map(s=>{const ret=headers.find(h=>h.id===s.return_id);const account=s.cash_box_id?cashBoxes.find(x=>x.id===s.cash_box_id):banks.find(x=>x.id===s.bank_account_id);const accountLabel=account?(s.cash_box_id?(ar?(account as CashBox).name_ar:(account as CashBox).name_en):(ar?(account as BankAccount).bank_name_ar:(account as BankAccount).bank_name_en)):"—";return <tr key={s.id}>
@@ -370,15 +386,15 @@ export default function ReturnsPage({language,kind,canWrite=false,canTreasuryVie
      <label>{t.party}<input value={partyName(settlementReturn.party_id)} readOnly/></label>
      <label>{t.settled}<MoneyInput suffix={currencyLabel(settlementReturn.currency_code,ar)} value={settlementPosted(settlementReturn).toLocaleString("en-US")} readOnly/></label>
      <label>{t.remaining}<MoneyInput suffix={currencyLabel(settlementReturn.currency_code,ar)} value={settlementRemaining(settlementReturn).toLocaleString("en-US")} readOnly/></label>
-     <label>{t.amount}<input type="number" min="0.01" max={settlementRemaining(settlementReturn)} step="0.01" value={settlementDraft.amount} onChange={e=>setSettlementDraft({...settlementDraft,amount:e.target.value})} required/></label>
+     <label>{t.amount}<input type="number" min="0.01" max={refundableAvailable(settlementReturn)} step="0.01" value={settlementDraft.amount} onChange={e=>setSettlementDraft({...settlementDraft,amount:e.target.value})} required/></label>
      <label>{t.settlementMethod}<select value={settlementDraft.payment_method} onChange={e=>{const method=e.target.value;const options=method==="cash"?cashBoxes.filter(x=>x.currency_code===settlementReturn.currency_code):banks.filter(x=>x.currency_code===settlementReturn.currency_code);setSettlementDraft(v=>({...v,payment_method:method,account_id:options[0]?.id||""}));}}><option value="cash">{t.cashMethod}</option><option value="bank">{t.bankMethod}</option><option value="check">{t.checkMethod}</option><option value="wallet">{t.walletMethod}</option></select></label>
      <label className="full">{t.settlementAccount}<PlaceholderSelect value={settlementDraft.account_id} required hint={t.settlementAccount} label={t.settlementAccount} onChange={e=>setSettlementDraft({...settlementDraft,account_id:e.target.value})}>{settlementAccountOptions.map(a=><option key={a.id} value={a.id}>{settlementDraft.payment_method==="cash"?(a as CashBox).account_code+" · "+(ar?(a as CashBox).name_ar:(a as CashBox).name_en):(a as BankAccount).bank_code+" · "+(ar?(a as BankAccount).bank_name_ar:(a as BankAccount).bank_name_en)+" · "+(a as BankAccount).account_name}</option>)}</PlaceholderSelect></label>
      <label>{t.settlementDate}<DateInput type="date" value={settlementDraft.date} onChange={e=>setSettlementDraft({...settlementDraft,date:e.target.value})} required/></label>
      <label>{t.reference}<input value={settlementDraft.reference} onChange={e=>setSettlementDraft({...settlementDraft,reference:e.target.value})}/></label>
      <label className="full">{t.notes}<textarea rows={2} value={settlementDraft.notes} onChange={e=>setSettlementDraft({...settlementDraft,notes:e.target.value})}/></label>
     </div>
-    {error&&<div className="auth-message error">{error}</div>}{settlementAccountOptions.length===0&&<div className="notice"><span className="notice-dot"/>{t.noTreasuryAccounts}</div>}
-    <div className="catalog-form-actions"><button type="button" className="catalog-button" onClick={()=>setSettlementModal(false)}>{t.closeWithoutSaving}</button><button type="submit" className="catalog-button primary" disabled={saving||!canSettle||!settlementAccountOptions.length||!settlementDraft.account_id||Number(settlementDraft.amount)<=0||Number(settlementDraft.amount)>settlementRemaining(settlementReturn)}>{saving?"…":t.settle}</button></div>
+    {error&&<div className="auth-message error">{error}</div>}{refundableAvailable(settlementReturn)<settlementRemaining(settlementReturn)-0.005&&<div className="notice"><span className="notice-dot"/>{ar?("المتاح للرد النقدي "+refundableAvailable(settlementReturn).toLocaleString("en-US",{maximumFractionDigits:2})+" "+currencyLabel(settlementReturn.currency_code,ar)+" فقط (بقدر ما دُفع على الفاتورة الأصلية) — الباقي إشعار دائن يُقاصّ من مستحقات الطرف."):("Cash-refundable available is only "+refundableAvailable(settlementReturn).toLocaleString("en-US",{maximumFractionDigits:2})+" "+currencyLabel(settlementReturn.currency_code,ar)+" (capped at what was paid on the original invoice) — the rest stays as an open credit against the party.")}</div>}{settlementAccountOptions.length===0&&<div className="notice"><span className="notice-dot"/>{t.noTreasuryAccounts}</div>}
+    <div className="catalog-form-actions"><button type="button" className="catalog-button" onClick={()=>setSettlementModal(false)}>{t.closeWithoutSaving}</button><button type="submit" className="catalog-button primary" disabled={saving||!canSettle||!settlementAccountOptions.length||!settlementDraft.account_id||Number(settlementDraft.amount)<=0||Number(settlementDraft.amount)>settlementRemaining(settlementReturn)||Number(settlementDraft.amount)>refundableAvailable(settlementReturn)+0.005}>{saving?"…":t.settle}</button></div>
     </form></div></div>}
  {searchCameraOpen&&<BarcodeCameraScanner language={language} onDetected={code=>{setSearchCameraOpen(false);setReturnSearch(code);}} onClose={()=>setSearchCameraOpen(false)}/>}
   </section>;
