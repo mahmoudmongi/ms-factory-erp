@@ -35,13 +35,38 @@ export async function getOrLoadCached<T>(
   return revalidate(key, loader, ttlMs);
 }
 
+const MAX_CACHE_ENTRIES = 300;
+
+/** Keep the session cache bounded: expired entries are swept first, then the
+ *  least-recently-stored entries are evicted (Map preserves insertion order;
+ *  re-storing a key first deletes it so it becomes most-recent). Versions of
+ *  evicted keys are dropped only when nothing is in flight for them, so an
+ *  old response can never repopulate an evicted-or-invalidated entry. */
+function storeEntry<T>(key: string, value: T, ttlMs: number): void {
+  const now = Date.now();
+  entries.delete(key);
+  if (entries.size >= MAX_CACHE_ENTRIES) {
+    for (const [candidate, entry] of entries) {
+      if (entries.size < MAX_CACHE_ENTRIES) break;
+      if (entry.expiresAt <= now) entries.delete(candidate);
+    }
+  }
+  while (entries.size >= MAX_CACHE_ENTRIES) {
+    const oldest = entries.keys().next().value;
+    if (oldest === undefined) break;
+    entries.delete(oldest);
+    if (!inFlight.has(oldest)) keyVersions.delete(oldest);
+  }
+  entries.set(key, { value, expiresAt: now + ttlMs });
+}
+
 function revalidate<T>(key: string, loader: () => Promise<T>, ttlMs: number): Promise<T> {
   const requestEpoch = cacheEpoch;
   const requestVersion = keyVersions.get(key) ?? 0;
   const request = loader()
     .then((value) => {
       if (requestEpoch === cacheEpoch && requestVersion === (keyVersions.get(key) ?? 0)) {
-        entries.set(key, { value, expiresAt: Date.now() + ttlMs });
+        storeEntry(key, value, ttlMs);
       }
       return value;
     })

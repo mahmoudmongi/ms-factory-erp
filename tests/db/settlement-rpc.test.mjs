@@ -158,6 +158,41 @@ test('settlement RPC: invoice-id scope keeps party FIFO parity; open-only filter
   await db.close();
 });
 
+test('settlement RPC: narrow sales-only role parity with the view', async () => {
+  const db = await openDb();
+  const NARROW = randomUUID();
+  await asSuperuser(db);
+  await db.exec(`
+    insert into auth.users(id,email) values ('${NARROW}','narrow@dbtest.local');
+    insert into public.roles(code,name_ar,name_en)
+    values ('dbtest_narrow','بائع فقط','Sales Only') on conflict (code) do nothing;
+    insert into public.role_permissions(role_id,permission_id)
+    select r.id, p.id from public.roles r join public.permissions p on p.code='sales.view'
+    where r.code='dbtest_narrow' on conflict do nothing;
+    insert into public.user_roles(user_id,role_id)
+    select u.id, r.id from (values ('${NARROW}'::uuid)) u(id)
+    cross join public.roles r where r.code='dbtest_narrow';
+    insert into public.user_branch_access(user_id,branch_id) values ('${NARROW}','${BRANCH_A}');
+  `);
+  await asUser(db, NARROW);
+  const { rows: rpcRows } = await db.query(
+    `select * from public.invoice_settlement_for_branch('${BRANCH_A}')`);
+  const { rows: viewRows } = await db.query(
+    `select * from public.invoice_settlement_status where branch_id='${BRANCH_A}'`);
+  const rpcById = new Map(rpcRows.map(r => [r.invoice_document_id, r]));
+  assert.equal(rpcRows.length, viewRows.length,
+    `narrow-role RPC/view row-count parity (rpc=${rpcRows.length}, view=${viewRows.length})`);
+  for (const viewRow of viewRows) {
+    const rpcRow = rpcById.get(viewRow.invoice_document_id);
+    assert.ok(rpcRow, `narrow-role RPC missing view row ${viewRow.invoice_document_id}`);
+    for (const field of ['invoice_total', 'paid_amount', 'returned_amount', 'outstanding_amount', 'journal_settled_amount']) {
+      assert.equal(Number(rpcRow[field]), Number(viewRow[field]),
+        `narrow-role ${field} parity for ${viewRow.invoice_document_id}`);
+    }
+  }
+  await db.close();
+});
+
 test('settlement RPC: cross-branch access and anon execution are rejected', async () => {
   const db = await openDb();
   await asUser(db, USER_A);

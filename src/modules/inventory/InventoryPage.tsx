@@ -75,7 +75,27 @@ export default function InventoryPage({language,canWrite=false,isActive=true}:{l
    for(const movement of rows){const label=movementLabelFor(movement);if(label)labels[movement.id]=label;}
    if(Object.keys(labels).length)setMovementSources(prev=>({...prev,...labels}));
   }
-  async function fetchMovementPage(offset:number){
+  async function ensureMovementSourceLookups(rows:Movement[]){
+    const lookups=sourceLookupRef.current;
+    const jobs:[string,string,keyof Movement,Map<string,string>][]=[
+     ["purchase_receipts","receipt_number","purchase_receipt_id",lookups.receiptNumbers],
+     ["sales_returns","return_number","sales_return_id",lookups.salesReturnNumbers],
+     ["purchase_returns","return_number","purchase_return_id",lookups.purchaseReturnNumbers],
+     ["production_orders","order_number","production_order_id",lookups.productionNumbers],
+     ["subcontract_jobs","job_number","subcontract_job_id",lookups.subcontractNumbers]
+    ];
+    await Promise.all(jobs.map(async([table,numField,idField,map])=>{
+     const ids=[...new Set(rows.map(r=>r[idField]).filter(Boolean))].filter(id=>!map.has(id as string)) as string[];
+     if(!ids.length)return;
+     const r=await fetchRowsInChunks<any>((chunkNow)=>(supabase as any).from(table).select("id,"+numField).in("id",chunkNow),ids);
+     if(r.error)throw r.error;
+     for(const row of r.data||[])map.set(row.id,String(row[numField]||""));
+    }));
+    const docIds=[...new Set(rows.map(r=>r.source_document_id).filter(Boolean))].filter(id=>!lookups.documentsById.has(id as string)) as string[];
+    if(docIds.length){const r=await fetchRowsInChunks<any>((chunk)=>supabase!.from("documents").select("id,document_number,document_type").in("id",chunk),docIds);if(r.error)throw r.error;for(const row of r.data||[])lookups.documentsById.set(row.id,row);}
+   }
+   async function loadMovementLabels(rows:Movement[]){await ensureMovementSourceLookups(rows);mergeMovementSources(rows);}
+   async function fetchMovementPage(offset:number){
    if(!supabase)return{rows:[] as Movement[],error:null as unknown,count:0};
    const scope=await getErpScope();
    let q:any=supabase.from("stock_movements").select("id,movement_date,movement_type,quantity_in,quantity_out,product_id,warehouse_id,unit_code,unit_cost,variant_id,source_document_id,purchase_receipt_id,purchase_return_id,sales_return_id,transfer_id,stock_count_id,production_order_id,production_receipt_id,subcontract_job_id,subcontract_job_receipt_id").eq("branch_id",scope.branchId);
@@ -89,11 +109,11 @@ export default function InventoryPage({language,canWrite=false,isActive=true}:{l
   }
   async function reloadMovements(){
    const page=await fetchMovementPage(0);if(page.error)throw page.error;
-   setMovements(page.rows);setMovementsHasMore(page.rows.length===MOVEMENT_PAGE_SIZE);setMovementsTotal(page.count);mergeMovementSources(page.rows);
+   setMovements(page.rows);setMovementsHasMore(page.rows.length===MOVEMENT_PAGE_SIZE);setMovementsTotal(page.count);await loadMovementLabels(page.rows);
   }
   async function loadMoreMovements(){
    setMovementsLoadingMore(true);setError("");
-   try{const page=await fetchMovementPage(movements.length);if(page.error)throw page.error;setMovements(prev=>[...prev,...page.rows.filter(r=>!prev.some(p=>p.id===r.id))]);setMovementsHasMore(page.rows.length===MOVEMENT_PAGE_SIZE);mergeMovementSources(page.rows);}catch(e){setError(getDatabaseError(e,language));}finally{setMovementsLoadingMore(false);}
+   try{const page=await fetchMovementPage(movements.length);if(page.error)throw page.error;setMovements(prev=>[...prev,...page.rows.filter(r=>!prev.some(p=>p.id===r.id))]);setMovementsHasMore(page.rows.length===MOVEMENT_PAGE_SIZE);await loadMovementLabels(page.rows);}catch(e){setError(getDatabaseError(e,language));}finally{setMovementsLoadingMore(false);}
   }
   async function load(){
   if(!supabase){setError(t.notConfigured);setLoading(false);return;}
@@ -108,27 +128,31 @@ export default function InventoryPage({language,canWrite=false,isActive=true}:{l
    if(dateRange.from)movementsCountQuery=movementsCountQuery.gte("movement_date",dateRange.from);
    if(dateRange.to)movementsCountQuery=movementsCountQuery.lte("movement_date",dateRange.to+"T23:59:59.999");
    const movementsCountPromise=movementsCountQuery;
-   const [p,w,m,tr,sc,v,valuation,o,pReceipts,salesReturns,purchaseReturns,productionOrders,subcontractJobs,sourceDocs,mt]=await Promise.all([
+   const [p,w,m,tr,sc,_v,valuation,o,_pReceipts,_salesReturns,_purchaseReturns,_productionOrders,_subcontractJobs,_sourceDocs,mt]=await Promise.all([
     supabase.from("products").select("id,sku,name_ar,name_en,product_kind,base_unit,barcode").eq("organization_id",scope.organizationId).eq("is_active",true).order("sku"),
     supabase.from("warehouses").select("id,code,name_ar,name_en").eq("branch_id",scope.branchId).eq("is_active",true).order("code"),
     movementsPagePromise,
     fetchAll(supabase.from("stock_transfers").select("id,transfer_number,transfer_date,source_warehouse_id,destination_warehouse_id,status").eq("branch_id",scope.branchId).order("created_at",{ascending:false}).order("id")),
     fetchAll(supabase.from("stock_counts").select("id,count_number,count_date,warehouse_id,status,notes,journal_id").eq("branch_id",scope.branchId).order("created_at",{ascending:false}).order("id")),
-    fetchAll(supabase.from("product_variants").select("id,product_id,size_code,color_code,barcode").order("id")),
+    Promise.resolve([] as Variant[]),
     fetchAll(supabase.from("inventory_valuation").select("warehouse_id,warehouse_code,warehouse_name_ar,warehouse_name_en,product_id,sku,product_name_ar,product_name_en,variant_id,size_code,color_code,quantity_on_hand,inventory_value,average_unit_cost,movement_count,valuation_status").eq("branch_id",scope.branchId).order("sku")),
     supabase.from("organizations").select("base_currency").eq("id",scope.organizationId).single(),
-     fetchAll(supabase.from("purchase_receipts").select("id,receipt_number").eq("branch_id",scope.branchId)),
-     fetchAll(supabase.from("sales_returns").select("id,return_number").eq("branch_id",scope.branchId)),
-     fetchAll(supabase.from("purchase_returns").select("id,return_number").eq("branch_id",scope.branchId)),
-     fetchAll(supabase.from("production_orders").select("id,order_number").eq("branch_id",scope.branchId)),
-     fetchAll(supabase.from("subcontract_jobs").select("id,job_number").eq("branch_id",scope.branchId)),
-     fetchAll(supabase.from("documents").select("id,document_number,document_type").eq("branch_id",scope.branchId)),
+     Promise.resolve([] as any[]),
+     Promise.resolve([] as any[]),
+     Promise.resolve([] as any[]),
+     Promise.resolve([] as any[]),
+     Promise.resolve([] as any[]),
+     Promise.resolve([] as any[]),
      movementsCountPromise
    ]);
    if(p.error)throw p.error;if(w.error)throw w.error;if(o.error)throw o.error;if(mt.error)throw mt.error;setMovementsTotal(mt.count||0);setMovementsHasMore(((m?.data||[]) as Movement[]).length===MOVEMENT_PAGE_SIZE);
    const productRows=p.data||[],productIds=productRows.map(x=>x.id);
-   const unitResult=productIds.length?await fetchRowsInChunks<UnitMapping>((chunk)=>(supabase as any).from("product_units").select("id,product_id,unit_code,conversion_to_base,is_purchase_unit,is_sales_unit").in("product_id",chunk),productIds):{data:[],error:null};
-   if(unitResult.error)throw unitResult.error;
+   const [unitResult,variantResult]=await Promise.all([
+     productIds.length?fetchRowsInChunks<UnitMapping>((chunk)=>(supabase as any).from("product_units").select("id,product_id,unit_code,conversion_to_base,is_purchase_unit,is_sales_unit").in("product_id",chunk),productIds):{data:[],error:null},
+     productIds.length?fetchRowsInChunks<Variant>((chunk)=>supabase!.from("product_variants").select("id,product_id,size_code,color_code,barcode").in("product_id",chunk).order("id"),productIds):{data:[],error:null}
+    ]);
+   if(unitResult.error)throw unitResult.error;if(variantResult.error)throw variantResult.error;
+   const variantRows=(variantResult.data||[]) as Variant[];
    const unitCatalogResult=await supabase.from("units_of_measure").select("code,name_ar,name_en").eq("is_active",true).order("code");
    if(!unitCatalogResult.error)setUnitCatalog(unitCatalogResult.data||[]);
    const unitMap=new Map<string,UnitMapping[]>();
@@ -143,26 +167,12 @@ export default function InventoryPage({language,canWrite=false,isActive=true}:{l
    if(countLineResult.error)throw countLineResult.error;
    const countLineRows=countLineResult.data||[];
    const fifoResult=await supabase.rpc("inventory_fifo_aging",{p_branch_id:scope.branchId,p_as_of_date:localDateString()});if(fifoResult.error)throw fifoResult.error;
-   const sourceMap:Record<string,string>={};
-    const numberById=(rows:any[],field:string)=>new Map(rows.map(row=>[row.id,String(row[field]||"")]));
-    const receiptNumbers=numberById(pReceipts||[],"receipt_number"),salesReturnNumbers=numberById(salesReturns||[],"return_number"),purchaseReturnNumbers=numberById(purchaseReturns||[],"return_number"),productionNumbers=numberById(productionOrders||[],"order_number"),subcontractNumbers=numberById(subcontractJobs||[],"job_number");
-    const transferNumbers=numberById(tr||[],"transfer_number"),countNumbers=numberById(sc||[],"count_number"),documentsById=new Map((sourceDocs||[]).map((row:any)=>[row.id,row]));
-     sourceLookupRef.current={receiptNumbers,salesReturnNumbers,purchaseReturnNumbers,productionNumbers,subcontractNumbers,transferNumbers,countNumbers,documentsById};
-    const referenceLabel=(kind:string,number:string|undefined)=>number?((ar?({document:"مستند",salesInvoice:"فاتورة بيع",purchaseInvoice:"فاتورة شراء",receipt:"إذن استلام",salesReturn:"مردود مبيعات",purchaseReturn:"مردود مشتريات",transfer:"تحويل مخزني",count:"جرد",production:"أمر إنتاج",subcontract:"أمر تشغيل لدى الغير"} as Record<string,string>):({document:"Document",salesInvoice:"Sales invoice",purchaseInvoice:"Purchase invoice",receipt:"Goods receipt",salesReturn:"Sales return",purchaseReturn:"Purchase return",transfer:"Stock transfer",count:"Stock count",production:"Production order",subcontract:"Subcontract job"} as Record<string,string>))[kind]+" · "+shortDocumentNumber(number)):undefined;
-    for(const movement of ((m?.data||[]) as Movement[])){
-     const sourceDocument=movement.source_document_id?documentsById.get(movement.source_document_id) as {document_number:string;document_type:string}|undefined:undefined;
-     const label=(movement.purchase_receipt_id?referenceLabel("receipt",receiptNumbers.get(movement.purchase_receipt_id)):undefined)
-      ||(movement.sales_return_id?referenceLabel("salesReturn",salesReturnNumbers.get(movement.sales_return_id)):undefined)
-      ||(movement.purchase_return_id?referenceLabel("purchaseReturn",purchaseReturnNumbers.get(movement.purchase_return_id)):undefined)
-      ||(movement.transfer_id?referenceLabel("transfer",transferNumbers.get(movement.transfer_id)):undefined)
-      ||(movement.stock_count_id?referenceLabel("count",countNumbers.get(movement.stock_count_id)):undefined)
-      ||(movement.production_order_id?referenceLabel("production",productionNumbers.get(movement.production_order_id)):undefined)
-      ||(movement.subcontract_job_id?referenceLabel("subcontract",subcontractNumbers.get(movement.subcontract_job_id)):undefined)
-      ||(sourceDocument?referenceLabel(sourceDocument.document_type==="sales_invoice"?"salesInvoice":sourceDocument.document_type==="purchase_invoice"?"purchaseInvoice":"document",sourceDocument.document_number):undefined);
-     if(label)sourceMap[movement.id]=label;
-    }
+   sourceLookupRef.current={receiptNumbers:new Map(),salesReturnNumbers:new Map(),purchaseReturnNumbers:new Map(),productionNumbers:new Map(),subcontractNumbers:new Map(),transferNumbers:new Map(((tr||[]) as any[]).map((row:any)=>[row.id,String(row.transfer_number||"")])),countNumbers:new Map(((sc||[]) as any[]).map((row:any)=>[row.id,String(row.count_number||"")])),documentsById:new Map()};
+    await ensureMovementSourceLookups((m?.data||[]) as Movement[]);
+    const sourceMap:Record<string,string>={};
+    for(const movement of ((m?.data||[]) as Movement[])){const label=movementLabelFor(movement);if(label)sourceMap[movement.id]=label;}
     setMovementSources(sourceMap);
-    setProducts(productRowsWithUnits);setWarehouses((w.data||[]) as Warehouse[]);setMovements((m?.data||[]) as Movement[]);setVariants((v||[]) as Variant[]);setValuationRows((valuation||[]) as ValuationRow[]);setFifoRows((fifoResult.data||[]) as FifoRow[]);setBaseCurrency(o.data?.base_currency||"EGP");
+    setProducts(productRowsWithUnits);setWarehouses((w.data||[]) as Warehouse[]);setMovements((m?.data||[]) as Movement[]);setVariants(variantRows);setValuationRows((valuation||[]) as ValuationRow[]);setFifoRows((fifoResult.data||[]) as FifoRow[]);setBaseCurrency(o.data?.base_currency||"EGP");
    const productMap=new Map((p.data||[]).map(x=>[x.id,x]));const transferRows:Transfer[]=[];
    for(const header of tr||[]){const lines=lineRows.filter((x:any)=>x.transfer_id===header.id);for(const line of lines){if(productMap.has(line.product_id))transferRows.push({...header,...line});}}
    setTransfers(transferRows);setStockCounts((sc||[]) as StockCount[]);setCountLines((countLineRows||[]) as CountLine[]);
@@ -170,7 +180,7 @@ export default function InventoryPage({language,canWrite=false,isActive=true}:{l
    setLineEdits(prev=>{const next={...prev};for(const line of countLineRows||[])if(!next[line.id])next[line.id]={quantity:line.counted_quantity===null?"":String(line.counted_quantity),unitCost:String(line.unit_cost||0),notes:line.notes||""};return next;});
    setDraft(v=>({...v,source:v.source||(w.data?.[0]?.id||""),destination:v.destination||(w.data?.[1]?.id||""),product:v.product||(p.data?.[0]?.id||"")}));
    setCountDraft(v=>({...v,warehouse:v.warehouse||(w.data?.[0]?.id||"")}));
-   setNewCountLine(current=>({...current,product:current.product||(p.data?.find(x=>!(v||[]).some((variant:any)=>variant.product_id===x.id))?.id||"")}));
+   setNewCountLine(current=>({...current,product:current.product||(p.data?.find(x=>!variantRows.some(variant=>variant.product_id===x.id))?.id||"")}));
   }catch(e){setError(getDatabaseError(e,language));}finally{setLoading(false);}
  }
  useErpRealtimeRefresh(() => { void load(); }, ["stock_movements","stock_counts","stock_transfers","purchase_receipts","sales_deliveries","production_orders","subcontract_jobs","sales_returns","purchase_returns"], isActive);
@@ -195,7 +205,7 @@ export default function InventoryPage({language,canWrite=false,isActive=true}:{l
     let q:any=supabase.from("stock_movements").select("id,movement_date,movement_type,quantity_in,quantity_out,product_id,warehouse_id,unit_code,unit_cost,variant_id,source_document_id,purchase_receipt_id,purchase_return_id,sales_return_id,transfer_id,stock_count_id,production_order_id,production_receipt_id,subcontract_job_id,subcontract_job_receipt_id").eq("branch_id",scope.branchId).eq("product_id",product.id);
     if(warehouseId)q=q.eq("warehouse_id",warehouseId);
     const rows=await fetchAll(q.order("movement_date",{ascending:true}).order("id",{ascending:true})) as Movement[];
-    setProductMovements(rows);mergeMovementSources(rows);
+    setProductMovements(rows);await loadMovementLabels(rows);
    }catch(e){setError(getDatabaseError(e,language));}finally{setProductMovementsLoading(false);}
   };
  const balances=useMemo(()=>{

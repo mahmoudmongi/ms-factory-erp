@@ -9,6 +9,7 @@ import DateRangeFilter from "../../components/DateRangeFilter";
 import { companyDisplayName, getCachedBranding } from "../../lib/branding";
 import { printInvoiceDocument, shareInvoiceDocument, type InvoiceDocumentData } from "../../lib/invoiceDocument";
 import { printElementAsA4, shareElementAsPdf } from "../../lib/pdf";
+import { downloadExcelFile } from "../../lib/export";
 
 type Kind = "sales_invoice" | "purchase_invoice" | "cash_document" | "cash_transfer";
 type Row = { kind: Kind; subType?: string; id: string; number: string; date: string; status: string; party: string; amount: number | null; currency: string };
@@ -258,7 +259,7 @@ export default function MovementTimelinePage({ language, canSalesWrite, canPurch
   return <section className="reports-page">
     <div className="module-toolbar"><div><h2>{t.title}</h2><p>{t.subtitle}</p></div></div>
     <div className="report-filters"><div className="report-filter-fields">
-      <label>{ar ? "الفترة" : "Period"}<DateRangeFilter language={language} onChange={(from, to) => setDateRange({ from, to })}/></label>
+      <label>{ar ? "الفترة" : "Period"}<DateRangeFilter language={language} onChange={(from, to) => setDateRange({ from, to })} onExport={() => downloadExcelFile("Movement-Timeline", [t.date, t.kind, t.number, t.party, t.amount, ar ? "العملة" : "Currency", t.status], filtered.map(row => [formatDate(row.date), kindLabel(row), shortDocumentNumber(row.number), row.party, row.amount ?? "", currencyLabel(row.currency, ar), statusLabel(row.status)]))}/></label>
       <label>{t.kind}<select value={kindFilter} onChange={e => setKindFilter(e.target.value as "all" | Kind)}><option value="all">{t.all}</option><option value="sales_invoice">{ar ? "فواتير البيع" : "Sales invoices"}</option><option value="purchase_invoice">{ar ? "فواتير الشراء" : "Purchase invoices"}</option><option value="cash_document">{ar ? "سندات الخزنة" : "Cash vouchers"}</option><option value="cash_transfer">{ar ? "تحويلات الخزنة" : "Cash transfers"}</option></select></label>
       <label>{t.status}<select value={statusFilter} onChange={e => setStatusFilter(e.target.value)}><option value="all">{t.all}</option><option value="draft">{ar ? "مسودة" : "Draft"}</option><option value="approved">{ar ? "معتمد" : "Approved"}</option><option value="posted">{t.posted}</option><option value="cancelled">{t.cancelled}</option></select></label>
       <label>{ar ? "بحث" : "Search"}<input value={search} onChange={e => setSearch(e.target.value)} placeholder={t.search}/></label>

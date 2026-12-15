@@ -42,7 +42,7 @@ assert.match(boundary, /logAppError\(error, "react-boundary"/);
 assert.match(app, /<WorkspaceErrorBoundary title=\{isArabic\?"مساحة العمل"/);
 
 // --- Settings integration ONLY (never the sidebar navigation).
-assert.match(settings, /import ErrorLogsPage from "\.\/ErrorLogsPage"/);
+assert.match(settings, /const ErrorLogsPage\s*=\s*lazy\(\s*\(\)\s*=>\s*import\("\.\/ErrorLogsPage"\)\s*\)/, "Error logs must load lazily as a Settings tab (not eagerly in the settings chunk)");
 assert.match(settings, /"errorLogs"/);
 assert.match(settings, /سجل الأخطاء/);
 assert.match(settings, /\.\.\.\(canManageSettings\?\[.*errorLogs.*\]:\[\]\)/s);

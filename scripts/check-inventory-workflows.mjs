@@ -38,12 +38,13 @@ for (const field of sourceFields) {
   assert.ok(inventory.includes(field), "Stock ledger must load source reference: " + field);
 }
 assert.ok(
-  inventory.includes('from("purchase_receipts").select("id,receipt_number")') &&
-  inventory.includes('from("sales_returns").select("id,return_number")') &&
-  inventory.includes('from("purchase_returns").select("id,return_number")') &&
-  inventory.includes('from("production_orders").select("id,order_number")') &&
-  inventory.includes('from("subcontract_jobs").select("id,job_number")'),
-  "Stock source lookup must cover purchasing, returns, internal production and subcontracting"
+  inventory.includes('["purchase_receipts","receipt_number","purchase_receipt_id"') &&
+  inventory.includes('["sales_returns","return_number","sales_return_id"') &&
+  inventory.includes('["purchase_returns","return_number","purchase_return_id"') &&
+  inventory.includes('["production_orders","order_number","production_order_id"') &&
+  inventory.includes('["subcontract_jobs","job_number","subcontract_job_id"') &&
+  inventory.includes("ensureMovementSourceLookups"),
+  "Stock source lookup must cover purchasing, returns, internal production and subcontracting (scoped to ids referenced by the loaded movement page)"
 );
 assert.ok(
   inventory.includes("movementSources[m.id]||\"—\"") &&
