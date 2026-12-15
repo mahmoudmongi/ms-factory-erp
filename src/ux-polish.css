@@ -706,8 +706,11 @@ textarea {
   .panel, .catalog-table-panel, .report-filters { border-radius: 11px; }
   .workspace-tabs, .inventory-tabs, .settings-nav, .dashboard-tabs,
   .report-tabs { max-width: 100%; overflow-x: auto; overscroll-behavior-inline: contain; }
-  .workspace-tab { flex: 0 0 auto; }
-  .workspace-tab > button { min-height: 36px; padding: 7px 9px; font-size: 12px; }
+  .workspace-tabs { scroll-snap-type: x proximity; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+  .workspace-tabs::-webkit-scrollbar { display: none; }
+  .workspace-tab { flex: 0 0 auto; scroll-snap-align: start; }
+  .workspace-tab > button { min-height: 40px; padding: 8px 10px; font-size: 12px; }
+  .workspace-tab .workspace-tab-close { min-width: 36px; min-height: 36px; }
 
   /* Dialogs are flush bottom sheets: full width, anchored to the bottom
      edge, rounded only at the top so no floating gap is left below. */

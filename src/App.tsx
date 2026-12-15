@@ -87,6 +87,15 @@ export default function App() {
   function closeWorkspaceTab(id:number){setWorkspaceTabs(tabs=>{const next=tabs.filter(tab=>tab.id!==id);if(!next.length)return tabs;if(id===activeTabId){const target=next[next.length-1];setActiveTabId(target.id);setActive(target.page);if(activeRef.current!==target.page){activeRef.current=target.page;history.pushState({erpPage:target.page},"",`?page=${encodeURIComponent(target.page)}`);}}return next;});}
   // Left-click navigation: the active tab itself changes screen (renames in place).
   function navigatePage(key:TranslationKey){setWorkspaceTabs(tabs=>tabs.map(tab=>tab.id===activeTabId?{...tab,page:key}:tab));setActive(key);if(activeRef.current!==key){activeRef.current=key;history.pushState({erpPage:key},"",`?page=${encodeURIComponent(key)}`);}}
+  // Touch equivalent of middle-click: long-press a nav item to open that
+  // screen in a NEW separate tab (the current tab keeps its own screen).
+  const tabLongPressTimerRef=useRef<ReturnType<typeof setTimeout>|null>(null);
+  const tabLongPressFiredRef=useRef(false);
+  function startTabLongPress(key:TranslationKey){cancelTabLongPress();tabLongPressFiredRef.current=false;tabLongPressTimerRef.current=setTimeout(()=>{tabLongPressFiredRef.current=true;navigator.vibrate?.(30);openPageInTab(key);},550);}
+  function cancelTabLongPress(){if(tabLongPressTimerRef.current){clearTimeout(tabLongPressTimerRef.current);tabLongPressTimerRef.current=null;}}
+  function consumeTabLongPress():boolean{if(tabLongPressFiredRef.current){tabLongPressFiredRef.current=false;return true;}return false;}
+  // On mobile the tab strip scrolls horizontally: keep the active tab visible.
+  useEffect(()=>{if(!window.matchMedia("(max-width: 760px)").matches)return;document.querySelector(".workspace-tab.active")?.scrollIntoView({behavior:"smooth",inline:"center",block:"nearest"});},[activeTabId,workspaceTabs]);
   useEffect(()=>{activeRef.current=active;},[active]);
   // Browser/Android back walks the in-app page history first. Pressing back
   // while already on the home (dashboard) screen asks for exit confirmation
@@ -688,7 +697,7 @@ export default function App() {
         {mobileDrawerOpen && <button className="sidebar-scrim" aria-label={isArabic?"إغلاق القائمة":"Close menu"} onClick={()=>setMobileDrawerOpen(false)}/>}
         <aside id="erp-sidebar" className={`sidebar ${mobileDrawerOpen?"mobile-open":""}`}>
           <div className="sidebar-caption">{isArabic ? "القائمة الرئيسية" : "MAIN MENU"}</div>
-          <nav>{visibleNavigation.map(({key,icon:Icon})=><a key={key} data-navkey={key} href={`?page=${encodeURIComponent(key)}`} target="_blank" rel="noopener" title={t[key]} aria-current={active===key?"page":undefined} className={`nav-item ${active===key?"active":""}`} onMouseEnter={()=>preloadForNavigation(key)} onFocus={()=>preloadForNavigation(key)} onClick={e=>{if(e.button===0&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&!e.altKey){e.preventDefault();navigatePage(key);if(window.matchMedia("(max-width: 760px)").matches)setMobileDrawerOpen(false);}}} onAuxClick={e=>{if(e.button===1){e.preventDefault();openPageInTab(key);}}}><Icon size={18} strokeWidth={1.9}/><span>{t[key]}</span></a>)}</nav>
+          <nav>{visibleNavigation.map(({key,icon:Icon})=><a key={key} data-navkey={key} href={`?page=${encodeURIComponent(key)}`} target="_blank" rel="noopener" title={t[key]} aria-current={active===key?"page":undefined} className={`nav-item ${active===key?"active":""}`} onMouseEnter={()=>preloadForNavigation(key)} onFocus={()=>preloadForNavigation(key)} onTouchStart={()=>startTabLongPress(key)} onTouchEnd={cancelTabLongPress} onTouchMove={cancelTabLongPress} onClick={e=>{if(e.button===0&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&!e.altKey){e.preventDefault();if(consumeTabLongPress())return;navigatePage(key);if(window.matchMedia("(max-width: 760px)").matches)setMobileDrawerOpen(false);}}} onAuxClick={e=>{if(e.button===1){e.preventDefault();openPageInTab(key);}}}><Icon size={18} strokeWidth={1.9}/><span>{t[key]}</span></a>)}</nav>
           
           {session&&<div className="sidebar-signout"><button className="nav-item signout-button" onClick={()=>setSignOutConfirmOpen(true)}><LogOut size={18}/><span>{isArabic?"تسجيل الخروج":"Sign out"}</span></button></div>}
         </aside>
@@ -723,7 +732,7 @@ export default function App() {
         </main>
       </div>
       <nav className="mobile-bottom-nav">
-        {effectiveBottomKeys.map(key=>{const item=visibleNavigation.find(n=>n.key===key);if(!item)return null;const Icon=item.icon;return <button key={key} data-navkey={key} className={active===key?"active":""} onMouseEnter={()=>preloadForNavigation(key)} onFocus={()=>preloadForNavigation(key)} onClick={()=>{navigatePage(key);setMobileDrawerOpen(false);}}><Icon size={19}/><span>{t[key]}</span></button>;})}
+        {effectiveBottomKeys.map(key=>{const item=visibleNavigation.find(n=>n.key===key);if(!item)return null;const Icon=item.icon;return <button key={key} data-navkey={key} className={active===key?"active":""} onMouseEnter={()=>preloadForNavigation(key)} onFocus={()=>preloadForNavigation(key)} onTouchStart={()=>startTabLongPress(key)} onTouchEnd={cancelTabLongPress} onTouchMove={cancelTabLongPress} onClick={()=>{if(consumeTabLongPress())return;navigatePage(key);setMobileDrawerOpen(false);}}><Icon size={19}/><span>{t[key]}</span></button>;})}
         <div className="bottom-more-wrap">
           <button className={mobileDrawerOpen?"active":""} aria-controls="erp-sidebar" aria-expanded={mobileDrawerOpen} onClick={()=>setMobileDrawerOpen(v=>!v)}><MoreHorizontal size={21}/><span>{isArabic?"مزيد":"More"}</span></button>
         </div>
