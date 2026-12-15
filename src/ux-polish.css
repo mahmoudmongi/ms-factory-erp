@@ -1054,6 +1054,7 @@ html body #root .catalog-summary article { padding: 14px 16px !important; border
 html body #root .reports-page .catalog-summary article { min-height: 0 !important; }
 html body #root .catalog-summary article span { font-size: 12px !important; line-height: 1.35 !important; }
 html body #root .catalog-summary article strong { font-size: 16px !important; margin-top: 1px !important; line-height: 1.2 !important; }
+html body #root .catalog-summary article strong span { font-size: 16px !important; display: inline !important; color: inherit; }
 /* Dashboard metric boxes follow the same compact rhythm. */
 html body #root .metric-card { padding: 14px 16px !important; min-height: 0 !important; border-radius: 11px !important; }
 html body #root .metric-card > span, html body #root .metric-card > small { font-size: 11px !important; line-height: 1.35 !important; }
