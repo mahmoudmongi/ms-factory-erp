@@ -228,14 +228,9 @@ export default function ReportsPage({language,isActive=true}:{language:Language;
      const qtySum=lowResult.reduce((n,x)=>n+Number(x.quantity||0),0),reorderSum=lowResult.reduce((n,x)=>n+Number(x.balance||0),0),deficitSum=lowResult.reduce((n,x)=>n+Number(x.value||0),0);
      setRows(lowResult);setMetrics({total:lowResult.length,count:lowResult.length,average:deficitSum,secondary:qtySum,extra:reorderSum});
 }else if(report==="movementLedger"){
-     const [ledgerMoves,ledgerProducts,ledgerWarehouses]=await Promise.all([
-      fetchAll(withDateRange(supabase.from("stock_movements").select("id,movement_date,movement_type,quantity_in,quantity_out,product_id,warehouse_id,unit_cost").eq("branch_id",scope.branchId),"movement_date").order("movement_date",{ascending:false}).order("id",{ascending:false})),
-      fetchAll(supabase.from("products").select("id,sku,name_ar,name_en").eq("organization_id",scope.organizationId).order("sku")),
-      fetchAll(supabase.from("warehouses").select("id,name_ar,name_en").eq("branch_id",scope.branchId).order("code"))
-     ]);
-     if(ledgerMoves.error)throw ledgerMoves.error;if(ledgerProducts.error)throw ledgerProducts.error;if(ledgerWarehouses.error)throw ledgerWarehouses.error;
-     const ledgerProductMap=new Map((ledgerProducts.data||[]).map(x=>[x.id,x])),ledgerWarehouseMap=new Map((ledgerWarehouses.data||[]).map(x=>[x.id,x]));
-     const ledgerResult:Row[]=(ledgerMoves.data||[]).map((m:any)=>{const p=ledgerProductMap.get(m.product_id),w=ledgerWarehouseMap.get(m.warehouse_id);return {id:m.id,date:m.movement_date,sku:p?.sku||"",item:p?(ar?p.name_ar:(p.name_en||p.name_ar)):"—",warehouse:w?(ar?w.name_ar:w.name_en):"",category:movementLabel(m.movement_type),quantity:Number(m.quantity_in||0),balance:Number(m.quantity_out||0),value:(Number(m.quantity_in||0)-Number(m.quantity_out||0))*Number(m.unit_cost||0)};});
+     const ledgerRes=await fetchAllRpc(()=>(supabase as any).rpc("report_movement_ledger",{p_branch_id:scope.branchId,p_from:from?from+"T00:00:00Z":null,p_to:to?to+"T00:00:00Z":null}));
+     if(ledgerRes.error)throw ledgerRes.error;
+     const ledgerResult:Row[]=(ledgerRes.data||[]).map((m:any)=>({id:m.id,date:m.movement_date,sku:m.sku||"",item:(ar?m.product_name_ar:(m.product_name_en||m.product_name_ar))||"—",warehouse:(ar?m.warehouse_name_ar:(m.warehouse_name_en||m.warehouse_name_ar))||"",category:movementLabel(m.movement_type),quantity:Number(m.quantity_in||0),balance:Number(m.quantity_out||0),value:Number(m.value_base||0)}));
      const ledgerTotal=ledgerResult.reduce((n,x)=>n+Number(x.value||0),0);
      setRows(ledgerResult);setMetrics({total:ledgerTotal,count:ledgerResult.length,average:0,secondary:ledgerResult.reduce((n,x)=>n+Number(x.quantity||0),0),extra:ledgerResult.reduce((n,x)=>n+Number(x.balance||0),0)});
     }else if(report==="treasuryBalances"){

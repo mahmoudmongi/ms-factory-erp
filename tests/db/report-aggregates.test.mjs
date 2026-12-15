@@ -181,6 +181,20 @@ test('report RPCs: production, subcontracting and top-products aggregates', asyn
   await db.close();
 });
 
+test('report RPCs: movement ledger joins names and values server-side', async () => {
+  const db = await openDb();
+  await asUser(db, USER_A);
+  const { rows } = await db.query(`select * from public.report_movement_ledger('${BRANCH_A}')`);
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].sku, 'FG-RP');
+  assert.equal(Number(rows[0].quantity_in), 10);
+  assert.equal(Number(rows[0].value_base), 50); // (10-0)*5
+  const { rows: ranged } = await db.query(
+    `select * from public.report_movement_ledger('${BRANCH_A}','2026-12-02T00:00:00Z','2026-12-31T00:00:00Z')`);
+  assert.equal(ranged.length, 0);
+  await db.close();
+});
+
 test('report RPCs: invoice remaining excludes tax and manual journals (aging math)', async () => {
   const db = await openDb();
   await asUser(db, USER_A);
@@ -196,5 +210,20 @@ test('report RPCs: invoice remaining excludes tax and manual journals (aging mat
   const { rows: priv } = await db.query(
     `select has_function_privilege('anon','public.report_document_totals(uuid,text,date,date)','EXECUTE') as allowed`);
   assert.equal(priv[0].allowed, false);
+  await db.close();
+});
+
+test('report RPCs: returnable invoices picker lists only invoices with available quantity', async () => {
+  const db = await openDb();
+  await asSuperuser(db);
+  const { rows: lineRows } = await db.query(`select id from public.document_lines where document_id='${SI1}'`);
+  await db.exec(`insert into public.sales_invoice_allocations(invoice_line_id,quantity) values ('${lineRows[0].id}',2)`);
+  await asUser(db, USER_A);
+  const { rows } = await db.query(`select * from public.report_returnable_invoices('${BRANCH_A}','sales')`);
+  assert.deepEqual(rows.map(r => r.id), [SI1], 'only the invoice with a returnable allocation is listed (SI2 has none)');
+  const { rows: purch } = await db.query(`select * from public.report_returnable_invoices('${BRANCH_A}','purchase')`);
+  assert.equal(purch.length, 0, 'no purchase allocations seeded -> empty picker');
+  await expectReject(() => db.query(`select * from public.report_returnable_invoices('${BRANCH_A}','bogus')`),
+    'invalid kind must be rejected', '22023');
   await db.close();
 });

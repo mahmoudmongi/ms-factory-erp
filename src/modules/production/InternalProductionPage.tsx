@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useErpRealtimeRefresh } from "../../lib/realtime";
 import { shortDocumentNumber, currencyLabel, formatDate, cleanDisplayNote } from "../../lib/format";
 import { movementTypeLabel } from "../../lib/labels";
@@ -49,8 +49,8 @@ export default function InternalProductionPage({language,canWrite=false,isActive
  const [tab,setTab]=useState<"boms"|"orders">("orders");
  const [products,setProducts]=useState<Product[]>([]),[variants,setVariants]=useState<ProductVariant[]>([]),[warehouses,setWarehouses]=useState<Warehouse[]>([]),[units,setUnits]=useState<Unit[]>([]),[productUnits,setProductUnits]=useState<ProductUnit[]>([]);
  const [boms,setBoms]=useState<Bom[]>([]),[bomLines,setBomLines]=useState<BomLine[]>([]);
- const [orders,setOrders]=useState<Order[]>([]),[materials,setMaterials]=useState<Material[]>([]);
- const [receipts,setReceipts]=useState<Receipt[]>([]),[costs,setCosts]=useState<Cost[]>([]),[baseCurrency,setBaseCurrency]=useState("EGP");
+ const [orders,setOrders]=useState<Order[]>([]),[,setMaterials]=useState<Material[]>([]);
+ const [,setReceipts]=useState<Receipt[]>([]),[,setCosts]=useState<Cost[]>([]),[baseCurrency,setBaseCurrency]=useState("EGP");
  const [query,setQuery]=useState(""),[dateRange,setDateRange]=useState({from:"",to:""}),[sortKey,setSortKey]=useState<"created"|"number"|"product"|"planned_start"|"planned_quantity"|"status">("created"),[sortDirection,setSortDirection]=useState<"asc"|"desc">("desc"),[loading,setLoading]=useState(true),[saving,setSaving]=useState(false),[actionId,setActionId]=useState("");
  const [error,setError]=useState(""),[notice,setNotice]=useState(""),[modal,setModal]=useState<Modal>(null),[activeOrder,setActiveOrder]=useState(""),[expandedId,setExpandedId]=useState(""),[stockLedger,setStockLedger]=useState<{productId:string;receiptId:string;rows:StockMovement[];loading:boolean;error:string}|null>(null);
  const [newFinishedProductOpen,setNewFinishedProductOpen]=useState(false),[newFinishedProductSaving,setNewFinishedProductSaving]=useState(false),[returnToOrderAfterBom,setReturnToOrderAfterBom]=useState(false);
@@ -87,23 +87,59 @@ export default function InternalProductionPage({language,canWrite=false,isActive
    ]);
    if(p.error)throw p.error;if(w.error)throw w.error;if(b.error)throw b.error;if(o.error)throw o.error;if(org.error)throw org.error;if(u.error)throw u.error;
    setBaseCurrency(org.data.base_currency||"EGP");setCostDraft(v=>({...v,currency_code:v.currency_code||org.data.base_currency||"EGP"}));
-   const bomIds=(b.data||[]).map(x=>x.id),orderIds=(o.data||[]).map(x=>x.id),productIds=(p.data||[]).map(x=>x.id);
+   const bomIds=(b.data||[]).map(x=>x.id),productIds=(p.data||[]).map(x=>x.id);
    const [vr,pu]=await Promise.all([
     productIds.length?fetchCachedRowsInChunks<ProductVariant>((chunk)=>(supabase as any).from("product_variants").select("id,product_id,size_code,color_code,barcode").in("product_id",chunk),productIds,referenceKey+"product-variants",{force}):{data:[],error:null},
     productIds.length?fetchCachedRowsInChunks<ProductUnit>((chunk)=>(supabase as any).from("product_units").select("id,product_id,unit_code,conversion_to_base,is_base,is_purchase_unit,is_sales_unit").in("product_id",chunk),productIds,referenceKey+"product-units",{force}):{data:[],error:null}
    ]);
    if(vr.error)throw vr.error;if(pu.error)throw pu.error;
-   const [bl,m,r,ce]=await Promise.all([
+   const [bl]=await Promise.all([
     bomIds.length?fetchRowsInChunks<any>((chunk)=>(supabase as any).from("bom_lines").select("id,bom_id,material_product_id,variant_id,quantity,expected_waste_percent,source_unit_code,conversion_to_base").in("bom_id",chunk),bomIds):{data:[],error:null},
-    orderIds.length?fetchRowsInChunks<any>((chunk)=>(supabase as any).from("production_order_materials").select("id,production_order_id,material_product_id,variant_id,unit_code,source_unit_code,conversion_to_base,planned_quantity,issued_quantity,consumed_quantity,returned_quantity,waste_quantity,unit_cost").in("production_order_id",chunk),orderIds):{data:[],error:null},
-    orderIds.length?fetchRowsInChunks<any>((chunk)=>(supabase as any).from("production_receipts").select("id,production_order_id,variant_id,received_quantity,accepted_quantity,rejected_quantity,unit_cost,receipt_date,notes,stock_movement_id,journal_id,scrap_journal_id,created_at").in("production_order_id",chunk),orderIds):{data:[],error:null},
-     orderIds.length?fetchRowsInChunks<any>((chunk)=>(supabase as any).from("production_cost_entries").select("id,production_order_id,cost_type,description,amount,currency_code,exchange_rate,cost_date,journal_id").in("production_order_id",chunk).order("cost_date",{ascending:false}),orderIds):{data:[],error:null},
    ]);
-   if(bl.error)throw bl.error;if(m.error)throw m.error;if(r.error)throw r.error;if(ce.error)throw ce.error;
+   if(bl.error)throw bl.error;
+   orderChildrenLoadedRef.current.clear();orderChildrenPendingRef.current.clear();orderChildrenDataRef.current={materials:[],receipts:[],costs:[]};
    setProducts((p.data||[]) as Product[]);setVariants((vr.data||[]) as ProductVariant[]);setProductUnits((pu.data||[]) as ProductUnit[]);setWarehouses((w.data||[]) as Warehouse[]);setUnits((u.data||[]) as Unit[]);setBoms((b.data||[]) as Bom[]);
-   setBomLines((bl.data||[]) as BomLine[]);setOrders((o.data||[]) as Order[]);setMaterials((m.data||[]) as Material[]);
-   setReceipts((r.data||[]) as Receipt[]);setCosts((ce.data||[]) as Cost[]);
+   setBomLines((bl.data||[]) as BomLine[]);setOrders((o.data||[]) as Order[]);setMaterials([]);
+   setReceipts([]);setCosts([]);
   }catch(e){setError(getDatabaseError(e,language));}finally{setLoading(false);}
+ }
+ const orderChildrenLoadedRef=useRef<Set<string>>(new Set());
+ const orderChildrenPendingRef=useRef<Map<string,Promise<void>>>(new Map());
+ const orderChildrenDataRef=useRef<{materials:Material[];receipts:Receipt[];costs:Cost[]}>({materials:[],receipts:[],costs:[]});
+ async function ensureOrderChildren(ids:string[]){
+  const unique=[...new Set(ids)];
+  const waits:Promise<void>[]=[];const toFetch:string[]=[];
+  for(const id of unique){
+   const pending=orderChildrenPendingRef.current.get(id);
+   if(pending){waits.push(pending);continue;}
+   if(!orderChildrenLoadedRef.current.has(id))toFetch.push(id);
+  }
+  if(toFetch.length&&supabase){
+   const batch=(async()=>{
+    const [mRes,rRes,cRes]=await Promise.all([
+     fetchRowsInChunks<any>((chunk)=>(supabase as any).from("production_order_materials").select("id,production_order_id,material_product_id,variant_id,unit_code,source_unit_code,conversion_to_base,planned_quantity,issued_quantity,consumed_quantity,returned_quantity,waste_quantity,unit_cost").in("production_order_id",chunk),toFetch),
+     fetchRowsInChunks<any>((chunk)=>(supabase as any).from("production_receipts").select("id,production_order_id,variant_id,received_quantity,accepted_quantity,rejected_quantity,unit_cost,receipt_date,notes,stock_movement_id,journal_id,scrap_journal_id,created_at").in("production_order_id",chunk),toFetch),
+     fetchRowsInChunks<any>((chunk)=>(supabase as any).from("production_cost_entries").select("id,production_order_id,cost_type,description,amount,currency_code,exchange_rate,cost_date,journal_id").in("production_order_id",chunk).order("cost_date",{ascending:false}),toFetch)
+    ]);
+    if(mRes.error)throw mRes.error;if(rRes.error)throw rRes.error;if(cRes.error)throw cRes.error;
+    const mergeById=<T extends {id:string}>(prev:T[],rows:T[])=>{const byId=new Map(prev.map(x=>[x.id,x]));for(const row of rows)byId.set(row.id,row);return [...byId.values()];};
+    const mergedMaterials=mergeById(orderChildrenDataRef.current.materials,(mRes.data||[]) as Material[]);
+    const mergedReceipts=mergeById(orderChildrenDataRef.current.receipts,(rRes.data||[]) as Receipt[]);
+    const mergedCosts=mergeById(orderChildrenDataRef.current.costs,(cRes.data||[]) as Cost[]);
+    orderChildrenDataRef.current={materials:mergedMaterials,receipts:mergedReceipts,costs:mergedCosts};
+    setMaterials(mergedMaterials);setReceipts(mergedReceipts);setCosts(mergedCosts);
+    for(const id of toFetch)orderChildrenLoadedRef.current.add(id);
+   })();
+   const tracked=batch.then(()=>undefined);
+   const cleanup=()=>{for(const id of toFetch)if(orderChildrenPendingRef.current.get(id)===tracked)orderChildrenPendingRef.current.delete(id);};
+   void tracked.then(cleanup,cleanup);
+   for(const id of toFetch)orderChildrenPendingRef.current.set(id,tracked);
+   waits.push(tracked);
+  }
+  const settled=await Promise.allSettled(waits);
+  const failed=settled.find(x=>x.status==="rejected");
+  if(failed)throw (failed as PromiseRejectedResult).reason;
+  return orderChildrenDataRef.current;
  }
  useErpRealtimeRefresh(() => { invalidateQueryCache("erp-reference:"); void load(true); }, ["production_orders","production_receipts","production_cost_entries","stock_movements","products","product_variants","product_units","warehouses","units_of_measure","boms","bom_lines"], isActive);
  useEffect(()=>{ if(isActive) void load(); },[language,isActive]);
@@ -119,10 +155,18 @@ export default function InternalProductionPage({language,canWrite=false,isActive
  const sortedOrders=useMemo(()=>[...filteredOrders].sort((a,b)=>{const value=(o:Order):string|number=>sortKey==="created"?(o.created_at||""):sortKey==="product"?productCode(o.product_id):sortKey==="planned_start"?(o.planned_start||""):sortKey==="planned_quantity"?Number(o.planned_quantity):sortKey==="status"?o.status:o.order_number;const left=value(a),right=value(b);const result=typeof left==="number"&&typeof right==="number"?left-right:String(left).localeCompare(String(right),ar?"ar":"en",{numeric:true,sensitivity:"base"});return result*(sortDirection==="asc"?1:-1)||a.id.localeCompare(b.id);}),[filteredOrders,sortKey,sortDirection,products,language]);
  const [shownRows,setShownRows]=useState(100);
  const visibleOrders=useMemo(()=>sortedOrders.slice(0,shownRows),[sortedOrders,shownRows]);
+ useEffect(()=>{
+  if(!isActive||!supabase)return;
+  const ids=visibleOrders.map(o=>o.id).filter(id=>!orderChildrenLoadedRef.current.has(id)&&!orderChildrenPendingRef.current.has(id));
+  if(!ids.length)return;
+  let alive=true;
+  void(async()=>{try{await ensureOrderChildren(ids);}catch(e){if(alive)setError(getDatabaseError(e,language));}})();
+  return ()=>{alive=false;};
+ },[visibleOrders,isActive,language]);
  useEffect(()=>{setShownRows(100);},[query,dateRange,sortKey,sortDirection]);
- const orderMaterials=(id:string)=>materials.filter(x=>x.production_order_id===id);
- const orderReceipts=(id:string)=>receipts.filter(x=>x.production_order_id===id).sort((a,b)=>a.receipt_date.localeCompare(b.receipt_date)||a.created_at.localeCompare(b.created_at));
- const orderCosts=(id:string)=>costs.filter(x=>x.production_order_id===id);
+ const orderMaterials=(id:string)=>orderChildrenDataRef.current.materials.filter(x=>x.production_order_id===id);
+ const orderReceipts=(id:string)=>orderChildrenDataRef.current.receipts.filter(x=>x.production_order_id===id).sort((a,b)=>a.receipt_date.localeCompare(b.receipt_date)||a.created_at.localeCompare(b.created_at));
+ const orderCosts=(id:string)=>orderChildrenDataRef.current.costs.filter(x=>x.production_order_id===id);
  const orderCostTotal=(id:string)=>orderCosts(id).reduce((n,c)=>n+Number(c.amount)*Number(c.exchange_rate),0);
  async function openStockLedger(productId:string,receiptId:string,variantId:string|null){
   setStockLedger({productId,receiptId,rows:[],loading:true,error:""});
@@ -138,7 +182,15 @@ export default function InternalProductionPage({language,canWrite=false,isActive
  }
  const costTypeLabel=(code:string)=>({labor:ar?"أجور":"Labor",overhead:ar?"مصروفات صناعية":"Overhead",other:ar?"أخرى":"Other",outsourced_operation:ar?"تشغيل خارجي":"Outsourced Operation",freight:ar?"شحن ونقل":"Freight & Shipping",transport:ar?"نقل":"Transport",tips:ar?"إكراميات":"Tips",fees:ar?"رسوم":"Fees",packaging:ar?"تعبئة وتغليف":"Packaging"} as Record<string,string>)[code]||code;
  const defaultFinishedWarehouse=()=>{const fg=warehouses.filter(w=>w.warehouse_type==="finished_goods");return fg.length===1?fg[0].id:""};
- function exportProductionOrders(){downloadExcelFile("Internal-Production-Orders",[t.number,t.product,t.planned,t.produced,t.rejected,t.due,t.status,t.materials,t.receipts],sortedOrders.map(o=>{const batches=orderReceipts(o.id);return [shortDocumentNumber(o.order_number),productCode(o.product_id)+" · "+productName(o.product_id),Number(o.planned_quantity),Number(o.produced_quantity),Number(o.rejected_quantity),o.planned_end||"",statusText(o.status),orderMaterials(o.id).length,batches.reduce((sum,row)=>sum+Number(row.received_quantity),0)];}));}
+ async function exportProductionOrders(){
+  try{
+   const all=await ensureOrderChildren(sortedOrders.map(o=>o.id));
+   const matsByOrder=new Map<string,Material[]>(),recsByOrder=new Map<string,Receipt[]>();
+   for(const m of all.materials){const a=matsByOrder.get(m.production_order_id)||[];a.push(m);matsByOrder.set(m.production_order_id,a);}
+   for(const r of all.receipts){const a=recsByOrder.get(r.production_order_id)||[];a.push(r);recsByOrder.set(r.production_order_id,a);}
+   downloadExcelFile("Internal-Production-Orders",[t.number,t.product,t.planned,t.produced,t.rejected,t.due,t.status,t.materials,t.receipts],sortedOrders.map(o=>{const batches=recsByOrder.get(o.id)||[];return [shortDocumentNumber(o.order_number),productCode(o.product_id)+" · "+productName(o.product_id),Number(o.planned_quantity),Number(o.produced_quantity),Number(o.rejected_quantity),o.planned_end||"",statusText(o.status),(matsByOrder.get(o.id)||[]).length,batches.reduce((sum,row)=>sum+Number(row.received_quantity),0)];}));
+  }catch(e){setError(getDatabaseError(e,language));}
+ }
 
  const formatDateTimeLabel=(iso:string)=>new Date(iso).toLocaleString(ar?"ar-EG":"en-US");
  const statusText=(s:string)=>s==="draft"?t.draft:s==="released"?t.released:s==="in_progress"?t.inProgress:s==="ready_to_receive"?t.ready:s==="completed"?t.completed:s;
@@ -181,7 +233,7 @@ export default function InternalProductionPage({language,canWrite=false,isActive
   catch(e){setError(getDatabaseError(e,language));}finally{setSaving(false);}
  }
  async function runAction(id:string,action:"release"|"issue"|"usage"|"cost"|"receive"){
-  setActiveOrder(id);setError("");setNotice("");
+  setActiveOrder(id);setError("");setNotice("");if(action!=="release"){try{await ensureOrderChildren([id]);}catch(e){setError(getDatabaseError(e,language));return;}}
   if(action==="release"){setActionId(id);try{const {error}=await supabase!.rpc("release_production_order",{p_order_id:id});if(error)throw error;setNotice(t.releasedMsg);await load();}catch(e){setError(getDatabaseError(e,language));}finally{setActionId("");}return;}
   if(action==="issue"){setWarehouseId("");setIssueDraft(orderMaterials(id).filter(m=>Math.max(0,Number(m.planned_quantity)-Number(m.issued_quantity))>0.000001).map(m=>{const remaining=Math.max(0,Number(m.planned_quantity)-Number(m.issued_quantity));return {material_id:m.id,name:productCode(m.material_product_id)+" · "+productName(m.material_product_id)+(m.variant_id?" · "+variantName(m.variant_id):""),unit:m.unit_code,remaining,quantity:String(remaining)};}));setModal("issue");return;}
   if(action==="usage"){
@@ -227,7 +279,7 @@ export default function InternalProductionPage({language,canWrite=false,isActive
   try{const {error}=await (supabase as any).rpc("edit_production_order_plan",{p_order_id:activeOrder,p_planned_quantity:Number(planEditDraft.planned_quantity),p_reason:planEditDraft.reason.trim()});if(error)throw error;setModal(null);setNotice(ar?"تم تعديل الكمية المخططة لأمر الإنتاج.":"Production order planned quantity updated.");await load();}
   catch(e){setError(getDatabaseError(e,language));}finally{setSaving(false);}
  }
- function openMaterialsEdit(order:Order){setActiveOrder(order.id);setMaterialDrafts(Object.fromEntries(orderMaterials(order.id).map(m=>[m.id,String(m.planned_quantity)])));setMaterialRemovals([]);setNewMaterialLines([]);setNewMaterialDraft({product_id:"",variant_id:"",unit_code:"",conversion_to_base:"1",planned_quantity:""});setMaterialsReason("");setError("");setMaterialsEditing(true);}
+ async function openMaterialsEdit(order:Order){setActiveOrder(order.id);await ensureOrderChildren([order.id]).catch(()=>undefined);setMaterialDrafts(Object.fromEntries(orderMaterials(order.id).map(m=>[m.id,String(m.planned_quantity)])));setMaterialRemovals([]);setNewMaterialLines([]);setNewMaterialDraft({product_id:"",variant_id:"",unit_code:"",conversion_to_base:"1",planned_quantity:""});setMaterialsReason("");setError("");setMaterialsEditing(true);}
  function closeMaterialsEdit(){setMaterialsEditing(false);setError("");}
  async function saveMaterialsEdit(){
   if(!supabase||!materialsReason.trim()){setError(t.required);return;}

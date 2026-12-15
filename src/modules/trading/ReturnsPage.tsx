@@ -90,7 +90,7 @@ approve:"Approve",approved:"Approved",reference:"Reference",postSettlement:"Post
 export default function ReturnsPage({language,kind,canWrite=false,canTreasuryView=false,canSettle=false,isActive=true}:{language:Language;kind:Kind;canWrite?:boolean;canTreasuryView?:boolean;canSettle?:boolean;isActive?:boolean}){
  const ar=language==="ar",isSales=kind==="sales",t=copy[language];
  const [headers,setHeaders]=useState<ReturnHeader[]>([]),[invoices,setInvoices]=useState<Document[]>([]);
- const [allocations,setAllocations]=useState<ReturnableLine[]>([]),[parties,setParties]=useState<Party[]>([]),[warehouses,setWarehouses]=useState<Warehouse[]>([]),[cashBoxes,setCashBoxes]=useState<CashBox[]>([]),[banks,setBanks]=useState<BankAccount[]>([]),[settlements,setSettlements]=useState<Settlement[]>([]),[journalNumbers,setJournalNumbers]=useState<Map<string,string>>(new Map());
+ const [allocations,setAllocations]=useState<ReturnableLine[]>([]),[invoiceOptions,setInvoiceOptions]=useState<Document[]>([]),[parties,setParties]=useState<Party[]>([]),[warehouses,setWarehouses]=useState<Warehouse[]>([]),[cashBoxes,setCashBoxes]=useState<CashBox[]>([]),[banks,setBanks]=useState<BankAccount[]>([]),[settlements,setSettlements]=useState<Settlement[]>([]),[journalNumbers,setJournalNumbers]=useState<Map<string,string>>(new Map());
  const [baseCurrency,setBaseCurrency]=useState("EGP"),[loading,setLoading]=useState(true),[saving,setSaving]=useState(false);
  const [error,setError]=useState(""),[notice,setNotice]=useState(""),[show,setShow]=useState(false);
  const [dateRange,setDateRange]=useState({from:"",to:""});
@@ -109,7 +109,7 @@ export default function ReturnsPage({language,kind,canWrite=false,canTreasuryVie
   setLoading(true);setError("");
   try{
    const scope=await getErpScope();
-   const [docResult,headerResult,partyResult,warehouseResult,orgResult,cashResult,bankResult]=await Promise.all([
+   const [docResult,headerResult,partyResult,warehouseResult,orgResult,cashResult,bankResult,optionsResult]=await Promise.all([
     fetchAllRows(db.from("documents").select("id,document_number,document_date,party_id,status")
       .eq("branch_id",scope.branchId).eq("document_type",isSales?"sales_invoice":"purchase_invoice").eq("status","posted")
       .order("document_date",{ascending:false})),
@@ -119,29 +119,19 @@ export default function ReturnsPage({language,kind,canWrite=false,canTreasuryVie
     fetchAllRows(db.from("warehouses").select("id,code,name_ar,name_en").eq("branch_id",scope.branchId).eq("is_active",true).order("code")),
     db.from("organizations").select("base_currency,logo_path").eq("id",scope.organizationId).single(),
     canTreasuryView?fetchAllRows(db.from("cash_boxes").select("id,account_code,name_ar,name_en,currency_code,gl_account_id,is_active").eq("branch_id",scope.branchId).eq("is_active",true).order("account_code")):{data:[],error:null},
-    canTreasuryView?fetchAllRows(db.from("bank_accounts").select("id,bank_code,bank_name_ar,bank_name_en,account_name,currency_code,gl_account_id,is_active").eq("branch_id",scope.branchId).eq("is_active",true).order("bank_code")):{data:[],error:null}
+    canTreasuryView?fetchAllRows(db.from("bank_accounts").select("id,bank_code,bank_name_ar,bank_name_en,account_name,currency_code,gl_account_id,is_active").eq("branch_id",scope.branchId).eq("is_active",true).order("bank_code")):{data:[],error:null},
+     (supabase as any).rpc("report_returnable_invoices",{p_branch_id:scope.branchId,p_kind:isSales?"sales":"purchase"})
    ]);
    if(docResult.error)throw docResult.error;if(headerResult.error)throw headerResult.error;
    if(partyResult.error)throw partyResult.error;if(warehouseResult.error)throw warehouseResult.error;if(orgResult.error)throw orgResult.error;
-   if(cashResult.error)throw cashResult.error;if(bankResult.error)throw bankResult.error;
-   const docs=(docResult.data||[]) as Document[],ids=docs.map(x=>x.id);
-   const allocationResult=ids.length?await fetchRowsInChunks<any>((chunk)=>db.from(isSales?"sales_returnable_allocations":"purchase_returnable_allocations").select("*").in("invoice_document_id",chunk),ids):{data:[],error:null};
-   if(allocationResult.error)throw allocationResult.error;
-   const returnIds=((headerResult.data||[]) as ReturnHeader[]).map(x=>x.id);
-   const settlementAllocResult=canTreasuryView&&returnIds.length?await fetchRowsInChunks<any>((chunk)=>db.from("cash_document_return_allocations").select("cash_document_id,sales_return_id,purchase_return_id,allocated_amount").in(isSales?"sales_return_id":"purchase_return_id",chunk),returnIds):{data:[],error:null};
-   if(settlementAllocResult.error)throw settlementAllocResult.error;
-   const settlementDocIds=[...new Set((settlementAllocResult.data||[]).map((x:any)=>x.cash_document_id))];
-   const settlementDocResult=settlementDocIds.length?await fetchRowsInChunks<any>((chunk)=>db.from("cash_documents").select("id,document_number,document_date,document_type,payment_method,cash_box_id,bank_account_id,currency_code,amount,status,journal_id").in("id",chunk),settlementDocIds):{data:[],error:null};
-   if(settlementDocResult.error)throw settlementDocResult.error;
-   const settlementMap=new Map<string,any>((settlementAllocResult.data||[]).map((x:any)=>[x.cash_document_id,x]));
-   const settlementRows=(settlementDocResult.data||[]).map((x:any)=>({
-    ...x,return_id:isSales?settlementMap.get(x.id)?.sales_return_id:settlementMap.get(x.id)?.purchase_return_id
-   })).filter((x:any)=>!!x.return_id) as Settlement[];
+   if(cashResult.error)throw cashResult.error;if(bankResult.error)throw bankResult.error;if((optionsResult as any).error)throw (optionsResult as any).error;
+   const docs=(docResult.data||[]) as Document[];
+   setInvoiceOptions(((optionsResult.data||[]) as any[]) as Document[]);
    setInvoices(docs);setHeaders((headerResult.data||[]) as ReturnHeader[]);
-   setAllocations((allocationResult.data||[]) as ReturnableLine[]);
+   setAllocations([]);
    setParties((partyResult.data||[]) as Party[]);setWarehouses((warehouseResult.data||[]) as Warehouse[]);
    setCashBoxes((cashResult.data||[]) as CashBox[]);setBanks((bankResult.data||[]) as BankAccount[]);
-   setSettlements(settlementRows);
+   setSettlements([]);
    setBaseCurrency(orgResult.data.base_currency||"EGP");setCompanyLogoUrl(orgResult.data.logo_path?db.storage.from("ms-factory-branding").getPublicUrl(orgResult.data.logo_path).data.publicUrl:"");
   }catch(e){setError(getDatabaseError(e,language));}
   finally{setLoading(false);}
@@ -173,7 +163,7 @@ export default function ReturnsPage({language,kind,canWrite=false,canTreasuryVie
  const invoiceMap=useMemo(()=>new Map(invoices.map(x=>[x.id,x])),[invoices]);
  const partyMap=useMemo(()=>new Map(parties.map(x=>[x.id,x])),[parties]);
  const warehouseMap=useMemo(()=>new Map(warehouses.map(x=>[x.id,x])),[warehouses]);
- const invoiceOptions=invoices.filter(inv=>allocations.some(x=>x.invoice_document_id===inv.id&&Number(x.available_quantity)>0));
+ 
  // Dashboard shortcut: same action as this page's own create button (openCreate).
  const retryReturnIntent = useCreateIntent(isSales ? "salesReturn" : "purchaseReturn", () => {
   if (loading || !invoiceOptions.length) return false;
@@ -194,25 +184,49 @@ export default function ReturnsPage({language,kind,canWrite=false,canTreasuryVie
   const invoiceId=isSales?h.sales_invoice_document_id:h.purchase_invoice_document_id;
   const invoiceNumber=invoiceId?invoiceMap.get(invoiceId)?.document_number||"":"";
   const query=returnSearch.trim().toLocaleLowerCase();
-  const searchable=[h.return_number,shortDocumentNumber(h.return_number),invoiceNumber,shortDocumentNumber(invoiceNumber),partyName(h.party_id),warehouseName(h.warehouse_id),...allocations.filter(x=>x.invoice_document_id===invoiceId).flatMap(x=>[x.sku,shortDocumentNumber(x.sku),x.product_name_ar,x.product_name_en||""])].join(" ").toLocaleLowerCase();
+  const searchable=[h.return_number,shortDocumentNumber(h.return_number),invoiceNumber,shortDocumentNumber(invoiceNumber),partyName(h.party_id),warehouseName(h.warehouse_id)].join(" ").toLocaleLowerCase();
   const amount=Number(h.total_amount||0);
   return (!dateRange.from||h.return_date>=dateRange.from)&&(!dateRange.to||h.return_date<=dateRange.to)
    &&(returnStatus==="all"||h.status===returnStatus)&&(!query||searchable.includes(query))
    &&(!returnParty||h.party_id===returnParty)&&(!returnCurrency||h.currency_code===returnCurrency)
    &&(!returnWarehouse||h.warehouse_id===returnWarehouse)
    &&(returnMin===""||amount>=Number(returnMin))&&(returnMax===""||amount<=Number(returnMax));
- }),[headers,isSales,invoiceMap,partyMap,warehouseMap,allocations,dateRange,returnSearch,returnStatus,returnParty,returnCurrency,returnWarehouse,returnMin,returnMax,ar]);
- const total=useMemo(()=>filteredHeaders.reduce((n,h)=>n+Number(h.total_amount||0)*Number(h.exchange_rate||1),0),[filteredHeaders]);
+ }),[headers,isSales,invoiceMap,partyMap,warehouseMap,dateRange,returnSearch,returnStatus,returnParty,returnCurrency,returnWarehouse,returnMin,returnMax,ar]);
+ useEffect(()=>{
+   if(!canTreasuryView||!supabase)return;
+   const ids=filteredHeaders.map(h=>h.id);
+   let alive=true;
+   const timer=window.setTimeout(()=>{void(async()=>{
+    try{
+     const allocRes=ids.length?await fetchRowsInChunks<any>((chunk)=>db.from("cash_document_return_allocations").select("cash_document_id,sales_return_id,purchase_return_id,allocated_amount").in(isSales?"sales_return_id":"purchase_return_id",chunk),ids):{data:[],error:null};
+     if(!alive||allocRes.error)return;
+     const docIds=[...new Set(((allocRes.data||[]) as any[]).map((x:any)=>x.cash_document_id))];
+     const docRes=docIds.length?await fetchRowsInChunks<any>((chunk)=>db.from("cash_documents").select("id,document_number,document_date,document_type,payment_method,cash_box_id,bank_account_id,currency_code,amount,status,journal_id").in("id",chunk),docIds):{data:[],error:null};
+     if(!alive||docRes.error)return;
+     const allocMap=new Map<string,any>(((allocRes.data||[]) as any[]).map((x:any)=>[x.cash_document_id,x]));
+     setSettlements(((docRes.data||[]) as any[]).map((x:any)=>({...x,return_id:isSales?allocMap.get(x.id)?.sales_return_id:allocMap.get(x.id)?.purchase_return_id})).filter((x:any)=>!!x.return_id) as Settlement[]);
+    }catch{ if(alive)setSettlements([]); }
+   })();},250);
+   return ()=>{alive=false;window.clearTimeout(timer);};
+  },[filteredHeaders,canTreasuryView,isSales]);
+  const total=useMemo(()=>filteredHeaders.reduce((n,h)=>n+Number(h.total_amount||0)*Number(h.exchange_rate||1),0),[filteredHeaders]);
  const [shownRows,setShownRows]=useState(100);
  useEffect(()=>{setShownRows(100);},[returnSearch,returnStatus,returnParty,returnCurrency,returnWarehouse,returnMin,returnMax,dateRange,isSales]);
  const visibleHeaders=useMemo(()=>filteredHeaders.slice(0,shownRows),[filteredHeaders,shownRows]);
  async function exportReturns(){if(!supabase)return;const __jids=[...new Set(filteredHeaders.map((h:any)=>h.journal_id).filter(Boolean))];const __jrows=__jids.length?await fetchRowsInChunks<any>((chunk)=>(supabase as any).from("journals").select("id,journal_number").in("id",chunk),__jids):{data:[]};const __jmap=new Map((__jrows.data||[]).map((j:any)=>[j.id,j.journal_number]));downloadExcelFile((isSales?"Sales-Returns-":"Purchase-Returns-")+localDateString(),[t.number,t.date,t.invoice,t.party,t.warehouse,t.total,ar?"العملة":"Currency",t.status,t.journal],filteredHeaders.map(h=>{const invoiceId=isSales?h.sales_invoice_document_id:h.purchase_invoice_document_id;return [shortDocumentNumber(h.return_number),formatDate(h.return_date),invoiceId?shortDocumentNumber(invoiceMap.get(invoiceId)?.document_number||""): "",partyName(h.party_id),warehouseName(h.warehouse_id),Number(h.total_amount),h.currency_code,docStatusLabel(h.status,ar),shortJournalNumber(__jmap.get(h.journal_id||""))]; }));}
 
 
- function openCreate(){
+ async function fetchAllocationsForInvoice(targetInvoiceId:string){
+   if(!supabase||!targetInvoiceId){setAllocations([]);return [] as ReturnableLine[];}
+   const r=await fetchAllRows(db.from(isSales?"sales_returnable_allocations":"purchase_returnable_allocations").select("*").eq("invoice_document_id",targetInvoiceId));
+   if(r.error)throw r.error;
+   const rows=(r.data||[]) as ReturnableLine[];setAllocations(rows);return rows;
+  }
+  async function openCreate(){
   const firstInvoice=invoiceOptions[0]?.id||"";
   setInvoiceId(firstInvoice);
-  const firstWarehouse=isSales?"":(allocations.find(x=>x.invoice_document_id===firstInvoice&&Number(x.available_quantity)>0)?.warehouse_id||"");
+  const firstAllocations=firstInvoice?await fetchAllocationsForInvoice(firstInvoice).catch(()=>[] as ReturnableLine[]):[];
+   const firstWarehouse=isSales?"":(firstAllocations.find(x=>Number(x.available_quantity)>0)?.warehouse_id||"");
   setWarehouseId(firstWarehouse||"");
   setReturnDate(localDateString());setReason("");setNotes("");setLineDrafts({});
   setError("");setNotice("");setShow(true);
@@ -331,7 +345,7 @@ export default function ReturnsPage({language,kind,canWrite=false,canTreasuryVie
   {show&&<div className="modal-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget)setShow(false);}}>
    <div className="catalog-modal invoice-entry-modal return-entry-modal" role="dialog" aria-modal="true"><div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}><h2>{t.create}</h2><button className="catalog-button icon-only-action" onClick={()=>setShow(false)}><X size={17}/></button></div>
     <form onSubmit={submit}><div className="catalog-form">
-     <label className="full">{t.invoice}<PlaceholderSelect value={invoiceId} required hint={t.selectInvoice} label={t.invoice} onChange={e=>{setInvoiceId(e.target.value);setLineDrafts({});const first=allocations.find(x=>x.invoice_document_id===e.target.value&&Number(x.available_quantity)>0);if(!isSales)setWarehouseId(first?.warehouse_id||"");}}>{invoiceOptions.map(inv=><option key={inv.id} value={inv.id}>{shortDocumentNumber(inv.document_number)} · {formatDate(inv.document_date)} · {partyName(inv.party_id||"")}</option>)}</PlaceholderSelect></label>
+     <label className="full">{t.invoice}<PlaceholderSelect value={invoiceId} required hint={t.selectInvoice} label={t.invoice} onChange={async e=>{const vid=e.target.value;setInvoiceId(vid);setLineDrafts({});const rows=await fetchAllocationsForInvoice(vid).catch(()=>[] as ReturnableLine[]);if(!isSales)setWarehouseId(rows.find(x=>Number(x.available_quantity)>0)?.warehouse_id||"");}}>{invoiceOptions.map(inv=><option key={inv.id} value={inv.id}>{shortDocumentNumber(inv.document_number)} · {formatDate(inv.document_date)} · {partyName(inv.party_id||"")}</option>)}</PlaceholderSelect></label>
      <label className="full">{t.warehouse}<PlaceholderSelect value={warehouseId} required hint={t.selectWarehouse} label={t.warehouse} onChange={e=>{setWarehouseId(e.target.value);setLineDrafts({});}}>{warehouseOptions.map(w=><option key={w.id} value={w.id}>{warehouseName(w.id)}</option>)}</PlaceholderSelect></label>
      <label>{t.date}<DateInput type="date" value={returnDate} onChange={e=>setReturnDate(e.target.value)} required/></label>
      <label>{t.reason}<input value={reason} onChange={e=>setReason(e.target.value)} placeholder={t.reason}/></label>

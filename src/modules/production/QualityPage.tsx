@@ -68,7 +68,7 @@ export default function QualityPage({language,isActive=true}:{language:Language;
    const access:QualityAccess={can_view:!!accessRow?.can_view,can_inspect:!!accessRow?.can_inspect,can_approve:!!accessRow?.can_approve,can_rework:!!accessRow?.can_rework,can_manage_catalog:!!accessRow?.can_manage_catalog};
    setQualityAccess(access);
    if(!access.can_view){setError(ar?"ليس لديك صلاحية عرض الجودة في هذا الفرع.":"You do not have quality view access for this branch.");return;}
-   const [orders,jobs,dc,qi,rw,products,warehouses,org,currencies,costCenters,variants]=await Promise.all([
+   const [orders,jobs,dc,qi,rw,products,warehouses,org,currencies,costCenters]=await Promise.all([
     fetchAllRows((supabase as any).from("production_orders").select("id,order_number,product_id,planned_quantity,status").eq("branch_id",scope.branchId).order("created_at",{ascending:false})),
     fetchAllRows((supabase as any).from("subcontract_jobs").select("id,job_number,product_id,planned_quantity,status").eq("branch_id",scope.branchId).order("created_at",{ascending:false})),
     fetchAllRows((supabase as any).from("quality_defect_codes").select("id,code,name_ar,name_en,default_severity,category,is_active").eq("organization_id",scope.organizationId).order("code")),
@@ -79,9 +79,12 @@ export default function QualityPage({language,isActive=true}:{language:Language;
     (supabase as any).from("organizations").select("base_currency").eq("id",scope.organizationId).maybeSingle(),
     fetchAllRows((supabase as any).from("currencies").select("code").order("code")),
     fetchAllRows((supabase as any).from("cost_centers").select("id,code,name_ar,name_en").eq("branch_id",scope.branchId).eq("is_active",true).order("code")),
-    fetchAllRows((supabase as any).from("product_variants").select("id,product_id,size_code,color_code,barcode").order("id"))
    ]);
-   for(const x of [orders,jobs,dc,qi,rw,products,warehouses,currencies,costCenters,variants])if(x.error)throw x.error;
+   for(const x of [orders,jobs,dc,qi,rw,products,warehouses,currencies,costCenters])if(x.error)throw x.error;
+   // Variants only for the rework-catalog products actually loaded above.
+   const reworkProductIds=((products.data||[]) as any[]).map((x:any)=>x.id);
+   const variants=reworkProductIds.length?await fetchRowsInChunks<any>((chunk)=>(supabase as any).from("product_variants").select("id,product_id,size_code,color_code,barcode").in("product_id",chunk).order("id"),reworkProductIds):{data:[],error:null};
+   if(variants.error)throw variants.error;
    if(org.error)throw org.error;
    const inspectionIds=(qi.data||[]).map((x:any)=>x.id);
    const reworkIds=(rw.data||[]).map((x:any)=>x.id);

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useErpRealtimeRefresh } from "../../lib/realtime";
 import { getOrLoadCached, invalidateQueryCache } from "../../lib/queryCache";
 import { Plus, PackageCheck, ClipboardCheck, Hammer, FileSpreadsheet, X, Pencil } from "lucide-react";
@@ -96,15 +96,33 @@ export default function SubcontractingPage({language,canWrite=false,isActive=tru
     productIds.length?fetchCachedRowsInChunks<ProductUnit>((chunk)=>(supabase as any).from("product_units").select("id,product_id,unit_code,conversion_to_base,is_base,is_purchase_unit,is_sales_unit").in("product_id",chunk),productIds,referenceKey+"product-units",{force}):{data:[],error:null}
    ]);
    if(vr.error)throw vr.error;if(pu.error)throw pu.error;
-   const [m,r,co]=await Promise.all([
-    ids.length?fetchRowsInChunks<any>((chunk)=>(supabase as any).from("subcontract_job_materials").select("id,subcontract_job_id,material_product_id,variant_id,unit_code,source_unit_code,conversion_to_base,planned_quantity,sent_quantity,consumed_quantity,returned_quantity,waste_quantity,unit_cost").in("subcontract_job_id",chunk),ids):{data:[],error:null},
+   const [r]=await Promise.all([
     ids.length?fetchRowsInChunks<any>((chunk)=>(supabase as any).from("subcontract_job_receipts").select("id,subcontract_job_id,variant_id,received_quantity,accepted_quantity,rejected_quantity,unit_cost,receipt_date,notes,stock_movement_id,journal_id,waste_journal_id").in("subcontract_job_id",chunk),ids):{data:[],error:null},
-     ids.length?fetchRowsInChunks<any>((chunk)=>(supabase as any).from("subcontract_job_costs").select("id,subcontract_job_id,cost_type,description,amount,currency_code,exchange_rate,cost_date,journal_id").in("subcontract_job_id",chunk).order("cost_date",{ascending:false}),ids):{data:[],error:null},
    ]);
-   if(m.error)throw m.error;if(r.error)throw r.error;if(co.error)throw co.error;
+   if(r.error)throw r.error;
+   jobChildrenLoadedRef.current.clear();jobChildrenPendingRef.current.clear();
    setJobs(jobRows);setProducts((p.data||[]) as Product[]);setVariants((vr.data||[]) as ProductVariant[]);setProductUnits((pu.data||[]) as ProductUnit[]);setUnits((u.data||[]) as Unit[]);setParties((pa.data||[]) as Party[]);setWarehouses((w.data||[]) as Warehouse[]);
-   setMaterials((m.data||[]) as Material[]);setReceipts((r.data||[]) as Receipt[]);setCosts((co.data||[]) as Cost[]);setCustodyRows((c.error?[]:c.data||[]) as CustodyValuationRow[]);setCustodyStatementRows((cs.error?[]:cs.data||[]) as CustodyStatementRow[]);
+   setMaterials([]);setReceipts((r.data||[]) as Receipt[]);setCosts([]);setCustodyRows((c.error?[]:c.data||[]) as CustodyValuationRow[]);setCustodyStatementRows((cs.error?[]:cs.data||[]) as CustodyStatementRow[]);
   }catch(e){setError(getDatabaseError(e,language));}finally{setLoading(false);}
+ }
+ const jobChildrenLoadedRef=useRef<Set<string>>(new Set());
+ const jobChildrenPendingRef=useRef<Set<string>>(new Set());
+ async function ensureJobChildren(ids:string[]){
+  const missing=[...new Set(ids)].filter(id=>!jobChildrenLoadedRef.current.has(id)&&!jobChildrenPendingRef.current.has(id));
+  if(missing.length&&supabase){
+   for(const id of missing)jobChildrenPendingRef.current.add(id);
+   try{
+    const [mRes,cRes]=await Promise.all([
+     fetchRowsInChunks<any>((chunk)=>(supabase as any).from("subcontract_job_materials").select("id,subcontract_job_id,material_product_id,variant_id,unit_code,source_unit_code,conversion_to_base,planned_quantity,sent_quantity,consumed_quantity,returned_quantity,waste_quantity,unit_cost").in("subcontract_job_id",chunk),missing),
+     fetchRowsInChunks<any>((chunk)=>(supabase as any).from("subcontract_job_costs").select("id,subcontract_job_id,cost_type,description,amount,currency_code,exchange_rate,cost_date,journal_id").in("subcontract_job_id",chunk).order("cost_date",{ascending:false}),missing)
+    ]);
+    if(mRes.error)throw mRes.error;if(cRes.error)throw cRes.error;
+    const mergeById=<T extends {id:string}>(prev:T[],rows:T[])=>{const byId=new Map(prev.map(x=>[x.id,x]));for(const row of rows)byId.set(row.id,row);return [...byId.values()];};
+    setMaterials(prev=>mergeById(prev,(mRes.data||[]) as Material[]));
+    setCosts(prev=>mergeById(prev,(cRes.data||[]) as Cost[]));
+    for(const id of missing)jobChildrenLoadedRef.current.add(id);
+   }finally{for(const id of missing)jobChildrenPendingRef.current.delete(id);}
+  }
  }
  useErpRealtimeRefresh(() => { invalidateQueryCache("erp-reference:"); void load(true); }, ["subcontract_jobs","subcontract_job_materials","subcontract_job_receipts","subcontract_job_costs","stock_movements","products","product_variants","product_units","parties","warehouses","units_of_measure"], isActive);
  useEffect(()=>{ if(isActive) void load(); },[language,isActive]);
@@ -127,6 +145,14 @@ export default function SubcontractingPage({language,canWrite=false,isActive=tru
  const sortedJobs=useMemo(()=>[...filtered].sort((a,b)=>{const value=(j:Job):string|number=>sortKey==="created"?(j.created_at||""):sortKey==="factory"?partyName(j.subcontractor_id):sortKey==="product"?productName(j.product_id):sortKey==="due"?(j.expected_return_date||""):sortKey==="planned"?Number(j.planned_quantity):sortKey==="status"?j.status:j.job_number;const left=value(a),right=value(b);const result=typeof left==="number"&&typeof right==="number"?left-right:String(left).localeCompare(String(right),ar?"ar":"en",{numeric:true,sensitivity:"base"});return result*(sortDirection==="asc"?1:-1)||a.id.localeCompare(b.id);}),[filtered,sortKey,sortDirection,parties,products,language]);
  const [shownRows,setShownRows]=useState(100);
  const visibleJobs=useMemo(()=>sortedJobs.slice(0,shownRows),[sortedJobs,shownRows]);
+ useEffect(()=>{
+  if(!isActive||!supabase)return;
+  const ids=visibleJobs.map(j=>j.id).filter(id=>!jobChildrenLoadedRef.current.has(id)&&!jobChildrenPendingRef.current.has(id));
+  if(!ids.length)return;
+  let alive=true;
+  void(async()=>{try{await ensureJobChildren(ids);}catch(e){if(alive)setError(getDatabaseError(e,language));}})();
+  return ()=>{alive=false;};
+ },[visibleJobs,isActive,language]);
  useEffect(()=>{setShownRows(100);},[activeTab,query,dateRange,sortKey,sortDirection]);
  const filteredCustody=useMemo(()=>custodyRows.filter(x=>(!dateRange.from||x.last_movement_date>=dateRange.from)&&(!dateRange.to||x.last_movement_date<=dateRange.to)&&[x.job_number,shortDocumentNumber(x.job_number),x.operation_code,shortDocumentNumber(x.operation_code),x.operation_name_ar,x.operation_name_en||"",x.contractor_code,shortDocumentNumber(x.contractor_code),x.contractor_name_ar,x.contractor_name_en||"",x.sku,shortDocumentNumber(x.sku),x.product_name_ar,x.product_name_en||""].some(v=>v.toLowerCase().includes(query.toLowerCase()))),[custodyRows,query,dateRange]);
  const filteredCustodyStatement=useMemo(()=>custodyStatementRows.filter(x=>(!dateRange.from||x.transaction_date>=dateRange.from)&&(!dateRange.to||x.transaction_date<=dateRange.to)&&[x.job_number,shortDocumentNumber(x.job_number),x.operation_code,shortDocumentNumber(x.operation_code),x.operation_name_ar,x.operation_name_en||"",x.sku,shortDocumentNumber(x.sku),x.product_name_ar,x.product_name_en||"",x.source_party_code||"",shortDocumentNumber(x.source_party_code||""),x.destination_party_code||"",shortDocumentNumber(x.destination_party_code||""),x.movement_type].some(v=>v.toLowerCase().includes(query.toLowerCase()))),[custodyStatementRows,query,dateRange]);

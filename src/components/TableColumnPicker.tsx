@@ -188,7 +188,14 @@ export default function TableColumnPicker({ ar }: { ar: boolean }) {
 
     const scan = () => {
       if (disposed) return;
-      document.querySelectorAll("table").forEach((table) => enhance(table as HTMLTableElement));
+      // Keep-alive workspaces stay mounted hidden; enhancing (and restyling
+      // every row of) their tables on every scan wastes the main thread.
+      // Tables inside a [hidden] subtree are enhanced on first visibility
+      // (the observer below also watches the hidden attribute).
+      document.querySelectorAll("table").forEach((table) => {
+        if ((table as HTMLTableElement).closest("[hidden]")) return;
+        enhance(table as HTMLTableElement);
+      });
     };
 
     // Load this user's saved choices, then apply them to every table.
@@ -217,7 +224,7 @@ export default function TableColumnPicker({ ar }: { ar: boolean }) {
         scan();
       });
     });
-    observer.observe(document.body, { childList: true, subtree: true });
+    observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["hidden"] });
 
     return () => {
       disposed = true;
