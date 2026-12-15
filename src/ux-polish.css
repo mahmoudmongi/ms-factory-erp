@@ -758,8 +758,8 @@ textarea {
   .content { padding-inline: 9px; }
   .page-heading h1 { font-size: 18px; }
   .module-toolbar .catalog-actions > button, .toolbar-actions > button { flex: 1 1 calc(50% - 7px); }
-  .metric-card, .catalog-summary article { padding: 8px; }
-  .metric-card strong, .catalog-summary article strong { font-size: 15px; }
+  .metric-card, .catalog-summary article { padding: 8px 10px; }
+  .metric-card strong, .catalog-summary article strong { font-size: 16px; }
 }
 
 /* Accessible table sorting controls */
@@ -1050,12 +1050,12 @@ html body #root .catalog-button.icon-only-action > svg { flex: 0 0 auto; }
 html body #root td .catalog-actions { gap: 4px !important; }
 /* Summary stat boxes stay compact on every screen so registers start higher. */
 html body #root .catalog-summary { gap: 6px !important; margin-bottom: 8px !important; }
-html body #root .catalog-summary article { padding: 6px 9px !important; border-radius: 9px !important; }
+html body #root .catalog-summary article { padding: 14px 16px !important; border-radius: 11px !important; }
 html body #root .reports-page .catalog-summary article { min-height: 0 !important; }
 html body #root .catalog-summary article span { font-size: 12px !important; line-height: 1.35 !important; }
 html body #root .catalog-summary article strong { font-size: 16px !important; margin-top: 1px !important; line-height: 1.2 !important; }
 /* Dashboard metric boxes follow the same compact rhythm. */
-html body #root .metric-card { padding: 8px 10px !important; min-height: 0 !important; }
+html body #root .metric-card { padding: 14px 16px !important; min-height: 0 !important; border-radius: 11px !important; }
 html body #root .metric-card > span, html body #root .metric-card > small { font-size: 11px !important; line-height: 1.35 !important; }
 html body #root .metric-card strong { font-size: 16px !important; margin-top: 2px !important; line-height: 1.25 !important; }
 /* Summary boxes share one swipeable row with a readable minimum width so
@@ -1073,10 +1073,10 @@ html body #root .metric-card strong { font-size: 16px !important; margin-top: 2p
     scrollbar-width: thin;
     padding-bottom: 2px;
   }
-  html body #root .catalog-summary article { flex: 1 1 0 !important; min-width: 104px !important; }
+  html body #root .catalog-summary article { flex: 1 1 0 !important; min-width: 104px !important; padding: 8px 10px !important; }
   html body #root .catalog-summary .treasury-summary-card { flex: 0 0 158px !important; min-width: 158px !important; padding: 8px 10px !important; }
-  html body #root .catalog-summary .treasury-summary-card span { font-size: 11px !important; line-height: 1.35 !important; }
-  html body #root .catalog-summary .treasury-summary-card strong { font-size: 15px !important; margin-top: 1px !important; line-height: 1.2 !important; white-space: nowrap; }
+  html body #root .catalog-summary .treasury-summary-card span { font-size: 12px !important; line-height: 1.35 !important; }
+  html body #root .catalog-summary .treasury-summary-card strong { font-size: 16px !important; margin-top: 1px !important; line-height: 1.2 !important; white-space: nowrap; }
   html body #root .metrics .metric-card { flex: 0 0 150px !important; min-width: 150px !important; }
 }
 
