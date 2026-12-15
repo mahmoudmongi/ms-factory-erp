@@ -1052,8 +1052,8 @@ html body #root td .catalog-actions { gap: 4px !important; }
 html body #root .catalog-summary { gap: 6px !important; margin-bottom: 8px !important; }
 html body #root .catalog-summary article { padding: 6px 9px !important; border-radius: 9px !important; }
 html body #root .reports-page .catalog-summary article { min-height: 0 !important; }
-html body #root .catalog-summary article span { font-size: 11px !important; line-height: 1.35 !important; }
-html body #root .catalog-summary article strong { font-size: 15px !important; margin-top: 1px !important; line-height: 1.2 !important; }
+html body #root .catalog-summary article span { font-size: 12px !important; line-height: 1.35 !important; }
+html body #root .catalog-summary article strong { font-size: 16px !important; margin-top: 1px !important; line-height: 1.2 !important; }
 /* Dashboard metric boxes follow the same compact rhythm. */
 html body #root .metric-card { padding: 8px 10px !important; min-height: 0 !important; }
 html body #root .metric-card > span, html body #root .metric-card > small { font-size: 11px !important; line-height: 1.35 !important; }
@@ -2456,8 +2456,8 @@ html body #root .module-toolbar .catalog-actions:has(> label > .erp-date-shell) 
    in the base rules, so each selector+property has a single owner. */
 html body #root .report-sidebar { display: flex; flex-direction: column; gap: 10px; padding: 10px; border: 1px solid var(--border, #e2e8f0); border-radius: 13px; background: var(--surface, #fff); }
 html body #root .report-sidebar-group { display: flex; flex-direction: column; gap: 4px; }
-html body #root .report-sidebar-group h3 { margin: 2px 4px 4px; color: var(--muted, #64748b); font-size: 11px; font-weight: 800; }
-html body #root .report-sidebar button { padding: 8px 11px; border: 1px solid transparent; border-radius: 9px; background: transparent; color: var(--text, #27344c); font: inherit; font-size: 12.5px; text-align: start; cursor: pointer; }
+html body #root .report-sidebar-group h3 { margin: 6px 4px 6px; color: var(--text, #27344c); font-size: 15px; font-weight: 800; }
+html body #root .report-sidebar button { padding: 8px 11px; border: 1px solid var(--erp-border); border-radius: 9px; background: var(--surface, #fff); color: var(--text, #27344c); font: inherit; font-size: 12.5px; text-align: start; cursor: pointer; }
 html body #root .report-sidebar button.selected { border-color: color-mix(in srgb, var(--erp-primary) 45%, var(--erp-border)); background: var(--erp-primary-soft); color: var(--erp-primary); font-weight: 700; }
 @media (min-width: 761px) {
   html body #root .reports-workspace { display: grid; grid-template-columns: 208px minmax(0, 1fr); gap: 12px; align-items: start; }
