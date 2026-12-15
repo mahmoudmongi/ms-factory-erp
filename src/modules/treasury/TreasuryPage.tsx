@@ -112,14 +112,14 @@ export default function TreasuryPage({language,canWrite=false,canSetup=false,vou
  // regardless of the active treasury tab (the receipt/payment buttons live in
  // the shared toolbar). Load them once per scope, then reuse the query cache.
  async function loadVoucherReferences(scope:{organizationId:string;branchId:string},referenceKey:string,force=false){
-  // Picker universe comes from the server-side settlement view (open
+  // Picker universe comes from the branch-scoped settlement RPC (open
   // invoices only: outstanding or returned amounts), so totals/returns are
   // aggregated in SQL instead of downloading every document line and posted
   // return in branch history. Semantics below are unchanged:
   // total = invoice_total - returned + refunded, outstanding = total - reserved.
   const [partyResult,settlementResult,reservationResult]=await Promise.all([
    cachedRows<Party>(db.from("parties").select("id,party_code,name_ar,name_en,party_kind,phone").eq("organization_id",scope.organizationId).eq("is_active",true).order("party_code"),referenceKey+"parties",force),
-   cachedRows<any>(db.from("invoice_settlement_status").select("invoice_document_id,document_type,party_id,currency_code,document_date,due_date,invoice_total,returned_amount,outstanding_amount,journal_settled_amount").eq("branch_id",scope.branchId).or("outstanding_amount.gt.0.005,returned_amount.gt.0.005").order("document_date",{ascending:false}),referenceKey+"open-invoices",force),
+   (async()=>{try{const rows=await getOrLoadCached<any[]>(referenceKey+"open-invoices",async()=>{const all:any[]=[];let offset=0;while(true){const r=await db.rpc("invoice_settlement_for_branch",{p_branch_id:scope.branchId,p_open_only:true,p_limit:1000,p_offset:offset});if(r.error)throw r.error;const page=r.data||[];all.push(...page);if(page.length<1000)break;offset+=1000;}return all;},{force});return{data:rows,error:null};}catch(error){return{data:null,error};}})(),
    cachedRows<any>(db.from("cash_invoice_allocation_reservations").select("invoice_document_id,reserved_amount").eq("branch_id",scope.branchId),referenceKey+"reservations",force)
   ]);
   for(const r of [partyResult,settlementResult,reservationResult])if(r.error)throw r.error;
@@ -128,7 +128,7 @@ export default function TreasuryPage({language,canWrite=false,canSetup=false,vou
   // (reserved amounts), even when fully settled, so allocation rows and the
   // voucher match panel keep their invoice number/total instead of "—".
   const reservedInvoiceIds=[...new Set(((reservationResult.data||[]) as any[]).map((x:any)=>x.invoice_document_id).filter(Boolean))];
-  const reservedSettlement=reservedInvoiceIds.length?await fetchRowsInChunks<any>((chunk)=>db.from("invoice_settlement_status").select("invoice_document_id,document_type,party_id,currency_code,document_date,due_date,invoice_total,returned_amount,outstanding_amount,journal_settled_amount").in("invoice_document_id",chunk),reservedInvoiceIds):{data:[],error:null} as any;
+  const reservedSettlement=await (async()=>{const rows:any[]=[];for(let i=0;i<reservedInvoiceIds.length;i+=200){const r=await db.rpc("invoice_settlement_for_branch",{p_branch_id:scope.branchId,p_invoice_ids:reservedInvoiceIds.slice(i,i+200)});if(r.error)return{data:null,error:r.error};rows.push(...(r.data||[]));}return{data:rows,error:null};})() as any;
   if(reservedSettlement.error)throw reservedSettlement.error;
   const settlementById=new Map<string,any>();
   for(const row of [...settlementRows,...((reservedSettlement.data||[]) as any[])])if(!settlementById.has(row.invoice_document_id))settlementById.set(row.invoice_document_id,row);

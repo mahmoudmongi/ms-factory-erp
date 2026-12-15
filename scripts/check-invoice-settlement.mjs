@@ -25,14 +25,14 @@ assert.match(invokerMigration, /sales\.create.*sales\.post/);
 assert.match(invokerMigration, /purchases\.create.*purchases\.post/);
 
 for (const page of [sales, purchases]) {
- assert.match(page, /from\("invoice_settlement_status"\)/);
+ assert.match(page, /rpc\("invoice_settlement_for_branch"/, "Register settlements must come from the branch-scoped settlement RPC (view-equivalent, parity-tested)");
  assert.match(page, /settlementAmount\(i\.id,"paid_amount"\)/);
  assert.match(page, /settlementAmount\(i\.id,"returned_amount"\)/);
  assert.ok(/settlementAmount\(i\.id,"outstanding_amount"\)/.test(page) || /invoiceOutstanding\(i\.id\)/.test(page), "Outstanding must come from settlement status or the derived invoice outstanding");
  assert.ok(page.includes("{t.paymentStatus}") || page.includes('invoiceSortHeader(t.paymentStatus,"payment")'), "Settlement status column must remain visible when the table is sortable");
  assert.match(page, /\{currencyLabel\(i\.currency_code,ar\)\}/);
  assert.match(page, /settlementAmount\(i\.id,"paid_amount"\)/);
- assert.match(page, /paid_amount,returned_amount,outstanding_amount,payment_status/);
+ assert.match(page, /p_invoice_ids:invoiceIds/, "Register settlements must be scoped to the loaded invoice page ids");
 }
 assert.match(types, /invoice_settlement_status: \{/);
 assert.match(types, /outstanding_amount: number \| null/);

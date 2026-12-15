@@ -75,7 +75,7 @@ assert.match(parties, /partyBalances\.get\(p\.id\)\|\|0/, "Parties rows/export m
 assert.match(treasury, /from\("sales_returns"\)\.select\("id,sales_invoice_document_id,total_amount"\)/, "Voucher picker must load posted sales returns per invoice");
 assert.match(treasury, /from\("purchase_returns"\)\.select\("id,purchase_invoice_document_id,total_amount"\)/, "Voucher picker must load posted purchase returns per invoice");
 assert.match(treasury, /cash_document_return_allocations/, "Voucher picker must load cash refunds paid against returns");
-assert.match(treasury, /from\("invoice_settlement_status"\)/, "Voucher picker universe must come from the server settlement view (open invoices only)");
+assert.match(treasury, /rpc\("invoice_settlement_for_branch"/, "Voucher picker universe must come from the branch-scoped settlement RPC (open invoices only)");
 assert.match(treasury, /Number\(x\.invoice_total\|\|0\)-\(returnedByInvoice\.get\(x\.invoice_document_id\)\|\|0\)\+\(refundedByInvoice\.get\(x\.invoice_document_id\)\|\|0\)/, "Voucher picker totals must be net of posted returns (refunds added back)");
 assert.doesNotMatch(treasury, /from\("document_lines"\)\.select\("document_id,line_total"\)\.in\("document_id",chunk\),invoiceIds/, "Voucher picker must not download every invoice line to compute totals");
 

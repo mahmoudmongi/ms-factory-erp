@@ -64,7 +64,7 @@ export default function DashboardPage({language,onNavigate,widgetKeys,chartKeys,
     const [recentPartyRes,recentLineRows,recentSettleRes,recentMetaSales,recentMetaPurch,recentMovRes]=await Promise.all([
      recentPartyIds.length?supabase.from("parties").select("id,name_ar,name_en").in("id",recentPartyIds):Promise.resolve({data:[],error:null} as any),
      fetchAll(supabase.from("document_lines").select("document_id,line_total").in("document_id",recentDocIds)),
-     supabase.from("invoice_settlement_status").select("invoice_document_id,paid_amount,outstanding_amount,payment_status").in("invoice_document_id",recentDocIds),
+     (supabase as any).rpc("invoice_settlement_for_branch",{p_branch_id:scope.branchId,p_invoice_ids:recentDocIds}),
      supabase.from("sales_invoices").select("document_id,warehouse_id").in("document_id",recentDocIds),
      supabase.from("purchase_invoices").select("document_id,warehouse_id").in("document_id",recentDocIds),
      supabase.from("stock_movements").select("source_document_id,warehouse_id").in("source_document_id",recentDocIds)
@@ -255,13 +255,14 @@ export default function DashboardPage({language,onNavigate,widgetKeys,chartKeys,
    const unitNames:Record<string,string>={};for(const unit of ((unitRows as any).data||[]) as any[])unitNames[unit.code]=ar?unit.name_ar:(unit.name_en||unit.name_ar);
     let settlement:any=null,metaWarehouse:any=null,relatedDocs:any[]=[];
     try{
+     const detailScope=await getErpScope();
      const metaTable=doc.data.document_type==="sales_invoice"?"sales_invoices":doc.data.document_type==="purchase_invoice"?"purchase_invoices":null;
      const metaSelect=metaTable==="sales_invoices"?"warehouse_id,sales_order_id":metaTable==="purchase_invoices"?"warehouse_id,purchase_order_id":"warehouse_id";
      const [settleRes,metaRes]=await Promise.all([
-      supabase.from("invoice_settlement_status").select("invoice_total,paid_amount,returned_amount,outstanding_amount,payment_status").eq("invoice_document_id",row.id).maybeSingle(),
+      (supabase as any).rpc("invoice_settlement_for_branch",{p_branch_id:detailScope.branchId,p_invoice_ids:[row.id]}),
       metaTable?supabase.from(metaTable).select(metaSelect).eq("document_id",row.id).maybeSingle():Promise.resolve({data:null,error:null} as any)
      ]);
-     if(!settleRes.error)settlement=settleRes.data;
+     if(!settleRes.error)settlement=(settleRes.data as any)?.[0]??null;
      const metaWhId=(metaRes as any)?.data?.warehouse_id;
      if(metaWhId){const whRes=await supabase.from("warehouses").select("id,code,name_ar,name_en").eq("id",metaWhId).maybeSingle();if(!whRes.error&&whRes.data)metaWarehouse={id:whRes.data.id,label:`${ar?whRes.data.name_ar:(whRes.data.name_en||whRes.data.name_ar)}`};}
      if(metaTable&&doc.data.status==="posted"){

@@ -177,7 +177,7 @@ export default function SalesInvoicePage({language,canWrite=false,initialDocumen
     productIds.length?fetchCachedRowsInChunks<UnitMapping>((chunk)=>(supabase as any).from("product_units").select("id,product_id,unit_code,conversion_to_base,is_base,is_purchase_unit,is_sales_unit").in("product_id",chunk),productIds,referenceKey+"product-units",{force}):{data:[],error:null},
     invoiceIds.length?fetchRowsInChunks<any>((chunk)=>(supabase as any).from("sales_invoices").select("document_id,sales_order_id,journal_id,warehouse_id").in("document_id",chunk),invoiceIds):{data:[],error:null},
     invoiceIds.length?fetchRowsInChunks<any>((chunk)=>(supabase as any).from("document_lines").select("id,document_id,product_id,variant_id,quantity,unit_price,discount_amount,line_total,unit_code,conversion_to_base,legacy_source_item_name").in("document_id",chunk),invoiceIds):{data:[],error:null},
-    invoiceIds.length?fetchRowsInChunks<any>((chunk)=>(supabase as any).from("invoice_settlement_status").select("invoice_document_id,invoice_total,paid_amount,returned_amount,outstanding_amount,payment_status").in("invoice_document_id",chunk),invoiceIds):{data:[],error:null},
+    invoiceIds.length?(supabase as any).rpc("invoice_settlement_for_branch",{p_branch_id:scope.branchId,p_invoice_ids:invoiceIds}):{data:[],error:null},
    ]);
    if(variantResult.error)throw variantResult.error;
    if(productUnitResult.error)throw productUnitResult.error;

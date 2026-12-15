@@ -216,7 +216,7 @@ export default function ProductsPage({ language,canWrite=false,isActive=true }: 
           productIds.length
             ? fetchRowsInChunks<VariantRow>((chunk)=>client.from("product_variants").select("*").in("product_id",chunk),productIds)
             : {data:[],error:null},
-          productIds.length?fetchRowsInChunks<{product_id:string;quantity_on_hand:number}>((chunk)=>client.from("inventory_valuation").select("product_id,quantity_on_hand").eq("branch_id",scope.branchId).in("product_id",chunk),productIds):{data:[],error:null}
+          productIds.length?(client as any).rpc("product_branch_balances",{p_branch_id:scope.branchId,p_product_ids:productIds}):{data:[],error:null}
         ]);
         if(variants.error)throw variants.error;
         if(balanceRows.error)throw balanceRows.error;
@@ -263,7 +263,7 @@ export default function ProductsPage({ language,canWrite=false,isActive=true }: 
       const variantPage=ids.length?await fetchRowsInChunks<VariantRow>((chunk)=>(supabase as any).from("product_variants").select("*").in("product_id",chunk),ids):{data:[],error:null};
       if(variantPage.error)throw variantPage.error;
       const moreBalances:Record<string,number>={};
-      if(ids.length){const scope=await getErpScope();const balancePage=await fetchRowsInChunks<{product_id:string;quantity_on_hand:number}>((chunk)=>(supabase as any).from("inventory_valuation").select("product_id,quantity_on_hand").eq("branch_id",scope.branchId).in("product_id",chunk),ids);if(balancePage.error)throw balancePage.error;for(const row of balancePage.data||[])moreBalances[row.product_id]=(moreBalances[row.product_id]||0)+Number(row.quantity_on_hand||0);setProductBalances(current=>({...current,...moreBalances}));}
+      if(ids.length){const scope=await getErpScope();const balancePage=await (supabase as any).rpc("product_branch_balances",{p_branch_id:scope.branchId,p_product_ids:ids});if(balancePage.error)throw balancePage.error;for(const row of balancePage.data||[])moreBalances[row.product_id]=(moreBalances[row.product_id]||0)+Number(row.quantity_on_hand||0);setProductBalances(current=>({...current,...moreBalances}));}
       const byProduct=new Map<string,VariantRow[]>();
       for(const variant of variantPage.data||[]){const list=byProduct.get(variant.product_id)||[];list.push(variant);byProduct.set(variant.product_id,list);}
       setProducts(current=>{const existing=new Set(current.map(row=>row.id));return [...current,...rows.filter(row=>!existing.has(row.id)).map(row=>({...row,variants:byProduct.get(row.id)||[]}))];});

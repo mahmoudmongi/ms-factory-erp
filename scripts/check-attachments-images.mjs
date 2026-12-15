@@ -49,7 +49,7 @@ assert.match(products, /searchCameraOpen/);
 assert.match(products, /product-name-link/);
 assert.match(products, /onClick=\{e=>\{e\.stopPropagation\(\);openEdit\(p\);}}><strong>/);
 assert.match(products, /balance:true/);
-assert.match(products, /inventory_valuation/);
+assert.match(products, /product_branch_balances/, "Products balances must come from the branch-scoped balances RPC (quantity parity with inventory_valuation, tested in tests/db/product-balances-rpc.test.mjs)");
 assert.match(products, /quantity_on_hand/);
 assert.match(products, /balance-value-link/);
 assert.match(products, /onClick=\{e=>\{e\.stopPropagation\(\);setMovementProduct\(p\);}}>/);
