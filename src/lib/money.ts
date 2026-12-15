@@ -38,6 +38,19 @@ export function fmtQty(value: number | null | undefined): string {
   });
 }
 
+/**
+ * Compact card amount: rounded to one decimal place, trailing zero hidden
+ * (207608.00 -> "207,608", 12352.50 -> "12,352.5"). For summary/KPI cards
+ * only — tables, invoices and statements keep fmtMoney's fixed two decimals.
+ */
+export function fmtMoneyTrimmed(value: number | null | undefined): string {
+  const n = Number(value ?? 0);
+  return (Number.isFinite(n) ? n : 0).toLocaleString("en-US", {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 1,
+  });
+}
+
 /** Absolute amount with two decimals (for the amount part of a balance). */
 export function fmtAbsMoney(value: number | null | undefined): string {
   return fmtMoney(Math.abs(Number(value ?? 0)));
