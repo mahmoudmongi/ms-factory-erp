@@ -5,7 +5,7 @@ import type { Session } from "@supabase/supabase-js";
 import {
   Banknote, Boxes, Calculator, ChartNoAxesCombined, Factory, History,
   LayoutDashboard, Settings, ShieldCheck, ShoppingBag, ShoppingCart,
-  Users, UserRound, LogOut, Menu, MoreHorizontal, Moon, Sun, ReceiptText,
+  Users, UserRound, LogOut, Menu, MoreHorizontal, Moon, Sun, ReceiptText, RefreshCw,
 } from "lucide-react";
 import { getInitialLanguage, translations, type Language, type TranslationKey } from "./i18n";
 import { clearQueryCache } from "./lib/queryCache";
@@ -183,7 +183,7 @@ export default function App() {
     observer.observe(document.getElementById("root")||document.body,{childList:true,subtree:true,attributes:true,attributeFilter:["hidden"]});
     return ()=>{cancelAnimationFrame(raf);observer.disconnect();};
   },[active]);
-  const [warehouseTab, setWarehouseTab] = useState<"warehouses"|"products"|"inventory">("warehouses");
+  const [warehouseTab, setWarehouseTab] = useState<"warehouses"|"products"|"inventory">("inventory");
   // Manufacturing opens on the subcontracting workspace by default: that is
   // where the daily outsourced jobs live. Owners without the subcontracting
   // permission fall back to in-house below so the tab is never blank.
@@ -214,7 +214,7 @@ export default function App() {
     try { const v=JSON.parse(localStorage.getItem("ms-factory-dashboard-shortcuts")||JSON.stringify(DEFAULT_DASHBOARD_SHORTCUTS)); return Array.isArray(v)?v:[...DEFAULT_DASHBOARD_SHORTCUTS]; } catch { return [...DEFAULT_DASHBOARD_SHORTCUTS]; }
   });
   const [dashboardFinancialKeys,setDashboardFinancialKeys] = useState<string[]>(() => {
-    try { const v=JSON.parse(localStorage.getItem("ms-factory-dashboard-financials")||'["overdueSales","overduePurchases","lowStock","openOrders","cash","bank","inventoryValue","inventoryItems","revenue","net","cashIn","cashOut","salesReturns","purchaseReturns","expenses","manufactured","receivables","payables","foreignTotals"]'); return Array.isArray(v)?v:[]; } catch { return ["overdueSales","overduePurchases","lowStock","openOrders","cash","bank","inventoryValue","inventoryItems","revenue","net","cashIn","cashOut","salesReturns","purchaseReturns","expenses","manufactured","receivables","payables","foreignTotals"]; }
+    try { const v=JSON.parse(localStorage.getItem("ms-factory-dashboard-financials")||'["overdueSales","overduePurchases","lowStock","openOrders","cash","bank","wallets","inventoryValue","inventoryItems","revenue","net","cashIn","cashOut","salesReturns","purchaseReturns","expenses","manufactured","receivables","payables","foreignTotals"]'); return Array.isArray(v)?(v.includes("wallets")?v:[...v,"wallets"]):[]; } catch { return ["overdueSales","overduePurchases","lowStock","openOrders","cash","bank","wallets","inventoryValue","inventoryItems","revenue","net","cashIn","cashOut","salesReturns","purchaseReturns","expenses","manufactured","receivables","payables","foreignTotals"]; }
   });
   const [navigationOrder, setNavigationOrder] = useState<TranslationKey[]>(() => {
     try { const v=JSON.parse(localStorage.getItem("ms-factory-navigation-order")||"[]"); return Array.isArray(v)?v:[]; } catch { return []; }
@@ -233,6 +233,7 @@ export default function App() {
   const [hasEnteredWorkspace, setHasEnteredWorkspace] = useState(false);
   const [accessState, setAccessState] = useState<"checking" | "allowed" | "pending" | "error">("checking");
   const [accessRetryNonce, setAccessRetryNonce] = useState(0);
+  const [workspaceRefreshNonce, setWorkspaceRefreshNonce] = useState(0);
   const [allowedModules, setAllowedModules] = useState<string[]>([]);
   const [moduleAccessLevels, setModuleAccessLevels] = useState<Record<string,string>>({});
   const [showPasswordUpdate, setShowPasswordUpdate] = useState(false);
@@ -548,7 +549,7 @@ export default function App() {
         : moduleCodes.includes("reports") ? "reports"
         : moduleCodes.includes("users") ? "users" : moduleCodes.includes("hr") ? "hr" : "settings";
       setActive(current => moduleCodes.includes(current) || (current==="vouchers"&&moduleCodes.includes("treasury")) || (current==="timeline"&&["sales","purchases","treasury"].some(code=>moduleCodes.includes(code))) || (current==="warehouses"&&["warehouses","products","inventory"].some(code=>moduleCodes.includes(code))) || (current==="manufacturing"&&["production","subcontracting","quality"].some(code=>moduleCodes.includes(code))) ? current : nextActive);
-      if (moduleCodes.includes("warehouses")) setWarehouseTab("warehouses"); else if (moduleCodes.includes("products")) setWarehouseTab("products"); else if (moduleCodes.includes("inventory")) setWarehouseTab("inventory");
+      if (moduleCodes.includes("inventory")) setWarehouseTab("inventory"); else if (moduleCodes.includes("products")) setWarehouseTab("products"); else if (moduleCodes.includes("warehouses")) setWarehouseTab("warehouses");
       if (moduleCodes.includes("quality") && !moduleCodes.includes("production") && !moduleCodes.includes("subcontracting")) setProductionTab("quality");
       else if (!moduleCodes.includes("production") && moduleCodes.includes("subcontracting")) setProductionTab("subcontracting");
       setAccessState("allowed");
@@ -613,9 +614,10 @@ export default function App() {
         <div className="sidebar-menu-control"><button className="menu-toggle" data-mobile-drawer-toggle aria-expanded={isMobileViewport?mobileDrawerOpen:sidebarOpen} aria-controls="erp-sidebar" aria-label={isMobileViewport?(mobileDrawerOpen?(isArabic?"إغلاق القائمة الجانبية":"Close navigation"):(isArabic?"فتح القائمة الجانبية":"Open navigation")):nextSidebarModeLabel} title={isMobileViewport?(isArabic?"فتح أو إغلاق القائمة الجانبية":"Open or close navigation"):nextSidebarModeLabel} onClick={()=>{if(isMobileViewport){setMobileDrawerOpen(v=>!v);}else{cycleDesktopSidebarMode();}}}><Menu size={20}/></button></div>
         <div className="brand-mark"><img src={companyLogoSrc(companyBranding)} alt={companyName}/></div>
         <div className="brand-copy"><strong>{brandTitle}</strong><span>{t.subtitle}</span></div>
-        {branches.length>1&&<label className="branch-selector-wrap"><span>{isArabic?"الفرع":"Branch"}</span><select className="branch-selector" value={activeBranchId} onChange={e=>changeActiveBranch(e.target.value)}>{branches.map(branch=><option key={branch.id} value={branch.id}>{branch.code} · {isArabic?branch.name_ar:branch.name_en||branch.name_ar}</option>)}</select></label>}{branches.length===1&&<span className="branch-selector-wrap"><span>{isArabic?"الفرع":"Branch"}</span><strong>{branches[0].code} · {isArabic?branches[0].name_ar:branches[0].name_en||branches[0].name_ar}</strong></span>}
+        {branches.length>1&&<label className="branch-selector-wrap"><span>{isArabic?"الفرع":"Branch"}</span><select className="branch-selector" value={activeBranchId} onChange={e=>changeActiveBranch(e.target.value)}>{branches.map(branch=><option key={branch.id} value={branch.id}>{isArabic?branch.name_ar:branch.name_en||branch.name_ar}</option>)}</select></label>}{branches.length===1&&<span className="branch-selector-wrap"><span>{isArabic?"الفرع":"Branch"}</span><strong>{isArabic?branches[0].name_ar:branches[0].name_en||branches[0].name_ar}</strong></span>}
         <div className="topbar-spacer" />
         <span className="environment-label">{isArabic ? "نسخة تأسيسية" : "Foundation build"}</span>
+        <button className="theme-toggle" aria-label={isArabic?"تحديث الصفحة الحالية":"Refresh current page"} title={isArabic?"تحديث الصفحة الحالية":"Refresh current page"} onClick={()=>{clearQueryCache();setWorkspaceRefreshNonce(n=>n+1);}}><RefreshCw size={18}/></button>
         <button className="theme-toggle" aria-label={darkMode?(isArabic?"الوضع الفاتح":"Light mode"):(isArabic?"الوضع الليلي":"Dark mode")} title={darkMode?(isArabic?"الوضع الفاتح":"Light mode"):(isArabic?"الوضع الليلي":"Dark mode")} onClick={()=>setDarkMode(v=>!v)}>{darkMode?<Sun size={18}/>:<Moon size={18}/>}</button>
       </header>
 
@@ -623,11 +625,11 @@ export default function App() {
         {mobileDrawerOpen && <button className="sidebar-scrim" aria-label={isArabic?"إغلاق القائمة":"Close menu"} onClick={()=>setMobileDrawerOpen(false)}/>}
         <aside id="erp-sidebar" className={`sidebar ${mobileDrawerOpen?"mobile-open":""}`}>
           <div className="sidebar-caption">{isArabic ? "القائمة الرئيسية" : "MAIN MENU"}</div>
-          <nav>{visibleNavigation.map(({key,icon:Icon})=><a key={key} data-navkey={key} href={`?page=${encodeURIComponent(key)}`} target="_blank" rel="noopener" title={t[key]} aria-current={active===key?"page":undefined} className={`nav-item ${active===key?"active":""}`} onMouseEnter={()=>preloadForNavigation(key)} onFocus={()=>preloadForNavigation(key)} onClick={e=>{if(e.button===0&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&!e.altKey){e.preventDefault();openPageInTab(key);if(window.matchMedia("(max-width: 760px)").matches)setMobileDrawerOpen(false);}}}><Icon size={18} strokeWidth={1.9}/><span>{t[key]}</span></a>)}</nav>
+          <nav>{visibleNavigation.map(({key,icon:Icon})=><a key={key} data-navkey={key} href={`?page=${encodeURIComponent(key)}`} target="_blank" rel="noopener" title={t[key]} aria-current={active===key?"page":undefined} className={`nav-item ${active===key?"active":""}`} onMouseEnter={()=>preloadForNavigation(key)} onFocus={()=>preloadForNavigation(key)} onClick={e=>{if(e.button===0&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&!e.altKey){e.preventDefault();openPageInTab(key);if(window.matchMedia("(max-width: 760px)").matches)setMobileDrawerOpen(false);}}} onAuxClick={e=>{if(e.button===1){e.preventDefault();openPageInTab(key);}}}><Icon size={18} strokeWidth={1.9}/><span>{t[key]}</span></a>)}</nav>
           
           {session&&<div className="sidebar-signout"><button className="nav-item signout-button" onClick={()=>setSignOutConfirmOpen(true)}><LogOut size={18}/><span>{isArabic?"تسجيل الخروج":"Sign out"}</span></button></div>}
         </aside>
-        <main key={activeBranchId} className="content" data-readonly={activeReadOnly?"true":"false"}><TableColumnPicker ar={isArabic}/>{activeReadOnly&&<div className="read-only-banner">{isArabic?"وضع القراءة فقط — يمكنك استعراض البيانات والبحث دون إجراء تعديلات":"Read-only mode — you can browse and search but cannot make changes"}</div>}
+        <main key={activeBranchId+":"+workspaceRefreshNonce} className="content" data-readonly={activeReadOnly?"true":"false"}><TableColumnPicker ar={isArabic}/>{activeReadOnly&&<div className="read-only-banner">{isArabic?"وضع القراءة فقط — يمكنك استعراض البيانات والبحث دون إجراء تعديلات":"Read-only mode — you can browse and search but cannot make changes"}</div>}
           {openPageTabs.length>1&&<div className="workspace-tabs" role="tablist" aria-label={isArabic?"الصفحات المفتوحة":"Open pages"}>{openPageTabs.map(key=><div key={key} className={`workspace-tab ${active===key?"active":""}`}><button type="button" role="tab" aria-selected={active===key} onMouseEnter={()=>preloadForNavigation(key)} onFocus={()=>preloadForNavigation(key)} onClick={()=>openPageInTab(key)}>{t[key]}</button>{openPageTabs.length>1&&<button type="button" className="workspace-tab-close" aria-label={isArabic?"إغلاق الصفحة":"Close page"} onClick={()=>{const next=openPageTabs.filter(item=>item!==key);setOpenPageTabs(next);if(active===key)openPageInTab(next[next.length-1]||"dashboard");}}>×</button>}</div>)}</div>}
           <WorkspaceErrorBoundary title={isArabic?"مساحة العمل":"Workspace"} language={language}><Suspense fallback={<div className="page-loading"><img src={companyLogoSrc(companyBranding)} alt=""/><span>{isArabic?"جارٍ تحميل الوحدة…":"Loading module…"}</span><span className="page-loading-bar"><i/></span></div>}>
           {(openPageTabs.includes("dashboard"))&&<div hidden={active!=="dashboard"}><Suspense fallback={<div className="page-loading"><img src={companyLogoSrc(companyBranding)} alt=""/><span>{isArabic?"جارٍ تجهيز الصفحة…":"Preparing page…"}</span><span className="page-loading-bar"><i/></span></div>}><DashboardPage isActive={active==="dashboard"} language={language} widgetKeys={dashboardWidgetKeys} chartKeys={dashboardChartKeys} shortcutKeys={dashboardShortcutKeys} financialKeys={dashboardFinancialKeys} onNavigate={(key,side,shortcutKey)=>{if(shortcutKey)setCreateIntent(shortcutKey);if(side)setVoucherInitialSide(side);if(key==="products"){setWarehouseTab("products");openPageInTab("warehouses");}else if(key==="warehouses"){setWarehouseTab("warehouses");openPageInTab("warehouses");}else if(key==="inventory"){setWarehouseTab("inventory");openPageInTab("warehouses");}else openPageInTab(key);}}/></Suspense></div>}
@@ -635,7 +637,7 @@ export default function App() {
           
           {(openPageTabs.includes("warehouses"))&&<div hidden={active!=="warehouses"}><section>
             <div className="inventory-tabs warehouse-hub-tabs">
-              {(["warehouses","products","inventory"] as const).filter(k=>k==="warehouses"?allowedModules.includes("warehouses"):k==="products"?allowedModules.includes("products"):allowedModules.includes("inventory")).map(k=><button key={k} className={warehouseTab===k?"selected":""} onClick={()=>setWarehouseTab(k)}>{({warehouses:isArabic?"المخازن":"Warehouses",products:isArabic?"الأصناف":"Items",inventory:isArabic?"الحركات والأرصدة":"Movements & Balances"})[k]}</button>)}
+              {(["inventory","products","warehouses"] as const).filter(k=>k==="warehouses"?allowedModules.includes("warehouses"):k==="products"?allowedModules.includes("products"):allowedModules.includes("inventory")).map(k=><button key={k} className={warehouseTab===k?"selected":""} onClick={()=>setWarehouseTab(k)}>{({warehouses:isArabic?"المخازن":"Warehouses",products:isArabic?"الأصناف":"Items",inventory:isArabic?"الحركات والأرصدة":"Movements & Balances"})[k]}</button>)}
             </div>
             <div hidden={warehouseTab!=="warehouses"}><WorkspaceErrorBoundary title={isArabic?"المخازن":"Warehouses"} language={language}><Suspense fallback={<div className="page-loading"><img src={companyLogoSrc(companyBranding)} alt=""/><span>{isArabic?"جارٍ تجهيز الصفحة…":"Preparing page…"}</span><span className="page-loading-bar"><i/></span></div>}><WarehousesPage language={language} canWrite={moduleAccessLevels.warehouses==="write"} isActive={active==="warehouses"&&warehouseTab==="warehouses"}/></Suspense></WorkspaceErrorBoundary></div><div hidden={warehouseTab!=="products"}><WorkspaceErrorBoundary title={isArabic?"الأصناف":"Items"} language={language}><Suspense fallback={<div className="page-loading"><img src={companyLogoSrc(companyBranding)} alt=""/><span>{isArabic?"جارٍ تجهيز الصفحة…":"Preparing page…"}</span><span className="page-loading-bar"><i/></span></div>}><ProductsPage language={language} canWrite={moduleAccessLevels.products==="write"} isActive={active==="warehouses"&&warehouseTab==="products"}/></Suspense></WorkspaceErrorBoundary></div><div hidden={warehouseTab!=="inventory"}><WorkspaceErrorBoundary title={isArabic?"حركات المخزون":"Inventory"} language={language}><Suspense fallback={<div className="page-loading"><img src={companyLogoSrc(companyBranding)} alt=""/><span>{isArabic?"جارٍ تجهيز الصفحة…":"Preparing page…"}</span><span className="page-loading-bar"><i/></span></div>}><InventoryPage language={language} canWrite={moduleAccessLevels.inventory==="write"} isActive={active==="warehouses"&&warehouseTab==="inventory"}/></Suspense></WorkspaceErrorBoundary></div>
           </section></div>}

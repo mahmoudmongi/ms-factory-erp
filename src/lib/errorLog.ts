@@ -36,6 +36,30 @@ function truncate(value: string, max: number): string {
   return value.length > max ? `${value.slice(0, max)}…` : value;
 }
 
+export type ErrorCategory = "network" | "chunk-load" | "validation" | "database" | "permission" | "runtime" | "unknown";
+
+export function classifyError(message: string): { category: ErrorCategory; level: string } {
+  if (/ResizeObserver loop|AbortError|aborted/i.test(message)) return { category: "runtime", level: "warning" };
+  if (/ChunkLoadError|dynamically imported module|Importing a module script failed|Failed to fetch dynamically/i.test(message)) return { category: "chunk-load", level: "warning" };
+  if (/Failed to fetch|NetworkError|Load failed|Network request failed|fetch.*network/i.test(message)) return { category: "network", level: "warning" };
+  if (/42501|permission denied|not authorized|forbidden/i.test(message)) return { category: "permission", level: "error" };
+  if (/PGRST|PostgREST|23503|23505|23514|foreign key|violates/i.test(message)) return { category: "database", level: "error" };
+  if (/validation|invalid input|must be|is required/i.test(message)) return { category: "validation", level: "warning" };
+  if (/Cannot read propert|is not a function|not an object|TypeError|ReferenceError|RangeError/i.test(message)) return { category: "runtime", level: "error" };
+  return { category: "unknown", level: "error" };
+}
+
+export function errorFingerprint(source: string, pageKey: string | null, message: string): string {
+  const normalized = message.toLowerCase()
+    .replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g, "<id>")
+    .replace(/\d+(\.\d+)?/g, "<n>")
+    .replace(/\s+/g, " ").trim().slice(0, 240);
+  let hash = 0;
+  const basis = `${source}|${pageKey || ""}|${normalized}`;
+  for (let i = 0; i < basis.length; i++) hash = ((hash << 5) - hash + basis.charCodeAt(i)) | 0;
+  return `${basis.split("|")[0]}:${(hash >>> 0).toString(16)}`;
+}
+
 function describe(error: unknown): { message: string; stack: string | null } {
   if (error instanceof Error) {
     return { message: truncate(error.message || error.name || "Error", 2000), stack: error.stack ? truncate(error.stack, 8000) : null };
@@ -122,7 +146,9 @@ export async function logAppError(error: unknown, source: string, context: Recor
       return null;
     }
   })();
-  const dedupeKey = `${source}|${pageKey || ""}|${message}`;
+  const classification = classifyError(message);
+  const fingerprint = errorFingerprint(source, pageKey, message);
+  const dedupeKey = fingerprint;
   const now = Date.now();
   const last = recentReports.get(dedupeKey);
   if (last && now - last < DEDUPE_WINDOW_MS) return;
@@ -151,7 +177,7 @@ export async function logAppError(error: unknown, source: string, context: Recor
     }
     const entry: ErrorLogEntry = {
       occurred_at: new Date().toISOString(),
-      level: "error",
+      level: classification.level,
       source,
       message,
       stack,
@@ -161,7 +187,7 @@ export async function logAppError(error: unknown, source: string, context: Recor
       organization_id: organizationId,
       branch_id: branchId,
       user_agent: truncate(navigator.userAgent || "", 500) || null,
-      context,
+      context: { ...context, category: classification.category, fingerprint },
     };
     const sent = await insertEntry(entry);
     if (!sent) queueEntry(entry);

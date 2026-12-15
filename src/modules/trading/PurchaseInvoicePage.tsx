@@ -36,7 +36,7 @@ type InvoiceMeta=Pick<Tables<"purchase_invoices">,"document_id"|"purchase_order_
 type Variant=Pick<Tables<"product_variants">,"id"|"product_id"|"size_code"|"color_code"|"barcode">;
 type InvoiceLine=Pick<Tables<"document_lines">,"id"|"document_id"|"product_id"|"variant_id"|"quantity"|"unit_price"|"discount_amount"|"line_total"|"received_quantity"|"accepted_quantity"|"rejected_quantity"|"unit_code"|"conversion_to_base"|"legacy_source_item_name"> & {purchase_invoice_allocations?:{receipt_line_id:string|null}[]};
 type UnitMapping=Pick<Tables<"product_units">,"id"|"product_id"|"unit_code"|"conversion_to_base"|"is_purchase_unit"|"is_sales_unit">;
-type Product=Pick<Tables<"products">,"id"|"name_ar"|"name_en"|"sku"|"barcode"|"default_warehouse_id"|"base_unit"|"product_kind">&{variants:Variant[];units:UnitMapping[]};
+type Product=Pick<Tables<"products">,"id"|"name_ar"|"name_en"|"sku"|"barcode"|"default_warehouse_id"|"base_unit"|"product_kind">&{variants:Variant[];units:UnitMapping[];can_purchase_ready?:boolean|null};
 type Unit=Pick<Tables<"units_of_measure">,"code"|"name_ar"|"name_en">;
 type Party=Pick<Tables<"parties">,"id"|"party_code"|"name_ar"|"name_en"|"party_kind"|"phone">;
 type Warehouse=Pick<Tables<"warehouses">,"id"|"code"|"name_ar"|"name_en"|"warehouse_type">;
@@ -265,7 +265,7 @@ export default function PurchaseInvoicePage({language,canWrite=false,isActive=tr
     cachedResult<any>(buildInvoiceRegisterQuery("document_id,document_number,document_date,status,party_id,party_code,party_name_ar,party_name_en,currency_code,due_date,notes,warehouse_id,warehouse_name_ar,warehouse_name_en,journal_id,header_discount_amount,invoice_total,paid_amount,returned_amount,outstanding_amount,payment_status,search_text").eq("branch_id",scope.branchId).eq("document_type","purchase_invoice").range(invoicePage*invoicePageSize,(invoicePage+1)*invoicePageSize-1),operationalKey+"register:"+filterKey,force),
     cachedResult<any>(buildInvoiceRegisterQuery("document_id",true,"posted").eq("branch_id",scope.branchId).eq("document_type","purchase_invoice"),operationalKey+"posted-count:"+filterKey,force),
     cachedResult<any>(buildInvoiceRegisterQuery("document_id",true,"draft").eq("branch_id",scope.branchId).eq("document_type","purchase_invoice"),operationalKey+"draft-count:"+filterKey,force),
-       cachedRows<Pick<Tables<"products">,"id"|"name_ar"|"name_en"|"sku"|"barcode"|"default_warehouse_id"|"base_unit"|"product_kind">>(supabase.from("products").select("id,sku,name_ar,name_en,barcode,base_unit,product_kind,default_warehouse_id").eq("organization_id",scope.organizationId).eq("is_active",true).order("sku"),referenceKey+"products",force),
+       cachedRows<Pick<Tables<"products">,"id"|"name_ar"|"name_en"|"sku"|"barcode"|"default_warehouse_id"|"base_unit"|"product_kind">>(supabase.from("products").select("id,sku,name_ar,name_en,barcode,base_unit,product_kind,default_warehouse_id,can_purchase_ready").eq("organization_id",scope.organizationId).eq("is_active",true).order("sku"),referenceKey+"products",force),
     cachedRows<Party>(supabase.from("parties").select("id,party_code,name_ar,name_en,party_kind,phone").eq("organization_id",scope.organizationId).eq("is_active",true).order("party_code"),referenceKey+"parties",force),
     cachedRows<Warehouse>(supabase.from("warehouses").select("id,code,name_ar,name_en,warehouse_type").eq("branch_id",scope.branchId).eq("is_active",true).order("code"),referenceKey+"warehouses",force),
     cachedRows<Currency>(supabase.from("currencies").select("code,name_ar,name_en,decimal_places").eq("is_active",true).order("code"),referenceKey+"currencies",force),
@@ -320,7 +320,7 @@ export default function PurchaseInvoicePage({language,canWrite=false,isActive=tr
  const partyName=(id:string|null)=>{const p=parties.find(x=>x.id===id);return p?(ar?p.name_ar:(p.name_en||p.name_ar)):"—";};
  function scanBarcode(raw?:string){
   const code=(raw??barcodeInput).trim();if(!code)return;
-  const product=products.find(p=>p.barcode===code||p.variants.some(v=>v.barcode===code));
+  const product=warehouseProducts.find(p=>p.barcode===code||p.variants.some(v=>v.barcode===code));
   if(!product){setError(ar?"الباركود غير مسجل في دليل الأصناف.":"Barcode was not found in the item catalog.");return;}
   const variant=product.variants.find(v=>v.barcode===code);
   setOneStepLines(lines=>{
@@ -359,7 +359,7 @@ async function createPurchaseItem(e:FormEvent<HTMLFormElement>){
  const allowedWarehouseTypes=(kind:string):string[]=>kind==="raw_material"?["raw_materials"]:kind==="purchased_good"?["purchased_goods"]:kind==="finished_good"?["finished_goods","purchased_goods"]:[];
  const oneStepLineWarehouseTypes=oneStepLines.filter(line=>line.product_id).map(line=>allowedWarehouseTypes(products.find(p=>p.id===line.product_id)?.product_kind||""));
  const oneStepEligibleWarehouseTypes=oneStepLineWarehouseTypes.length&&oneStepLineWarehouseTypes.every(types=>types.length)?oneStepLineWarehouseTypes.reduce((a,types)=>a.filter(x=>types.includes(x))):[];
- const warehouseProducts=products;
+ const warehouseProducts=products.filter(p=>p.can_purchase_ready!==false);
  useEffect(()=>{
   if(!oneStepEligibleWarehouseTypes.length)return;
   const options=warehouses.filter(w=>oneStepEligibleWarehouseTypes.includes(w.warehouse_type));

@@ -39,7 +39,7 @@ assert.doesNotMatch(page, /oneStepWarehouseValid/, "One-step form must not gate 
 assert.doesNotMatch(page, /warehouseMismatch/, "Draft lines must not warn about or block on kind-vs-warehouse mismatch");
 assert.match(page, /selectedInvoiceWarehouseOptions/);
 assert.match(page, /const selectedInvoiceWarehouseOptions=warehouses;/, "Purchase draft detail must list ALL warehouses for free choice");
-assert.match(page, /const warehouseProducts=products;/, "One-step item candidates must be every product regardless of the selected warehouse");
+assert.match(page, /const warehouseProducts=products\.filter\(p=>p\.can_purchase_ready!==false\);/, "One-step item candidates must be every purchasable product regardless of the selected warehouse (explicit can_purchase_ready=false excluded by product classification)");
 assert.match(page, /options=\{warehouses\.map\(w=>\(\{id:w\.id/, "One-step warehouse picker must list ALL warehouses");
 assert.doesNotMatch(page, /const warehouseProducts=products\.filter\(product=>\(product\.default_warehouse_id===oneStepDraft\.warehouse_id/);
 assert.match(page, /set_purchase_invoice_draft_warehouse/);

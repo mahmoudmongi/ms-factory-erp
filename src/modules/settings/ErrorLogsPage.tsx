@@ -32,6 +32,7 @@ const copy = {
     allSources: "كل المصادر",
     time: "الوقت",
     source: "المصدر",
+    category: "التصنيف",
     page: "الصفحة",
     user: "المستخدم",
     message: "الخطأ",
@@ -70,6 +71,7 @@ const copy = {
     allSources: "All sources",
     time: "Time",
     source: "Source",
+    category: "Category",
     page: "Page",
     user: "User",
     message: "Error",
@@ -234,7 +236,16 @@ export default function ErrorLogsPage({ language, isActive = true }: { language:
   }, [rows, search, sourceFilter, dateFrom, dateTo]);
 
   // Identical errors are aggregated into one row with an occurrence counter.
-  const groupKey = (row: ErrorLogRow) => `${row.source}|${row.page_key || ""}|${row.message}`;
+  const groupKey = (row: ErrorLogRow) => String(row.context?.fingerprint || `${row.source}|${row.page_key || ""}|${row.message}`);
+  const categoryLabel = (row: ErrorLogRow) => {
+    const category = String(row.context?.category || "");
+    const labels: Record<string, [string, string]> = {
+      network: ["شبكة", "Network"], "chunk-load": ["تحميل ملفات", "Chunk load"], validation: ["تحقق", "Validation"],
+      database: ["قاعدة بيانات", "Database"], permission: ["صلاحيات", "Permission"], runtime: ["تشغيل", "Runtime"], unknown: ["غير مصنّف", "Unknown"],
+    };
+    const pair = labels[category];
+    return pair ? (ar ? pair[0] : pair[1]) : "—";
+  };
   const groups = useMemo(() => {
     const map = new Map<string, { key: string; count: number; latest: ErrorLogRow }>();
     for (const row of filtered) {
@@ -280,13 +291,14 @@ export default function ErrorLogsPage({ language, isActive = true }: { language:
       <div className="table-wrap">
         <table>
           <thead>
-            <tr><th>{t.time}</th><th>{t.source}</th><th>{t.page}</th><th>{t.user}</th><th>{t.message}</th><th>{t.occurrences}</th><th>{t.actions}</th></tr>
+            <tr><th>{t.time}</th><th>{t.source}</th><th>{t.category}</th><th>{t.page}</th><th>{t.user}</th><th>{t.message}</th><th>{t.occurrences}</th><th>{t.actions}</th></tr>
           </thead>
           <tbody>
             {groups.map((group) => (
               <tr key={group.key}>
                 <td style={{ whiteSpace: "nowrap" }}>{formatDateTime(group.latest.occurred_at)}</td>
                 <td><span className="type-chip">{sourceLabel(group.latest.source)}</span></td>
+                <td><span className="type-chip">{categoryLabel(group.latest)}</span></td>
                 <td>{screenNameFor(group.latest.page_key, language)}</td>
                 <td>{group.latest.user_id ? (userNames[group.latest.user_id] || t.noUser) : t.noUser}</td>
                 <td dir="auto" style={{ maxWidth: 420 }}>{explainError(group.latest, language).what}</td>
@@ -300,7 +312,7 @@ export default function ErrorLogsPage({ language, isActive = true }: { language:
             ))}
           </tbody>
           <tfoot>
-            <tr><th>{ar ? `الإجمالي: ${groups.length.toLocaleString("en-US")} خطأ · ${filtered.length.toLocaleString("en-US")} تكرار` : `Total: ${groups.length.toLocaleString("en-US")} errors · ${filtered.length.toLocaleString("en-US")} occurrences`}</th><th /><th /><th /><th /><th /><th /></tr>
+            <tr><th>{ar ? `الإجمالي: ${groups.length.toLocaleString("en-US")} خطأ · ${filtered.length.toLocaleString("en-US")} تكرار` : `Total: ${groups.length.toLocaleString("en-US")} errors · ${filtered.length.toLocaleString("en-US")} occurrences`}</th><th /><th /><th /><th /><th /><th /><th /></tr>
           </tfoot>
         </table>
         {loading && <div className="empty-state">{t.loading}</div>}

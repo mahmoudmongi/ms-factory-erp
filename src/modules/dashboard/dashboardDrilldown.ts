@@ -247,18 +247,18 @@ export async function loadDashboardDrilldown(key: string, ctx: DrillContext): Pr
     };
   }
 
-  if (key === "cash" || key === "bank") {
-    const table = key === "cash" ? "cash_boxes" : "bank_accounts";
-    const codeKey = key === "cash" ? "account_code" : "bank_code";
-    const nameAr = key === "cash" ? "name_ar" : "bank_name_ar";
-    const nameEn = key === "cash" ? "name_en" : "bank_name_en";
-    const query = dbc.from(table).select(`id,${codeKey},${nameAr},${nameEn},gl_account_id,is_active`).eq("branch_id", ctx.branchId).order(codeKey);
+  if (key === "cash" || key === "bank" || key === "wallets") {
+    const table = key === "cash" ? "cash_boxes" : key === "bank" ? "bank_accounts" : "wallet_accounts";
+    const codeKey = key === "cash" ? "account_code" : key === "bank" ? "bank_code" : "wallet_code";
+    const nameAr = key === "bank" ? "bank_name_ar" : "name_ar";
+    const nameEn = key === "bank" ? "bank_name_en" : "name_en";
+    const query = (dbc as any).from(table).select(`id,${codeKey},${nameAr},${nameEn},gl_account_id,is_active`).eq("branch_id", ctx.branchId).order(codeKey);
     if (key === "bank") query.is("wallet_account_id", null);
     const accounts = await all<any>(query);
     let balanceMap = new Map<string, number>();
     try { balanceMap = await glBalancesAsOf(new Set(accounts.map((a: any) => a.gl_account_id).filter(Boolean))); } catch { /* balances stay empty; the list still opens */ }
     return {
-      title: arText ? (key === "cash" ? "أرصدة الخزائن" : "أرصدة البنوك") : (key === "cash" ? "Cash balances" : "Bank balances"),
+      title: arText ? (key === "cash" ? "أرصدة الخزائن" : key === "bank" ? "أرصدة البنوك" : "أرصدة المحافظ الإلكترونية") : (key === "cash" ? "Cash balances" : key === "bank" ? "Bank balances" : "E-wallet balances"),
       columns: [
         { key: "code", label: arText ? "الكود" : "Code" },
         { key: "name", label: arText ? "الاسم" : "Name" },

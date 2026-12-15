@@ -25,6 +25,19 @@ export function fmtMoney(value: number | null | undefined): string {
   });
 }
 
+/**
+ * Quantity formatting with trimmed trailing zeros (up to 4 fraction digits):
+ * 10 -> "10", 10.50 -> "10.5", 10.2500 -> "10.25". Quantities are not money;
+ * monetary amounts keep exactly two decimals via fmtMoney above.
+ */
+export function fmtQty(value: number | null | undefined): string {
+  const n = Number(value ?? 0);
+  return (Number.isFinite(n) ? n : 0).toLocaleString("en-US", {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 4,
+  });
+}
+
 /** Absolute amount with two decimals (for the amount part of a balance). */
 export function fmtAbsMoney(value: number | null | undefined): string {
   return fmtMoney(Math.abs(Number(value ?? 0)));

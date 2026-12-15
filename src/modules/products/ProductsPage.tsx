@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { shortDocumentNumber, formatDate } from "../../lib/format";
+import { fmtQty } from "../../lib/money";
 import { AlertTriangle, Camera, Package, Plus, Search, X, Pencil, Power, ArrowLeftRight, Printer, Layers, Save, Trash2 } from "lucide-react";
 import type { Language } from "../../i18n";
 import type { Json, Tables } from "../../lib/database.types";
 import { supabase } from "../../lib/supabase";
 import DateRangeFilter from "../../components/DateRangeFilter";
+import ExcelImportButton from "../../components/ExcelImportButton";
 import PlaceholderSelect from "../../components/PlaceholderSelect";
 import { getErpScope, getDatabaseError, fetchAllRows, fetchRowsInChunks } from "../../lib/erp";
 import { getOrLoadCached, invalidateQueryCache } from "../../lib/queryCache";
@@ -16,7 +18,7 @@ import { movementTypeLabel } from "../../lib/labels";
 import { downloadExcelFile } from "../../lib/export";
 import { useCreateIntent } from "../../lib/createIntent";
 
-type ProductRow = Tables<"products">;
+type ProductRow = Tables<"products"> & { can_manufacture?: boolean | null; can_purchase_ready?: boolean | null };
 type VariantRow = Tables<"product_variants">;
 type UnitRow = Tables<"units_of_measure">;
 type ProductUnitRow = Tables<"product_units">;
@@ -31,7 +33,7 @@ const copy = {
     add:"إضافة صنف", edit:"تعديل الصنف", actions:"الإجراءات", deactivate:"إيقاف", activate:"تفعيل", update:"حفظ التعديلات", search:"ابحث بالكود أو الاسم أو الباركود...", all:"كل الأنواع",
     raw:"خامة", accessory:"إكسسوار", finished:"منتج مصنع", purchased:"بضاعة مشتراة",
     sku:"كود الصنف", warehouse:"المخزن الأساسي", autoSku:"سيتم توليد كود الصنف تلقائياً من كود الفرع والمخزن عند الحفظ.", name:"اسم الصنف", kind:"النوع", unit:"الوحدة الأساسية", barcode:"الباركود",
-    reorder:"حد إعادة الطلب", variants:"المقاسات والألوان", unitMappings:"وحدات التحويل", conversion:"معامل التحويل إلى الوحدة الأساسية",purchaseUnit:"وحدة شراء",salesUnit:"وحدة بيع",addUnit:"إضافة وحدة",saveUnit:"حفظ التحويل",noMappings:"لا توجد وحدات تحويل إضافية.", total:"إجمالي الأصناف", active:"أصناف نشطة",
+    reorder:"حد إعادة الطلب", canManufacture:"قابل للتصنيع", canPurchaseReady:"قابل للشراء جاهزاً", unclassified:"غير مصنّف", yesOpt:"نعم", noOpt:"لا", variants:"المقاسات والألوان", unitMappings:"وحدات التحويل", conversion:"معامل التحويل إلى الوحدة الأساسية",purchaseUnit:"وحدة شراء",salesUnit:"وحدة بيع",addUnit:"إضافة وحدة",saveUnit:"حفظ التحويل",noMappings:"لا توجد وحدات تحويل إضافية.", total:"إجمالي الأصناف", active:"أصناف نشطة",
     create:"حفظ الصنف", cancel:"إلغاء", nameAr:"الاسم بالعربية", nameEn:"الاسم بالإنجليزية",
     sizes:"المقاسات (افصل بفاصلة)", colors:"الألوان (افصل بفاصلة)", variantCount:"متغير",size:"المقاس",color:"اللون",addVariant:"إضافة متغير",saveBarcode:"حفظ الباركود",movement:"حركة الصنف",movements:"الحركات",movementReport:"تقرير حركة الصنف",runningBalance:"الرصيد التراكمي",sourceDocument:"المستند المصدر",noMovements:"لا توجد حركات لهذا الصنف.",
     noVariants:"لا توجد متغيرات", required:"أدخل كود الصنف والاسم العربي والوحدة.",
@@ -47,7 +49,7 @@ const copy = {
     add:"Add Item", edit:"Edit Item", actions:"Actions", deactivate:"Deactivate", activate:"Activate", update:"Save Changes", search:"Search code, name or barcode...", all:"All types",
     raw:"Raw material", accessory:"Accessory", finished:"Manufactured", purchased:"Purchased good",
     sku:"Item Code", warehouse:"Default Warehouse", autoSku:"The item code is generated automatically from the branch and warehouse codes when saved.", name:"Item Name", kind:"Type", unit:"Base Unit", barcode:"Barcode",
-    reorder:"Reorder Level", variants:"Size / Color Variants", unitMappings:"Unit Conversions", conversion:"Conversion to base unit",purchaseUnit:"Purchase unit",salesUnit:"Sales unit",addUnit:"Add Unit",saveUnit:"Save Conversion",noMappings:"No additional units configured.", total:"Total Items", active:"Active Items",
+    reorder:"Reorder Level", canManufacture:"Can be manufactured", canPurchaseReady:"Can be purchased ready", unclassified:"Unclassified", yesOpt:"Yes", noOpt:"No", variants:"Size / Color Variants", unitMappings:"Unit Conversions", conversion:"Conversion to base unit",purchaseUnit:"Purchase unit",salesUnit:"Sales unit",addUnit:"Add Unit",saveUnit:"Save Conversion",noMappings:"No additional units configured.", total:"Total Items", active:"Active Items",
     create:"Save Item", cancel:"Cancel", nameAr:"Arabic Name", nameEn:"English Name",
     sizes:"Sizes (comma separated)", colors:"Colors (comma separated)", variantCount:"variant(s)",size:"Size",color:"Color",addVariant:"Add Variant",saveBarcode:"Save Barcode",movement:"Item Movement",movements:"Movements",movementReport:"Item Movement Report",runningBalance:"Running Balance",sourceDocument:"Source Document",noMovements:"No movements for this item.",
     noVariants:"No variants", required:"Enter item code, Arabic name and base unit.",
@@ -127,7 +129,11 @@ export default function ProductsPage({ language,canWrite=false,isActive=true }: 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const [draft, setDraft] = useState({ sku:"", warehouseId:"", nameAr:"", nameEn:"", kind:"raw_material" as ProductKind, unit:"", barcode:"", reorder:"0", sizes:"", colors:"" });
+  const [draft, setDraft] = useState({ sku:"", warehouseId:"", nameAr:"", nameEn:"", kind:"raw_material" as ProductKind, unit:"", barcode:"", reorder:"0", sizes:"", colors:"", canManufacture:"", canPurchaseReady:"" });
+  type ImportRow = { nameAr: string; nameEn: string; kind: string; unit: string; barcode: string; reorder: number; canManufacture: boolean | null; canPurchaseReady: boolean | null; error: string };
+  const [importPreview, setImportPreview] = useState<{ fileName: string; rows: ImportRow[] } | null>(null);
+  const [importWarehouseId, setImportWarehouseId] = useState("");
+  const [importing, setImporting] = useState(false);
   const [columnPreferencesReady,setColumnPreferencesReady]=useState(false);
 
   const movementProductRows=productMovements.length?productMovements.reduce((rows:any,m:any)=>{const previous=rows.length?rows[rows.length-1].running:0;return [...rows,{...m,running:previous+Number(m.quantity_in||0)-Number(m.quantity_out||0)}];},[]):[];
@@ -304,10 +310,12 @@ export default function ProductsPage({ language,canWrite=false,isActive=true }: 
     let generatedSku="";
     let savedProductId=editingId;
     if(editingId){
-      const result=await supabase.from("products").update({
+      const result=await (supabase as any).from("products").update({
         sku:draft.sku.trim().toUpperCase(),name_ar:draft.nameAr.trim(),name_en:draft.nameEn.trim()||null,
         product_kind:draft.kind,base_unit:draft.unit,
-        barcode:draft.barcode.trim()||null,reorder_level:Math.max(0,Number(draft.reorder)||0)
+        barcode:draft.barcode.trim()||null,reorder_level:Math.max(0,Number(draft.reorder)||0),
+        can_manufacture:draft.canManufacture===""?null:draft.canManufacture==="true",
+        can_purchase_ready:draft.canPurchaseReady===""?null:draft.canPurchaseReady==="true"
       }).eq("id",editingId);
       saveError=result.error;
     }else{
@@ -320,6 +328,13 @@ export default function ProductsPage({ language,canWrite=false,isActive=true }: 
       saveError=result.error;
       generatedSku=result.data?.[0]?.sku||"";
       savedProductId=result.data?.[0]?.id||"";
+      if(!saveError&&savedProductId){
+        const flags=await (supabase as any).from("products").update({
+          can_manufacture:draft.canManufacture===""?null:draft.canManufacture==="true",
+          can_purchase_ready:draft.canPurchaseReady===""?null:draft.canPurchaseReady==="true"
+        }).eq("id",savedProductId);
+        if(flags.error)saveError=flags.error;
+      }
     }
     if (saveError) {
       setError(saveError.code === "23505" ? t.duplicate : getDatabaseError(saveError,language));
@@ -336,8 +351,8 @@ export default function ProductsPage({ language,canWrite=false,isActive=true }: 
       }
       setPendingImage(null); setPendingImageUrl(""); setPendingImageDelete(false); setEditingImage(null); setEditingImageUrl("");
       setNotice(editingId?(ar?"تم تحديث بيانات الصنف.":"Item updated."):(ar?("تم حفظ الصنف بالكود "+generatedSku):("Item saved with code "+generatedSku))); setShowForm(false);setEditingId("");
-      setDraft({ sku:"", warehouseId:"", nameAr:"", nameEn:"", kind:"raw_material", unit:"", barcode:"", reorder:"0", sizes:"", colors:"" });
-      invalidateQueryCache("products:"); await load(true);
+      setDraft({ sku:"", warehouseId:"", nameAr:"", nameEn:"", kind:"raw_material", unit:"", barcode:"", reorder:"0", sizes:"", colors:"", canManufacture:"", canPurchaseReady:"" });
+      invalidateQueryCache("products:"); invalidateQueryCache("erp-reference:"); await load(true);
       if (imageError) setError(imageError);
     }
     setBusy(false);
@@ -350,10 +365,115 @@ export default function ProductsPage({ language,canWrite=false,isActive=true }: 
     setPendingImageDelete(true); setEditingImageUrl(""); setImageDeleteConfirm(false);
     setNotice(ar?"ستُحذف الصورة الحالية عند حفظ التعديلات. إلغاء النموذج سيبقيها كما هي.":"The current image will be deleted when you save. Cancelling the form keeps it unchanged.");
   }
-  function openCreate(){setEditingId("");setDraft({sku:"",warehouseId:"",nameAr:"",nameEn:"",kind:"raw_material",unit:"",barcode:"",reorder:"0",sizes:"",colors:""});setPendingImage(null);setPendingImageUrl("");setEditingImage(null);setEditingImageUrl("");setImageDeleteConfirm(false);setPendingImageDelete(false);setError("");setNotice("");setShowForm(true);}
+  function openCreate(){setEditingId("");setDraft({sku:"",warehouseId:"",nameAr:"",nameEn:"",kind:"raw_material",unit:"",barcode:"",reorder:"0",sizes:"",colors:"",canManufacture:"",canPurchaseReady:""});setPendingImage(null);setPendingImageUrl("");setEditingImage(null);setEditingImageUrl("");setImageDeleteConfirm(false);setPendingImageDelete(false);setError("");setNotice("");setShowForm(true);}
  // Dashboard shortcut: same action as this page's own "Add item" button.
  useCreateIntent("newProduct", () => { if (canWrite) openCreate(); });
-  function openEdit(item:ProductView){setEditingId(item.id);setDraft({sku:item.sku,warehouseId:"",nameAr:item.name_ar,nameEn:item.name_en||"",kind:item.product_kind as ProductKind,unit:item.base_unit,barcode:item.barcode||"",reorder:String(item.reorder_level),sizes:"",colors:""});setPendingImage(null);setPendingImageUrl("");setEditingImage(null);setEditingImageUrl("");setImageDeleteConfirm(false);setPendingImageDelete(false);setError("");setNotice("");setShowForm(true); void (async()=>{ try{ const latest=await listLatestAttachments("product",[item.id]); const row=latest.get(item.id)||null; if(!row) return; const url=await resolveAttachmentUrl(row.storage_path); setEditingImage(row); setEditingImageUrl(url); }catch{ /* image is optional */ } })();}
+  function prepareProductImport(matrix: string[][], fileName: string) {
+    const headers = (matrix[0] || []).map((h) => String(h || "").trim().toLowerCase());
+    const findCol = (...aliases: string[]) => headers.findIndex((h) => aliases.includes(h));
+    const cols = {
+      nameAr: findCol("الاسم بالعربية", "name_ar", "الاسم", "name"),
+      nameEn: findCol("الاسم بالإنجليزية", "name_en"),
+      kind: findCol("النوع", "type", "product_kind", "kind"),
+      unit: findCol("الوحدة الأساسية", "الوحدة", "unit", "base_unit"),
+      barcode: findCol("الباركود", "barcode"),
+      reorder: findCol("حد إعادة الطلب", "reorder", "reorder_level"),
+      canManufacture: findCol("قابل للتصنيع", "can_manufacture"),
+      canPurchaseReady: findCol("قابل للشراء جاهزاً", "قابل للشراء جاهزا", "can_purchase_ready"),
+    };
+    if (cols.nameAr < 0) { setError(ar ? "الملف يجب أن يحتوي عمود «الاسم بالعربية»." : "The file must include an Arabic name column."); return; }
+    const parseFlag = (value: string): { value: boolean | null; invalid: boolean } => {
+      const v = String(value || "").trim().toLowerCase();
+      if (["نعم", "yes", "true", "1"].includes(v)) return { value: true, invalid: false };
+      if (["لا", "no", "false", "0"].includes(v)) return { value: false, invalid: false };
+      return v === "" ? { value: null, invalid: false } : { value: null, invalid: true };
+    };
+    const kindByLabel = (value: string): string => {
+      const v = String(value || "").trim();
+      if (!v) return "raw_material";
+      const byCode = productTypes.find((x) => x.code === v);
+      if (byCode) return byCode.code;
+      const byLabel = productTypes.find((x) => x.name_ar === v || x.name_en === v);
+      return byLabel?.code || v;
+    };
+    const unitCode = (value: string): string => {
+      const v = String(value || "").trim();
+      const byCode = units.find((x) => x.code === v);
+      if (byCode) return byCode.code;
+      const byName = units.find((x) => x.name_ar === v || x.name_en === v);
+      return byName?.code || "";
+    };
+    const rows: ImportRow[] = matrix.slice(1)
+      .filter((row) => row.some((c) => String(c || "").trim() !== ""))
+      .map((row) => {
+        const nameAr = String(row[cols.nameAr] || "").trim();
+        const unit = cols.unit >= 0 ? unitCode(String(row[cols.unit] || "")) : "";
+        const kind = cols.kind >= 0 ? kindByLabel(String(row[cols.kind] || "")) : "raw_material";
+        const canManufacture = cols.canManufacture >= 0 ? parseFlag(String(row[cols.canManufacture] || "")) : { value: null, invalid: false };
+        const canPurchaseReady = cols.canPurchaseReady >= 0 ? parseFlag(String(row[cols.canPurchaseReady] || "")) : { value: null, invalid: false };
+        const reorderRaw = cols.reorder >= 0 ? String(row[cols.reorder] || "").trim() : "";
+        const reorderInvalid = reorderRaw !== "" && !Number.isFinite(Number(reorderRaw));
+        const error = !nameAr ? (ar ? "الاسم مطلوب" : "Name required")
+          : !unit ? (ar ? "الوحدة مطلوبة أو غير معروفة" : "Unit required or unknown")
+          : !productTypes.some((x) => x.code === kind) ? (ar ? "النوع غير معروف" : "Unknown type")
+          : (canManufacture.invalid || canPurchaseReady.invalid) ? (ar ? "قيمة تصنيف غير مفهومة (نعم/لا)" : "Unrecognized classification value (yes/no)")
+          : reorderInvalid ? (ar ? "حد إعادة طلب غير رقمي" : "Non-numeric reorder level") : "";
+        return {
+          nameAr, nameEn: cols.nameEn >= 0 ? String(row[cols.nameEn] || "").trim() : "",
+          kind, unit, barcode: cols.barcode >= 0 ? String(row[cols.barcode] || "").trim() : "",
+          reorder: reorderInvalid ? 0 : Math.max(0, Number(reorderRaw) || 0),
+          canManufacture: canManufacture.value,
+          canPurchaseReady: canPurchaseReady.value,
+          error,
+        };
+      });
+    if (!rows.length) { setError(ar ? "لا توجد صفوف بيانات في الملف." : "No data rows in the file."); return; }
+    setImportWarehouseId(warehouses[0]?.id || "");
+    setImportPreview({ fileName, rows });
+  }
+  async function confirmProductImport() {
+    if (!supabase || !importPreview || !importWarehouseId) return;
+    setImporting(true); setError("");
+    try {
+      const scope = await getErpScope();
+      const errors: string[] = [];
+      let inserted = 0;
+      let failed = 0;
+      for (const [index, row] of importPreview.rows.entries()) {
+        if (row.error) { failed += 1; errors.push(`#${index + 2}: ${row.error}`); continue; }
+        const result = await (supabase as any).rpc("create_product_for_warehouse", {
+          p_organization_id: scope.organizationId, p_warehouse_id: importWarehouseId,
+          p_name_ar: row.nameAr, p_name_en: row.nameEn, p_product_kind: row.kind,
+          p_base_unit: row.unit, p_barcode: row.barcode || null, p_reorder_level: row.reorder, p_variants: [],
+        });
+        if (result.error) { failed += 1; errors.push(`#${index + 2}: ${result.error.code || "error"}`); continue; }
+        // The item now exists: flag-update failures are warnings, not failed rows.
+        inserted += 1;
+        const newId = result.data?.[0]?.id;
+        if (newId && (row.canManufacture !== null || row.canPurchaseReady !== null)) {
+          const flags = await (supabase as any).from("products").update({ can_manufacture: row.canManufacture, can_purchase_ready: row.canPurchaseReady }).eq("id", newId);
+          if (flags.error) errors.push(`#${index + 2}: classification flags not saved (${flags.error.code || "error"})`);
+        }
+      }
+      const logResult = await (supabase as any).from("import_logs").insert({
+        organization_id: scope.organizationId, branch_id: scope.branchId, user_id: scope.userId,
+        entity_type: "products", file_name: importPreview.fileName,
+        total_rows: importPreview.rows.length, inserted_rows: inserted, failed_rows: failed,
+        status: failed === importPreview.rows.length ? "failed" : "completed",
+        details: { errors: errors.slice(0, 50) },
+      });
+      if (logResult.error) errors.push(`import_logs: ${logResult.error.code || "error"}`);
+      setImportPreview(null);
+      setNotice(ar ? `تم استيراد ${inserted} صنف${failed ? ` وفشل ${failed}` : ""}.` : `Imported ${inserted} item(s)${failed ? `, ${failed} failed` : ""}.`);
+      invalidateQueryCache("erp-reference:");
+      await load(true);
+    } catch {
+      setError(getDatabaseError(null, language));
+    } finally {
+      setImporting(false);
+    }
+  }
+  function openEdit(item:ProductView){setEditingId(item.id);setDraft({sku:item.sku,warehouseId:"",nameAr:item.name_ar,nameEn:item.name_en||"",kind:item.product_kind as ProductKind,unit:item.base_unit,barcode:item.barcode||"",reorder:String(item.reorder_level),sizes:"",colors:"",canManufacture:item.can_manufacture===null||item.can_manufacture===undefined?"":String(item.can_manufacture),canPurchaseReady:item.can_purchase_ready===null||item.can_purchase_ready===undefined?"":String(item.can_purchase_ready)});setPendingImage(null);setPendingImageUrl("");setEditingImage(null);setEditingImageUrl("");setImageDeleteConfirm(false);setPendingImageDelete(false);setError("");setNotice("");setShowForm(true); void (async()=>{ try{ const latest=await listLatestAttachments("product",[item.id]); const row=latest.get(item.id)||null; if(!row) return; const url=await resolveAttachmentUrl(row.storage_path); setEditingImage(row); setEditingImageUrl(url); }catch{ /* image is optional */ } })();}
   async function toggleActive(item:ProductView){if(!supabase||!canWrite)return;setBusy(true);setError("");setNotice("");const {error}=await supabase.from("products").update({is_active:!item.is_active}).eq("id",item.id);if(error)setError(getDatabaseError(error,language));else{invalidateQueryCache("products:");setNotice(ar?(item.is_active?"تم إيقاف الصنف.":"تم تفعيل الصنف."):(item.is_active?"Item deactivated.":"Item activated."));await load(true);}setBusy(false);}
   async function addVariant(event:FormEvent<HTMLFormElement>){
     event.preventDefault();if(!supabase||!canWrite||!selected)return;
@@ -411,6 +531,7 @@ export default function ProductsPage({ language,canWrite=false,isActive=true }: 
           <Search size={16}/>
           <input className="catalog-search" value={query} onChange={e=>setQuery(e.target.value)} placeholder={t.search}/><button type="button" className="catalog-button icon-only-action" style={{marginInlineStart:6}} onClick={()=>setSearchCameraOpen(true)} title={ar?"مسح باركود بكاميرا الموبايل للبحث":"Scan barcode with phone camera to search"} aria-label={ar?"مسح باركود بكاميرا الموبايل للبحث":"Scan barcode with phone camera to search"}><Camera size={16}/></button>
         </div>
+        {canWrite&&<ExcelImportButton language={language} disabled={importing} onRows={prepareProductImport}/>}
         <button type="button" className="catalog-button export-excel-button" onClick={()=>downloadExcelFile("Products",[t.sku,t.name,t.kind,t.unit,t.barcode,t.reorder,ar?"الرصيد الحالي":"Current Balance",t.active],sorted.map(p=>[shortDocumentNumber(p.sku),ar?p.name_ar:(p.name_en||p.name_ar),kindLabel(p.product_kind),units.find(u=>u.code===p.base_unit)?.[ar?"name_ar":"name_en"]||p.base_unit,p.barcode||"",Number(p.reorder_level||0),p.product_kind==="service"?0:Number(productBalances[p.id]||0),p.is_active?t.activeLabel:t.inactiveLabel]))}>{ar?"تصدير Excel":"Export Excel"}</button>
         {canWrite&&<button className="catalog-button primary" onClick={openCreate}><Plus size={16}/>{t.add}</button>}
       </div>
@@ -433,7 +554,7 @@ export default function ProductsPage({ language,canWrite=false,isActive=true }: 
           <td>{visibleColumns.image!==false&&productImages[p.id]&&<ProductImageButton label={`${ar?"عرض صورة":"View image of"} ${ar?p.name_ar:(p.name_en||p.name_ar)}`} onOpen={()=>setImageViewer({url:productImages[p.id],title:ar?p.name_ar:(p.name_en||p.name_ar),mime:"image/jpeg"})}/>}</td>
           {visibleColumns.sku&&<td className="document-number">{shortDocumentNumber(p.sku)}</td>}
           {visibleColumns.name&&<td className="product-name-cell">{canWrite?<button type="button" className="product-name-link" title={t.edit} aria-label={`${t.edit}: ${ar?p.name_ar:(p.name_en||p.name_ar)}`} onClick={e=>{e.stopPropagation();openEdit(p);}}><strong>{ar?p.name_ar:(p.name_en||p.name_ar)}</strong></button>:<strong>{ar?p.name_ar:(p.name_en||p.name_ar)}</strong>}<small>{ar?(p.name_en||""):p.name_ar}</small></td>}
-          {visibleColumns.kind&&<td><span className="type-chip">{kindLabel(p.product_kind)}</span></td>}
+          {visibleColumns.kind&&<td><span className="type-chip" title={`${t.canManufacture}: ${p.can_manufacture===null||p.can_manufacture===undefined?t.unclassified:p.can_manufacture?t.yesOpt:t.noOpt} · ${t.canPurchaseReady}: ${p.can_purchase_ready===null||p.can_purchase_ready===undefined?t.unclassified:p.can_purchase_ready?t.yesOpt:t.noOpt}`}>{kindLabel(p.product_kind)}</span></td>}
           {visibleColumns.unit&&<td>{units.find(u=>u.code===p.base_unit)?.[ar?"name_ar":"name_en"] ?? p.base_unit}</td>}
           {visibleColumns.barcode&&<td>{p.barcode||"—"}</td>}{visibleColumns.reorder&&<td className={((Number(p.reorder_level))<0?"negative-value":"")}>{Number(p.reorder_level).toLocaleString("en-US")}</td>}{visibleColumns.balance&&<td className={((Number(productBalances[p.id]||0))<0?"negative-value":"")}>{p.product_kind==="service"?"—":<button type="button" className="balance-value-link" title={t.movementReport} aria-label={`${t.movementReport}: ${ar?p.name_ar:(p.name_en||p.name_ar)}`} onClick={e=>{e.stopPropagation();setMovementProduct(p);}}>{Number(productBalances[p.id]||0).toLocaleString("en-US",{maximumFractionDigits:3})}</button>}</td>}
           {visibleColumns.variants&&<td>{p.product_kind==="finished_good"?<button className="catalog-button" onClick={()=>{setSelected(p);setVariantDraft({size:"",color:""});setError("");}} title={p.variant_count?`${p.variant_count} ${t.variantCount}`:t.variants} aria-label={p.variant_count?`${p.variant_count} ${t.variantCount}`:t.variants}><Layers size={15}/>{p.variant_count?`${p.variant_count} ${t.variantCount}`:t.variants}</button>:p.variant_count?<button className="catalog-button" onClick={()=>setSelected(p)} title={`${p.variant_count} ${t.variantCount}`} aria-label={`${p.variant_count} ${t.variantCount}`}><Layers size={15}/>{`${p.variant_count} ${t.variantCount}`}</button>:"—"}</td>}
@@ -461,6 +582,8 @@ export default function ProductsPage({ language,canWrite=false,isActive=true }: 
       <form onSubmit={submit}><div className="catalog-form">
         {editingId?<label>{t.sku}<input autoFocus dir="ltr" value={draft.sku} onChange={e=>setDraft({...draft,sku:e.target.value})}/></label>:<><label>{t.warehouse}<PlaceholderSelect value={draft.warehouseId} required hint={ar?"اختر المخزن":"Select warehouse"} label={t.warehouse} onChange={e=>setDraft({...draft,warehouseId:e.target.value})}>{warehouses.map(w=><option key={w.id} value={w.id}>{ar?w.name_ar:(w.name_en||w.name_ar)}</option>)}</PlaceholderSelect></label><div className="full"><small className="operation-subtitle">{t.autoSku}</small></div></>}
         <label>{t.kind}<select value={draft.kind} onChange={e=>{const kind=e.target.value as ProductKind;setDraft({...draft,kind});if(kind!=="finished_good"&&kind!=="purchased_good"){setPendingImage(null);setPendingImageUrl("");}}}>{productTypes.map(type=><option key={type.code} value={type.code}>{ar?type.name_ar:(type.name_en||type.name_ar)}</option>)}</select></label>
+        <label>{t.canManufacture}<select value={draft.canManufacture} onChange={e=>setDraft({...draft,canManufacture:e.target.value})}><option value="">{t.unclassified}</option><option value="true">{t.yesOpt}</option><option value="false">{t.noOpt}</option></select></label>
+        <label>{t.canPurchaseReady}<select value={draft.canPurchaseReady} onChange={e=>setDraft({...draft,canPurchaseReady:e.target.value})}><option value="">{t.unclassified}</option><option value="true">{t.yesOpt}</option><option value="false">{t.noOpt}</option></select></label>
         <label>{t.nameAr}<input value={draft.nameAr} onChange={e=>setDraft({...draft,nameAr:e.target.value})}/></label>
         <label>{t.nameEn}<input dir="ltr" value={draft.nameEn} onChange={e=>setDraft({...draft,nameEn:e.target.value})}/></label>
         <label>{t.unit}<PlaceholderSelect value={draft.unit} hint={ar?"اختر الوحدة":"Select unit"} label={t.unit} onChange={e=>setDraft({...draft,unit:e.target.value})}>{units.map(u=><option key={u.code} value={u.code}>{ar?u.name_ar:(u.name_en||u.name_ar)}</option>)}</PlaceholderSelect></label>
@@ -477,7 +600,13 @@ export default function ProductsPage({ language,canWrite=false,isActive=true }: 
       <div className="catalog-form-actions"><button type="button" className="catalog-button" onClick={()=>setShowForm(false)}>{t.cancel}</button><button type="submit" disabled={busy||!units.length||(!editingId&&!warehouses.length)} className="catalog-button primary"><Plus size={15}/>{busy?"…":editingId?t.update:t.create}</button></div>
       </form>
     </div></div>}
-    {movementProduct&&<div className="modal-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget)setMovementProduct(null);}}><div className="catalog-modal wide" role="dialog" aria-modal="true"><div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}><div><h2>{t.movementReport}</h2><p>{ar?movementProduct.name_ar:movementProduct.name_en||movementProduct.name_ar} · {shortDocumentNumber(movementProduct.sku)}</p></div><button className="catalog-button icon-only-action" onClick={()=>setMovementProduct(null)} title={ar?"إغلاق":"Close"} aria-label={ar?"إغلاق":"Close"}><X size={17}/></button></div>{movementLoading?<div className="empty-state">{t.loading}</div>:productMovements.length===0?<div className="empty-state">{t.noMovements}</div>:<div className="table-wrap"><table><thead><tr><th>{ar?"التاريخ":"Date"}</th><th>{ar?"النوع":"Type"}</th><th>{t.warehouse}</th><th>{ar?"وارد":"Inbound"}</th><th>{ar?"منصرف":"Outbound"}</th><th>{t.unit}</th><th>{t.runningBalance}</th><th>{t.sourceDocument}</th></tr></thead><tbody>{[...movementProductRows].reverse().map((m:any)=><tr key={m.id}><td>{formatDate(m.movement_date)}</td><td>{movementTypeLabel(m.movement_type,ar)}</td><td>{warehouses.find(w=>w.id===m.warehouse_id)?.[ar?"name_ar":"name_en"]||"—"}</td><td className={((Number(m.quantity_in||0))<0?"negative-value":"")}>{Number(m.quantity_in||0).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:4})}</td><td className={((Number(m.quantity_out||0))<0?"negative-value":"")}>{Number(m.quantity_out||0).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:4})}</td><td>{m.unit_code||"—"}</td><td className={((Number(m.running||0))<0?"negative-value":"")}>{Number(m.running||0).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:4})}</td><td>{m.sourceLabel||"—"}</td></tr>)}</tbody><tfoot><tr><th>{ar?"الإجمالي":"Total"}: {movementProductRows.length}</th><th/><th/><th>{movementProductRows.reduce((s:number,m:any)=>s+Number(m.quantity_in||0),0).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:4})}</th><th>{movementProductRows.reduce((s:number,m:any)=>s+Number(m.quantity_out||0),0).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:4})}</th><th/><th>{movementProductRows.length?Number(movementProductRows[movementProductRows.length-1].running||0).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:4}):"—"}</th><th/></tr></tfoot></table>{movementProductRows.length>0&&<div style={{paddingTop:8,fontWeight:600}}>{ar?"إجمالي وارد / إجمالي منصرف: ":"Total Inbound / Outbound: "}{Number(movementProductTotals.incoming||0).toLocaleString("en-US")} / {Number(movementProductTotals.outgoing||0).toLocaleString("en-US")}</div>}</div>}</div></div>}
+    {movementProduct&&<div className="modal-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget)setMovementProduct(null);}}><div className="catalog-modal wide" role="dialog" aria-modal="true"><div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}><div><h2>{t.movementReport}</h2><p>{ar?movementProduct.name_ar:movementProduct.name_en||movementProduct.name_ar} · {shortDocumentNumber(movementProduct.sku)}</p></div><button className="catalog-button icon-only-action" onClick={()=>setMovementProduct(null)} title={ar?"إغلاق":"Close"} aria-label={ar?"إغلاق":"Close"}><X size={17}/></button></div>{movementLoading?<div className="empty-state">{t.loading}</div>:productMovements.length===0?<div className="empty-state">{t.noMovements}</div>:<div className="table-wrap"><table><thead><tr><th>{ar?"التاريخ":"Date"}</th><th>{ar?"النوع":"Type"}</th><th>{t.warehouse}</th><th>{ar?"وارد":"Inbound"}</th><th>{ar?"منصرف":"Outbound"}</th><th>{t.unit}</th><th>{t.runningBalance}</th><th>{t.sourceDocument}</th></tr></thead><tbody>{[...movementProductRows].reverse().map((m:any)=><tr key={m.id}><td>{formatDate(m.movement_date)}</td><td>{movementTypeLabel(m.movement_type,ar)}</td><td>{warehouses.find(w=>w.id===m.warehouse_id)?.[ar?"name_ar":"name_en"]||"—"}</td><td className={((Number(m.quantity_in||0))<0?"negative-value":"")}>{fmtQty(m.quantity_in)}</td><td className={((Number(m.quantity_out||0))<0?"negative-value":"")}>{fmtQty(m.quantity_out)}</td><td>{m.unit_code||"—"}</td><td className={((Number(m.running||0))<0?"negative-value":"")}>{fmtQty(m.running)}</td><td>{m.sourceLabel||"—"}</td></tr>)}</tbody><tfoot><tr><th>{ar?"الإجمالي":"Total"}: {movementProductRows.length}</th><th/><th/><th>{fmtQty(movementProductRows.reduce((s:number,m:any)=>s+Number(m.quantity_in||0),0))}</th><th>{fmtQty(movementProductRows.reduce((s:number,m:any)=>s+Number(m.quantity_out||0),0))}</th><th/><th>{movementProductRows.length?fmtQty(movementProductRows[movementProductRows.length-1].running):"—"}</th><th/></tr></tfoot></table>{movementProductRows.length>0&&<div style={{paddingTop:8,fontWeight:600}}>{ar?"إجمالي وارد / إجمالي منصرف: ":"Total Inbound / Outbound: "}{Number(movementProductTotals.incoming||0).toLocaleString("en-US")} / {Number(movementProductTotals.outgoing||0).toLocaleString("en-US")}</div>}</div>}</div></div>}
+    {importPreview&&<div className="modal-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget&&!importing)setImportPreview(null);}}><div className="catalog-modal wide" role="dialog" aria-modal="true"><div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}><div><h2>{ar?"معاينة استيراد الأصناف من Excel":"Import Items from Excel Preview"}</h2><p>{importPreview.fileName} · {importPreview.rows.length} {ar?"صف":"row(s)"} · {importPreview.rows.filter(r=>r.error).length} {ar?"غير صالح":"invalid"}</p></div><button className="catalog-button icon-only-action" onClick={()=>setImportPreview(null)} disabled={importing} title={ar?"إغلاق":"Close"} aria-label={ar?"إغلاق":"Close"}><X size={17}/></button></div>
+      <label>{t.warehouse}<PlaceholderSelect value={importWarehouseId} required hint={ar?"اختر المخزن":"Select warehouse"} label={t.warehouse} onChange={e=>setImportWarehouseId(e.target.value)}>{warehouses.map(w=><option key={w.id} value={w.id}>{ar?w.name_ar:(w.name_en||w.name_ar)}</option>)}</PlaceholderSelect></label>
+      <div className="table-wrap" style={{marginTop:12}}><table><thead><tr><th>{t.nameAr}</th><th>{t.kind}</th><th>{t.unit}</th><th>{t.barcode}</th><th>{ar?"الحالة":"Status"}</th></tr></thead><tbody>{importPreview.rows.slice(0,20).map((r,i)=><tr key={i}><td>{r.nameAr||"—"}</td><td>{kindLabel(r.kind)}</td><td>{r.unit||"—"}</td><td>{r.barcode||"—"}</td><td>{r.error?<span className="negative-value">{r.error}</span>:"✓"}</td></tr>)}</tbody><tfoot><tr><th>{ar?"الإجمالي":"Total"}: {importPreview.rows.length}</th><th/><th/><th/><th/></tr></tfoot></table></div>
+      {importPreview.rows.length>20&&<p className="caption">{ar?`يُعرض أول 20 صفاً فقط.`:`Showing first 20 rows only.`}</p>}
+      <div className="catalog-form-actions"><button type="button" className="catalog-button" onClick={()=>setImportPreview(null)} disabled={importing}>{t.cancel}</button><button type="button" className="catalog-button primary" onClick={()=>void confirmProductImport()} disabled={importing||!importWarehouseId||importPreview.rows.every(r=>r.error)}>{importing?"…":ar?"تأكيد الاستيراد":"Confirm Import"}</button></div>
+    </div></div>}
     {imageViewer&&<AttachmentViewer target={imageViewer} language={language} onClose={()=>setImageViewer(null)}/>}
     {searchCameraOpen&&<BarcodeCameraScanner language={language} onDetected={code=>{setSearchCameraOpen(false);setQuery(code);}} onClose={()=>setSearchCameraOpen(false)}/>}
     {barcodeScannerOpen&&<BarcodeCameraScanner language={language} onDetected={code=>{setBarcodeScannerOpen(false);setDraft(v=>({...v,barcode:code}));}} onClose={()=>setBarcodeScannerOpen(false)}/>}
