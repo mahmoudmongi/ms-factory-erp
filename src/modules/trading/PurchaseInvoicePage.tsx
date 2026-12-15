@@ -651,7 +651,7 @@ async function createPurchaseItem(e:FormEvent<HTMLFormElement>){
  const editActiveLines=editLines.filter(line=>!line.remove);
  const editQtyMismatch=editLines.filter(line=>!line.remove).filter(line=>{const detail=selectedInvoiceDetailLines.find(x=>x.id===line.id);return (line.isNew||(detail&&!metaByInvoice.get(selectedInvoice?.id||"")?.purchase_order_id&&!detail.receiptLinked));}).some(line=>Math.abs((Number(line.accepted_quantity)||0)+(Number(line.rejected_quantity)||0)-(Number(line.received_quantity)||0))>0.000001);
  // Dashboard shortcut: same action as this page's own "New Invoice" button.
- useCreateIntent("newPurchaseInvoice", () => { if (!canWrite) return; setError(""); setNotice(""); setOneStepDate(localDateString()); setShow(true); });
+ useCreateIntent("newPurchaseInvoice", () => { if (!isActive) return false; if (!canWrite) return; setError(""); setNotice(""); setOneStepDate(localDateString()); setShow(true); });
  return <section>
   <div className="module-toolbar"><div><h2>{t.title}</h2><p>{t.subtitle}</p></div><div className="catalog-actions"><button className="catalog-button export-excel-button" onClick={exportInvoices}><FileSpreadsheet size={15}/>{ar?"تصدير Excel":"Export Excel"}</button>{canWrite&&<button className="catalog-button primary" onClick={()=>{setError("");setNotice("");setOneStepDate(localDateString());setShow(true);}} ><Plus size={15}/>{t.new}</button>}</div></div>
   {notice&&<div className="auth-message success">{notice}</div>}{error&&<div className="auth-message error" role="alert">{error}</div>}

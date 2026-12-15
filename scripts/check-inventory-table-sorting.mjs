@@ -10,10 +10,7 @@ assert.match(source, /localeCompare\(String\(right\?\?""\),ar\?"ar":"en",\{numer
 for (const token of ["sortedBalances", "sortedMoves", "sortedTransfers", "sortedCounts", "sortedFifo", "sortedValuations"]) {
   assert.ok(source.includes(token), "Missing sorted inventory register " + token);
 }
-for (const token of ["balances:", "movements:", "transfers:", "counts:", "valuation:", "fifo_aging:"]) {
-  assert.ok(source.includes(token), "Missing sort options for inventory tab " + token);
-}
-assert.match(source, /aria-label=\{ar\?"ترتيب حسب":"Sort by"\}/, "Sort selector must have an accessible bilingual label");
+assert.ok(source.includes("function sortHeader(") && source.includes("table-sort-trigger"), "Inventory tables must sort from clickable headers");
 for (const token of ["visibleBalances.map(x=><tr", "visibleMoves.map(m=><tr", "visibleTransfers.map(x=><tr", "visibleValuations.map(x=><tr", "visibleFifo.map((x,i)=>"]) {
   assert.ok(source.includes(token), "Visible rows must use sorted results: " + token);
 }

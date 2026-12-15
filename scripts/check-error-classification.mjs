@@ -42,7 +42,7 @@ assert.match(classificationMigration, /guard_product_manufacture/, "Server guard
 assert.match(classificationMigration, /guard_product_purchase_ready/, "Server guard for purchasable products must exist");
 // Dashboard voucher shortcuts: the non-owning Treasury copy must not consume
 // the create intent (returning false keeps it pending for the owning copy).
-assert.match(treasury, /if \(!vouchersOnly\) return false; if \(!canWrite\) return;/, "Treasury voucher intent: wrong copy returns false (keep pending), right copy without write consumes silently");
-assert.match(treasury, /if \(vouchersOnly\) return false; if \(!canWrite\) return;/, "Treasury transfer intent: wrong copy returns false (keep pending), right copy without write consumes silently");
+assert.match(treasury, /if \(!isActive\) return false; if \(!vouchersOnly\) return false; if \(!canWrite\) return;/, "Treasury voucher intent: hidden/wrong copy returns false (keep pending), right copy without write consumes silently");
+assert.match(treasury, /if \(!isActive\) return false; if \(vouchersOnly\) return false; if \(!canWrite\) return;/, "Treasury transfer intent: hidden/wrong copy returns false (keep pending), right copy without write consumes silently");
 
 console.log("Error classification, qty trim and inactive-account picker contracts passed.");

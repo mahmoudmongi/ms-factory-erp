@@ -393,7 +393,7 @@ input, select, textarea { max-width:100%; }
 .nav-order-actions button:hover { color:#2457c5; background:#edf2ff; }
 .nav-order-actions button:disabled { opacity:.2; cursor:default; }
 .dashboard-actions { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
-.dashboard-tabs { display:flex; gap:5px; padding:4px; border:1px solid #e3e8f0; border-radius:10px; background:#fff; }
+.dashboard-tabs { display:flex; gap:8px; padding:0; border:0; background:transparent; }
 .dashboard-tabs button { display:flex; align-items:center; gap:6px;  padding:4px 10px; border:0;    font-size:12px; }
 .dashboard-tabs button.selected {   font-weight:bold; }
 .metric-card-clickable { width:100%; border:1px solid #e7ebf1; text-align:start; font:inherit; cursor:pointer; transition:transform .15s ease,box-shadow .15s ease; }
@@ -495,6 +495,18 @@ html[data-theme="dark"] .metrics .metric-card:nth-child(1) .metric-icon { color:
 html[data-theme="dark"] .metrics .metric-card:nth-child(2) .metric-icon { color:#8ce0c7; background:#1d493f; }
 html[data-theme="dark"] .metrics .metric-card:nth-child(3) .metric-icon { color:#ffd49a; background:#4a3824; }
 html[data-theme="dark"] .metrics .metric-card:nth-child(4) .metric-icon { color:#d2b4ff; background:#3b2b54; }
+.dashboard-financial-grid .metric-card:nth-child(1) .metric-icon { color:#2563eb; background:#eaf1ff; }
+.dashboard-financial-grid .metric-card:nth-child(2) .metric-icon { color:#0f8a70; background:#e6f7f1; }
+.dashboard-financial-grid .metric-card:nth-child(3) .metric-icon { color:#9a5a13; background:#fff3df; }
+.dashboard-financial-grid .metric-card:nth-child(4) .metric-icon { color:#7c4fc4; background:#f2eaff; }
+.dashboard-financial-grid .metric-card:nth-child(5) .metric-icon { color:#c2410c; background:#fff1e6; }
+.dashboard-financial-grid .metric-card:nth-child(6) .metric-icon { color:#be185d; background:#fdeef6; }
+html[data-theme="dark"] .dashboard-financial-grid .metric-card:nth-child(1) .metric-icon { color:#a9c3ff; background:#253b5f; }
+html[data-theme="dark"] .dashboard-financial-grid .metric-card:nth-child(2) .metric-icon { color:#8ce0c7; background:#1d493f; }
+html[data-theme="dark"] .dashboard-financial-grid .metric-card:nth-child(3) .metric-icon { color:#ffd49a; background:#4a3824; }
+html[data-theme="dark"] .dashboard-financial-grid .metric-card:nth-child(4) .metric-icon { color:#d2b4ff; background:#3b2b54; }
+html[data-theme="dark"] .dashboard-financial-grid .metric-card:nth-child(5) .metric-icon { color:#ffb38a; background:#4d2c17; }
+html[data-theme="dark"] .dashboard-financial-grid .metric-card:nth-child(6) .metric-icon { color:#ffa8d2; background:#4d1a38; }
 
 /* Dark-mode coverage for all shared ERP surfaces */
 html[data-theme="dark"] .catalog-table-panel {
@@ -933,6 +945,15 @@ html[data-theme="dark"] .notice-dot { background:#8aaeff; }
 .workspace-tab { display:flex; align-items:center; gap:4px; flex:0 0 auto;    }
 .workspace-tab>button { border:0; padding:8px 12px; background:transparent; }
 .workspace-tab .workspace-tab-close { padding-inline:7px; font-size:18px; }
+.shortcut-overlay { position:fixed; inset:0; z-index:90; display:flex; flex-direction:column; background:#f3f6fb; }
+.shortcut-overlay-head { display:flex; justify-content:space-between; align-items:center; gap:12px; padding:10px 16px; background:#fff; border-bottom:1px solid #e7ebf1; }
+.shortcut-overlay-body { flex:1; overflow:auto; padding:14px; }
+html[data-theme="dark"] .shortcut-overlay { background:#0d1526; }
+html[data-theme="dark"] .shortcut-overlay-head { background:#111c30; border-bottom-color:#24334d; }
+/* Form shortcuts: only the creation modal shows — the host page behind it stays invisible. */
+.shortcut-overlay-form .shortcut-overlay-body section,
+.shortcut-overlay-form .shortcut-overlay-body > div { visibility:hidden; }
+.shortcut-overlay-form .modal-backdrop { visibility:visible; }
 .metrics { gap:10px; margin:8px 0; }
 .metric-card strong { margin:5px 0 0; }
 .metric-card small { display:none; }
@@ -1017,9 +1038,9 @@ html[data-theme="dark"] .dashboard-financial-group-label { color:#9fb0c9; }
 .reports-page .report-filters input,.reports-page .report-filters select { width:100%; min-width:0; min-height:38px; padding:8px 10px; border:1px solid var(--border,#dfe5ee); border-radius:8px; background:var(--surface,#fff); color:var(--text,#27344c); font:inherit; }
 .reports-page .report-tabs { margin:10px 0; padding-bottom:3px; }
 .reports-page .catalog-summary { grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:8px; margin:8px 0; }
-.reports-page .catalog-summary article { min-height:0; padding:8px 12px; border:1px solid var(--border,#e5eaf1); border-radius:11px; background:var(--surface,#fff); }
-.reports-page .catalog-summary article span { display:block; color:var(--muted,#64748b); font-size:11px; line-height:1.4; }
-.reports-page .catalog-summary article strong { display:block; margin-top:2px; color:var(--text,#172033); font-size:17px; font-variant-numeric:tabular-nums; }
+.reports-page .catalog-summary article { min-height:0; padding:14px 16px; border:1px solid var(--border,#e5eaf1); border-radius:11px; background:var(--surface,#fff); }
+.reports-page .catalog-summary article span { display:block; color:var(--muted,#64748b); font-size:12px; line-height:1.4; }
+.reports-page .catalog-summary article strong { display:block; margin-top:5px; color:var(--text,#172033); font-size:22px; font-variant-numeric:tabular-nums; }
 .reports-page .catalog-table-panel { overflow:hidden; border:1px solid var(--border,#e5eaf1); border-radius:13px; }
 .reports-page .catalog-table-panel table { min-width:780px; }
 .reports-page .catalog-table-panel thead th { position:sticky; top:0; z-index:1; background:var(--surface-soft,#f5f7fb); color:var(--text,#344054); white-space:nowrap; }
@@ -1033,7 +1054,7 @@ html[data-theme="dark"] .dashboard-financial-group-label { color:#9fb0c9; }
  .reports-page .report-filters label { min-width:0; }
  .reports-page .report-filters label:nth-child(n+4) { grid-column:span 2; }
  .reports-page .catalog-summary { grid-template-columns:repeat(2,minmax(0,1fr)); }
- .reports-page .catalog-summary article strong { font-size:17px; }
+ .reports-page .catalog-summary article strong { font-size:22px; }
  .reports-page .module-toolbar { align-items:flex-start; }
  .reports-page .module-toolbar .catalog-actions { flex-wrap:wrap; }
 }

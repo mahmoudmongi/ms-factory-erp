@@ -20,6 +20,14 @@ assert.match(importer, /create_product_for_warehouse/, "Product import must crea
 assert.match(importer, /import_logs/, "Product import must write an import_logs audit row");
 assert.match(settings, /ProductExcelImport/, "Settings Import Tools must host the product Excel importer");
 assert.match(settings, /أدوات الاستيراد/, "Settings tools tab must be named Import Tools");
+assert.match(importer, /downloadTemplate/, "Import engine must offer downloadable templates");
+assert.match(importer, /create_sales_invoice_one_step/, "Sales invoice import must create drafts through the existing one-step RPC (never posted)");
+assert.match(importer, /create_purchase_invoice_one_step/, "Purchase invoice import must create drafts through the existing one-step RPC (never posted)");
+assert.match(importer, /create_cash_document_draft/, "Voucher import must create drafts through the cash-document RPC (never posted)");
+assert.match(importer, /from\("parties"\)\.insert/, "Parties import must insert through the parties table like the Parties screen");
+assert.match(importer, /from\("warehouses"\)\.insert/, "Warehouses import must insert through the warehouses table like the Warehouses screen");
+assert.match(importer, /Template-Sales-Invoices|قالب-فواتير-المبيعات/, "A sales-invoice template must be downloadable");
+assert.match(importer, /Template-Receipts|قالب-سندات-القبض/, "A receipt-voucher template must be downloadable");
 assert.match(hardening, /import_logs_insert/, "Hardening migration must scope import_logs policies by branch");
 assert.match(migration, /create table if not exists public\.import_logs/, "import_logs table migration must exist");
 assert.match(migration, /enable row level security/, "import_logs must have RLS enabled");

@@ -11,6 +11,6 @@ for (const token of ["sortedEmployees", "sortedAttendanceEmployees", "sortedLeav
 for (const token of ["visibleEmployees.map(e=><tr", "visibleAttendanceEmployees.map(e=>{", "visibleLeaves.map(l=><tr", "visibleAdvances.map(a=><tr", "visiblePayrolls.map(p=><tr", "visibleDisbursements.map(d=><tr"]) {
   assert.ok(source.includes(token), "Rendered HR register must use sorted rows: " + token);
 }
-assert.match(source, /aria-label=\{ar\?"ترتيب حسب":"Sort by"\}/, "Sort selector must have a bilingual accessible label");
+assert.ok(source.includes("function sortHeader(") && source.includes("table-sort-trigger"), "HR tables must sort from clickable headers");
 assert.match(source, /function changeTab\(next:Tab\)/, "Changing HR tabs must reset to a valid sort key");
 console.log("HR sorting checks passed for employees, attendance, leaves, advances, payroll and disbursements.");

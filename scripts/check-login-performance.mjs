@@ -18,7 +18,7 @@ const indexHtml = readFileSync("index.html", "utf8");
 assert.doesNotMatch(app, /warmNext/, "No background workspace warming at login.");
 assert.doesNotMatch(app, /setWarmPageKeys\(current=>current\.includes\(key\)\?\[/, "Warming must not append unvisited workspaces to the mounted set.");
 assert.doesNotMatch(app, /\]\.forEach\(load=>\{void load\(\)\.catch/, "No prefetch-all-chunks loop at login.");
-assert.match(app, /function openPageInTab\(key:TranslationKey\)\{setOpenPageTabs/, "Workspaces load lazily through openPageInTab on first visit.");
+assert.match(app, /function openPageInTab\(key:TranslationKey\)\{const id=\+\+workspaceTabSeqRef\.current;setWorkspaceTabs/, "Workspaces load lazily through openPageInTab (new tab entry) on first visit.");
 assert.match(app, /clearErpScopeCache\(\)/, "Auth boundaries must clear the cached ERP scope.");
 assert.match(app, /prefsSyncBaselineRef/, "Preferences loaded at login must establish a sync baseline instead of being written straight back to the profile.");
 assert.match(app, /if \(prefsSyncBaselineRef\.current === serialized\) return;/, "Unchanged preferences must not be re-written to the profile on login.");

@@ -106,6 +106,7 @@ export default function PurchaseReceivingPage({ language,canWrite=false,isActive
  const receivableOrders = orders.filter(x=>x.status==="approved"||x.status==="partially_received");
  // Dashboard shortcut: same action as this page's own create button (openNew).
  const retryReceiptIntent = useCreateIntent("goodsReceipt", () => {
+  if (!isActive) return false;
   if (loading || !receivableOrders.length || !warehouses.length) return false;
   openNew();
  });

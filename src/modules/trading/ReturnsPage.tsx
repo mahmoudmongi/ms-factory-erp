@@ -166,6 +166,7 @@ export default function ReturnsPage({language,kind,canWrite=false,canTreasuryVie
  
  // Dashboard shortcut: same action as this page's own create button (openCreate).
  const retryReturnIntent = useCreateIntent(isSales ? "salesReturn" : "purchaseReturn", () => {
+  if (!isActive) return false;
   if (loading || !invoiceOptions.length) return false;
   openCreate();
  });

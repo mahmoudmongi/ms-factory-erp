@@ -161,7 +161,7 @@ button:disabled { opacity: .58; cursor: not-allowed; }
   min-height: 32px;
   border-radius: 10px;
   color: var(--erp-muted);
-  border-color: var(--erp-border);
+  border: 1px solid var(--erp-border);
   background: var(--erp-surface);
 }
 .inventory-tabs button.selected, .settings-nav button.selected,
@@ -225,6 +225,7 @@ html[data-theme="dark"] .inventory-tabs button.selected, html[data-theme="dark"]
 html[data-theme="dark"] .settings-nav button.active, html[data-theme="dark"] .dashboard-tabs button.selected {
   color: #c5d7ff; background: #263b5c; border-color: #5876a8;
 }
+html[data-theme="dark"] .dashboard-tabs { background: transparent; border-color: transparent; }
 
 /* Filters: stable field sizing and predictable grouping */
 .report-filters {
@@ -478,19 +479,22 @@ html body #root .erp-period-filter>button.selected {
   box-shadow:var(--erp-shadow);
   text-align:start;
   cursor:pointer;
+  font:inherit;
 }
 .catalog-summary .treasury-summary-card:hover {
   border-color:var(--erp-primary);
   background:var(--erp-primary-soft);
 }
-.catalog-summary .treasury-summary-card span { color:var(--erp-muted); }
+.catalog-summary .treasury-summary-card span { color:var(--erp-muted); font-size:12px; }
 .catalog-summary .treasury-summary-card strong {
   display:block;
   margin-top:5px;
   color:var(--erp-text);
-  font-size:22px;
+  font-size:16px;
+  font-weight:700;
   font-variant-numeric:tabular-nums;
 }
+.catalog-summary .treasury-summary-card strong span { display:inline; font-size:inherit; color:inherit; }
 
 
 /* Product editor actions stay in normal flow instead of covering scrolled fields. */
@@ -2270,6 +2274,19 @@ html body #root .module-toolbar .catalog-actions:has(> label > .erp-date-shell) 
 .dashboard-shortcuts > strong { display: block; margin-bottom: 8px; font-size: 14px; }
 .dashboard-shortcuts-row { display: flex; flex-wrap: wrap; gap: 8px; }
 .dashboard-shortcuts-row .dashboard-shortcut { display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; }
+.dashboard-shortcuts-row .dashboard-shortcut:nth-child(1) svg { color:#2563eb; }
+.dashboard-shortcuts-row .dashboard-shortcut:nth-child(2) svg { color:#0f8a70; }
+.dashboard-shortcuts-row .dashboard-shortcut:nth-child(3) svg { color:#9a5a13; }
+.dashboard-shortcuts-row .dashboard-shortcut:nth-child(4) svg { color:#7c4fc4; }
+.dashboard-shortcuts-row .dashboard-shortcut:nth-child(5) svg { color:#c2410c; }
+.dashboard-shortcuts-row .dashboard-shortcut:nth-child(6) svg { color:#be185d; }
+.dashboard-shortcuts-row .dashboard-shortcut:nth-child(7) svg { color:#0891b2; }
+.dashboard-shortcuts-row .dashboard-shortcut:nth-child(n+8) svg { color:#2563eb; }
+.warehouse-grid .warehouse-card:nth-child(1) svg { color:#2563eb !important; }
+.warehouse-grid .warehouse-card:nth-child(2) svg { color:#0f8a70 !important; }
+.warehouse-grid .warehouse-card:nth-child(3) svg { color:#9a5a13 !important; }
+.warehouse-grid .warehouse-card:nth-child(4) svg { color:#7c4fc4 !important; }
+.warehouse-grid .warehouse-card:nth-child(n+5) svg { color:#c2410c !important; }
 /* =========================================================================
    Density pass — desktop and phone (Dec 2026 review)
    Goal: give the data the screen. Every rule below owns selectors that no

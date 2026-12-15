@@ -1,4 +1,5 @@
 import { shortDocumentNumber, shortJournalNumber, currencyLabel, formatDate, cleanDisplayNote } from "../../lib/format";
+import { fmtMoneyTrimmed } from "../../lib/money";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useErpRealtimeRefresh } from "../../lib/realtime";
 import { getOrLoadCached, invalidateQueryCache } from "../../lib/queryCache";
@@ -328,6 +329,7 @@ export default function TreasuryPage({language,canWrite=false,canSetup=false,vou
  const isValidTreasuryGlAccount=(id:string)=>{const a=accounts.find(x=>x.id===id);return !!a&&a.is_active&&a.allow_posting&&a.account_type==="asset"&&(a.account_code.startsWith("10")||a.account_code.startsWith("11"));};
  const hasOpening=(type:"cash"|"bank",id:string)=>openingBalances.some(x=>(type==="cash"?x.cash_box_id:x.bank_account_id)===id);
  const fmt=(n:number,currency:string)=><><span className={n<0?"negative-value":""}>{n.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})}</span> <span className="currency-suffix">{currencyLabel(currency,ar)}</span></>;
+ const fmtCard=(n:number,currency:string)=><><span className={n<0?"negative-value":""}>{fmtMoneyTrimmed(n)}</span> <span className="currency-suffix">{currencyLabel(currency,ar)}</span></>;
  function openVoucher(v:"receipt"|"payment"){
   setKind(v);
   setDraft({party_id:"",invoice_id:"",payment_method:"",account_id:"",currency_code:baseCurrency,exchange_rate:"",amount:"",document_date:localDateString(),reference_number:"",notes:""});
@@ -337,10 +339,10 @@ export default function TreasuryPage({language,canWrite=false,canSetup=false,vou
  // Dashboard shortcuts: the vouchers-only copy owns receipt/payment
  // creation; the main treasury copy owns transfers. Each copy only
  // answers its own actions so a warm hidden copy never opens a stray form.
- useCreateIntent("newReceiptVoucher", () => { if (!vouchersOnly) return false; if (!canWrite) return; setVoucherSide("receipt"); openVoucher("receipt"); });
- useCreateIntent("newPaymentVoucher", () => { if (!vouchersOnly) return false; if (!canWrite) return; setVoucherSide("payment"); openVoucher("payment"); });
+ useCreateIntent("newReceiptVoucher", () => { if (!isActive) return false; if (!vouchersOnly) return false; if (!canWrite) return; setVoucherSide("receipt"); openVoucher("receipt"); });
+ useCreateIntent("newPaymentVoucher", () => { if (!isActive) return false; if (!vouchersOnly) return false; if (!canWrite) return; setVoucherSide("payment"); openVoucher("payment"); });
  useCreateIntent("newTransfer", () => {
-  if (vouchersOnly) return false; if (!canWrite) return;
+  if (!isActive) return false; if (vouchersOnly) return false; if (!canWrite) return;
   setTab("transfers");
   setTransferDraft({source_type:"",source_id:"",destination_type:"",destination_id:"",currency_code:"",exchange_rate:"",amount:"",date:localDateString(),reference:"",notes:""});
   setModal("transfer");
@@ -562,7 +564,7 @@ export default function TreasuryPage({language,canWrite=false,canSetup=false,vou
  return <section>
   <div className="module-toolbar"><div><h2>{vouchersOnly?t.vouchers:t.title}</h2><p>{vouchersOnly?(ar?"سندات القبض في تاب «قبض» وسندات الصرف في تاب «صرف»، وكلها مرتبطة بالفواتير والقيود المحاسبية.":"Receipts are under the Receipts tab and payments under the Payments tab, all linked to invoices and journals."):t.subtitle}</p></div><div className="catalog-actions">{canSetup&&tab==="cash"&&<button className="catalog-button primary" onClick={()=>{setError("");setModal("cashBox");}} disabled={!availableGlAccounts.length||!currencies.length}><Plus size={14}/>{t.addCash}</button>}{(tab==="vouchers"||tab==="transfers"||tab==="cash"||tab==="banks"||tab==="wallets")&&<button className="catalog-button export-excel-button" onClick={exportTreasury}><FileSpreadsheet size={15}/>{ar?"تصدير Excel":"Export Excel"}</button>}{vouchersOnly&&<div className="inventory-tabs"><button type="button" className={voucherSide==="receipt"?"selected":""} onClick={()=>setVoucherSide("receipt")}>{t.receipt}</button><button type="button" className={voucherSide==="payment"?"selected":""} onClick={()=>setVoucherSide("payment")}>{t.payment}</button></div>}<div className="user-search"><Search size={16}/><input className="catalog-search" value={query} onChange={e=>setQuery(e.target.value)} placeholder={t.search}/></div>{canWrite&&vouchersOnly&&<button className="catalog-button primary" onClick={()=>openVoucher(voucherSide)}><Plus size={15}/>{voucherSide==="receipt"?t.addReceipt:t.addPayment}</button>}</div></div>
   {notice&&<div className="auth-message success">{notice}</div>}{error&&<div className="auth-message error" role="alert">{error}</div>}
-  {!vouchersOnly&&<div className="catalog-summary"><button type="button" className="treasury-summary-card" onClick={()=>setTab("cash")}><span>{t.cashTotal}</span><strong>{fmt(cashTotal,baseCurrency)}</strong></button><button type="button" className="treasury-summary-card" onClick={()=>setTab("banks")}><span>{t.bankTotal}</span><strong>{fmt(bankTotal,baseCurrency)}</strong></button><button type="button" className="treasury-summary-card" onClick={()=>setTab("wallets")}><span>{ar?"إجمالي أرصدة المحافظ":"Total Wallet Balance"}</span><strong>{fmt(walletTotal,baseCurrency)}</strong></button><button type="button" className="treasury-summary-card" onClick={()=>onOpenVouchers?onOpenVouchers():setTab("vouchers")}><span>{t.vouchersCount}</span><strong>{voucherCount}</strong></button></div>}
+  {!vouchersOnly&&<div className="catalog-summary"><button type="button" className="treasury-summary-card" onClick={()=>setTab("cash")}><span>{t.cashTotal}</span><strong>{fmtCard(cashTotal,baseCurrency)}</strong></button><button type="button" className="treasury-summary-card" onClick={()=>setTab("banks")}><span>{t.bankTotal}</span><strong>{fmtCard(bankTotal,baseCurrency)}</strong></button><button type="button" className="treasury-summary-card" onClick={()=>setTab("wallets")}><span>{ar?"إجمالي أرصدة المحافظ":"Total Wallet Balance"}</span><strong>{fmtCard(walletTotal,baseCurrency)}</strong></button><button type="button" className="treasury-summary-card" onClick={()=>onOpenVouchers?onOpenVouchers():setTab("vouchers")}><span>{t.vouchersCount}</span><strong>{voucherCount}</strong></button></div>}
   {!vouchersOnly&&<div className="inventory-tabs">{(["cash","banks","wallets","transfers","reconciliation"] as const).map(v=><button key={v} className={tab===v?"selected":""} onClick={()=>setTab(v)}>{t[v]}</button>)}</div>}
   
   {(tab==="vouchers"||tab==="transfers")&&<DateRangeFilter language={language} onChange={(from,to)=>setDateRange({from,to})}/>}
