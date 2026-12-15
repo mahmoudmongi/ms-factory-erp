@@ -16,7 +16,7 @@ assert.ok(app.includes('aria-expanded={isMobileViewport?mobileDrawerOpen:sidebar
 assert.ok(app.includes('aria-controls="erp-sidebar"')&&app.includes('id="erp-sidebar"'),"Menu button must be associated with the sidebar drawer");
 assert.ok(app.includes('matches)setMobileDrawerOpen(false)'),"Selecting a navigation item must close the mobile drawer");
 assert.ok(app.includes('event.key==="Escape"')&&app.includes('setMobileDrawerOpen(false)'),"Escape must close the mobile drawer");
-assert.ok(app.includes("openPageInTab(key);setMobileDrawerOpen(false)"),"Bottom navigation must close the drawer after changing page");
+assert.ok(app.includes("navigatePage(key);setMobileDrawerOpen(false)"),"Bottom navigation must close the drawer after changing page");
 assert.match(mobile,/width:min\(56vw,213px\)/,"Mobile drawer must be two-thirds of its previous width");
 assert.match(mobile,/max-width:213px/,"Mobile drawer maximum width must also be two-thirds of the previous 320px cap");
 assert.ok(app.includes("isArabic?x>window.innerWidth-40:x<40"),"Edge swipe must start within a 40px gesture zone on the correct side for the active language");
@@ -26,7 +26,7 @@ assert.ok(mobile.includes(".layout.sidebar-visible .sidebar:not(.mobile-open)")&
 assert.ok(app.includes("Open and pin sidebar")&&app.includes("Collapse sidebar")&&app.includes("Hide sidebar"),"Sidebar must support pinned, collapsed and hidden modes");
 assert.ok(app.includes('href={`?page=${encodeURIComponent(key)}`} target="_blank"'),"Navigation items must expose a real new-tab URL");
 assert.ok(app.includes("onAuxClick")&&app.includes("e.button===1")&&app.includes('target="_blank"'),"Middle-clicking a sidebar item must open a workspace tab in the SPA while Ctrl/Cmd-click still uses the native new-tab anchor");
-assert.ok(app.includes("e.button===0")&&app.includes("openPageInTab(key)"),"Normal left click must stay inside the SPA");
+assert.ok(app.includes("e.button===0")&&app.includes("navigatePage(key)"),"Normal left click must stay inside the SPA without pinning a workspace tab (middle-click pins)");
 
 assert.match(mobile, /grid-template-rows:\s*64px\s+minmax\(0,1fr\)\s+calc\(62px\s*\+\s*env\(safe-area-inset-bottom\)\)/, "Mobile shell must reserve a dedicated bottom-nav row");
 

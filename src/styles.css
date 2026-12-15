@@ -942,10 +942,13 @@ html[data-theme="dark"] .notice-dot { background:#8aaeff; }
 .dashboard-financial-card strong { font-size:12px; }
 .dashboard-financial-card div { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-top:6px; }
 .dashboard-financial-card div b { font-size:17px; }
+.dashboard-financial-group-label { margin:14px 0 8px; font-size:13px; font-weight:700; color:#5b6b82; }
+html[data-theme="dark"] .dashboard-financial-group-label { color:#9fb0c9; }
 @media (max-width:760px) {
  .layout,.sidebar-collapsed { display:block; }
  .dashboard-financial-card div { align-items:flex-start; flex-direction:column; }
  .dashboard-financial-card div b { font-size:14px; }
+ .dashboard-financial-group-label { display:none; }
 }
 
 
