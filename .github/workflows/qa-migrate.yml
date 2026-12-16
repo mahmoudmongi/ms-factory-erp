@@ -1,0 +1,54 @@
+name: QA Migration (manual)
+
+# Applies one committed migration to the QA Supabase database on demand.
+# Secrets live in GitHub Actions secrets ONLY (QA_DATABASE_URL). The workflow
+# refuses to run unless the connection string points at the QA project.
+on:
+  workflow_dispatch:
+    inputs:
+      migration:
+        description: 'Migration filename under supabase/migrations/'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: qa-migrate
+  cancel-in-progress: false
+
+jobs:
+  migrate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Validate target and migration file
+        env:
+          QA_DATABASE_URL: ${{ secrets.QA_DATABASE_URL }}
+          MIGRATION: ${{ inputs.migration }}
+        run: |
+          set -euo pipefail
+          if [ -z "${QA_DATABASE_URL:-}" ]; then
+            echo "QA_DATABASE_URL secret is not set."
+            exit 1
+          fi
+          case "$QA_DATABASE_URL" in
+            *zscquwqjcjdzswbwzvsc*) echo "Refusing: production project detected."; exit 1 ;;
+            *kgnucuzqiauufyiageez*) ;;
+            *) echo "Refusing: connection string does not target QA."; exit 1 ;;
+          esac
+          case "$MIGRATION" in
+            */*|*..*|"") echo "Invalid migration filename."; exit 1 ;;
+          esac
+          test -f "supabase/migrations/$MIGRATION"
+          echo "Target: QA; migration: $MIGRATION"
+      - name: Install PostgreSQL client
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client
+      - name: Apply migration
+        env:
+          QA_DATABASE_URL: ${{ secrets.QA_DATABASE_URL }}
+          MIGRATION: ${{ inputs.migration }}
+        run: psql "$QA_DATABASE_URL" -v ON_ERROR_STOP=1 -f "supabase/migrations/$MIGRATION"

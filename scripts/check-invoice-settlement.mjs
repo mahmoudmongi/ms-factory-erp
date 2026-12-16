@@ -38,6 +38,11 @@ assert.match(types, /invoice_settlement_status: \{/);
 assert.match(types, /outstanding_amount: number \| null/);
 
 const invoiceDocument = readFileSync("src/lib/invoiceDocument.ts", "utf8");
+const reports = readFileSync("src/modules/reports/ReportsPage.tsx", "utf8");
+assert.match(reports, /rpc\("invoice_settlement_for_branch"/, "Invoice allocations report must reuse the branch-scoped settlement RPC");
+assert.match(reports, /journal_settled_amount/, "Invoice allocations report must expose manual journal settlements");
+assert.match(reports, /cashPaid:Math\.max\(0,paid-journal\)/, "Cash receipts must be the paid total minus manual journal settlements");
+assert.match(reports, /report==="invoiceAllocations"\?\[t\.document,t\.date,t\.party,t\.amount,t\.cashPaid,t\.journalPaid,t\.returned,t\.paid,t\.outstanding,t\.status\]/, "Invoice allocations report must show cash, manual journals, returns, paid and outstanding");
 assert.match(purchases, /fetchPurchaseAdditionalCosts/, "Purchase invoices must load companion-journal additional costs");
 assert.match(purchases, /MGRJV-P/, "Companion lookup must key by the MGRJV-P<n> journal number");
 assert.match(purchases, /Reversal of MGRJV-P/, "Reversed companions must net to zero in the additional-cost lines");

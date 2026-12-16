@@ -12,7 +12,8 @@ import { getDatabaseError, getErpScope, localDateString, fetchAllRows, fetchRows
 import { useErpRealtimeRefresh } from "../../lib/realtime";
 import { supabase } from "../../lib/supabase";
 import { downloadExcelFile } from "../../lib/export";
-import { printElementAsA4, shareElementAsPdf } from "../../lib/pdf";
+import { printElementAsA4 } from "../../lib/pdf";
+import { shareDocumentPdf } from "../../lib/shareForm";
 import DateInput from "../../components/DateInput";
 import { useCreateIntent } from "../../lib/createIntent";
 
@@ -155,7 +156,7 @@ export default function ReturnsPage({language,kind,canWrite=false,canTreasuryVie
   finally{setReturnDetailLoading(false);}
  }
  async function printReturn(){if(!selectedReturn||!returnPdfRef.current)return;const opened=await printElementAsA4(returnPdfRef.current,selectedReturn.return_number);if(!opened)window.print();}
- async function shareReturnPdf(){if(!returnPdfRef.current||!selectedReturn)return;setPdfBusy(true);setError("");try{const result=await shareElementAsPdf(returnPdfRef.current,shortDocumentNumber(selectedReturn.return_number),ar?"مستند مردود "+shortDocumentNumber(selectedReturn.return_number):"Return document "+shortDocumentNumber(selectedReturn.return_number));if(result==="downloaded")setNotice(ar?"تم تنزيل ملف PDF.":"PDF downloaded.");else if(result==="shared")setNotice(ar?"تم فتح خيارات مشاركة PDF.":"PDF share options opened.");else if(result==="printed")setNotice(ar?"تم فتح مستند الطباعة — احفظه بصيغة PDF.":"Print document opened — save it as PDF.");}catch(e){setError(getDatabaseError(e,language));}finally{setPdfBusy(false);}}
+ async function shareReturnPdf(){if(!returnPdfRef.current||!selectedReturn)return;setPdfBusy(true);setError("");try{const result=await shareDocumentPdf(returnPdfRef.current,{ar,partyName:partyName(selectedReturn.party_id),dateLabel:formatDate(selectedReturn.return_date),message:ar?"مستند مردود "+shortDocumentNumber(selectedReturn.return_number):"Return document "+shortDocumentNumber(selectedReturn.return_number),fallbackTitle:shortDocumentNumber(selectedReturn.return_number)});if(result==="downloaded")setNotice(ar?"تم تنزيل ملف PDF.":"PDF downloaded.");else if(result==="shared")setNotice(ar?"تم فتح خيارات مشاركة PDF.":"PDF share options opened.");else if(result==="printed")setNotice(ar?"تم فتح مستند الطباعة — احفظه بصيغة PDF.":"Print document opened — save it as PDF.");}catch(e){setError(getDatabaseError(e,language));}finally{setPdfBusy(false);}}
 
  useErpRealtimeRefresh(() => { void load(); }, ["documents","stock_movements","journals","sales_returns","purchase_returns","cash_documents"], isActive);
  useEffect(()=>{ if(isActive) void load(); },[language,kind,canTreasuryView,isActive]);

@@ -1,4 +1,4 @@
-type PdfShareResult = "shared" | "downloaded" | "cancelled" | "printed";
+export type PdfShareResult = "shared" | "downloaded" | "cancelled" | "printed";
 
 function copyComputedStyles(source: Element, target: Element) {
   const computed = getComputedStyle(source);
@@ -53,27 +53,58 @@ async function inlineImageSources(root: HTMLElement) {
 
 /** Open a standalone, text-selectable A4 print document for a document view. */
 export async function printElementAsA4(element: HTMLElement, title: string): Promise<boolean> {
+  return printElementAsA4Internal(element, title, true);
+}
+
+/** Inline-styled documents (invoice/statement) keep their percentage widths
+ *  instead of copying computed px widths that would clip columns on A4. */
+export async function printInlineElementAsA4(element: HTMLElement, title: string): Promise<boolean> {
+  return printElementAsA4Internal(element, title, false);
+}
+
+async function printElementAsA4Internal(element: HTMLElement, title: string, copyStyles: boolean): Promise<boolean> {
   // Open synchronously during the user's click gesture to avoid popup blockers.
   const printWindow = window.open("", "_blank");
   if (!printWindow) return false;
-  printWindow.opener = null;
-  await document.fonts.ready;
-  const clone = element.cloneNode(true) as HTMLElement;
-  copyComputedStyles(element, clone);
-  clone.querySelectorAll(".invoice-print-actions, button").forEach(node => node.remove());
-  clone.querySelectorAll(".document-detail-lines, .table-wrap").forEach(node => {
-    const block = node as HTMLElement;
-    block.style.maxHeight = "none"; block.style.height = "auto"; block.style.overflow = "visible";
-  });
-  Object.assign(clone.style, { position:"static", inset:"auto", width:"100%", minWidth:"0", maxWidth:"none", maxHeight:"none", height:"auto", overflow:"visible", transform:"none", margin:"0", borderRadius:"0", boxShadow:"none", background:"#fff", color:"#111", boxSizing:"border-box" });
-  await inlineImageSources(clone);
   const safeTitle = title.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
-  const direction = clone.dir || document.documentElement.dir || "rtl";
+  const direction = element.dir || document.documentElement.dir || "rtl";
   const styles = "@page{size:A4;margin:12mm}*{box-sizing:border-box!important;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}html,body{margin:0!important;padding:0!important;width:100%!important;background:#fff!important;color:#111!important}body{font-family:'Times New Roman',serif;font-size:11pt;line-height:1.45}table{width:100%!important;border-collapse:collapse!important;display:table!important}thead{display:table-header-group!important}tbody{display:table-row-group!important}tfoot{display:table-footer-group!important}tr{display:table-row!important;break-inside:avoid}th,td{display:table-cell!important;overflow-wrap:anywhere!important;word-break:break-word;white-space:normal!important}img{max-width:100%;height:auto}.document-detail-lines,.table-wrap{max-height:none!important;height:auto!important;overflow:visible!important}.catalog-modal,.party-statement-modal{position:static!important;inset:auto!important;width:100%!important;min-width:0!important;max-width:none!important;max-height:none!important;height:auto!important;overflow:visible!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;box-shadow:none!important;transform:none!important}.inv-doc-meta-row>div{width:auto!important;min-width:0!important}";
-  printWindow.onload = () => { printWindow.focus(); printWindow.print(); };
+  // Never leave the tab blank while fonts/images are being prepared.
   printWindow.document.open();
-  printWindow.document.write('<!doctype html><html lang="' + (direction === "rtl" ? "ar" : "en") + '" dir="' + direction + '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>' + safeTitle + '</title><style>' + styles + '</style></head><body>' + clone.outerHTML + '</body></html>');
+  printWindow.document.write('<!doctype html><html dir="' + direction + '"><head><meta charset="utf-8"><title>' + safeTitle + '</title></head><body style="font-family:serif;padding:24px">Preparing document…</body></html>');
   printWindow.document.close();
+
+  let printed = false;
+  const doPrint = () => { if (printed) return; printed = true; try { printWindow.focus(); printWindow.print(); } catch { /* leave the document open for manual print */ } };
+  try {
+    const fontsReady = typeof document.fonts?.ready?.then === "function" ? document.fonts.ready : Promise.resolve();
+    await Promise.race([fontsReady, new Promise(resolve => window.setTimeout(resolve, 1500))]);
+    const clone = element.cloneNode(true) as HTMLElement;
+    if (copyStyles) { try { copyComputedStyles(element, clone); } catch { /* keep the element's own inline styles */ } }
+    clone.querySelectorAll(".invoice-print-actions, button").forEach(node => node.remove());
+    clone.querySelectorAll(".document-detail-lines, .table-wrap").forEach(node => {
+      const block = node as HTMLElement;
+      block.style.maxHeight = "none"; block.style.height = "auto"; block.style.overflow = "visible";
+    });
+    Object.assign(clone.style, { position:"static", inset:"auto", width:"100%", minWidth:"0", maxWidth:"none", maxHeight:"none", height:"auto", overflow:"visible", transform:"none", margin:"0", borderRadius:"0", boxShadow:"none", background:"#fff", color:"#111", boxSizing:"border-box" });
+    printWindow.document.open();
+    printWindow.document.write('<!doctype html><html lang="' + (direction === "rtl" ? "ar" : "en") + '" dir="' + direction + '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>' + safeTitle + '</title><style>' + styles + '</style></head><body>' + clone.outerHTML + '</body></html>');
+    printWindow.document.close();
+  } catch {
+    // If style copying fails, still print the document markup instead of a blank tab.
+    try {
+      printWindow.document.open();
+      printWindow.document.write('<!doctype html><html dir="' + direction + '"><head><meta charset="utf-8"><title>' + safeTitle + '</title><style>' + styles + '</style></head><body>' + element.outerHTML + '</body></html>');
+      printWindow.document.close();
+    } catch {
+      printWindow.close();
+      return false;
+    }
+  }
+  printWindow.onload = doPrint;
+  // Some browsers do not fire onload for document.write output; this fallback
+  // guarantees the print dialog opens exactly once.
+  window.setTimeout(doPrint, 400);
   return true;
 }
 
@@ -142,21 +173,32 @@ function makePdf(pageImages: Uint8Array[], imageWidth: number, pagePixelHeights:
   return new Blob([concatBytes(parts)], { type: "application/pdf" });
 }
 
-export async function shareElementAsPdf(element: HTMLElement, filename: string, shareText = ""): Promise<PdfShareResult> {
+export async function shareElementAsPdf(element: HTMLElement, filename: string, shareText = "", options?: { whatsappPhone?: string }): Promise<PdfShareResult> {
+  const wantsWhatsApp = options?.whatsappPhone !== undefined;
+  const whatsappDigits = (options?.whatsappPhone || "").replace(/[^\d]/g, "");
+  const whatsappUrl = `https://wa.me/${whatsappDigits}?text=${encodeURIComponent(shareText)}`;
+  // WhatsApp needs an actual file: open the chat synchronously (popup-safe)
+  // on browsers that cannot share files, then download the PDF for attaching.
+  let whatsappWindow: Window | null = null;
+  if (wantsWhatsApp) {
+    const probe = new File([new Uint8Array([0])], "probe.pdf", { type: "application/pdf" });
+    const canShareFiles = typeof navigator.canShare === "function" && navigator.canShare({ files: [probe] });
+    if (!canShareFiles) whatsappWindow = window.open(whatsappUrl, "_blank");
+  }
   // Browsers without the Web Share API (desktop Chrome/Firefox in this
   // environment) cannot receive a shared file, and a downloaded raster PDF
   // is just a picture of the document. Open the real A4 document instead so
   // the user saves a true text PDF from the print dialog.
   const earlyShare = navigator as Navigator & { share?: (data: ShareData) => Promise<void> };
-  if (!earlyShare.share) {
+  if (!wantsWhatsApp && !earlyShare.share) {
     try {
       if (await printElementAsA4(element, filename)) return "printed";
     } catch { /* fall through to raster + download */ }
   }
   await document.fonts.ready;
   const clone = element.cloneNode(true) as HTMLElement;
-  clone.querySelectorAll(".invoice-print-actions").forEach(node => node.remove());
   copyComputedStyles(element, clone);
+  clone.querySelectorAll(".invoice-print-actions, button").forEach(node => node.remove());
   clone.querySelectorAll(".document-detail-lines").forEach(node => {
     const block = node as HTMLElement;
     block.style.maxHeight = "none";
@@ -224,7 +266,8 @@ export async function shareElementAsPdf(element: HTMLElement, filename: string, 
     // for browsers with no Web Share support at all.
     if (shareNavigator.share) {
       const title = safeName.replace(/\.pdf$/i, "");
-      if (shareNavigator.canShare?.({ files: [file] })) {
+      const canShareFile = shareNavigator.canShare?.({ files: [file] }) === true;
+      if (canShareFile) {
         try {
           await shareNavigator.share({ files: [file], title, ...(shareText ? { text: shareText } : {}) });
           return "shared";
@@ -233,12 +276,14 @@ export async function shareElementAsPdf(element: HTMLElement, filename: string, 
           // fall through to the text share picker below
         }
       }
-      try {
-        await shareNavigator.share({ title, ...(shareText ? { text: shareText } : {}) });
-        return "shared";
-      } catch (error) {
-        if (error instanceof DOMException && error.name === "AbortError") return "cancelled";
-        // fall through to download
+      if (!wantsWhatsApp) {
+        try {
+          await shareNavigator.share({ title, ...(shareText ? { text: shareText } : {}) });
+          return "shared";
+        } catch (error) {
+          if (error instanceof DOMException && error.name === "AbortError") return "cancelled";
+          // fall through to download
+        }
       }
     }
     const url = URL.createObjectURL(pagePdf);
@@ -249,6 +294,7 @@ export async function shareElementAsPdf(element: HTMLElement, filename: string, 
     anchor.click();
     anchor.remove();
     window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    if (wantsWhatsApp && !whatsappWindow) whatsappWindow = window.open(whatsappUrl, "_blank");
     return "downloaded";
   } catch (error) {
     // Last resort: if rasterization is blocked (tainted canvas / image load),

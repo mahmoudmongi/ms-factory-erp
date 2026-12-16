@@ -28,7 +28,12 @@ assert.ok(
 );
 
 const invoiceDocument = readFileSync("src/lib/invoiceDocument.ts", "utf8");
-assert.ok(invoiceDocument.includes("shareElementAsPdf(element, filename, shareText)"), "Clean invoice document must share the actual PDF file");
+const shareForm = readFileSync("src/lib/shareForm.ts", "utf8");
+assert.ok(shareForm.includes("openDocumentShareForm("), "Document sending must use the shared title/phone/message form");
+assert.ok(shareForm.includes('"عنوان المستند"') && shareForm.includes('"رقم واتساب"') && shareForm.includes('"نص الرسالة"'), "The share form must ask for the document title, WhatsApp number and message");
+assert.ok(pdf.includes("https://wa.me/"), "WhatsApp sending must open a chat only after the form is submitted");
+assert.ok(invoiceDocument.includes("shareElementAsPdf(element, filename, message)"), "Clean invoice document must share the actual PDF file");
+assert.ok(invoiceDocument.includes("openDocumentShareForm("), "Invoice sharing must ask for the party/date title, phone and message first");
 for (const { path, source } of invoicePages) {
   assert.ok(source.includes("shareInvoiceDocument("), path + " must share the actual PDF file");
   assert.ok(source.includes("مشاركة PDF") || source.includes("Share PDF"), path + " must label the action as PDF sharing");
@@ -37,11 +42,11 @@ for (const { path, source } of invoicePages) {
   assert.ok(!source.includes("MessageCircle"), path + " must not expose a direct WhatsApp chat action");
   assert.ok(!/مشاركة PDF[^"]*واتساب|Share PDF[^"]*WhatsApp/i.test(source), path + " must not mention WhatsApp in the PDF action label");
 }
-assert.ok(treasury.includes("shareElementAsPdf("), "Treasury vouchers must share the actual PDF file");
+assert.ok(treasury.includes("shareDocumentPdf("), "Treasury vouchers must open the share form and share the actual PDF file");
 assert.ok(treasury.includes("مشاركة PDF"), "Treasury share action must use the exact requested label");
 assert.ok(!treasury.includes("buildWhatsAppUrl("), "Treasury must not open a WhatsApp chat automatically");
 assert.ok(!treasury.includes("window.open(selectedVoucher"), "Treasury must not navigate directly to WhatsApp");
-assert.ok(returns.includes("shareElementAsPdf("), "Sales and purchase returns must share the actual PDF file");
+assert.ok(returns.includes("shareDocumentPdf("), "Sales and purchase returns must open the share form and share the actual PDF file");
 assert.ok(returns.includes("مشاركة PDF"), "Return PDF action must use the exact requested label");
 assert.ok(parties.includes("shareStatementDocument("), "Party account statements must share the actual PDF file");
 assert.ok(parties.includes("exportStatement()"), "Party account statements must be exportable");
@@ -55,4 +60,4 @@ assert.ok(hr.includes("downloadExcelFile("), "HR registers and payroll records m
 assert.ok(deliveries.includes("shareSummaryAsPdf(")&&deliveries.includes("sales_delivery_lines"),"Sales delivery PDFs must include their actual document lines");
 assert.ok(receiving.includes("shareSummaryAsPdf(")&&receiving.includes("purchase_receipt_lines"),"Purchase receipt PDFs must include received, accepted and rejected line quantities");
 assert.ok(inventory.includes("downloadExcelFile(")&&inventory.includes("Inventory-FIFO-Aging"),"Inventory ledgers, counts, transfers and valuations must export Excel workbooks");
-console.log("PDF sharing contract passed: native file share/download, no automatic WhatsApp chat navigation.");
+console.log("PDF sharing contract passed: share form (title/phone/message), native file share/download, WhatsApp chat only after explicit form submission.");

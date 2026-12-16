@@ -213,7 +213,32 @@ test('report RPCs: invoice remaining excludes tax and manual journals (aging mat
   await db.close();
 });
 
+test('dashboard summary RPCs: inventory totals and party kinds are server-side', async () => {
+  const db = await openDb();
+  await asUser(db, USER_A);
+  const { rows } = await db.query(`select * from public.dashboard_inventory_summary('${BRANCH_A}')`);
+  assert.equal(rows.length, 1);
+  assert.equal(Number(rows[0].total_value), 50);
+  assert.equal(Number(rows[0].item_count), 1);
+  assert.equal(Number(rows[0].total_units), 10);
+  assert.equal(Number(rows[0].low_stock_count), 0);
+  assert.equal(rows[0].warehouses.length, 1);
+  assert.equal(Number(rows[0].warehouses[0].value), 50);
+
+  const { rows: kinds } = await db.query(`select * from public.dashboard_party_kind_counts('${ORG_ID}')`);
+  assert.equal(Number(kinds[0].customers), 1);
+  assert.equal(Number(kinds[0].suppliers), 1);
+
+  const { rows: priv } = await db.query(`
+    select has_function_privilege('anon','public.dashboard_inventory_summary(uuid)','EXECUTE') as inventory_allowed,
+           has_function_privilege('anon','public.dashboard_party_kind_counts(uuid)','EXECUTE') as parties_allowed`);
+  assert.equal(priv[0].inventory_allowed, false);
+  assert.equal(priv[0].parties_allowed, false);
+  await db.close();
+});
 test('report RPCs: returnable invoices picker lists only invoices with available quantity', async () => {
+
+
   const db = await openDb();
   await asSuperuser(db);
   const { rows: lineRows } = await db.query(`select id from public.document_lines where document_id='${SI1}'`);

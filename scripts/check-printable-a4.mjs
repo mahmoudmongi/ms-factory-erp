@@ -17,7 +17,7 @@ const integrations = [
 ];
 for (const [path, ref, title] of integrations) {
   const source = readFileSync(path, "utf8");
-  assert.match(source, /import \{ printElementAsA4, shareElementAsPdf \} from "\.\.\/\.\.\/lib\/pdf";/, path + " must import the shared print helper");
+  assert.ok(source.includes("import { printElementAsA4") && source.includes('from "../../lib/pdf";'), path + " must import the shared print helper");
   assert.ok(source.includes("printElementAsA4(" + ref), path + " must print the correct document element");
   assert.ok(source.includes(title), path + " must provide a document-specific title");
 }
@@ -40,8 +40,8 @@ assert.ok(invoiceDocument.includes("overflowWrap: \"anywhere\""), "Long document
 assert.ok(invoiceDocument.includes("Goods Sold") && invoiceDocument.includes("Goods Purchased"), "Invoice document must label the sold/purchased goods clearly");
 assert.ok(invoiceDocument.includes("Payments Made Against This Invoice"), "Invoice document must list the settlements made against the invoice");
 assert.ok(invoiceDocument.includes("Total Paid"), "Invoice document must total the settlements made");
-assert.match(invoiceDocument, /shareElementAsPdf\(element, filename, shareText\)/, "Invoice document share must reuse the native PDF share helper");
-assert.match(invoiceDocument, /printElementAsA4\(element, data\.documentNumber\)/, "Invoice document print must reuse the text A4 print helper");
+assert.match(invoiceDocument, /shareElementAsPdf\(element, filename, message\)/, "Invoice document share must reuse the native PDF share helper");
+assert.match(invoiceDocument, /printInlineElementAsA4\(element, data\.documentNumber\)/, "Invoice document print must reuse the inline A4 print helper (percentage widths preserved)");
 for (const path of ["src/modules/trading/SalesInvoicePage.tsx", "src/modules/trading/PurchaseInvoicePage.tsx"]) {
   const source = readFileSync(path, "utf8");
   assert.match(source, /from "\.\.\/\.\.\/lib\/invoiceDocument";/, path + " must import the invoice document helpers");

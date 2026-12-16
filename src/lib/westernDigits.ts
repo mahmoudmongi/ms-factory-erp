@@ -54,28 +54,44 @@ export function installWesternDigits(root: HTMLElement) {
   root.addEventListener("input", onInput, true);
   root.addEventListener("change", onInput, true);
 
+  let pendingAdded = new Set<Node>();
+  let pendingAttributes = new Set<Element>();
+  let frame = 0;
+  const flush = () => {
+    frame = 0;
+    pendingAttributes.forEach(normalizeElement);
+    pendingAttributes.clear();
+    const nodes = [...pendingAdded];
+    pendingAdded.clear();
+    for (const node of nodes) {
+      if (!node.isConnected) continue;
+      if (node.nodeType === Node.TEXT_NODE) {
+        const current = node.nodeValue ?? "";
+        const normalized = westernize(current);
+        if (normalized !== current) node.nodeValue = normalized;
+      } else if (node instanceof Element) {
+        normalizeText(node);
+        normalizeNumericControls(node);
+        normalizeElement(node);
+        node.querySelectorAll("*").forEach(normalizeElement);
+      }
+    }
+  };
   const observer = new MutationObserver((records) => {
     for (const record of records) {
       if (record.type === "characterData" && record.target.nodeType === Node.TEXT_NODE) {
         const current = record.target.nodeValue ?? "";
         const normalized = westernize(current);
         if (normalized !== current) record.target.nodeValue = normalized;
+        continue;
       }
-      record.addedNodes.forEach((node) => {
-        if (node.nodeType === Node.TEXT_NODE) {
-          const current = node.nodeValue ?? "";
-          const normalized = westernize(current);
-          if (normalized !== current) node.nodeValue = normalized;
-        } else if (node instanceof Element) {
-          normalizeText(node);
-          normalizeNumericControls(node);
-          normalizeElement(node);
-          node.querySelectorAll("*").forEach(normalizeElement);
-          normalizeNumericControls(node);
-        }
-      });
-      if (record.type === "attributes" && record.target instanceof Element) normalizeElement(record.target);
+      if (record.type === "attributes" && record.target instanceof Element) {
+        pendingAttributes.add(record.target);
+        continue;
+      }
+      record.addedNodes.forEach((node) => pendingAdded.add(node));
     }
+    if (!frame && (pendingAdded.size || pendingAttributes.size)) frame = requestAnimationFrame(flush);
   });
 
   observer.observe(root, {

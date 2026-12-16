@@ -1,4 +1,5 @@
-import { printElementAsA4, shareElementAsPdf } from "./pdf";
+import { printInlineElementAsA4, shareElementAsPdf } from "./pdf";
+import { openDocumentShareForm } from "./shareForm";
 import { currencyLabel } from "./format";
 import { partyDisplayBalance } from "./money";
 
@@ -55,6 +56,8 @@ export type InvoiceDocumentData = {
   lines: InvoiceDocumentLine[];
   paid?: number;
   outstanding?: number;
+  /** Portion of `paid` settled by manual journals (not cash vouchers). */
+  journalSettled?: number;
   /** Whole-invoice (header) discount in document currency, if any. */
   headerDiscount?: number;
   /** Companion-journal additional costs/discounts in document currency. */
@@ -295,6 +298,7 @@ export function buildInvoiceDocumentElement(data: InvoiceDocumentData, options?:
   for (const cost of additionalCosts) totalRow(cost.label, `${money(cost.amount)} ${curr}`, false, false, undefined, cost.amount < 0);
   totalRow(ar ? "الإجمالي" : "Total", `${money(grandTotal)} ${curr}`, true, true, undefined, grandTotal < 0);
   if (data.paid !== undefined && ((data.paid || 0) > 0 || (data.payments?.length || 0) > 0)) totalRow(ar ? "المدفوع" : "Paid", `${money(data.paid)} ${curr}`, false, false, "#1d4e79", (data.paid || 0) < 0);
+  if ((data.journalSettled || 0) > 0) totalRow(ar ? "منها تسويات قيود يدوية" : "Of which manual journal settlements", `${money(data.journalSettled || 0)} ${curr}`, false, false, MUTED, false);
   if (data.outstanding !== undefined) totalRow(ar ? "المستحق" : "Due Amount", `${money(data.outstanding)} ${curr}`, true, false, "#1d4e79", data.outstanding < 0);
   totalsWrap.appendChild(totals);
   root.appendChild(totalsWrap);
@@ -405,16 +409,30 @@ function withDocumentElement<T>(built: HTMLElement, run: (element: HTMLElement) 
   return run(element).finally(() => element.remove());
 }
 
-/** Share the clean document: native share sheet with the PDF file where the
- *  browser supports it (mobile), otherwise the text A4 print document. */
-export function shareInvoiceDocument(data: InvoiceDocumentData, shareText = ""): Promise<"shared" | "downloaded" | "cancelled" | "printed"> {
-  const filename = data.documentNumber;
-  return withDocumentElement(buildInvoiceDocumentElement(data, { shared: true }), element => shareElementAsPdf(element, filename, shareText));
+/** Share the clean document: the form asks for the party/date title, phone
+ *  and message before the PDF is prepared. */
+export async function shareInvoiceDocument(data: InvoiceDocumentData, shareText = ""): Promise<"shared" | "downloaded" | "cancelled" | "printed"> {
+  const form = await openDocumentShareForm({
+    ar: data.language === "ar",
+    partyName: data.partyName,
+    dateLabel: data.documentDateLabel,
+    phone: data.partyPhone,
+    message: shareText,
+    fallbackTitle: data.documentNumber,
+  });
+  if (!form) return "cancelled";
+  const filename = form.title;
+  const message = form.message;
+  return withDocumentElement(buildInvoiceDocumentElement(data, { shared: true }), element =>
+    form.channel === "whatsapp"
+      ? shareElementAsPdf(element, filename, message, { whatsappPhone: form.phone })
+      : shareElementAsPdf(element, filename, message)
+  );
 }
 
 /** Open the clean document as a text-selectable A4 print document. */
 export function printInvoiceDocument(data: InvoiceDocumentData): Promise<boolean> {
-  return withDocumentElement(buildInvoiceDocumentElement(data), element => printElementAsA4(element, data.documentNumber));
+  return withDocumentElement(buildInvoiceDocumentElement(data), element => printInlineElementAsA4(element, data.documentNumber));
 }
 
 /* ------------------------------------------------------------------ */
@@ -666,11 +684,26 @@ export function buildStatementDocumentElement(data: StatementDocumentData, optio
 
 /** Share the clean statement: native share sheet with the PDF file where the
  *  browser supports it (mobile), otherwise the text A4 print document. */
-export function shareStatementDocument(data: StatementDocumentData, filename: string, shareText = ""): Promise<"shared" | "downloaded" | "cancelled" | "printed"> {
-  return withDocumentElement(buildStatementDocumentElement(data, { shared: true }), element => shareElementAsPdf(element, filename, shareText));
+export async function shareStatementDocument(data: StatementDocumentData, filename: string, shareText = ""): Promise<"shared" | "downloaded" | "cancelled" | "printed"> {
+  const form = await openDocumentShareForm({
+    ar: data.language === "ar",
+    partyName: data.partyName,
+    dateLabel: data.generatedAtLabel,
+    phone: data.partyPhone,
+    message: shareText,
+    fallbackTitle: filename,
+  });
+  if (!form) return "cancelled";
+  const shareName = form.title;
+  const message = form.message;
+  return withDocumentElement(buildStatementDocumentElement(data, { shared: true }), element =>
+    form.channel === "whatsapp"
+      ? shareElementAsPdf(element, shareName, message, { whatsappPhone: form.phone })
+      : shareElementAsPdf(element, shareName, message)
+  );
 }
 
 /** Open the clean statement as a text-selectable A4 print document. */
 export function printStatementDocument(data: StatementDocumentData, filename: string): Promise<boolean> {
-  return withDocumentElement(buildStatementDocumentElement(data), element => printElementAsA4(element, filename));
+  return withDocumentElement(buildStatementDocumentElement(data), element => printInlineElementAsA4(element, filename));
 }

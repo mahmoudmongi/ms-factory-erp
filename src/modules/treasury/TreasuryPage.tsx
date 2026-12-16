@@ -11,7 +11,8 @@ import DateRangeFilter from "../../components/DateRangeFilter";
 import SearchSelect from "../../components/SearchSelect";
 import PlaceholderSelect from "../../components/PlaceholderSelect";
 import MoneyInput from "../../components/MoneyInput";
-import { printElementAsA4, shareElementAsPdf } from "../../lib/pdf";
+import { printElementAsA4 } from "../../lib/pdf";
+import { shareDocumentPdf } from "../../lib/shareForm";
 import { downloadExcelFile } from "../../lib/export";
 import { fetchJournalSourceDetails, journalKindFromRow, journalSourceLabel, type JournalSourceDetail } from "../../lib/journalSource";
 import DateInput from "../../components/DateInput";
@@ -81,6 +82,9 @@ export default function TreasuryPage({language,canWrite=false,canSetup=false,vou
  const [voucherSide,setVoucherSide]=useState<"receipt"|"payment">(initialVoucherSide);
  useEffect(()=>{setVoucherSide(initialVoucherSide);},[initialVoucherSide]);
  const [draft,setDraft]=useState({party_id:"",invoice_id:"",payment_method:"",account_id:"",currency_code:"",exchange_rate:"",amount:"",document_date:localDateString(),reference_number:"",notes:""});
+ const [expenseMode,setExpenseMode]=useState(false);
+ const [expenseAccountId,setExpenseAccountId]=useState("");
+ const [expenseMemo,setExpenseMemo]=useState("");
  const [cashDraft,setCashDraft]=useState({account_code:"",name_ar:"",name_en:"",currency_code:"",gl_account_id:""});
  const [bankDraft,setBankDraft]=useState({bank_code:"",bank_name_ar:"",bank_name_en:"",account_name:"",account_number:"",iban:"",currency_code:"",gl_account_id:""});
  const [walletDraft,setWalletDraft]=useState({wallet_code:"",provider_code:"",name_ar:"",name_en:"",wallet_number:"",currency_code:"",gl_account_id:"",legacy_bank_account_id:""});
@@ -377,6 +381,7 @@ export default function TreasuryPage({language,canWrite=false,canSetup=false,vou
  function openVoucher(v:"receipt"|"payment"){
   setKind(v);
   setDraft({party_id:"",invoice_id:"",payment_method:"",account_id:"",currency_code:baseCurrency,exchange_rate:"",amount:"",document_date:localDateString(),reference_number:"",notes:""});
+  setExpenseMode(false);setExpenseAccountId("");setExpenseMemo("");
   setTenders([{id:crypto.randomUUID(),payment_method:"",account_id:"",amount:"",reference_number:""}]);
   setError("");setNotice("");setModal("voucher");
  }
@@ -419,14 +424,20 @@ export default function TreasuryPage({language,canWrite=false,canSetup=false,vou
  async function submitVoucher(e:FormEvent<HTMLFormElement>){
   e.preventDefault();if(!db)return;
   const amount=tenderTotal,rate=draft.currency_code===baseCurrency?1:Number(draft.exchange_rate),outstanding=selectedInvoice?selectedInvoice.total-selectedInvoice.reserved:Number.POSITIVE_INFINITY;
-  if(!draft.party_id||!draft.document_date||!tendersValid||!Number.isFinite(amount)||amount<=0||amount>outstanding+0.005||!Number.isFinite(rate)||rate<=0){setError(t.required);return;}
+  const accountMode=expenseMode&&!!expenseAccountId;
+  if(accountMode){
+   if(!draft.document_date||tenders.length!==1||!tendersValid||!Number.isFinite(amount)||amount<=0||!Number.isFinite(rate)||rate<=0){setError(t.required);return;}
+  }else if(!draft.party_id||!draft.document_date||!tendersValid||!Number.isFinite(amount)||amount<=0||amount>outstanding+0.005||!Number.isFinite(rate)||rate<=0){setError(t.required);return;}
   setSaving(true);setError("");setNotice("");
   try{
    const scope=await getErpScope(),prefix=kind==="receipt"?"CR":"CP";
    const number=prefix+"-"+draft.document_date.replaceAll("-","")+"-"+crypto.randomUUID().slice(0,6).toUpperCase();
    const p_tenders=tenders.map(line=>({payment_method:line.payment_method,cash_box_id:line.payment_method==="cash"?line.account_id:null,bank_account_id:line.payment_method==="cash"?null:line.payment_method==="wallet"?(wallets.find(w=>w.id===line.account_id)?.legacy_bank_account_id||null):line.account_id,currency_code:draft.currency_code,exchange_rate:rate,amount:Number(line.amount),reference_number:(line.payment_method==="bank"||line.payment_method==="check")?line.reference_number||null:null}));
    let result;
-   if(p_tenders.length===1){
+   if(accountMode){
+    const line=p_tenders[0];
+    result=await db.rpc("create_expense_voucher_draft",{p_organization_id:scope.organizationId,p_branch_id:scope.branchId,p_document_type:kind,p_document_number:number,p_document_date:draft.document_date,p_payment_method:line.payment_method,p_cash_box_id:line.cash_box_id,p_bank_account_id:line.bank_account_id,p_currency_code:draft.currency_code,p_exchange_rate:rate,p_amount:amount,p_reference_number:draft.reference_number||line.reference_number||null,p_notes:draft.notes||null,p_account_allocations:[{account_id:expenseAccountId,allocated_amount:amount,memo:expenseMemo||null}]});
+   }else if(p_tenders.length===1){
     const line=p_tenders[0];
     result=await db.rpc("create_cash_document_draft",{p_organization_id:scope.organizationId,p_branch_id:scope.branchId,p_document_type:kind,p_document_number:number,p_document_date:draft.document_date,p_party_id:draft.party_id,p_payment_method:line.payment_method,p_cash_box_id:line.cash_box_id,p_bank_account_id:line.bank_account_id,p_currency_code:draft.currency_code,p_exchange_rate:rate,p_amount:amount,p_reference_number:draft.reference_number||line.reference_number||null,p_notes:draft.notes||null,p_allocations:draft.invoice_id?[{invoice_document_id:draft.invoice_id,allocated_amount:amount}]:[]});
    }else{
@@ -652,7 +663,7 @@ export default function TreasuryPage({language,canWrite=false,canSetup=false,vou
   if(!voucherPdfRef.current||!selectedVoucher)return;
   setPdfBusy(true);setError("");
   try{
-   const result=await shareElementAsPdf(voucherPdfRef.current,shortDocumentNumber(selectedVoucher.document_number),selectedVoucherShareMessage);
+   const result=await shareDocumentPdf(voucherPdfRef.current,{ar,partyName:partyName(selectedVoucher.party_id),dateLabel:formatDate(selectedVoucher.document_date),phone:parties.find(p=>p.id===selectedVoucher.party_id)?.phone||"",message:selectedVoucherShareMessage,fallbackTitle:shortDocumentNumber(selectedVoucher.document_number)});
    if(result==="shared")setNotice(ar?"تم فتح مشاركة ملف PDF؛ اختر واتساب لإرساله.":"PDF share sheet opened; choose WhatsApp to send it.");
    else if(result==="downloaded")setNotice(ar?"تم تنزيل ملف PDF. أرفقه يدويًا في محادثة واتساب.":"PDF downloaded. Attach it manually in your WhatsApp chat.");
    else if(result==="printed")setNotice(ar?"تم فتح مستند الطباعة — احفظه بصيغة PDF.":"Print document opened — save it as PDF.");
@@ -725,9 +736,10 @@ export default function TreasuryPage({language,canWrite=false,canSetup=false,vou
   {(modal==="voucher"||modal==="cashBox"||modal==="bank"||modal==="wallet")&&<div className="modal-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget&&!saving)setModal(null);}}><div className="catalog-modal wide treasury-modal" role="dialog" aria-modal="true">
    <div className="treasury-modal-head"><div><h2>{modal==="voucher"?(kind==="receipt"?t.addReceipt:t.addPayment):modal==="cashBox"?t.addCash:modal==="wallet"?t.addWallet:t.addBank}</h2><p>{modal==="voucher"?(kind==="receipt"?t.receipt:t.payment):t.setupRequired}</p></div><button className="catalog-button icon-only-action" onClick={()=>setModal(null)} disabled={saving} title={ar?"إغلاق":"Close"} aria-label={ar?"إغلاق":"Close"}><X size={17}/></button></div>
    {modal==="voucher"?<form onSubmit={submitVoucher}><div className="catalog-form">
-    <label>{t.party}<SearchSelect value={draft.party_id} required placeholder={t.chooseParty} onChange={changeParty} options={eligibleParties.map(p=>({id:p.id,name:ar?p.name_ar:(p.name_en||p.name_ar),searchText:`${p.name_ar} ${p.name_en||""}`,meta:partyBalanceLabel(partyBalances.get(p.id),baseCurrency,ar,p.party_kind)}))}/></label>
-    <label>{t.invoice}<PlaceholderSelect value={draft.invoice_id} hint={t.chooseInvoice} onChange={e=>changeInvoice(e.target.value)}>{eligibleInvoices.map(i=><option key={i.id} value={i.id}>{shortDocumentNumber(i.document_number)} · {fmt(i.total-i.reserved,i.currency_code)}</option>)}</PlaceholderSelect></label><label><input type="checkbox" checked={!!draft.party_id&&!draft.invoice_id} disabled={!draft.party_id} onChange={e=>{if(e.target.checked)changeInvoice("");}}/> {t.partyOnlyInvoice}</label>
-    <div className="full tender-lines"><div className="one-step-lines-head"><strong>{t.tenderSources}</strong><button type="button" className="catalog-button" onClick={addTender}><Plus size={14}/>{t.addTender}</button></div>
+    <label className="full"><input type="checkbox" checked={expenseMode} onChange={e=>{const on=e.target.checked;setExpenseMode(on);if(on){setDraft(v=>({...v,party_id:"",invoice_id:""}));setTenders(prev=>prev.slice(0,1));}else{setExpenseAccountId("");setExpenseMemo("");}}}/> {ar?"مصروف/إيراد على حساب (بدون طرف)":"Expense/income to an account (no party)"}</label>
+    {expenseMode?<><label>{ar?"حساب المصروف/الإيراد":"Expense/income account"}<PlaceholderSelect value={expenseAccountId} required hint={t.chooseAccount} onChange={e=>setExpenseAccountId(e.target.value)}>{accounts.filter(a=>a.is_active&&a.allow_posting&&!["1100","1110","1200","2100"].includes(a.account_code)).map(a=><option key={a.id} value={a.id}>{ar?a.name_ar:a.name_en}</option>)}</PlaceholderSelect></label><label>{t.notes}<input value={expenseMemo} onChange={e=>setExpenseMemo(e.target.value)} placeholder={ar?"بيان المصروف":"Expense memo"}/></label></>:<><label>{t.party}<SearchSelect value={draft.party_id} required placeholder={t.chooseParty} onChange={changeParty} options={eligibleParties.map(p=>({id:p.id,name:ar?p.name_ar:(p.name_en||p.name_ar),searchText:`${p.name_ar} ${p.name_en||""}`,meta:partyBalanceLabel(partyBalances.get(p.id),baseCurrency,ar,p.party_kind)}))}/></label>
+    <label>{t.invoice}<PlaceholderSelect value={draft.invoice_id} hint={t.chooseInvoice} onChange={e=>changeInvoice(e.target.value)}>{eligibleInvoices.map(i=><option key={i.id} value={i.id}>{shortDocumentNumber(i.document_number)} · {fmt(i.total-i.reserved,i.currency_code)}</option>)}</PlaceholderSelect></label><label><input type="checkbox" checked={!!draft.party_id&&!draft.invoice_id} disabled={!draft.party_id} onChange={e=>{if(e.target.checked)changeInvoice("");}}/> {t.partyOnlyInvoice}</label></>}
+    <div className="full tender-lines"><div className="one-step-lines-head"><strong>{t.tenderSources}</strong><button type="button" className="catalog-button" onClick={addTender} disabled={expenseMode}><Plus size={14}/>{t.addTender}</button></div>
     {tenders.map(line=>{const accountList=line.payment_method==="cash"?cashBoxes:line.payment_method==="wallet"?wallets:line.payment_method==="bank"||line.payment_method==="check"?banks:[];return <div className="tender-line" key={line.id}>
       <label>{t.method}<PlaceholderSelect value={line.payment_method} required hint={t.chooseMethod} onChange={e=>changeTenderMethod(line.id,e.target.value as TenderDraft["payment_method"])}><option value="cash">{t.cashMethod}</option><option value="bank">{t.bankMethod}</option><option value="check">{t.checkMethod}</option><option value="wallet">{t.walletMethod}</option></PlaceholderSelect></label>
       <label>{t.chooseAccount}<PlaceholderSelect value={line.account_id} required disabled={!line.payment_method} hint={t.chooseAccount} onChange={e=>updateTender(line.id,{account_id:e.target.value})}>{accountList.filter(a=>a.currency_code===draft.currency_code).map(a=><option key={a.id} value={a.id}>{("name_ar" in a?(ar?a.name_ar:a.name_en):(ar?a.bank_name_ar:a.bank_name_en))}</option>)}</PlaceholderSelect></label>

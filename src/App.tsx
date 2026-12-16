@@ -148,7 +148,20 @@ export default function App() {
       else if(count<last){ let steps=last-count; if(modalPopConsumedRef.current>0){ const used=Math.min(steps,modalPopConsumedRef.current); modalPopConsumedRef.current-=used; steps-=used; } for(let i=0;i<steps;i++){ if(modalEntryCountRef.current>0){ modalEntryCountRef.current-=1; modalSilentBackRef.current+=1; history.back(); } } }
       modalLastCountRef.current=count; };
     const queue=()=>{ if(!scheduled){ scheduled=true; raf=requestAnimationFrame(sync); } };
-    const observer=new MutationObserver(queue);
+    const modalSelector='.catalog-modal,[role="dialog"],.barcode-camera-modal';
+    const touchesModal=(node:Node)=>node instanceof Element&&(node.matches(modalSelector)||!!node.querySelector(modalSelector));
+    // Only modal-related DOM changes need a history sync: running roots() (which
+    // forces layout through getClientRects) on every table/text mutation made
+    // the whole app janky while typing or rendering large registers.
+    const observer=new MutationObserver(records=>{
+      for(const record of records){
+        if(record.type==="attributes"){
+          if(record.target instanceof Element&&(record.target.matches(modalSelector)||!!record.target.querySelector(modalSelector))){queue();return;}
+          continue;
+        }
+        for(const node of [...record.addedNodes,...record.removedNodes]) if(touchesModal(node)){queue();return;}
+      }
+    });
     observer.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:["class","style","hidden"]});
     queue();
     return ()=>{ observer.disconnect(); cancelAnimationFrame(raf); };
@@ -177,8 +190,9 @@ export default function App() {
   // row of unlabeled numbers) and flags empty body/footer cells so phones
   // hide them instead of printing an orphan "الإجراءات" label.
   useEffect(()=>{
-    const labelTables=()=>{
-      document.querySelectorAll<HTMLTableElement>("#root table").forEach(table=>{
+    const labelTables=(only?:Set<HTMLTableElement>)=>{
+      const tables=only?[...only]:[...document.querySelectorAll<HTMLTableElement>("#root table")];
+      tables.forEach(table=>{
         if(table.closest("[hidden]")||table.getClientRects().length===0)return;
         const heads=[...table.querySelectorAll<HTMLElement>("thead th")].map(th=>(th.innerText||"").replace(/[↑↓▲▼↕↔]/g,"").replace(/\s+/g," ").trim());
         if(!heads.length)return;
@@ -207,12 +221,38 @@ export default function App() {
         });
       });
     };
-    let raf=0;
-    const schedule=()=>{cancelAnimationFrame(raf);raf=requestAnimationFrame(labelTables);};
+    let timer=0;
+    let pendingTables=new Set<HTMLTableElement>();
+    const schedule=(tables:Set<HTMLTableElement>)=>{
+      if(document.hidden)return;
+      tables.forEach(table=>pendingTables.add(table));
+      window.clearTimeout(timer);
+      timer=window.setTimeout(()=>{const batch=pendingTables;pendingTables=new Set();labelTables(batch);},120);
+    };
     labelTables();
-    const observer=new MutationObserver(schedule);
+    // Relabel only the tables touched by a mutation instead of rescanning every
+    // visible table on each keystroke/render.
+    const observer=new MutationObserver(records=>{
+      const affected=new Set<HTMLTableElement>();
+      const addTable=(node:Node|null)=>{if(node instanceof Element){const table=node.matches("table")?node:node.closest("table");if(table)affected.add(table as HTMLTableElement);}};
+      for(const record of records){
+        if(record.type==="attributes"){
+          addTable(record.target);
+          if(record.target instanceof Element)record.target.querySelectorAll("table").forEach(t=>affected.add(t));
+          continue;
+        }
+        record.addedNodes.forEach(node=>{
+          if(!(node instanceof Element))return;
+          const table=node.matches("table")?node:(node.querySelector("table")||node.closest("table"));
+          if(table)affected.add(table as HTMLTableElement);
+        });
+        record.removedNodes.forEach(addTable);
+        addTable(record.target);
+      }
+      if(affected.size)schedule(affected);
+    });
     observer.observe(document.getElementById("root")||document.body,{childList:true,subtree:true,attributes:true,attributeFilter:["hidden"]});
-    return ()=>{cancelAnimationFrame(raf);observer.disconnect();};
+    return ()=>{window.clearTimeout(timer);observer.disconnect();};
   },[active]);
   const [warehouseTab, setWarehouseTab] = useState<"warehouses"|"products"|"inventory">("inventory");
   // Manufacturing opens on the subcontracting workspace by default: that is
