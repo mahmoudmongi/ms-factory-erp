@@ -67,6 +67,12 @@ assert.match(parties, /useState<[^>]+>\("balance"\)/, "Parties default sort must
 assert.match(parties, /sortDirection.*useState<"asc"\|"desc">\("desc"\)/, "Parties default direction must be descending");
 assert.match(parties, /sortHeader\(t\.balance,"balance"\)/, "Parties table must expose a sortable balance column");
 assert.match(parties, /partyBalances\.get\(p\.id\)\|\|0/, "Parties rows/export must render the computed balance");
+// The old combined "الموردون / مصانع التشغيل" card showed "2 / 13" without
+// saying which number belonged to which role; each count now has its own
+// labeled card (4 cards, a clean 2x2 grid on phones).
+assert.match(parties, /<span>\{t\.suppliers\}<\/span><strong>\{count\("supplier"\)\}<\/strong>/, "Suppliers count must sit in its own labeled summary card");
+assert.match(parties, /<span>\{t\.subcontractors\}<\/span><strong>\{count\("subcontractor"\)\}<\/strong>/, "Subcontractors count must sit in its own labeled summary card");
+assert.doesNotMatch(parties, /\{t\.suppliers\} \/ \{t\.subcontractors\}/, "No combined slash-separated counts in the parties summary");
 
 // Voucher invoice picker: posted returns reduce the collectible/payable
 // remainder (same netting as invoice_settlement_status), and cash refunds

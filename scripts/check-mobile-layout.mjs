@@ -6,6 +6,7 @@ const base = readFileSync("src/styles.css", "utf8");
 const dashboard = readFileSync("src/modules/dashboard/DashboardPage.tsx", "utf8");
 const main = readFileSync("src/main.tsx", "utf8");
 const app = readFileSync("src/App.tsx", "utf8");
+const reportsSource = readFileSync("src/modules/reports/ReportsPage.tsx", "utf8");
 
 assert.match(main, /import "\.\/styles\.css";\s*import "\.\/mobile-ux-overrides\.css";/, "Mobile overrides must load after base styles");
 assert.ok(app.includes('localStorage.getItem("ms-factory-sidebar-mode")'),"Sidebar mode must persist between reloads");
@@ -89,14 +90,56 @@ assert.doesNotMatch(mobile, /(^|\n|,)\s*\.catalog-actions \{ display:grid/, "Mob
 assert.doesNotMatch(mobilePolish, /^\.table-wrap td \.catalog-actions \{/m, "Legacy global td-action wrap rule must stay deleted: td actions are owned by desktop and mobile-card rules only");
 assert.match(mobilePolish, /\.modal-backdrop[\s\S]*?align-items:\s*flex-end/, "Mobile dialogs must anchor to the bottom and remain reachable");
 assert.match(mobilePolish, /@media \(max-width: 380px\)/, "Very narrow phones must receive an additional layout pass");
-assert.match(mobilePolish, /\.erp-period-bar\s*\{[^}]*flex-wrap:\s*nowrap[^}]*overflow-x:\s*auto/s, "Period chips must form one swipeable row on phones instead of stacked rows eating the screen");
+assert.match(mobilePolish, /\.erp-period-bar\s*\{[^}]*flex-wrap:\s*wrap[^}]*overflow-x:\s*visible/s, "Period chips must wrap on phones so Year/Month/Week/Today are never hidden behind a clipped swipe row");
 // After CSS de-confliction the two declarations have separate single owners
 // (flex-wrap in the later register-filters block, overflow in the earlier
 // one) — assert each effective owner instead of same-block co-location.
 assert.match(mobilePolish, /\.catalog-filters[^{]*\{[^}]*flex-wrap:\s*wrap !important/s, "Register filters (search, selects, dates) must wrap neatly on phones instead of a clipped swipe row");
 assert.match(mobilePolish, /\.catalog-filters[^{]*\{[^}]*overflow:\s*visible !important/s, "Register filters must not clip as a swipe row on phones (overflow visible owner)");
-assert.match(mobilePolish, /\.period-filter-actions\s*\{[^}]*flex-wrap:\s*nowrap !important[^}]*overflow-x:\s*auto/s, "Reports period actions must stay one swipeable row on phones");
+assert.match(mobilePolish, /\.period-filter-actions\s*\{[^}]*flex-wrap:\s*wrap !important[^}]*overflow-x:\s*visible/s, "Reports period actions must wrap on phones so the last chips are not cut off");
 assert.match(mobilePolish, /\.report-filter-fields\s*\{[^}]*flex-wrap:\s*wrap !important[^}]*overflow:\s*visible !important/s, "Report date/search fields must wrap on phones instead of clipping the date inputs");
 assert.match(mobilePolish, /@media \(min-width: 761px\)[\s\S]*?\.table-wrap td input:not\(\[type="checkbox"\]\):not\(\[type="radio"\]\)[\s\S]*?width:\s*100%;\s*min-width:\s*0/, "Desktop editable tables must shrink cell controls to their cell (default-width numeric inputs squeezed the item column and forced sideways scrolling)");
 assert.match(mobilePolish, /\.table-container td input:not\(\[type="checkbox"\]\):not\(\[type="radio"\]\)/, "Desktop quality-style tables must get the same shrink-to-cell controls");
 assert.match(mobilePolish, /\.document-detail-lines th:first-child \{ width:\s*22%; \}/, "Document-detail lines must give the item column the widest share so item names read in full on desktop");
+// Mobile review pass: summary footers carry column labels, empty cells are
+// hidden, and row-opening controls reach a comfortable tap size.
+assert.match(app, /querySelectorAll<HTMLTableRowElement>\("tfoot tr"\)/, "Footer summary cells must be labeled from the header column on mobile too (no grid of unlabeled totals)");
+assert.match(app, /el\.dataset\.mobileEmpty="true"/, "Empty body/footer cells must be flagged so mobile hides orphan labels like a blank actions row");
+assert.match(mobilePolish, /tfoot th\[data-label\]::before[\s\S]{0,120}content:\s*attr\(data-label\) ": "/, "Mobile footer cells must print their column label before the value");
+assert.match(mobilePolish, /td\[data-mobile-empty="true"\][\s\S]{0,80}display:\s*none !important/, "Flagged empty cells must be hidden on phones");
+assert.match(mobilePolish, /\.product-name-link,\s*html body #root \.balance-value-link \{[\s\S]{0,80}min-height:\s*38px/, "Row-opening name buttons must reach a 38px tap target on phones");
+assert.match(mobilePolish, /\.table-col-picker-button \{ min-height:\s*38px/, "The column chooser button must not stay a 28px tap target on phones");
+assert.match(mobilePolish, /tbody td > \.type-chip[\s\S]{0,120}justify-self:\s*start/, "Status chips inside mobile cards must hug their text instead of stretching across the value column");
+assert.match(mobilePolish, /input\[type="radio"\] \{ min-width:\s*20px; min-height:\s*20px; \}/, "Checkboxes and radios must be at least 20px on phones");
+assert.match(mobilePolish, /\.report-tabs \{[\s\S]{0,80}scrollbar-width:\s*none/, "The reports tab strip must hide its horizontal scrollbar like the other swipe rows");
+// Reports screen on phones: desktop sidebar -> grouped native select, its
+// collapse toggle hidden, filters stacked cards instead of clipped rows.
+assert.match(reportsSource, /className="report-mobile-picker"[\s\S]{0,320}<optgroup key=\{g\.title\} label=\{g\.title\}>/, "Reports must offer a grouped mobile report picker built from reportGroups");
+assert.match(reportsSource, /<select value=\{report\} onChange=\{e=>setReport\(e\.target\.value as Report\)\}>/, "The mobile report picker must drive the same setReport state as the sidebar");
+assert.match(reportsSource, /className="catalog-button report-sidebar-toggle"/, "The desktop sidebar toggle must carry a class so it can be hidden on phones");
+assert.match(mobilePolish, /\.report-sidebar,\s*html body #root \.report-sidebar-toggle \{ display:\s*none !important; \}/, "Phones must hide the sideways sidebar and its desktop-only toggle");
+assert.match(mobilePolish, /\.reports-page \.report-filter-fields \{[\s\S]{0,160}display:\s*grid !important;[\s\S]{0,80}grid-template-columns:\s*repeat\(2, minmax\(0, 1fr\)\)/, "Reports filter fields must form a two-column grid on phones, not a clipped nowrap row");
+assert.match(mobilePolish, /\.reports-page \.report-filter-fields label \{[\s\S]{0,120}flex-direction:\s*column/, "Report filter labels must stack their caption above the full-width control on phones");
+assert.match(mobilePolish, /\.reports-page \.report-filter-fields label > \.erp-date-shell,[\s\S]{0,520}width:\s*100% !important;/, "Report date/select/search controls must fill their mobile grid cell");
+
+// Mobile compact cards: registers, settings, document detail lines and
+// document/statement modals pair fields two per row with an inline
+// "label: value" pseudo-element — every register column stays visible (no
+// hidden low-value columns) at roughly the same card height, while action
+// and input cells span the full card width.
+assert.doesNotMatch(mobilePolish, /\.register-compact/, "Phones must not hide register columns through a .register-compact override; every column stays visible in the compact card grid");
+assert.match(mobilePolish, /\.table-wrap:not\(\.document-detail-lines\) tbody tr,\s*\.table-container tbody tr, \.report-table-wrap tbody tr, \.data-grid-wrap tbody tr \{[\s\S]{0,100}grid-template-columns:\s*repeat\(2, minmax\(0, 1fr\)\)/, "Generic mobile cards must pair fields in a two-column grid");
+assert.match(mobilePolish, /\.table-wrap:not\(\.document-detail-lines\) tbody td,\s*\.table-container tbody td, \.report-table-wrap tbody td, \.data-grid-wrap tbody td \{[\s\S]{0,120}display:\s*block !important;[\s\S]{0,120}text-align:\s*start;/, "Generic card cells must flow inline so label and value share one line");
+assert.match(mobilePolish, /\.table-wrap:not\(\.document-detail-lines\) tbody td::before,\s*\.table-container tbody td::before,\s*\.report-table-wrap tbody td::before, \.data-grid-wrap tbody td::before \{\s*content:\s*attr\(data-label\) ": "/, "Generic card cells must print \"label: \" inline before their value");
+assert.match(mobilePolish, /html body #root \.table-wrap:not\(\.document-detail-lines\) tbody td:has\(> \.catalog-actions\),[\s\S]{0,420}display:\s*grid !important; grid-column:\s*1 \/ -1; gap:\s*3px;\s*grid-template-columns:\s*minmax\(0, 1fr\)/, "Generic row action cells must span the full card width under their label");
+assert.match(mobilePolish, /\.catalog-table-panel \.table-wrap tbody tr \{[\s\S]{0,100}grid-template-columns:\s*repeat\(2, minmax\(0, 1fr\)\);[\s\S]{0,80}gap:\s*2px 12px;/, "Catalog register cards must pair fields tightly in a two-column grid");
+assert.match(mobilePolish, /\.catalog-table-panel \.table-wrap tbody td \{[\s\S]{0,100}display:\s*block !important;[\s\S]{0,140}font-size:\s*12px; line-height:\s*1\.55;/, "Catalog register cells must be compact inline fields");
+assert.match(mobilePolish, /\.catalog-table-panel \.table-wrap tbody td::before \{\s*content:\s*attr\(data-label\) ": "/, "Catalog register cells must print \"label: \" inline before their value");
+assert.match(mobilePolish, /html body #root \.catalog-table-panel \.table-wrap tbody td:has\(> \.catalog-actions\) \{\s*display:\s*grid !important; grid-column:\s*1 \/ -1; gap:\s*3px;\s*grid-template-columns:\s*minmax\(0, 1fr\)/, "Catalog row action cells must span the full card width");
+assert.match(mobilePolish, /html body #root \.settings-panel tbody tr \{[\s\S]{0,100}grid-template-columns:\s*repeat\(2, minmax\(0, 1fr\)\);[\s\S]{0,80}gap:\s*2px 12px;/, "Settings tables must use the same two-column compact card grid");
+assert.match(mobilePolish, /html body #root \.settings-panel tbody td::before \{\s*content:\s*attr\(data-label\) ": "/, "Settings cards must print inline field labels");
+assert.match(mobilePolish, /\.document-detail-lines tbody tr \{[\s\S]{0,100}grid-template-columns:\s*repeat\(2, minmax\(0, 1fr\)\); gap:\s*2px 10px;/, "Document detail line cards must pair fields tightly in two columns");
+assert.match(mobilePolish, /\.document-detail-lines tbody td:has\(input\)[\s\S]{0,220}grid-column:\s*1 \/ -1;/, "Document detail input cells must span the full card width");
+assert.match(mobilePolish, /\.document-detail-modal tbody tr, \.party-statement-modal tbody tr \{[\s\S]{0,100}grid-template-columns:\s*repeat\(2, minmax\(0, 1fr\)\); gap:\s*2px 10px;/, "Document/statement modal rows must pair fields tightly in two columns");
+assert.match(mobilePolish, /\.document-detail-modal tbody td\[data-label\]::before,\s*\.party-statement-modal tbody td\[data-label\]::before \{\s*content:\s*attr\(data-label\) ": "/, "Document/statement modal cells must print \"label: \" inline before their value");
+assert.match(mobilePolish, /html body #root \.catalog-table-panel \.table-wrap tbody td > \.catalog-actions \{\s*display:\s*flex; flex-wrap:\s*nowrap !important;/, "Action buttons inside compact cards must stay in one row");

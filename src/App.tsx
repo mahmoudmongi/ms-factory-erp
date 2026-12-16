@@ -172,26 +172,38 @@ export default function App() {
   // tables are skipped here (the hidden-attribute observer below relabels
   // them the moment they become visible) instead of rescanning every cell
   // of every hidden page on each keystroke. Explicit data-labels (document
-  // detail lines) are preserved.
+  // detail lines) are preserved. The same pass labels bare tfoot amount
+  // cells from their header column ("الإجمالي: 1,652,339 ج.م" instead of a
+  // row of unlabeled numbers) and flags empty body/footer cells so phones
+  // hide them instead of printing an orphan "الإجراءات" label.
   useEffect(()=>{
     const labelTables=()=>{
       document.querySelectorAll<HTMLTableElement>("#root table").forEach(table=>{
         if(table.closest("[hidden]")||table.getClientRects().length===0)return;
         const heads=[...table.querySelectorAll<HTMLElement>("thead th")].map(th=>(th.innerText||"").replace(/[↑↓▲▼↕↔]/g,"").replace(/\s+/g," ").trim());
         if(!heads.length)return;
-        table.querySelectorAll<HTMLElement>("tbody tr").forEach(tr=>{
-          [...tr.children].forEach((cell,i)=>{
-            const el=cell as HTMLTableCellElement;
-            if(el.colSpan>1)return;
-            // Authored data-labels (document detail lines) are preserved. Labels
-            // injected by this pass are refreshed (and cleared when the header
-            // goes empty/actions) so dynamic-header tables never keep a previous
-            // column's label after React reuses the cell.
-            if(el.dataset.label&&el.dataset.labelSource!=="injector")return;
-            const label=heads[i]||"";
-            if(label&&!/^(إجراءات|actions)$/i.test(label)){el.dataset.label=label;el.dataset.labelSource="injector";}
-            else{delete el.dataset.label;delete el.dataset.labelSource;}
-          });
+        const syncCell=(el:HTMLTableCellElement,label:string,isFooter:boolean)=>{
+          if(el.colSpan>1)return;
+          // Authored data-labels (document detail lines) are preserved. Labels
+          // injected by this pass are refreshed (and cleared when the header
+          // goes empty/actions) so dynamic-header tables never keep a previous
+          // column's label after React reuses the cell.
+          if(el.dataset.label&&el.dataset.labelSource!=="injector")return;
+          const own=(el.textContent||"").trim();
+          const empty=!own&&!el.querySelector("button,a,input,select,textarea");
+          if(empty){delete el.dataset.label;delete el.dataset.labelSource;el.dataset.mobileEmpty="true";return;}
+          delete el.dataset.mobileEmpty;
+          // Footer cells whose own text already starts with "الإجمالي/Total"
+          // are self-describing; only bare amount cells take the column header.
+          if(isFooter&&/^(الإجمالي|إجمالي|Total|المجموع)/i.test(own)){delete el.dataset.label;delete el.dataset.labelSource;return;}
+          if(label&&!/^(إجراءات|actions)$/i.test(label)){el.dataset.label=label;el.dataset.labelSource="injector";}
+          else{delete el.dataset.label;delete el.dataset.labelSource;}
+        };
+        table.querySelectorAll<HTMLTableRowElement>("tbody tr").forEach(tr=>{
+          [...tr.children].forEach((cell,i)=>syncCell(cell as HTMLTableCellElement,heads[i]||"",false));
+        });
+        table.querySelectorAll<HTMLTableRowElement>("tfoot tr").forEach(tr=>{
+          [...tr.children].forEach((cell,i)=>syncCell(cell as HTMLTableCellElement,heads[i]||"",true));
         });
       });
     };
