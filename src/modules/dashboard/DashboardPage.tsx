@@ -40,6 +40,10 @@ export default function DashboardPage({language,onNavigate,widgetKeys,chartKeys,
  const ar=language==="ar",t=copy[language];
  const pullStartRef=useRef<number|null>(null);
  const pullFiredRef=useRef(false);
+ const pullReadyRef=useRef(false);
+ const pullStartedAtRef=useRef(0);
+ const pullScrollerRef=useRef<HTMLElement|null>(null);
+ const [pullReady,setPullReady]=useState(false);
  const realtimeReloadRef=useRef(0),realtimeTimerRef=useRef<ReturnType<typeof setTimeout>|null>(null);
  const [pullY,setPullY]=useState(0);
  const [stats,setStats]=useState<Stats>({products:0,warehouses:0,parties:0,documents:0,salesInvoices:0,purchaseInvoices:0}),[recent,setRecent]=useState<DocumentRow[]>([]),[recentMeta,setRecentMeta]=useState<Record<string,RecentMeta>>({}),[trendRows,setTrendRows]=useState<{document_date:string;document_type:string;status:string}[]>([]),[financeTotals,setFinanceTotals]=useState<FinanceTotal[]>([]),[baseCurrency,setBaseCurrency]=useState("EGP"),[treasurySnapshot,setTreasurySnapshot]=useState<TreasurySnapshot|null>(null),[arApSnapshot,setArApSnapshot]=useState<ArApSnapshot|null>(null),[dueSnapshot,setDueSnapshot]=useState<DueSnapshot|null>(null),[profitCashSnapshot,setProfitCashSnapshot]=useState<ProfitCashSnapshot|null>(null),[inventorySnapshot,setInventorySnapshot]=useState<InventorySnapshot|null>(null),[topCustomers,setTopCustomers]=useState<RankRow[]>([]),[topProducts,setTopProducts]=useState<RankRow[]>([]),[topWarehouses,setTopWarehouses]=useState<RankRow[]>([]),[returnsSnapshot,setReturnsSnapshot]=useState<ReturnsSnapshot|null>(null),[lowStockCount,setLowStockCount]=useState<number|null>(null),[openOrdersCount,setOpenOrdersCount]=useState<number|null>(null),[manufacturedValue,setManufacturedValue]=useState<number|null>(null),[expensesByAccount,setExpensesByAccount]=useState<RankRow[]>([]),[purchasesByWarehouse,setPurchasesByWarehouse]=useState<RankRow[]>([]),[topProductsQty,setTopProductsQty]=useState<RankRow[]>([]),[productionSnapshot,setProductionSnapshot]=useState<OutputSnapshot|null>(null),[subcontractSnapshot,setSubcontractSnapshot]=useState<OutputSnapshot|null>(null),[loading,setLoading]=useState(true),[dateRange,setDateRange]=useState({from:"",to:""}),[error,setError]=useState(""),[view,setView]=useState<"overview"|"analytics">("overview"),[selectedDocument,setSelectedDocument]=useState<DocumentRow|null>(null),[documentDetail,setDocumentDetail]=useState<any>(null),[detailLoading,setDetailLoading]=useState(false),[detailError,setDetailError]=useState(""),[monthlyValues,setMonthlyValues]=useState<Record<string,{sales:number;purchases:number}>>({}),[drilldown,setDrilldown]=useState<{title:string;loading:boolean;error:string;data:Drilldown|null}|null>(null),[periodCounts,setPeriodCounts]=useState({sales:0,purchases:0,moves:0}),[partyKindCounts,setPartyKindCounts]=useState<{customers:number;suppliers:number}|null>(null),[cashBoxesCount,setCashBoxesCount]=useState<number|null>(null),[stockUnitsTotal,setStockUnitsTotal]=useState<number|null>(null),[stockMovementsCount,setStockMovementsCount]=useState<number|null>(null),[productionReceiptsCount,setProductionReceiptsCount]=useState<number|null>(null),[agingRows,setAgingRows]=useState<RankRow[]>([]),[cashMonthly,setCashMonthly]=useState<{key:string;balance:number}[]>([]),[manufacturedByMonth,setManufacturedByMonth]=useState<Record<string,number>>({}),[purchasesByWarehouseType,setPurchasesByWarehouseType]=useState<RankRow[]>([]);
@@ -436,17 +440,19 @@ export default function DashboardPage({language,onNavigate,widgetKeys,chartKeys,
   }
   return null;
  };
- // Mobile pull-to-refresh: dragging down at the very top of the dashboard
-  // reloads the whole application (full app refresh, like the topbar button
-  // plus a real reload so shell, cache and workspace state all reset).
+ // Mobile pull-to-refresh: a deliberate drag at the very top reloads the
+  // whole application. The threshold is on the raw drag distance and the
+  // reload happens on release, so a short accidental swipe does nothing.
+  const resetPull=()=>{pullStartRef.current=null;pullReadyRef.current=false;setPullReady(false);setPullY(0);};
+  const pullAtTop=(scroller:HTMLElement|null)=>scroller?scroller.scrollTop<=0:window.scrollY<=0;
   const pullHandlers={
-   onTouchStart:(e:React.TouchEvent)=>{if(!isActive||window.scrollY>0){pullStartRef.current=null;return;}pullStartRef.current=e.touches[0]?.clientY??null;},
-   onTouchMove:(e:React.TouchEvent)=>{if(pullStartRef.current===null||window.scrollY>0)return;const delta=(e.touches[0]?.clientY??0)-pullStartRef.current;if(delta<=0){setPullY(0);return;}setPullY(Math.min(delta*0.5,84));if(delta>110&&!pullFiredRef.current){pullFiredRef.current=true;window.location.reload();}},
-   onTouchEnd:()=>{pullStartRef.current=null;if(!pullFiredRef.current)setPullY(0);},
-   onTouchCancel:()=>{pullStartRef.current=null;setPullY(0);},
+   onTouchStart:(e:React.TouchEvent)=>{const scroller=e.currentTarget.closest(".content") as HTMLElement|null;pullScrollerRef.current=scroller;if(!isActive||!pullAtTop(scroller)||e.touches.length!==1){pullStartRef.current=null;return;}pullStartRef.current=e.touches[0]?.clientY??null;pullStartedAtRef.current=Date.now();pullFiredRef.current=false;pullReadyRef.current=false;setPullReady(false);},
+   onTouchMove:(e:React.TouchEvent)=>{if(pullStartRef.current===null||!pullAtTop(pullScrollerRef.current)||e.touches.length!==1)return;const delta=(e.touches[0]?.clientY??0)-pullStartRef.current;if(delta<=0){if(pullY!==0)setPullY(0);if(pullReadyRef.current){pullReadyRef.current=false;setPullReady(false);}return;}setPullY(Math.min(delta*0.45,96));const ready=delta>=170;if(ready!==pullReadyRef.current){pullReadyRef.current=ready;setPullReady(ready);}},
+   onTouchEnd:()=>{const shouldReload=pullReadyRef.current&&Date.now()-pullStartedAtRef.current>=250&&!pullFiredRef.current;pullStartRef.current=null;if(shouldReload){pullFiredRef.current=true;setPullY(96);window.location.reload();return;}resetPull();},
+   onTouchCancel:resetPull,
   };
   return <section {...pullHandlers}>
-   {pullY>0&&<div className="pull-refresh-indicator" style={{height:pullY}} aria-hidden="true"><LoaderCircle size={20} className="pull-refresh-spin" style={{opacity:Math.min(1,pullY/60)}}/></div>}
+   {pullY>0&&<div className={`pull-refresh-indicator${pullReady?" ready":""}`} style={{height:pullY}} aria-hidden="true"><LoaderCircle size={20} className="pull-refresh-spin" style={{opacity:Math.min(1,pullY/60)}}/></div>}
   <div className="page-heading"><div><div className="eyebrow">MS Factory ERP</div><h1>{t.title}</h1><p>{t.subtitle}</p></div><div className="dashboard-actions"><div className="dashboard-tabs"><button className={view==="overview"?"selected":""} onClick={()=>setView("overview")}>{t.title}</button><button className={view==="analytics"?"selected":""} onClick={()=>setView("analytics")}><BarChart3 size={15}/>{t.analytics}</button></div></div></div>
   {shortcutKeys&&shortcutKeys.length>0&&<div className="dashboard-shortcuts"><strong>{ar?"اختصارات سريعة":"Quick actions"}</strong><div className="dashboard-shortcuts-row">{shortcutKeys.map(key=>{const s=DASHBOARD_SHORTCUTS.find(x=>x.key===key);if(!s)return null;const Icon=SHORTCUT_ICONS[key]||ClipboardList;return <button key={key} type="button" className="catalog-button dashboard-shortcut" onClick={()=>onNavigate?.(s.page as TranslationKey,s.voucherSide,s.action||s.key)} title={ar?s.labelAr:s.labelEn}><Icon size={16}/>{ar?s.labelAr:s.labelEn}</button>;})}</div></div>}
   <DateRangeFilter language={language} onChange={(from,to)=>setDateRange({from,to})} onExport={exportDashboardExcel}/>
