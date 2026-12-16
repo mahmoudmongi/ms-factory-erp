@@ -152,10 +152,10 @@ export default function ProductExcelImport({
       case "products": return { file: ar ? "قالب-الأصناف" : "Template-Items", headers: [ar ? "الاسم بالعربية" : "name_ar", ar ? "الاسم بالإنجليزية" : "name_en", ar ? "النوع" : "product_kind", ar ? "الوحدة الأساسية" : "base_unit", ar ? "الباركود" : "barcode", ar ? "حد إعادة الطلب" : "reorder_level", ar ? "قابل للتصنيع" : "can_manufacture", ar ? "قابل للشراء جاهزاً" : "can_purchase_ready"], row: [ar ? "مثال: صنف جديد" : "Example: New Item", "Example Item", kind, unit, "", 0, ar ? "نعم" : "yes", ar ? "لا" : "no"] };
       case "parties": return { file: ar ? "قالب-الأطراف" : "Template-Parties", headers: [ar ? "الكود" : "party_code", ar ? "الاسم بالعربية" : "name_ar", ar ? "الاسم بالإنجليزية" : "name_en", ar ? "النوع" : "party_kind", ar ? "الهاتف" : "phone", ar ? "البريد الإلكتروني" : "email", ar ? "الرقم الضريبي" : "tax_number", ar ? "حد الائتمان" : "credit_limit"], row: ["CUST-001", ar ? "مثال: عميل جديد" : "Example: New Customer", "Example Customer", ar ? "عميل" : "customer", "", "", "", 0] };
       case "warehouses": return { file: ar ? "قالب-المخازن" : "Template-Warehouses", headers: [ar ? "الكود" : "code", ar ? "الاسم بالعربية" : "name_ar", ar ? "الاسم بالإنجليزية" : "name_en", ar ? "النوع" : "warehouse_type", ar ? "الموقع" : "location"], row: ["WH-001", ar ? "مثال: مخزن جديد" : "Example: New Warehouse", "Example Warehouse", "raw_materials", ""] };
-      case "sales": return { file: ar ? "قالب-فواتير-المبيعات" : "Template-Sales-Invoices", headers: [ar ? "رقم الفاتورة" : "invoice_number", ar ? "العميل" : "party_code", ar ? "التاريخ" : "invoice_date", ar ? "المخزن" : "warehouse_code", ar ? "العملة" : "currency", ar ? "سعر الصرف" : "exchange_rate", ar ? "الصنف (SKU)" : "sku", ar ? "المقاس / اللون" : "variant", ar ? "الكمية" : "quantity", ar ? "سعر الوحدة" : "unit_price", ar ? "الخصم" : "discount"], row: ["SI-001", partyCode, localDateString(), wh, cur, 1, sku, "", 1, 100, 0] };
-      case "purchases": return { file: ar ? "قالب-فواتير-المشتريات" : "Template-Purchase-Invoices", headers: [ar ? "رقم الفاتورة" : "invoice_number", ar ? "المورد" : "party_code", ar ? "التاريخ" : "invoice_date", ar ? "المخزن" : "warehouse_code", ar ? "العملة" : "currency", ar ? "سعر الصرف" : "exchange_rate", ar ? "الصنف (SKU)" : "sku", ar ? "المقاس / اللون" : "variant", ar ? "الوارد" : "received_quantity", ar ? "المرفوض" : "rejected_quantity", ar ? "سعر الوحدة" : "unit_price", ar ? "الخصم" : "discount"], row: ["PI-001", partyCode, localDateString(), wh, cur, 1, sku, "", 1, 0, 100, 0] };
-      case "receipts": return { file: ar ? "قالب-سندات-القبض" : "Template-Receipts", headers: [ar ? "التاريخ" : "date", ar ? "الطرف" : "party_code", ar ? "طريقة الدفع" : "payment_method", ar ? "الخزنة / البنك / المحفظة" : "account_code", ar ? "المبلغ" : "amount", ar ? "العملة" : "currency", ar ? "سعر الصرف" : "exchange_rate", ar ? "مرجع" : "reference", ar ? "ملاحظات" : "notes"], row: [localDateString(), partyCode, ar ? "نقدي" : "cash", cashCode, 100, cur, 1, "", ""] };
-      case "payments": return { file: ar ? "قالب-سندات-الصرف" : "Template-Payments", headers: [ar ? "التاريخ" : "date", ar ? "الطرف" : "party_code", ar ? "طريقة الدفع" : "payment_method", ar ? "الخزنة / البنك / المحفظة" : "account_code", ar ? "المبلغ" : "amount", ar ? "العملة" : "currency", ar ? "سعر الصرف" : "exchange_rate", ar ? "مرجع" : "reference", ar ? "ملاحظات" : "notes"], row: [localDateString(), partyCode, ar ? "نقدي" : "cash", cashCode, 100, cur, 1, "", ""] };
+      case "sales": return { file: ar ? "قالب-فواتير-المبيعات" : "Template-Sales-Invoices", headers: [ar ? "رقم الفاتورة" : "invoice_number", ar ? "العميل" : "party_code", ar ? "التاريخ" : "invoice_date", ar ? "المخزن" : "warehouse_code", ar ? "العملة" : "currency", ar ? "سعر الصرف" : "exchange_rate", ar ? "الصنف (SKU)" : "sku", ar ? "المقاس / اللون" : "variant", ar ? "البيان" : "description", ar ? "الكمية" : "quantity", ar ? "سعر الوحدة" : "unit_price", ar ? "الخصم" : "discount"], row: ["SI-001", partyCode, localDateString(), wh, cur, 1, sku, "", "", 1, 100, 0] };
+      case "purchases": return { file: ar ? "قالب-فواتير-المشتريات" : "Template-Purchase-Invoices", headers: [ar ? "رقم الفاتورة" : "invoice_number", ar ? "المورد" : "party_code", ar ? "التاريخ" : "invoice_date", ar ? "المخزن" : "warehouse_code", ar ? "العملة" : "currency", ar ? "سعر الصرف" : "exchange_rate", ar ? "الصنف (SKU)" : "sku", ar ? "المقاس / اللون" : "variant", ar ? "البيان" : "description", ar ? "الوارد" : "received_quantity", ar ? "المرفوض" : "rejected_quantity", ar ? "سعر الوحدة" : "unit_price", ar ? "الخصم" : "discount"], row: ["PI-001", partyCode, localDateString(), wh, cur, 1, sku, "", "", 1, 0, 100, 0] };
+      case "receipts": return { file: ar ? "قالب-سندات-القبض" : "Template-Receipts", headers: [ar ? "التاريخ" : "date", ar ? "الطرف" : "party_code", ar ? "طريقة الدفع" : "payment_method", ar ? "الخزنة / البنك / المحفظة" : "account_code", ar ? "المبلغ" : "amount", ar ? "العملة" : "currency", ar ? "سعر الصرف" : "exchange_rate", ar ? "مرجع" : "reference", ar ? "البيان" : "description"], row: [localDateString(), partyCode, ar ? "نقدي" : "cash", cashCode, 100, cur, 1, "", ""] };
+      case "payments": return { file: ar ? "قالب-سندات-الصرف" : "Template-Payments", headers: [ar ? "التاريخ" : "date", ar ? "الطرف" : "party_code", ar ? "طريقة الدفع" : "payment_method", ar ? "الخزنة / البنك / المحفظة" : "account_code", ar ? "المبلغ" : "amount", ar ? "العملة" : "currency", ar ? "سعر الصرف" : "exchange_rate", ar ? "مرجع" : "reference", ar ? "البيان" : "description"], row: [localDateString(), partyCode, ar ? "نقدي" : "cash", cashCode, 100, cur, 1, "", ""] };
     }
   }
 
@@ -250,8 +250,8 @@ export default function ProductExcelImport({
       }
     } else if (activeEntity === "sales" || activeEntity === "purchases") {
       const isSales = activeEntity === "sales";
-      const cols = { number: colIndex(headers, "رقم الفاتورة", "invoice_number", "number"), party: colIndex(headers, "العميل", "المورد", "الطرف", "party", "party_code"), date: colIndex(headers, "التاريخ", "date", "invoice_date"), warehouse: colIndex(headers, "المخزن", "warehouse", "warehouse_code"), currency: colIndex(headers, "العملة", "currency"), rate: colIndex(headers, "سعر الصرف", "exchange_rate"), item: colIndex(headers, "الصنف", "الصنف (SKU)", "product", "sku", "item"), variant: colIndex(headers, "المقاس / اللون", "variant"), qty: colIndex(headers, "الكمية", "الوارد", "received_quantity", "quantity", "qty"), rejected: colIndex(headers, "المرفوض", "rejected_quantity", "rejected"), price: colIndex(headers, "سعر الوحدة", "unit_price", "price"), discount: colIndex(headers, "الخصم", "discount", "discount_amount") };
-      type Group = { key: string; number: string; partyValue: string; date: string; warehouseValue: string; currency: string; rate: number; lines: Array<{ product: ProductOption; variantId: string | null; quantity: number; accepted: number; rejected: number; price: number; discount: number }>; error: string };
+      const cols = { number: colIndex(headers, "رقم الفاتورة", "invoice_number", "number"), party: colIndex(headers, "العميل", "المورد", "الطرف", "party", "party_code"), date: colIndex(headers, "التاريخ", "date", "invoice_date"), warehouse: colIndex(headers, "المخزن", "warehouse", "warehouse_code"), currency: colIndex(headers, "العملة", "currency"), rate: colIndex(headers, "سعر الصرف", "exchange_rate"), item: colIndex(headers, "الصنف", "الصنف (SKU)", "product", "sku", "item"), variant: colIndex(headers, "المقاس / اللون", "variant"), qty: colIndex(headers, "الكمية", "الوارد", "received_quantity", "quantity", "qty"), rejected: colIndex(headers, "المرفوض", "rejected_quantity", "rejected"), price: colIndex(headers, "سعر الوحدة", "unit_price", "price"), discount: colIndex(headers, "الخصم", "discount", "discount_amount"), desc: colIndex(headers, "البيان", "description", "الوصف", "notes", "ملاحظات") };
+      type Group = { key: string; number: string; partyValue: string; date: string; warehouseValue: string; currency: string; rate: number; lines: Array<{ product: ProductOption; variantId: string | null; quantity: number; accepted: number; rejected: number; price: number; discount: number; description: string }>; error: string };
       const groups = new Map<string, Group>();
       const ordered: Group[] = [];
       for (const [index, row] of rows.entries()) {
@@ -292,7 +292,7 @@ export default function ProductExcelImport({
           else if (rejected > qty) group.error = ar ? "المرفوض أكبر من الوارد" : "Rejected exceeds received";
           else if (!(price >= 0)) group.error = ar ? "سعر غير صحيح" : "Invalid price";
           else if (discount < 0 || discount > qty * price) group.error = ar ? "الخصم غير صحيح" : "Invalid discount";
-          else group.lines.push({ product, variantId: variant?.id || null, quantity: qty, accepted: qty - rejected, rejected, price, discount });
+          else group.lines.push({ product, variantId: variant?.id || null, quantity: qty, accepted: qty - rejected, rejected, price, discount, description: cell(row, cols.desc) });
         }
         void index;
       }
@@ -312,14 +312,22 @@ export default function ProductExcelImport({
             const result = isSales
               ? await (supabase as any).rpc("create_sales_invoice_one_step", base)
               : await (supabase as any).rpc("create_purchase_invoice_one_step", { ...base, p_freight_amount: 0, p_freight_lines: [] });
-            return result.error ? result.error.code || "error" : null;
+            if (result.error) return result.error.code || "error";
+            // البيان يُحفظ حرفياً: قيم الصفوف الفريدة بترتيبها في ملاحظات
+            // المستند المسودة (documents.notes) — لا يُفقد أي نص من الملف.
+            const descriptions = [...new Set(group.lines.map((l) => l.description).filter(Boolean))];
+            if (descriptions.length && typeof result.data === "string") {
+              const upd = await (supabase as any).from("documents").update({ notes: descriptions.join("\n") }).eq("id", result.data).eq("status", "draft");
+              if (upd.error) return upd.error.code || "error";
+            }
+            return null;
           },
         });
       }
     } else {
       // receipts / payments vouchers — one draft per row.
       const isReceipt = activeEntity === "receipts";
-      const cols = { date: colIndex(headers, "التاريخ", "date", "document_date"), party: colIndex(headers, "الطرف", "party", "party_code"), method: colIndex(headers, "طريقة الدفع", "payment_method"), account: colIndex(headers, "الخزنة / البنك / المحفظة", "account", "account_code", "cash_box", "bank_account", "wallet"), amount: colIndex(headers, "المبلغ", "amount"), currency: colIndex(headers, "العملة", "currency"), rate: colIndex(headers, "سعر الصرف", "exchange_rate"), reference: colIndex(headers, "مرجع", "reference", "reference_number"), notes: colIndex(headers, "ملاحظات", "notes") };
+      const cols = { date: colIndex(headers, "التاريخ", "date", "document_date"), party: colIndex(headers, "الطرف", "party", "party_code"), method: colIndex(headers, "طريقة الدفع", "payment_method"), account: colIndex(headers, "الخزنة / البنك / المحفظة", "account", "account_code", "cash_box", "bank_account", "wallet"), amount: colIndex(headers, "المبلغ", "amount"), currency: colIndex(headers, "العملة", "currency"), rate: colIndex(headers, "سعر الصرف", "exchange_rate"), reference: colIndex(headers, "مرجع", "reference", "reference_number"), notes: colIndex(headers, "البيان", "description", "ملاحظات", "notes") };
       const methodMap: Record<string, string> = { "نقدي": "cash", "cash": "cash", "بنك": "bank", "bank": "bank", "تحويل بنكي": "bank", "شيك": "check", "check": "check", "محفظة": "wallet", "wallet": "wallet", "محفظة إلكترونية": "wallet" };
       for (const [index, row] of rows.entries()) {
         const date = parseDate(cell(row, cols.date)) || localDateString();

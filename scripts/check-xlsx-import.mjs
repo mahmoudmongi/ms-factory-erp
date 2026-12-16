@@ -33,4 +33,10 @@ assert.match(migration, /create table if not exists public\.import_logs/, "impor
 assert.match(migration, /enable row level security/, "import_logs must have RLS enabled");
 assert.match(migration, /settings\.view/, "import_logs reads must be permission-gated");
 
+assert.match(importer, /"البيان" : "description"/, "Sales/purchase templates must carry the البيان (description) column so source data is preserved exactly");
+assert.match(importer, /desc: colIndex\(headers, "البيان", "description"/, "Invoice import parser must read the البيان column");
+assert.match(importer, /descriptions\.join\("\\n"\)/, "Invoice import must persist البيان values verbatim into the draft document notes");
+assert.match(importer, /update\(\{ notes: descriptions\.join/, "Invoice import must write البيان to documents.notes on the created draft");
+assert.match(importer, /"البيان", "description", "ملاحظات", "notes"/, "Voucher import must accept البيان (and legacy ملاحظات) headers");
+
 console.log("Excel import contracts passed: dependency-free XLSX reader, reusable button, products binding with audit log.");
