@@ -2505,4 +2505,14 @@ html body #root .catalog-modal .acct-stmt-filters { display: flex !important; fl
 html body #root .catalog-modal .acct-stmt-filters > select { flex: 0 0 120px !important; }
 html body #root .catalog-modal .acct-stmt-filters > button { flex: 0 0 auto !important; }
 html body #root .catalog-modal .acct-stmt-filters > input:not([type="checkbox"]):not([type="radio"]) { flex: 1 1 140px !important; min-width: 0 !important; }
+/* Phones: the shared .catalog-filters > * mobile rule forces every filter to
+   44% width, which crushed the period wrapper to ~72px and let the chip row
+   (nowrap, min-width:max-content) overflow out of the modal clipped. Keep the
+   search/direction/clear row, then give the chips their own full-width row so
+   every period is reachable instead of half cut off. */
+@media (max-width: 760px) {
+  html body #root .catalog-modal .acct-stmt-filters { flex-wrap: wrap !important; overflow-x: visible !important; }
+  html body #root .catalog-modal .acct-stmt-filters > .acct-stmt-period { flex: 1 0 100% !important; min-width: 0 !important; }
+  html body #root .catalog-modal .acct-stmt-filters > .acct-stmt-period .erp-period-bar { width: 100%; }
+}
 

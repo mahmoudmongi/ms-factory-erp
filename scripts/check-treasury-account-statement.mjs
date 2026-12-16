@@ -63,6 +63,11 @@ assert.match(source, /acct-stmt-filters/, "Statement filter row must carry the s
 assert.match(source, /const sourceNotes=\(s\?\.notes\|\|""\)\.trim\(\);return sourceNotes\|\|cleanDisplayNote\(r\.journal_desc\|\|r\.description\)/, "Statement البيان must show the source document's own notes verbatim (not cleaned away) before the generated journal description");
 
 assert.match(source, /acct-stmt-table/, "Statement table must carry the scoped class keeping the date column compact");
+// Mobile: the shared .catalog-filters > * rule forces 44% widths and crushed
+// the period wrapper, pushing the chip row out of the clipped modal.
+const styles = readFileSync("src/ux-polish.css", "utf8");
+assert.match(styles, /\.acct-stmt-filters > \.acct-stmt-period \{ flex: 1 0 100% !important; min-width: 0 !important; \}/, "Statement period chips must take their own full-width row on phones (not a 44% squeezed wrapper)");
+assert.match(styles, /\.acct-stmt-filters \{ flex-wrap: wrap !important; overflow-x: visible !important; \}/, "Statement filter row must wrap on phones so the period row is not clipped");
 
 // Source-document enrichment must not block the table, and it must target the
 // tables that actually carry journal_id (documents has none).
