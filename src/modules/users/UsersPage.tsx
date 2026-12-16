@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Plus, ShieldCheck, X, Search, KeyRound, Pencil, Eye, EyeOff, Copy, Check } from "lucide-react";
 import type { Language } from "../../i18n";
 import { supabase } from "../../lib/supabase";
-import { getDatabaseError } from "../../lib/erp";
+import { getDatabaseError, fetchAllRows } from "../../lib/erp";
 import PlaceholderSelect from "../../components/PlaceholderSelect";
 
 type Role={id:string;code:string;name_ar:string;name_en:string};
@@ -48,14 +48,14 @@ export default function UsersPage({language,canWrite=false,isActive=true}:{langu
   setLoading(true);setError("");
   try{
    const [p,r,b,ur,uba,pe,rp,uma]=await Promise.all([
-    db.from("profiles").select("id,username,display_name,email,is_active,email_confirmed").order("created_at",{ascending:false}),
-    db.from("roles").select("id,code,name_ar,name_en").order("code"),
-    db.from("branches").select("id,code,name_ar,name_en,is_active").order("code"),
-    db.from("user_roles").select("user_id,role_id"),
-    db.from("user_branch_access").select("user_id,branch_id"),
-    db.from("permissions").select("id,code").order("code"),
-    db.from("role_permissions").select("role_id,permission_id"),
-    db.from("user_module_access").select("user_id,branch_id,module_code,access_level")
+    fetchAllRows(db.from("profiles").select("id,username,display_name,email,is_active,email_confirmed").order("created_at",{ascending:false}).order("id",{ascending:false})),
+    fetchAllRows(db.from("roles").select("id,code,name_ar,name_en").order("code").order("id")),
+    fetchAllRows(db.from("branches").select("id,code,name_ar,name_en,is_active").order("code").order("id")),
+    fetchAllRows(db.from("user_roles").select("user_id,role_id").order("user_id").order("role_id")),
+    fetchAllRows(db.from("user_branch_access").select("user_id,branch_id").order("user_id").order("branch_id")),
+    fetchAllRows(db.from("permissions").select("id,code").order("code").order("id")),
+    fetchAllRows(db.from("role_permissions").select("role_id,permission_id").order("role_id").order("permission_id")),
+    fetchAllRows(db.from("user_module_access").select("user_id,branch_id,module_code,access_level").order("user_id").order("branch_id").order("module_code"))
    ]);
    for(const x of [p,r,b,ur,uba,pe,rp,uma])if(x.error)throw x.error;
    const roleMap=new Map((r.data||[]).map((x:Role)=>[x.id,x]));

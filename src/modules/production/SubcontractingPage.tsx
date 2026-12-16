@@ -79,7 +79,7 @@ export default function SubcontractingPage({language,canWrite=false,isActive=tru
    setJobs(jobRows);
    const ids=jobRows.map(x=>x.id);
    const [p,pa,w,org,c,cs,u]=await Promise.all([
-    cachedRows<Product>(supabase.from("products").select("id,sku,name_ar,name_en,barcode,base_unit,product_kind,default_warehouse_id,can_manufacture").eq("organization_id",scope.organizationId).eq("is_active",true).order("sku"),referenceKey+"products",force),
+    cachedRows<Product>(supabase.from("products").select("id,sku,name_ar,name_en,barcode,base_unit,product_kind,default_warehouse_id,can_manufacture,can_purchase_ready").eq("organization_id",scope.organizationId).eq("is_active",true).order("sku"),referenceKey+"products",force),
     cachedRows<Party>(supabase.from("parties").select("id,party_code,name_ar,name_en,party_kind,phone").eq("organization_id",scope.organizationId).eq("is_active",true).order("party_code"),referenceKey+"parties",force),
     cachedRows<Warehouse>(supabase.from("warehouses").select("id,code,name_ar,name_en,warehouse_type").eq("branch_id",scope.branchId).eq("is_active",true).order("code"),referenceKey+"warehouses",force),
     supabase.from("organizations").select("base_currency").eq("id",scope.organizationId).single(),

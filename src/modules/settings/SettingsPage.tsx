@@ -3,7 +3,7 @@ import { Plus, Minus, Settings, Building2, Coins, X, KeyRound, ShieldCheck, Lang
 import { translations, type Language } from "../../i18n";
 import { DASHBOARD_SHORTCUTS, dashboardShortcutLabel } from "../../lib/dashboardShortcuts";
 import { supabase } from "../../lib/supabase";
-import { getErpScope, getDatabaseError, localDateString } from "../../lib/erp";
+import { getErpScope, getDatabaseError, localDateString, fetchAllRows } from "../../lib/erp";
 import { formatDate, currencyLabel } from "../../lib/format";
 const UnitsPage = lazy(() => import("../units/UnitsPage"));
 const AccountingPage = lazy(() => import("../accounting/AccountingPage"));
@@ -54,7 +54,7 @@ export default function SettingsPage({language,onChangePassword,onChangeLanguage
     db.from("organizations").select("id,name_ar,name_en,tax_number,address,base_currency,tax_enabled,default_tax_rate,tax_prices_inclusive").eq("id",scope.organizationId).single(),
     db.from("branches").select("id,code,name_ar,name_en,is_active").eq("organization_id",scope.organizationId).order("code"),
     db.from("currencies").select("code,name_ar,name_en,decimal_places,is_active").order("code"),
-    db.from("exchange_rates").select("id,currency_code,rate_date,rate_to_base").order("rate_date",{ascending:false}).limit(500),
+    fetchAllRows(db.from("exchange_rates").select("id,currency_code,rate_date,rate_to_base").order("rate_date",{ascending:false}).order("id",{ascending:false})),
     db.from("product_types").select("id,organization_id,code,name_ar,name_en,is_system,is_active").eq("organization_id",scope.organizationId).order("code")
    ]);
    for(const x of [org,b,c,r,pt])if(x.error)throw x.error;

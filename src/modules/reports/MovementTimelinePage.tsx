@@ -72,10 +72,10 @@ export default function MovementTimelinePage({ language, canSalesWrite, canPurch
         return q;
       };
       const [docsR, vouchersR, transfersR, partiesR] = await Promise.all([
-        fetchAllRows(ranged(db.from("documents").select("id,document_number,document_date,document_type,party_id,status,currency_code,header_discount_amount").eq("branch_id", scope.branchId).in("document_type", ["sales_invoice", "purchase_invoice"]).order("document_date", { ascending: false }).order("id", { ascending: false }).limit(500), "document_date")),
-        fetchAllRows(ranged(db.from("cash_documents").select("id,document_number,document_date,document_type,party_id,status,amount,currency_code").eq("branch_id", scope.branchId).order("document_date", { ascending: false }).order("id", { ascending: false }).limit(500), "document_date")),
-        fetchAllRows(ranged(db.from("cash_transfers").select("id,transfer_number,transfer_date,status,amount,currency_code").eq("branch_id", scope.branchId).order("transfer_date", { ascending: false }).order("id", { ascending: false }).limit(500), "transfer_date")),
-        fetchAllRows(db.from("parties").select("id,name_ar,name_en").eq("organization_id", scope.organizationId)),
+        fetchAllRows(ranged(db.from("documents").select("id,document_number,document_date,document_type,party_id,status,currency_code,header_discount_amount").eq("branch_id", scope.branchId).in("document_type", ["sales_invoice", "purchase_invoice"]).order("document_date", { ascending: false }).order("id", { ascending: false }), "document_date")),
+        fetchAllRows(ranged(db.from("cash_documents").select("id,document_number,document_date,document_type,party_id,status,amount,currency_code").eq("branch_id", scope.branchId).order("document_date", { ascending: false }).order("id", { ascending: false }), "document_date")),
+        fetchAllRows(ranged(db.from("cash_transfers").select("id,transfer_number,transfer_date,status,amount,currency_code").eq("branch_id", scope.branchId).order("transfer_date", { ascending: false }).order("id", { ascending: false }), "transfer_date")),
+        fetchAllRows(db.from("parties").select("id,name_ar,name_en").eq("organization_id", scope.organizationId).order("name_ar").order("id")),
       ]);
       if (docsR.error) throw docsR.error;
       if (vouchersR.error) throw vouchersR.error;

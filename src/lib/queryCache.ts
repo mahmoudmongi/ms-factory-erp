@@ -22,8 +22,10 @@ export async function getOrLoadCached<T>(
     const now = Date.now();
     if (cached && cached.expiresAt > now) return cached.value;
     if (cached && cached.expiresAt + staleMs > now) {
-      // Serve stale immediately, revalidate in background (no await)
-      void revalidate(key, loader, ttlMs);
+      // Serve stale immediately, revalidate in background (no await) — but
+      // only one background revalidation per key: concurrent stale hits must
+      // not each spawn a duplicate loader herd.
+      if (!inFlight.has(key)) void revalidate(key, loader, ttlMs);
       return cached.value;
     }
     if (cached) entries.delete(key); // too old to serve, load fresh below

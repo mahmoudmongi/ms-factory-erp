@@ -4,7 +4,7 @@ import { useErpRealtimeRefresh } from "../../lib/realtime";
 import { Plus, Send, PackageCheck, History, X, Pencil } from "lucide-react";
 import type { Language } from "../../i18n";
 import { supabase } from "../../lib/supabase";
-import { getErpScope, getDatabaseError, localDateString, fetchRowsInChunks } from "../../lib/erp";
+import { getErpScope, getDatabaseError, localDateString, fetchRowsInChunks, fetchAllRows } from "../../lib/erp";
 import DateInput from "../../components/DateInput";
 import PlaceholderSelect from "../../components/PlaceholderSelect";
 import MoneyInput from "../../components/MoneyInput";
@@ -41,12 +41,12 @@ export default function ProductionStagesPage({language,canWriteProduction=false,
   try{
    const scope=await getErpScope();
    const [o,sj,p,w,org,pr]=await Promise.all([
-    db.from("production_orders").select("id,order_number,product_id,variant_id,planned_quantity,status").eq("branch_id",scope.branchId).order("created_at",{ascending:false}).limit(300),
-    db.from("subcontract_jobs").select("id,job_number,subcontractor_id,product_id,variant_id,planned_quantity,status").eq("branch_id",scope.branchId).order("created_at",{ascending:false}).limit(300),
-    db.from("parties").select("id,party_code,name_ar,name_en,party_kind").eq("organization_id",scope.organizationId).eq("is_active",true),
-    db.from("warehouses").select("id,code,name_ar,name_en").eq("branch_id",scope.branchId).eq("is_active",true).order("code"),
+    fetchAllRows(db.from("production_orders").select("id,order_number,product_id,variant_id,planned_quantity,status").eq("branch_id",scope.branchId).order("created_at",{ascending:false}).order("id",{ascending:false})),
+    fetchAllRows(db.from("subcontract_jobs").select("id,job_number,subcontractor_id,product_id,variant_id,planned_quantity,status").eq("branch_id",scope.branchId).order("created_at",{ascending:false}).order("id",{ascending:false})),
+    fetchAllRows(db.from("parties").select("id,party_code,name_ar,name_en,party_kind").eq("organization_id",scope.organizationId).eq("is_active",true).order("party_code").order("id")),
+    fetchAllRows(db.from("warehouses").select("id,code,name_ar,name_en").eq("branch_id",scope.branchId).eq("is_active",true).order("code").order("id")),
     db.from("organizations").select("base_currency").eq("id",scope.organizationId).single(),
-     db.from("products").select("id,sku,name_ar,name_en").eq("organization_id",scope.organizationId).eq("is_active",true).order("sku")
+     fetchAllRows(db.from("products").select("id,sku,name_ar,name_en").eq("organization_id",scope.organizationId).eq("is_active",true).order("sku").order("id"))
    ]);
    for(const x of [o,sj,p,w,org,pr])if(x.error)throw x.error;
    setBaseCurrency(org.data.base_currency||"EGP");setReceiveDraft(v=>({...v,currency:v.currency||org.data.base_currency||"EGP"}));

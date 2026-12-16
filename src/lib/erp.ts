@@ -323,6 +323,23 @@ export async function fetchRowsInChunks<T = any>(
   return { data: rows, error: null };
 }
 
+/** Stable fingerprint of an id set (FNV-1a 64-bit over sorted unique ids),
+ *  so cached chunk keys can never serve rows fetched for a different id set
+ *  (the old bare keys collided across pages with different id lists). */
+function idsFingerprint(ids: string[]): string {
+  const sorted = [...new Set(ids.filter(Boolean))].sort();
+  let hash = 0xcbf29ce484222325n;
+  for (const id of sorted) {
+    for (let i = 0; i < id.length; i++) {
+      hash ^= BigInt(id.charCodeAt(i));
+      hash = (hash * 0x100000001b3n) & 0xffffffffffffffffn;
+    }
+    hash ^= 0x2fn;
+    hash = (hash * 0x100000001b3n) & 0xffffffffffffffffn;
+  }
+  return `${sorted.length}-${hash.toString(16)}`;
+}
+
 /** Cached variant of fetchRowsInChunks for page reference-data loaders. */
 export async function fetchCachedRowsInChunks<T = any>(
   build: (chunk: string[]) => any,
@@ -330,7 +347,7 @@ export async function fetchCachedRowsInChunks<T = any>(
   key: string,
   options: { force?: boolean; ttlMs?: number } = {},
 ): Promise<{ data: T[] | null; error: any | null }> {
-  const data = await getOrLoadCached<T[]>(key, async () => {
+  const data = await getOrLoadCached<T[]>(`${key}:${idsFingerprint(ids)}`, async () => {
     const result = await fetchRowsInChunks<T>(build, ids);
     if (result.error) throw result.error;
     return result.data || [];

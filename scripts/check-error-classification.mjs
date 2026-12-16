@@ -32,7 +32,7 @@ assert.ok(treasury.includes('from("chart_of_accounts")') && treasury.includes('.
 // pickers and blocked server-side by guard triggers (migration 20261215230000).
 const internal = readFileSync("src/modules/production/InternalProductionPage.tsx", "utf8");
 assert.match(internal, /can_manufacture!==false/, "Internal production pickers must exclude can_manufacture=false products");
-assert.match(internal, /can_manufacture"/, "Internal production must load can_manufacture for its pickers");
+assert.match(internal, /can_manufacture(?:,|")/, "Internal production must load can_manufacture for its pickers");
 const subcontract = readFileSync("src/modules/production/SubcontractingPage.tsx", "utf8");
 assert.match(subcontract, /can_manufacture!==false/, "Subcontracting pickers must exclude can_manufacture=false products");
 const purchase = readFileSync("src/modules/trading/PurchaseInvoicePage.tsx", "utf8");

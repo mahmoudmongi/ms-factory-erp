@@ -149,12 +149,12 @@ async function loadCatalogReferences(db: any, scope: PreloadScope): Promise<void
   const scopeKey = `${scope.userId}:${scope.organizationId}:${scope.branchId}`;
   await Promise.all([
     getOrLoadCached(`warehouses:${scopeKey}`, async () => {
-      const { data, error } = await db.from("warehouses").select(WAREHOUSE_COLS).eq("branch_id", scope.branchId).order("code").order("id");
+      const { data, error } = await fetchAllRows(db.from("warehouses").select(WAREHOUSE_COLS).eq("branch_id", scope.branchId).order("code").order("id"));
       if (error) throw error;
       return data ?? [];
     }),
     getOrLoadCached(`units:${scopeKey}`, async () => {
-      const { data, error } = await db.from("units_of_measure").select("code,name_ar,name_en,decimal_places,is_active").order("code");
+      const { data, error } = await fetchAllRows(db.from("units_of_measure").select("code,name_ar,name_en,decimal_places,is_active").order("code"));
       if (error) throw error;
       return data || [];
     }),

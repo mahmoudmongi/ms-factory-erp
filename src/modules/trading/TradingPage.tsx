@@ -15,7 +15,7 @@ import SearchSelect from "../../components/SearchSelect";
 import PlaceholderSelect from "../../components/PlaceholderSelect";
 import type { Json, Tables } from "../../lib/database.types";
 import { supabase } from "../../lib/supabase";
-import { getErpScope, getDatabaseError, localDateString, fetchRowsInChunks } from "../../lib/erp";
+import { getErpScope, getDatabaseError, localDateString, fetchRowsInChunks, fetchAllRows } from "../../lib/erp";
 import { useErpRealtimeRefresh } from "../../lib/realtime";
 import { invalidateQueryCache } from "../../lib/queryCache";
 import { takeDocumentIntent } from "../../lib/documentIntent";
@@ -58,9 +58,9 @@ export default function TradingPage({language,kind,canWrite=false,canTreasuryVie
   try{
    const scope=await getErpScope();
    const [partyResult,productResult,documentResult,orgResult]=await Promise.all([
-    supabase.from("parties").select("id,party_code,name_ar,name_en,party_kind").eq("is_active",true).order("party_code"),
-    supabase.from("products").select("id,sku,name_ar,name_en,base_unit,is_active,barcode").eq("is_active",true).order("sku"),
-    supabase.from("documents").select("id,document_number,document_date,document_type,party_id,status").eq("branch_id",scope.branchId).eq("document_type",isSales?"sales_order":"purchase_order").order("document_date",{ascending:false}).limit(200),
+    fetchAllRows(supabase.from("parties").select("id,party_code,name_ar,name_en,party_kind").eq("is_active",true).order("party_code").order("id")),
+    fetchAllRows(supabase.from("products").select("id,sku,name_ar,name_en,base_unit,is_active,barcode").eq("is_active",true).order("sku").order("id")),
+    fetchAllRows(supabase.from("documents").select("id,document_number,document_date,document_type,party_id,status").eq("branch_id",scope.branchId).eq("document_type",isSales?"sales_order":"purchase_order").order("document_date",{ascending:false}).order("id",{ascending:false})),
     supabase.from("organizations").select("base_currency").eq("id",scope.organizationId).single()
    ]);
    if(partyResult.error)throw partyResult.error;if(productResult.error)throw productResult.error;if(documentResult.error)throw documentResult.error;if(orgResult.error)throw orgResult.error;
@@ -79,7 +79,9 @@ export default function TradingPage({language,kind,canWrite=false,canTreasuryVie
    const partyMap=new Map((partyResult.data||[]).map(x=>[x.id,x as Party]));
    const productMap=new Map(productRowsWithVariants.map(x=>[x.id,x]));
    setParties((partyResult.data||[]) as Party[]);setProducts(productRowsWithVariants);setProductUnits((unitResult.data||[]) as UnitMapping[]);
-   setRows(docs.map(d=>({...d,party:partyMap.get(d.party_id||"")||null,lines:lines.filter(l=>l.document_id===d.id).map(l=>({...l,product:productMap.get(l.product_id)||null}))})) as DocumentView[]);
+   const linesByDocument=new Map<string,Line[]>();
+    for(const line of lines){const list=linesByDocument.get(line.document_id)||[];list.push(line);linesByDocument.set(line.document_id,list);}
+    setRows(docs.map(d=>({...d,party:partyMap.get(d.party_id||"")||null,lines:(linesByDocument.get(d.id)||[]).map(l=>({...l,product:productMap.get(l.product_id)||null}))})) as DocumentView[]);
    setDraftParty(v=>v||(partyResult.data?.find(x=>isSales?x.party_kind==="customer"||x.party_kind==="both":x.party_kind==="supplier"||x.party_kind==="both")?.id||""));
    setDraftLines(v=>v.length?v.map(line=>{const product=productRowsWithVariants.find(x=>x.id===line.product)||productRowsWithVariants[0];return {...line,product:line.product||(product?.id||""),productSearch:line.productSearch||(product?productSearchLabel(product):""),variant:line.variant||(product?.variants[0]?.id||""),unit:line.unit||product?.base_unit||""};}):[{product:productRowsWithVariants[0]?.id||"",productSearch:productRowsWithVariants[0]?productSearchLabel(productRowsWithVariants[0]):"",variant:productRowsWithVariants[0]?.variants[0]?.id||"",unit:productRowsWithVariants[0]?.base_unit||"",quantity:"1",price:"0",discount:"0"}]);
   }catch(e){setError(getDatabaseError(e,language));}finally{setLoading(false);}

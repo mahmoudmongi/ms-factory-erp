@@ -50,7 +50,7 @@ export default function SalesDeliveryPage({language,canWrite=false,isActive=true
    const [o,w,p,d]=await Promise.all([
     fetchAllRows(supabase.from("documents").select("id,document_number,document_date,party_id,status").eq("branch_id",scope.branchId).eq("document_type","sales_order").in("status",["approved","partially_delivered","delivered"]).order("document_date",{ascending:false})),
     cachedRows<Warehouse>(supabase.from("warehouses").select("id,code,name_ar,name_en,warehouse_type").eq("is_active",true).eq("branch_id",scope.branchId).order("code"),referenceKey+"warehouses",force),
-    cachedRows<Product>(supabase.from("products").select("id,sku,name_ar,name_en,barcode,base_unit,product_kind,default_warehouse_id").eq("organization_id",scope.organizationId).eq("is_active",true).order("sku"),referenceKey+"products",force),
+    cachedRows<Product>(supabase.from("products").select("id,sku,name_ar,name_en,barcode,base_unit,product_kind,default_warehouse_id,can_manufacture,can_purchase_ready").eq("organization_id",scope.organizationId).eq("is_active",true).order("sku"),referenceKey+"products",force),
     fetchAllRows(supabase.from("sales_deliveries").select("id,delivery_number,delivery_date,status,sales_order_id,warehouse_id").eq("branch_id",scope.branchId).order("created_at",{ascending:false}))
    ]);
    if(o.error)throw o.error;if(w.error)throw w.error;if(p.error)throw p.error;if(d.error)throw d.error;

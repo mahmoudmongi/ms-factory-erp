@@ -112,7 +112,7 @@ export default function InventoryPage({language,canWrite=false,isActive=true}:{l
   }
   async function loadMoreMovements(){
    setMovementsLoadingMore(true);setError("");
-   try{const page=await fetchMovementPage(movements.length);if(page.error)throw page.error;setMovements(prev=>[...prev,...page.rows.filter(r=>!prev.some(p=>p.id===r.id))]);setMovementsHasMore(page.rows.length===MOVEMENT_PAGE_SIZE);await loadMovementLabels(page.rows);}catch(e){setError(getDatabaseError(e,language));}finally{setMovementsLoadingMore(false);}
+   try{const page=await fetchMovementPage(movements.length);if(page.error)throw page.error;setMovements(prev=>{const seen=new Set(prev.map(p=>p.id));return [...prev,...page.rows.filter(r=>!seen.has(r.id))];});setMovementsHasMore(page.rows.length===MOVEMENT_PAGE_SIZE);await loadMovementLabels(page.rows);}catch(e){setError(getDatabaseError(e,language));}finally{setMovementsLoadingMore(false);}
   }
   async function load(){
   if(!supabase){setError(t.notConfigured);setLoading(false);return;}
@@ -128,8 +128,8 @@ export default function InventoryPage({language,canWrite=false,isActive=true}:{l
    if(dateRange.to)movementsCountQuery=movementsCountQuery.lte("movement_date",dateRange.to+"T23:59:59.999");
    const movementsCountPromise=movementsCountQuery;
    const [p,w,m,tr,sc,_v,valuation,o,_pReceipts,_salesReturns,_purchaseReturns,_productionOrders,_subcontractJobs,_sourceDocs,mt]=await Promise.all([
-    supabase.from("products").select("id,sku,name_ar,name_en,product_kind,base_unit,barcode").eq("organization_id",scope.organizationId).eq("is_active",true).order("sku"),
-    supabase.from("warehouses").select("id,code,name_ar,name_en").eq("branch_id",scope.branchId).eq("is_active",true).order("code"),
+    fetchAllRows(supabase.from("products").select("id,sku,name_ar,name_en,product_kind,base_unit,barcode").eq("organization_id",scope.organizationId).eq("is_active",true).order("sku").order("id")),
+    fetchAllRows(supabase.from("warehouses").select("id,code,name_ar,name_en").eq("branch_id",scope.branchId).eq("is_active",true).order("code").order("id")),
     movementsPagePromise,
     fetchAll(supabase.from("stock_transfers").select("id,transfer_number,transfer_date,source_warehouse_id,destination_warehouse_id,status").eq("branch_id",scope.branchId).order("created_at",{ascending:false}).order("id")),
     fetchAll(supabase.from("stock_counts").select("id,count_number,count_date,warehouse_id,status,notes,journal_id").eq("branch_id",scope.branchId).order("created_at",{ascending:false}).order("id")),

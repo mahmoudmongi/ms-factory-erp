@@ -62,7 +62,7 @@ export default function PurchaseReceivingPage({ language,canWrite=false,isActive
    const referenceKey=`erp-reference:${scope.userId}:${scope.organizationId}:${scope.branchId}:`;
    const [o,p,pa,w,r] = await Promise.all([
     fetchAllRows(supabase.from("documents").select("id,document_number,document_date,party_id,status").eq("branch_id",scope.branchId).eq("document_type","purchase_order").in("status",["approved","partially_received","received"]).order("document_date",{ascending:false})),
-    cachedRows<Pick<Tables<"products">,"id"|"sku"|"name_ar"|"name_en"|"base_unit"|"barcode">>(supabase.from("products").select("id,sku,name_ar,name_en,barcode,base_unit,product_kind,default_warehouse_id").eq("organization_id",scope.organizationId).eq("is_active",true).order("sku"),referenceKey+"products",force),
+    cachedRows<Pick<Tables<"products">,"id"|"sku"|"name_ar"|"name_en"|"base_unit"|"barcode">>(supabase.from("products").select("id,sku,name_ar,name_en,barcode,base_unit,product_kind,default_warehouse_id,can_manufacture,can_purchase_ready").eq("organization_id",scope.organizationId).eq("is_active",true).order("sku"),referenceKey+"products",force),
     // Receiving resolves party names for existing orders, including since-deactivated
     // suppliers — a deliberately separate row set from the active-only eponymous
     // "parties" key others share. Still invalidated by the erp-reference: prefix.
