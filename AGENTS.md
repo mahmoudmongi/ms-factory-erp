@@ -1,28 +1,29 @@
 # AGENTS.md — MS Factory ERP
 
 > **الأولوية عند التعارض:** `PROJECT_RULES.md` أولاً، ثم هذا الملف، ثم `docs/DELIVERY_ROADMAP.md`، ثم بقية `docs/`.
-> تفاصيل التصميم في `docs/DESIGN_FOUNDATION.md`، وتفاصيل اختبارات DB في `tests/db/README.md` — لا تُكرَّر هنا.
+> تفاصيل التصميم في `docs/DESIGN_FOUNDATION.md` (وقسم الواجهة هنا يلخّص القواعد الملزمة فقط)، وتفاصيل اختبارات DB في `tests/db/README.md` — لا تُكرَّر هنا.
 > **المشروع غير جاهز للإنتاج.** وجود شاشة/جدول/دالة أو نجاح بناء ≠ اكتمال قواعد العمل. الحالة في `docs/DELIVERY_ROADMAP.md`، وآخر تحقق موثق في `PROJECT_LOG.md`.
 > مشروع HR القديم خارج النطاق تماماً: لا يُستخدم ولا يُعدَّل ولا تُجلب منه بيانات.
-> آخر تحديث: 2026-12-15 (موثّق ضد `package.json` وCI والكود الحالي).
+> آخر تحديث: 2026-12-16 (موثّق ضد `package.json` وCI والكود الحالي).
 
 ## الأوامر الدقيقة (لا تخترع غيرها)
 
 - تثبيت: `npm ci` (Node 20+). تطوير: `npm run dev` (Vite). معاينة حزمة مبنية: `npm run preview`.
 - `npm run typecheck` = `tsc -b --pretty` (صارم: `noUnusedLocals`/`noUnusedParameters`).
 - `npm run build` = `tsc -b && vite build`، لكن `prebuild` يشغّل `npm run check:all` أولاً — أي خرق عقد يفشل البناء.
-- `npm run check:all` = 58 فحص عقد متسلسلاً (`scripts/check-*.mjs`، القائمة في `package.json`). للفحص المفرد: `npm run check:<name>` بنفس الاسم الموجود في `package.json`.
+- `npm run check:all` = 64 فحص عقد متسلسلاً (`scripts/check-*.mjs`، القائمة في `package.json`). للفحص المفرد: `npm run check:<name>` بنفس الاسم الموجود في `package.json`.
 - `npm run test:db` = `node --test tests/db/*.test.mjs` (PGlite): يعيد تشغيل كل `supabase/migrations` على Postgres مؤقت، ولا يتصل بـ QA/Prod أبداً.
 - **لا يوجد `lint` ولا اختبارات وحدة أمامية.** لا تخترع `npm run lint`/`npm test`. المتاح: `typecheck` + فحوص العقود + `test:db` + `build`.
 - Edge Functions (Deno): شغّل فحص CI نفسه — `deno install --config supabase/functions/deno.json` ثم `deno check --config supabase/functions/deno.json supabase/functions/admin-create-user/index.ts supabase/functions/username-login/index.ts`. CI يفحص هذين الملفين فقط؛ أي دالة جديدة لا تُفحص حتى يُحدَّث `.github/workflows/ci.yml`.
-- CI (`.github/workflows/ci.yml`): `check:all` ← `npm audit --audit-level=high` ← `build`، ووظيفتان منفصلتان لـ Deno و`check:env-isolation`+`test:db`.
+- CI (`.github/workflows/ci.yml`): وظيفة `build` تشغّل `check:all` ← `npm audit --audit-level=high` ← `build`، ووظيفتان منفصلتان: Deno، و`check:env-isolation`+`test:db`.
 - لا تطبع مخرجات build/test كاملة؛ آخر ~40 سطراً أو الأخطاء فقط.
+- معاينة محلية على دومين خارجي: أضف `server.allowedHosts` (أو شغّل Vite بإعداد معاينة) وإلا يرجّع 403.
 
 ## البيئات والأسرار (خطأ واحد مكلف)
 
 - QA (المسموح الوحيد للتطوير/الاختبار): Supabase `kgnucuzqiauufyiageez`. الإنتاج محظور: Supabase `zscquwqjcjdzswbwzvsc` وWorker `ms-factory-erp` — أي مساس به يحتاج موافقة منفصلة صريحة.
 - شغّل `npm run check:env-isolation` قبل أي migration أو نشر؛ يفشل إذا أشار env إلى الإنتاج (وُضع بعد حادثة تطبيق 26 migration على الإنتاج بالخطأ في 2026-12-09).
-- انسخ `.env.example` إلى `.env.local` واضبط `VITE_SUPABASE_URL` و`VITE_SUPABASE_PUBLISHABLE_KEY` فقط. **يُمنع منعاً باتاً** وضع `service_role` أو أي سر في `VITE_*` أو المتصفح.
+- انسخ `.env.example` إلى `.env.local` (قيمه الافتراضية تشير إلى QA: `VITE_SUPABASE_URL` و`VITE_SUPABASE_PUBLISHABLE_KEY`؛ عدّلها فقط إذا لزم). **يُمنع منعاً باتاً** وضع `service_role` أو أي سر في `VITE_*` أو المتصفح.
 - نشر التطوير فقط: `npx wrangler deploy --config wrangler.dev.jsonc` (Worker `ms-factory-erp-dev`). **يُمنع** `wrangler.jsonc` في دورة التطوير. نجاح النشر/CI يثبت بناء الحزمة فقط، لا جاهزية العمل.
 
 ## Git والفروع
@@ -36,8 +37,8 @@
 
 ## المعمارية وفخاخها
 
-- الدخول: `src/main.tsx` ← `src/App.tsx` — توجيه يدوي بـ `?page=<key>` و`history.pushState`، **لا مكتبة Routing ولا State خارجية**. الصفحات في `src/modules/<area>/` وتُحمَّل بـ `lazy()`.
-- الصفحات المفتوحة تبقى مثبّتة مخفية (`openPageTabs`/`warmPageKeys`): أي مؤقّت/اشتراك/effect يجب أن يعمل فقط في الصفحة الظاهرة (مرّر/احترم `isActive`)، وإلا تسربت طلبات/تحديثات من صفحات مخفية.
+- الدخول: `src/main.tsx` ← `src/App.tsx` — توجيه يدوي بـ `?page=<key>` و`history.pushState`، **لا مكتبة Routing ولا State خارجية**. الصفحات في `src/modules/<area>/` وتُحمَّل بـ `lazy()` (باستثناء `AuthPage` و`PasswordUpdateModal` فهما import مباشر قبل الدخول).
+- الصفحات المفتوحة تبقى مثبّتة مخفية عبر `workspaceTabs`/`activeTabId` وحاويات `hidden`: أي مؤقّت/اشتراك/effect يجب أن يعمل فقط في الصفحة الظاهرة (مرّر/احترم `isActive`)، وإلا تسربت طلبات/تحديثات من صفحات مخفية.
 - عميل Supabase في `src/lib/supabase.ts` (و`null` عند غياب الإعداد). نطاق المستخدم/المنظمة/الفرع يُشتق **دائماً** عبر `getErpScope()` في `src/lib/erp.ts` — يُمنع تثبيت منظمة/فرع أو افتراض `MAIN`.
 - كاش `src/lib/queryCache.ts`: المفاتيح **يجب** أن تتضمن نطاق المستخدم/المنظمة/الفرع وإلا تسربت البيانات بين النطاقات. الافتراضي TTL خمس دقائق + stale-while-revalidate حتى 24 ساعة؛ لوحة التحكم تستخدم `ttlMs: 120_000` بمفاتيح `erp-dashboard:<userId>:<orgId>:<branchId>:`. أعد استخدام `getOrLoadCached`/`invalidateQueryCache` و`useErpRealtimeRefresh`، ولا تضف جلباً مكرراً.
 - للقوائم غير المحدودة أعِد استخدام `fetchAllRows`/`fetchRowsInChunks` في `src/lib/erp.ts` — لا `.in()` واحد ضخم (URI طويل يفشل HTTP 500) ولا تجاهل صامت لحدّ صفوف PostgREST.
@@ -65,14 +66,16 @@
 ## قاعدة البيانات والهجرات
 
 - افحص الـ schema الحالي (`supabase/migrations/` والأحدث في `PROJECT_LOG.md`) قبل إنشاء/تعديل أي جدول أو عمود أو دالة. **أعداد الجداول/السياسات/الهجرات المذكورة في README/docs التاريخية متجاوَزة** — احسب/تحقق حياً، لا تعتمد رقماً منقولاً.
-- الهجرات في `supabase/migrations/` بختم 14 رقماً **فريد تصاعدي لا يُعاد** (يفحصه `check-migrations`: version+name فريدان)؛ تصادم ختم يمنع إعادة تشغيل `test:db`.
+- الهجرات في `supabase/migrations/` بختم 14 رقماً **فريد لا يُعاد** (يفحصه `check-migrations`: version+name فريدان)، ويُلتزم تصاعدياً كاصطلاح غير مفروض آلياً؛ تصادم ختم يمنع إعادة تشغيل `test:db`.
 - كل هجرة جديدة يجب أن تُعاد على قاعدة نظيفة: `npm run test:db`. الاستثناء الوحيد في `DATA_DEPENDENT_MIGRATIONS` داخل `tests/db/harness.mjs` (تعتمد بيانات Manager.io الحية وتُتخطّى هناك). الشيمز في `tests/db/shims.sql`/`shims-post.sql` فقط للأشياء الحية خارج تاريخ الهجرات (أدوار Supabase و`auth`/`storage` ونحوها) — لا تُضف shim قبل التحقق أن الكائن لا يملك هجرة حقيقية (مثل `wallet_accounts` و`fixed_assets` والحقول المخصصة لها هجرات؛ الشيمز تخفي الانحراف).
 - كل اختبار بيانات داخل `BEGIN/ROLLBACK` ولا يترك أثراً. RLS إلزامية على كل جدول `public` بسياسات مبنية على الصلاحية ونطاق الفرع؛ صلاحيات `anon` محظورة على الجداول/views العامة؛ ودوال `SECURITY DEFINER` بـ `search_path` صريحة وغير قابلة للتنفيذ من `anon`.
+- `supabase/tests/*.sql` بوابات SQL يدوية تُقرأ كنصوص في بعض `check-*` ولا تُنفَّذ في CI؛ نفّذها يدوياً عند مساس السلوك المرتبط.
 
 ## الصلاحيات والأمان
 
 - التحقق في الواجهة (`moduleAccessLevels`/`canWrite`) **وفي** الخادم/RPC/RLS معاً؛ إخفاء زر ليس تصريحاً. راجع السياسات عند أي مساس بجدول أو خدمة.
 - تحقق على الخادم من الكميات والمبالغ والتواريخ والعملة ونطاق الفرع وملكية السجل. لا تكشف بيانات غير مصرح بها في الاستعلامات/الأخطاء/السجلات/التصدير. احترم وضع القراءة فقط (`data-readonly`) عند غياب صلاحية الكتابة، وسجّل الترحيل/الاعتماد في سجل التدقيق. أقل صلاحية لكل دور — لا ترفع دوراً لتجاوز قيد تقني.
+- Edge Functions: اضبط `APP_ORIGIN` في بيئة Supabase؛ القيمة الافتراضية `*` تسمح لأي أصل — لا تُترك في الإنتاج.
 
 ## الواجهة (اقرأ `docs/DESIGN_FOUNDATION.md` قبل أي تغيير)
 
@@ -87,6 +90,7 @@
 - ميزة جديدة: `@erp-architect` أولاً (خطة جداول/قيود) ← `@erp-coder` للتنفيذ ← `@ui-builder` إن وُجدت شاشات. قبل commit الحسابات/المخزون/الفواتير: `@erp-auditor` على `git diff` فقط.
 - فواتير/كشوف: `@invoice-extractor` أولاً؛ عند خطأ أو rate-limit أو أي `null` في `subtotal`/`tax_amount`/`total` أو فرق > 0.01 شغّل `@vision-fallback` على نفس الملف وقارن — عند التعارض علّم `needs_review` ولا تعتمد ناتجاً واحداً.
 - ممنوع وكيلان في نفس مجلد العمل أو نفس الملفات بالتوازي؛ حدّد لكل وكيل ملفاته قبل البدء، والوكيل الرئيسي مسؤول عن التكامل. مع النماذج المجانية بيانات تجريبية مموّهة فقط — لا بيانات عملاء/حسابات حقيقية أبداً.
+- مزوّد الوكلاء الحالي OpenRouter بموديلات `:free`؛ من دون شحن 10$ الحد 50 طلباً/يوماً (20/دقيقة). الوكلاء اختياريون: نفّذ المهمة من الوكيل الرئيسي عند الحاجة، ولا تضع أي مفتاح API في `VITE_*` أو Git.
 - **قائمة مهام الوكيل مرتبة:** إذا كان الوكيل (الرئيسي أو أي وكيل فرعي) منفذًا مهمةً مكلَّفًا بها ووصلته من المستخدم مهمةٌ أخرى أثناء العمل، فلا يقطع مهمته الجارية ولا ينفّذ الجديدة فورًا بالتوازي معها؛ بل:
   1. يضيفها إلى قائمة مهامه في **ترتيبها المنطقي** (الاعتماديات أولًا، ثم الأولوية والأثر، ثم ما عداها).
   2. يُعلم المستخدم فورًا بمكانها في الترتيب وبالمهمة الجارية التي سيكملها قبلها.

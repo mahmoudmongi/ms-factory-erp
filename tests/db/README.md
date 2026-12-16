@@ -35,11 +35,10 @@ committed migration history, so a clean database cannot replay all migrations:
 
 - Supabase-managed: roles `anon` / `authenticated` / `service_role`, schema `auth`
   (`auth.users`, `auth.uid()`), schema `storage` (`buckets`, `objects`).
-- Live-only tables/columns: `private.manager_import_*`,
-  `public.custom_field_definitions` / `custom_field_values`,
-  `public.wallet_accounts`, `public.fixed_assets`, and the wallet/rework columns
-  on `cash_documents`, `cash_transfers`, `production_cost_entries`,
-  `subcontract_job_costs`.
+- Live-only tables/columns: `private.manager_import_*` and the wallet/rework
+  columns on `cash_documents`, `cash_transfers`, `production_cost_entries`,
+  `subcontract_job_costs`. (`wallet_accounts`, `fixed_assets` and
+  `custom_field_*` are created by real migrations and are NOT shimmed.)
 - Live-only permissions such as `accounting.journal.post` and `reports.view`.
 
 `shims.sql` recreates these before migrations; `shims-post.sql` is applied just
