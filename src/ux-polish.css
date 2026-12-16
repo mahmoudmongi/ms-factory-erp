@@ -2484,3 +2484,22 @@ html body #root .report-sidebar button.selected { border-color: color-mix(in srg
 html body #root .settings-section-toggle { display: inline-flex; align-items: center; gap: 7px; padding: 7px 10px; border: 1px solid var(--erp-border); border-radius: 9px; background: var(--erp-surface); color: var(--erp-text); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
 html body #root .settings-section-toggle:hover { border-color: var(--erp-primary); color: var(--erp-primary); }
 html body #root .settings-collapsible.is-collapsed > :not(.settings-section-toggle) { display: none !important; }
+
+/* Treasury account statement: the whole filter row stays on one line
+   (period chips scroll horizontally instead of wrapping to a second row). */
+.acct-stmt-period { display: flex; flex: 0 0 auto; min-width: max-content; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+.acct-stmt-period .erp-period-filter { flex-wrap: nowrap; margin: 0; }
+.acct-stmt-period .erp-period-bar { display: flex; flex-wrap: nowrap; gap: 7px; }
+html body #root .catalog-modal .acct-stmt-filters { display: flex !important; flex-wrap: nowrap !important; overflow-x: auto !important; }
+.acct-stmt-table { table-layout: fixed; }
+.acct-stmt-table th:first-child, .acct-stmt-table td:first-child { width: 68px !important; white-space: nowrap; }
+.acct-stmt-table th:nth-child(2), .acct-stmt-table td:nth-child(2) { width: 108px !important; }
+.acct-stmt-table th:nth-child(4), .acct-stmt-table td:nth-child(4) { width: 78px !important; }
+.acct-stmt-table th:nth-child(5), .acct-stmt-table td:nth-child(5) { width: 112px !important; }
+.acct-stmt-table th:nth-child(6), .acct-stmt-table td:nth-child(6) { width: 94px !important; }
+.acct-stmt-table th:nth-child(7), .acct-stmt-table td:nth-child(7) { width: 94px !important; }
+.acct-stmt-table th:nth-child(8), .acct-stmt-table td:nth-child(8) { width: 106px !important; }
+html body #root .catalog-modal .acct-stmt-filters > select { flex: 0 0 120px !important; }
+html body #root .catalog-modal .acct-stmt-filters > button { flex: 0 0 auto !important; }
+html body #root .catalog-modal .acct-stmt-filters > input:not([type="checkbox"]):not([type="radio"]) { flex: 1 1 140px !important; min-width: 0 !important; }
+

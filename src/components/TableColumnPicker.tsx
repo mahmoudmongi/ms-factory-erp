@@ -102,7 +102,10 @@ export default function TableColumnPicker({ ar }: { ar: boolean }) {
     };
 
     const enhance = (table: HTMLTableElement) => {
-      if (table.closest(".catalog-modal, .modal-backdrop, .document-detail-modal")) return;
+      // Modal tables stay untouched unless they opt in explicitly
+      // (data-allow-col-picker) — used by account statements/ledgers where
+      // users asked for the same column choice as the main registers.
+      if (table.closest(".catalog-modal, .modal-backdrop, .document-detail-modal") && !table.hasAttribute("data-allow-col-picker")) return;
       // Settings page mini-tables (branches/currencies/types) don't need a
       // column chooser — it only serves main listing pages with real tables.
       if (table.closest(".settings-panel")) return;

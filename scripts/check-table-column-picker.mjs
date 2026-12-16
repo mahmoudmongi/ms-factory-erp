@@ -10,7 +10,8 @@ assert.match(app, /<TableColumnPicker ar=\{isArabic\}\/>/, "Table column picker 
 assert.match(picker, /اختيار الأعمدة/, "Column chooser button must read 'اختيار الأعمدة' in Arabic");
 assert.match(picker, /tableColumns/, "Column choices must persist in per-user profile tableColumns preferences");
 assert.match(picker, /data-skip-col-picker/, "Tables can opt out of the generalized column chooser");
-assert.match(picker, /\.catalog-modal, \.modal-backdrop, \.document-detail-modal/, "Modal and document-detail editor tables must stay free of the generalized chooser");
+assert.match(picker, /\.catalog-modal, \.modal-backdrop, \.document-detail-modal/, "Modal and document-detail editor tables must stay free of the generalized chooser by default");
+assert.match(picker, /data-allow-col-picker/, "Statement/ledger modal tables may opt in to the column chooser explicitly");
 assert.match(picker, /colSpan/, "Spanning rows must be handled when hiding columns by position");
 assert.match(styles, /\.table-col-picker-bar \{/, "Column chooser bar must have its compact owner styles in the final layer");
 assert.match(styles, /\.table-col-picker-panel\[hidden\] \{ display: none; \}/, "Collapsed column chooser panel must stay hidden)");
