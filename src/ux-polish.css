@@ -2487,6 +2487,9 @@ html body #root .settings-collapsible.is-collapsed > :not(.settings-section-togg
 
 /* Treasury account statement: the whole filter row stays on one line
    (period chips scroll horizontally instead of wrapping to a second row). */
+.pull-refresh-indicator { display: flex; align-items: center; justify-content: center; overflow: hidden; color: var(--erp-primary, #2457c5); transition: height 0.12s ease-out; }
+.pull-refresh-spin { animation: pull-refresh-spin 0.9s linear infinite; }
+@keyframes pull-refresh-spin { to { transform: rotate(360deg); } }
 .acct-stmt-period { display: flex; flex: 0 0 auto; min-width: max-content; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
 .acct-stmt-period .erp-period-filter { flex-wrap: nowrap; margin: 0; }
 .acct-stmt-period .erp-period-bar { display: flex; flex-wrap: nowrap; gap: 7px; }
