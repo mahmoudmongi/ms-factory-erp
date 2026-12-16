@@ -205,7 +205,7 @@ export default function ProductsPage({ language,canWrite=false,isActive=true }: 
         productQuery=productQuery.order(sortColumns[sortKey]||"sku",{ascending:sortDirection==="asc",nullsFirst:false}).order("id");
         const [p,u,w,pt,activeCount,variantCount] = await Promise.all([
           productQuery.range(0,productPageSize-1),
-          fetchAllRows<UnitRow>(client.from("units_of_measure").select("*").eq("is_active",true).order("code")),
+          fetchAllRows<UnitRow>(client.from("units_of_measure").select("code,name_ar,name_en,decimal_places,is_active").eq("is_active",true).order("code")),
           fetchAllRows<WarehouseOption>(client.from("warehouses").select("id,code,name_ar,name_en").eq("branch_id",scope.branchId).eq("is_active",true).order("code")),
           fetchAllRows<ProductTypeOption>((client as any).from("product_types").select("code,name_ar,name_en,is_active").eq("organization_id",scope.organizationId).eq("is_active",true).order("code")),
           client.from("products").select("id",{count:"exact",head:true}).eq("is_active",true),
@@ -216,7 +216,7 @@ export default function ProductsPage({ language,canWrite=false,isActive=true }: 
         const productIds=productRows.map(item=>item.id);
         const [variants,balanceRows]=await Promise.all([
           productIds.length
-            ? fetchRowsInChunks<VariantRow>((chunk)=>client.from("product_variants").select("*").in("product_id",chunk),productIds)
+            ? fetchRowsInChunks<VariantRow>((chunk)=>client.from("product_variants").select("id,product_id,size_code,color_code,barcode,attributes").in("product_id",chunk),productIds)
             : {data:[],error:null},
           productIds.length?(client as any).rpc("product_branch_balances",{p_branch_id:scope.branchId,p_product_ids:productIds}):{data:[],error:null}
         ]);
@@ -262,7 +262,7 @@ export default function ProductsPage({ language,canWrite=false,isActive=true }: 
       if(page.error)throw page.error;
       const rows=(page.data||[]) as Array<ProductRow & {variant_count:number}>;
       const ids=rows.map(row=>row.id);
-      const variantPage=ids.length?await fetchRowsInChunks<VariantRow>((chunk)=>(supabase as any).from("product_variants").select("*").in("product_id",chunk),ids):{data:[],error:null};
+      const variantPage=ids.length?await fetchRowsInChunks<VariantRow>((chunk)=>(supabase as any).from("product_variants").select("id,product_id,size_code,color_code,barcode,attributes").in("product_id",chunk),ids):{data:[],error:null};
       if(variantPage.error)throw variantPage.error;
       const moreBalances:Record<string,number>={};
       if(ids.length){const scope=await getErpScope();const balancePage=await (supabase as any).rpc("product_branch_balances",{p_branch_id:scope.branchId,p_product_ids:ids});if(balancePage.error)throw balancePage.error;for(const row of balancePage.data||[])moreBalances[row.product_id]=(moreBalances[row.product_id]||0)+Number(row.quantity_on_hand||0);setProductBalances(current=>({...current,...moreBalances}));}
@@ -379,7 +379,7 @@ export default function ProductsPage({ language,canWrite=false,isActive=true }: 
   }
   async function openUnitMappings(item:ProductView){
     if(!supabase)return;setError("");setUnitProduct(item);setProductUnits([]);
-    const {data,error}=await supabase.from("product_units").select("*").eq("product_id",item.id).order("unit_code");
+    const {data,error}=await supabase.from("product_units").select("id,product_id,unit_code,conversion_to_base,is_base,is_purchase_unit,is_sales_unit").eq("product_id",item.id).order("unit_code");
     if(error){setError(getDatabaseError(error,language));return;}
     const rows=(data||[]) as ProductUnitRow[];setProductUnits(rows);
     const first=units.find(unit=>unit.code!==item.base_unit&&!rows.some(row=>row.unit_code===unit.code));

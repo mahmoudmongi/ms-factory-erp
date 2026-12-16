@@ -114,8 +114,8 @@ export default function ReturnsPage({language,kind,canWrite=false,canTreasuryVie
     fetchAllRows(db.from("documents").select("id,document_number,document_date,party_id,status")
       .eq("branch_id",scope.branchId).eq("document_type",isSales?"sales_invoice":"purchase_invoice").eq("status","posted")
       .order("document_date",{ascending:false})),
-    fetchAllRows(db.from(isSales?"sales_returns":"purchase_returns").select("*").eq("branch_id",scope.branchId)
-      .order("return_date",{ascending:false})),
+    fetchAllRows(db.from(isSales?"sales_returns":"purchase_returns").select(`id,return_number,${isSales?"sales_invoice_document_id":"purchase_invoice_document_id"},party_id,warehouse_id,return_date,currency_code,exchange_rate,total_amount,status,reason,notes,journal_id`).eq("branch_id",scope.branchId)
+      .order("return_date",{ascending:false}).order("id",{ascending:false})),
     fetchAllRows(db.from("parties").select("id,party_code,name_ar,name_en").eq("is_active",true).order("party_code")),
     fetchAllRows(db.from("warehouses").select("id,code,name_ar,name_en").eq("branch_id",scope.branchId).eq("is_active",true).order("code")),
     db.from("organizations").select("base_currency,logo_path").eq("id",scope.organizationId).single(),
@@ -141,7 +141,7 @@ export default function ReturnsPage({language,kind,canWrite=false,canTreasuryVie
   if(!supabase)return;setSelectedReturn(header);setReturnDetailLoading(true);setReturnDetailLines([]);
   try{
    const table=isSales?"sales_return_lines":"purchase_return_lines",foreignKey=isSales?"sales_return_id":"purchase_return_id";
-   const result=await fetchAllRows(db.from(table).select("*").eq(foreignKey,header.id).order("created_at"));
+   const result=await fetchAllRows(db.from(table).select(isSales?"id,sales_return_id,product_id,variant_id,returned_quantity,accepted_quantity,rejected_quantity,unit_price,unit_cost,line_total,unit_code,notes":"id,purchase_return_id,product_id,variant_id,returned_quantity,unit_price,unit_cost,line_total,unit_code,notes").eq(foreignKey,header.id).order("created_at"));
    if(result.error)throw result.error;
    const lines=result.data||[],productIds=[...new Set(lines.map((line:any)=>line.product_id))],variantIds=[...new Set(lines.map((line:any)=>line.variant_id).filter(Boolean))];
    const [products,variants]=await Promise.all([
@@ -224,7 +224,7 @@ export default function ReturnsPage({language,kind,canWrite=false,canTreasuryVie
 
  async function fetchAllocationsForInvoice(targetInvoiceId:string){
    if(!supabase||!targetInvoiceId){setAllocations([]);return [] as ReturnableLine[];}
-   const r=await fetchAllRows(db.from(isSales?"sales_returnable_allocations":"purchase_returnable_allocations").select("*").eq("invoice_document_id",targetInvoiceId));
+   const r=await fetchAllRows(db.from(isSales?"sales_returnable_allocations":"purchase_returnable_allocations").select(isSales?"allocation_id,invoice_document_id,invoice_number,invoice_date,party_id,party_code,party_name_ar,party_name_en,product_id,variant_id,sku,product_name_ar,product_name_en,size_code,color_code,delivery_line_id,original_warehouse_id,unit_code,conversion_to_base,allocated_quantity,returned_quantity,available_quantity,unit_price,unit_cost":"allocation_id,invoice_document_id,invoice_number,invoice_date,party_id,party_code,party_name_ar,party_name_en,receipt_line_id,warehouse_id,product_id,variant_id,sku,product_name_ar,product_name_en,size_code,color_code,unit_code,conversion_to_base,unit_cost,allocated_quantity,returned_quantity,available_quantity,unit_price").eq("invoice_document_id",targetInvoiceId));
    if(r.error)throw r.error;
    const rows=(r.data||[]) as ReturnableLine[];setAllocations(rows);return rows;
   }
