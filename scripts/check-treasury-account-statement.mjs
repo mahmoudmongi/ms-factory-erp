@@ -6,14 +6,17 @@ import { strict as assert } from "node:assert";
 // balance and treasury balances — never a parallel treasury-only calc),
 // posted journals only, with a filter row (period, direction, search).
 const source = readFileSync("src/modules/treasury/TreasuryPage.tsx", "utf8");
+const journalSource = readFileSync("src/lib/journalSource.ts", "utf8");
 
 assert.match(source, /async function openAccountStatement\(/, "Account statement loader must exist");
-assert.match(source, /\.from\("journal_lines"\)\.select\("id,journal_id,debit,credit,description,currency_code,exchange_rate,party_id"\)\.eq\("account_id",glAccountId\)/, "Statement must read journal_lines (incl. exchange_rate + party attribution) of the linked GL account");
+assert.match(source, /\.from\("journal_lines"\)\.select\("id,journal_id,debit,credit,description,currency_code,exchange_rate,party_id,journals!inner\(journal_number,journal_date,description,status,is_manual_entry,is_closing_entry,reversal_of\)"\)\.eq\("account_id",glAccountId\)/, "Statement must read journal_lines (incl. exchange_rate + party attribution) of the linked GL account, joined to its journal header in one request");
 assert.match(source, /const toCurrency=\(value:any,rate:any\)=>\{const r=Number\(rate\);return r>0\?Number\(value\|\|0\)\/r:0;\};/, "Statement amounts must convert base->account currency by exchange_rate, mirroring get_treasury_balances");
-assert.match(source, /\.from\("journals"\)\.select\("id,journal_number,journal_date,description,status[^"]*"\)\.eq\("branch_id",scope\.branchId\)/, "Statement journals must be branch-scoped like get_treasury_balances");
+assert.match(source, /\.eq\("journals\.branch_id",scope\.branchId\)\.eq\("journals\.status","posted"\)/, "Statement journals must be branch-scoped and posted-only like get_treasury_balances (server-side join filter)");
 assert.match(source, /acctStmtRequestRef/, "Statement loader must guard against stale responses overwriting a newer account");
-assert.match(source, /journalMap\.get\(l\.journal_id\)\?\.status==="posted"/, "Statement must include posted journals only");
-assert.match(source, /fetchAllRows\(db\.from\("journal_lines"\)/, "Statement lines must page via fetchAllRows (no silent 1000-row cap)");
+assert.match(source, /if\(from\)q=q\.gte\("journals\.journal_date",from\);/, "Statement period start must filter server-side (never fetch the whole account history for a period)");
+assert.match(source, /if\(to\)q=q\.lte\("journals\.journal_date",to\);/, "Statement period end must filter server-side");
+assert.match(source, /rpc\("account_balance_as_of",\{p_branch_id:scope\.branchId,p_account_id:glAccountId,p_before_date:from\}\)/, "Statement opening balance for a period must come from the account_balance_as_of RPC (same conversion as get_treasury_balances)");
+assert.match(source, /fetchAllRows\(q\.order\("journal_date",\{referencedTable:"journals",ascending:true\}\)\.order\("id"\)\)/, "Statement lines must page via fetchAllRows (no silent 1000-row cap) with a deterministic order");
 
 for (const kind of ["cash", "bank", "wallet"]) {
   assert.match(source, new RegExp(`openAccountStatement\\("${kind}"`), `The ${kind} tab rows must open the account statement`);
@@ -60,5 +63,25 @@ assert.match(source, /acct-stmt-filters/, "Statement filter row must carry the s
 assert.match(source, /const sourceNotes=\(s\?\.notes\|\|""\)\.trim\(\);return sourceNotes\|\|cleanDisplayNote\(r\.journal_desc\|\|r\.description\)/, "Statement البيان must show the source document's own notes verbatim (not cleaned away) before the generated journal description");
 
 assert.match(source, /acct-stmt-table/, "Statement table must carry the scoped class keeping the date column compact");
+
+// Source-document enrichment must not block the table, and it must target the
+// tables that actually carry journal_id (documents has none).
+assert.match(source, /if\(request===acctStmtRequestRef\.current\)setAcctStmtLoading\(false\);\s*\n\s*try\{\s*\n\s*const sources=await fetchJournalSourceDetails/, "Statement rows must render before source-document enrichment (never block the table behind 9 source queries)");
+assert.doesNotMatch(journalSource, /from\("documents"\)\.select\("journal_id/, "Invoice sources must not query documents.journal_id (that column does not exist)");
+assert.doesNotMatch(journalSource, /from\("invoice_register"\)\.select\("journal_id/, "Invoice sources must not page-scan invoice_register (its COALESCE journal join forces a full invoice scan per chunk)");
+assert.match(journalSource, /from\("sales_invoices"\)\.select\("journal_id,document_id"\)/, "Invoice sources must walk the indexed sales_invoices.journal_id link");
+assert.match(journalSource, /from\("purchase_invoices"\)\.select\("journal_id,document_id"\)/, "Invoice sources must walk the indexed purchase_invoices.journal_id link");
+assert.match(journalSource, /Math\.max\(\(totals\.get\(link\.document_id\) \|\| 0\) - Number\(doc\.header_discount_amount \|\| 0\), 0\)/, "Invoice amount must mirror invoice_register (line totals minus header discount, clamped at zero)");
+assert.match(journalSource, /\] = await Promise\.all\(\[/, "Source tables must load in parallel, not as a serial chain of per-chunk requests");
+assert.match(journalSource, /for \(const list of \[cashDocs, transfers, invoices/, "Source priority must stay deterministic after parallel loading");
+
+// Server-side period filtering requires the opening-balance RPC migration.
+const asOfMigration = readFileSync("supabase/migrations/20261216140000_account_balance_as_of.sql", "utf8");
+assert.match(asOfMigration, /create or replace function private\.account_balance_as_of_impl\(p_branch_id uuid,p_account_id uuid,p_before_date date\)/, "Opening-balance RPC implementation must exist");
+assert.match(asOfMigration, /j\.status='posted' and jl\.account_id=p_account_id and j\.journal_date < p_before_date/, "Opening balance must count posted lines of that account strictly before the period start");
+assert.match(asOfMigration, /\(jl\.debit-jl\.credit\)\/nullif\(jl\.exchange_rate,0\)/, "Opening balance must convert base amounts by exchange_rate exactly like get_treasury_balances");
+assert.match(asOfMigration, /has_any_permission\(array\['treasury\.view','treasury\.manage'\],p_branch_id\)/, "Opening balance must require treasury read permission on the branch");
+assert.match(asOfMigration, /revoke all on function public\.account_balance_as_of\(uuid,uuid,date\) from public,anon;/, "Opening-balance RPC must not be callable by anon");
+assert.match(source, /const acctStmtOpening=acctRange\.from\?acctOpeningBase:0;/, "Statement opening balance must come from the RPC when a period is active");
 
 console.log("Treasury account statement contracts passed.");

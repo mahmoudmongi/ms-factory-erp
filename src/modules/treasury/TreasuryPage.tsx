@@ -56,6 +56,8 @@ export default function TreasuryPage({language,canWrite=false,canSetup=false,vou
  const [journalLines,setJournalLines]=useState<any[]>([]),[journalLinesJournalId,setJournalLinesJournalId]=useState(""),[journalLinesLoading,setJournalLinesLoading]=useState(false);
  const [acctStmt,setAcctStmt]=useState<{kind:"cash"|"bank"|"wallet";id:string;glAccountId:string;code:string;name:string;currency:string}|null>(null),[acctStmtRows,setAcctStmtRows]=useState<any[]>([]),[acctStmtLoading,setAcctStmtLoading]=useState(false),[acctStmtError,setAcctStmtError]=useState("");
  const [acctStmtSources,setAcctStmtSources]=useState<Map<string,JournalSourceDetail>>(new Map()),[journalSourceDetail,setJournalSourceDetail]=useState<JournalSourceDetail|null>(null);
+ const [acctOpeningBase,setAcctOpeningBase]=useState(0);
+ const acctStmtRangeKeyRef=useRef("");
  const [acctRange,setAcctRange]=useState({from:"",to:""}),[acctDir,setAcctDir]=useState<"all"|"debit"|"credit">("all"),[acctSearch,setAcctSearch]=useState(""),[acctFilterKey,setAcctFilterKey]=useState(0);
  const [acctSort,setAcctSort]=useState<{key:"date"|"journal"|"description"|"type"|"party"|"debit"|"credit"|"balance";dir:"asc"|"desc"}>({key:"date",dir:"desc"});
  const acctStmtRequestRef=useRef(0);
@@ -288,7 +290,7 @@ export default function TreasuryPage({language,canWrite=false,canSetup=false,vou
  // البيان كما هو على المستند المصدر (ملاحظات سند القبض/الصرف أو الفاتورة)
  // أولاً — وصف القيد الجاهز ("Cash payment ...") لا يحل محله أبداً.
  const acctDescOf=(r:any)=>{const s=acctStmtSources.get(r.journal_id);const sourceNotes=(s?.notes||"").trim();return sourceNotes||cleanDisplayNote(r.journal_desc||r.description)||"—";};
- const acctStmtRunning=useMemo(()=>{const m=new Map<string,number>();let run=0;for(const r of acctStmtRows){run+=Number(r.debit||0)-Number(r.credit||0);m.set(r.id,run);}return m;},[acctStmtRows]);
+ const acctStmtRunning=useMemo(()=>{const m=new Map<string,number>();let run=acctRange.from?acctOpeningBase:0;for(const r of acctStmtRows){run+=Number(r.debit||0)-Number(r.credit||0);m.set(r.id,run);}return m;},[acctStmtRows,acctOpeningBase,acctRange.from]);
  const acctStmtFiltered=useMemo(()=>{
   const q=acctSearch.trim().toLocaleLowerCase();
   const rows=acctStmtRows.filter(r=>{
@@ -313,7 +315,7 @@ export default function TreasuryPage({language,canWrite=false,canSetup=false,vou
   return rows;
  },[acctStmtRows,acctRange,acctDir,acctSearch,acctSort,acctStmtRunning,acctStmtSources,parties,ar]);
  function acctSortTh(label:string,key:"date"|"journal"|"description"|"type"|"party"|"debit"|"credit"|"balance"){const active=acctSort.key===key;return <th key={key}><button type="button" className={`table-sort-trigger${active?" active":""}`} onClick={()=>setAcctSort(v=>v.key===key?{key,dir:v.dir==="desc"?"asc":"desc"}:{key,dir:"desc"})} aria-label={`${label}: ${active?(acctSort.dir==="asc"?"ascending":"descending"):"sort"}`}>{label}</button></th>;}
- const acctStmtOpening=acctStmtRows.filter(r=>acctRange.from&&r.journal_date<acctRange.from).reduce((s,r)=>s+Number(r.debit||0)-Number(r.credit||0),0);
+ const acctStmtOpening=acctRange.from?acctOpeningBase:0;
  const baseBalanceFor=(accountId:string)=>Number(balances.find(x=>x.account_id===accountId)?.balance_base||0);
  const cashTotal=cashBoxes.filter(x=>x.is_active).reduce((n,x)=>n+baseBalanceFor(x.gl_account_id),0),bankTotal=banks.filter(x=>x.is_active).reduce((n,x)=>n+baseBalanceFor(x.gl_account_id),0),walletTotal=wallets.filter(x=>x.is_active).reduce((n,x)=>n+baseBalanceFor(x.gl_account_id),0);
  const filtered=vouchers;
@@ -433,27 +435,37 @@ export default function TreasuryPage({language,canWrite=false,canSetup=false,vou
    if(result.error)throw result.error;setModal(null);setNotice(t.saved);invalidateQueryCache("treasury-reference:");await load(true);
   }catch(e){setError(getDatabaseError(e,language));}finally{setSaving(false);}
  }
- async function openAccountStatement(kind:"cash"|"bank"|"wallet",id:string,glAccountId:string,code:string,name:string,currency:string){
-  if(!db||!glAccountId)return;
+ async function loadStmtRows(glAccountId:string,from:string,to:string){
   const request=++acctStmtRequestRef.current;
-  setAcctStmt({kind,id,glAccountId,code,name,currency});setAcctRange({from:"",to:""});setAcctDir("all");setAcctSearch("");setAcctSort({key:"date",dir:"desc"});setAcctFilterKey(k=>k+1);setAcctStmtRows([]);setAcctStmtSources(new Map());setJournalSourceDetail(null);setAcctStmtError("");setAcctStmtLoading(true);setJournalLines([]);setJournalLinesJournalId("");
+  acctStmtRangeKeyRef.current=`${from}|${to}`;
+  setAcctStmtLoading(true);setAcctStmtError("");
   try{
    const scope=await getErpScope();
    // Mirror get_treasury_balances exactly: branch-scoped, posted journals,
    // amounts converted (debit-credit)/exchange_rate into the account
    // currency — journal_lines debit/credit are BASE-currency amounts.
-   const linesRes=await fetchAllRows(db.from("journal_lines").select("id,journal_id,debit,credit,description,currency_code,exchange_rate,party_id").eq("account_id",glAccountId).order("id"));
+   // Period filtering happens server-side (joined journals); the opening
+   // balance comes from account_balance_as_of (same conversion) so the
+   // client never needs pre-period lines.
+   let q=db.from("journal_lines").select("id,journal_id,debit,credit,description,currency_code,exchange_rate,party_id,journals!inner(journal_number,journal_date,description,status,is_manual_entry,is_closing_entry,reversal_of)").eq("account_id",glAccountId).eq("journals.branch_id",scope.branchId).eq("journals.status","posted");
+   if(from)q=q.gte("journals.journal_date",from);
+   if(to)q=q.lte("journals.journal_date",to);
+   const linesRes=await fetchAllRows(q.order("journal_date",{referencedTable:"journals",ascending:true}).order("id"));
    if(linesRes.error)throw linesRes.error;
-   const lines=(linesRes.data||[]) as any[];
-   const journalIds=[...new Set(lines.map(l=>l.journal_id).filter(Boolean))];
-   const journalsRes=journalIds.length?await fetchRowsInChunks<any>((chunk)=>db.from("journals").select("id,journal_number,journal_date,description,status,is_manual_entry,is_closing_entry,reversal_of").eq("branch_id",scope.branchId).in("id",chunk),journalIds):{data:[],error:null};
-   if(journalsRes.error)throw journalsRes.error;
    if(request!==acctStmtRequestRef.current)return;
-   const journalMap=new Map(((journalsRes.data||[]) as any[]).map(j=>[j.id,j]));
+   if(from){
+    const bal=await (db as any).rpc("account_balance_as_of",{p_branch_id:scope.branchId,p_account_id:glAccountId,p_before_date:from});
+    if(bal.error)throw bal.error;
+    if(request!==acctStmtRequestRef.current)return;
+    setAcctOpeningBase(Number(bal.data||0));
+   }else setAcctOpeningBase(0);
    const toCurrency=(value:any,rate:any)=>{const r=Number(rate);return r>0?Number(value||0)/r:0;};
-   const rows=lines.filter(l=>journalMap.get(l.journal_id)?.status==="posted").map(l=>({...l,debit:toCurrency(l.debit,l.exchange_rate),credit:toCurrency(l.credit,l.exchange_rate),journal_number:journalMap.get(l.journal_id)?.journal_number||"",journal_date:journalMap.get(l.journal_id)?.journal_date||"",journal_desc:journalMap.get(l.journal_id)?.description||"",journal_kind:journalKindFromRow(journalMap.get(l.journal_id)||{})}))
+   const rows=((linesRes.data||[]) as any[]).map(l=>{const j=(Array.isArray(l.journals)?l.journals[0]:l.journals)||{};return {...l,debit:toCurrency(l.debit,l.exchange_rate),credit:toCurrency(l.credit,l.exchange_rate),journal_number:j.journal_number||"",journal_date:j.journal_date||"",journal_desc:j.description||"",journal_kind:journalKindFromRow(j)};})
     .sort((a,b)=>a.journal_date.localeCompare(b.journal_date)||String(a.journal_number).localeCompare(String(b.journal_number),undefined,{numeric:true})||String(a.id).localeCompare(String(b.id)));
    setAcctStmtRows(rows);
+   // Show the movements immediately; source-document labels (type/party and
+   // the verbatim source note) enrich the same rows when they resolve.
+   if(request===acctStmtRequestRef.current)setAcctStmtLoading(false);
    try{
     const sources=await fetchJournalSourceDetails(db,[...new Set(rows.map(r=>r.journal_id))]);
     if(request===acctStmtRequestRef.current)setAcctStmtSources(sources);
@@ -461,6 +473,17 @@ export default function TreasuryPage({language,canWrite=false,canSetup=false,vou
   }catch(e){if(request===acctStmtRequestRef.current)setAcctStmtError(getDatabaseError(e,language));}
   finally{if(request===acctStmtRequestRef.current)setAcctStmtLoading(false);}
  }
+ async function openAccountStatement(kind:"cash"|"bank"|"wallet",id:string,glAccountId:string,code:string,name:string,currency:string){
+  if(!db||!glAccountId)return;
+  setAcctStmt({kind,id,glAccountId,code,name,currency});setAcctRange({from:"",to:""});setAcctDir("all");setAcctSearch("");setAcctSort({key:"date",dir:"desc"});setAcctFilterKey(k=>k+1);setAcctStmtRows([]);setAcctStmtSources(new Map());setAcctOpeningBase(0);setJournalSourceDetail(null);setJournalLines([]);setJournalLinesJournalId("");
+  await loadStmtRows(glAccountId,"","");
+ }
+ useEffect(()=>{
+  if(!acctStmt)return;
+  const key=`${acctRange.from}|${acctRange.to}`;
+  if(acctStmtRangeKeyRef.current===key)return;
+  void loadStmtRows(acctStmt.glAccountId,acctRange.from,acctRange.to);
+ },[acctRange,acctStmt]);
  async function toggleJournalLines(journalId:string|null){
   if(!journalId||!db)return;
   if(journalLinesJournalId===journalId){setJournalLinesJournalId("");setJournalLines([]);setJournalSourceDetail(null);return;}

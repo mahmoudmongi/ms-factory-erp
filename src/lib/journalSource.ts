@@ -98,65 +98,103 @@ export async function fetchJournalSourceDetails(db: any, journalIds: string[]): 
   const add = (detail: JournalSourceDetail) => {
     if (detail.journalId && !result.has(detail.journalId)) result.set(detail.journalId, detail);
   };
-  const load = async (build: (chunk: string[]) => any, mapRow: (row: any) => JournalSourceDetail) => {
-    // Best-effort per table: an RLS/permission miss on one source table
-    // (e.g. production receipts for a treasury-only user) must not discard
-    // the details already resolved from the other tables.
+  // Each source table is loaded on its own (best effort) and all tables load
+  // in parallel: one slow/denied table must neither discard the details the
+  // others resolved nor serialize the whole enrichment chain.
+  const load = async (build: (chunk: string[]) => any, mapRow: (row: any) => JournalSourceDetail): Promise<JournalSourceDetail[]> => {
     try {
       const res = await fetchRowsInChunks<any>(build, unique);
-      if (res.error) return;
-      for (const row of res.data || []) add(mapRow(row));
-    } catch { /* keep whatever other tables resolved */ }
+      if (res.error) return [];
+      return (res.data || []).map(mapRow);
+    } catch { /* keep whatever other tables resolved */ return []; }
   };
 
-  await load(
-    (chunk) => db.from("cash_documents").select("journal_id,document_number,document_date,document_type,party_id,payment_method,amount,currency_code,reference_number,notes,status").in("journal_id", chunk),
-    (row) => base(row, (["receipt", "payment", "customer_refund", "supplier_refund"].includes(row.document_type) ? row.document_type : "other") as JournalSourceKind),
-  );
-  await load(
-    (chunk) => db.from("cash_transfers").select("journal_id,transfer_number,transfer_date,amount,currency_code,reference_number,notes,status,source_type,destination_type,source_cash_box_id,source_bank_account_id,source_wallet_account_id,destination_cash_box_id,destination_bank_account_id,destination_wallet_account_id").in("journal_id", chunk),
-    (row) => ({ ...base(row, "cash_transfer"), counterparty: `${row.source_type || ""} → ${row.destination_type || ""}` }),
-  );
-  await load(
-    (chunk) => db.from("documents").select("journal_id,document_number,document_date,document_type,party_id,currency_code,status,notes").in("journal_id", chunk),
-    (row) => base(row, (["sales_invoice", "purchase_invoice", "sales_order", "purchase_order"].includes(row.document_type) ? row.document_type : "other") as JournalSourceKind),
-  );
-  await load(
-    (chunk) => db.from("sales_returns").select("journal_id,return_number,return_date,party_id,total_amount,currency_code,status,notes").in("journal_id", chunk),
-    (row) => base(row, "sales_return"),
-  );
-  await load(
-    (chunk) => db.from("purchase_returns").select("journal_id,return_number,return_date,party_id,total_amount,currency_code,status,notes").in("journal_id", chunk),
-    (row) => base(row, "purchase_return"),
-  );
-  await load(
-    (chunk) => db.from("production_receipts").select("journal_id,receipt_date,notes").in("journal_id", chunk),
-    (row) => base(row, "production_receipt"),
-  );
-  await load(
-    (chunk) => db.from("subcontract_job_receipts").select("journal_id,receipt_date,notes").in("journal_id", chunk),
-    (row) => base(row, "subcontract_receipt"),
-  );
-  await load(
-    (chunk) => db.from("stock_counts").select("journal_id,count_number,count_date,status,notes").in("journal_id", chunk),
-    (row) => base(row, "stock_count"),
-  );
-  await load(
-    (chunk) => db.from("treasury_opening_balances").select("journal_id,opening_date,amount,currency_code").in("journal_id", chunk),
-    (row) => base(row, "treasury_opening"),
-  );
+  const [
+    cashDocs, transfers, invoices, salesReturns, purchaseReturns,
+    productionReceipts, subcontractReceipts, stockCounts, treasuryOpenings, partyRows,
+  ] = await Promise.all([
+    load(
+      (chunk) => db.from("cash_documents").select("journal_id,document_number,document_date,document_type,party_id,payment_method,amount,currency_code,reference_number,notes,status").in("journal_id", chunk),
+      (row) => base(row, (["receipt", "payment", "customer_refund", "supplier_refund"].includes(row.document_type) ? row.document_type : "other") as JournalSourceKind),
+    ),
+    load(
+      (chunk) => db.from("cash_transfers").select("journal_id,transfer_number,transfer_date,amount,currency_code,reference_number,notes,status,source_type,destination_type,source_cash_box_id,source_bank_account_id,source_wallet_account_id,destination_cash_box_id,destination_bank_account_id,destination_wallet_account_id").in("journal_id", chunk),
+      (row) => ({ ...base(row, "cash_transfer"), counterparty: `${row.source_type || ""} → ${row.destination_type || ""}` }),
+    ),
+    // Invoices keep the journal id on sales_invoices/purchase_invoices, never
+    // on documents (documents has no journal_id). invoice_register would give
+    // the header in one query but its COALESCE journal join makes every chunk
+    // scan all invoices, so this walks the indexed journal_id -> document_id
+    // -> document header path instead and computes the total the same way
+    // (sum of line totals minus the header discount, clamped at zero).
+    (async (): Promise<JournalSourceDetail[]> => {
+      try {
+        const [salesInv, purchaseInv] = await Promise.all([
+          fetchRowsInChunks<any>((chunk) => db.from("sales_invoices").select("journal_id,document_id").in("journal_id", chunk), unique),
+          fetchRowsInChunks<any>((chunk) => db.from("purchase_invoices").select("journal_id,document_id").in("journal_id", chunk), unique),
+        ]);
+        const links = [...(salesInv.data || []), ...(purchaseInv.data || [])].filter((l: any) => l.journal_id && l.document_id);
+        if (!links.length) return [];
+        const documentIds = [...new Set(links.map((l: any) => l.document_id as string))];
+        const [docsRes, linesRes] = await Promise.all([
+          fetchRowsInChunks<any>((chunk) => db.from("documents").select("id,document_number,document_date,document_type,party_id,currency_code,status,notes,header_discount_amount").in("id", chunk), documentIds),
+          fetchRowsInChunks<any>((chunk) => db.from("document_lines").select("document_id,line_total").in("document_id", chunk), documentIds),
+        ]);
+        const docs = new Map<string, any>(((docsRes.data || []) as any[]).map((d: any) => [d.id, d]));
+        const totals = new Map<string, number>();
+        for (const line of (linesRes.data || []) as any[]) totals.set(line.document_id, (totals.get(line.document_id) || 0) + Number(line.line_total || 0));
+        return links.map((link: any) => {
+          const doc = docs.get(link.document_id) || {};
+          const total = Math.max((totals.get(link.document_id) || 0) - Number(doc.header_discount_amount || 0), 0);
+          const kind = (["sales_invoice", "purchase_invoice"].includes(doc.document_type) ? doc.document_type : "other") as JournalSourceKind;
+          return base({ ...doc, journal_id: link.journal_id, amount: total }, kind);
+        });
+      } catch { return []; }
+    })(),
+    load(
+      (chunk) => db.from("sales_returns").select("journal_id,return_number,return_date,party_id,total_amount,currency_code,status,notes").in("journal_id", chunk),
+      (row) => base(row, "sales_return"),
+    ),
+    load(
+      (chunk) => db.from("purchase_returns").select("journal_id,return_number,return_date,party_id,total_amount,currency_code,status,notes").in("journal_id", chunk),
+      (row) => base(row, "purchase_return"),
+    ),
+    load(
+      (chunk) => db.from("production_receipts").select("journal_id,receipt_date,notes").in("journal_id", chunk),
+      (row) => base(row, "production_receipt"),
+    ),
+    load(
+      (chunk) => db.from("subcontract_job_receipts").select("journal_id,receipt_date,notes").in("journal_id", chunk),
+      (row) => base(row, "subcontract_receipt"),
+    ),
+    load(
+      (chunk) => db.from("stock_counts").select("journal_id,count_number,count_date,status,notes").in("journal_id", chunk),
+      (row) => base(row, "stock_count"),
+    ),
+    load(
+      (chunk) => db.from("treasury_opening_balances").select("journal_id,opening_date,amount,currency_code").in("journal_id", chunk),
+      (row) => base(row, "treasury_opening"),
+    ),
+    // Migrated/imported vouchers may carry no party_id on the document while
+    // journal_lines.party_id has the attribution.
+    (async (): Promise<Array<{ journal_id: string; party_id: string }>> => {
+      try {
+        const lineRes = await fetchRowsInChunks<any>((chunk) => db.from("journal_lines").select("journal_id,party_id").in("journal_id", chunk).not("party_id", "is", null), unique);
+        return lineRes.error ? [] : ((lineRes.data || []) as any[]);
+      } catch { return []; }
+    })(),
+  ]);
 
-  // Party fallback: migrated/imported vouchers may carry no party_id on the
-  // document while journal_lines.party_id has the attribution.
-  try {
-    const lineRes = await fetchRowsInChunks<any>((chunk) => db.from("journal_lines").select("journal_id,party_id").in("journal_id", chunk).not("party_id", "is", null), unique);
-    if (!lineRes.error) {
-      for (const row of lineRes.data || []) {
-        const detail = result.get(row.journal_id);
-        if (detail && !detail.partyId) detail.partyId = row.party_id;
-      }
-    }
-  } catch { /* party stays unset */ }
+  // Priority order stays deterministic (first resolved kind wins): vouchers,
+  // transfers, invoices, returns, production receipts, stock counts, openings.
+  for (const list of [cashDocs, transfers, invoices, salesReturns, purchaseReturns, productionReceipts, subcontractReceipts, stockCounts, treasuryOpenings]) {
+    for (const detail of list) add(detail);
+  }
+
+  for (const row of partyRows) {
+    const detail = result.get(row.journal_id);
+    if (detail && !detail.partyId) detail.partyId = row.party_id;
+  }
 
   const partyIds = [...new Set([...result.values()].map((d) => d.partyId).filter((id): id is string => Boolean(id)))];
   if (partyIds.length) {
