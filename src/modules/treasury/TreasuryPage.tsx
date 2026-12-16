@@ -254,12 +254,12 @@ export default function TreasuryPage({language,canWrite=false,canSetup=false,vou
 
    if(tab==="reconciliation"){
     const bankIds=bankRows.map(x=>x.id);
-    const reconResult=bankIds.length?await fetchAllRows(db.from("bank_reconciliations").select("*").in("bank_account_id",bankIds).order("statement_date",{ascending:false})):{data:[],error:null};
+    const reconResult=bankIds.length?await fetchAllRows(db.from("bank_reconciliations").select("id,bank_account_id,statement_date,statement_opening_balance,statement_closing_balance,status,notes,book_closing_balance,reconciliation_difference").in("bank_account_id",bankIds).order("statement_date",{ascending:false})):{data:[],error:null};
     if(reconResult.error)throw reconResult.error;
     const reconIds=(reconResult.data||[]).map((x:Reconciliation)=>x.id);
-    const reconLineResult=reconIds.length?await fetchRowsInChunks<any>((chunk)=>db.from("bank_reconciliation_lines").select("*").in("reconciliation_id",chunk).order("transaction_date",{ascending:false}),reconIds):{data:[],error:null};
+    const reconLineResult=reconIds.length?await fetchRowsInChunks<any>((chunk)=>db.from("bank_reconciliation_lines").select("id,reconciliation_id,cash_document_id,cash_transfer_id,transaction_date,description,statement_debit,statement_credit,matched,statement_reference").in("reconciliation_id",chunk).order("transaction_date",{ascending:false}),reconIds):{data:[],error:null};
     if(reconLineResult.error)throw reconLineResult.error;
-    const transferHistory=await fetchAllRows(db.from("cash_transfers").select("*").eq("branch_id",scope.branchId).order("transfer_date",{ascending:false}));
+    const transferHistory=await fetchAllRows(db.from("cash_transfers").select("id,transfer_number,transfer_date,source_type,source_cash_box_id,source_bank_account_id,source_wallet_account_id,destination_type,destination_cash_box_id,destination_bank_account_id,destination_wallet_account_id,currency_code,exchange_rate,amount,reference_number,notes,status,journal_id").eq("branch_id",scope.branchId).order("transfer_date",{ascending:false}).order("id",{ascending:false}));
     if(transferHistory.error)throw transferHistory.error;
     setTransfers((transferHistory.data||[]) as Transfer[]);
     setReconciliations((reconResult.data||[]) as Reconciliation[]);
