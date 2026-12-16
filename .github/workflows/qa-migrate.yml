@@ -10,6 +10,9 @@ on:
         description: 'Migration filename under supabase/migrations/'
         required: true
         type: string
+  push:
+    tags:
+      - 'qa-migrate-*'
 
 permissions:
   contents: read
@@ -26,11 +29,14 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
       - name: Validate target and migration file
+        id: resolve
         env:
           QA_DATABASE_URL: ${{ secrets.QA_DATABASE_URL }}
-          MIGRATION: ${{ inputs.migration }}
+          MIGRATION_INPUT: ${{ inputs.migration }}
+          REF_NAME: ${{ github.ref_name }}
         run: |
           set -euo pipefail
+          MIGRATION="${MIGRATION_INPUT:-${REF_NAME#qa-migrate-}}"
           if [ -z "${QA_DATABASE_URL:-}" ]; then
             echo "QA_DATABASE_URL secret is not set."
             exit 1
@@ -45,10 +51,11 @@ jobs:
           esac
           test -f "supabase/migrations/$MIGRATION"
           echo "Target: QA; migration: $MIGRATION"
+          echo "migration=$MIGRATION" >> "$GITHUB_OUTPUT"
       - name: Install PostgreSQL client
         run: sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client
       - name: Apply migration
         env:
           QA_DATABASE_URL: ${{ secrets.QA_DATABASE_URL }}
-          MIGRATION: ${{ inputs.migration }}
+          MIGRATION: ${{ steps.resolve.outputs.migration }}
         run: psql "$QA_DATABASE_URL" -v ON_ERROR_STOP=1 -f "supabase/migrations/$MIGRATION"
