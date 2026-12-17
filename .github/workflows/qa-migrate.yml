@@ -48,7 +48,7 @@ jobs:
               DB_URL=$(printf '%s' "$DB_URL" | sed -E 's|^(postgres(ql)?://)postgres:|\1postgres.kgnucuzqiauufyiageez:|')
               ;;
           esac
-          python3 -c 'import sys,urllib.parse as p; u=p.urlsplit(sys.argv[1]); print("DB URL check: scheme=%s user=%s host=%s port=%s password_present=%s password_len=%s placeholder=%s" % (u.scheme,u.username,u.hostname,u.port,bool(u.password),len(u.password or ""),(u.password == "[YOUR-PASSWORD]")))' "$DB_URL"
+          python3 -c 'import sys,urllib.parse as p; u=p.urlsplit(sys.argv[1]); pw=u.password or ""; print("DB URL check: scheme=%s user=%s host=%s port=%s password_present=%s password_len=%s placeholder=%s whitespace=%s decoded_len=%s" % (u.scheme,u.username,u.hostname,u.port,bool(pw),len(pw),(pw == "[YOUR-PASSWORD]"),any(c.isspace() for c in pw),len(p.unquote(pw).strip())))' "$DB_URL"
           if [ -z "${DB_URL:-}" ]; then
             echo "No QA database URL secret is set (SUPABASE_QA_DB_URL / QA_DATABASE_URL / QA_DB_URL / SUPABASE_QA_DATABASE_URL / SUPABASE_DB_URL / DATABASE_URL)."
             exit 1
@@ -82,9 +82,24 @@ jobs:
         run: |
           set -euo pipefail
           DB_URL="${SUPABASE_QA_DB_URL:-${QA_DATABASE_URL:-${QA_DB_URL:-${SUPABASE_QA_DATABASE_URL:-${SUPABASE_DB_URL:-${DATABASE_URL:-}}}}}}"
-          case "$DB_URL" in
-            *pooler.supabase.com*)
-              DB_URL=$(printf '%s' "$DB_URL" | sed -E 's|^(postgres(ql)?://)postgres:|\1postgres.kgnucuzqiauufyiageez:|')
-              ;;
-          esac
-          psql "$DB_URL" -v ON_ERROR_STOP=1 -f "supabase/migrations/$MIGRATION"
+          python3 - "$DB_URL" "$MIGRATION" <<'PY'
+import os
+import subprocess
+import sys
+import urllib.parse
+
+url, migration = sys.argv[1], sys.argv[2]
+u = urllib.parse.urlsplit(url)
+user = urllib.parse.unquote(u.username or "postgres").strip()
+password = urllib.parse.unquote(u.password or "").strip()
+host = u.hostname
+port = str(u.port or 5432)
+db = (u.path or "/postgres").lstrip("/") or "postgres"
+if host and host.endswith("pooler.supabase.com") and user == "postgres":
+    user = "postgres.kgnucuzqiauufyiageez"
+env = os.environ.copy()
+env["PGPASSWORD"] = password
+print(f"psql target: host={host} port={port} user={user} db={db} password_len={len(password)}")
+cmd = ["psql", "-h", host, "-p", port, "-U", user, "-d", db, "-v", "ON_ERROR_STOP=1", "-f", f"supabase/migrations/{migration}"]
+raise SystemExit(subprocess.call(cmd, env=env))
+PY
