@@ -31,11 +31,11 @@ jobs:
       - name: Validate target and migration file
         id: resolve
         env:
-          QA_DATABASE_URL: ${{ secrets.QA_DATABASE_URL }}
-          QA_DB_URL: ${{ secrets.QA_DB_URL }}
-          SUPABASE_QA_DATABASE_URL: ${{ secrets.SUPABASE_QA_DATABASE_URL }}
-          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
-          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          QA_DATABASE_URL: ${{ secrets.QA_DATABASE_URL || vars.QA_DATABASE_URL }}
+          QA_DB_URL: ${{ secrets.QA_DB_URL || vars.QA_DB_URL }}
+          SUPABASE_QA_DATABASE_URL: ${{ secrets.SUPABASE_QA_DATABASE_URL || vars.SUPABASE_QA_DATABASE_URL }}
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL || vars.SUPABASE_DB_URL }}
+          DATABASE_URL: ${{ secrets.DATABASE_URL || vars.DATABASE_URL }}
           MIGRATION_INPUT: ${{ inputs.migration }}
           REF_NAME: ${{ github.ref_name }}
         run: |
@@ -61,11 +61,11 @@ jobs:
         run: sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client
       - name: Apply migration
         env:
-          QA_DATABASE_URL: ${{ secrets.QA_DATABASE_URL }}
-          QA_DB_URL: ${{ secrets.QA_DB_URL }}
-          SUPABASE_QA_DATABASE_URL: ${{ secrets.SUPABASE_QA_DATABASE_URL }}
-          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
-          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          QA_DATABASE_URL: ${{ secrets.QA_DATABASE_URL || vars.QA_DATABASE_URL }}
+          QA_DB_URL: ${{ secrets.QA_DB_URL || vars.QA_DB_URL }}
+          SUPABASE_QA_DATABASE_URL: ${{ secrets.SUPABASE_QA_DATABASE_URL || vars.SUPABASE_QA_DATABASE_URL }}
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL || vars.SUPABASE_DB_URL }}
+          DATABASE_URL: ${{ secrets.DATABASE_URL || vars.DATABASE_URL }}
           MIGRATION: ${{ steps.resolve.outputs.migration }}
         run: |
           set -euo pipefail
