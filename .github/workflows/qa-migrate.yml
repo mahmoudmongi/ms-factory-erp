@@ -32,6 +32,8 @@ jobs:
         id: resolve
         env:
           SUPABASE_QA_DB_URL: ${{ secrets.SUPABASE_QA_DB_URL || vars.SUPABASE_QA_DB_URL }}
+          HAS_SECRET: ${{ secrets.SUPABASE_QA_DB_URL != '' }}
+          HAS_VAR: ${{ vars.SUPABASE_QA_DB_URL != '' }}
           QA_DATABASE_URL: ${{ secrets.QA_DATABASE_URL || vars.QA_DATABASE_URL }}
           QA_DB_URL: ${{ secrets.QA_DB_URL || vars.QA_DB_URL }}
           SUPABASE_QA_DATABASE_URL: ${{ secrets.SUPABASE_QA_DATABASE_URL || vars.SUPABASE_QA_DATABASE_URL }}
@@ -41,6 +43,7 @@ jobs:
           REF_NAME: ${{ github.ref_name }}
         run: |
           set -euo pipefail
+          echo "DB source flags: secret=$HAS_SECRET var=$HAS_VAR"
           MIGRATION="${MIGRATION_INPUT:-${REF_NAME#qa-migrate-}}"
           DB_URL="${SUPABASE_QA_DB_URL:-${QA_DATABASE_URL:-${QA_DB_URL:-${SUPABASE_QA_DATABASE_URL:-${SUPABASE_DB_URL:-${DATABASE_URL:-}}}}}}"
           case "$DB_URL" in
