@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>معاينة داخلية — ضريبة القيمة المضافة (قبل الدفع)</title>
+<link rel="stylesheet" href="src/styles.css"/>
+<link rel="stylesheet" href="src/mobile-ux-overrides.css"/>
+<link rel="stylesheet" href="src/ux-polish.css"/>
+</head>
+<body>
+<main style="max-width:1180px;margin:0 auto;padding:20px 14px 48px;display:grid;gap:22px">
+  <section class="panel" style="padding:18px">
+    <span class="eyebrow">معاينة داخلية — قبل أي دفع أو التزام</span>
+    <h2 style="margin:6px 0 8px">ضريبة القيمة المضافة (VAT) داخل شاشاتنا الحالية</h2>
+    <p style="margin:0">القرارات المعتمدة: الضريبة <strong>اختيارية لكل بند</strong> وتُضاف على صافي البند بعد خصم البند وخصم الترويسة (على نمط Manager)، وتُطبَّق على <strong>المبيعات والمشتريات والمرتجعات</strong>، مع حساب مستقل لضريبة المدخلات. لا تغيير في الكلاسات أو الخطوط أو الترتيب — الإضافات الوحيدة: حقل «الكود الضريبي» داخل سطر البند الحالي، وسطرا «ضريبة القيمة المضافة» و«الإجمالي المستحق» بنفس كلاس الإجماليات الحالي، وقسم «الأكواد الضريبية» في الإعدادات بنفس جداول ونماذج البرنامج. مفتاح عام «تفعيل نظام الضرائب» يتحكم في ظهور حقول الضريبة في الفواتير، وخانة «الضريبة والخصم» لكل بند (على نمط Manager) تُظهر مربع الكود الضريبي عند تأشيرها وتُخفيه عند إلغائها. وتُعرض الحقول أزواجًا متجاورة بنمط سندات الصرف.</p>
+  </section>
+
+  <section>
+    <h3>١) نافذة إنشاء فاتورة مبيعات — حقل الكود الضريبي داخل البند وسطرا الضريبة في الإجماليات</h3>
+    <div class="catalog-modal wide" role="dialog" aria-label="معاينة إنشاء فاتورة مبيعات">
+      <div class="document-detail-heading">
+        <div><span class="eyebrow">فاتورة مبيعات جديدة</span><h2>إنشاء فاتورة</h2></div>
+        <button type="button" class="catalog-button icon-only-action" title="إغلاق">×</button>
+      </div>
+      <div class="catalog-form">
+        <div class="full voucher-amount-row"><label>العميل<input value="عميل تجريبي" readonly/></label><label>التاريخ<input type="date" value="2026-12-12" readonly/></label></div>
+        <div class="full voucher-amount-row"><label>مخزن الصرف<input value="مخزن المنتج التام" readonly/></label><label class="one-step-auto-stock"><input type="checkbox" checked readonly/><span>حفظ وترحيل الفاتورة فورًا (خصم من المخزون وترحيل القيد)</span></label></div>
+        <div class="full one-step-lines">
+          <div class="one-step-lines-head"><strong>بنود الفاتورة</strong><button type="button" class="catalog-button">إضافة بند</button></div>
+          <div class="one-step-line" data-vat-line>
+            <label>الصنف<input value="صنف أ" readonly/></label>
+            <label>الوحدة<input value="قطعة" readonly/></label>
+            <label>الكمية<input type="number" value="10" readonly/></label>
+            <label>سعر الوحدة<input type="number" value="100" readonly/></label>
+            <label>الخصم<input type="number" value="50" readonly/><input type="number" dir="ltr" placeholder="%" value="5" readonly title="خصم البند (%)"/></label>
+            <label><input type="checkbox" class="vat-line-tax-toggle" checked/> الضريبة والخصم</label><label data-vat-tax-field>الكود الضريبي<select><option>ض.ق.م 14% — مبيعات</option><option>بدون ضريبة</option><option>معفى 0%</option></select></label>
+            <button type="button" class="catalog-button">حذف البند</button>
+          </div>
+          <div class="one-step-line" data-vat-line>
+            <label>الصنف<input value="صنف ب" readonly/></label>
+            <label>الوحدة<input value="قطعة" readonly/></label>
+            <label>الكمية<input type="number" value="5" readonly/></label>
+            <label>سعر الوحدة<input type="number" value="200" readonly/></label>
+            <label>الخصم<input type="number" value="0" readonly/><input type="number" dir="ltr" placeholder="%" readonly title="خصم البند (%)"/></label>
+            <label><input type="checkbox" class="vat-line-tax-toggle"/> الضريبة والخصم</label><label data-vat-tax-field style="display:none">الكود الضريبي<select><option>بدون ضريبة</option><option>ض.ق.م 14% — مبيعات</option><option>معفى 0%</option></select></label>
+            <button type="button" class="catalog-button">حذف البند</button>
+          </div>
+        </div>
+        <div class="full voucher-amount-row"><label>خصم الفاتورة (%)<input type="number" dir="ltr" value="10" readonly/></label><label>خصم الفاتورة (مبلغ)<input type="number" dir="ltr" value="195" readonly/></label></div>
+        <div class="invoice-net-total full"><span>الإجمالي بعد خصم البنود</span><strong>1,950.00 ج.م</strong></div>
+        <div class="invoice-net-total full"><span>خصم الفاتورة</span><strong>-195.00 ج.م</strong></div>
+        <div class="invoice-net-total full"><span>صافي الفاتورة بعد الخصم</span><strong>1,755.00 ج.م</strong></div>
+        <div class="invoice-net-total full" data-vat-tax-total><span>ضريبة القيمة المضافة 14% (على البنود الخاضعة بعد الخصومات)</span><strong>119.70 ج.م</strong></div>
+        <div class="invoice-net-total full" data-vat-tax-total><span>الإجمالي المستحق على العميل</span><strong>1,874.70 ج.م</strong></div>
+        <div class="full voucher-amount-row"><label>العملة<select><option>جنيه مصري (EGP)</option></select></label><label>سعر الصرف<input type="number" dir="ltr" value="1" readonly/></label></div>
+      </div>
+      <div class="catalog-form-actions">
+        <button type="button" class="catalog-button">إغلاق دون حفظ</button>
+        <button type="button" class="catalog-button primary">حفظ وترحيل الفاتورة</button>
+      </div>
+      <p style="margin:10px 0 0">مثال الحساب: البند الأول صافيُه بعد خصم البند 950.00، وبعد توزيع خصم الترويسة التناسبي يصبح وعاؤه الضريبي 855.00، وضريبته 14% = 119.70. البند الثاني بلا كود ضريبي فلا ضريبة عليه. جرّب: إلغاء تأشير «الضريبة والخصم» في البند الأول يُخفي مربع كوده الضريبي، وإيقاف مفتاح تفعيل نظام الضرائب في الإعدادات أدناه يُخفي كل حقول الضريبة من الفاتورة.</p>
+    </div>
+  </section>
+
+  <section>
+    <h3>٢) تفاصيل فاتورة مرحّلة — سطر الضريبة بنفس كلاس الإجمالي الحالي ثم الصافي المستحق</h3>
+    <div class="catalog-modal wide" role="dialog" aria-label="معاينة تفاصيل فاتورة">
+      <div class="document-detail-heading">
+        <div><span class="eyebrow">تفاصيل الفاتورة</span><h2>INV-2026-0142</h2><p>12 ديسمبر 2026</p></div>
+        <button type="button" class="catalog-button icon-only-action" title="إغلاق">×</button>
+      </div>
+      <div class="document-detail-meta">
+        <div><small>التاريخ</small><strong>12 ديسمبر 2026</strong></div>
+        <div><small>العميل</small><strong>عميل تجريبي</strong></div>
+        <div><small>الحالة</small><strong>مرحّلة</strong></div>
+        <div><small>خصم الفاتورة</small><strong>195.00 ج.م</strong></div>
+        <div><small>ضريبة القيمة المضافة</small><strong>119.70 ج.م</strong></div>
+        <div><small>رقم القيد</small><strong>JV-000318</strong></div>
+      </div>
+      <div class="table-wrap document-detail-lines">
+        <table>
+          <thead><tr><th>الصنف</th><th>الكمية</th><th>سعر الوحدة</th><th>الخصم</th><th>الكود الضريبي</th><th>الضريبة</th><th>الإجمالي</th></tr></thead>
+          <tbody>
+            <tr><td data-label="الصنف">صنف أ</td><td data-label="الكمية">10.00</td><td data-label="سعر الوحدة">100.00</td><td data-label="الخصم">50.00</td><td data-label="الكود الضريبي">ض.ق.م 14% — مبيعات</td><td data-label="الضريبة">119.70</td><td data-label="الإجمالي">1,069.70</td></tr>
+            <tr><td data-label="الصنف">صنف ب</td><td data-label="الكمية">5.00</td><td data-label="سعر الوحدة">200.00</td><td data-label="الخصم">0.00</td><td data-label="الكود الضريبي">بدون ضريبة</td><td data-label="الضريبة">0.00</td><td data-label="الإجمالي">900.00</td></tr>
+          </tbody>
+          <tfoot><tr><th>الإجمالي: 2</th><th>15.00</th><th/><th>245.00</th><th/><th>119.70</th><th>1,874.70 ج.م</th></tr></tfoot>
+        </table>
+      </div>
+      <div class="document-detail-total"><span>خصم الفاتورة</span><strong>-195.00 <span class="currency-suffix">ج.م</span></strong></div>
+      <div class="document-detail-total"><span>ضريبة القيمة المضافة 14%</span><strong>+119.70 <span class="currency-suffix">ج.م</span></strong></div>
+      <div class="document-detail-total"><span>الإجمالي المستحق</span><strong>1,874.70 <span class="currency-suffix">ج.م</span></strong></div>
+    </div>
+    <p>ملاحظة عرض: عمود «الإجمالي» للبند الأول في التفاصيل شاملًا ضريبته (950 − حصة خصم الترويسة 95 + 119.70)، والثاني صافيًا بعد حصته من خصم الترويسة (1,000 − 100).</p>
+  </section>
+
+  <section>
+    <h3>٣) قيد ترحيل فاتورة البيع — الضريبة دائنًا في 2200 والمستحق على العميل شاملًا</h3>
+    <div class="table-wrap document-detail-lines panel" style="padding:0">
+      <table>
+        <thead><tr><th>الحساب</th><th>البيان</th><th>مدين</th><th>دائن</th></tr></thead>
+        <tbody>
+          <tr><td>1200 · العملاء</td><td>المستحق على العميل (صافي + ضريبة)</td><td>1,874.70</td><td>0.00</td></tr>
+          <tr><td>4110 · خصومات مسموح بها</td><td>خصم البنود + خصم الترويسة</td><td>245.00</td><td>0.00</td></tr>
+          <tr><td>4100 · إيرادات المبيعات</td><td>إيراد إجمالي قبل الخصومات</td><td>0.00</td><td>2,000.00</td></tr>
+          <tr><td>2200 · ضريبة قيمة مضافة مستحقة</td><td>ضريبة مخرجات 14%</td><td>0.00</td><td>119.70</td></tr>
+        </tbody>
+        <tfoot><tr><th>الإجمالي</th><th/><th>2,119.70</th><th>2,119.70</th></tr></tfoot>
+      </table>
+    </div>
+    <h3>قيد ترحيل فاتورة الشراء — ضريبة مدخلات مدينة في حسابها المستقل وتكلفة مخزون صافية</h3>
+    <div class="table-wrap document-detail-lines panel" style="padding:0">
+      <table>
+        <thead><tr><th>الحساب</th><th>البيان</th><th>مدين</th><th>دائن</th></tr></thead>
+        <tbody>
+          <tr><td>1330 · مخزون بضاعة مشتراة</td><td>تكلفة صافية بعد خصم البند والترويسة (855.00)</td><td>855.00</td><td>0.00</td></tr>
+          <tr><td>1140 · ضريبة قيمة مضافة مدخلات</td><td>ضريبة مدخلات قابلة للخصم 14%</td><td>119.70</td><td>0.00</td></tr>
+          <tr><td>2100 · الموردون</td><td>المستحق للمورد (صافي + ضريبة)</td><td>0.00</td><td>974.70</td></tr>
+        </tbody>
+        <tfoot><tr><th>الإجمالي</th><th/><th>974.70</th><th>974.70</th></tr></tfoot>
+      </table>
+    </div>
+    <p>المرتجعات تعكس نفس الأسطر تناسبيًا: مرتجع بيع ← مدين إيراد المرتجعات ومدين 2200 (عكس الضريبة) ودائن العميل بالصافي شاملًا الضريبة؛ مرتجع شراء ← مدين المورد ودائن المخزون ودائن 1140.</p>
+  </section>
+
+  <section>
+    <h3>٤) الأكواد الضريبية في الإعدادات — نفس جدول ونموذج البرنامج</h3>
+    <div class="panel" style="padding:12px 14px;margin-bottom:12px"><label style="display:flex;align-items:center;gap:8px;cursor:pointer"><input type="checkbox" data-vat-enabled checked/><span><strong>تفعيل نظام الضرائب بالأكواد الضريبية</strong> — عند الإيقاف تختفي حقول الكود الضريبي وسطور الضريبة من الفواتير تمامًا (وتبقى الأكواد محفوظة هنا)؛ وعند التفعيل يظهر حقل الكود الضريبي في الفاتورة عند تأشير «الضريبة والخصم» للبند. جرّب إيقافه وملاحظة اختفاء الحقول.</span></label></div>
+    <div class="module-toolbar">
+      <div><h2>الأكواد الضريبية</h2></div>
+      <div class="catalog-actions"><input class="catalog-search" placeholder="ابحث بكود أو اسم الضريبة..."/><button type="button" class="catalog-button primary">إضافة كود ضريبي</button></div>
+    </div>
+    <div class="panel catalog-table-panel">
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>الكود</th><th>الاسم</th><th>النوع</th><th>المكونات (نسبة ← حساب)</th><th>الحالة</th><th>الإجراءات</th></tr></thead>
+          <tbody>
+            <tr><td class="document-number">VAT14-S</td><td>ضريبة قيمة مضافة 14% — مبيعات</td><td>مبيعات</td><td>14% ← 2200 ضريبة قيمة مضافة مستحقة</td><td><span class="stock-pill">نشط</span></td><td><div class="catalog-actions"><button type="button" class="catalog-button">تعديل</button><button type="button" class="catalog-button">إيقاف</button></div></td></tr>
+            <tr><td class="document-number">VAT14-P</td><td>ضريبة قيمة مضافة 14% — مشتريات</td><td>مشتريات</td><td>14% ← 1140 ضريبة قيمة مضافة مدخلات</td><td><span class="stock-pill">نشط</span></td><td><div class="catalog-actions"><button type="button" class="catalog-button">تعديل</button><button type="button" class="catalog-button">إيقاف</button></div></td></tr>
+            <tr><td class="document-number">ZERO</td><td>معفى / صفر بالمائة</td><td>بيع وشراء</td><td>0% ← 2200 ضريبة قيمة مضافة مستحقة</td><td><span class="stock-pill">نشط</span></td><td><div class="catalog-actions"><button type="button" class="catalog-button">تعديل</button><button type="button" class="catalog-button">إيقاف</button></div></td></tr>
+          </tbody>
+          <tfoot><tr><th>الإجمالي: 3</th><th/><th/><th/><th/><th/></tr></tfoot>
+        </table>
+      </div>
+    </div>
+    <div class="catalog-modal wide" style="margin-top:14px" role="dialog" aria-label="معاينة نموذج كود ضريبي">
+      <div class="document-detail-heading"><div><h2>إضافة كود ضريبي</h2></div><button type="button" class="catalog-button icon-only-action" title="إغلاق">×</button></div>
+      <div class="catalog-form">
+        <div class="full voucher-amount-row"><label>الكود<input dir="ltr" value="VAT14-S"/></label><label>النوع<select><option>مبيعات</option><option>مشتريات</option><option>بيع وشراء</option></select></label></div>
+        <div class="full voucher-amount-row"><label>الاسم بالعربية<input value="ضريبة قيمة مضافة 14% — مبيعات"/></label><label>الاسم بالإنجليزية<input dir="ltr" value="VAT 14% — Sales"/></label></div>
+        <label class="full">مكون الضريبة<input value="ضريبة قيمة مضافة"/></label>
+        <div class="full voucher-amount-row"><label>النسبة (%)<input type="number" dir="ltr" value="14"/></label><label>الحساب المحاسبي<select><option>2200 · ضريبة قيمة مضافة مستحقة</option><option>1140 · ضريبة قيمة مضافة مدخلات</option></select></label></div>
+      </div>
+      <div class="catalog-form-actions"><button type="button" class="catalog-button">إضافة مكون آخر</button><button type="button" class="catalog-button">إلغاء</button><button type="button" class="catalog-button primary">حفظ الكود الضريبي</button></div>
+      <p style="margin:10px 0 0">كل مكوّن له نسبة وحسابه الخاص، فيمكن تركيب كود من أكثر من مكوّن (مثلًا ضريبة قيمة مضافة + رسم ثابت النسبة بحساب آخر) فيُقيَّد كل مكوّن لحسابه عند الترحيل.</p>
+    </div>
+  </section>
+
+  <section>
+    <h3>٥) تقرير ضريبة الفترة — نفس بطاقات ملخص المحاسبة الحالية</h3>
+    <div class="catalog-summary">
+      <article><span>ضريبة المخرجات (مبيعات الفترة)</span><strong>119.70 ج.م</strong></article>
+      <article><span>ضريبة المدخلات القابلة للخصم (مشتريات الفترة)</span><strong>119.70 ج.م</strong></article>
+      <article><span>صافي المستحق للضريبة</span><strong>0.00 ج.م</strong></article>
+    </div>
+    <div class="panel catalog-table-panel" style="margin-top:12px">
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>الكود الضريبي</th><th>الحساب</th><th>ضريبة مخرجات</th><th>ضريبة مدخلات</th><th>الصافي</th></tr></thead>
+          <tbody>
+            <tr><td class="document-number">VAT14-S</td><td>2200 · ضريبة قيمة مضافة مستحقة</td><td>119.70</td><td>0.00</td><td>119.70</td></tr>
+            <tr><td class="document-number">VAT14-P</td><td>1140 · ضريبة قيمة مضافة مدخلات</td><td>0.00</td><td>119.70</td><td>-119.70</td></tr>
+          </tbody>
+          <tfoot><tr><th>الإجمالي</th><th/><th>119.70</th><th>119.70</th><th>0.00 ج.م</th></tr></tfoot>
+        </table>
+      </div>
+    </div>
+    <p>يُبنى التقرير من أسطر القيود المرحّلة لحسابَي الضريبة خلال الفترة (فيُطابق الأستاذ دائمًا)، ويظهر ضمن تقارير المحاسبة الحالية دون تبويب جديد.</p>
+  </section>
+
+  <section class="panel" style="padding:18px">
+    <h3 style="margin-top:0">ما الذي سيُبنى فعليًا بعد اعتماد المعاينة</h3>
+    <p style="margin:0">جدولا الأكواد ومكوناتها + عمودا الكود والضريبة على البند وحساب 1140 للمدخلات، وتحديث إنشاء وترحيل ومرتجعات البيع والشراء، وكل إجماليات الشاشات على «الصافي + الضريبة». حتى اعتمادك: لا كود مُضاف للبرنامج، ولا هجرة على أي قاعدة، ولا دفع GitHub.</p>
+  </section>
+</main>
+<script>
+(function(){
+  var master=document.querySelector('[data-vat-enabled]');
+  function refresh(){
+    var on=!master||master.checked;
+    document.querySelectorAll('[data-vat-tax-total]').forEach(function(el){el.style.display=on?'':'none';});
+    document.querySelectorAll('[data-vat-line]').forEach(function(line){
+      var cb=line.querySelector('.vat-line-tax-toggle');
+      var show=on&&!!(cb&&cb.checked);
+      line.querySelectorAll('[data-vat-tax-field]').forEach(function(el){el.style.display=show?'':'none';});
+    });
+  }
+  if(master)master.addEventListener('change',refresh);
+  document.querySelectorAll('.vat-line-tax-toggle').forEach(function(cb){cb.addEventListener('change',refresh);});
+  refresh();
+})();
+</script>
+</body>
+</html>

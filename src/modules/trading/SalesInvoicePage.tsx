@@ -26,6 +26,15 @@ async function cachedRows<T>(query:any,key:string,force=false):Promise<{data:T[]
  const data=await getOrLoadCached<T[]>(key,async()=>{const result=await fetchAllRows<T>(query);if(result.error)throw result.error;return result.data||[];},{force});
  return {data,error:null};
 }
+async function cachedObject<T>(query:any,key:string,force=false,ttlMs?:number):Promise<{data:T|null;error:any|null}>{
+ try{
+  const data=await getOrLoadCached<T|null>(key,async()=>{const result=await query.maybeSingle();if(result.error)throw result.error;return (result.data??null) as T|null;},{force,ttlMs});
+  return {data,error:null};
+ }catch(error){return {data:null,error};}
+}
+async function cachedResult<T>(query:any,key:string,force=false,ttlMs=15_000):Promise<T>{
+ return getOrLoadCached<T>(key,async()=>{const result=await query;if(result.error)throw result.error;return result;},{force,ttlMs});
+}
 
 type Invoice=Pick<Tables<"documents">,"id"|"document_number"|"document_date"|"status"|"party_id"|"currency_code"|"header_discount_amount"|"header_discount_rate"|"due_date"|"notes">&{party_name_ar?:string|null;party_name_en?:string|null};
 type InvoiceSettlement=Pick<Tables<"invoice_settlement_status">,"invoice_document_id"|"invoice_total"|"paid_amount"|"returned_amount"|"outstanding_amount"|"payment_status"> & { journal_settled_amount?: number | null };
@@ -149,35 +158,44 @@ export default function SalesInvoicePage({language,canWrite=false,initialDocumen
   try{
    const scope=await getErpScope();
    const referenceKey=`erp-reference:${scope.userId}:${scope.organizationId}:${scope.branchId}:`;
-   const [i,postedCountResult,draftCountResult,p,pa,w,cur,unitResult,org,coa,period]=await Promise.all([
-    buildInvoiceRegisterQuery("document_id,document_number,document_date,status,party_id,party_code,party_name_ar,party_name_en,currency_code,due_date,notes,warehouse_id,warehouse_name_ar,warehouse_name_en,journal_id,header_discount_amount,invoice_total,paid_amount,returned_amount,outstanding_amount,payment_status,search_text").eq("branch_id",scope.branchId).eq("document_type","sales_invoice").range(invoicePage*invoicePageSize,(invoicePage+1)*invoicePageSize-1),
-    buildInvoiceRegisterQuery("document_id",true,"posted").eq("branch_id",scope.branchId).eq("document_type","sales_invoice"),
-    buildInvoiceRegisterQuery("document_id",true,"draft").eq("branch_id",scope.branchId).eq("document_type","sales_invoice"),
+   const operationalKey=`erp-sales-operational:${scope.userId}:${scope.organizationId}:${scope.branchId}:`;
+   const filterKey=JSON.stringify({page:invoicePage,search:invoiceSearch.trim(),status:invoiceStatus,party:invoiceParty,currency:invoiceCurrency,warehouse:invoiceWarehouse,min:invoiceMin,max:invoiceMax,from:dateRange.from,to:dateRange.to,sort:invoiceSortKey,direction:invoiceSortDirection,language});
+   const [i,postedCountResult,draftCountResult,p,pa,w,cur,unitResult,org,setup]=await Promise.all([
+    cachedResult<any>(buildInvoiceRegisterQuery("document_id,document_number,document_date,status,party_id,party_code,party_name_ar,party_name_en,currency_code,due_date,notes,warehouse_id,warehouse_name_ar,warehouse_name_en,journal_id,header_discount_amount,invoice_total,paid_amount,returned_amount,outstanding_amount,payment_status,search_text").eq("branch_id",scope.branchId).eq("document_type","sales_invoice").range(invoicePage*invoicePageSize,(invoicePage+1)*invoicePageSize-1),operationalKey+"register:"+filterKey,force),
+    cachedResult<any>(buildInvoiceRegisterQuery("document_id",true,"posted").eq("branch_id",scope.branchId).eq("document_type","sales_invoice"),operationalKey+"posted-count:"+filterKey,force),
+    cachedResult<any>(buildInvoiceRegisterQuery("document_id",true,"draft").eq("branch_id",scope.branchId).eq("document_type","sales_invoice"),operationalKey+"draft-count:"+filterKey,force),
        cachedRows<Pick<Tables<"products">,"id"|"name_ar"|"name_en"|"sku"|"barcode"|"base_unit"|"product_kind">>(supabase.from("products").select("id,sku,name_ar,name_en,barcode,base_unit,product_kind,default_warehouse_id,can_manufacture,can_purchase_ready").eq("organization_id",scope.organizationId).eq("is_active",true).order("sku"),referenceKey+"products",force),
     cachedRows<Party>(supabase.from("parties").select("id,party_code,name_ar,name_en,party_kind,phone").eq("organization_id",scope.organizationId).eq("is_active",true).order("party_code"),referenceKey+"parties",force),
     cachedRows<Warehouse>(supabase.from("warehouses").select("id,code,name_ar,name_en,warehouse_type").eq("branch_id",scope.branchId).eq("is_active",true).order("code"),referenceKey+"warehouses",force),
     cachedRows<Currency>(supabase.from("currencies").select("code,name_ar,name_en,decimal_places").eq("is_active",true).order("code"),referenceKey+"currencies",force),
     cachedRows<Unit>(supabase.from("units_of_measure").select("code,name_ar,name_en").eq("is_active",true).order("code"),referenceKey+"units",force),
-    (supabase as any).from("organizations").select("base_currency,logo_path,name_ar,name_en,address,tax_number").eq("id",scope.organizationId).single(),
-    supabase.from("chart_of_accounts").select("account_code",{count:"exact",head:true}).eq("organization_id",scope.organizationId).in("account_code",["1200","4100","5100","1300","1320","1330"]),
-    supabase.from("financial_periods").select("id",{count:"exact",head:true}).eq("organization_id",scope.organizationId).eq("status","open")
+    cachedObject<{base_currency?:string|null;logo_path?:string|null;name_ar?:string|null;name_en?:string|null;address?:string|null;tax_number?:string|null}>((supabase as any).from("organizations").select("base_currency,logo_path,name_ar,name_en,address,tax_number").eq("id",scope.organizationId),referenceKey+"organization",force),
+    getOrLoadCached<{coaCount:number;periodCount:number}>(referenceKey+"setup",async()=>{
+     const [coa,period]=await Promise.all([
+      (supabase as any).from("chart_of_accounts").select("account_code",{count:"exact",head:true}).eq("organization_id",scope.organizationId).in("account_code",["1200","4100","5100","1300","1320","1330"]),
+      (supabase as any).from("financial_periods").select("id",{count:"exact",head:true}).eq("organization_id",scope.organizationId).eq("status","open"),
+     ]);
+     if(coa.error)throw coa.error;if(period.error)throw period.error;
+     return {coaCount:coa.count||0,periodCount:period.count||0};
+    },{force,ttlMs:60_000})
    ]);
-   if(i.error)throw i.error;if(postedCountResult.error)throw postedCountResult.error;if(draftCountResult.error)throw draftCountResult.error;if(p.error)throw p.error;if(pa.error)throw pa.error;if(w.error)throw w.error;if(cur.error)throw cur.error;if(unitResult.error)throw unitResult.error;if(org.error)throw org.error;if(coa.error)throw coa.error;if(period.error)throw period.error;
+   if(i.error)throw i.error;if(postedCountResult.error)throw postedCountResult.error;if(draftCountResult.error)throw draftCountResult.error;if(p.error)throw p.error;if(pa.error)throw pa.error;if(w.error)throw w.error;if(cur.error)throw cur.error;if(unitResult.error)throw unitResult.error;if(org.error)throw org.error;
    setCompanyLogoUrl(org.data?.logo_path?supabase.storage.from("ms-factory-branding").getPublicUrl(org.data.logo_path).data.publicUrl:"");
    setCompanyInfo({nameAr:org.data?.name_ar||"",nameEn:org.data?.name_en||"",address:org.data?.address||"",tax:org.data?.tax_number||""});
    setUnits((unitResult.data||[]) as Unit[]);
    const productRows=p.data||[],productIds=productRows.map(x=>x.id);
    const invoiceRows=(i.data||[]).map((row:any)=>({...row,id:row.document_id})) as Invoice[];
    const invoiceIds=invoiceRows.map(x=>x.id);
+   const invoiceIdsKey=invoiceIds.join(",");
    // Variants, product units and the register meta/lines/settlements depend
    // only on phase-1 results (productIds / invoiceIds) — fetch them in ONE
    // parallel batch instead of three sequential round-trips.
    const [variantResult,productUnitResult,meta,invLines,settlementResult]=await Promise.all([
     productIds.length?fetchCachedRowsInChunks<Variant>((chunk)=>(supabase as any).from("product_variants").select("id,product_id,size_code,color_code,barcode").in("product_id",chunk),productIds,referenceKey+"product-variants",{force}):{data:[],error:null},
     productIds.length?fetchCachedRowsInChunks<UnitMapping>((chunk)=>(supabase as any).from("product_units").select("id,product_id,unit_code,conversion_to_base,is_base,is_purchase_unit,is_sales_unit").in("product_id",chunk),productIds,referenceKey+"product-units",{force}):{data:[],error:null},
-    invoiceIds.length?fetchRowsInChunks<any>((chunk)=>(supabase as any).from("sales_invoices").select("document_id,sales_order_id,journal_id,warehouse_id").in("document_id",chunk),invoiceIds):{data:[],error:null},
-    invoiceIds.length?fetchRowsInChunks<any>((chunk)=>(supabase as any).from("document_lines").select("id,document_id,product_id,variant_id,quantity,unit_price,discount_amount,line_total,unit_code,conversion_to_base,legacy_source_item_name").in("document_id",chunk),invoiceIds):{data:[],error:null},
-    invoiceIds.length?(supabase as any).rpc("invoice_settlement_for_branch",{p_branch_id:scope.branchId,p_invoice_ids:invoiceIds}):{data:[],error:null},
+    invoiceIds.length?fetchCachedRowsInChunks<any>((chunk)=>(supabase as any).from("sales_invoices").select("document_id,sales_order_id,journal_id,warehouse_id").in("document_id",chunk),invoiceIds,operationalKey+"invoice-meta:"+invoiceIdsKey,{force,ttlMs:15_000}):{data:[],error:null},
+    invoiceIds.length?fetchCachedRowsInChunks<any>((chunk)=>(supabase as any).from("document_lines").select("id,document_id,product_id,variant_id,quantity,unit_price,discount_amount,line_total,unit_code,conversion_to_base,legacy_source_item_name").in("document_id",chunk),invoiceIds,operationalKey+"invoice-lines:"+invoiceIdsKey,{force,ttlMs:15_000}):{data:[],error:null},
+    invoiceIds.length?cachedResult<any>((supabase as any).rpc("invoice_settlement_for_branch",{p_branch_id:scope.branchId,p_invoice_ids:invoiceIds}),operationalKey+"settlements:"+invoiceIdsKey,force,15_000):{data:[],error:null},
    ]);
    if(variantResult.error)throw variantResult.error;
    if(productUnitResult.error)throw productUnitResult.error;
@@ -187,7 +205,7 @@ export default function SalesInvoicePage({language,canWrite=false,initialDocumen
    const unitMap=new Map<string,UnitMapping[]>();
    for(const unit of (productUnitResult.data||[]) as UnitMapping[]){const list=unitMap.get(unit.product_id)||[];list.push(unit);unitMap.set(unit.product_id,list);}
    const productRowsWithVariants=productRows.map(product=>({...product,variants:variantMap.get(product.id)||[],units:unitMap.get(product.id)||[]})) as Product[];
-   setSetupMissing((coa.count||0)<6||(period.count||0)===0);
+   setSetupMissing(setup.coaCount<6||setup.periodCount===0);
    setInvoiceTotalCount(i.count||0);setPostedInvoiceCount(postedCountResult.count||0);setDraftInvoiceCount(draftCountResult.count||0);
    const invoiceLineRows=(invLines.data||[]) as InvoiceLine[];
    
@@ -201,7 +219,7 @@ export default function SalesInvoicePage({language,canWrite=false,initialDocumen
    
   }catch(e){setError(getDatabaseError(e,language));}finally{setLoading(false);}
  }
- useErpRealtimeRefresh(() => { invalidateQueryCache("erp-reference:"); void load(true); }, ["documents","stock_movements","journals","sales_deliveries","sales_returns","cash_documents","products","product_variants","product_units","parties","warehouses","currencies","units_of_measure"], isActive);
+ useErpRealtimeRefresh(() => { invalidateQueryCache("erp-reference:"); invalidateQueryCache("erp-sales-operational:"); if(isActive)void load(true); }, ["documents","stock_movements","journals","sales_deliveries","sales_returns","cash_documents","products","product_variants","product_units","parties","warehouses","currencies","units_of_measure"], isActive);
  useEffect(()=>{setInvoicePage(0);},[invoiceSearch,invoiceStatus,invoiceParty,invoiceCurrency,invoiceWarehouse,invoiceMin,invoiceMax,dateRange.from,dateRange.to,invoiceSortKey,invoiceSortDirection]);
  useEffect(()=>{const timer=window.setTimeout(()=>void load(),250);return()=>window.clearTimeout(timer);},[language,invoicePage,invoiceSearch,invoiceStatus,invoiceParty,invoiceCurrency,invoiceWarehouse,invoiceMin,invoiceMax,dateRange.from,dateRange.to,invoiceSortKey,invoiceSortDirection]);
  function scanBarcode(raw?:string){
@@ -299,7 +317,7 @@ export default function SalesInvoicePage({language,canWrite=false,initialDocumen
    setNotice(ar?"تم حفظ مطابقة البند وتفاصيله.":"Item mapping and details saved.");
    setLineErrors(v=>{const next={...v};delete next[line.id];return next;});
    setDirtyLineIds(v=>v.filter(id=>id!==line.id));
-   await load();
+   await load(true);
   }catch(e){const message=invoiceActionError(e);setError(message);setLineErrors(v=>({...v,[line.id]:message}));}
   finally{setLineSaving("");}
  }
@@ -345,7 +363,7 @@ export default function SalesInvoicePage({language,canWrite=false,initialDocumen
     const scope=await getErpScope();
     const number="SI-"+(oneStepDate||localDateString()).replaceAll("-","")+"-"+crypto.randomUUID().slice(0,6).toUpperCase();
     const {error}=await (supabase as any).rpc("create_sales_invoice_one_step",{p_organization_id:scope.organizationId,p_branch_id:scope.branchId,p_party_id:oneStepDraft.party_id,p_warehouse_id:oneStepDraft.warehouse_id,p_invoice_number:number,p_invoice_date:oneStepDate||localDateString(),p_currency_code:oneStepDraft.currency_code,p_exchange_rate:oneStepDraft.currency_code===baseCurrency?1:Number(oneStepDraft.exchange_rate),p_lines:linePayload as Json,p_auto_stock_effect:oneStepDraft.auto_stock_effect,p_header_discount_amount:oneStepHeaderDiscount});
-    if(error)throw error;setShow(false);setNotice(oneStepDraft.auto_stock_effect?t.oneStepPosted:t.oneStepDraftSaved);await load();
+    if(error)throw error;setShow(false);setNotice(oneStepDraft.auto_stock_effect?t.oneStepPosted:t.oneStepDraftSaved);await load(true);
    }catch(e){setError(invoiceActionError(e));}finally{setSaving(false);}
    return;
   }
@@ -378,12 +396,12 @@ export default function SalesInvoicePage({language,canWrite=false,initialDocumen
    }
    const effectiveWarehouse=pickedWarehouse||await assignOnlyEligibleWarehouse(id);
    if(!effectiveWarehouse){setError(ar?"اختر مخزن الصرف من قائمة «المخزن» في تفاصيل الفاتورة أولاً، ثم رحّل الفاتورة.":"Choose the issue warehouse in the invoice details first, then post the invoice.");return;}
-   const {error}=await supabase.rpc("post_sales_invoice",{p_invoice_id:id});if(error)throw error;if(selectedInvoice?.id===id)setSelectedInvoice(v=>v?{...v,status:"posted"}:v);setNotice(t.postedMsg);await load();}
+   const {error}=await supabase.rpc("post_sales_invoice",{p_invoice_id:id});if(error)throw error;if(selectedInvoice?.id===id)setSelectedInvoice(v=>v?{...v,status:"posted"}:v);setNotice(t.postedMsg);await load(true);}
   catch(e){setError(invoiceActionError(e));}finally{setPosting("");}
  }
  async function cancel(id:string){if(!canWrite)return;
   if(!supabase)return;setCancelling(id);setError("");setNotice("");
-  try{const {error}=await supabase.rpc("cancel_sales_invoice",{p_invoice_id:id});if(error)throw error;setNotice(t.cancelledMsg);await load();}
+  try{const {error}=await supabase.rpc("cancel_sales_invoice",{p_invoice_id:id});if(error)throw error;setNotice(t.cancelledMsg);await load(true);}
   catch(e){setError(getDatabaseError(e,language));}finally{setCancelling("");}
  }
 
@@ -394,7 +412,7 @@ export default function SalesInvoicePage({language,canWrite=false,initialDocumen
     const {error}=await (supabase as any).rpc("restore_cancelled_sales_invoice_draft",{p_invoice_id:id});
     if(error)throw error;
     setNotice(ar?"تمت استعادة المسودة بأمان.":"Draft safely restored.");
-    await load();
+    await load(true);
    }catch(e){setError(getDatabaseError(e,language));}
    finally{setRestoring("");}
   }
@@ -417,7 +435,7 @@ export default function SalesInvoicePage({language,canWrite=false,initialDocumen
     const {error:dimError}=await (supabase as any).rpc("edit_posted_sales_invoice_party_warehouse",{p_invoice_id:selectedInvoice.id,p_party_id:editPartyId&&editPartyId!==curParty?editPartyId:null,p_warehouse_id:editWarehouseId&&editWarehouseId!==curWarehouse?editWarehouseId:null,p_reason:editReason.trim()});
     if(dimError)throw dimError;
    }
-   setEditOpen(false);setNotice(t.edited);await load();
+   setEditOpen(false);setNotice(t.edited);await load(true);
   }catch(e){setError(invoiceActionError(e));}
   finally{setEditSaving(false);}
  }
@@ -431,7 +449,7 @@ export default function SalesInvoicePage({language,canWrite=false,initialDocumen
    const {error}=await supabase.rpc("set_sales_invoice_draft_warehouse",{p_invoice_id:selectedInvoice.id,p_warehouse_id:chosen.id});
    if(error)throw error;
    setNotice(ar?"تم تحديث مخزن الفاتورة.":"Invoice warehouse updated.");
-   await load();
+   await load(true);
   }catch(e){setError(getDatabaseError(e,language));}
   finally{setWarehouseSaving(false);}
  }
@@ -448,7 +466,7 @@ export default function SalesInvoicePage({language,canWrite=false,initialDocumen
    if(error)throw error;
    setSelectedInvoice(v=>v?{...v,header_discount_amount:amount,header_discount_rate:rate}:v);
    setNotice(ar?"تم حفظ خصم الفاتورة.":"Invoice discount saved.");
-   await load();
+   await load(true);
   }catch(e){setError(getDatabaseError(e,language));}
   finally{setHeaderDiscountSaving(false);}
  }

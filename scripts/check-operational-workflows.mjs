@@ -57,7 +57,6 @@ for (const rpc of [
   "create_production_order_with_variant",
   "release_production_order",
   "issue_production_materials_selected",
-  "record_production_material_usage",
   "add_production_cost",
   "receive_production_output"
 ]) {
@@ -66,7 +65,6 @@ for (const rpc of [
 for (const rpc of [
   "create_subcontract_job_with_variant",
   "dispatch_subcontract_materials",
-  "record_subcontract_material_usage",
   "add_subcontract_job_cost",
   "receive_subcontract_output"
 ]) {
@@ -83,10 +81,19 @@ for (const rpc of [
 }
 assert.ok(internalProduction.includes("accepted") && internalProduction.includes("rejected"), "Internal production UI must distinguish accepted and rejected output");
 assert.ok(subcontracting.includes("accepted") && subcontracting.includes("rejected"), "Subcontracting UI must distinguish accepted and rejected output");
+assert.ok(!internalProduction.includes("record_production_material_usage"), "Internal production UI must not require manual material usage recording (full issue capitalizes cost)");
+assert.ok(!subcontracting.includes("record_subcontract_material_usage"), "Subcontracting UI must not require manual material usage recording (full dispatch capitalizes cost)");
+assert.ok(internalProduction.includes('mats.some(m=>Number(m.planned_quantity)-Number(m.issued_quantity)>0.000001') || internalProduction.includes("Math.max(0,Number(m.planned_quantity)-Number(m.issued_quantity))"), "Internal production issue modal must derive from issued vs planned quantities");
+assert.ok(subcontracting.includes("materialsRemaining=mats.some(m=>Number(m.sent_quantity)<Number(m.planned_quantity))"), "Subcontract dispatch availability must derive from sent vs planned quantities");
 assert.ok(subcontracting.includes("physicalReceived=receiptRows.reduce((n,r)=>n+Number(r.received_quantity),0)"), "Physical subcontract receipts must come only from native receipt rows, not legacy accepted quantities");
 assert.ok(subcontracting.includes("legacyUnposted"), "Legacy accepted subcontract jobs without stock receipts must be visibly distinguished");
 assert.ok(subcontracting.includes("setCustodyError(c.error||cs.error"), "Optional custody view failures must not block the core subcontract job list");
 assert.ok(!subcontracting.includes("if(c.error)throw c.error;if(cs.error)throw cs.error"), "Custody valuation/statement errors must remain isolated to their tabs");
+assert.ok(app.includes('productionTab==="externalStages"?(has("production")||has("subcontracting"))'), "External stages tab must be valid under production or subcontracting module permission (there is no standalone externalStages module)");
+assert.ok(!app.includes('has("externalStages")'), "External stages must not be validated against a non-existent externalStages module code (it resets the tab immediately)");
+assert.ok(app.includes('hidden={productionTab!=="externalStages"'), "External stages workspace must be mounted under the productionTab externalStages switch");
+assert.ok(app.includes("<ProductionStagesPage") && app.includes('isActive={active==="manufacturing"&&productionTab==="externalStages"}'), "External stages workspace must only be active while its manufacturing tab is selected");
+assert.ok(app.includes('productionTab==="externalStages"?"externalStages"'), "External stages page must still compute read-only state from production/subcontracting write levels");
 console.log("Operational integration contract checks passed: internal production, subcontracting and general-ledger RPC wiring.");
 
 console.log("Operational workflow contract checks passed: bank reconciliation UI guards and RPC wiring.");
@@ -354,5 +361,14 @@ assert.ok(stages.includes('parties.filter(p=>p.party_kind==="subcontractor")') &
 assert.ok(!subcontracting.includes('["subcontractor","supplier","both"]') && !stages.includes('["subcontractor","supplier","both"]'), "Manufacturing execution pickers must not offer customers or suppliers as contracted factories.");
 const subcontractorKindMigration = readFileSync("supabase/migrations/20261212190000_subcontractor_party_kind_only.sql", "utf8");
 assert.ok((subcontractorKindMigration.match(/party_kind='subcontractor'/g)||[]).length===3 && !subcontractorKindMigration.includes("party_kind in ('subcontractor','supplier','both')"), "Subcontract execution RPCs must accept only factory/workshop parties.");
+const stageCostMigration = readFileSync("supabase/migrations/20261217090000_external_operation_stage_cost.sql", "utf8");
+assert.match(stageCostMigration, /alter table public\.production_operations[\s\S]*stage_unit_cost numeric[\s\S]*stage_discount numeric[\s\S]*stage_currency_code char\(3\)[\s\S]*stage_exchange_rate numeric/, "External stages must persist planned stage cost, discount, currency and exchange rate on the operation.");
+assert.match(stageCostMigration, /insert into public\.production_cost_entries[\s\S]*'outsourced_operation'[\s\S]*v_cost/, "Receiving an external production stage must post its stage cost share into production cost entries.");
+assert.match(stageCostMigration, /insert into public\.subcontract_job_costs[\s\S]*'outsourced_operation'[\s\S]*v_cost/, "Receiving an external subcontract stage must post its stage cost share into subcontract job costs.");
+assert.match(stageCostMigration, /p_cost_amount is null[\s\S]*stage_unit_cost/, "A receipt without an explicit cost must derive the batch share from the saved stage cost.");
+assert.ok(stages.includes('p_stage_unit_cost:Number(draft.unit_cost)||0') && stages.includes('p_stage_discount:Number(draft.discount)||0'), "The external stage form must send the stage unit cost and discount to the create RPC.");
+assert.ok(stages.includes('stage_unit_cost') && stages.includes('unit_cost:String(Number(op.stage_unit_cost||0))'), "Receiving a stage must prefill its cost fields from the saved stage cost.");
+assert.ok(databaseTypes.includes("stage_unit_cost: number") && databaseTypes.includes("p_stage_unit_cost?: number"), "Generated database types must include external stage cost columns and RPC arguments.");
+assert.ok(readFileSync("src/modules/production/SubcontractingPage.tsx", "utf8").includes("outsourced_operation:"), "Subcontract job cost labels must render outsourced stage costs added on receipt.");
 
 assert.ok(!subcontracting.includes("استيراد") && !stages.includes("استيراد"), "Subcontracting screens must not expose the prohibited wording.");

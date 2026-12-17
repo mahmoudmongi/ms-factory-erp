@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { supabase } from "../lib/supabase";
 import { getErpScope } from "../lib/erp";
+import { getOrLoadCached, invalidateQueryCache } from "../lib/queryCache";
 
 // Generalizes the products table column chooser to every main listing table:
 // a visible "اختيار الأعمدة" button above each table (outside modals/detail
@@ -93,7 +94,8 @@ export default function TableColumnPicker({ ar }: { ar: boolean }) {
             const { data } = await client.from("profiles").select("ui_preferences").eq("id", userId).maybeSingle();
             const current = data?.ui_preferences && typeof data.ui_preferences === "object" ? data.ui_preferences : {};
             const next = { ...current, tableColumns: { ...(current.tableColumns || {}), ...hiddenByKey } };
-            await client.from("profiles").update({ ui_preferences: next }).eq("id", userId);
+            const { error } = await client.from("profiles").update({ ui_preferences: next }).eq("id", userId);
+            if (!error) invalidateQueryCache(`erp-preferences:${userId}`);
           } catch {
             /* Preferences are best-effort; the screen keeps working without them. */
           }
@@ -207,8 +209,13 @@ export default function TableColumnPicker({ ar }: { ar: boolean }) {
       try {
         const scope = await getErpScope();
         userId = scope.userId;
-        const { data } = await (supabase as any).from("profiles").select("ui_preferences").eq("id", scope.userId).maybeSingle();
-        const saved = data?.ui_preferences?.tableColumns;
+        const prefs = await getOrLoadCached<Record<string, any>>(`erp-preferences:${scope.userId}`, async () => {
+          const { data, error } = await (supabase as any).from("profiles").select("ui_preferences").eq("id", scope.userId).maybeSingle();
+          if (error) throw error;
+          const value = data?.ui_preferences;
+          return value && typeof value === "object" ? value : {};
+        }, { ttlMs: 5 * 60 * 1000 });
+        const saved = prefs?.tableColumns;
         if (saved && typeof saved === "object" && !Array.isArray(saved)) hiddenByKey = saved;
       } catch {
         /* Keep showing all columns when preferences cannot be read. */

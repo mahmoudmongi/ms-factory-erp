@@ -107,6 +107,98 @@ test('external operation: create, dispatch and receive embroidery stage with cos
   await db.close();
 });
 
+test('external operation: stage cost is saved and received batches post their share to the production order cost', async () => {
+  const db = await openDb();
+  await asUser(db, USER_A);
+  const created = await db.query(`
+    select public.create_external_production_operation(
+      p_order_id => '${ORDER}', p_operation_code => 'STCOST', p_name_ar => 'تطريز بالتكلفة',
+      p_name_en => 'Costed Embroidery', p_sequence_no => 1, p_planned_quantity => 100,
+      p_contractor_party_id => '${CONTRACTOR}', p_service_notes => null,
+      p_stage_unit_cost => 10, p_stage_discount => 100, p_stage_currency_code => 'EGP',
+      p_stage_exchange_rate => 1
+    )
+  `);
+  const operationId = created.rows[0].create_external_production_operation;
+  const stored = (await db.query(`select stage_unit_cost,stage_discount,stage_currency_code,stage_exchange_rate from public.production_operations where id='${operationId}'`)).rows[0];
+  assert.equal(Number(stored.stage_unit_cost), 10);
+  assert.equal(Number(stored.stage_discount), 100);
+  assert.equal(stored.stage_currency_code, 'EGP');
+  assert.equal(Number(stored.stage_exchange_rate), 1);
+
+  await db.exec(`select public.dispatch_external_production_operation('${operationId}', 100, '${WAREHOUSE}', '2026-12-09', null)`);
+  await db.exec(`select public.receive_external_production_operation('${operationId}', 40, 5, '${WAREHOUSE}', null, 'EGP', 1, '2026-12-10', 'دفعة أولى')`);
+
+  await asSuperuser(db);
+  let costs = (await db.query(`select amount from public.production_cost_entries where production_order_id='${ORDER}' order by cost_date, amount`)).rows;
+  assert.equal(costs.length, 1);
+  assert.equal(Number(costs[0].amount), 360);
+
+  await asUser(db, USER_A);
+  await db.exec(`select public.receive_external_production_operation('${operationId}', 55, 0, '${WAREHOUSE}', null, 'EGP', 1, '2026-12-11', 'دفعة ثانية')`);
+
+  await asSuperuser(db);
+  costs = (await db.query(`select amount from public.production_cost_entries where production_order_id='${ORDER}' order by cost_date, amount`)).rows;
+  assert.equal(costs.length, 2);
+  assert.equal(Number(costs[1].amount), 495);
+  const total = (await db.query(`select sum(amount)::numeric as total from public.production_cost_entries where production_order_id='${ORDER}'`)).rows[0];
+  assert.equal(Number(total.total), 855);
+  await db.close();
+});
+
+test('external operation: invalid stage cost is rejected (SQLSTATE 22023)', async () => {
+  const db = await openDb();
+  await asUser(db, USER_A);
+  await expectReject(
+    () => db.exec(`select public.create_external_production_operation(
+      p_order_id => '${ORDER}', p_operation_code => 'BADCOST', p_name_ar => 'خطأ', p_name_en => 'Bad',
+      p_sequence_no => 1, p_planned_quantity => 10, p_contractor_party_id => '${CONTRACTOR}',
+      p_stage_unit_cost => 10, p_stage_discount => 200, p_stage_currency_code => 'EGP', p_stage_exchange_rate => 1
+    )`),
+    'discount above stage total must be rejected',
+    '22023',
+  );
+  await db.close();
+});
+
+test('external subcontract operation: stage cost is posted to the subcontract job cost ledger on receipt', async () => {
+  const db = await openDb();
+  const jobId = randomUUID();
+  await asSuperuser(db);
+  await db.exec(`
+    insert into public.permissions(code,description_ar,description_en)
+    values ('subcontracting.manage','إدارة التعهيد','Subcontract management') on conflict (code) do nothing;
+    insert into public.role_permissions(role_id,permission_id)
+    select r.id,p.id from public.roles r cross join public.permissions p
+    where r.code='ops_manager' and p.code='subcontracting.manage' on conflict do nothing;
+    insert into public.subcontract_jobs(id,organization_id,branch_id,job_number,subcontractor_id,product_id,planned_quantity,expected_return_date,status)
+    values ('${jobId}','${ORG}','${BRANCH_A}','SC-COST-1','${CONTRACTOR}','${PRODUCT}',100,'2026-12-20','in_progress');
+  `);
+  await asUser(db, USER_A);
+  const created = await db.query(`
+    select public.create_external_subcontract_operation(
+      p_job_id => '${jobId}', p_operation_code => 'SCSTAGE', p_name_ar => 'تشغيل لدى الغير',
+      p_name_en => 'Outsourced Stage', p_sequence_no => 1, p_planned_quantity => 100,
+      p_contractor_party_id => '${CONTRACTOR}', p_service_notes => null,
+      p_stage_unit_cost => 12, p_stage_discount => 200, p_stage_currency_code => 'EGP',
+      p_stage_exchange_rate => 1
+    )
+  `);
+  const operationId = created.rows[0].create_external_subcontract_operation;
+  await db.exec(`select public.dispatch_subcontract_external_operation('${operationId}', 50, null, '2026-12-09', null)`);
+  await db.exec(`select public.receive_subcontract_external_operation('${operationId}', 50, 0, '${WAREHOUSE}', null, 'EGP', 1, '2026-12-10', 'استلام أول')`);
+
+  await asSuperuser(db);
+  const cost = (await db.query(`select cost_type,amount from public.subcontract_job_costs where subcontract_job_id='${jobId}'`)).rows;
+  assert.equal(cost.length, 1);
+  assert.equal(cost[0].cost_type, 'outsourced_operation');
+  assert.equal(Number(cost[0].amount), 500);
+  const op = (await db.query(`select stage_unit_cost,stage_discount from public.production_operations where id='${operationId}'`)).rows[0];
+  assert.equal(Number(op.stage_unit_cost), 12);
+  assert.equal(Number(op.stage_discount), 200);
+  await db.close();
+});
+
 test('external operation: cannot dispatch more than the planned quantity (SQLSTATE 23514)', async () => {
   const db = await openDb();
   const operationId = await createOperation(db, 'PRINT');
@@ -203,12 +295,11 @@ test('production material issue: partial quantities per selected material line',
     '23514',
   );
 
-  // Using everything issued so far must NOT flip the order to ready_to_receive
-  // while planned quantities are still unissued.
-  await db.exec(`select public.record_production_material_usage('${ORDER}','[{"material_id":"${materialId}","consumed_quantity":15}]'::jsonb)`);
+  // A partially issued order stays in_progress; no usage recording is needed
+  // because the full issued quantity capitalizes into the order cost.
   await asSuperuser(db);
   const stillOpen = (await db.query(`select status from public.production_orders where id='${ORDER}'`)).rows[0];
-  assert.equal(stillOpen.status, 'in_progress', 'partially issued order stays in progress after usage');
+  assert.equal(stillOpen.status, 'in_progress', 'partially issued order stays in progress');
 
   // Issue the rest: the second FIFO batch costs 20, so unit_cost becomes the
   // weighted average (15*10 + 25*20) / 40 = 16.25 across both batches.
@@ -219,10 +310,7 @@ test('production material issue: partial quantities per selected material line',
   assert.equal(Number(fullyIssued.issued_quantity), 40);
   assert.equal(Number(fullyIssued.unit_cost), 16.25, 'unit cost is the weighted average across issue batches');
 
-  // Using everything now completes the issue, so the order is ready to receive.
-  await asUser(db, USER_A);
-  await db.exec(`select public.record_production_material_usage('${ORDER}','[{"material_id":"${materialId}","consumed_quantity":25}]'::jsonb)`);
-  await asSuperuser(db);
+  // Full issue auto-completes the order: it becomes ready to receive.
   const ready = (await db.query(`select status from public.production_orders where id='${ORDER}'`)).rows[0];
   assert.equal(ready.status, 'ready_to_receive');
   await db.close();
@@ -415,7 +503,7 @@ test('subcontract job materials edit: guarded planned changes, removals, additio
   await db.close();
 });
 
-test('subcontract usage does not complete the job while dispatch remains, and the edit completes it', async () => {
+test('subcontract dispatch: full dispatch auto-completes the job with weighted-average cost', async () => {
   const db = await openDb();
   const JOB = randomUUID(); const MATERIAL = randomUUID();
   await asSuperuser(db);
@@ -430,21 +518,39 @@ test('subcontract usage does not complete the job while dispatch remains, and th
     insert into public.products(id,organization_id,sku,name_ar,product_kind,base_unit)
     values ('${MATERIAL}','${ORG}','SR-G','خامة','raw_material','piece');
     insert into public.subcontract_jobs(id,organization_id,branch_id,job_number,subcontractor_id,product_id,planned_quantity,expected_return_date,status)
-    values ('${JOB}','${ORG}','${BRANCH_A}','SJ-GUARD-1','${CONTRACTOR}','${PRODUCT}',100,'2026-12-20','in_progress');
-    insert into public.subcontract_job_materials(subcontract_job_id,material_product_id,unit_code,planned_quantity,sent_quantity,unit_cost)
-    values ('${JOB}','${MATERIAL}','piece',20,10,5);
+    values ('${JOB}','${ORG}','${BRANCH_A}','SJ-GUARD-1','${CONTRACTOR}','${PRODUCT}',100,'2026-12-20','draft');
+    insert into public.subcontract_job_materials(subcontract_job_id,material_product_id,unit_code,planned_quantity,unit_cost)
+    values ('${JOB}','${MATERIAL}','piece',40,0);
+    insert into public.stock_movements(organization_id,branch_id,warehouse_id,product_id,movement_date,movement_type,
+      quantity_in,quantity_out,unit_cost,created_by,entered_quantity,unit_code,conversion_to_base)
+    values ('${ORG}','${BRANCH_A}','${WAREHOUSE}','${MATERIAL}','2026-01-01','opening',15,0,10,'${USER_A}',15,'piece',1),
+           ('${ORG}','${BRANCH_A}','${WAREHOUSE}','${MATERIAL}','2026-01-02','opening',85,0,20,'${USER_A}',85,'piece',1);
   `);
-  const { rows } = await db.query(`select id from public.subcontract_job_materials where subcontract_job_id='${JOB}'`);
-  await asUser(db, USER_A);
-  await db.exec(`select public.record_subcontract_material_usage('${JOB}','[{"material_id":"${rows[0].id}","consumed_quantity":10}]'::jsonb)`);
-  await asSuperuser(db);
-  let job = (await db.query(`select status from public.subcontract_jobs where id='${JOB}'`)).rows[0];
-  assert.equal(job.status, 'in_progress', 'usage must not complete the job while planned quantities remain undispatched');
 
+  // Full dispatch sends every planned line and auto-completes the job; the
+  // unit_cost becomes the weighted average across the FIFO batches:
+  // (15*10 + 25*20) / 40 = 16.25.
   await asUser(db, USER_A);
-  await db.exec(`select public.edit_subcontract_job_materials('${JOB}','[{"material_id":"${rows[0].id}","planned_quantity":10}]'::jsonb,'مطابقة المخطط للمرسل')`);
+  await db.exec(`select public.dispatch_subcontract_materials('${JOB}','${WAREHOUSE}')`);
   await asSuperuser(db);
-  job = (await db.query(`select status from public.subcontract_jobs where id='${JOB}'`)).rows[0];
-  assert.equal(job.status, 'ready_to_receive', 'lowering planned to dispatched completes the job');
+  const job = (await db.query(`select status from public.subcontract_jobs where id='${JOB}'`)).rows[0];
+  assert.equal(job.status, 'ready_to_receive', 'full dispatch auto-completes the job');
+  const mat = (await db.query(`select sent_quantity,unit_cost from public.subcontract_job_materials where id=(select id from public.subcontract_job_materials where subcontract_job_id='${JOB}')`)).rows[0];
+  assert.equal(Number(mat.sent_quantity), 40);
+  assert.equal(Number(mat.unit_cost), 16.25, 'dispatch unit cost is the weighted average across FIFO batches');
+  await db.close();
+});
+
+test('legacy material usage RPCs are dropped (full-issue costing owns the cost path)', async () => {
+  const db = await openDb();
+  await asSuperuser(db);
+  const prodExists = (await db.query(`select to_regprocedure('public.record_production_material_usage(uuid,jsonb)') as fn`)).rows[0].fn;
+  const subExists = (await db.query(`select to_regprocedure('public.record_subcontract_material_usage(uuid,jsonb)') as fn`)).rows[0].fn;
+  const prodImplExists = (await db.query(`select to_regprocedure('private.record_production_material_usage_impl(uuid,jsonb)') as fn`)).rows[0].fn;
+  const subImplExists = (await db.query(`select to_regprocedure('private.record_subcontract_material_usage_impl(uuid,jsonb)') as fn`)).rows[0].fn;
+  assert.equal(prodExists, null, 'public.record_production_material_usage must be dropped');
+  assert.equal(subExists, null, 'public.record_subcontract_material_usage must be dropped');
+  assert.equal(prodImplExists, null, 'private.record_production_material_usage_impl must be dropped');
+  assert.equal(subImplExists, null, 'private.record_subcontract_material_usage_impl must be dropped');
   await db.close();
 });

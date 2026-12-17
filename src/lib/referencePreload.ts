@@ -176,13 +176,13 @@ const LOADERS: Record<Group, (db: any, scope: PreloadScope) => Promise<void>> = 
   catalog: loadCatalogReferences,
 };
 
-function runGroup(group: Group, scope: PreloadScope): void {
-  if (!supabase || !connectionAllowsPreload()) return;
+function runGroup(group: Group, scope: PreloadScope): Promise<void> {
+  if (!supabase || !connectionAllowsPreload()) return Promise.resolve();
   const dedupeKey = `${group}:${scope.userId}:${scope.organizationId}:${scope.branchId}`;
-  if (scheduled.has(dedupeKey)) return;
+  if (scheduled.has(dedupeKey)) return Promise.resolve();
   scheduled.add(dedupeKey);
   const startedAt = performance.now();
-  void LOADERS[group](supabase as any, scope)
+  return LOADERS[group](supabase as any, scope)
     .then(() => console.info(`[reference-preload] ${group} references ready in ${Math.round(performance.now() - startedAt)}ms`))
     .catch((error) => {
       scheduled.delete(dedupeKey); // allow a later retry (e.g. on navigation intent)
@@ -197,7 +197,16 @@ export function clearReferencePreloadSchedule(): void {
 
 /** Post-login idle preload: reference cache entries only, after first paint. */
 export function scheduleReferencePreload(scope: PreloadScope): void {
-  (Object.keys(LOADERS) as Group[]).forEach((group) => scheduleIdle(() => runGroup(group, scope)));
+  // One group per idle slot, chained: firing invoice + treasury + catalog at
+  // once produced a ~12-query burst overlapping the landing screen's own
+  // first load. Sequential warming still fills the cache before navigation
+  // without competing with first paint/dashboard queries.
+  const groups: Group[] = ["invoice", "treasury", "catalog"];
+  const runNext = (index: number) => {
+    if (index >= groups.length) return;
+    scheduleIdle(() => { void runGroup(groups[index], scope).finally(() => runNext(index + 1)); });
+  };
+  runNext(0);
   // Idle chunk warming for the most common workspace (trading = sales +
   // purchases share one chunk). Code download only — no mount, no queries.
   scheduleIdle(() => warmChunkFor("sales"));

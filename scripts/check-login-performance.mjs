@@ -45,6 +45,12 @@ assert.doesNotMatch(indexHtml, /linear-gradient\(160deg, #14213d/, "Startup spla
 // --- Scope priming: login validation seeds the cache -----------------------
 assert.match(erp, /export function primeErpScopeCache/, "A validated scope must be primeable into the cache by the login flow.");
 assert.match(app, /primeErpScopeCache\(\{ organizationId: selectedBranchRow\.organization_id/, "App.tsx must prime the scope cache with the branch validated during access check.");
+assert.match(app, /erp-org-branding:\$\{scope\.organizationId\}/, "App branding must reuse one scoped cache entry instead of re-reading organizations on every auth/branch re-render.");
+assert.match(app, /\[session\?\.user\.id, activeBranchId, accessRetryNonce\]/, "Access/branch checks must key on the session user id, not the session object identity.");
+assert.match(app, /prefsServerRef/, "Preference saves must merge over the login snapshot instead of re-selecting profiles.ui_preferences before every update.");
+const columnPicker=readFileSync("src/components/TableColumnPicker.tsx","utf8");
+assert.match(app, /`erp-preferences:\$\{session\.user\.id\}`/,"App preferences must read through the shared scoped cache so StrictMode and the column picker reuse one profiles query.");
+assert.match(columnPicker, /`erp-preferences:\$\{scope\.userId\}`/,"TableColumnPicker must reuse the shared preferences cache entry instead of re-reading profiles on every mount.");
 
 // --- TradingPage: orders data only when the orders tab is opened -----------
 assert.doesNotMatch(tradingPage, /useEffect\(\(\)=>\{void load\(\);\},\[language,kind\]\);/, "TradingPage must not load orders data unconditionally on mount (default view is invoices).");

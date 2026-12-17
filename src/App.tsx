@@ -8,7 +8,7 @@ import {
   Users, UserRound, LogOut, Menu, MoreHorizontal, Moon, Sun, ReceiptText, RefreshCw,
 } from "lucide-react";
 import { getInitialLanguage, translations, type Language, type TranslationKey } from "./i18n";
-import { clearQueryCache } from "./lib/queryCache";
+import { clearQueryCache, getOrLoadCached, invalidateQueryCache } from "./lib/queryCache";
 import { clearReferencePreloadSchedule, preloadForNavigation, scheduleReferencePreload } from "./lib/referencePreload";
 const ProductsPage = lazy(() => import("./modules/products/ProductsPage"));
 const WarehousesPage = lazy(() => import("./modules/warehouses/WarehousesPage"));
@@ -336,10 +336,10 @@ export default function App() {
     const has=(m:string)=>allowedModules.includes(m);
     const valid=productionTab==="subcontracting"?has("subcontracting")
       :productionTab==="inHouse"?has("production")
-      :productionTab==="externalStages"?has("externalStages")
+      :productionTab==="externalStages"?(has("production")||has("subcontracting"))
       :has("quality");
     if(valid)return;
-    setProductionTab(has("subcontracting")?"subcontracting":has("production")?"inHouse":has("externalStages")?"externalStages":"quality");
+    setProductionTab(has("subcontracting")?"subcontracting":has("production")?"inHouse":"quality");
   },[accessState,allowedModules,productionTab]);
   // Workspaces are loaded LAZILY on first visit only (see openPageInTab +
   // workspace-tabs keep-alive below). Nothing is warmed, mounted, or prefetched
@@ -422,24 +422,36 @@ export default function App() {
   // load only establishes the sync baseline (no network write): re-saving the
   // just-loaded values on every login was a wasted write per entry.
   const prefsSyncBaselineRef = useRef<string | null>(null);
+  const prefsServerRef = useRef<Record<string, unknown>>({});
   useEffect(() => {
     if (!session || !supabase) {
       setPreferencesLoadedFor(null);
       prefsSyncBaselineRef.current = null;
+      prefsServerRef.current = {};
       return;
     }
     let alive = true;
     setPreferencesLoadedFor(null);
     prefsSyncBaselineRef.current = null;
+    prefsServerRef.current = {};
     void (async () => {
-      const { data, error } = await (supabase as any)
-        .from("profiles")
-        .select("ui_preferences")
-        .eq("id", session.user.id)
-        .maybeSingle();
-      if (!alive) return;
-      if (!error) {
-        const prefs = data?.ui_preferences ?? {};
+      try {
+        // Shared read with TableColumnPicker: one profiles.ui_preferences
+        // request per login/session instead of one per consumer (and it
+        // dedupes StrictMode's double effect). Profile prefs are keyed by the
+        // authenticated user id, independent of branch/organization.
+        const prefs = await getOrLoadCached<Record<string, unknown>>(`erp-preferences:${session.user.id}`, async () => {
+          const result = await (supabase as any)
+            .from("profiles")
+            .select("ui_preferences")
+            .eq("id", session.user.id)
+            .maybeSingle();
+          if (result.error) throw result.error;
+          const value = result.data?.ui_preferences;
+          return value && typeof value === "object" ? value as Record<string, unknown> : {};
+        }, { ttlMs: 5 * 60 * 1000 });
+        if (!alive) return;
+        prefsServerRef.current = prefs;
         if (Array.isArray(prefs.bottomKeys)) setBottomKeys(prefs.bottomKeys);
         if ([3, 4, 5, 6].includes(Number(prefs.bottomCount))) setBottomCount(Number(prefs.bottomCount) as 3|4|5|6);
         if (Array.isArray(prefs.dashboardWidgetKeys)) setDashboardWidgetKeys(prefs.dashboardWidgetKeys);
@@ -454,8 +466,11 @@ export default function App() {
           localStorage.setItem("ms-factory-language", prefs.language);
         }
         if (typeof prefs.darkMode === "boolean") setDarkMode(prefs.darkMode);
+      } catch {
+        /* transient preference read failure: keep defaults for this session */
+      } finally {
+        if (alive) setPreferencesLoadedFor(session.user.id);
       }
-      if (alive) setPreferencesLoadedFor(session.user.id);
     })();
     return () => { alive = false; };
   }, [session?.user.id]);
@@ -481,11 +496,15 @@ export default function App() {
     prefsSyncBaselineRef.current = serialized;
     void (async () => {
       try {
-        const { data } = await (supabase as any).from("profiles").select("ui_preferences").eq("id", session.user.id).maybeSingle();
-        const current = data?.ui_preferences && typeof data.ui_preferences === "object" ? data.ui_preferences : {};
-        const merged = { ...current, ...ui_preferences, tableColumns: current.tableColumns || {} };
+        // Merge over the preferences already read at login instead of
+        // re-selecting the row before every save (one fewer round-trip per
+        // toggle). Other preference writers only touch tableColumns; preserve
+        // it from the latest known snapshot.
+        const current = prefsServerRef.current;
+        const merged = { ...current, ...ui_preferences, tableColumns: (current.tableColumns && typeof current.tableColumns === "object") ? current.tableColumns : {} } as Record<string, unknown>;
         const { error } = await (supabase as any).from("profiles").update({ ui_preferences: merged }).eq("id", session.user.id);
         if (error) window.dispatchEvent(new CustomEvent("ms-ui-preferences-sync-error"));
+        else { prefsServerRef.current = merged; invalidateQueryCache(`erp-preferences:${session.user.id}`); }
       } catch {
         window.dispatchEvent(new CustomEvent("ms-ui-preferences-sync-error"));
       }
@@ -510,13 +529,20 @@ export default function App() {
     let alive=true;
     void (async()=>{try{
       const scope=await getErpScope();
-      const {data,error}=await (supabase as any).from("organizations").select("logo_path,name_ar,name_en").eq("id",scope.organizationId).maybeSingle();
-      if(error||!data){return;}
+      // One cached organization banner row per organization: the effect also
+      // reacts to auth refreshes/branch switches, and pages used to hit
+      // organizations again on their own; the shared key keeps it to one read.
+      const data=await getOrLoadCached<any>(`erp-org-branding:${scope.organizationId}`,async()=>{
+        const result=await (supabase as any).from("organizations").select("logo_path,name_ar,name_en").eq("id",scope.organizationId).maybeSingle();
+        if(result.error)throw result.error;
+        return result.data;
+      });
+      if(!alive||!data)return;
       const url=data.logo_path?supabase.storage.from("ms-factory-branding").getPublicUrl(data.logo_path).data.publicUrl:"";
-      if(alive)applyBranding({ logoUrl: url, nameAr: data.name_ar || "", nameEn: data.name_en || "" });
+      applyBranding({ logoUrl: url, nameAr: data.name_ar || "", nameEn: data.name_en || "" });
     }catch{/* transient fetch failure: the cached Settings branding stays on screen */}})();
     return ()=>{alive=false;};
-  },[session,activeBranchId]);
+  },[session?.user.id,activeBranchId]);
 
   useEffect(()=>{
     const logoSrc=companyLogoSrc(companyBranding);
@@ -551,7 +577,8 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (!supabase || !session) {
+    const userId = session?.user.id;
+    if (!supabase || !userId) {
       setAccessState("checking"); setBranches([]); setAllowedModules([]); setModuleAccessLevels({});
       return;
     }
@@ -560,9 +587,9 @@ export default function App() {
     setAccessState("checking");
     setBootPhase("branches");
     void Promise.all([
-      client.from("profiles").select("is_active").eq("id", session.user.id).maybeSingle(),
-      client.from("user_roles").select("role_id").eq("user_id", session.user.id),
-      client.from("user_branch_access").select("branch_id").eq("user_id", session.user.id).order("branch_id"),
+      client.from("profiles").select("is_active").eq("id", userId).maybeSingle(),
+      client.from("user_roles").select("role_id").eq("user_id", userId),
+      client.from("user_branch_access").select("branch_id").eq("user_id", userId).order("branch_id"),
     ]).then(async ([profileResult, roleResult, branchResult]) => {
       if (!alive) return;
       const accessQueryError = profileResult.error || roleResult.error || branchResult.error;
@@ -597,7 +624,7 @@ export default function App() {
       // of repeating the grants + branch round-trips.
       const selectedBranchRow = availableBranches.find(branch => branch.id === selectedBranchId);
       if (selectedBranchRow?.organization_id) {
-        primeErpScopeCache({ organizationId: selectedBranchRow.organization_id, branchId: selectedBranchId, userId: session.user.id });
+        primeErpScopeCache({ organizationId: selectedBranchRow.organization_id, branchId: selectedBranchId, userId });
       }
       setBootPhase("modules");
       const {data: moduleRows, error: moduleError} = await client.rpc("get_my_module_access", {p_branch_id: selectedBranchId});
@@ -627,7 +654,11 @@ export default function App() {
       markBootPhase("permissions-ready"); setBootPhase("ready");
     });
     return () => { alive = false; };
-  }, [session, activeBranchId, accessRetryNonce]);
+    // Re-run only for a different signed-in user/branch, not for every
+    // refreshed session object identity (onAuthStateChange re-emits the same
+    // user, which previously re-ran the whole access check and grant queries).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [session?.user.id, activeBranchId, accessRetryNonce]);
 
   useEffect(() => {
     if (!supabase || !session || accessState !== "allowed" || !activeBranchId) return;

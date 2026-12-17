@@ -1983,6 +1983,10 @@ export type Database = {
           sent_quantity: number
           sequence_no: number
           service_notes: string | null
+          stage_currency_code: string
+          stage_discount: number
+          stage_exchange_rate: number
+          stage_unit_cost: number
           status: string
         }
         ComputedFields: never
@@ -2002,6 +2006,10 @@ export type Database = {
           sent_quantity?: number
           sequence_no: number
           service_notes?: string | null
+          stage_currency_code?: string
+          stage_discount?: number
+          stage_exchange_rate?: number
+          stage_unit_cost?: number
           status?: string
         }
         Update: {
@@ -2020,6 +2028,10 @@ export type Database = {
           sent_quantity?: number
           sequence_no?: number
           service_notes?: string | null
+          stage_currency_code?: string
+          stage_discount?: number
+          stage_exchange_rate?: number
+          stage_unit_cost?: number
           status?: string
         }
         Relationships: [
@@ -5508,6 +5520,10 @@ export type Database = {
           p_planned_quantity: number
           p_sequence_no: number
           p_service_notes?: string
+          p_stage_currency_code?: string
+          p_stage_discount?: number
+          p_stage_exchange_rate?: number
+          p_stage_unit_cost?: number
         }
         Returns: string
       }
@@ -5754,6 +5770,10 @@ export type Database = {
           p_planned_quantity: number
           p_sequence_no: number
           p_service_notes?: string | null
+          p_stage_currency_code?: string
+          p_stage_discount?: number
+          p_stage_exchange_rate?: number
+          p_stage_unit_cost?: number
         }
         Returns: string
       }
@@ -5769,7 +5789,7 @@ export type Database = {
       }
       receive_subcontract_external_operation: {
         Args: {
-          p_cost_amount: number
+          p_cost_amount?: number | null
           p_currency_code?: string
           p_exchange_rate?: number
           p_notes?: string | null
@@ -5869,7 +5889,7 @@ export type Database = {
       }
       receive_external_production_operation: {
         Args: {
-          p_cost_amount: number
+          p_cost_amount?: number | null
           p_currency_code?: string
           p_exchange_rate?: number
           p_notes?: string
@@ -5904,14 +5924,6 @@ export type Database = {
           p_warehouse_id: string
         }
         Returns: string
-      }
-      record_production_material_usage: {
-        Args: { p_lines: Json; p_order_id: string }
-        Returns: undefined
-      }
-      record_subcontract_material_usage: {
-        Args: { p_job_id: string; p_lines: Json }
-        Returns: undefined
       }
       release_production_order: {
         Args: { p_order_id: string }

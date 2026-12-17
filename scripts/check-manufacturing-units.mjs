@@ -41,10 +41,10 @@ assert.match(types, /conversion_to_base: number/);
 assert.match(executionMigration, /entered_quantity numeric\(20,6\) not null default 0/);
 assert.match(executionMigration, /v_qty\/v_factor,v_source_unit,v_factor/);
 assert.match(executionMigration, /v_returned\/v_factor,v_source_unit,v_factor/);
-assert.match(internal, /conversionToBase:Number\(m\.conversion_to_base\)\|\|1/);
-assert.match(internal, /toBase\(x\.consumed_quantity,x\.conversionToBase\)/);
-assert.match(subcontract, /conversionToBase:Number\(m\.conversion_to_base\)\|\|1/);
-assert.match(subcontract, /toBase\(x\.consumed_quantity,x\.conversionToBase\)/);
+assert.match(internal, /Math\.max\(0,Number\(m\.planned_quantity\)-Number\(m\.issued_quantity\)\)/);
+assert.match(internal, /issued_quantity/);
+assert.match(subcontract, /Math\.max\(0,Number\(m\.sent_quantity\)-Number\(m\.returned_quantity\)\)\*Number\(m\.unit_cost\)/);
+assert.match(subcontract, /sent_quantity/);
 
 const quantity = 3;
 const conversion = 12;

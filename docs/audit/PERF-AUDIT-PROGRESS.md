@@ -94,5 +94,22 @@
 - **إصلاح تقارير الهاتف:** قائمة جانبية مخفية، منتقي تقارير أصلي مجمّع `.report-mobile-picker` (12/7/5)، فلاتر شبكة عمودين بمسميات مكدسة، شريط تبويبات بلا scrollbar، شرائح فترة ملتفة، أهداف لمس 38px؛ الأطراف 4 بطاقات ملخص؛ `App.tsx` يسمّي `tfoot` ويعلّم الخلايا الفارغة.
 - **التحقق:** `typecheck`، `check:ui` (مع 15 تأكيداً جديداً للكروت المضغوطة)، `check:css-conflicts`، `check:party-balances-vouchers`، `check:treasury-account-statement`، `check:all`، `build` — كلها خضراء؛ بلا هجرات/RPC فلم يُشغّل `test:db`. الالتزام محلي دون دفع/نشر.
 
+## منجز — جولة الأداء وتفاصيل صفوف التقارير (2026-12-16)
+- **قياس حي قبل/بعد (لوحة التحكم، QA):** 62 طلب REST قبل الإصلاح ← 52 بعده (~16% أقل)؛ `document_lines` من 2 إلى 1، `invoice_settlement_for_branch` من 2 إلى 1، `profiles?select=ui_preferences` من 3 إلى 1 (الطلبان المتبقيان `ui_preferences` و`is_active` مختلفان)، أول رسم ~124ms، وجاهزية البيانات ~3.9s. الطلبات المتبقية المكررة: `organizations` ×3 بأشكال مختلفة، `parties` ×4، `documents` ×3، `warehouses` ×3.
+- **الكاش المشترك:** `erp-preferences:${userId}` (5 دقائق) بين `App.tsx` و`TableColumnPicker.tsx` مع إبطال عند الحفظ ودمج فوق نسخة الخادم؛ `erp-org-branding:${orgId}`؛ مفاتيح `erp-sales-operational:` (15 ثانية) وتسجيلات/مستندات الفواتير؛ `treasury-reference:` للخزنة؛ مفاتيح `dashboardKey+"recent-*"` لبيانات المستندات الحديثة مع جلب كسول لـ`document_lines`؛ preload تسلسلي (invoice ← treasury ← catalog).
+- **تفاصيل التقارير:** صفوف `ReportsPage` قابلة للنقر/Enter/Space وتفتح `document-detail-modal` بكل الرؤوس والقيم وزر إغلاق نصي وEscape/backdrop؛ زر كشف الحساب يفتح نافذة القيد دون فتح تفاصيل الصف؛ نصوص ar/en جديدة.
+- **العقود:** جديد `scripts/check-report-row-details.mjs` (`check:report-row-details` ضمن `check:all`) + تحديث `check-login-performance` و`check-dashboard-purchase-cache`.
+- **التحقق:** `typecheck`، `check:all`، `build` خضراء؛ فحص حي على `?page=reports` (سجل المبيعات 100 صف، ميزان المراجعة 32 صفاً، بلا أخطاء console، بلا تمرير أفقي على 444px). لم تُطبّق هجرات جديدة، ولا commit/push/deploy.
+
+## منجز — تطبيق هجرات البعيد على QA (2026-12-17)
+- طُبّقت على QA فقط (`kgnucuzqiauufyiageez`) الهجرتان `20261216220000_treasury_expense_account_vouchers` و`20261216230000_dashboard_inventory_party_summary` عبر MCP بعد التحقق من مطابقة تعريفاتهما للملفين؛ `20261216140000_account_balance_as_of` كانت مطبّقة سابقاً (`20261216070424`). التحقق الحي: الدوال الثلاث الجديدة + `account_balance_as_of` موجودة بـ`search_path` مثبت، و`anon` ممنوع و`authenticated` مسموح. لم يُمس الإنتاج.
+
+## منجز — الاستهلاك الكامل للخامات في التصنيع والتعهيد (2026-12-17)
+- قاعدة العمل: الخامات المصروفة على أمر الإنتاج أو المرسلة للتصنيع لدى الغير تُستهلك كاملاً وتُحمَّل على تكلفة الأمر عند الاستلام؛ أُزيل تسجيل الاستهلاك اليدوي من الواجهة.
+- الهجرة `20261217100000_full_consumption_issue_costing.sql`: بسط تكلفة الاستلام `(issued-returned)` / `(sent-returned)` بدل `(consumed+waste)`؛ انتقال تلقائي إلى `ready_to_receive` عند اكتمال الصرف/الإرسال في `issue_production_materials_impl` و`issue_production_materials_selected_impl` و`dispatch_subcontract_materials_impl`؛ متوسط مرجّح لتكلفة الإرسال؛ حمايات تعديل/إزالة الخامات على `planned>issued/sent` فقط.
+- الواجهة: أُزيلت واجهة/حالة/أزرار/نصوص «تسجيل الاستهلاك» من `SubcontractingPage.tsx` و`InternalProductionPage.tsx`، واستُبدلت بعرض «قيمة الخامات المرسلة/المصروفة» (مرسل − مرتجع) × تكلفة الوحدة، مع نصوص `ar`/`en` محدّثة.
+- الفحوص: `check-operational-workflows` و`check-subcontracting-legacy-safety` و`check-manufacturing-units` محدَّثة وتجتاز؛ `typecheck` ✅، `check:all` ✅، `test:db` ✅ 81/81 (شاملة اختبارات الصرف/الإرسال الكامل والمتوسط المرجّح)، معاينة حية بلا زر استهلاك وبجدول خامات جديد.
+
+
 ## التالي (المرحلة الثانية — برومبت المراجعة الشاملة، التزامات محلية فقط)
 - قياس PGlite بأحجام 10k/100k/1M + EXPLAIN لأبطأ 20 استعلاماً، فحص FKs بلا فهرس قائد بحساب حي صحيح، سياسات RLS (193 فعلياً على QA لا 352)، SECURITY DEFINER (الكل مُثبت search_path)، تصنيف fetchAllRows (~280 استخداماً)، تعارضات CSS (35 خاصية/299 !important) بفحص مالك واحد، تقسيم الصفحات العملاقة بـlazy داخلي.

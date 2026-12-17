@@ -69,13 +69,14 @@ export default function DashboardPage({language,onNavigate,widgetKeys,chartKeys,
    setRecent((d.data||[]) as DocumentRow[]);setTrendRows((tr.data||[]) as {document_date:string;document_type:string;status:string}[]);
    { const recentDocs=(d.data||[]) as DocumentRow[]; if(recentDocs.length){ void (async()=>{ try{
     const recentPartyIds=[...new Set(recentDocs.map(x=>x.party_id).filter(Boolean))] as string[],recentDocIds=recentDocs.map(x=>x.id);
+    const recentDocIdsKey=recentDocIds.join(",");
     const [recentPartyRes,recentLineRows,recentSettleRes,recentMetaSales,recentMetaPurch,recentMovRes]=await Promise.all([
-     recentPartyIds.length?supabase.from("parties").select("id,name_ar,name_en").in("id",recentPartyIds):Promise.resolve({data:[],error:null} as any),
-     fetchAll(supabase.from("document_lines").select("document_id,line_total").in("document_id",recentDocIds)),
-     (supabase as any).rpc("invoice_settlement_for_branch",{p_branch_id:scope.branchId,p_invoice_ids:recentDocIds}),
-     supabase.from("sales_invoices").select("document_id,warehouse_id").in("document_id",recentDocIds),
-     supabase.from("purchase_invoices").select("document_id,warehouse_id").in("document_id",recentDocIds),
-     supabase.from("stock_movements").select("source_document_id,warehouse_id").in("source_document_id",recentDocIds)
+     recentPartyIds.length?cachedResult<any>(supabase.from("parties").select("id,name_ar,name_en").in("id",recentPartyIds),dashboardKey+"recent-parties:"+recentPartyIds.join(","),force):Promise.resolve({data:[],error:null} as any),
+     getOrLoadCached<any>(dashboardKey+"recent-lines:"+recentDocIdsKey,()=>fetchAll((supabase as any).from("document_lines").select("document_id,line_total").in("document_id",recentDocIds)),{force,ttlMs:120_000}),
+     cachedResult<any>((supabase as any).rpc("invoice_settlement_for_branch",{p_branch_id:scope.branchId,p_invoice_ids:recentDocIds}),dashboardKey+"recent-settlements:"+recentDocIdsKey,force),
+     cachedResult<any>(supabase.from("sales_invoices").select("document_id,warehouse_id").in("document_id",recentDocIds),dashboardKey+"recent-sales-meta:"+recentDocIdsKey,force),
+     cachedResult<any>(supabase.from("purchase_invoices").select("document_id,warehouse_id").in("document_id",recentDocIds),dashboardKey+"recent-purchase-meta:"+recentDocIdsKey,force),
+     cachedResult<any>(supabase.from("stock_movements").select("source_document_id,warehouse_id").in("source_document_id",recentDocIds),dashboardKey+"recent-movements:"+recentDocIdsKey,force)
     ]);
     const recentPartyMap=new Map<string,string>((((recentPartyRes as any).data)||[]).map((x:any)=>[x.id,ar?x.name_ar:(x.name_en||x.name_ar)]));
     const recentTotals=new Map<string,number>();for(const line of recentLineRows as any[])recentTotals.set(line.document_id,(recentTotals.get(line.document_id)||0)+Number(line.line_total||0));
@@ -84,7 +85,7 @@ export default function DashboardPage({language,onNavigate,widgetKeys,chartKeys,
     for(const metaRow of [...((((recentMetaSales as any).data)||[]) as any[]),...((((recentMetaPurch as any).data)||[]) as any[])])if(metaRow.warehouse_id&&!recentWhMap.has(metaRow.document_id))recentWhMap.set(metaRow.document_id,metaRow.warehouse_id);
     for(const movRow of (((recentMovRes as any).data)||[]) as any[])if(movRow.warehouse_id&&!recentWhMap.has(movRow.source_document_id))recentWhMap.set(movRow.source_document_id,movRow.warehouse_id);
     const recentWhIds=[...new Set(recentWhMap.values())];
-    const recentWhRes=recentWhIds.length?await supabase.from("warehouses").select("id,code,name_ar,name_en").in("id",recentWhIds):{data:[],error:null} as any;
+    const recentWhRes=recentWhIds.length?await cachedResult<any>(supabase.from("warehouses").select("id,code,name_ar,name_en").in("id",recentWhIds),dashboardKey+"recent-warehouses:"+recentWhIds.join(","),force):{data:[],error:null} as any;
     const recentWhNames=new Map<string,string>((((recentWhRes as any).data)||[]).map((x:any)=>[x.id,`${ar?x.name_ar:(x.name_en||x.name_ar)}`]));
     const nextMeta:Record<string,RecentMeta>={};
     for(const doc of recentDocs){const settle=recentSettleMap.get(doc.id);nextMeta[doc.id]={party:doc.party_id?recentPartyMap.get(doc.party_id):undefined,total:recentTotals.has(doc.id)?Math.max(0,(recentTotals.get(doc.id)||0)-Number(doc.header_discount_amount||0)):undefined,warehouse:recentWhNames.get(recentWhMap.get(doc.id)||""),paid:settle?Number(settle.paid_amount||0):undefined,outstanding:settle?Number(settle.outstanding_amount||0):undefined,paymentStatus:settle?.payment_status};}

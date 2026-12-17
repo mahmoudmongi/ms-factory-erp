@@ -21,6 +21,9 @@ import { usePartyBalances, partyBalanceLabel } from "../../lib/partyBalances";
 import { useCreateIntent } from "../../lib/createIntent";
 
 
+async function cachedValue<T>(key:string,loader:()=>Promise<T>,force=false,ttlMs?:number):Promise<{data:T|null;error:any|null}>{
+ try{const data=await getOrLoadCached<T>(key,loader,{force,ttlMs});return {data,error:null};}catch(error){return {data:null,error};}
+}
 async function cachedRows<T>(query:any,key:string,force=false):Promise<{data:T[]|null;error:any|null}>{
  const data=await getOrLoadCached<T[]>(key,async()=>{const result=await fetchAllRows<T>(query);if(result.error)throw result.error;return result.data||[];},{force});
  return {data,error:null};
@@ -203,9 +206,9 @@ export default function TreasuryPage({language,canWrite=false,canSetup=false,vou
     cachedRows<WalletAccount>(db.from("wallet_accounts").select("id,wallet_code,provider_code,name_ar,name_en,currency_code,gl_account_id,legacy_bank_account_id,is_active").eq("branch_id",scope.branchId).order("wallet_code"),referenceKey+"wallet-accounts",force),
     cachedRows<Currency>(db.from("currencies").select("code,name_ar,name_en,decimal_places").eq("is_active",true).order("code"),referenceKey+"currencies",force),
     cachedRows<Account>(db.from("chart_of_accounts").select("id,account_code,name_ar,name_en,account_type,allow_posting,is_active").eq("organization_id",scope.organizationId).eq("is_active",true).eq("allow_posting",true).order("account_code"),referenceKey+"chart-of-accounts",force),
-    db.rpc("get_treasury_balances",{p_branch_id:scope.branchId}),
-    db.from("organizations").select("base_currency,logo_path").eq("id",scope.organizationId).single(),
-    db.from("cash_documents").select("id",{count:"exact",head:true}).eq("branch_id",scope.branchId)
+    cachedValue<any[]>(referenceKey+"balances",async()=>{const r=await db.rpc("get_treasury_balances",{p_branch_id:scope.branchId});if(r.error)throw r.error;return r.data||[];},force,60_000),
+    cachedValue<{base_currency?:string|null;logo_path?:string|null}>(referenceKey+"organization",async()=>{const r=await db.from("organizations").select("base_currency,logo_path").eq("id",scope.organizationId).maybeSingle();if(r.error)throw r.error;return r.data;},force),
+    cachedValue<number>(referenceKey+"voucher-count",async()=>{const r=await db.from("cash_documents").select("id",{count:"exact",head:true}).eq("branch_id",scope.branchId);if(r.error)throw r.error;return r.count||0;},force,60_000)
    ]);
    for(const r of [cash,banksResult,walletResult,currencyResult,accountResult,balanceResult,organizationResult,voucherCountResult])if(r.error)throw r.error;
    const cashRows=(cash.data||[]) as CashBox[];
@@ -214,8 +217,8 @@ export default function TreasuryPage({language,canWrite=false,canSetup=false,vou
    const currencyRows=(currencyResult.data||[]) as Currency[];
    const accountRows=(accountResult.data||[]) as Account[];
    setCashBoxes(cashRows);setBanks(bankRows);setWallets(walletRows);setCurrencies(currencyRows);setAccounts(accountRows);
-   setBalances(balanceResult.data||[]);setBaseCurrency(organizationResult.data?.base_currency||"EGP");
-   setVoucherCount(voucherCountResult.count||0);
+   setBalances((balanceResult.data||[]) as any[]);setBaseCurrency(organizationResult.data?.base_currency||"EGP");
+   setVoucherCount(Number(voucherCountResult.data||0));
    setCompanyLogoUrl(organizationResult.data?.logo_path?db.storage.from("ms-factory-branding").getPublicUrl(organizationResult.data.logo_path).data.publicUrl:"");
 
    // No preset selections: cash/bank/transfer forms stay empty until the user picks.
@@ -274,7 +277,7 @@ export default function TreasuryPage({language,canWrite=false,canSetup=false,vou
    }
   }catch(e){setError(getDatabaseError(e,language));}finally{setLoading(false);}
  }
- useErpRealtimeRefresh(() => { invalidateQueryCache("treasury-reference:"); void load(true); }, ["cash_documents","cash_transfers","journals","documents","bank_accounts","cash_boxes","wallet_accounts","parties","currencies","chart_of_accounts"], isActive);
+ useErpRealtimeRefresh(() => { invalidateQueryCache("treasury-reference:"); if(isActive)void load(true); }, ["cash_documents","cash_transfers","journals","documents","bank_accounts","cash_boxes","wallet_accounts","parties","currencies","chart_of_accounts"], isActive);
  useEffect(()=>{setVoucherPage(0);setTransferPage(0);},[query,dateRange.from,dateRange.to,sortState.key,sortState.direction,voucherSide]);
  useEffect(()=>{const timer=window.setTimeout(()=>{if(isActive)void load();},250);return()=>window.clearTimeout(timer);},[language,tab,query,dateRange.from,dateRange.to,voucherPage,transferPage,sortState.key,sortState.direction,voucherSide,isActive]);
  const partyName=(id:string)=>{const p=parties.find(x=>x.id===id);return p?(ar?p.name_ar:(p.name_en||p.name_ar)):"—";};
