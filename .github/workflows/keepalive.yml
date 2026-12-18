@@ -4,8 +4,8 @@ name: Supabase Keepalive (QA)
 # inactivity (7 days without activity). Every ~3 days it pings the
 # PostgREST endpoint (counts as API activity) using the PUBLIC
 # publishable key already committed in .env.example — no secret needed.
-# If the QA_DATABASE_URL secret is set, it also renews the open
-# financial period end_date to today (Africa/Cairo) via SQL.
+# This job is READ-ONLY: it must never mutate financial periods or any
+# accounting data. Period lifecycle is an explicit, audited user action.
 # NOTE: GitHub only runs schedule/workflow_dispatch from the default
 # branch, so the cron starts once development-next replaces main.
 on:
@@ -34,13 +34,3 @@ jobs:
           code=$(curl -sS -o /dev/null -w '%{http_code}' "$URL/rest/v1/" -H "apikey: $KEY" -H "Authorization: Bearer $KEY")
           echo "PostgREST heartbeat HTTP $code"
           test "$code" = "200"
-      - name: Renew open financial period (optional, needs secret)
-        env:
-          QA_DATABASE_URL: ${{ secrets.QA_DATABASE_URL }}
-        run: |
-          if [ -z "$QA_DATABASE_URL" ]; then
-            echo "QA_DATABASE_URL secret not set — skipping SQL renewal (REST heartbeat already sent)."
-            exit 0
-          fi
-          sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client
-          psql "$QA_DATABASE_URL" -v ON_ERROR_STOP=1 -tAc "select private.renew_open_financial_periods();"

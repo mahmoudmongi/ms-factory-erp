@@ -62,7 +62,7 @@ assert.ok(invoiceDocument.includes("overflowWrap: \"anywhere\""), "Long document
 assert.ok(invoiceDocument.includes("Goods Sold") && invoiceDocument.includes("Goods Purchased"), "Invoice document must label the sold/purchased goods clearly");
 assert.ok(invoiceDocument.includes("Payments Made Against This Invoice"), "Invoice document must list the settlements made against the invoice");
 assert.ok(invoiceDocument.includes("Total Paid"), "Invoice document must total the settlements made");
-assert.match(invoiceDocument, /shareElementAsPdf\(element, filename, message\)/, "Invoice document share must reuse the native PDF share helper");
+assert.match(invoiceDocument, /shareElementAsPdf\(element, filename\)/, "Invoice document share must reuse the native PDF share helper with the customer name - dd-mm-yyyy file name");
 assert.match(invoiceDocument, /printInlineElementAsA4\(element, data\.documentNumber\)/, "Invoice document print must reuse the inline A4 print helper (percentage widths preserved)");
 for (const path of ["src/modules/trading/SalesInvoicePage.tsx", "src/modules/trading/PurchaseInvoicePage.tsx"]) {
   const source = readFileSync(path, "utf8");

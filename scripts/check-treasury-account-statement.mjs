@@ -42,7 +42,8 @@ assert.match(source, /document-detail-meta/, "Statement must show the shared sum
 assert.match(source, /hideClear/, "Statement period filter must hide its own clear (the shared clear-filters button owns clearing)");
 assert.match(source, /toggleJournalLines\(r\.journal_id\)/, "Clicking a statement row must expand that transaction's journal lines");
 assert.match(source, /<th>\{fmt\(acctStmtFiltered\.reduce/, "Statement footer amounts must be proper th cells (bare spans under tr distort layout)");
-assert.match(source, /className="catalog-filters register-filters acct-stmt-filters" style=\{\{display:"flex",gap:10,alignItems:"center",flexWrap:"wrap",marginBottom:12\}\}/, "Statement filters must sit in ONE compact row (search + direction + clear + period) to save vertical space");
+assert.match(source, /className="catalog-filters register-filters acct-stmt-filters"/, "Statement filters must sit in ONE compact row (search + direction + clear + period) to save vertical space");
+assert.doesNotMatch(source, /acct-stmt-filters" style=\{\{/, "Statement filter row layout must come from the scoped CSS class, not inline styles");
 assert.match(source, /<DateRangeFilter key=\{acctFilterKey\} language=\{language\} hideClear/, "Statement period filter must share the single filter row with hideClear");
 
 assert.match(source, /useState<\{key:"date"\|"journal"\|"description"\|"type"\|"party"\|"debit"\|"credit"\|"balance";dir:"asc"\|"desc"\}>\(\{key:"date",dir:"desc"\}\)/, "Statement must default to newest-first (date desc)");
@@ -62,8 +63,8 @@ assert.match(source, /data-allow-col-picker="true"/, "Statement table must opt i
 assert.match(source, /journalSourceLabel\(src\.kind,ar\)/, "Expanded journal panel must show the source movement type");
 
 assert.doesNotMatch(source, /acct-opening-row/, "No opening-balance row inside the statement body (opening shows in the summary meta strip only)");
-assert.match(source, /style=\{\{padding:"2px 5px",flex:"0 0 auto"\}\}/, "Clear-filters button must stay compact with restored font size so the single filter row fits");
-assert.match(source, /style=\{\{flex:"0 0 120px",minWidth:0,fontSize:11,padding:"3px 5px"\}\}/, "Direction select must be compact (2/3 size) so the single filter row fits");
+assert.doesNotMatch(source, /style=\{\{padding:"2px 5px",flex:"0 0 auto"\}\}/, "Clear-filters compact sizing must live in the scoped CSS class, not an inline style");
+assert.doesNotMatch(source, /style=\{\{flex:"0 0 120px",minWidth:0,fontSize:11,padding:"3px 5px"\}\}/, "Direction select compact sizing must live in the scoped CSS class, not an inline style");
 assert.match(source, /acct-stmt-filters/, "Statement filter row must carry the scoped class that wins over the wide-desktop grid rule");
 assert.match(source, /const sourceNotes=\(s\?\.notes\|\|""\)\.trim\(\);return sourceNotes\|\|cleanDisplayNote\(r\.journal_desc\|\|r\.description\)/, "Statement البيان must show the source document's own notes verbatim (not cleaned away) before the generated journal description");
 
@@ -73,6 +74,8 @@ assert.match(source, /acct-stmt-table/, "Statement table must carry the scoped c
 const styles = readFileSync("src/ux-polish.css", "utf8");
 assert.match(styles, /\.acct-stmt-filters > \.acct-stmt-period \{ flex: 1 0 100% !important; min-width: 0 !important; \}/, "Statement period chips must take their own full-width row on phones (not a 44% squeezed wrapper)");
 assert.match(styles, /\.acct-stmt-filters \{ flex-wrap: wrap !important; overflow-x: visible !important; \}/, "Statement filter row must wrap on phones so the period row is not clipped");
+assert.match(styles, /\.acct-stmt-filters > select \{ flex: 0 0 120px !important; \}/, "Direction select must stay compact (120px) so the single filter row fits");
+assert.match(styles, /\.acct-stmt-filters > button \{ flex: 0 0 auto !important; \}/, "Clear-filters button must stay compact so the single filter row fits");
 
 // Source-document enrichment must not block the table, and it must target the
 // tables that actually carry journal_id (documents has none).

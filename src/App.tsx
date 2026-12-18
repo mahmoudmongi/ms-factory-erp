@@ -37,6 +37,43 @@ import type { ReportSourceTarget } from "./lib/reportSource";
 import { DEFAULT_DASHBOARD_SHORTCUTS } from "./lib/dashboardShortcuts";
 import { cacheBranding, companyBrandTitle, companyDisplayName, companyLogoSrc, getCachedBranding, type CompanyBranding } from "./lib/branding";
 
+// One unified dashboard card catalog: top summary widgets and financial
+// indicator cards share one ordered key list (Settings + dashboard order).
+const DASHBOARD_WIDGET_CARD_KEYS = [
+  "products","warehouses","parties","documents","salesInvoices","purchaseInvoices",
+  "kAvgSale","kSalesCount","kPurCount","kAvgPur","kMargin","kNetCash","kWorking",
+  "kProduced","kStockMovements","kCustomers","kSuppliers","kGrossMargin",
+  "kCashBoxes","kMoves","kStockUnits",
+];
+const DASHBOARD_FINANCIAL_CARD_KEYS = [
+  "overdueSales","overduePurchases","lowStock","openOrders","cash","bank","wallets",
+  "inventoryValue","inventoryItems","revenue","net","cashIn","cashOut",
+  "salesReturns","purchaseReturns","expenses","manufactured","receivables",
+  "payables","foreignTotals",
+];
+const DASHBOARD_CARD_KEY_SET = new Set([...DASHBOARD_WIDGET_CARD_KEYS, ...DASHBOARD_FINANCIAL_CARD_KEYS]);
+const DEFAULT_DASHBOARD_CARD_KEYS = [
+  "products","warehouses","parties","documents","salesInvoices","purchaseInvoices",
+  "kAvgSale","kSalesCount", ...DASHBOARD_FINANCIAL_CARD_KEYS,
+];
+function sanitizeDashboardCardKeys(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  const result: string[] = [];
+  for (const item of value) {
+    if (typeof item === "string" && DASHBOARD_CARD_KEY_SET.has(item) && !result.includes(item)) result.push(item);
+  }
+  return result;
+}
+function mergeLegacyDashboardCardKeys(widgetValue: unknown, financialValue: unknown): string[] | null {
+  if (!Array.isArray(widgetValue) && !Array.isArray(financialValue)) return null;
+  const merged = [
+    ...(Array.isArray(widgetValue) ? sanitizeDashboardCardKeys(widgetValue) : []),
+    ...(Array.isArray(financialValue) ? sanitizeDashboardCardKeys(financialValue) : []),
+  ];
+  if (!merged.includes("wallets")) merged.push("wallets");
+  return merged.filter((key, index) => merged.indexOf(key) === index);
+}
+
 type BranchOption = { id:string; code:string; name_ar:string; name_en:string; organization_id?:string };
 
 const navigation: { key: TranslationKey; icon: typeof LayoutDashboard }[] = [
@@ -294,17 +331,22 @@ export default function App() {
   const [bottomKeys, setBottomKeys] = useState<TranslationKey[]>(() => {
     try { const v=JSON.parse(localStorage.getItem("ms-factory-bottom-keys")||"[]"); return Array.isArray(v)?v:[]; } catch { return []; }
   });
-  const [dashboardWidgetKeys,setDashboardWidgetKeys] = useState<TranslationKey[]>(() => {
-    try { const v=JSON.parse(localStorage.getItem("ms-factory-dashboard-widgets")||'["products","warehouses","parties","documents","salesInvoices","purchaseInvoices","kManufactured","kCash","kReceivable","kPayable","kAvgSale","kSalesCount","kNetProfit","kStockValue"]'); return Array.isArray(v)?v:[]; } catch { return ["products","warehouses","parties","documents","salesInvoices","purchaseInvoices","kManufactured","kCash","kReceivable","kPayable","kAvgSale","kSalesCount","kNetProfit","kStockValue"]; }
+  const [dashboardCardKeys,setDashboardCardKeys] = useState<string[]>(() => {
+    try {
+      const stored=localStorage.getItem("ms-factory-dashboard-cards");
+      if(stored!==null){ const parsed=JSON.parse(stored); if(Array.isArray(parsed)) return sanitizeDashboardCardKeys(parsed); }
+      const legacy=mergeLegacyDashboardCardKeys(
+        JSON.parse(localStorage.getItem("ms-factory-dashboard-widgets")||"null"),
+        JSON.parse(localStorage.getItem("ms-factory-dashboard-financials")||"null")
+      );
+      return legacy ?? [...DEFAULT_DASHBOARD_CARD_KEYS];
+    } catch { return [...DEFAULT_DASHBOARD_CARD_KEYS]; }
   });
   const [dashboardChartKeys,setDashboardChartKeys] = useState<string[]>(() => {
     try { const v=JSON.parse(localStorage.getItem("ms-factory-dashboard-charts")||'["trend","comparison","typeDistribution","topCustomers","topProducts","production","subcontracting","topWarehouses","expenses","purchasesByWarehouse","topProductsQty","cashMovement","aging","purchasesByWarehouseType","alerts"]'); return Array.isArray(v)?v:[]; } catch { return ["trend","comparison","typeDistribution","topCustomers","topProducts","production","subcontracting","topWarehouses","expenses","purchasesByWarehouse","topProductsQty","cashMovement","aging","purchasesByWarehouseType","alerts"]; }
   });
   const [dashboardShortcutKeys,setDashboardShortcutKeys] = useState<string[]>(() => {
     try { const v=JSON.parse(localStorage.getItem("ms-factory-dashboard-shortcuts")||JSON.stringify(DEFAULT_DASHBOARD_SHORTCUTS)); return Array.isArray(v)?v:[...DEFAULT_DASHBOARD_SHORTCUTS]; } catch { return [...DEFAULT_DASHBOARD_SHORTCUTS]; }
-  });
-  const [dashboardFinancialKeys,setDashboardFinancialKeys] = useState<string[]>(() => {
-    try { const v=JSON.parse(localStorage.getItem("ms-factory-dashboard-financials")||'["overdueSales","overduePurchases","lowStock","openOrders","cash","bank","wallets","inventoryValue","inventoryItems","revenue","net","cashIn","cashOut","salesReturns","purchaseReturns","expenses","manufactured","receivables","payables","foreignTotals"]'); return Array.isArray(v)?(v.includes("wallets")?v:[...v,"wallets"]):[]; } catch { return ["overdueSales","overduePurchases","lowStock","openOrders","cash","bank","wallets","inventoryValue","inventoryItems","revenue","net","cashIn","cashOut","salesReturns","purchaseReturns","expenses","manufactured","receivables","payables","foreignTotals"]; }
   });
   const [navigationOrder, setNavigationOrder] = useState<TranslationKey[]>(() => {
     try { const v=JSON.parse(localStorage.getItem("ms-factory-navigation-order")||"[]"); return Array.isArray(v)?v:[]; } catch { return []; }
@@ -473,10 +515,13 @@ export default function App() {
         prefsServerRef.current = prefs;
         if (Array.isArray(prefs.bottomKeys)) setBottomKeys(prefs.bottomKeys);
         if ([3, 4, 5, 6].includes(Number(prefs.bottomCount))) setBottomCount(Number(prefs.bottomCount) as 3|4|5|6);
-        if (Array.isArray(prefs.dashboardWidgetKeys)) setDashboardWidgetKeys(prefs.dashboardWidgetKeys);
+        if (Array.isArray(prefs.dashboardCardKeys)) setDashboardCardKeys(sanitizeDashboardCardKeys(prefs.dashboardCardKeys));
+        else {
+          const legacyCards = mergeLegacyDashboardCardKeys(prefs.dashboardWidgetKeys, prefs.dashboardFinancialKeys);
+          if (legacyCards) setDashboardCardKeys(legacyCards);
+        }
         if (Array.isArray(prefs.dashboardChartKeys)) setDashboardChartKeys(prefs.dashboardChartKeys);
         if (Array.isArray(prefs.dashboardShortcutKeys)) setDashboardShortcutKeys(prefs.dashboardShortcutKeys);
-        if (Array.isArray(prefs.dashboardFinancialKeys)) setDashboardFinancialKeys(prefs.dashboardFinancialKeys);
         if (Array.isArray(prefs.workflowVisibleKeys)) setWorkflowVisibleKeys(prefs.workflowVisibleKeys);
         if (Array.isArray(prefs.navigationOrder)) setNavigationOrder(prefs.navigationOrder);
         if (Array.isArray(prefs.navigationVisibleKeys)) setNavigationVisibleKeys(prefs.navigationVisibleKeys);
@@ -497,15 +542,14 @@ export default function App() {
   useEffect(() => {
     if (!session || !supabase || preferencesLoadedFor !== session.user.id) return;
     const ui_preferences = {
-      bottomKeys, bottomCount, dashboardWidgetKeys, dashboardChartKeys, dashboardShortcutKeys, dashboardFinancialKeys,
+      bottomKeys, bottomCount, dashboardCardKeys, dashboardChartKeys, dashboardShortcutKeys,
       workflowVisibleKeys, navigationOrder, navigationVisibleKeys, language, darkMode,
     };
     localStorage.setItem("ms-factory-bottom-count", String(bottomCount));
     localStorage.setItem("ms-factory-bottom-keys", JSON.stringify(bottomKeys));
-    localStorage.setItem("ms-factory-dashboard-widgets", JSON.stringify(dashboardWidgetKeys));
+    localStorage.setItem("ms-factory-dashboard-cards", JSON.stringify(dashboardCardKeys));
     localStorage.setItem("ms-factory-dashboard-charts", JSON.stringify(dashboardChartKeys));
     localStorage.setItem("ms-factory-dashboard-shortcuts", JSON.stringify(dashboardShortcutKeys));
-    localStorage.setItem("ms-factory-dashboard-financials", JSON.stringify(dashboardFinancialKeys));
     localStorage.setItem("ms-factory-workflows-visible", JSON.stringify(workflowVisibleKeys));
     localStorage.setItem("ms-factory-navigation-order", JSON.stringify(navigationOrder));
     if (navigationVisibleKeys !== null) localStorage.setItem("ms-factory-navigation-visible", JSON.stringify(navigationVisibleKeys));
@@ -528,7 +572,7 @@ export default function App() {
         window.dispatchEvent(new CustomEvent("ms-ui-preferences-sync-error"));
       }
     })();
-  }, [session?.user.id, preferencesLoadedFor, bottomKeys, bottomCount, dashboardWidgetKeys, dashboardChartKeys, dashboardShortcutKeys, dashboardFinancialKeys, workflowVisibleKeys, navigationOrder, navigationVisibleKeys, language, darkMode]);
+  }, [session?.user.id, preferencesLoadedFor, bottomKeys, bottomCount, dashboardCardKeys, dashboardChartKeys, dashboardShortcutKeys, workflowVisibleKeys, navigationOrder, navigationVisibleKeys, language, darkMode]);
 
 
   useEffect(() => installWesternDigits(document.body), []);
@@ -806,7 +850,7 @@ export default function App() {
         <main key={activeBranchId+":"+workspaceRefreshNonce} className="content" data-readonly={activeReadOnly?"true":"false"}><TableColumnPicker ar={isArabic}/>{activeReadOnly&&<div className="read-only-banner">{isArabic?"وضع القراءة فقط — يمكنك استعراض البيانات والبحث دون إجراء تعديلات":"Read-only mode — you can browse and search but cannot make changes"}</div>}
           {workspaceTabs.length>1&&<div className="workspace-tabs" role="tablist" aria-label={isArabic?"الصفحات المفتوحة":"Open pages"}>{workspaceTabs.map(tab=><div key={tab.id} className={`workspace-tab ${tab.id===activeTabId?"active":""}`}><button type="button" role="tab" aria-selected={tab.id===activeTabId} onMouseEnter={()=>preloadForNavigation(tab.page)} onFocus={()=>preloadForNavigation(tab.page)} onClick={()=>activateWorkspaceTab(tab.id,tab.page)}>{t[tab.page]}</button>{workspaceTabs.length>1&&<button type="button" className="workspace-tab-close" aria-label={isArabic?"إغلاق الصفحة":"Close page"} onClick={()=>closeWorkspaceTab(tab.id)}>×</button>}</div>)}</div>}
           <WorkspaceErrorBoundary title={isArabic?"مساحة العمل":"Workspace"} language={language}><Suspense fallback={<div className="page-loading"><img src={companyLogoSrc(companyBranding)} alt=""/><span>{isArabic?"جارٍ تحميل الوحدة…":"Loading module…"}</span><span className="page-loading-bar"><i/></span></div>}>
-          {(workspaceTabs.some(tab=>tab.page==="dashboard")||active==="dashboard")&&<div hidden={active!=="dashboard"}><Suspense fallback={<div className="page-loading"><img src={companyLogoSrc(companyBranding)} alt=""/><span>{isArabic?"جارٍ تجهيز الصفحة…":"Preparing page…"}</span><span className="page-loading-bar"><i/></span></div>}><DashboardPage isActive={active==="dashboard"} language={language} widgetKeys={dashboardWidgetKeys} chartKeys={dashboardChartKeys} shortcutKeys={dashboardShortcutKeys} financialKeys={dashboardFinancialKeys} onNavigate={(key,side,shortcutKey)=>{if(side)setVoucherInitialSide(side);if(key==="products")setWarehouseTab("products");else if(key==="warehouses")setWarehouseTab("warehouses");else if(key==="inventory")setWarehouseTab("inventory");if(shortcutKey){setCreateIntent(shortcutKey);setShortcutOverlay({page:(key==="products"||key==="inventory"||key==="warehouses")?"warehouses":key,action:shortcutKey});return;}if(key==="products"||key==="warehouses"||key==="inventory")navigatePage("warehouses");else navigatePage(key);}}/></Suspense></div>}
+          {(workspaceTabs.some(tab=>tab.page==="dashboard")||active==="dashboard")&&<div hidden={active!=="dashboard"}><Suspense fallback={<div className="page-loading"><img src={companyLogoSrc(companyBranding)} alt=""/><span>{isArabic?"جارٍ تجهيز الصفحة…":"Preparing page…"}</span><span className="page-loading-bar"><i/></span></div>}><DashboardPage isActive={active==="dashboard"} language={language} widgetKeys={dashboardCardKeys} chartKeys={dashboardChartKeys} shortcutKeys={dashboardShortcutKeys} financialKeys={dashboardCardKeys} onNavigate={(key,side,shortcutKey)=>{if(side)setVoucherInitialSide(side);if(key==="products")setWarehouseTab("products");else if(key==="warehouses")setWarehouseTab("warehouses");else if(key==="inventory")setWarehouseTab("inventory");if(shortcutKey){setCreateIntent(shortcutKey);setShortcutOverlay({page:(key==="products"||key==="inventory"||key==="warehouses")?"warehouses":key,action:shortcutKey});return;}if(key==="products"||key==="warehouses"||key==="inventory")navigatePage("warehouses");else navigatePage(key);}}/></Suspense></div>}
           {(workspaceTabs.some(tab=>tab.page==="purchases")||active==="purchases")&&<div hidden={active!=="purchases"}><Suspense fallback={<div className="page-loading"><img src={companyLogoSrc(companyBranding)} alt=""/><span>{isArabic?"جارٍ تجهيز الصفحة…":"Preparing page…"}</span><span className="page-loading-bar"><i/></span></div>}><TradingPage isActive={active==="purchases"} language={language} kind="purchases" workflowVisibleKeys={workflowVisibleKeys} canWrite={moduleAccessLevels.purchases==="write"} canTreasuryView={!!moduleAccessLevels.treasury} canSettle={moduleAccessLevels.treasury==="write"}/></Suspense></div>}
           
           {(workspaceTabs.some(tab=>tab.page==="warehouses")||active==="warehouses")&&<div hidden={active!=="warehouses"}><section>
@@ -827,7 +871,7 @@ export default function App() {
           {(workspaceTabs.some(tab=>tab.page==="vouchers")||active==="vouchers")&&<div hidden={active!=="vouchers"}><Suspense fallback={<div className="page-loading"><img src={companyLogoSrc(companyBranding)} alt=""/><span>{isArabic?"جارٍ تجهيز الصفحة…":"Preparing page…"}</span><span className="page-loading-bar"><i/></span></div>}><TreasuryPage key={voucherInitialSide} language={language} canWrite={moduleAccessLevels.treasury==="write"} vouchersOnly initialVoucherSide={voucherInitialSide} initialVoucherId={voucherInitialId} onVoucherOpened={()=>setVoucherInitialId("")} isActive={active==="vouchers"}/></Suspense></div>}
           {(workspaceTabs.some(tab=>tab.page==="hr")||active==="hr")&&<div hidden={active!=="hr"}><Suspense fallback={<div className="page-loading"><img src={companyLogoSrc(companyBranding)} alt=""/><span>{isArabic?"جارٍ تجهيز الصفحة…":"Preparing page…"}</span><span className="page-loading-bar"><i/></span></div>}><HRPage language={language} branchId={activeBranchId} canWrite={moduleAccessLevels.hr==="write"} canCreateUsers={moduleAccessLevels.users==="write"} canPostPayroll={moduleAccessLevels.hr==="write"&&moduleAccessLevels.accounting==="write"} canDisbursePayroll={moduleAccessLevels.hr==="write"&&moduleAccessLevels.treasury==="write"} canPostPayrollDisbursement={moduleAccessLevels.hr==="write"&&moduleAccessLevels.accounting==="write"&&moduleAccessLevels.treasury==="write"} isActive={active==="hr"} initialPayrollId={initialPayrollId} onPayrollOpened={()=>setInitialPayrollId("")}/></Suspense></div>}
           {(workspaceTabs.some(tab=>tab.page==="users")||active==="users")&&<div hidden={active!=="users"}><Suspense fallback={<div className="page-loading"><img src={companyLogoSrc(companyBranding)} alt=""/><span>{isArabic?"جارٍ تجهيز الصفحة…":"Preparing page…"}</span><span className="page-loading-bar"><i/></span></div>}><UsersPage language={language} canWrite={moduleAccessLevels.users==="write"} isActive={active==="users"}/></Suspense></div>}
-          {(workspaceTabs.some(tab=>tab.page==="settings")||active==="settings")&&<div hidden={active!=="settings"}><Suspense fallback={<div className="page-loading"><img src={companyLogoSrc(companyBranding)} alt=""/><span>{isArabic?"جارٍ تجهيز الصفحة…":"Preparing page…"}</span><span className="page-loading-bar"><i/></span></div>}><SettingsPage isActive={active==="settings"} canManageSettings={moduleAccessLevels.settings==="write"} canPreparePurchases={moduleAccessLevels.purchases==="write"} language={language} onChangePassword={()=>setShowPasswordUpdate(true)} onChangeLanguage={toggleLanguage} bottomCount={bottomCount} onBottomCountChange={value=>{setBottomCount(value);localStorage.setItem("ms-factory-bottom-count",String(value));}} bottomKeys={effectiveBottomKeys} onBottomKeysChange={keys=>{setBottomKeys(keys);localStorage.setItem("ms-factory-bottom-keys",JSON.stringify(keys));}} navigationKeys={authorizedNavigation.map(item=>item.key)} navigationVisibleKeys={navigationVisibleKeys??authorizedNavigation.map(item=>item.key)} onNavigationVisibleKeysChange={keys=>{const next=keys as TranslationKey[];setNavigationVisibleKeys(next);localStorage.setItem("ms-factory-navigation-visible",JSON.stringify(next));}} onMoveNavigation={moveNavigation} dashboardWidgetKeys={dashboardWidgetKeys} onDashboardWidgetKeysChange={keys=>{setDashboardWidgetKeys(keys);localStorage.setItem("ms-factory-dashboard-widgets",JSON.stringify(keys));}} dashboardChartKeys={dashboardChartKeys} onDashboardChartKeysChange={keys=>{setDashboardChartKeys(keys);localStorage.setItem("ms-factory-dashboard-charts",JSON.stringify(keys));}} dashboardShortcutKeys={dashboardShortcutKeys} onDashboardShortcutKeysChange={keys=>{setDashboardShortcutKeys(keys);localStorage.setItem("ms-factory-dashboard-shortcuts",JSON.stringify(keys));}} dashboardFinancialKeys={dashboardFinancialKeys} onDashboardFinancialKeysChange={keys=>{setDashboardFinancialKeys(keys);localStorage.setItem("ms-factory-dashboard-financials",JSON.stringify(keys));}} workflowVisibleKeys={workflowVisibleKeys} onWorkflowVisibleKeysChange={keys=>{setWorkflowVisibleKeys(keys);localStorage.setItem("ms-factory-workflows-visible",JSON.stringify(keys));}}/></Suspense></div>}
+          {(workspaceTabs.some(tab=>tab.page==="settings")||active==="settings")&&<div hidden={active!=="settings"}><Suspense fallback={<div className="page-loading"><img src={companyLogoSrc(companyBranding)} alt=""/><span>{isArabic?"جارٍ تجهيز الصفحة…":"Preparing page…"}</span><span className="page-loading-bar"><i/></span></div>}><SettingsPage isActive={active==="settings"} canManageSettings={moduleAccessLevels.settings==="write"} canPreparePurchases={moduleAccessLevels.purchases==="write"} language={language} onChangePassword={()=>setShowPasswordUpdate(true)} onChangeLanguage={toggleLanguage} bottomCount={bottomCount} onBottomCountChange={value=>{setBottomCount(value);localStorage.setItem("ms-factory-bottom-count",String(value));}} bottomKeys={effectiveBottomKeys} onBottomKeysChange={keys=>{setBottomKeys(keys);localStorage.setItem("ms-factory-bottom-keys",JSON.stringify(keys));}} navigationKeys={authorizedNavigation.map(item=>item.key)} navigationVisibleKeys={navigationVisibleKeys??authorizedNavigation.map(item=>item.key)} onNavigationVisibleKeysChange={keys=>{const next=keys as TranslationKey[];setNavigationVisibleKeys(next);localStorage.setItem("ms-factory-navigation-visible",JSON.stringify(next));}} onMoveNavigation={moveNavigation} dashboardCardKeys={dashboardCardKeys} onDashboardCardKeysChange={keys=>{setDashboardCardKeys(keys);localStorage.setItem("ms-factory-dashboard-cards",JSON.stringify(keys));}} dashboardChartKeys={dashboardChartKeys} onDashboardChartKeysChange={keys=>{setDashboardChartKeys(keys);localStorage.setItem("ms-factory-dashboard-charts",JSON.stringify(keys));}} dashboardShortcutKeys={dashboardShortcutKeys} onDashboardShortcutKeysChange={keys=>{setDashboardShortcutKeys(keys);localStorage.setItem("ms-factory-dashboard-shortcuts",JSON.stringify(keys));}} workflowVisibleKeys={workflowVisibleKeys} onWorkflowVisibleKeysChange={keys=>{setWorkflowVisibleKeys(keys);localStorage.setItem("ms-factory-workflows-visible",JSON.stringify(keys));}}/></Suspense></div>}
           {(workspaceTabs.some(tab=>tab.page==="reports")||active==="reports")&&<div hidden={active!=="reports"}><Suspense fallback={<div className="page-loading"><img src={companyLogoSrc(companyBranding)} alt=""/><span>{isArabic?"جارٍ تجهيز الصفحة…":"Preparing page…"}</span><span className="page-loading-bar"><i/></span></div>}><ReportsPage language={language} isActive={active==="reports"} onOpenSource={openReportSource}/></Suspense></div>}
           {(workspaceTabs.some(tab=>tab.page==="timeline")||active==="timeline")&&<div hidden={active!=="timeline"}><Suspense fallback={<div className="page-loading"><img src={companyLogoSrc(companyBranding)} alt=""/><span>{isArabic?"جارٍ تجهيز الصفحة…":"Preparing page…"}</span><span className="page-loading-bar"><i/></span></div>}><MovementTimelinePage language={language} canSalesWrite={moduleAccessLevels.sales==="write"} canPurchasesWrite={moduleAccessLevels.purchases==="write"} canTreasuryWrite={moduleAccessLevels.treasury==="write"} isActive={active==="timeline"}/></Suspense></div>}
           </Suspense></WorkspaceErrorBoundary>

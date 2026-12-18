@@ -1,5 +1,30 @@
 export type PdfShareResult = "shared" | "downloaded" | "cancelled" | "printed";
 
+export type DocumentShareInfo = {
+  partyName?: string | null;
+  dateLabel?: string | null;
+  fallbackTitle?: string;
+};
+
+/** Converts a date to the file-name form dd-mm-yyyy. */
+export function normalizeShareDate(value?: string | null): string {
+  const text = String(value ?? "").trim();
+  if (!text || text === "—") return "";
+  let match = /^(\d{4})-(\d{2})-(\d{2})(?:[T\s].*)?$/.exec(text);
+  if (match) return `${match[3]}-${match[2]}-${match[1]}`;
+  match = /^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4})$/.exec(text);
+  if (match) return `${match[1].padStart(2, "0")}-${match[2].padStart(2, "0")}-${match[3]}`;
+  return text.replace(/\//g, "-");
+}
+
+/** Builds the shared PDF file name as "customer name - dd-mm-yyyy". */
+export function buildDocumentShareFilename(partyName?: string | null, dateLabel?: string | null, fallbackTitle?: string): string {
+  const party = String(partyName ?? "").trim().replace(/^—+$/, "");
+  const date = normalizeShareDate(dateLabel);
+  const raw = [party, date].filter(Boolean).join(" - ") || fallbackTitle || "Document";
+  return raw.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, " ").replace(/\s+/g, " ").trim() || "Document";
+}
+
 // Geometry properties are resolved to px against the on-screen modal (often a
 // narrow mobile card). Copying them into a standalone A4 print window freezes
 // every child at the modal's width and squeezes/clips the printed document.
@@ -246,28 +271,7 @@ function makePdf(pageImages: Uint8Array[], imageWidth: number, pagePixelHeights:
   return new Blob([concatBytes(parts)], { type: "application/pdf" });
 }
 
-export async function shareElementAsPdf(element: HTMLElement, filename: string, shareText = "", options?: { whatsappPhone?: string }): Promise<PdfShareResult> {
-  const wantsWhatsApp = options?.whatsappPhone !== undefined;
-  const whatsappDigits = (options?.whatsappPhone || "").replace(/[^\d]/g, "");
-  const whatsappUrl = `https://wa.me/${whatsappDigits}?text=${encodeURIComponent(shareText)}`;
-  // WhatsApp needs an actual file: open the chat synchronously (popup-safe)
-  // on browsers that cannot share files, then download the PDF for attaching.
-  let whatsappWindow: Window | null = null;
-  if (wantsWhatsApp) {
-    const probe = new File([new Uint8Array([0])], "probe.pdf", { type: "application/pdf" });
-    const canShareFiles = typeof navigator.canShare === "function" && navigator.canShare({ files: [probe] });
-    if (!canShareFiles) whatsappWindow = window.open(whatsappUrl, "_blank");
-  }
-  // Browsers without the Web Share API (desktop Chrome/Firefox in this
-  // environment) cannot receive a shared file, and a downloaded raster PDF
-  // is just a picture of the document. Open the real A4 document instead so
-  // the user saves a true text PDF from the print dialog.
-  const earlyShare = navigator as Navigator & { share?: (data: ShareData) => Promise<void> };
-  if (!wantsWhatsApp && !earlyShare.share) {
-    try {
-      if (await printElementAsA4(element, filename)) return "printed";
-    } catch { /* fall through to raster + download */ }
-  }
+export async function shareElementAsPdf(element: HTMLElement, filename: string): Promise<PdfShareResult> {
   await document.fonts.ready;
   const clone = element.cloneNode(true) as HTMLElement;
   copyComputedStyles(element, clone);
@@ -329,34 +333,19 @@ export async function shareElementAsPdf(element: HTMLElement, filename: string, 
       pageImages.push({ jpeg: await canvasJpeg(page), height: sliceHeight });
     }
     const pagePdf = makePdf(pageImages.map(p => p.jpeg), width, pageImages.map(p => p.height));
-    const safeName = filename.toLowerCase().endsWith(".pdf") ? filename : filename + ".pdf";
+    const cleanName = filename.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, " ").replace(/\s+/g, " ").trim() || "Document";
+    const safeName = cleanName.toLowerCase().endsWith(".pdf") ? cleanName : cleanName + ".pdf";
     const file = new File([pagePdf], safeName, { type: "application/pdf" });
     const shareNavigator = navigator as Navigator & { canShare?: (data: { files: File[] }) => boolean; share?: (data: ShareData) => Promise<void> };
-    // Open the native share sheet whenever the browser offers it: the mobile
-    // sheet receives the PDF file itself; desktop browsers that cannot share
-    // files still open their share picker with the document title/message
-    // instead of silently downloading. Download is only the last fallback
-    // for browsers with no Web Share support at all.
-    if (shareNavigator.share) {
-      const title = safeName.replace(/\.pdf$/i, "");
-      const canShareFile = shareNavigator.canShare?.({ files: [file] }) === true;
-      if (canShareFile) {
-        try {
-          await shareNavigator.share({ files: [file], title, ...(shareText ? { text: shareText } : {}) });
-          return "shared";
-        } catch (error) {
-          if (error instanceof DOMException && error.name === "AbortError") return "cancelled";
-          // fall through to the text share picker below
-        }
-      }
-      if (!wantsWhatsApp) {
-        try {
-          await shareNavigator.share({ title, ...(shareText ? { text: shareText } : {}) });
-          return "shared";
-        } catch (error) {
-          if (error instanceof DOMException && error.name === "AbortError") return "cancelled";
-          // fall through to download
-        }
+    // Mobile browsers with file sharing get the native share sheet with the
+    // actual PDF file. Desktops without file sharing download the same file.
+    if (shareNavigator.share && shareNavigator.canShare?.({ files: [file] }) === true) {
+      try {
+        await shareNavigator.share({ files: [file], title: safeName.replace(/\.pdf$/i, "") });
+        return "shared";
+      } catch (error) {
+        if (error instanceof DOMException && error.name === "AbortError") return "cancelled";
+        // fall through to download when sharing fails for any other reason
       }
     }
     const url = URL.createObjectURL(pagePdf);
@@ -367,7 +356,6 @@ export async function shareElementAsPdf(element: HTMLElement, filename: string, 
     anchor.click();
     anchor.remove();
     window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
-    if (wantsWhatsApp && !whatsappWindow) whatsappWindow = window.open(whatsappUrl, "_blank");
     return "downloaded";
   } catch (error) {
     // Last resort: if rasterization is blocked (tainted canvas / image load),
@@ -379,7 +367,7 @@ export async function shareElementAsPdf(element: HTMLElement, filename: string, 
   }
 }
 
-export async function shareSummaryAsPdf(filename:string,title:string,fields:Array<[string,string]>,shareText="",formInput?:{ar:boolean;partyName?:string;dateLabel?:string;phone?:string;message?:string;fallbackTitle?:string}):Promise<PdfShareResult>{
+export async function shareSummaryAsPdf(filename:string,title:string,fields:Array<[string,string]>,info?:DocumentShareInfo):Promise<PdfShareResult>{
  const root=document.createElement("div");
  root.dir="rtl";
  Object.assign(root.style,{position:"fixed",inset:"0 auto auto -10000px",width:"760px",padding:"36px",background:"#fff",color:"#111",fontFamily:"Times New Roman,serif",fontSize:"16px",lineHeight:"1.7",boxSizing:"border-box"});
@@ -388,14 +376,13 @@ export async function shareSummaryAsPdf(filename:string,title:string,fields:Arra
  for(const [label,value] of fields){const tr=document.createElement("tr");for(const text of [label,value]){const td=document.createElement("td");td.textContent=text;Object.assign(td.style,{border:"1px solid #cbd5e1",padding:"10px",verticalAlign:"top"});tr.appendChild(td);}table.appendChild(tr);}
  root.appendChild(table);document.body.appendChild(root);
  try{
-  if(formInput){
-   const {openDocumentShareForm}=await import("./shareForm");
-   const form=await openDocumentShareForm({...formInput,message:formInput.message||shareText});
-   if(!form)return "cancelled";
-   return form.channel==="whatsapp"
-    ?shareElementAsPdf(root,form.title,form.message,{whatsappPhone:form.phone})
-    :shareElementAsPdf(root,form.title,form.message);
-  }
-  return await shareElementAsPdf(root,filename,shareText);
+  const shareName=buildDocumentShareFilename(info?.partyName,info?.dateLabel,info?.fallbackTitle||filename||title);
+  return await shareElementAsPdf(root,shareName);
  }finally{root.remove();}
+}
+
+/** Share an existing document view directly as "customer name - dd-mm-yyyy.pdf". */
+export async function shareDocumentPdf(element:HTMLElement,input:DocumentShareInfo):Promise<PdfShareResult>{
+ const filename=buildDocumentShareFilename(input.partyName,input.dateLabel,input.fallbackTitle);
+ return shareElementAsPdf(element,filename);
 }

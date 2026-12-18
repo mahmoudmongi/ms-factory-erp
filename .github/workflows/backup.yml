@@ -34,8 +34,8 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 20
-      - name: Install PostgreSQL client tools
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client
+      - name: Install PostgreSQL client and AWS CLI
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client awscli
       - name: Dump QA database and upload to Backblaze B2
         env:
           DATABASE_URL: ${{ secrets.QA_DATABASE_URL }}

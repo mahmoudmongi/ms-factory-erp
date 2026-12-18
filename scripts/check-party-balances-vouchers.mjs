@@ -134,8 +134,11 @@ const dashboard = read("src/modules/dashboard/DashboardPage.tsx");
 const reports = read("src/modules/reports/ReportsPage.tsx");
 const settingsPage = read("src/modules/settings/SettingsPage.tsx");
 
-assert.match(internalProd, /useState<"created"/, "Internal production must default to newest-first by creation date");
-assert.match(subcontract, /useState<"created"/, "Subcontracting must default to newest-first by creation date");
+assert.match(internalProd, /useState<"created"\|"number"[^>]*>\("number"\)/, "Internal production must default to order number");
+assert.match(internalProd, /\[sortDirection,setSortDirection\]=useState<"asc"\|"desc">\("desc"\)/, "Internal production default sort direction must be descending");
+assert.match(subcontract, /useState<"created"\|"number"[^>]*>\("number"\)/, "Subcontracting must default to order number");
+assert.match(subcontract, /\[sortDirection,setSortDirection\]=useState<"asc"\|"desc">\("desc"\)/, "Subcontracting default sort direction must be descending");
+assert.match(stages, /\[sortDirection,setSortDirection\]=useState<"asc"\|"desc">\("desc"\)/, "External stages default sort direction must be descending");
 assert.match(inventoryPage, /setSortDirection\("desc"\)/, "Inventory date tabs must default newest-first");
 assert.match(hrPage, /setSortDirection\("desc"\)/, "HR date tabs must default newest-first");
 assert.match(fixedAssets, /order\("acquisition_date",\{ascending:false\}\)/, "Fixed assets must load newest acquisition first");

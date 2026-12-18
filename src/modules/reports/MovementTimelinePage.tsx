@@ -8,8 +8,7 @@ import { currencyLabel, formatDate, shortDocumentNumber, shortJournalNumber, cle
 import DateRangeFilter from "../../components/DateRangeFilter";
 import { companyDisplayName, getCachedBranding } from "../../lib/branding";
 import { printInvoiceDocument, shareInvoiceDocument, type InvoiceDocumentData } from "../../lib/invoiceDocument";
-import { printElementAsA4 } from "../../lib/pdf";
-import { shareDocumentPdf } from "../../lib/shareForm";
+import { printElementAsA4, shareDocumentPdf } from "../../lib/pdf";
 import { downloadExcelFile } from "../../lib/export";
 
 type Kind = "sales_invoice" | "purchase_invoice" | "cash_document" | "cash_transfer";
@@ -233,37 +232,8 @@ export default function MovementTimelinePage({ language, canSalesWrite, canPurch
     }
   }
 
-  function detailShareMessage(): string {
-    if (!detailRow || !detail) return "";
-    const partyName = detail.party ? (ar ? detail.party.name_ar : (detail.party.name_en || detail.party.name_ar)) : "";
-    const greeting = partyName ? (ar ? `مرحباً ${partyName}` : `Hello ${partyName}`) : (ar ? "مرحباً" : "Hello");
-    const dateLabel = formatDate(detail.document_date || detail.transfer_date || detailRow.date);
-    const currency = detail.currency_code || detailRow.currency;
-    if (detailRow.kind === "sales_invoice" || detailRow.kind === "purchase_invoice") {
-      const total = Math.max(0, (detail.lines || []).reduce((s: number, l: any) => s + Number(l.line_total || 0), 0) - Number(detail.header_discount_amount || 0));
-      const amount = `${total.toLocaleString("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 2 })} ${currencyLabel(currency, ar)}`;
-      return ar
-        ? `${greeting}، مرفق فاتورة ${detailRow.kind === "purchase_invoice" ? "المشتريات" : "المبيعات"} بتاريخ ${dateLabel} بإجمالي ${amount}.`
-        : `${greeting}, please find the ${detailRow.kind === "purchase_invoice" ? "purchase" : "sales"} invoice dated ${dateLabel} for ${amount}.`;
-    }
-    const amount = `${Number(detail.amount || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${currencyLabel(currency, ar)}`;
-    if (detailRow.kind === "cash_document") {
-      const typeLabel = detail.document_type === "receipt" ? (ar ? "سند قبض" : "receipt voucher")
-        : detail.document_type === "payment" ? (ar ? "سند صرف" : "payment voucher")
-        : detail.document_type === "customer_refund" ? (ar ? "سند رد نقدي لعميل" : "customer refund voucher")
-        : (ar ? "سند تحصيل رد مورد" : "supplier refund voucher");
-      return ar
-        ? `${greeting}، مرفق ${typeLabel} بتاريخ ${dateLabel} بقيمة ${amount}.`
-        : `${greeting}, please find the ${typeLabel} dated ${dateLabel} for ${amount}.`;
-    }
-    return ar
-      ? `${greeting}، مرفق تحويل بين الخزائن بتاريخ ${dateLabel} بقيمة ${amount}.`
-      : `${greeting}, please find the cash transfer dated ${dateLabel} for ${amount}.`;
-  }
-
   function shareDetail() {
     if (!detailRow || !detail) return;
-    const message = detailShareMessage();
     if (detailRow.kind === "sales_invoice" || detailRow.kind === "purchase_invoice") {
       const branding = getCachedBranding();
       const partyName = detail.party ? (ar ? detail.party.name_ar : (detail.party.name_en || detail.party.name_ar)) : "—";
@@ -272,13 +242,13 @@ export default function MovementTimelinePage({ language, canSalesWrite, canPurch
         statusLabel: statusLabel(detail.status || ""), currency: detail.currency_code || detailRow.currency, headerDiscount: Math.max(0, Number(detail.header_discount_amount || 0)),
         lines: (detail.lines || []).map((line: any) => ({ name: (ar ? line.product?.name_ar : (line.product?.name_en || line.product?.name_ar)) || line.product?.sku || "—", variant: [line.variant?.size_code, line.variant?.color_code].filter(Boolean).join(" / ") || undefined, quantity: Number(line.quantity) || 0, unitPrice: Number(line.unit_price) || 0, discount: Number(line.discount_amount) || 0, total: Number(line.line_total) || 0 })),
         notes: cleanDisplayNote(detail.notes) || undefined };
-      void shareInvoiceDocument(data, message);
+      void shareInvoiceDocument(data);
     } else if (detailRef.current) {
       const partyName = detail.party ? (ar ? detail.party.name_ar : (detail.party.name_en || detail.party.name_ar)) : "";
       const dateLabel = formatDate(detail.document_date || detail.transfer_date || detailRow.date);
       const isCash = detailRow.kind === "cash_document";
       const fallbackTitle = ar ? (isCash ? "سند خزينة" : "تحويل بين الخزائن") : (isCash ? "Cash voucher" : "Cash transfer");
-      void shareDocumentPdf(detailRef.current, { ar, partyName, dateLabel, phone: detail.party?.phone || "", message, fallbackTitle });
+      void shareDocumentPdf(detailRef.current, { partyName, dateLabel, fallbackTitle });
     }
   }
 

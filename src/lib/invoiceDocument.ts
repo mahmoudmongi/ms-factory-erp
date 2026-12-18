@@ -1,5 +1,4 @@
-import { printInlineElementAsA4, shareElementAsPdf } from "./pdf";
-import { openDocumentShareForm } from "./shareForm";
+import { buildDocumentShareFilename, printInlineElementAsA4, shareElementAsPdf } from "./pdf";
 import { currencyLabel } from "./format";
 import { partyDisplayBalance } from "./money";
 
@@ -415,26 +414,17 @@ function withDocumentElement<T>(built: HTMLElement, run: (element: HTMLElement) 
   return run(element).finally(() => element.remove());
 }
 
-/** Share the clean invoice exactly as printed: the form asks for the
- *  customer name, date, phone and message before the PDF is prepared. */
-export async function shareInvoiceDocument(data: InvoiceDocumentData, shareText = ""): Promise<"shared" | "downloaded" | "cancelled" | "printed"> {
-  const form = await openDocumentShareForm({
-    ar: data.language === "ar",
-    partyName: data.partyName,
-    dateLabel: data.documentDateLabel,
-    phone: data.partyPhone,
-    message: shareText,
-    fallbackTitle: data.language === "ar" ? "فاتورة" : "Invoice",
-  });
-  if (!form) return "cancelled";
-  const filename = form.title;
-  const message = form.message;
+/** Share the clean invoice exactly as printed as "customer name - dd-mm-yyyy.pdf". */
+export async function shareInvoiceDocument(data: InvoiceDocumentData): Promise<"shared" | "downloaded" | "cancelled" | "printed"> {
+  const filename = buildDocumentShareFilename(
+    data.partyName,
+    data.documentDateLabel,
+    data.language === "ar" ? "فاتورة" : "Invoice",
+  );
   // Sent copies use the same full invoice layout as the printed document
   // (signature boxes included) rather than a reduced shared variant.
   return withDocumentElement(buildInvoiceDocumentElement(data), element =>
-    form.channel === "whatsapp"
-      ? shareElementAsPdf(element, filename, message, { whatsappPhone: form.phone })
-      : shareElementAsPdf(element, filename, message)
+    shareElementAsPdf(element, filename)
   );
 }
 
@@ -696,22 +686,14 @@ export function buildStatementDocumentElement(data: StatementDocumentData, optio
 
 /** Share the clean statement: native share sheet with the PDF file where the
  *  browser supports it (mobile), otherwise the text A4 print document. */
-export async function shareStatementDocument(data: StatementDocumentData, shareText = ""): Promise<"shared" | "downloaded" | "cancelled" | "printed"> {
-  const form = await openDocumentShareForm({
-    ar: data.language === "ar",
-    partyName: data.partyName,
-    dateLabel: data.generatedAtLabel,
-    phone: data.partyPhone,
-    message: shareText,
-    fallbackTitle: data.language === "ar" ? "كشف حساب" : "Account statement",
-  });
-  if (!form) return "cancelled";
-  const shareName = form.title;
-  const message = form.message;
+export async function shareStatementDocument(data: StatementDocumentData): Promise<"shared" | "downloaded" | "cancelled" | "printed"> {
+  const shareName = buildDocumentShareFilename(
+    data.partyName,
+    data.generatedAtLabel,
+    data.language === "ar" ? "كشف حساب" : "Account statement",
+  );
   return withDocumentElement(buildStatementDocumentElement(data, { shared: true }), element =>
-    form.channel === "whatsapp"
-      ? shareElementAsPdf(element, shareName, message, { whatsappPhone: form.phone })
-      : shareElementAsPdf(element, shareName, message)
+    shareElementAsPdf(element, shareName)
   );
 }
 

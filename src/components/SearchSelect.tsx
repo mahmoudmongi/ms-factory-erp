@@ -37,9 +37,16 @@ export default function SearchSelect({ value, onChange, options, placeholder, em
   }, [value]);
 
   const query = text.trim().toLowerCase();
+  const uniqueOptions: SearchSelectOption[] = [];
+  const seenOptionIds = new Set<string>();
+  for (const option of options) {
+    if (seenOptionIds.has(option.id)) continue;
+    seenOptionIds.add(option.id);
+    uniqueOptions.push(option);
+  }
   const filtered = (query
-    ? options.filter(o => `${o.name} ${o.searchText || ""}`.toLowerCase().includes(query))
-    : options).slice(0, 12);
+    ? uniqueOptions.filter(o => `${o.name} ${o.searchText || ""}`.toLowerCase().includes(query))
+    : uniqueOptions).slice(0, 12);
 
   function pick(option: SearchSelectOption) {
     setText(option.name);

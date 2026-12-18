@@ -434,8 +434,8 @@ export default function ProductsPage({ language,canWrite=false,isActive=true }: 
       <article><span>{ar?"متغيرات (الكل)":"Variants (all)"}</span><strong>{variantTotal}</strong></article>
     </div>
     <div className="panel catalog-table-panel">
-      <div className="module-toolbar" style={{padding:"15px 18px 0",margin:"0"}}>
-        <div style={{display:"flex",alignItems:"center",gap:8,color:"#7e8ba2"}}><Package size={18}/><strong style={{color:"#26334a",fontSize:14}}>{ar?"الأصناف المسجلة":"Registered Items"}</strong></div>
+      <div className="panel-toolbar">
+        <div className="panel-heading-row"><Package size={18}/><strong>{ar?"الأصناف المسجلة":"Registered Items"}</strong></div>
         <select value={filter} onChange={e=>setFilter(e.target.value)} aria-label={t.all}>
           <option value="all">{t.all}</option>{productTypes.map(type=><option key={type.code} value={type.code}>{ar?type.name_ar:(type.name_en||type.name_ar)}</option>)}
         </select>
@@ -485,7 +485,7 @@ export default function ProductsPage({ language,canWrite=false,isActive=true }: 
         </div>
         {!editingId&&draft.kind==="finished_good"&&<><label>{t.sizes}<input value={draft.sizes} onChange={e=>setDraft({...draft,sizes:e.target.value})}/></label><label>{t.colors}<input value={draft.colors} onChange={e=>setDraft({...draft,colors:e.target.value})}/></label></>}
       </div>
-      {!editingId&&draft.kind==="finished_good"&&<p style={{fontSize:11,color:"#8792a5"}}>{t.variantsHint}</p>}
+      {!editingId&&draft.kind==="finished_good"&&<p style={{fontSize:11,color:"var(--erp-muted)"}}>{t.variantsHint}</p>}
       {!units.length&&<p className="field-error">{t.noUnits}</p>}
       {error&&<div className="field-error">{error}</div>}
       <div className="catalog-form-actions"><button type="button" className="catalog-button" onClick={()=>setShowForm(false)}>{t.cancel}</button><button type="submit" disabled={busy||!units.length||(!editingId&&!warehouses.length)} className="catalog-button primary"><Plus size={15}/>{busy?"…":editingId?t.update:t.create}</button></div>

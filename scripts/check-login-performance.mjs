@@ -57,11 +57,17 @@ assert.doesNotMatch(tradingPage, /useEffect\(\(\)=>\{void load\(\);\},\[language
 assert.match(tradingPage, /if\(view!=="orders"\)return;/, "TradingPage orders load must wait until the orders tab is actually opened.");
 assert.match(tradingPage, /ordersLoadedKeyRef/, "TradingPage must load orders data only once per kind+language.");
 
-// --- Invoice pages: one parallel second phase, no sequential waterfalls ----
-for (const [name, src] of [["SalesInvoicePage", salesPage], ["PurchaseInvoicePage", purchasePage]]) {
-  assert.match(src, /const \[variantResult,productUnitResult,meta,/, `${name}: variants/units/meta/lines/settlements must load in ONE parallel batch after phase 1.`);
-  assert.doesNotMatch(src, /const variantResult=productIds\.length\?await cachedRows<Variant>/, `${name}: variants must not be awaited sequentially before product units.`);
-}
+// --- Invoice pages: no sequential waterfalls --------------------------------
+// Purchases keep one parallel detail batch after phase 1. Sales renders the
+// register from invoice_register right after stage 1 (page + counters), loads
+// reference lists + variants/units in parallel afterwards, and fetches each
+// invoice's lines/meta/settlement on demand when a row is opened or posted.
+assert.match(purchasePage, /const \[variantResult,productUnitResult,meta,/, "PurchaseInvoicePage: variants/units/meta/lines/settlements must load in ONE parallel batch after phase 1.");
+assert.doesNotMatch(purchasePage, /const variantResult=productIds\.length\?await cachedRows<Variant>/, "PurchaseInvoicePage: variants must not be awaited sequentially before product units.");
+assert.match(salesPage, /const \[variantResult,productUnitResult\]=await Promise\.all\(\[/, "SalesInvoicePage: variants and product units must load in ONE parallel batch in stage 2.");
+assert.doesNotMatch(salesPage, /const variantResult=productIds\.length\?await cachedRows<Variant>/, "SalesInvoicePage: variants must not be awaited sequentially before product units.");
+assert.ok(salesPage.includes('setInvoices(invoiceRows);') && salesPage.indexOf('setInvoices(invoiceRows);') < salesPage.indexOf('const [p,pa,w,cur,unitResult,org,setup]') && salesPage.indexOf('setInvoices(invoiceRows);') < salesPage.indexOf('const [variantResult,productUnitResult]'), "SalesInvoicePage: the register list must render as soon as stage 1 (register + counters) resolves, before reference lists and variants load.");
+assert.match(salesPage, /async function fetchInvoiceDetail/, "SalesInvoicePage: invoice lines/meta/settlement must be fetched on demand for the opened or posted invoice.");
 
 // --- HRPage: scope + one parallel batch, tolerant indexes preserved --------
 assert.match(hrPage, /const scope=await getErpScope\(\);/, "HRPage must take the organization from the cached scope instead of branch->org sequential queries.");

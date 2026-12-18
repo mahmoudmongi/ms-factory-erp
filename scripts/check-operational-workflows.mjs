@@ -318,7 +318,7 @@ for (const contract of ["application/pdf", "canShare", "shareNavigator.share", "
   assert.ok(pdfUtility.includes(contract), `PDF export utility is missing required file/share contract: ${contract}`);
 }
 const invoiceDocumentUtility = readFileSync("src/lib/invoiceDocument.ts", "utf8");
-assert.ok(invoiceDocumentUtility.includes("shareElementAsPdf(element, filename, message)"), "Clean invoice document must share the real PDF file through the shared utility");
+assert.ok(invoiceDocumentUtility.includes("shareElementAsPdf(element, filename)"), "Clean invoice document must share the real PDF file through the shared utility");
 for (const path of ["src/modules/trading/SalesInvoicePage.tsx", "src/modules/trading/PurchaseInvoicePage.tsx"]) {
   const page = readFileSync(path, "utf8");
   assert.ok(page.includes("shareInvoiceDocument("), `Document screen must provide real PDF file sharing: ${path}`);

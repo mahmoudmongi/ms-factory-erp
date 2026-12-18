@@ -23,9 +23,16 @@ export default function ProductPicker({ products, value, onChange, onPick, place
   const [highlight, setHighlight] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
   const query = value.trim().toLowerCase();
+  const uniqueProducts: ProductPickerOption[] = [];
+  const seenProductIds = new Set<string>();
+  for (const product of products) {
+    if (seenProductIds.has(product.id)) continue;
+    seenProductIds.add(product.id);
+    uniqueProducts.push(product);
+  }
   const filtered = (query
-    ? products.filter(p => `${p.name} ${p.searchText || ""}`.toLowerCase().includes(query))
-    : products).slice(0, 12);
+    ? uniqueProducts.filter(p => `${p.name} ${p.searchText || ""}`.toLowerCase().includes(query))
+    : uniqueProducts).slice(0, 12);
 
   function pick(p: ProductPickerOption) {
     onChange(p.name);

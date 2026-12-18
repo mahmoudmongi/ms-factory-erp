@@ -93,6 +93,12 @@ button:disabled { opacity: .58; cursor: not-allowed; }
   margin: 2px 0 10px;
 }
 .module-toolbar h2 { color: var(--erp-text); font-size: clamp(20px, 1.5vw, 24px); letter-spacing: -.2px; }
+/* Section heading inside a table panel (registered items, unit list, sales
+   orders): one shared owner for icon, label and spacing in both themes. */
+.panel-heading-row { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--erp-muted); }
+.panel-heading-row strong { color: var(--erp-text); font-size: 14px; }
+.panel-subheading { padding: 14px 14px 2px; }
+.panel-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin: 0; padding: 14px 14px 2px; }
 /* Desktop toolbars keep title, hint, tabs and actions on one row so the data
    starts higher; the hint truncates instead of pushing the actions to a
    second row. */
@@ -245,6 +251,9 @@ html[data-theme="dark"] .erp-period-filter>button.selected {
 
 /* Tables and feedback */
 .table-wrap { border-radius: 10px; }
+/* Page/row-count footer under register tables (invoices, returns, vouchers,
+   transfers): label on the start edge, Previous/Next on the end edge. */
+.list-pagination { justify-content: space-between; padding: 10px 12px; }
 table { border-collapse: separate; border-spacing: 0; }
 th { color: var(--erp-muted); font-weight: 700; background: var(--erp-surface-soft); }
 td { color: var(--erp-text); }
@@ -334,6 +343,26 @@ html body #root .one-step-auto-stock input { width: 16px; height: 16px; min-heig
 .search-select-clear { position: absolute; top: 50%; inset-inline-end: 6px; transform: translateY(-50%); display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 999px; background: transparent; color: var(--erp-muted); cursor: pointer; }
 .search-select-clear:hover { background: var(--erp-surface-soft); color: var(--erp-text); }
 .search-select-chevron { position: absolute; top: 50%; inset-inline-end: 10px; transform: translateY(-50%); display: inline-flex; align-items: center; color: var(--erp-muted); pointer-events: none; }
+/* Global searchable dropdown for every native <select> (enhanced in
+   src/lib/searchableSelect.ts). Portaled to <body>, so it owns its type and
+   colors instead of inheriting the #root control skin. */
+.erp-select-popup { position: fixed; z-index: 4000; color: var(--erp-text); font-family: "Times New Roman", "Noto Naskh Arabic", "Traditional Arabic", serif; box-sizing: border-box; }
+.erp-select-search-wrap { display: flex; }
+.erp-select-search { width: 100%; min-width: 0; min-height: 36px; padding: 7px 10px; border: 1px solid var(--erp-border); border-radius: 8px; background: var(--erp-surface); color: var(--erp-text); font: inherit; font-size: 14px; line-height: 1.4; outline: 0; box-sizing: border-box; }
+.erp-select-popup .erp-select-search { min-height: 0; }
+.erp-select-search:focus { border-color: #7899d7; box-shadow: 0 0 0 3px rgba(55, 105, 195, .14); }
+.erp-select-search::placeholder { color: var(--erp-muted); opacity: .88; }
+.erp-select-options { position: absolute; inset-inline: 0; top: calc(100% + 4px); z-index: 1; display: flex; flex-direction: column; gap: 2px; max-height: var(--erp-select-list-max, 330px); padding: 4px; overflow-y: auto; overscroll-behavior: contain; border: 1px solid var(--erp-border); border-radius: 10px; background: var(--erp-surface); box-shadow: 0 14px 34px rgba(15, 25, 45, .20); box-sizing: border-box; }
+.erp-select-popup.is-above .erp-select-options { top: auto; bottom: calc(100% + 4px); }
+.erp-select-option { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 36px; padding: 6px 10px; border: 0; border-radius: 7px; background: transparent; color: var(--erp-text); font: inherit; font-size: 14px; line-height: 1.35; text-align: start; cursor: pointer; }
+.erp-select-option.is-highlighted, .erp-select-option:hover { background: var(--erp-surface-soft); }
+.erp-select-option.is-selected { background: var(--erp-primary-soft); font-weight: 700; }
+.erp-select-option.is-disabled { opacity: .45; cursor: not-allowed; }
+.erp-select-option-label { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.erp-select-option small { flex: 0 0 auto; margin-inline-start: auto; color: var(--erp-muted); font-size: 11.5px; font-weight: 400; white-space: nowrap; }
+.erp-select-empty { position: absolute; inset-inline: 0; top: calc(100% + 4px); z-index: 1; padding: 10px; border: 1px solid var(--erp-border); border-radius: 10px; background: var(--erp-surface); box-shadow: 0 14px 34px rgba(15, 25, 45, .20); color: var(--erp-muted); font-family: "Times New Roman", "Noto Naskh Arabic", "Traditional Arabic", serif; font-size: 12.5px; text-align: center; box-sizing: border-box; }
+.erp-select-popup.is-above .erp-select-empty { top: auto; bottom: calc(100% + 4px); }
+.erp-select-hidden { opacity: 0 !important; }
 .money-input { position: relative; display: block; min-width: 0; }
 .money-input > input { width: 100%; }
 html body #root .money-input > input:not([type="checkbox"]):not([type="radio"]) { padding-inline-end: 56px !important; }
@@ -349,6 +378,7 @@ input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
    (shortDocumentNumber), so these cells are short. */
 .table-wrap td.document-number, .table-container td.document-number,
 .report-table-wrap td.document-number, .data-grid-wrap td.document-number { white-space: nowrap; }
+.table-wrap td.register-notes { white-space: normal; overflow-wrap: anywhere; min-width: 150px; }
 .erp-period-filter>button, .period-filter-actions button {
   min-height: var(--erp-control-height);
   border: 1px solid var(--erp-border);

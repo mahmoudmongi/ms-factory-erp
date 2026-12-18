@@ -32,7 +32,7 @@ for (const page of [sales, purchases]) {
  assert.ok(page.includes("{t.paymentStatus}") || page.includes('invoiceSortHeader(t.paymentStatus,"payment")'), "Settlement status column must remain visible when the table is sortable");
  assert.match(page, /\{currencyLabel\(i\.currency_code,ar\)\}/);
  assert.match(page, /settlementAmount\(i\.id,"paid_amount"\)/);
- assert.match(page, /p_invoice_ids:invoiceIds/, "Register settlements must be scoped to the loaded invoice page ids");
+ assert.match(page, /p_invoice_ids:(invoiceIds|\[id\])/, "Register settlements must be scoped to the loaded invoice page ids (bulk) or to the single opened invoice (on-demand detail)");
 }
 assert.match(types, /invoice_settlement_status: \{/);
 assert.match(types, /outstanding_amount: number \| null/);
