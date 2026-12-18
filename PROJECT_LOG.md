@@ -2023,3 +2023,18 @@ Added date-range controls to subcontractor custody valuation and the detailed cu
   - النتيجة: `node --test tests/db/full-cost.test.mjs` ✅ **2/2**، يثبت صيغة التكلفة الكاملة: `Σ(issued-returned)*unit_cost + Σ(amount*exchange_rate) + Σ(consumed quantity*unit_cost)` = 604 لكل من أمر الإنتاج وأمر التصنيع، مع استبعاد حركة الهالك.
 - **التحقق الشامل:** `npm run test:db` ✅ **94/94** (بعد إضافة الاختبارين)، `npm run build` ✅ (`check:all` 65 فحصاً + typecheck + Vite).
 - **معلّق:** `supabase/functions/deno.lock` ما زال غير ملتزم (أنشأه `npx deno`). النشر والنسخ الاحتياطي وسجل الهجرات كما وُثّق أعلاه.
+
+## 2026-12-18 — تشخيص سجل هجرات QA عبر MCP وقرار عدم التعديل
+
+- **الأداة:** استُخدم MCP الخاص بـ QA (`tools.supabase.execute_sql`) في **عمليات قراءة فقط** ومحاكاات داخل `BEGIN/ROLLBACK` — لم تُجرَ أي كتابة على `supabase_migrations.schema_migrations`.
+- **تطوّر أرقام المقارنة** (372 ملفاً محلياً مقابل 388 صفاً في QA):
+  1. مطابقة بالاسم فقط: 345 مطابق / 43صفاً بلا ملف / 29 ملفاً بلا صف / تعارضان.
+  2. إضافة المطابقة بالإصدار أو بالختم المضمّن في الاسم: 358 / 30 / 16 / تعارضان.
+  3. إضافة خريطة أزواج الجزاء المسجّلة (`part1/part2`، `a..d`، `manual_fifo_*`، `unify_*`، `product_branch_balances_20261215140000`، `report_movement_ledger_20261215170000`…): **384 صفاً مطابقاً**، تبقّى **4 صفوف** بلا ملف (`qa_foundation_reconciliation`, `qa_foundation_integrity_alignment`, `link_subcontract_sheet_invoices`, `subcontract_usage_ready_guard`) و**7 ملفات** بلا صف، مع 10 مجموعات متعددة الصفوف تحتاج دمج و337 ختماً يحتاج تصحيحاً.
+- **التحقق الحي من أثر الـ7 ملفات غير المسجّلة (قراءة فقط):**
+  - الهجرات الأربع `*_legacy_duplicate`: أثرها موجود عبر الملفات غير المكرّرة — `public.accounting_financial_statement(uuid,date,date,text)` ✅، جدول `public.cost_centers` ✅، عمود `journal_lines.cost_center_id` ✅، `public.accounting_cost_center_statement(uuid,date,date)` ✅، و`private.create_journal_draft_impl` ✅.
+  - `20261212170000_journal_line_party_attribution`: عمود `party_id` ✅، فهرس `journal_lines_party_id_idx` ✅، **166 سطراً منسوباً** ✅.
+  - `20261212171000_journal_line_party_from_manager_export`: نفس الإسناد موجود (166 سطراً) ✅.
+  - `20261213152000_guard_purchase_edit_fifo_rebuild`: دالة `private.edit_posted_purchase_invoice_impl` تحتوي حارس `resurrect consumed stock` وتحديث `stock_cost_layers.layer_date` وإعادة بناء `stock_movements` ✅.
+- **القرار (بعد موافقة المستخدم):** **لا تعديل على الإطلاق** على `schema_migrations` ولا على دوال `private.mgr_import_*` التسع. الانحراف **تسجيلي محاسبي فقط** بلا أي فجوة في المخطط أو الوظائف؛ تعديل جدول نظامي بهذا الحجم مدمّر بلا مكسب وظيفي، خاصة مع غياب اختبار استعادة. يبقى كعائق ترقية موثّق، ويُعتمد اصطلاح: أي هجرة تُطبَّق عبر `execute_sql` تُسجَّل بصريحة ملفها بالضبط، ولا يُستخدم `apply_migration` لما بعد حتى يُحسم مسار التسوية.
+- **النتيجة النهائية للجلسة:** لا نشر، لا مساس بالإنتاج، لا تغيير إضافي على QA غير الهجرات الأربع المطبّقة سابقاً (دمج الفترات، الملاحظات، سحب anon، والهجرة التي طُبّقت بالخطأ قبل التدقيق).
