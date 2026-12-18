@@ -9,6 +9,10 @@ const RETURN_RPCS = [
   'create_purchase_return_draft(uuid,text,date,uuid,jsonb,text,text)',
   'post_purchase_return(uuid)',
   'cancel_purchase_return_draft(uuid)',
+  'edit_draft_sales_return(uuid,date,text,text,jsonb)',
+  'edit_draft_purchase_return(uuid,date,text,text,jsonb)',
+  'update_draft_trade_document_line_with_reason(uuid,uuid,uuid,uuid,numeric,numeric,numeric,text)',
+  'update_draft_invoice_line_with_reason(uuid,uuid,uuid,uuid,numeric,numeric,numeric,text,numeric,numeric,numeric,numeric,text)',
 ];
 
 test('returns: RLS is enabled on return headers and lines', async () => {

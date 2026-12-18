@@ -5538,6 +5538,57 @@ export type Database = {
         }
         Returns: undefined
       }
+      update_draft_trade_document_line_with_reason: {
+        Args: {
+          p_document_id: string
+          p_discount_amount: number
+          p_line_id: string
+          p_product_id: string
+          p_quantity: number
+          p_reason: string
+          p_unit_price: number
+          p_variant_id: string | null
+        }
+        Returns: undefined
+      }
+      update_draft_invoice_line_with_reason: {
+        Args: {
+          p_accepted_quantity: number
+          p_conversion_to_base: number
+          p_discount_amount: number
+          p_invoice_id: string
+          p_line_id: string
+          p_product_id: string
+          p_quantity: number
+          p_reason: string
+          p_received_quantity: number
+          p_rejected_quantity: number
+          p_unit_code: string
+          p_unit_price: number
+          p_variant_id: string | null
+        }
+        Returns: undefined
+      }
+      edit_draft_sales_return: {
+        Args: {
+          p_lines: Json
+          p_notes: string | null
+          p_reason: string
+          p_return_date: string
+          p_return_id: string
+        }
+        Returns: undefined
+      }
+      edit_draft_purchase_return: {
+        Args: {
+          p_lines: Json
+          p_notes: string | null
+          p_reason: string
+          p_return_date: string
+          p_return_id: string
+        }
+        Returns: undefined
+      }
       create_external_production_operation: {
         Args: {
           p_contractor_party_id: string
