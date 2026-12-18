@@ -1,17 +1,27 @@
 export type PdfShareResult = "shared" | "downloaded" | "cancelled" | "printed";
 
-function copyComputedStyles(source: Element, target: Element) {
+// Geometry properties are resolved to px against the on-screen modal (often a
+// narrow mobile card). Copying them into a standalone A4 print window freezes
+// every child at the modal's width and squeezes/clips the printed document.
+// Skip them for print so the print stylesheet controls the A4 layout; the
+// raster PDF path still copies them so the captured canvas matches the modal.
+function isPrintLayoutGeometry(property: string) {
+  return /^(width|height|min-width|max-width|min-height|max-height|inline-size|block-size|min-inline-size|max-inline-size|min-block-size|max-block-size|inset|inset-.+|top|right|bottom|left|position|transform|translate|scale|rotate|flex|flex-basis|flex-grow|flex-shrink|grid-template-columns|grid-template-rows|grid-auto-columns|grid-auto-rows)$/.test(property);
+}
+
+function copyComputedStyles(source: Element, target: Element, forPrint = false) {
   const computed = getComputedStyle(source);
   const style = (target as HTMLElement).style;
   for (let i = 0; i < computed.length; i++) {
     const property = computed.item(i);
+    if (forPrint && isPrintLayoutGeometry(property)) continue;
     style.setProperty(property, computed.getPropertyValue(property), computed.getPropertyPriority(property));
   }
   const sourceChildren = Array.from(source.children);
   const targetChildren = Array.from(target.children);
   sourceChildren.forEach((child, index) => {
     const targetChild = targetChildren[index];
-    if (targetChild) copyComputedStyles(child, targetChild);
+    if (targetChild) copyComputedStyles(child, targetChild, forPrint);
   });
 }
 
@@ -68,7 +78,37 @@ async function printElementAsA4Internal(element: HTMLElement, title: string, cop
   if (!printWindow) return false;
   const safeTitle = title.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
   const direction = element.dir || document.documentElement.dir || "rtl";
-  const styles = "@page{size:A4;margin:12mm}*{box-sizing:border-box!important;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}html,body{margin:0!important;padding:0!important;width:100%!important;background:#fff!important;color:#111!important}body{font-family:'Times New Roman',serif;font-size:11pt;line-height:1.45}table{width:100%!important;border-collapse:collapse!important;display:table!important}thead{display:table-header-group!important}tbody{display:table-row-group!important}tfoot{display:table-footer-group!important}tr{display:table-row!important;break-inside:avoid}th,td{display:table-cell!important;overflow-wrap:anywhere!important;word-break:break-word;white-space:normal!important}img{max-width:100%;height:auto}.document-detail-lines,.table-wrap{max-height:none!important;height:auto!important;overflow:visible!important}.catalog-modal,.party-statement-modal{position:static!important;inset:auto!important;width:100%!important;min-width:0!important;max-width:none!important;max-height:none!important;height:auto!important;overflow:visible!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;box-shadow:none!important;transform:none!important}.inv-doc-meta-row>div{width:auto!important;min-width:0!important}";
+  const printOrigin = location.origin || "";
+  // Print layout contract: fit the A4 printable width without squeezing numeric
+  // columns (numbers stay on one line), keep official headers/colors, and put
+  // clean document clones at the page width instead of modal widths.
+  const styles =
+    "@page{size:A4;margin:12mm}" +
+    "*{box-sizing:border-box!important;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}" +
+    "html,body{margin:0!important;padding:0!important;width:100%!important;background:#fff!important;color:#111!important}" +
+    "body{font-family:'Times New Roman',serif;font-size:11pt;line-height:1.45}" +
+    "table{width:100%!important;border-collapse:collapse!important;table-layout:fixed!important;display:table!important}" +
+    "thead{display:table-header-group!important}tbody{display:table-row-group!important}tfoot{display:table-footer-group!important}tr{display:table-row!important;break-inside:avoid}" +
+    "th,td{display:table-cell!important;padding:4px 6px!important;font-size:10.5pt!important;line-height:1.35!important;overflow-wrap:break-word!important;word-break:normal!important;white-space:normal!important}" +
+    "th.inv-num,td.inv-num{white-space:nowrap!important;overflow-wrap:normal!important;word-break:normal!important;font-variant-numeric:tabular-nums!important}" +
+    "img{max-width:100%;height:auto}" +
+    ".document-detail-lines,.table-wrap{max-height:none!important;height:auto!important;overflow:visible!important}" +
+    ".catalog-modal,.party-statement-modal{position:static!important;inset:auto!important;width:100%!important;min-width:0!important;max-width:none!important;max-height:none!important;height:auto!important;overflow:visible!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;box-shadow:none!important;transform:none!important}" +
+    ".erp-print-document{width:100%!important;max-width:100%!important;padding:8px 14px 16px!important;font-size:10.5pt!important;line-height:1.4!important}" +
+    ".erp-print-document .inv-doc-brand img{height:44px!important;width:180px!important;max-height:44px!important}" +
+    ".erp-print-document .inv-doc-meta-row>div{width:auto!important;min-width:0!important}" +
+    // Modal documents (returns, treasury vouchers, ...): show the logo header,
+    // hide interactive panels, and let sections flow at the printable width.
+    ".company-print-header{display:flex!important;margin:0 0 10px!important;min-height:0!important}" +
+    ".company-print-header img{max-width:170px!important;max-height:74px!important;width:auto!important;height:auto!important}" +
+    ".catalog-actions,.catalog-form-actions,.invoice-print-actions,.voucher-match-panel,.catalog-form,.catalog-filters,.document-detail-actions,.document-detail-related,.notice{display:none!important}" +
+    ".document-detail-heading{position:static!important;display:flex!important;justify-content:space-between!important;align-items:flex-start!important;width:100%!important;max-width:100%!important;background:transparent!important;z-index:auto!important;margin-bottom:10px!important}" +
+    ".document-detail-meta{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:6px 10px!important;width:100%!important;max-width:100%!important;margin-bottom:8px!important}" +
+    ".document-detail-meta>div{min-width:0!important;break-inside:avoid}" +
+    ".document-detail-meta .full{grid-column:1/-1!important}" +
+    ".document-detail-total{display:flex!important;align-items:center!important;justify-content:space-between!important;width:100%!important;max-width:100%!important;margin-top:10px!important;padding:6px 10px!important;break-inside:avoid}" +
+    ".document-detail-lines,.table-wrap{width:100%!important;max-width:100%!important;min-width:0!important;display:block!important;position:static!important}" +
+    "h3{width:auto!important;max-width:100%!important;break-after:avoid;margin:10px 0 4px!important}";
   // Never leave the tab blank while fonts/images are being prepared.
   printWindow.document.open();
   printWindow.document.write('<!doctype html><html dir="' + direction + '"><head><meta charset="utf-8"><title>' + safeTitle + '</title></head><body style="font-family:serif;padding:24px">Preparing document…</body></html>');
@@ -76,35 +116,68 @@ async function printElementAsA4Internal(element: HTMLElement, title: string, cop
 
   let printed = false;
   const doPrint = () => { if (printed) return; printed = true; try { printWindow.focus(); printWindow.print(); } catch { /* leave the document open for manual print */ } };
+  // Wait for the standalone window to finish loading (including data-URL
+  // images) before opening the print dialog; otherwise Chrome can print a
+  // half-painted page. The timeout guarantees the dialog still appears when
+  // the popup's load event is not delivered for document.write output.
+  const waitForPopupReady = () => new Promise<void>(resolve => {
+    let remaining = 0;
+    let settled = false;
+    const done = () => {
+      if (settled) return;
+      settled = true;
+      window.setTimeout(doPrint, 40);
+      resolve();
+    };
+    try {
+      const images = Array.from(printWindow.document.images || []);
+      const pending = images.filter(image => !image.complete);
+      if (!pending.length) { done(); return; }
+      remaining = pending.length;
+      const oneDone = () => { remaining -= 1; if (remaining <= 0) done(); };
+      pending.forEach(image => {
+        image.addEventListener("load", oneDone, { once: true });
+        image.addEventListener("error", oneDone, { once: true });
+      });
+      window.setTimeout(done, 1200);
+    } catch {
+      done();
+    }
+  });
+  const schedulePrint = () => { void waitForPopupReady(); };
   try {
     const fontsReady = typeof document.fonts?.ready?.then === "function" ? document.fonts.ready : Promise.resolve();
     await Promise.race([fontsReady, new Promise(resolve => window.setTimeout(resolve, 1500))]);
     const clone = element.cloneNode(true) as HTMLElement;
-    if (copyStyles) { try { copyComputedStyles(element, clone); } catch { /* keep the element's own inline styles */ } }
+    if (copyStyles) { try { copyComputedStyles(element, clone, true); } catch { /* keep the element's own inline styles */ } }
     clone.querySelectorAll(".invoice-print-actions, button").forEach(node => node.remove());
+    clone.classList.add("erp-print-document");
     clone.querySelectorAll(".document-detail-lines, .table-wrap").forEach(node => {
       const block = node as HTMLElement;
       block.style.maxHeight = "none"; block.style.height = "auto"; block.style.overflow = "visible";
     });
+    // Inline images (company logo, product thumbnails) as data URLs so the
+    // about:blank print window never loses relative image paths.
+    await inlineImageSources(clone);
     Object.assign(clone.style, { position:"static", inset:"auto", width:"100%", minWidth:"0", maxWidth:"none", maxHeight:"none", height:"auto", overflow:"visible", transform:"none", margin:"0", borderRadius:"0", boxShadow:"none", background:"#fff", color:"#111", boxSizing:"border-box" });
     printWindow.document.open();
-    printWindow.document.write('<!doctype html><html lang="' + (direction === "rtl" ? "ar" : "en") + '" dir="' + direction + '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>' + safeTitle + '</title><style>' + styles + '</style></head><body>' + clone.outerHTML + '</body></html>');
+    printWindow.document.write('<!doctype html><html lang="' + (direction === "rtl" ? "ar" : "en") + '" dir="' + direction + '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><base href="' + printOrigin + '/"><title>' + safeTitle + '</title><style>' + styles + '</style></head><body>' + clone.outerHTML + '</body></html>');
+    printWindow.onload = schedulePrint;
     printWindow.document.close();
   } catch {
     // If style copying fails, still print the document markup instead of a blank tab.
     try {
       printWindow.document.open();
-      printWindow.document.write('<!doctype html><html dir="' + direction + '"><head><meta charset="utf-8"><title>' + safeTitle + '</title><style>' + styles + '</style></head><body>' + element.outerHTML + '</body></html>');
+      printWindow.document.write('<!doctype html><html dir="' + direction + '"><head><meta charset="utf-8"><base href="' + printOrigin + '/"><title>' + safeTitle + '</title><style>' + styles + '</style></head><body>' + element.outerHTML + '</body></html>');
       printWindow.document.close();
     } catch {
       printWindow.close();
       return false;
     }
   }
-  printWindow.onload = doPrint;
-  // Some browsers do not fire onload for document.write output; this fallback
-  // guarantees the print dialog opens exactly once.
-  window.setTimeout(doPrint, 400);
+  printWindow.onload = schedulePrint;
+  // Fallback for browsers that do not fire load for document.write output.
+  window.setTimeout(schedulePrint, 500);
   return true;
 }
 
@@ -306,7 +379,7 @@ export async function shareElementAsPdf(element: HTMLElement, filename: string, 
   }
 }
 
-export async function shareSummaryAsPdf(filename:string,title:string,fields:Array<[string,string]>,shareText=""):Promise<PdfShareResult>{
+export async function shareSummaryAsPdf(filename:string,title:string,fields:Array<[string,string]>,shareText="",formInput?:{ar:boolean;partyName?:string;dateLabel?:string;phone?:string;message?:string;fallbackTitle?:string}):Promise<PdfShareResult>{
  const root=document.createElement("div");
  root.dir="rtl";
  Object.assign(root.style,{position:"fixed",inset:"0 auto auto -10000px",width:"760px",padding:"36px",background:"#fff",color:"#111",fontFamily:"Times New Roman,serif",fontSize:"16px",lineHeight:"1.7",boxSizing:"border-box"});
@@ -314,5 +387,15 @@ export async function shareSummaryAsPdf(filename:string,title:string,fields:Arra
  const table=document.createElement("table");Object.assign(table.style,{width:"100%",borderCollapse:"collapse"});
  for(const [label,value] of fields){const tr=document.createElement("tr");for(const text of [label,value]){const td=document.createElement("td");td.textContent=text;Object.assign(td.style,{border:"1px solid #cbd5e1",padding:"10px",verticalAlign:"top"});tr.appendChild(td);}table.appendChild(tr);}
  root.appendChild(table);document.body.appendChild(root);
- try{return await shareElementAsPdf(root,filename,shareText);}finally{root.remove();}
+ try{
+  if(formInput){
+   const {openDocumentShareForm}=await import("./shareForm");
+   const form=await openDocumentShareForm({...formInput,message:formInput.message||shareText});
+   if(!form)return "cancelled";
+   return form.channel==="whatsapp"
+    ?shareElementAsPdf(root,form.title,form.message,{whatsappPhone:form.phone})
+    :shareElementAsPdf(root,form.title,form.message);
+  }
+  return await shareElementAsPdf(root,filename,shareText);
+ }finally{root.remove();}
 }

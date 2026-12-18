@@ -54,6 +54,15 @@ assert.ok(dashboard.includes('rpc("dashboard_finance_summary"'), "Dashboard rank
 assert.match(dashboardAggregates, /as base_value/, "Server ranking totals must be normalized to the organization base currency");
 assert.match(dashboardAggregates, /\* coalesce\(nullif\(d\.exchange_rate, 0\), 1\) as base_value/, "Server ranking totals must multiply document lines by exchange_rate (base-currency normalization)");
 assert.ok(dashboard.includes("baseCurrency"), "Ranking charts must identify the currency used");
+
+// Mobile dashboard layout: shortcuts form a compact 3-across grid and the
+// financial indicator groups flatten into one continuous 2-column grid so an
+// odd group never leaves an empty half-row slot on phones.
+assert.match(readFileSync("src/ux-polish.css", "utf8"), /@media \(max-width: 760px\) \{\s*\.dashboard-shortcuts-row \{ display: grid; grid-template-columns: repeat\(3, minmax\(0, 1fr\)\); gap: 6px; \}/, "Dashboard quick actions must be three across on phones");
+assert.match(readFileSync("src/ux-polish.css", "utf8"), /@media \(max-width: 760px\) \{\s*\.dashboard-financial-summary \{ display: grid; grid-template-columns: repeat\(2, minmax\(0, 1fr\)\); gap: 7px; \}/, "Mobile financial indicators must flatten into one continuous two-column grid");
+assert.match(readFileSync("src/ux-polish.css", "utf8"), /\.dashboard-financial-group \{ display: contents; \}/, "Financial groups must dissolve on phones so no group leaves an empty slot");
+assert.match(readFileSync("src/ux-polish.css", "utf8"), /\.dashboard-financial-grid \{ display: contents; \}/, "Per-group grids must dissolve into the summary grid on phones");
+assert.match(readFileSync("src/ux-polish.css", "utf8"), /\.dashboard-financial-summary \.metric-card \{ order: 0 !important; \}/, "Flattened mobile cards must keep document order instead of per-group inline ordering");
 assert.match(base, /html\[data-theme="dark"\][\s\S]*?\.auth-screen/, "Dark theme must cover authentication surfaces");
 
 console.log("Mobile layout, navigation overlap, chart variety and dark-theme guards passed.");
@@ -121,6 +130,9 @@ assert.match(mobilePolish, /\.report-sidebar,\s*html body #root \.report-sidebar
 assert.match(mobilePolish, /\.reports-page \.report-filter-fields \{[\s\S]{0,160}display:\s*grid !important;[\s\S]{0,80}grid-template-columns:\s*repeat\(2, minmax\(0, 1fr\)\)/, "Reports filter fields must form a two-column grid on phones, not a clipped nowrap row");
 assert.match(mobilePolish, /\.reports-page \.report-filter-fields label \{[\s\S]{0,120}flex-direction:\s*column/, "Report filter labels must stack their caption above the full-width control on phones");
 assert.match(mobilePolish, /\.reports-page \.report-filter-fields label > \.erp-date-shell,[\s\S]{0,520}width:\s*100% !important;/, "Report date/select/search controls must fill their mobile grid cell");
+assert.match(mobilePolish, /\.reports-page \.report-filter-fields label > \.erp-date-shell,[\s\S]{0,520}flex:\s*0 0 auto !important;/, "Report controls must keep their natural height instead of stretching to a tall sibling's grid row");
+assert.match(mobilePolish, /\.reports-page \.report-filter-fields > label:has\(\.erp-period-filter\) \{ grid-column:\s*1 \/ -1; \}/, "The wrapped period chip strip must span the full phone filter row instead of forming a tall narrow column");
+assert.match(mobilePolish, /\.report-filters label:not\(:has\(\.erp-period-filter\)\) \{ grid-column:\s*auto !important; \}/, "The <=380px reset must not cancel the full-row period chip strip");
 
 // Mobile compact cards: registers, settings, document detail lines and
 // document/statement modals pair fields two per row with an inline

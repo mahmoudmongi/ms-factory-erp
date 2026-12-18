@@ -2,13 +2,14 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Ban, Printer, RotateCcw, Share2, Trash2, X } from "lucide-react";
 import type { Language } from "../../i18n";
 import { supabase } from "../../lib/supabase";
-import { fetchAllRows, fetchRowsInChunks, getDatabaseError, getErpScope } from "../../lib/erp";
+import { fetchAllRows, fetchAllRpc, fetchRowsInChunks, getDatabaseError, getErpScope } from "../../lib/erp";
 import { useErpRealtimeRefresh } from "../../lib/realtime";
 import { currencyLabel, formatDate, shortDocumentNumber, shortJournalNumber, cleanDisplayNote } from "../../lib/format";
 import DateRangeFilter from "../../components/DateRangeFilter";
 import { companyDisplayName, getCachedBranding } from "../../lib/branding";
 import { printInvoiceDocument, shareInvoiceDocument, type InvoiceDocumentData } from "../../lib/invoiceDocument";
-import { printElementAsA4, shareElementAsPdf } from "../../lib/pdf";
+import { printElementAsA4 } from "../../lib/pdf";
+import { shareDocumentPdf } from "../../lib/shareForm";
 import { downloadExcelFile } from "../../lib/export";
 
 type Kind = "sales_invoice" | "purchase_invoice" | "cash_document" | "cash_transfer";
@@ -66,34 +67,26 @@ export default function MovementTimelinePage({ language, canSalesWrite, canPurch
     try {
       const scope = await getErpScope();
       const db = supabase as any;
-      const ranged = (q: any, field: string) => {
-        if (dateRange.from) q = q.gte(field, dateRange.from);
-        if (dateRange.to) q = q.lte(field, dateRange.to);
-        return q;
-      };
-      const [docsR, vouchersR, transfersR, partiesR] = await Promise.all([
-        fetchAllRows(ranged(db.from("documents").select("id,document_number,document_date,document_type,party_id,status,currency_code,header_discount_amount").eq("branch_id", scope.branchId).in("document_type", ["sales_invoice", "purchase_invoice"]).order("document_date", { ascending: false }).order("id", { ascending: false }), "document_date")),
-        fetchAllRows(ranged(db.from("cash_documents").select("id,document_number,document_date,document_type,party_id,status,amount,currency_code").eq("branch_id", scope.branchId).order("document_date", { ascending: false }).order("id", { ascending: false }), "document_date")),
-        fetchAllRows(ranged(db.from("cash_transfers").select("id,transfer_number,transfer_date,status,amount,currency_code").eq("branch_id", scope.branchId).order("transfer_date", { ascending: false }).order("id", { ascending: false }), "transfer_date")),
-        fetchAllRows(db.from("parties").select("id,name_ar,name_en").eq("organization_id", scope.organizationId).order("name_ar").order("id")),
-      ]);
-      if (docsR.error) throw docsR.error;
-      if (vouchersR.error) throw vouchersR.error;
-      if (transfersR.error) throw transfersR.error;
-      const partyMap = new Map<string, string>(((partiesR.data || []) as any[]).map((p: any) => [p.id, ar ? p.name_ar : (p.name_en || p.name_ar)]));
-      const docs = (docsR.data || []) as any[];
-      const totals = new Map<string, number>();
-      for (let i = 0; i < docs.length; i += 100) {
-        const part = docs.slice(i, i + 100).map((d: any) => d.id);
-        const { data: lines } = await fetchAllRows(db.from("document_lines").select("document_id,line_total").in("document_id", part));
-        for (const l of (lines || []) as any[]) totals.set(l.document_id, (totals.get(l.document_id) || 0) + Number(l.line_total || 0));
-      }
-      for (const d of docs) totals.set(d.id, Math.max(0, (totals.get(d.id) || 0) - Number(d.header_discount_amount || 0)));
-      const merged: Row[] = [
-        ...docs.map((d: any) => ({ kind: d.document_type as Kind, id: d.id, number: d.document_number, date: d.document_date, status: d.status, party: partyMap.get(d.party_id) || "—", amount: totals.get(d.id) ?? null, currency: d.currency_code || "" })),
-        ...(((vouchersR.data || []) as any[]).map((v: any) => ({ kind: "cash_document" as Kind, subType: v.document_type, id: v.id, number: v.document_number, date: v.document_date, status: v.status, party: partyMap.get(v.party_id) || "—", amount: Number(v.amount || 0), currency: v.currency_code || "" }))),
-        ...(((transfersR.error ? [] : transfersR.data || []) as any[]).map((v: any) => ({ kind: "cash_transfer" as Kind, id: v.id, number: v.transfer_number, date: v.transfer_date, status: v.status, party: "—", amount: Number(v.amount || 0), currency: v.currency_code || "" }))),
-      ];
+      // One branch/date-scoped RPC returns all three movement sources with
+      // invoice totals + party names computed in PostgreSQL, instead of
+      // downloading documents, vouchers, transfers, parties and every line.
+      const result = await fetchAllRpc<any>(() => db.rpc("report_movement_timeline", {
+        p_branch_id: scope.branchId,
+        p_from: dateRange.from || null,
+        p_to: dateRange.to || null,
+      }));
+      if (result.error) throw result.error;
+      const merged: Row[] = ((result.data || []) as any[]).map((row: any) => ({
+        kind: row.kind as Kind,
+        subType: row.sub_type || undefined,
+        id: row.id,
+        number: row.number || "",
+        date: row.movement_date,
+        status: row.status,
+        party: row.party_id ? (ar ? (row.party_name_ar || row.party_name_en) : (row.party_name_en || row.party_name_ar)) || "—" : "—",
+        amount: row.amount === null || row.amount === undefined ? null : Number(row.amount),
+        currency: row.currency || "",
+      }));
       merged.sort((a, b) => b.date.localeCompare(a.date) || b.number.localeCompare(a.number, undefined, { numeric: true }) || b.id.localeCompare(a.id));
       setRows(merged);
     } catch (loadError) { setError(getDatabaseError(loadError, language)); }
@@ -162,7 +155,7 @@ export default function MovementTimelinePage({ language, canSalesWrite, canPurch
         if (doc.error) throw doc.error;
         if (lines.error) throw lines.error;
         let party: any = null;
-        if (doc.data.party_id) { const r = await db.from("parties").select("name_ar,name_en,party_code").eq("id", doc.data.party_id).maybeSingle(); if (!r.error) party = r.data; }
+        if (doc.data.party_id) { const r = await db.from("parties").select("name_ar,name_en,party_code,phone").eq("id", doc.data.party_id).maybeSingle(); if (!r.error) party = r.data; }
         const lineRows = lines.data || [], productIds = [...new Set(lineRows.map((x: any) => x.product_id))], variantIds = [...new Set(lineRows.map((x: any) => x.variant_id).filter(Boolean))];
         const [products, variants] = await Promise.all([
           productIds.length ? fetchRowsInChunks<any>((chunk)=>db.from("products").select("id,sku,name_ar,name_en").in("id", chunk), productIds as string[]) : Promise.resolve({ data: [], error: null }),
@@ -190,7 +183,7 @@ export default function MovementTimelinePage({ language, canSalesWrite, canPurch
         if (doc.error) throw doc.error;
         const d: any = doc.data;
         let party: any = null;
-        if (d.party_id) { const r = await db.from("parties").select("name_ar,name_en").eq("id", d.party_id).maybeSingle(); if (!r.error) party = r.data; }
+        if (d.party_id) { const r = await db.from("parties").select("name_ar,name_en,phone").eq("id", d.party_id).maybeSingle(); if (!r.error) party = r.data; }
         const allocRows = (allocs.data || []) as any[];
         const invoiceNumbers = new Map<string, string>();
         if (allocRows.length) { const inv = await fetchRowsInChunks<any>((chunk)=>db.from("documents").select("id,document_number").in("id", chunk), [...new Set(allocRows.map((a: any) => a.invoice_document_id))]); for (const x of (inv.data || []) as any[]) invoiceNumbers.set(x.id, x.document_number); }
@@ -230,7 +223,7 @@ export default function MovementTimelinePage({ language, canSalesWrite, canPurch
       const branding = getCachedBranding();
       const partyName = detail.party ? (ar ? detail.party.name_ar : (detail.party.name_en || detail.party.name_ar)) : "—";
       const data: InvoiceDocumentData = { kind: detailRow.kind === "purchase_invoice" ? "purchase" : "sales", language: ar ? "ar" : "en", companyName: companyDisplayName(branding, ar ? "ar" : "en"), logoUrl: branding.logoUrl || undefined,
-        partyName, documentNumber: shortDocumentNumber(detail.document_number || ""), documentDateLabel: formatDate(detail.document_date || ""),
+        partyName, partyPhone: detail.party?.phone || undefined, documentNumber: shortDocumentNumber(detail.document_number || ""), documentDateLabel: formatDate(detail.document_date || ""),
         statusLabel: statusLabel(detail.status || ""), currency: detail.currency_code || detailRow.currency, headerDiscount: Math.max(0, Number(detail.header_discount_amount || 0)),
         lines: (detail.lines || []).map((line: any) => ({ name: (ar ? line.product?.name_ar : (line.product?.name_en || line.product?.name_ar)) || line.product?.sku || "—", variant: [line.variant?.size_code, line.variant?.color_code].filter(Boolean).join(" / ") || undefined, quantity: Number(line.quantity) || 0, unitPrice: Number(line.unit_price) || 0, discount: Number(line.discount_amount) || 0, total: Number(line.line_total) || 0 })),
         notes: cleanDisplayNote(detail.notes) || undefined };
@@ -240,19 +233,52 @@ export default function MovementTimelinePage({ language, canSalesWrite, canPurch
     }
   }
 
+  function detailShareMessage(): string {
+    if (!detailRow || !detail) return "";
+    const partyName = detail.party ? (ar ? detail.party.name_ar : (detail.party.name_en || detail.party.name_ar)) : "";
+    const greeting = partyName ? (ar ? `مرحباً ${partyName}` : `Hello ${partyName}`) : (ar ? "مرحباً" : "Hello");
+    const dateLabel = formatDate(detail.document_date || detail.transfer_date || detailRow.date);
+    const currency = detail.currency_code || detailRow.currency;
+    if (detailRow.kind === "sales_invoice" || detailRow.kind === "purchase_invoice") {
+      const total = Math.max(0, (detail.lines || []).reduce((s: number, l: any) => s + Number(l.line_total || 0), 0) - Number(detail.header_discount_amount || 0));
+      const amount = `${total.toLocaleString("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 2 })} ${currencyLabel(currency, ar)}`;
+      return ar
+        ? `${greeting}، مرفق فاتورة ${detailRow.kind === "purchase_invoice" ? "المشتريات" : "المبيعات"} بتاريخ ${dateLabel} بإجمالي ${amount}.`
+        : `${greeting}, please find the ${detailRow.kind === "purchase_invoice" ? "purchase" : "sales"} invoice dated ${dateLabel} for ${amount}.`;
+    }
+    const amount = `${Number(detail.amount || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${currencyLabel(currency, ar)}`;
+    if (detailRow.kind === "cash_document") {
+      const typeLabel = detail.document_type === "receipt" ? (ar ? "سند قبض" : "receipt voucher")
+        : detail.document_type === "payment" ? (ar ? "سند صرف" : "payment voucher")
+        : detail.document_type === "customer_refund" ? (ar ? "سند رد نقدي لعميل" : "customer refund voucher")
+        : (ar ? "سند تحصيل رد مورد" : "supplier refund voucher");
+      return ar
+        ? `${greeting}، مرفق ${typeLabel} بتاريخ ${dateLabel} بقيمة ${amount}.`
+        : `${greeting}, please find the ${typeLabel} dated ${dateLabel} for ${amount}.`;
+    }
+    return ar
+      ? `${greeting}، مرفق تحويل بين الخزائن بتاريخ ${dateLabel} بقيمة ${amount}.`
+      : `${greeting}, please find the cash transfer dated ${dateLabel} for ${amount}.`;
+  }
+
   function shareDetail() {
     if (!detailRow || !detail) return;
+    const message = detailShareMessage();
     if (detailRow.kind === "sales_invoice" || detailRow.kind === "purchase_invoice") {
       const branding = getCachedBranding();
       const partyName = detail.party ? (ar ? detail.party.name_ar : (detail.party.name_en || detail.party.name_ar)) : "—";
       const data: InvoiceDocumentData = { kind: detailRow.kind === "purchase_invoice" ? "purchase" : "sales", language: ar ? "ar" : "en", companyName: companyDisplayName(branding, ar ? "ar" : "en"), logoUrl: branding.logoUrl || undefined,
-        partyName, documentNumber: shortDocumentNumber(detail.document_number || ""), documentDateLabel: formatDate(detail.document_date || ""),
+        partyName, partyPhone: detail.party?.phone || undefined, documentNumber: shortDocumentNumber(detail.document_number || ""), documentDateLabel: formatDate(detail.document_date || ""),
         statusLabel: statusLabel(detail.status || ""), currency: detail.currency_code || detailRow.currency, headerDiscount: Math.max(0, Number(detail.header_discount_amount || 0)),
         lines: (detail.lines || []).map((line: any) => ({ name: (ar ? line.product?.name_ar : (line.product?.name_en || line.product?.name_ar)) || line.product?.sku || "—", variant: [line.variant?.size_code, line.variant?.color_code].filter(Boolean).join(" / ") || undefined, quantity: Number(line.quantity) || 0, unitPrice: Number(line.unit_price) || 0, discount: Number(line.discount_amount) || 0, total: Number(line.line_total) || 0 })),
         notes: cleanDisplayNote(detail.notes) || undefined };
-      void shareInvoiceDocument(data, `${ar ? "مرفق" : "Please find"} ${shortDocumentNumber(detailRow.number)} · ${formatDate(detailRow.date)}`);
+      void shareInvoiceDocument(data, message);
     } else if (detailRef.current) {
-      void shareElementAsPdf(detailRef.current, shortDocumentNumber(detailRow.number), `${ar ? "مرفق" : "Please find"} ${shortDocumentNumber(detailRow.number)} · ${formatDate(detailRow.date)}`);
+      const partyName = detail.party ? (ar ? detail.party.name_ar : (detail.party.name_en || detail.party.name_ar)) : "";
+      const dateLabel = formatDate(detail.document_date || detail.transfer_date || detailRow.date);
+      const isCash = detailRow.kind === "cash_document";
+      const fallbackTitle = ar ? (isCash ? "سند خزينة" : "تحويل بين الخزائن") : (isCash ? "Cash voucher" : "Cash transfer");
+      void shareDocumentPdf(detailRef.current, { ar, partyName, dateLabel, phone: detail.party?.phone || "", message, fallbackTitle });
     }
   }
 

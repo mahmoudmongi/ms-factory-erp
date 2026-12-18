@@ -665,8 +665,10 @@ export type Database = {
           party_id: string | null
           payment_method: string
           posted_at: string | null
+          production_order_id: string | null
           reference_number: string | null
           status: string
+          subcontract_job_id: string | null
         }
         ComputedFields: never
         Insert: {
@@ -690,8 +692,10 @@ export type Database = {
           party_id?: string | null
           payment_method: string
           posted_at?: string | null
+          production_order_id?: string | null
           reference_number?: string | null
           status?: string
+          subcontract_job_id?: string | null
         }
         Update: {
           amount?: number
@@ -714,8 +718,10 @@ export type Database = {
           party_id?: string | null
           payment_method?: string
           posted_at?: string | null
+          production_order_id?: string | null
           reference_number?: string | null
           status?: string
+          subcontract_job_id?: string | null
         }
         Relationships: [
           {
@@ -4941,9 +4947,13 @@ export type Database = {
           party_name_en: string | null
           payment_method: string
           posted_at: string | null
+          production_order_id: string | null
+          production_order_number: string | null
           reference_number: string | null
           search_text: string
           status: string
+          subcontract_job_id: string | null
+          subcontract_job_number: string | null
           wallet_account_id: string | null
         }
         ComputedFields: never

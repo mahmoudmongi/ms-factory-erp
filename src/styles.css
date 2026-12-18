@@ -541,12 +541,21 @@ html[data-theme="dark"] .mobile-bottom-nav { transition:background-color .18s ea
 
 @media print {
  body * { visibility:hidden !important; }
- .invoice-print-modal,.invoice-print-modal * { visibility:visible !important; }
- .invoice-print-modal { position:absolute !important; inset:0 !important; width:100% !important; max-width:none !important; max-height:none !important; overflow:visible !important; border:0 !important; box-shadow:none !important; border-radius:0 !important; background:#fff !important; color:#111 !important; }
+ .invoice-print-modal,.invoice-print-modal *,
+ .party-statement-modal,.party-statement-modal * { visibility:visible !important; }
+ .invoice-print-modal,.party-statement-modal { position:absolute !important; inset:0 !important; width:100% !important; max-width:none !important; max-height:none !important; overflow:visible !important; border:0 !important; box-shadow:none !important; border-radius:0 !important; background:#fff !important; color:#111 !important; }
  .document-detail-backdrop { position:static !important; display:block !important; padding:0 !important; background:#fff !important; }
  .invoice-print-actions,.document-detail-related { display:none !important; }
- .invoice-print-modal .document-detail-lines { max-height:none !important; overflow:visible !important; }
- .invoice-print-modal .document-detail-heading h2,.invoice-print-modal .document-detail-meta strong,.invoice-print-modal td,.invoice-print-modal th { color:#111 !important; }
+ .invoice-print-modal .document-detail-lines,.party-statement-modal .document-detail-lines { max-height:none !important; overflow:visible !important; width:100% !important; max-width:100% !important; }
+ .invoice-print-modal .table-wrap,.party-statement-modal .table-wrap { width:100% !important; max-width:100% !important; overflow:visible !important; }
+ .invoice-print-modal .document-detail-heading,.party-statement-modal .document-detail-heading { position:static !important; }
+ .invoice-print-modal .catalog-actions,.party-statement-modal .catalog-actions,
+ .invoice-print-modal .catalog-form-actions,.party-statement-modal .catalog-form-actions,
+ .invoice-print-modal .voucher-match-panel,.party-statement-modal .voucher-match-panel,
+ .invoice-print-modal .catalog-form,.party-statement-modal .catalog-form { display:none !important; }
+ .invoice-print-modal .document-detail-heading h2,.invoice-print-modal .document-detail-meta strong,.invoice-print-modal td,.invoice-print-modal th,
+ .party-statement-modal .document-detail-heading h2,.party-statement-modal .document-detail-meta strong,.party-statement-modal td,.party-statement-modal th { color:#111 !important; }
+ .invoice-print-modal th.inv-num,.invoice-print-modal td.inv-num,.party-statement-modal th.inv-num,.party-statement-modal td.inv-num { white-space:nowrap !important; }
 }
 
 .tender-lines { display:flex; flex-direction:column; gap:10px; margin-top:4px; }

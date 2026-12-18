@@ -9,14 +9,19 @@ const source = readFileSync("src/modules/treasury/TreasuryPage.tsx", "utf8");
 const journalSource = readFileSync("src/lib/journalSource.ts", "utf8");
 
 assert.match(source, /async function openAccountStatement\(/, "Account statement loader must exist");
-assert.match(source, /\.from\("journal_lines"\)\.select\("id,journal_id,debit,credit,description,currency_code,exchange_rate,party_id,journals!inner\(journal_number,journal_date,description,status,is_manual_entry,is_closing_entry,reversal_of\)"\)\.eq\("account_id",glAccountId\)/, "Statement must read journal_lines (incl. exchange_rate + party attribution) of the linked GL account, joined to its journal header in one request");
-assert.match(source, /const toCurrency=\(value:any,rate:any\)=>\{const r=Number\(rate\);return r>0\?Number\(value\|\|0\)\/r:0;\};/, "Statement amounts must convert base->account currency by exchange_rate, mirroring get_treasury_balances");
-assert.match(source, /\.eq\("journals\.branch_id",scope\.branchId\)\.eq\("journals\.status","posted"\)/, "Statement journals must be branch-scoped and posted-only like get_treasury_balances (server-side join filter)");
+assert.match(source, /fetchAllRpc<any>\(\(\)=>\(db as any\)\.rpc\("treasury_account_statement",\{p_branch_id:scope\.branchId,p_account_id:glAccountId,p_from:from\|\|null,p_to:to\|\|null\}\)\)/, "Statement must page through the treasury_account_statement RPC (server-side branch/status/period filtering + exchange-rate conversion)");
+assert.doesNotMatch(source, /\.from\("journal_lines"\)\.select\("id,journal_id,debit,credit,description,currency_code,exchange_rate,party_id,journals!inner/, "Statement must not download raw journal_lines + embedded journals to aggregate in the browser");
+assert.match(source, /journal_desc:l\.journal_description\|\|"",journal_kind:journalKindFromRow\(l\)/, "Statement must map the RPC journal header fields into the same row shape (desc/type)");
 assert.match(source, /acctStmtRequestRef/, "Statement loader must guard against stale responses overwriting a newer account");
-assert.match(source, /if\(from\)q=q\.gte\("journals\.journal_date",from\);/, "Statement period start must filter server-side (never fetch the whole account history for a period)");
-assert.match(source, /if\(to\)q=q\.lte\("journals\.journal_date",to\);/, "Statement period end must filter server-side");
 assert.match(source, /rpc\("account_balance_as_of",\{p_branch_id:scope\.branchId,p_account_id:glAccountId,p_before_date:from\}\)/, "Statement opening balance for a period must come from the account_balance_as_of RPC (same conversion as get_treasury_balances)");
-assert.match(source, /fetchAllRows\(q\.order\("journal_date",\{referencedTable:"journals",ascending:true\}\)\.order\("id"\)\)/, "Statement lines must page via fetchAllRows (no silent 1000-row cap) with a deterministic order");
+const c3Migration = readFileSync("supabase/migrations/20261218090000_server_aggregation_c3.sql", "utf8");
+assert.match(c3Migration, /create or replace function public\.treasury_account_statement\(/, "Server-side treasury statement RPC migration must exist");
+assert.match(c3Migration, /language plpgsql stable security invoker set search_path = ''/, "Statement RPC must be security invoker with a pinned search_path");
+assert.match(c3Migration, /and j\.branch_id = p_branch_id\s+and j\.status = 'posted'\s+and \(p_from is null or j\.journal_date >= p_from\)\s+and \(p_to is null or j\.journal_date <= p_to\)/, "Statement RPC must filter branch, posted status and period server-side");
+assert.match(c3Migration, /case when coalesce\(jl\.exchange_rate, 0\) > 0 then jl\.debit \/ jl\.exchange_rate else 0 end/, "Statement RPC must convert base debit by exchange_rate like the old toCurrency helper");
+assert.match(c3Migration, /has_any_permission\(array\['treasury\.view', 'treasury\.manage'\], p_branch_id\)/, "Statement RPC must require treasury read permission on the branch");
+assert.match(c3Migration, /revoke all on function public\.treasury_account_statement\(uuid, uuid, date, date\) from public, anon;/, "Statement RPC must not be callable by anon");
+assert.match(c3Migration, /grant execute on function public\.treasury_account_statement\(uuid, uuid, date, date\) to authenticated;/, "Statement RPC must be executable by authenticated");
 
 for (const kind of ["cash", "bank", "wallet"]) {
   assert.match(source, new RegExp(`openAccountStatement\\("${kind}"`), `The ${kind} tab rows must open the account statement`);

@@ -264,7 +264,12 @@ export default function SalesInvoicePage({language,canWrite=false,initialDocumen
  const [lineImageViewer,setLineImageViewer]=useState<AttachmentViewTarget|null>(null);
  useEffect(()=>{ let alive=true; const ids=selectedInvoice?[...new Set(invoiceLines.filter(l=>l.document_id===selectedInvoice.id).map(l=>l.product_id).filter(Boolean))]:[]; if(!ids.length){setLineProductImages({});return;} resolveProductImageUrls(ids).then(m=>{if(alive)setLineProductImages(Object.fromEntries(m));}).catch(()=>{if(alive)setLineProductImages({});}); return ()=>{alive=false;}; },[selectedInvoice,invoiceLines]);
  const selectedInvoicePartyName=selectedInvoice?(()=>{const party=parties.find(p=>p.id===selectedInvoice.party_id);return party?(ar?party.name_ar:(party.name_en||party.name_ar)):"—";})():"";
-  const selectedInvoiceShareMessage=selectedInvoice?(ar?`مرحباً ${selectedInvoicePartyName}، مرفق فاتورة المبيعات رقم ${shortDocumentNumber(selectedInvoice.document_number)} بتاريخ ${formatDate(selectedInvoice.document_date)} بإجمالي ${invoiceTotal(selectedInvoice.id).toLocaleString("en-US")} ${currencyLabel(selectedInvoice.currency_code,ar)}.`:`Hello ${selectedInvoicePartyName}, please find sales invoice ${shortDocumentNumber(selectedInvoice.document_number)} dated ${formatDate(selectedInvoice.document_date)} for ${invoiceTotal(selectedInvoice.id).toLocaleString("en-US")} ${currencyLabel(selectedInvoice.currency_code,ar)}.`):"";
+  const selectedInvoiceShareMessage=selectedInvoice?(()=>{
+  const who=selectedInvoicePartyName&&selectedInvoicePartyName!=="—"?selectedInvoicePartyName:"";
+  const date=formatDate(selectedInvoice.document_date);
+  const total=invoiceTotal(selectedInvoice.id).toLocaleString("en-US")+" "+currencyLabel(selectedInvoice.currency_code,ar);
+  return ar?`${who?`مرحباً ${who}`:"مرحباً"}، مرفق فاتورة المبيعات بتاريخ ${date} بإجمالي ${total}.`:`${who?`Hello ${who}`:"Hello"}, please find the sales invoice dated ${date} for ${total}.`;
+ })():"";
  const selectedInvoiceDetailLines=selectedInvoice?invoiceLines.filter(line=>line.document_id===selectedInvoice.id).map(line=>{const product=products.find(p=>p.id===line.product_id),variant=product?.variants.find(v=>v.id===line.variant_id);return {...line,productName:product?(ar?product.name_ar:(product.name_en||product.name_ar)):"—",sku:product?.sku||"",variantName:[variant?.size_code,variant?.color_code].filter(Boolean).join(" / "),unitCode:line.unit_code||product?.base_unit||""};}):[];
  const selectedInvoiceIsDirect=selectedInvoice?!metaByInvoice.get(selectedInvoice.id)?.sales_order_id:false;
  const buildSelectedInvoiceDocument=():InvoiceDocumentData|null=>{

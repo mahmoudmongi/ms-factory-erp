@@ -15,3 +15,8 @@ export function takeDocumentIntent(kind: "sales" | "purchases"): DocumentIntent 
   pending = null;
   return intent;
 }
+
+/** Clear any unread intent (used when navigation is replaced before a page consumes it). */
+export function clearDocumentIntent() {
+  pending = null;
+}

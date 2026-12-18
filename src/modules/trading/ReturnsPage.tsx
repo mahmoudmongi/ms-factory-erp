@@ -19,7 +19,7 @@ import { useCreateIntent } from "../../lib/createIntent";
 
 type Kind = "sales" | "purchases";
 type Document = { id:string; document_number:string; document_date:string; party_id:string|null; status:string };
-type Party = { id:string; party_code:string; name_ar:string; name_en:string|null };
+type Party = { id:string; party_code:string; name_ar:string; name_en:string|null; phone:string|null };
 type Warehouse = { id:string; code:string; name_ar:string; name_en:string|null };
 type ReturnableLine = {
  allocation_id:string; invoice_document_id:string; invoice_number:string; invoice_date:string;
@@ -88,7 +88,7 @@ approve:"Approve",approved:"Approved",reference:"Reference",postSettlement:"Post
  }
 };
 
-export default function ReturnsPage({language,kind,canWrite=false,canTreasuryView=false,canSettle=false,isActive=true}:{language:Language;kind:Kind;canWrite?:boolean;canTreasuryView?:boolean;canSettle?:boolean;isActive?:boolean}){
+export default function ReturnsPage({language,kind,canWrite=false,canTreasuryView=false,canSettle=false,isActive=true,initialReturnId="",onReturnOpened}:{language:Language;kind:Kind;canWrite?:boolean;canTreasuryView?:boolean;canSettle?:boolean;isActive?:boolean;initialReturnId?:string;onReturnOpened?:()=>void}){
  const ar=language==="ar",isSales=kind==="sales",t=copy[language];
  const [headers,setHeaders]=useState<ReturnHeader[]>([]),[invoices,setInvoices]=useState<Document[]>([]);
  const [allocations,setAllocations]=useState<ReturnableLine[]>([]),[invoiceOptions,setInvoiceOptions]=useState<Document[]>([]),[parties,setParties]=useState<Party[]>([]),[warehouses,setWarehouses]=useState<Warehouse[]>([]),[cashBoxes,setCashBoxes]=useState<CashBox[]>([]),[banks,setBanks]=useState<BankAccount[]>([]),[settlements,setSettlements]=useState<Settlement[]>([]),[journalNumbers,setJournalNumbers]=useState<Map<string,string>>(new Map());
@@ -117,7 +117,7 @@ export default function ReturnsPage({language,kind,canWrite=false,canTreasuryVie
       .order("document_date",{ascending:false})),
     fetchAllRows(db.from(isSales?"sales_returns":"purchase_returns").select(`id,return_number,${isSales?"sales_invoice_document_id":"purchase_invoice_document_id"},party_id,warehouse_id,return_date,currency_code,exchange_rate,total_amount,status,reason,notes,journal_id`).eq("branch_id",scope.branchId)
       .order("return_date",{ascending:false}).order("id",{ascending:false})),
-    fetchAllRows(db.from("parties").select("id,party_code,name_ar,name_en").eq("is_active",true).order("party_code")),
+    fetchAllRows(db.from("parties").select("id,party_code,name_ar,name_en,phone").eq("is_active",true).order("party_code")),
     fetchAllRows(db.from("warehouses").select("id,code,name_ar,name_en").eq("branch_id",scope.branchId).eq("is_active",true).order("code")),
     db.from("organizations").select("base_currency,logo_path").eq("id",scope.organizationId).single(),
     canTreasuryView?fetchAllRows(db.from("cash_boxes").select("id,account_code,name_ar,name_en,currency_code,gl_account_id,is_active").eq("branch_id",scope.branchId).eq("is_active",true).order("account_code")):{data:[],error:null},
@@ -156,10 +156,32 @@ export default function ReturnsPage({language,kind,canWrite=false,canTreasuryVie
   finally{setReturnDetailLoading(false);}
  }
  async function printReturn(){if(!selectedReturn||!returnPdfRef.current)return;const opened=await printElementAsA4(returnPdfRef.current,selectedReturn.return_number);if(!opened)window.print();}
- async function shareReturnPdf(){if(!returnPdfRef.current||!selectedReturn)return;setPdfBusy(true);setError("");try{const result=await shareDocumentPdf(returnPdfRef.current,{ar,partyName:partyName(selectedReturn.party_id),dateLabel:formatDate(selectedReturn.return_date),message:ar?"مستند مردود "+shortDocumentNumber(selectedReturn.return_number):"Return document "+shortDocumentNumber(selectedReturn.return_number),fallbackTitle:shortDocumentNumber(selectedReturn.return_number)});if(result==="downloaded")setNotice(ar?"تم تنزيل ملف PDF.":"PDF downloaded.");else if(result==="shared")setNotice(ar?"تم فتح خيارات مشاركة PDF.":"PDF share options opened.");else if(result==="printed")setNotice(ar?"تم فتح مستند الطباعة — احفظه بصيغة PDF.":"Print document opened — save it as PDF.");}catch(e){setError(getDatabaseError(e,language));}finally{setPdfBusy(false);}}
+ async function shareReturnPdf(){
+  if(!returnPdfRef.current||!selectedReturn)return;
+  setPdfBusy(true);setError("");
+  try{
+   const party=partyMap.get(selectedReturn.party_id);
+   const who=party?(ar?party.name_ar:(party.name_en||party.name_ar)):"";
+   const date=formatDate(selectedReturn.return_date);
+   const total=Number(selectedReturn.total_amount||0).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})+" "+currencyLabel(selectedReturn.currency_code,ar);
+   const shareMessage=ar?`${who?`مرحباً ${who}`:"مرحباً"}، مرفق مستند مردود بتاريخ ${date} بإجمالي ${total}.`:`${who?`Hello ${who}`:"Hello"}, please find the return document dated ${date} for ${total}.`;
+   const result=await shareDocumentPdf(returnPdfRef.current,{ar,partyName:who,dateLabel:date,phone:party?.phone||"",message:shareMessage,fallbackTitle:ar?"مستند مردود":"Return document"});
+   if(result==="downloaded")setNotice(ar?"تم تنزيل ملف PDF.":"PDF downloaded.");
+   else if(result==="shared")setNotice(ar?"تم فتح خيارات مشاركة PDF.":"PDF share options opened.");
+   else if(result==="printed")setNotice(ar?"تم فتح مستند الطباعة — احفظه بصيغة PDF.":"Print document opened — save it as PDF.");
+  }catch(e){setError(getDatabaseError(e,language));}
+  finally{setPdfBusy(false);}
+ }
 
  useErpRealtimeRefresh(() => { void load(); }, ["documents","stock_movements","journals","sales_returns","purchase_returns","cash_documents"], isActive);
  useEffect(()=>{ if(isActive) void load(); },[language,kind,canTreasuryView,isActive]);
+ useEffect(()=>{
+  if(!initialReturnId)return;
+  const header=headers.find(h=>h.id===initialReturnId);
+  if(!header)return;
+  void openReturnDetail(header);
+  onReturnOpened?.();
+ },[initialReturnId,headers.length]);
  useEffect(()=>{const ids=[...new Set([...headers.map(h=>h.journal_id),...settlements.map(s=>s.journal_id)].filter(Boolean))] as string[];const missing=ids.filter(id=>!journalNumbers.has(id));if(!missing.length||!supabase)return;let alive=true;fetchRowsInChunks<any>((chunk)=>(supabase as any).from("journals").select("id,journal_number").in("id",chunk),missing).then(({data})=>{if(!alive||!data)return;setJournalNumbers(prev=>{const next=new Map(prev);data.forEach(j=>next.set(j.id,j.journal_number||""));return next;});});return ()=>{alive=false;};},[headers,settlements]);
 
  const invoiceMap=useMemo(()=>new Map(invoices.map(x=>[x.id,x])),[invoices]);

@@ -1,4 +1,4 @@
-import { fetchAllRows, localDateString } from "../../lib/erp";
+import { fetchAllRows, fetchAllRpc, localDateString } from "../../lib/erp";
 import type { Language } from "../../i18n";
 import { supabase } from "../../lib/supabase";
 import { currencyLabel } from "../../lib/format";
@@ -98,7 +98,11 @@ async function rpcAll<T = any>(client: any, name: string, args: Record<string, u
   if (result.error) throw result.error;
   return result.data || [];
 }
-const invoiceTypes = ["sales_invoice", "purchase_invoice"];
+async function rpcPage<T = any>(client: any, name: string, args: Record<string, unknown>): Promise<T[]> {
+  const result = await fetchAllRpc<T>(() => client.rpc(name, args));
+  if (result.error) throw result.error;
+  return result.data || [];
+}
 
 function invoiceName(type: string, ctx: DrillContext) {
   if (type === "sales_invoice") return ar(ctx) ? "فاتورة بيع" : "Sales invoice";
@@ -117,6 +121,19 @@ export async function loadDashboardDrilldown(key: string, ctx: DrillContext): Pr
   const asOf = ctx.to || localDateString();
   const partiesByIds = async (ids: string[], columns = "id,name_ar,name_en") =>
     allInChunks<any>((chunk) => dbc.from("parties").select(columns).in("id", chunk), ids);
+  const invoiceRows = (documentType: string | null, currencyCode: string | null) =>
+    rpcPage<any>(dbc, "dashboard_invoice_list", {
+      p_branch_id: ctx.branchId,
+      p_document_type: documentType,
+      p_currency_code: currencyCode,
+      p_from: ctx.from || null,
+      p_to: ctx.to || null,
+    });
+  const invoiceParty = (row: any) => {
+    if (!row.party_id) return "—";
+    const name = arText ? (row.party_name_ar || row.party_name_en) : (row.party_name_en || row.party_name_ar);
+    return name || "—";
+  };
   const journalAccountTotals = () =>
     rpcAll(dbc, "dashboard_journal_account_totals", { p_branch_id: ctx.branchId, p_from_date: ctx.from || null, p_to_date: ctx.to || null });
   const treasuryGlIds = async () => {
@@ -212,20 +229,10 @@ export async function loadDashboardDrilldown(key: string, ctx: DrillContext): Pr
 
   if (key === "salesInvoices" || key === "purchaseInvoices") {
     const type = key === "salesInvoices" ? "sales_invoice" : "purchase_invoice";
-    const docs = await all<any>(applyPeriod(dbc.from("documents").select("id,document_number,document_date,party_id,currency_code,header_discount_amount").eq("branch_id", ctx.branchId).eq("document_type", type).eq("status", "posted")).order("document_date", { ascending: false }));
-    const ids = docs.map((row) => row.id);
-    const lines = ids.length ? await allInChunks<any>((chunk) => dbc.from("document_lines").select("document_id,line_total").in("document_id", chunk), ids) : [];
-    const totals = new Map<string, number>();
-    for (const line of lines) totals.set(line.document_id, (totals.get(line.document_id) || 0) + Number(line.line_total || 0));
-    const partyIds = [...new Set(docs.map((row) => row.party_id).filter(Boolean))];
-    const parties = await partiesByIds(partyIds);
-    const partyMap = new Map(parties.map((party: any) => [party.id, label(ctx, party)]));
-    const retTable = type === "sales_invoice" ? "sales_returns" : "purchase_returns";
-    const retCol = type === "sales_invoice" ? "sales_invoice_document_id" : "purchase_invoice_document_id";
-    const retRows = ids.length ? await allInChunks<any>((chunk) => dbc.from(retTable).select(`${retCol},total_amount,status`).in(retCol, chunk).eq("status", "posted"), ids) : [];
-    const returnedByDoc = new Map<string, number>();
-    for (const r of retRows) returnedByDoc.set(r[retCol], (returnedByDoc.get(r[retCol]) || 0) + Number(r.total_amount || 0));
-    const currencies = [...new Set(docs.map((row) => row.currency_code))];
+    // Totals are aggregated server-side (lines - header discount - posted
+    // returns clamped at 0) so the drilldown never downloads document lines.
+    const docs = await invoiceRows(type, null);
+    const currencies = [...new Set(docs.map((row: any) => row.currency_code))];
     return {
       title: arText ? (type === "sales_invoice" ? "الفواتير المرحلة - مبيعات" : "الفواتير المرحلة - مشتريات") : (type === "sales_invoice" ? "Posted sales invoices" : "Posted purchase invoices"),
       columns: [
@@ -235,12 +242,12 @@ export async function loadDashboardDrilldown(key: string, ctx: DrillContext): Pr
         { key: "currency", label: arText ? "العملة" : "Currency" },
         { key: "total", label: arText ? "الإجمالي" : "Total", format: "currency" },
       ],
-      rows: docs.map((row) => ({
+      rows: docs.map((row: any) => ({
         number: row.document_number,
         date: row.document_date,
-        party: row.party_id ? partyMap.get(row.party_id) || "—" : "—",
+        party: invoiceParty(row),
         currency: currencyLabel(row.currency_code, arText),
-        total: Math.max(0, (totals.get(row.id) || 0) - Number(row.header_discount_amount || 0) - (returnedByDoc.get(row.id) || 0)),
+        total: Math.max(0, Number(row.total || 0) - Number(row.returned_total || 0)),
       })),
       currency: currencies.length === 1 ? currencies[0] : undefined,
       showTotals: currencies.length <= 1,
@@ -516,7 +523,7 @@ export async function loadDashboardDrilldown(key: string, ctx: DrillContext): Pr
     const statusLabel = (v: string) => docStatusLabel(v, arText, true);
     const rows = [
       ...orders.map((row: any) => { const p = productMap.get(row.product_id); return { source: arText ? "تصنيع داخلي" : "In-house", number: row.order_number, product: p ? label(ctx, p) : "—", qty: Number(row.planned_quantity || 0), status: statusLabel(row.status), date: row.created_at }; }),
-      ...jobs.map((row: any) => { const p = productMap.get(row.product_id); return { source: arText ? "تعهيد" : "Subcontract", number: row.job_number, product: p ? label(ctx, p) : "—", qty: Number(row.planned_quantity || 0), status: statusLabel(row.status), date: row.created_at }; }),
+      ...jobs.map((row: any) => { const p = productMap.get(row.product_id); return { source: arText ? "تصنيع" : "Manufacturing", number: row.job_number, product: p ? label(ctx, p) : "—", qty: Number(row.planned_quantity || 0), status: statusLabel(row.status), date: row.created_at }; }),
     ].sort((a, b) => String(b.date).localeCompare(String(a.date)));
     return {
       title: arText ? "أوامر تصنيع مفتوحة" : "Open manufacturing orders",
@@ -557,14 +564,7 @@ export async function loadDashboardDrilldown(key: string, ctx: DrillContext): Pr
 
   if (key.startsWith("currency:")) {
     const code = key.slice("currency:".length);
-    const docs = await all<any>(applyPeriod(dbc.from("documents").select("id,document_number,document_date,document_type,party_id,currency_code,header_discount_amount").eq("branch_id", ctx.branchId).eq("status", "posted").in("document_type", invoiceTypes).eq("currency_code", code)).order("document_date", { ascending: false }));
-    const ids = docs.map((row) => row.id);
-    const lines = ids.length ? await allInChunks<any>((chunk) => dbc.from("document_lines").select("document_id,line_total").in("document_id", chunk), ids) : [];
-    const totals = new Map<string, number>();
-    for (const line of lines) totals.set(line.document_id, (totals.get(line.document_id) || 0) + Number(line.line_total || 0));
-    const partyIds = [...new Set(docs.map((row) => row.party_id).filter(Boolean))];
-    const parties = await partiesByIds(partyIds);
-    const partyMap = new Map(parties.map((party: any) => [party.id, label(ctx, party)]));
+    const docs = await invoiceRows(null, code);
     return {
       title: arText ? `فواتير بعملة ${currencyLabel(code, arText)}` : `Invoices in ${currencyLabel(code, arText)}`,
       columns: [
@@ -574,12 +574,12 @@ export async function loadDashboardDrilldown(key: string, ctx: DrillContext): Pr
         { key: "party", label: arText ? "الطرف" : "Party" },
         { key: "total", label: arText ? "الإجمالي" : "Total", format: "currency" },
       ],
-      rows: docs.map((row) => ({
+      rows: docs.map((row: any) => ({
         number: row.document_number,
         type: invoiceName(row.document_type, ctx),
         date: row.document_date,
-        party: row.party_id ? partyMap.get(row.party_id) || "—" : "—",
-        total: Math.max(0, (totals.get(row.id) || 0) - Number(row.header_discount_amount || 0)),
+        party: invoiceParty(row),
+        total: Number(row.total || 0),
       })),
       currency: code,
     };
@@ -724,21 +724,17 @@ export async function loadDashboardDrilldown(key: string, ctx: DrillContext): Pr
   }
 
   if (key === "periodMoves") {
-    const docs = await all<any>(applyPeriod(dbc.from("documents").select("id,document_number,document_type,document_date,party_id,currency_code,header_discount_amount").eq("branch_id", ctx.branchId).eq("status", "posted").in("document_type", invoiceTypes)).order("document_date", { ascending: false }));
-    const ids = docs.map((d: any) => d.id);
-    const lines = ids.length ? await allInChunks<any>((chunk) => dbc.from("document_lines").select("document_id,line_total").in("document_id", chunk), ids) : [];
-    const totals = new Map<string, number>();
-    for (const l of lines) totals.set(l.document_id, (totals.get(l.document_id) || 0) + Number(l.line_total || 0));
+    const docs = await invoiceRows(null, null);
     const [sr, pr] = await Promise.all([
       all<any>(applyPeriod(dbc.from("sales_returns").select("return_number,return_date,party_id,currency_code,total_amount").eq("branch_id", ctx.branchId).eq("status", "posted"), "return_date")),
       all<any>(applyPeriod(dbc.from("purchase_returns").select("return_number,return_date,party_id,currency_code,total_amount").eq("branch_id", ctx.branchId).eq("status", "posted"), "return_date")),
     ]);
-    const partyIds = [...new Set([...docs.map((d: any) => d.party_id), ...sr.map((r: any) => r.party_id), ...pr.map((r: any) => r.party_id)].filter(Boolean))];
+    const partyIds = [...new Set([...sr.map((r: any) => r.party_id), ...pr.map((r: any) => r.party_id)].filter(Boolean))];
     const parties = await partiesByIds(partyIds);
     const pmap = new Map(parties.map((p: any) => [p.id, label(ctx, p)]));
     const typeLabel = (t: string) => t === "sales_invoice" ? (arText ? "فاتورة بيع" : "Sales invoice") : t === "purchase_invoice" ? (arText ? "فاتورة شراء" : "Purchase invoice") : t === "sales_return" ? (arText ? "مرتجع بيع" : "Sales return") : (arText ? "مرتجع شراء" : "Purchase return");
     const rows = [
-      ...docs.map((d: any) => ({ type: typeLabel(d.document_type), number: d.document_number, date: d.document_date, party: d.party_id ? pmap.get(d.party_id) || "—" : "—", currency: currencyLabel(d.currency_code, arText), total: Math.max(0, (totals.get(d.id) || 0) - Number(d.header_discount_amount || 0)) })),
+      ...docs.map((d: any) => ({ type: typeLabel(d.document_type), number: d.document_number, date: d.document_date, party: invoiceParty(d), currency: currencyLabel(d.currency_code, arText), total: Number(d.total || 0) })),
       ...sr.map((r: any) => ({ type: typeLabel("sales_return"), number: r.return_number, date: r.return_date, party: r.party_id ? pmap.get(r.party_id) || "—" : "—", currency: currencyLabel(r.currency_code, arText), total: Number(r.total_amount || 0) })),
       ...pr.map((r: any) => ({ type: typeLabel("purchase_return"), number: r.return_number, date: r.return_date, party: r.party_id ? pmap.get(r.party_id) || "—" : "—", currency: currencyLabel(r.currency_code, arText), total: Number(r.total_amount || 0) })),
     ].sort((a, b) => String(b.date).localeCompare(String(a.date)));

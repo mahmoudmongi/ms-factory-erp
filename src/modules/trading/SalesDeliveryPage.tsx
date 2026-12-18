@@ -23,6 +23,7 @@ async function cachedRows<T>(query:any,key:string,force=false):Promise<{data:T[]
 type Order = Pick<Tables<"documents">,"id"|"document_number"|"document_date"|"party_id"|"status">;
 type OrderLine = Pick<Tables<"document_lines">,"id"|"document_id"|"product_id"|"variant_id"|"quantity"|"unit_price">;
 type Product = Pick<Tables<"products">,"id"|"sku"|"name_ar"|"name_en"|"base_unit"|"barcode">;
+type Party = Pick<Tables<"parties">,"id"|"party_code"|"name_ar"|"name_en"|"phone">;
 type Warehouse = Pick<Tables<"warehouses">,"id"|"code"|"name_ar"|"name_en">;
 type Delivery = Pick<Tables<"sales_deliveries">,"id"|"delivery_number"|"delivery_date"|"status"|"sales_order_id"|"warehouse_id">;
 
@@ -33,12 +34,12 @@ const copy = {
 
 export default function SalesDeliveryPage({language,canWrite=false,isActive=true}:{language:Language;canWrite?:boolean;isActive?:boolean}){
  const ar=language==="ar",t=copy[language];
- const [orders,setOrders]=useState<Order[]>([]),[lines,setLines]=useState<OrderLine[]>([]),[products,setProducts]=useState<Product[]>([]),[warehouses,setWarehouses]=useState<Warehouse[]>([]),[deliveries,setDeliveries]=useState<Delivery[]>([]),[reserved,setReserved]=useState<Record<string,number>>({});
+ const [orders,setOrders]=useState<Order[]>([]),[lines,setLines]=useState<OrderLine[]>([]),[products,setProducts]=useState<Product[]>([]),[parties,setParties]=useState<Party[]>([]),[warehouses,setWarehouses]=useState<Warehouse[]>([]),[deliveries,setDeliveries]=useState<Delivery[]>([]),[reserved,setReserved]=useState<Record<string,number>>({});
  const [show,setShow]=useState(false),[dateRange,setDateRange]=useState({from:"",to:""}),[loading,setLoading]=useState(true),[saving,setSaving]=useState(false),[posting,setPosting]=useState(""),[cancelling,setCancelling]=useState(""),[error,setError]=useState(""),[notice,setNotice]=useState("");
  const [orderId,setOrderId]=useState(""),[warehouseId,setWarehouseId]=useState(""),[lineId,setLineId]=useState(""),[quantity,setQuantity]=useState(""),[deliverySearch,setDeliverySearch]=useState(""),[searchCameraOpen,setSearchCameraOpen]=useState(false);
  const filteredDeliveries=useMemo(()=>deliveries.filter(d=>{const q=deliverySearch.trim().toLowerCase();const orderNumber=orders.find(o=>o.id===d.sales_order_id)?.document_number||"";const warehouse=warehouses.find(w=>w.id===d.warehouse_id);return (!dateRange.from||d.delivery_date>=dateRange.from)&&(!dateRange.to||d.delivery_date<=dateRange.to)&&(!q||[d.delivery_number,shortDocumentNumber(d.delivery_number),orderNumber,shortDocumentNumber(orderNumber),warehouse?.code||"",warehouse?.name_ar||"",warehouse?.name_en||"",...lines.filter(l=>l.document_id===d.sales_order_id).flatMap(l=>{const p=products.find(x=>x.id===l.product_id);return p?[p.sku,shortDocumentNumber(p.sku),p.barcode||"",p.name_ar,p.name_en||""]:[];})].some(v=>v.toLowerCase().includes(q)));}),[deliveries,dateRange,deliverySearch,orders,warehouses,lines,products]);
  function exportDeliveries(){downloadExcelFile("Sales-Delivery-Notes",[t.number,t.date,t.order,t.warehouse,t.status],filteredDeliveries.map(d=>[shortDocumentNumber(d.delivery_number),formatDate(d.delivery_date),orderName(d.sales_order_id),warehouseName(d.warehouse_id),docStatusLabel(d.status,ar)]));}
- async function shareDeliveryPdf(d:Delivery){try{const client=supabase;if(!client)throw new Error(t.config);const {data,error}=await fetchAllRows(client.from("sales_delivery_lines").select("sales_order_line_id,quantity").eq("delivery_id",d.id));if(error)throw error;const fields:Array<[string,string]>=[[t.number,shortDocumentNumber(d.delivery_number)],[t.date,formatDate(d.delivery_date)],[t.order,orderName(d.sales_order_id)],[t.warehouse,warehouseName(d.warehouse_id)],[t.status,d.status==="posted"?t.posted:d.status==="cancelled"?t.cancelled:t.draft]];for(const row of data||[]){const line=lines.find(x=>x.id===row.sales_order_line_id);const product=line?products.find(x=>x.id===line.product_id):undefined;fields.push([product?(ar?product.name_ar:(product.name_en||product.name_ar)):t.line,String(row.quantity)+" "+(product?.base_unit||"")]);}const result=await shareSummaryAsPdf(d.delivery_number,ar?"إذن تسليم "+d.delivery_number:"Delivery note "+d.delivery_number,fields);if(result==="downloaded")setNotice(ar?"تم تنزيل PDF لإذن التسليم.":"Delivery PDF downloaded.");else if(result==="shared")setNotice(ar?"تم فتح مشاركة PDF لإذن التسليم.":"Delivery PDF share options opened.");else if(result==="printed")setNotice(ar?"تم فتح مستند الطباعة — احفظه بصيغة PDF.":"Print document opened — save it as PDF.");}catch(e){setError(getDatabaseError(e,language));}}
+ async function shareDeliveryPdf(d:Delivery){try{const client=supabase;if(!client)throw new Error(t.config);const {data,error}=await fetchAllRows(client.from("sales_delivery_lines").select("sales_order_line_id,quantity").eq("delivery_id",d.id));if(error)throw error;const fields:Array<[string,string]>=[[t.number,shortDocumentNumber(d.delivery_number)],[t.date,formatDate(d.delivery_date)],[t.order,orderName(d.sales_order_id)],[t.warehouse,warehouseName(d.warehouse_id)],[t.status,d.status==="posted"?t.posted:d.status==="cancelled"?t.cancelled:t.draft]];for(const row of data||[]){const line=lines.find(x=>x.id===row.sales_order_line_id);const product=line?products.find(x=>x.id===line.product_id):undefined;fields.push([product?(ar?product.name_ar:(product.name_en||product.name_ar)):t.line,String(row.quantity)+" "+(product?.base_unit||"")]);}const order=orders.find(x=>x.id===d.sales_order_id);const party=parties.find(x=>x.id===order?.party_id);const who=party?(ar?party.name_ar:(party.name_en||party.name_ar)):"";const date=formatDate(d.delivery_date);const message=ar?`${who?`مرحباً ${who}`:"مرحباً"}، مرفق إذن تسليم بتاريخ ${date}.`:`${who?`Hello ${who}`:"Hello"}, please find the delivery note dated ${date}.`;const result=await shareSummaryAsPdf(d.delivery_number,ar?"إذن تسليم "+d.delivery_number:"Delivery note "+d.delivery_number,fields,message,{ar,partyName:who,dateLabel:date,phone:party?.phone||"",message,fallbackTitle:ar?"إذن تسليم":"Delivery note"});if(result==="downloaded")setNotice(ar?"تم تنزيل PDF لإذن التسليم.":"Delivery PDF downloaded.");else if(result==="shared")setNotice(ar?"تم فتح مشاركة PDF لإذن التسليم.":"Delivery PDF share options opened.");else if(result==="printed")setNotice(ar?"تم فتح مستند الطباعة — احفظه بصيغة PDF.":"Print document opened — save it as PDF.");}catch(e){setError(getDatabaseError(e,language));}}
 
 
  async function load(force=false){
@@ -47,13 +48,14 @@ export default function SalesDeliveryPage({language,canWrite=false,isActive=true
   try{
    const scope=await getErpScope();
    const referenceKey=`erp-reference:${scope.userId}:${scope.organizationId}:${scope.branchId}:`;
-   const [o,w,p,d]=await Promise.all([
+   const [o,w,pa,p,d]=await Promise.all([
     fetchAllRows(supabase.from("documents").select("id,document_number,document_date,party_id,status").eq("branch_id",scope.branchId).eq("document_type","sales_order").in("status",["approved","partially_delivered","delivered"]).order("document_date",{ascending:false})),
     cachedRows<Warehouse>(supabase.from("warehouses").select("id,code,name_ar,name_en,warehouse_type").eq("is_active",true).eq("branch_id",scope.branchId).order("code"),referenceKey+"warehouses",force),
+    cachedRows<Party>(supabase.from("parties").select("id,party_code,name_ar,name_en,phone").eq("organization_id",scope.organizationId).order("party_code"),referenceKey+"parties:all",force),
     cachedRows<Product>(supabase.from("products").select("id,sku,name_ar,name_en,barcode,base_unit,product_kind,default_warehouse_id,can_manufacture,can_purchase_ready").eq("organization_id",scope.organizationId).eq("is_active",true).order("sku"),referenceKey+"products",force),
     fetchAllRows(supabase.from("sales_deliveries").select("id,delivery_number,delivery_date,status,sales_order_id,warehouse_id").eq("branch_id",scope.branchId).order("created_at",{ascending:false}))
    ]);
-   if(o.error)throw o.error;if(w.error)throw w.error;if(p.error)throw p.error;if(d.error)throw d.error;
+   if(o.error)throw o.error;if(w.error)throw w.error;if(pa.error)throw pa.error;if(p.error)throw p.error;if(d.error)throw d.error;
    const ids=(o.data||[]).map(x=>x.id);
    const lineResult=ids.length?await fetchRowsInChunks<any>((chunk)=>(supabase as any).from("document_lines").select("id,document_id,product_id,variant_id,quantity,unit_price").in("document_id",chunk),ids):{data:[],error:null};
    if(lineResult.error)throw lineResult.error;
@@ -64,11 +66,11 @@ export default function SalesDeliveryPage({language,canWrite=false,isActive=true
    const reservedMap:Record<string,number>={};
    for(const row of deliveryLineResult.data||[])reservedMap[row.sales_order_line_id]=(reservedMap[row.sales_order_line_id]||0)+Number(row.quantity);
    setReserved(reservedMap);
-   setOrders((o.data||[]) as Order[]);setWarehouses((w.data||[]) as Warehouse[]);setProducts((p.data||[]) as Product[]);setLines((lineResult.data||[]) as OrderLine[]);setDeliveries(deliveryRows);
+   setOrders((o.data||[]) as Order[]);setWarehouses((w.data||[]) as Warehouse[]);setParties((pa.data||[]) as Party[]);setProducts((p.data||[]) as Product[]);setLines((lineResult.data||[]) as OrderLine[]);setDeliveries(deliveryRows);
    
   }catch(e){setError(getDatabaseError(e,language));}finally{setLoading(false);}
  }
- useErpRealtimeRefresh(()=>{invalidateQueryCache("erp-reference:");void load(true);},["documents","sales_deliveries","products","warehouses"],isActive);
+ useErpRealtimeRefresh(()=>{invalidateQueryCache("erp-reference:");void load(true);},["documents","sales_deliveries","products","warehouses","parties"],isActive);
  useEffect(()=>{ if(isActive) void load(); },[language,isActive]);
  const selectedOrder=orders.find(x=>x.id===orderId);
  const orderLines=lines.filter(x=>x.document_id===orderId);

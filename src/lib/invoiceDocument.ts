@@ -204,7 +204,7 @@ export function buildInvoiceDocumentElement(data: InvoiceDocumentData, options?:
 
   // Lines table with blue header (Manager style), columns sized to the page.
   const table = el("table", { width: "100%", borderCollapse: "collapse", marginTop: "10px", tableLayout: "fixed" });
-  addColumns(table, [6, 34, 12, 10, 14, 10, 14]);
+  addColumns(table, [5, 32, 10, 8, 15, 10, 20]);
   const thead = document.createElement("thead");
   const headRow = document.createElement("tr");
   const headers: Array<[string, string]> = [
@@ -221,6 +221,7 @@ export function buildInvoiceDocumentElement(data: InvoiceDocumentData, options?:
       background: ACCENT, color: "#ffffff", padding: "10px 10px", fontSize: "13.5px", fontWeight: "bold", overflowWrap: "anywhere", whiteSpace: "normal",
       textAlign: align as CanvasTextAlign, border: `1px solid ${ACCENT}`,
     }, label);
+    if (align === "end") th.className = "inv-num";
     headRow.appendChild(th);
   }
   thead.appendChild(headRow);
@@ -230,12 +231,13 @@ export function buildInvoiceDocumentElement(data: InvoiceDocumentData, options?:
   data.lines.forEach((line, index) => {
     const tr = document.createElement("tr");
     if (index % 2 === 1) tr.style.background = ZEBRA;
-    const cell = (text: string, align: "start" | "end", bold = false, negative = false) => {
+    const cell = (text: string, align: "start" | "end", bold = false, negative = false, numeric = false) => {
       const td = el("td", {
         padding: "9px 12px", fontSize: "14.5px", color: negative ? NEGATIVE : "#26384d", overflowWrap: "anywhere", whiteSpace: "normal",
         textAlign: align as CanvasTextAlign, border: `1px solid ${BORDER}`, verticalAlign: "top",
         fontWeight: bold ? "bold" : "normal",
       }, text);
+      if (numeric) td.className = "inv-num";
       tr.appendChild(td);
       return td;
     };
@@ -265,11 +267,11 @@ export function buildInvoiceDocumentElement(data: InvoiceDocumentData, options?:
     nameWrap.appendChild(nameText);
     nameCell.appendChild(nameWrap);
     tr.appendChild(nameCell);
-    cell(qty(line.quantity), "end", false, line.quantity < 0);
-    cell(line.unit || "—", "end");
-    cell(money(line.unitPrice), "end", false, line.unitPrice < 0);
-    cell(line.discount > 0 ? money(line.discount) : "—", "end", false, line.discount < 0);
-    cell(money(line.total), "end", true, line.total < 0);
+    cell(qty(line.quantity), "end", false, line.quantity < 0, true);
+    cell(line.unit || "—", "end", false, false, true);
+    cell(money(line.unitPrice), "end", false, line.unitPrice < 0, true);
+    cell(line.discount > 0 ? money(line.discount) : "—", "end", false, line.discount < 0, true);
+    cell(money(line.total), "end", true, line.total < 0, true);
     tbody.appendChild(tr);
   });
   table.appendChild(tbody);
@@ -325,10 +327,12 @@ export function buildInvoiceDocumentElement(data: InvoiceDocumentData, options?:
         [ar ? "الحالة" : "Status", "end"],
       ];
       for (const [label, align] of payHeaders) {
-        payHeadRow.appendChild(el("th", {
+        const th = el("th", {
           background: ACCENT, color: "#ffffff", padding: "8px 12px", fontSize: "13.5px", fontWeight: "bold", overflowWrap: "anywhere", whiteSpace: "normal",
           textAlign: align as CanvasTextAlign, border: `1px solid ${ACCENT}`,
-        }, label));
+        }, label);
+        if (align === "end") th.className = "inv-num";
+        payHeadRow.appendChild(th);
       }
       payHead.appendChild(payHeadRow);
       payTable.appendChild(payHead);
@@ -346,10 +350,12 @@ export function buildInvoiceDocumentElement(data: InvoiceDocumentData, options?:
           [payment.statusLabel || "—", "end", false],
         ];
         for (const [text, align, negative] of cells) {
-          tr.appendChild(el("td", {
+          const td = el("td", {
             padding: "8px 10px", fontSize: "13.5px", color: negative ? NEGATIVE : "#26384d", overflowWrap: "anywhere", whiteSpace: "normal",
             textAlign: align as CanvasTextAlign, border: `1px solid ${BORDER}`, verticalAlign: "top",
-          }, text));
+          }, text);
+          if (align === "end") td.className = "inv-num";
+          tr.appendChild(td);
         }
         payBody.appendChild(tr);
       });
@@ -409,8 +415,8 @@ function withDocumentElement<T>(built: HTMLElement, run: (element: HTMLElement) 
   return run(element).finally(() => element.remove());
 }
 
-/** Share the clean document: the form asks for the party/date title, phone
- *  and message before the PDF is prepared. */
+/** Share the clean invoice exactly as printed: the form asks for the
+ *  customer name, date, phone and message before the PDF is prepared. */
 export async function shareInvoiceDocument(data: InvoiceDocumentData, shareText = ""): Promise<"shared" | "downloaded" | "cancelled" | "printed"> {
   const form = await openDocumentShareForm({
     ar: data.language === "ar",
@@ -418,12 +424,14 @@ export async function shareInvoiceDocument(data: InvoiceDocumentData, shareText 
     dateLabel: data.documentDateLabel,
     phone: data.partyPhone,
     message: shareText,
-    fallbackTitle: data.documentNumber,
+    fallbackTitle: data.language === "ar" ? "فاتورة" : "Invoice",
   });
   if (!form) return "cancelled";
   const filename = form.title;
   const message = form.message;
-  return withDocumentElement(buildInvoiceDocumentElement(data, { shared: true }), element =>
+  // Sent copies use the same full invoice layout as the printed document
+  // (signature boxes included) rather than a reduced shared variant.
+  return withDocumentElement(buildInvoiceDocumentElement(data), element =>
     form.channel === "whatsapp"
       ? shareElementAsPdf(element, filename, message, { whatsappPhone: form.phone })
       : shareElementAsPdf(element, filename, message)
@@ -589,10 +597,12 @@ export function buildStatementDocumentElement(data: StatementDocumentData, optio
     ...(showCurrencyColumn ? [[ar ? "العملة" : "Currency", "end"] as [string, string]] : []),
   ];
   for (const [label, align] of headers) {
-    headRow.appendChild(el("th", {
+    const th = el("th", {
       background: ACCENT, color: "#ffffff", padding: "10px 10px", fontSize: "13.5px", fontWeight: "bold", overflowWrap: "anywhere", whiteSpace: "normal",
       textAlign: align as CanvasTextAlign, border: `1px solid ${ACCENT}`,
-    }, label));
+    }, label);
+    if (align === "end") th.className = "inv-num";
+    headRow.appendChild(th);
   }
   thead.appendChild(headRow);
   table.appendChild(thead);
@@ -622,11 +632,13 @@ export function buildStatementDocumentElement(data: StatementDocumentData, optio
       ...(showCurrencyColumn ? [[currencyLabel(row.currency, ar), "end", false, false] as [string, string, boolean, boolean]] : []),
     ];
     for (const [text, align, bold, negative] of cells) {
-      tr.appendChild(el("td", {
+      const td = el("td", {
         padding: "8px 10px", fontSize: "13.5px", color: negative ? NEGATIVE : "#26384d", overflowWrap: "anywhere", whiteSpace: "normal",
         textAlign: align as CanvasTextAlign, border: `1px solid ${BORDER}`, verticalAlign: "top",
         fontWeight: bold ? "bold" : "normal",
-      }, text));
+      }, text);
+      if (align === "end") td.className = "inv-num";
+      tr.appendChild(td);
     }
     tbody.appendChild(tr);
   });
@@ -684,14 +696,14 @@ export function buildStatementDocumentElement(data: StatementDocumentData, optio
 
 /** Share the clean statement: native share sheet with the PDF file where the
  *  browser supports it (mobile), otherwise the text A4 print document. */
-export async function shareStatementDocument(data: StatementDocumentData, filename: string, shareText = ""): Promise<"shared" | "downloaded" | "cancelled" | "printed"> {
+export async function shareStatementDocument(data: StatementDocumentData, shareText = ""): Promise<"shared" | "downloaded" | "cancelled" | "printed"> {
   const form = await openDocumentShareForm({
     ar: data.language === "ar",
     partyName: data.partyName,
     dateLabel: data.generatedAtLabel,
     phone: data.partyPhone,
     message: shareText,
-    fallbackTitle: filename,
+    fallbackTitle: data.language === "ar" ? "كشف حساب" : "Account statement",
   });
   if (!form) return "cancelled";
   const shareName = form.title;

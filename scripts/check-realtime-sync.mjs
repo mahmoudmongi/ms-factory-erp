@@ -13,6 +13,11 @@ assert.match(helper, /publishErpRealtimeChange/);
 assert.match(helper, /client\.removeChannel\(channel\)/);
 assert.match(helper, /detail\.branchId !== localStorage\.getItem\("ms-factory-active-branch"\)/);
 assert.match(helper, /setTimeout\(\(\) => \{/);
+assert.match(helper, /const REALTIME_BATCH_WINDOW_MS = 80/);
+assert.match(helper, /publishErpRealtimeChange\(\{[\s\S]*?tables,[\s\S]*?recordIds,/, "Realtime publication must coalesce a burst into one event carrying all changed tables and row ids.");
+assert.ok(helper.includes("payload.new?.id || payload.old?.id"), "Realtime subscription must forward the changed row id for delta-aware consumers.");
+assert.ok(helper.includes("700 - (now - burstStartedAt)") && helper.includes("500 - sinceLastRun"), "Realtime refresh must bound debounce with a max wait and a minimum spacing between module reloads.");
+assert.ok(helper.includes("detail.tables?.length ? detail.tables : [detail.table]"), "Modules must match relevance against every table in a coalesced batch.");
 assert.match(app, /subscribeToBranchRealtime\(supabase, activeBranchId/);
 
 const helperBlock = helper.match(/const branchScopedTables = \[([\s\S]*?)\] as const;/)?.[1];

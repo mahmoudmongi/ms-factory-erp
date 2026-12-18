@@ -7,9 +7,9 @@ const QualityPage = lazy(() => import("./QualityPage"));
 
 type Kind="inHouse"|"subcontracting"|"quality";
 
-export default function ProductionPage({language,kind,canWrite=false,isActive=true}:{language:Language;kind:Kind;canWrite?:boolean;isActive?:boolean}){
+export default function ProductionPage({language,kind,canWrite=false,isActive=true,initialOrderId="",initialJobId="",onOrderOpened,onJobOpened}:{language:Language;kind:Kind;canWrite?:boolean;isActive?:boolean;initialOrderId?:string;initialJobId?:string;onOrderOpened?:()=>void;onJobOpened?:()=>void}){
  const fallback=<div className="page-loading"><span>{language==="ar"?"جارٍ تجهيز الصفحة…":"Preparing page…"}</span><span className="page-loading-bar"><i/></span></div>;
  return kind==="quality" ? <Suspense fallback={fallback}><QualityPage language={language} isActive={isActive}/></Suspense> : kind==="inHouse"
-  ? <Suspense fallback={fallback}><InternalProductionPage language={language} canWrite={canWrite} isActive={isActive}/></Suspense>
-  : <Suspense fallback={fallback}><SubcontractingPage language={language} canWrite={canWrite} isActive={isActive}/></Suspense>;
+  ? <Suspense fallback={fallback}><InternalProductionPage language={language} canWrite={canWrite} isActive={isActive} initialOrderId={initialOrderId} onOrderOpened={onOrderOpened}/></Suspense>
+  : <Suspense fallback={fallback}><SubcontractingPage language={language} canWrite={canWrite} isActive={isActive} initialJobId={initialJobId} onJobOpened={onJobOpened}/></Suspense>;
 }

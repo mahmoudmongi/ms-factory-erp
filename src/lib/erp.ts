@@ -295,6 +295,31 @@ export async function fetchAllRows<T = any>(query: any, pageSize = 1000): Promis
 }
 
 /**
+ * Page through a set-returning RPC result with a fresh builder per page
+ * (PostgREST `.range()` on function results). The same-key guard stops a
+ * server that ignores range instead of looping forever.
+ */
+export async function fetchAllRpc<T = any>(
+  makeQuery: () => any,
+  pageSize = 1000,
+): Promise<{ data: T[] | null; error: any | null }> {
+  if (!Number.isInteger(pageSize) || pageSize < 1 || pageSize > 1000) throw new Error("Page size must be between 1 and 1000.");
+  const rows: T[] = [];
+  let firstKey = "";
+  for (let offset = 0; ; offset += pageSize) {
+    const { data, error } = await makeQuery().range(offset, offset + pageSize - 1);
+    if (error) return { data: null, error };
+    const page = (data || []) as T[];
+    rows.push(...page);
+    if (page.length < pageSize) break;
+    const key = JSON.stringify(page[0]);
+    if (key && key === firstKey) return { data: null, error: new Error("RPC pagination did not advance") };
+    firstKey = key;
+  }
+  return { data: rows, error: null };
+}
+
+/**
  * Fetch rows for an unbounded id list in 40-id chunks. PostgREST rejects
  * very long request URIs (one `.in()` over ~417 journal ids failed HTTP 500
  * on live QA), so catalog-wide product lists and journal exports must never

@@ -12,6 +12,8 @@ export type DocumentShareFormInput = {
 export type DocumentShareFormResult = {
   channel: "whatsapp" | "share";
   title: string;
+  customerName: string;
+  date: string;
   phone: string;
   message: string;
 };
@@ -24,12 +26,15 @@ function field(labelText: string, control: HTMLElement) {
   return label;
 }
 
-/** Ask for the document title, WhatsApp number and message before sending.
- *  The title defaults to "party name - date" so every sent copy is identifiable. */
+/** Ask for the customer name, date, WhatsApp number and message before sending.
+ *  The customer name + date compose the sent document title/filename so every
+ *  sent copy is identifiable (e.g. "مكتب خوليو - 03/12/2026"). */
 export function openDocumentShareForm(input: DocumentShareFormInput): Promise<DocumentShareFormResult | null> {
   return new Promise(resolve => {
     const ar = input.ar;
-    const defaultTitle = [input.partyName, input.dateLabel].filter(Boolean).join(" - ")
+    const defaultCustomerName = (input.partyName || "").trim().replace(/^—$/, "");
+    const defaultDate = (input.dateLabel || "").trim();
+    const defaultTitle = [defaultCustomerName, defaultDate].filter(Boolean).join(" - ")
       || input.fallbackTitle || (ar ? "مستند" : "Document");
     const overlay = document.createElement("div");
     overlay.className = "modal-backdrop document-share-backdrop";
@@ -49,19 +54,24 @@ export function openDocumentShareForm(input: DocumentShareFormInput): Promise<Do
     form.className = "catalog-form";
     Object.assign(form.style, { display: "grid", gap: "10px" });
 
-    const titleInput = document.createElement("input");
-    titleInput.value = defaultTitle;
+    const customerInput = document.createElement("input");
+    customerInput.value = defaultCustomerName;
+    customerInput.placeholder = ar ? "اسم العميل" : "Customer name";
+    const dateInput = document.createElement("input");
+    dateInput.value = defaultDate;
+    dateInput.placeholder = ar ? "التاريخ" : "Date";
     const phoneInput = document.createElement("input");
     phoneInput.type = "tel";
     phoneInput.inputMode = "tel";
-    phoneInput.value = input.phone || "";
+    phoneInput.value = (input.phone || "").trim();
     phoneInput.placeholder = "+20 1xx xxx xxxx";
     const messageInput = document.createElement("textarea");
     messageInput.rows = 3;
     messageInput.value = input.message || (ar ? `مرفق مستند ${defaultTitle}` : `Attached document ${defaultTitle}`);
 
     form.append(
-      field(ar ? "عنوان المستند" : "Document title", titleInput),
+      field(ar ? "اسم العميل" : "Customer name", customerInput),
+      field(ar ? "التاريخ" : "Date", dateInput),
       field(ar ? "رقم واتساب" : "WhatsApp number", phoneInput),
       field(ar ? "نص الرسالة" : "Message", messageInput),
     );
@@ -107,14 +117,16 @@ export function openDocumentShareForm(input: DocumentShareFormInput): Promise<Do
     };
     const submit = (channel: DocumentShareFormResult["channel"]) => {
       if (!interactive) return;
-      const title = titleInput.value.trim();
-      if (!title) {
-        titleInput.setCustomValidity(ar ? "اكتب عنوان المستند" : "Enter a document title");
-        titleInput.reportValidity();
-        titleInput.focus();
+      const customerName = customerInput.value.trim();
+      const date = dateInput.value.trim();
+      const title = [customerName, date].filter(Boolean).join(" - ") || input.fallbackTitle || (ar ? "مستند" : "Document");
+      if (!customerName && !date) {
+        customerInput.setCustomValidity(ar ? "اكتب اسم العميل والتاريخ" : "Enter the customer name and date");
+        customerInput.reportValidity();
+        customerInput.focus();
         return;
       }
-      finish({ channel, title, phone: phoneInput.value.trim(), message: messageInput.value.trim() || title });
+      finish({ channel, title, customerName, date, phone: phoneInput.value.trim(), message: messageInput.value.trim() || title });
     };
     const onKey = (event: KeyboardEvent) => {
       if (!interactive) return;
@@ -122,13 +134,14 @@ export function openDocumentShareForm(input: DocumentShareFormInput): Promise<Do
     };
     document.addEventListener("keydown", onKey);
     overlay.addEventListener("mousedown", event => { if (interactive && event.target === overlay) finish(null); });
-    titleInput.addEventListener("input", () => titleInput.setCustomValidity(""));
+    customerInput.addEventListener("input", () => customerInput.setCustomValidity(""));
+    dateInput.addEventListener("input", () => customerInput.setCustomValidity(""));
     whatsappButton.addEventListener("click", () => submit("whatsapp"));
     shareButton.addEventListener("click", () => submit("share"));
     closeButton.addEventListener("click", () => finish(null));
     // The opening click can land on the freshly inserted form; wait one beat
     // before accepting input so a single click cannot submit it instantly.
-    window.setTimeout(() => { interactive = true; titleInput.focus(); titleInput.select(); }, 250);
+    window.setTimeout(() => { interactive = true; customerInput.focus(); customerInput.select(); }, 250);
   });
 }
 
