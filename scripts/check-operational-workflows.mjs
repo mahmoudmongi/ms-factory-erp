@@ -387,4 +387,12 @@ assert.ok(
 assert.ok(subcontracting.includes("تُسجَّل التكلفة كمبلغ إجمالي") && internalProduction.includes("تُسجَّل التكلفة كمبلغ إجمالي"), "Lump-sum cost modals must explain that the amount is recorded like an external stage total.");
 assert.ok(subcontracting.includes("{t.totalCost}<MoneyInput") && internalProduction.includes("{t.totalCost}<MoneyInput"), "Lump-sum cost modals must label the amount as total cost.");
 
+// Full-cost helpers and net-value breakdown (internal production & subcontracting).
+assert.ok(internalProduction.includes("orderMaterialsValue") && internalProduction.includes("orderAdditionalCostsTotal") && internalProduction.includes("orderReworkValue") && internalProduction.includes("orderCostTotal"), "Internal production must compute net materials value, additional costs, rework value and full order cost total");
+assert.ok(subcontracting.includes("jobMaterialsValue") && subcontracting.includes("jobAdditionalCostsTotal") && subcontracting.includes("jobReworkValue") && subcontracting.includes("jobCostTotal"), "Subcontracting must compute net sent materials value, additional costs, rework value and full job cost total");
+assert.ok(internalProduction.includes("materialsValue") && internalProduction.includes("additionalCosts") && internalProduction.includes("reworkValue") && internalProduction.includes("additionalCostsTotal") && internalProduction.includes("totalCost"), "Internal production translations must include full-cost labels");
+assert.ok(subcontracting.includes("materialsValue") && subcontracting.includes("additionalCosts") && subcontracting.includes("reworkValue") && subcontracting.includes("additionalCostsTotal") && subcontracting.includes("totalCost"), "Subcontracting translations must include full-cost labels");
+assert.ok(internalProduction.includes("Net Issued Value") && subcontracting.includes("Net Sent Value"), "Material line footers must show net issued/sent value");
+console.log("Full-cost helpers and net-value breakdown contract checks passed.");
+
 assert.ok(!subcontracting.includes("استيراد") && !stages.includes("استيراد"), "Subcontracting screens must not expose the prohibited wording.");
