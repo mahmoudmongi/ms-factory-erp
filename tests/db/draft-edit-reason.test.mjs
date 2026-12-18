@@ -3,18 +3,22 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { asSuperuser, asUser, createTestDb, expectReject } from './harness.mjs';
 
+// Reasoned draft edits (migration 20261218170000): draft return headers/lines
+// and draft invoice lines must carry a reason, recompute totals, and audit
+// before/after snapshots. The return scenario uses a DIRECT posted sales
+// invoice (no sales order / delivery) so the existing
+// create_sales_return_draft allocation path (delivery_line_id null + saved
+// unit_cost) is exercised without order fixtures.
+
 const ORG = randomUUID();
 const BRANCH = randomUUID();
 const USER = randomUUID();
 const PARTY = randomUUID();
 const PRODUCT = randomUUID();
 const WH = randomUUID();
-const ORDER = randomUUID();
-const ORDER_LINE = randomUUID();
-const DELIVERY = randomUUID();
-const DELIVERY_LINE = randomUUID();
 const INVOICE = randomUUID();
 const INVOICE_LINE = randomUUID();
+const ALLOC = randomUUID();
 const DRAFT_INVOICE = randomUUID();
 const DRAFT_INVOICE_LINE = randomUUID();
 
@@ -43,29 +47,21 @@ async function openDb() {
     insert into public.warehouses(id,branch_id,code,name_ar,name_en,is_active,warehouse_type)
       values ('${WH}','${BRANCH}','DR-WH','مخزن','Warehouse',true,'finished_goods');
     insert into public.documents(id,organization_id,branch_id,document_type,document_number,document_date,party_id,currency_code,status)
-      values ('${ORDER}','${ORG}','${BRANCH}','sales_order','DR-SO','2026-12-01','${PARTY}','EGP','approved'),
-             ('${INVOICE}','${ORG}','${BRANCH}','sales_invoice','DR-SI','2026-12-02','${PARTY}','EGP','posted'),
+      values ('${INVOICE}','${ORG}','${BRANCH}','sales_invoice','DR-SI','2026-12-02','${PARTY}','EGP','posted'),
              ('${DRAFT_INVOICE}','${ORG}','${BRANCH}','sales_invoice','DR-DRAFT-SI','2026-12-02','${PARTY}','EGP','draft');
-    insert into public.document_lines(id,document_id,product_id,quantity,unit_price,discount_amount,line_total)
-      values ('${ORDER_LINE}','${ORDER}','${PRODUCT}',10,100,0,1000),
-             ('${INVOICE_LINE}','${INVOICE}','${PRODUCT}',10,100,0,1000),
-             ('${DRAFT_INVOICE_LINE}','${DRAFT_INVOICE}','${PRODUCT}',10,100,0,1000);
-    insert into public.sales_deliveries(id,organization_id,branch_id,sales_order_id,warehouse_id,delivery_number,delivery_date,status)
-      values ('${DELIVERY}','${ORG}','${BRANCH}','${ORDER}','${WH}','DR-DN','2026-12-02','posted');
-    insert into public.sales_delivery_lines(id,delivery_id,sales_order_line_id,quantity)
-      values ('${DELIVERY_LINE}','${DELIVERY}','${ORDER_LINE}',10);
-    insert into public.sales_delivery_costs(sales_delivery_line_id,sales_delivery_id,quantity,unit_cost,total_cost)
-      values ('${DELIVERY_LINE}','${DELIVERY}',10,40,400);
-    insert into public.sales_invoices(document_id,sales_order_id) values ('${INVOICE}','${ORDER}');
-    insert into public.sales_invoice_allocations(invoice_line_id,delivery_line_id,quantity,unit_cost,unit_code,conversion_to_base)
-      values ('${INVOICE_LINE}','${DELIVERY_LINE}',10,40,'piece',1);
+    insert into public.document_lines(id,document_id,product_id,quantity,unit_price,discount_amount,line_total,unit_code,conversion_to_base)
+      values ('${INVOICE_LINE}','${INVOICE}','${PRODUCT}',10,100,0,1000,'piece',1),
+             ('${DRAFT_INVOICE_LINE}','${DRAFT_INVOICE}','${PRODUCT}',10,100,0,1000,'piece',1);
+    insert into public.sales_invoices(document_id,sales_order_id,warehouse_id)
+      values ('${INVOICE}',null,'${WH}'),('${DRAFT_INVOICE}',null,'${WH}');
+    insert into public.sales_invoice_allocations(id,invoice_line_id,delivery_line_id,quantity,unit_cost)
+      values ('${ALLOC}','${INVOICE_LINE}',null,10,40);
   `);
   return db;
 }
 
 async function createDraft(db) {
-  const allocation = (await db.query(`select id from public.sales_invoice_allocations limit 1`)).rows[0].id;
-  const lines = JSON.stringify([{ allocation_id: allocation, returned_quantity: 6, accepted_quantity: 6, rejected_quantity: 0 }]);
+  const lines = JSON.stringify([{ allocation_id: ALLOC, returned_quantity: 6, accepted_quantity: 6, rejected_quantity: 0 }]);
   const { rows } = await db.query(`
     select public.create_sales_return_draft(
       '${INVOICE}','DR-SR','2026-12-10','${WH}','${lines}'::jsonb,'original reason') as id
@@ -88,7 +84,7 @@ test('draft return edit requires a reason, recomputes totals and audits before/a
   await db.query(`select public.edit_draft_sales_return('${id}','2026-12-11','تصحيح الكمية',null,'${lines}'::jsonb)`);
 
   const header = (await db.query(`select return_date,total_amount,reason from public.sales_returns where id='${id}'`)).rows[0];
-  assert.equal(header.return_date, '2026-12-11', 'edit must update the return date');
+  assert.equal(new Date(header.return_date).toISOString().slice(0, 10), '2026-12-11', 'edit must update the return date');
   assert.equal(header.reason, 'تصحيح الكمية', 'edit must store the reason on the header');
   assert.equal(Number(header.total_amount), 800, 'header total must be recomputed from the edited lines');
 
