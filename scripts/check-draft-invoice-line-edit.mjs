@@ -44,7 +44,8 @@ for (const ui of [purchase, sales]) {
   assert.match(ui, /exactSourceProductMatch/);
   assert.match(ui, /Use match|استخدم المطابقة/);
   assert.match(ui, /dirtyLineIds/);
-  assert.match(ui, /Save line|حفظ البند/);
+  assert.match(ui, /saveAllDraftInvoiceLines/);
+  assert.match(ui, /Save changes|حفظ التعديلات/);
   assert.match(ui, /void post\(selectedInvoice\.id\)/);
   assert.match(ui, /You have unsaved line changes|لديك بنود معدّلة لم تحفظ بعد/);
 }

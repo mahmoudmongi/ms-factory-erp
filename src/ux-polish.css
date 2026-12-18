@@ -897,6 +897,9 @@ html[data-theme="dark"] .metric-card .metric-icon { background: color-mix(in srg
   .page-heading p { white-space: normal; }
   .panel { padding: 11px; }
   .catalog-modal, .catalog-modal.wide, .document-detail-modal { padding: 12px 10px calc(12px + env(safe-area-inset-bottom)); }
+  /* Detail headings now carry up to three actions (cost, Edit, Close); without
+     wrapping they clip at 390px because the modal hides horizontal overflow. */
+  .document-detail-heading .catalog-actions { flex-wrap: wrap !important; justify-content: flex-end; }
   .erp-period-filter { margin: 8px 0; gap: 6px; }
   .document-detail-meta { gap: 6px; }
   .warehouse-hub-tabs { padding: 5px 0; margin-bottom: 6px; }

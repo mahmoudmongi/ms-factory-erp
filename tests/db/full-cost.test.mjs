@@ -41,8 +41,8 @@ async function openDb() {
            ('${ORG}','2210','تكاليف تصنيع مستحقة','Accrued Manufacturing Costs','liability','credit');
     insert into public.financial_periods(organization_id,period_code,start_date,end_date,status)
     values ('${ORG}','FC-2026-12','2026-12-01','2026-12-31','open');
-    insert into public.production_orders(organization_id,branch_id,order_number,product_id,planned_quantity,status)
-    values ('${ORG}','${BRANCH_A}','PO-FC-1','${PRODUCT}',10,'released');
+    insert into public.production_orders(organization_id,branch_id,order_number,product_id,planned_quantity,status,manufacturing_unit_cost)
+    values ('${ORG}','${BRANCH_A}','PO-FC-1','${PRODUCT}',10,'released',5);
     insert into auth.users(id,email) values ('${USER}','fullcost@dbtest.local');
     insert into public.roles(code,name_ar,name_en) values ('fc_manager','مدير تكلفة','Full Cost Manager') on conflict (code) do nothing;
     insert into public.permissions(code,description_ar,description_en) values
@@ -115,8 +115,11 @@ test('production order full-cost formula matches authoritative DB formula', asyn
   assert.equal(Number(cost.additional_costs_total), 500, 'Additional costs total should be Σ amount*exchange_rate = 500');
   assert.equal(Number(cost.rework_value), 30, 'Rework value should be Σ quantity*unit_cost for consumed movements only = 30');
   
-  const total = Number(cost.materials_net_value) + Number(cost.additional_costs_total) + Number(cost.rework_value);
-  assert.equal(total, 604, 'Full order cost total should be materials + additional + rework = 604');
+  const pieceCost = (await db.query(`select round(planned_quantity * manufacturing_unit_cost, 4) as v from public.production_orders where order_number='PO-FC-1'`)).rows[0];
+  assert.equal(Number(pieceCost.v), 50, 'Committed piece cost should be planned_quantity * manufacturing_unit_cost = 50');
+
+  const total = Number(cost.materials_net_value) + Number(cost.additional_costs_total) + Number(cost.rework_value) + Number(pieceCost.v);
+  assert.equal(total, 654, 'Full order cost total should be materials + additional + rework + piece cost = 654');
   
   await db.close();
 });
@@ -145,8 +148,8 @@ test('subcontract job full-cost formula matches authoritative DB formula', async
            ('${ORG}','2210','تكاليف تصنيع مستحقة','Accrued Manufacturing Costs','liability','credit');
     insert into public.financial_periods(organization_id,period_code,start_date,end_date,status)
     values ('${ORG}','FC-2026-12','2026-12-01','2026-12-31','open');
-    insert into public.subcontract_jobs(organization_id,branch_id,job_number,subcontractor_id,product_id,planned_quantity,expected_return_date,status)
-    values ('${ORG}','${BRANCH_A}','SC-FC-1','${CONTRACTOR}','${PRODUCT}',10,'2026-12-25','in_progress');
+    insert into public.subcontract_jobs(organization_id,branch_id,job_number,subcontractor_id,product_id,planned_quantity,expected_return_date,status,manufacturing_unit_cost)
+    values ('${ORG}','${BRANCH_A}','SC-FC-1','${CONTRACTOR}','${PRODUCT}',10,'2026-12-25','in_progress',5);
     insert into auth.users(id,email) values ('${USER}','fullcost2@dbtest.local');
     insert into public.roles(code,name_ar,name_en) values ('fc_manager','مدير تكلفة','Full Cost Manager') on conflict (code) do nothing;
     insert into public.permissions(code,description_ar,description_en) values
@@ -208,8 +211,11 @@ test('subcontract job full-cost formula matches authoritative DB formula', async
   assert.equal(Number(cost.additional_costs_total), 500, 'Subcontract additional costs total should be Σ amount*exchange_rate = 500');
   assert.equal(Number(cost.rework_value), 20, 'Subcontract rework value should be Σ quantity*unit_cost for consumed movements only = 20');
   
-  const total = Number(cost.materials_net_value) + Number(cost.additional_costs_total) + Number(cost.rework_value);
-  assert.equal(total, 604, 'Full subcontract job cost total should be materials + additional + rework = 604');
+  const pieceCost = (await db.query(`select round(planned_quantity * manufacturing_unit_cost, 4) as v from public.subcontract_jobs where job_number='SC-FC-1'`)).rows[0];
+  assert.equal(Number(pieceCost.v), 50, 'Committed piece cost should be planned_quantity * manufacturing_unit_cost = 50');
+
+  const total = Number(cost.materials_net_value) + Number(cost.additional_costs_total) + Number(cost.rework_value) + Number(pieceCost.v);
+  assert.equal(total, 654, 'Full subcontract job cost total should be materials + additional + rework + piece cost = 654');
   
   await db.close();
 });

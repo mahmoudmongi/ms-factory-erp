@@ -2162,6 +2162,7 @@ export type Database = {
           branch_id: string
           created_at: string
           id: string
+          manufacturing_unit_cost: number
           notes: string | null
           order_number: string
           organization_id: string
@@ -2179,6 +2180,7 @@ export type Database = {
           branch_id: string
           created_at?: string
           id?: string
+          manufacturing_unit_cost?: number
           notes?: string | null
           order_number: string
           organization_id: string
@@ -2196,6 +2198,7 @@ export type Database = {
           branch_id?: string
           created_at?: string
           id?: string
+          manufacturing_unit_cost?: number
           notes?: string | null
           order_number?: string
           organization_id?: string
@@ -2253,6 +2256,7 @@ export type Database = {
           created_by: string | null
           id: string
           journal_id: string | null
+          manufacturing_cost_journal_id: string | null
           notes: string | null
           product_id: string
           production_order_id: string
@@ -2272,6 +2276,7 @@ export type Database = {
           created_by?: string | null
           id?: string
           journal_id?: string | null
+          manufacturing_cost_journal_id?: string | null
           notes?: string | null
           product_id: string
           production_order_id: string
@@ -2290,6 +2295,7 @@ export type Database = {
           created_by?: string | null
           id?: string
           journal_id?: string | null
+          manufacturing_cost_journal_id?: string | null
           notes?: string | null
           product_id?: string
           production_order_id?: string
@@ -4344,6 +4350,7 @@ export type Database = {
           created_at: string
           id: string
           journal_id: string | null
+          manufacturing_cost_journal_id: string | null
           notes: string | null
           product_id: string
           receipt_date: string
@@ -4366,6 +4373,7 @@ export type Database = {
           created_at?: string
           id?: string
           journal_id?: string | null
+          manufacturing_cost_journal_id?: string | null
           notes?: string | null
           product_id: string
           receipt_date: string
@@ -4387,6 +4395,7 @@ export type Database = {
           created_at?: string
           id?: string
           journal_id?: string | null
+          manufacturing_cost_journal_id?: string | null
           notes?: string | null
           product_id?: string
           receipt_date?: string
@@ -4467,6 +4476,7 @@ export type Database = {
           id: string
           job_number: string
           labor_cost: number
+          manufacturing_unit_cost: number
           notes: string | null
           organization_id: string
           planned_quantity: number
@@ -4488,6 +4498,7 @@ export type Database = {
           id?: string
           job_number: string
           labor_cost?: number
+          manufacturing_unit_cost?: number
           notes?: string | null
           organization_id: string
           planned_quantity: number
@@ -4508,6 +4519,7 @@ export type Database = {
           id?: string
           job_number?: string
           labor_cost?: number
+          manufacturing_unit_cost?: number
           notes?: string | null
           organization_id?: string
           planned_quantity?: number
@@ -5590,6 +5602,7 @@ export type Database = {
         Args: {
           p_bom_id: string
           p_branch_id: string
+          p_manufacturing_unit_cost?: number
           p_notes?: string | null
           p_order_number: string
           p_organization_id: string
@@ -5604,6 +5617,7 @@ export type Database = {
         Args: {
           p_bom_id: string
           p_branch_id: string
+          p_manufacturing_unit_cost?: number
           p_notes?: string | null
           p_order_number: string
           p_organization_id: string
@@ -5716,6 +5730,7 @@ export type Database = {
           p_branch_id: string
           p_expected_return_date: string
           p_job_number: string
+          p_manufacturing_unit_cost?: number
           p_materials: Json
           p_notes?: string | null
           p_organization_id: string
@@ -5770,6 +5785,7 @@ export type Database = {
           p_branch_id: string
           p_expected_return_date: string
           p_job_number: string
+          p_manufacturing_unit_cost?: number
           p_materials: Json
           p_notes?: string | null
           p_organization_id: string
@@ -5779,6 +5795,22 @@ export type Database = {
           p_variant_id: string | null
         }
         Returns: string
+      }
+      edit_production_order_unit_cost: {
+        Args: {
+          p_manufacturing_unit_cost: number
+          p_order_id: string
+          p_reason: string
+        }
+        Returns: undefined
+      }
+      edit_subcontract_job_unit_cost: {
+        Args: {
+          p_job_id: string
+          p_manufacturing_unit_cost: number
+          p_reason: string
+        }
+        Returns: undefined
       }
       create_external_subcontract_operation: {
         Args: {
