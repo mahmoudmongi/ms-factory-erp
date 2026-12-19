@@ -4,7 +4,8 @@ import { asSuperuser, createTestDb } from './harness.mjs';
 
 test('public draft mutation RPCs use invoker security and private implementations are scoped', async () => {
   const db = await createTestDb();
-  await asSuperuser(db);
+  try {
+    await asSuperuser(db);
   const { rows } = await db.query(`
     with targets(name, signature, expected_definer) as (
       values
@@ -53,5 +54,7 @@ test('public draft mutation RPCs use invoker security and private implementation
       )
   `);
   assert.equal(indexes.length, 2, 'both flagged private import foreign keys must be indexed');
-  await db.close();
+  } finally {
+    await db.close();
+  }
 });
