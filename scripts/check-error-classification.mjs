@@ -7,7 +7,7 @@ const money = readFileSync("src/lib/money.ts", "utf8");
 const erp = readFileSync("src/lib/erp.ts", "utf8");
 
 // SQLSTATE 22023 must surface actionable Arabic guidance for manufacturing
-// validation failures instead of the generic error fallback.
+// validation failures instead of the generic "send a screenshot" fallback.
 assert.match(erp, /if \(code === "22023"\)/, "SQLSTATE 22023 must have a dedicated user-facing classification");
 assert.match(erp, /first subcontract stage transfers directly from the primary subcontractor/i, "first subcontract stage must explain that no warehouse is selected");
 assert.match(erp, /choose the warehouse holding the accepted output from the previous stage/i, "later subcontract stages must explain the required source warehouse");
