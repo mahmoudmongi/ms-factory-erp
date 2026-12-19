@@ -173,3 +173,17 @@
 | `20261217110000_drop_legacy_material_usage_rpcs.sql` | يحذف RPCs قديمة للتصنيع والتعهيد | يلزم إثبات أن كل العملاء والواجهات انتقلت إلى البدائل |
 
 المراجعة أعلاه أولية على مستوى محتوى SQL والأوامر الظاهرة؛ ليست موافقة لتطبيق أي ملف. يلزم مراجعة كاملة للـpreconditions والـpostconditions والاعتماديات وخطة الاستعادة لكل ترحيل.
+
+
+## خط أساس Production (قراءة فقط)
+
+تم التحقق من مشروع Production `MS-Factory-ERP` بالمرجع `kgnucuzqiauufyiageez`:
+- الحالة `ACTIVE_HEALTHY`، PostgreSQL 17.12.
+- سجل Production يحتوي 391 migration، وآخر إصدار مسجل `20261219120000_fix_sales_return_draft_delivery_units`.
+- ترحيلات PR #26 ابتداءً من `20261219130000` غير مطبقة على Production.
+- Supabase Advisors ما زالت تعرض:
+  - Critical واحد: `public.invoice_settlement_status` كـ Security Definer View.
+  - Warning واحد: Leaked Password Protection غير مفعلة.
+  - 7 Warnings: دوال SECURITY DEFINER قابلة للاستدعاء من authenticated.
+
+هذا يؤكد أن إصلاحات PR #26 لم تصل إلى Production. لا تطبقها على Production مباشرة؛ يلزم إغلاق QA/Test migration drift واختبارات QA ومراجعة مستقلة وخطة نشر/رجوع وموافقة صريحة أولاً.
