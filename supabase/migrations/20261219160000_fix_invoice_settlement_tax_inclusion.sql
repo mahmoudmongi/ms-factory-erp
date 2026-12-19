@@ -323,7 +323,8 @@ with (security_barrier=true, security_invoker=true) as
             d.approved_by,
             d.due_date,
             d.header_discount_amount,
-            d.header_discount_rate
+            d.header_discount_rate,
+            d.tax_amount
            FROM documents d
           WHERE d.status = 'posted'::text AND (d.document_type = ANY (ARRAY['sales_invoice'::text, 'purchase_invoice'::text])) AND (d.document_type = 'sales_invoice'::text AND private.has_any_permission(ARRAY['sales.view'::text, 'sales.create'::text, 'sales.post'::text], d.branch_id) OR d.document_type = 'purchase_invoice'::text AND private.has_any_permission(ARRAY['purchases.view'::text, 'purchases.create'::text, 'purchases.post'::text], d.branch_id))
         ), line_totals AS (
