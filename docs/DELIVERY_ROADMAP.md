@@ -1139,3 +1139,9 @@
 - اختبار الجودة الجزئية: قبول وحدة ورفض وحدة؛ تم إنشاء scrap journal بقيمة 25 (مدين 7300 ودائن 1310) مع حركة استلام لوحدة مقبولة فقط.
 - كل اختبارات الكتابة السابقة كانت داخل transactions مع ROLLBACK. بيانات Test الأصلية بقيت كما هي: documents 5، journals 5، journal_lines 10، cash_documents 1، stock_movements 0، stock_cost_layers 0، production_orders 0، production_operations 0، subcontract_jobs 1.
 - لا يوجد CI run على أحدث PR head حتى الآن، ولا يوجد Browser E2E؛ لا يزال التسليم NOT READY.
+
+
+## تحديث بنود التصنيع التي أضيفت إلى development-next
+- تم دمج الأدلة التشغيلية في هذه الخارطة: full-issue costing هو المسار المعتمد، وRPCs الاستهلاك اليدوي القديمة متقاعدة؛ الاختبار الحالي على QA/Test نجح في issue/FIFO/quality/receipt وscrap journal.
+- ملفات migrations المقابلة موجودة في فرع PR #26، وسجل QA/Test 309. لا تُطبّق migrations غير المطابقة بالاسم أو ذات DML/حذف/إعادة بناء FIFO قبل مراجعة مستقلة.
+- واجهة المرحلة الأولى ترسل NULL للمخزن وتتحقق من المراحل السابقة. ما زال CI على أحدث head وBrowser E2E مطلوبين.
