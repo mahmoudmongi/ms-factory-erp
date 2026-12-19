@@ -1153,3 +1153,12 @@
 - [ ] تجهيز حزمة ترحيل Production مستقلة لإصلاح Security Definer: مراجعة ترتيب واعتماد migrations `invoker_wrappers_for_draft_mutations` و`invoker_expense_voucher_wrapper` و`branch_safe_invoice_settlement_security` و`restore_invoker_manual_journal_wrapper` مع كل تبعياتها، ثم اختبارها على Test من نسخة baseline معزولة وإثبات الصلاحيات والسلوك الوظيفي. لا تُطبق على Production دون Backup/Restore Drill وموافقة مستقلة صريحة.
 - [ ] لا تزال Production Security Advisor بها 1 ERROR (Security Definer View)، و7 WARN للدوال، وتحذير Leaked Password Protection. لا يُغلق بند الأمن بمجرد أن Test نظيفة؛ يلزم نشر منفصل ومتحقق منه.
 - [ ] PR #26 لا يزال غير صالح للدمج ككتلة واحدة بسبب 201 commit ahead / 111 behind، وحذف Workflow ترحيل Test، واختلافات migrations والوثائق. تستمر عملية الانتقاء ملفاً بملف.
+
+
+### تحقق أعمق من إصلاحات Security Definer على Test — 2026-12-19
+
+- [x] استعلام مباشر على Test أثبت أن الدوال العامة السبع كلها `SECURITY INVOKER`، و`search_path=''`، وEXECUTE مسموح لـauthenticated فقط؛ `anon` و`service_role` لا يملكان EXECUTE عليها.
+- [x] View `public.invoice_settlement_status` على Test لديها `security_barrier=true` و`security_invoker=true`؛ SELECT مسموح لـauthenticated ومرفوض لـanon.
+- [x] تمت مراجعة Migration `20261219141500_invoker_wrappers_for_draft_mutations`: تبقي عمليات الكتابة الحساسة داخل private SECURITY DEFINER implementations مع auth/permission/branch checks، وتحوّل الـpublic RPC wrappers إلى SECURITY INVOKER. كما تم فحص Migration `20261219141604_invoker_expense_voucher_wrapper` و`20261219141606_branch_safe_invoice_settlement_security` و`20261219142431_restore_invoker_manual_journal_wrapper`.
+- [x] تبين أن Test ألغت أيضاً EXECUTE عن service_role للدوال/المساعدات الخاصة بتسوية الفواتير، وأن Production ما زالت مختلفة في هذا الجانب؛ لا يتم نقل grants منفردة دون نقل التصميم الأمني المتكامل واختبار سلوك التطبيق.
+- [ ] قبل ترحيل Production: إضافة اختبار انحدار يثبت رفض anon وservice_role، وقبول authenticated ذي الصلاحية فقط، ورفض مستخدم authenticated بلا صلاحية أو بفرع آخر، مع إثبات عدم تسرب بيانات فواتير/سندات من فرع آخر. يجب اختبار الكتابة على draft فقط داخل معاملة rollback أو fixtures مؤقتة مع تنظيف مثبت.
