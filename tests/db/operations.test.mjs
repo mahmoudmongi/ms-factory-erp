@@ -185,6 +185,11 @@ test('external subcontract operation: stage cost is posted to the subcontract jo
     )
   `);
   const operationId = created.rows[0].create_external_subcontract_operation;
+  await expectReject(
+    () => db.exec(`select public.dispatch_subcontract_external_operation('${operationId}', 50, '${WAREHOUSE}', '2026-12-09', null)`),
+    'first subcontract stage must not select a company warehouse',
+    '22023',
+  );
   await db.exec(`select public.dispatch_subcontract_external_operation('${operationId}', 50, null, '2026-12-09', null)`);
   await db.exec(`select public.receive_subcontract_external_operation('${operationId}', 50, 0, '${WAREHOUSE}', null, 'EGP', 1, '2026-12-10', 'استلام أول')`);
 
