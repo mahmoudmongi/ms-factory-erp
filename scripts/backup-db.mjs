@@ -177,7 +177,8 @@ console.log(`Manifest written: ${manifestPath} (sha256=${sha256})`);
 if (!localOnly) {
   const awsVersion = run(awsCliBin, ['--version']);
   if (awsVersion.error || awsVersion.status !== 0) {
-    console.error('\nAWS CLI not found — needed for the B2 S3 upload. Install it, or re-run with --local-only.');
+    console.error('\nAWS CLI not found or not executable — needed for the B2 S3 upload. Install it, or re-run with --local-only.');
+    console.error(awsVersion.error?.message || String(awsVersion.stderr || awsVersion.stdout || '').trim());
     process.exit(1);
   }
   const awsEnv = {
