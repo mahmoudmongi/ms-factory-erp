@@ -10,11 +10,12 @@ function runBackup({ databaseUrl, extraEnv = {}, args = ['--dry-run', '--local-o
   const env = { ...process.env };
   for (const key of [
     'DATABASE_URL','PRODUCTION_DATABASE_URL','EXPECTED_SUPABASE_PROJECT_REF',
-    'B2_BUCKET','B2_KEY_ID','B2_APP_KEY','B2_REGION','PG_DUMP_BIN','RETAIN_DAYS',
+    'B2_BUCKET','B2_KEY_ID','B2_APP_KEY','B2_REGION','PG_DUMP_BIN','PG_RESTORE_BIN','RETAIN_DAYS',
   ]) delete env[key];
   Object.assign(env, {
     EXPECTED_SUPABASE_PROJECT_REF: projectRef,
     PG_DUMP_BIN: node,
+    PG_RESTORE_BIN: node,
     ...extraEnv,
   });
   if (databaseUrl !== undefined) env.DATABASE_URL = databaseUrl;
