@@ -25,8 +25,8 @@ assert.match(invokerMigration, /sales\.create.*sales\.post/);
 assert.match(invokerMigration, /purchases\.create.*purchases\.post/);
 const branchSafeSettlementMigration = readFileSync("supabase/migrations/20261219130000_branch_safe_invoice_settlement_security.sql", "utf8");
 assert.match(branchSafeSettlementMigration, /security_invoker=true/, "The final settlement view must use invoker security.");
-assert.match(branchSafeSettlementMigration, /create or replace function public\\.invoice_settlement_for_branch[\\s\\S]*?security invoker/, "Branch settlement RPC must use invoker security.");
-assert.match(branchSafeSettlementMigration, /create or replace function public\\.dashboard_invoice_outstanding[\\s\\S]*?security invoker/, "Dashboard outstanding RPC must use invoker security.");
+assert.match(branchSafeSettlementMigration, /create or replace function public\.invoice_settlement_for_branch[\s\S]*?security invoker/, "Branch settlement RPC must use invoker security.");
+assert.match(branchSafeSettlementMigration, /create or replace function public\.dashboard_invoice_outstanding[\s\S]*?security invoker/, "Dashboard outstanding RPC must use invoker security.");
 
 assert.match(branchSafeSettlementMigration, /private\.invoice_manual_settlement_pool/, "Manual journal pools must be computed by a narrow permission-checked helper.");
 assert.ok(branchSafeSettlementMigration.includes("(p_account_code='1200' and p.party_kind in ('customer','both'))"), "Sales manual pools must be restricted to customer parties.");
