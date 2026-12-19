@@ -105,10 +105,11 @@ let state = {};
 try { state = JSON.parse(readFileSync(statePath, 'utf8')); } catch {}
 if (args[0] === 's3' && args[1] === 'cp') {
   const localPath = args[2];
-  const target = args[3];
-  const match = String(target).match(/^s3:\/\/[^/]+\/(.+)$/);
-  if (!match) process.exit(2);
-  state[match[1]] = statSync(localPath).size;
+  const target = String(args[3] || '');
+  const pathStart = target.startsWith('s3://') ? target.indexOf('/', 5) : -1;
+  if (pathStart < 0) process.exit(2);
+  const key = target.slice(pathStart + 1);
+  state[key] = statSync(localPath).size;
   writeFileSync(statePath, JSON.stringify(state));
   console.log('upload ok');
   process.exit(0);
