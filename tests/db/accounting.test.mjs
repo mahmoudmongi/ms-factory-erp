@@ -2217,3 +2217,34 @@ test('purchase freight is capitalized into inventory cost and accrued to 2240, n
   assert.equal(totals.d, totals.c, 'draft-posted freight journal must balance');
   await db.close();
 });
+
+test('import logs cannot cross the organization boundary of an authorized branch', async () => {
+  const db = await openDb();
+  const OTHER_ORG = randomUUID();
+  const LOG_ID = randomUUID();
+  await asSuperuser(db);
+  await db.exec(`
+    insert into public.organizations(id,code,name_ar,name_en,base_currency)
+    values ('${OTHER_ORG}','DBTEST-OTHER','منظمة أخرى','Other Organization','EGP');
+    -- Simulate a malformed historical row: the user's branch is valid, but
+    -- the row claims a different organization.
+    insert into public.import_logs(id,organization_id,branch_id,user_id,entity_type,file_name)
+    values ('${LOG_ID}','${OTHER_ORG}','${BRANCH_A}','${USER_A}','products','malformed.xlsx');
+  `);
+  await asUser(db, USER_A);
+  const visible = await db.query(`select count(*)::int as n from public.import_logs where id='${LOG_ID}'`);
+  assert.equal(visible.rows[0].n, 0, 'branch access must not expose a row owned by another organization');
+  await db.exec(`delete from public.import_logs where id='${LOG_ID}'`);
+  await expectReject(
+    () => db.exec(`
+      insert into public.import_logs(organization_id,branch_id,user_id,entity_type,file_name)
+      values ('${OTHER_ORG}','${BRANCH_A}','${USER_A}','products','forged.xlsx')
+    `),
+    'import log insert with a branch/organization mismatch must be rejected',
+    '42501',
+  );
+  await asSuperuser(db);
+  const remaining = await db.query(`select count(*)::int as n from public.import_logs where id='${LOG_ID}'`);
+  assert.equal(remaining.rows[0].n, 1, 'RLS must also prevent deleting the mismatched historical row');
+  await db.close();
+});
