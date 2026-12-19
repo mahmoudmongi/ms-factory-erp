@@ -89,7 +89,7 @@ assert.match(expenseVoucherMigration, /party_id[\s\S]*null/);
 assert.match(expenseVoucherMigration, /Account allocations must equal voucher amount/);
 assert.match(expenseVoucherMigration, /Duplicate account allocations are not allowed/);
 assert.match(expenseVoucherMigration, /revoke all on function public\.create_expense_voucher_draft[^;]*from public, anon/);
-const invokerWrapperMigration = read("supabase/migrations/20261219154000_invoker_wrappers_for_draft_mutations.sql");
+const invokerWrapperMigration = read("supabase/migrations/20261219154200_invoker_expense_voucher_wrapper.sql");
 assert.match(invokerWrapperMigration, /create or replace function private\.create_expense_voucher_draft_impl[\s\S]*security definer[\s\S]*set search_path to ''/i);
 assert.match(invokerWrapperMigration, /create or replace function public\.create_expense_voucher_draft[\s\S]*security invoker[\s\S]*set search_path = ''/i);
 assert.match(invokerWrapperMigration, /revoke all on function private\.create_expense_voucher_draft_impl[^;]*from public, anon, service_role/);
