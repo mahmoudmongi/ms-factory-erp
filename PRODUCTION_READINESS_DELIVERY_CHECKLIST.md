@@ -408,7 +408,7 @@
 - [x] اختبار rollback حقيقي على Test نجح: أمر تصنيع، صرف خامات، فحص جودة واعتماد، استلام عبر public.receive_production_output، إنشاء quality_receipt_links، ثم رفض عكس manufacturing_cost_journal_id. لم تبقَ أي سجلات تجريبية بعد ROLLBACK، وعادت الفترة المحاسبية إلى closed.
 - [x] أُعيد نفس الاختبار بعد نقل الإدراج إلى private.link_quality_receipt_impl؛ نجح الاستلام عبر غلاف SECURITY INVOKER مع إنشاء الرابط ورفض العكس. تحقق بعد ROLLBACK من عدم بقاء أي أمر/استلام/رابط، وبقاء الفترة closed.
 - [x] أضيف اختبار PGlite في tests/db/accounting.test.mjs للتحقق من بقاء الغلافين INVOKER، وحماية private helper، وعدم منح INSERT مباشر على جدول روابط الجودة.
-- [ ] CI النهائي للـhelper والاختبار: run 50505091208 (commit 6f1bfbf1002e35ea1b8bc9c9d8af25e76dc4f231) نجح فيه build وedge-functions، بينما db-invariants ما زال قيد التنفيذ عند آخر فحص؛ لا يغلق البند قبل نجاح ACC-H09.
+- [x] CI النهائي للـhelper والاختبار: run 50505168519 على commit 50e47e4f63f9b860648a93aff51f1a0829edeb4e نجح بالكامل؛ build + edge-functions + db-invariants، و105/105 اختبار ناجح، بما فيها ACC-H09 وRLS import_logs.
 
 ### إعادة ضبط اختبار حارس عكس تكلفة التصنيع
 - [x] تحليل فشل run 50503312051: السبب FK products_org_product_kind_fk في fixture الجديد.
