@@ -422,7 +422,7 @@
 ## تحديث الحالة بعد استكمال الأولويات الحرجة والعالية — 2026-12-19 (آخر تحقق)
 
 ### حدود التنفيذ
-- [x] العمل ما زال على `development-next` فقط؛ HEAD الحالي: `a3a224b6943ddffda1578c8224d650c2d4d642eb`.
+- [x] العمل ما زال على `development-next` فقط؛ آخر HEAD كود اجتاز CI هو `a3a224b6943ddffda1578c8224d650c2d4d642eb`، ثم أُضيفت تحديثات توثيق فقط؛ HEAD التوثيق الحالي وقت هذا التحديث `6272ca8138993e852804e4966ea06bbcd0f2fa2c`.
 - [x] Test المعتمدة `ms-factory-erp-Test / zscquwqjcjdzswbwzvsc` في حالة `ACTIVE_HEALTHY`.
 - [x] لا توجد أي كتابة على Production، ولا merge إلى Main، ولا deploy، ولا reset، ولا migration repair، ولا حذف لأي مشروع Supabase.
 
