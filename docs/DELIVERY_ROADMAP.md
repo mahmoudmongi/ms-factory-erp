@@ -1,3 +1,13 @@
+## تصحيح عرض تسوية الفواتير على مستوى الفرع — 2026-12-20
+
+- [x] اكتُشف أن تعريف Production القديم لـ`invoice_settlement_status` كان يجمع manual settlement pool على مستوى party/account عبر فروع المؤسسة، بينما Test يقيّده بالفرع.
+- [x] بعد نقل الـhelpers المطلوبة في الترحيل السابق، نُقل تعريف Test المعتمد للـview إلى Production عبر `20261220014000_branch_scope_invoice_settlement_status_view.sql`.
+- [x] طُبق الترحيل على Test ثم Production.
+- [x] تحقق التطابق التام بين تعريف الـview في Test وProduction باستخدام MD5 لـ`pg_get_viewdef`: `e6357099d73471a0db247e4792180c81`.
+- [x] تحقق وجود FIFO partition حسب `branch_id, party_id, document_type`، مع `security_invoker=true` و`security_barrier=true`.
+- [x] SELECT متاح لـauthenticated ومرفوض عن anon. لا توجد Security Critical بعد التغيير.
+- [ ] لا توجد عينة فواتير ظاهرة في سياق استعلام SQL الحالي (القراءة أعادت 0 صفوف سابقاً)، لذلك يلزم اختبار UI بحساب مصرح لديه فواتير حقيقية قبل إغلاق قبول التسويات.
+- [ ] CI للترحيل الجديد `6e9d2edae3377af8de5f8204a5aca382d2eddfc9` بدأ بحالة queued ويجب انتظار نتيجته.
 - [x] فُحصت صلاحيات الجداول الأساسية التي يعتمد عليها `invoice_settlement_status`: SELECT متاح لـauthenticated وservice_role ومرفوض عن anon، وRLS مفعّل على جميع الجداول التي تم فحصها.
 - [x] فُحصت جداول `private.manager_import_*`: لا توجد صلاحيات SELECT/INSERT لـanon أو authenticated أو service_role، وRLS مفعّل على الجداول التي يذكرها Advisor؛ لذلك ملاحظات INFO عن غياب policies ليست تعرضاً مباشراً عبر هذه الأدوار. جدول exceptions غير مفعّل عليه RLS لكنه كذلك بلا grants لهذه الأدوار.
 ## استكمال أمان RPC وتسوية الفواتير — 2026-12-20 (دفعة ثانية)
