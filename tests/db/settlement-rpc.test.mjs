@@ -152,6 +152,15 @@ test('settlement RPC: branch-scoped totals match the view (incl. manual FIFO)', 
   assert.equal(Number(a2.journal_settled_amount), 100);
   assert.equal(Number(a2.outstanding_amount), 100);
 
+  // Selecting a later invoice must not recalculate FIFO using only the selected
+  // row; the earlier invoice still consumes the branch's manual pool first.
+  const { rows: selectedLater } = await db.query(
+    `select * from public.invoice_settlement_for_branch('${BRANCH_A}', null, array['${SI_A}'::uuid], false, 1, 0)`);
+  assert.equal(selectedLater.length, 1, 'selected-invoice filter must return exactly the requested invoice');
+  assert.equal(selectedLater[0].invoice_document_id, SI_A);
+  assert.equal(Number(selectedLater[0].journal_settled_amount), 0,
+    'FIFO allocation must include earlier unselected invoices before filtering to selected IDs');
+
   // SI_A: net 1000, voucher paid 150, returned 100, refunded 25, manual pool exhausted by SI_A2.
   const a = byId.get(SI_A);
   assert.equal(Number(a.invoice_total), 1000);
