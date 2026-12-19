@@ -44,6 +44,7 @@ const b2 = {
 b2.endpoint = process.env.B2_ENDPOINT || `https://s3.${b2.region}.backblazeb2.com`;
 const pgDumpBin = process.env.PG_DUMP_BIN || 'pg_dump';
 const pgRestoreBin = process.env.PG_RESTORE_BIN || 'pg_restore';
+const awsCliBin = process.env.AWS_CLI_BIN || 'aws';
 
 function run(cmd, cmdArgs, opts = {}) {
   return spawnSync(cmd, cmdArgs, { encoding: 'utf8', ...opts });
@@ -174,7 +175,7 @@ writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`, 'utf8');
 console.log(`Manifest written: ${manifestPath} (sha256=${sha256})`);
 
 if (!localOnly) {
-  const awsVersion = run('aws', ['--version']);
+  const awsVersion = run(awsCliBin, ['--version']);
   if (awsVersion.error || awsVersion.status !== 0) {
     console.error('\nAWS CLI not found — needed for the B2 S3 upload. Install it, or re-run with --local-only.');
     process.exit(1);
@@ -188,7 +189,7 @@ if (!localOnly) {
   };
   const upload = (localPath, key) => {
     console.log(`Uploading ${basename(localPath)} → s3://${b2.bucket}/${key}`);
-    const r = run('aws', ['s3', 'cp', localPath, `s3://${b2.bucket}/${key}`, '--endpoint-url', b2.endpoint], { env: awsEnv });
+    const r = run(awsCliBin, ['s3', 'cp', localPath, `s3://${b2.bucket}/${key}`, '--endpoint-url', b2.endpoint], { env: awsEnv });
     if (r.status !== 0) {
       console.error(`Upload failed for ${localPath}:`);
       console.error((r.stderr || r.stdout || '').trim());
@@ -200,7 +201,7 @@ if (!localOnly) {
 
   const verifyUploadedSize = (localPath) => {
     const key = `backups/${basename(localPath)}`;
-    const head = run('aws', [
+    const head = run(awsCliBin, [
       's3api', 'head-object', '--bucket', b2.bucket, '--key', key,
       '--endpoint-url', b2.endpoint, '--query', 'ContentLength', '--output', 'text',
     ], { env: awsEnv });
@@ -217,7 +218,7 @@ if (!localOnly) {
 
   if (retainDays > 0) {
     console.log(`Pruning backups older than ${retainDays} day(s)...`);
-    const list = run('aws', ['s3', 'ls', `s3://${b2.bucket}/backups/`, '--recursive', '--endpoint-url', b2.endpoint], { env: awsEnv });
+    const list = run(awsCliBin, ['s3', 'ls', `s3://${b2.bucket}/backups/`, '--recursive', '--endpoint-url', b2.endpoint], { env: awsEnv });
     if (!list.error && list.status === 0) {
       const cutoff = Date.now() - retainDays * 24 * 60 * 60 * 1000;
       for (const line of String(list.stdout || '').split('\n')) {
@@ -226,7 +227,7 @@ if (!localOnly) {
         const when = new Date(`${m[1]}T${m[2]}Z`).getTime();
         if (when < cutoff) {
           console.log(`  deleting ${m[4]}`);
-          run('aws', ['s3', 'rm', `s3://${b2.bucket}/${m[4]}`, '--endpoint-url', b2.endpoint], { env: awsEnv });
+          run(awsCliBin, ['s3', 'rm', `s3://${b2.bucket}/${m[4]}`, '--endpoint-url', b2.endpoint], { env: awsEnv });
         }
       }
     }
