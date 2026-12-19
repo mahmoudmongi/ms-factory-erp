@@ -55,6 +55,11 @@ try {
     key: 'sb_publishable_12345678901234567890',
   });
   assert.notEqual(spoofedHost.status, 0, 'Spoofed hostname must be rejected');
+  const credentialUrl = runCase('credential-url', {
+    url: 'https://user:password@abcdefghijklmnopqrst.supabase.co',
+    key: 'sb_publishable_12345678901234567890',
+  });
+  assert.notEqual(credentialUrl.status, 0, 'URL credentials must be rejected');
 
   const shortRef = runCase('short-ref', {
     url: 'https://short.supabase.co',
