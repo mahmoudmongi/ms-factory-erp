@@ -23,6 +23,14 @@ assert.match(invokerMigration, /private\.invoice_paid_amount\(d\.id\)/);
 assert.match(invokerMigration, /grant execute on function private\.invoice_paid_amount\(uuid\) to authenticated/);
 assert.match(invokerMigration, /sales\.create.*sales\.post/);
 assert.match(invokerMigration, /purchases\.create.*purchases\.post/);
+const branchSafeSettlementMigration = readFileSync("supabase/migrations/20261219130000_branch_safe_invoice_settlement_security.sql", "utf8");
+assert.match(branchSafeSettlementMigration, /security_invoker=true/, "The final settlement view must use invoker security.");
+assert.match(branchSafeSettlementMigration, /private\.invoice_manual_settlement_pool/, "Manual journal pools must be computed by a narrow permission-checked helper.");
+assert.match(branchSafeSettlementMigration, /j\.branch_id=p_branch_id/, "Manual journal settlement pools must be restricted to the requested branch.");
+assert.match(branchSafeSettlementMigration, /m\.branch_id = b\.branch_id/, "FIFO allocations must join manual pools by branch as well as party/account.");
+assert.match(branchSafeSettlementMigration, /private\.invoice_paid_amount\(d\.id\)/, "Cash allocations must be read through the authorized helper under invoker RLS.");
+assert.match(branchSafeSettlementMigration, /private\.invoice_refunded_amount\(d\.id\)/, "Refund allocations must be read through the authorized helper under invoker RLS.");
+assert.match(branchSafeSettlementMigration, /private\.invoice_returned_amount\(d\.id\)/, "Posted returns must be read through the authorized helper under invoker RLS.");
 
 for (const page of [sales, purchases]) {
  assert.match(page, /rpc\("invoice_settlement_for_branch"/, "Register settlements must come from the branch-scoped settlement RPC (view-equivalent, parity-tested)");
