@@ -223,36 +223,36 @@ $function$;
 
 -- Private implementation entry points are callable only by authenticated
 -- sessions (and the owning definer wrappers); anon/public cannot invoke them.
-revoke all on function private.create_manual_journal_draft_impl(uuid,uuid,text,date,text,jsonb) from public, anon;
-grant execute on function private.create_manual_journal_draft_impl(uuid,uuid,text,date,text,jsonb) to authenticated, service_role;
-revoke all on function private.create_journal_draft_impl(uuid,uuid,text,date,text,jsonb) from public, anon;
-grant execute on function private.create_journal_draft_impl(uuid,uuid,text,date,text,jsonb) to authenticated, service_role;
+revoke all on function private.create_manual_journal_draft_impl(uuid,uuid,text,date,text,jsonb) from public, anon, service_role;
+grant execute on function private.create_manual_journal_draft_impl(uuid,uuid,text,date,text,jsonb) to authenticated;
+revoke all on function private.create_journal_draft_impl(uuid,uuid,text,date,text,jsonb) from public, anon, service_role;
+grant execute on function private.create_journal_draft_impl(uuid,uuid,text,date,text,jsonb) to authenticated;
 
-revoke all on function private.edit_draft_purchase_return_impl(uuid,date,text,text,jsonb) from public, anon;
-grant execute on function private.edit_draft_purchase_return_impl(uuid,date,text,text,jsonb) to authenticated, service_role;
-revoke all on function private.edit_draft_sales_return_impl(uuid,date,text,text,jsonb) from public, anon;
-grant execute on function private.edit_draft_sales_return_impl(uuid,date,text,text,jsonb) to authenticated, service_role;
+revoke all on function private.edit_draft_purchase_return_impl(uuid,date,text,text,jsonb) from public, anon, service_role;
+grant execute on function private.edit_draft_purchase_return_impl(uuid,date,text,text,jsonb) to authenticated;
+revoke all on function private.edit_draft_sales_return_impl(uuid,date,text,text,jsonb) from public, anon, service_role;
+grant execute on function private.edit_draft_sales_return_impl(uuid,date,text,text,jsonb) to authenticated;
 
-revoke all on function private.update_draft_invoice_line_with_reason_impl(uuid,uuid,uuid,uuid,numeric,numeric,numeric,text,numeric,numeric,numeric,numeric,text) from public, anon;
-grant execute on function private.update_draft_invoice_line_with_reason_impl(uuid,uuid,uuid,uuid,numeric,numeric,numeric,text,numeric,numeric,numeric,numeric,text) to authenticated, service_role;
-revoke all on function private.update_draft_invoice_line(uuid,uuid,uuid,uuid,numeric,numeric,numeric,text,numeric,numeric,numeric,numeric) from public, anon;
-grant execute on function private.update_draft_invoice_line(uuid,uuid,uuid,uuid,numeric,numeric,numeric,text,numeric,numeric,numeric,numeric) to authenticated, service_role;
+revoke all on function private.update_draft_invoice_line_with_reason_impl(uuid,uuid,uuid,uuid,numeric,numeric,numeric,text,numeric,numeric,numeric,numeric,text) from public, anon, service_role;
+grant execute on function private.update_draft_invoice_line_with_reason_impl(uuid,uuid,uuid,uuid,numeric,numeric,numeric,text,numeric,numeric,numeric,numeric,text) to authenticated;
+revoke all on function private.update_draft_invoice_line(uuid,uuid,uuid,uuid,numeric,numeric,numeric,text,numeric,numeric,numeric,numeric) from public, anon, service_role;
+grant execute on function private.update_draft_invoice_line(uuid,uuid,uuid,uuid,numeric,numeric,numeric,text,numeric,numeric,numeric,numeric) to authenticated;
 
-revoke all on function private.update_draft_trade_document_line_with_reason_impl(uuid,uuid,uuid,uuid,numeric,numeric,numeric,text) from public, anon;
-grant execute on function private.update_draft_trade_document_line_with_reason_impl(uuid,uuid,uuid,uuid,numeric,numeric,numeric,text) to authenticated, service_role;
-revoke all on function private.update_draft_trade_document_line(uuid,uuid,uuid,uuid,numeric,numeric,numeric) from public, anon;
-grant execute on function private.update_draft_trade_document_line(uuid,uuid,uuid,uuid,numeric,numeric,numeric) to authenticated, service_role;
+revoke all on function private.update_draft_trade_document_line_with_reason_impl(uuid,uuid,uuid,uuid,numeric,numeric,numeric,text) from public, anon, service_role;
+grant execute on function private.update_draft_trade_document_line_with_reason_impl(uuid,uuid,uuid,uuid,numeric,numeric,numeric,text) to authenticated;
+revoke all on function private.update_draft_trade_document_line(uuid,uuid,uuid,uuid,numeric,numeric,numeric) from public, anon, service_role;
+grant execute on function private.update_draft_trade_document_line(uuid,uuid,uuid,uuid,numeric,numeric,numeric) to authenticated;
 
-revoke all on function public.create_journal_draft(uuid,uuid,text,date,text,jsonb) from public, anon;
-grant execute on function public.create_journal_draft(uuid,uuid,text,date,text,jsonb) to authenticated, service_role;
-revoke all on function public.edit_draft_purchase_return(uuid,date,text,text,jsonb) from public, anon;
-grant execute on function public.edit_draft_purchase_return(uuid,date,text,text,jsonb) to authenticated, service_role;
-revoke all on function public.edit_draft_sales_return(uuid,date,text,text,jsonb) from public, anon;
-grant execute on function public.edit_draft_sales_return(uuid,date,text,text,jsonb) to authenticated, service_role;
-revoke all on function public.update_draft_invoice_line_with_reason(uuid,uuid,uuid,uuid,numeric,numeric,numeric,text,numeric,numeric,numeric,numeric,text) from public, anon;
-grant execute on function public.update_draft_invoice_line_with_reason(uuid,uuid,uuid,uuid,numeric,numeric,numeric,text,numeric,numeric,numeric,numeric,text) to authenticated, service_role;
-revoke all on function public.update_draft_trade_document_line_with_reason(uuid,uuid,uuid,uuid,numeric,numeric,numeric,text) from public, anon;
-grant execute on function public.update_draft_trade_document_line_with_reason(uuid,uuid,uuid,uuid,numeric,numeric,numeric,text) to authenticated, service_role;
+revoke all on function public.create_journal_draft(uuid,uuid,text,date,text,jsonb) from public, anon, service_role;
+grant execute on function public.create_journal_draft(uuid,uuid,text,date,text,jsonb) to authenticated;
+revoke all on function public.edit_draft_purchase_return(uuid,date,text,text,jsonb) from public, anon, service_role;
+grant execute on function public.edit_draft_purchase_return(uuid,date,text,text,jsonb) to authenticated;
+revoke all on function public.edit_draft_sales_return(uuid,date,text,text,jsonb) from public, anon, service_role;
+grant execute on function public.edit_draft_sales_return(uuid,date,text,text,jsonb) to authenticated;
+revoke all on function public.update_draft_invoice_line_with_reason(uuid,uuid,uuid,uuid,numeric,numeric,numeric,text,numeric,numeric,numeric,numeric,text) from public, anon, service_role;
+grant execute on function public.update_draft_invoice_line_with_reason(uuid,uuid,uuid,uuid,numeric,numeric,numeric,text,numeric,numeric,numeric,numeric,text) to authenticated;
+revoke all on function public.update_draft_trade_document_line_with_reason(uuid,uuid,uuid,uuid,numeric,numeric,numeric,text) from public, anon, service_role;
+grant execute on function public.update_draft_trade_document_line_with_reason(uuid,uuid,uuid,uuid,numeric,numeric,numeric,text) to authenticated;
 
 -- Harden the existing private implementations as well: all relation and
 -- helper references in these bodies are schema-qualified.
