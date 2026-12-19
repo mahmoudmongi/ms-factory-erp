@@ -2248,3 +2248,38 @@ test('import logs cannot cross the organization boundary of an authorized branch
   assert.equal(remaining.rows[0].n, 1, 'RLS must also prevent deleting the mismatched historical row');
   await db.close();
 });
+
+test('quality receipt links are written only through permission-checked definer wrappers (ACC-H09)', async () => {
+  const db = await openDb();
+  const { rows } = await db.query(`
+    select p.proname,p.prosecdef,p.proconfig,
+      has_function_privilege('anon',p.oid,'EXECUTE') as anon_execute,
+      has_function_privilege('authenticated',p.oid,'EXECUTE') as authenticated_execute,
+      has_function_privilege('service_role',p.oid,'EXECUTE') as service_role_execute,
+      pg_get_functiondef(p.oid) as definition
+    from pg_proc p
+    where p.oid in (
+      'public.receive_production_output(uuid,uuid,numeric,numeric,numeric,date,text)'::regprocedure,
+      'public.receive_subcontract_output(uuid,uuid,numeric,numeric,numeric,date,text)'::regprocedure
+    )
+    order by p.proname
+  `);
+  assert.equal(rows.length, 2, 'both production and subcontract receipt wrappers must exist');
+  for (const row of rows) {
+    assert.equal(row.prosecdef, true, `${row.proname} must run with trusted owner privileges for its internal quality link write`);
+    assert.ok((row.proconfig ?? []).some(x => x === 'search_path=""' || x === 'search_path='), `${row.proname} must pin an empty search_path`);
+    assert.equal(row.anon_execute, false, `${row.proname} must not be callable by anon`);
+    assert.equal(row.authenticated_execute, true, `${row.proname} must remain callable by authenticated users`);
+    assert.equal(row.service_role_execute, true, `${row.proname} must remain callable by service_role`);
+    assert.match(row.definition, /private\.quality_inspection_for_receipt/);
+    assert.match(row.definition, /private\.receive_(production|subcontract)_output_impl/);
+    assert.match(row.definition, /insert into public\.quality_receipt_links/);
+  }
+  const tableAccess = await db.query(`
+    select has_table_privilege('authenticated','public.quality_receipt_links','INSERT') as authenticated_insert,
+           has_table_privilege('anon','public.quality_receipt_links','INSERT') as anon_insert
+  `);
+  assert.equal(tableAccess.rows[0].authenticated_insert, false, 'do not expose direct quality link insertion');
+  assert.equal(tableAccess.rows[0].anon_insert, false, 'anon must never insert quality links');
+  await db.close();
+});
