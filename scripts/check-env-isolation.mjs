@@ -1,11 +1,10 @@
 // Fail closed for local app configuration while keeping the committed template secret-free.
-// Local development must use a separately approved non-production Supabase project.
-// Production and the legacy Test project are both explicitly forbidden.
+// Production is always forbidden. The approved QA/Test project is allowed only with an explicit opt-in.
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const PRODUCTION_PROJECT = 'kgnucuzqiauufyiageez';
-const LEGACY_TEST_PROJECT = 'zscquwqjcjdzswbwzvsc';
+const QA_TEST_PROJECT = 'zscquwqjcjdzswbwzvsc';
 const examplePath = join(process.cwd(), '.env.example');
 const localPath = join(process.cwd(), '.env.local');
 
@@ -62,9 +61,13 @@ if (projectRef === PRODUCTION_PROJECT) {
   console.error('FAIL .env.local: refusing to connect local development to Production.');
   process.exit(1);
 }
-if (projectRef === LEGACY_TEST_PROJECT) {
-  console.error('FAIL .env.local: the legacy Test project is not an approved development or acceptance environment.');
-  process.exit(1);
+if (projectRef === QA_TEST_PROJECT) {
+  if (process.env.MSF_ALLOW_QA_TEST_DATABASE !== '1') {
+    console.error('FAIL .env.local: QA/Test is reserved for controlled tests. Set MSF_ALLOW_QA_TEST_DATABASE=1 explicitly to opt in.');
+    process.exit(1);
+  }
+  console.log('Environment isolation OK: explicitly opted in to the approved QA/Test database. Production remains forbidden.');
+  process.exit(0);
 }
 
-console.log('Environment isolation OK: local configuration targets a non-production, non-retired Supabase project. Confirm separate approval before using it.');
+console.log('Environment isolation OK: local configuration targets a non-production project. Confirm separate approval before using it.');
