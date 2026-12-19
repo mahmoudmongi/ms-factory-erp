@@ -53,15 +53,55 @@ jobs:
           TEST_DATABASE_URL: ${{ secrets.TEST_DATABASE_URL }}
         run: |
           set -euo pipefail
-          psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -Atc "select current_database(), current_user, current_setting('server_version');"
-          if psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -Atc "select to_regclass('supabase_migrations.schema_migrations') is not null;" | grep -q '^t$'; then
-            psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -Atc "select count(*) from supabase_migrations.schema_migrations;"
-            psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -Atc "select version from supabase_migrations.schema_migrations order by version;" > /tmp/remote_versions.txt
-            ls supabase/migrations | sed -E 's/^([0-9]{14})_.*/\1/' | sort -u > /tmp/local_versions.txt
-            echo "Remote-only migration versions:"
-            comm -13 /tmp/local_versions.txt /tmp/remote_versions.txt | head -20 || true
-            echo "Local-only migration versions:"
-            comm -23 /tmp/local_versions.txt /tmp/remote_versions.txt | head -20 || true
-          else
-            echo "supabase_migrations.schema_migrations is absent"
-          fi
+          python3 - "$TEST_DATABASE_URL" <<'PY'
+          import os, subprocess, sys, urllib.parse
+          from pathlib import Path
+
+          url = sys.argv[1]
+          u = urllib.parse.urlsplit(url)
+          raw = u.password or ""
+          passwords = []
+          for value in (urllib.parse.unquote(raw).strip(), raw.strip()):
+              if value and value not in passwords:
+                  passwords.append(value)
+          user = urllib.parse.unquote(u.username or "postgres").strip()
+          host = u.hostname
+          port = str(u.port or 5432)
+          db = (u.path or "/postgres").lstrip("/") or "postgres"
+          if host and host.endswith("pooler.supabase.com") and user == "postgres":
+              user = "postgres.zscquwqjcjdzswbwzvsc"
+          print(f"scheme={u.scheme} host={host} port={port} user={user} db={db} password_present={bool(raw)} password_len={len(raw)} whitespace={any(c.isspace() for c in url)}")
+          if not host or not passwords:
+              raise SystemExit("TEST_DATABASE_URL is not a complete PostgreSQL URL")
+
+          def psql(sql, password):
+              env = os.environ.copy()
+              env.update(PGHOST=host, PGPORT=port, PGUSER=user, PGPASSWORD=password, PGDATABASE=db)
+              return subprocess.run(
+                  ["psql", "-v", "ON_ERROR_STOP=1", "-Atc", sql],
+                  env=env, check=True, text=True, capture_output=True,
+              ).stdout.strip()
+
+          connected = None
+          for password in passwords:
+              try:
+                  psql("select 1", password)
+                  connected = password
+                  break
+              except subprocess.CalledProcessError:
+                  pass
+          if connected is None:
+              raise SystemExit("Test database authentication failed")
+
+          print("db_info:", psql("select current_database()||'|'||current_user||'|'||current_setting('server_version')", connected))
+          has_migrations = psql("select to_regclass('supabase_migrations.schema_migrations') is not null", connected) == "t"
+          print("schema_migrations_present:", has_migrations)
+          if has_migrations:
+              print("remote_migration_count:", psql("select count(*) from supabase_migrations.schema_migrations", connected))
+              remote = set(psql("select version from supabase_migrations.schema_migrations", connected).splitlines())
+              local = set()
+              for path in Path("supabase/migrations").glob("*.sql"):
+                  local.add(path.name.split("_", 1)[0])
+              print("remote_only:", sorted(remote - local)[:20])
+              print("local_only:", sorted(local - remote)[:20])
+          PY
