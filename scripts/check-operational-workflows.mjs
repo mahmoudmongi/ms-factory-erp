@@ -406,3 +406,21 @@ assert.ok(subcontracting.includes('select("id,status").eq("id",activeJob).eq("or
 assert.ok(subcontracting.includes('select("id").eq("id",warehouseId).eq("branch_id",scope.branchId).eq("is_active",true).maybeSingle()'), "Subcontract material dispatch must validate an active same-branch warehouse before RPC.");
 assert.ok(stages.includes("hasIncompletePriorStage(active)") && stages.includes("requiresDispatchWarehouse(active)"), "External stage dispatch must block incomplete prior stages and determine whether a warehouse is required.");
 assert.ok(stages.includes("p_warehouse_id:needsWarehouse?sendDraft.warehouse_id:null"), "The first external subcontract stage must dispatch without a factory warehouse; later stages pass the selected warehouse.");
+
+
+// The first subcontract external stage is dispatched directly from the
+// primary subcontractor. It must not require or send a company warehouse;
+// subsequent stages must select the warehouse holding the prior accepted output.
+const stageUi = readFileSync("src/modules/production/ProductionStagesPage.tsx", "utf8");
+assert.ok(
+  stageUi.includes('const requiresDispatchWarehouse=(op:Operation)=>!op.subcontract_job_id||operations.some(x=>x.subcontract_job_id===op.subcontract_job_id&&x.sequence_no<op.sequence_no)'),
+  "The first subcontract stage must not require a warehouse; later stages must"
+);
+assert.ok(
+  stageUi.includes('p_warehouse_id:needsWarehouse?sendDraft.warehouse_id:null'),
+  "The first subcontract stage RPC must receive a null warehouse id"
+);
+assert.ok(
+  stageUi.includes('requiresDispatchWarehouse(active!)?'),
+  "The first subcontract stage UI must hide the warehouse selector"
+);
