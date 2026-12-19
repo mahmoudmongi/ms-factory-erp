@@ -460,6 +460,7 @@ begin
 end;
 $function$;
 
+alter function private.create_expense_voucher_draft_impl(uuid,uuid,text,text,date,text,uuid,uuid,text,numeric,numeric,text,text,jsonb,uuid,uuid) owner to postgres;
 revoke all on function private.create_expense_voucher_draft_impl(uuid,uuid,text,text,date,text,uuid,uuid,text,numeric,numeric,text,text,jsonb,uuid,uuid) from public, anon, service_role;
 grant execute on function private.create_expense_voucher_draft_impl(uuid,uuid,text,text,date,text,uuid,uuid,text,numeric,numeric,text,text,jsonb,uuid,uuid) to authenticated;
 revoke all on function public.create_expense_voucher_draft(uuid,uuid,text,text,date,text,uuid,uuid,text,numeric,numeric,text,text,jsonb,uuid,uuid) from public, anon, service_role;
