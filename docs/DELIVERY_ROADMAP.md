@@ -1561,7 +1561,9 @@ This confirms Production security remediation is not a one-line toggle. It is a 
 ### Security / Cloudflare status
 - [x] Supabase Security Advisor في Test وProduction: لا Critical ولا Warning سوى auth_leaked_password_protection. توجد ملاحظات INFO على جداول private.manager_import_* ذات RLS بلا policies؛ لا grants للأدوار التطبيقية المعنية بحسب الفحوص السابقة.
 - [ ] Leaked Password Protection ما زال يتطلب تفعيلاً من إعدادات Supabase Auth؛ لا تتوفر أداة Auth settings mutation في هذه الجلسة، ولم يُدّعَ تفعيله.
-- [x] Cloudflare API يؤكد وجود Workerين منفصلين. Preview ms-factory-erp-dev آخر deployment له 2026-12-19 23:30 UTC (version 239)، وProduction ms-factory-erp آخر deployment له 2026-12-19 20:21 UTC (version 273). لم يتم أي نشر أو تعديل Cloudflare في هذه الدفعة.
-- [x] مراجعة Worker versions أظهرت عدم وجود bindings على مستوى Worker version في كلا العاملين. هذا وحده لا يثبت قيمة Vite build-time variables؛ يلزم التحقق من إعداد Cloudflare Workers Builds أو artifact الفعلي لإثبات أن Preview مبني على Test وليس Production.
+- [x] Cloudflare API يؤكد وجود Workerين منفصلين. Preview ms-factory-erp-dev آخر deployment تحقق منه بعد الإصلاح هو 2026-12-19 23:51:08 UTC (version d5b34e6e-ccc7-4eb2-b7e1-34c59d4a4c31)، وProduction ms-factory-erp آخر deployment هو 2026-12-19 20:21:43 UTC (version d9d44e65-b76d-42bd-aee9-f7cc728d9480). لم يتم نشر أي تغيير إلى Production Worker.
+- [x] فُحص Cloudflare Workers Builds مباشرة: trigger الخاص بـPreview مربوط بـdevelopment-next ويستخدم wrangler.dev.jsonc، ومتغير VITE_SUPABASE_URL يشير إلى Test project zscquwqjcjdzswbwzvsc؛ trigger الخاص بـProduction مربوط بـmain ويستخدم wrangler.jsonc، ومتغير VITE_SUPABASE_URL يشير إلى Production project kgnucuzqiauufyiageez. القيم السرية/المفاتيح لم تُعرض في التقرير.
+- [x] Cloudflare build للالتزام 981f26a28ec83cba963baf7b77a1ab583ebb72f8 انتهى success ونُشر فعلياً على Preview عند 23:51:08 UTC. Build الالتزام fe89afca47b7c07902db1fa44b32137fe0fd0318 كان running عند آخر تحقق؛ لا يُفترض أنه نُشر قبل تأكيد اكتماله.
+- [x] لا توجد bindings على مستوى Worker version؛ الفصل الفعلي مثبت من متغيرات Cloudflare Workers Builds وقت البناء، وليس من bindings وقت التشغيل.
 - [ ] لا تزال اختبارات UI/E2E المصادق عليها متعددة الفروع ودورة صرف/إرسال خامات التعهيد بحاجة إلى جلسة مستخدم فعلية وfixtures اختبار معزولة. لا تُنشأ عمليات تشغيلية على Production.
 - [ ] Backup/Restore Drill غير مكتمل.
