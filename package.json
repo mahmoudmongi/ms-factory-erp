@@ -62,7 +62,7 @@
     "check:phase2-auto-stock": "node scripts/check-phase2-auto-stock.mjs",
     "test:db": "node --test tests/db/*.test.mjs",
     "backup:db": "node scripts/backup-db.mjs",
-    "check:env-isolation": "node scripts/check-env-isolation.mjs",
+    "check:env-isolation": "node scripts/check-env-isolation.mjs && node scripts/check-env-isolation-tests.mjs",
     "check:fixed-assets": "node scripts/check-fixed-assets.mjs",
     "check:login-performance": "node scripts/check-login-performance.mjs",
     "check:manager-code-display": "node scripts/check-manager-code-display.mjs",
