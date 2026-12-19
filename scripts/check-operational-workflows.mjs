@@ -352,6 +352,7 @@ console.log("Custom field validation migration contract passed: definition looku
 assert.ok(stages.includes("canWriteSubcontracting") && stages.includes("canWriteProduction"), "External stages must enforce separate production and subcontracting permissions.");
 assert.ok(app.includes('allowedModules.includes("production")||allowedModules.includes("subcontracting")'), "Subcontracting-only users must be able to open external stages.");
 assert.ok(stages.includes("const requiresDispatchWarehouse="), "First subcontract stages must be identified separately from later warehouse-fed stages.");
+assert.ok(stages.includes("const hasIncompletePriorStage=") && stages.includes("if(hasIncompletePriorStage(active))"), "A later external stage must not dispatch until every prior stage is completed.");
 assert.ok(databaseErrors.includes('if (code === "22023")') && databaseErrors.includes("first subcontract stage transfers directly from the primary subcontractor"), "SQLSTATE 22023 dispatch failures must be translated into actionable Arabic/English guidance.");
 assert.ok(internalProduction.includes('!["released","in_progress"].includes(order.status)'), "Internal material issue must re-check the production order status before calling the RPC.");
 assert.ok(internalProduction.includes("!warehouses.some(w=>w.id===warehouseId)"), "Internal material issue must reject a stale or cross-branch warehouse selection before calling the RPC.");
