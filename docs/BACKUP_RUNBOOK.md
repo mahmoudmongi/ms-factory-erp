@@ -26,7 +26,8 @@
 - **يدوياً من GitHub**: Actions ← **Database Backup (Production)** ← Run workflow (يمكن ضبط `retain_days`).
 - **من جهازك محلياً**: ثبّت أدوات PostgreSQL client (فيها `pg_dump`) ثم في PowerShell:
   ```powershell
-  $env:DATABASE_URL = '<connection string>'
+  $env:PRODUCTION_DATABASE_URL = '<Production connection string>'
+  $env:EXPECTED_SUPABASE_PROJECT_REF = 'kgnucuzqiauufyiageez'
   $env:B2_BUCKET = 'ms-factory-erp-backups'; $env:B2_KEY_ID = '...'; $env:B2_APP_KEY = '...'; $env:B2_REGION = 'us-west-001'
   npm run backup:db            # نسخة + رفع
   npm run backup:db -- --dry-run      # تحقق من الإعدادات فقط

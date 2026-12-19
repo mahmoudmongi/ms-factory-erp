@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// MS Factory ERP — automated database backup (QA first, Production later).
+// MS Factory ERP — automated Production database backup.
 //
 // Dumps the Supabase Postgres database with pg_dump (custom format),
 // writes a SHA-256 manifest next to the dump, and uploads both to a
@@ -32,8 +32,9 @@ const dryRun = hasFlag('--dry-run');
 const localOnly = hasFlag('--local-only');
 const outDir = flagValue('--out-dir') || process.env.BACKUP_DIR || 'backups-local';
 const retainDays = Number(flagValue('--retain-days') || process.env.RETAIN_DAYS || 30);
-const label = process.env.BACKUP_LABEL || 'qa';
-const databaseUrl = process.env.DATABASE_URL || process.env.QA_DATABASE_URL || '';
+const label = process.env.BACKUP_LABEL || 'production';
+const databaseUrl = process.env.DATABASE_URL || process.env.PRODUCTION_DATABASE_URL || '';
+const expectedProjectRef = process.env.EXPECTED_SUPABASE_PROJECT_REF || '';
 const b2 = {
   bucket: process.env.B2_BUCKET || '',
   keyId: process.env.B2_KEY_ID || '',
@@ -63,7 +64,21 @@ console.log(`  target   : ${localOnly ? 'local only' : `s3://${b2.bucket || '(mi
 console.log(`  retention: ${retainDays} days`);
 
 const missing = [];
-if (!databaseUrl) missing.push('DATABASE_URL — Supabase connection string (Settings → Database → Connection string)');
+if (!databaseUrl) missing.push('PRODUCTION_DATABASE_URL — Production Supabase connection string');
+if (!expectedProjectRef) missing.push('EXPECTED_SUPABASE_PROJECT_REF — required project safety guard');
+if (databaseUrl && expectedProjectRef) {
+  try {
+    const parsed = new URL(databaseUrl);
+    const target = `${parsed.hostname} ${decodeURIComponent(parsed.username || '')}`;
+    if (!target.includes(expectedProjectRef)) {
+      console.error(`Refusing: connection string does not identify expected Production project ${expectedProjectRef}.`);
+      process.exit(1);
+    }
+  } catch {
+    console.error('Refusing: DATABASE_URL is not a valid URL.');
+    process.exit(1);
+  }
+}
 if (!localOnly) {
   if (!b2.bucket) missing.push('B2_BUCKET — private Backblaze B2 bucket name');
   if (!b2.keyId) missing.push('B2_KEY_ID — B2 application key ID');
@@ -121,6 +136,7 @@ const gitSha = process.env.GITHUB_SHA
 
 const manifest = {
   database_label: label,
+  supabase_project_ref: expectedProjectRef,
   database_url_redacted: redact(databaseUrl),
   created_at: new Date().toISOString(),
   file: basename(dumpPath),
