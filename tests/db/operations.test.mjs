@@ -580,6 +580,37 @@ test('subcontract dispatch: full dispatch auto-completes the job with weighted-a
            ('${ORG}','${BRANCH_A}','${WAREHOUSE}','${MATERIAL}','2026-01-02','opening',85,0,20,'${USER_A}',85,'piece',1);
   `);
 
+  // Reject a warehouse from another branch and a closed job before any
+  // movement, transaction, or sent-quantity update is committed.
+  await asUser(db, USER_A);
+  await expectReject(
+    () => db.exec(`select public.dispatch_subcontract_materials('${JOB}','${WAREHOUSE_B}')`),
+    'cross-branch subcontract dispatch warehouse must be rejected',
+    '22023',
+  );
+  await asSuperuser(db);
+  let sentBefore = (await db.query(`select sent_quantity from public.subcontract_job_materials where subcontract_job_id='${JOB}'`)).rows[0];
+  let movementsBefore = (await db.query(`select count(*)::int as count from public.stock_movements where subcontract_job_id='${JOB}'`)).rows[0];
+  let transactionsBefore = (await db.query(`select count(*)::int as count from public.subcontract_job_material_transactions where subcontract_job_id='${JOB}'`)).rows[0];
+  assert.equal(Number(sentBefore.sent_quantity), 0);
+  assert.equal(movementsBefore.count, 0, 'invalid warehouse must not create stock movements');
+  assert.equal(transactionsBefore.count, 0, 'invalid warehouse must not create subcontract material transactions');
+  await db.exec(`update public.subcontract_jobs set status='completed' where id='${JOB}'`);
+  await asUser(db, USER_A);
+  await expectReject(
+    () => db.exec(`select public.dispatch_subcontract_materials('${JOB}','${WAREHOUSE}')`),
+    'closed subcontract job must reject material dispatch',
+    '22023',
+  );
+  await asSuperuser(db);
+  sentBefore = (await db.query(`select sent_quantity from public.subcontract_job_materials where subcontract_job_id='${JOB}'`)).rows[0];
+  movementsBefore = (await db.query(`select count(*)::int as count from public.stock_movements where subcontract_job_id='${JOB}'`)).rows[0];
+  transactionsBefore = (await db.query(`select count(*)::int as count from public.subcontract_job_material_transactions where subcontract_job_id='${JOB}'`)).rows[0];
+  assert.equal(Number(sentBefore.sent_quantity), 0, 'closed-job rejection must not update sent quantities');
+  assert.equal(movementsBefore.count, 0, 'closed-job rejection must not create stock movements');
+  assert.equal(transactionsBefore.count, 0, 'closed-job rejection must not create subcontract material transactions');
+  await db.exec(`update public.subcontract_jobs set status='draft' where id='${JOB}'`);
+
   // Full dispatch sends every planned line and auto-completes the job; the
   // unit_cost becomes the weighted average across the FIFO batches:
   // (15*10 + 25*20) / 40 = 16.25.
