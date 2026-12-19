@@ -725,3 +725,76 @@ test('SQLSTATE 22023 subcontract stage chain: first stage is direct, later stage
   assert.equal(Number(custody[0].accepted_quantity),7);
   await db.close();
 });
+
+
+test('production material issue: insufficient stock rolls back every line atomically', async () => {
+  const db = await openDb();
+  const MAT_A = randomUUID(); const MAT_B = randomUUID();
+  await asSuperuser(db);
+  await db.exec(`
+    insert into public.units_of_measure(code,name_ar,name_en)
+    values ('piece','قطعة','Piece') on conflict (code) do nothing;
+    insert into public.products(id,organization_id,sku,name_ar,product_kind,base_unit) values
+      ('${MAT_A}','${ORG}','RM-ATOMIC-A','خامة متاحة','raw_material','piece'),
+      ('${MAT_B}','${ORG}','RM-ATOMIC-B','خامة غير متاحة','raw_material','piece');
+    insert into public.production_order_materials(production_order_id,material_product_id,unit_code,planned_quantity)
+    values ('${ORDER}','${MAT_A}','piece',5),('${ORDER}','${MAT_B}','piece',5);
+    insert into public.stock_movements(organization_id,branch_id,warehouse_id,product_id,movement_date,movement_type,
+      quantity_in,quantity_out,unit_cost,created_by,entered_quantity,unit_code,conversion_to_base)
+    values ('${ORG}','${BRANCH_A}','${WAREHOUSE}','${MAT_A}','2026-01-01','opening',5,0,10,'${USER_A}',5,'piece',1);
+  `);
+  const lines=(await db.query(`select id,material_product_id from public.production_order_materials where production_order_id='${ORDER}' order by material_product_id`)).rows;
+  await asUser(db,USER_A);
+  await expectReject(
+    () => db.exec(`select public.issue_production_materials_selected('${ORDER}','${WAREHOUSE}','[${lines.map(x=>JSON.stringify({material_id:x.id,quantity:5})).join(',')}]'::jsonb)`),
+    'one unavailable material must reject the complete production issue',
+    '23514',
+  );
+  await asSuperuser(db);
+  const state=(await db.query(`select count(*) filter(where issued_quantity>0)::int as issued_lines from public.production_order_materials where production_order_id='${ORDER}'`)).rows[0];
+  assert.equal(Number(state.issued_lines),0,'no material line may remain issued after the failed multi-line operation');
+  const stock=(await db.query(`select coalesce(sum(quantity_in-quantity_out),0)::numeric as balance from public.stock_movements where warehouse_id='${WAREHOUSE}' and product_id='${MAT_A}'`)).rows[0];
+  assert.equal(Number(stock.balance),5,'the earlier available material must not be consumed when a later line fails');
+  const issues=(await db.query(`select count(*)::int as n from public.stock_movements where production_order_id='${ORDER}'`)).rows[0];
+  assert.equal(Number(issues.n),0,'failed operation must leave no production issue movement');
+  await db.close();
+});
+
+test('subcontract material dispatch: insufficient stock rolls back all dispatched lines atomically', async () => {
+  const db=await openDb();
+  const JOB=randomUUID(); const MAT_A=randomUUID(); const MAT_B=randomUUID();
+  await asSuperuser(db);
+  await db.exec(`
+    insert into public.units_of_measure(code,name_ar,name_en)
+    values ('piece','قطعة','Piece') on conflict (code) do nothing;
+    insert into public.permissions(code,description_ar,description_en)
+    values ('subcontracting.manage','إدارة التعهيد','Subcontracting manage') on conflict (code) do nothing;
+    insert into public.role_permissions(role_id,permission_id)
+    select r.id,p.id from public.roles r cross join public.permissions p
+    where r.code='ops_manager' and p.code='subcontracting.manage' on conflict do nothing;
+    insert into public.products(id,organization_id,sku,name_ar,product_kind,base_unit) values
+      ('${MAT_A}','${ORG}','SC-ATOMIC-A','خامة متاحة','raw_material','piece'),
+      ('${MAT_B}','${ORG}','SC-ATOMIC-B','خامة غير متاحة','raw_material','piece');
+    insert into public.subcontract_jobs(id,organization_id,branch_id,job_number,subcontractor_id,product_id,planned_quantity,expected_return_date,status)
+    values ('${JOB}','${ORG}','${BRANCH_A}','SJ-ATOMIC','${CONTRACTOR}','${PRODUCT}',10,'2026-12-20','in_progress');
+    insert into public.subcontract_job_materials(subcontract_job_id,material_product_id,unit_code,planned_quantity,unit_cost)
+    values ('${JOB}','${MAT_A}','piece',5,0),('${JOB}','${MAT_B}','piece',5,0);
+    insert into public.stock_movements(organization_id,branch_id,warehouse_id,product_id,movement_date,movement_type,
+      quantity_in,quantity_out,unit_cost,created_by,entered_quantity,unit_code,conversion_to_base)
+    values ('${ORG}','${BRANCH_A}','${WAREHOUSE}','${MAT_A}','2026-01-01','opening',5,0,10,'${USER_A}',5,'piece',1);
+  `);
+  await asUser(db,USER_A);
+  await expectReject(
+    () => db.exec(`select public.dispatch_subcontract_materials('${JOB}','${WAREHOUSE}')`),
+    'one unavailable material must reject the complete subcontract dispatch',
+    '23514',
+  );
+  await asSuperuser(db);
+  const sent=(await db.query(`select count(*) filter(where sent_quantity>0)::int as sent_lines from public.subcontract_job_materials where subcontract_job_id='${JOB}'`)).rows[0];
+  assert.equal(Number(sent.sent_lines),0,'no subcontract material line may remain dispatched after failure');
+  const stock=(await db.query(`select coalesce(sum(quantity_in-quantity_out),0)::numeric as balance from public.stock_movements where warehouse_id='${WAREHOUSE}' and product_id='${MAT_A}'`)).rows[0];
+  assert.equal(Number(stock.balance),5,'available material balance must be restored by statement rollback');
+  const job=(await db.query(`select status from public.subcontract_jobs where id='${JOB}'`)).rows[0];
+  assert.equal(job.status,'in_progress','failed dispatch must not advance the job status');
+  await db.close();
+});
