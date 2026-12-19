@@ -126,7 +126,15 @@ begin
   from public.branches b
   where b.id=p_branch_id;
   if not found then raise exception 'Branch not found' using errcode='P0002'; end if;
-  if not exists(select 1 from public.parties p where p.id=p_party_id and p.organization_id=v_org_id) then
+  if not exists(
+    select 1 from public.parties p
+    where p.id=p_party_id and p.organization_id=v_org_id
+      and (
+        (p_account_code='1200' and p.party_kind in ('customer','both'))
+        or
+        (p_account_code='2100' and p.party_kind in ('supplier','both','subcontractor'))
+      )
+  ) then
     return 0;
   end if;
   if p_account_code='1200' then
