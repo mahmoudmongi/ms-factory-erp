@@ -307,9 +307,9 @@
 - [ ] لا تزال إعدادات PostgREST exposed schemas بحاجة إلى تحقق من إعدادات المشروع، ولا يجوز استنتاجها من current_setting('pgrst.db_schemas') الذي أعاد NULL.
 
 ### حالة Migration drift بعد الإضافة
-- [x] سجل Test أصبح 346 migration، وآخر ترحيل مسجل `20261219150740 late_production_cost_variance`. ملف مصدر `20261219150332` موجود في الفرع؛ أما الترحيلات الأخرى المدرجة في قسم drift أدناه فلا يوجد لها ملف مطابق حتى الآن.
+- [x] سجل Test أصبح 346 migration، وآخر ترحيل مسجل `20261219151116 guard_manufacturing_cost_journal_reversal`. ملف مصدر `20261219151116` موجود في الفرع؛ أما الترحيلات الأخرى المدرجة في قسم drift أدناه فلا يوجد لها ملف مطابق حتى الآن.
 - [x] ملف المصدر الجديد موجود في development-next بالنسخة نفسها.
-- [ ] يوجد الآن 35 ترحيلاً مسجلاً في Test بلا ملفات SQL مطابقة في `development-next`؛ لم يتم إجراء repair أو reset أو إعادة تشغيل لأي منها.
+- [ ] يوجد الآن 35 ترحيلاً مسجلاً في Test بلا ملفات SQL مطابقة في `development-next`؛ لم يتم إجراء repair أو reset أو إعادة تشغيل لأي منها. تم التحقق من ملفات الـ18 الإضافية على refs development-next وmain وbackup-main وdelivery-audit-fixes ولم يظهر المصدر.
 
 
 
@@ -319,10 +319,10 @@
 - [x] أُصلح المسار في Test عبر migration 20261219151116_guard_manufacturing_cost_journal_reversal، مع الحفاظ على تعريف الدالة الحالي وكل فحوص المصدر الأخرى.
 - [x] تحقق مباشر بعد التطبيق: الدالة تفحص الحقلين؛ anon لا يملك EXECUTE وauthenticated يملكه.
 - [x] أضيف اختبار وظيفي إلى tests/db/accounting.test.mjs يربط قيداً مرحلاً بحقل تكلفة تصنيع في استلام إنتاج ويتوقع SQLSTATE 23514 وعدم إنشاء قيد عكسي.
-- [ ] CI run 50503312051: نجح build وedge-functions، ونجح check:migrations بعد إزالة ملف timestamp المتعارض؛ وظيفة db-invariants ما زالت قيد التنفيذ عند آخر فحص. لا يغلق البند قبل نجاح الاختبارات.
+- [ ] CI run 50503312051: نجح build وedge-functions وcheck:migrations، لكن db-invariants فشل في الاختبار الجديد بسبب نقص تصنيف finished_good في fixture (FK products_org_product_kind_fk)، وليس بسبب فشل guard. أُصلح fixture بإضافة product_types وcan_manufacture=true في commit da35657212a878d4ff1b99efda1b9c6d6ccaf5f9. لا يوجد CI جديد لهذا commit حتى الآن؛ يلزم تشغيله وإثبات نجاح الاختبار.
 
 ### مراجعة دوال تكلفة التصنيع الحية بعد آخر ترحيلات Test
-- [x] تمت قراءة التعريف الحي لـ `private.receive_production_output_impl` في Test بعد وصول سجل الترحيلات إلى 327. المعادلة الحالية تضم صافي تكلفة الخامات المصروفة بعد المرتجع، وكل قيود `production_cost_entries` بسعر الصرف، وخامات إعادة التشغيل ذات الحركة `consumed` المرتبطة بأمر التصنيع، وتكلفة التصنيع المخططة للكمية المخططة.
+- [x] تمت قراءة التعريف الحي لـ `private.receive_production_output_impl` في Test بعد وصول سجل الترحيلات إلى 346. المعادلة الحالية تضم صافي تكلفة الخامات المصروفة بعد المرتجع، وكل قيود `production_cost_entries` بسعر الصرف، وخامات إعادة التشغيل ذات الحركة `consumed` المرتبطة بأمر التصنيع، وتكلفة التصنيع المخططة للكمية المخططة.
 - [x] الدالة توزع إجمالي تكلفة الأمر على الكمية المخططة، وتثبت تكلفة الوحدة في `production_receipts.unit_cost` وتستخدمها في حركة مخزون المنتج التام؛ الهالك يُحمّل على حساب المصروفات منفصلاً.
 - [x] تمت مراجعة `private.add_production_cost_after_receipt_impl` الحية: التكلفة اللاحقة توزع على الكمية المقبولة، وتفصل الجزء الموجود بالمخزون عن الجزء المباع والهالك، وتحدث تكلفة حركة مخزون الاستلام للجزء الموجود فقط مع قيود محاسبية مقابلة.
 - [ ] لا يثبت ذلك سبب فرق الحالة التاريخية 20 مقابل 22.50؛ لا تزال بيانات أمر التصنيع الأصلي مطلوبة. كما أن migration `20261219150740_late_production_cost_variance` بلا ملف مصدر مطابق ويجب استعادته قبل اعتبار سجل المصدر متطابقاً.
@@ -331,7 +331,7 @@
 ### تحديث نتائج CI وسجل الترحيلات — 2026-12-19
 - [x] CI run 50502341791 مكتمل بنجاح: build + edge-functions + db-invariants، بما يشمل اختبار التكلفة المتكاملة الجديد.
 - [x] CI run 50502461775 مكتمل بنجاح: build + edge-functions + db-invariants، بما يشمل migration تحصين صلاحيات الدوال.
-- [x] تم التحقق مباشرة من Test: عدد migrations = 327، وآخر version = 20261219150740.
+- [x] تم التحقق مباشرة من Test: عدد migrations = 346، وآخر version = 20261219151116.
 - [ ] Drift موسع: ثبت عدم وجود ملفات SQL مطابقة لـ35 migration مسجلة. التسعة التي سبق توثيقها، بالإضافة إلى:
   - 20261219150614_fix_return_valuations_header_discount
   - 20261219150619_restore_sales_return_delivery_units_after_header_discount
@@ -364,5 +364,12 @@
 - [x] أُضيف المصدر المطابق للترحيل الجديد 20261219151116_guard_manufacturing_cost_journal_reversal.sql بعد تطبيقه على Test؛ تم حذف الملف المؤقت ذي timestamp المتعارض.
 
 - [ ] يجب استعادة المصدر الأصلي لكل ترحيل من مصدر موثوق (نسخة محلية/سجل نشر/نسخة احتياطية/مطور الترحيل) ومقارنته بالحالة الحية قبل أي migration repair أو محاولة مزامنة. لا تُنشأ ملفات SQL تخمينية من أسماء الترحيلات.
+
+
+### إعادة ضبط اختبار حارس عكس تكلفة التصنيع
+- [x] تحليل فشل run 50503312051: السبب FK products_org_product_kind_fk في fixture الجديد.
+- [x] إصلاح fixture بإدراج product_types (finished_good) قبل products وتعيين can_manufacture=true.
+- [x] التحقق من أن commit da35657212a878d4ff1b99efda1b9c6d6ccaf5f9 هو HEAD الحالي لفرع development-next.
+- [ ] يلزم تشغيل CI على HEAD الحالي؛ لم يُسجل workflow run لهذا commit عند آخر فحص.
 
 **لا تغيير على Production أو Main، ولا حذف لأي مشروع Supabase.**
