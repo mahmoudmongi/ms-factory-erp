@@ -1052,3 +1052,26 @@
 - [ ] **حالة التنفيذ:** اكتمل تحليل فجوة DB في migration `20261204135104_external_production_operation_stages.sql`. لم تُنشأ migration ولم تُطبق أي كتابة أو migration على Supabase Test أو Production في هذه المرحلة. يلزم إنشاء migration محلياً بأمر Supabase CLI `supabase migration new` ثم تشغيل `npm run test:db` وCI قبل الدمج.
 - [ ] استكمال QA E2E ببيانات اختبار ومستخدم مصادق؛ توفر publishable key في Test لا يثبت وحده اكتمال مسار التشغيل الحي.
 - [ ] لا يُجرى أي تعديل على Production، ولا تشغيل migrations عليه، ولا نشر إنتاجي ضمن هذا المسار.
+
+
+## تدقيق انتقائي لفرعي التسليم PR #25 وPR #26 — 2026-12-19
+
+### PR #26 — لا يُدمج ككتلة واحدة
+- [x] مقارنة الفرع `delivery-audit-fixes-20261219` بفرع `development-next` بعد دمج PR #37: الفرع متباعد (201 commit ahead / 104 behind)، ونقطة الالتقاء `996882d36019d996ee7e80d154a3d0c22eadb8fa`. لا تستخدم الدمج المباشر أو force-push.
+- [x] مراجعة migrations المتقابلة: 8 ملفات متطابقة byte-for-byte مع النسخ الموجودة بالفعل في `development-next`، ومنها invoker wrappers وsettlement access وpurchase freight وsales-return delivery units.
+- [x] تأكيد تطابق branch-safe settlement migration `20261219130000` في PR مع `20261219141606_branch_safe_invoice_settlement_security.sql` في التطوير (نفس SHA للمحتوى).
+- [x] اكتشاف اختلاف جوهري في `restore_full_issue_production_costing`: نسخة PR #26 أقدم ولا تطابق نسخة التطوير المستعادة من تعريف Test الفعلي؛ نسخة التطوير تتضمن مسار تكلفة التصنيع `manufacturing_unit_cost` وحماية search_path الصحيحة. لا تستبدل نسخة التطوير بها.
+- [x] اكتشاف اختلاف في `fix_import_logs_org_scope`: نسخة التطوير أحدث وتتضمن ضبطاً إضافياً لنطاق سياسات INSERT/SELECT/DELETE؛ لا تستبدلها بنسخة PR الأقدم.
+- [x] ملف `.github/workflows/test-migrate.yml` موجود في التطوير ويستهدف Test بحواجز مخصصة؛ PR #26 يحذفه. لا تحذف workflow المعتمد لمجرد أن نسخة PR تحذفه.
+- [ ] ما زال PR #26 بلا CI على head الحالي `1511e024a08d7e2b6894c476553953674d0807b1`، كما لم تكتمل مراجعة كل الملفات الـ41. أبقه Draft، واستخرج فقط الملفات/التغييرات التي لا يوجد لها مقابل في التطوير وبعد مراجعة كل diff واختبارها.
+
+### PR #25 — النسخ الاحتياطي وحذف workflow القديم
+- [x] PR #25 ما زال Draft ومفتوحاً؛ CI الناجح الوحيد المعروف هو run `50496480338` على head أقدم `0b0e65b03468afa70913d71c83d5a75f5ca8ad5b`.
+- [x] بعد تحديث التطوير، فرع PR #25 متباعد أيضاً (24 ahead / 113 behind). لا تدمجه مباشرة إلى `main` أو `development-next` قبل إعادة تأسيس ومراجعة التغييرات على القاعدة الصحيحة.
+- [x] ملف `docs/BACKUP_RUNBOOK.md` يحدد الأسرار الخمسة المطلوبة: `PRODUCTION_DATABASE_URL`, `B2_BUCKET`, `B2_KEY_ID`, `B2_APP_KEY`, `B2_REGION`. لم يتم التحقق من وجودها أو صحة قيمها؛ لا تشغّل Backup workflow قبل إثبات جاهزيتها دون كشف القيم.
+- [ ] لا يوجد حتى الآن دليل على Backup إنتاج حقيقي مرفوع إلى B2 أو مطابقة SHA-256/الأحجام البعيدة أو isolated restore drill. أبقِ PR #25 Draft حتى إتمامها.
+- [ ] عند معالجة PR #25، احتفظ بحواجز Production backup، ولا تعطل `test-migrate.yml` المعتمد لبيئة Test الحالية. يجب أن يكون أي تعديل workflow منفصلاً ومراجعاً مع التأكد من عدم توجيه أي مسار إلى Production بالخطأ.
+
+### حدود التنفيذ
+- لم تُكشف أو تُقرأ قيم GitHub Secrets، ولم يُشغّل Backup، ولم تُنفذ أي تغييرات على Supabase Production.
+- هذه مراجعة مقارنة للمستودع فقط؛ لا تُعد بديلاً عن CI أو اختبار استعادة فعلي.
