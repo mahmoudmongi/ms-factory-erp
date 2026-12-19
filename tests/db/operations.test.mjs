@@ -63,7 +63,8 @@ async function seed(db) {
            ('${ORG}','1310','تحت التشغيل','WIP','asset','debit'),
            ('${ORG}','2100','الموردون','Suppliers','liability','credit'),
            ('${ORG}','2210','تكاليف تصنيع مستحقة','Accrued Manufacturing Costs','liability','credit'),
-           ('${ORG}','2240','مستحقات الشحن','Freight Payable','liability','credit');
+           ('${ORG}','2240','مستحقات الشحن','Freight Payable','liability','credit'),
+           ('${ORG}','4910','خصومات مشتريات مكتسبة','Purchase Discounts Received','income','credit');
     insert into public.financial_periods(organization_id,period_code,start_date,end_date,status)
     values ('${ORG}','OPS-2026-12','2026-12-01','2026-12-31','open');
 
