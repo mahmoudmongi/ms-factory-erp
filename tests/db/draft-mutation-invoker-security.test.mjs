@@ -40,5 +40,14 @@ test('public draft mutation RPCs use invoker security and private implementation
   for (const row of rows.filter(r => r.name.startsWith('private_'))) {
     assert.ok((row.proconfig || []).some(v => v === 'search_path=""'), row.name + ' private implementation must pin an empty search_path');
   }
+  const { rows: indexes } = await db.query(`
+    select indexname from pg_indexes
+    where schemaname='private'
+      and indexname in (
+        'idx_manager_import_mfg_costs_production_cost_entry_id',
+        'idx_manager_import_mfg_costs_subcontract_job_cost_id'
+      )
+  `);
+  assert.equal(indexes.length, 2, 'both flagged private import foreign keys must be indexed');
   await db.close();
 });
