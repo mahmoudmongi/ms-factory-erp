@@ -798,3 +798,35 @@ test('subcontract material dispatch: insufficient stock rolls back all dispatche
   assert.equal(job.status,'in_progress','failed dispatch must not advance the job status');
   await db.close();
 });
+
+test('production material issue: duplicate JSON lines cannot bypass planned remaining and rollback atomically', async () => {
+  const db = await openDb();
+  const MATERIAL = randomUUID();
+  await asSuperuser(db);
+  await db.exec(`
+    insert into public.units_of_measure(code,name_ar,name_en)
+    values ('piece','قطعة','Piece') on conflict (code) do nothing;
+    insert into public.products(id,organization_id,sku,name_ar,product_kind,base_unit)
+    values ('${MATERIAL}','${ORG}','RM-DUP-ISSUE','خامة مكررة','raw_material','piece');
+    insert into public.production_order_materials(production_order_id,material_product_id,unit_code,planned_quantity)
+    values ('${ORDER}','${MATERIAL}','piece',5);
+    insert into public.stock_movements(organization_id,branch_id,warehouse_id,product_id,movement_date,movement_type,
+      quantity_in,quantity_out,unit_cost,created_by,entered_quantity,unit_code,conversion_to_base)
+    values ('${ORG}','${BRANCH_A}','${WAREHOUSE}','${MATERIAL}','2026-01-01','opening',10,0,10,'${USER_A}',10,'piece',1);
+  `);
+  const materialId=(await db.query(`select id from public.production_order_materials where production_order_id='${ORDER}' and material_product_id='${MATERIAL}'`)).rows[0].id;
+  await asUser(db,USER_A);
+  await expectReject(
+    () => db.exec(`select public.issue_production_materials_selected('${ORDER}','${WAREHOUSE}','[{"material_id":"${materialId}","quantity":3},{"material_id":"${materialId}","quantity":3}]'::jsonb)`),
+    'duplicate payload lines whose sum exceeds planned remaining must be rejected',
+    '23514',
+  );
+  await asSuperuser(db);
+  const line=(await db.query(`select issued_quantity from public.production_order_materials where id='${materialId}'`)).rows[0];
+  assert.equal(Number(line.issued_quantity),0,'failed duplicate-line payload must not retain a partial issue');
+  const stock=(await db.query(`select coalesce(sum(quantity_in-quantity_out),0)::numeric as balance from public.stock_movements where warehouse_id='${WAREHOUSE}' and product_id='${MATERIAL}'`)).rows[0];
+  assert.equal(Number(stock.balance),10,'failed duplicate-line payload must restore the complete stock balance');
+  const movements=(await db.query(`select count(*)::int as n from public.stock_movements where production_order_id='${ORDER}' and product_id='${MATERIAL}'`)).rows[0];
+  assert.equal(Number(movements.n),0,'failed duplicate-line payload must leave no issue movement');
+  await db.close();
+});
