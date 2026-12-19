@@ -136,3 +136,58 @@ WHERE j.status='posted'
     'MF-62C2AC2137E74F','MF-D073B12D405147'
   )
 ORDER BY j.journal_date,j.journal_number,l.account_code;
+
+-- 8) Manager-imported subcontract orders vs materials, receipts, movements,
+-- FIFO layers and job costs. This is a reconciliation report only: no writes.
+WITH org AS (SELECT id FROM public.organizations WHERE code='MSF')
+SELECT j.job_number,p.name_ar AS finished_product,j.status,
+       j.planned_quantity,j.received_quantity,
+       COALESCE(r.receipt_rows,0) AS receipt_rows,
+       ROUND(COALESCE(r.accepted_quantity,0),4) AS accepted_receipt_quantity,
+       COALESCE(m.movement_rows,0) AS receipt_movement_rows,
+       ROUND(COALESCE(m.receipt_quantity,0),4) AS receipt_movement_quantity,
+       ROUND(COALESCE(l.remaining_quantity,0),4) AS remaining_fifo_quantity,
+       ROUND(COALESCE(l.remaining_value,0),2) AS remaining_fifo_value,
+       COALESCE(sm.material_lines,0) AS material_lines,
+       ROUND(COALESCE(sm.planned_material_quantity,0),4) AS planned_material_quantity,
+       ROUND(COALESCE(sm.sent_material_quantity,0),4) AS sent_material_quantity,
+       COALESCE(mt.material_transactions,0) AS material_transactions,
+       COALESCE(c.cost_rows,0) AS job_cost_rows,
+       ROUND(COALESCE(c.total_job_cost,0),2) AS total_job_cost
+FROM public.subcontract_jobs j
+JOIN public.products p ON p.id=j.product_id
+JOIN org o ON o.id=j.organization_id
+LEFT JOIN LATERAL (
+  SELECT COUNT(*) AS receipt_rows,SUM(accepted_quantity) AS accepted_quantity
+  FROM public.subcontract_job_receipts r WHERE r.subcontract_job_id=j.id
+) r ON true
+LEFT JOIN LATERAL (
+  SELECT COUNT(*) AS movement_rows,SUM(quantity_in) AS receipt_quantity
+  FROM public.stock_movements m
+  WHERE m.subcontract_job_id=j.id AND m.movement_type='subcontract_receipt'
+) m ON true
+LEFT JOIN LATERAL (
+  SELECT SUM(l.quantity_remaining) AS remaining_quantity,
+         SUM(l.quantity_remaining*l.unit_cost) AS remaining_value
+  FROM public.stock_cost_layers l
+  WHERE l.source_movement_id IN (
+    SELECT m.id FROM public.stock_movements m
+    WHERE m.subcontract_job_id=j.id AND m.movement_type='subcontract_receipt'
+  )
+) l ON true
+LEFT JOIN LATERAL (
+  SELECT COUNT(*) AS material_lines,
+         SUM(planned_quantity) AS planned_material_quantity,
+         SUM(sent_quantity) AS sent_material_quantity
+  FROM public.subcontract_job_materials sm WHERE sm.subcontract_job_id=j.id
+) sm ON true
+LEFT JOIN LATERAL (
+  SELECT COUNT(*) AS material_transactions
+  FROM public.subcontract_job_material_transactions mt WHERE mt.subcontract_job_id=j.id
+) mt ON true
+LEFT JOIN LATERAL (
+  SELECT COUNT(*) AS cost_rows,SUM(amount) AS total_job_cost
+  FROM public.subcontract_job_costs c WHERE c.subcontract_job_id=j.id
+) c ON true
+WHERE j.job_number LIKE 'MGR-PO-%'
+ORDER BY j.job_number;
