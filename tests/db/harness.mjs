@@ -47,7 +47,7 @@ export async function createTestDb() {
         }
       });
     } catch (error) {
-      throw new Error(`Migration ${file} failed: ${error.message}`);
+      throw new Error(`Migration ${file} failed: ${error.message}; code=${error.code ?? 'n/a'}; position=${error.position ?? 'n/a'}; detail=${error.detail ?? 'n/a'}; hint=${error.hint ?? 'n/a'}`);
     }
   }
   return db;
