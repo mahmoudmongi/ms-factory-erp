@@ -269,6 +269,9 @@
 - [x] ثبت وجود ملفات مصدر أقدم/مكافئة لبعض الإصدارات، مثل `20261218170000_draft_edit_reason_and_returns.sql`, `20261217090000_external_operation_stage_cost.sql`, `20261213141000_manual_journal_direction.sql`, وملف `20261219120000_fix_sales_return_draft_delivery_units.sql`.
 - [ ] يلزم diff دلالي/نصي لكل migration ذات مصدر مكافئ قبل تعديل timestamps أو migration history. لا يتم إنشاء SQL مفقود بالتخمين، ولا يتم تشغيل `migration repair` أو `db push` حتى اكتمال المطابقة.
 
+
+- [x] تم فحص Git commit history لكل مسار من المسارات التسعة أعلاه عبر GitHub API؛ لم يُعثر على تاريخ commits لهذه المسارات. لذلك لا يمكن استعادة SQL من تاريخ الملف في المستودع الحالي، ويُرجّح أن هذه الإصدارات سُجلت/طُبقت خارج ملفات migrations المتعقبة أو بأسماء أخرى. هذا ليس دليلاً على تطابقها مع أي ملف آخر.
+
 ### تحديث Security Advisor وفحص الصلاحيات في Test
 - [x] Security Issues الحالية بمستوى warning فأعلى تُظهر تحذيراً واحداً: `auth_leaked_password_protection` (Leaked Password Protection Disabled). لم يظهر تحذير RLS للجدول الخاص ضمن نتيجة الفحص الحالية.
 - [x] `public.invoice_settlement_status` مؤكدة كـ `security_invoker=true` و`security_barrier=true`، وSELECT متاح لـauthenticated وغير متاح لـanon.
