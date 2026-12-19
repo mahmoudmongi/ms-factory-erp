@@ -1,3 +1,8 @@
+-- Ensure new private implementation functions are owned by the trusted migration owner.
+alter function private.create_manual_journal_draft_impl(uuid,uuid,text,date,text,jsonb) owner to postgres;
+alter function private.update_draft_invoice_line_with_reason_impl(uuid,uuid,uuid,uuid,numeric,numeric,numeric,text,numeric,numeric,numeric,numeric,text) owner to postgres;
+alter function private.update_draft_trade_document_line_with_reason_impl(uuid,uuid,uuid,uuid,numeric,numeric,numeric,text) owner to postgres;
+
 -- Harden the existing private implementations as well: all relation and
 -- helper references in these bodies are schema-qualified.
 alter function private.create_journal_draft_impl(uuid,uuid,text,date,text,jsonb) set search_path = '';
