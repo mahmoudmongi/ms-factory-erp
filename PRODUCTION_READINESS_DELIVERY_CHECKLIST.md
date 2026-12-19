@@ -116,7 +116,7 @@
 > - [ ] التحقق من أن CI ناجح على commit المرشح للتسليم، وليس على commit سابق.
 > ### تغييرات جاهزة للمراجعة وليست معتمدة بعد
 > - **PR #25:** [Production backup and retire QA workflow](https://github.com/mahmoudmongi/ms-factory-erp/pull/25) — Draft حسب آخر حالة معروفة؛ لا يُدمج قبل مراجعة diff ونجاح CI والتأكد من الأسرار واختبار النسخ والاستعادة.
-> - **PR #26:** [Stop depending on the old Test project](https://github.com/mahmoudmongi/ms-factory-erp/pull/26) — Draft حسب آخر حالة معروفة؛ يرفض مراجع Production وTest القديمة في فحص البيئة، لكنه لا يوفر قاعدة تطوير بديلة.
+> - **PR #26:** [Preserve approved QA/Test environment and fix dispatch/security](https://github.com/mahmoudmongi/ms-factory-erp/pull/26) — Draft حسب آخر حالة معروفة؛ يرفض مراجع Production وTest القديمة في فحص البيئة، لكنه لا يوفر قاعدة تطوير بديلة.
 > - [ ] إعادة فحص حالة PRs وCI runs والـ jobs قبل أي قرار.
 > - [ ] مراجعة كل PR ومخرجاته وتعارضاته مع الحالة الحالية للفروع.
 > - [ ] عدم الدمج في `main` أو `development-next` إلا بعد موافقة صريحة.
