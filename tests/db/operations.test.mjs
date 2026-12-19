@@ -9,6 +9,8 @@ const BRANCH_B = randomUUID();
 const USER_A = randomUUID();
 const USER_B = randomUUID();
 const PRODUCT = randomUUID();
+const RAW = randomUUID();
+const SUPPLIER = randomUUID();
 const WAREHOUSE = randomUUID();
 const WAREHOUSE_B = randomUUID();
 const CONTRACTOR = randomUUID();
@@ -36,7 +38,8 @@ async function seed(db) {
       ('${USER_A}','${BRANCH_A}'), ('${USER_B}','${BRANCH_B}');
 
     insert into public.parties(id,organization_id,party_code,name_ar,name_en,party_kind)
-    values ('${CONTRACTOR}','${ORG}','CONT-1','مطرز','Embroidery Co','subcontractor');
+    values ('${CONTRACTOR}','${ORG}','CONT-1','مطرز','Embroidery Co','subcontractor'),
+           ('${SUPPLIER}','${ORG}','SUP-1','مورد اختبار','Test Supplier','supplier');
 
     insert into public.product_types(organization_id,code,name_ar,name_en,is_system)
     values ('${ORG}','finished_good','منتج تام','Finished Good',true),
@@ -44,7 +47,10 @@ async function seed(db) {
     on conflict (organization_id,code) do nothing;
 
     insert into public.products(id,organization_id,sku,name_ar,product_kind,base_unit)
-    values ('${PRODUCT}','${ORG}','FG-1','منتج نهائي','finished_good','piece');
+    values ('${PRODUCT}','${ORG}','FG-1','منتج نهائي','finished_good','piece'),
+           ('${RAW}','${ORG}','RM-1','خامة اختبار','raw_material','M');
+    insert into public.units_of_measure(code,name_ar,name_en)
+    values ('M','متر','Meter') on conflict (code) do nothing;
 
     insert into public.warehouses(id,branch_id,code,name_ar,name_en,warehouse_type)
     values ('${WAREHOUSE}','${BRANCH_A}','FG','مخزن تام','Finished Goods','finished_goods'),
@@ -54,7 +60,8 @@ async function seed(db) {
     values ('${ORG}','1300','مخزون الخامات','Raw Materials','asset','debit'),
            ('${ORG}','1310','تحت التشغيل','WIP','asset','debit'),
            ('${ORG}','2100','الموردون','Suppliers','liability','credit'),
-           ('${ORG}','2210','تكاليف تصنيع مستحقة','Accrued Manufacturing Costs','liability','credit');
+           ('${ORG}','2210','تكاليف تصنيع مستحقة','Accrued Manufacturing Costs','liability','credit'),
+           ('${ORG}','2240','مستحقات الشحن','Freight Payable','liability','credit');
     insert into public.financial_periods(organization_id,period_code,start_date,end_date,status)
     values ('${ORG}','OPS-2026-12','2026-12-01','2026-12-31','open');
 
