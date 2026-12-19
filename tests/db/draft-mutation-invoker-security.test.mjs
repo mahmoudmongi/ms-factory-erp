@@ -8,7 +8,7 @@ test('public draft mutation RPCs use invoker security and private implementation
   const { rows } = await db.query(`
     with targets(name, signature, expected_definer) as (
       values
-        ('create_journal_draft','public.create_journal_draft(uuid,uuid,text,date,text,jsonb)'::regprocedure,true),
+        ('create_journal_draft','public.create_journal_draft(uuid,uuid,text,date,text,jsonb)'::regprocedure,false),
         ('edit_draft_purchase_return','public.edit_draft_purchase_return(uuid,date,text,text,jsonb)'::regprocedure,false),
         ('edit_draft_sales_return','public.edit_draft_sales_return(uuid,date,text,text,jsonb)'::regprocedure,false),
         ('update_draft_invoice_line_with_reason','public.update_draft_invoice_line_with_reason(uuid,uuid,uuid,uuid,numeric,numeric,numeric,text,numeric,numeric,numeric,numeric,text)'::regprocedure,false),
