@@ -11,7 +11,7 @@
 - Project Ref: `zscquwqjcjdzswbwzvsc`.
 - الحالة: `ACTIVE_HEALTHY`.
 - PostgreSQL: 17.12.
-- سجل Supabase عند خط الأساس: 292 migration؛ السجل الحالي بعد 10 تطبيقات مضبوطة: 302 migration.
+- سجل Supabase عند خط الأساس: 292 migration؛ السجل الحالي بعد 17 تطبيقاً مضبوطاً: 309 migrations.
 - فرع المستودع الذي تمت مراجعته: `delivery-audit-fixes-20261219`.
 - ملفات `supabase/migrations` في الفرع: 379 ملفاً، لكل منها بادئة إصدار فريدة من 14 رقماً.
 
@@ -145,6 +145,13 @@
 | `revoke_service_role_settlement_access` | `20261219170000_revoke_service_role_settlement_access.sql` | `20261219142045` |
 | `manual_journal_direction` | `20261213141000_manual_journal_direction.sql` | `20261219142215` |
 | `restore_invoker_manual_journal_wrapper` | `20261219171000_restore_invoker_manual_journal_wrapper.sql` | `20261219142431` |
+| `issue_production_materials_selected` | `20261214140000_issue_production_materials_selected.sql` | `20261219142830` |
+| `production_partial_issue_completion` | `20261214141000_production_partial_issue_completion.sql` | `20261219142831` |
+| `fifo_inventory_costing` | `20261213145000_fifo_inventory_costing.sql` | `20261219142943` |
+| `full_consumption_issue_costing` | `20261217100000_full_consumption_issue_costing.sql` | `20261219143005` |
+| `exclude_waste_from_production_output_cost` | `20261219172000_exclude_waste_from_production_output_cost.sql` | `20261219143153` |
+| `drop_legacy_material_usage_rpcs` | `20261217110000_drop_legacy_material_usage_rpcs.sql` | `20261219143252` |
+| `restore_full_issue_production_costing` | `20261219173000_restore_full_issue_production_costing.sql` | `20261219143331` |
 
 > أداة التطبيق سجّلت أرقاماً مولدة وقت التنفيذ، لذلك لا تطابق بادئات الملفات ذات 14 رقماً. قارن `name` ومحتوى SQL، ولا تعتبر اختلاف version وحده دليلاً على ترحيل مختلف.
 
@@ -172,7 +179,7 @@
 
 ## قيود السلامة
 
-- تم تنفيذ 10 migrations مختارة واختبارات كتابة مضبوطة على QA/Test بعد تفويض المستخدم؛ كل بيانات fixtures الاختبارية تراجعت بـROLLBACK.
+- تم تنفيذ 17 migrations مختارة واختبارات كتابة مضبوطة على QA/Test بعد تفويض المستخدم؛ كل بيانات fixtures الاختبارية تراجعت بـROLLBACK.
 - لم يتم تنفيذ أي SQL أو تغيير على Production.
 - يمنع reset أو truncate أو reseed أو حذف أو استبدال بيانات QA/Test. الاستخدام محصور في migrations المختارة والاختبارات الاصطناعية المضبوطة.
 - نجاح CI على PGlite لا يثبت أن Test لديها نفس schema أو migration history، ولا يمنح موافقة لاستخدامها.
@@ -216,3 +223,11 @@
   - 7 Warnings: دوال SECURITY DEFINER قابلة للاستدعاء من authenticated.
 
 هذا يؤكد أن إصلاحات PR #26 لم تصل إلى Production. لا تطبقها على Production مباشرة أو على Test القديمة. يلزم provision بيئة تطوير مستقلة ومعتمدة، ثم اختبار migrations والوظائف عليها، ومراجعة مستقلة وخطة نشر/رجوع وموافقة صريحة قبل أي تغيير Production. تقرير QA/Test الحالي يسجل خط أساس الانحرافات والـ10 migrations المطبقة والاختبارات المنفذة؛ لا يمنح إذناً لتطبيق الملفات المتبقية دون مراجعة.
+
+
+### ملحق اختبارات الإنتاج والتعهيد
+- `issue_production_materials_selected` و`production_partial_issue_completion` و`fifo_inventory_costing` و`full_consumption_issue_costing` و`drop_legacy_material_usage_rpcs` طُبقت على Test بعد فحصها. لا توجد أوامر إنتاج فعلية في Test، لذلك تم بناء أمر اصطناعي داخل transaction.
+- دورة الإنتاج الكامل نجحت: stock count اصطناعي، FIFO issue، quality inspection، receipt، completed. في اختبار الهالك الجزئي: accepted=1/rejected=1، unit_cost=25، وقيد scrap متوازن 7300/1310 بقيمة25.
+- تم اختبار dispatch خامات التعهيد على دفعتين FIFO ورفض مخزن فرع آخر/أمر مغلق. كل البيانات تراجعت بـROLLBACK.
+- سجل QA/Test الآن 309 migrations؛ Production ما زالت 391 ولم تتغير.
+- migration `exclude_waste_from_production_output_cost` طُبقت خلال استكشاف مسار usage legacy، ثم `restore_full_issue_production_costing` أعادت قاعدة full-issue بعد التأكد أن `drop_legacy_material_usage_rpcs` هو المسار المعتمد؛ لا تعتمد التعديل التجريبي المنسوخ كقاعدة تكلفة حالية.
