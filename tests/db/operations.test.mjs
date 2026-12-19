@@ -187,6 +187,25 @@ test('external subcontract operation: stage cost is posted to the subcontract jo
     )
   `);
   const operationId = created.rows[0].create_external_subcontract_operation;
+  const nextCreated = await db.query(`
+    select public.create_external_subcontract_operation(
+      p_job_id => '${jobId}', p_operation_code => 'SCSTAGE2', p_name_ar => 'مرحلة تالية',
+      p_name_en => 'Next Stage', p_sequence_no => 2, p_planned_quantity => 100,
+      p_contractor_party_id => '${CONTRACTOR}', p_service_notes => null,
+      p_stage_unit_cost => 0, p_stage_discount => 0, p_stage_currency_code => 'EGP',
+      p_stage_exchange_rate => 1
+    )
+  `);
+  const nextOperationId = nextCreated.rows[0].create_external_subcontract_operation;
+  await expectReject(
+    () => db.exec(`select public.dispatch_subcontract_external_operation('${nextOperationId}', 10, '${WAREHOUSE}', '2026-12-09', null)`),
+    'later subcontract stage must wait until every previous stage is completed',
+    '22023',
+  );
+  const nextStageTransactions = (await db.query(`select count(*)::int as count from public.production_operation_transactions where production_operation_id='${nextOperationId}'`)).rows[0];
+  assert.equal(nextStageTransactions.count, 0, 'blocked later-stage dispatch must not create an operation transaction');
+  const nextStageCustody = (await db.query(`select count(*)::int as count from public.subcontract_operation_custody_transactions where production_operation_id='${nextOperationId}'`)).rows[0];
+  assert.equal(nextStageCustody.count, 0, 'blocked later-stage dispatch must not create a custody transaction');
   await expectReject(
     () => db.exec(`select public.dispatch_subcontract_external_operation('${operationId}', 50, '${WAREHOUSE}', '2026-12-09', null)`),
     'first subcontract stage must not select a company warehouse',
