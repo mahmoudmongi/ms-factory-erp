@@ -1324,3 +1324,12 @@
 - [ ] إعداد migration توافقية مرتبة لـProduction: ترقية الدوال الداخلية المطلوبة أولاً، مراجعة صلاحيات الجداول وRLS لكل تنفيذ، ثم تحويل public RPCs إلى INVOKER wrappers، ثم إعادة بناء view بالنسخة المعتمدة branch-scoped. يجب اختبارها على Test ببيانات fixtures معزولة وrollback قبل أي طلب موافقة نشر.
 - [ ] إكمال اختبار branch isolation عملياً بحسابين/فرعين، واختبار استدعاء كل RPC مع حالات السماح والرفض على Test.
 - [x] لم تُنفذ أي migrations أو تغييرات إعدادات أو كتابات أو نشر على Production خلال هذا التدقيق.
+
+
+## 2026-12-20 — Release blocker: Production/Test migration-history divergence
+- Read-only comparison of Supabase migration ledgers: Production reports 391 entries; approved Test reports 370 entries.
+- Comparing normalized migration names (not timestamps) shows 38 Test migrations absent by name in Production, including the latest invoker-wrapper, branch-safe settlement, manufacturing/subcontract dispatch, freight posting, and ACL hardening migrations.
+- Production also has 60+ migration names absent from Test, including legacy Manager conversion/snapshot/stock adjustments, MGR-PO reopen/retire operations, duplicate-account cleanup, and older settlement/FIFO implementations. These are not safe candidates for replay or rollback by filename alone.
+- This is genuine schema-history drift, not a simple count/version lag. Do not bulk replay migrations, reset Test, or reconcile by inserting migration ledger rows. Build a per-object schema/data impact map, classify each migration (schema, code replacement, data backfill, destructive/one-time), and prepare forward-only compatibility migrations. All validation remains Test-only; Production is read-only.
+- Latest confirmed CI for commit cb31283bf091b880e0a12aa43ce37f5d4692d8ee: run 50551318927 — Build PASS, Edge Functions PASS, DB Invariants PASS.
+- Current Test advisors: no Critical/Warning database findings; only Auth leaked-password protection warning. Production still has 1 Critical SECURITY DEFINER view and 7 authenticated-executable SECURITY DEFINER RPC warnings, plus leaked-password warning.
