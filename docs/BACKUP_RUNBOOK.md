@@ -1,56 +1,65 @@
-# النسخ الاحتياطي الآلي لقاعدة البيانات — دليل الإعداد والتشغيل والاستعادة
+# النسخ الاحتياطي الآلي لقاعدة الإنتاج — دليل الإعداد والتشغيل والاستعادة
 
-النطاق الحالي: قاعدة **QA** (`kgnucuzqiauufyiageez`). عند الانتقال للإنتاج لاحقاً تُضاف أسرار منفصلة تماماً لقاعدة Production وباكت مستقل — لا تُخلط الأسرار أبداً.
+النطاق: قاعدة Production (MS-Factory-ERP، المشروع kgnucuzqiauufyiageez). هذا الدليل خاص بنسخ الإنتاج إلى باكت Backblaze B2 خاص. لا تستخدم قاعدة Test السابقة أو أي قاعدة تطوير كوجهة لهذا النسخ.
 
-الآلية: `scripts/backup-db.mjs` يأخذ نسخة منطقية (`pg_dump` بصيغة custom) من Postgres، ويكتب بجانبها manifest فيه SHA-256 والحجم وGit SHA وعدد عناصر TOC، ثم يرفع الاثنين إلى باكت **Backblaze B2** خاص عبر S3-compatible API، ويحذف من الباكت ما تجاوز عمره `RETAIN_DAYS` (افتراضي 30 يوماً). التشغيل الآلي عبر `.github/workflows/backup.yml` (يومياً 02:17 UTC + تشغيل يدوي).
+الآلية: scripts/backup-db.mjs يأخذ نسخة منطقية (pg_dump بصيغة custom) من Postgres، ويكتب بجانبها manifest يحتوي SHA-256 والحجم وGit SHA وعدد عناصر TOC ومعرّف مشروع Supabase المتوقع، ثم يرفع الملفين إلى باكت Backblaze B2 خاص عبر S3-compatible API. يحذف السكربت النسخ التي تجاوزت RETAIN_DAYS (افتراضي 30 يوماً). التشغيل الآلي عبر .github/workflows/backup.yml يومياً الساعة 02:17 UTC مع إمكانية التشغيل اليدوي.
 
-> **ملاحظة GitHub**: الجدولة (`schedule`) والتشغيل اليدوي (`workflow_dispatch`) يعملان فقط من ملف الـworkflow الموجود على **الفرع الافتراضي** للمستودع. حالياً الافتراضي هو `main`، لذا يبدأ النسخ الآلي فعلياً بعد استبدال `main` بهذا الفرع كما هو مخطط. وحتى ذلك، التشغيل المحلي (`npm run backup:db`) يعمل فور توفر الأسرار وأدوات `pg_dump`.
+> حالة التفعيل: الفرع الافتراضي للمستودع هو main. بعد دمج PR إعداد النسخ في main يصبح الـworkflow متاحاً للجدولة والتشغيل اليدوي من الفرع الافتراضي. وجود الملف أو نجاح CI لا يثبت أن النسخ يعمل؛ لا تعتبر النسخ مفعلاً قبل نجاح تشغيل فعلي والتحقق من وجود ملفات النسخ في B2.
 
-## الإعداد مرة واحدة فقط
+## الإعداد مرة واحدة
 
-### 1) سر اتصال قاعدة QA — `QA_DATABASE_URL`
-1. افتح Supabase Dashboard لمشروع QA.
-2. من **Project Settings → Database → Connection string** اختر **URI** للاتصال المباشر (Direct connection، منفذ 5432) وانسخ السلسلة (فيها كلمة مرور قاعدة البيانات).
-3. في GitHub: **Settings → Secrets and variables → Actions → New repository secret** باسم `QA_DATABASE_URL` والصقها.
+### 1) سر اتصال قاعدة Production — PRODUCTION_DATABASE_URL
+1. افتح Supabase Dashboard لمشروع Production ذي المعرّف kgnucuzqiauufyiageez.
+2. من Project Settings → Database → Connection string اختر URI مناسباً للاتصال (Direct أو Session Pooler) وانسخ السلسلة.
+3. في GitHub: Settings → Secrets and variables → Actions → New repository secret باسم PRODUCTION_DATABASE_URL والصق السلسلة.
+4. لا تضع سلسلة الاتصال أو كلمة المرور في الكود أو ملفات البيئة المرفوعة للمستودع.
 
-لا تضع هذه السلسلة في الكود أو `.env` مرفوع للمستودع أبداً — المستودع عام.
+يقارن السكربت الاتصال مع EXPECTED_SUPABASE_PROJECT_REF=kgnucuzqiauufyiageez ويرفض التشغيل إذا لم يتعرف على معرّف مشروع الإنتاج في المضيف أو اسم المستخدم. لا تزل هذا الحارس ولا تغيّر قيمته إلى مشروع آخر.
 
-### 2) Backblaze B2 — `B2_BUCKET` / `B2_KEY_ID` / `B2_APP_KEY` / `B2_REGION`
-1. أنشئ Bucket **خاص (Private)** — الاسم المقترح: `ms-factory-erp-backups` — ودوّن منطقته (مثلاً `us-west-001`).
-2. من **App Keys → Add a New Application Key**: القدرات `listFiles` و`writeFiles` و`deleteFiles`، ومحددة بهذا الباكت فقط (ليست Master Key).
-3. احفظ الأسرار في GitHub بنفس أسماء الخطوة السابقة: `B2_BUCKET`، `B2_KEY_ID`، `B2_APP_KEY`، و`B2_REGION` (سر أو Variable).
+### 2) Backblaze B2
+1. أنشئ Bucket خاصاً (Private) مخصصاً لنسخ الإنتاج، واحتفظ باسمه ومنطقته.
+2. أنشئ Application Key محدوداً بهذا الباكت فقط وبالصلاحيات اللازمة: listFiles وwriteFiles وdeleteFiles.
+3. أضف القيم التالية إلى GitHub Actions Secrets: B2_BUCKET وB2_KEY_ID وB2_APP_KEY وB2_REGION.
+4. لا تستخدم Master Key، ولا تشارك الأسرار في Issues أو السجلات أو ملفات المستودع.
 
-## التشغيل
-- **يدوياً من GitHub**: Actions ← **Database Backup (QA)** ← Run workflow (يمكن ضبط `retain_days`).
-- **من جهازك محلياً**: ثبّت أدوات PostgreSQL client (فيها `pg_dump`) ثم في PowerShell:
-  ```powershell
-  $env:DATABASE_URL = '<connection string>'
-  $env:B2_BUCKET = 'ms-factory-erp-backups'; $env:B2_KEY_ID = '...'; $env:B2_APP_KEY = '...'; $env:B2_REGION = 'us-west-001'
-  npm run backup:db            # نسخة + رفع
-  npm run backup:db -- --dry-run      # تحقق من الإعدادات فقط
-  npm run backup:db -- --local-only   # نسخة محلية فقط في backups-local/
-  ```
-  الرفع يحتاج AWS CLI مثبتاً؛ بدونه يعمل `--local-only`.
+## التشغيل والتحقق
+
+- يدوياً: GitHub → Actions → Database Backup (Production) → Run workflow.
+- تلقائياً: يومياً عند 02:17 UTC بعد وجود الـworkflow على الفرع الافتراضي.
+- لا تشغّل النسخ قبل التأكد من ضبط الأسرار الخمسة. لا يمكن اعتبار وجود أسماء الأسرار أو نجاح CI دليلاً على صحة قيمها.
+
+بعد التشغيل الناجح:
+1. افتح سجل الـworkflow وتأكد من نجاح جميع الخطوات.
+2. تأكد من ظهور ملف .dump وملف .manifest.json المرافق في باكت B2 الخاص بالإنتاج.
+3. طابق SHA-256 للملف مع قيمة manifest، وتأكد من تطابق supabase_project_ref مع kgnucuzqiauufyiageez.
+4. نفّذ pg_restore --list <file> للتحقق من أن الملف قابل للقراءة.
 
 ## المخرجات والاحتفاظ
-- في الباكت تحت `backups/`: `ms-factory-erp-qa-<التاريخ-الوقت>.dump` وملف `.manifest.json` مرافق (SHA-256، الحجم، git_sha، عدد عناصر TOC، تاريخ الإنشاء).
-- عند كل نسخة ناجحة تُحذف تلقائياً نسخ B2 الأقدم من `RETAIN_DAYS` (افتراضي 30 يوماً). يمكن أيضاً إضافة Lifecycle Rule في B2 كطبقة ثانية.
 
-## اختبار استعادة (إلزامي قبل اعتبار النسخ عاملاً وبعده دورياً)
-1. نزّل أحدث `.dump` و`.manifest.json` من الباكت.
-2. طابق SHA-256: `Get-FileHash <file> -Algorithm SHA256` وقارنه بقيمة manifest.
-3. سلامة البنية: `pg_restore --list <file>` يجب أن يعرض عناصر دون خطأ.
-4. الاستعادة على **Postgres فارغ مؤقت** (محلي أو حاوية أو قاعدة Supabase Branch جديدة) — **لا تستعد فوق QA الحية** إلا بقرار صريح بعد أخذ نسخة أحدث، ولا فوق Production دون موافقة منفصلة:
+تُحفظ الملفات تحت backups/ بأسماء تبدأ بـ ms-factory-erp-production-، مع manifest مرافق. الاحتفاظ الافتراضي 30 يوماً، ويمكن تغييره عند التشغيل اليدوي عبر retain_days. حذف النسخ الأقدم عملية تلقائية؛ لذلك لا تمنح مفتاح B2 صلاحيات أوسع من الباكت المخصص، وراجع سياسة الاحتفاظ قبل تغييرها.
+
+## اختبار الاستعادة — إلزامي قبل اعتماد التعافي من الكوارث
+
+1. نزّل أحدث ملفي .dump و.manifest.json من B2.
+2. طابق SHA-256 باستخدام Get-FileHash <file> -Algorithm SHA256 مع manifest.
+3. نفّذ pg_restore --list <file> وتأكد من عدم وجود أخطاء.
+4. استعد النسخة على Postgres فارغ ومؤقت ومعزول (محلي أو حاوية أو مشروع/فرع Supabase مخصص للاختبار). لا تستعد فوق Production أو Test السابقة أو أي قاعدة حية.
    ```bash
-   pg_restore --dbname='<temp connection string>' --no-owner --clean --if-exists ms-factory-erp-qa-<...>.dump
+   pg_restore --dbname='<temporary isolated connection string>' --no-owner --clean --if-exists <backup-file>.dump
    ```
-5. عدّ جداول وسجلات محورية (مثلاً `organizations` و`journals` و`journal_lines`) وقارن الأعداد والمجاميع المتوقعة.
-   ملاحظة: النسخة المنطقية لا تشمل الأدوار المُدارة من Supabase (`auth`/`storage`)؛ الاستعادة التشغيلية الكاملة تتم على مشروع Supabase جديد بعد تهيئته، والاختبار أعلاه يثبت سلامة الملف ومحتواه.
+5. قارن الجداول والسجلات المحورية والمجاميع المحاسبية والمخزنية مع manifest ولقطة baseline موثقة.
+6. وثّق تاريخ الاختبار، وSHA-256، ونتيجة الاستعادة، ونتائج المطابقة، وأي نواقص.
+
+النسخة المنطقية لا تشمل بالضرورة جميع خدمات Supabase المُدارة مثل إعدادات Auth وStorage والأسرار وEdge Functions. يلزم Runbook منفصل لتلك المكونات قبل إعلان التعافي التشغيلي الكامل.
 
 ## الأمان
-- الأسرار في GitHub Secrets فقط؛ الباكت **Private** دائماً.
-- دوّر مفتاح B2 دورياً وفور أي اشتباه، وألغِ أي مفتاح مكشوف فوراً.
-- مجلد `backups-local/` المحلي مُضاف إلى `.gitignore` — لا ترفع أي نسخة للمستودع.
+
+- الأسرار في GitHub Secrets فقط، والباكت Private دائماً.
+- دوّر مفتاح B2 دورياً وفور أي اشتباه، وألغِ المفتاح القديم.
+- لا تحفظ نسخاً احتياطية في المستودع أو مجلدات متزامنة عامة.
+- لا تشغّل استعادة على Production دون موافقة صريحة وخطة تغيير منفصلة.
+- لا تحذف مشروع Test السابق ضمن إجراءات النسخ الاحتياطي؛ قرار تقاعده منفصل.
 
 ## عند الفشل
-رسالة الـWorkflow ستسرد المتغيرات الناقصة صراحة. تحقق من: وجود الأسرار الخمسة، صحة منطقة الباكت و`B2_REGION`، وأن مفتاح التطبيق له صلاحيات الباكت الثلاث.
+
+راجع سجل GitHub Actions بحثاً عن المتغيرات الناقصة أو فشل الاتصال أو الرفع. تحقق من صلاحيات مفتاح B2 ومنطقته، ومن أن سلسلة الاتصال تخص Production. لا تطبع سلسلة الاتصال أو كلمة المرور في السجلات. بعد أي فشل، لا تعلن أن النسخ الاحتياطي يعمل حتى تنجح إعادة التشغيل والتحقق من الملفات.
