@@ -637,6 +637,68 @@ test('subcontract dispatch: full dispatch auto-completes the job with weighted-a
   await db.close();
 });
 
+test('production output: full FIFO issue cost is capitalized after finalized quality inspection', async () => {
+  const db = await openDb();
+  const MATERIAL = randomUUID();
+  await asSuperuser(db);
+  await db.exec(`
+    insert into public.units_of_measure(code,name_ar,name_en)
+    values ('piece','قطعة','Piece') on conflict (code) do nothing;
+    insert into public.products(id,organization_id,sku,name_ar,product_kind,base_unit)
+    values ('${MATERIAL}','${ORG}','RM-OUTPUT-1','قماش اختبار الاستلام','raw_material','piece');
+    insert into public.stock_movements(organization_id,branch_id,warehouse_id,product_id,movement_date,movement_type,
+      quantity_in,quantity_out,unit_cost,created_by,entered_quantity,unit_code,conversion_to_base)
+    values ('${ORG}','${BRANCH_A}','${WAREHOUSE}','${MATERIAL}','2026-12-01','opening',15,0,10,'${USER_A}',15,'piece',1),
+           ('${ORG}','${BRANCH_A}','${WAREHOUSE}','${MATERIAL}','2026-12-02','opening',85,0,20,'${USER_A}',85,'piece',1);
+    insert into public.production_order_materials(production_order_id,material_product_id,unit_code,planned_quantity)
+    values ('${ORDER}','${MATERIAL}','piece',40);
+  `);
+  const { rows } = await db.query(`select id from public.production_order_materials where production_order_id='${ORDER}'`);
+  const materialId = rows[0].id;
+
+  await asUser(db, USER_A);
+  await db.exec(`select public.issue_production_materials_selected('${ORDER}','${WAREHOUSE}','[{"material_id":"${materialId}","quantity":15}]'::jsonb)`);
+  await db.exec(`select public.issue_production_materials_selected('${ORDER}','${WAREHOUSE}','[{"material_id":"${materialId}","quantity":25}]'::jsonb)`);
+
+  await asSuperuser(db);
+  const material = (await db.query(`select issued_quantity,unit_cost from public.production_order_materials where id='${materialId}'`)).rows[0];
+  assert.equal(Number(material.issued_quantity), 40);
+  assert.equal(Number(material.unit_cost), 16.25, 'FIFO issue batches are weighted into the production order cost');
+  const ready = (await db.query(`select status from public.production_orders where id='${ORDER}'`)).rows[0];
+  assert.equal(ready.status, 'ready_to_receive', 'full material issue makes the order ready for quality inspection and receipt');
+
+  await asUser(db, USER_A);
+  await expectReject(
+    () => db.exec(`select public.receive_production_output('${ORDER}','${WAREHOUSE}',100,100,0,'2026-12-19','without inspection')`),
+    'production receipt must require a matching finalized quality inspection',
+    '23514',
+  );
+
+  const inspection = (await db.query(`
+    select public.create_quality_inspection(
+      'production_order','${ORDER}','QI-OUTPUT-1',100,'full','QA Inspector',now(),null,null,
+      'full-issue costing regression test','[]'::jsonb
+    ) as id
+  `)).rows[0].id;
+  await db.exec(`select public.finalize_quality_inspection('${inspection}',100,0,0,'all accepted')`);
+  await db.exec(`select public.receive_production_output('${ORDER}','${WAREHOUSE}',100,100,0,'2026-12-19','accepted finished goods')`);
+
+  await asSuperuser(db);
+  const receipt = (await db.query(`select accepted_quantity,rejected_quantity,unit_cost from public.production_receipts where production_order_id='${ORDER}'`)).rows[0];
+  assert.equal(Number(receipt.accepted_quantity), 100);
+  assert.equal(Number(receipt.rejected_quantity), 0);
+  assert.equal(Number(receipt.unit_cost), 6.5, '650 FIFO material cost is allocated over 100 planned finished units');
+  const order = (await db.query(`select status,produced_quantity from public.production_orders where id='${ORDER}'`)).rows[0];
+  assert.equal(order.status, 'completed');
+  assert.equal(Number(order.produced_quantity), 100);
+  const movements = (await db.query(`select movement_type,quantity_in,quantity_out from public.stock_movements where production_order_id='${ORDER}' order by movement_date,id`)).rows;
+  assert.equal(movements.filter(row => row.movement_type === 'production_issue').length, 2);
+  assert.equal(Number(movements.filter(row => row.movement_type === 'production_receipt')[0].quantity_in), 100);
+  const legacyUsage = (await db.query(`select to_regprocedure('public.record_production_material_usage(uuid,jsonb)') as fn`)).rows[0].fn;
+  assert.equal(legacyUsage, null, 'legacy manual material usage RPC remains retired');
+  await db.close();
+});
+
 test('legacy material usage RPCs are dropped (full-issue costing owns the cost path)', async () => {
   const db = await openDb();
   await asSuperuser(db);
