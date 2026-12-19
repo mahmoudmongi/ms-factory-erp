@@ -102,9 +102,6 @@ export function getDatabaseError(error: unknown, language: "ar" | "en"): string 
     ];
     const matched = validations.find(([pattern]) => pattern.test(diagnostic));
     if (matched) return language === "ar" ? matched[1] : matched[2];
-    return language === "ar"
-      ? "رفضت قاعدة البيانات تنفيذ الحركة بسبب حالة مستند أو بيانات غير صالحة (22023). لم يتم تنفيذ الإرسال. حدّث الشاشة وراجع حالة أمر التصنيع والمخزن والكميات، وإذا استمر الخطأ أرسل رقم الأمر ولقطة الشاشة للدعم."
-      : "The database rejected the operation because its document state or input is invalid (22023). No dispatch was completed. Refresh and review the order status, warehouse and quantities.";
   }
   if (/journal date must belong to exactly one open financial period|exactly one open financial period/i.test(diagnostic)) {
     return language === "ar"
