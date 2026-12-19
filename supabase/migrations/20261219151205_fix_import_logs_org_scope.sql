@@ -1,3 +1,24 @@
+-- Qualify the outer organization_id explicitly. Without this qualification,
+-- organization_id inside the EXISTS subquery can bind to branches.organization_id
+-- and become a tautology, allowing a row to claim a different organization.
+DROP POLICY IF EXISTS import_logs_insert ON public.import_logs;
+CREATE POLICY import_logs_insert ON public.import_logs
+  FOR INSERT TO authenticated
+  WITH CHECK (
+    user_id = (SELECT auth.uid())
+    AND branch_id IS NOT NULL
+    AND private.has_any_permission(
+      ARRAY['products.manage', 'sales.create', 'purchases.create', 'treasury.manage', 'parties.manage', 'warehouses.manage'],
+      import_logs.branch_id
+    )
+    AND EXISTS (
+      SELECT 1
+      FROM public.branches b
+      WHERE b.id = import_logs.branch_id
+        AND b.organization_id = import_logs.organization_id
+    )
+  );
+
 -- Keep import-log visibility and deletion scoped to a branch that belongs
 -- to the row's declared organization. Branch membership alone is insufficient
 -- if a malformed row carries a different organization_id.
