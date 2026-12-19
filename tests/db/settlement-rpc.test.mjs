@@ -24,6 +24,7 @@ const J_SALE_A = randomUUID();
 const J_SALE_A2 = randomUUID();
 const J_SALE_B = randomUUID();
 const J_MANUAL = randomUUID();
+const J_MANUAL_B = randomUUID();
 const SR_A = randomUUID();
 const CD_REC = randomUUID();
 const CD_REF = randomUUID();
@@ -74,10 +75,13 @@ async function seed(db) {
     values ('${J_SALE_A}','${ORG_ID}','${BRANCH_A}','J-STL-A','2026-12-05','sale A','posted'),
            ('${J_SALE_A2}','${ORG_ID}','${BRANCH_A}','J-STL-A2','2026-12-04','sale A2','posted'),
            ('${J_SALE_B}','${ORG_ID}','${BRANCH_B}','J-STL-B','2026-12-05','sale B','posted'),
-           ('${J_MANUAL}','${ORG_ID}','${BRANCH_A}','J-STL-MAN','2026-12-06','manual customer settlement','posted');
+           ('${J_MANUAL}','${ORG_ID}','${BRANCH_A}','J-STL-MAN','2026-12-06','manual customer settlement','posted'),
+           ('${J_MANUAL_B}','${ORG_ID}','${BRANCH_B}','J-STL-MAN-B','2026-12-06','manual customer settlement in branch B','posted');
     insert into public.journal_lines(journal_id,account_code,account_id,debit,credit,currency_code,party_id)
     values ('${J_MANUAL}','1200','${AR_ID}',0,100,'EGP','${CUSTOMER}'),
-           ('${J_MANUAL}','5990','${MISC_ID}',100,0,'EGP',null);
+           ('${J_MANUAL}','5990','${MISC_ID}',100,0,'EGP',null),
+           ('${J_MANUAL_B}','1200','${AR_ID}',0,500,'EGP','${CUSTOMER}'),
+           ('${J_MANUAL_B}','5990','${MISC_ID}',500,0,'EGP',null);
     insert into public.sales_invoices(document_id,journal_id,posted_at)
     values ('${SI_A}','${J_SALE_A}',now()), ('${SI_A2}','${J_SALE_A2}',now()), ('${SI_B}','${J_SALE_B}',now());
     insert into public.sales_returns(id,organization_id,branch_id,party_id,sales_invoice_document_id,warehouse_id,return_number,return_date,currency_code,exchange_rate,total_amount,status)
@@ -125,6 +129,10 @@ test('settlement RPC: branch-scoped totals match the view (incl. manual FIFO)', 
   // Parity with the view for the same user/branch.
   const { rows: viewRows } = await db.query(
     `select * from public.invoice_settlement_status where branch_id='${BRANCH_A}'`);
+  const { rows: viewOptions } = await db.query(
+    `select reloptions from pg_class where oid='public.invoice_settlement_status'::regclass`);
+  assert.ok(String(viewOptions[0]?.reloptions || '').includes('security_invoker=true'),
+    'invoice_settlement_status must enforce caller RLS through security_invoker');
   assert.equal(viewRows.length, 2, 'view parity fixture: same branch rows');
   for (const viewRow of viewRows) {
     const rpcRow = byId.get(viewRow.invoice_document_id);
