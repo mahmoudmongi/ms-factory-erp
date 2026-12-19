@@ -1333,3 +1333,131 @@
 - This is genuine schema-history drift, not a simple count/version lag. Do not bulk replay migrations, reset Test, or reconcile by inserting migration ledger rows. Build a per-object schema/data impact map, classify each migration (schema, code replacement, data backfill, destructive/one-time), and prepare forward-only compatibility migrations. All validation remains Test-only; Production is read-only.
 - Latest confirmed CI for commit cb31283bf091b880e0a12aa43ce37f5d4692d8ee: run 50551318927 — Build PASS, Edge Functions PASS, DB Invariants PASS.
 - Current Test advisors: no Critical/Warning database findings; only Auth leaked-password protection warning. Production still has 1 Critical SECURITY DEFINER view and 7 authenticated-executable SECURITY DEFINER RPC warnings, plus leaked-password warning.
+
+
+## 2026-12-20 — Exact migration-ledger name reconciliation (read-only)
+
+The ledgers were re-read from both projects and compared after stripping the 14-digit timestamp prefix embedded in Production migration names. This normalization is essential: comparing raw names falsely marks the shared baseline as divergent.
+
+- Test: 370 entries. Production: 391 entries.
+- Shared normalized names: 332.
+- Test-only names: 38.
+- Production-only names: 59.
+- No migration ledger rows were inserted, deleted, or modified.
+
+### Test-only migrations (38)
+
+```text
+invoice_header_discounts_prod_sync
+product_register_balance_and_service_exclusion_prod_sync
+invoker_wrappers_for_draft_mutations
+harden_private_mutation_search_paths_and_fk_indexes
+invoker_expense_voucher_wrapper
+branch_safe_invoice_settlement_security
+revoke_service_role_settlement_access
+restore_invoker_manual_journal_wrapper
+exclude_waste_from_production_output_cost
+restore_full_issue_production_costing
+purchase_invoice_freight_capitalization
+purchase_freight_lines
+fix_purchase_freight_posting_journal
+revoke_public_execute_from_draft_mutation_impls
+fix_return_valuations_header_discount
+restore_sales_return_delivery_units_after_header_discount
+product_branch_balances_rpc
+report_operational_aggregates
+report_movement_ledger_rpc
+returnable_invoices_rpc
+guard_manufacturing_cost_journal_reversal
+fix_import_logs_org_scope
+secure_quality_receipt_link_wrappers
+move_quality_receipt_link_write_to_private_helper
+fix_invoice_settlement_tax_inclusion
+fix_production_external_operation_sequence_and_custody
+fix_external_operation_completion_for_upstream_yield
+cash_allocation_manual_fifo_guard
+manual_journal_fifo_invoice_settlement
+party_balances_tax_inclusion
+restore_branch_safe_invoice_settlement_after_dashboard_sync
+restore_tax_inclusive_invoice_settlement_after_security_sync
+covering_indexes_perf
+rls_permission_semi_join
+coa_posting_guards_reviewed_test
+harden_subcontract_material_dispatch_search_path
+restrict_subcontract_dispatch_impl_execute
+restrict_subcontract_dispatch_rpc_grants
+```
+
+### Production-only migrations (59)
+
+```text
+qa_foundation_reconciliation
+qa_foundation_integrity_alignment
+convert_legacy_manager_orders_to_subcontract_jobs
+preserve_legacy_manager_order_status
+20261207230000_restore_completed_legacy_subcontract_acceptance
+20261207180000_stage_manager_inventory_snapshot
+20261207235000_seed_manager_inventory_snapshot_staging
+20261207183000_apply_manager_inventory_warehouse_mapping_and_open_jobs
+20261207191000_hold_negative_zipper_opening_balance
+invoice_header_discounts
+invoice_header_discounts_posting
+invoice_header_discounts_views
+product_register_balance_and_service_exclusion
+subcontractor_party_kind_only
+fix_posted_sales_edit_header_discount
+fix_return_valuations_header_discount_a
+fix_return_valuations_header_discount_b
+fix_return_valuations_header_discount_c
+fix_return_valuations_header_discount_d
+fix_posted_purchase_edit_header_discount
+discharge_rework_materials_a
+discharge_rework_materials_b
+discharge_rework_materials_c
+20261213144000_party_settlement_cash_vouchers
+attribute_p79_p81_companions_to_hook
+unify_party_balances_tax
+unify_dashboard_outstanding
+unify_settlement_view
+unify_cash_draft_check
+fix_refund_direction_posting
+manual_journal_fifo_outstanding
+manual_journal_fifo_settlement_view
+manual_fifo_helper
+manual_fifo_posting_validator
+manual_fifo_draft_guard
+revoke_manual_fifo_helper_direct_execute
+purchase_invoice_freight_capitalization_part1
+purchase_invoice_freight_capitalization_part2
+purchase_freight_lines_table
+purchase_freight_lines_impl
+subcontract_usage_ready_guard
+covering_indexes_perf_20261215120000
+product_branch_balances_20261215140000
+invoice_settlement_branch_rpc_20261215130000
+settlement_rpc_security_definer_20261215150000
+report_operational_aggregates_20261215160000
+report_movement_ledger_20261215170000
+rls_permission_semi_join_20261215180000
+returnable_invoices_rpc_20261215190000
+reopen_m_po_26_27_28
+wallet_code_retire
+coa_posting_guards
+delete_wallet_legacy_bank
+delete_orphan_mgr_accounts
+delete_duplicate_party_accounts
+restore_party_control_accounts
+coa_structure_and_cashflow
+delete_wallet_legacy_gl
+manager_reconciliation_adjustments
+20261216220000_treasury_expense_account_vouchers
+20261218130000_merge_open_financial_periods
+```
+
+### Current verified implications
+
+- The 38 Test-only entries are a mixture of security/ACL wrappers, RPC/view changes, manufacturing costing/sequence fixes, freight/accounting logic, report RPCs, and performance indexes. They are not safe to replay as a batch.
+- The 59 Production-only entries include historical Manager data staging/conversion, one-time account/wallet cleanup, MGR-PO reopening, multiple staged implementations later consolidated in Test, and legacy settlement/FIFO code. They must not be replayed or reversed by filename.
+- On Test, a live catalog query reconfirmed `public.invoice_settlement_status` has `security_invoker=true` and `security_barrier=true`; all seven audited public RPCs are SECURITY INVOKER, use an empty search_path, and are executable by authenticated but not anon or service_role.
+- Production remains a release blocker: latest security scan still reports one Critical SECURITY DEFINER view and seven authenticated-executable SECURITY DEFINER functions, plus the Auth leaked-password warning. Production was read-only throughout.
+- Classification above is a name/domain triage only, not yet a per-file SQL semantic review. A safe Production migration bundle still requires source-level comparison of each candidate against the actual Production definitions, dependency/RLS/ACL review, and isolated Test validation. Do not claim this ledger report closes the release blocker.
