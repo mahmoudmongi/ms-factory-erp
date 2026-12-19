@@ -243,6 +243,41 @@ test('settlement RPC: narrow sales-only role parity with the view', async () => 
   await db.close();
 });
 
+test('settlement RPC: narrow purchase-only role sees its own manual FIFO pool', async () => {
+  const db = await openDb();
+  const NARROW_PURCHASE = randomUUID();
+  await asSuperuser(db);
+  await db.exec(`
+    insert into auth.users(id,email) values ('${NARROW_PURCHASE}','purchase-only@dbtest.local');
+    insert into public.roles(code,name_ar,name_en)
+    values ('dbtest_purchase_narrow','مشتريات فقط','Purchase Only') on conflict (code) do nothing;
+    insert into public.role_permissions(role_id,permission_id)
+    select r.id, p.id from public.roles r join public.permissions p on p.code='purchases.view'
+    where r.code='dbtest_purchase_narrow' on conflict do nothing;
+    insert into public.user_roles(user_id,role_id)
+    select u.id, r.id from (values ('${NARROW_PURCHASE}'::uuid)) u(id)
+    cross join public.roles r where r.code='dbtest_purchase_narrow';
+    insert into public.user_branch_access(user_id,branch_id) values ('${NARROW_PURCHASE}','${BRANCH_A}');
+  `);
+  await asUser(db, NARROW_PURCHASE);
+  const { rows: rpcRows } = await db.query(
+    `select * from public.invoice_settlement_for_branch('${BRANCH_A}')`);
+  const { rows: viewRows } = await db.query(
+    `select * from public.invoice_settlement_status where branch_id='${BRANCH_A}'`);
+  assert.equal(rpcRows.length, 2, 'purchase-only role must not receive sales invoices');
+  assert.equal(viewRows.length, 2, 'invoker view must expose only purchase invoices');
+  const purchaseA2 = rpcRows.find(r => r.invoice_document_id === PI_A2);
+  assert.ok(purchaseA2, 'purchase FIFO result must include the earlier branch A invoice');
+  assert.equal(Number(purchaseA2.journal_settled_amount), 120);
+  assert.equal(Number(purchaseA2.outstanding_amount), 180);
+  for (const row of viewRows) {
+    const rpc = rpcRows.find(r => r.invoice_document_id === row.invoice_document_id);
+    assert.ok(rpc, 'purchase-only view row must have an RPC counterpart');
+    assert.equal(Number(row.journal_settled_amount), Number(rpc.journal_settled_amount));
+  }
+  await db.close();
+});
+
 test('settlement RPC: cross-branch access and anon execution are rejected', async () => {
   const db = await openDb();
   await asUser(db, USER_A);
