@@ -350,7 +350,9 @@ console.log("Custom field validation migration contract passed: definition looku
 
 assert.ok(stages.includes("canWriteSubcontracting") && stages.includes("canWriteProduction"), "External stages must enforce separate production and subcontracting permissions.");
 assert.ok(app.includes('allowedModules.includes("production")||allowedModules.includes("subcontracting")'), "Subcontracting-only users must be able to open external stages.");
-assert.ok(stages.includes("p_warehouse_id:sendDraft.warehouse_id"), "Every external-stage dispatch must send its required warehouse.");
+assert.ok(stages.includes("const requiresDispatchWarehouse="), "First subcontract stages must be identified separately from later warehouse-fed stages.");
+assert.ok(stages.includes("p_warehouse_id:needsWarehouse?sendDraft.warehouse_id:null"), "First subcontract stage dispatch must send NULL warehouse; later stages and in-house operations must send a selected warehouse.");
+assert.ok(stages.includes("active&&requiresDispatchWarehouse(active)?<label>{t.warehouse}"), "Warehouse selection must be hidden for the first subcontract stage and required for subsequent stages.");
 assert.ok(!stages.includes("شكري اسعد"), "External stage defaults must not hard-code a contractor.");
 assert.ok(stages.includes("dispatchableQuantity(op)"), "Stage dispatch quantity must be capped by prior accepted output.");
 assert.ok(databaseTypes.includes("create_external_subcontract_operation") && databaseTypes.includes("dispatch_subcontract_external_operation") && databaseTypes.includes("receive_subcontract_external_operation"), "External subcontract RPC typings must exist.");
