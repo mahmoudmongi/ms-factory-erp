@@ -775,6 +775,13 @@ test('manufacturing unit cost is editable only before receipt and accrues to WIP
   const receipt=(await db.query(`select unit_cost,manufacturing_cost_journal_id from public.production_receipts where production_order_id='${ORDER}'`)).rows[0];
   assert.equal(Number(receipt.unit_cost),9);
   assert.ok(receipt.manufacturing_cost_journal_id);
+  await asUser(db, USER_A);
+  await expectReject(
+    () => db.exec(`select public.reverse_journal('${receipt.manufacturing_cost_journal_id}','2026-12-19','generic reversal of manufacturing accrual must fail')`),
+    'document-level correction workflow',
+    '23514',
+  );
+  await asSuperuser(db);
   const lines=(await db.query(`
     select coa.account_code,sum(jl.debit) debit,sum(jl.credit) credit
     from public.journal_lines jl join public.chart_of_accounts coa on coa.id=jl.account_id
