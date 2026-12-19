@@ -11,6 +11,7 @@ const BRANCH_A = randomUUID();
 const BRANCH_B = randomUUID();
 const USER_A = randomUUID();
 const CUSTOMER = randomUUID();
+const SUPPLIER = randomUUID();
 const PRODUCT = randomUUID();
 const WAREHOUSE_A = randomUUID();
 const CASH_BOX = randomUUID();
@@ -57,7 +58,8 @@ async function seed(db) {
     cross join public.roles r where r.code='dbtest_settlement';
     insert into public.user_branch_access(user_id,branch_id) values ('${USER_A}','${BRANCH_A}');
     insert into public.parties(id,organization_id,party_code,name_ar,name_en,party_kind,credit_limit)
-    values ('${CUSTOMER}','${ORG_ID}','C-STL','عميل تسوية','Settlement Customer','customer',0);
+    values ('${CUSTOMER}','${ORG_ID}','C-STL','عميل تسوية','Settlement Customer','customer',0),
+           ('${SUPPLIER}','${ORG_ID}','S-STL','مورد تسوية','Settlement Supplier','supplier',0);
     insert into public.units_of_measure(code,name_ar,name_en) values ('piece','قطعة','Piece') on conflict (code) do nothing;
     insert into public.product_types(organization_id,code,name_ar,name_en,is_system)
     values ('${ORG_ID}','finished_good','منتج تام','Finished Good',true) on conflict (organization_id,code) do nothing;
@@ -77,9 +79,9 @@ async function seed(db) {
     values ('${SI_A2}','${ORG_ID}','${BRANCH_A}','sales_invoice','SI-STL-A2','2026-12-04','2026-12-20','${CUSTOMER}','EGP',1,'posted',0,0),
            ('${SI_A}','${ORG_ID}','${BRANCH_A}','sales_invoice','SI-STL-A','2026-12-05','2026-12-20','${CUSTOMER}','EGP',1,'posted',20,70),
            ('${SI_B}','${ORG_ID}','${BRANCH_B}','sales_invoice','SI-STL-B','2026-12-05','2026-12-20','${CUSTOMER}','EGP',1,'posted',0,0),
-           ('${PI_A2}','${ORG_ID}','${BRANCH_A}','purchase_invoice','PI-STL-A2','2026-12-04','2026-12-20','${CUSTOMER}','EGP',1,'posted',0,0),
-           ('${PI_A}','${ORG_ID}','${BRANCH_A}','purchase_invoice','PI-STL-A','2026-12-05','2026-12-20','${CUSTOMER}','EGP',1,'posted',0,0),
-           ('${PI_B}','${ORG_ID}','${BRANCH_B}','purchase_invoice','PI-STL-B','2026-12-05','2026-12-20','${CUSTOMER}','EGP',1,'posted',0,0);
+           ('${PI_A2}','${ORG_ID}','${BRANCH_A}','purchase_invoice','PI-STL-A2','2026-12-04','2026-12-20','${SUPPLIER}','EGP',1,'posted',0,0),
+           ('${PI_A}','${ORG_ID}','${BRANCH_A}','purchase_invoice','PI-STL-A','2026-12-05','2026-12-20','${SUPPLIER}','EGP',1,'posted',0,0),
+           ('${PI_B}','${ORG_ID}','${BRANCH_B}','purchase_invoice','PI-STL-B','2026-12-05','2026-12-20','${SUPPLIER}','EGP',1,'posted',0,0);
     insert into public.document_lines(document_id,product_id,quantity,unit_price,discount_amount,line_total)
     values ('${SI_A2}','${PRODUCT}',1,200,0,200),
            ('${SI_A}','${PRODUCT}',2,475,0,950),
@@ -103,9 +105,9 @@ async function seed(db) {
            ('${J_MANUAL}','5990','${MISC_ID}',100,0,'EGP',null),
            ('${J_MANUAL_B}','1200','${AR_ID}',0,500,'EGP','${CUSTOMER}'),
            ('${J_MANUAL_B}','5990','${MISC_ID}',500,0,'EGP',null),
-           ('${J_MANUAL_AP_A}','2100','${AP_ID}',120,0,'EGP','${CUSTOMER}'),
+           ('${J_MANUAL_AP_A}','2100','${AP_ID}',120,0,'EGP','${SUPPLIER}'),
            ('${J_MANUAL_AP_A}','5990','${MISC_ID}',0,120,'EGP',null),
-           ('${J_MANUAL_AP_B}','2100','${AP_ID}',300,0,'EGP','${CUSTOMER}'),
+           ('${J_MANUAL_AP_B}','2100','${AP_ID}',300,0,'EGP','${SUPPLIER}'),
            ('${J_MANUAL_AP_B}','5990','${MISC_ID}',0,300,'EGP',null);
     insert into public.sales_invoices(document_id,journal_id,posted_at)
     values ('${SI_A}','${J_SALE_A}',now()), ('${SI_A2}','${J_SALE_A2}',now()), ('${SI_B}','${J_SALE_B}',now());
@@ -199,7 +201,10 @@ test('settlement RPC: invoice-id scope keeps party FIFO parity; open-only filter
 
   const { rows: partyRows } = await db.query(
     `select * from public.invoice_settlement_for_branch('${BRANCH_A}', '${CUSTOMER}')`);
-  assert.equal(partyRows.length, 4);
+  assert.equal(partyRows.length, 2);
+  const { rows: supplierRows } = await db.query(
+    `select * from public.invoice_settlement_for_branch('${BRANCH_A}', '${SUPPLIER}')`);
+  assert.equal(supplierRows.length, 2);
   await db.close();
 });
 
