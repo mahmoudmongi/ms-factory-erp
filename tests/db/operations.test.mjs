@@ -72,7 +72,12 @@ async function createOperation(db, code = 'EMBROIDERY') {
   const { rows } = await db.query(`
     select public.create_external_production_operation('${ORDER}', '${code}', 'تطريز', 'Embroidery', 1, 100, '${CONTRACTOR}', 'طباعة وتطريز')
   `);
-  return rows[0].create_external_production_operation;
+  const operationId = rows[0].create_external_production_operation;
+  // These tests exercise external-operation behavior, not material issue.
+  // Put the parent in the valid post-issue state before dispatch.
+  await asSuperuser(db);
+  await db.exec(`update public.production_orders set status='ready_to_receive' where id='${ORDER}'`);
+  return operationId;
 }
 
 test('external operation: create, dispatch and receive embroidery stage with cost', async () => {
@@ -120,6 +125,9 @@ test('external operation: stage cost is saved and received batches post their sh
     )
   `);
   const operationId = created.rows[0].create_external_production_operation;
+  await asSuperuser(db);
+  await db.exec(`update public.production_orders set status='ready_to_receive' where id='${ORDER}'`);
+  await asUser(db, USER_A);
   const stored = (await db.query(`select stage_unit_cost,stage_discount,stage_currency_code,stage_exchange_rate from public.production_operations where id='${operationId}'`)).rows[0];
   assert.equal(Number(stored.stage_unit_cost), 10);
   assert.equal(Number(stored.stage_discount), 100);
