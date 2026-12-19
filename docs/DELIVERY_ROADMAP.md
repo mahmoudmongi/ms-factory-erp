@@ -1057,7 +1057,7 @@
 - [ ] لا تعتبر CI أو وجود Workflow دليلاً على نجاح النسخ أو الاستعادة.
 
 ### إغلاق Security/Performance Advisor — [Issue #30](https://github.com/mahmoudmongi/ms-factory-erp/issues/30)
-- [ ] اجتياز اختبارات migration `20261219154000_invoker_wrappers_for_draft_mutations.sql` للتحقق من أن 5 RPCs العامة تعمل بـInvoker Security وأن private helpers محمية بصلاحيات authenticated فقط.
+- [ ] اجتياز اختبارات migrations `20261219154000_invoker_wrappers_for_draft_mutations.sql`, `20261219154100_harden_private_mutation_search_paths_and_fk_indexes.sql`, and `20261219154200_invoker_expense_voucher_wrapper.sql` للتحقق من أن 5 RPCs العامة تعمل بـInvoker Security وأن private helpers محمية بصلاحيات authenticated فقط.
 - [ ] التأكد من عدم تراجع إنشاء القيود اليدوية وتعديل فواتير/أوامر/مرتجعات المسودة بعد تحويل الـwrappers إلى Invoker.
 - [ ] التحقق من وجود فهرسي FK لجدول `private.manager_import_manufacturing_costs` بعد تطبيق migration على قاعدة تطوير معزولة.
 - [ ] التحقق من أن `create_expense_voucher_draft` أصبحت Invoker wrapper وأن private implementation ترفض anon/service_role وتقبل المستخدم المصرح فقط.
