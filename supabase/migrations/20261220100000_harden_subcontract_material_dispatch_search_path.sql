@@ -158,6 +158,10 @@ alter function public.dispatch_subcontract_materials(uuid, uuid)
 -- PostgreSQL grants EXECUTE to PUBLIC on newly created functions by default.
 -- Keep the private implementation callable by authenticated users through the
 -- invoker wrapper, but never expose it to anon or service_role directly.
+revoke all on function public.dispatch_subcontract_materials(uuid, uuid)
+  from public, anon, service_role;
+grant execute on function public.dispatch_subcontract_materials(uuid, uuid)
+  to authenticated;
 revoke all on function private.dispatch_subcontract_materials_impl(uuid, uuid)
   from public, anon, service_role;
 grant execute on function private.dispatch_subcontract_materials_impl(uuid, uuid)
