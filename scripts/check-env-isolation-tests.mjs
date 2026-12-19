@@ -14,7 +14,7 @@ const template = [
   '',
 ].join('\n');
 
-function runCase(name, { url, key, example = template, omitLocal = false }) {
+function runCase(name, { url, key, example = template, omitLocal = false, allowQaTest = false }) {
   const cwd = join(root, name);
   mkdirSync(cwd, { recursive: true });
   writeFileSync(join(cwd, '.env.example'), example);
@@ -25,7 +25,7 @@ function runCase(name, { url, key, example = template, omitLocal = false }) {
       '',
     ].join('\n'));
   }
-  return spawnSync(process.execPath, [guardScript], { cwd, encoding: 'utf8' });
+  return spawnSync(process.execPath, [guardScript], { cwd, encoding: 'utf8', env: { ...process.env, MSF_ALLOW_QA_TEST_DATABASE: allowQaTest ? '1' : '' } });
 }
 
 try {
@@ -42,7 +42,14 @@ try {
     url: 'https://zscquwqjcjdzswbwzvsc.supabase.co',
     key: 'sb_publishable_12345678901234567890',
   });
-  assert.notEqual(legacyTest.status, 0, 'Legacy Test project must be rejected');
+  assert.notEqual(legacyTest.status, 0, 'QA/Test must require explicit opt-in');
+
+  const approvedQaTest = runCase('approved-qa-test', {
+    url: 'https://zscquwqjcjdzswbwzvsc.supabase.co',
+    key: 'sb_publishable_12345678901234567890',
+    allowQaTest: true,
+  });
+  assert.equal(approvedQaTest.status, 0, `QA/Test should pass only with explicit opt-in: ${approvedQaTest.stderr}`);
 
   const approvedCandidate = runCase('non-production', {
     url: 'https://abcdefghijklmnopqrst.supabase.co',
@@ -79,7 +86,7 @@ try {
   });
   assert.notEqual(liveTemplate.status, 0, '.env.example must never contain live credentials');
 
-  console.log('Environment isolation tests passed (no config, Production/Test rejection, exact non-production host, spoofed host, invalid key, and secret-free template).');
+  console.log('Environment isolation tests passed (no config, Production rejection, QA/Test explicit opt-in, exact non-production host, spoofed host, invalid key, and secret-free template).');
 } finally {
   rmSync(root, { recursive: true, force: true });
 }
