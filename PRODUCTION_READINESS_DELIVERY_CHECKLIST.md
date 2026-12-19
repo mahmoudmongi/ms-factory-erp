@@ -406,8 +406,9 @@
 - [x] طُبق على Test migration 20261219152748_move_quality_receipt_link_write_to_private_helper؛ تحقق أن الدالتين العامتين prosecdef=false، والـhelper prosecdef=true، وكلها search_path فارغ.
 - [x] Supabase Security Advisor لم يعد يعرض authenticated_security_definer_function_executable؛ بقي تحذير واحد فقط هو Leaked Password Protection Disabled.
 - [x] اختبار rollback حقيقي على Test نجح: أمر تصنيع، صرف خامات، فحص جودة واعتماد، استلام عبر public.receive_production_output، إنشاء quality_receipt_links، ثم رفض عكس manufacturing_cost_journal_id. لم تبقَ أي سجلات تجريبية بعد ROLLBACK، وعادت الفترة المحاسبية إلى closed.
+- [x] أُعيد نفس الاختبار بعد نقل الإدراج إلى private.link_quality_receipt_impl؛ نجح الاستلام عبر غلاف SECURITY INVOKER مع إنشاء الرابط ورفض العكس. تحقق بعد ROLLBACK من عدم بقاء أي أمر/استلام/رابط، وبقاء الفترة closed.
 - [x] أضيف اختبار PGlite في tests/db/accounting.test.mjs للتحقق من بقاء الغلافين INVOKER، وحماية private helper، وعدم منح INSERT مباشر على جدول روابط الجودة.
-- [ ] CI النهائي للـhelper والاختبار: run 50505091208 قيد الانتظار عند آخر فحص؛ لا يغلق البند قبل نجاح db-invariants.
+- [ ] CI النهائي للـhelper والاختبار: run 50505091208 (commit 6f1bfbf1002e35ea1b8bc9c9d8af25e76dc4f231) نجح فيه build وedge-functions، بينما db-invariants ما زال قيد التنفيذ عند آخر فحص؛ لا يغلق البند قبل نجاح ACC-H09.
 
 ### إعادة ضبط اختبار حارس عكس تكلفة التصنيع
 - [x] تحليل فشل run 50503312051: السبب FK products_org_product_kind_fk في fixture الجديد.
