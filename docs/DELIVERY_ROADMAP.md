@@ -1461,3 +1461,27 @@ manager_reconciliation_adjustments
 - On Test, a live catalog query reconfirmed `public.invoice_settlement_status` has `security_invoker=true` and `security_barrier=true`; all seven audited public RPCs are SECURITY INVOKER, use an empty search_path, and are executable by authenticated but not anon or service_role.
 - Production remains a release blocker: latest security scan still reports one Critical SECURITY DEFINER view and seven authenticated-executable SECURITY DEFINER functions, plus the Auth leaked-password warning. Production was read-only throughout.
 - Classification above is a name/domain triage only, not yet a per-file SQL semantic review. A safe Production migration bundle still requires source-level comparison of each candidate against the actual Production definitions, dependency/RLS/ACL review, and isolated Test validation. Do not claim this ledger report closes the release blocker.
+
+
+## 2026-12-20 — Production RPC security parity check (read-only)
+
+A live catalog comparison was performed for the seven public RPCs currently flagged by the Production Security Advisor, including function identity arguments, SECURITY DEFINER status, search_path, and EXECUTE grants. No SQL writes were made.
+
+### Public API differences
+
+- All seven Production public RPCs are still SECURITY DEFINER; their Test counterparts are SECURITY INVOKER.
+- All seven Production public RPCs are executable by `authenticated`; all seven are also executable by `service_role`. Test counterparts are not executable by `service_role`.
+- The three draft-line mutation RPCs and two return-edit RPCs on Production retain `search_path=public, private, pg_temp`; Test uses an empty search_path for all seven.
+- `anon` cannot execute the seven public Production wrappers, but the private helper audit found Production grants `anon` EXECUTE on both `private.edit_draft_purchase_return_impl` and `private.edit_draft_sales_return_impl`. Test denies anon on the corresponding private helpers.
+- Production has only three of the seven corresponding private implementations found in Test. Missing on Production: `private.create_expense_voucher_draft_impl`, `private.update_draft_invoice_line_with_reason_impl`, and `private.update_draft_trade_document_line_with_reason_impl`. A wrapper-only deployment would fail for these RPCs.
+
+### Required release engineering
+
+1. Do not blindly copy the Test wrapper migration: Production's private helper inventory and ACLs differ.
+2. Recover/compare the complete Production function bodies and all dependent table/view RLS policies before changing SECURITY DEFINER behavior.
+3. Recreate missing private implementations only after verifying the exact Test implementations are compatible with Production schema and business rules.
+4. Revoke unintended `service_role` EXECUTE on exposed public wrappers and unintended `anon` EXECUTE on private return helpers as part of a reviewed, transactional security migration.
+5. Convert public wrappers to SECURITY INVOKER only after verifying the invoker has the required table privileges and RLS policies preserve branch/organization checks.
+6. Re-run Security Advisor and role-level RPC regression tests on an isolated Test clone before requesting a separately authorized Production release.
+
+This confirms Production security remediation is not a one-line toggle. It is a schema-and-ACL compatibility release and remains an explicit Production release blocker. Production was read-only during this check.
