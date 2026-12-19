@@ -10,11 +10,11 @@
 
 ### 1) سر اتصال قاعدة Production — PRODUCTION_DATABASE_URL
 1. افتح Supabase Dashboard لمشروع Production ذي المعرّف kgnucuzqiauufyiageez.
-2. من Project Settings → Database → Connection string اختر URI مناسباً للاتصال (Direct أو Session Pooler) وانسخ السلسلة.
+2. من Project Settings → Database → Connection string اختر URI مناسباً للاتصال (Direct أو Session Pooler) وانسخ السلسلة. يقبل السكربت المضيف المباشر المطابق تماماً `db.kgnucuzqiauufyiageez.supabase.co`، أو مضيف Pooler من نطاق `*.pooler.supabase.com` بشرط أن يكون اسم المستخدم `postgres.kgnucuzqiauufyiageez`.
 3. في GitHub: Settings → Secrets and variables → Actions → New repository secret باسم PRODUCTION_DATABASE_URL والصق السلسلة.
 4. لا تضع سلسلة الاتصال أو كلمة المرور في الكود أو ملفات البيئة المرفوعة للمستودع.
 
-يقارن السكربت الاتصال مع EXPECTED_SUPABASE_PROJECT_REF=kgnucuzqiauufyiageez ويرفض التشغيل إذا لم يتعرف على معرّف مشروع الإنتاج في المضيف أو اسم المستخدم. لا تزل هذا الحارس ولا تغيّر قيمته إلى مشروع آخر.
+يتحقق السكربت من المضيف/اسم المستخدم تطابقاً دقيقاً مع `EXPECTED_SUPABASE_PROJECT_REF=kgnucuzqiauufyiageez`؛ لا يعتمد على مجرد ظهور الـref كجزء من نص المضيف. يرفض أي بروتوكول أو مضيف أو Pooler username غير مطابق. لا تزل هذا الحارس ولا تغيّر قيمته إلى مشروع آخر.
 
 ### 2) Backblaze B2
 1. أنشئ Bucket خاصاً (Private) مخصصاً لنسخ الإنتاج، واحتفظ باسمه ومنطقته.
@@ -32,7 +32,7 @@
 1. افتح سجل الـworkflow وتأكد من نجاح جميع الخطوات.
 2. تأكد من ظهور ملف .dump وملف .manifest.json المرافق في باكت B2 الخاص بالإنتاج.
 3. طابق SHA-256 للملف مع قيمة manifest، وتأكد من تطابق supabase_project_ref مع kgnucuzqiauufyiageez.
-4. نفّذ pg_restore --list <file> للتحقق من أن الملف قابل للقراءة.
+4. نفّذ pg_restore --list <file> للتحقق من أن الملف قابل للقراءة. السكربت يتحقق آلياً بعد الرفع من وجود كل ملف في B2 ومطابقة حجم الكائن البعيد للحجم المحلي عبر `s3api head-object`.
 
 ## المخرجات والاحتفاظ
 
