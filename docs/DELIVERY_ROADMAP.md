@@ -1075,3 +1075,13 @@
 ### حدود التنفيذ
 - لم تُكشف أو تُقرأ قيم GitHub Secrets، ولم يُشغّل Backup، ولم تُنفذ أي تغييرات على Supabase Production.
 - هذه مراجعة مقارنة للمستودع فقط؛ لا تُعد بديلاً عن CI أو اختبار استعادة فعلي.
+
+
+## تحقق حي من سجلات الترحيل وSecurity Advisor — 2026-12-19 (قراءة فقط)
+
+- [x] Test `ms-factory-erp-Test` (`zscquwqjcjdzswbwzvsc`) نشطة. سجل Supabase يعرض آخر migration `20261219163139_fix_invoice_settlement_tax_inclusion`، وإجمالي 350 سجل ترحيل في القائمة الحالية. هذا العدد يشمل تاريخ تأسيس/ترحيلات البيئة ولا يمثل عدد ملفات PR #26 المطبقة.
+- [x] Production `MS-Factory-ERP` (`kgnucuzqiauufyiageez`) يعرض آخر migration `20261219120000_fix_sales_return_draft_delivery_units`، وإجمالي 391 سجل ترحيل في القائمة الحالية. لم تُنفذ أي كتابة أو migration على Production.
+- [x] Security Advisor على Test: لا توجد Critical أو Warnings وظيفية ظاهرة حالياً باستثناء تحذير Leaked Password Protection؛ وتوجد 5 INFO لجداول استيراد داخل `private` عليها RLS دون policies. هذه الجداول يجب أن تبقى غير مكشوفة، ويجب مراجعة grants/schema usage قبل أي تغيير.
+- [x] Security Advisor على Production ما زال يعرض 1 Critical: view `public.invoice_settlement_status` يعمل بصلاحيات المالك؛ و7 Warnings لدوال SECURITY DEFINER قابلة للاستدعاء من authenticated؛ وتحذير Leaked Password Protection. أسماء الدوال السبعة مثبتة في تقرير الفحص الحي: `create_expense_voucher_draft`, `create_journal_draft`, `edit_draft_purchase_return`, `edit_draft_sales_return`, `invoice_settlement_for_branch`, `update_draft_invoice_line_with_reason`, `update_draft_trade_document_line_with_reason`.
+- [ ] لا تُطبّق migrations الموجودة على Test إلى Production لمجرد أن Test تجاوزتها؛ يلزم مراجعة اختلافات schema وسجل الترحيل، backup/restore drill موثق، خطة rollout/rollback، ثم موافقة مستقلة صريحة.
+- [ ] لا تُعتبر Production جاهزة قبل معالجة Critical view و7 function warnings والتحقق من نتائجها على بيئة معزولة، مع تفعيل Leaked Password Protection بعد تقييم أثره على المستخدمين.
