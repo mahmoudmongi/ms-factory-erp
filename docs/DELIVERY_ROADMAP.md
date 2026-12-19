@@ -1,3 +1,4 @@
+- [x] تمت مزامنة no-op ledger marker `20261220013000_restore_guarded_rpc_and_branch_settlement_parity` على Production أيضاً ليطابق Test؛ الملف في GitHub أعيد ضبطه ليظل تعليقاً فقط كما هو مسجل في ledger. الترحيل الفعلي يظل `20261220013100`.
 ## تصحيح عرض تسوية الفواتير على مستوى الفرع — 2026-12-20
 
 - [x] اكتُشف أن تعريف Production القديم لـ`invoice_settlement_status` كان يجمع manual settlement pool على مستوى party/account عبر فروع المؤسسة، بينما Test يقيّده بالفرع.
