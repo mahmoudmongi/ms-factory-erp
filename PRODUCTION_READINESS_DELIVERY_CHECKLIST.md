@@ -308,9 +308,9 @@
 
 ### حالة Migration drift — مقارنة كاملة بين Test وdevelopment-next (2026-12-19)
 
-- [x] تم استخراج قائمة الملفات من Git tree لفرع development-next: **379 ملف SQL migration**.
-- [x] تم استخراج سجل قاعدة Test مباشرة: **348 migration**، وآخرها `20261219152239 secure_quality_receipt_link_wrappers`.
-- [x] التطابق الحرفي (version + name): **137 من 348**.
+- [x] تم استخراج قائمة الملفات من Git tree لفرع development-next: **380 ملف SQL migration**.
+- [x] تم استخراج سجل قاعدة Test مباشرة: **349 migration**، وآخرها `20261219152748 move_quality_receipt_link_write_to_private_helper`.
+- [x] التطابق الحرفي (version + name): **138 من 349**.
 - [ ] اختلافات السجل/المصدر:
   - **193** سجلًا في Test لها ملف محلي بالاسم نفسه لكن برقم version مختلف؛ يلزم إثبات أن SQL متطابق دلاليًا قبل أي توحيد.
   - **5** سجلات لها version محلي مطابق لكن اسم الملف مختلف؛ تشمل أربع migrations قديمة للمحاسبة وملف تفضيلات الواجهة.
@@ -331,6 +331,7 @@
   - **49** ملفًا محليًا لا يوجد له سجل بنفس الاسم في Test؛ منها ملفات قديمة/مكررة أو تغييرات محلية لم تُطبق بعد، ويجب تصنيفها قبل أي دفع.
 - [x] مصدر migration الحماية الجديد `20261219151116_guard_manufacturing_cost_journal_reversal.sql` موجود في الفرع ومطابق للترحيل المطبق على Test.
 - [x] مصدر migration `20261219152239_secure_quality_receipt_link_wrappers.sql` موجود في الفرع ومطابق للترحيل المطبق على Test.
+- [x] مصدر migration `20261219152748_move_quality_receipt_link_write_to_private_helper.sql` موجود في الفرع ومطابق للترحيل المطبق على Test.
 - [x] أُعيد بناء ملف المصدر المفقود `20261219151205_fix_import_logs_org_scope.sql` من تعريفات RLS الحية في Test؛ بعد إضافته أصبح عدد التطابقات الحرفية 136؛ وبعد إضافة مصدر 20261219152239 أصبح العدد الحالي 137 من 348.
 - [ ] لا يجوز تشغيل `db push` أو `migration repair` أو إعادة ترقيم ملفات جماعيًا قبل المقارنة الدلالية للـ193 اختلاف version، وتحديد الـ13 مصدرًا المفقود، وتصنيف الـ49 ملفًا المحلي.
 - [ ] لم يتم تنفيذ reset أو repair أو مزامنة جماعية. لا توجد أي كتابة على Production.
@@ -399,12 +400,14 @@
 
 ### إصلاح صلاحيات ربط فحص الجودة باستلام الإنتاج/التعهيد
 - [x] اكتُشف أن public.receive_production_output وpublic.receive_subcontract_output كانا SECURITY INVOKER ويكتبان في quality_receipt_links دون INSERT grant أو INSERT policy للمستخدم authenticated؛ لذلك يفشل الاستلام بعد تنفيذ خطوات الإنتاج/الجودة.
-- [x] تم الحفاظ على عدم منح INSERT مباشر على quality_receipt_links. بدلاً من ذلك، جُعل الغلافان SECURITY DEFINER مع search_path فارغ، مع الإبقاء على استدعاء private.quality_inspection_for_receipt وprivate.receive_*_output_impl اللذين يتحققان من auth.uid وصلاحيات الجودة والتصنيع/التعهيد والمخزون.
-- [x] طُبق على Test migration 20261219152239_secure_quality_receipt_link_wrappers؛ تحقق أن anon_execute=false وauthenticated_execute=true وservice_role_execute=true، وأن search_path فارغ لكلا الغلافين.
+- [x] طُبق أولاً migration 20261219152239_secure_quality_receipt_link_wrappers لإثبات مسار الكتابة، ثم أُعيد تصميم الحل لتجنب تحذير SECURITY DEFINER على الدوال العامة.
+- [x] الحالة النهائية: الغلافان العامان SECURITY INVOKER مع search_path فارغ، ويستدعيان private.link_quality_receipt_impl، وهي SECURITY DEFINER داخل private مع search_path فارغ وفحوص auth.uid، صلاحية quality.view، مطابقة المصدر/المنظمة/الفرع، هوية منشئ الاستلام، كميات الاستلام، واعتماد dispositions قبل INSERT.
+- [x] لم تُمنح صلاحية INSERT مباشرة على quality_receipt_links؛ anon ممنوع من helper، وauthenticated/service_role لهما EXECUTE، مع بقاء صلاحيات الغلافين العامة كما هي.
+- [x] طُبق على Test migration 20261219152748_move_quality_receipt_link_write_to_private_helper؛ تحقق أن الدالتين العامتين prosecdef=false، والـhelper prosecdef=true، وكلها search_path فارغ.
+- [x] Supabase Security Advisor لم يعد يعرض authenticated_security_definer_function_executable؛ بقي تحذير واحد فقط هو Leaked Password Protection Disabled.
 - [x] اختبار rollback حقيقي على Test نجح: أمر تصنيع، صرف خامات، فحص جودة واعتماد، استلام عبر public.receive_production_output، إنشاء quality_receipt_links، ثم رفض عكس manufacturing_cost_journal_id. لم تبقَ أي سجلات تجريبية بعد ROLLBACK، وعادت الفترة المحاسبية إلى closed.
-- [x] تم التحقق بعد rollback من عدم بقاء أمر التصنيع أو استلام أو quality link، وأن الفترة المحاسبية عادت إلى closed.
-- [x] أضيف اختبار PGlite في tests/db/accounting.test.mjs للتحقق من حماية الغلافين وعدم منح INSERT مباشر على جدول روابط الجودة.
-- [ ] CI للغلافين: build وedge-functions نجحا في التشغيلين 50504480855 و50504499649؛ db-invariants كان قيد التنفيذ عند آخر فحص. لا يغلق البند قبل نجاح اختبار ACC-H09.
+- [x] أضيف اختبار PGlite في tests/db/accounting.test.mjs للتحقق من بقاء الغلافين INVOKER، وحماية private helper، وعدم منح INSERT مباشر على جدول روابط الجودة.
+- [ ] CI النهائي للـhelper والاختبار: run 50505091208 قيد الانتظار عند آخر فحص؛ لا يغلق البند قبل نجاح db-invariants.
 
 ### إعادة ضبط اختبار حارس عكس تكلفة التصنيع
 - [x] تحليل فشل run 50503312051: السبب FK products_org_product_kind_fk في fixture الجديد.
