@@ -127,6 +127,8 @@ console.error('unsupported fake aws command');
 process.exit(2);
 `);
   chmodSync(fakeAws, 0o755);
+  const fakeAwsVersion = spawnSync(fakeAws, ['--version'], { encoding: 'utf8' });
+  assert.equal(fakeAwsVersion.status, 0, `Expected fake AWS CLI to be executable: ${fakeAwsVersion.stderr || fakeAwsVersion.error?.message || ''}`);
 
   const validDir = join(tempRoot, 'valid');
   const validArchive = spawnSync(node, [script.pathname, '--local-only', '--out-dir', validDir], {
