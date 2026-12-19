@@ -1,6 +1,6 @@
-# تقرير مطابقة ترحيلات مشروع Test القديم (كان يسمى QA) — 2026-12-19
+# تقرير مطابقة ترحيلات QA/Test وتسجيل التنفيذ المضبوط — 2026-12-19
 
-> **تنبيه بيئي:** هذا تقرير تدقيق تاريخي للقراءة فقط على مشروع Test القديم. وجود المشروع وحالته `ACTIVE_HEALTHY` لا يجعله بيئة تطوير أو قبول معتمدة. لا تستخدمه لـE2E أو migrations أو معاملات اختبارية، ولا تحذفه قبل التحقق من Production وقرار منفصل.
+> **تنبيه بيئي:** QA وTest هما المشروع نفسه. فوّض المستخدم صراحةً في 2026-12-19 استخدامه لتطبيق migrations مختارة واختبارات كتابة مضبوطة. لا reset/truncate/reseed ولا تعديل بيانات الأعمال القائمة؛ كل fixtures الاختبارية حتى الآن داخل transactions مع ROLLBACK. Production منفصلة ولم تُكتب.
 
 ## النتيجة
 
@@ -11,7 +11,7 @@
 - Project Ref: `zscquwqjcjdzswbwzvsc`.
 - الحالة: `ACTIVE_HEALTHY`.
 - PostgreSQL: 17.12.
-- سجل Supabase: 292 migration.
+- سجل Supabase عند خط الأساس: 292 migration؛ السجل الحالي بعد 10 تطبيقات مضبوطة: 302 migration.
 - فرع المستودع الذي تمت مراجعته: `delivery-audit-fixes-20261219`.
 - ملفات `supabase/migrations` في الفرع: 379 ملفاً، لكل منها بادئة إصدار فريدة من 14 رقماً.
 
@@ -33,7 +33,7 @@
 
 قد تكون هذه الأسماء بقايا مزامنة/إصدارات سابقة؛ يلزم استرجاع مصدر SQL أو إثبات أن أثرها ممثل في ترحيل آخر قبل إغلاقها.
 
-## ملفات في المستودع غير موجودة بالاسم في سجل QA/Test
+## ملفات في المستودع غير موجودة بالاسم في سجل QA/Test عند خط الأساس (292 migration)
 
 ### بيانات Manager والاستيراد والتسويات التاريخية
 - `20261207163000_preserve_legacy_manager_order_status.sql`
@@ -131,6 +131,33 @@
 - `20261219154100_harden_private_mutation_search_paths_and_fk_indexes.sql`
 - `20261219154200_invoker_expense_voucher_wrapper.sql`
 
+## Delta بعد التفويض — 10 migrations مطبقة على QA/Test
+
+| اسم الهجرة المسجل في Supabase | ملف المصدر في الفرع | الإصدار المسجل في Supabase |
+|---|---|---|
+| `draft_edit_reason_and_returns` | `20261218170000_draft_edit_reason_and_returns.sql` | `20261219141452` |
+| `invoker_wrappers_for_draft_mutations` | `20261219154000_invoker_wrappers_for_draft_mutations.sql` | `20261219141500` |
+| `harden_private_mutation_search_paths_and_fk_indexes` | `20261219154100_harden_private_mutation_search_paths_and_fk_indexes.sql` | `20261219141502` |
+| `cash_voucher_cost_order_capitalization` | `20261217120000_cash_voucher_cost_order_capitalization.sql` | `20261219141548` |
+| `invoker_expense_voucher_wrapper` | `20261219154200_invoker_expense_voucher_wrapper.sql` | `20261219141604` |
+| `branch_safe_invoice_settlement_security` | `20261219130000_branch_safe_invoice_settlement_security.sql` | `20261219141606` |
+| `external_operation_stage_cost` | `20261217090000_external_operation_stage_cost.sql` | `20261219141743` |
+| `revoke_service_role_settlement_access` | `20261219170000_revoke_service_role_settlement_access.sql` | `20261219142045` |
+| `manual_journal_direction` | `20261213141000_manual_journal_direction.sql` | `20261219142215` |
+| `restore_invoker_manual_journal_wrapper` | `20261219171000_restore_invoker_manual_journal_wrapper.sql` | `20261219142431` |
+
+> أداة التطبيق سجّلت أرقاماً مولدة وقت التنفيذ، لذلك لا تطابق بادئات الملفات ذات 14 رقماً. قارن `name` ومحتوى SQL، ولا تعتبر اختلاف version وحده دليلاً على ترحيل مختلف.
+
+### اختبارات كتابة rollback المنفذة
+- `22023` للتعهيد: first-stage dispatch بلا warehouse، منع warehouse للمرحلة الأولى، منع المرحلة التالية قبل الاستلام، استلام إلى مخزن ثم dispatch للمرحلة التالية. نجحت اختبارات custody/operation transactions؛ كل البيانات تراجعت.
+- التسويات: فواتير بيع وشراء اصطناعية مع journal يدوي 30؛ FIFO خصص 30 للأقدم فقط (المتبقي 70) وصفر للثانية (المتبقي 100). كما رُفض الفرع غير المصرح به بـ`42501` ولم يعرض الـinvoker view مستند الفرع الآخر.
+- سند مصروف: إنشاء draft بقيمة 100 وتخصيص واحد؛ رفض تخصيص 99 مقابل سند 100 بـ`23514`.
+- القيود اليدوية: رفض اتجاه غير صحيح بـ`23514` وقبول قيد مصروف/خزينة صحيح بعد فتح فترة اختبار اصطناعية؛ كل ذلك rollback.
+- wrappers تعديل الفواتير والمرتجعات: اختبارات not-found متوقعة (`P0002`) بدون أثر دائم.
+- تم التحقق من أن RPC wrappers العامة SECURITY INVOKER، والـprivate helpers SECURITY DEFINER مع `search_path=''`، ولا يوجد EXECUTE لـanon أو service_role على الدوال المعنية؛ authenticated فقط.
+- لا توجد بيانات اختبار متبقية: documents=5، journals=5، journal_lines=10، cash_documents=1، production_operations=0، operation transactions=0، custody transactions=0، subcontract_jobs=1، production_orders=0.
+- لم يحدث أي تعديل أو migration أو اختبار كتابة على Production.
+
 ## خطوات الإغلاق المطلوبة
 
 1. تثبيت نسخة QA/Test الاحتياطية وإثبات إمكانية استعادتها إلى بيئة معزولة.
@@ -140,14 +167,14 @@
 5. مراجعة كل ملف غير مسجل وتصنيفه: schema-only، security، index/performance، data migration، أو destructive/data cleanup.
 6. لا تُشغّل data migrations الخاصة بـManager أو أوامر DELETE/UPDATE على QA/Test قبل فحص أثرها على البيانات الموجودة وموافقة منفصلة.
 7. بعد اكتمال المطابقة، تجهيز خطة تطبيق مرتبة مع preconditions وpostconditions وrollback/restore لكل دفعة.
-8. **لا تطبق migrations على مشروع Test القديم** ولا تشغّل عليه اختبارات قبول. إذا تقرر لاحقاً إجراء اختبار migrations، فيجب provision مشروع/clone غير إنتاجي مستقل ومعتمد، بعد backup/restore وموافقة منفصلة.
+8. **لا تطبق migrations بشكل جماعي على QA/Test.** استمر فقط بالملفات التي تمت مراجعتها فردياً مع preconditions/postconditions. لا تنفذ data migrations أو destructive cleanup الخاصة بـManager قبل مراجعة البيانات وموافقة منفصلة.
 9. عدم لمس Production أو نشر Worker الإنتاج ضمن هذه الخطوات.
 
 ## قيود السلامة
 
-- لم يتم تنفيذ أي Migration أو SQL كتابة على QA/Test أثناء هذا الفحص.
+- تم تنفيذ 10 migrations مختارة واختبارات كتابة مضبوطة على QA/Test بعد تفويض المستخدم؛ كل بيانات fixtures الاختبارية تراجعت بـROLLBACK.
 - لم يتم تنفيذ أي SQL أو تغيير على Production.
-- لا يتم reset أو truncate أو حذف أو استبدال قاعدة Test القديمة، ولا تستخدم كبيئة تطوير أو قبول.
+- يمنع reset أو truncate أو reseed أو حذف أو استبدال بيانات QA/Test. الاستخدام محصور في migrations المختارة والاختبارات الاصطناعية المضبوطة.
 - نجاح CI على PGlite لا يثبت أن Test لديها نفس schema أو migration history، ولا يمنح موافقة لاستخدامها.
 
 
@@ -188,4 +215,4 @@
   - Warning واحد: Leaked Password Protection غير مفعلة.
   - 7 Warnings: دوال SECURITY DEFINER قابلة للاستدعاء من authenticated.
 
-هذا يؤكد أن إصلاحات PR #26 لم تصل إلى Production. لا تطبقها على Production مباشرة أو على Test القديمة. يلزم provision بيئة تطوير مستقلة ومعتمدة، ثم اختبار migrations والوظائف عليها، ومراجعة مستقلة وخطة نشر/رجوع وموافقة صريحة قبل أي تغيير Production. تقرير Test الحالي لحفظ تاريخ الانحرافات فقط، وليس بوابة لإعادة استخدامها.
+هذا يؤكد أن إصلاحات PR #26 لم تصل إلى Production. لا تطبقها على Production مباشرة أو على Test القديمة. يلزم provision بيئة تطوير مستقلة ومعتمدة، ثم اختبار migrations والوظائف عليها، ومراجعة مستقلة وخطة نشر/رجوع وموافقة صريحة قبل أي تغيير Production. تقرير QA/Test الحالي يسجل خط أساس الانحرافات والـ10 migrations المطبقة والاختبارات المنفذة؛ لا يمنح إذناً لتطبيق الملفات المتبقية دون مراجعة.
