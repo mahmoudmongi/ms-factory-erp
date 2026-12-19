@@ -40,3 +40,11 @@
 - يمكن إعادة بناء مصدر مفقود فقط من تعريف حي كامل ومقارنة مستقلة واختبارات PGlite/CI، مع وسمه صراحة بأنه reconstructed.
 - كل اختبارات الكتابة على Test فقط وداخل transaction تنتهي بـ ROLLBACK، مع التحقق من عدم بقاء بيانات.
 - لا Production writes، لا Main merge، لا حذف لأي مشروع Supabase، ولا نشر.
+
+
+## تعميق مراجعة تسويات الفواتير
+- لا توجد أي مشكلة بدرجة Critical في فحص Supabase Test الحالي؛ نتيجة `get_issues(type=all,severity=critical)` فارغة.
+- `public.invoice_settlement_status` View مضبوطة بخياري `security_invoker=true` و`security_barrier=true`، وتعريفها يطبق صلاحيات sales/purchases على الفرع.
+- دوال الحساب الداخلية الأربع (`private.invoice_paid_amount`, `invoice_returned_amount`, `invoice_refunded_amount`, `invoice_manual_settlement_pool`) SECURITY DEFINER داخل schema private، مع search_path فارغ، وEXECUTE ممنوح لـ authenticated فقط إضافة إلى postgres؛ anon وservice_role لا يملكان EXECUTE.
+- كل helper يتحقق من `auth.uid()` ثم صلاحية المستخدم على الفرع قبل حساب البيانات، ويربط الفاتورة/القيود/السندات بنفس الفرع والمنظمة. دالة manual settlement تتحقق أيضاً من نوع الطرف وحساب الرقابة.
+- هذا يدعم سلامة نموذج settlement الحالي، لكنه لا يغلق مراجعة المصدر المفقود للـ migrations ولا يثبت إعداد PostgREST exposed schemas.
