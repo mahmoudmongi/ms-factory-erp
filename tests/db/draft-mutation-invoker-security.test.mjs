@@ -24,7 +24,8 @@ test('public draft mutation RPCs use invoker security and private implementation
     )
     select t.name,p.prosecdef,p.proconfig,t.expected_definer,
       has_function_privilege('authenticated',p.oid,'EXECUTE') as authenticated_execute,
-      has_function_privilege('anon',p.oid,'EXECUTE') as anon_execute
+      has_function_privilege('anon',p.oid,'EXECUTE') as anon_execute,
+      has_function_privilege('service_role',p.oid,'EXECUTE') as service_role_execute
     from targets t join pg_proc p on p.oid=t.signature
     order by t.name
   `);
@@ -33,6 +34,7 @@ test('public draft mutation RPCs use invoker security and private implementation
     assert.equal(row.prosecdef, row.expected_definer, row.name + ' has the expected security mode');
     assert.equal(row.authenticated_execute, true, row.name + ' must be executable by authenticated users');
     assert.equal(row.anon_execute, false, row.name + ' must not be executable by anon');
+    assert.equal(row.service_role_execute, false, row.name + ' must not be executable by service_role without private schema usage');
   }
   for (const row of rows.filter(r => !r.name.startsWith('private_'))) {
     assert.ok((row.proconfig || []).some(v => v === 'search_path=""'), row.name + ' must pin an empty search_path');
