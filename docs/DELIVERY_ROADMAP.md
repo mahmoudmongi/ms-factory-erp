@@ -1106,17 +1106,17 @@
 
 ## تحديث تدقيق 2026-12-19 — حالة التسليم الحالية
 
-- PR #26: Draft، مفتوح، mergeable=false، head 4939a54339a3d555f3233871d343c1f0cba09dad، diverged عن development-next (137 ahead / 1 behind). لا يوجد CI run أو status check على هذا الـhead؛ يلزم مزامنة ومراجعة التعارضات ثم تشغيل CI على أحدث commit.
+- PR #26: Draft، مفتوح، mergeable=false، head c4bdf8c3e501a8feb0316d68ccca668d3b92e20b، diverged عن development-next (141 ahead / 1 behind). لا يوجد CI run أو status check على هذا الـhead؛ يلزم مزامنة ومراجعة التعارضات ثم تشغيل CI على أحدث commit.
 - PR #25: Draft ومفتوح؛ CI run 50496480338 ناجح على head 0b0e65b03468afa70913d71c83d5a75f5ca8ad5b في Build وDB Invariants وEdge Functions. لا يوجد حتى الآن دليل على Backup إنتاج حقيقي في B2 أو Restore drill ناجح.
 - قاعدة Production kgnucuzqiauufyiageez: 391 migration، وآخر migration 20261219120000_fix_sales_return_draft_delivery_units. لا تطبق ترحيلات PR #26 عليها.
-- QA/Test مشروع واحد zscquwqjcjdzswbwzvsc، وسجله 292 migration. يحتفظ ببياناته ولا يحذف ولا يعاد تهيئته. لا تستخدمه لاختبارات كتابة أو migrations قبل backup/restore موثق وموافقة منفصلة.
+- QA/Test مشروع واحد zscquwqjcjdzswbwzvsc، وسجله 292 migration. هو مشروع Test قديم غير معتمد للتطوير أو القبول؛ يحتفظ ببياناته ولا يحذف ولا يعاد تهيئته، ولا تستخدمه لاختبارات كتابة أو migrations. يلزم مشروع تطوير مستقل ومعتمد.
 - Production Security findings لم تُغلق: Critical واحد للـSecurity Definer View، و7 Warnings لدوال SECURITY DEFINER، وتحذير Leaked Password Protection. إعداد Auth لم يتغير.
 - لم تحدث أي كتابة أو migration أو نشر Worker في هذه الجولة. حالة التسليم: NOT READY.
 
 ### شروط الإغلاق المتبقية
 1. مزامنة PR #26 مع development-next دون force-push، وحل التعارضات ومراجعة diff كاملاً.
 2. تشغيل CI على أحدث head وإرفاق نتيجة فعلية، لا الاكتفاء بتشغيل أقدم.
-3. توفير بيئة اختبار معزولة معتمدة وإثبات Backup/Restore قبل أي اختبار كتابة أو تطبيق migrations.
+3. توفير مشروع تطوير/اختبار مستقل ومعتمد (ليس Test القديمة) وإثبات Backup/Restore قبل أي اختبار كتابة أو تطبيق migrations.
 4. اختبار إصلاح 22023 والتسويات وعزل الفروع وRPC security على البيئة المعزولة، ثم E2E كامل.
 5. استكمال جسر GL/FIFO ومراجعة أوامر MGR-PO-27/28 بمستندات استلام فعلية وموافقة المحاسب.
 6. إغلاق Security Advisors وقرار Auth Leaked Password Protection، ثم مراجعة مستقلة وخطة نشر/رجوع وموافقة صريحة قبل الإنتاج.
