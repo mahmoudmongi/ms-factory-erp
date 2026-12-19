@@ -231,3 +231,14 @@
 - تم اختبار dispatch خامات التعهيد على دفعتين FIFO ورفض مخزن فرع آخر/أمر مغلق. كل البيانات تراجعت بـROLLBACK.
 - سجل QA/Test الآن 309 migrations؛ Production ما زالت 391 ولم تتغير.
 - migration `exclude_waste_from_production_output_cost` طُبقت خلال استكشاف مسار usage legacy، ثم `restore_full_issue_production_costing` أعادت قاعدة full-issue بعد التأكد أن `drop_legacy_material_usage_rpcs` هو المسار المعتمد؛ لا تعتمد التعديل التجريبي المنسوخ كقاعدة تكلفة حالية.
+
+
+## تحديث الحالة بعد تفويض استخدام QA/Test — 2026-12-19
+
+- طُبقت 26 migration مختارة على QA/Test؛ السجل الحالي 318 (baseline 292). Production بقيت 391 ولم تتغير.
+- من ملفات خط الأساس الـ90 غير المطابقة بالاسم، 21 ملفاً طُبق الآن، فيتبقى 69 اسماً يحتاج إعادة مطابقة. أضيفت أيضاً migrations follow-up جديدة: `20261219170000_revoke_service_role_settlement_access`، `20261219171000_restore_invoker_manual_journal_wrapper`، `20261219172000_exclude_waste_from_production_output_cost` (superseded)، `20261219173000_restore_full_issue_production_costing`، و`20261219174000_fix_purchase_freight_posting_journal`.
+- migrations الإضافية من خط الأساس التي طُبقت: tax_dormant_configuration، production_order_notes، revoke_anon_cancel_journal_draft، manufacturing_unit_cost، fix_sales_return_draft_delivery_units، purchase_invoice_freight_capitalization، edit_production_order_materials، purchase_freight_lines.
+- نجحت اختبارات التصنيع الكامل/الجزئي والهالك، dispatch خامات التعهيد، تكلفة التصنيع الإضافية، مرتجعات المبيعات بوحدة تحويل، ومشتريات الشحن. كل بيانات الاختبار داخل ROLLBACK.
+- تم إصلاح تعارض ترتيب tax/freight: migration الضرائب كانت قد استبدلت دالة posting بنسخة لا تفصل freight payable؛ أضيفت `20261219174000_fix_purchase_freight_posting_journal` لفصل دائن المورد 2100 عن دائن الشحن 2240 وإبقاء تكلفة المخزون شاملة الشحن. اختبار 100 أصناف +10 freight نجح بقيد 1300 Dr110 / 2100 Cr100 / 2240 Cr10.
+- أضيف تقرير Manager/ERP: `docs/MANAGER_ERP_RECONCILIATION_20261219.md`. يثبت فجوة MGR-PO-27/28 ويفسر كمية Lacoste 481 دون استلام MGR-PO-26، ويعرض تعارض قيمة Lacoste بين API وExcel.
+- لا يزال CI على أحدث head وBrowser E2E وBackup/Restore وGL/FIFO reconciliation والمستندات الأصلية لتكاليف MGR غير مكتملة. لا تغيير على Production.
