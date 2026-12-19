@@ -247,7 +247,7 @@ export function getDatabaseError(error: unknown, language: "ar" | "en"): string 
       [/subcontract job is not open for dispatch|production order is not ready for material issue|subcontract job is not open for external processing|all planned materials must be fully issued before output receipt|external stages cannot be added after output receipt|complete the previous external operation stage/i,
         "حالة أمر التصنيع أو المرحلة لا تسمح بهذه الخطوة حالياً. راجع حالة الأمر واكتمال المرحلة السابقة قبل إعادة المحاولة.",
         "The manufacturing order or operation stage is not in a state that permits this action. Review the order status and complete the previous stage first."],
-      [/operation details or planned quantity are invalid|external operation details or quantity are invalid|stage cost details or currency are invalid|service cost or currency is invalid|subcontract job and material details are required/i,
+      [/operation details or planned quantity are invalid|external operation details or quantity are invalid|stage cost details or currency are invalid|service cost or currency is invalid|subcontract job and material details are required|production order details are invalid|select at least one material line to issue|issue quantity must be greater than zero/i,
         "بيانات المرحلة أو الكمية أو التكلفة أو العملة غير صحيحة. راجع الحقول المطلوبة والقيم المدخلة.",
         "The operation details, quantity, cost or currency are invalid. Review the required fields and entered values."],
     ];
