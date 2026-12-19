@@ -43,6 +43,7 @@ const b2 = {
 };
 b2.endpoint = process.env.B2_ENDPOINT || `https://s3.${b2.region}.backblazeb2.com`;
 const pgDumpBin = process.env.PG_DUMP_BIN || 'pg_dump';
+const pgRestoreBin = process.env.PG_RESTORE_BIN || 'pg_restore';
 
 function run(cmd, cmdArgs, opts = {}) {
   return spawnSync(cmd, cmdArgs, { encoding: 'utf8', ...opts });
@@ -98,6 +99,9 @@ if (!localOnly) {
 const pgVersion = run(pgDumpBin, ['--version']);
 const pgDumpOk = !pgVersion.error && pgVersion.status === 0;
 if (!pgDumpOk) missing.push(`pg_dump not found (install PostgreSQL client tools; looked for "${pgDumpBin}")`);
+const pgRestoreVersion = run(pgRestoreBin, ['--version']);
+const pgRestoreOk = !pgRestoreVersion.error && pgRestoreVersion.status === 0;
+if (!pgRestoreOk) missing.push(`pg_restore not found (install PostgreSQL client tools; looked for "${pgRestoreBin}")`);
 
 if (!Number.isInteger(retainDays) || retainDays < 0) missing.push('RETAIN_DAYS — must be a non-negative integer');
 
@@ -138,10 +142,16 @@ const sha256 = await new Promise((resolve, reject) => {
   stream.on('end', () => resolve(hash.digest('hex')));
 });
 
-let tocEntries = null;
-const restoreList = run(process.env.PG_RESTORE_BIN || 'pg_restore', ['--list', dumpPath]);
-if (!restoreList.error && restoreList.status === 0) {
-  tocEntries = String(restoreList.stdout || '').split('\n').filter(Boolean).length;
+const restoreList = run(pgRestoreBin, ['--list', dumpPath]);
+if (restoreList.error || restoreList.status !== 0) {
+  console.error('pg_restore --list could not validate the backup archive:');
+  console.error((restoreList.stderr || restoreList.stdout || '').trim());
+  process.exit(1);
+}
+const tocEntries = String(restoreList.stdout || '').split('\n').filter(Boolean).length;
+if (tocEntries < 2) {
+  console.error('pg_restore --list returned an empty or invalid archive table of contents.');
+  process.exit(1);
 }
 const gitShaRun = run('git', ['rev-parse', 'HEAD']);
 const gitSha = process.env.GITHUB_SHA
