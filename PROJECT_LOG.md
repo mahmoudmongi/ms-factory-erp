@@ -2081,3 +2081,18 @@ Added date-range controls to subcontractor custody valuation and the detailed cu
 - **مراجعة الأمان/المحاسبة:** `@erp-auditor` الآلي تعذّر تشغيله (حدّ `free-models-per-day` نفد — محاولات متعددة في الجلسة)، فنُفّذت مراجعة يدائية: التغييرات عرض/واجهة، والتعديل يمر عبر RPC محمي خادم-side (سبب إلزامي، مسودة فقط، صلاحيات، تدقيق قبل/بعد، تحقق كميات) — لا منطق محاسبي جديد، لا كتابة مباشرة. التحقق من المدقق الآلي يوصى بإعادته عند توفر الحدّ.
 - **التحقق الكامل:** `npx tsc -b --pretty` نظيف؛ `npm run check:all` (65) ناجح؛ `npm run build` ناجح (`✓ built in 7.95s`). لم تُلمس قاعدة البيانات أو الإنتاج.
 - **محدودية معروفة (للمالك):** التعديل الجوهي في اللوحة يغطي فواتير المسودة فقط؛ «نفس شكل الشاشة الرئيسية بالكامل» (منتقل أصناف/مقاسات/وحدات + مرفقات + تعديل مرحّل) طلب إضافي كبير لم يُنفَّذ في هذه الجلسة. المردودات لا تظهر في «أحدث المستندات» (غير مبنية على `documents`). على المالك تحديد أن الفاتورة المسودة (لا المرحّلة) عند تجربة التعديل الجوهي.
+
+
+## 2026-12-19 — تثبيت أسماء Production وTest وتصحيح التوجيه
+
+- بناءً على تأكيد المستخدم: اسم قاعدة الإنتاج هو **MS-Factory-ERP**، واسم قاعدة الاختبار/القديمة هو **ms-factory-erp-Test**.
+- تحقق Supabase الفعلي أن الاسمين الظاهرين مضبوطين بالفعل:
+  - Production: `kgnucuzqiauufyiageez` — `ACTIVE_HEALTHY`.
+  - Test: `zscquwqjcjdzswbwzvsc` — `ACTIVE_HEALTHY`.
+- تم تصحيح `.env.example` ومفتاح Test العام، وتشديد `scripts/check-env-isolation.mjs` بحيث يفشل إذا لم يكن عنوان الواجهة موجهاً حصراً إلى Test.
+- تم تحديث `AGENTS.md` و`PROJECT_RULES.md` وREADME وArchitecture وBackup Runbook، وإضافة `docs/DATABASE_ENVIRONMENTS.md` كسجل مركزي للتوجيه.
+- تم استبدال Workflow ترحيلات QA القديم بـ `.github/workflows/test-migrate.yml` مع سر `TEST_DATABASE_URL` وحارس يمنع استهداف Production. تم ضبط النسخ الاحتياطي ليستخدم `PRODUCTION_DATABASE_URL` ويتحقق من project ref المتوقع قبل تشغيل `pg_dump`.
+- تم تحديث Workers Builds لWorker التطوير `ms-factory-erp-dev` إلى Test. إعدادات Worker الإنتاج `ms-factory-erp` وPreview بقيت على Production.
+- Git commits على `development-next`: `1f36ee8`, `fadb5a7`, `285cd60`, `d1a19fd`, `e6e5385`.
+- لم يتم تنفيذ أي migration أو تعديل بيانات أو نشر Worker. فحوص CI كانت ما تزال جارية عند تسجيل هذا التحديث؛ لم يُعلن نجاحها.
+- مراجع QA/Production في الأقسام الأقدم محفوظة كسجل تاريخي ولا تمثل التوجيه الحالي بعد هذا التصحيح.
