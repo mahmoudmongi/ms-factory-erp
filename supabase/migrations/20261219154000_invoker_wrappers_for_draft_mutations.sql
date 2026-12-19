@@ -253,3 +253,9 @@ revoke all on function public.update_draft_invoice_line_with_reason(uuid,uuid,uu
 grant execute on function public.update_draft_invoice_line_with_reason(uuid,uuid,uuid,uuid,numeric,numeric,numeric,text,numeric,numeric,numeric,numeric,text) to authenticated, service_role;
 revoke all on function public.update_draft_trade_document_line_with_reason(uuid,uuid,uuid,uuid,numeric,numeric,numeric,text) from public, anon;
 grant execute on function public.update_draft_trade_document_line_with_reason(uuid,uuid,uuid,uuid,numeric,numeric,numeric,text) to authenticated, service_role;
+
+-- Harden the existing private implementations as well: all relation and
+-- helper references in these bodies are schema-qualified.
+alter function private.create_journal_draft_impl(uuid,uuid,text,date,text,jsonb) set search_path = '';
+alter function private.edit_draft_purchase_return_impl(uuid,date,text,text,jsonb) set search_path = '';
+alter function private.edit_draft_sales_return_impl(uuid,date,text,text,jsonb) set search_path = '';
