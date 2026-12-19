@@ -23,7 +23,9 @@ test('public draft mutation RPCs use invoker security and private implementation
         ('private_update_draft_invoice_line_with_reason_impl','private.update_draft_invoice_line_with_reason_impl(uuid,uuid,uuid,uuid,numeric,numeric,numeric,text,numeric,numeric,numeric,numeric,text)'::regprocedure,true),
         ('private_update_draft_invoice_line','private.update_draft_invoice_line(uuid,uuid,uuid,uuid,numeric,numeric,numeric,text,numeric,numeric,numeric,numeric)'::regprocedure,true),
         ('private_update_draft_trade_document_line_with_reason_impl','private.update_draft_trade_document_line_with_reason_impl(uuid,uuid,uuid,uuid,numeric,numeric,numeric,text)'::regprocedure,true),
-        ('private_update_draft_trade_document_line','private.update_draft_trade_document_line(uuid,uuid,uuid,uuid,numeric,numeric,numeric)'::regprocedure,true)
+        ('private_update_draft_trade_document_line','private.update_draft_trade_document_line(uuid,uuid,uuid,uuid,numeric,numeric,numeric)'::regprocedure,true),
+        ('dispatch_subcontract_materials','public.dispatch_subcontract_materials(uuid,uuid)'::regprocedure,false),
+        ('private_dispatch_subcontract_materials_impl','private.dispatch_subcontract_materials_impl(uuid,uuid)'::regprocedure,true)
     )
     select t.name,p.prosecdef,p.proconfig,pg_get_userbyid(p.proowner) as owner,t.expected_definer,
       has_function_privilege('authenticated',p.oid,'EXECUTE') as authenticated_execute,
@@ -32,7 +34,7 @@ test('public draft mutation RPCs use invoker security and private implementation
     from targets t join pg_proc p on p.oid=t.signature
     order by t.name
   `);
-  assert.equal(rows.length, 15, 'all public wrappers and private implementation functions must exist');
+  assert.equal(rows.length, 17, 'all public wrappers and private implementation functions must exist');
   for (const row of rows) {
     assert.equal(row.prosecdef, row.expected_definer, row.name + ' has the expected security mode');
     assert.equal(row.authenticated_execute, true, row.name + ' must be executable by authenticated users');
