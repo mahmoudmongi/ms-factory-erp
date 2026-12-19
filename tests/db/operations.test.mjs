@@ -615,3 +615,113 @@ test('SQLSTATE 22023 guards production material issue state/warehouse and first 
   await db.exec(`select public.dispatch_subcontract_external_operation('${operationId}',10,null,'2026-12-19',null)`);
   await db.close();
 });
+
+
+test('SQLSTATE 22023 subcontract stage chain: first stage is direct, later stage consumes only accepted warehouse output', async () => {
+  const db = await openDb();
+  const JOB = randomUUID();
+  await asSuperuser(db);
+  await db.exec(`
+    insert into public.permissions(code,description_ar,description_en)
+    values ('subcontracting.manage','إدارة التعهيد','Subcontracting manage') on conflict (code) do nothing;
+    insert into public.role_permissions(role_id,permission_id)
+    select r.id,p.id from public.roles r cross join public.permissions p
+    where r.code='ops_manager' and p.code='subcontracting.manage' on conflict do nothing;
+    insert into public.subcontract_jobs(
+      id,organization_id,branch_id,job_number,subcontractor_id,product_id,
+      planned_quantity,expected_return_date,status
+    ) values (
+      '${JOB}','${ORG}','${BRANCH_A}','SJ-STAGE-CHAIN',
+      '${CONTRACTOR}','${PRODUCT}',10,'2026-12-20','in_progress'
+    );
+  `);
+
+  await asUser(db, USER_A);
+  const first = (await db.query(`
+    select public.create_external_subcontract_operation(
+      p_job_id => '${JOB}', p_operation_code => 'CHAIN-1',
+      p_name_ar => 'المرحلة الأولى', p_name_en => 'First stage',
+      p_sequence_no => 1, p_planned_quantity => 10,
+      p_contractor_party_id => '${CONTRACTOR}', p_service_notes => null
+    )
+  `)).rows[0].create_external_subcontract_operation;
+  const second = (await db.query(`
+    select public.create_external_subcontract_operation(
+      p_job_id => '${JOB}', p_operation_code => 'CHAIN-2',
+      p_name_ar => 'المرحلة الثانية', p_name_en => 'Second stage',
+      p_sequence_no => 2, p_planned_quantity => 7,
+      p_contractor_party_id => '${CONTRACTOR}', p_service_notes => null
+    )
+  `)).rows[0].create_external_subcontract_operation;
+
+  // First stage is supplied directly by the primary subcontractor.
+  await db.exec(`
+    select public.dispatch_subcontract_external_operation(
+      '${first}',10,null,'2026-12-19','first stage direct dispatch'
+    )
+  `);
+
+  await asSuperuser(db);
+  const firstCustody = (await db.query(`
+    select source_party_id,source_warehouse_id,destination_party_id,quantity
+    from public.subcontract_operation_custody_transactions
+    where production_operation_id='${first}' and movement_type='dispatch'
+  `)).rows[0];
+  assert.equal(firstCustody.source_party_id,CONTRACTOR,'first stage source is the primary subcontractor');
+  assert.equal(firstCustody.source_warehouse_id,null,'first stage does not invent a company source warehouse');
+  assert.equal(firstCustody.destination_party_id,CONTRACTOR,'first stage custody is assigned to its external operator');
+  assert.equal(Number(firstCustody.quantity),10);
+  await asUser(db, USER_A);
+
+  // A later stage cannot start while its predecessor is still in progress.
+  await expectReject(
+    () => db.exec(`select public.dispatch_subcontract_external_operation(
+      '${second}',1,'${WAREHOUSE}','2026-12-19',null
+    )`),
+    'second stage must wait for first stage completion',
+    '22023',
+  );
+
+  // Only accepted output (7), not rejected output (3), becomes available.
+  await db.exec(`
+    select public.receive_subcontract_external_operation(
+      '${first}',7,3,'${WAREHOUSE}',0,'EGP',1,'2026-12-19','first stage receipt'
+    )
+  `);
+
+  await asSuperuser(db);
+  const firstState = (await db.query(`
+    select status,completed_quantity,rejected_quantity
+    from public.production_operations where id='${first}'
+  `)).rows[0];
+  assert.equal(firstState.status,'completed');
+  assert.equal(Number(firstState.completed_quantity),7);
+  assert.equal(Number(firstState.rejected_quantity),3);
+
+  await asUser(db, USER_A);
+  await expectReject(
+    () => db.exec(`select public.dispatch_subcontract_external_operation(
+      '${second}',8,'${WAREHOUSE}','2026-12-19',null
+    )`),
+    'second stage cannot exceed accepted prior-stage output',
+    '23514',
+  );
+
+  await db.exec(`
+    select public.dispatch_subcontract_external_operation(
+      '${second}',7,'${WAREHOUSE}','2026-12-19','second stage dispatch'
+    )
+  `);
+
+  await asSuperuser(db);
+  const custody = (await db.query(`
+    select movement_type,source_party_id,source_warehouse_id,destination_party_id,quantity,accepted_quantity
+    from public.subcontract_operation_custody_transactions
+    where production_operation_id='${second}' and movement_type='dispatch'
+  `)).rows;
+  assert.equal(custody.length,1,'exactly one successful custody dispatch is recorded');
+  assert.equal(custody[0].source_warehouse_id,WAREHOUSE,'later stage dispatches from the selected company warehouse');
+  assert.equal(Number(custody[0].quantity),7);
+  assert.equal(Number(custody[0].accepted_quantity),7);
+  await db.close();
+});
