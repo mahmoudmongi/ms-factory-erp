@@ -52,7 +52,7 @@ assert.match(treasury, /if \(!isActive\) return false; if \(vouchersOnly\) retur
 assert.match(erp, /if \(code === "22023"\)/, "SQLSTATE 22023 must have a dedicated user-facing classification");
 assert.match(erp, /first subcontract stage transfers directly from the primary subcontractor/i, "first subcontract stage must explain that no warehouse is selected");
 assert.match(erp, /choose the warehouse holding the accepted output from the previous stage/i, "later subcontract stages must explain the required source warehouse");
-assert.match(erp, /choose an active factory\\\/workshop|subcontractor is invalid or inactive/i, "subcontractor validation must explain the required party type");
+assert.match(erp, /subcontractor is invalid or inactive/i, "subcontractor validation must explain the required party type");
 assert.match(erp, /dispatch warehouse is invalid|issue warehouse is invalid|finished goods warehouse is invalid/i, "manufacturing warehouse validation must explain branch/active requirements");
 
 console.log("Error classification, qty trim and inactive-account picker contracts passed.");
