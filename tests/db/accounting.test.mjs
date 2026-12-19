@@ -195,8 +195,11 @@ test('generic reversal is blocked for production receipt manufacturing-cost jour
   await db.exec(`select public.post_journal('${journalId}')`);
   await asSuperuser(db);
   await db.exec(`
-    insert into public.products(id,organization_id,sku,name_ar,name_en,product_kind,base_unit)
-    values ('${PRODUCT}','${ORG_ID}','FG-REV-GUARD','منتج اختبار','Test Product','finished_good','piece');
+    insert into public.product_types(organization_id,code,name_ar,name_en,is_system)
+    values ('${ORG_ID}','finished_good','منتج تام','Finished Good',true)
+    on conflict (organization_id,code) do nothing;
+    insert into public.products(id,organization_id,sku,name_ar,name_en,product_kind,base_unit,can_manufacture)
+    values ('${PRODUCT}','${ORG_ID}','FG-REV-GUARD','منتج اختبار','Test Product','finished_good','piece',true);
     insert into public.warehouses(id,branch_id,code,name_ar,name_en,warehouse_type)
     values ('${WAREHOUSE}','${BRANCH_A}','WH-REV-GUARD','مخزن تام','Finished Goods','finished_goods');
     insert into public.production_orders(id,organization_id,branch_id,order_number,product_id,planned_quantity,status)
