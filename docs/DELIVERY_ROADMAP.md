@@ -1197,3 +1197,16 @@
 - [ ] PR #25 لا يزال محجوباً: لا metadata موثقة للأسرار الخمسة، ولا Backup حقيقي ولا isolated restore drill. لا تشغّل Workflow النسخ.
 - [ ] لا تزال Production NO-GO بسبب Security Advisor findings وفجوة migration/schema بين البيئتين. لا كتابة أو migration أو إعدادات أو نشر على Production دون موافقة مستقلة صريحة.
 - [x] لم تُنفذ في هذه المتابعة أي كتابة أو migration على Supabase Test أو Production، ولم تُجرَ أي تسوية مخزنية أو محاسبية.
+
+
+## متابعة تدقيق PR #26 وSecurity Advisor — 2026-12-19 (21:20 UTC)
+
+- أُعيد فحص PR #26 عند الرأس `1511e024a08d7e2b6894c476553953674d0807b1`: ما زال Draft ومفتوحاً، ولا توجد GitHub Actions runs مرتبطة بهذا الرأس.
+- المقارنة الحالية مع `development-next` عند `0f9ee9659f7d9e68783d89ba9716cb18d09c4091`: 201 commits ahead و121 behind، والحالة `diverged`. لا دمج شامل ولا cherry-pick عشوائي.
+- تأكد أن PR #26 يحذف `.github/workflows/test-migrate.yml` بينما الملف موجود في `development-next`; هذا سبب مستقل كافٍ لعدم دمج PR كما هو.
+- راجعت ملفات الواجهة الثلاثة الخاصة بالتصنيع والتعهيد: توجد فروق واسعة لكن كثيراً منها تغييرات بنيوية/تحميل بيانات قديمة متداخلة مع نسخ التطوير الحالية. لم أنقلها دون مراجعة diff دلالي واختبارات.
+- اختبارات `tests/db/operations.test.mjs` على `development-next` تحتوي بالفعل تغطية إضافية غير موجودة في PR #26، منها حواجز SQLSTATE 22023 لصرف الخامات وأول مرحلة تعهيد، وسلسلة المراحل مع الكميات المقبولة، وatomic rollback عند نقص المخزون وتكرار أسطر JSON. هذا يدعم إبقاء PR #26 دون دمج.
+- Test live read-only check: 352 migrations، وآخرها `20261219200508_fix_external_operation_completion_for_upstream_yield`. تأكد وجود migrations security/costing/freight/returns/import-scope المطلوبة بأرقامها الفعلية؛ لا حاجة لإعادة تطبيقها.
+- Security Advisor أُعيد فحصه على المشروعين. Test: لا Critical ولا Warnings سوى Leaked Password Protection؛ بقيت 5 INFO لجداول private manager-import بلا policies، مع عدم إنشاء policies عشوائياً. Production: ما زال به 1 ERROR لـ`public.invoice_settlement_status` و7 Warnings لدوال SECURITY DEFINER قابلة للتنفيذ من authenticated، إضافة إلى Leaked Password Protection. لم تُجرَ أي تغييرات على Production.
+- لا يزال سبب بلاغ 22023 الأصلي غير مثبت: سجلات Test المتاحة أظهرت أربع رسائل 22023 لا تخص صرف الخامات/التعهيد. اختبارات PGlite الحالية تغطي سيناريوهات قريبة، لكن يلزم التقاط message/details/hint من حادثة فعلية أو reproduction دقيق قبل إغلاق السبب الجذري.
+- لم تُنفذ أي DB writes أو migrations على Test أو Production خلال هذه المتابعة، ولم تُجرَ تسويات مالية/مخزنية.
