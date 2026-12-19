@@ -1055,6 +1055,14 @@
 - [ ] تنفيذ Restore drill على Postgres مؤقت ومعزول، ومطابقة الجداول والمجاميع المحاسبية والمخزنية.
 - [ ] لا تعتبر CI أو وجود Workflow دليلاً على نجاح النسخ أو الاستعادة.
 
+### إغلاق Security/Performance Advisor — [Issue #30](https://github.com/mahmoudmongi/ms-factory-erp/issues/30)
+- [ ] اجتياز اختبارات migration `20261219154000_invoker_wrappers_for_draft_mutations.sql` للتحقق من أن 5 RPCs العامة تعمل بـInvoker Security وأن private helpers محمية بصلاحيات authenticated فقط.
+- [ ] التأكد من عدم تراجع إنشاء القيود اليدوية وتعديل فواتير/أوامر/مرتجعات المسودة بعد تحويل الـwrappers إلى Invoker.
+- [ ] التحقق من وجود فهرسي FK لجدول `private.manager_import_manufacturing_costs` بعد تطبيق migration على قاعدة تطوير معزولة.
+- [ ] مراجعة `create_expense_voucher_draft` المتبقية كـ SECURITY DEFINER public RPC وتحويلها أو اعتماد استثناء موثق.
+- [ ] تفعيل Leaked Password Protection من إعدادات Supabase Auth بعد اعتماد السياسة واختبارها.
+- [ ] لا تحذف الـ160 index غير المستخدمة ولا تضف RLS Policies لجداول الاستيراد الخاصة دون أدلة workload/قرار أمني.
+
 ### مطابقة حسابات المخزون مع FIFO — [Issue #29](https://github.com/mahmoudmongi/ms-factory-erp/issues/29)
 لقطة Production للمنظمة MSF بتاريخ 2026-12-19 (قراءة فقط):
 - حساب 1300 = 197,339.37 مقابل خامات + إكسسوارات FIFO = 197,410.02؛ الفرق -70.65.
@@ -1068,7 +1076,7 @@
 
 ### استكمال مراجعة الأمان والمطابقة
 - [ ] معالجة Critical Security Definer View عبر migration واختبار الصلاحيات، دون تحويل عشوائي لكل دوال SECURITY DEFINER.
-- [ ] بعد تحويل RPC التسوية إلى Invoker، مراجعة دوال SECURITY DEFINER الست المتبقية واحدةً واحدة؛ الإبقاء فقط على الدوال التي تتحقق فعلياً من auth/branch/org والصلاحيات وتستخدم search_path آمناً، دون سحب EXECUTE جماعياً.
+- [ ] مراجعة دالة `create_expense_voucher_draft` المتبقية كـ public SECURITY DEFINER؛ تحويلها إلى invoker wrapper/private helper أو توثيق واعتماد سبب الاحتفاظ بها بعد مراجعة الصلاحيات.
 - [ ] اتخاذ قرار واعتماد تفعيل Leaked Password Protection في Auth Production؛ لم يتم تغيير إعدادات Auth.
 - [ ] توحيد استعلام مطابقة حسابات المخزون 1300/1310/1320 مع تقييم FIFO وتحليل الفرق قبل أي تسوية مالية.
 - [ ] تحليل مستندات وقيود منظمة QAAUDITT المرحّلة دون حذف أو تعديل قبل خطة معتمدة.
