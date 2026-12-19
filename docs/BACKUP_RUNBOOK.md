@@ -1,6 +1,6 @@
 # النسخ الاحتياطي الآلي لقاعدة البيانات — دليل الإعداد والتشغيل والاستعادة
 
-النطاق الحالي: النسخ الاحتياطي لقاعدة **Production — MS-Factory-ERP** (`kgnucuzqiauufyiageez`) فقط. قاعدة **Test — ms-factory-erp-Test** (`zscquwqjcjdzswbwzvsc`) منفصلة ولا تُستخدم كهدف لهذا الـworkflow.
+النطاق الحالي: النسخ الاحتياطي لقاعدة **Production — MS-Factory-ERP** (`kgnucuzqiauufyiageez`) فقط. قاعدة **Test — ms-factory-erp-Test** (`zscquwqjcjdzswbwzvsc`) مقرر إيقافها ولا يجوز استخدامها كهدف لأي workflow أو اختبار. لا توجد قاعدة تطوير بديلة معتمدة حالياً.
 
 الآلية: `scripts/backup-db.mjs` يأخذ نسخة منطقية (`pg_dump` بصيغة custom) من Postgres، ويكتب بجانبها manifest فيه SHA-256 والحجم وGit SHA وعدد عناصر TOC، ثم يرفع الاثنين إلى باكت **Backblaze B2** خاص عبر S3-compatible API، ويحذف من الباكت ما تجاوز عمره `RETAIN_DAYS` (افتراضي 30 يوماً). التشغيل الآلي عبر `.github/workflows/backup.yml` (يومياً 02:17 UTC + تشغيل يدوي).
 
@@ -43,7 +43,7 @@
 1. نزّل أحدث `.dump` و`.manifest.json` من الباكت.
 2. طابق SHA-256: `Get-FileHash <file> -Algorithm SHA256` وقارنه بقيمة manifest.
 3. سلامة البنية: `pg_restore --list <file>` يجب أن يعرض عناصر دون خطأ.
-4. الاستعادة على **Postgres فارغ مؤقت** (محلي أو حاوية أو قاعدة Supabase Branch جديدة) — **لا تستعد فوق Test الحية** إلا بقرار صريح بعد أخذ نسخة أحدث، ولا فوق Production دون موافقة منفصلة:
+4. الاستعادة على **Postgres فارغ مؤقت** (محلي أو حاوية أو قاعدة Supabase Branch جديدة) — **لا تستعد فوق قاعدة Test السابقة أو أي قاعدة حية** إلا بقرار صريح بعد أخذ نسخة أحدث، ولا فوق Production دون موافقة منفصلة:
    ```bash
    pg_restore --dbname='<temp connection string>' --no-owner --clean --if-exists ms-factory-erp-production-<...>.dump
    ```
