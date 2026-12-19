@@ -18,7 +18,7 @@
 > | 1.1 | تثبيت هوية مشروع الإنتاج | تأكيد الاسم والمرجع `MS-Factory-ERP / kgnucuzqiauufyiageez` من لوحة Supabase | [x] تم التحقق |
 > | 1.2 | التحقق من حالة Supabase | الحالة المرصودة `ACTIVE_HEALTHY` وإصدار PostgreSQL موثق | [x] تم التحقق أولياً |
 > | 1.3 | التحقق من Worker الإنتاج | تأكيد وجود Worker ونشر نشط؛ لا يُعد ذلك اختباراً وظيفياً للتطبيق | [x] تم التحقق أولياً |
-> | 1.4 | توثيق كل البيئات والاتصالات | جرد URLs وProject Refs وWorker bindings وGitHub secrets دون كشف قيم الأسرار | [ ] |
+> | 1.4 | توثيق كل البيئات والاتصالات | `main` ما زال يحتوي Production URL وpublishable key في `.env.example`، و`development-next` يحتوي Test URL وpublishable key؛ PR #25/#26 يجهزان placeholders. لم يُعثر على service_role key في القالبين. يلزم إغلاق/اعتماد PRs وجرد Worker bindings وGitHub secrets | [ ] |
 > | 1.5 | مطابقة migrations | آخر إصدار مسجل على Production هو `20261219120000_fix_sales_return_draft_delivery_units`؛ migrations PR #26 (`20261219130000` وما بعدها) غير مطبقة. يلزم مطابقة كاملة مع ملفات المشروع وتحديد الانحرافات | [ ] |
 > | 1.6 | تأكيد خط أساس Git | توثيق SHA والفروع وحالة PRs وCI، وعدم إجراء دمج تلقائي | [ ] |
 > ## 2. النسخ الاحتياطي والتعافي من الكوارث — بوابة إلزامية
