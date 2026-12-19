@@ -152,3 +152,5 @@ ALTER FUNCTION public.receive_production_output(uuid,uuid,numeric,numeric,numeri
 ALTER FUNCTION public.receive_production_output(uuid,uuid,numeric,numeric,numeric,date,text) SET search_path TO '';
 ALTER FUNCTION public.receive_subcontract_output(uuid,uuid,numeric,numeric,numeric,date,text) SECURITY INVOKER;
 ALTER FUNCTION public.receive_subcontract_output(uuid,uuid,numeric,numeric,numeric,date,text) SET search_path TO '';
+GRANT EXECUTE ON FUNCTION public.receive_production_output(uuid,uuid,numeric,numeric,numeric,date,text) TO AUTHENTICATED, SERVICE_ROLE;
+GRANT EXECUTE ON FUNCTION public.receive_subcontract_output(uuid,uuid,numeric,numeric,numeric,date,text) TO AUTHENTICATED, SERVICE_ROLE;
