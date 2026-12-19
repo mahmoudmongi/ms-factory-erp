@@ -1312,3 +1312,15 @@
 - [ ] المطلوب قبل تجهيز حزمة Production: مطابقة كل public RPC مع private implementation الفعلية وتحديد الوظائف المفقودة، مراجعة الصلاحيات وRLS لكل جدول تلمسه، ثم كتابة migration متوافقة مع schema Production واختبارها على Test/نسخة معزولة قبل أي موافقة نشر.
 - [ ] إعداد Auth Leaked Password Protection ما زال تحذيراً منفصلاً يتطلب قراراً تشغيلياً ومراجعة أثره؛ لم يتغير في أي بيئة.
 - CI بعد PR #49: run `50550619692` على merge commit؛ build وedge-functions PASS، وdb-invariants كان قيد التنفيذ عند آخر تحقق. CI على تحديث خارطة التسليم commit الحالي run `50550680350`؛ build وedge-functions PASS وdb-invariants قيد التنفيذ. لا تُسجل PASS كاملة قبل اكتمال الوظيفة الأخيرة.
+
+
+## تحديث 2026-12-20 — تدقيق فرق أمن Production مقابل Test
+- [x] اكتمل CI بعد دمج PR #49 على run 50550619692: build وedge-functions وdb-invariants جميعها PASS.
+- [ ] CI لتحديث خارطة التسليم commit 55fdf9b3e3390e1c3c508681b8bb0aceed2c7aaf: run 50550907905؛ build وedge-functions PASS، وdb-invariants ما زال قيد التنفيذ عند آخر تحقق.
+- [x] قراءة كتالوج Production وTest دون أي كتابة: Production view `public.invoice_settlement_status` لا تحمل `security_invoker` أو `security_barrier`، بينما Test تحمل الخيارين. تعريف Production أقدم ولا يطبق نفس تضييق صلاحيات الفرع الموجود في Test.
+- [x] تأكيد أن 6 RPCs من مجموعة الفحص في Test أصبحت wrappers من نوع SECURITY INVOKER مع `search_path=''`، وتفويض التنفيذ إلى private implementations.
+- [x] تأكيد أن Production ما زالت تحتوي SECURITY DEFINER و`search_path=public, private, pg_temp` في دوال تحرير سطور الفواتير/المستندات، وأن private implementations المقابلة غير موجودة هناك لدوال `create_expense_voucher_draft` و`update_draft_invoice_line_with_reason` و`update_draft_trade_document_line_with_reason`. لذلك لا يجوز نسخ wrappers من Test إلى Production قبل توفير/مراجعة التنفيذ الداخلي وتبعياته.
+- [x] فحص تبعيات view القديمة في Production؛ تعتمد على جداول المستندات والقيود والتخصيصات والمرتجعات. لم يتم إسقاطها أو إعادة إنشائها.
+- [ ] إعداد migration توافقية مرتبة لـProduction: ترقية الدوال الداخلية المطلوبة أولاً، مراجعة صلاحيات الجداول وRLS لكل تنفيذ، ثم تحويل public RPCs إلى INVOKER wrappers، ثم إعادة بناء view بالنسخة المعتمدة branch-scoped. يجب اختبارها على Test ببيانات fixtures معزولة وrollback قبل أي طلب موافقة نشر.
+- [ ] إكمال اختبار branch isolation عملياً بحسابين/فرعين، واختبار استدعاء كل RPC مع حالات السماح والرفض على Test.
+- [x] لم تُنفذ أي migrations أو تغييرات إعدادات أو كتابات أو نشر على Production خلال هذا التدقيق.
