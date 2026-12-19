@@ -4,6 +4,16 @@ import { strict as assert } from "node:assert";
 const errorLog = readFileSync("src/lib/errorLog.ts", "utf8");
 const errorPage = readFileSync("src/modules/settings/ErrorLogsPage.tsx", "utf8");
 const money = readFileSync("src/lib/money.ts", "utf8");
+const erp = readFileSync("src/lib/erp.ts", "utf8");
+
+// SQLSTATE 22023 must surface actionable Arabic guidance for manufacturing
+// validation failures instead of the generic error fallback.
+assert.match(erp, /if \(code === "22023"\)/, "SQLSTATE 22023 must have a dedicated user-facing classification");
+assert.match(erp, /first subcontract stage transfers directly from the primary subcontractor/i, "first subcontract stage must explain that no warehouse is selected");
+assert.match(erp, /choose the warehouse holding the accepted output from the previous stage/i, "later subcontract stages must explain the required source warehouse");
+assert.match(erp, /subcontractor is invalid or inactive/i, "subcontractor validation must explain the required party type");
+assert.match(erp, /dispatch warehouse is invalid|issue warehouse is invalid|finished goods warehouse is invalid/i, "manufacturing warehouse validation must explain branch/active requirements");
+
 
 // Error classification: network/transient issues are warnings, real faults stay errors;
 // every entry carries a normalized fingerprint + category in context (no schema change).
