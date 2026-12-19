@@ -333,7 +333,7 @@ test('settlement RPC: narrow sales-only role sees only its own manual FIFO pool'
   assert.equal(Number(earlierSale.journal_settled_amount), 100);
   assert.equal(Number(laterSale.paid_amount), 150);
   assert.equal(Number(laterSale.returned_amount), 100);
-  assert.equal(Number(laterSale.refund_amount), 25);
+  assert.equal(Number(laterSale.refunded_amount), 25);
   assert.equal(Number(laterSale.outstanding_amount), 775);
   await db.close();
 });
