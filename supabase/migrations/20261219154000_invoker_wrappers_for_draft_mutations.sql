@@ -426,8 +426,7 @@ begin
  );
  return v_id;
 end;
-$function$
-
+$function$;
 
 create or replace function public.create_expense_voucher_draft(
   p_organization_id uuid,
