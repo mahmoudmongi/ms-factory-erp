@@ -303,7 +303,7 @@
 - [x] طُبق على Test فقط migration 20261219150332_revoke_public_execute_from_draft_mutation_impls لإلغاء EXECUTE الموروث من PUBLIC عن الدالتين الخاصتين.
 - [x] تم التحقق بعد التطبيق: anon_execute=false وauthenticated_execute=true وservice_role_execute=true للدالتين؛ بقيت صلاحيات الغلافين العامين كما هي.
 - [x] أضيف ملف المصدر المطابق إلى supabase/migrations/20261219150332_revoke_public_execute_from_draft_mutation_impls.sql في commit 1fdc932220da1bd68fe9e243fd9e8df2ca1d50ea.
-- [ ] يلزم تشغيل CI واختبارات قاعدة البيانات على commit المرشح؛ لم تظهر حتى الآن Workflow runs مرتبطة بآخر commits التي أُنشئت عبر GitHub API.
+- [ ] شُغّل CI على commit اختبار التكلفة `733b0783eccfa338b5776324b78adb5921ab1032` (run `50502341791`) وعلى commit migration الأمن `1fdc932220da1bd68fe9e243fd9e8df2ca1d50ea` (run `50502461775`). نجح build وedge-functions في التشغيلين؛ وظيفة db-invariants كانت لا تزال `in_progress` عند آخر فحص، لذلك لم يُعلن نجاح الاختبارات بعد.
 - [ ] لا تزال إعدادات PostgREST exposed schemas بحاجة إلى تحقق من إعدادات المشروع، ولا يجوز استنتاجها من current_setting('pgrst.db_schemas') الذي أعاد NULL.
 
 ### حالة Migration drift بعد الإضافة
