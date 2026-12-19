@@ -125,7 +125,7 @@ export default function ProductionStagesPage({language,canWriteProduction=false,
       db.from("production_operations").select("id,status").eq("subcontract_job_id",active.subcontract_job_id).lt("sequence_no",active.sequence_no)
      ]);
      if(jobResult.error)throw jobResult.error;if(priorResult.error)throw priorResult.error;
-     if(!jobResult.data||!["in_progress","ready_to_receive"].includes(jobResult.data.status)){await load();setError((ar?"أمر التعهيد غير جاهز للتشغيل الخارجي. أرسل خامات الأمر أولاً.":"The subcontract job is not ready for external processing. Dispatch the job materials first."));return;}
+     if(!jobResult.data||!["in_progress","ready_to_receive"].includes(jobResult.data.status)){await load();setError((ar?"أمر التصنيع غير جاهز للتشغيل الخارجي. أرسل خامات الأمر أولاً.":"The subcontract job is not ready for external processing. Dispatch the job materials first."));return;}
      if((priorResult.data||[]).some((row:any)=>row.status!=="completed")){await load();setError((ar?"أكمل استلام المرحلة الخارجية السابقة بالكامل قبل إرسال هذه المرحلة.":"Complete all preceding external stages before dispatching this stage."));return;}
     }else{
      const orderResult=await db.from("production_orders").select("id").eq("id",active.production_order_id).eq("organization_id",scope.organizationId).eq("branch_id",scope.branchId).maybeSingle();
