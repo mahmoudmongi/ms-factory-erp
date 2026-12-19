@@ -661,6 +661,18 @@ test('SQLSTATE 22023 subcontract stage chain: first stage is direct, later stage
     )
   `);
 
+  await asSuperuser(db);
+  const firstCustody = (await db.query(`
+    select source_party_id,source_warehouse_id,destination_party_id,quantity
+    from public.subcontract_operation_custody_transactions
+    where production_operation_id='${first}' and movement_type='dispatch'
+  `)).rows[0];
+  assert.equal(firstCustody.source_party_id,CONTRACTOR,'first stage source is the primary subcontractor');
+  assert.equal(firstCustody.source_warehouse_id,null,'first stage does not invent a company source warehouse');
+  assert.equal(firstCustody.destination_party_id,CONTRACTOR,'first stage custody is assigned to its external operator');
+  assert.equal(Number(firstCustody.quantity),10);
+  await asUser(db, USER_A);
+
   // A later stage cannot start while its predecessor is still in progress.
   await expectReject(
     () => db.exec(`select public.dispatch_subcontract_external_operation(
