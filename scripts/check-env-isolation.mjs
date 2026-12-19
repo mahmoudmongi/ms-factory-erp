@@ -10,8 +10,8 @@ const localPath = join(process.cwd(), '.env.local');
 
 if (existsSync(examplePath)) {
   const example = readFileSync(examplePath, 'utf8');
-  const url = example.match(/^\\s*VITE_SUPABASE_URL\\s*=\\s*(.+)$/m)?.[1]?.trim() ?? '';
-  const key = example.match(/^\\s*VITE_SUPABASE_PUBLISHABLE_KEY\\s*=\\s*(.+)$/m)?.[1]?.trim() ?? '';
+  const url = example.match(/^\s*VITE_SUPABASE_URL\s*=\s*(.+)$/m)?.[1]?.trim() ?? '';
+  const key = example.match(/^\s*VITE_SUPABASE_PUBLISHABLE_KEY\s*=\s*(.+)$/m)?.[1]?.trim() ?? '';
   if (!url.includes('YOUR_SUPABASE_PROJECT_REF') || key !== 'YOUR_SUPABASE_PUBLISHABLE_KEY') {
     console.error('FAIL .env.example: template must contain placeholders only, never live project credentials.');
     process.exit(1);
@@ -24,8 +24,8 @@ if (!existsSync(localPath)) {
 }
 
 const content = readFileSync(localPath, 'utf8');
-const url = content.match(/^\\s*VITE_SUPABASE_URL\\s*=\\s*(.+)$/m)?.[1]?.trim().replace(/^['\"]|['\"]$/g, '') ?? '';
-const key = content.match(/^\\s*VITE_SUPABASE_PUBLISHABLE_KEY\\s*=\\s*(.+)$/m)?.[1]?.trim().replace(/^['\"]|['\"]$/g, '') ?? '';
+const url = content.match(/^\s*VITE_SUPABASE_URL\s*=\s*(.+)$/m)?.[1]?.trim().replace(/^['"]|['"]$/g, '') ?? '';
+const key = content.match(/^\s*VITE_SUPABASE_PUBLISHABLE_KEY\s*=\s*(.+)$/m)?.[1]?.trim().replace(/^['"]|['"]$/g, '') ?? '';
 if (!url || !key) {
   console.error('FAIL .env.local: VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY are required.');
   process.exit(1);
