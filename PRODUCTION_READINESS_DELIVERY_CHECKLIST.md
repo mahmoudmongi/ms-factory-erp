@@ -260,3 +260,18 @@
 - [ ] ما زال يلزم إكمال مطابقة كل إصدارات 2026-12-19 في registry مع الملفات المصدرية، بما فيها patch الشحن الأخير، ومراجعة محتوى SQL قبل أي push/repair. لم يتم تشغيل migration أو repair أو reset في هذا الاستكمال.
 
 **الحالة العامة تظل NOT READY.** بوابة CI مغلقة بنجاح للتعديلات الحالية فقط؛ ما زالت مطابقة migrations، واختبار UI الفعلي، وفرق تكلفة 20/22.50، واختبارات عزل الفروع، واستكمال مراجعة الأمن والمحاسبة والنسخ الاحتياطي مفتوحة.
+
+
+### تدقيق Migration registry بالأرقام — Test فقط (2026-12-19)
+- [x] سجل Test يحتوي **318 migration**، منها **26 migration** بتاريخ `20261219`.
+- [x] تمت مطابقة أسماء الملفات على شجرة Git الحالية ذات **375 ملف migration**؛ **17 من 26** لها ملف مطابق بالاسم أو مصدر سابق مكافئ، و**9 إصدارات** لا يوجد لها ملف مصدر مطابق/موثق حالياً.
+- [ ] الإصدارات التسعة التي ما زالت تحتاج استعادة المصدر الأصلي أو توثيق mapping موثوق: `invoker_wrappers_for_draft_mutations`, `harden_private_mutation_search_paths_and_fk_indexes`, `invoker_expense_voucher_wrapper`, `branch_safe_invoice_settlement_security`, `revoke_service_role_settlement_access`, `restore_invoker_manual_journal_wrapper`, `exclude_waste_from_production_output_cost`, `restore_full_issue_production_costing`, `fix_purchase_freight_posting_journal`.
+- [x] ثبت وجود ملفات مصدر أقدم/مكافئة لبعض الإصدارات، مثل `20261218170000_draft_edit_reason_and_returns.sql`, `20261217090000_external_operation_stage_cost.sql`, `20261213141000_manual_journal_direction.sql`, وملف `20261219120000_fix_sales_return_draft_delivery_units.sql`.
+- [ ] يلزم diff دلالي/نصي لكل migration ذات مصدر مكافئ قبل تعديل timestamps أو migration history. لا يتم إنشاء SQL مفقود بالتخمين، ولا يتم تشغيل `migration repair` أو `db push` حتى اكتمال المطابقة.
+
+### تحديث Security Advisor وفحص الصلاحيات في Test
+- [x] Security Issues الحالية بمستوى warning فأعلى تُظهر تحذيراً واحداً: `auth_leaked_password_protection` (Leaked Password Protection Disabled). لم يظهر تحذير RLS للجدول الخاص ضمن نتيجة الفحص الحالية.
+- [x] `public.invoice_settlement_status` مؤكدة كـ `security_invoker=true` و`security_barrier=true`، وSELECT متاح لـauthenticated وغير متاح لـanon.
+- [x] `private.manager_import_exceptions` لا توجد دالة في `pg_proc.prosrc` تشير إليها مباشرة، والجدول لا يمنح صلاحيات مباشرة لـanon/authenticated حسب الفحص السابق. لم يتم تفعيل RLS أو تغيير grants.
+- [ ] ما زال يلزم تدقيق ACL/EXECUTE لدوال SECURITY DEFINER في `private` بصورة منهجية، والتحقق من قائمة schemas المكشوفة لـPostgREST؛ وجود `USAGE` لـauthenticated على `private` ووراثة بعض الدوال لـPUBLIC EXECUTE لا يُعد وحده إثبات استغلال، لكنه يستحق حصر أقل صلاحية قبل التسليم.
+- [ ] تفعيل Leaked Password Protection قرار إعداد Auth يحتاج موافقة مالك النظام وتقييم أثر سياسة كلمات المرور؛ لم يتم تغييره.
