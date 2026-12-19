@@ -20,16 +20,16 @@ npm run build
 ## قواعد قواعد البيانات والبيئات
 
 - **Production — MS-Factory-ERP:** Supabase project `kgnucuzqiauufyiageez`؛ يستخدمه Worker الإنتاج للعمليات الحقيقية فقط.
-- **Legacy Test — ms-factory-erp-Test:** المشروع `zscquwqjcjdzswbwzvsc` هو قاعدة Test القديمة (وكانت تُسمى QA في بعض الملفات). ما زال موجوداً للاحتفاظ ببياناته، لكنه **غير معتمد للتطوير أو القبول أو migrations**.
-- لا توجد حالياً قاعدة تطوير/QA مستقلة معتمدة. لا تستخدم Production أو Test القديمة في التطوير أو الاختبارات أو الترحيلات أو Worker Preview.
+- **QA/Test — ms-factory-erp-Test:** المشروع `zscquwqjcjdzswbwzvsc` هو قاعدة Test القديمة نفسها التي كانت تسمى QA. وافق المستخدم صراحةً في 2026-12-19 على استخدامها لتشغيل migrations المختارة واختبارات الكتابة.
+- يُسمح بالترحيلات التي تمت مراجعتها فقط، والاختبارات الاصطناعية داخل معاملات ROLLBACK. يُمنع reset/truncate/reseed أو تغيير بيانات الأعمال الموجودة أو استخدام QA/Test كوجهة Worker/Preview عامة. Production منفصلة وممنوع اختبار الكتابة عليها.
 - لا تحذف أو تعيد تهيئة Test القديمة حتى يتم التحقق من Production ويصدر قرار منفصل بشأن تقاعدها.
 
 ## إعداد البيئة
-`.env.example` يحتوي placeholders فقط. لا تنشئ `.env.local` أو تضع بيانات اتصال قبل اعتماد قاعدة تطوير مستقلة. يمكن تشغيل الواجهة محلياً دون Backend؛ وبعد اعتماد مشروع غير إنتاجي مستقل، ضع URL ومفتاح publishable الخاصين به فقط في `.env.local`:
+`.env.example` يحتوي placeholders فقط. للاختبار المحلي على QA/Test، ضع URL ومفتاح publishable في `.env.local` (غير متعقب) وشغّل الفحص مع `MSF_ALLOW_QA_TEST_DATABASE=1`. يظل Production مرفوضاً دائماً:
 - `VITE_SUPABASE_URL`
 - `VITE_SUPABASE_PUBLISHABLE_KEY`
 
-فحص `check:env-isolation` يرفض Production وTest القديمة، ويقبل فقط عنوان Supabase دقيقاً لمشروع غير إنتاجي وغير متقاعد. اجتياز الفحص لا يُعد موافقة على المشروع الجديد. لا تضع أبداً service_role أو أي مفتاح سري في متغير يبدأ بـ `VITE_`.
+فحص `check:env-isolation` يرفض Production دائماً، ويرفض QA/Test ما لم يكن `MSF_ALLOW_QA_TEST_DATABASE=1` مضبوطاً صراحةً. لا تستخدم هذا المتغير إلا في جلسات الاختبار المقصودة. لا تضع أبداً service_role أو أي مفتاح سري في متغير يبدأ بـ `VITE_`.
 
 المستودع: https://github.com/mahmoudmongi/ms-factory-erp — فرع التطوير `development-next`.
 
