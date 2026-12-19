@@ -12,6 +12,7 @@ const PRODUCT = randomUUID();
 const RAW = randomUUID();
 const SUPPLIER = randomUUID();
 const CUSTOMER = randomUUID();
+const OTHER_ORG = randomUUID();
 const WAREHOUSE = randomUUID();
 const WAREHOUSE_B = randomUUID();
 const CONTRACTOR = randomUUID();
@@ -706,6 +707,34 @@ test('production output: full FIFO issue cost is capitalized after finalized qua
   assert.equal(Number(movements.filter(row => row.movement_type === 'production_receipt')[0].quantity_in), 100);
   const legacyUsage = (await db.query(`select to_regprocedure('public.record_production_material_usage(uuid,jsonb)') as fn`)).rows[0].fn;
   assert.equal(legacyUsage, null, 'legacy manual material usage RPC remains retired');
+  await db.close();
+});
+
+test('import logs enforce matching organization and branch scope', async () => {
+  const db=await openDb();
+  await asSuperuser(db);
+  await db.exec(`
+    insert into public.organizations(id,code,name_ar,name_en)
+    values ('${OTHER_ORG}','OTHER-ORG','منشأة أخرى','Other Organization');
+  `);
+  await asUser(db,USER_A);
+  await db.exec(`
+    insert into public.import_logs(organization_id,branch_id,user_id,entity_type,file_name,total_rows,inserted_rows,failed_rows,status,details)
+    values ('${ORG}','${BRANCH_A}','${USER_A}','products','valid.xlsx',1,1,0,'completed','{}'::jsonb);
+  `);
+  await expectReject(
+    () => db.exec(`
+      insert into public.import_logs(organization_id,branch_id,user_id,entity_type,file_name,total_rows,inserted_rows,failed_rows,status,details)
+      values ('${OTHER_ORG}','${BRANCH_A}','${USER_A}','products','cross-org.xlsx',1,1,0,'completed','{}'::jsonb)
+    `),
+    'row-level security policy',
+    '42501',
+  );
+  await asSuperuser(db);
+  const rows=(await db.query(`select organization_id,branch_id,file_name from public.import_logs`)).rows;
+  assert.equal(rows.length,1);
+  assert.equal(rows[0].organization_id,ORG);
+  assert.equal(rows[0].branch_id,BRANCH_A);
   await db.close();
 });
 
