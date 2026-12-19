@@ -228,7 +228,7 @@ export default function SubcontractingPage({language,canWrite=false,isActive=tru
     supabase.from("warehouses").select("id").eq("id",warehouseId).eq("branch_id",scope.branchId).eq("is_active",true).maybeSingle()
    ]);
    if(jobResult.error)throw jobResult.error;if(warehouseResult.error)throw warehouseResult.error;
-   if(!jobResult.data||!["draft","in_progress"].includes(jobResult.data.status)){await load(true);setError((ar?"أمر التعهيد ليس في حالة تسمح بإرسال الخامات.":"The subcontract job is not open for material dispatch."));return;}
+   if(!jobResult.data||!["draft","in_progress"].includes(jobResult.data.status)){await load(true);setError((ar?"أمر التصنيع ليس في حالة تسمح بإرسال الخامات.":"The subcontract job is not open for material dispatch."));return;}
    if(!warehouseResult.data){await load(true);setError((ar?"مخزن الإرسال غير نشط أو لا يتبع فرع أمر التعهيد.":"The dispatch warehouse is inactive or belongs to another branch."));return;}
    const {error}=await supabase.rpc("dispatch_subcontract_materials",{p_job_id:activeJob,p_warehouse_id:warehouseId});if(error)throw error;setModal(null);setNotice(t.dispatched);await load();
   }catch(e){setError(getDatabaseError(e,language));}finally{setSaving(false);}
