@@ -1,0 +1,64 @@
+name: Test Connection Check (temporary)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [development-next]
+    paths:
+      - '.github/workflows/test-connection-check.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Validate Test target
+        env:
+          TEST_DATABASE_URL: ${{ secrets.TEST_DATABASE_URL }}
+        run: |
+          set -euo pipefail
+          test -n "$TEST_DATABASE_URL" || { echo "Missing TEST_DATABASE_URL"; exit 1; }
+          case "$TEST_DATABASE_URL" in
+            *kgnucuzqiauufyiageez*) echo "Refusing: Production target"; exit 1 ;;
+            *zscquwqjcjdzswbwzvsc*) ;;
+            *) echo "Refusing: URL is not the approved Test project"; exit 1 ;;
+          esac
+
+      - name: Check Test publishable key
+        env:
+          KEY: ${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}
+        run: |
+          set -euo pipefail
+          test -n "$KEY" || { echo "Missing VITE_SUPABASE_PUBLISHABLE_KEY"; exit 1; }
+          code=$(curl -s -o /dev/null -w '%{http_code}' \
+            -H "apikey: $KEY" \
+            -H "Authorization: Bearer $KEY" \
+            "https://zscquwqjcjdzswbwzvsc.supabase.co/rest/v1/")
+          echo "Test REST HTTP: $code"
+          test "$code" = "200"
+
+      - name: Install PostgreSQL client
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client
+
+      - name: Read-only Test inventory
+        env:
+          TEST_DATABASE_URL: ${{ secrets.TEST_DATABASE_URL }}
+        run: |
+          set -euo pipefail
+          psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -Atc "select current_database(), current_user, current_setting('server_version');"
+          if psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -Atc "select to_regclass('supabase_migrations.schema_migrations') is not null;" | grep -q '^t$'; then
+            psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -Atc "select count(*) from supabase_migrations.schema_migrations;"
+            psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -Atc "select version from supabase_migrations.schema_migrations order by version;" > /tmp/remote_versions.txt
+            ls supabase/migrations | sed -E 's/^([0-9]{14})_.*/\1/' | sort -u > /tmp/local_versions.txt
+            echo "Remote-only migration versions:"
+            comm -13 /tmp/local_versions.txt /tmp/remote_versions.txt | head -20 || true
+            echo "Local-only migration versions:"
+            comm -23 /tmp/local_versions.txt /tmp/remote_versions.txt | head -20 || true
+          else
+            echo "supabase_migrations.schema_migrations is absent"
+          fi
