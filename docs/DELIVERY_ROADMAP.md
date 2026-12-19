@@ -1042,9 +1042,9 @@
 - [ ] اختبار E2E بمستخدم فعلي على قاعدة تطوير مستقلة معتمدة؛ لا توجد حتى الآن إعادة إنتاج حية لمسار أمر التصنيع الداخلي على Production.
 
 ### عزل تسويات الفواتير وأمنها — [Issue #28](https://github.com/mahmoudmongi/ms-factory-erp/issues/28)
-- [ ] اجتياز اختبارات DB للعميل والمورد نفسيهما في فرعين مع قيود يدوية على 1200 و2100؛ لا يجوز أن تؤثر تسوية فرع على فواتير الفرع الآخر.
-- [ ] التحقق من تطابق `invoice_settlement_for_branch` و`dashboard_invoice_outstanding` و`invoice_settlement_status` للمبيعات والمشتريات، بما يشمل FIFO والمرتجعات ورد المبالغ والفواتير المحددة.
-- [ ] التحقق من أن `invoice_settlement_status` يستخدم `security_invoker=true`، وأن RPC التسوية وDashboard يستخدمان Invoker Security، مع اختبار مستخدم Sales-only وPurchase-only.
+- [x] اختبارات DB للعميل والمورد نفسيهما في فرعين مع قيود يدوية على 1200 و2100؛ أثبتت عدم انتقال تسوية فرع إلى فواتير الفرع الآخر. CI run `50492283449` نجح.
+- [x] اختبارات DB/contract تغطي تطابق مسارات `invoice_settlement_for_branch` و`dashboard_invoice_outstanding` و`invoice_settlement_status` للمبيعات والمشتريات، بما يشمل FIFO والمرتجعات ورد المبالغ والفواتير المحددة؛ CI run `50492283449` نجح.
+- [x] اختبارات catalog وDB في CI تثبت `security_invoker=true` للـView وInvoker Security للـRPC/Dashboard، مع تغطية Sales-only وPurchase-only. لم تُطبق migration على Supabase حي بعد.
 - [ ] مراجعة Security Advisor وRLS/GRANTS بعد تطبيق migration على قاعدة تطوير معزولة فقط.
 - [ ] لا تُطبق migration `20261219130000_branch_safe_invoice_settlement_security.sql` على Production قبل نجاح اختبارات البيئة المستقلة ومراجعة التغيير وموافقة صريحة.
 
