@@ -1,5 +1,11 @@
-name: Database Backup (Production)
-# Production only: PRODUCTION_DATABASE_URL must point to kgnucuzqiauufyiageez.
+name: Database Backup (QA)
+
+# Automated logical backup of the QA Supabase Postgres database to a
+# private Backblaze B2 bucket. Secrets live in GitHub Actions secrets ONLY:
+#   QA_DATABASE_URL, B2_BUCKET, B2_KEY_ID, B2_APP_KEY, B2_REGION
+# See docs/BACKUP_RUNBOOK.md. NOTE: GitHub only runs schedule and
+# workflow_dispatch workflows from the default branch, so both start
+# once development-next replaces main (as planned).
 on:
   schedule:
     - cron: '17 2 * * *'
@@ -9,11 +15,14 @@ on:
         description: 'Retention in days (older B2 backups are deleted)'
         required: false
         default: '30'
+
 permissions:
   contents: read
+
 concurrency:
-  group: database-backup-production
+  group: database-backup-qa
   cancel-in-progress: false
+
 jobs:
   backup:
     runs-on: ubuntu-latest
@@ -27,11 +36,9 @@ jobs:
           node-version: 20
       - name: Install PostgreSQL client and AWS CLI
         run: sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client awscli
-      - name: Dump Production database and upload to Backblaze B2
+      - name: Dump QA database and upload to Backblaze B2
         env:
-          DATABASE_URL: ${{ secrets.PRODUCTION_DATABASE_URL }}
-          EXPECTED_SUPABASE_PROJECT_REF: kgnucuzqiauufyiageez
-          BACKUP_LABEL: production
+          DATABASE_URL: ${{ secrets.QA_DATABASE_URL }}
           B2_BUCKET: ${{ secrets.B2_BUCKET }}
           B2_KEY_ID: ${{ secrets.B2_KEY_ID }}
           B2_APP_KEY: ${{ secrets.B2_APP_KEY }}
@@ -40,4 +47,4 @@ jobs:
         run: node scripts/backup-db.mjs
       - name: Job summary
         if: success()
-        run: echo "Production backup completed and uploaded to Backblaze B2." >> "$GITHUB_STEP_SUMMARY"
+        run: echo "QA backup completed and uploaded to Backblaze B2 (see docs/BACKUP_RUNBOOK.md)." >> "$GITHUB_STEP_SUMMARY"

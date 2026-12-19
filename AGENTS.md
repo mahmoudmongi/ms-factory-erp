@@ -17,11 +17,10 @@
 
 ## البيئات والأسرار (خطأ واحد مكلف)
 
-- **Production — MS-Factory-ERP:** Supabase `kgnucuzqiauufyiageez`; Worker الإنتاج `ms-factory-erp`. لا تُجرَ عليه migrations أو اختبارات أو تعديلات تشغيلية دون موافقة صريحة منفصلة.
-- **Test — ms-factory-erp-Test:** Supabase `zscquwqjcjdzswbwzvsc`; هو المشروع الوحيد المسموح للتطوير والاختبار وmigrations التجريبية.
-- `check:env-isolation` يفشل إذا أشار `.env.example`/`.env.local` إلى Production، ويقبل Test فقط. شغّله قبل أي migration أو نشر.
-- انسخ `.env.example` إلى `.env.local` (قيمه الافتراضية تشير إلى Test). **يُمنع منعاً باتاً** وضع `service_role`/أي سر في `VITE_*` أو المتصفح.
-- نشر التطوير فقط: `npx wrangler deploy --config wrangler.dev.jsonc` (Worker `ms-factory-erp-dev`) ويجب أن يتصل بـ Test. Worker الإنتاج `ms-factory-erp` يجب أن يتصل بـ Production فقط؛ لا تنشره ضمن دورة التطوير.
+- QA (المسموح الوحيد للتطوير/الاختبار): Supabase `kgnucuzqiauufyiageez`. الإنتاج محظور: Supabase `zscquwqjcjdzswbwzvsc` وWorker `ms-factory-erp` — أي مساس به يحتاج موافقة صريحة منفصلة.
+- `check:env-isolation` يفشل إذا أشار `.env.example`/`.env.local` للإنتاج (وُضع بعد حادثة تطبيق 26 migration على الإنتاج بالخطأ 2026-12-09). شغّله قبل أي migration أو نشر.
+- انسخ `.env.example` إلى `.env.local` (قيمه الافتراضية تشير إلى QA). **يُمنع منعاً باتاً** وضع `service_role`/أي سر في `VITE_*` أو المتصفح.
+- نشر التطوير فقط: `npx wrangler deploy --config wrangler.dev.jsonc` (Worker `ms-factory-erp-dev`)؛ **يُمنع** `wrangler.jsonc` في دورة التطوير. نجاح النشر/CI يثبت بناء الحزمة فقط، لا جاهزية العمل.
 
 ## Git والفروع
 
