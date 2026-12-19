@@ -350,10 +350,10 @@ console.log("Custom field validation migration contract passed: definition looku
 
 assert.ok(stages.includes("canWriteSubcontracting") && stages.includes("canWriteProduction"), "External stages must enforce separate production and subcontracting permissions.");
 assert.ok(app.includes('allowedModules.includes("production")||allowedModules.includes("subcontracting")'), "Subcontracting-only users must be able to open external stages.");
-assert.ok(stages.includes("p_warehouse_id:sendDraft.warehouse_id"), "Every external-stage dispatch must send its required warehouse.");
+assert.ok(stages.includes("p_warehouse_id:needsWarehouse?sendDraft.warehouse_id:null"), "External-stage dispatch must omit the warehouse for the first subcontract stage and send it for later stages or internal production.");
 assert.ok(!stages.includes("شكري اسعد"), "External stage defaults must not hard-code a contractor.");
 assert.ok(stages.includes("dispatchableQuantity(op)"), "Stage dispatch quantity must be capped by prior accepted output.");
-assert.ok(stages.includes('active.subcontract_job_id&&!["in_progress","ready_to_receive"].includes(jobMap.get(active.subcontract_job_id)?.status||"")'), "External subcontract stage dispatch must be blocked in the UI until its parent job is ready.");
+assert.ok(stages.includes('!["in_progress","ready_to_receive"].includes(jobResult.data.status)'), "External subcontract stage dispatch must re-read and validate the parent job status before the RPC.");
 assert.ok(databaseTypes.includes("create_external_subcontract_operation") && databaseTypes.includes("dispatch_subcontract_external_operation") && databaseTypes.includes("receive_subcontract_external_operation"), "External subcontract RPC typings must exist.");
 assert.ok(stages.includes('contractor_id:draft.parent_type==="subcontract"&&row&&"subcontractor_id" in row'), "Selecting a subcontract job must default its own subcontractor as the stage provider (explicit pick only; no open-time preset).");
 assert.ok(stages.includes('orders.filter(o=>["draft","released","in_progress"].includes(o.status))'), "Stage creation must not offer completed production orders.");
