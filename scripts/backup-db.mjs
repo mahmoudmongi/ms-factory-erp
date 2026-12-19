@@ -9,7 +9,7 @@
 //   B2_BUCKET      private bucket name
 //   B2_KEY_ID      Backblaze B2 application key ID (scoped to the bucket)
 //   B2_APP_KEY     Backblaze B2 application key secret
-//   B2_REGION      bucket region, e.g. us-west-001 (default)
+//   B2_REGION      exact Backblaze bucket region
 // Options:
 //   --dry-run          validate configuration and print the plan, no connect
 //   --local-only       keep dump+manifest locally, skip the B2 upload
@@ -39,7 +39,7 @@ const b2 = {
   bucket: process.env.B2_BUCKET || '',
   keyId: process.env.B2_KEY_ID || '',
   appKey: process.env.B2_APP_KEY || '',
-  region: process.env.B2_REGION || 'us-west-001',
+  region: process.env.B2_REGION || '',
 };
 b2.endpoint = process.env.B2_ENDPOINT || `https://s3.${b2.region}.backblazeb2.com`;
 const pgDumpBin = process.env.PG_DUMP_BIN || 'pg_dump';
@@ -49,6 +49,18 @@ function run(cmd, cmdArgs, opts = {}) {
 }
 function redact(url) {
   return String(url).replace(/\/\/([^:]*):[^@]*@/, '//$1:***@');
+}
+
+function isExpectedSupabaseTarget(connectionString, projectRef) {
+  if (!/^[a-z0-9]{20}$/.test(projectRef)) return false;
+  const parsed = new URL(connectionString);
+  if (!['postgres:', 'postgresql:'].includes(parsed.protocol)) return false;
+
+  const hostname = parsed.hostname.toLowerCase();
+  const username = decodeURIComponent(parsed.username || '');
+  const directHost = `db.${projectRef}.supabase.co`;
+  const poolerHost = hostname.endsWith('.pooler.supabase.com');
+  return hostname === directHost || (poolerHost && username === `postgres.${projectRef}`);
 }
 
 const stamp = new Date().toISOString().replace('T', '-').slice(0, 19).replace(/:/g, '-');
@@ -68,14 +80,12 @@ if (!databaseUrl) missing.push('PRODUCTION_DATABASE_URL — Production Supabase 
 if (!expectedProjectRef) missing.push('EXPECTED_SUPABASE_PROJECT_REF — required project safety guard');
 if (databaseUrl && expectedProjectRef) {
   try {
-    const parsed = new URL(databaseUrl);
-    const target = `${parsed.hostname} ${decodeURIComponent(parsed.username || '')}`;
-    if (!target.includes(expectedProjectRef)) {
-      console.error(`Refusing: connection string does not identify expected Production project ${expectedProjectRef}.`);
+    if (!isExpectedSupabaseTarget(databaseUrl, expectedProjectRef)) {
+      console.error(`Refusing: connection string host/user does not exactly identify expected Production project ${expectedProjectRef}.`);
       process.exit(1);
     }
   } catch {
-    console.error('Refusing: DATABASE_URL is not a valid URL.');
+    console.error('Refusing: DATABASE_URL is not a valid PostgreSQL URL.');
     process.exit(1);
   }
 }
@@ -83,16 +93,19 @@ if (!localOnly) {
   if (!b2.bucket) missing.push('B2_BUCKET — private Backblaze B2 bucket name');
   if (!b2.keyId) missing.push('B2_KEY_ID — B2 application key ID');
   if (!b2.appKey) missing.push('B2_APP_KEY — B2 application key secret');
+  if (!b2.region) missing.push('B2_REGION — exact Backblaze bucket region');
 }
 const pgVersion = run(pgDumpBin, ['--version']);
 const pgDumpOk = !pgVersion.error && pgVersion.status === 0;
 if (!pgDumpOk) missing.push(`pg_dump not found (install PostgreSQL client tools; looked for "${pgDumpBin}")`);
 
+if (!Number.isInteger(retainDays) || retainDays < 0) missing.push('RETAIN_DAYS — must be a non-negative integer');
+
 if (missing.length) {
   console.error(`\nMissing configuration:\n - ${missing.join('\n - ')}`);
   if (dryRun) {
     console.log('\nDry run only — not connecting. Set the values above (see docs/BACKUP_RUNBOOK.md).');
-    process.exit(0);
+    process.exit(1);
   }
   process.exit(1);
 }
@@ -175,7 +188,24 @@ if (!localOnly) {
   upload(dumpPath, `backups/${basename(dumpPath)}`);
   upload(manifestPath, `backups/${basename(manifestPath)}`);
 
-  if (Number.isFinite(retainDays) && retainDays > 0) {
+  const verifyUploadedSize = (localPath) => {
+    const key = `backups/${basename(localPath)}`;
+    const head = run('aws', [
+      's3api', 'head-object', '--bucket', b2.bucket, '--key', key,
+      '--endpoint-url', b2.endpoint, '--query', 'ContentLength', '--output', 'text',
+    ], { env: awsEnv });
+    const remoteSize = Number(String(head.stdout || '').trim());
+    const localSize = statSync(localPath).size;
+    if (head.error || head.status !== 0 || !Number.isFinite(remoteSize) || remoteSize !== localSize) {
+      console.error(`Remote verification failed for s3://${b2.bucket}/${key}; local size=${localSize}, remote size=${String(head.stdout || '').trim() || 'unavailable'}.`);
+      process.exit(1);
+    }
+    console.log(`Verified remote object size: ${key} (${remoteSize} bytes)`);
+  };
+  verifyUploadedSize(dumpPath);
+  verifyUploadedSize(manifestPath);
+
+  if (retainDays > 0) {
     console.log(`Pruning backups older than ${retainDays} day(s)...`);
     const list = run('aws', ['s3', 'ls', `s3://${b2.bucket}/backups/`, '--recursive', '--endpoint-url', b2.endpoint], { env: awsEnv });
     if (!list.error && list.status === 0) {
