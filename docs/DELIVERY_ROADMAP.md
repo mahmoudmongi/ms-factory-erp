@@ -1059,7 +1059,7 @@
 - [ ] اجتياز اختبارات migration `20261219154000_invoker_wrappers_for_draft_mutations.sql` للتحقق من أن 5 RPCs العامة تعمل بـInvoker Security وأن private helpers محمية بصلاحيات authenticated فقط.
 - [ ] التأكد من عدم تراجع إنشاء القيود اليدوية وتعديل فواتير/أوامر/مرتجعات المسودة بعد تحويل الـwrappers إلى Invoker.
 - [ ] التحقق من وجود فهرسي FK لجدول `private.manager_import_manufacturing_costs` بعد تطبيق migration على قاعدة تطوير معزولة.
-- [ ] مراجعة `create_expense_voucher_draft` المتبقية كـ SECURITY DEFINER public RPC وتحويلها أو اعتماد استثناء موثق.
+- [ ] التحقق من أن `create_expense_voucher_draft` أصبحت Invoker wrapper وأن private implementation ترفض anon/service_role وتقبل المستخدم المصرح فقط.
 - [ ] تفعيل Leaked Password Protection من إعدادات Supabase Auth بعد اعتماد السياسة واختبارها.
 - [ ] لا تحذف الـ160 index غير المستخدمة ولا تضف RLS Policies لجداول الاستيراد الخاصة دون أدلة workload/قرار أمني.
 
@@ -1076,7 +1076,7 @@
 
 ### استكمال مراجعة الأمان والمطابقة
 - [ ] معالجة Critical Security Definer View عبر migration واختبار الصلاحيات، دون تحويل عشوائي لكل دوال SECURITY DEFINER.
-- [ ] مراجعة دالة `create_expense_voucher_draft` المتبقية كـ public SECURITY DEFINER؛ تحويلها إلى invoker wrapper/private helper أو توثيق واعتماد سبب الاحتفاظ بها بعد مراجعة الصلاحيات.
+- [ ] التحقق بعد migration من تحويل دوال Security Advisor السبع إلى public Invoker wrappers مع بقاء private helpers محمية بالـpermissions وsearch_path فارغ.
 - [ ] اتخاذ قرار واعتماد تفعيل Leaked Password Protection في Auth Production؛ لم يتم تغيير إعدادات Auth.
 - [ ] توحيد استعلام مطابقة حسابات المخزون 1300/1310/1320 مع تقييم FIFO وتحليل الفرق قبل أي تسوية مالية.
 - [ ] تحليل مستندات وقيود منظمة QAAUDITT المرحّلة دون حذف أو تعديل قبل خطة معتمدة.
