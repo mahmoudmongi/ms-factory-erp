@@ -1085,3 +1085,16 @@
 - [x] Security Advisor على Production ما زال يعرض 1 Critical: view `public.invoice_settlement_status` يعمل بصلاحيات المالك؛ و7 Warnings لدوال SECURITY DEFINER قابلة للاستدعاء من authenticated؛ وتحذير Leaked Password Protection. أسماء الدوال السبعة مثبتة في تقرير الفحص الحي: `create_expense_voucher_draft`, `create_journal_draft`, `edit_draft_purchase_return`, `edit_draft_sales_return`, `invoice_settlement_for_branch`, `update_draft_invoice_line_with_reason`, `update_draft_trade_document_line_with_reason`.
 - [ ] لا تُطبّق migrations الموجودة على Test إلى Production لمجرد أن Test تجاوزتها؛ يلزم مراجعة اختلافات schema وسجل الترحيل، backup/restore drill موثق، خطة rollout/rollback، ثم موافقة مستقلة صريحة.
 - [ ] لا تُعتبر Production جاهزة قبل معالجة Critical view و7 function warnings والتحقق من نتائجها على بيئة معزولة، مع تفعيل Leaked Password Protection بعد تقييم أثره على المستخدمين.
+
+
+## إعادة فحص PR #26 على الرأس الحالي — 2026-12-19
+
+- [x] أُعيد جلب بيانات PR #26 من GitHub: ما زال مفتوحاً وDraft، والرأس الحالي `1511e024a08d7e2b6894c476553953674d0807b1`، وعدد الملفات المتغيرة 41. لا توجد GitHub Actions runs مرتبطة بهذا الرأس عند الفحص (`workflow_runs=[]`). لا يُعد نجاح CI على رأس أقدم دليلاً على الرأس الحالي.
+- [x] روجعت تغييرات `.env.example` و`README.md` و`docs/ARCHITECTURE.md` و`docs/DATABASE_ENVIRONMENTS.md` و`.github/workflows/test-migrate.yml` و`package.json` وفحوص عزل البيئة. إزالة `test-migrate.yml` من PR #26 غير مقبولة؛ الملف موجود في `development-next` ويحمي مسار migrations المصرح به لـTest.
+- [x] فحص عزل البيئة في PR #26 يضيف حماية جيدة: يفرض placeholders في `.env.example`، ويرفض Production وURL المزيف ومفاتيح service-role، ويسمح بـTest فقط مع `MSF_ALLOW_QA_TEST_DATABASE=1`. لكن `docs/ARCHITECTURE.md` في PR نفسه يصف Test القديمة بأنها غير معتمدة ويقول لا توجد قاعدة تطوير معتمدة؛ هذا يتعارض مع سجل المشروع الحالي وتفويض المستخدم الصريح لاستخدام Test للترحيلات المختارة واختبارات الكتابة. يجب توحيد السياسة قبل استخراج هذه الملفات.
+- [x] `.env.example` في PR #26 يزيل URL والمفتاح العام الحيين من القالب، وهو اتجاه أمني صحيح ويستحق نقلاً انتقائياً بعد إعادة تأسيسه على `development-next` والحفاظ على Test كبيئة اختبار مصرح بها فقط.
+- [x] تغييرات `.github/workflows/backup.yml` في PR #26 تشرح أن الجدولة والتشغيل اليدوي يصبحان متاحين بعد دمج الملف في الفرع الافتراضي `main`. هذا توضيح توثيقي فقط؛ لا يثبت وجود أسرار صحيحة أو نجاح Backup فعلي.
+- [x] وصف PR #26 الحالي يحتوي أرقاماً متضاربة عن التباعد: نصه يذكر 186 ahead / 18 behind، بينما سجل المقارنة الأقدم في هذه الخارطة يذكر 201 ahead / 104 behind. لم أعتمد أياً منهما كرقم حالي دون Compare API موثوق؛ يلزم إعادة المقارنة قبل أي rebase أو cherry-pick.
+- [x] نص PR #26 يذكر أن سجل Test أصبح 318 بعد تطبيق 26 migration، لكن الفحص الحي الأحدث الموثق في هذا المستودع يسجل 350 migration وآخرها `20261219163139_fix_invoice_settlement_tax_inclusion`. لذلك لا تستخدم ادعاءات PR التاريخية كخط أساس حالي ولا تعاود تطبيق migrations منه.
+- [ ] لا تدمج PR #26. استخرج فقط التغييرات المفيدة بعد إعادة تأسيسها على `development-next`، وإضافة اختبارات، وتشغيل CI على الرأس الجديد، ومراجعة كل migration مقابل سجل Test الفعلي.
+- [ ] لم تُنشأ migration التصنيع الخارجي في هذه الخطوة؛ ما زالت فجوة DB المسجلة أعلاه بحاجة إلى بيئة محلية فيها Supabase CLI وPGlite harness. لم تُنفذ أي كتابة أو migration على Test أو Production.
