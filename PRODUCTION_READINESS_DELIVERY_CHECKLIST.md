@@ -125,7 +125,7 @@
 > ## 9. QA/Test — بيئة اختبار معتمدة بتفويض المستخدم مع حماية البيانات القائمة
 > - [x] تأكيد أن QA وTest اسمان لنفس المشروع `zscquwqjcjdzswbwzvsc` وحالته `ACTIVE_HEALTHY`؛ المستخدم فوّض صراحةً في 2026-12-19 تشغيل migrations مختارة واختبارات كتابة مضبوطة.
 > - [x] تأكيد أن Production منفصل: `kgnucuzqiauufyiageez`، ويحظر استخدامه للاختبار.
-> - [x] خط أساس المطابقة: 292 إصداراً مقابل 379 ملفاً. بعد تطبيق 10 migrations مختارة أصبح السجل 302 إصداراً. ما زال اختلاف أسماء/إصدارات الترحيلات قائماً ويجب استكمال إعادة المطابقة؛ التقرير `docs/QA_TEST_MIGRATION_RECONCILIATION_20261219.md`.
+> - [x] خط أساس المطابقة: 292 إصداراً مقابل 379 ملفاً. بعد تطبيق 17 migrations مختارة أصبح السجل 309 إصداراً. ما زال اختلاف أسماء/إصدارات الترحيلات قائماً ويجب استكمال إعادة المطابقة؛ التقرير `docs/QA_TEST_MIGRATION_RECONCILIATION_20261219.md`.
 > - [ ] جرد Worker التطوير وGitHub secrets؛ لا تستخدم Worker Dev حتى يُعاد ربطه بمشروع تطوير مستقل معتمد.
 > - [ ] إثبات نسخة احتياطية قابلة للاستعادة قبل أي اختبار يترك بيانات دائمة أو أي migration تغيّر بيانات الأعمال؛ اختبارات SQL المنفذة حتى الآن كانت معاملات ROLLBACK.
 > - [ ] استكمال الاختبارات الاصطناعية داخل transactions مع rollback؛ يمنع reset/truncate/reseed أو تعديل بيانات الأعمال القائمة.
@@ -173,10 +173,19 @@
 ## ملحق تنفيذ Test بعد التفويض الصريح — 2026-12-19
 
 - [x] المستخدم فوّض استخدام QA/Test نفسها لتشغيل migrations واختبارات الكتابة؛ لا توجد قاعدة ثالثة ولا تغيير على Production.
-- [x] طُبقت 10 migrations على QA/Test بعد فحص الاعتماديات: `draft_edit_reason_and_returns`, `cash_voucher_cost_order_capitalization`, `external_operation_stage_cost`, `invoker_wrappers_for_draft_mutations`, `harden_private_mutation_search_paths_and_fk_indexes`, `invoker_expense_voucher_wrapper`, `branch_safe_invoice_settlement_security`, `revoke_service_role_settlement_access`, `manual_journal_direction`, `restore_invoker_manual_journal_wrapper`.
+- [x] طُبقت 10 migrations على QA/Test بعد فحص الاعتماديات: `draft_edit_reason_and_returns`, `cash_voucher_cost_order_capitalization`, `external_operation_stage_cost`, `invoker_wrappers_for_draft_mutations`, `harden_private_mutation_search_paths_and_fk_indexes`, `invoker_expense_voucher_wrapper`, `branch_safe_invoice_settlement_security`, `revoke_service_role_settlement_access`, `manual_journal_direction`, `restore_invoker_manual_journal_wrapper`, `issue_production_materials_selected`, `production_partial_issue_completion`, `fifo_inventory_costing`, `full_consumption_issue_costing`, `exclude_waste_from_production_output_cost` (superseded by `restore_full_issue_production_costing`), `drop_legacy_material_usage_rpcs`, `restore_full_issue_production_costing`.
 - [x] عُدلت migration التسويات لإزالة الاعتماد على `documents.tax_amount` غير الموجود في مخطط Test؛ أصبح صافي الفاتورة يحسب من `line_total - header_discount_amount` بما يطابق مخطط Test الفعلي.
 - [x] اختبار 22023 للتعهيد: رفض مخزن للمرحلة الأولى، رفض المرحلة التالية قبل اكتمال السابقة، قبول الإرسال الأول دون مخزن، قبول الاستلام في مخزن، ثم قبول إرسال المرحلة التالية من مخزن الاستلام. الاختبار كله داخل ROLLBACK، وتم التحقق من عدم بقاء أي سجلات اختبار.
 - [x] اختبارات صلاحيات التسوية: استدعاء فرع مصرح به، رفض فرع غير مصرح به بـ42501، ورفض حساب تسوية غير صالح بـ22023. كلها داخل ROLLBACK.
-- [ ] إكمال اختبارات GL/FIFO وE2E من الواجهة، ومطابقة سجل Migrations المتبقي، وتسوية بيانات Manager الحقيقية على Test دون تعديل سجلاتها.
+- [ ] إكمال E2E من الواجهة، ومطابقة سجل Migrations المتبقي، وتسوية بيانات Manager الحقيقية على Test دون تعديل سجلاتها.
 - [ ] معالجة RLS المعطل على `private.manager_import_exceptions` بعد تحديد السياسات المناسبة؛ لا تطبق `ENABLE ROW LEVEL SECURITY` وحده دون تصميم سياسة أو إثبات أن الوصول محصور في وظائف داخلية.
 - [ ] تم إغلاق صلاحيات `service_role` على دوال التسوية المختبرة؛ يلزم إعادة فحص شامل لبقية RPCs وAdvisors.
+
+
+### نتيجة دورة الإنتاج الداخلي الكاملة
+- تم إنشاء مخزون اصطناعي 10 وحدات خام بسعر 5 داخل transaction، وإصدار الكمية المطلوبة لأمر إنتاج، والتحقق من منع تجاوز المطلوب.
+- بعد إصدار كامل الخامات أصبح الأمر `ready_to_receive`، ولم يسمح الاستلام قبل فحص جودة نهائي معتمد.
+- بعد اعتماد الجودة تم استلام المنتج النهائي وأصبح الأمر `completed`؛ في اختبار كامل كانت تكلفة الوحدة 25 (إجمالي تكلفة خامات 250 ÷ 10 وحدات) مع قبول كامل.
+- اختبار قبول جزئي/هالك: قبول وحدة ورفض/إهلاك وحدة؛ تكلفة الوحدة بقيت 25، وتم إنشاء قيد الهالك debit 7300 / credit 1310 بقيمة 25، واستلام وحدة مقبولة فقط.
+- تم اختبار dispatch خامات التعهيد بمتوسط FIFO 16.25، ورفض المخزن خارج الفرع ورفض الأمر المغلق. جميع السيناريوهات ROLLBACK.
+- ملحوظة: تجربة أولية عبر RPC استهلاك يدوي قديم أعطت تكلفة مختلفة؛ اتضح أن مسار RPC هذا متقاعد عمداً بواسطة `drop_legacy_material_usage_rpcs`. أُعيدت دالة تكلفة الاستلام إلى قاعدة full-issue المعتمدة، وأُعيد الاختبار على المسار الحالي بنجاح. لا تُعامل التجربة القديمة كعيب في المسار الحالي.
