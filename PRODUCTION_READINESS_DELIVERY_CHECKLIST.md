@@ -308,9 +308,9 @@
 
 ### حالة Migration drift — مقارنة كاملة بين Test وdevelopment-next (2026-12-19)
 
-- [x] تم استخراج قائمة الملفات من Git tree لفرع development-next: **378 ملف SQL migration**.
-- [x] تم استخراج سجل قاعدة Test مباشرة: **347 migration**، وآخرها `20261219151205 fix_import_logs_org_scope`.
-- [x] التطابق الحرفي (version + name): **136 من 347**.
+- [x] تم استخراج قائمة الملفات من Git tree لفرع development-next: **379 ملف SQL migration**.
+- [x] تم استخراج سجل قاعدة Test مباشرة: **348 migration**، وآخرها `20261219152239 secure_quality_receipt_link_wrappers`.
+- [x] التطابق الحرفي (version + name): **137 من 348**.
 - [ ] اختلافات السجل/المصدر:
   - **193** سجلًا في Test لها ملف محلي بالاسم نفسه لكن برقم version مختلف؛ يلزم إثبات أن SQL متطابق دلاليًا قبل أي توحيد.
   - **5** سجلات لها version محلي مطابق لكن اسم الملف مختلف؛ تشمل أربع migrations قديمة للمحاسبة وملف تفضيلات الواجهة.
@@ -390,9 +390,18 @@
 ### إصلاح نطاق منظمة سجلات الاستيراد
 - [x] فُحصت سياسات RLS الحية على Test لجدول import_logs: SELECT وDELETE يشترطان عضوية الفرع وصلاحية الإعدادات، بالإضافة إلى أن الفرع يتبع organization_id المسجل على الصف.
 - [x] سياسة INSERT تشترط user_id الحالي وصلاحية الوحدة وأن الفرع تابع للمنظمة المسجلة.
-- [x] أُضيف ملف المصدر 20261219151205_fix_import_logs_org_scope.sql إلى development-next بناءً على التعريفات الحية لسياسات SELECT/DELETE.
+- [x] أُضيف ملف المصدر 20261219151205_fix_import_logs_org_scope.sql إلى development-next بناءً على تعريفات سياسات INSERT/SELECT/DELETE الحية؛ تم تأهيل import_logs.organization_id صراحةً لتفادي ربطه بعمود branches.organization_id داخل الاستعلام الفرعي.
 - [x] أُضيف اختبار في tests/db/accounting.test.mjs يحاول قراءة/حذف سجل يحمل branch صحيحاً وorganization_id مزيفاً، ويحاول إدراج سجل بنفس mismatch؛ يجب أن يمنع RLS القراءة والحذف والإدراج.
-- [ ] CI لهذا الاختبار قيد التنفيذ في run 50504105596؛ لا يغلق البند قبل نجاح الاختبار الجديد.
+- [x] اختبار rollback مباشر على Test رفض إدراج سجل بمنظمة لا تطابق فرعه (SQLSTATE 42501). CI run 50504105596 كشف أن نسخة المصدر الأولى لم تؤهل organization_id في سياسة INSERT؛ تم تصحيح المصدر في commit ef81db463f671c96bc1f5a96c5374e81c6846777. CI run 50504543531 يعيد اختبار النسخة المصححة، وكان db-invariants لا يزال قيد التنفيذ عند آخر فحص.
+
+
+### إصلاح صلاحيات ربط فحص الجودة باستلام الإنتاج/التعهيد
+- [x] اكتُشف أن public.receive_production_output وpublic.receive_subcontract_output كانا SECURITY INVOKER ويكتبان في quality_receipt_links دون INSERT grant أو INSERT policy للمستخدم authenticated؛ لذلك يفشل الاستلام بعد تنفيذ خطوات الإنتاج/الجودة.
+- [x] تم الحفاظ على عدم منح INSERT مباشر على quality_receipt_links. بدلاً من ذلك، جُعل الغلافان SECURITY DEFINER مع search_path فارغ، مع الإبقاء على استدعاء private.quality_inspection_for_receipt وprivate.receive_*_output_impl اللذين يتحققان من auth.uid وصلاحيات الجودة والتصنيع/التعهيد والمخزون.
+- [x] طُبق على Test migration 20261219152239_secure_quality_receipt_link_wrappers؛ تحقق أن anon_execute=false وauthenticated_execute=true وservice_role_execute=true، وأن search_path فارغ لكلا الغلافين.
+- [x] اختبار rollback حقيقي على Test نجح: أمر تصنيع، صرف خامات، فحص جودة واعتماد، استلام عبر public.receive_production_output، إنشاء quality_receipt_links، ثم رفض عكس manufacturing_cost_journal_id. لم تبقَ أي سجلات تجريبية بعد ROLLBACK، وعادت الفترة المحاسبية إلى closed.
+- [x] أضيف اختبار PGlite في tests/db/accounting.test.mjs للتحقق من حماية الغلافين وعدم منح INSERT مباشر على جدول روابط الجودة.
+- [ ] CI للغلافين: build وedge-functions نجحا في التشغيلين 50504480855 و50504499649؛ db-invariants كان قيد التنفيذ عند آخر فحص. لا يغلق البند قبل نجاح اختبار ACC-H09.
 
 ### إعادة ضبط اختبار حارس عكس تكلفة التصنيع
 - [x] تحليل فشل run 50503312051: السبب FK products_org_product_kind_fk في fixture الجديد.
