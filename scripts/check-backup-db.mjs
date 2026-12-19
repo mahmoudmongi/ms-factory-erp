@@ -74,7 +74,7 @@ try {
   const fakePgDump = join(tempRoot, 'fake-pg-dump');
   const fakePgRestore = join(tempRoot, 'fake-pg-restore');
   writeFileSync(fakePgDump, `#!/usr/bin/env node
-import { writeFileSync } from 'node:fs';
+const { writeFileSync } = require('node:fs');
 const args = process.argv.slice(2);
 if (args[0] === '--version') { console.log('pg_dump fake 1.0'); process.exit(0); }
 const index = args.indexOf('--file');
