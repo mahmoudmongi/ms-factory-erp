@@ -2249,7 +2249,7 @@ test('import logs cannot cross the organization boundary of an authorized branch
   await db.close();
 });
 
-test('quality receipt links are written only through permission-checked definer wrappers (ACC-H09)', async () => {
+test('quality receipt links are written only through a private permission-checked definer helper (ACC-H09)', async () => {
   const db = await openDb();
   const { rows } = await db.query(`
     select p.proname,p.prosecdef,p.proconfig,
@@ -2266,15 +2266,32 @@ test('quality receipt links are written only through permission-checked definer 
   `);
   assert.equal(rows.length, 2, 'both production and subcontract receipt wrappers must exist');
   for (const row of rows) {
-    assert.equal(row.prosecdef, true, `${row.proname} must run with trusted owner privileges for its internal quality link write`);
+    assert.equal(row.prosecdef, false, `${row.proname} must remain SECURITY INVOKER`);
     assert.ok((row.proconfig ?? []).some(x => x === 'search_path=""' || x === 'search_path='), `${row.proname} must pin an empty search_path`);
     assert.equal(row.anon_execute, false, `${row.proname} must not be callable by anon`);
     assert.equal(row.authenticated_execute, true, `${row.proname} must remain callable by authenticated users`);
     assert.equal(row.service_role_execute, true, `${row.proname} must remain callable by service_role`);
     assert.match(row.definition, /private\.quality_inspection_for_receipt/);
     assert.match(row.definition, /private\.receive_(production|subcontract)_output_impl/);
-    assert.match(row.definition, /insert into public\.quality_receipt_links/);
+    assert.match(row.definition, /private\.link_quality_receipt_impl/);
   }
+  const { rows: helperRows } = await db.query(`
+    select p.prosecdef,p.proconfig,
+      has_function_privilege('anon',p.oid,'EXECUTE') as anon_execute,
+      has_function_privilege('authenticated',p.oid,'EXECUTE') as authenticated_execute,
+      has_function_privilege('service_role',p.oid,'EXECUTE') as service_role_execute,
+      pg_get_functiondef(p.oid) as definition
+    from pg_proc p
+    where p.oid='private.link_quality_receipt_impl(uuid,text,uuid,uuid,numeric,numeric,numeric)'::regprocedure
+  `);
+  assert.equal(helperRows.length, 1, 'private link helper must exist');
+  assert.equal(helperRows[0].prosecdef, true, 'only the private helper may run as SECURITY DEFINER');
+  assert.ok((helperRows[0].proconfig ?? []).some(x => x === 'search_path=""' || x === 'search_path='), 'private helper must pin an empty search_path');
+  assert.equal(helperRows[0].anon_execute, false, 'anon must not call the private helper');
+  assert.equal(helperRows[0].authenticated_execute, true, 'authenticated receipt workflow must call the helper');
+  assert.equal(helperRows[0].service_role_execute, true, 'service role compatibility must be retained');
+  assert.match(helperRows[0].definition, /Only the receipt creator can link its quality inspection/);
+  assert.match(helperRows[0].definition, /Quality dispositions do not match receipt accepted\/rejected quantities/);
   const tableAccess = await db.query(`
     select has_table_privilege('authenticated','public.quality_receipt_links','INSERT') as authenticated_insert,
            has_table_privilege('anon','public.quality_receipt_links','INSERT') as anon_insert
