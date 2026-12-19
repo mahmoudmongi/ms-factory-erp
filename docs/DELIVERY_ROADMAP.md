@@ -1109,9 +1109,9 @@
 - PR #26: Draft ومفتوح وmergeable=false، والفرع Diverged عن development-next. يجب إعادة جلب SHA وعدد ahead/behind مباشرة قبل أي قرار؛ لم يحدث rebase أو merge.nt-next (144 ahead / 1 behind). لا يوجد CI run أو status check على أحدث head؛ يلزم تشغيل CI على أحدث commit بعد تحديث الفرع.
 - PR #25: Draft ومفتوح؛ CI run 50496480338 ناجح على head 0b0e65b03468afa70913d71c83d5a75f5ca8ad5b في Build وDB Invariants وEdge Functions. لا يوجد حتى الآن دليل على Backup إنتاج حقيقي في B2 أو Restore drill ناجح.
 - قاعدة Production kgnucuzqiauufyiageez: 391 migration، وآخر migration 20261219120000_fix_sales_return_draft_delivery_units. لا تطبق ترحيلات PR #26 عليها.
-- QA/Test مشروع واحد zscquwqjcjdzswbwzvsc، فوّض المستخدم استخدامه للترحيلات المختارة واختبارات الكتابة. سجله الآن 302 migrations بعد 10 تطبيقات مضبوطة. لا تحذف أو تعيد تهيئته ولا تعدل بيانات الأعمال القائمة؛ اختبارات الكتابة الاصطناعية تتم داخل ROLLBACK.
+- QA/Test مشروع واحد zscquwqjcjdzswbwzvsc، فوّض المستخدم استخدامه للترحيلات المختارة واختبارات الكتابة. سجله الآن 309 migrations بعد 10 تطبيقات مضبوطة. لا تحذف أو تعيد تهيئته ولا تعدل بيانات الأعمال القائمة؛ اختبارات الكتابة الاصطناعية تتم داخل ROLLBACK.
 - Production Security findings لم تُغلق: Critical واحد للـSecurity Definer View، و7 Warnings لدوال SECURITY DEFINER، وتحذير Leaked Password Protection. إعداد Auth لم يتغير.
-- تم تنفيذ 10 migrations على QA/Test واختبارات كتابة داخل ROLLBACK؛ لم يحدث أي تغيير على Production أو نشر Worker. حالة التسليم: NOT READY.
+- تم تنفيذ 17 migrations على QA/Test واختبارات كتابة داخل ROLLBACK؛ لم يحدث أي تغيير على Production أو نشر Worker. حالة التسليم: NOT READY.
 
 ### شروط الإغلاق المتبقية
 1. مزامنة PR #26 مع development-next دون force-push، وحل التعارضات ومراجعة diff كاملاً.
@@ -1129,3 +1129,13 @@
 - اختبار التسويات: دوال التسوية تعمل لمستخدم مخول، ترفض فرعاً غير مخول بـ42501، وترفض control account غير صالح بـ22023؛ كلها rollback.
 - PR guard عُدّل للسماح باستخدام QA/Test فقط مع `MSF_ALLOW_QA_TEST_DATABASE=1`، مع استمرار رفض Production دائماً.
 - اختبارات إضافية نجحت: سند مصروف مع تخصيص حسابي (100) ورفض عدم تطابق التخصيص؛ إنشاء وترحيل قيد يدوي صحيح ورفض اتجاه حساب غير صحيح؛ اختبارات رفض wrappers لتعديل الفواتير والمرتجعات غير الموجودة؛ FIFO للتسويات اليدوية على فواتير البيع والشراء (30 للأقدم فقط). كل ذلك داخل ROLLBACK. تم سحب EXECUTE من service_role لدوال التسوية المعنية. ما زالت هناك فجوات: 82 ملفاً تقريباً من خط أساس الـ90 غير مطبق بالاسم (يلزم إعادة حساب دقيق)، GL/FIFO على بيانات Manager، E2E من الواجهة، وRLS المعطل على private.manager_import_exceptions. لا يوجد أي تغيير على Production.
+
+
+## استكمال اختبارات التصنيع والمخزون — 2026-12-19
+
+- أضيفت إلى QA/Test migrations: `issue_production_materials_selected`, `production_partial_issue_completion`, `fifo_inventory_costing`, `full_consumption_issue_costing`, `drop_legacy_material_usage_rpcs`، بالإضافة إلى migration تجريبية تم supersede لها بإعادة قاعدة full-issue. سجل QA/Test الحالي 309 migrations؛ Production ما زالت 391.
+- نجح dispatch خامات التعهيد على FIFO: 15 وحدة بسعر 10 و85 بسعر 20؛ إرسال 40 أعطى متوسط 16.25، مع رفض warehouse من فرع آخر ورفض job مغلق.
+- نجح إصدار خامات أمر الإنتاج الداخلي على دفعتين، منع over-issue، الانتقال إلى `ready_to_receive`، اشتراط فحص الجودة، ثم استلام المنتج النهائي.
+- اختبار الجودة الجزئية: قبول وحدة ورفض وحدة؛ تم إنشاء scrap journal بقيمة 25 (مدين 7300 ودائن 1310) مع حركة استلام لوحدة مقبولة فقط.
+- كل اختبارات الكتابة السابقة كانت داخل transactions مع ROLLBACK. بيانات Test الأصلية بقيت كما هي: documents 5، journals 5، journal_lines 10، cash_documents 1، stock_movements 0، stock_cost_layers 0، production_orders 0، production_operations 0، subcontract_jobs 1.
+- لا يوجد CI run على أحدث PR head حتى الآن، ولا يوجد Browser E2E؛ لا يزال التسليم NOT READY.
