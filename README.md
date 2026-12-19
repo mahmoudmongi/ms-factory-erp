@@ -20,16 +20,16 @@ npm run build
 ## قواعد قواعد البيانات والبيئات
 
 - **Production — MS-Factory-ERP:** Supabase project `kgnucuzqiauufyiageez`؛ يستخدمه Worker الإنتاج للعمليات الحقيقية فقط.
-- **QA / Test — ms-factory-erp-Test:** المشروع `zscquwqjcjdzswbwzvsc` هو قاعدة الاختبار الوحيدة المعتمدة، وهما اسمان لنفس المشروع.
-- استخدم QA/Test للتطوير والاختبارات والترحيلات بعد التحقق من migration history والنسخة الاحتياطية؛ لا تستخدم Production لأي اختبار.
-- لا تحذف أو تعيد تهيئة QA/Test، فهي تحتوي بيانات قائمة.
+- **Legacy Test — ms-factory-erp-Test:** المشروع `zscquwqjcjdzswbwzvsc` هو قاعدة Test القديمة (وكانت تُسمى QA في بعض الملفات). ما زال موجوداً للاحتفاظ ببياناته، لكنه **غير معتمد للتطوير أو القبول أو migrations**.
+- لا توجد حالياً قاعدة تطوير/QA مستقلة معتمدة. لا تستخدم Production أو Test القديمة في التطوير أو الاختبارات أو الترحيلات أو Worker Preview.
+- لا تحذف أو تعيد تهيئة Test القديمة حتى يتم التحقق من Production ويصدر قرار منفصل بشأن تقاعدها.
 
 ## إعداد البيئة
-انسخ `.env.example` إلى `.env.local` ثم ضع عنوان ومفتاح publishable الخاصين بقاعدة QA/Test المعتمدة فقط. الملف النموذجي يحتوي placeholders ولا يسمح بتشغيل التطبيق قبل إعداد القيم الفعلية:
+`.env.example` يحتوي placeholders فقط. لا تنشئ `.env.local` أو تضع بيانات اتصال قبل اعتماد قاعدة تطوير مستقلة. يمكن تشغيل الواجهة محلياً دون Backend؛ وبعد اعتماد مشروع غير إنتاجي مستقل، ضع URL ومفتاح publishable الخاصين به فقط في `.env.local`:
 - `VITE_SUPABASE_URL`
 - `VITE_SUPABASE_PUBLISHABLE_KEY`
 
-فحص `check:env-isolation` يسمح بقاعدة QA/Test المعتمدة فقط ويرفض Production وأي مشروع غير معتمد. لا تضع أبداً service_role أو أي مفتاح سري في متغير يبدأ بـ `VITE_`.
+فحص `check:env-isolation` يرفض Production وTest القديمة، ويقبل فقط عنوان Supabase دقيقاً لمشروع غير إنتاجي وغير متقاعد. اجتياز الفحص لا يُعد موافقة على المشروع الجديد. لا تضع أبداً service_role أو أي مفتاح سري في متغير يبدأ بـ `VITE_`.
 
 المستودع: https://github.com/mahmoudmongi/ms-factory-erp — فرع التطوير `development-next`.
 
@@ -61,7 +61,7 @@ npm run build
 تُدار مراحل الاستكمال والاختبارات ومعايير القبول في [خارطة التسليم](./docs/DELIVERY_ROADMAP.md)، وتُوثق القرارات في [قواعد المشروع](./PROJECT_RULES.md) و[سجل التنفيذ](./PROJECT_LOG.md) و[المعمارية](./docs/ARCHITECTURE.md).
 
 ## النشر
-Cloudflare Workers Builds لبيئة التطوير مرتبط بفرع `development-next`، ويستخدم `npm run build` ثم `npx wrangler deploy --config wrangler.dev.jsonc`. متغيرات البناء الأمامية لبيئة التطوير يجب أن تشير إلى QA/Test بالمرجع `zscquwqjcjdzswbwzvsc` ومفتاح publishable فقط؛ لا تستخدم Production. إعداد الإنتاج يجب أن يشير إلى Supabase Production. لا تستخدم إعداد `wrangler.jsonc` أو Worker الإنتاج ضمن دورة التطوير.
+Cloudflare Workers Builds لبيئة التطوير مرتبط بفرع `development-next`، لكن لا يُستخدم أو يُنشر حتى تُعتمد قاعدة تطوير مستقلة وتُراجع bindings. لا توجه Worker التطوير إلى Production أو Test القديمة. إعداد الإنتاج يجب أن يشير إلى Supabase Production فقط. لا تستخدم إعداد `wrangler.jsonc` أو Worker الإنتاج ضمن دورة التطوير.
 
 
 ## PWA والتثبيت
