@@ -75,7 +75,7 @@
 > | 5.6 | اختبار دورة التعهيد | إرسال المواد للمقاول، الاستهلاك، التشغيل الخارجي، الاستلام الجزئي/الكامل، التكلفة، ومطابقة WIP | [ ] |
 > | 5.7 | مراجعة تكاليف التشغيل الخارجي | مطابقة فواتير وتكاليف المقاولين مع أوامر التعهيد وحسابات الأطراف | [ ] |
 > | 5.8 | مراجعة وحدات القياس والتحويلات | اختبارات التحويل بين وحدات الشراء والمخزون والإنتاج والبيع | [ ] |
-> | 5.9 | إصلاح خطأ إرسال الخامات SQLSTATE 22023 | اختبارات DB وCI ناجحة لمسارات التصنيع الداخلي والتعهيد والمرحلة الخارجية الأولى واللاحقة، مع إثبات rollback؛ يظل اختبار E2E على قاعدة QA/Test المعتمدة مطلوباً | [ ] |
+> | 5.9 | إصلاح خطأ إرسال الخامات SQLSTATE 22023 | اختبارات SQL مضبوطة على Test نجحت لمسار المرحلة الأولى واللاحقة والاستلام والعهدة داخل ROLLBACK؛ اختبار E2E من الواجهة وCI على أحدث commit ما زالا مطلوبين | [ ] |
 > | 5.10 | مطابقة أوامر Manager المكتملة MGR-PO-27/28 | إثبات الاستلام الفعلي لـ360 Tommy و320 Armani، تفسير فرق 8 وحدات، والتحقق من احتمال تكرار SC-2026-0028 قبل أي حركة أو قيد | [ ] |
 > | 5.11 | مطابقة شطب MGR-WO-1 | ربط رأس Manager بقيمة 1,029.04 بحركات 958.39 وقيد ADJREC06 بقيمة 70.65؛ تفسير اختلاف التاريخ وغياب source_document_id والحصول على تفاصيل البنود | [ ] |
 > | 5.12 | حسم تعارض تقييم Lacoste في ملفات Manager | تفسير فرق 144,050 بين Manager API وItems Details لنفس 481 وحدة، مع الالتزام بعدم إعادة استلام 480 وحدة MGR-PO-26 التي أكد المستخدم عدم استلامها | [ ] |
@@ -118,19 +118,19 @@
 > - [ ] التحقق من أن CI ناجح على commit المرشح للتسليم، وليس على commit سابق.
 > ### تغييرات جاهزة للمراجعة وليست معتمدة بعد
 > - **PR #25:** [Production backup and retire QA workflow](https://github.com/mahmoudmongi/ms-factory-erp/pull/25) — Draft حسب آخر حالة معروفة؛ لا يُدمج قبل مراجعة diff ونجاح CI والتأكد من الأسرار واختبار النسخ والاستعادة.
- > - **PR #26:** [Retain legacy Test read-only; fix dispatch/security](https://github.com/mahmoudmongi/ms-factory-erp/pull/26) — Draft؛ يرفض Production وTest القديمة ويشترط مشروعاً غير إنتاجي مخصصاً.
+ > - **PR #26:** [Controlled QA/Test migrations and write-test validation; fix dispatch/security](https://github.com/mahmoudmongi/ms-factory-erp/pull/26) — Draft؛ يرفض Production دائماً، ويسمح بـQA/Test فقط مع `MSF_ALLOW_QA_TEST_DATABASE=1`.
 > - [ ] إعادة فحص حالة PRs وCI runs والـ jobs قبل أي قرار.
 > - [ ] مراجعة كل PR ومخرجاته وتعارضاته مع الحالة الحالية للفروع.
 > - [ ] عدم الدمج في `main` أو `development-next` إلا بعد موافقة صريحة.
-> ## 9. مشروع Test القديم — مراجعة تاريخية للقراءة فقط (ليس بيئة تطوير معتمدة)
-> - [x] تأكيد أن QA وTest اسمان لنفس مشروع Supabase القديم `zscquwqjcjdzswbwzvsc`، وحالته `ACTIVE_HEALTHY` بتاريخ 2026-12-19؛ وجوده لا يعني اعتماده للتطوير أو القبول.
+> ## 9. QA/Test — بيئة اختبار معتمدة بتفويض المستخدم مع حماية البيانات القائمة
+> - [x] تأكيد أن QA وTest اسمان لنفس المشروع `zscquwqjcjdzswbwzvsc` وحالته `ACTIVE_HEALTHY`؛ المستخدم فوّض صراحةً في 2026-12-19 تشغيل migrations مختارة واختبارات كتابة مضبوطة.
 > - [x] تأكيد أن Production منفصل: `kgnucuzqiauufyiageez`، ويحظر استخدامه للاختبار.
-> - [x] إعداد تقرير مطابقة migrations للقراءة فقط: 292 إصداراً في Test مقابل 379 ملفاً في الفرع؛ 90 اسماً غير مسجل و3 أسماء مسجلة بلا ملف مطابق، مع اختلافات في أرقام الإصدارات. التقرير `docs/QA_TEST_MIGRATION_RECONCILIATION_20261219.md`؛ لم تُنفذ migrations أو writes.
+> - [x] خط أساس المطابقة: 292 إصداراً مقابل 379 ملفاً. بعد تطبيق 10 migrations مختارة أصبح السجل 302 إصداراً. ما زال اختلاف أسماء/إصدارات الترحيلات قائماً ويجب استكمال إعادة المطابقة؛ التقرير `docs/QA_TEST_MIGRATION_RECONCILIATION_20261219.md`.
 > - [ ] جرد Worker التطوير وGitHub secrets؛ لا تستخدم Worker Dev حتى يُعاد ربطه بمشروع تطوير مستقل معتمد.
-> - [ ] التحقق من نسخة احتياطية قابلة للاستعادة قبل اختبارات الكتابة.
-> - [ ] تنفيذ اختبارات اصطناعية معزولة داخل transactions مع rollback؛ يمنع reset/truncate/reseed أو حذف البيانات القائمة.
-> - [ ] تشغيل اختبارات E2E للتصنيع والتعهيد والتسويات والصلاحيات على قاعدة تطوير مستقلة معتمدة؛ لا توجد قاعدة كهذه حالياً.
-> - [x] إبقاء Test القديمة دون حذف أو reset حتى يتم التحقق من Production ويصدر قرار منفصل؛ أي مشروع تطوير جديد يتطلب موافقة منفصلة.
+> - [ ] إثبات نسخة احتياطية قابلة للاستعادة قبل أي اختبار يترك بيانات دائمة أو أي migration تغيّر بيانات الأعمال؛ اختبارات SQL المنفذة حتى الآن كانت معاملات ROLLBACK.
+> - [ ] استكمال الاختبارات الاصطناعية داخل transactions مع rollback؛ يمنع reset/truncate/reseed أو تعديل بيانات الأعمال القائمة.
+> - [ ] تشغيل اختبارات E2E من الواجهة على QA/Test بعد تجهيز مسار التطبيق المحلي المعزول؛ لا توجّه Worker أو Preview عامة إلى QA/Test.
+> - [x] الإبقاء على QA/Test وعدم حذفها أو reset لها؛ لا تنشئ قاعدة ثالثة دون طلب منفصل.
 > ## 10. بوابات الاعتماد والتسليم النهائي
 > - [ ] **Gate A — سلامة البيانات:** لا فروق محاسبية أو مخزنية غير مفسرة، وكل الاستثناءات موثقة ومعتمدة.
 > - [ ] **Gate B — الأمان:** إغلاق Critical/High، وإثبات عزل المؤسسات والفروع والصلاحيات.
@@ -173,10 +173,10 @@
 ## ملحق تنفيذ Test بعد التفويض الصريح — 2026-12-19
 
 - [x] المستخدم فوّض استخدام QA/Test نفسها لتشغيل migrations واختبارات الكتابة؛ لا توجد قاعدة ثالثة ولا تغيير على Production.
-- [x] طُبقت 7 migrations على QA/Test بعد فحص الاعتماديات: `draft_edit_reason_and_returns`, `cash_voucher_cost_order_capitalization`, `external_operation_stage_cost`, `invoker_wrappers_for_draft_mutations`, `harden_private_mutation_search_paths_and_fk_indexes`, `invoker_expense_voucher_wrapper`, `branch_safe_invoice_settlement_security`.
+- [x] طُبقت 10 migrations على QA/Test بعد فحص الاعتماديات: `draft_edit_reason_and_returns`, `cash_voucher_cost_order_capitalization`, `external_operation_stage_cost`, `invoker_wrappers_for_draft_mutations`, `harden_private_mutation_search_paths_and_fk_indexes`, `invoker_expense_voucher_wrapper`, `branch_safe_invoice_settlement_security`, `revoke_service_role_settlement_access`, `manual_journal_direction`, `restore_invoker_manual_journal_wrapper`.
 - [x] عُدلت migration التسويات لإزالة الاعتماد على `documents.tax_amount` غير الموجود في مخطط Test؛ أصبح صافي الفاتورة يحسب من `line_total - header_discount_amount` بما يطابق مخطط Test الفعلي.
 - [x] اختبار 22023 للتعهيد: رفض مخزن للمرحلة الأولى، رفض المرحلة التالية قبل اكتمال السابقة، قبول الإرسال الأول دون مخزن، قبول الاستلام في مخزن، ثم قبول إرسال المرحلة التالية من مخزن الاستلام. الاختبار كله داخل ROLLBACK، وتم التحقق من عدم بقاء أي سجلات اختبار.
 - [x] اختبارات صلاحيات التسوية: استدعاء فرع مصرح به، رفض فرع غير مصرح به بـ42501، ورفض حساب تسوية غير صالح بـ22023. كلها داخل ROLLBACK.
-- [ ] إكمال اختبارات RPC/GL/FIFO، اختبار E2E من الواجهة، وتسوية بيانات Manager الحقيقية على Test دون تعديل سجلاتها.
+- [ ] إكمال اختبارات GL/FIFO وE2E من الواجهة، ومطابقة سجل Migrations المتبقي، وتسوية بيانات Manager الحقيقية على Test دون تعديل سجلاتها.
 - [ ] معالجة RLS المعطل على `private.manager_import_exceptions` بعد تحديد السياسات المناسبة؛ لا تطبق `ENABLE ROW LEVEL SECURITY` وحده دون تصميم سياسة أو إثبات أن الوصول محصور في وظائف داخلية.
-- [ ] إغلاق صلاحيات `service_role` الزائدة على دوال التسوية الخاصة، وإعادة تشغيل Advisors.
+- [ ] تم إغلاق صلاحيات `service_role` على دوال التسوية المختبرة؛ يلزم إعادة فحص شامل لبقية RPCs وAdvisors.
