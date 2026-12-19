@@ -151,7 +151,7 @@
 ## ملحق تدقيق مباشر — 2026-12-19 (آخر مراجعة)
 
 ### حالة GitHub وCI
-- PR #26 ما زال Draft ومفتوحاً وغير قابل للدمج (mergeable=false). Head الحالي: 3e96d858f3e5db40481511d09c23a2647e997eed، والفرع متقدم 144 commit ومتأخر commit واحد عن development-next؛ الحالة Diverged.
+- PR #26 ما زال Draft ومفتوحاً وغير قابل للدمج (mergeable=false)، والفرع Diverged عن development-next. لا يُعتمد SHA أو عدد ahead/behind محفوظ في هذا الملف؛ أعد جلب الحالة المباشرة قبل أي قرار، ولم يحدث rebase أو merge.nt-next؛ الحالة Diverged.
 - لم يُعثر على أي GitHub Actions run أو status check على head الحالي لـPR #26. لا تعتمد تشغيل CI السابق على commit أقدم كدليل على head الحالي.
 - PR #25 ما زال Draft ومفتوحاً، وظهر CI run رقم 50496480338 ناجحاً على head 0b0e65b03468afa70913d71c83d5a75f5ca8ad5b، مع نجاح Build وDB Invariants وEdge Functions. هذا لا يثبت وجود Backup حقيقي في B2 أو نجاح استعادة فعلية.
 
