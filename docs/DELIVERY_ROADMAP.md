@@ -1066,11 +1066,11 @@
 - [ ] ما زال PR #26 بلا CI على head الحالي `1511e024a08d7e2b6894c476553953674d0807b1`، كما لم تكتمل مراجعة كل الملفات الـ41. أبقه Draft، واستخرج فقط الملفات/التغييرات التي لا يوجد لها مقابل في التطوير وبعد مراجعة كل diff واختبارها.
 
 ### PR #25 — النسخ الاحتياطي وحذف workflow القديم
-- [x] PR #25 ما زال Draft ومفتوحاً؛ CI الناجح الوحيد المعروف هو run `50496480338` على head أقدم `0b0e65b03468afa70913d71c83d5a75f5ca8ad5b`.
-- [x] بعد تحديث التطوير، فرع PR #25 متباعد أيضاً (24 ahead / 113 behind). لا تدمجه مباشرة إلى `main` أو `development-next` قبل إعادة تأسيس ومراجعة التغييرات على القاعدة الصحيحة.
+- [x] PR #25 ما زال Draft ومفتوحاً؛ CI run `50534817233` نجح على الرأس المحدّث `b18639838659921a0d90c37e1164d0aac33e71ce` (Build وEdge Functions وDB Invariants). لم يُشغّل Backup حقيقي.
+- [x] PR #25 يستهدف `main` مباشرة، وهو 24 commit ahead / 0 behind من قاعدته `main` عند آخر مقارنة؛ لا تدمجه قبل استيفاء بوابات التشغيل الفعلية أدناه.
 - [x] ملف `docs/BACKUP_RUNBOOK.md` يحدد الأسرار الخمسة المطلوبة: `PRODUCTION_DATABASE_URL`, `B2_BUCKET`, `B2_KEY_ID`, `B2_APP_KEY`, `B2_REGION`. لم يتم التحقق من وجودها أو صحة قيمها؛ لا تشغّل Backup workflow قبل إثبات جاهزيتها دون كشف القيم.
 - [ ] لا يوجد حتى الآن دليل على Backup إنتاج حقيقي مرفوع إلى B2 أو مطابقة SHA-256/الأحجام البعيدة أو isolated restore drill. أبقِ PR #25 Draft حتى إتمامها.
-- [ ] عند معالجة PR #25، احتفظ بحواجز Production backup، ولا تعطل `test-migrate.yml` المعتمد لبيئة Test الحالية. يجب أن يكون أي تعديل workflow منفصلاً ومراجعاً مع التأكد من عدم توجيه أي مسار إلى Production بالخطأ.
+- [x] أُزيل `.github/workflows/qa-migrate.yml` الخطير من `main` عبر PR #42 (merge `d16ef0f12190a6fd135817d11ea1f0a9893de0fa`) بعد نجاح CI run `50534723408`. تم التحقق أن `test-migrate.yml` ما زال موجوداً في `development-next`.
 
 ### حدود التنفيذ
 - لم تُكشف أو تُقرأ قيم GitHub Secrets، ولم يُشغّل Backup، ولم تُنفذ أي تغييرات على Supabase Production.
@@ -1103,9 +1103,9 @@
 ## تحقق تكميلي من حالة البيئات وPR #25 — 2026-12-19
 
 - [x] أُعيدت مقارنة PR #26 فعلياً باستخدام Compare API: `development-next` عند `d8272c0b5585889c67710e974a307f3d80389445` مقابل `delivery-audit-fixes-20261219` عند `1511e024a08d7e2b6894c476553953674d0807b1`: **201 commits ahead / 106 behind**، ونقطة الالتقاء `996882d36019d996ee7e80d154a3d0c22eadb8fa`. هذا هو الرقم المعتمد حالياً بدلاً من أرقام الوصف/التوثيق السابقة.
-- [x] أُعيدت مقارنة PR #25 على قاعدته الصحيحة `main`: الرأس `0b0e65b03468afa70913d71c83d5a75f5ca8ad5b` هو **24 commits ahead / 0 behind** من `main` عند المقارنة؛ PR ما زال Draft ومفتوحاً. CI run `50496480338` ناجح على هذا الرأس، لكنه لا يثبت Backup حقيقياً أو استعادة.
+- [x] أُعيدت مقارنة PR #25 على قاعدته الصحيحة `main`: الرأس الحالي `b18639838659921a0d90c37e1164d0aac33e71ce`؛ CI run `50534817233` ناجح، لكنه لا يثبت Backup حقيقياً أو استعادة.
 - [x] مراجعة PR #25: حذف `.github/workflows/qa-migrate.yml` يعالج Workflow تاريخياً خطيراً كان يخلط بين QA وProduction. سكربت النسخ يطابق مشروع Production بدقة على direct host أو project-scoped pooler username، ويرفض missing configuration، ويتطلب `pg_restore --list` وTOC غير فارغ، ويحسب SHA-256، ويتحقق من أحجام كائني B2 بعد الرفع. اختبارات السكربت تستخدم fake executables ولا تتصل بقاعدة أو B2.
-- [ ] ملاحظة تحسين على PR #25: مرحلة الاحتفاظ (B2 listing/deletion) لا تفشل الـworkflow إذا فشل `aws s3 ls` أو حذف ملف قديم؛ كما أن تحقق الرفع الحالي يقارن الحجم فقط ولا يعيد قراءة الكائن البعيد لمقارنة SHA-256. يجب تقوية التحقق/توضيح حدود الضمان قبل اعتماد النسخ كضمان تعافٍ. لم يُشغّل أي Backup حقيقي.
+- [x] تم تقوية PR #25 ليُفشل الـworkflow إذا فشل جرد كائنات B2 أو حذف نسخة منتهية، وأُضيفت اختبارات fake-AWS لهاتين الحالتين. لا يزال التحقق البعيد يقارن الحجم فقط؛ لا توجد مطابقة SHA-256 للبايتات بعد تنزيل الكائن، ولم يُشغّل Backup حقيقي.
 - [x] فحص Supabase حي للقراءة فقط: كلا المشروعين `ACTIVE_HEALTHY` وعلى PostgreSQL `17.12.0.002`. Test `zscquwqjcjdzswbwzvsc` يعرض **350** migration وآخرها `20261219163139_fix_invoice_settlement_tax_inclusion`. Production `kgnucuzqiauufyiageez` يعرض **391** migration وآخرها `20261219120000_fix_sales_return_draft_delivery_units`.
 - [x] Security Advisor الحي على Production ما زال يعرض **1 Critical** (`public.invoice_settlement_status` كـSecurity Definer View)، و**7 Warnings** لدوال SECURITY DEFINER متاحة للمستخدمين المسجلين، وتحذير Leaked Password Protection. Test لا يعرض Critical أو function warnings؛ يعرض فقط Leaked Password Protection و5 INFO لجداول `private.manager_import_*` بلا policies. لم تتغير إعدادات أو بيانات أي مشروع.
 - [x] تم رصد تعارض توثيقي في PR #26: `PRODUCTION_READINESS_DELIVERY_CHECKLIST.md` و`docs/MANAGER_ERP_RECONCILIATION_20261219.md` يذكران 318 migration على Test، بينما السجل الحي الحالي 350. كما أن `docs/QA_TEST_MIGRATION_RECONCILIATION_20261219.md` يصف Test بأنها ممنوعة/غير معتمدة لتطبيق migrations رغم تفويض المستخدم اللاحق والصريح باستخدام Test للترحيلات المنتقاة واختبارات الكتابة. يجب تصحيح هذه التناقضات قبل اعتماد الوثائق.
