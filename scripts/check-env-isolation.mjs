@@ -1,27 +1,53 @@
-// Local/frontend configuration must point only at the dedicated TEST project.
+// Fail closed: Production and unapproved Supabase projects are never valid local targets.
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const PRODUCTION_PROJECT = 'kgnucuzqiauufyiageez';
-const TEST_PROJECT = 'zscquwqjcjdzswbwzvsc';
-const files = ['.env.example', '.env.local'].filter(f => existsSync(join(process.cwd(), f)));
-let failed = false;
+const QA_TEST_PROJECT = 'zscquwqjcjdzswbwzvsc';
+const root = process.cwd();
+const examplePath = join(root, '.env.example');
+const localPath = join(root, '.env.local');
 
-for (const file of files) {
-  const content = readFileSync(join(process.cwd(), file), 'utf8');
-  const url = content.match(/^\s*VITE_SUPABASE_URL\s*=\s*(.+)$/m)?.[1]?.trim().replace(/^['"]|['"]$/g, '') ?? '';
-  if (!url) {
-    console.error(`FAIL ${file}: VITE_SUPABASE_URL is missing.`);
-    failed = true;
-  } else if (url.includes(PRODUCTION_PROJECT)) {
-    console.error(`FAIL ${file}: frontend URL points to PRODUCTION (${PRODUCTION_PROJECT}).`);
-    failed = true;
-  } else if (!url.includes(TEST_PROJECT)) {
-    console.error(`FAIL ${file}: frontend URL must point only to TEST (${TEST_PROJECT}).`);
-    failed = true;
-  } else {
-    console.log(`OK ${file}: TEST project`);
+if (existsSync(examplePath)) {
+  const example = readFileSync(examplePath, 'utf8');
+  const url = example.match(/^\s*VITE_SUPABASE_URL\s*=\s*(.+)$/m)?.[1]?.trim();
+  const key = example.match(/^\s*VITE_SUPABASE_PUBLISHABLE_KEY\s*=\s*(.+)$/m)?.[1]?.trim();
+  if (url !== 'https://YOUR_SUPABASE_PROJECT_REF.supabase.co' || key !== 'YOUR_SUPABASE_PUBLISHABLE_KEY') {
+    console.error('FAIL .env.example: placeholders only; never commit project URLs or keys.');
+    process.exit(1);
   }
 }
-if (failed) process.exit(1);
-console.log(`Environment isolation OK (${files.length} file(s) checked).`);
+if (!existsSync(localPath)) {
+  console.log('Environment isolation OK: no local database configuration.');
+  process.exit(0);
+}
+const content = readFileSync(localPath, 'utf8');
+const rawUrl = content.match(/^\s*VITE_SUPABASE_URL\s*=\s*(.+)$/m)?.[1]?.trim().replace(/^['"]|['"]$/g, '') ?? '';
+const key = content.match(/^\s*VITE_SUPABASE_PUBLISHABLE_KEY\s*=\s*(.+)$/m)?.[1]?.trim().replace(/^['"]|['"]$/g, '') ?? '';
+if (!rawUrl || !key || key.length < 20 || /service[_-]?role|secret/i.test(key) || key === 'YOUR_SUPABASE_PUBLISHABLE_KEY') {
+  console.error('FAIL .env.local: a valid browser-safe publishable key and URL are required.');
+  process.exit(1);
+}
+let ref = '';
+try {
+  const parsed = new URL(rawUrl);
+  if (parsed.protocol !== 'https:' || parsed.port || parsed.username || parsed.password || parsed.pathname !== '/' || parsed.search || parsed.hash) throw new Error();
+  ref = parsed.hostname.toLowerCase().match(/^([a-z0-9]{20})\.supabase\.co$/)?.[1] ?? '';
+  if (!ref) throw new Error();
+} catch {
+  console.error('FAIL .env.local: use an exact HTTPS Supabase project URL without credentials or extra path.');
+  process.exit(1);
+}
+if (ref === PRODUCTION_PROJECT) {
+  console.error('FAIL .env.local: Production is forbidden for local development.');
+  process.exit(1);
+}
+if (ref !== QA_TEST_PROJECT) {
+  console.error('FAIL .env.local: only the approved QA/Test project is permitted.');
+  process.exit(1);
+}
+if (process.env.MSF_ALLOW_QA_TEST_DATABASE !== '1') {
+  console.error('FAIL .env.local: QA/Test requires MSF_ALLOW_QA_TEST_DATABASE=1 explicit opt-in.');
+  process.exit(1);
+}
+console.log('Environment isolation OK: explicit QA/Test opt-in; Production remains forbidden.');
