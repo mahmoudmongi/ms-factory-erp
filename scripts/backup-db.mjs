@@ -5,7 +5,7 @@
 // writes a SHA-256 manifest next to the dump, and uploads both to a
 // private Backblaze B2 bucket over the S3-compatible API (via AWS CLI).
 // Secrets come ONLY from environment variables — never commit them:
-//   DATABASE_URL   Supabase connection string (direct connection, port 5432)
+//   DATABASE_URL   Supabase direct connection or project-scoped Session Pooler URL
 //   B2_BUCKET      private bucket name
 //   B2_KEY_ID      Backblaze B2 application key ID (scoped to the bucket)
 //   B2_APP_KEY     Backblaze B2 application key secret
