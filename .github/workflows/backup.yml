@@ -1,11 +1,11 @@
-name: Database Backup (QA)
+name: Database Backup (Production)
 
-# Automated logical backup of the QA Supabase Postgres database to a
+# Automated logical backup of the Production Supabase Postgres database to a
 # private Backblaze B2 bucket. Secrets live in GitHub Actions secrets ONLY:
-#   QA_DATABASE_URL, B2_BUCKET, B2_KEY_ID, B2_APP_KEY, B2_REGION
-# See docs/BACKUP_RUNBOOK.md. NOTE: GitHub only runs schedule and
-# workflow_dispatch workflows from the default branch, so both start
-# once development-next replaces main (as planned).
+#   PRODUCTION_DATABASE_URL, B2_BUCKET, B2_KEY_ID, B2_APP_KEY, B2_REGION
+# See docs/BACKUP_RUNBOOK.md. GitHub runs scheduled and manually dispatched
+# workflows from the default branch. Since main is the default branch, this
+# workflow becomes active on main as soon as this PR is merged.
 on:
   schedule:
     - cron: '17 2 * * *'
@@ -20,7 +20,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: database-backup-qa
+  group: database-backup-production
   cancel-in-progress: false
 
 jobs:
@@ -36,9 +36,11 @@ jobs:
           node-version: 20
       - name: Install PostgreSQL client and AWS CLI
         run: sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client awscli
-      - name: Dump QA database and upload to Backblaze B2
+      - name: Dump Production database and upload to Backblaze B2
         env:
-          DATABASE_URL: ${{ secrets.QA_DATABASE_URL }}
+          DATABASE_URL: ${{ secrets.PRODUCTION_DATABASE_URL }}
+          EXPECTED_SUPABASE_PROJECT_REF: kgnucuzqiauufyiageez
+          BACKUP_LABEL: production
           B2_BUCKET: ${{ secrets.B2_BUCKET }}
           B2_KEY_ID: ${{ secrets.B2_KEY_ID }}
           B2_APP_KEY: ${{ secrets.B2_APP_KEY }}
@@ -47,4 +49,4 @@ jobs:
         run: node scripts/backup-db.mjs
       - name: Job summary
         if: success()
-        run: echo "QA backup completed and uploaded to Backblaze B2 (see docs/BACKUP_RUNBOOK.md)." >> "$GITHUB_STEP_SUMMARY"
+        run: echo "Production backup completed and uploaded to Backblaze B2 (see docs/BACKUP_RUNBOOK.md)." >> "$GITHUB_STEP_SUMMARY"

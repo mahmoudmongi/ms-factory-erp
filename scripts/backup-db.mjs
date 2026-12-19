@@ -1,15 +1,15 @@
 #!/usr/bin/env node
-// MS Factory ERP — automated database backup (QA first, Production later).
+// MS Factory ERP — automated Production database backup.
 //
 // Dumps the Supabase Postgres database with pg_dump (custom format),
 // writes a SHA-256 manifest next to the dump, and uploads both to a
 // private Backblaze B2 bucket over the S3-compatible API (via AWS CLI).
 // Secrets come ONLY from environment variables — never commit them:
-//   DATABASE_URL   Supabase connection string (direct connection, port 5432)
+//   DATABASE_URL   Supabase direct connection or project-scoped Session Pooler URL
 //   B2_BUCKET      private bucket name
 //   B2_KEY_ID      Backblaze B2 application key ID (scoped to the bucket)
 //   B2_APP_KEY     Backblaze B2 application key secret
-//   B2_REGION      bucket region, e.g. us-west-001 (default)
+//   B2_REGION      exact Backblaze bucket region
 // Options:
 //   --dry-run          validate configuration and print the plan, no connect
 //   --local-only       keep dump+manifest locally, skip the B2 upload
@@ -32,22 +32,37 @@ const dryRun = hasFlag('--dry-run');
 const localOnly = hasFlag('--local-only');
 const outDir = flagValue('--out-dir') || process.env.BACKUP_DIR || 'backups-local';
 const retainDays = Number(flagValue('--retain-days') || process.env.RETAIN_DAYS || 30);
-const label = process.env.BACKUP_LABEL || 'qa';
-const databaseUrl = process.env.DATABASE_URL || process.env.QA_DATABASE_URL || '';
+const label = process.env.BACKUP_LABEL || 'production';
+const databaseUrl = process.env.DATABASE_URL || process.env.PRODUCTION_DATABASE_URL || '';
+const expectedProjectRef = process.env.EXPECTED_SUPABASE_PROJECT_REF || '';
 const b2 = {
   bucket: process.env.B2_BUCKET || '',
   keyId: process.env.B2_KEY_ID || '',
   appKey: process.env.B2_APP_KEY || '',
-  region: process.env.B2_REGION || 'us-west-001',
+  region: process.env.B2_REGION || '',
 };
 b2.endpoint = process.env.B2_ENDPOINT || `https://s3.${b2.region}.backblazeb2.com`;
 const pgDumpBin = process.env.PG_DUMP_BIN || 'pg_dump';
+const pgRestoreBin = process.env.PG_RESTORE_BIN || 'pg_restore';
+const awsCliBin = process.env.AWS_CLI_BIN || 'aws';
 
 function run(cmd, cmdArgs, opts = {}) {
   return spawnSync(cmd, cmdArgs, { encoding: 'utf8', ...opts });
 }
 function redact(url) {
   return String(url).replace(/\/\/([^:]*):[^@]*@/, '//$1:***@');
+}
+
+function isExpectedSupabaseTarget(connectionString, projectRef) {
+  if (!/^[a-z0-9]{20}$/.test(projectRef)) return false;
+  const parsed = new URL(connectionString);
+  if (!['postgres:', 'postgresql:'].includes(parsed.protocol)) return false;
+
+  const hostname = parsed.hostname.toLowerCase();
+  const username = decodeURIComponent(parsed.username || '');
+  const directHost = `db.${projectRef}.supabase.co`;
+  const poolerHost = hostname.endsWith('.pooler.supabase.com');
+  return hostname === directHost || (poolerHost && username === `postgres.${projectRef}`);
 }
 
 const stamp = new Date().toISOString().replace('T', '-').slice(0, 19).replace(/:/g, '-');
@@ -63,21 +78,39 @@ console.log(`  target   : ${localOnly ? 'local only' : `s3://${b2.bucket || '(mi
 console.log(`  retention: ${retainDays} days`);
 
 const missing = [];
-if (!databaseUrl) missing.push('DATABASE_URL — Supabase connection string (Settings → Database → Connection string)');
+if (!databaseUrl) missing.push('PRODUCTION_DATABASE_URL — Production Supabase connection string');
+if (!expectedProjectRef) missing.push('EXPECTED_SUPABASE_PROJECT_REF — required project safety guard');
+if (databaseUrl && expectedProjectRef) {
+  try {
+    if (!isExpectedSupabaseTarget(databaseUrl, expectedProjectRef)) {
+      console.error(`Refusing: connection string host/user does not exactly identify expected Production project ${expectedProjectRef}.`);
+      process.exit(1);
+    }
+  } catch {
+    console.error('Refusing: DATABASE_URL is not a valid PostgreSQL URL.');
+    process.exit(1);
+  }
+}
 if (!localOnly) {
   if (!b2.bucket) missing.push('B2_BUCKET — private Backblaze B2 bucket name');
   if (!b2.keyId) missing.push('B2_KEY_ID — B2 application key ID');
   if (!b2.appKey) missing.push('B2_APP_KEY — B2 application key secret');
+  if (!b2.region) missing.push('B2_REGION — exact Backblaze bucket region');
 }
 const pgVersion = run(pgDumpBin, ['--version']);
 const pgDumpOk = !pgVersion.error && pgVersion.status === 0;
 if (!pgDumpOk) missing.push(`pg_dump not found (install PostgreSQL client tools; looked for "${pgDumpBin}")`);
+const pgRestoreVersion = run(pgRestoreBin, ['--version']);
+const pgRestoreOk = !pgRestoreVersion.error && pgRestoreVersion.status === 0;
+if (!pgRestoreOk) missing.push(`pg_restore not found (install PostgreSQL client tools; looked for "${pgRestoreBin}")`);
+
+if (!Number.isInteger(retainDays) || retainDays < 0) missing.push('RETAIN_DAYS — must be a non-negative integer');
 
 if (missing.length) {
   console.error(`\nMissing configuration:\n - ${missing.join('\n - ')}`);
   if (dryRun) {
     console.log('\nDry run only — not connecting. Set the values above (see docs/BACKUP_RUNBOOK.md).');
-    process.exit(0);
+    process.exit(1);
   }
   process.exit(1);
 }
@@ -110,10 +143,16 @@ const sha256 = await new Promise((resolve, reject) => {
   stream.on('end', () => resolve(hash.digest('hex')));
 });
 
-let tocEntries = null;
-const restoreList = run(process.env.PG_RESTORE_BIN || 'pg_restore', ['--list', dumpPath]);
-if (!restoreList.error && restoreList.status === 0) {
-  tocEntries = String(restoreList.stdout || '').split('\n').filter(Boolean).length;
+const restoreList = run(pgRestoreBin, ['--list', dumpPath]);
+if (restoreList.error || restoreList.status !== 0) {
+  console.error('pg_restore --list could not validate the backup archive:');
+  console.error((restoreList.stderr || restoreList.stdout || '').trim());
+  process.exit(1);
+}
+const tocEntries = String(restoreList.stdout || '').split('\n').filter(Boolean).length;
+if (tocEntries < 2) {
+  console.error('pg_restore --list returned an empty or invalid archive table of contents.');
+  process.exit(1);
 }
 const gitShaRun = run('git', ['rev-parse', 'HEAD']);
 const gitSha = process.env.GITHUB_SHA
@@ -121,6 +160,7 @@ const gitSha = process.env.GITHUB_SHA
 
 const manifest = {
   database_label: label,
+  supabase_project_ref: expectedProjectRef,
   database_url_redacted: redact(databaseUrl),
   created_at: new Date().toISOString(),
   file: basename(dumpPath),
@@ -135,9 +175,10 @@ writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`, 'utf8');
 console.log(`Manifest written: ${manifestPath} (sha256=${sha256})`);
 
 if (!localOnly) {
-  const awsVersion = run('aws', ['--version']);
+  const awsVersion = run(awsCliBin, ['--version']);
   if (awsVersion.error || awsVersion.status !== 0) {
-    console.error('\nAWS CLI not found — needed for the B2 S3 upload. Install it, or re-run with --local-only.');
+    console.error('\nAWS CLI not found or not executable — needed for the B2 S3 upload. Install it, or re-run with --local-only.');
+    console.error(awsVersion.error?.message || String(awsVersion.stderr || awsVersion.stdout || '').trim());
     process.exit(1);
   }
   const awsEnv = {
@@ -149,7 +190,7 @@ if (!localOnly) {
   };
   const upload = (localPath, key) => {
     console.log(`Uploading ${basename(localPath)} → s3://${b2.bucket}/${key}`);
-    const r = run('aws', ['s3', 'cp', localPath, `s3://${b2.bucket}/${key}`, '--endpoint-url', b2.endpoint], { env: awsEnv });
+    const r = run(awsCliBin, ['s3', 'cp', localPath, `s3://${b2.bucket}/${key}`, '--endpoint-url', b2.endpoint], { env: awsEnv });
     if (r.status !== 0) {
       console.error(`Upload failed for ${localPath}:`);
       console.error((r.stderr || r.stdout || '').trim());
@@ -159,9 +200,26 @@ if (!localOnly) {
   upload(dumpPath, `backups/${basename(dumpPath)}`);
   upload(manifestPath, `backups/${basename(manifestPath)}`);
 
-  if (Number.isFinite(retainDays) && retainDays > 0) {
+  const verifyUploadedSize = (localPath) => {
+    const key = `backups/${basename(localPath)}`;
+    const head = run(awsCliBin, [
+      's3api', 'head-object', '--bucket', b2.bucket, '--key', key,
+      '--endpoint-url', b2.endpoint, '--query', 'ContentLength', '--output', 'text',
+    ], { env: awsEnv });
+    const remoteSize = Number(String(head.stdout || '').trim());
+    const localSize = statSync(localPath).size;
+    if (head.error || head.status !== 0 || !Number.isFinite(remoteSize) || remoteSize !== localSize) {
+      console.error(`Remote verification failed for s3://${b2.bucket}/${key}; local size=${localSize}, remote size=${String(head.stdout || '').trim() || 'unavailable'}.`);
+      process.exit(1);
+    }
+    console.log(`Verified remote object size: ${key} (${remoteSize} bytes)`);
+  };
+  verifyUploadedSize(dumpPath);
+  verifyUploadedSize(manifestPath);
+
+  if (retainDays > 0) {
     console.log(`Pruning backups older than ${retainDays} day(s)...`);
-    const list = run('aws', ['s3', 'ls', `s3://${b2.bucket}/backups/`, '--recursive', '--endpoint-url', b2.endpoint], { env: awsEnv });
+    const list = run(awsCliBin, ['s3', 'ls', `s3://${b2.bucket}/backups/`, '--recursive', '--endpoint-url', b2.endpoint], { env: awsEnv });
     if (!list.error && list.status === 0) {
       const cutoff = Date.now() - retainDays * 24 * 60 * 60 * 1000;
       for (const line of String(list.stdout || '').split('\n')) {
@@ -170,7 +228,7 @@ if (!localOnly) {
         const when = new Date(`${m[1]}T${m[2]}Z`).getTime();
         if (when < cutoff) {
           console.log(`  deleting ${m[4]}`);
-          run('aws', ['s3', 'rm', `s3://${b2.bucket}/${m[4]}`, '--endpoint-url', b2.endpoint], { env: awsEnv });
+          run(awsCliBin, ['s3', 'rm', `s3://${b2.bucket}/${m[4]}`, '--endpoint-url', b2.endpoint], { env: awsEnv });
         }
       }
     }

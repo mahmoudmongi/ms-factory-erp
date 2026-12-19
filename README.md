@@ -24,17 +24,18 @@ npm run build
 
 لا تضع أبداً service_role أو أي مفتاح سري في متغير يبدأ بـ `VITE_`.
 
-## بيئة التطوير الحالية
-- مستودع المصدر: https://github.com/mahmoudmongi/ms-factory-erp — فرع العمل `development-next`.
-- Supabase QA: المشروع `kgnucuzqiauufyiageez` فقط لأعمال التطوير والاختبار.
-- Cloudflare Worker للتطوير: `ms-factory-erp-dev` — https://ms-factory-erp-dev.msfsys.workers.dev.
-- بيئة Production منفصلة وخارج نطاق التعديلات والاختبارات الحالية.
+## قواعد البيئات والاتصال
+- **Production — MS-Factory-ERP:** Supabase project `kgnucuzqiauufyiageez`؛ للعمليات الحقيقية فقط، ولا يستخدم للتطوير أو الاختبار.
+- **Test القديم — ms-factory-erp-Test:** المشروع `zscquwqjcjdzswbwzvsc` بيئة قديمة متوقفة عن الاستخدام؛ لا تستخدمه للتطوير أو الاختبار أو migrations، ولا تحذفه قبل قرار منفصل.
+- لا توجد حالياً قاعدة Supabase تطوير مستقلة ومعتمدة. لا توصل التطبيق محلياً بـ Production أو Test؛ انتظر اعتماد مشروع non-production جديد.
+- Worker التطوير `ms-factory-erp-dev` كان مرتبطاً بقاعدة Test القديمة؛ لا تستخدمه أو تنشر إليه قبل إعادة ربطه بقاعدة تطوير مستقلة معتمدة والتحقق من الإعدادات.
 
 مشروع HR القديم خارج النطاق تماماً ولا يجوز استخدامه أو تعديله.
 
 ## قاعدة البيانات
-- توجد 77 migration مطبقة حتى 2026-12-04، مع 61 جدولاً عاماً و119 سياسة RLS بعد تنظيف السياسة الزائدة وقبل إضافة وحدة الموارد البشرية. تمت مطابقة ملفات الترحيل مع سجل Supabase الحي؛ كما أُعد ترحيل HR جديد في main واختُبر داخل معاملات rollback فقط، ولم يُطبق على الإنتاج بعد.
-- توجد 61 public tables وجميعها عليها RLS، مع 119 سياسة وصول وقت آخر تدقيق (2026-12-04).
+- آخر migration مسجلة على Production حتى 2026-12-19 هي `20261219120000_fix_sales_return_draft_delivery_units`. migrations المقترحة في PR #25 وPR #26 لم تُطبق على Production.
+- Production تحتوي 103 public tables؛ جميعها عليها RLS ولكل جدول سياسة واحدة على الأقل (193 policy rows إجمالاً). هذا خط أساس للتغطية فقط ولا يثبت صحة منطق كل Policy.
+- Security Advisor ما زال يعرض 1 Critical على `public.invoice_settlement_status`، و7 Warnings لدوال SECURITY DEFINER، وتحذير Leaked Password Protection، و5 Info لجداول استيراد private بلا Policies مقصودة. المشروع غير جاهز للإنتاج حتى إغلاق هذه النتائج واختبارها في بيئة معزولة.
 - أرصدة المخزون يجب أن تُشتق من `stock_movements`؛ يمنع تعديل الأرصدة مباشرة.
 - لا يُسمح بترحيل مستند تشغيلي إلا عبر إجراء ذري يتحقق من الصلاحيات والكميات والفترة المحاسبية ويكتب كل الآثار المرتبطة في معاملة واحدة.
 
@@ -57,7 +58,7 @@ npm run build
 تُدار مراحل الاستكمال والاختبارات ومعايير القبول في [خارطة التسليم](./docs/DELIVERY_ROADMAP.md)، وتُوثق القرارات في [قواعد المشروع](./PROJECT_RULES.md) و[سجل التنفيذ](./PROJECT_LOG.md) و[المعمارية](./docs/ARCHITECTURE.md).
 
 ## النشر
-Cloudflare Workers Builds لبيئة التطوير مرتبط بفرع `development-next`، ويستخدم `npm run build` ثم `npx wrangler deploy --config wrangler.dev.jsonc`. متغيرات البناء الأمامية المسموح بها فقط هي رابط Supabase QA ومفتاح publishable. لا تستخدم إعداد `wrangler.jsonc` أو Worker الإنتاج ضمن دورة التطوير.
+Cloudflare Workers Builds لبيئة التطوير مرتبط بفرع `development-next` ويستخدم `wrangler.dev.jsonc`. لا تنفذ build/deploy لبيئة التطوير حتى يتم اعتماد قاعدة non-production مستقلة وإعادة ربط المتغيرات بها. لا تستخدم إعداد `wrangler.jsonc` أو Worker الإنتاج ضمن دورة التطوير.
 
 
 ## PWA والتثبيت
