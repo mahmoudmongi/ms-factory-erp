@@ -395,7 +395,7 @@
 - [x] أُضيف ملف المصدر 20261219151205_fix_import_logs_org_scope.sql إلى development-next بناءً على تعريفات سياسات INSERT/SELECT/DELETE الحية؛ تم تأهيل import_logs.organization_id صراحةً لتفادي ربطه بعمود branches.organization_id داخل الاستعلام الفرعي.
 - [x] أُضيف اختبار في tests/db/accounting.test.mjs يحاول قراءة/حذف سجل يحمل branch صحيحاً وorganization_id مزيفاً، ويحاول إدراج سجل بنفس mismatch؛ يجب أن يمنع RLS القراءة والحذف والإدراج.
 - [x] اختبارات rollback مباشرة على Test أثبتت رفض INSERT (42501)، وعدم إظهار السجل أو حذفه عند اختلاف organization_id عن فرعه؛ لم تترك أي بيانات دائمة.
-- [x] اختبار rollback مباشر على Test رفض إدراج سجل بمنظمة لا تطابق فرعه (SQLSTATE 42501). CI run 50504105596 كشف أن نسخة المصدر الأولى لم تؤهل organization_id في سياسة INSERT؛ تم تصحيح المصدر في commit ef81db463f671c96bc1f5a96c5374e81c6846777. CI run 50504543531 يعيد اختبار النسخة المصححة، وكان db-invariants لا يزال قيد التنفيذ عند آخر فحص.
+- [x] اختبارات rollback مباشرة على Test أثبتت رفض INSERT (SQLSTATE 42501)، وعدم إظهار السجل أو حذفه عند اختلاف organization_id عن فرعه. CI run 50504105596 كشف نقص تأهيل organization_id في سياسة INSERT؛ تم تصحيح المصدر في commit ef81db463f671c96bc1f5a96c5374e81c6846777. في CI run 50504543531 نجح اختبار import logs رقم 41، وكان الفشل الوحيد في اختبار wrapper الجودة القديم رقم 42؛ أُعيد تصميم wrapper لاحقًا إلى private helper.
 
 
 ### إصلاح صلاحيات ربط فحص الجودة باستلام الإنتاج/التعهيد
