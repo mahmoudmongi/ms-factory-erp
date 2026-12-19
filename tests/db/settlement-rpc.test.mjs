@@ -15,16 +15,25 @@ const PRODUCT = randomUUID();
 const WAREHOUSE_A = randomUUID();
 const CASH_BOX = randomUUID();
 const AR_ID = randomUUID();
+const AP_ID = randomUUID();
 const CASH_ID = randomUUID();
 const MISC_ID = randomUUID();
 const SI_A = randomUUID(); // branch A, later invoice of the party
 const SI_A2 = randomUUID(); // branch A, earlier invoice (consumes manual FIFO pool first)
 const SI_B = randomUUID(); // branch B, same party
+const PI_A = randomUUID();
+const PI_A2 = randomUUID();
+const PI_B = randomUUID();
 const J_SALE_A = randomUUID();
 const J_SALE_A2 = randomUUID();
 const J_SALE_B = randomUUID();
 const J_MANUAL = randomUUID();
 const J_MANUAL_B = randomUUID();
+const J_PURCHASE_A = randomUUID();
+const J_PURCHASE_A2 = randomUUID();
+const J_PURCHASE_B = randomUUID();
+const J_MANUAL_AP_A = randomUUID();
+const J_MANUAL_AP_B = randomUUID();
 const SR_A = randomUUID();
 const CD_REC = randomUUID();
 const CD_REF = randomUUID();
@@ -58,6 +67,7 @@ async function seed(db) {
     values ('${WAREHOUSE_A}','${BRANCH_A}','WH-STL','مخزن تسوية','Settlement Warehouse','finished_goods');
     insert into public.chart_of_accounts(id,organization_id,account_code,name_ar,name_en,account_type,normal_balance)
     values ('${AR_ID}','${ORG_ID}','1200','عملاء','AR','asset','debit'),
+           ('${AP_ID}','${ORG_ID}','2100','موردون','AP','liability','credit'),
            ('${CASH_ID}','${ORG_ID}','1000','نقدية','Cash','asset','debit'),
            ('${MISC_ID}','${ORG_ID}','5990','متنوع','Misc','expense','debit');
     insert into public.cash_boxes(id,branch_id,account_code,name_ar,name_en,currency_code,gl_account_id)
@@ -66,24 +76,41 @@ async function seed(db) {
     insert into public.documents(id,organization_id,branch_id,document_type,document_number,document_date,due_date,party_id,currency_code,exchange_rate,status,header_discount_amount,tax_amount)
     values ('${SI_A2}','${ORG_ID}','${BRANCH_A}','sales_invoice','SI-STL-A2','2026-12-04','2026-12-20','${CUSTOMER}','EGP',1,'posted',0,0),
            ('${SI_A}','${ORG_ID}','${BRANCH_A}','sales_invoice','SI-STL-A','2026-12-05','2026-12-20','${CUSTOMER}','EGP',1,'posted',20,70),
-           ('${SI_B}','${ORG_ID}','${BRANCH_B}','sales_invoice','SI-STL-B','2026-12-05','2026-12-20','${CUSTOMER}','EGP',1,'posted',0,0);
+           ('${SI_B}','${ORG_ID}','${BRANCH_B}','sales_invoice','SI-STL-B','2026-12-05','2026-12-20','${CUSTOMER}','EGP',1,'posted',0,0),
+           ('${PI_A2}','${ORG_ID}','${BRANCH_A}','purchase_invoice','PI-STL-A2','2026-12-04','2026-12-20','${CUSTOMER}','EGP',1,'posted',0,0),
+           ('${PI_A}','${ORG_ID}','${BRANCH_A}','purchase_invoice','PI-STL-A','2026-12-05','2026-12-20','${CUSTOMER}','EGP',1,'posted',0,0),
+           ('${PI_B}','${ORG_ID}','${BRANCH_B}','purchase_invoice','PI-STL-B','2026-12-05','2026-12-20','${CUSTOMER}','EGP',1,'posted',0,0);
     insert into public.document_lines(document_id,product_id,quantity,unit_price,discount_amount,line_total)
     values ('${SI_A2}','${PRODUCT}',1,200,0,200),
            ('${SI_A}','${PRODUCT}',2,475,0,950),
-           ('${SI_B}','${PRODUCT}',1,500,0,500);
+           ('${SI_B}','${PRODUCT}',1,500,0,500),
+           ('${PI_A2}','${PRODUCT}',1,300,0,300),
+           ('${PI_A}','${PRODUCT}',1,1000,0,1000),
+           ('${PI_B}','${PRODUCT}',1,600,0,600);
     insert into public.journals(id,organization_id,branch_id,journal_number,journal_date,description,status)
     values ('${J_SALE_A}','${ORG_ID}','${BRANCH_A}','J-STL-A','2026-12-05','sale A','posted'),
            ('${J_SALE_A2}','${ORG_ID}','${BRANCH_A}','J-STL-A2','2026-12-04','sale A2','posted'),
            ('${J_SALE_B}','${ORG_ID}','${BRANCH_B}','J-STL-B','2026-12-05','sale B','posted'),
            ('${J_MANUAL}','${ORG_ID}','${BRANCH_A}','J-STL-MAN','2026-12-06','manual customer settlement','posted'),
-           ('${J_MANUAL_B}','${ORG_ID}','${BRANCH_B}','J-STL-MAN-B','2026-12-06','manual customer settlement in branch B','posted');
+           ('${J_MANUAL_B}','${ORG_ID}','${BRANCH_B}','J-STL-MAN-B','2026-12-06','manual customer settlement in branch B','posted'),
+           ('${J_PURCHASE_A}','${ORG_ID}','${BRANCH_A}','J-STL-PI-A','2026-12-05','purchase A','posted'),
+           ('${J_PURCHASE_A2}','${ORG_ID}','${BRANCH_A}','J-STL-PI-A2','2026-12-04','purchase A2','posted'),
+           ('${J_PURCHASE_B}','${ORG_ID}','${BRANCH_B}','J-STL-PI-B','2026-12-05','purchase B','posted'),
+           ('${J_MANUAL_AP_A}','${ORG_ID}','${BRANCH_A}','J-STL-MAN-AP-A','2026-12-06','manual supplier settlement branch A','posted'),
+           ('${J_MANUAL_AP_B}','${ORG_ID}','${BRANCH_B}','J-STL-MAN-AP-B','2026-12-06','manual supplier settlement branch B','posted');
     insert into public.journal_lines(journal_id,account_code,account_id,debit,credit,currency_code,party_id)
     values ('${J_MANUAL}','1200','${AR_ID}',0,100,'EGP','${CUSTOMER}'),
            ('${J_MANUAL}','5990','${MISC_ID}',100,0,'EGP',null),
            ('${J_MANUAL_B}','1200','${AR_ID}',0,500,'EGP','${CUSTOMER}'),
-           ('${J_MANUAL_B}','5990','${MISC_ID}',500,0,'EGP',null);
+           ('${J_MANUAL_B}','5990','${MISC_ID}',500,0,'EGP',null),
+           ('${J_MANUAL_AP_A}','2100','${AP_ID}',120,0,'EGP','${CUSTOMER}'),
+           ('${J_MANUAL_AP_A}','5990','${MISC_ID}',0,120,'EGP',null),
+           ('${J_MANUAL_AP_B}','2100','${AP_ID}',300,0,'EGP','${CUSTOMER}'),
+           ('${J_MANUAL_AP_B}','5990','${MISC_ID}',0,300,'EGP',null);
     insert into public.sales_invoices(document_id,journal_id,posted_at)
     values ('${SI_A}','${J_SALE_A}',now()), ('${SI_A2}','${J_SALE_A2}',now()), ('${SI_B}','${J_SALE_B}',now());
+    insert into public.purchase_invoices(document_id,journal_id,posted_at)
+    values ('${PI_A}','${J_PURCHASE_A}',now()), ('${PI_A2}','${J_PURCHASE_A2}',now()), ('${PI_B}','${J_PURCHASE_B}',now());
     insert into public.sales_returns(id,organization_id,branch_id,party_id,sales_invoice_document_id,warehouse_id,return_number,return_date,currency_code,exchange_rate,total_amount,status)
     values ('${SR_A}','${ORG_ID}','${BRANCH_A}','${CUSTOMER}','${SI_A}','${WAREHOUSE_A}','SR-STL-1','2026-12-07','EGP',1,100,'posted');
     insert into public.cash_documents(id,organization_id,branch_id,document_type,document_number,document_date,payment_method,cash_box_id,party_id,currency_code,exchange_rate,amount,status,journal_id)
@@ -106,7 +133,7 @@ test('settlement RPC: branch-scoped totals match the view (incl. manual FIFO)', 
   const db = await openDb();
   await asUser(db, USER_A);
   const { rows } = await db.query(`select * from public.invoice_settlement_for_branch('${BRANCH_A}')`);
-  assert.equal(rows.length, 2, 'branch A RPC must return only branch A invoices');
+  assert.equal(rows.length, 4, 'branch A RPC must return sales and purchase invoices from branch A only');
   const byId = new Map(rows.map(r => [r.invoice_document_id, r]));
   assert.ok(!byId.has(SI_B), 'branch B invoice must not leak into branch A results');
 
@@ -126,6 +153,16 @@ test('settlement RPC: branch-scoped totals match the view (incl. manual FIFO)', 
   assert.equal(Number(a.journal_settled_amount), 0);
   assert.equal(a.payment_status, 'partial');
 
+  // Purchase 2100 FIFO is branch-scoped independently from sales 1200 FIFO.
+  const piA2 = byId.get(PI_A2);
+  assert.equal(Number(piA2.invoice_total), 300);
+  assert.equal(Number(piA2.paid_amount), 120);
+  assert.equal(Number(piA2.journal_settled_amount), 120);
+  assert.equal(Number(piA2.outstanding_amount), 180);
+  const piA = byId.get(PI_A);
+  assert.equal(Number(piA.paid_amount), 0, 'branch B supplier journal must not settle branch A purchase invoice');
+  assert.equal(Number(piA.outstanding_amount), 1000);
+
   // Parity with the view for the same user/branch.
   const { rows: viewRows } = await db.query(
     `select * from public.invoice_settlement_status where branch_id='${BRANCH_A}'`);
@@ -133,7 +170,7 @@ test('settlement RPC: branch-scoped totals match the view (incl. manual FIFO)', 
     `select reloptions from pg_class where oid='public.invoice_settlement_status'::regclass`);
   assert.ok(String(viewOptions[0]?.reloptions || '').includes('security_invoker=true'),
     'invoice_settlement_status must enforce caller RLS through security_invoker');
-  assert.equal(viewRows.length, 2, 'view parity fixture: same branch rows');
+  assert.equal(viewRows.length, 4, 'view parity fixture: same branch sales and purchase rows');
   for (const viewRow of viewRows) {
     const rpcRow = byId.get(viewRow.invoice_document_id);
     assert.ok(rpcRow, `RPC missing view row ${viewRow.invoice_document_id}`);
@@ -158,11 +195,11 @@ test('settlement RPC: invoice-id scope keeps party FIFO parity; open-only filter
 
   const { rows: openRows } = await db.query(
     `select * from public.invoice_settlement_for_branch('${BRANCH_A}', null, null, true)`);
-  assert.equal(openRows.length, 2, 'both branch A invoices are open in the fixture');
+  assert.equal(openRows.length, 4, 'all branch A sales and purchase invoices are open in the fixture');
 
   const { rows: partyRows } = await db.query(
     `select * from public.invoice_settlement_for_branch('${BRANCH_A}', '${CUSTOMER}')`);
-  assert.equal(partyRows.length, 2);
+  assert.equal(partyRows.length, 4);
   await db.close();
 });
 
