@@ -185,6 +185,43 @@ test('generic reversal still works for a free manual journal (ACC-H05)', async (
   await db.close();
 });
 
+test('generic reversal is blocked for production receipt manufacturing-cost journal (ACC-H05)', async () => {
+  const db = await openDb();
+  const PRODUCT = randomUUID();
+  const WAREHOUSE = randomUUID();
+  const ORDER = randomUUID();
+  const journalId = await createJournal(db, BRANCH_A);
+  await asUser(db, USER_A);
+  await db.exec(`select public.post_journal('${journalId}')`);
+  await asSuperuser(db);
+  await db.exec(`
+    insert into public.products(id,organization_id,sku,name_ar,name_en,product_kind,base_unit)
+    values ('${PRODUCT}','${ORG_ID}','FG-REV-GUARD','منتج اختبار','Test Product','finished_good','piece');
+    insert into public.warehouses(id,branch_id,code,name_ar,name_en,warehouse_type)
+    values ('${WAREHOUSE}','${BRANCH_A}','WH-REV-GUARD','مخزن تام','Finished Goods','finished_goods');
+    insert into public.production_orders(id,organization_id,branch_id,order_number,product_id,planned_quantity,status)
+    values ('${ORDER}','${ORG_ID}','${BRANCH_A}','PO-REV-GUARD','${PRODUCT}',10,'completed');
+    insert into public.production_receipts(
+      production_order_id,product_id,warehouse_id,receipt_date,
+      received_quantity,accepted_quantity,rejected_quantity,unit_cost,
+      manufacturing_cost_journal_id
+    ) values (
+      '${ORDER}','${PRODUCT}','${WAREHOUSE}','2026-12-09',
+      10,10,0,5,'${journalId}'
+    );
+  `);
+  await asUser(db, USER_A);
+  await expectReject(
+    () => db.exec(`select public.reverse_journal('${journalId}','2026-12-10','generic reversal must not break production cost accrual')`),
+    'production receipt manufacturing-cost journal reversal must be rejected',
+    '23514',
+  );
+  await asSuperuser(db);
+  const { rows } = await db.query(`select count(*)::int as reversals from public.journals where reversal_of='${journalId}'`);
+  assert.equal(rows[0].reversals, 0, 'no reversal journal may be created for a linked manufacturing-cost accrual');
+  await db.close();
+});
+
 test('editing a posted sales invoice honours the header discount (ACC-H01)', async () => {
   const db = await openDb();
   const PARTY = randomUUID();
