@@ -23,7 +23,7 @@ begin
     from public.cash_document_allocations a
     join public.cash_documents cd on cd.id=a.cash_document_id
       and cd.status='posted' and cd.document_type='receipt'
-      and cd.branch_id=v_invoice.branch_id
+      and cd.branch_id=v_invoice.branch_id and cd.organization_id=v_invoice.organization_id
     where a.invoice_document_id=p_invoice_document_id;
   else
     if not private.has_any_permission(array['purchases.view','purchases.create','purchases.post','dashboard.view','reports.view','accounting.view','treasury.view','treasury.manage'],v_invoice.branch_id) then
@@ -33,7 +33,7 @@ begin
     from public.cash_document_allocations a
     join public.cash_documents cd on cd.id=a.cash_document_id
       and cd.status='posted' and cd.document_type='payment'
-      and cd.branch_id=v_invoice.branch_id
+      and cd.branch_id=v_invoice.branch_id and cd.organization_id=v_invoice.organization_id
     where a.invoice_document_id=p_invoice_document_id;
   end if;
   return coalesce(v_paid,0);
@@ -57,7 +57,7 @@ begin
     select coalesce(sum(r.total_amount),0) into v_amount
     from public.sales_returns r
     where r.sales_invoice_document_id=p_invoice_document_id
-      and r.branch_id=v_invoice.branch_id and r.status='posted';
+      and r.branch_id=v_invoice.branch_id and r.organization_id=v_invoice.organization_id and r.status='posted';
   else
     if not private.has_any_permission(array['purchases.view','purchases.create','purchases.post','dashboard.view','reports.view','accounting.view','treasury.view','treasury.manage'],v_invoice.branch_id) then
       raise exception 'You do not have permission to view this invoice settlement' using errcode='42501';
@@ -65,7 +65,7 @@ begin
     select coalesce(sum(r.total_amount),0) into v_amount
     from public.purchase_returns r
     where r.purchase_invoice_document_id=p_invoice_document_id
-      and r.branch_id=v_invoice.branch_id and r.status='posted';
+      and r.branch_id=v_invoice.branch_id and r.organization_id=v_invoice.organization_id and r.status='posted';
   end if;
   return coalesce(v_amount,0);
 end;
@@ -89,9 +89,9 @@ begin
     from public.cash_document_return_allocations a
     join public.cash_documents cd on cd.id=a.cash_document_id
       and cd.status='posted' and cd.document_type='customer_refund'
-      and cd.branch_id=v_invoice.branch_id
+      and cd.branch_id=v_invoice.branch_id and cd.organization_id=v_invoice.organization_id
     join public.sales_returns r on r.id=a.sales_return_id
-      and r.status='posted' and r.branch_id=v_invoice.branch_id
+      and r.status='posted' and r.branch_id=v_invoice.branch_id and r.organization_id=v_invoice.organization_id
       and r.sales_invoice_document_id=p_invoice_document_id;
   else
     if not private.has_any_permission(array['purchases.view','purchases.create','purchases.post','dashboard.view','reports.view','accounting.view','treasury.view','treasury.manage'],v_invoice.branch_id) then
@@ -101,9 +101,9 @@ begin
     from public.cash_document_return_allocations a
     join public.cash_documents cd on cd.id=a.cash_document_id
       and cd.status='posted' and cd.document_type='supplier_refund'
-      and cd.branch_id=v_invoice.branch_id
+      and cd.branch_id=v_invoice.branch_id and cd.organization_id=v_invoice.organization_id
     join public.purchase_returns r on r.id=a.purchase_return_id
-      and r.status='posted' and r.branch_id=v_invoice.branch_id
+      and r.status='posted' and r.branch_id=v_invoice.branch_id and r.organization_id=v_invoice.organization_id
       and r.purchase_invoice_document_id=p_invoice_document_id;
   end if;
   return coalesce(v_amount,0);
@@ -442,6 +442,7 @@ where (
       and private.has_any_permission(array['purchases.view','purchases.create','purchases.post'], a.branch_id)
   );
 
+revoke all on public.invoice_settlement_status from anon,public;
 grant select on public.invoice_settlement_status to authenticated;
 
 create or replace function public.invoice_settlement_for_branch(
