@@ -11,6 +11,7 @@ const USER_B = randomUUID();
 const PRODUCT = randomUUID();
 const RAW = randomUUID();
 const SUPPLIER = randomUUID();
+const CUSTOMER = randomUUID();
 const WAREHOUSE = randomUUID();
 const WAREHOUSE_B = randomUUID();
 const CONTRACTOR = randomUUID();
@@ -39,7 +40,8 @@ async function seed(db) {
 
     insert into public.parties(id,organization_id,party_code,name_ar,name_en,party_kind)
     values ('${CONTRACTOR}','${ORG}','CONT-1','مطرز','Embroidery Co','subcontractor'),
-           ('${SUPPLIER}','${ORG}','SUP-1','مورد اختبار','Test Supplier','supplier');
+           ('${SUPPLIER}','${ORG}','SUP-1','مورد اختبار','Test Supplier','supplier'),
+           ('${CUSTOMER}','${ORG}','CUS-1','عميل اختبار','Test Customer','customer');
 
     insert into public.product_types(organization_id,code,name_ar,name_en,is_system)
     values ('${ORG}','finished_good','منتج تام','Finished Good',true),
@@ -703,6 +705,99 @@ test('production output: full FIFO issue cost is capitalized after finalized qua
   assert.equal(Number(movements.filter(row => row.movement_type === 'production_receipt')[0].quantity_in), 100);
   const legacyUsage = (await db.query(`select to_regprocedure('public.record_production_material_usage(uuid,jsonb)') as fn`)).rows[0].fn;
   assert.equal(legacyUsage, null, 'legacy manual material usage RPC remains retired');
+  await db.close();
+});
+
+test('manufacturing unit cost is editable only before receipt and accrues to WIP with a balanced journal', async () => {
+  const db = await openDb();
+  const MATERIAL = RAW;
+  await asSuperuser(db);
+  await db.exec(`
+    insert into public.stock_movements(organization_id,branch_id,warehouse_id,product_id,movement_date,movement_type,
+      quantity_in,quantity_out,unit_cost,created_by,entered_quantity,unit_code,conversion_to_base)
+    values ('${ORG}','${BRANCH_A}','${WAREHOUSE}','${MATERIAL}','2026-12-01','opening',100,0,5,'${USER_A}',100,'M',1);
+    insert into public.production_order_materials(production_order_id,material_product_id,unit_code,planned_quantity,source_unit_code,conversion_to_base)
+    values ('${ORDER}','${MATERIAL}','M',100,'M',1);
+  `);
+  const materialId=(await db.query(`select id from public.production_order_materials where production_order_id='${ORDER}'`)).rows[0].id;
+
+  await asUser(db, USER_A);
+  await db.exec(`select public.edit_production_order_unit_cost('${ORDER}',4,'before receipt regression test')`);
+  await db.exec(`select public.issue_production_materials_selected('${ORDER}','${WAREHOUSE}','[{"material_id":"${materialId}","quantity":100}]'::jsonb)`);
+  const inspection=(await db.query(`
+    select public.create_quality_inspection(
+      'production_order','${ORDER}','QI-MFG-COST-1',100,'full','QA Inspector',now(),null,null,
+      'manufacturing unit cost regression test','[]'::jsonb
+    ) as id
+  `)).rows[0].id;
+  await db.exec(`select public.finalize_quality_inspection('${inspection}',100,0,0,'all accepted')`);
+  await db.exec(`select public.receive_production_output('${ORDER}','${WAREHOUSE}',100,100,0,'2026-12-19','manufacturing unit cost test')`);
+
+  await expectReject(
+    () => db.exec(`select public.edit_production_order_unit_cost('${ORDER}',5,'after receipt must fail')`),
+    'manufacturing unit cost cannot be changed after receipt',
+    '22023',
+  );
+
+  await asSuperuser(db);
+  const receipt=(await db.query(`select unit_cost,manufacturing_cost_journal_id from public.production_receipts where production_order_id='${ORDER}'`)).rows[0];
+  assert.equal(Number(receipt.unit_cost),9);
+  assert.ok(receipt.manufacturing_cost_journal_id);
+  const lines=(await db.query(`
+    select coa.account_code,sum(jl.debit) debit,sum(jl.credit) credit
+    from public.journal_lines jl join public.chart_of_accounts coa on coa.id=jl.account_id
+    where jl.journal_id='${receipt.manufacturing_cost_journal_id}' group by coa.account_code
+  `)).rows;
+  const byCode=Object.fromEntries(lines.map(row=>[row.account_code,row]));
+  assert.equal(Number(byCode['1310']?.debit),400);
+  assert.equal(Number(byCode['2210']?.credit),400);
+  await db.close();
+});
+
+test('delivery-based sales return preserves invoice unit conversion and accepted base quantity', async () => {
+  const db=await openDb();
+  const ids={order:randomUUID(),delivery:randomUUID(),invoice:randomUUID(),orderLine:randomUUID(),deliveryLine:randomUUID(),invoiceLine:randomUUID(),allocation:randomUUID()};
+  await asSuperuser(db);
+  await db.exec(`
+    insert into public.documents(id,organization_id,branch_id,document_type,document_number,document_date,party_id,currency_code,exchange_rate,status,created_by)
+    values
+      ('${ids.order}','${ORG}','${BRANCH_A}','sales_order','SO-UNIT-1','2026-12-01','${CUSTOMER}','EGP',1,'posted','${USER_A}'),
+      ('${ids.delivery}','${ORG}','${BRANCH_A}','sales_delivery','SD-UNIT-1','2026-12-02','${CUSTOMER}','EGP',1,'posted','${USER_A}'),
+      ('${ids.invoice}','${ORG}','${BRANCH_A}','sales_invoice','SI-UNIT-1','2026-12-03','${CUSTOMER}','EGP',1,'posted','${USER_A}');
+    insert into public.document_lines(id,document_id,product_id,quantity,unit_price,discount_amount,line_total,unit_code,conversion_to_base)
+    values
+      ('${ids.orderLine}','${ids.order}','${PRODUCT}',10,20,0,200,'BOX',12),
+      ('${ids.invoiceLine}','${ids.invoice}','${PRODUCT}',10,20,0,200,'BOX',12);
+    insert into public.sales_deliveries(id,organization_id,branch_id,sales_order_id,warehouse_id,delivery_number,delivery_date,status,created_by)
+    values ('${ids.delivery}','${ORG}','${BRANCH_A}','${ids.order}','${WAREHOUSE}','SD-UNIT-1','2026-12-02','posted','${USER_A}');
+    insert into public.sales_delivery_lines(id,delivery_id,sales_order_line_id,quantity)
+    values ('${ids.deliveryLine}','${ids.delivery}','${ids.orderLine}',10);
+    insert into public.sales_delivery_costs(sales_delivery_line_id,sales_delivery_id,quantity,unit_cost,total_cost)
+    values ('${ids.deliveryLine}','${ids.delivery}',10,5,50);
+    insert into public.sales_invoice_allocations(id,invoice_line_id,delivery_line_id,quantity,unit_cost)
+    values ('${ids.allocation}','${ids.invoiceLine}','${ids.deliveryLine}',10,null);
+    insert into public.sales_invoices(document_id,sales_order_id,journal_id,posted_at,warehouse_id)
+    values ('${ids.invoice}','${ids.order}',null,now(),'${WAREHOUSE}');
+  `);
+
+  await asUser(db,USER_A);
+  const returned=(await db.query(`
+    select public.create_sales_return_draft(
+      '${ids.invoice}','SR-UNIT-1','2026-12-19','${WAREHOUSE}',
+      '[{"allocation_id":"${ids.allocation}","returned_quantity":4,"accepted_quantity":3,"rejected_quantity":1,"notes":"unit conversion regression"}]'::jsonb,
+      'unit conversion regression','rollback test'
+    ) as id
+  `)).rows[0].id;
+  await asSuperuser(db);
+  const line=(await db.query(`select unit_code,conversion_to_base,base_quantity,returned_quantity,accepted_quantity,rejected_quantity,unit_cost,line_total from public.sales_return_lines where sales_return_id='${returned}'`)).rows[0];
+  assert.equal(line.unit_code,'BOX');
+  assert.equal(Number(line.conversion_to_base),12);
+  assert.equal(Number(line.base_quantity),36);
+  assert.equal(Number(line.returned_quantity),4);
+  assert.equal(Number(line.accepted_quantity),3);
+  assert.equal(Number(line.rejected_quantity),1);
+  assert.equal(Number(line.unit_cost),5);
+  assert.equal(Number(line.line_total),80);
   await db.close();
 });
 
