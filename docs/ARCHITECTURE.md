@@ -1,6 +1,6 @@
 # MS Factory ERP — Architecture & Workflow Notes
 
-> **تنبيه حداثة:** يحتوي هذا الملف على قرارات وخط أساس تاريخية من مراحل التأسيس الأولى، وبعض أعداد الجداول والمهاجرات وحالات الوحدات الواردة لاحقاً لم تعد تمثل الحالة الحالية. المرجع التنفيذي الأحدث هو `docs/DELIVERY_ROADMAP.md`، ونطاق التطوير الحالي هو `development-next` مع Supabase Test فقط. لا تستخدم معرّفات أو تعليمات النشر التاريخية هنا لتوجيه أي تعديل حالي.
+> **تنبيه حداثة وبيئات حاكم (2026-12-19):** يحتوي هذا الملف على قرارات وخط أساس تاريخية؛ بعض أعداد الجداول والمهاجرات وحالات الوحدات وتسميات QA/Production الواردة في الأقسام المؤرخة لم تعد تمثل الحالة الحالية. المرجع التنفيذي هو `docs/DELIVERY_ROADMAP.md` وسجل البيئات `docs/DATABASE_ENVIRONMENTS.md`. Production هو `MS-Factory-ERP` بالمرجع `kgnucuzqiauufyiageez`، ومشروع Test القديم هو `ms-factory-erp-Test` بالمرجع `zscquwqjcjdzswbwzvsc` ولا يجوز استخدامه. لا توجد قاعدة تطوير non-production معتمدة حالياً؛ أوقف الاتصال المحلي والمعاينات والاختبارات والترحيلات حتى اعتماد قاعدة مستقلة. لا تعتبر أي إشارة تاريخية إلى QA تصريحاً باستخدام Production أو Test.
 
 ## Application structure
 
@@ -13,11 +13,12 @@
 
 ## Current environment boundary
 
-- Production database — `MS-Factory-ERP`: Supabase project ref `kgnucuzqiauufyiageez`; production Worker: `ms-factory-erp`.
-- Test database — `ms-factory-erp-Test`: Supabase project ref `zscquwqjcjdzswbwzvsc`; development Worker: `ms-factory-erp-dev`.
-- Local development, previews, tests, and migrations must use Test only. Production is for live operations and approved production releases only.
+- **Production:** `MS-Factory-ERP`, Supabase ref `kgnucuzqiauufyiageez`; Worker `ms-factory-erp`. Live operations only.
+- **Former Test:** `ms-factory-erp-Test`, Supabase ref `zscquwqjcjdzswbwzvsc`. It remains undeleted pending a separate decision, but is not an approved development or acceptance environment.
+- **Development:** no dedicated non-production Supabase project is currently approved. Do not connect local development, previews, CI live tests, or migrations to either existing project.
+- The old Development Worker `ms-factory-erp-dev` was connected to Former Test; do not deploy to it or use it for acceptance until it is reconfigured against a separately approved development project.
 - Supabase project refs and API URLs remain immutable identifiers even when the project display name changes.
-- The historical QA/Production labels in the dated sections below describe the roles at the time those events occurred; do not reinterpret historical audit entries as current routing instructions.
+- The dated QA/Production statements below are historical audit records only and do not authorize current routing or operations.
 
 ## Current UI implementation status
 
