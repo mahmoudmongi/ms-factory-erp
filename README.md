@@ -17,18 +17,19 @@ npm run typecheck
 npm run build
 ```
 
-## قواعد تسمية وتوجيه قواعد البيانات
+## قواعد قواعد البيانات والبيئات
 
-- **Production — MS-Factory-ERP:** Supabase project `kgnucuzqiauufyiageez`؛ يستخدمه Worker الإنتاج فقط.
-- **Test — ms-factory-erp-Test:** Supabase project `zscquwqjcjdzswbwzvsc`؛ هو الهدف الوحيد للتطوير المحلي والاختبار وبيئة التطوير.
-- تغيير الاسم الظاهر في لوحة Supabase لا يغيّر project ref أو API URL؛ اعتمد دائماً على project ref عند التحقق من الاتصال.
+- **Production — MS-Factory-ERP:** Supabase project `kgnucuzqiauufyiageez`؛ يستخدمه Worker الإنتاج للعمليات الحقيقية فقط.
+- **Test — ms-factory-erp-Test:** المشروع السابق `zscquwqjcjdzswbwzvsc` مقرر إيقافه؛ لا تستخدمه للتطوير أو الاختبار أو migrations.
+- لا توجد حالياً قاعدة بيانات تطوير بديلة معتمدة. لا توصل التطبيق محلياً بـ Production؛ انتظر اعتماد مشروع non-production جديد.
+- Worker التطوير القديم كان متصلاً بقاعدة Test؛ لا تنشر إليه ولا تعتبره بيئة قبول بعد إيقاف قاعدة Test.
 
 ## إعداد البيئة
-انسخ `.env.example` إلى `.env.local` واضبط:
+انسخ `.env.example` إلى `.env.local` ثم ضع بيانات مشروع تطوير غير إنتاجي معتمد فقط. الملف النموذجي يحتوي placeholders ولا يسمح بتشغيل التطبيق قبل إعداد القيم الفعلية:
 - `VITE_SUPABASE_URL`
 - `VITE_SUPABASE_PUBLISHABLE_KEY`
 
-لا تضع أبداً service_role أو أي مفتاح سري في متغير يبدأ بـ `VITE_`.
+فحص `check:env-isolation` يرفض Production وقاعدة Test السابقة. لا تضع أبداً service_role أو أي مفتاح سري في متغير يبدأ بـ `VITE_`.
 
 المستودع: https://github.com/mahmoudmongi/ms-factory-erp — فرع التطوير `development-next`.
 
