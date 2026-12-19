@@ -1186,3 +1186,14 @@
 - [ ] PR #25 لا يزال محجوباً حتى التحقق الآمن من وجود أسرار Actions الخمسة دون كشف قيمها، وBackup Production حقيقي، والتحقق من كائن B2، وisolated restore drill. لا تشغّل Workflow النسخ قبل استيفاء الشروط.
 - [ ] PR #26 لا يُدمج ككتلة واحدة؛ انتقاء آمن فقط بعد مطابقة كل migration وملف مع سجل Test الفعلي وCI، مع الحفاظ على `.github/workflows/test-migrate.yml`.
 - [ ] Production ما زالت ممنوعة من أي كتابة أو Migration أو تغيير إعدادات. لا تزال معالجة Security Advisor على Production تتطلب حزمة خاصة بها ونسخة استعادة معزولة وموافقة نشر منفصلة.
+
+
+## متابعة التنفيذ بعد PR #47 — 2026-12-19 (21:08 UTC)
+
+- [x] فُحص PR #47 على الرأس النهائي `d4f9fc8c7d20ab35041cbb1c358ec5769eda2263`؛ نجحت وظائف CI الثلاث: `build` و`edge-functions` و`db-invariants` في run `50538732690`.
+- [x] تم تحويل PR #47 إلى Ready ثم دمجه Squash في `development-next` مع تثبيت الرأس المتوقع. Merge commit: `d875ec882ef7386301cab2ef466e800f8384c2aa`. التغيير يصنف رسائل التحقق المحددة لمراحل التصنيع الخارجي بالعربية والإنجليزية ويضيف regression assertions؛ لا يتضمن migrations أو DB writes.
+- [ ] هذا الدمج يعالج فجوة إظهار رسائل التحقق المعروفة، لكنه لا يثبت السبب الجذري لبلاغ SQLSTATE 22023؛ لا يوجد حتى الآن سجل حادثة مطابق أو reproduction موثق على Test.
+- [ ] أُعيدت مقارنة PR #26 بعد دمج #47: ما زال Draft وغير قابل للدمج؛ 201 commit ahead و120 behind، والحالة diverged/mergeable=false. لا تدمجه ولا تنقل commits بالجملة. يلزم تقسيم التغييرات إلى وحدات صغيرة ومقارنة migrations/الملفات مع Test ثم إنشاء PRs مستقلة مع CI.
+- [ ] PR #25 لا يزال محجوباً: لا metadata موثقة للأسرار الخمسة، ولا Backup حقيقي ولا isolated restore drill. لا تشغّل Workflow النسخ.
+- [ ] لا تزال Production NO-GO بسبب Security Advisor findings وفجوة migration/schema بين البيئتين. لا كتابة أو migration أو إعدادات أو نشر على Production دون موافقة مستقلة صريحة.
+- [x] لم تُنفذ في هذه المتابعة أي كتابة أو migration على Supabase Test أو Production، ولم تُجرَ أي تسوية مخزنية أو محاسبية.
