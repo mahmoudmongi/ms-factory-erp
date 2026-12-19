@@ -212,13 +212,19 @@ test('external subcontract operation: stage cost is posted to the subcontract jo
     '22023',
   );
   await db.exec(`select public.dispatch_subcontract_external_operation('${operationId}', 50, null, '2026-12-09', null)`);
-  await db.exec(`select public.receive_subcontract_external_operation('${operationId}', 50, 0, '${WAREHOUSE}', null, 'EGP', 1, '2026-12-10', 'استلام أول')`);
+  await db.exec(`select public.dispatch_subcontract_external_operation('${operationId}', 50, null, '2026-12-09', null)`);
+  await db.exec(`select public.receive_subcontract_external_operation('${operationId}', 100, 0, '${WAREHOUSE}', null, 'EGP', 1, '2026-12-10', 'استلام المرحلة الأولى بالكامل')`);
+  await db.exec(`select public.dispatch_subcontract_external_operation('${nextOperationId}', 50, '${WAREHOUSE}', '2026-12-11', null)`);
 
   await asSuperuser(db);
+  const nextOp = (await db.query(`select status,sent_quantity,dispatch_warehouse_id from public.production_operations where id='${nextOperationId}'`)).rows[0];
+  assert.equal(nextOp.status, 'in_progress');
+  assert.equal(Number(nextOp.sent_quantity), 50);
+  assert.equal(nextOp.dispatch_warehouse_id, WAREHOUSE, 'later stages must dispatch from the warehouse holding accepted prior-stage output');
   const cost = (await db.query(`select cost_type,amount from public.subcontract_job_costs where subcontract_job_id='${jobId}'`)).rows;
   assert.equal(cost.length, 1);
   assert.equal(cost[0].cost_type, 'outsourced_operation');
-  assert.equal(Number(cost[0].amount), 500);
+  assert.equal(Number(cost[0].amount), 1000);
   const op = (await db.query(`select stage_unit_cost,stage_discount from public.production_operations where id='${operationId}'`)).rows[0];
   assert.equal(Number(op.stage_unit_cost), 12);
   assert.equal(Number(op.stage_discount), 200);
