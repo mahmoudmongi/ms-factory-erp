@@ -1,6 +1,9 @@
 #!/usr/bin/env node
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { chmodSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 const projectRef = 'kgnucuzqiauufyiageez';
 const script = new URL('./backup-db.mjs', import.meta.url);
@@ -63,3 +66,74 @@ const invalidRetention = runBackup({
 assert.notEqual(invalidRetention.status, 0, 'Invalid retention values must fail closed');
 
 console.log('Backup configuration safety checks passed (direct host, pooler, wrong project, spoofed host, missing secrets, region, retention).');
+
+// Exercise the actual dump -> pg_restore --list -> manifest path without a
+// network connection. Fake executables ignore the supplied DATABASE_URL.
+const tempRoot = mkdtempSync(join(tmpdir(), 'msf-backup-check-'));
+try {
+  const fakePgDump = join(tempRoot, 'fake-pg-dump');
+  const fakePgRestore = join(tempRoot, 'fake-pg-restore');
+  writeFileSync(fakePgDump, `#!/usr/bin/env node
+import { writeFileSync } from 'node:fs';
+const args = process.argv.slice(2);
+if (args[0] === '--version') { console.log('pg_dump fake 1.0'); process.exit(0); }
+const index = args.indexOf('--file');
+if (index < 0 || !args[index + 1]) process.exit(2);
+writeFileSync(args[index + 1], 'FAKE_CUSTOM_ARCHIVE_BYTES');
+`);
+  writeFileSync(fakePgRestore, `#!/usr/bin/env node
+const args = process.argv.slice(2);
+if (args[0] === '--version') { console.log('pg_restore fake 1.0'); process.exit(0); }
+if (args[0] === '--list') {
+  if (process.env.FAIL_RESTORE_LIST === '1') { console.error('invalid fake archive'); process.exit(1); }
+  console.log('Archive created at test time');
+  console.log('TABLE DATA public products');
+  process.exit(0);
+}
+process.exit(2);
+`);
+  chmodSync(fakePgDump, 0o755);
+  chmodSync(fakePgRestore, 0o755);
+
+  const validDir = join(tempRoot, 'valid');
+  const validArchive = spawnSync(node, [script.pathname, '--local-only', '--out-dir', validDir], {
+    encoding: 'utf8',
+    env: {
+      ...process.env,
+      DATABASE_URL: `postgresql://postgres:dummy@db.${projectRef}.supabase.co:5432/postgres`,
+      EXPECTED_SUPABASE_PROJECT_REF: projectRef,
+      PG_DUMP_BIN: fakePgDump,
+      PG_RESTORE_BIN: fakePgRestore,
+      BACKUP_LABEL: 'test',
+    },
+  });
+  assert.equal(validArchive.status, 0, `Expected fake archive validation to pass: ${validArchive.stderr}`);
+  const validFiles = readdirSync(validDir);
+  const manifestName = validFiles.find((name) => name.endsWith('.manifest.json'));
+  const dumpName = validFiles.find((name) => name.endsWith('.dump'));
+  assert.ok(manifestName && dumpName, 'Expected both dump and manifest files');
+  const manifest = JSON.parse(readFileSync(join(validDir, manifestName), 'utf8'));
+  assert.equal(manifest.size_bytes, statSync(join(validDir, dumpName)).size);
+  assert.equal(manifest.toc_entries, 2);
+
+  const invalidDir = join(tempRoot, 'invalid-archive');
+  const invalidArchive = spawnSync(node, [script.pathname, '--local-only', '--out-dir', invalidDir], {
+    encoding: 'utf8',
+    env: {
+      ...process.env,
+      DATABASE_URL: `postgresql://postgres:dummy@db.${projectRef}.supabase.co:5432/postgres`,
+      EXPECTED_SUPABASE_PROJECT_REF: projectRef,
+      PG_DUMP_BIN: fakePgDump,
+      PG_RESTORE_BIN: fakePgRestore,
+      FAIL_RESTORE_LIST: '1',
+      BACKUP_LABEL: 'test-invalid',
+    },
+  });
+  assert.notEqual(invalidArchive.status, 0, 'Backup must fail if pg_restore cannot read the archive');
+  assert.ok(!readdirSync(invalidDir).some((name) => name.endsWith('.manifest.json')), 'Invalid archive must not receive a manifest or be uploaded');
+} finally {
+  rmSync(tempRoot, { recursive: true, force: true });
+}
+
+console.log('Backup archive validation checks passed (valid fake archive accepted; invalid archive rejected before manifest/upload).');
+
