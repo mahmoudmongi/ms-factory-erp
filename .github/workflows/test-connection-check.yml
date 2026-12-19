@@ -29,6 +29,8 @@ jobs:
           echo "Test REST HTTP: $code"
           echo "Publishable key prefix: ${KEY:0:14}"
           echo "Publishable key length: ${#KEY}"
+          echo "Publishable key hash12: $(printf '%s' "$KEY" | sha256sum | cut -c1-12)"
+          echo "Expected old key hash12: b0e19db34a31"
 
       - name: Install PostgreSQL client
         run: sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client
@@ -67,8 +69,9 @@ jobs:
                   psql("select 1", password)
                   connected = password
                   break
-              except subprocess.CalledProcessError:
-                  pass
+              except subprocess.CalledProcessError as exc:
+                  err = (exc.stderr or "").strip().splitlines()
+                  print("psql_error:", err[-1] if err else "unknown")
           if connected is None:
               raise SystemExit("Test database authentication failed")
           print("db_info:", psql("select current_database()||'|'||current_user||'|'||current_setting('server_version')", connected))
