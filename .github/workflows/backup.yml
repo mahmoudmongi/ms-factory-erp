@@ -3,9 +3,9 @@ name: Database Backup (Production)
 # Automated logical backup of the Production Supabase Postgres database to a
 # private Backblaze B2 bucket. Secrets live in GitHub Actions secrets ONLY:
 #   PRODUCTION_DATABASE_URL, B2_BUCKET, B2_KEY_ID, B2_APP_KEY, B2_REGION
-# See docs/BACKUP_RUNBOOK.md. NOTE: GitHub only runs schedule and
-# workflow_dispatch workflows from the default branch, so both start
-# once development-next replaces main (as planned).
+# See docs/BACKUP_RUNBOOK.md. GitHub runs scheduled and manually dispatched
+# workflows from the default branch. Since main is the default branch, this
+# workflow becomes active on main as soon as this PR is merged.
 on:
   schedule:
     - cron: '17 2 * * *'

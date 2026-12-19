@@ -88,6 +88,24 @@ export function getDatabaseError(error: unknown, language: "ar" | "en"): string 
   const hint = String(value.hint ?? "").trim();
   const code = String(value.code ?? "").trim();
   const diagnostic = [message, details, hint].filter(Boolean).join(" · ");
+  if (code === "22023") {
+    const validations: Array<[RegExp, string, string]> = [
+      [/production order is not ready for material issue/i, "أمر التصنيع ليس في حالة تسمح بصرف الخامات. يجب أن تكون حالته «تم الإصدار» أو «قيد التنفيذ»، وألا تكون كل الخامات قد صُرفت بالفعل.", "The production order is not released or in progress, or all materials have already been issued."],
+      [/issue warehouse is invalid for this branch/i, "مخزن الصرف غير نشط أو لا يتبع نفس فرع أمر التصنيع. حدّد مخزناً فعالاً تابعاً للفرع نفسه.", "The issue warehouse is inactive or does not belong to the production order branch."],
+      [/issue quantity must be greater than zero/i, "كمية الصرف يجب أن تكون أكبر من صفر. راجع كميات الخامات المحددة.", "Each material issue quantity must be greater than zero."],
+      [/select at least one material line to issue/i, "لم يتم تحديد أي خامة بكمية صرف موجبة. أدخل كمية لخامة واحدة على الأقل.", "Select at least one material line with a positive issue quantity."],
+      [/subcontract job is not open for dispatch/i, "أمر التعهيد ليس في حالة تسمح بإرسال الخامات. راجع حالة الأمر قبل الإرسال.", "The subcontract job is not in a dispatchable status."],
+      [/dispatch warehouse is invalid/i, "مخزن إرسال الخامات غير نشط أو لا يتبع فرع أمر التعهيد. اختر مخزناً فعالاً من نفس الفرع.", "The dispatch warehouse is inactive or belongs to another branch."],
+      [/choose a valid dispatch warehouse/i, "مخزن إرسال مرحلة التشغيل غير نشط أو لا يتبع فرع أمر التصنيع. حدّد مخزناً فعالاً من نفس الفرع.", "Choose an active dispatch warehouse in the production order's branch."],
+      [/first subcontract stage transfers directly from the primary subcontractor; do not select a warehouse/i, "المرحلة الخارجية الأولى تستلم الخامات مباشرة من المصنع الأساسي؛ لا تختَر مخزناً عند الإرسال.", "The first subcontract stage dispatches directly from the primary subcontractor; do not select a warehouse."],
+      [/choose the warehouse holding the accepted output from the previous stage/i, "هذه ليست المرحلة الأولى. اختر المخزن الذي استقبل الكمية المقبولة من المرحلة السابقة.", "Select the warehouse that received accepted output from the preceding stage."],
+      [/subcontract job is not open for external processing/i, "أمر التصنيع لدى الغير لم يصبح جاهزاً للتشغيل الخارجي. أرسل خامات الأمر أولاً وتأكد أن حالته قيد التنفيذ أو جاهز للاستلام.", "The subcontract job is not ready for external processing. Dispatch the job materials first and make sure its status is In Progress or Ready to Receive."],
+      [/operation is already completed/i, "مرحلة التشغيل مكتملة بالفعل ولا تقبل إرسال كميات إضافية.", "This external operation is already completed and cannot accept more dispatches."],
+      [/complete the previous external operation stage before dispatching this stage/i, "لا يمكن إرسال هذه المرحلة قبل إكمال استلام المرحلة الخارجية السابقة.", "Complete the preceding external stage before dispatching this stage."]
+    ];
+    const matched = validations.find(([pattern]) => pattern.test(diagnostic));
+    if (matched) return language === "ar" ? matched[1] : matched[2];
+  }
   if (/journal date must belong to exactly one open financial period|exactly one open financial period/i.test(diagnostic)) {
     return language === "ar"
       ? "تعذر ترحيل القيد لأن تاريخ القيد لا يقع داخل فترة مالية مفتوحة واحدة فقط. افتح شاشة الحسابات العامة ← الفترات المالية، وتأكد من وجود فترة مفتوحة تشمل تاريخ العملية بالكامل، ومن عدم وجود فترة مفتوحة أخرى متداخلة. تاريخ القيد: راجع التاريخ المحدد في المستند. لم يتم ترحيل العملية."

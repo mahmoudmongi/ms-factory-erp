@@ -10,6 +10,7 @@ const USER_A = randomUUID();
 const USER_B = randomUUID();
 const PRODUCT = randomUUID();
 const WAREHOUSE = randomUUID();
+const WAREHOUSE_B = randomUUID();
 const CONTRACTOR = randomUUID();
 const ORDER = randomUUID();
 
@@ -46,7 +47,8 @@ async function seed(db) {
     values ('${PRODUCT}','${ORG}','FG-1','منتج نهائي','finished_good','piece');
 
     insert into public.warehouses(id,branch_id,code,name_ar,name_en,warehouse_type)
-    values ('${WAREHOUSE}','${BRANCH_A}','FG','مخزن تام','Finished Goods','finished_goods');
+    values ('${WAREHOUSE}','${BRANCH_A}','FG','مخزن تام','Finished Goods','finished_goods'),
+           ('${WAREHOUSE_B}','${BRANCH_B}','FG-B','مخزن فرع ب','Branch B Warehouse','finished_goods');
 
     insert into public.chart_of_accounts(organization_id,account_code,name_ar,name_en,account_type,normal_balance)
     values ('${ORG}','1300','مخزون الخامات','Raw Materials','asset','debit'),
@@ -172,7 +174,7 @@ test('external subcontract operation: stage cost is posted to the subcontract jo
     select r.id,p.id from public.roles r cross join public.permissions p
     where r.code='ops_manager' and p.code='subcontracting.manage' on conflict do nothing;
     insert into public.subcontract_jobs(id,organization_id,branch_id,job_number,subcontractor_id,product_id,planned_quantity,expected_return_date,status)
-    values ('${jobId}','${ORG}','${BRANCH_A}','SC-COST-1','${CONTRACTOR}','${PRODUCT}',100,'2026-12-20','in_progress');
+    values ('${jobId}','${ORG}','${BRANCH_A}','SC-COST-1','${CONTRACTOR}','${PRODUCT}',100,'2026-12-20','draft');
   `);
   await asUser(db, USER_A);
   const created = await db.query(`
@@ -185,14 +187,56 @@ test('external subcontract operation: stage cost is posted to the subcontract jo
     )
   `);
   const operationId = created.rows[0].create_external_subcontract_operation;
+  const nextCreated = await db.query(`
+    select public.create_external_subcontract_operation(
+      p_job_id => '${jobId}', p_operation_code => 'SCSTAGE2', p_name_ar => 'مرحلة تالية',
+      p_name_en => 'Next Stage', p_sequence_no => 2, p_planned_quantity => 100,
+      p_contractor_party_id => '${CONTRACTOR}', p_service_notes => null,
+      p_stage_unit_cost => 0, p_stage_discount => 0, p_stage_currency_code => 'EGP',
+      p_stage_exchange_rate => 1
+    )
+  `);
+  const nextOperationId = nextCreated.rows[0].create_external_subcontract_operation;
+  await expectReject(
+    () => db.exec(`select public.dispatch_subcontract_external_operation('${operationId}', 10, null, '2026-12-09', null)`),
+    'draft subcontract job must not dispatch an external stage before material dispatch',
+    '22023',
+  );
+  const draftStageTransactions = (await db.query(`select count(*)::int as count from public.production_operation_transactions where production_operation_id='${operationId}'`)).rows[0];
+  const draftStageCustody = (await db.query(`select count(*)::int as count from public.subcontract_operation_custody_transactions where production_operation_id='${operationId}'`)).rows[0];
+  assert.equal(draftStageTransactions.count, 0, 'draft-job rejection must not create an operation transaction');
+  assert.equal(draftStageCustody.count, 0, 'draft-job rejection must not create a custody transaction');
+  await asSuperuser(db);
+  await db.exec(`update public.subcontract_jobs set status='in_progress' where id='${jobId}'`);
+  await asUser(db, USER_A);
+  await expectReject(
+    () => db.exec(`select public.dispatch_subcontract_external_operation('${nextOperationId}', 10, '${WAREHOUSE}', '2026-12-09', null)`),
+    'later subcontract stage must wait until every previous stage is completed',
+    '22023',
+  );
+  const nextStageTransactions = (await db.query(`select count(*)::int as count from public.production_operation_transactions where production_operation_id='${nextOperationId}'`)).rows[0];
+  assert.equal(nextStageTransactions.count, 0, 'blocked later-stage dispatch must not create an operation transaction');
+  const nextStageCustody = (await db.query(`select count(*)::int as count from public.subcontract_operation_custody_transactions where production_operation_id='${nextOperationId}'`)).rows[0];
+  assert.equal(nextStageCustody.count, 0, 'blocked later-stage dispatch must not create a custody transaction');
+  await expectReject(
+    () => db.exec(`select public.dispatch_subcontract_external_operation('${operationId}', 50, '${WAREHOUSE}', '2026-12-09', null)`),
+    'first subcontract stage must not select a company warehouse',
+    '22023',
+  );
   await db.exec(`select public.dispatch_subcontract_external_operation('${operationId}', 50, null, '2026-12-09', null)`);
-  await db.exec(`select public.receive_subcontract_external_operation('${operationId}', 50, 0, '${WAREHOUSE}', null, 'EGP', 1, '2026-12-10', 'استلام أول')`);
+  await db.exec(`select public.dispatch_subcontract_external_operation('${operationId}', 50, null, '2026-12-09', null)`);
+  await db.exec(`select public.receive_subcontract_external_operation('${operationId}', 100, 0, '${WAREHOUSE}', null, 'EGP', 1, '2026-12-10', 'استلام المرحلة الأولى بالكامل')`);
+  await db.exec(`select public.dispatch_subcontract_external_operation('${nextOperationId}', 50, '${WAREHOUSE}', '2026-12-11', null)`);
 
   await asSuperuser(db);
+  const nextOp = (await db.query(`select status,sent_quantity,dispatch_warehouse_id from public.production_operations where id='${nextOperationId}'`)).rows[0];
+  assert.equal(nextOp.status, 'in_progress');
+  assert.equal(Number(nextOp.sent_quantity), 50);
+  assert.equal(nextOp.dispatch_warehouse_id, WAREHOUSE, 'later stages must dispatch from the warehouse holding accepted prior-stage output');
   const cost = (await db.query(`select cost_type,amount from public.subcontract_job_costs where subcontract_job_id='${jobId}'`)).rows;
   assert.equal(cost.length, 1);
   assert.equal(cost[0].cost_type, 'outsourced_operation');
-  assert.equal(Number(cost[0].amount), 500);
+  assert.equal(Number(cost[0].amount), 1000);
   const op = (await db.query(`select stage_unit_cost,stage_discount from public.production_operations where id='${operationId}'`)).rows[0];
   assert.equal(Number(op.stage_unit_cost), 12);
   assert.equal(Number(op.stage_discount), 200);
@@ -274,6 +318,27 @@ test('production material issue: partial quantities per selected material line',
   `);
   const { rows } = await db.query(`select id from public.production_order_materials where production_order_id='${ORDER}'`);
   const materialId = rows[0].id;
+
+  await asUser(db, USER_A);
+  await expectReject(
+    () => db.exec(`select public.issue_production_materials_selected('${ORDER}','${WAREHOUSE_B}','[{"material_id":"${materialId}","quantity":15}]'::jsonb)`),
+    'cross-branch issue warehouse must be rejected',
+    '22023',
+  );
+  await asSuperuser(db);
+  await db.exec(`update public.production_orders set status='draft' where id='${ORDER}'`);
+  await asUser(db, USER_A);
+  await expectReject(
+    () => db.exec(`select public.issue_production_materials_selected('${ORDER}','${WAREHOUSE}','[{"material_id":"${materialId}","quantity":15}]'::jsonb)`),
+    'draft production order must not accept material issue',
+    '22023',
+  );
+  await asSuperuser(db);
+  await db.exec(`update public.production_orders set status='released' where id='${ORDER}'`);
+  const untouched = (await db.query(`select issued_quantity from public.production_order_materials where id='${materialId}'`)).rows[0];
+  assert.equal(Number(untouched.issued_quantity), 0, 'rejected attempts must not partially issue materials');
+  const noMovement = (await db.query(`select count(*)::int as count from public.stock_movements where production_order_id='${ORDER}'`)).rows[0];
+  assert.equal(noMovement.count, 0, 'rejected attempts must not create stock movements');
 
   await asUser(db, USER_A);
   await db.exec(`select public.issue_production_materials_selected('${ORDER}','${WAREHOUSE}','[{"material_id":"${materialId}","quantity":15}]'::jsonb)`);
@@ -526,6 +591,37 @@ test('subcontract dispatch: full dispatch auto-completes the job with weighted-a
     values ('${ORG}','${BRANCH_A}','${WAREHOUSE}','${MATERIAL}','2026-01-01','opening',15,0,10,'${USER_A}',15,'piece',1),
            ('${ORG}','${BRANCH_A}','${WAREHOUSE}','${MATERIAL}','2026-01-02','opening',85,0,20,'${USER_A}',85,'piece',1);
   `);
+
+  // Reject a warehouse from another branch and a closed job before any
+  // movement, transaction, or sent-quantity update is committed.
+  await asUser(db, USER_A);
+  await expectReject(
+    () => db.exec(`select public.dispatch_subcontract_materials('${JOB}','${WAREHOUSE_B}')`),
+    'cross-branch subcontract dispatch warehouse must be rejected',
+    '22023',
+  );
+  await asSuperuser(db);
+  let sentBefore = (await db.query(`select sent_quantity from public.subcontract_job_materials where subcontract_job_id='${JOB}'`)).rows[0];
+  let movementsBefore = (await db.query(`select count(*)::int as count from public.stock_movements where subcontract_job_id='${JOB}'`)).rows[0];
+  let transactionsBefore = (await db.query(`select count(*)::int as count from public.subcontract_job_material_transactions where subcontract_job_id='${JOB}'`)).rows[0];
+  assert.equal(Number(sentBefore.sent_quantity), 0);
+  assert.equal(movementsBefore.count, 0, 'invalid warehouse must not create stock movements');
+  assert.equal(transactionsBefore.count, 0, 'invalid warehouse must not create subcontract material transactions');
+  await db.exec(`update public.subcontract_jobs set status='completed' where id='${JOB}'`);
+  await asUser(db, USER_A);
+  await expectReject(
+    () => db.exec(`select public.dispatch_subcontract_materials('${JOB}','${WAREHOUSE}')`),
+    'closed subcontract job must reject material dispatch',
+    '22023',
+  );
+  await asSuperuser(db);
+  sentBefore = (await db.query(`select sent_quantity from public.subcontract_job_materials where subcontract_job_id='${JOB}'`)).rows[0];
+  movementsBefore = (await db.query(`select count(*)::int as count from public.stock_movements where subcontract_job_id='${JOB}'`)).rows[0];
+  transactionsBefore = (await db.query(`select count(*)::int as count from public.subcontract_job_material_transactions where subcontract_job_id='${JOB}'`)).rows[0];
+  assert.equal(Number(sentBefore.sent_quantity), 0, 'closed-job rejection must not update sent quantities');
+  assert.equal(movementsBefore.count, 0, 'closed-job rejection must not create stock movements');
+  assert.equal(transactionsBefore.count, 0, 'closed-job rejection must not create subcontract material transactions');
+  await db.exec(`update public.subcontract_jobs set status='draft' where id='${JOB}'`);
 
   // Full dispatch sends every planned line and auto-completes the job; the
   // unit_cost becomes the weighted average across the FIFO batches:
