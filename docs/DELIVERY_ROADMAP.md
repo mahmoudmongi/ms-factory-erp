@@ -1276,3 +1276,11 @@
 - [ ] المتبقي: لا تُنفذ backfills أو تسويات Manager/GL/FIFO أو إعادة فتح أوامر شراء/فترات مالية دون المستندات الأصلية وموافقة صريحة.
 - [x] CI run 50541273725 نجح بالكامل على commit 7be071e: build + edge-functions + db-invariants. لا توجد تغييرات مصدرية بعد ذلك التشغيل؛ تحديثات Test الحية لم تعدّل ملفات التطبيق.
 - لم تُنفذ أي كتابة أو Migration أو إعدادات أو نشر على Production.
+## اختبارات تشغيلية حية على Test بعد إصلاح RPCs — 2026-12-19
+
+- [x] شغلت RPCs الخاصة بالـDashboard/settlement تحت دور authenticated وبهوية مستخدم Test فعلي، داخل transaction قراءة فقط ثم ROLLBACK. نجحت: dashboard_journal_account_totals (7 rows)، dashboard_cash_monthly (0)، dashboard_finance_summary (3)، dashboard_production_summary (2)، dashboard_stock_movement_summary (0)، party_balances (2)، dashboard_invoice_outstanding (2)، invoice_settlement_for_branch (0)، dashboard_inventory_summary (1). لا أخطاء RPC أو ACL.
+- [x] اختبرت مسار إنشاء سند قبض party-only بمستخدم Test فعلي، cash box وعميل موجودين، وبدون أي تخصيص لفاتورة. الدالة أعادت UUID بنجاح داخل transaction ثم ROLLBACK؛ تحقق مستقل بعد ذلك أكد صفر cash_documents وصفر audit_log للسند التجريبي. لم يبق أي أثر بيانات.
+- [x] اختبرت public.edit_subcontract_job_materials على أمر تعهيد Test الموجود بتمرير سطري المواد الحاليين دون تغيير الكميات وسبب QA. ظهر audit row واحد داخل transaction؛ بعد ROLLBACK تحققنا من صفر audit rows، وبقاء سطري المواد وإجمالي الكمية 400 كما كان. لم تبق أي كتابة.
+- [ ] لم أختبر إرسال خامات التعهيد/أول مرحلة خارجية فعلياً على Test لأن قاعدة Test الحالية لا تحتوي stock_movements أو stock_cost_layers أو أوامر تصنيع؛ لا يجوز اختلاق رصيد مخزني لإكمال الاختبار. اختبارات PGlite في CI تغطي تسلسل المرحلة الأولى، ويظل اختبار E2E بمخزون fixture معزول مطلوباً قبل الإغلاق.
+- [ ] لم أختبر تعديل فاتورة مرحلة حقيقية؛ المستندات الموجودة في Test لا تحتوي document_lines صالحة للاختبار. تم التحقق من signatures والـACLs فقط، ويلزم fixture فاتورة كاملة مع journal/stock layer داخل transaction قبل اعتماد المسار.
+- كل الاختبارات الحية أعلاه على Test فقط وبـROLLBACK؛ Production لم تتغير.
