@@ -43,7 +43,7 @@
 1. نزّل أحدث `.dump` و`.manifest.json` من الباكت.
 2. طابق SHA-256: `Get-FileHash <file> -Algorithm SHA256` وقارنه بقيمة manifest.
 3. سلامة البنية: `pg_restore --list <file>` يجب أن يعرض عناصر دون خطأ.
-4. الاستعادة على **Postgres فارغ مؤقت** (محلي أو حاوية أو قاعدة Supabase Branch جديدة) — **لا تستعد فوق QA الحية** إلا بقرار صريح بعد أخذ نسخة أحدث، ولا فوق Production دون موافقة منفصلة:
+4. الاستعادة على **Postgres فارغ مؤقت** (محلي أو حاوية أو قاعدة Supabase Branch جديدة) — **لا تستعد فوق Test الحية** إلا بقرار صريح بعد أخذ نسخة أحدث، ولا فوق Production دون موافقة منفصلة:
    ```bash
    pg_restore --dbname='<temp connection string>' --no-owner --clean --if-exists ms-factory-erp-production-<...>.dump
    ```

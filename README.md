@@ -30,13 +30,6 @@ npm run build
 
 لا تضع أبداً service_role أو أي مفتاح سري في متغير يبدأ بـ `VITE_`.
 
-## بيئات قواعد البيانات الحالية
-- **Production — MS-Factory-ERP:** مشروع Supabase `kgnucuzqiauufyiageez`؛ هذا هو مصدر بيانات التشغيل والإنتاج.
-- **Test — ms-factory-erp-Test:** مشروع Supabase `zscquwqjcjdzswbwzvsc`؛ مخصص للتطوير والاختبار فقط.
-- التطوير المحلي وWorker التطوير `ms-factory-erp-dev` يجب أن يستخدما Test فقط، ولا يُسمح بتوجيههما إلى Production.
-- Worker الإنتاج `ms-factory-erp` يجب أن يستخدم Production فقط.
-- معرّفات المشاريع وعناوين Supabase لا تتغير بتغيير الاسم الظاهر في لوحة التحكم؛ لا تستبدل project ref أو URL اعتماداً على الاسم.
-
 المستودع: https://github.com/mahmoudmongi/ms-factory-erp — فرع التطوير `development-next`.
 
 مشروع HR القديم خارج النطاق تماماً ولا يجوز استخدامه أو تعديله.
