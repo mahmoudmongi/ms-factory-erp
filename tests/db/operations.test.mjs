@@ -723,6 +723,8 @@ test('manufacturing unit cost is editable only before receipt and accrues to WIP
 
   await asUser(db, USER_A);
   await db.exec(`select public.edit_production_order_unit_cost('${ORDER}',4,'before receipt regression test')`);
+  const preReceiptCost=(await db.query(`select manufacturing_unit_cost from public.production_orders where id='${ORDER}'`)).rows[0];
+  assert.equal(Number(preReceiptCost.manufacturing_unit_cost),4);
   await db.exec(`select public.issue_production_materials_selected('${ORDER}','${WAREHOUSE}','[{"material_id":"${materialId}","quantity":100}]'::jsonb)`);
   const inspection=(await db.query(`
     select public.create_quality_inspection(
@@ -735,7 +737,7 @@ test('manufacturing unit cost is editable only before receipt and accrues to WIP
 
   await expectReject(
     () => db.exec(`select public.edit_production_order_unit_cost('${ORDER}',5,'after receipt must fail')`),
-    'manufacturing unit cost cannot be changed after receipt',
+    'Manufacturing unit cost cannot be edited after output receipt has started',
     '22023',
   );
 
