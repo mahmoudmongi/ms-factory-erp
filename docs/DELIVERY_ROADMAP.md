@@ -1106,7 +1106,7 @@
 
 ## تحديث تدقيق 2026-12-19 — حالة التسليم الحالية
 
-- PR #26: Draft، مفتوح، mergeable=false، head 3e96d858f3e5db40481511d09c23a2647e997eed، diverged عن development-next (144 ahead / 1 behind). لا يوجد CI run أو status check على هذا الـhead؛ يلزم مزامنة ومراجعة التعارضات ثم تشغيل CI على أحدث commit.
+- PR #26: Draft ومفتوح وmergeable=false، والفرع Diverged عن development-next. يجب إعادة جلب SHA وعدد ahead/behind مباشرة قبل أي قرار؛ لم يحدث rebase أو merge.nt-next (144 ahead / 1 behind). لا يوجد CI run أو status check على هذا الـhead؛ يلزم مزامنة ومراجعة التعارضات ثم تشغيل CI على أحدث commit.
 - PR #25: Draft ومفتوح؛ CI run 50496480338 ناجح على head 0b0e65b03468afa70913d71c83d5a75f5ca8ad5b في Build وDB Invariants وEdge Functions. لا يوجد حتى الآن دليل على Backup إنتاج حقيقي في B2 أو Restore drill ناجح.
 - قاعدة Production kgnucuzqiauufyiageez: 391 migration، وآخر migration 20261219120000_fix_sales_return_draft_delivery_units. لا تطبق ترحيلات PR #26 عليها.
 - QA/Test مشروع واحد zscquwqjcjdzswbwzvsc، وسجله 292 migration. هو مشروع Test قديم غير معتمد للتطوير أو القبول؛ يحتفظ ببياناته ولا يحذف ولا يعاد تهيئته، ولا تستخدمه لاختبارات كتابة أو migrations. يلزم مشروع تطوير مستقل ومعتمد.
