@@ -1,3 +1,18 @@
+## استكمال أمان RPC وتسوية الفواتير — 2026-12-20 (دفعة ثانية)
+
+- [x] أضيفت `20261220013100_apply_guarded_rpc_and_branch_settlement_parity.sql` إلى development-next وطُبقت فعلياً على Test ثم Production.
+- [x] نُقلت إلى Production private implementations التي كانت مفقودة: `create_expense_voucher_draft_impl`, `update_draft_invoice_line_with_reason_impl`, `update_draft_trade_document_line_with_reason_impl`.
+- [x] نُقلت helpers المعتمدة لحساب المدفوع/المرتجع/المردود/التسوية اليدوية: `invoice_paid_amount`, `invoice_returned_amount`, `invoice_refunded_amount`, `invoice_manual_settlement_pool`.
+- [x] استُبدلت wrappers الأربع على Production بنسخ Test المراجعة: `create_expense_voucher_draft`, `invoice_settlement_for_branch`, `update_draft_invoice_line_with_reason`, `update_draft_trade_document_line_with_reason`. wrappers أصبحت SECURITY INVOKER وempty search_path.
+- [x] تحقق catalog على Test وProduction: جميع wrappers authenticated-only؛ anon وservice_role ممنوعان؛ private implementations SECURITY DEFINER محمية بـauth.uid/branch permission checks، empty search_path، authenticated-only.
+- [x] Security scan Production بعد الدفعة: لا Critical ولا تحذيرات SECURITY DEFINER قابلة للاستدعاء من authenticated؛ بقي تحذير Auth واحد فقط وهو leaked password protection disabled.
+- [x] فحص قراءة view على Production نفذ دون SQL error وأعاد 0 صفوف في سياق الاستعلام الحالي؛ هذا لا يثبت اختبار عينة فاتورة فعلية، لذلك يلزم smoke test بحساب مستخدم مصرح وبيانات فعلية.
+- [ ] لم تنفذ عمليات كتابة/إنشاء مستندات اختبار على Production. لم تتغير أرصدة أو مستندات أو قيود أو مخزون.
+- [ ] ملاحظة ledger: الاسم `20261220013000_restore_guarded_rpc_and_branch_settlement_parity` سُجل أولاً بعملية no-op (تعليق فقط) أثناء التحضير؛ الترحيل الفعلي الكامل هو `20261220013100_apply_guarded_rpc_and_branch_settlement_parity`. لا تعدل ledger يدوياً.
+- [ ] CI للـcommit `5da5068a18ba0fb7143d847edcf56b04f8a00b36` يحتاج متابعة قبل إعلان PASS.
+- [ ] ما زال Leaked Password Protection يتطلب تفعيل إعداد Auth من لوحة Supabase/إعدادات Auth؛ لم يتغير هنا.
+- [ ] تبقى migration ledger divergence العامة ومراجعة بقية الترحيلات الـ38/59 واختبارات القبول الشاملة وBackup/Restore موانع تسليم.
+
 ## تطبيق إصلاحات أمان محددة على Test وProduction — 2026-12-20
 
 - [x] أضيفت migration `20261220010000_invoice_settlement_view_invoker.sql` إلى development-next وطُبقت على Test ثم Production. التغيير metadata-only: الإبقاء على حسابات العرض الحالية مع `security_invoker=true` و`security_barrier=true` دون تعديل مستندات أو أرصدة.
