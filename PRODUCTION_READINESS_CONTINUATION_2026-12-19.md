@@ -48,3 +48,49 @@
 - دوال الحساب الداخلية الأربع (`private.invoice_paid_amount`, `invoice_returned_amount`, `invoice_refunded_amount`, `invoice_manual_settlement_pool`) SECURITY DEFINER داخل schema private، مع search_path فارغ، وEXECUTE ممنوح لـ authenticated فقط إضافة إلى postgres؛ anon وservice_role لا يملكان EXECUTE.
 - كل helper يتحقق من `auth.uid()` ثم صلاحية المستخدم على الفرع قبل حساب البيانات، ويربط الفاتورة/القيود/السندات بنفس الفرع والمنظمة. دالة manual settlement تتحقق أيضاً من نوع الطرف وحساب الرقابة.
 - هذا يدعم سلامة نموذج settlement الحالي، لكنه لا يغلق مراجعة المصدر المفقود للـ migrations ولا يثبت إعداد PostgREST exposed schemas.
+
+
+## متابعة تنفيذ الأولويات الحرجة والعالية — 2026-12-19 (بعد CI run 2598)
+
+### الحالة المؤكدة
+- فرع العمل: `development-next`.
+- HEAD الذي اجتاز CI: `a3a224b6943ddffda1578c8224d650c2d4d642eb`.
+- Test: `ms-factory-erp-Test / zscquwqjcjdzswbwzvsc` — `ACTIVE_HEALTHY`.
+- عدد migrations في Test: **350**، وآخر migration: `20261219163139_fix_invoice_settlement_tax_inclusion`.
+- CI run `50511700154` (2598) ناجح: `build`, `edge-functions`, `db-invariants`; **106/106** اختبار ناجح.
+
+### ما تم إصلاحه/استعادته
+1. استعادة عشرة مصادر migrations ذات الأولوية الأمنية والمالية والتصنيعية إلى `development-next`. لم تُشغّل هذه migrations التاريخية مرة أخرى على Test.
+2. إعادة بناء `20261219143331_restore_full_issue_production_costing.sql` من `pg_get_functiondef` الحي في Test بعد اكتشاف أن النسخة البديلة كانت تحذف مساهمة `manufacturing_unit_cost`؛ اختبارات full-cost وmanufacturing unit cost أصبحت ناجحة.
+3. استعادة مصدرين reconstructed مع توثيق provenance والتحقق من الحالة الحية:
+   - `invoice_header_discounts_prod_sync`
+   - `product_register_balance_and_service_exclusion_prod_sync`
+4. إصلاح إجماليات الفواتير التي كانت تستبعد `documents.tax_amount`: migration `20261219163139_fix_invoice_settlement_tax_inclusion` طُبقت على Test فقط، وأصبحت دوال dashboard وRPC وview تستخدم subtotal - header discount + tax.
+5. إضافة تغطية SQLSTATE 22023 لمسار صرف خامات التصنيع والمخزن من فرع آخر وأول مرحلة تعهيد. CI يثبت نجاحها ضمن 106 اختباراً.
+6. توثيق التقدم والموانع في `PRODUCTION_READINESS_DELIVERY_CHECKLIST.md`.
+
+### Migration drift بعد إعادة المقارنة
+- 393 ملف migration محلي مقابل 350 سجل Test.
+- 151 تطابقاً حرفياً version+name.
+- 193 سجل لها الاسم نفسه مع اختلاف version.
+- 5 اختلافات version مطابق وname مختلف؛ أربعة منها ملفات `legacy_duplicate` مقصودة، والخامس profile UI.
+- سجل Test واحد لا يوجد له ملف مصدر مطابق بالاسم أو الإصدار: `20261212170159_link_subcontract_sheet_invoices`.
+- 49 ملفاً محلياً لا يقابله سجل Test بالاسم نفسه.
+- لا توجد duplicate versions في شجرة migrations الحالية.
+- لا يزال ممنوعاً تنفيذ migration repair أو إعادة ترقيم جماعية أو تشغيل migrations تاريخية.
+
+### ما لا يزال مفتوحاً
+- لا يوجد مصدر موثوق متاح لـ `link_subcontract_sheet_invoices`؛ لم يُنشأ SQL تخميني.
+- لا تزال المقارنة الدلالية للـ193 version mismatch والـ49 ملفاً المحلي غير المسجل مطلوبة.
+- فرق تكلفة التصنيع التاريخي 20 مقابل 22.50 غير محسوم. Test خالٍ من أوامر الإنتاج وتفاصيل المواد والتكاليف وحركات المخزون؛ وتصدير Manager يحتوي 28 أمر تصنيع لكن لا يحتوي production-order-costs (totalRecords=0). اختبار full-cost المتكامل يثبت صحة المعادلة العامة، لكنه لا يعيد إنتاج الواقعة التاريخية.
+- اختبار UI اليدوي لمسار الإرسال لم يُنفذ لعدم توفر جلسة متصفح موثقة/متصلة؛ اختبارات DB والشفرة الساكنة ليست بديلاً عن UAT اليدوي.
+- تحذير Supabase الوحيد بدرجة warning هو Leaked Password Protection Disabled؛ يحتاج قرار مالك النظام.
+- إعداد PostgREST exposed schemas، والنسخ الاحتياطي/الاستعادة، والمطابقات المالية والمخزنية وUAT ما زالت مطلوبة.
+
+### حماية البيئات
+- لم تحدث أي كتابة على Production.
+- لم يحدث merge إلى Main أو deploy أو reset أو migration repair.
+- لم يُحذف أي مشروع Supabase.
+- جميع migrations الجديدة/اختبارات الكتابة وُجهت إلى Test فقط.
+
+**التقييم: NOT READY** حتى إغلاق الموانع المتبقية أعلاه.
