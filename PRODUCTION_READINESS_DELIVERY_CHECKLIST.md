@@ -417,3 +417,46 @@
 - [x] اكتمل CI على commit الكود da35657212a878d4ff1b99efda1b9c6d6ccaf5f9 بنجاح كامل (run 50503608863؛ 103/103). تشغيلات 2558/2559 تخص تحديثات توثيقية لاحقة.
 
 **لا تغيير على Production أو Main، ولا حذف لأي مشروع Supabase.**
+
+
+## تحديث الحالة بعد استكمال الأولويات الحرجة والعالية — 2026-12-19 (آخر تحقق)
+
+### حدود التنفيذ
+- [x] العمل ما زال على `development-next` فقط؛ HEAD الحالي: `a3a224b6943ddffda1578c8224d650c2d4d642eb`.
+- [x] Test المعتمدة `ms-factory-erp-Test / zscquwqjcjdzswbwzvsc` في حالة `ACTIVE_HEALTHY`.
+- [x] لا توجد أي كتابة على Production، ولا merge إلى Main، ولا deploy، ولا reset، ولا migration repair، ولا حذف لأي مشروع Supabase.
+
+### إصلاحات عالية الأولوية ومصادر migrations
+- [x] استعادة ملفات المصادر العشرة ذات الأولوية من فرع `delivery-audit-fixes-20261219` إلى `development-next`، مع إبقاء SQL كما استُعيد وعدم تشغيلها على Test لأنها مسجلة كمطبقة بالفعل:
+  - `20261219141606_branch_safe_invoice_settlement_security.sql`
+  - `20261219141500_invoker_wrappers_for_draft_mutations.sql`
+  - `20261219141502_harden_private_mutation_search_paths_and_fk_indexes.sql`
+  - `20261219141604_invoker_expense_voucher_wrapper.sql`
+  - `20261219142045_revoke_service_role_settlement_access.sql`
+  - `20261219142431_restore_invoker_manual_journal_wrapper.sql`
+  - `20261219143153_exclude_waste_from_production_output_cost.sql`
+  - `20261219143331_restore_full_issue_production_costing.sql`
+  - `20261219144437_fix_purchase_freight_posting_journal.sql`
+  - `20261219150619_restore_sales_return_delivery_units_after_header_discount.sql`
+- [x] إعادة بناء مصدر `restore_full_issue_production_costing` من تعريف الدالة الحي الكامل في Test؛ نسخة الفرع البديل كانت ناقصة تكلفة التصنيع المحسوبة على الكمية المخططة. الملف الحالي يعكس تعريف Test الفعلي بما فيه المواد والتكاليف الإضافية وإعادة التشغيل المستهلكة وتكلفة التصنيع للوحدة.
+- [x] إضافة مصدري `invoice_header_discounts_prod_sync` و`product_register_balance_and_service_exclusion_prod_sync` بصيغة reconstructed موضحة صراحةً، بالاعتماد على المصدر المكافئ والتحقق من الأعمدة والدوال والـviews الحية في Test. لا ندعي أنهما النص التاريخي الأصلي.
+- [ ] مصدر migration `20261212170159_link_subcontract_sheet_invoices` لم يُعثر عليه في أي من الفروع المتاحة أو سجل GitHub؛ لا توجد أدلة كافية لإعادة بنائه، ويظل مانعاً لإغلاق مطابقة سجل migrations بالكامل.
+- [ ] الانحراف المتبقي بعد إعادة المقارنة: 350 سجل Test مقابل 393 ملفاً محلياً؛ 151 تطابق version+name حرفياً، و193 لها الاسم نفسه مع اختلاف version، و5 لها version نفسه مع اختلاف الاسم (تشمل 4 ملفات legacy_duplicate مقصودة وملف profile UI ذي اسم مختلف)، وسجل Test واحد بلا ملف مصدر بالاسم أو الإصدار، و49 ملفاً محلياً بلا سجل Test بالاسم نفسه. لا تُجرِ إعادة ترقيم جماعية أو migration repair؛ يلزم diff دلالي لكل مجموعة.
+- [x] فحص عدم وجود duplicate migration versions محلياً بعد إزالة alias مؤقت كان يكرر version `20261206093746`.
+
+### إصلاحات قواعد البيانات واختبارات التصنيع
+- [x] إصلاح نقص الضريبة في إجماليات الفواتير: أُنشئ migration جديد `20261219163139_fix_invoice_settlement_tax_inclusion` وطُبق بنجاح على Test فقط. أصبحت `dashboard_invoice_outstanding` و`invoice_settlement_for_branch` و`invoice_settlement_status` تضيف `documents.tax_amount` إلى subtotal بعد خصم header discount.
+- [x] التحقق من أن migration الأخيرة على Test هي `20261219163139` وأن عدد migrations أصبح **350**.
+- [x] إضافة اختبار DB في `tests/db/operations.test.mjs` يغطي SQLSTATE 22023 عند محاولة صرف خامات لأمر بحالة draft، أو بمخزن من فرع آخر، ومحاولة استخدام مخزن الشركة في أول مرحلة تعهيد يجب إرسالها مباشرة للمقاول.
+- [x] اختبارات التكلفة المتكاملة في `tests/db/full-cost.test.mjs` تغطي 74 خامات + 500 تكاليف إضافية + 30 إعادة تشغيل مستهلكة + 50 تكلفة تصنيع = 654 إجمالي، وتتحقق من تكلفة الوحدة 65.4 عبر RPC الاستلام وحركة المخزون.
+- [x] CI run `50511700154` (run 2598) على HEAD `a3a224b6943ddffda1578c8224d650c2d4d642eb` نجح بالكامل: build + edge-functions + db-invariants؛ **106/106 اختبار ناجح، صفر فشل**.
+- [ ] لم يُنفذ اختبار UI يدوي بحساب مستخدم داخل جلسة متصفح؛ لذلك لا نعلن إغلاق BUG-MFG-22023 نهائياً رغم نجاح اختبارات DB ووجود حواجز الحالة/الفرع.
+- [ ] فرق تكلفة الحالة التاريخية 20 مقابل 22.50 لم يُحسم. Test لا يحتوي حالياً على production_orders أو production_cost_entries أو production_order_materials أو stock_movements (كلها صفر). ملف Manager API المرفق يسجل 28 أمر تصنيع لكن `productionOrderCosts.totalRecords=0`، وحركات المخزون المصدرة لا تتجاوز أرصدة افتتاحية؛ لذلك لا يمكن استعادة تفاصيل الأمر الأصلي من الأدلة المتاحة. لا تغيّر المعادلة أو تحذف 2.50 تخميناً.
+
+### الأمان والاعتماد
+- [x] فحص Supabase Test لم يُظهر أي Critical؛ تحذير Security Advisor الوحيد ما زال `auth_leaked_password_protection` (Leaked Password Protection Disabled).
+- [ ] قرار تفعيل حماية كلمات المرور المسربة يحتاج قرار مالك النظام وتقييم أثره على تسجيل الدخول.
+- [ ] التحقق النهائي من PostgREST exposed schemas من إعدادات المشروع، وليس بالاعتماد على `pg_settings` وحده.
+- [ ] استكمال UAT اليدوي، النسخ الاحتياطي/الاستعادة، والمطابقات المالية والمخزنية قبل إعلان READY.
+
+**الحالة بعد هذه الجولة: NOT READY** — أُغلقت اختبارات وإصلاحات عالية الأولوية موثقة، لكن مصدر migration واحد، وdiff سجل migrations، وبيانات فرق التكلفة التاريخي، واختبار UI اليدوي، واعتمادات الأمان وUAT ما زالت مفتوحة.
