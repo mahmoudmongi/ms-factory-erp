@@ -146,3 +146,23 @@
 > | التاريخ | رقم المهمة | الدليل (PR/commit/run/report) | المنفذ | المراجع | النتيجة |
 > |---|---|---|---|---|---|
 > |  |  |  |  |  |  |
+
+
+## ملحق تدقيق مباشر — 2026-12-19 (آخر مراجعة)
+
+### حالة GitHub وCI
+- PR #26 ما زال Draft ومفتوحاً وغير قابل للدمج (mergeable=false). Head الحالي: 4939a54339a3d555f3233871d343c1f0cba09dad، والفرع متقدم 137 commit ومتأخر commit واحد عن development-next؛ الحالة Diverged.
+- لم يُعثر على أي GitHub Actions run أو status check على head الحالي لـPR #26. لا تعتمد تشغيل CI السابق على commit أقدم كدليل على head الحالي.
+- PR #25 ما زال Draft ومفتوحاً، وظهر CI run رقم 50496480338 ناجحاً على head 0b0e65b03468afa70913d71c83d5a75f5ca8ad5b، مع نجاح Build وDB Invariants وEdge Functions. هذا لا يثبت وجود Backup حقيقي في B2 أو نجاح استعادة فعلية.
+
+### قواعد البيانات
+- Production: MS-Factory-ERP / kgnucuzqiauufyiageez، وسجلها 391 migration؛ آخرها 20261219120000_fix_sales_return_draft_delivery_units.
+- QA وTest اسمان للمشروع نفسه ms-factory-erp-Test / zscquwqjcjdzswbwzvsc، وسجلها 292 migration. لا تُحذف ولا تُعاد تهيئتها ولا تُستبدل. بياناتها الحالية تجعل أي اختبار كتابة أو migration غير مقبول قبل إثبات Backup/Restore وخطة اختبار وموافقة منفصلة.
+- فحص Supabase للـProduction ما زال يعرض 1 Critical على public.invoice_settlement_status، و7 Warnings لدوال SECURITY DEFINER، وتحذير Leaked Password Protection غير المفعلة. توجد أيضاً ملاحظات Info على جداول الاستيراد الخاصة ومفاتيح أجنبية/فهارس؛ لا تعالجها بحذف أو منح صلاحيات واسعة عشوائياً.
+- فحص Critical على QA/Test لم يُظهر نتائج Critical، لكنه لا يثبت تطابق Schema أو صلاحية QA/Test كبيئة اختبار.
+
+### قرارات السلامة في هذه الجولة
+- لم تُنفذ أي كتابة أو Migration أو تعديل إعدادات على Production أو QA/Test.
+- لم تُجرَ معاملات مخزون/محاسبة أو تعديلات Manager، ولم يُنشر أي Cloudflare Worker.
+- لم يُعلن نجاح E2E أو Backup/Restore فعلي.
+- بوابة التسليم ما زالت NOT READY. يلزم حل تباعد PR #26 وتشغيل CI على head الحالي، ثم إكمال مراجعة مستقلة واختبارات على بيئة معزولة معتمدة، وإثبات Backup/Restore، وتسوية فروق GL/FIFO وMGR-PO-27/28 بمستندات معتمدة قبل قرار الإصدار.
