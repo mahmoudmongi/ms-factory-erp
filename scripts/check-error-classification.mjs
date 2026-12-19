@@ -54,5 +54,11 @@ assert.match(erp, /first subcontract stage transfers directly from the primary s
 assert.match(erp, /choose the warehouse holding the accepted output from the previous stage/i, "later subcontract stages must explain the required source warehouse");
 assert.match(erp, /subcontractor is invalid or inactive/i, "subcontractor validation must explain the required party type");
 assert.match(erp, /dispatch warehouse is invalid|issue warehouse is invalid|finished goods warehouse is invalid/i, "manufacturing warehouse validation must explain branch/active requirements");
+assert.match(erp, /production order must have all planned materials issued before external dispatch/i, "external dispatch must explain the all-materials-issued prerequisite");
+assert.match(erp, /external operations cannot be dispatched after final production receipt/i, "external dispatch must explain the final-receipt lock");
+assert.match(erp, /the previous external operation must be completed first/i, "external dispatch must explain previous-stage sequencing");
+assert.match(erp, /production order is not ready for external operation receipt/i, "external receipt must explain the production-order readiness gate");
+assert.match(erp, /a later operation has already been dispatched/i, "external receipt must explain the downstream-dispatch lock");
+assert.match(erp, /complete all previous production operations before receiving this stage/i, "external receipt must explain the previous-stage completion gate");
 
 console.log("Error classification, qty trim and inactive-account picker contracts passed.");
