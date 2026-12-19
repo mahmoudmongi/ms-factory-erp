@@ -1140,3 +1140,16 @@
 - [x] إصلاح fixtures الاختبارات القديمة لتجهيز أمر الاختبار بحالة `ready_to_receive` فقط في اختبارات dispatch، مع إبقاء اختبارات صرف الخامات على دورة حالتها الأصلية.
 - [x] إضافة سجل نوع المنتج المطلوب إلى fixture اختبار المراحل الجديد.
 - [x] نجح CI بعد تصحيح fixtures على الرأس النهائي `8208dce40c85a1914243b91c43b75eca6b3ac38a`: build وedge-functions وdb-invariants جميعها SUCCESS في run `50534310578`.
+
+
+## متابعة أمن Production ومزامنة قواعد البيانات — 2026-12-19 (فحص حي جديد)
+
+- [x] PR #43 أُدمج Squash في `development-next` بعد نجاح CI الكامل (build + edge-functions + db-invariants)، commit: `6cb7791d1427441701ff8bfb0c62f46382d2e081`. شمل إزالة عنوان ومفتاح Test من `.env.example`، حراسة fail-closed لبيئة التطوير، واختبارات regression مضافة إلى `check:all`. لم يتصل بأي قاعدة ولم يطبق migrations.
+- [x] تأكيد وجود `.github/workflows/test-migrate.yml` على `development-next` بعد الدمج؛ لم يُحذف.
+- [x] أعيد فحص Security Advisor وكتالوج الدوال مباشرة على Production وTest (قراءة فقط). Production ما زال لديه `invoice_settlement_status` بلا `security_invoker=true`، وسبع دوال عامة SECURITY DEFINER متاحة لـauthenticated، ولا توجد صلاحية EXECUTE لـanon على هذه الدوال. إعداد `search_path` فارغ في الدوال التي كانت بلا مسار ثابت، لكن ذلك لا يعالج مشكلة امتيازات SECURITY DEFINER.
+- [x] مقارنة تعريفات الدوال أكدت أن Test يحتوي بالفعل على wrappers من نوع SECURITY INVOKER للدوال السبع، بينما Production ما زال لديه نسخ SECURITY DEFINER. الاختلافات تشمل `create_journal_draft`، `create_expense_voucher_draft`، دالتي تعديل المرتجعات، RPC تسوية الفواتير، ودالتي تعديل سطور الفواتير/أوامر التجارة. Test يحتوي migrations إصلاح مستقلة لهذه الحدود؛ لم يتم تطبيق أي منها على Production.
+- [x] فحص `invoice_settlement_status` أثبت أن Production لديه `reloptions=NULL`، بينما Test لديه `security_barrier=true, security_invoker=true`. لا يجوز إصلاح ذلك بتغيير view منفرداً قبل مطابقة تعريفها الكامل واعتماد migrations المرتبطة بدوال التسوية.
+- [x] فحص سجل migrations الحي: Test = **352** وProduction = **391**. اختلاف الأرقام لا يعني أن Production أحدث؛ سجلات البيئتين تستخدم نسخ/توقيتات مختلفة. من بعد 2026-12-18 تظهر في Test مجموعة إصلاحات لاحقة غير موجودة في سجل Production، منها wrappers الآمنة، تحديثات تسوية الفواتير، إصلاحات التصنيع والتكلفة، وإصلاحات جودة/استيراد. كما أن Production لديه ستة أسماء migrations من توقيت أقدم غير مطابقة حرفياً لأسماء Test. هذا يثبت وجود schema/migration drift ولا يسمح بتطبيق دفعة migrations آلياً.
+- [ ] تجهيز حزمة ترحيل Production مستقلة لإصلاح Security Definer: مراجعة ترتيب واعتماد migrations `invoker_wrappers_for_draft_mutations` و`invoker_expense_voucher_wrapper` و`branch_safe_invoice_settlement_security` و`restore_invoker_manual_journal_wrapper` مع كل تبعياتها، ثم اختبارها على Test من نسخة baseline معزولة وإثبات الصلاحيات والسلوك الوظيفي. لا تُطبق على Production دون Backup/Restore Drill وموافقة مستقلة صريحة.
+- [ ] لا تزال Production Security Advisor بها 1 ERROR (Security Definer View)، و7 WARN للدوال، وتحذير Leaked Password Protection. لا يُغلق بند الأمن بمجرد أن Test نظيفة؛ يلزم نشر منفصل ومتحقق منه.
+- [ ] PR #26 لا يزال غير صالح للدمج ككتلة واحدة بسبب 201 commit ahead / 111 behind، وحذف Workflow ترحيل Test، واختلافات migrations والوثائق. تستمر عملية الانتقاء ملفاً بملف.
