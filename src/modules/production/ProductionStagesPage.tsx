@@ -199,7 +199,7 @@ export default function ProductionStagesPage({language,canWriteProduction=false,
      <label>{t.notes}<input value={receiveDraft.notes} onChange={e=>setReceiveDraft(v=>({...v,notes:e.target.value}))}/></label>
     </div>}
     {error&&<div className="auth-message error">{error}</div>}
-    <div className="catalog-form-actions"><button type="button" className="catalog-button" onClick={()=>setModal(null)} disabled={saving}>{t.cancel}</button><button className="catalog-button primary" disabled={saving||(modal==="receive"&&!warehouses.length)||(modal==="send"&&active&&requiresDispatchWarehouse(active)&&!warehouses.length)}>{saving?"…":t.save}</button></div>
+    <div className="catalog-form-actions"><button type="button" className="catalog-button" onClick={()=>setModal(null)} disabled={saving}>{t.cancel}</button><button className="catalog-button primary" disabled={saving||(modal==="receive"&&!warehouses.length)||(modal==="send"&&!!active&&requiresDispatchWarehouse(active)&&!warehouses.length)}>{saving?"…":t.save}</button></div>
    </form>
   </div></div>}
  </section>;
