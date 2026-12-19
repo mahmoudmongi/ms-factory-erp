@@ -207,7 +207,11 @@ begin
     from public.documents d
     where d.branch_id = p_branch_id
       and d.status = 'posted'
-      and d.document_type in ('sales_invoice', 'purchase_invoice')
+      and (
+        (d.document_type='sales_invoice' and private.has_any_permission(array['sales.view','sales.create','sales.post','dashboard.view','reports.view','accounting.view','treasury.view','treasury.manage'],p_branch_id))
+        or
+        (d.document_type='purchase_invoice' and private.has_any_permission(array['purchases.view','purchases.create','purchases.post','dashboard.view','reports.view','accounting.view','treasury.view','treasury.manage'],p_branch_id))
+      )
       and (p_as_of_date is null or d.document_date <= p_as_of_date)
   ),
   line_totals as (
@@ -312,7 +316,12 @@ with all_docs as (
   select d.*
   from public.documents d
   where d.status = 'posted'
-    and d.document_type in ('sales_invoice', 'purchase_invoice')
+    and and d.document_type in ('sales_invoice', 'purchase_invoice')
+      and (
+        (d.document_type='sales_invoice' and private.has_any_permission(array['sales.view','sales.create','sales.post'],d.branch_id))
+        or
+        (d.document_type='purchase_invoice' and private.has_any_permission(array['purchases.view','purchases.create','purchases.post'],d.branch_id))
+      )
 ),
 line_totals as (
   select dl.document_id, coalesce(sum(dl.line_total), 0) as subtotal
@@ -491,6 +500,11 @@ begin
     where d.status = 'posted'
       and d.document_type in ('sales_invoice', 'purchase_invoice')
       and d.branch_id = p_branch_id
+      and (
+        (d.document_type='sales_invoice' and private.has_any_permission(array['sales.view','sales.create','sales.post'],d.branch_id))
+        or
+        (d.document_type='purchase_invoice' and private.has_any_permission(array['purchases.view','purchases.create','purchases.post'],d.branch_id))
+      )
       and (p_party_id is null or d.party_id = p_party_id)
       and (p_invoice_ids is null or d.party_id in (select sp.party_id from scoped_parties sp))
   ),
