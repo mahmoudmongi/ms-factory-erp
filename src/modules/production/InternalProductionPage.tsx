@@ -264,62 +264,24 @@ export default function InternalProductionPage({language,canWrite=false,isActive
   const order=orders.find(x=>x.id===id);const received=orderReceipts(id).reduce((n,r)=>n+Number(r.received_quantity),0);const remaining=Math.max(0,Number(order?.planned_quantity||0)-received);setReceiveDraft({received_quantity:String(remaining),accepted_quantity:String(remaining),rejected_quantity:"0",receipt_date:localDateString(),notes:""});setWarehouseId(defaultFinishedWarehouse());setModal("receive");
  }
  async function issueMaterials(e:FormEvent<HTMLFormElement>){
-  e.preventDefault();if(!supabase||!warehouseId){setError(t.required);return;}
-  const lines=issueDraft.map(x=>({material_id:x.material_id,quantity:Number(String(x.quantity).replace(",",".")||0)})).filter(x=>x.quantity>0);
-  const order=orders.find(x=>x.id===activeOrder);
-  if(!order||!["released","in_progress"].includes(order.status)){setError(t.orderNotReady);void load();return;}
-  if(!warehouses.some(w=>w.id===warehouseId)){setError(t.warehouseNotAvailable);void load();return;}
-  if(!lines.length){setError(ar?"حدّد كمية لكل خامة تريد صرفها.":"Enter a quantity for at least one material.");return;}
-  if(issueDraft.some(x=>Number(String(x.quantity).replace(",",".")||0)>x.remaining+0.000001)){setError(ar?"الكمية المصروفة أكبر من المتبقي المخطط لكل خامة.":"The issue quantity exceeds the planned remaining for a material.");return;}
-  setSaving(true);setError("");
-  try{const {error}=await supabase.rpc("issue_production_materials_selected",{p_order_id:activeOrder,p_warehouse_id:warehouseId,p_lines:lines as Json});if(error)throw error;setModal(null);setNotice(t.issuedMsg);await load();}
-  catch(e){setError(getDatabaseError(e,language));}finally{setSaving(false);}
- }
-  async function saveCost(e:FormEvent<HTMLFormElement>){
-  e.preventDefault();if(!supabase||Number(costDraft.amount)<=0){setError(t.required);return;}setSaving(true);setError("");
-  try{const hasReceipts=orderReceipts(activeOrder).length>0;const {error}=await supabase.rpc(hasReceipts?"add_production_cost_after_receipt":"add_production_cost",{p_order_id:activeOrder,p_cost_type:costDraft.cost_type,p_description:costDraft.description,p_amount:Number(costDraft.amount),p_currency_code:costDraft.currency_code,p_exchange_rate:Number(costDraft.exchange_rate),p_cost_date:costDraft.cost_date});if(error)throw error;setModal(null);setNotice(ar?"تم تسجيل تكلفة الإنتاج.":"Production cost recorded.");await load();}
-  catch(e){setError(getDatabaseError(e,language));}finally{setSaving(false);}
- }
- async function receiveOutput(e:FormEvent<HTMLFormElement>){
-  e.preventDefault();const order=orders.find(x=>x.id===activeOrder);const receivedBefore=orderReceipts(activeOrder).reduce((n,r)=>n+Number(r.received_quantity),0);const remaining=Math.max(0,Number(order?.planned_quantity||0)-receivedBefore);const received=Number(receiveDraft.received_quantity),accepted=Number(receiveDraft.accepted_quantity),rejected=Number(receiveDraft.rejected_quantity);if(!supabase||!warehouseId||!order||received<=0||received>remaining||accepted<0||rejected<0||Math.abs(accepted+rejected-received)>0.0001){setError(t.required);return;}setSaving(true);setError("");
-  try{const {error}=await supabase.rpc("receive_production_output",{p_order_id:activeOrder,p_warehouse_id:warehouseId,p_received_quantity:Number(receiveDraft.received_quantity),p_accepted_quantity:Number(receiveDraft.accepted_quantity),p_rejected_quantity:Number(receiveDraft.rejected_quantity),p_receipt_date:receiveDraft.receipt_date,p_notes:receiveDraft.notes||undefined});if(error)throw error;setModal(null);setNotice(t.receivedMsg);await load();}
-  catch(e){setError(getDatabaseError(e,language));}finally{setSaving(false);}
- }
- function initOrderDrafts(o:Order){
-  setDetailPlanQty(String(o.planned_quantity));
-  setDetailUnitCost(String(o.manufacturing_unit_cost??0));
-  setDetailReason("");
-  setMaterialRemovals([]);setNewMaterialLines([]);setNewMaterialDraft({product_id:"",variant_id:"",unit_code:"",conversion_to_base:"1",planned_quantity:""});
-  setMaterialDrafts(Object.fromEntries(orderMaterials(o.id).map(m=>[m.id,String(m.planned_quantity)])));
-  setReceiptEditDrafts(Object.fromEntries(orderReceipts(o.id).map(r=>[r.id,{received_quantity:String(r.received_quantity),accepted_quantity:String(r.accepted_quantity),rejected_quantity:String(r.rejected_quantity),notes:r.notes||""}])));
- }
- function openOrderDetail(o:Order){
-  setExpandedId(o.id);setDetailEditing(false);setError("");setNotice("");initOrderDrafts(o);
-  void ensureOrderChildren([o.id]).then(()=>{initOrderDrafts(o);}).catch(()=>undefined);
- }
- function closeOrderDetail(){setExpandedId("");setDetailEditing(false);setDetailReason("");setMaterialRemovals([]);setNewMaterialLines([]);}
-  function beginOrderDetailEdit(o:Order){initOrderDrafts(o);setError("");setNotice("");setDetailEditing(true);}
-  function cancelOrderDetailEdit(o:Order){initOrderDrafts(o);setError("");setNotice("");setDetailEditing(false);}
- const planEditable=(o:Order)=>canWrite&&o.status!=="cancelled";
- const unitCostEditable=(o:Order)=>canWrite&&o.status!=="cancelled"&&orderReceipts(o.id).length===0;
- const materialsEditable=(o:Order)=>canWrite&&["released","in_progress"].includes(o.status)&&orderReceipts(o.id).length===0;
- const receiptEditable=(o:Order)=>canWrite&&["ready_to_receive","completed"].includes(o.status);
- const materialDirty=(id:string)=>materialRemovals.length>0||newMaterialLines.length>0||orderMaterials(id).some(m=>Number(materialDrafts[m.id]??m.planned_quantity)!==Number(m.planned_quantity));
- const receiptDirty=(r:Receipt)=>{const d=receiptEditDrafts[r.id];return !!d&&(Number(d.received_quantity)!==Number(r.received_quantity)||Number(d.accepted_quantity)!==Number(r.accepted_quantity)||Number(d.rejected_quantity)!==Number(r.rejected_quantity)||(d.notes||"")!==(r.notes||""));};
- async function saveOrderDetailEdits(o:Order){
-  if(!supabase)return;
-  const reason=detailReason.trim();
-  const planChanged=planEditable(o)&&Number(detailPlanQty)!==Number(o.planned_quantity);
-  const costChanged=unitCostEditable(o)&&Number(detailUnitCost)!==Number(o.manufacturing_unit_cost??0);
-  const matsChanged=materialsEditable(o)&&materialDirty(o.id);
-  const changedReceipts=receiptEditable(o)?orderReceipts(o.id).filter(receiptDirty):[];
-  if(!planChanged&&!costChanged&&!matsChanged&&!changedReceipts.length){setError("");setNotice(t.noChanges);setDetailEditing(false);return;}
-  if(!reason){setError(t.reasonRequired);return;}
-  if(planChanged&&!(Number(detailPlanQty)>0)){setError(t.required);return;}
-  if(costChanged&&(detailUnitCost===""||Number.isNaN(Number(detailUnitCost))||Number(detailUnitCost)<0)){setError(Number(detailUnitCost)<0?t.unitCostNegative:t.required);return;}
-  for(const r of changedReceipts){
-   const d=receiptEditDrafts[r.id];const received=Number(d.received_quantity),accepted=Number(d.accepted_quantity),rejected=Number(d.rejected_quantity);
-   if(received<=0||accepted<0||rejected<0||Math.abs(accepted+rejected-received)>0.000001){setError(t.required);return;}
+   e.preventDefault();if(!supabase||!warehouseId){setError(t.required);return;}
+   const lines=issueDraft.map(x=>({material_id:x.material_id,quantity:Number(String(x.quantity).replace(",","." )||0)})).filter(x=>x.quantity>0);
+   if(!lines.length){setError(ar?"حدّد كمية لكل خامة تريد صرفها.":"Enter a quantity for at least one material.");return;}
+   if(issueDraft.some(x=>Number(String(x.quantity).replace(",","." )||0)>x.remaining+0.000001)){setError(ar?"الكمية المصروفة أكبر من المتبقي المخطط لكل خامة.":"The issue quantity exceeds the planned remaining for a material.");return;}
+   setSaving(true);setError("");
+   try{
+    // Re-read the order and warehouse in the currently selected organization/branch.
+    // The RPC remains authoritative and repeats status, branch and stock checks atomically.
+    const scope=await getErpScope();
+    const [orderResult,warehouseResult]=await Promise.all([
+     supabase.from("production_orders").select("id,status").eq("id",activeOrder).eq("organization_id",scope.organizationId).eq("branch_id",scope.branchId).maybeSingle(),
+     supabase.from("warehouses").select("id").eq("id",warehouseId).eq("branch_id",scope.branchId).eq("is_active",true).maybeSingle()
+    ]);
+    if(orderResult.error)throw orderResult.error;if(warehouseResult.error)throw warehouseResult.error;
+    if(!orderResult.data||!["released","in_progress"].includes(orderResult.data.status)){await load();setError(t.orderNotReady);return;}
+    if(!warehouseResult.data){await load();setError(t.warehouseNotAvailable);return;}
+    const {error}=await supabase.rpc("issue_production_materials_selected",{p_order_id:activeOrder,p_warehouse_id:warehouseId,p_lines:lines as Json});if(error)throw error;setModal(null);setNotice(t.issuedMsg);await load();
+   }catch(e){setError(getDatabaseError(e,language));}finally{setSaving(false);}
   }
   let payload:Array<Record<string,unknown>>=[];
   if(matsChanged){
