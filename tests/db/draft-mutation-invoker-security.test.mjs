@@ -9,6 +9,8 @@ test('public draft mutation RPCs use invoker security and private implementation
     with targets(name, signature, expected_definer) as (
       values
         ('create_journal_draft','public.create_journal_draft(uuid,uuid,text,date,text,jsonb)'::regprocedure,false),
+        ('create_expense_voucher_draft','public.create_expense_voucher_draft(uuid,uuid,text,text,date,text,uuid,uuid,text,numeric,numeric,text,text,jsonb,uuid,uuid)'::regprocedure,false),
+        ('private_create_expense_voucher_draft_impl','private.create_expense_voucher_draft_impl(uuid,uuid,text,text,date,text,uuid,uuid,text,numeric,numeric,text,text,jsonb,uuid,uuid)'::regprocedure,true),
         ('edit_draft_purchase_return','public.edit_draft_purchase_return(uuid,date,text,text,jsonb)'::regprocedure,false),
         ('edit_draft_sales_return','public.edit_draft_sales_return(uuid,date,text,text,jsonb)'::regprocedure,false),
         ('update_draft_invoice_line_with_reason','public.update_draft_invoice_line_with_reason(uuid,uuid,uuid,uuid,numeric,numeric,numeric,text,numeric,numeric,numeric,numeric,text)'::regprocedure,false),
@@ -29,7 +31,7 @@ test('public draft mutation RPCs use invoker security and private implementation
     from targets t join pg_proc p on p.oid=t.signature
     order by t.name
   `);
-  assert.equal(rows.length, 13, 'all public wrappers and private implementation functions must exist');
+  assert.equal(rows.length, 15, 'all public wrappers and private implementation functions must exist');
   for (const row of rows) {
     assert.equal(row.prosecdef, row.expected_definer, row.name + ' has the expected security mode');
     assert.equal(row.authenticated_execute, true, row.name + ' must be executable by authenticated users');
