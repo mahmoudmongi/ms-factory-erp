@@ -1174,3 +1174,15 @@
 - [ ] PR #25 ما زال Draft؛ لا يوجد إثبات على وجود أسرار B2/Production المطلوبة في GitHub Actions ولا على Backup حقيقي أو Restore Drill. لا تشغل Workflow قبل إثبات metadata للأسرار، ولا تعتمد الحجم وحده كتحقق checksum.
 - [ ] Production ما زالت NO-GO: 1 Security Definer view و7 public SECURITY DEFINER RPC warnings وفق آخر فحص. لم تُنفذ أي كتابة أو Migration أو تغيير Auth على Production. يلزم Backup/Restore Drill، حزمة Production-specific، اختبارها على نسخة معزولة، ثم موافقة نشر صريحة.
 - [ ] فروق GL/FIFO وManager/ERP ما زالت فروق مطابقة تحتاج مستندات أصلية؛ لا تُنشأ قيود أو استلامات تلقائية. MGR-PO-26 Lacoste يبقى غير مستلم (0 accepted receipt) حسب تأكيد المستخدم.
+
+
+## متابعة التنفيذ بعد PR #46 — 2026-12-19 (21:00 UTC)
+
+- [x] أُعيد فحص CI run `50537488796` الخاص بـPR #46؛ نجحت الوظائف الثلاث: `build` و`edge-functions` و`db-invariants`.
+- [x] تم تحويل PR #46 إلى Ready ثم دمجه Squash في `development-next` بعد مطابقة الرأس المتوقع `3283c939831785e1b414aafd2a9809b46c5d3087`. Merge commit: `ed5c338fa0d0d2caa867eb301ada2f7797c6ef78`. أضاف اختبار PGlite يغطي 15 public/private RPC من حيث SECURITY INVOKER/DEFINER وsearch_path والـACLs والمالك وفهارس FK؛ لا يتصل بقاعدة Supabase الحية.
+- [x] إعادة قراءة سجل Test الحي: **352 migration**، وآخر إصدارين هما `20261219200403_fix_production_external_operation_sequence_and_custody` و`20261219200508_fix_external_operation_completion_for_upstream_yield`. لم تُعد أي Migration ولم تحدث كتابة على Test في هذه المتابعة.
+- [x] بحث سجلات PostgreSQL في Test عن SQLSTATE `22023` خلال نافذة السجلات المتاحة أعاد أربع رسائل: `Manufacturing unit cost cannot be edited after output receipt has started`، و`Inspection details are invalid`، و`Stock count must be created for today with a count number`، و`Choose an active factory/workshop in this organization`. لم يظهر ضمن النتائج المتاحة خطأ صرف خامات أو إرسال مرحلة خارجية؛ لذلك لا يمكن نسبة بلاغ المستخدم إلى أي منها أو إعلان إصلاح السبب الجذري. كما أن سجل الـDB قد يسجل الطلب باسم مستخدم قاعدة postgres ولا يكفي وحده لتحديد المستخدم أو المستند.
+- [ ] متابعة 22023: يلزم التقاط سجل مطابق زمنياً للعملية الفاشلة مع RPC والـarguments غير الحساسة وmessage/details/hint وrequest/correlation id، ثم إعادة الإنتاج على Test ببيانات اختبار معزولة قبل تعديل أي منطق.
+- [ ] PR #25 لا يزال محجوباً حتى التحقق الآمن من وجود أسرار Actions الخمسة دون كشف قيمها، وBackup Production حقيقي، والتحقق من كائن B2، وisolated restore drill. لا تشغّل Workflow النسخ قبل استيفاء الشروط.
+- [ ] PR #26 لا يُدمج ككتلة واحدة؛ انتقاء آمن فقط بعد مطابقة كل migration وملف مع سجل Test الفعلي وCI، مع الحفاظ على `.github/workflows/test-migrate.yml`.
+- [ ] Production ما زالت ممنوعة من أي كتابة أو Migration أو تغيير إعدادات. لا تزال معالجة Security Advisor على Production تتطلب حزمة خاصة بها ونسخة استعادة معزولة وموافقة نشر منفصلة.
