@@ -85,6 +85,17 @@ jobs:
           print("local_only_count:", len(local_only))
           print("local_only_all:", local_only)
           print("local_only_versions:", [(v, local[v]) for v in sorted(local) if local[v] in local_only])
+          missing_files = [Path("supabase/migrations") / f"{v}_{local[v]}.sql" for v in local if local[v] in local_only]
+          funcs = set()
+          for path in missing_files:
+              if path.exists():
+                  text = path.read_text(errors="ignore")
+                  funcs.update(re.findall(r"create\s+or\s+replace\s+function\s+(?:public|private)\.([a-z0-9_]+)", text, re.I))
+          if funcs:
+              names = ",".join("'" + f.replace("'", "''") + "'" for f in sorted(funcs))
+              existing = set(psql(f"select proname from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname in ('public','private') and proname in ({names})", connected).splitlines())
+              print("missing_funcs_count:", len(funcs - existing))
+              print("missing_funcs_sample:", sorted(funcs - existing)[:40])
           print("local_missing_versions:", sorted(set(local) - set(remote))[:30])
           print("remote_versions_without_local:", sorted(set(remote) - set(local))[:30])
           print("public_tables_without_rls:", psql("select count(*) from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relkind='r' and not c.relrowsecurity", connected))
