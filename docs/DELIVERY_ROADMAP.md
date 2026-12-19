@@ -1,3 +1,12 @@
+## تحقق أمني وتشغيلي إضافي — 2026-12-20
+
+- [x] إعادة فحص Test مباشرة بعد آخر migrations: جميع RPCs العامة السبعة محل التدقيق (create_expense_voucher_draft, create_journal_draft, تعديلا المرتجعات، invoice_settlement_for_branch، وتعديلا سطور الفواتير/المستندات) هي SECURITY INVOKER؛ EXECUTE لـauthenticated فقط، ومرفوض عن anon وservice_role.
+- [x] إعادة فحص Test view public.invoice_settlement_status: security_invoker=true وsecurity_barrier=true؛ SELECT لـauthenticated فقط، ومرفوض عن anon.
+- [x] إعادة فحص Production: ما زال فحص Supabase يعيد Critical واحداً مؤكداً على public.invoice_settlement_status بوصفه Security Definer View. لم تُنفذ أي كتابة أو migration أو نشر على Production.
+- [ ] CI run 50552580003 على commit a1d0d608ca6a7bb273ab03b9e5d6056113b579f5: build وedge-functions نجحا؛ db-invariants ما زال قيد التنفيذ عند فحص قاعدة البيانات. لا يُسجل كنجاح كامل قبل اكتماله.
+- [ ] لا يزال إغلاق اختلاف migration ledger بين Test وProduction يتطلب مراجعة SQL دلالية لكل migration؛ لا يجوز تسوية الأرقام أو نسخ schema عشوائياً.
+- [ ] لا يزال اختبار E2E مصادق عليه لدورة صرف الخامات والإرسال الخارجي، واختبار Backup/Restore، واختبارات القبول متعددة الفروع، ومراجعة الوحدات المتبقية موانع تسليم.
+
 ## تحديث 2026-12-20 — اختبار تكرار خامة صرف أمر التصنيع
 - [x] مراجعة PR #48: تغيير اختبار واحد فقط في `tests/db/operations.test.mjs`؛ لا migrations ولا تغييرات على قاعدة حية. CI run `50544583127` نجح بالكامل: build وedge-functions وdb-invariants.
 - [x] دمج PR #48 squash في `development-next` بالالتزام `85f919512c1c5368ed4309c104104aacbe8ae7c9`.
