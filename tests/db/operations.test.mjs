@@ -865,6 +865,33 @@ test('purchase invoice freight is capitalized and credited to the separate freig
   const totalDebit = journal.reduce((sum,row) => sum + Number(row.debit), 0);
   const totalCredit = journal.reduce((sum,row) => sum + Number(row.credit), 0);
   assert.equal(totalDebit, totalCredit, 'freight payable journal must balance');
+
+  // Header discount and freight must remain separate from supplier payable.
+  const discounted=(await db.query(`select public.create_purchase_invoice_one_step(
+    '${ORG}','${BRANCH_A}','${SUPPLIER}','${WAREHOUSE}','PI-FREIGHT-DISC','2026-12-19','EGP',1,
+    '${invoiceLines}'::jsonb,false,5,10,'${JSON.stringify([{description:'Shipping',amount:10}])}'::jsonb
+  ) as id`)).rows[0].id;
+  await db.exec(`select public.post_purchase_invoice('${discounted}')`);
+  const discountedJournal=(await db.query(`select journal_id from public.purchase_invoices where document_id='${discounted}'`)).rows[0].journal_id;
+  const discountedLines=(await db.query(`
+    select coa.account_code,coalesce(sum(jl.debit),0) debit,coalesce(sum(jl.credit),0) credit
+    from public.journal_lines jl join public.chart_of_accounts coa on coa.id=jl.account_id
+    where jl.journal_id='${discountedJournal}' group by coa.account_code
+  `)).rows;
+  const discountedByCode=Object.fromEntries(discountedLines.map(row=>[row.account_code,row]));
+  const allocatedCost=(await db.query(`
+    select sum(a.quantity*a.conversion_to_base*a.unit_cost) as cost
+    from public.purchase_invoice_allocations a join public.document_lines dl on dl.id=a.invoice_line_id
+    where dl.document_id='${discounted}'
+  `)).rows[0];
+  assert.equal(Number(discountedByCode['2100']?.credit),95);
+  assert.equal(Number(discountedByCode['2240']?.credit),10);
+  assert.equal(Number(discountedByCode['1300']?.debit),Number(allocatedCost.cost));
+  assert.equal(
+    discountedLines.reduce((sum,row)=>sum+Number(row.debit),0),
+    discountedLines.reduce((sum,row)=>sum+Number(row.credit),0),
+    'header discount and freight must not create an unbalanced journal',
+  );
   await db.close();
 });
 
