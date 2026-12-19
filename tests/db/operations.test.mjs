@@ -10,6 +10,7 @@ const USER_A = randomUUID();
 const USER_B = randomUUID();
 const PRODUCT = randomUUID();
 const WAREHOUSE = randomUUID();
+const WAREHOUSE_B = randomUUID();
 const CONTRACTOR = randomUUID();
 const ORDER = randomUUID();
 
@@ -46,7 +47,8 @@ async function seed(db) {
     values ('${PRODUCT}','${ORG}','FG-1','منتج نهائي','finished_good','piece');
 
     insert into public.warehouses(id,branch_id,code,name_ar,name_en,warehouse_type)
-    values ('${WAREHOUSE}','${BRANCH_A}','FG','مخزن تام','Finished Goods','finished_goods');
+    values ('${WAREHOUSE}','${BRANCH_A}','FG','مخزن تام','Finished Goods','finished_goods'),
+           ('${WAREHOUSE_B}','${BRANCH_B}','FG-B','مخزن فرع ب','Branch B Warehouse','finished_goods');
 
     insert into public.chart_of_accounts(organization_id,account_code,name_ar,name_en,account_type,normal_balance)
     values ('${ORG}','1300','مخزون الخامات','Raw Materials','asset','debit'),
@@ -279,6 +281,27 @@ test('production material issue: partial quantities per selected material line',
   `);
   const { rows } = await db.query(`select id from public.production_order_materials where production_order_id='${ORDER}'`);
   const materialId = rows[0].id;
+
+  await asUser(db, USER_A);
+  await expectReject(
+    () => db.exec(`select public.issue_production_materials_selected('${ORDER}','${WAREHOUSE_B}','[{"material_id":"${materialId}","quantity":15}]'::jsonb)`),
+    'cross-branch issue warehouse must be rejected',
+    '22023',
+  );
+  await asSuperuser(db);
+  await db.exec(`update public.production_orders set status='draft' where id='${ORDER}'`);
+  await asUser(db, USER_A);
+  await expectReject(
+    () => db.exec(`select public.issue_production_materials_selected('${ORDER}','${WAREHOUSE}','[{"material_id":"${materialId}","quantity":15}]'::jsonb)`),
+    'draft production order must not accept material issue',
+    '22023',
+  );
+  await asSuperuser(db);
+  await db.exec(`update public.production_orders set status='released' where id='${ORDER}'`);
+  const untouched = (await db.query(`select issued_quantity from public.production_order_materials where id='${materialId}'`)).rows[0];
+  assert.equal(Number(untouched.issued_quantity), 0, 'rejected attempts must not partially issue materials');
+  const noMovement = (await db.query(`select count(*)::int as count from public.stock_movements where production_order_id='${ORDER}'`)).rows[0];
+  assert.equal(noMovement.count, 0, 'rejected attempts must not create stock movements');
 
   await asUser(db, USER_A);
   await db.exec(`select public.issue_production_materials_selected('${ORDER}','${WAREHOUSE}','[{"material_id":"${materialId}","quantity":15}]'::jsonb)`);
