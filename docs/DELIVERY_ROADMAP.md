@@ -1544,14 +1544,14 @@ This confirms Production security remediation is not a one-line toggle. It is a 
 - [x] طُبقت migration على Supabase Test أولاً ثم Production. الترحيل يستبدل تعريفات دوال فقط ولا يغيّر مستندات أو أرصدة أو قيوداً أو حركات مخزون قائمة.
 - [x] تحقق catalog بعد التطبيق: تطابق MD5 لتعريف الدالتين في Test وProduction: dispatch=38096ef74b6273586ea4527b021349a3 وreceive=9e48127ae885ed027414221a5a385b4f. كلاهما SECURITY DEFINER مع search_path فارغ.
 - [x] سجل الترحيل موجود في البيئتين: Test 20261219235000 وProduction 20261219235006 (اختلاف timestamp طبيعي من API؛ الاسم موحد).
-- [ ] CI run 50555855685 على الالتزام أعلاه: build وedge-functions PASS؛ db-invariants ما زال قيد التنفيذ عند آخر تحقق. لا يُسجل نجاح CI كاملاً قبل انتهائه.
+- [x] CI run 50555855685 (run #2715) على الالتزام أعلاه اكتمل PASS بالكامل: build، edge-functions، db-invariants، بما فيها إعادة تشغيل migrations واختبارات PGlite.
 
 ### تقوية صلاحيات إرسال خامات التعهيد
 - [x] اكتُشف من مقارنة catalog الحي أن Production كان يسمح لـservice_role بتنفيذ public.dispatch_subcontract_materials وprivate.dispatch_subcontract_materials_impl، مع search_path غير فارغ؛ Test كان يقصر التنفيذ على authenticated ويستخدم search_path فارغاً.
 - [x] أضيفت migration 20261220023000_harden_subcontract_material_dispatch_acl.sql إلى development-next بالالتزام fe89afca47b7c07902db1fa44b32137fe0fd0318.
 - [x] طُبقت على Test ثم Production. تم ضبط search_path للدالتين إلى فارغ، وسحب EXECUTE من PUBLIC وanon وservice_role، ومنحه لـauthenticated فقط.
 - [x] تحقق catalog في Test وProduction بعد التطبيق: public wrapper SECURITY INVOKER، private implementation SECURITY DEFINER، search_path فارغ، authenticated=true، anon=false، service_role=false.
-- [ ] CI run 50556008176 على الالتزام أعلاه ما زال قيد التنفيذ عند آخر تحقق؛ edge-functions PASS، وdb-invariants وbuild لم ينتهيا بعد.
+- [ ] CI run 50556008176 (run #2716) على الالتزام أعلاه: build وedge-functions PASS؛ db-invariants ما زال قيد التنفيذ عند آخر تحقق.
 
 ### تحديث حالة Migration Ledger
 - [x] بعد الترحيلين الجديدين: Test = 377 migrations، Production = 398.
