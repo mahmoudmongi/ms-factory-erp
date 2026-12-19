@@ -226,8 +226,8 @@ if (!localOnly) {
       process.exit(1);
     }
     const cutoff = Date.now() - retainDays * 24 * 60 * 60 * 1000;
-    for (const line of String(list.stdout || '').split('\\n')) {
-      const m = line.match(/^(\\d{4}-\\d{2}-\\d{2})\\s+(\\d{2}:\\d{2}:\\d{2})\\s+\\d+\\s+(.+)$/);
+    for (const line of String(list.stdout || '').split('\n')) {
+      const m = line.match(/^(\d{4}-\d{2}-\d{2})\s+(\d{2}:\d{2}:\d{2})\s+\d+\s+(.+)$/);
       if (!m) continue;
       const when = new Date(`${m[1]}T${m[2]}Z`).getTime();
       if (when < cutoff) {
