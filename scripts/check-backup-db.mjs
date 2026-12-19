@@ -122,8 +122,15 @@ if (args[0] === 's3api' && args[1] === 'head-object') {
   console.log(String(size));
   process.exit(0);
 }
-if (args[0] === 's3' && args[1] === 'ls') { process.exit(0); }
-if (args[0] === 's3' && args[1] === 'rm') { process.exit(0); }
+if (args[0] === 's3' && args[1] === 'ls') {
+  if (process.env.FAKE_AWS_LIST_FAIL === '1') { console.error('fake listing failure'); process.exit(1); }
+  if (process.env.FAKE_AWS_LIST_OLD === '1') console.log('2020-01-01 00:00:00 123 backups/old.dump');
+  process.exit(0);
+}
+if (args[0] === 's3' && args[1] === 'rm') {
+  if (process.env.FAKE_AWS_DELETE_FAIL === '1') { console.error('fake deletion failure'); process.exit(1); }
+  process.exit(0);
+}
 console.error('unsupported fake aws command');
 process.exit(2);
 `);
@@ -212,6 +219,49 @@ process.exit(2);
   });
   assert.notEqual(uploadMismatch.status, 0, 'Backup must fail when remote B2 object size differs from local file');
   assert.match(uploadMismatch.stderr, /Remote verification failed/, 'Expected explicit remote size mismatch diagnostic');
+
+  const retentionListFailure = spawnSync(node, [script.pathname, '--out-dir', join(tempRoot, 'retention-list-failure'), '--retain-days', '30'], {
+    encoding: 'utf8',
+    env: {
+      ...process.env,
+      AWS_CLI_BIN: fakeAws,
+      DATABASE_URL: `postgresql://postgres:dummy@db.${projectRef}.supabase.co:5432/postgres`,
+      EXPECTED_SUPABASE_PROJECT_REF: projectRef,
+      PG_DUMP_BIN: fakePgDump,
+      PG_RESTORE_BIN: fakePgRestore,
+      B2_BUCKET: 'private-backups',
+      B2_KEY_ID: 'fake-key-id',
+      B2_APP_KEY: 'fake-app-key',
+      B2_REGION: 'us-west-001',
+      BACKUP_LABEL: 'retention-list-failure',
+      FAKE_AWS_STATE: join(tempRoot, 'retention-list-state.json'),
+      FAKE_AWS_LIST_FAIL: '1',
+    },
+  });
+  assert.notEqual(retentionListFailure.status, 0, 'Backup workflow must fail if remote retention listing fails');
+  assert.match(retentionListFailure.stderr, /Backup retention failed: could not list/, 'Expected explicit retention listing failure');
+
+  const retentionDeleteFailure = spawnSync(node, [script.pathname, '--out-dir', join(tempRoot, 'retention-delete-failure'), '--retain-days', '30'], {
+    encoding: 'utf8',
+    env: {
+      ...process.env,
+      AWS_CLI_BIN: fakeAws,
+      DATABASE_URL: `postgresql://postgres:dummy@db.${projectRef}.supabase.co:5432/postgres`,
+      EXPECTED_SUPABASE_PROJECT_REF: projectRef,
+      PG_DUMP_BIN: fakePgDump,
+      PG_RESTORE_BIN: fakePgRestore,
+      B2_BUCKET: 'private-backups',
+      B2_KEY_ID: 'fake-key-id',
+      B2_APP_KEY: 'fake-app-key',
+      B2_REGION: 'us-west-001',
+      BACKUP_LABEL: 'retention-delete-failure',
+      FAKE_AWS_STATE: join(tempRoot, 'retention-delete-state.json'),
+      FAKE_AWS_LIST_OLD: '1',
+      FAKE_AWS_DELETE_FAIL: '1',
+    },
+  });
+  assert.notEqual(retentionDeleteFailure.status, 0, 'Backup workflow must fail if deletion of an expired object fails');
+  assert.match(retentionDeleteFailure.stderr, /Backup retention failed: could not delete expired object/, 'Expected explicit retention deletion failure');
 } finally {
   rmSync(tempRoot, { recursive: true, force: true });
 }
