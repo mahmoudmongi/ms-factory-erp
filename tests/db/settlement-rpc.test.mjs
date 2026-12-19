@@ -165,6 +165,15 @@ test('settlement RPC: branch-scoped totals match the view (incl. manual FIFO)', 
   assert.equal(Number(piA.paid_amount), 0, 'branch B supplier journal must not settle branch A purchase invoice');
   assert.equal(Number(piA.outstanding_amount), 1000);
 
+  const { rows: dashboardRows } = await db.query(
+    `select * from public.dashboard_invoice_outstanding('${BRANCH_A}', null)`);
+  const dashboardById = new Map(dashboardRows.map(r => [r.invoice_id, r]));
+  assert.equal(Number(dashboardById.get(SI_A2).paid_amount), 100,
+    'dashboard sales manual FIFO must not include branch B manual journals');
+  assert.equal(Number(dashboardById.get(PI_A2).paid_amount), 120,
+    'dashboard purchase manual FIFO must be scoped to branch A');
+  assert.equal(Number(dashboardById.get(SI_A).remaining), 775);
+
   // Parity with the view for the same user/branch.
   const { rows: viewRows } = await db.query(
     `select * from public.invoice_settlement_status where branch_id='${BRANCH_A}'`);
