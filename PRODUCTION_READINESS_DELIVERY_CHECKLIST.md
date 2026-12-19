@@ -159,7 +159,7 @@
 - Production: MS-Factory-ERP / kgnucuzqiauufyiageez، وسجلها 391 migration؛ آخرها 20261219120000_fix_sales_return_draft_delivery_units.
 - QA وTest اسمان للمشروع نفسه ms-factory-erp-Test / zscquwqjcjdzswbwzvsc، وسجلها 292 migration. Test قديمة وغير معتمدة للتطوير أو القبول؛ لا تُحذف ولا تُعاد تهيئتها، ولا تُستخدم لاختبارات كتابة أو migrations. يلزم مشروع تطوير مستقل ومعتمد.
 - فحص Supabase للـProduction ما زال يعرض 1 Critical على public.invoice_settlement_status، و7 Warnings لدوال SECURITY DEFINER، وتحذير Leaked Password Protection غير المفعلة. توجد أيضاً ملاحظات Info على جداول الاستيراد الخاصة ومفاتيح أجنبية/فهارس؛ لا تعالجها بحذف أو منح صلاحيات واسعة عشوائياً.
-- فحص Critical على QA/Test لم يُظهر نتائج Critical، لكنه لا يثبت تطابق Schema أو صلاحية QA/Test كبيئة اختبار.
+- لم يتم تشغيل Security/Performance Advisors على Test خلال هذه الجولة؛ لا تُستخدم Test كبيئة تطوير أو قبول.
 
 ### قرارات السلامة في هذه الجولة
 - لم تُنفذ أي كتابة أو Migration أو تعديل إعدادات على Production أو QA/Test.
