@@ -306,13 +306,33 @@
 - [x] اكتمل CI على commit اختبار التكلفة `733b0783eccfa338b5776324b78adb5921ab1032` (run `50502341791`) وعلى commit migration الأمن `1fdc932220da1bd68fe9e243fd9e8df2ca1d50ea` (run `50502461775`). الوظائف الثلاث build وedge-functions وdb-invariants نجحت في التشغيلين.
 - [ ] لا تزال إعدادات PostgREST exposed schemas بحاجة إلى تحقق من إعدادات المشروع، ولا يجوز استنتاجها من current_setting('pgrst.db_schemas') الذي أعاد NULL.
 
-### حالة Migration drift بعد الإضافة
-- [x] سجل Test أصبح 346 migration، وآخر ترحيل مسجل `20261219151116 guard_manufacturing_cost_journal_reversal`. ملف مصدر `20261219151116` موجود في الفرع؛ أما الترحيلات الأخرى المدرجة في قسم drift أدناه فلا يوجد لها ملف مطابق حتى الآن.
-- [x] ملف المصدر الجديد موجود في development-next بالنسخة نفسها.
-- [ ] يوجد الآن 35 ترحيلاً مسجلاً في Test بلا ملفات SQL مطابقة في `development-next`؛ لم يتم إجراء repair أو reset أو إعادة تشغيل لأي منها. تم التحقق من ملفات الـ18 الإضافية على refs development-next وmain وbackup-main وdelivery-audit-fixes ولم يظهر المصدر.
+### حالة Migration drift — مقارنة كاملة بين Test وdevelopment-next (2026-12-19)
 
-
-
+- [x] تم استخراج قائمة الملفات من Git tree لفرع development-next: **377 ملف SQL migration**.
+- [x] تم استخراج سجل قاعدة Test مباشرة: **347 migration**، وآخرها `20261219151205 fix_import_logs_org_scope`.
+- [x] التطابق الحرفي (version + name): **135 من 347**.
+- [ ] اختلافات السجل/المصدر:
+  - **193** سجلًا في Test لها ملف محلي بالاسم نفسه لكن برقم version مختلف؛ يلزم إثبات أن SQL متطابق دلاليًا قبل أي توحيد.
+  - **5** سجلات لها version محلي مطابق لكن اسم الملف مختلف؛ تشمل أربع migrations قديمة للمحاسبة وملف تفضيلات الواجهة.
+  - **14** سجلًا لا يوجد له تطابق بالاسم أو version في شجرة الفرع الحالية:
+    - 20261211220016_invoice_header_discounts_prod_sync
+    - 20261211232114_product_register_balance_and_service_exclusion_prod_sync
+    - 20261212170159_link_subcontract_sheet_invoices
+    - 20261219141500_invoker_wrappers_for_draft_mutations
+    - 20261219141502_harden_private_mutation_search_paths_and_fk_indexes
+    - 20261219141604_invoker_expense_voucher_wrapper
+    - 20261219141606_branch_safe_invoice_settlement_security
+    - 20261219142045_revoke_service_role_settlement_access
+    - 20261219142431_restore_invoker_manual_journal_wrapper
+    - 20261219143153_exclude_waste_from_production_output_cost
+    - 20261219143331_restore_full_issue_production_costing
+    - 20261219144437_fix_purchase_freight_posting_journal
+    - 20261219150619_restore_sales_return_delivery_units_after_header_discount
+    - 20261219151205_fix_import_logs_org_scope
+  - **49** ملفًا محليًا لا يوجد له سجل بنفس الاسم في Test؛ منها ملفات قديمة/مكررة أو تغييرات محلية لم تُطبق بعد، ويجب تصنيفها قبل أي دفع.
+- [x] مصدر migration الحماية الجديد `20261219151116_guard_manufacturing_cost_journal_reversal.sql` موجود في الفرع ومطابق للترحيل المطبق على Test.
+- [ ] لا يجوز تشغيل `db push` أو `migration repair` أو إعادة ترقيم ملفات جماعيًا قبل المقارنة الدلالية للـ193 اختلاف version، وتحديد الـ14 مصدرًا المفقود، وتصنيف الـ49 ملفًا المحلي.
+- [ ] لم يتم تنفيذ reset أو repair أو مزامنة جماعية. لا توجد أي كتابة على Production.
 
 ### حماية عكس قيود تكلفة التصنيع المرتبطة بالاستلام — 2026-12-19
 - [x] اكتُشف أن private.reverse_journal_impl لا يفحص manufacturing_cost_journal_id في production_receipts وsubcontract_job_receipts، رغم أن الجدولين يربطان قيد تكلفة التصنيع بهما.
@@ -322,7 +342,7 @@
 - [ ] CI run 50503312051: نجح build وedge-functions وcheck:migrations، لكن db-invariants فشل في الاختبار الجديد بسبب نقص تصنيف finished_good في fixture (FK products_org_product_kind_fk)، وليس بسبب فشل guard. أُصلح fixture بإضافة product_types وcan_manufacture=true في commit da35657212a878d4ff1b99efda1b9c6d6ccaf5f9. لا يوجد CI جديد لهذا commit حتى الآن؛ يلزم تشغيله وإثبات نجاح الاختبار.
 
 ### مراجعة دوال تكلفة التصنيع الحية بعد آخر ترحيلات Test
-- [x] تمت قراءة التعريف الحي لـ `private.receive_production_output_impl` في Test بعد وصول سجل الترحيلات إلى 346. المعادلة الحالية تضم صافي تكلفة الخامات المصروفة بعد المرتجع، وكل قيود `production_cost_entries` بسعر الصرف، وخامات إعادة التشغيل ذات الحركة `consumed` المرتبطة بأمر التصنيع، وتكلفة التصنيع المخططة للكمية المخططة.
+- [x] تمت قراءة التعريف الحي لـ `private.receive_production_output_impl` في Test بعد وصول سجل الترحيلات إلى 347. المعادلة الحالية تضم صافي تكلفة الخامات المصروفة بعد المرتجع، وكل قيود `production_cost_entries` بسعر الصرف، وخامات إعادة التشغيل ذات الحركة `consumed` المرتبطة بأمر التصنيع، وتكلفة التصنيع المخططة للكمية المخططة.
 - [x] الدالة توزع إجمالي تكلفة الأمر على الكمية المخططة، وتثبت تكلفة الوحدة في `production_receipts.unit_cost` وتستخدمها في حركة مخزون المنتج التام؛ الهالك يُحمّل على حساب المصروفات منفصلاً.
 - [x] تمت مراجعة `private.add_production_cost_after_receipt_impl` الحية: التكلفة اللاحقة توزع على الكمية المقبولة، وتفصل الجزء الموجود بالمخزون عن الجزء المباع والهالك، وتحدث تكلفة حركة مخزون الاستلام للجزء الموجود فقط مع قيود محاسبية مقابلة.
 - [ ] لا يثبت ذلك سبب فرق الحالة التاريخية 20 مقابل 22.50؛ لا تزال بيانات أمر التصنيع الأصلي مطلوبة. كما أن migration `20261219150740_late_production_cost_variance` بلا ملف مصدر مطابق ويجب استعادته قبل اعتبار سجل المصدر متطابقاً.
@@ -332,7 +352,7 @@
 - [x] CI run 50502341791 مكتمل بنجاح: build + edge-functions + db-invariants، بما يشمل اختبار التكلفة المتكاملة الجديد.
 - [x] CI run 50502461775 مكتمل بنجاح: build + edge-functions + db-invariants، بما يشمل migration تحصين صلاحيات الدوال.
 - [x] تم التحقق مباشرة من Test: عدد migrations = 346، وآخر version = 20261219151116.
-- [ ] Drift موسع: ثبت عدم وجود ملفات SQL مطابقة لـ35 migration مسجلة. التسعة التي سبق توثيقها، بالإضافة إلى:
+- [ ] راجع تحليل Migration drift الكامل أعلاه؛ الأرقام القديمة التي كانت تحصر عدم التطابق في 35 ملفًا كانت جزئية ولم تكن مقارنة شاملة لكل السجل.
   - 20261219150614_fix_return_valuations_header_discount
   - 20261219150619_restore_sales_return_delivery_units_after_header_discount
   - 20261219150729_block_generic_reversal_of_system_journals
@@ -342,7 +362,7 @@
   - 20261219150738_period_closing_entries
   - 20261219150740_late_production_cost_variance
 - [x] فُحصت أسماء الترحيلات الإضافية الثمانية في مساراتها المتوقعة على development-next وأعادت GitHub 404؛ كما لم يعثر بحث GitHub عن أسمائها على commits أو branches.
-- [x] بعد فحص سجل Test الأحدث، ظهرت 18 migration إضافية بلا ملفات مطابقة (أربع بين 20261219150740 و20261219150900، وأربع عشرة من 20261219150900 إلى 20261219151011):
+- [x] فُحصت 18 migration ظهرت في السجل الحديث؛ المقارنة الشاملة بالاسم والversion أعادت تصنيفها ضمن اختلافات version أو ضمن الـ14 غير المطابقة، بدل اعتبارها كلها ملفات مفقودة.
   - 20261219150850_report_server_aggregates
   - 20261219150853_erp_light_bootstrap
   - 20261219150855_product_branch_balances_rpc
