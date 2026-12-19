@@ -297,6 +297,47 @@ test('settlement RPC: narrow purchase-only role sees its own manual FIFO pool', 
   await db.close();
 });
 
+test('settlement RPC: narrow sales-only role sees only its own manual FIFO pool', async () => {
+  const db = await openDb();
+  const NARROW_SALES = randomUUID();
+  await asSuperuser(db);
+  await db.exec(`
+    insert into auth.users(id,email) values ('${NARROW_SALES}','sales-only@dbtest.local');
+    insert into public.roles(code,name_ar,name_en)
+    values ('dbtest_sales_narrow','مبيعات فقط','Sales Only') on conflict (code) do nothing;
+    insert into public.role_permissions(role_id,permission_id)
+    select r.id, p.id from public.roles r join public.permissions p on p.code='sales.view'
+    where r.code='dbtest_sales_narrow' on conflict do nothing;
+    insert into public.user_roles(user_id,role_id)
+    select u.id, r.id from (values ('${NARROW_SALES}'::uuid)) u(id)
+    cross join public.roles r where r.code='dbtest_sales_narrow';
+    insert into public.user_branch_access(user_id,branch_id) values ('${NARROW_SALES}','${BRANCH_A}');
+  `);
+  await asUser(db, NARROW_SALES);
+  const { rows: rpcRows } = await db.query(
+    `select * from public.invoice_settlement_for_branch('${BRANCH_A}')`);
+  const { rows: viewRows } = await db.query(
+    `select * from public.invoice_settlement_status where branch_id='${BRANCH_A}'`);
+  const { rows: dashboardRows } = await db.query(
+    `select * from public.dashboard_invoice_outstanding('${BRANCH_A}', null)`);
+  assert.equal(rpcRows.length, 2, 'sales-only role must not receive purchase invoices');
+  assert.equal(viewRows.length, 2, 'invoker view must expose only sales invoices');
+  assert.equal(dashboardRows.length, 2, 'dashboard must expose only sales invoices');
+  for (const id of [PI_A, PI_A2]) {
+    assert.ok(!rpcRows.some(row => row.invoice_document_id === id), 'sales-only RPC must not expose purchase invoices');
+    assert.ok(!viewRows.some(row => row.invoice_document_id === id), 'sales-only view must not expose purchase invoices');
+    assert.ok(!dashboardRows.some(row => row.invoice_id === id), 'sales-only dashboard must not expose purchase invoices');
+  }
+  const earlierSale = rpcRows.find(row => row.invoice_document_id === SI_A2);
+  const laterSale = rpcRows.find(row => row.invoice_document_id === SI_A);
+  assert.equal(Number(earlierSale.journal_settled_amount), 100);
+  assert.equal(Number(laterSale.paid_amount), 150);
+  assert.equal(Number(laterSale.returned_amount), 100);
+  assert.equal(Number(laterSale.refund_amount), 25);
+  assert.equal(Number(laterSale.outstanding_amount), 775);
+  await db.close();
+});
+
 test('settlement RPC: cross-branch access and anon execution are rejected', async () => {
   const db = await openDb();
   await asUser(db, USER_A);
