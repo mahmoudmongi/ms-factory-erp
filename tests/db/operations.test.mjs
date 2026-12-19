@@ -48,11 +48,11 @@ async function seed(db) {
            ('${ORG}','raw_material','خام','Raw Material',true)
     on conflict (organization_id,code) do nothing;
 
+    insert into public.units_of_measure(code,name_ar,name_en)
+    values ('M','متر','Meter') on conflict (code) do nothing;
     insert into public.products(id,organization_id,sku,name_ar,product_kind,base_unit)
     values ('${PRODUCT}','${ORG}','FG-1','منتج نهائي','finished_good','piece'),
            ('${RAW}','${ORG}','RM-1','خامة اختبار','raw_material','M');
-    insert into public.units_of_measure(code,name_ar,name_en)
-    values ('M','متر','Meter') on conflict (code) do nothing;
 
     insert into public.warehouses(id,branch_id,code,name_ar,name_en,warehouse_type)
     values ('${WAREHOUSE}','${BRANCH_A}','FG','مخزن تام','Finished Goods','finished_goods'),
