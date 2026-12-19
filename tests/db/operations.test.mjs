@@ -174,7 +174,7 @@ test('external subcontract operation: stage cost is posted to the subcontract jo
     select r.id,p.id from public.roles r cross join public.permissions p
     where r.code='ops_manager' and p.code='subcontracting.manage' on conflict do nothing;
     insert into public.subcontract_jobs(id,organization_id,branch_id,job_number,subcontractor_id,product_id,planned_quantity,expected_return_date,status)
-    values ('${jobId}','${ORG}','${BRANCH_A}','SC-COST-1','${CONTRACTOR}','${PRODUCT}',100,'2026-12-20','in_progress');
+    values ('${jobId}','${ORG}','${BRANCH_A}','SC-COST-1','${CONTRACTOR}','${PRODUCT}',100,'2026-12-20','draft');
   `);
   await asUser(db, USER_A);
   const created = await db.query(`
@@ -197,6 +197,18 @@ test('external subcontract operation: stage cost is posted to the subcontract jo
     )
   `);
   const nextOperationId = nextCreated.rows[0].create_external_subcontract_operation;
+  await expectReject(
+    () => db.exec(`select public.dispatch_subcontract_external_operation('${operationId}', 10, null, '2026-12-09', null)`),
+    'draft subcontract job must not dispatch an external stage before material dispatch',
+    '22023',
+  );
+  const draftStageTransactions = (await db.query(`select count(*)::int as count from public.production_operation_transactions where production_operation_id='${operationId}'`)).rows[0];
+  const draftStageCustody = (await db.query(`select count(*)::int as count from public.subcontract_operation_custody_transactions where production_operation_id='${operationId}'`)).rows[0];
+  assert.equal(draftStageTransactions.count, 0, 'draft-job rejection must not create an operation transaction');
+  assert.equal(draftStageCustody.count, 0, 'draft-job rejection must not create a custody transaction');
+  await asSuperuser(db);
+  await db.exec(`update public.subcontract_jobs set status='in_progress' where id='${jobId}'`);
+  await asUser(db, USER_A);
   await expectReject(
     () => db.exec(`select public.dispatch_subcontract_external_operation('${nextOperationId}', 10, '${WAREHOUSE}', '2026-12-09', null)`),
     'later subcontract stage must wait until every previous stage is completed',
