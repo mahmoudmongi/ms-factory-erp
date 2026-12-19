@@ -12,8 +12,8 @@
 - QA/Test is the approved non-production test database for this project under the user's explicit authorization dated 2026-12-19. No third database is to be created unless separately requested.
 - The Production project `kgnucuzqiauufyiageez` is forbidden for local development, previews, test fixtures and acceptance transactions.
 - The QA/Test project `zscquwqjcjdzswbwzvsc` may be used for reviewed migrations and controlled write tests. Existing data must be preserved; no reset/truncate/reseed or destructive data migration is allowed without separate approval.
-- `.env.example` contains placeholders only. Do not create or point `.env.local` at either existing project. After a new non-production project is separately approved, place only its URL and publishable key in ignored `.env.local`.
-- `scripts/check-env-isolation.mjs` permits only an exact Supabase project URL whose ref is neither Production nor legacy Test; it rejects spoofed hostnames and secret/service-role keys. This guard does not itself constitute approval of a new project.
+- `.env.example` contains placeholders only. For controlled local tests, `.env.local` may point to QA/Test only when MSF_ALLOW_QA_TEST_DATABASE=1 is explicitly set. Use only the publishable key; never use Production or a service-role key.
+- `scripts/check-env-isolation.mjs` always rejects Production and permits the exact QA/Test project only with MSF_ALLOW_QA_TEST_DATABASE=1; it rejects spoofed hostnames, URL credentials and secret/service-role keys.
 - The Development Worker `ms-factory-erp-dev` was previously connected to legacy Test; do not use or deploy it until its bindings are reconfigured to a separately approved development project and verified.
 - The Production Worker `ms-factory-erp` remains connected to Production and must not be used for development or acceptance tests.
 
@@ -29,4 +29,4 @@
 
 - Reconcile the remaining migration drift before applying any further migrations; use QA/Test only for reviewed migrations and rollback-contained synthetic tests. Do not point a public preview or deployed Worker at QA/Test.
 - Production migration history and security fixes are tracked in the production-readiness checklist and delivery roadmap.
-- The legacy Test migration reconciliation report is historical evidence only; it is not an instruction to migrate or reuse Test.
+- The migration reconciliation report is a historical baseline. The user's 2026-12-19 authorization permits individually reviewed migrations and rollback-contained synthetic tests on QA/Test; it does not permit bulk replay, destructive data migrations, public previews or Worker deployments to QA/Test.
