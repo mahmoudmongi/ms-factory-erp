@@ -316,7 +316,7 @@ with all_docs as (
   select d.*
   from public.documents d
   where d.status = 'posted'
-    and and d.document_type in ('sales_invoice', 'purchase_invoice')
+    and d.document_type in ('sales_invoice', 'purchase_invoice')
       and (
         (d.document_type='sales_invoice' and private.has_any_permission(array['sales.view','sales.create','sales.post'],d.branch_id))
         or
