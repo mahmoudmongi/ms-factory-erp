@@ -1,11 +1,13 @@
--- Restore the agreed full-issue costing rule. The partial manual material-usage
--- RPCs are retired by 20261217110000; the supported workflow capitalizes all
--- issued material net of legacy returns. Keep the hardened empty search_path.
+-- RECOVERED SOURCE: exact current Test definition captured with pg_get_functiondef.
+-- The earlier alternate-branch copy omitted committed manufacturing_unit_cost,
+-- causing integrated receipt cost tests to fail. This source reflects the
+-- function actually installed on Test; do not replay the historical migration.
+
 CREATE OR REPLACE FUNCTION private.receive_production_output_impl(p_order_id uuid, p_warehouse_id uuid, p_received_quantity numeric, p_accepted_quantity numeric, p_rejected_quantity numeric, p_receipt_date date, p_notes text)
  RETURNS uuid
  LANGUAGE plpgsql
  SECURITY DEFINER
- SET search_path TO ''
+ SET search_path TO 'public', 'private', 'pg_temp'
 AS $function$
 declare
  v_order public.production_orders%rowtype;
@@ -14,6 +16,8 @@ declare
  v_receipt_id uuid;
  v_movement_id uuid;
  v_scrap_journal_id uuid;
+ v_mfg_cost_amount numeric:=0;
+ v_mfg_cost_journal_id uuid;
  v_received_before numeric;
  v_accepted_before numeric;
  v_rejected_before numeric;
@@ -67,6 +71,9 @@ begin
   join public.production_rework_orders rw on rw.id=t.rework_order_id
   where rw.source_type='production_order' and rw.source_id=p_order_id and t.movement_type='consumed';
 
+ -- Committed per-piece manufacturing cost across the planned output.
+ v_total_cost:=v_total_cost+round(coalesce(v_order.planned_quantity,0)*coalesce(v_order.manufacturing_unit_cost,0),4);
+
  -- Allocate the full order cost across planned units. Rejected units are expensed
  -- separately so partial batches never capitalize the full order cost twice.
  v_unit_cost:=case when v_order.planned_quantity>0
@@ -108,6 +115,16 @@ begin
   end if;
  end if;
 
+ v_mfg_cost_amount:=round(coalesce(p_received_quantity,0)*coalesce(v_order.manufacturing_unit_cost,0),4);
+ if v_mfg_cost_amount>0 then
+  v_mfg_cost_journal_id:=private.create_manufacturing_journal(
+   v_order.organization_id,v_order.branch_id,v_receipt_date,
+   'Manufacturing piece cost accrual / '||v_order.order_number,
+   '1310','2210',v_mfg_cost_amount
+  );
+  update public.production_receipts set manufacturing_cost_journal_id=v_mfg_cost_journal_id where id=v_receipt_id;
+ end if;
+
  v_received_after:=v_received_before+p_received_quantity;
  v_accepted_after:=v_accepted_before+p_accepted_quantity;
  v_rejected_after:=v_rejected_before+p_rejected_quantity;
@@ -125,7 +142,9 @@ begin
   jsonb_build_object('received_quantity',v_received_before,'accepted_quantity',v_accepted_before,'rejected_quantity',v_rejected_before),
   jsonb_build_object('receipt_id',v_receipt_id,'batch_received',p_received_quantity,'batch_accepted',p_accepted_quantity,
    'batch_rejected',p_rejected_quantity,'cumulative_received',v_received_after,'cumulative_accepted',v_accepted_after,
-   'cumulative_rejected',v_rejected_after,'unit_cost',v_unit_cost,'scrap_journal_id',v_scrap_journal_id)
+   'cumulative_rejected',v_rejected_after,'unit_cost',v_unit_cost,'scrap_journal_id',v_scrap_journal_id,
+   'manufacturing_unit_cost',coalesce(v_order.manufacturing_unit_cost,0),
+   'manufacturing_cost_amount',v_mfg_cost_amount,'manufacturing_cost_journal_id',v_mfg_cost_journal_id)
  );
  return v_receipt_id;
 end
