@@ -1153,3 +1153,7 @@
 - Manager يثبت كمياً أن MGR-PO-27 (Armani 320) وMGR-PO-28 (Tommy 360) مكتملان في مصدره، بينما ERP لم يسجل لهما صرفاً أو استلاماً؛ لا تُنشئ قيوداً أو استلامات قبل إثبات التكاليف والمستندات. MGR-PO-26 يبقى دون استلام.
 - 69 ملفاً من خط الأساس ما زالت غير مطابقة بالاسم؛ كثير منها destructive أو قديم/مكرر. لا bulk replay ولا FIFO rebuild.
 - Production ما زالت 391 migration، بلا كتابة. PR #26 Draft/mergeable=false، لا CI على أحدث head ولا E2E. حالة التسليم NOT READY.
+
+
+## PR synchronization checkpoint — 2026-12-19
+PR #26 latest head 0311638ee1a47212a6cdb25cf0faefffd6668afe remains diverged from development-next (186 ahead / 18 behind), mergeable=false, with no CI on that exact head. The SQLSTATE 22023 base-side tests and generic classification guidance have been incorporated. Remaining base-side conflicts must be resolved with a reviewed merge/rebase; no force-push or merge was performed.
