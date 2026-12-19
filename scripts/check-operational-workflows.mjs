@@ -71,6 +71,9 @@ for (const rpc of [
 ]) {
   assert.ok(subcontracting.includes('"'+rpc+'"'), "Missing subcontracting RPC integration: " + rpc);
 }
+assert.ok(subcontracting.includes('jobNotOpen:') && subcontracting.includes('warehouseNotAvailable:'), "Subcontract dispatch must show actionable stale-job and invalid-warehouse guidance.");
+assert.ok(subcontracting.includes('.eq("branch_id",scope.branchId).maybeSingle()') && subcontracting.includes('.eq("is_active",true).maybeSingle()'), "Subcontract dispatch must revalidate the job and active warehouse against the current branch before RPC.");
+assert.ok(subcontracting.includes('if(!jobResult.data||!["draft","in_progress"].includes(jobResult.data.status))') && subcontracting.includes('if(!warehouseResult.data)'), "Subcontract dispatch must reject stale job status and stale/cross-branch warehouses before calling the RPC.");
 for (const rpc of [
   "create_financial_period",
   "create_journal_draft",
