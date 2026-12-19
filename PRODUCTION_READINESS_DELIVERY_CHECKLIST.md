@@ -212,3 +212,9 @@
 - [x] **BUG-UI-SUBCONTRACT-FIRST-STAGE:** كود الواجهة في فرع PR #26 يحتوي على إرسال المرحلة الأولى دون مخزن، ويعيد التحقق من حالة الأمر والمراحل السابقة والمخزن قبل RPC.
 - [ ] **اختبار UI/CI:** لم يظهر CI على أحدث head، ولم يكتمل E2E من واجهة التطبيق بمستخدم فعلي.
 - [x] **تأكيد البيئة:** QA/Test هي Test نفسها ومصرح استخدامها للترحيلات المختارة واختبارات الكتابة rollback-only. Production منفصلة ولم تتغير.
+
+
+## PR synchronization checkpoint — 2026-12-19
+- Latest PR #26 head: 0311638ee1a47212a6cdb25cf0faefffd6668afe. Compare with development-next: 186 ahead / 18 behind, status diverged, mergeable=false.
+- Base-side changes were reviewed. The 22023 error-classification assertions and generic validation guidance were incorporated into the PR branch; ProductionStagesPage contains the stricter branch/job/prior-stage rechecks. The readiness checklist has a deliberate current-state version and still needs a proper merge-base resolution; do not force-push or merge.
+- No CI run exists for this exact head.
