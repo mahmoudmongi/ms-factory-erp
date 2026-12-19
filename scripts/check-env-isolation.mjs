@@ -1,10 +1,10 @@
 // Fail closed for local app configuration while keeping the committed template secret-free.
-// Local development must use a dedicated Supabase project, never Production or the retired Test project.
+// Local development may use the approved QA/Test project, never Production.
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const PRODUCTION_PROJECT = 'kgnucuzqiauufyiageez';
-const RETIRED_TEST_PROJECT = 'zscquwqjcjdzswbwzvsc';
+const QA_TEST_PROJECT = 'zscquwqjcjdzswbwzvsc';
 const examplePath = join(process.cwd(), '.env.example');
 const localPath = join(process.cwd(), '.env.local');
 
@@ -19,7 +19,7 @@ if (existsSync(examplePath)) {
 }
 
 if (!existsSync(localPath)) {
-  console.log('Environment isolation OK: no .env.local present; configure a dedicated non-production Supabase project before local runtime.');
+  console.log('Environment isolation OK: no .env.local present; configure the approved QA/Test project before local runtime.');
   process.exit(0);
 }
 
@@ -38,12 +38,12 @@ if (url.includes(PRODUCTION_PROJECT)) {
   console.error('FAIL .env.local: refusing to connect local development to Production.');
   process.exit(1);
 }
-if (url.includes(RETIRED_TEST_PROJECT)) {
-  console.error('FAIL .env.local: the retired Test project is not an allowed development target.');
+if (!url.includes(QA_TEST_PROJECT)) {
+  console.error('FAIL .env.local: only the approved QA/Test project is allowed for local development.');
   process.exit(1);
 }
 if (key === 'YOUR_SUPABASE_PUBLISHABLE_KEY' || key.length < 20) {
-  console.error('FAIL .env.local: provide a valid publishable key for the dedicated development project.');
+  console.error('FAIL .env.local: provide a valid publishable key for the approved QA/Test project.');
   process.exit(1);
 }
-console.log('Environment isolation OK: local configuration targets a dedicated non-production Supabase project.');
+console.log('Environment isolation OK: local configuration targets the approved QA/Test project.');
