@@ -339,7 +339,7 @@
 - [x] أُصلح المسار في Test عبر migration 20261219151116_guard_manufacturing_cost_journal_reversal، مع الحفاظ على تعريف الدالة الحالي وكل فحوص المصدر الأخرى.
 - [x] تحقق مباشر بعد التطبيق: الدالة تفحص الحقلين؛ anon لا يملك EXECUTE وauthenticated يملكه.
 - [x] أضيف اختبار وظيفي إلى tests/db/accounting.test.mjs يربط قيداً مرحلاً بحقل تكلفة تصنيع في استلام إنتاج ويتوقع SQLSTATE 23514 وعدم إنشاء قيد عكسي.
-- [ ] CI run 50503312051: نجح build وedge-functions وcheck:migrations، لكن db-invariants فشل في الاختبار الجديد بسبب نقص تصنيف finished_good في fixture (FK products_org_product_kind_fk)، وليس بسبب فشل guard. أُصلح fixture بإضافة product_types وcan_manufacture=true في commit da35657212a878d4ff1b99efda1b9c6d6ccaf5f9. لا يوجد CI جديد لهذا commit حتى الآن؛ يلزم تشغيله وإثبات نجاح الاختبار.
+- [x] CI run 50503312051 كشف نقص تصنيف finished_good في fixture (FK products_org_product_kind_fk)؛ تم إصلاحه في commit da35657212a878d4ff1b99efda1b9c6d6ccaf5f9 بإضافة product_types وcan_manufacture=true. CI run 50503608863 على هذا commit نجح بالكامل: build + edge-functions + db-invariants، ونتيجة الاختبارات 103/103 ناجحة، والاختبار الجديد رقم 10 نجح.
 
 ### مراجعة دوال تكلفة التصنيع الحية بعد آخر ترحيلات Test
 - [x] تمت قراءة التعريف الحي لـ `private.receive_production_output_impl` في Test بعد وصول سجل الترحيلات إلى 347. المعادلة الحالية تضم صافي تكلفة الخامات المصروفة بعد المرتجع، وكل قيود `production_cost_entries` بسعر الصرف، وخامات إعادة التشغيل ذات الحركة `consumed` المرتبطة بأمر التصنيع، وتكلفة التصنيع المخططة للكمية المخططة.
@@ -390,6 +390,6 @@
 - [x] تحليل فشل run 50503312051: السبب FK products_org_product_kind_fk في fixture الجديد.
 - [x] إصلاح fixture بإدراج product_types (finished_good) قبل products وتعيين can_manufacture=true.
 - [x] التحقق من أن commit da35657212a878d4ff1b99efda1b9c6d6ccaf5f9 هو HEAD الحالي لفرع development-next.
-- [ ] يلزم تشغيل CI على HEAD الحالي؛ لم يُسجل workflow run لهذا commit عند آخر فحص.
+- [x] اكتمل CI على commit الكود da35657212a878d4ff1b99efda1b9c6d6ccaf5f9 بنجاح كامل (run 50503608863؛ 103/103). تشغيلات 2558/2559 تخص تحديثات توثيقية لاحقة.
 
 **لا تغيير على Production أو Main، ولا حذف لأي مشروع Supabase.**
