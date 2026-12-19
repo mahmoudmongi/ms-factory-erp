@@ -1230,3 +1230,16 @@
 - [x] Migration `20261219182000_fix_import_logs_org_scope.sql` تختلف نصياً عن `20261219151205_fix_import_logs_org_scope.sql` فقط في زيادة تأهيل أسماء أعمدة `user_id` و`branch_id` في نسخة PR #26؛ شروط INSERT/SELECT/DELETE وشرط تطابق المؤسسة والفرع متكافئة دلالياً. النسخة المعتمدة موجودة بالفعل على Test وdevelopment-next، فلا حاجة لإعادة تطبيقها.
 - [x] الخلاصة: لا توجد ضمن هذه الدفعة migration جديدة تستحق النقل؛ الملفات المتطابقة موجودة بالفعل، والنسخة الوحيدة ذات فرق وظيفي جوهري في PR #26 أقدم وأقل اكتمالاً من النسخة المعتمدة.
 - [ ] استكمال مراجعة بقية ملفات PR #26 (خاصة تغييرات workflow والوثائق وواجهات التطبيق) مع إبقاء PR Draft وعدم دمجه wholesale.
+
+
+## استكمال مراجعة الفرع وبيئات Supabase — 2026-12-19 (متابعة مباشرة)
+
+- [x] تجاهل مسارات PR #25 وPR #26 في التنفيذ الجاري؛ التركيز على رأس `development-next` الحالي.
+- [x] تحققنا من رأس الفرع: `5c3168481921db14e14f66de97aeb0a3626ad777`. تشغيل CI رقم `50540494400` انتهى بنجاح كامل: `build` (ويشمل `npm run check:all` و`npm audit` و`npm run build`)، `edge-functions`، و`db-invariants`. لا توجد حالياً حالات فشل في هذا التشغيل.
+- [x] فحص Security/Performance/Health على Test: جميع الفحوص مكتملة؛ لا Critical ولا Security warnings سوى Leaked Password Protection. توجد 5 ملاحظات INFO خاصة بجداول manager-import في schema `private` بلا policies، مع استمرار منع grants المباشرة وعدم إضافة policies عشوائية.
+- [x] فحص Production قراءة فقط: ما زال Critical واحد على `public.invoice_settlement_status` و7 تحذيرات SECURITY DEFINER متاحة لـauthenticated، بالإضافة إلى تحذير Leaked Password Protection. لا تغيير على Production.
+- [x] مقارنة سجلات migration الحالية: مستودع `development-next` يحتوي 395 ملف migration؛ Test يسجل 352 إصداراً؛ Production يسجل 391 إصداراً. التطابق حسب version بين ملفات الفرع وسجل Test هو 158 فقط، وبين ملفات الفرع وسجل Production هو 49 فقط، وبين سجلي Test وProduction إصدار واحد فقط. هذا يثبت **اختلافاً كبيراً في تاريخ/ترقيم migrations**، لكنه لا يثبت وحده اختلاف كل كائنات schema. لذلك يُمنع تشغيل دفعة migrations تلقائياً أو اعتبار الأعداد وحدها دليلاً على أن schema متطابق/مختلف؛ المطلوب reconciliation read-only لكائنات schema والدوال والسياسات، ثم baseline/repair plan منفصلة قبل أي ترحيل.
+- [x] تأكد أن Edge Functions النشطة على Test هي `admin-create-user` v6 و`username-login` v2، بينما Production v4 وv5 على الترتيب. لم يحدث deploy أو تغيير في أي بيئة. يلزم مقارنة source hashes ومحتوى التنفيذ قبل تقرير أي تحديث لـTest.
+- [x] تمت مراجعة اختبار `check:operations`؛ كانت assertions الخاصة بعدم تمرير مخزن للمرحلة الخارجية الأولى موجودة مسبقاً، لذلك أزلت التكرار الذي أضيف في متابعة سابقة وأبقيت التغطية الأصلية.
+- [ ] الخطوة التالية: فحص فروق Edge Function source بين الفرع وTest، ومراجعة تعريفات الدوال/RLS الحرجة على Test مقابل ملفات الفرع. لا migrations ولا نشر Production.
+- [ ] لا تزال جاهزية Production محجوبة حتى إصلاح Critical/Warnings عبر خطة مستقلة، والتحقق من backup/restore، واختبارات قبول على نسخة معزولة، وموافقة نشر مستقلة صريحة.
