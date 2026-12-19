@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 
 const treasury = readFileSync("src/modules/treasury/TreasuryPage.tsx", "utf8");
 const databaseErrors = readFileSync("src/lib/erp.ts", "utf8");
+const internalProduction = readFileSync("src/modules/production/InternalProductionPage.tsx", "utf8");
 
 // Bank reconciliation must only offer posted entries for the same bank,
 // currency and statement cutoff; draft/unposted items are never matchable.
@@ -353,6 +354,9 @@ assert.ok(stages.includes("canWriteSubcontracting") && stages.includes("canWrite
 assert.ok(app.includes('allowedModules.includes("production")||allowedModules.includes("subcontracting")'), "Subcontracting-only users must be able to open external stages.");
 assert.ok(stages.includes("const requiresDispatchWarehouse="), "First subcontract stages must be identified separately from later warehouse-fed stages.");
 assert.ok(databaseErrors.includes('if (code === "22023")') && databaseErrors.includes("first subcontract stage transfers directly from the primary subcontractor"), "SQLSTATE 22023 dispatch failures must be translated into actionable Arabic/English guidance.");
+assert.ok(internalProduction.includes('!["released","in_progress"].includes(order.status)'), "Internal material issue must re-check the production order status before calling the RPC.");
+assert.ok(internalProduction.includes("!warehouses.some(w=>w.id===warehouseId)"), "Internal material issue must reject a stale or cross-branch warehouse selection before calling the RPC.");
+
 assert.ok(stages.includes("p_warehouse_id:needsWarehouse?sendDraft.warehouse_id:null"), "First subcontract stage dispatch must send NULL warehouse; later stages and in-house operations must send a selected warehouse.");
 assert.ok(stages.includes("active&&requiresDispatchWarehouse(active)?<label>{t.warehouse}"), "Warehouse selection must be hidden for the first subcontract stage and required for subsequent stages.");
 assert.ok(!stages.includes("شكري اسعد"), "External stage defaults must not hard-code a contractor.");
