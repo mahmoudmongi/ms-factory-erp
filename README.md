@@ -17,6 +17,12 @@ npm run typecheck
 npm run build
 ```
 
+## قواعد تسمية وتوجيه قواعد البيانات
+
+- **Production — MS-Factory-ERP:** Supabase project `kgnucuzqiauufyiageez`؛ يستخدمه Worker الإنتاج فقط.
+- **Test — ms-factory-erp-Test:** Supabase project `zscquwqjcjdzswbwzvsc`؛ هو الهدف الوحيد للتطوير المحلي والاختبار وبيئة التطوير.
+- تغيير الاسم الظاهر في لوحة Supabase لا يغيّر project ref أو API URL؛ اعتمد دائماً على project ref عند التحقق من الاتصال.
+
 ## إعداد البيئة
 انسخ `.env.example` إلى `.env.local` واضبط:
 - `VITE_SUPABASE_URL`
