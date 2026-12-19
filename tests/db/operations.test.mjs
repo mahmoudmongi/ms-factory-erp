@@ -324,6 +324,43 @@ test('production material issue: partial quantities per selected material line',
   await db.close();
 });
 
+test('production material issue: duplicate payload lines cannot exceed the remaining quantity and roll back atomically', async () => {
+  const db = await openDb();
+  const MATERIAL = randomUUID();
+  await asSuperuser(db);
+  await db.exec(`
+    insert into public.units_of_measure(code,name_ar,name_en)
+    values ('piece','قطعة','Piece') on conflict (code) do nothing;
+    insert into public.products(id,organization_id,sku,name_ar,product_kind,base_unit)
+    values ('${MATERIAL}','${ORG}','RM-DUP','خامة مكررة','raw_material','piece');
+    insert into public.stock_movements(organization_id,branch_id,warehouse_id,product_id,movement_date,movement_type,
+      quantity_in,quantity_out,unit_cost,created_by,entered_quantity,unit_code,conversion_to_base)
+    values ('${ORG}','${BRANCH_A}','${WAREHOUSE}','${MATERIAL}','2026-01-01','opening',100,0,10,'${USER_A}',100,'piece',1);
+    insert into public.production_order_materials(production_order_id,material_product_id,unit_code,planned_quantity)
+    values ('${ORDER}','${MATERIAL}','piece',40);
+  `);
+  const materialId = (await db.query(`select id from public.production_order_materials where production_order_id='${ORDER}' and material_product_id='${MATERIAL}'`)).rows[0].id;
+
+  await asUser(db, USER_A);
+  await expectReject(
+    () => db.exec(`select public.issue_production_materials_selected(
+      '${ORDER}','${WAREHOUSE}',
+      '[{"material_id":"${materialId}","quantity":25},{"material_id":"${materialId}","quantity":25}]'::jsonb
+    )`),
+    'duplicate payload lines whose total exceeds the planned remainder must be rejected',
+    '23514',
+  );
+
+  await asSuperuser(db);
+  const material = (await db.query(`select issued_quantity from public.production_order_materials where id='${materialId}'`)).rows[0];
+  assert.equal(Number(material.issued_quantity), 0, 'the failed statement must roll back the first duplicate line');
+  const movements = (await db.query(`select id from public.stock_movements where production_order_id='${ORDER}' and product_id='${MATERIAL}'`)).rows;
+  assert.equal(movements.length, 0, 'no stock movement may survive a rejected duplicate payload');
+  const order = (await db.query(`select status from public.production_orders where id='${ORDER}'`)).rows[0];
+  assert.equal(order.status, 'released', 'a rejected duplicate payload must not advance the order');
+  await db.close();
+});
+
 test('production order materials edit: guarded planned changes, removals, additions and audit', async () => {
   const db = await openDb();
   const MAT_A = randomUUID(); const MAT_B = randomUUID(); const MAT_C = randomUUID(); const MAT_D = randomUUID();
