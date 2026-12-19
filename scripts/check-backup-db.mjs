@@ -95,6 +95,39 @@ process.exit(2);
   chmodSync(fakePgDump, 0o755);
   chmodSync(fakePgRestore, 0o755);
 
+  const fakeAws = join(tempRoot, 'aws');
+  writeFileSync(fakeAws, `#!/usr/bin/env node
+const { readFileSync, writeFileSync, statSync } = require('node:fs');
+const args = process.argv.slice(2);
+if (args[0] === '--version') { console.log('aws-cli fake 1.0'); process.exit(0); }
+const statePath = process.env.FAKE_AWS_STATE;
+let state = {};
+try { state = JSON.parse(readFileSync(statePath, 'utf8')); } catch {}
+if (args[0] === 's3' && args[1] === 'cp') {
+  const localPath = args[2];
+  const target = args[3];
+  const match = String(target).match(/^s3:\/\/[^/]+\/(.+)$/);
+  if (!match) process.exit(2);
+  state[match[1]] = statSync(localPath).size;
+  writeFileSync(statePath, JSON.stringify(state));
+  console.log('upload ok');
+  process.exit(0);
+}
+if (args[0] === 's3api' && args[1] === 'head-object') {
+  const keyIndex = args.indexOf('--key');
+  const key = keyIndex >= 0 ? args[keyIndex + 1] : '';
+  if (!(key in state)) process.exit(1);
+  const size = state[key] + (process.env.FAKE_AWS_HEAD_MODE === 'mismatch' ? 1 : 0);
+  console.log(String(size));
+  process.exit(0);
+}
+if (args[0] === 's3' && args[1] === 'ls') { process.exit(0); }
+if (args[0] === 's3' && args[1] === 'rm') { process.exit(0); }
+console.error('unsupported fake aws command');
+process.exit(2);
+`);
+  chmodSync(fakeAws, 0o755);
+
   const validDir = join(tempRoot, 'valid');
   const validArchive = spawnSync(node, [script.pathname, '--local-only', '--out-dir', validDir], {
     encoding: 'utf8',
@@ -131,9 +164,54 @@ process.exit(2);
   });
   assert.notEqual(invalidArchive.status, 0, 'Backup must fail if pg_restore cannot read the archive');
   assert.ok(!readdirSync(invalidDir).some((name) => name.endsWith('.manifest.json')), 'Invalid archive must not receive a manifest or be uploaded');
+
+  const uploadDir = join(tempRoot, 'uploaded');
+  const awsState = join(tempRoot, 'fake-aws-state.json');
+  const uploadSuccess = spawnSync(node, [script.pathname, '--out-dir', uploadDir, '--retain-days', '0'], {
+    encoding: 'utf8',
+    env: {
+      ...process.env,
+      PATH: `${tempRoot}:${process.env.PATH || ''}`,
+      DATABASE_URL: `postgresql://postgres:dummy@db.${projectRef}.supabase.co:5432/postgres`,
+      EXPECTED_SUPABASE_PROJECT_REF: projectRef,
+      PG_DUMP_BIN: fakePgDump,
+      PG_RESTORE_BIN: fakePgRestore,
+      B2_BUCKET: 'private-backups',
+      B2_KEY_ID: 'fake-key-id',
+      B2_APP_KEY: 'fake-app-key',
+      B2_REGION: 'us-west-001',
+      BACKUP_LABEL: 'upload-success',
+      FAKE_AWS_STATE: awsState,
+    },
+  });
+  assert.equal(uploadSuccess.status, 0, `Expected fake B2 upload and size verification to pass: ${uploadSuccess.stderr}`);
+  const uploadedState = JSON.parse(readFileSync(awsState, 'utf8'));
+  assert.equal(Object.keys(uploadedState).length, 2, 'Expected both dump and manifest objects to be uploaded and checked');
+
+  const mismatchDir = join(tempRoot, 'upload-mismatch');
+  const uploadMismatch = spawnSync(node, [script.pathname, '--out-dir', mismatchDir, '--retain-days', '0'], {
+    encoding: 'utf8',
+    env: {
+      ...process.env,
+      PATH: `${tempRoot}:${process.env.PATH || ''}`,
+      DATABASE_URL: `postgresql://postgres:dummy@db.${projectRef}.supabase.co:5432/postgres`,
+      EXPECTED_SUPABASE_PROJECT_REF: projectRef,
+      PG_DUMP_BIN: fakePgDump,
+      PG_RESTORE_BIN: fakePgRestore,
+      B2_BUCKET: 'private-backups',
+      B2_KEY_ID: 'fake-key-id',
+      B2_APP_KEY: 'fake-app-key',
+      B2_REGION: 'us-west-001',
+      BACKUP_LABEL: 'upload-mismatch',
+      FAKE_AWS_STATE: join(tempRoot, 'fake-aws-mismatch-state.json'),
+      FAKE_AWS_HEAD_MODE: 'mismatch',
+    },
+  });
+  assert.notEqual(uploadMismatch.status, 0, 'Backup must fail when remote B2 object size differs from local file');
+  assert.match(uploadMismatch.stderr, /Remote verification failed/, 'Expected explicit remote size mismatch diagnostic');
 } finally {
   rmSync(tempRoot, { recursive: true, force: true });
 }
 
-console.log('Backup archive validation checks passed (valid fake archive accepted; invalid archive rejected before manifest/upload).');
+console.log('Backup archive and upload verification checks passed (valid archive, invalid archive rejection, successful fake B2 size verification, and remote size mismatch rejection).');
 
