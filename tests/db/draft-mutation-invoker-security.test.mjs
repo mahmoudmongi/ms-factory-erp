@@ -25,7 +25,7 @@ test('public draft mutation RPCs use invoker security and private implementation
         ('private_update_draft_trade_document_line_with_reason_impl','private.update_draft_trade_document_line_with_reason_impl(uuid,uuid,uuid,uuid,numeric,numeric,numeric,text)'::regprocedure,true),
         ('private_update_draft_trade_document_line','private.update_draft_trade_document_line(uuid,uuid,uuid,uuid,numeric,numeric,numeric)'::regprocedure,true)
     )
-    select t.name,p.prosecdef,p.proconfig,t.expected_definer,
+    select t.name,p.prosecdef,p.proconfig,pg_get_userbyid(p.proowner) as owner,t.expected_definer,
       has_function_privilege('authenticated',p.oid,'EXECUTE') as authenticated_execute,
       has_function_privilege('anon',p.oid,'EXECUTE') as anon_execute,
       has_function_privilege('service_role',p.oid,'EXECUTE') as service_role_execute
@@ -38,6 +38,7 @@ test('public draft mutation RPCs use invoker security and private implementation
     assert.equal(row.authenticated_execute, true, row.name + ' must be executable by authenticated users');
     assert.equal(row.anon_execute, false, row.name + ' must not be executable by anon');
     assert.equal(row.service_role_execute, false, row.name + ' must not be executable by service_role without private schema usage');
+      assert.notEqual(row.owner, 'service_role', row.name + ' must not be owned by service_role');
   }
   for (const row of rows.filter(r => !r.name.startsWith('private_'))) {
     assert.ok((row.proconfig || []).some(v => v === 'search_path=""'), row.name + ' must pin an empty search_path');
