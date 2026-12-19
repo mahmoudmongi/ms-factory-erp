@@ -554,3 +554,64 @@ test('legacy material usage RPCs are dropped (full-issue costing owns the cost p
   assert.equal(subImplExists, null, 'private.record_subcontract_material_usage_impl must be dropped');
   await db.close();
 });
+
+
+test('SQLSTATE 22023 guards production material issue state/warehouse and first subcontract stage dispatch', async () => {
+  const db = await openDb();
+  const MATERIAL = randomUUID();
+  const JOB = randomUUID();
+  await asSuperuser(db);
+  await db.exec(`
+    insert into public.units_of_measure(code,name_ar,name_en)
+    values ('piece','قطعة','Piece') on conflict (code) do nothing;
+    insert into public.products(id,organization_id,sku,name_ar,product_kind,base_unit)
+    values ('${MATERIAL}','${ORG}','RM-22023','خامة اختبار','raw_material','piece');
+    insert into public.production_order_materials(production_order_id,material_product_id,unit_code,planned_quantity)
+    values ('${ORDER}','${MATERIAL}','piece',10);
+    update public.production_orders set status='draft' where id='${ORDER}';
+    insert into public.warehouses(id,branch_id,code,name_ar,name_en,warehouse_type)
+    values ('${JOB}','${BRANCH_B}','WH-B-22023','مخزن فرع ب','Branch B Warehouse','finished_goods');
+    insert into public.permissions(code,description_ar,description_en)
+    values ('subcontracting.manage','إدارة التعهيد','Subcontracting manage') on conflict (code) do nothing;
+    insert into public.role_permissions(role_id,permission_id)
+    select r.id,p.id from public.roles r cross join public.permissions p
+    where r.code='ops_manager' and p.code='subcontracting.manage' on conflict do nothing;
+    insert into public.subcontract_jobs(id,organization_id,branch_id,job_number,subcontractor_id,product_id,planned_quantity,expected_return_date,status)
+    values ('${JOB}','${ORG}','${BRANCH_A}','SJ-22023','${CONTRACTOR}','${PRODUCT}',10,'2026-12-20','in_progress');
+  `);
+  const materialId = (await db.query(`select id from public.production_order_materials where production_order_id='${ORDER}' and material_product_id='${MATERIAL}'`)).rows[0].id;
+
+  await asUser(db, USER_A);
+  await expectReject(
+    () => db.exec(`select public.issue_production_materials_selected('${ORDER}','${WAREHOUSE}','[{"material_id":"${materialId}","quantity":10}]'::jsonb)`),
+    'draft production order must not accept material issue',
+    '22023',
+  );
+
+  await asSuperuser(db);
+  await db.exec(`update public.production_orders set status='released' where id='${ORDER}'`);
+  await asUser(db, USER_A);
+  await expectReject(
+    () => db.exec(`select public.issue_production_materials_selected('${ORDER}','${JOB}','[{"material_id":"${materialId}","quantity":10}]'::jsonb)`),
+    'warehouse from another branch must be rejected',
+    '22023',
+  );
+
+  const created = await db.query(`
+    select public.create_external_subcontract_operation(
+      p_job_id => '${JOB}', p_operation_code => 'FIRST-22023', p_name_ar => 'مرحلة أولى',
+      p_name_en => 'First Stage', p_sequence_no => 1, p_planned_quantity => 10,
+      p_contractor_party_id => '${CONTRACTOR}', p_service_notes => null,
+      p_stage_unit_cost => 0, p_stage_discount => 0, p_stage_currency_code => 'EGP',
+      p_stage_exchange_rate => 1
+    )
+  `);
+  const operationId = created.rows[0].create_external_subcontract_operation;
+  await expectReject(
+    () => db.exec(`select public.dispatch_subcontract_external_operation('${operationId}',10,'${WAREHOUSE}','2026-12-19',null)`),
+    'first subcontract stage must not use a company warehouse',
+    '22023',
+  );
+  await db.exec(`select public.dispatch_subcontract_external_operation('${operationId}',10,null,'2026-12-19',null)`);
+  await db.close();
+});
