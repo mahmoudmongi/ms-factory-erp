@@ -1,3 +1,5 @@
+- [x] فُحصت صلاحيات الجداول الأساسية التي يعتمد عليها `invoice_settlement_status`: SELECT متاح لـauthenticated وservice_role ومرفوض عن anon، وRLS مفعّل على جميع الجداول التي تم فحصها.
+- [x] فُحصت جداول `private.manager_import_*`: لا توجد صلاحيات SELECT/INSERT لـanon أو authenticated أو service_role، وRLS مفعّل على الجداول التي يذكرها Advisor؛ لذلك ملاحظات INFO عن غياب policies ليست تعرضاً مباشراً عبر هذه الأدوار. جدول exceptions غير مفعّل عليه RLS لكنه كذلك بلا grants لهذه الأدوار.
 ## استكمال أمان RPC وتسوية الفواتير — 2026-12-20 (دفعة ثانية)
 
 - [x] أضيفت `20261220013100_apply_guarded_rpc_and_branch_settlement_parity.sql` إلى development-next وطُبقت فعلياً على Test ثم Production.
