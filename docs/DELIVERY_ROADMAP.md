@@ -1292,3 +1292,12 @@
 - [ ] لم أختبر إرسال خامات التعهيد/أول مرحلة خارجية فعلياً على Test لأن قاعدة Test الحالية لا تحتوي stock_movements أو stock_cost_layers أو أوامر تصنيع؛ لا يجوز اختلاق رصيد مخزني لإكمال الاختبار. اختبارات PGlite في CI تغطي تسلسل المرحلة الأولى، ويظل اختبار E2E بمخزون fixture معزول مطلوباً قبل الإغلاق.
 - [ ] لم أختبر تعديل فاتورة مرحلة حقيقية؛ المستندات الموجودة في Test لا تحتوي document_lines صالحة للاختبار. تم التحقق من signatures والـACLs فقط، ويلزم fixture فاتورة كاملة مع journal/stock layer داخل transaction قبل اعتماد المسار.
 - كل الاختبارات الحية أعلاه على Test فقط وبـROLLBACK؛ Production لم تتغير.
+
+## تحديث 2026-12-20 — تأمين RPC إرسال خامات التعهيد (PR #49)
+- [x] مراجعة فشل CI السابق وتحديد أن سبب الفشل هو صلاحيات EXECUTE الزائدة على دالة التنفيذ الداخلية الخاصة بإرسال خامات التعهيد.
+- [x] تقييد EXECUTE على `public.dispatch_subcontract_materials(uuid, uuid)` و`private.dispatch_subcontract_materials_impl(uuid, uuid)`: authenticated فقط، مع منع PUBLIC وanon وservice_role.
+- [x] الإبقاء على الدالة العامة SECURITY INVOKER والدالة الداخلية SECURITY DEFINER مع `search_path=''`، وتأهيل مراجع الكائنات داخل التنفيذ.
+- [x] تطبيق تصحيح الصلاحيات على Supabase Test فقط، والتحقق الحي من ACLs: authenticated=true، anon=false، service_role=false للدالتين.
+- [x] دمج PR #49 squash في `development-next` بالالتزام `13dcc576404fdb08b6c5742f31aadc9113e26932` بعد نجاح CI على رأس PR `1461675513fc35fd08b29958c362064cbfb5cbf5` (run `50550323472`).
+- [ ] متابعة CI الخاص بدمج الفرع على commit الدمج `13dcc576404fdb08b6c5742f31aadc9113e26932` (run `50550619692`؛ build وdb-invariants كانا قيد التنفيذ عند آخر تحقق، وedge-functions PASS).
+- لم تُنفذ أي كتابة أو Migration أو إعدادات أو نشر على Supabase Production.
