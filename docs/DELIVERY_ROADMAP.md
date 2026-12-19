@@ -6,7 +6,7 @@
 
 - Production هو `MS-Factory-ERP` بالمرجع `kgnucuzqiauufyiageez`؛ للعمليات الحقيقية فقط، وممنوع استخدامه للاختبارات أو migrations التطويرية.
 - QA وTest اسمان لنفس المشروع: `ms-factory-erp-Test` بالمرجع `zscquwqjcjdzswbwzvsc`. فوّض المستخدم صراحةً في 2026-12-19 استخدامه لتطبيق migrations المختارة واختبارات الكتابة. لا تنشئ قاعدة بديلة ولا تحذف المشروع.
-- قاعدة QA/Test تحتوي بيانات وسجلات قائمة؛ يمنع reset/truncate/reseed أو تغيير بيانات الأعمال. بعد التطبيق المنضبط لسبعة migrations أصبح سجلها 299 إصداراً. لا تعاود تشغيل 90 ملفاً غير متطابق بالاسم بشكل جماعي؛ راجع `docs/QA_TEST_MIGRATION_RECONCILIATION_20261219.md` وطابق كل migration ومحتواها واعتمادياتها قبل التطبيق.
+- قاعدة QA/Test تحتوي بيانات وسجلات قائمة؛ يمنع reset/truncate/reseed أو تغيير بيانات الأعمال. بعد التطبيق المنضبط لعشرة migrations أصبح سجلها 302 إصداراً. لا تعاود تشغيل 90 ملفاً غير متطابق بالاسم بشكل جماعي؛ راجع `docs/QA_TEST_MIGRATION_RECONCILIATION_20261219.md` وطابق كل migration ومحتواها واعتمادياتها قبل التطبيق.
 - أي إشارة تاريخية إلى QA أو Test يجب تفسيرها على أنها المشروع نفسه `zscquwqjcjdzswbwzvsc`، وليس Production. استخدم `MSF_ALLOW_QA_TEST_DATABASE=1` كخيار صريح لفحص البيئة المحلي، وراجع `docs/DATABASE_ENVIRONMENTS.md` قبل أي تشغيل.
 
 ## قواعد التسليم العامة
@@ -1106,17 +1106,17 @@
 
 ## تحديث تدقيق 2026-12-19 — حالة التسليم الحالية
 
-- PR #26: Draft ومفتوح وmergeable=false، والفرع Diverged عن development-next. يجب إعادة جلب SHA وعدد ahead/behind مباشرة قبل أي قرار؛ لم يحدث rebase أو merge.nt-next (144 ahead / 1 behind). لا يوجد CI run أو status check على هذا الـhead؛ يلزم مزامنة ومراجعة التعارضات ثم تشغيل CI على أحدث commit.
+- PR #26: Draft ومفتوح وmergeable=false، والفرع Diverged عن development-next. يجب إعادة جلب SHA وعدد ahead/behind مباشرة قبل أي قرار؛ لم يحدث rebase أو merge.nt-next (144 ahead / 1 behind). لا يوجد CI run أو status check على أحدث head؛ يلزم تشغيل CI على أحدث commit بعد تحديث الفرع.
 - PR #25: Draft ومفتوح؛ CI run 50496480338 ناجح على head 0b0e65b03468afa70913d71c83d5a75f5ca8ad5b في Build وDB Invariants وEdge Functions. لا يوجد حتى الآن دليل على Backup إنتاج حقيقي في B2 أو Restore drill ناجح.
 - قاعدة Production kgnucuzqiauufyiageez: 391 migration، وآخر migration 20261219120000_fix_sales_return_draft_delivery_units. لا تطبق ترحيلات PR #26 عليها.
-- QA/Test مشروع واحد zscquwqjcjdzswbwzvsc، وسجله 292 migration. هو مشروع Test قديم غير معتمد للتطوير أو القبول؛ يحتفظ ببياناته ولا يحذف ولا يعاد تهيئته، ولا تستخدمه لاختبارات كتابة أو migrations. يلزم مشروع تطوير مستقل ومعتمد.
+- QA/Test مشروع واحد zscquwqjcjdzswbwzvsc، فوّض المستخدم استخدامه للترحيلات المختارة واختبارات الكتابة. سجله الآن 302 migrations بعد 10 تطبيقات مضبوطة. لا تحذف أو تعيد تهيئته ولا تعدل بيانات الأعمال القائمة؛ اختبارات الكتابة الاصطناعية تتم داخل ROLLBACK.
 - Production Security findings لم تُغلق: Critical واحد للـSecurity Definer View، و7 Warnings لدوال SECURITY DEFINER، وتحذير Leaked Password Protection. إعداد Auth لم يتغير.
-- لم تحدث أي كتابة أو migration أو نشر Worker في هذه الجولة. حالة التسليم: NOT READY.
+- تم تنفيذ 10 migrations على QA/Test واختبارات كتابة داخل ROLLBACK؛ لم يحدث أي تغيير على Production أو نشر Worker. حالة التسليم: NOT READY.
 
 ### شروط الإغلاق المتبقية
 1. مزامنة PR #26 مع development-next دون force-push، وحل التعارضات ومراجعة diff كاملاً.
 2. تشغيل CI على أحدث head وإرفاق نتيجة فعلية، لا الاكتفاء بتشغيل أقدم.
-3. توفير مشروع تطوير/اختبار مستقل ومعتمد (ليس Test القديمة) وإثبات Backup/Restore قبل أي اختبار كتابة أو تطبيق migrations.
+3. استكمال مطابقة migrations على QA/Test، وإثبات Backup/Restore قبل أي تغيير بيانات دائم؛ لا تستخدم Test في reset/truncate/reseed.
 4. اختبار إصلاح 22023 والتسويات وعزل الفروع وRPC security على البيئة المعزولة، ثم E2E كامل.
 5. استكمال جسر GL/FIFO ومراجعة أوامر MGR-PO-27/28 بمستندات استلام فعلية وموافقة المحاسب.
 6. إغلاق Security Advisors وقرار Auth Leaked Password Protection، ثم مراجعة مستقلة وخطة نشر/رجوع وموافقة صريحة قبل الإنتاج.
@@ -1124,8 +1124,8 @@
 
 ## تنفيذ QA/Test بعد تفويض المستخدم — 2026-12-19
 
-- تم تطبيق سبعة migrations مختارة بعد مراجعة محتواها واعتمادياتها. فشل أول تطبيق لـ`branch_safe_invoice_settlement_security` بسبب مرجع غير موجود `documents.tax_amount`؛ عُدّل ملف الهجرة في الفرع لإزالة المرجع غير المدعوم، ثم طُبق بنجاح.
+- تم تطبيق عشرة migrations مختارة بعد مراجعة محتواها واعتمادياتها. فشل أول تطبيق لـ`branch_safe_invoice_settlement_security` بسبب مرجع غير موجود `documents.tax_amount`؛ عُدّل ملف الهجرة في الفرع لإزالة المرجع غير المدعوم، ثم طُبق بنجاح.
 - اختبار التعهيد 22023 نجح ضمن transaction ثم ROLLBACK: first-stage dispatch بلا warehouse، رفض warehouse للمرحلة الأولى، منع المرحلة التالية قبل استلام السابقة، قبول الاستلام في مخزن ثم إرسال المرحلة التالية من ذلك المخزن. لم تبق سجلات اختبار.
 - اختبار التسويات: دوال التسوية تعمل لمستخدم مخول، ترفض فرعاً غير مخول بـ42501، وترفض control account غير صالح بـ22023؛ كلها rollback.
 - PR guard عُدّل للسماح باستخدام QA/Test فقط مع `MSF_ALLOW_QA_TEST_DATABASE=1`، مع استمرار رفض Production دائماً.
-- لا تزال هناك فجوات: مطابقة migrations الـ90 المتبقية، اختبارات GL/FIFO وE2E من الواجهة، RLS المعطل على private.manager_import_exceptions، وصلاحيات service_role الزائدة على دوال التسوية. لا يوجد أي تغيير على Production.
+- اختبارات إضافية نجحت: سند مصروف مع تخصيص حسابي (100) ورفض عدم تطابق التخصيص؛ إنشاء وترحيل قيد يدوي صحيح ورفض اتجاه حساب غير صحيح؛ اختبارات رفض wrappers لتعديل الفواتير والمرتجعات غير الموجودة؛ FIFO للتسويات اليدوية على فواتير البيع والشراء (30 للأقدم فقط). كل ذلك داخل ROLLBACK. تم سحب EXECUTE من service_role لدوال التسوية المعنية. ما زالت هناك فجوات: 82 ملفاً تقريباً من خط أساس الـ90 غير مطبق بالاسم (يلزم إعادة حساب دقيق)، GL/FIFO على بيانات Manager، E2E من الواجهة، وRLS المعطل على private.manager_import_exceptions. لا يوجد أي تغيير على Production.
