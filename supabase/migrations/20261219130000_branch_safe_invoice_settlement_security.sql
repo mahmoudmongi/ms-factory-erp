@@ -251,7 +251,7 @@ begin
   base_calc as (
     select d.id, d.branch_id, d.document_type, d.party_id, d.document_date, d.due_date,
            coalesce(nullif(d.exchange_rate, 0), 1) as rate,
-           greatest(coalesce(lt.subtotal, 0) - coalesce(d.header_discount_amount, 0) + coalesce(d.tax_amount, 0), 0) as net_ccy,
+           greatest(coalesce(lt.subtotal, 0) - coalesce(d.header_discount_amount, 0), 0) as net_ccy,
            coalesce(p.paid_amount, 0) as voucher_paid_ccy,
            coalesce(rt.returned_amount, 0) as returned_ccy,
            coalesce(rf.refunded_amount, 0) as refunded_ccy,
@@ -361,7 +361,7 @@ base_calc as (
   select d.id, d.organization_id, d.branch_id, d.document_type, d.party_id,
          d.currency_code, d.document_date, d.due_date,
          coalesce(nullif(d.exchange_rate, 0), 1) as rate,
-         greatest(coalesce(lt.subtotal, 0) - coalesce(d.header_discount_amount, 0) + coalesce(d.tax_amount, 0), 0) as net_ccy,
+         greatest(coalesce(lt.subtotal, 0) - coalesce(d.header_discount_amount, 0), 0) as net_ccy,
          coalesce(vp.paid_amount, 0) as voucher_paid_ccy,
          coalesce(rt.returned_amount, 0) as returned_ccy,
          coalesce(rf.refunded_amount, 0) as refunded_ccy
@@ -547,7 +547,7 @@ begin
     select d.id, d.organization_id, d.branch_id, d.document_type, d.party_id,
            d.currency_code, d.document_date, d.due_date,
            coalesce(nullif(d.exchange_rate, 0), 1) as rate,
-           greatest(coalesce(lt.subtotal, 0) - coalesce(d.header_discount_amount, 0) + coalesce(d.tax_amount, 0), 0) as net_ccy,
+           greatest(coalesce(lt.subtotal, 0) - coalesce(d.header_discount_amount, 0), 0) as net_ccy,
            coalesce(vp.paid_amount, 0) as voucher_paid_ccy,
            coalesce(rt.returned_amount, 0) as returned_ccy,
            coalesce(rf.refunded_amount, 0) as refunded_ccy
