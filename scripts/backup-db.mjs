@@ -220,15 +220,23 @@ if (!localOnly) {
   if (retainDays > 0) {
     console.log(`Pruning backups older than ${retainDays} day(s)...`);
     const list = run(awsCliBin, ['s3', 'ls', `s3://${b2.bucket}/backups/`, '--recursive', '--endpoint-url', b2.endpoint], { env: awsEnv });
-    if (!list.error && list.status === 0) {
-      const cutoff = Date.now() - retainDays * 24 * 60 * 60 * 1000;
-      for (const line of String(list.stdout || '').split('\n')) {
-        const m = line.match(/^(\d{4}-\d{2}-\d{2})\s+(\d{2}:\d{2}:\d{2})\s+\d+\s+(.+)$/);
-        if (!m) continue;
-        const when = new Date(`${m[1]}T${m[2]}Z`).getTime();
-        if (when < cutoff) {
-          console.log(`  deleting ${m[4]}`);
-          run(awsCliBin, ['s3', 'rm', `s3://${b2.bucket}/${m[4]}`, '--endpoint-url', b2.endpoint], { env: awsEnv });
+    if (list.error || list.status !== 0) {
+      console.error('Backup retention failed: could not list remote B2 objects; refusing to report a fully successful backup run.');
+      console.error((list.stderr || list.stdout || list.error?.message || '').trim());
+      process.exit(1);
+    }
+    const cutoff = Date.now() - retainDays * 24 * 60 * 60 * 1000;
+    for (const line of String(list.stdout || '').split('\\n')) {
+      const m = line.match(/^(\\d{4}-\\d{2}-\\d{2})\\s+(\\d{2}:\\d{2}:\\d{2})\\s+\\d+\\s+(.+)$/);
+      if (!m) continue;
+      const when = new Date(`${m[1]}T${m[2]}Z`).getTime();
+      if (when < cutoff) {
+        console.log(`  deleting ${m[4]}`);
+        const deletion = run(awsCliBin, ['s3', 'rm', `s3://${b2.bucket}/${m[4]}`, '--endpoint-url', b2.endpoint], { env: awsEnv });
+        if (deletion.error || deletion.status !== 0) {
+          console.error(`Backup retention failed: could not delete expired object ${m[4]}.`);
+          console.error((deletion.stderr || deletion.stdout || deletion.error?.message || '').trim());
+          process.exit(1);
         }
       }
     }
