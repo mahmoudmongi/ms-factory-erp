@@ -699,6 +699,71 @@ test('production output: full FIFO issue cost is capitalized after finalized qua
   await db.close();
 });
 
+test('purchase invoice freight is capitalized and credited to the separate freight payable account', async () => {
+  const db = await openDb();
+  await asUser(db, USER_A);
+  const invoiceLines = JSON.stringify([{
+    product_id: RAW,
+    received_quantity: 10,
+    accepted_quantity: 10,
+    rejected_quantity: 0,
+    unit_price: 10,
+    discount_amount: 0,
+    unit_code: 'M',
+    conversion_to_base: 1,
+  }]);
+  const badFreight = JSON.stringify([{ description: 'Shipping', amount: 4 }]);
+  await expectReject(
+    () => db.query(`select public.create_purchase_invoice_one_step(
+      '${ORG}','${BRANCH_A}','${SUPPLIER}','${WAREHOUSE}','PI-FREIGHT-BAD','2026-12-19','EGP',1,
+      '${invoiceLines}'::jsonb,false,0,10,'${badFreight}'::jsonb
+    )`),
+    'freight line details must equal the freight header total',
+    '22023',
+  );
+  await asSuperuser(db);
+  assert.equal((await db.query(`select count(*)::int as n from public.documents where document_number='PI-FREIGHT-BAD'`)).rows[0].n, 0);
+
+  await asUser(db, USER_A);
+  const freightLines = JSON.stringify([
+    { description: 'Shipping', amount: 4 },
+    { description: 'Handling', amount: 6 },
+  ]);
+  const { rows } = await db.query(`select public.create_purchase_invoice_one_step(
+    '${ORG}','${BRANCH_A}','${SUPPLIER}','${WAREHOUSE}','PI-FREIGHT-OK','2026-12-19','EGP',1,
+    '${invoiceLines}'::jsonb,false,0,10,'${freightLines}'::jsonb
+  ) as id`);
+  const invoiceId = rows[0].id;
+  await db.exec(`select public.post_purchase_invoice('${invoiceId}')`);
+
+  await asSuperuser(db);
+  const doc = (await db.query(`select freight_amount,status from public.documents where id='${invoiceId}'`)).rows[0];
+  assert.equal(Number(doc.freight_amount), 10);
+  assert.equal(doc.status, 'posted');
+  assert.equal((await db.query(`select count(*)::int as n from public.purchase_invoice_freight_lines where document_id='${invoiceId}'`)).rows[0].n, 2);
+  const allocation = (await db.query(`
+    select a.unit_cost from public.purchase_invoice_allocations a
+    join public.document_lines dl on dl.id=a.invoice_line_id where dl.document_id='${invoiceId}'
+  `)).rows[0];
+  assert.equal(Number(allocation.unit_cost), 11, 'freight is capitalized into the accepted inventory unit cost');
+  assert.equal((await db.query(`select count(*)::int as n from public.stock_movements where source_document_id='${invoiceId}' and quantity_in=10 and unit_cost=11`)).rows[0].n, 1);
+
+  const journalId = (await db.query(`select journal_id from public.purchase_invoices where document_id='${invoiceId}'`)).rows[0].journal_id;
+  const journal = (await db.query(`
+    select coa.account_code,coalesce(sum(jl.debit),0) debit,coalesce(sum(jl.credit),0) credit
+    from public.journal_lines jl join public.chart_of_accounts coa on coa.id=jl.account_id
+    where jl.journal_id='${journalId}' group by coa.account_code
+  `)).rows;
+  const byCode = Object.fromEntries(journal.map(row => [row.account_code, row]));
+  assert.equal(Number(byCode['1300']?.debit), 110);
+  assert.equal(Number(byCode['2100']?.credit), 100);
+  assert.equal(Number(byCode['2240']?.credit), 10);
+  const totalDebit = journal.reduce((sum,row) => sum + Number(row.debit), 0);
+  const totalCredit = journal.reduce((sum,row) => sum + Number(row.credit), 0);
+  assert.equal(totalDebit, totalCredit, 'freight payable journal must balance');
+  await db.close();
+});
+
 test('legacy material usage RPCs are dropped (full-issue costing owns the cost path)', async () => {
   const db = await openDb();
   await asSuperuser(db);
