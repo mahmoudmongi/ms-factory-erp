@@ -191,6 +191,10 @@ test('settlement RPC: branch-scoped totals match the view (incl. manual FIFO)', 
     `select prosecdef from pg_proc where oid='public.invoice_settlement_for_branch(uuid,uuid,uuid[],boolean,integer,integer)'::regprocedure`);
   assert.equal(rpcSecurity[0]?.prosecdef, false,
     'invoice_settlement_for_branch must execute as invoker, not as definer');
+  const { rows: dashboardSecurity } = await db.query(
+    `select prosecdef from pg_proc where oid='public.dashboard_invoice_outstanding(uuid,date)'::regprocedure`);
+  assert.equal(dashboardSecurity[0]?.prosecdef, false,
+    'dashboard_invoice_outstanding must execute as invoker, not as definer');
   assert.equal(viewRows.length, 4, 'view parity fixture: same branch sales and purchase rows');
   for (const viewRow of viewRows) {
     const rpcRow = byId.get(viewRow.invoice_document_id);
