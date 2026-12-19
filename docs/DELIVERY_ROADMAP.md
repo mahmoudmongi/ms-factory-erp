@@ -1301,3 +1301,14 @@
 - [x] دمج PR #49 squash في `development-next` بالالتزام `13dcc576404fdb08b6c5742f31aadc9113e26932` بعد نجاح CI على رأس PR `1461675513fc35fd08b29958c362064cbfb5cbf5` (run `50550323472`).
 - [ ] متابعة CI الخاص بدمج الفرع على commit الدمج `13dcc576404fdb08b6c5742f31aadc9113e26932` (run `50550619692`؛ build وdb-invariants كانا قيد التنفيذ عند آخر تحقق، وedge-functions PASS).
 - لم تُنفذ أي كتابة أو Migration أو إعدادات أو نشر على Supabase Production.
+
+
+## تدقيق Production Security مقابل Test — 2026-12-20
+
+- [x] أُعيد فحص Production قراءة فقط (project `kgnucuzqiauufyiageez`) وتأكد استمرار: view `public.invoice_settlement_status` بلا `security_invoker=true`، و7 دوال عامة SECURITY DEFINER وقابلة لـauthenticated، مع search_path غير آمن في 3 دوال تحرير. لم تُنفذ أي كتابة أو إعداد Auth أو Migration على Production.
+- [x] فُحصت نسخة Test قراءة فقط: الـview لديها `security_barrier=true, security_invoker=true`، والدوال العامة السبع SECURITY INVOKER، مع `search_path=''` وEXECUTE لـauthenticated فقط. هذا يؤكد أن إصلاح Test لا يعني أن Production ورثت الإصلاح.
+- [x] فُحصت تبعيات الـview في Test؛ تعتمد على documents وdocument_lines وsales_invoices وpurchase_invoices. لا توجد كائنات view أخرى ظاهرة كمعالٍ مباشر في نتيجة pg_depend.
+- [x] اتضح أن Production لا تحتوي جميع private implementation helpers التي تستخدمها نسخ Test الآمنة؛ المتاح منها فقط بعض helpers، بينما توجد بدائل قديمة بأسماء/تعريفات مختلفة. لذلك لا يجوز نسخ wrappers من Test أو تطبيق ALTER SECURITY INVOKER عشوائياً على Production؛ ذلك قد يعطل عمليات الكتابة أو يمنعها تحت RLS.
+- [ ] المطلوب قبل تجهيز حزمة Production: مطابقة كل public RPC مع private implementation الفعلية وتحديد الوظائف المفقودة، مراجعة الصلاحيات وRLS لكل جدول تلمسه، ثم كتابة migration متوافقة مع schema Production واختبارها على Test/نسخة معزولة قبل أي موافقة نشر.
+- [ ] إعداد Auth Leaked Password Protection ما زال تحذيراً منفصلاً يتطلب قراراً تشغيلياً ومراجعة أثره؛ لم يتغير في أي بيئة.
+- CI بعد PR #49: run `50550619692` على merge commit؛ build وedge-functions PASS، وdb-invariants كان قيد التنفيذ عند آخر تحقق. CI على تحديث خارطة التسليم commit الحالي run `50550680350`؛ build وedge-functions PASS وdb-invariants قيد التنفيذ. لا تُسجل PASS كاملة قبل اكتمال الوظيفة الأخيرة.
