@@ -25,6 +25,187 @@ export function buildDocumentShareFilename(partyName?: string | null, dateLabel?
   return raw.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, " ").replace(/\s+/g, " ").trim() || "Document";
 }
 
+/**
+ * The A4 print stylesheet shared by the print window and the PDF export so a
+ * shared document looks exactly like its printed form: clean document layout,
+ * official header, no modal chrome and no action buttons.
+ */
+const A4_PRINT_CSS =
+  "@page{size:A4;margin:12mm}" +
+  "*{box-sizing:border-box!important;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}" +
+  "html,body{margin:0!important;padding:0!important;width:100%!important;background:#fff!important;color:#111!important}" +
+  "body{font-family:'Times New Roman',serif;font-size:11pt;line-height:1.45}" +
+  "table{width:100%!important;border-collapse:collapse!important;table-layout:fixed!important;display:table!important}" +
+  "thead{display:table-header-group!important}tbody{display:table-row-group!important}tfoot{display:table-footer-group!important}tr{display:table-row!important;break-inside:avoid}" +
+  "th,td{display:table-cell!important;padding:4px 6px!important;font-size:10.5pt!important;line-height:1.35!important;overflow-wrap:break-word!important;word-break:normal!important;white-space:normal!important}" +
+  "th.inv-num,td.inv-num{white-space:nowrap!important;overflow-wrap:normal!important;word-break:normal!important;font-variant-numeric:tabular-nums!important}" +
+  "img{max-width:100%;height:auto}" +
+  ".document-detail-lines,.table-wrap{max-height:none!important;height:auto!important;overflow:visible!important}" +
+  ".catalog-modal,.party-statement-modal{position:static!important;inset:auto!important;width:100%!important;min-width:0!important;max-width:none!important;max-height:none!important;height:auto!important;overflow:visible!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;box-shadow:none!important;transform:none!important}" +
+  ".erp-print-document{width:100%!important;max-width:100%!important;padding:8px 14px 16px!important;font-size:10.5pt!important;line-height:1.4!important}" +
+  ".erp-print-document .inv-doc-brand img{height:44px!important;width:180px!important;max-height:44px!important}" +
+  ".erp-print-document .inv-doc-meta-row>div{width:auto!important;min-width:0!important}" +
+  ".company-print-header{display:flex!important;margin:0 0 10px!important;min-height:0!important}" +
+  ".company-print-header img{max-width:170px!important;max-height:74px!important;width:auto!important;height:auto!important}" +
+  ".catalog-actions,.catalog-form-actions,.invoice-print-actions,.voucher-match-panel,.catalog-form,.catalog-filters,.document-detail-actions,.document-detail-related,.notice{display:none!important}" +
+  ".document-detail-heading{position:static!important;display:flex!important;justify-content:space-between!important;align-items:flex-start!important;width:100%!important;max-width:100%!important;background:transparent!important;z-index:auto!important;margin-bottom:10px!important}" +
+  ".document-detail-meta{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:6px 10px!important;width:100%!important;max-width:100%!important;margin-bottom:8px!important}" +
+  ".document-detail-meta>div{min-width:0!important;break-inside:avoid}" +
+  ".document-detail-meta .full{grid-column:1/-1!important}" +
+  ".document-detail-total{display:flex!important;align-items:center!important;justify-content:space-between!important;width:100%!important;max-width:100%!important;margin-top:10px!important;padding:6px 10px!important;break-inside:avoid}" +
+  ".document-detail-lines,.table-wrap{width:100%!important;max-width:100%!important;min-width:0!important;display:block!important;position:static!important}" +
+  "h3{width:auto!important;max-width:100%!important;break-after:avoid;margin:10px 0 4px!important}";
+
+/**
+ * Prefix every rule selector with `scope` so the print stylesheet only affects
+ * the offscreen export container and never the visible page. `html`/`body` and
+ * `@page` rules are dropped — the container's own inline styles provide the
+ * page box (A4 width, margins, white background, document font).
+ */
+function scopeCssForA4(css: string, scope: string): string {
+  return css.replace(/([^{}]+)\{([^{}]*)\}/g, (match, rawSelector: string, body: string) => {
+    const selector = rawSelector.trim();
+    if (!selector || selector.startsWith("@")) return match;
+    const scoped = selector
+      .split(",")
+      .map((part) => {
+        const piece = part.trim();
+        if (!piece || piece === "html" || piece === "body") return "";
+        if (piece === "*") return `${scope} *`;
+        return `${scope} ${piece}`;
+      })
+      .filter(Boolean);
+    return scoped.length ? `${scoped.join(", ")}{${body}}` : "";
+  });
+}
+
+/** Rasterize an SVG data-URL document into a paged A4-width PDF blob. */
+async function rasterizeSvgToPdfBlob(svgUrl: string, width: number, outputHeight: number): Promise<Blob> {
+  const image = new Image();
+  image.src = svgUrl;
+  await new Promise<void>((resolve, reject) => {
+    image.onload = () => resolve();
+    image.onerror = () => reject(new Error("تعذر تجهيز معاينة PDF. جرّب الطباعة أو تحديث الصفحة."));
+  });
+  const fullCanvas = document.createElement("canvas");
+  fullCanvas.width = width;
+  fullCanvas.height = outputHeight;
+  const fullContext = fullCanvas.getContext("2d");
+  if (!fullContext) throw new Error("Canvas is not supported in this browser");
+  fullContext.fillStyle = "#ffffff";
+  fullContext.fillRect(0, 0, width, outputHeight);
+  fullContext.drawImage(image, 0, 0, width, outputHeight);
+  const pagePixelHeight = Math.floor((width * 841.89) / 595.28);
+  const pageImages: { jpeg: Uint8Array; height: number }[] = [];
+  for (let top = 0; top < outputHeight; top += pagePixelHeight) {
+    const sliceHeight = Math.min(pagePixelHeight, outputHeight - top);
+    const page = document.createElement("canvas");
+    page.width = width;
+    page.height = sliceHeight;
+    const context = page.getContext("2d");
+    if (!context) throw new Error("Canvas is not supported in this browser");
+    context.fillStyle = "#ffffff";
+    context.fillRect(0, 0, width, sliceHeight);
+    context.drawImage(fullCanvas, 0, top, width, sliceHeight, 0, 0, width, sliceHeight);
+    pageImages.push({ jpeg: await canvasJpeg(page), height: sliceHeight });
+  }
+  return makePdf(pageImages.map((page) => page.jpeg), width, pageImages.map((page) => page.height));
+}
+
+/** Share a PDF blob through the native share sheet when available, else download it. */
+async function sharePdfFile(pdf: Blob, filename: string): Promise<PdfShareResult> {
+  const cleanName = filename.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, " ").replace(/\s+/g, " ").trim() || "Document";
+  const safeName = cleanName.toLowerCase().endsWith(".pdf") ? cleanName : cleanName + ".pdf";
+  const file = new File([pdf], safeName, { type: "application/pdf" });
+  const shareNavigator = navigator as Navigator & { canShare?: (data: { files: File[] }) => boolean; share?: (data: ShareData) => Promise<void> };
+  if (shareNavigator.share && shareNavigator.canShare?.({ files: [file] }) === true) {
+    try {
+      await shareNavigator.share({ files: [file], title: safeName.replace(/\.pdf$/i, "") });
+      return "shared";
+    } catch (error) {
+      if (error instanceof DOMException && error.name === "AbortError") return "cancelled";
+      // fall through to download when sharing fails for any other reason
+    }
+  }
+  const url = URL.createObjectURL(pdf);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = safeName;
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  return "downloaded";
+}
+
+const A4_PDF_SCOPE = "erp-pdf-a4-root";
+const A4_PDF_WIDTH_PX = 794; // A4 width at 96dpi
+const A4_PDF_MARGIN_PX = 40; // ~12mm page margin
+
+/**
+ * Export a document view as a PDF that looks like its printed A4 form rather
+ * than a screenshot of the on-screen modal. Builds a print clone (computed
+ * styles without screen geometry), renders it in a scoped offscreen container
+ * using the shared print stylesheet, then rasterizes it to paged A4-width PDF
+ * pages. Used by every modal document (returns, treasury vouchers, timeline).
+ */
+export async function shareElementAsA4Pdf(element: HTMLElement, filename: string): Promise<PdfShareResult> {
+  await document.fonts.ready;
+  const clone = element.cloneNode(true) as HTMLElement;
+  try { copyComputedStyles(element, clone, true); } catch { /* keep the clone's own inline styles */ }
+  clone.querySelectorAll(".invoice-print-actions, .catalog-actions, .catalog-form-actions, .document-detail-actions, button").forEach((node) => node.remove());
+  clone.querySelectorAll(".document-detail-lines, .table-wrap").forEach((node) => {
+    const block = node as HTMLElement;
+    block.style.maxHeight = "none"; block.style.height = "auto"; block.style.overflow = "visible";
+  });
+  clone.classList.add("erp-print-document");
+  await inlineImageSources(clone);
+  const container = document.createElement("div");
+  container.className = A4_PDF_SCOPE;
+  Object.assign(container.style, {
+    position: "fixed", left: "-20000px", top: "0", width: `${A4_PDF_WIDTH_PX}px`, padding: `${A4_PDF_MARGIN_PX}px`, margin: "0",
+    boxSizing: "border-box", background: "#ffffff", color: "#111111",
+    fontFamily: "'Times New Roman', serif", fontSize: "11pt", lineHeight: "1.45"
+  } as Partial<CSSStyleDeclaration>);
+  const styleEl = document.createElement("style");
+  styleEl.textContent = scopeCssForA4(A4_PRINT_CSS, `.${A4_PDF_SCOPE}`);
+  container.appendChild(styleEl);
+  container.appendChild(clone);
+  document.body.appendChild(container);
+  try {
+    await Promise.all(Array.from(container.querySelectorAll("img")).map((img) =>
+      img.complete ? Promise.resolve() : new Promise<void>((resolve) => { img.onload = () => resolve(); img.onerror = () => resolve(); })
+    ));
+    await new Promise((resolve) => window.requestAnimationFrame(() => resolve(null)));
+    // The scoped print stylesheet has now been applied by the browser to `clone`,
+    // so its computed layout is the printed A4 layout. Flatten those resolved
+    // styles as inline styles onto a detached copy: the serialized fragment is
+    // then fully self-contained and never depends on a <style> tag being honored
+    // inside the SVG foreignObject while rasterizing.
+    const flat = clone.cloneNode(true) as HTMLElement;
+    copyComputedStyles(clone, flat, false);
+    const scale = 2;
+    const width = A4_PDF_WIDTH_PX * scale;
+    const cssHeight = Math.max(1, container.offsetHeight);
+    const outputHeight = Math.ceil(cssHeight * scale);
+    const boxStyle =
+      `width:${A4_PDF_WIDTH_PX}px;padding:${A4_PDF_MARGIN_PX}px;margin:0;box-sizing:border-box;` +
+      "background:#fff;color:#111;font-family:'Times New Roman',serif;font-size:11pt;line-height:1.45;";
+    const html = new XMLSerializer().serializeToString(flat);
+    const svg =
+      '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xhtml="http://www.w3.org/1999/xhtml" width="' + width + '" height="' + outputHeight + '">' +
+      '<foreignObject width="100%" height="100%">' +
+      '<div xmlns="http://www.w3.org/1999/xhtml" style="' + boxStyle + "transform:scale(" + scale + ');transform-origin:top left;">' +
+      html +
+      "</div></foreignObject></svg>";
+    const svgUrl = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+    const pdf = await rasterizeSvgToPdfBlob(svgUrl, width, outputHeight);
+    return await sharePdfFile(pdf, filename);
+  } finally {
+    container.remove();
+  }
+}
+
 // Geometry properties are resolved to px against the on-screen modal (often a
 // narrow mobile card). Copying them into a standalone A4 print window freezes
 // every child at the modal's width and squeezes/clips the printed document.
@@ -106,34 +287,10 @@ async function printElementAsA4Internal(element: HTMLElement, title: string, cop
   const printOrigin = location.origin || "";
   // Print layout contract: fit the A4 printable width without squeezing numeric
   // columns (numbers stay on one line), keep official headers/colors, and put
-  // clean document clones at the page width instead of modal widths.
-  const styles =
-    "@page{size:A4;margin:12mm}" +
-    "*{box-sizing:border-box!important;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}" +
-    "html,body{margin:0!important;padding:0!important;width:100%!important;background:#fff!important;color:#111!important}" +
-    "body{font-family:'Times New Roman',serif;font-size:11pt;line-height:1.45}" +
-    "table{width:100%!important;border-collapse:collapse!important;table-layout:fixed!important;display:table!important}" +
-    "thead{display:table-header-group!important}tbody{display:table-row-group!important}tfoot{display:table-footer-group!important}tr{display:table-row!important;break-inside:avoid}" +
-    "th,td{display:table-cell!important;padding:4px 6px!important;font-size:10.5pt!important;line-height:1.35!important;overflow-wrap:break-word!important;word-break:normal!important;white-space:normal!important}" +
-    "th.inv-num,td.inv-num{white-space:nowrap!important;overflow-wrap:normal!important;word-break:normal!important;font-variant-numeric:tabular-nums!important}" +
-    "img{max-width:100%;height:auto}" +
-    ".document-detail-lines,.table-wrap{max-height:none!important;height:auto!important;overflow:visible!important}" +
-    ".catalog-modal,.party-statement-modal{position:static!important;inset:auto!important;width:100%!important;min-width:0!important;max-width:none!important;max-height:none!important;height:auto!important;overflow:visible!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;box-shadow:none!important;transform:none!important}" +
-    ".erp-print-document{width:100%!important;max-width:100%!important;padding:8px 14px 16px!important;font-size:10.5pt!important;line-height:1.4!important}" +
-    ".erp-print-document .inv-doc-brand img{height:44px!important;width:180px!important;max-height:44px!important}" +
-    ".erp-print-document .inv-doc-meta-row>div{width:auto!important;min-width:0!important}" +
-    // Modal documents (returns, treasury vouchers, ...): show the logo header,
-    // hide interactive panels, and let sections flow at the printable width.
-    ".company-print-header{display:flex!important;margin:0 0 10px!important;min-height:0!important}" +
-    ".company-print-header img{max-width:170px!important;max-height:74px!important;width:auto!important;height:auto!important}" +
-    ".catalog-actions,.catalog-form-actions,.invoice-print-actions,.voucher-match-panel,.catalog-form,.catalog-filters,.document-detail-actions,.document-detail-related,.notice{display:none!important}" +
-    ".document-detail-heading{position:static!important;display:flex!important;justify-content:space-between!important;align-items:flex-start!important;width:100%!important;max-width:100%!important;background:transparent!important;z-index:auto!important;margin-bottom:10px!important}" +
-    ".document-detail-meta{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:6px 10px!important;width:100%!important;max-width:100%!important;margin-bottom:8px!important}" +
-    ".document-detail-meta>div{min-width:0!important;break-inside:avoid}" +
-    ".document-detail-meta .full{grid-column:1/-1!important}" +
-    ".document-detail-total{display:flex!important;align-items:center!important;justify-content:space-between!important;width:100%!important;max-width:100%!important;margin-top:10px!important;padding:6px 10px!important;break-inside:avoid}" +
-    ".document-detail-lines,.table-wrap{width:100%!important;max-width:100%!important;min-width:0!important;display:block!important;position:static!important}" +
-    "h3{width:auto!important;max-width:100%!important;break-after:avoid;margin:10px 0 4px!important}";
+  // clean document clones at the page width instead of modal widths. The exact
+  // same stylesheet (A4_PRINT_CSS) is reused by the PDF export so a shared PDF
+  // is pixel-for-pixel the printed document.
+  const styles = A4_PRINT_CSS;
   // Never leave the tab blank while fonts/images are being prepared.
   printWindow.document.open();
   printWindow.document.write('<!doctype html><html dir="' + direction + '"><head><meta charset="utf-8"><title>' + safeTitle + '</title></head><body style="font-family:serif;padding:24px">Preparing document…</body></html>');
@@ -381,8 +538,10 @@ export async function shareSummaryAsPdf(filename:string,title:string,fields:Arra
  }finally{root.remove();}
 }
 
-/** Share an existing document view directly as "customer name - dd-mm-yyyy.pdf". */
+/** Share an existing document view directly as "customer name - dd-mm-yyyy.pdf".
+ *  Renders the document in its printed A4 form (not a screenshot of the on-screen
+ *  modal) so a shared PDF matches what printing produces. */
 export async function shareDocumentPdf(element:HTMLElement,input:DocumentShareInfo):Promise<PdfShareResult>{
  const filename=buildDocumentShareFilename(input.partyName,input.dateLabel,input.fallbackTitle);
- return shareElementAsPdf(element,filename);
+ return shareElementAsA4Pdf(element,filename);
 }
