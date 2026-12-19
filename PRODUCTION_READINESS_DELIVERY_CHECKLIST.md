@@ -287,12 +287,12 @@
 - [x] ملف `tests/db/full-cost.test.mjs` يثبت مثالاً رقمياً مستقلاً: 74 خامات + 500 تكاليف + 30 إعادة تشغيل + 50 تكلفة قطعة = 654؛ كما يثبت قيمة خامات إعادة التشغيل المستهلكة فقط وعدم إدخال الهالك في هذا الجزء.
 - [x] ملف `tests/db/manufacturing-unit-cost.test.mjs` يثبت أن تكلفة التصنيع للقطعة تدخل تكلفة الاستلام، ويختبر قيد الاستحقاق Dr 1310 / Cr 2210.
 - [ ] هذه الاختبارات لا تعيد بناء الحالة الأصلية التي أنتجت 20 مقابل 22.50، ولا تثبت مصدر فرق 2.50. لا يجوز استنتاج أن الفرق تكلفة القطعة أو إعادة التشغيل دون بيانات الأمر الأصلي. يلزم استعادة fixture/رقم أمر التصنيع الأصلي أو بياناته قبل تصحيح أي معادلة.
-- [ ] أُضيف اختبار تكامل إلى `tests/db/full-cost.test.mjs` في commit `733b0783eccfa338b5776324b78adb5921ab1032`: يجمع 74 خامات + 500 تكاليف إضافية + 30 إعادة تشغيل مستهلكة + 50 تكلفة تصنيع، ثم يستدعي `private.receive_production_output_impl` ويتحقق من `production_receipts.unit_cost = 65.4` ومن تكلفة وكمية حركة المخزون. **لم يُشغّل الاختبار بعد**؛ لا يُغلق البند قبل نجاح `npm run test:db` وCI على commit يحتوي الاختبار.
+- [ ] أُضيف اختبار تكامل إلى `tests/db/full-cost.test.mjs` في commit `733b0783eccfa338b5776324b78adb5921ab1032`: يجمع 74 خامات + 500 تكاليف إضافية + 30 إعادة تشغيل مستهلكة + 50 تكلفة تصنيع، ثم يستدعي `private.receive_production_output_impl` ويتحقق من `production_receipts.unit_cost = 65.4` ومن تكلفة وكمية حركة المخزون. **نجح CI** على commit `733b0783eccfa338b5776324b78adb5921ab1032` في run `50502341791`؛ اجتازت وظائف build وedge-functions وdb-invariants. يبقى اختبار الحالة الأصلية 20 مقابل 22.50 منفصلاً لأنه يحتاج fixture/بيانات الأمر الأصلي.
 
 ### صلاحيات SECURITY DEFINER في Test
 - [x] تمت مراجعة الدالتين الخاصتين اللتين ظهر لهما EXECUTE موروث من PUBLIC: `private.cancel_journal_draft_impl` و`private.update_cash_document_draft_header_impl`.
 - [x] الدالتان تتحققان من `auth.uid()` ومن صلاحية فرعية محددة (`accounting.journal.create` و`treasury.manage`) وتتحققان من حالة المسودة قبل التعديل؛ لم يظهر مسار تجاوز مباشر من تعريفهما الحالي.
-- [ ] يظل من الأفضل إلغاء EXECUTE من PUBLIC صراحة ومنح التنفيذ لـauthenticated فقط إذا تأكد أن أي استدعاءات داخلية/Triggers لا تعتمد على صلاحية PUBLIC؛ يلزم حصر callers أولاً قبل تعديل ACL.
+- [x] تم إلغاء EXECUTE الموروث من PUBLIC عبر migration `20261219150332_revoke_public_execute_from_draft_mutation_impls`؛ تحقق بعد التطبيق أن `anon_execute=false` و`authenticated_execute=true` و`service_role_execute=true` للدالتين. لم تتغير صلاحيات الغلافين العامين.
 - [ ] يلزم تأكيد إعداد PostgREST exposed schemas من إعدادات المشروع؛ استعلام قاعدة البيانات لم يعطِ قيمة `pgrst.db_schemas`، لذلك لا نستنتج أن `private` مكشوفة أو غير مكشوفة من هذا الاستعلام وحده.
 
 **لم يتم تغيير أي SQL أو ACL في Production؛ تم تعديل ACL في Test فقط عبر migration موثق أدناه.**
@@ -303,12 +303,29 @@
 - [x] طُبق على Test فقط migration 20261219150332_revoke_public_execute_from_draft_mutation_impls لإلغاء EXECUTE الموروث من PUBLIC عن الدالتين الخاصتين.
 - [x] تم التحقق بعد التطبيق: anon_execute=false وauthenticated_execute=true وservice_role_execute=true للدالتين؛ بقيت صلاحيات الغلافين العامين كما هي.
 - [x] أضيف ملف المصدر المطابق إلى supabase/migrations/20261219150332_revoke_public_execute_from_draft_mutation_impls.sql في commit 1fdc932220da1bd68fe9e243fd9e8df2ca1d50ea.
-- [ ] شُغّل CI على commit اختبار التكلفة `733b0783eccfa338b5776324b78adb5921ab1032` (run `50502341791`) وعلى commit migration الأمن `1fdc932220da1bd68fe9e243fd9e8df2ca1d50ea` (run `50502461775`). نجح build وedge-functions في التشغيلين؛ وظيفة db-invariants كانت لا تزال `in_progress` عند آخر فحص، لذلك لم يُعلن نجاح الاختبارات بعد.
+- [x] اكتمل CI على commit اختبار التكلفة `733b0783eccfa338b5776324b78adb5921ab1032` (run `50502341791`) وعلى commit migration الأمن `1fdc932220da1bd68fe9e243fd9e8df2ca1d50ea` (run `50502461775`). الوظائف الثلاث build وedge-functions وdb-invariants نجحت في التشغيلين.
 - [ ] لا تزال إعدادات PostgREST exposed schemas بحاجة إلى تحقق من إعدادات المشروع، ولا يجوز استنتاجها من current_setting('pgrst.db_schemas') الذي أعاد NULL.
 
 ### حالة Migration drift بعد الإضافة
-- [x] سجل Test أصبح 319 migration، وآخرها 20261219150332 revoke_public_execute_from_draft_mutation_impls.
+- [x] سجل Test أصبح 327 migration، وآخر ترحيل مسجل `20261219150740 late_production_cost_variance`. ملف مصدر `20261219150332` موجود في الفرع؛ أما الترحيلات الأخرى المدرجة في قسم drift أدناه فلا يوجد لها ملف مطابق حتى الآن.
 - [x] ملف المصدر الجديد موجود في development-next بالنسخة نفسها.
-- [ ] الإصدارات التسعة السابقة التي لا يوجد لها مصدر مطابق ما زالت غير مستعادة؛ لم يتم إجراء repair أو reset أو إعادة تشغيل لها.
+- [ ] يوجد الآن 17 ترحيلاً مسجلاً في Test بلا ملفات SQL مطابقة في `development-next`؛ لم يتم إجراء repair أو reset أو إعادة تشغيل لأي منها.
+
+
+### تحديث نتائج CI وسجل الترحيلات — 2026-12-19
+- [x] CI run 50502341791 مكتمل بنجاح: build + edge-functions + db-invariants، بما يشمل اختبار التكلفة المتكاملة الجديد.
+- [x] CI run 50502461775 مكتمل بنجاح: build + edge-functions + db-invariants، بما يشمل migration تحصين صلاحيات الدوال.
+- [x] تم التحقق مباشرة من Test: عدد migrations = 327، وآخر version = 20261219150740.
+- [ ] Drift موسع: ثبت عدم وجود ملفات SQL مطابقة لـ17 migration مسجلة. التسعة التي سبق توثيقها، بالإضافة إلى:
+  - 20261219150614_fix_return_valuations_header_discount
+  - 20261219150619_restore_sales_return_delivery_units_after_header_discount
+  - 20261219150729_block_generic_reversal_of_system_journals
+  - 20261219150731_fix_cash_allocation_validator_header_discount
+  - 20261219150733_revalidate_cost_centers_at_posting
+  - 20261219150735_renew_periods_no_overlap
+  - 20261219150738_period_closing_entries
+  - 20261219150740_late_production_cost_variance
+- [x] فُحصت أسماء الترحيلات الإضافية الثمانية في مساراتها المتوقعة على development-next وأعادت GitHub 404؛ كما لم يعثر بحث GitHub عن أسمائها على commits أو branches.
+- [ ] يجب استعادة المصدر الأصلي لكل ترحيل من مصدر موثوق (نسخة محلية/سجل نشر/نسخة احتياطية/مطور الترحيل) ومقارنته بالحالة الحية قبل أي migration repair أو محاولة مزامنة. لا تُنشأ ملفات SQL تخمينية من أسماء الترحيلات.
 
 **لا تغيير على Production أو Main، ولا حذف لأي مشروع Supabase.**
