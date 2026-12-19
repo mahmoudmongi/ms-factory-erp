@@ -1078,6 +1078,16 @@
 - [ ] بناء جسر مطابقة قيد-بقيد يربط كل حركة مخزون بطبقة FIFO والقيد ومصدره.
 - [ ] اعتماد محاسب للمطابقة قبل اقتراح أي قيد تصحيحي؛ ممنوع تعديل أو حذف القيود/الطبقات أثناء التحليل.
 
+### أوامر Manager المكتملة غير المستلمة في ERP — [Issue #31](https://github.com/mahmoudmongi/ms-factory-erp/issues/31)
+- Manager API export بتاريخ 2026-12-06 يعرض أمر Tommy 360 بتاريخ 2026-11-18 Complete، وأمر Armani 320 بتاريخ 2026-11-18 Complete.
+- ERP: `MGR-PO-28` Tommy 360 ما زال `in_progress` واستلامه صفر، ومواد مخططة 797 دون إرسال؛ `MGR-PO-27` Armani مخطط 312 فقط واستلامه صفر، ومواد مخططة 1,031 دون إرسال. لا توجد receipts أو stock movements أو material transactions أو costs لهذين الأمرين.
+- يوجد `SC-2026-0028` Draft إضافي لصنف Armani بكمية 312؛ احتمال التكرار غير محسوم.
+- Manager `Items Details.xlsx` يعرض Tommy 374 وArmani 320، مقابل ERP 14 و0. فرق الكميات 360 Tommy و320 Armani يطابق تقريباً أمرَي Manager المكتملين، لكن لا يثبت الاستلام الفعلي.
+- أمر Lacoste `MGR-PO-26` استثناء: المستخدم أكد عدم الاستلام، لذلك يظل مستبعداً من المخزون رغم حالة Complete في Manager.
+- [ ] تأكيد محاضر الاستلام الفعلية لـMGR-PO-27/28، تفسير فرق 8 وحدات في Armani، والتحقق من SC-2026-0028 قبل أي تعديل.
+- [ ] إذا ثبت الاستلام، إعداد خطة موثقة لتصحيح حالة الأوامر/الاستلام والمخزون/WIP/GL/FIFO بموافقة صريحة؛ إذا لم يثبت، توثيق سبب اختلاف Manager snapshot عن الواقع.
+- لا تُنشأ حركات أو استلامات أو قيود أو تعديلات كميات قبل تأكيد المستندات والموافقة.
+
 ### استكمال مراجعة الأمان والمطابقة
 - [ ] معالجة Critical Security Definer View عبر migration واختبار الصلاحيات، دون تحويل عشوائي لكل دوال SECURITY DEFINER.
 - [ ] التحقق بعد migration من تحويل دوال Security Advisor السبع إلى public Invoker wrappers مع بقاء private helpers محمية بالـpermissions وsearch_path فارغ.
