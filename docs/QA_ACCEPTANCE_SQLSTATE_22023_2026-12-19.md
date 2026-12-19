@@ -38,3 +38,18 @@ Required to close acceptance:
 - No Production database access or writes were performed.
 - No deployment to either Worker was performed.
 - The acceptance checkbox in `docs/DELIVERY_ROADMAP.md` must remain unchecked until the above test passes.
+
+
+## Follow-up — automated regression coverage added (2026-12-19)
+
+- Opened PR #34: `test(production): cover subcontract external stage dispatch sequence`.
+- Added a disposable PGlite test covering:
+  - Direct first-stage custody from the primary subcontractor without a company warehouse.
+  - Blocking a later stage while the prior stage is incomplete.
+  - Separating accepted quantity from rejected quantity.
+  - Rejecting later-stage dispatch above the prior stage's accepted quantity.
+  - Successful later-stage dispatch from the selected company warehouse with custody evidence.
+- Test branch: `test/dispatch-22023-acceptance-regressions-20261219`.
+- Latest test commit: `6ba321df0810f9a47a8ee806ba79daf8e82e98ba`.
+- GitHub Actions run lookup for this PR head returned no workflow runs at the time of this update. The test has therefore **not been claimed as executed** and PR #34 has not been merged.
+- Live Test acceptance remains NOT RUN / BLOCKED. This automated PGlite regression does not replace authenticated live UI/E2E acceptance.
