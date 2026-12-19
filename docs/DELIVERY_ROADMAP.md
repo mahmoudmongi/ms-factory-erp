@@ -1121,3 +1121,5 @@
 - [x] دالة receive الحالية تقفل المرحلة والأمر وتتحقق من الكمية المتبقية وتكلفة التشغيل والمخزن النشط، لكنها لا تتحقق من حالة الأمر الأب قبل الاستلام، ولا من قواعد إغلاق المرحلة/تسلسل المراحل على مستوى DB.
 - [ ] الإصلاح يتطلب Migration مستقلة تُنشأ عبر `supabase migration new` بعد استعادة repo محلي وSupabase CLI، مع اختبارات PGlite لسيناريوهات الحالة، والتسلسل، والقبول، والـcustody، وعزل المؤسسة/الفرع، وrollback الذري. لا تُطبق migration تخمينية أو غير مختبرة على Test.
 - [ ] بعد نجاح الاختبارات المحلية وCI، تُراجع migration ثم تُطبق على Test فقط وفق التفويض الحالي وبـfixtures اصطناعية معزولة وتنظيف/rollback مثبت. Production محظورة.
+
+- [x] مقارنة تعريفات RPC على Test وProduction للقراءة فقط باستخدام `md5(pg_get_functiondef(...))`: الدالتان `dispatch_external_production_operation_impl` و`receive_external_production_operation_impl` لهما نفس بصمة التعريف في البيئتين (`254eed7d355dee051e38f682b4a061bf` و`74133fe854682fe341c817acd83645f5` على الترتيب). لذلك فجوة التسلسل/الحالة ليست محصورة في Test؛ هي موجودة أيضاً في Production. لم يُنفذ أي تعديل على Production.
