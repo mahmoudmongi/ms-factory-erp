@@ -73,13 +73,13 @@ Across all 71 inventory items, the Excel snapshot totals EGP 432,428.83 while th
 ## ERP inventory GL ↔ FIFO snapshot (read-only)
 
 Latest Production query, posted journals only:
-- Account 1300 GL: EGP 196,409.37.
+- Account 1300 GL: EGP 197,339.37.
 - Raw-material + accessory FIFO: EGP 197,410.02 (raw 151,118.52 + accessory 46,291.50).
-- Difference (GL − FIFO): **−EGP 1,000.65**.
-- Account 1320 GL: EGP 263,791.45.
+- Difference (GL − FIFO): **−EGP 70.65**.
+- Account 1320 GL: EGP 264,191.45.
 - Finished-goods FIFO: EGP 231,309.66.
-- Difference (GL − FIFO): **+EGP 32,481.79**.
-- Total inventory GL: EGP 460,200.81; total FIFO: EGP 428,719.68; net difference: **+EGP 31,481.13**.
+- Difference (GL − FIFO): **+EGP 32,881.79**.
+- Total inventory GL: EGP 461,530.82; total FIFO: EGP 428,719.68; net difference: **+EGP 32,811.14**.
 
 Tommy historical movement detail:
 - ERP MGR-PO-25 receipt: 360 units at EGP 316.5962.
@@ -105,3 +105,7 @@ Tommy historical movement detail:
 5. Obtain item-level opening-stock evidence for Lacoste 480 and its valuation before any opening-balance adjustment.
 6. Reconcile Tommy historical FIFO layers vs average-cost movements and all account 1300/1320 journal lines. No FIFO rebuild until backup/restore is proven.
 7. Only after the above evidence, prepare an approved, reversible Production adjustment plan. No Production changes are authorized by this read-only reconciliation.
+
+
+## Organization filter note
+The Production project contains both MSF and a separate QA Audit Test Org. The GL figures above are filtered to the MSF organization (`23de778d-b852-42d5-9403-da2b56849425`) and posted journals only. Do not aggregate account codes 1300/1320 across organizations; doing so introduces the QA Audit Test Org's separate balances and distorts the MSF reconciliation.
