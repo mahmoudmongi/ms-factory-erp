@@ -276,7 +276,7 @@
 - [x] Security Issues الحالية بمستوى warning فأعلى تُظهر تحذيراً واحداً: `auth_leaked_password_protection` (Leaked Password Protection Disabled). لم يظهر تحذير RLS للجدول الخاص ضمن نتيجة الفحص الحالية.
 - [x] `public.invoice_settlement_status` مؤكدة كـ `security_invoker=true` و`security_barrier=true`، وSELECT متاح لـauthenticated وغير متاح لـanon.
 - [x] `private.manager_import_exceptions` لا توجد دالة في `pg_proc.prosrc` تشير إليها مباشرة، والجدول لا يمنح صلاحيات مباشرة لـanon/authenticated حسب الفحص السابق. لم يتم تفعيل RLS أو تغيير grants.
-- [ ] ما زال يلزم تدقيق ACL/EXECUTE لدوال SECURITY DEFINER في `private` بصورة منهجية، والتحقق من قائمة schemas المكشوفة لـPostgREST؛ وجود `USAGE` لـauthenticated على `private` ووراثة بعض الدوال لـPUBLIC EXECUTE لا يُعد وحده إثبات استغلال، لكنه يستحق حصر أقل صلاحية قبل التسليم.
+- [x] تم حصر استدعاءات الدالتين `private.cancel_journal_draft_impl` و`private.update_cash_document_draft_header_impl`: لا توجد دوال أخرى تشير إليهما مباشرة سوى الغلافين العامين `public.cancel_journal_draft` و`public.update_cash_document_draft_header`، وكلاهما `SECURITY INVOKER` وله EXECUTE صريح لـ`authenticated` و`service_role` فقط. مخطط `private` يمنح USAGE لـauthenticated ولا يمنحه لـanon.
 - [ ] تفعيل Leaked Password Protection قرار إعداد Auth يحتاج موافقة مالك النظام وتقييم أثر سياسة كلمات المرور؛ لم يتم تغييره.
 
 
@@ -287,7 +287,7 @@
 - [x] ملف `tests/db/full-cost.test.mjs` يثبت مثالاً رقمياً مستقلاً: 74 خامات + 500 تكاليف + 30 إعادة تشغيل + 50 تكلفة قطعة = 654؛ كما يثبت قيمة خامات إعادة التشغيل المستهلكة فقط وعدم إدخال الهالك في هذا الجزء.
 - [x] ملف `tests/db/manufacturing-unit-cost.test.mjs` يثبت أن تكلفة التصنيع للقطعة تدخل تكلفة الاستلام، ويختبر قيد الاستحقاق Dr 1310 / Cr 2210.
 - [ ] هذه الاختبارات لا تعيد بناء الحالة الأصلية التي أنتجت 20 مقابل 22.50، ولا تثبت مصدر فرق 2.50. لا يجوز استنتاج أن الفرق تكلفة القطعة أو إعادة التشغيل دون بيانات الأمر الأصلي. يلزم استعادة fixture/رقم أمر التصنيع الأصلي أو بياناته قبل تصحيح أي معادلة.
-- [ ] توجد فجوة اختبار تكامل: اختبار `full-cost.test.mjs` يتحقق من مكونات المعادلة منفصلة، بينما اختبار استحقاق تكلفة القطعة يستخدم أمراً بلا خامات أو تكاليف إضافية أو إعادة تشغيل. يوصى بإضافة اختبار استلام واحد يجمع المكونات الأربع ويقارن `production_receipts.unit_cost` بالقيمة المتوقعة من RPC الفعلية قبل إغلاق بند فرق التكلفة.
+- [ ] أُضيف اختبار تكامل إلى `tests/db/full-cost.test.mjs` في commit `733b0783eccfa338b5776324b78adb5921ab1032`: يجمع 74 خامات + 500 تكاليف إضافية + 30 إعادة تشغيل مستهلكة + 50 تكلفة تصنيع، ثم يستدعي `private.receive_production_output_impl` ويتحقق من `production_receipts.unit_cost = 65.4` ومن تكلفة وكمية حركة المخزون. **لم يُشغّل الاختبار بعد**؛ لا يُغلق البند قبل نجاح `npm run test:db` وCI على commit يحتوي الاختبار.
 
 ### صلاحيات SECURITY DEFINER في Test
 - [x] تمت مراجعة الدالتين الخاصتين اللتين ظهر لهما EXECUTE موروث من PUBLIC: `private.cancel_journal_draft_impl` و`private.update_cash_document_draft_header_impl`.
@@ -296,3 +296,19 @@
 - [ ] يلزم تأكيد إعداد PostgREST exposed schemas من إعدادات المشروع؛ استعلام قاعدة البيانات لم يعطِ قيمة `pgrst.db_schemas`، لذلك لا نستنتج أن `private` مكشوفة أو غير مكشوفة من هذا الاستعلام وحده.
 
 **لم يتم تغيير SQL أو ACL في Test أو Production أثناء هذا الفحص.**
+
+## استكمال التحصين واختبار تكلفة الاستلام — 2026-12-19
+
+### تحصين دوال المسودات في Test
+- [x] طُبق على Test فقط migration 20261219150332_revoke_public_execute_from_draft_mutation_impls لإلغاء EXECUTE الموروث من PUBLIC عن الدالتين الخاصتين.
+- [x] تم التحقق بعد التطبيق: anon_execute=false وauthenticated_execute=true وservice_role_execute=true للدالتين؛ بقيت صلاحيات الغلافين العامين كما هي.
+- [x] أضيف ملف المصدر المطابق إلى supabase/migrations/20261219150332_revoke_public_execute_from_draft_mutation_impls.sql في commit 1fdc932220da1bd68fe9e243fd9e8df2ca1d50ea.
+- [ ] يلزم تشغيل CI واختبارات قاعدة البيانات على commit المرشح؛ لم تظهر حتى الآن Workflow runs مرتبطة بآخر commits التي أُنشئت عبر GitHub API.
+- [ ] لا تزال إعدادات PostgREST exposed schemas بحاجة إلى تحقق من إعدادات المشروع، ولا يجوز استنتاجها من current_setting('pgrst.db_schemas') الذي أعاد NULL.
+
+### حالة Migration drift بعد الإضافة
+- [x] سجل Test أصبح 319 migration، وآخرها 20261219150332 revoke_public_execute_from_draft_mutation_impls.
+- [x] ملف المصدر الجديد موجود في development-next بالنسخة نفسها.
+- [ ] الإصدارات التسعة السابقة التي لا يوجد لها مصدر مطابق ما زالت غير مستعادة؛ لم يتم إجراء repair أو reset أو إعادة تشغيل لها.
+
+**لا تغيير على Production أو Main، ولا حذف لأي مشروع Supabase.**
