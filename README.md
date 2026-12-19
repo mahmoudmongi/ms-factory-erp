@@ -60,7 +60,7 @@ npm run build
 تُدار مراحل الاستكمال والاختبارات ومعايير القبول في [خارطة التسليم](./docs/DELIVERY_ROADMAP.md)، وتُوثق القرارات في [قواعد المشروع](./PROJECT_RULES.md) و[سجل التنفيذ](./PROJECT_LOG.md) و[المعمارية](./docs/ARCHITECTURE.md).
 
 ## النشر
-Cloudflare Workers Builds لبيئة التطوير مرتبط بفرع `development-next`، ويستخدم `npm run build` ثم `npx wrangler deploy --config wrangler.dev.jsonc`. متغيرات البناء الأمامية لبيئة التطوير يجب أن تشير إلى Supabase Test ومفتاحه publishable فقط؛ إعداد الإنتاج يجب أن يشير إلى Supabase Production. لا تستخدم إعداد `wrangler.jsonc` أو Worker الإنتاج ضمن دورة التطوير.
+Cloudflare Workers Builds لبيئة التطوير مرتبط بفرع `development-next`، ويستخدم `npm run build` ثم `npx wrangler deploy --config wrangler.dev.jsonc`. متغيرات البناء الأمامية لبيئة التطوير يجب أن تشير إلى مشروع Supabase non-production مستقل ومعتمد ومفتاحه publishable فقط؛ لا تستخدم Production أو مشروع Test القديم. إعداد الإنتاج يجب أن يشير إلى Supabase Production. لا تستخدم إعداد `wrangler.jsonc` أو Worker الإنتاج ضمن دورة التطوير.
 
 
 ## PWA والتثبيت
