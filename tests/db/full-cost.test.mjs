@@ -11,6 +11,7 @@ const CONTRACTOR = randomUUID();
 const USER = randomUUID();
 const INSP = randomUUID();
 const DISP = randomUUID();
+const WH_FINISHED = randomUUID();
 
 // Keep the owner role (bypasses RLS on write-locked ledger tables) while
 // presenting a real auth.uid() so manufacturing journal triggers accept the seed.
@@ -47,13 +48,16 @@ async function openDb() {
     insert into public.roles(code,name_ar,name_en) values ('fc_manager','مدير تكلفة','Full Cost Manager') on conflict (code) do nothing;
     insert into public.permissions(code,description_ar,description_en) values
       ('production.manage','إدارة التصنيع','Manage production'),
-      ('subcontracting.manage','إدارة التعهيد','Manage subcontracting')
+      ('subcontracting.manage','إدارة التعهيد','Manage subcontracting'),
+      ('inventory.move','حركة المخزون','Move inventory')
       on conflict (code) do nothing;
     insert into public.role_permissions(role_id,permission_id)
       select r.id,p.id from public.roles r cross join public.permissions p where r.code='fc_manager'
       on conflict do nothing;
     insert into public.user_roles(user_id,role_id) select '${USER}'::uuid,r.id from public.roles r where r.code='fc_manager';
     insert into public.user_branch_access(user_id,branch_id) values ('${USER}','${BRANCH_A}');
+    insert into public.warehouses(id,branch_id,code,name_ar,name_en,is_active,warehouse_type)
+    values ('${WH_FINISHED}','${BRANCH_A}','WH-FC-FG','مخزن التام','Finished Goods',true,'finished_goods');
   `);
   await asOwnerWithClaim(db, USER);
   return db;
@@ -120,6 +124,26 @@ test('production order full-cost formula matches authoritative DB formula', asyn
 
   const total = Number(cost.materials_net_value) + Number(cost.additional_costs_total) + Number(cost.rework_value) + Number(pieceCost.v);
   assert.equal(total, 654, 'Full order cost total should be materials + additional + rework + piece cost = 654');
+
+  // Exercise the real receipt RPC with all cost components in one scenario.
+  // 654 total cost / 10 planned units = 65.4 per received unit.
+  await db.exec(`update public.production_orders set status='ready_to_receive' where order_number='PO-FC-1'`);
+  const receiptId = (await db.query(`
+    select private.receive_production_output_impl(
+      (select id from public.production_orders where order_number='PO-FC-1'),
+      '${WH_FINISHED}',10,10,0,'2026-12-18','integrated full-cost receipt test'
+    ) as id
+  `)).rows[0].id;
+  const receipt = (await db.query(`
+    select unit_cost,stock_movement_id from public.production_receipts where id='${receiptId}'
+  `)).rows[0];
+  assert.equal(Number(receipt.unit_cost),65.4,'receipt RPC must allocate materials + additional + consumed rework + manufacturing unit cost');
+  assert.ok(receipt.stock_movement_id,'accepted output must create a stock movement');
+  const movement = (await db.query(`
+    select unit_cost,quantity_in from public.stock_movements where id='${receipt.stock_movement_id}'
+  `)).rows[0];
+  assert.equal(Number(movement.unit_cost),65.4,'stock movement FIFO layer must use the integrated full unit cost');
+  assert.equal(Number(movement.quantity_in),10,'stock movement must record the accepted quantity');
   
   await db.close();
 });
