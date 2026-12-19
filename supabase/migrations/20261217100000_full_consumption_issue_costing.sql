@@ -70,9 +70,8 @@ begin
     v_remaining using errcode='23514';
  end if;
 
- -- Cost only material consumed into output; returns and recorded waste are excluded.
- -- Legacy rows with no usage detail retain issued-minus-returned costing.
- select coalesce(sum(greatest(issued_quantity-returned_quantity-waste_quantity,0)*unit_cost),0)
+ -- Full-issue costing: everything issued (net of legacy returns) is consumed.
+ select coalesce(sum((issued_quantity-returned_quantity)*unit_cost),0)
  into v_total_cost
  from public.production_order_materials where production_order_id=p_order_id;
  select v_total_cost+coalesce(sum(amount*exchange_rate),0)
