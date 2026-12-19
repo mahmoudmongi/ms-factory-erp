@@ -171,7 +171,7 @@ process.exit(2);
     encoding: 'utf8',
     env: {
       ...process.env,
-      PATH: `${tempRoot}:${process.env.PATH || ''}`,
+      AWS_CLI_BIN: fakeAws,
       DATABASE_URL: `postgresql://postgres:dummy@db.${projectRef}.supabase.co:5432/postgres`,
       EXPECTED_SUPABASE_PROJECT_REF: projectRef,
       PG_DUMP_BIN: fakePgDump,
@@ -193,7 +193,7 @@ process.exit(2);
     encoding: 'utf8',
     env: {
       ...process.env,
-      PATH: `${tempRoot}:${process.env.PATH || ''}`,
+      AWS_CLI_BIN: fakeAws,
       DATABASE_URL: `postgresql://postgres:dummy@db.${projectRef}.supabase.co:5432/postgres`,
       EXPECTED_SUPABASE_PROJECT_REF: projectRef,
       PG_DUMP_BIN: fakePgDump,
