@@ -307,11 +307,19 @@
 - [ ] لا تزال إعدادات PostgREST exposed schemas بحاجة إلى تحقق من إعدادات المشروع، ولا يجوز استنتاجها من current_setting('pgrst.db_schemas') الذي أعاد NULL.
 
 ### حالة Migration drift بعد الإضافة
-- [x] سجل Test أصبح 327 migration، وآخر ترحيل مسجل `20261219150740 late_production_cost_variance`. ملف مصدر `20261219150332` موجود في الفرع؛ أما الترحيلات الأخرى المدرجة في قسم drift أدناه فلا يوجد لها ملف مطابق حتى الآن.
+- [x] سجل Test أصبح 346 migration، وآخر ترحيل مسجل `20261219150740 late_production_cost_variance`. ملف مصدر `20261219150332` موجود في الفرع؛ أما الترحيلات الأخرى المدرجة في قسم drift أدناه فلا يوجد لها ملف مطابق حتى الآن.
 - [x] ملف المصدر الجديد موجود في development-next بالنسخة نفسها.
-- [ ] يوجد الآن 17 ترحيلاً مسجلاً في Test بلا ملفات SQL مطابقة في `development-next`؛ لم يتم إجراء repair أو reset أو إعادة تشغيل لأي منها.
+- [ ] يوجد الآن 35 ترحيلاً مسجلاً في Test بلا ملفات SQL مطابقة في `development-next`؛ لم يتم إجراء repair أو reset أو إعادة تشغيل لأي منها.
 
 
+
+
+### حماية عكس قيود تكلفة التصنيع المرتبطة بالاستلام — 2026-12-19
+- [x] اكتُشف أن private.reverse_journal_impl لا يفحص manufacturing_cost_journal_id في production_receipts وsubcontract_job_receipts، رغم أن الجدولين يربطان قيد تكلفة التصنيع بهما.
+- [x] أُصلح المسار في Test عبر migration 20261219151116_guard_manufacturing_cost_journal_reversal، مع الحفاظ على تعريف الدالة الحالي وكل فحوص المصدر الأخرى.
+- [x] تحقق مباشر بعد التطبيق: الدالة تفحص الحقلين؛ anon لا يملك EXECUTE وauthenticated يملكه.
+- [x] أضيف اختبار وظيفي إلى tests/db/accounting.test.mjs يربط قيداً مرحلاً بحقل تكلفة تصنيع في استلام إنتاج ويتوقع SQLSTATE 23514 وعدم إنشاء قيد عكسي.
+- [ ] CI للاختبار والإصلاح قيد التنفيذ عند آخر فحص؛ لا يغلق البند قبل نجاح db-invariants في run 50503312051.
 
 ### مراجعة دوال تكلفة التصنيع الحية بعد آخر ترحيلات Test
 - [x] تمت قراءة التعريف الحي لـ `private.receive_production_output_impl` في Test بعد وصول سجل الترحيلات إلى 327. المعادلة الحالية تضم صافي تكلفة الخامات المصروفة بعد المرتجع، وكل قيود `production_cost_entries` بسعر الصرف، وخامات إعادة التشغيل ذات الحركة `consumed` المرتبطة بأمر التصنيع، وتكلفة التصنيع المخططة للكمية المخططة.
@@ -324,7 +332,7 @@
 - [x] CI run 50502341791 مكتمل بنجاح: build + edge-functions + db-invariants، بما يشمل اختبار التكلفة المتكاملة الجديد.
 - [x] CI run 50502461775 مكتمل بنجاح: build + edge-functions + db-invariants، بما يشمل migration تحصين صلاحيات الدوال.
 - [x] تم التحقق مباشرة من Test: عدد migrations = 327، وآخر version = 20261219150740.
-- [ ] Drift موسع: ثبت عدم وجود ملفات SQL مطابقة لـ17 migration مسجلة. التسعة التي سبق توثيقها، بالإضافة إلى:
+- [ ] Drift موسع: ثبت عدم وجود ملفات SQL مطابقة لـ35 migration مسجلة. التسعة التي سبق توثيقها، بالإضافة إلى:
   - 20261219150614_fix_return_valuations_header_discount
   - 20261219150619_restore_sales_return_delivery_units_after_header_discount
   - 20261219150729_block_generic_reversal_of_system_journals
@@ -334,6 +342,27 @@
   - 20261219150738_period_closing_entries
   - 20261219150740_late_production_cost_variance
 - [x] فُحصت أسماء الترحيلات الإضافية الثمانية في مساراتها المتوقعة على development-next وأعادت GitHub 404؛ كما لم يعثر بحث GitHub عن أسمائها على commits أو branches.
+- [x] بعد فحص سجل Test الأحدث، ظهرت 18 migration إضافية بلا ملفات مطابقة (أربع بين 20261219150740 و20261219150900، وأربع عشرة من 20261219150900 إلى 20261219151011):
+  - 20261219150850_report_server_aggregates
+  - 20261219150853_erp_light_bootstrap
+  - 20261219150855_product_branch_balances_rpc
+  - 20261219150857_report_operational_aggregates
+  - 20261219150900_report_movement_ledger_rpc
+  - 20261219150902_returnable_invoices_rpc
+  - 20261219150920_product_classification
+  - 20261219150923_product_register_classification
+  - 20261219150932_perf_indexes_batch_a
+  - 20261219150934_account_balance_as_of
+  - 20261219150936_dashboard_inventory_party_summary
+  - 20261219150938_server_aggregation_c3
+  - 20261219150951_import_logs
+  - 20261219150953_classification_and_import_hardening
+  - 20261219150955_import_logs_entity_permissions
+  - 20261219150958_fk_leading_indexes
+  - 20261219151009_production_plan_receipt_edit
+  - 20261219151011_posted_cash_document_transfer_edit
+- [x] أُضيف المصدر المطابق للترحيل الجديد 20261219151116_guard_manufacturing_cost_journal_reversal.sql بعد تطبيقه على Test؛ تم حذف الملف المؤقت ذي timestamp المتعارض.
+
 - [ ] يجب استعادة المصدر الأصلي لكل ترحيل من مصدر موثوق (نسخة محلية/سجل نشر/نسخة احتياطية/مطور الترحيل) ومقارنته بالحالة الحية قبل أي migration repair أو محاولة مزامنة. لا تُنشأ ملفات SQL تخمينية من أسماء الترحيلات.
 
 **لا تغيير على Production أو Main، ولا حذف لأي مشروع Supabase.**
