@@ -1535,3 +1535,33 @@ A live catalog comparison was performed for the seven public RPCs currently flag
 6. Re-run Security Advisor and role-level RPC regression tests on an isolated Test clone before requesting a separately authorized Production release.
 
 This confirms Production security remediation is not a one-line toggle. It is a schema-and-ACL compatibility release and remains an explicit Production release blocker. Production was read-only during this check.
+
+## تحديث تنفيذي — 2026-12-20 (Cloud-only parity/security batch)
+
+### إصلاح تسلسل المراحل الخارجية وإكمال الكمية المقبولة
+- [x] أضيفت migration 20261220022000_external_operation_sequence_yield_parity.sql إلى development-next بالالتزام 981f26a28ec83cba963baf7b77a1ab583ebb72f8.
+- [x] جمعت الترحيل تعريفَي private.dispatch_external_production_operation_impl وprivate.receive_external_production_operation_impl المراجَعين على Test: منع إرسال المرحلة قبل اكتمال صرف الخامات/المراحل السابقة، حصر كمية المرحلة التالية في الكمية المقبولة المستلمة من المرحلة السابقة داخل نفس المخزن، وحساب اكتمال المرحلة بناءً على yield المرحلة السابقة.
+- [x] طُبقت migration على Supabase Test أولاً ثم Production. الترحيل يستبدل تعريفات دوال فقط ولا يغيّر مستندات أو أرصدة أو قيوداً أو حركات مخزون قائمة.
+- [x] تحقق catalog بعد التطبيق: تطابق MD5 لتعريف الدالتين في Test وProduction: dispatch=38096ef74b6273586ea4527b021349a3 وreceive=9e48127ae885ed027414221a5a385b4f. كلاهما SECURITY DEFINER مع search_path فارغ.
+- [x] سجل الترحيل موجود في البيئتين: Test 20261219235000 وProduction 20261219235006 (اختلاف timestamp طبيعي من API؛ الاسم موحد).
+- [ ] CI run 50555855685 على الالتزام أعلاه: build وedge-functions PASS؛ db-invariants ما زال قيد التنفيذ عند آخر تحقق. لا يُسجل نجاح CI كاملاً قبل انتهائه.
+
+### تقوية صلاحيات إرسال خامات التعهيد
+- [x] اكتُشف من مقارنة catalog الحي أن Production كان يسمح لـservice_role بتنفيذ public.dispatch_subcontract_materials وprivate.dispatch_subcontract_materials_impl، مع search_path غير فارغ؛ Test كان يقصر التنفيذ على authenticated ويستخدم search_path فارغاً.
+- [x] أضيفت migration 20261220023000_harden_subcontract_material_dispatch_acl.sql إلى development-next بالالتزام fe89afca47b7c07902db1fa44b32137fe0fd0318.
+- [x] طُبقت على Test ثم Production. تم ضبط search_path للدالتين إلى فارغ، وسحب EXECUTE من PUBLIC وanon وservice_role، ومنحه لـauthenticated فقط.
+- [x] تحقق catalog في Test وProduction بعد التطبيق: public wrapper SECURITY INVOKER، private implementation SECURITY DEFINER، search_path فارغ، authenticated=true، anon=false، service_role=false.
+- [ ] CI run 50556008176 على الالتزام أعلاه ما زال قيد التنفيذ عند آخر تحقق؛ edge-functions PASS، وdb-invariants وbuild لم ينتهيا بعد.
+
+### تحديث حالة Migration Ledger
+- [x] بعد الترحيلين الجديدين: Test = 377 migrations، Production = 398.
+- [x] Shared normalized names = 335. Test-only = 38، Production-only = 63. أسماء الترحيلين الجديدين متطابقة في البيئتين؛ لا توجد محاولة لتعديل ledger يدوياً.
+- [ ] ما زالت الاختلافات التاريخية الـ38/63 تحتاج مراجعة SQL دلالية وتصنيفاً؛ لا يجوز إعادة تشغيلها جماعياً أو حذف/إدخال ledger rows يدوياً.
+
+### Security / Cloudflare status
+- [x] Supabase Security Advisor في Test وProduction: لا Critical ولا Warning سوى auth_leaked_password_protection. توجد ملاحظات INFO على جداول private.manager_import_* ذات RLS بلا policies؛ لا grants للأدوار التطبيقية المعنية بحسب الفحوص السابقة.
+- [ ] Leaked Password Protection ما زال يتطلب تفعيلاً من إعدادات Supabase Auth؛ لا تتوفر أداة Auth settings mutation في هذه الجلسة، ولم يُدّعَ تفعيله.
+- [x] Cloudflare API يؤكد وجود Workerين منفصلين. Preview ms-factory-erp-dev آخر deployment له 2026-12-19 23:30 UTC (version 239)، وProduction ms-factory-erp آخر deployment له 2026-12-19 20:21 UTC (version 273). لم يتم أي نشر أو تعديل Cloudflare في هذه الدفعة.
+- [x] مراجعة Worker versions أظهرت عدم وجود bindings على مستوى Worker version في كلا العاملين. هذا وحده لا يثبت قيمة Vite build-time variables؛ يلزم التحقق من إعداد Cloudflare Workers Builds أو artifact الفعلي لإثبات أن Preview مبني على Test وليس Production.
+- [ ] لا تزال اختبارات UI/E2E المصادق عليها متعددة الفروع ودورة صرف/إرسال خامات التعهيد بحاجة إلى جلسة مستخدم فعلية وfixtures اختبار معزولة. لا تُنشأ عمليات تشغيلية على Production.
+- [ ] Backup/Restore Drill غير مكتمل.
