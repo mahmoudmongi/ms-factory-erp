@@ -1210,3 +1210,14 @@
 - Security Advisor أُعيد فحصه على المشروعين. Test: لا Critical ولا Warnings سوى Leaked Password Protection؛ بقيت 5 INFO لجداول private manager-import بلا policies، مع عدم إنشاء policies عشوائياً. Production: ما زال به 1 ERROR لـ`public.invoice_settlement_status` و7 Warnings لدوال SECURITY DEFINER قابلة للتنفيذ من authenticated، إضافة إلى Leaked Password Protection. لم تُجرَ أي تغييرات على Production.
 - لا يزال سبب بلاغ 22023 الأصلي غير مثبت: سجلات Test المتاحة أظهرت أربع رسائل 22023 لا تخص صرف الخامات/التعهيد. اختبارات PGlite الحالية تغطي سيناريوهات قريبة، لكن يلزم التقاط message/details/hint من حادثة فعلية أو reproduction دقيق قبل إغلاق السبب الجذري.
 - لم تُنفذ أي DB writes أو migrations على Test أو Production خلال هذه المتابعة، ولم تُجرَ تسويات مالية/مخزنية.
+
+
+## استكمال تشخيص خطأ 22023 للمرحلة الخارجية الأولى — 2026-12-19 (متابعة)
+
+- [x] استرجاع سجلات Production للنافذة التاريخية 2026-12-19 11:50–12:20 UTC بوضع القراءة فقط؛ التحقق من رسائل SQLSTATE 22023 المرتبطة بـ`dispatch_subcontract_external_operation` ورسالة `The first subcontract stage transfers directly from the primary subcontractor; do not select a warehouse`.
+- [x] السبب الجذري المحدد: واجهة إرسال المرحلة الخارجية الأولى كانت ترسل `p_warehouse_id` بقيمة مخزن محدد، بينما عقد قاعدة البيانات يشترط `NULL` لأن مصدر المرحلة الأولى هو المتعهد الرئيسي مباشرة. هذا يفسر رفض الإرسال؛ لا توجد أدلة في هذه الحادثة على أن RPC صرف خامات التصنيع الداخلي هو سبب الخطأ.
+- [x] تأكد أن إصلاح الواجهة موجود بالفعل على `development-next`: `requiresDispatchWarehouse` يستثني أول مرحلة تعهيد من اختيار المخزن، ويُرسل `p_warehouse_id: null`؛ المراحل التالية فقط تتطلب مخزن استلام المرحلة السابقة. كما أن RPC الحي على Test يفرض هذا العقد داخل قاعدة البيانات.
+- [x] أضيفت assertions إلى `scripts/check-operational-workflows.mjs` لمنع رجوع اختيار/إرسال مخزن للمرحلة الأولى. الاختبار يدخل ضمن `npm run check:all` عبر `check:operations`.
+- [ ] يلزم تشغيل CI على commit الاختبار الجديد، ثم اختبار E2E بمستخدم فعلي على Test ببيانات تشغيل معزولة. لا تُجرِ أي إرسال فعلي على بيانات الأعمال القائمة.
+- [ ] PR #26 ما زال غير قابل للدمج ككتلة واحدة: التغيير الجذري للمرحلة الأولى موجود بالفعل في `development-next`، بينما حذف `.github/workflows/test-migrate.yml` ومجموعة التغييرات المتباعدة ما زالت أسباباً كافية لعدم الدمج. لا تنقل أي migrations مكررة أو تعيد تطبيقها.
+- لم تُنفذ أي كتابة أو Migration أو تعديل إعدادات على Supabase Test أو Production في هذه المتابعة.
