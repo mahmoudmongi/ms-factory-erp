@@ -39,8 +39,16 @@ if (key === 'YOUR_SUPABASE_PUBLISHABLE_KEY' || key.length < 20 || /service[_-]?r
 let projectRef = '';
 try {
   const parsed = new URL(urlValue);
-  if (parsed.protocol !== 'https:' || (parsed.port && parsed.port !== '443')) {
-    throw new Error('invalid protocol or port');
+  if (
+    parsed.protocol !== 'https:' ||
+    (parsed.port && parsed.port !== '443') ||
+    parsed.username ||
+    parsed.password ||
+    parsed.pathname !== '/' ||
+    parsed.search ||
+    parsed.hash
+  ) {
+    throw new Error('invalid protocol, port, credentials, path, query or fragment');
   }
   const match = parsed.hostname.toLowerCase().match(/^([a-z0-9]{20})\.supabase\.co$/);
   if (!match) throw new Error('host is not an exact Supabase project URL');
