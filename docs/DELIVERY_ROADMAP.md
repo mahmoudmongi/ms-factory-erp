@@ -1,3 +1,16 @@
+## تطبيق إصلاحات أمان محددة على Test وProduction — 2026-12-20
+
+- [x] أضيفت migration `20261220010000_invoice_settlement_view_invoker.sql` إلى development-next وطُبقت على Test ثم Production. التغيير metadata-only: الإبقاء على حسابات العرض الحالية مع `security_invoker=true` و`security_barrier=true` دون تعديل مستندات أو أرصدة.
+- [x] تحقق Production بعد التطبيق: view options صحيحة؛ SELECT متاح لـauthenticated وservice_role، ومرفوض عن anon. فحص Supabase Security Critical أصبح `issues=[]` (لا توجد Critical).
+- [x] أضيفت migration `20261220011000_harden_journal_and_return_edit_rpcs.sql` وطُبقت على Test ثم Production.
+- [x] تحولت wrappers الثلاثة `create_journal_draft`, `edit_draft_purchase_return`, `edit_draft_sales_return` إلى SECURITY INVOKER مع empty search_path؛ التنفيذ authenticated فقط، وanon/service_role مرفوضان.
+- [x] أزيلت صلاحيات anon وservice_role من private implementations الثلاثة، وضُبط search_path إلى empty. بقيت implementations SECURITY DEFINER لأنها تنفذ الكتابة بعد التحقق من الهوية والصلاحيات.
+- [x] تحقق Production catalog بعد التطبيق يطابق Test في الدوال الست أعلاه.
+- [ ] ما زالت 4 تحذيرات RPC على Production: `create_expense_voucher_draft`, `invoice_settlement_for_branch`, `update_draft_invoice_line_with_reason`, `update_draft_trade_document_line_with_reason`. لا يمكن تحويلها بأمان قبل توفير/مراجعة implementations الخاصة المفقودة في Production ومراجعة اعتماديات settlement.
+- [ ] تحذير Auth Leaked Password Protection ما زال قائماً؛ لا يتوفر connector action لتعديل Auth security configuration من هذه الجلسة.
+- [ ] CI run `50553177228` المرتبط بآخر migration كان قيد التنفيذ عند التحقق؛ لا يسجل PASS قبل اكتماله.
+- [ ] بقية migration ledger divergence ومراجعة التغييرات المالية/المخزنية واختبارات القبول وBackup/Restore ما زالت موانع تسليم مستقلة.
+
 ## تحقق أمني وتشغيلي إضافي — 2026-12-20
 
 - [x] إعادة فحص Test مباشرة بعد آخر migrations: جميع RPCs العامة السبعة محل التدقيق (create_expense_voucher_draft, create_journal_draft, تعديلا المرتجعات، invoice_settlement_for_branch، وتعديلا سطور الفواتير/المستندات) هي SECURITY INVOKER؛ EXECUTE لـauthenticated فقط، ومرفوض عن anon وservice_role.
