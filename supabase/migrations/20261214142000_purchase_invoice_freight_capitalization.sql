@@ -378,14 +378,11 @@ begin
   if v_total<=0 then raise exception 'Supplier invoice total must be positive' using errcode='23514'; end if;
   v_base_total:=round(v_total*v_invoice.exchange_rate,2);
   v_freight_base:=round(v_freight*v_invoice.exchange_rate,2);
-  -- Accept either valuation basis: inventory already net of the header
-  -- discount (difference zero, the direct-invoice path) or still gross
-  -- (difference equals the header discount, credited to 4910 below), or
-  -- freight-capitalized (difference equals the freight base amount,
-  -- credited to 2240 below).
-  if abs(v_inventory_cost-v_base_total)>0.02
-     and abs((v_inventory_cost-v_base_total)-round(v_header_discount*v_invoice.exchange_rate,2))>0.02
-     and abs(v_inventory_cost-(v_base_total+v_freight_base))>0.02 then
+  -- Inventory valuation must equal net invoice value plus capitalized
+  -- freight, with an optional gross-before-header-discount valuation delta.
+  -- Freight and purchase discount are separate payables/income lines below.
+  if abs(v_inventory_cost-(v_base_total+v_freight_base))>0.02
+     and abs((v_inventory_cost-v_base_total-v_freight_base)-round(v_header_discount*v_invoice.exchange_rate,2))>0.02 then
     raise exception 'Supplier invoice value differs from accepted inventory cost; resolve price variance before posting' using errcode='23514';
   end if;
 
@@ -521,9 +518,9 @@ begin
     if not found then raise exception 'Freight Payable account 2240 is not configured' using errcode='23514'; end if;
     insert into public.journal_lines(journal_id,account_code,account_id,description,debit,credit,currency_code,exchange_rate)
     values(v_journal_id,v_freight_account.account_code,v_freight_account.id,'Freight capitalized into inventory',0,
-      round(v_inventory_cost-v_base_total,2),v_base_currency,1);
+      v_freight_base,v_base_currency,1);
   end if;
-  v_discount_income := case when v_freight_base>0 then 0 else round(v_inventory_cost - v_base_total, 2) end;
+  v_discount_income := round(v_inventory_cost-v_base_total-v_freight_base,2);
   if v_discount_income > 0.005 then
     select * into v_discount_account from public.chart_of_accounts
     where organization_id=v_invoice.organization_id and account_code='4910' and is_active and allow_posting;
