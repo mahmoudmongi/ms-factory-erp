@@ -103,10 +103,17 @@ export function getDatabaseError(error: unknown, language: "ar" | "en"): string 
       [/choose the warehouse holding the accepted output from the previous stage/i, "هذه ليست المرحلة الأولى. اختر المخزن الذي استقبل الكمية المقبولة من المرحلة السابقة.", "Select the warehouse that received accepted output from the preceding stage."],
       [/subcontract job is not open for external processing/i, "أمر التصنيع لدى الغير لم يصبح جاهزاً للتشغيل الخارجي. أرسل خامات الأمر أولاً وتأكد أن حالته قيد التنفيذ أو جاهز للاستلام.", "The subcontract job is not ready for external processing. Dispatch the job materials first and make sure its status is In Progress or Ready to Receive."],
       [/operation is already completed/i, "مرحلة التشغيل مكتملة بالفعل ولا تقبل إرسال كميات إضافية.", "This external operation is already completed and cannot accept more dispatches."],
-      [/complete the previous external operation stage before dispatching this stage/i, "لا يمكن إرسال هذه المرحلة قبل إكمال استلام المرحلة الخارجية السابقة.", "Complete the preceding external stage before dispatching this stage."]
+      [/complete the previous external operation stage before dispatching this stage/i, "لا يمكن إرسال هذه المرحلة قبل إكمال استلام المرحلة الخارجية السابقة.", "Complete the preceding external stage before dispatching this stage."],
+      [/first subcontract stage transfers directly from the primary subcontractor/i, "المرحلة الخارجية الأولى تنتقل مباشرة من المتعهد الرئيسي؛ لا تختَر مخزناً لهذه المرحلة.", "The first external stage transfers directly from the primary subcontractor; leave the warehouse unselected."],
+      [/choose an active factory\/workshop/i, "الطرف المحدد ليس مصنعاً/ورشة تعهيد نشطاً داخل نفس المنشأة. راجع بطاقة الطرف وتصنيفه.", "The selected party is not an active subcontractor in this organization. Review the party record and classification."],
+      [/subcontract job is not open for dispatch|all planned materials must be fully issued before output receipt|external stages cannot be added after output receipt|complete the previous external operation stage/i, "حالة أمر التصنيع أو المرحلة لا تسمح بهذه الخطوة حالياً. راجع حالة الأمر واكتمال المرحلة السابقة قبل إعادة المحاولة.", "The manufacturing order or operation stage is not in a state that permits this action. Review the order status and complete the previous stage first."],
+      [/operation details or planned quantity are invalid|external operation details or quantity are invalid|stage cost details or currency are invalid|service cost or currency is invalid|subcontract job and material details are required|production order details are invalid/i, "بيانات المرحلة أو الكمية أو التكلفة أو العملة غير صحيحة. راجع الحقول المطلوبة والقيم المدخلة.", "The operation details, quantity, cost or currency are invalid. Review the required fields and entered values."]
     ];
     const matched = validations.find(([pattern]) => pattern.test(diagnostic));
     if (matched) return language === "ar" ? matched[1] : matched[2];
+    return language === "ar"
+      ? "رفضت قاعدة البيانات العملية لأن البيانات أو حالة المستند لا تستوفي شروط التنفيذ. راجع حالة أمر التصنيع والمخزن والكمية والطرف المرتبط، ثم أعد المحاولة. (كود الخطأ: 22023)"
+      : "The database rejected the operation because its data or document state failed validation. Review the manufacturing order, warehouse, quantity and related party. (SQLSTATE 22023)";
   }
   if (/journal date must belong to exactly one open financial period|exactly one open financial period/i.test(diagnostic)) {
     return language === "ar"
