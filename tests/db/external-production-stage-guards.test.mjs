@@ -33,6 +33,9 @@ async function openDb() {
     insert into public.user_branch_access(user_id,branch_id) values ('${USER}','${BRANCH}');
     insert into public.parties(id,organization_id,party_code,name_ar,name_en,party_kind)
     values ('${CONTRACTOR}','${ORG}','EXT-CONT','مقاول','Contractor','subcontractor');
+    insert into public.product_types(organization_id,code,name_ar,name_en,is_system)
+    values ('${ORG}','finished_good','منتج تام','Finished Good',true)
+    on conflict (organization_id,code) do nothing;
     insert into public.products(id,organization_id,sku,name_ar,product_kind,base_unit)
     values ('${PRODUCT}','${ORG}','EXT-FG','منتج تام','finished_good','piece');
     insert into public.warehouses(id,branch_id,code,name_ar,name_en,warehouse_type)
