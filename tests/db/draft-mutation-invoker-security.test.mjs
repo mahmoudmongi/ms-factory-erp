@@ -1,0 +1,44 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { asSuperuser, createTestDb } from './harness.mjs';
+
+test('public draft mutation RPCs use invoker security and private implementations are scoped', async () => {
+  const db = await createTestDb();
+  await asSuperuser(db);
+  const { rows } = await db.query(`
+    with targets(name, signature, expected_definer) as (
+      values
+        ('create_journal_draft','public.create_journal_draft(uuid,uuid,text,date,text,jsonb)'::regprocedure,true),
+        ('edit_draft_purchase_return','public.edit_draft_purchase_return(uuid,date,text,text,jsonb)'::regprocedure,false),
+        ('edit_draft_sales_return','public.edit_draft_sales_return(uuid,date,text,text,jsonb)'::regprocedure,false),
+        ('update_draft_invoice_line_with_reason','public.update_draft_invoice_line_with_reason(uuid,uuid,uuid,uuid,numeric,numeric,numeric,text,numeric,numeric,numeric,numeric,text)'::regprocedure,false),
+        ('update_draft_trade_document_line_with_reason','public.update_draft_trade_document_line_with_reason(uuid,uuid,uuid,uuid,numeric,numeric,numeric,text)'::regprocedure,false),
+        ('private_create_manual_journal_draft_impl','private.create_manual_journal_draft_impl(uuid,uuid,text,date,text,jsonb)'::regprocedure,true),
+        ('private_create_journal_draft_impl','private.create_journal_draft_impl(uuid,uuid,text,date,text,jsonb)'::regprocedure,true),
+        ('private_edit_draft_purchase_return_impl','private.edit_draft_purchase_return_impl(uuid,date,text,text,jsonb)'::regprocedure,true),
+        ('private_edit_draft_sales_return_impl','private.edit_draft_sales_return_impl(uuid,date,text,text,jsonb)'::regprocedure,true),
+        ('private_update_draft_invoice_line_with_reason_impl','private.update_draft_invoice_line_with_reason_impl(uuid,uuid,uuid,uuid,numeric,numeric,numeric,text,numeric,numeric,numeric,numeric,text)'::regprocedure,true),
+        ('private_update_draft_invoice_line','private.update_draft_invoice_line(uuid,uuid,uuid,uuid,numeric,numeric,numeric,text,numeric,numeric,numeric,numeric)'::regprocedure,true),
+        ('private_update_draft_trade_document_line_with_reason_impl','private.update_draft_trade_document_line_with_reason_impl(uuid,uuid,uuid,uuid,numeric,numeric,numeric,text)'::regprocedure,true),
+        ('private_update_draft_trade_document_line','private.update_draft_trade_document_line(uuid,uuid,uuid,uuid,numeric,numeric,numeric)'::regprocedure,true)
+    )
+    select t.name,p.prosecdef,p.proconfig,t.expected_definer,
+      has_function_privilege('authenticated',p.oid,'EXECUTE') as authenticated_execute,
+      has_function_privilege('anon',p.oid,'EXECUTE') as anon_execute
+    from targets t join pg_proc p on p.oid=t.signature
+    order by t.name
+  `);
+  assert.equal(rows.length, 13, 'all public wrappers and private implementation functions must exist');
+  for (const row of rows) {
+    assert.equal(row.prosecdef, row.expected_definer, row.name + ' has the expected security mode');
+    assert.equal(row.authenticated_execute, true, row.name + ' must be executable by authenticated users');
+    assert.equal(row.anon_execute, false, row.name + ' must not be executable by anon');
+  }
+  for (const row of rows.filter(r => !r.name.startsWith('private_'))) {
+    assert.ok((row.proconfig || []).some(v => v === 'search_path=""'), row.name + ' must pin an empty search_path');
+  }
+  for (const row of rows.filter(r => r.name.startsWith('private_'))) {
+    assert.ok((row.proconfig || []).some(v => v === 'search_path=""'), row.name + ' private implementation must pin an empty search_path');
+  }
+  await db.close();
+});
