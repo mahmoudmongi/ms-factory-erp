@@ -397,3 +397,12 @@ assert.ok(internalProduction.includes("Net Issued Value") && subcontracting.incl
 console.log("Full-cost helpers and net-value breakdown contract checks passed.");
 
 assert.ok(!subcontracting.includes("استيراد") && !stages.includes("استيراد"), "Subcontracting screens must not expose the prohibited wording.");
+
+ 
+// SQLSTATE 22023 prevention: re-read parent/order, stage sequence and branch-scoped active warehouse before dispatch RPCs.
+assert.ok(internalProduction.includes('select("id,status").eq("id",activeOrder).eq("organization_id",scope.organizationId).eq("branch_id",scope.branchId).maybeSingle()'), "Internal material issue must re-read the production order in the authenticated branch before RPC.");
+assert.ok(internalProduction.includes('select("id").eq("id",warehouseId).eq("branch_id",scope.branchId).eq("is_active",true).maybeSingle()'), "Internal material issue must validate an active same-branch warehouse before RPC.");
+assert.ok(subcontracting.includes('select("id,status").eq("id",activeJob).eq("organization_id",scope.organizationId).eq("branch_id",scope.branchId).maybeSingle()'), "Subcontract material dispatch must re-read the parent job in the authenticated branch before RPC.");
+assert.ok(subcontracting.includes('select("id").eq("id",warehouseId).eq("branch_id",scope.branchId).eq("is_active",true).maybeSingle()'), "Subcontract material dispatch must validate an active same-branch warehouse before RPC.");
+assert.ok(stages.includes("hasIncompletePriorStage(active)") && stages.includes("requiresDispatchWarehouse(active)"), "External stage dispatch must block incomplete prior stages and determine whether a warehouse is required.");
+assert.ok(stages.includes("p_warehouse_id:needsWarehouse?sendDraft.warehouse_id:null"), "The first external subcontract stage must dispatch without a factory warehouse; later stages pass the selected warehouse.");
