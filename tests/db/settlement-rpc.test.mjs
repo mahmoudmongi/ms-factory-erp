@@ -346,8 +346,10 @@ test('settlement RPC: narrow sales-only role sees only its own manual FIFO pool'
   assert.equal(Number(earlierSale.journal_settled_amount), 100);
   assert.equal(Number(laterSale.paid_amount), 150);
   assert.equal(Number(laterSale.returned_amount), 100);
-  assert.equal(Number(laterSale.refunded_amount), 25);
   assert.equal(Number(laterSale.outstanding_amount), 775);
+  const laterDashboard = dashboardRows.find(row => row.invoice_id === SI_A);
+  assert.equal(Number(laterDashboard.refunded_amount), 25,
+    'sales-only dashboard must retain the authorized refund amount');
   await db.close();
 });
 
