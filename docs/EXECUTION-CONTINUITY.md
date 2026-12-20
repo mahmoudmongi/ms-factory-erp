@@ -238,3 +238,8 @@
   6. Manager↔ERP reconciliation يحتاج snapshot حديثاً وسجلات استلام/جودة/تكلفة معتمدة؛ لا receipt أو valuation أو GL/FIFO تعديل دون مستندات واعتماد محاسبي.
 - لا branches أو PRs جديدة؛ لا migrations أو writes على Test ضمن هذه المرحلة؛ لا كتابة أو DDL أو migrations على Production. سلوك DateRangeFilter لم يتغير، و`check:date-range` اجتاز في Dev build.
 - الحالة النهائية: **غير مغلق بعد**؛ أُنجزت المهام 5 و6 و8 (backend) و9 (source parity)، بينما الإغلاق محجوب بالبوابات الستة أعلاه.
+
+
+## تصحيح إضافي بعد فحص الملفات المرفقة ومصدر التصنيع الخارجي
+- BUG-MFG-22023 / أول مرحلة تعهيد: فحص مصدر `src/modules/production/ProductionStagesPage.tsx` على main أكد أن `requiresDispatchWarehouse(op)` لا يطلب مخزناً للمرحلة الأولى من أمر التعهيد، ويرسل `p_warehouse_id:null`؛ المراحل اللاحقة فقط تتطلب مخزن WIP. اختبار Test rollback السابق أثبت نجاح/رفض الحالات الصحيحة. إذن ملاحظة `FINAL_REMAINING_TASKS.md` التي تنتظر PR #51 قديمة؛ الإصلاح موجود بالفعل على main، ولا تنشئ PR أو تعِد دمجه.
+- الملفات المرفقة المتاحة للمصالحة Manager هي snapshots مؤرخة 2026-12-06 (Manager-API2-Exports manifest، Sales-Details-New، Items Details، Pur_Item_Details)، وليست snapshot حديثة بعد تغييرات 15–20 ديسمبر. لا تستخدمها كتعليمات استلام أو لتعديل المخزون/التكلفة/GL/FIFO. يلزم Manager export حديث وسجلات استلام/جودة/تكلفة معتمدة.
