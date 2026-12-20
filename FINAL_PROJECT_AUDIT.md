@@ -33,7 +33,7 @@ The latest GitHub CI run on the audited commit is fully successful (run `5055945
 - Account connection identified one account; Development Worker `ms-factory-erp-dev` latest deployment is version `c23c622c-949a-490a-8897-f5f814625415`, deployment #256, at 2026-12-20 00:24:44 UTC.
 - Production Worker `ms-factory-erp` latest deployment is unchanged from 2026-12-19 20:21:43 UTC. No Production Worker mutation or deployment was made.
 - Dev Worker version metadata reports no additional resource bindings. Existing roadmap records Workers Builds linked to `development-next` and Test project settings; the version API response itself does not independently expose the build's Supabase environment variables.
-- Browser connector could not access an originating browser session, so UI acceptance was not performed.
+- A read-only authenticated browser snapshot was available, but no click/refresh/Network/Console control was available; UI acceptance remains incomplete.
 
 ### Backup and reconciliation
 - Production backup workflow is present on `development-next`, guarded by expected project ref `kgnucuzqiauufyiageez`. Default branch `main` still contains the separate QA backup workflow.
@@ -97,7 +97,7 @@ A one-time, read-only GitHub Actions preflight was run on commit `53aa7ca1be3251
 - Rechecked triggers: 68 public user triggers in each environment; all trigger names and trigger definitions match. Ten trigger-function hashes differ, but the corresponding function text differences are formatting/whitespace-only in the reviewed definitions.
 - Rechecked constraints: 943 in each environment. The `journal_lines` one-sided-positive rule is enforced in both environments, but under different constraint names/overlapping weaker checks. Test has `journal_lines_exactly_one_side_positive`; Production has the equivalent stronger expression as `journal_lines_check`. The stock-movement single-direction checks are also semantically equivalent. No invalid journal-line amounts exist in either environment.
 - Raw function-definition hashes differ for 51 same-signature functions. A simple comment/whitespace normalization reduced this to 16 residual text differences; manual review found most are formatting, and the journal wrapper structure difference is behaviorally equivalent (both paths set `journals.is_manual_entry=true`). No substantive behavior divergence was established in the reviewed set. One private manual-journal helper is Test-only; nine Production-only `mgr_import_*` private functions have no EXECUTE grants for PUBLIC, anon, authenticated, or service_role.
-- The one zero-quantity Production stock movement found is linked to MGR-PO-26 (`subcontract_receipt`, quantity_in=0, quantity_out=0). MGR-PO-26 still has no subcontract receipt row. The zero movement has no stock-quantity effect; retain it as historical evidence and do not delete it without source-document review.
+- The zero-quantity Production stock-movement row for MGR-PO-26 is linked to original receipt journal `MF-D073B12D405147`; a posted reversal `MF-62C2AC2137E74F` on 2026-12-15 explicitly states goods were never received. The receipt/reversal pair nets to zero; retain the zero-quantity row as historical evidence and do not create another receipt.
 
 ### Migration-ledger caution from this pass
 
@@ -109,7 +109,7 @@ The migration name `enforce_positive_one_sided_journal_lines` already existed in
 - Development Worker `ms-factory-erp-dev`: deployment #256, version `c23c622c-949a-490a-8897-f5f814625415`, build `701344a1-bc58-45f0-8168-be1654e9f8d7`, successful. Workers Builds metadata confirms branch `development-next`, source commit `548667ef5eed90a5b265bd0019bb9877dd2a4962`, and Supabase URL points to Test project `zscquwqjcjdzswbwzvsc`. Fetching `ProductionStagesPage.tsx` at that exact commit confirms the first-stage NULL-warehouse fix is included.
 - Production Worker `ms-factory-erp`: deployment version `d9d44e65-b76d-42bd-aee9-f7cc728d9480`, build `1c73fb43-8d44-4ed1-a195-595df274934b`, successful. Metadata confirms branch `main`, source commit `d16ef0f12190a6fd135817d11ea1f0a9893de0fa`, and Supabase URL points to Production `kgnucuzqiauufyiageez`. That source commit still unconditionally requires/sends a warehouse for the first subcontract stage.
 - Created isolated hotfix branch `hotfix/first-subcontract-stage-warehouse-20261220` from the exact Production main HEAD and opened PR **#51** to main. It ports only the first-stage direct-dispatch fix and regression assertions; PR25 and PR26 were not modified.
-- PR #51 check run `50563352781` was queued/in progress at this report snapshot. Do not merge until build, Edge Function and DB invariant checks all pass.
+- PR #51 check run `50563425686` completed SUCCESS for build, Edge Functions and DB invariants. PR #51 remains open/mergeable and is not merged because separate Production Worker deployment approval is required.
 - The matching regression CI on `development-next` commit `d5ea68cb5ddbabf332a5d47d8847a2145d77b4a0` completed PASS for all three jobs.
 
 
