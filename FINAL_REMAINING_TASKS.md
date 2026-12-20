@@ -5,7 +5,7 @@
 
 | ID | Area | State | Evidence / exact closure condition |
 |---|---|---|---|
-| R1 | Migration + function parity | BLOCKED / INVESTIGATION REQUIRED | Test 400, Production 421; 357 normalized shared, 37 Test-only, 61 Production-only. There are duplicate same-name `enforce_positive_one_sided_journal_lines` entries (Test `20261220000153` + `20261220010709`; Production `20261220000158` + `20261220010716`) from an idempotent no-op apply; do not manually edit ledgers. 51 raw same-signature function hashes differ, but only 16 remain after simple normalization and reviewed differences are mostly formatting/behaviorally equivalent. All 193 RLS policies and 11 views match; 69 trigger definitions match; 943 constraints in each environment are semantically aligned in the reviewed checks. Continue reviewing the 37/61 migration-only histories and any actual data effects before forward-only parity work. |
+| R1 | Migration + function parity | BLOCKED / INVESTIGATION REQUIRED | Test 400, Production 421; 357 normalized shared, 37 Test-only, 61 Production-only. There are duplicate same-name `enforce_positive_one_sided_journal_lines` entries (Test `20261220000153` + `20261220010709`; Production `20261220000158` + `20261220010716`) from an idempotent no-op apply; do not manually edit ledgers. 51 raw same-signature function hashes differ; after SQL lexical normalization only six definitions remain textually different, and all six were reviewed as formatting or behaviorally equivalent (manual-journal flag set in both). All 626 index definitions, 193 RLS policies, 11 view definitions and 69 trigger definitions match exactly; 943 constraints per environment have semantically equivalent journal/stock direction checks. Continue reviewing the 37/61 migration-only histories and any actual data effects before forward-only parity work. |
 | R2 | Remaining schema parity | OPEN | Same 103 public tables, 11 views, 193 policies, 626 indexes; all 193 policies and all 11 view definitions match. Production has two additional `created_at` columns (`journals`, `stock_movements`). One historical zero-quantity `subcontract_receipt` stock-movement row is linked to MGR-PO-26, which still has no receipt row; it has no stock quantity effect. Preserve it pending source review. |
 | R3 | Private SECURITY DEFINER exposure | OPEN / SECURITY REVIEW | No public SECURITY DEFINER, unsafe search_path, or anon-executable public SECURITY DEFINER found. However schema `private` has USAGE for authenticated and many private SECURITY DEFINER routines have authenticated EXECUTE (199 Test / 198 Production). Verify PostgREST exposed-schema configuration and each grant/authorization path; revoke only after dependency and runtime review. |
 | R4 | Auth leaked-password protection | BLOCKED — DASHBOARD SETTING | Both Test and Production report `auth_leaked_password_protection`. Enable in Supabase Auth password-security settings after reviewing current policy; connector has no supported Auth configuration action. Re-run issue scan after change. |
@@ -62,3 +62,13 @@ PR25/PR26 untouched; no production Worker deployment; no Supabase reset/deletion
 - [ ] Obtain original production receipt/quality records and production-cost allocation. Manager API export has no goods-receipt records, receipt-line records or production-order-cost records.
 - [ ] Resolve MGR-PO-27 8-unit difference (Manager completed 320 vs ERP planned 312).
 - [ ] Explicit accounting approval remains required before posting the missing receipts or any valuation/GL/FIFO change.
+
+
+### Final lexical catalog parity
+- [x] Compared 444 same-signature function definitions using SQL lexical normalization; only six residual text differences, all reviewed and no material behavior divergence found.
+- [x] 626/626 public index definitions identical.
+- [x] 193/193 public RLS policies identical.
+- [x] 11/11 public view definitions identical.
+- [x] 69/69 trigger definitions identical.
+- [x] 943 constraints each; reviewed differences in journal-line and stock-movement direction checks are semantically equivalent.
+- [ ] Production-only `created_at` columns on `journals` and `stock_movements` still require decision/backport review; do not synthesize timestamps.
