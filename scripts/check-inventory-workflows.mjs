@@ -75,6 +75,22 @@ assert.ok(
 assert.ok(inventory.includes("selectedMovementProduct") && inventory.includes("Item Movement Report"), "Inventory balances must open the selected item movement report");
 assert.ok(inventory.includes("productMovementRows") && inventory.includes("running:previous+Number(m.quantity_in||0)-Number(m.quantity_out||0)"), "Item movement report must calculate a chronological running balance");
 assert.ok(inventory.includes("productMovementTotals.incoming-productMovementTotals.outgoing"), "Item movement report must reconcile total inbound and outbound quantities");
+
+const followUpLoadStart = inventory.indexOf("const [unitResult,variantResult,unitCatalogResult,transferLineResult,countLineResult,fifoResult]=await Promise.all([");
+const followUpLoadEnd = inventory.indexOf("const sourceMap:Record<string,string>={};", followUpLoadStart);
+assert.ok(followUpLoadStart >= 0 && followUpLoadEnd > followUpLoadStart, "Inventory follow-up reference loads must have one explicit parallel loading phase");
+const followUpLoad = inventory.slice(followUpLoadStart, followUpLoadEnd);
+for (const fragment of [
+  'from("units_of_measure")',
+  'from("stock_transfer_lines")',
+  'from("stock_count_lines")',
+  'rpc("inventory_fifo_aging"',
+  "ensureMovementSourceLookups("
+]) {
+  assert.ok(followUpLoad.includes(fragment), "Independent inventory follow-up must remain in the parallel loading phase: " + fragment);
+}
+assert.ok(!followUpLoad.includes('const unitCatalogResult=await'), "Unit catalog must not become a sequential request after product-unit loading");
+
 console.log("Inventory workflow contract checks passed: branch-scoped counts, RPC state transitions and ledger-only stock movements.");
 console.log("Database RLS, concurrency, valuation and rollback acceptance tests remain mandatory before production.");
 
