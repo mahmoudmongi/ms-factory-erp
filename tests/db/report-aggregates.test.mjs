@@ -370,3 +370,17 @@ test('display metrics: initial dashboard returns counts and only recent headers'
   assert.ok(display[0].recent.length<=8);
   await db.close();
 });
+
+test('display metrics: accounting statements and cash flow match source rows', async () => {
+  const db=await openDb();
+  await asUser(db,USER_A);
+  const { rows: source }=await db.query(`select * from public.accounting_financial_statement('${BRANCH_A}','1900-01-01','2026-12-31','trial_balance')`);
+  const { rows: display }=await db.query(`select * from public.accounting_statement_display('${BRANCH_A}','1900-01-01','2026-12-31','trial_balance')`);
+  assert.equal(Number(display[0].metrics.total),source.reduce((n,r)=>n+Number(r.closing_debit||0),0));
+  assert.equal(Number(display[0].metrics.secondary),source.reduce((n,r)=>n+Number(r.closing_credit||0),0));
+  const { rows: flow }=await db.query(`select * from public.report_cash_flow_display('${BRANCH_A}','1900-01-01','2026-12-31')`);
+  assert.equal(Number(flow[0].metrics.count),flow[0].rows.length);
+  const { rows: aging }=await db.query(`select * from public.report_invoice_aging_display('${BRANCH_A}','sales_invoice','2026-12-31')`);
+  assert.equal(Number(aging[0].metrics.total),aging[0].rows.reduce((n,r)=>n+Number(r.remaining_base),0));
+  await db.close();
+});
