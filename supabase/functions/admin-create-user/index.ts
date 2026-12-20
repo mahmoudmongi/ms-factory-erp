@@ -111,7 +111,7 @@ Deno.serve(async(req:Request)=>{
     if(moduleAccess.some((item:any)=>item.access_level!=="inherit"&&accessRank[String(item.access_level)]>accessRank[getCallerModuleLevel(branchId,String(item.module_code))]))return json({error:"You cannot grant module access beyond your own access."},403);
    }
   }
-  const validLevels=new Set(["none","read","write"]);
+  const validLevels=new Set(["inherit","none","read","write"]);
   const moduleCodes=moduleAccess.map((item:any)=>String(item?.module_code??""));
   if(moduleAccess.length>modules.length||new Set(moduleCodes).size!==moduleCodes.length)return json({error:"Invalid module permission"},400);
   for(const item of moduleAccess)if(!item||!modules.includes(String(item.module_code))||!validLevels.has(String(item.access_level)))return json({error:"Invalid module permission"},400);
