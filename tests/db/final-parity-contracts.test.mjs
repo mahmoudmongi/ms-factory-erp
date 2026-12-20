@@ -20,6 +20,7 @@ test('critical accounting, manufacturing, settlement, and RPC parity contracts',
         pg_get_functiondef('public.edit_posted_cash_document(uuid,uuid,uuid,uuid,date,numeric,text,text,text)'::regprocedure) as cash_edit,
         pg_get_functiondef('private.renew_open_financial_periods()'::regprocedure) as period_renewal,
         pg_get_functiondef('private.create_sales_return_draft_impl(uuid,text,date,uuid,jsonb,text,text)'::regprocedure) as sales_return,
+        pg_get_functiondef('public.update_draft_invoice_line(uuid,uuid,uuid,uuid,numeric,numeric,numeric,text,numeric,numeric,numeric,numeric)'::regprocedure) as legacy_invoice,
         pg_get_functiondef('public.update_draft_invoice_line_with_reason(uuid,uuid,uuid,uuid,numeric,numeric,numeric,text,numeric,numeric,numeric,numeric,text)'::regprocedure) as reasoned_invoice,
         pg_get_functiondef('public.update_draft_trade_document_line_with_reason(uuid,uuid,uuid,uuid,numeric,numeric,numeric,text)'::regprocedure) as reasoned_trade
     `);
@@ -65,6 +66,8 @@ test('critical accounting, manufacturing, settlement, and RPC parity contracts',
     assert.equal((lookup.match(/il\.unit_code/g) || []).length, 1);
     assert.equal((lookup.match(/il\.conversion_to_base/g) || []).length, 1);
 
+    assert.match(d.legacy_invoice, /public\.update_draft_invoice_line_with_reason/);
+    assert.match(d.legacy_invoice, /Legacy compatibility: client did not provide an edit reason/);
     assert.match(d.reasoned_invoice, /p_reason/);
     assert.match(d.reasoned_trade, /p_reason/);
 
@@ -85,7 +88,7 @@ test('critical accounting, manufacturing, settlement, and RPC parity contracts',
         has_function_privilege('service_role','public.dashboard_invoice_outstanding(uuid,date)','EXECUTE') as service_dashboard
     `);
     assert.equal(grants[0].anon_invoice, false);
-    assert.equal(grants[0].auth_invoice, false);
+    assert.equal(grants[0].auth_invoice, true);
     assert.equal(grants[0].service_invoice, false);
     assert.equal(grants[0].auth_invoice_impl, false);
     assert.equal(grants[0].auth_trade, false);
