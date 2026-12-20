@@ -40,7 +40,7 @@ export default function TradingPage({language,kind,canWrite=false,canTreasuryVie
  const ar=language==="ar",t=text[language][kind],isSales=kind==="sales";
  const [rows,setRows]=useState<DocumentView[]>([]),[parties,setParties]=useState<Party[]>([]),[products,setProducts]=useState<Product[]>([]),[productUnits,setProductUnits]=useState<UnitMapping[]>([]),[baseCurrency,setBaseCurrency]=useState("EGP");
  const [orderTotalCount,setOrderTotalCount]=useState(0),[orderDraftCount,setOrderDraftCount]=useState(0),[orderQuantityTotal,setOrderQuantityTotal]=useState(0),[orderAmountTotal,setOrderAmountTotal]=useState(0),[hasMoreOrders,setHasMoreOrders]=useState(false);
- const orderLoadTokenRef=useRef(0);
+ const orderLoadTokenRef=useRef(0),orderAbortRef=useRef<AbortController|null>(null);
  const partyBalances=usePartyBalances(isActive);
  const [query,setQuery]=useState(""),[searchCameraOpen,setSearchCameraOpen]=useState(false),[dateRange,setDateRange]=useState({from:"",to:""}),[show,setShow]=useState(false),[selectedDocument,setSelectedDocument]=useState<DocumentView|null>(null),[loading,setLoading]=useState(true),[saving,setSaving]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState("");
  const [draftParty,setDraftParty]=useState(""),[draftLines,setDraftLines]=useState<DraftLine[]>([{product:"",productSearch:"",variant:"",unit:"",quantity:"1",price:"0",discount:"0"}]);
@@ -95,14 +95,17 @@ export default function TradingPage({language,kind,canWrite=false,canTreasuryVie
  async function load(append=false){
   if(!supabase){setError(t.config);setLoading(false);return;}
   const requestToken=++orderLoadTokenRef.current;
+  orderAbortRef.current?.abort();
+  const controller=new AbortController();
+  orderAbortRef.current=controller;
   const offset=append?rows.length:0;
   setLoading(true);setError("");
   if(!append){setRows([]);setOrderTotalCount(0);setOrderDraftCount(0);setOrderQuantityTotal(0);setOrderAmountTotal(0);setHasMoreOrders(false);}
   try{
    const scope=await getErpScope();
    const [partyResult,productResult,registerResult,orgResult]=await Promise.all([
-    fetchAllRows(supabase.from("parties").select("id,party_code,name_ar,name_en,party_kind").eq("is_active",true).order("party_code").order("id")),
-    fetchAllRows(supabase.from("products").select("id,sku,name_ar,name_en,base_unit,is_active,barcode").eq("is_active",true).order("sku").order("id")),
+    fetchAllRows(supabase.from("parties").select("id,party_code,name_ar,name_en,party_kind").eq("is_active",true).order("party_code").order("id").abortSignal(controller.signal)),
+    fetchAllRows(supabase.from("products").select("id,sku,name_ar,name_en,base_unit,is_active,barcode").eq("is_active",true).order("sku").order("id").abortSignal(controller.signal)),
     (supabase as any).rpc("trade_order_register_page",{
       p_branch_id:scope.branchId,
       p_document_type:isSales?"sales_order":"purchase_order",
@@ -111,8 +114,8 @@ export default function TradingPage({language,kind,canWrite=false,canTreasuryVie
       p_search:query.trim()||null,
       p_from_date:dateRange.from||null,
       p_to_date:dateRange.to||null
-    }),
-    supabase.from("organizations").select("base_currency").eq("id",scope.organizationId).single()
+    }).abortSignal(controller.signal),
+    supabase.from("organizations").select("base_currency").eq("id",scope.organizationId).single().abortSignal(controller.signal)
    ]);
    if(requestToken!==orderLoadTokenRef.current)return;
    if(partyResult.error)throw partyResult.error;
@@ -123,8 +126,8 @@ export default function TradingPage({language,kind,canWrite=false,canTreasuryVie
    const docs=payload.rows||[];
    const productRows=productResult.data||[],productIds=productRows.map(x=>x.id);
    const [variantResult,unitResult]=await Promise.all([
-    productIds.length?fetchRowsInChunks<Variant>((chunk)=>(supabase as any).from("product_variants").select("id,product_id,size_code,color_code,barcode").in("product_id",chunk),productIds):{data:[],error:null},
-    productIds.length?fetchRowsInChunks<UnitMapping>((chunk)=>(supabase as any).from("product_units").select("id,product_id,unit_code,conversion_to_base,is_purchase_unit,is_sales_unit").in("product_id",chunk),productIds):{data:[],error:null}
+    productIds.length?fetchRowsInChunks<Variant>((chunk)=>(supabase as any).from("product_variants").select("id,product_id,size_code,color_code,barcode").in("product_id",chunk).abortSignal(controller.signal),productIds):{data:[],error:null},
+    productIds.length?fetchRowsInChunks<UnitMapping>((chunk)=>(supabase as any).from("product_units").select("id,product_id,unit_code,conversion_to_base,is_purchase_unit,is_sales_unit").in("product_id",chunk).abortSignal(controller.signal),productIds):{data:[],error:null}
    ]);
    if(requestToken!==orderLoadTokenRef.current)return;
    if(variantResult.error)throw variantResult.error;
@@ -145,8 +148,8 @@ export default function TradingPage({language,kind,canWrite=false,canTreasuryVie
    setHasMoreOrders(offset+docs.length<Number(payload.total_count||0));
    setDraftParty(v=>v||(partyResult.data?.find(x=>isSales?x.party_kind==="customer"||x.party_kind==="both":x.party_kind==="supplier"||x.party_kind==="both")?.id||""));
    setDraftLines(v=>v.length?v.map(line=>{const product=productRowsWithVariants.find(x=>x.id===line.product)||productRowsWithVariants[0];return {...line,product:line.product||(product?.id||""),productSearch:line.productSearch||(product?productSearchLabel(product):""),variant:line.variant||(product?.variants[0]?.id||""),unit:line.unit||product?.base_unit||""};}):[{product:productRowsWithVariants[0]?.id||"",productSearch:productRowsWithVariants[0]?productSearchLabel(productRowsWithVariants[0]):"",variant:productRowsWithVariants[0]?.variants[0]?.id||"",unit:productRowsWithVariants[0]?.base_unit||"",quantity:"1",price:"0",discount:"0"}]);
-  }catch(e){if(requestToken===orderLoadTokenRef.current)setError(getDatabaseError(e,language));}
-  finally{if(requestToken===orderLoadTokenRef.current)setLoading(false);}
+  }catch(e){if(requestToken===orderLoadTokenRef.current&&!controller.signal.aborted)setError(getDatabaseError(e,language));}
+  finally{if(requestToken===orderLoadTokenRef.current){setLoading(false);if(orderAbortRef.current===controller)orderAbortRef.current=null;}}
  }
  // Orders data (parties/products/orders/variants) is only needed by the
   // orders tab. The default view is invoices, whose page loads its own data —
@@ -162,7 +165,7 @@ export default function TradingPage({language,kind,canWrite=false,canTreasuryVie
     ordersLoadedKeyRef.current=key;
     void load();
    },query.trim()?250:0);
-   return ()=>window.clearTimeout(timer);
+   return ()=>{window.clearTimeout(timer);orderAbortRef.current?.abort();};
   },[isActive,language,kind,salesView,purchaseView,query,dateRange.from,dateRange.to]);
   useEffect(()=>{
    const apply=()=>{
