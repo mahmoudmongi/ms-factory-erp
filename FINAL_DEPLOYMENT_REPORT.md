@@ -48,3 +48,8 @@ Live Production Postgres logs show four repeated SQLSTATE 22023 errors on the fi
 ## Function catalog comparison
 
 Live comparison: 445 Test functions vs 453 Production functions; 51 same-signature function definitions differ, one private function is Test-only and nine private Manager-import functions are Production-only. All 11 views have matching definitions. Six inspected manufacturing issue/dispatch helpers match between environments. Migration parity must be handled with forward-only, per-function review.
+
+
+## Production backup preflight — confirmed blocker
+
+One-time read-only GitHub Actions preflight run `50562871163` failed because all five required secrets were empty/unavailable to that workflow: `PRODUCTION_DATABASE_URL`, `B2_BUCKET`, `B2_KEY_ID`, `B2_APP_KEY`, and `B2_REGION`. The job stopped before connecting to Production or B2. No backup was produced and no bucket/database objects were changed. The secrets must be configured in GitHub Actions before backup readiness can be re-tested.
