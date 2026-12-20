@@ -98,3 +98,15 @@ The idempotent constraint migration `enforce_positive_one_sided_journal_lines` w
 - Cron: Production 168/168 successful runs in the last seven days; Test 31/31 successful runs in the retained window (history begins 2026-12-19 16:05 UTC). No failures observed.
 - Vault: zero stored secrets in both projects; no application functions reference Vault. Data API Exposed Schemas remain a Dashboard-only verification gate.
 - No Production DB/Auth/Worker write, migration, deployment, or business-data change occurred.
+
+
+## Superseding live checkpoint — 2026-12-21 01:00 +02:00
+
+This section supersedes any earlier status above that says Production Worker is still v346, v350 is preview-only, or that deployment approval is pending.
+
+- Owner explicitly approved the Production promotion. Cloudflare now confirms Worker `ms-factory-erp` is 100% on version v350 (`3a2947c6-7a88-42c9-b83b-0226dbc288cc`), deployment `71cc401e-9831-4fe8-a5c9-698d6997bccf`, created 2026-12-20 22:58:39 UTC. v346 (`7efd8c37-6ae9-4fea-b056-fd5595eaf0b6`) remains available as rollback target. v351 was observed deployed before the explicit approval; the approved v350 was then promoted and is the current 100% deployment.
+- Latest main HEAD at promotion: `a2cca506a849b510c11a39b4d3a774b12b2a15c4`. CI run `50690672586` completed SUCCESS across all three jobs: build (contract suite, npm audit, typecheck/build, artifact upload), edge-functions, and db-invariants (including environment isolation).
+- Both Supabase projects rechecked ACTIVE_HEALTHY. Supabase issue scans completed for security/performance/health; only the owner-accepted paid-plan leaked-password warning remains. In the last 24-hour log window queried, no >=400 responses were returned; Test had two successful Realtime websocket 101 events, while Production returned no retained log rows. This is limited telemetry and is not a substitute for authenticated UI tests.
+- Interactive Browser session remains unavailable; therefore no authenticated end-to-end UI acceptance or post-deploy browser regression has been claimed. Cloudflare Worker logs/traces are disabled, and direct external HTTP health probing was unavailable in the connected tools.
+- All other open gates remain unchanged: R1 migration history requires supported evidence-backed dispositions/repair plan; R3 independent verification of Data API exposed-schema allowlist; R5 interactive UI acceptance; R6 five GitHub Actions backup secrets; R7 isolated backup/restore drill; R8 fresh Manager snapshot and signed receiving/quality/cost records; R10 Accounting sign-off on FIFO/GL variances; R11 final signed handoff after closure.
+- No Production database, Auth, stock, journal, FIFO, settlement, GL or business-data changes were made during this checkpoint.
