@@ -12,7 +12,7 @@ begin
     where c.conrelid='public.journal_lines'::regclass
       and c.contype='c'
       and pg_catalog.pg_get_constraintdef(c.oid) ~*
-        'debit > \\(0\\)::numeric.*credit = \\(0\\)::numeric.*credit > \\(0\\)::numeric.*debit = \\(0\\)::numeric'
+        'debit > \(0\)::numeric.*credit = \(0\)::numeric.*credit > \(0\)::numeric.*debit = \(0\)::numeric'
   ) then
     alter table public.journal_lines
       add constraint journal_lines_exactly_one_side_positive
