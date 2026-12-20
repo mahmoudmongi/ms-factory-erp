@@ -243,3 +243,15 @@
 ## تصحيح إضافي بعد فحص الملفات المرفقة ومصدر التصنيع الخارجي
 - BUG-MFG-22023 / أول مرحلة تعهيد: فحص مصدر `src/modules/production/ProductionStagesPage.tsx` على main أكد أن `requiresDispatchWarehouse(op)` لا يطلب مخزناً للمرحلة الأولى من أمر التعهيد، ويرسل `p_warehouse_id:null`؛ المراحل اللاحقة فقط تتطلب مخزن WIP. اختبار Test rollback السابق أثبت نجاح/رفض الحالات الصحيحة. إذن ملاحظة `FINAL_REMAINING_TASKS.md` التي تنتظر PR #51 قديمة؛ الإصلاح موجود بالفعل على main، ولا تنشئ PR أو تعِد دمجه.
 - الملفات المرفقة المتاحة للمصالحة Manager هي snapshots مؤرخة 2026-12-06 (Manager-API2-Exports manifest، Sales-Details-New، Items Details، Pur_Item_Details)، وليست snapshot حديثة بعد تغييرات 15–20 ديسمبر. لا تستخدمها كتعليمات استلام أو لتعديل المخزون/التكلفة/GL/FIFO. يلزم Manager export حديث وسجلات استلام/جودة/تكلفة معتمدة.
+
+
+## تحديث استمرارية — توافق واجهة الصلاحيات مع Production Edge Function (2026-12-20)
+- بموافقة المستخدم، تم فحص Cloudflare Production Worker وSupabase Production Edge Function قراءةً فقط قبل اتخاذ الإجراء؛ لم تُنفذ أي كتابة أو Migration أو استعلام تعديل على قاعدة البيانات.
+- الحالة قبل الإجراء: Worker `ms-factory-erp` كان على version 350 بنسبة 100% (version ID `3a2947c6-7a88-42c9-b83b-0226dbc288cc`).
+- التحقق الحي من Supabase Production project `kgnucuzqiauufyiageez`: Edge Function `admin-create-user` نشطة على version 4 و`verify_jwt=true`. المصدر المنشور يقبل فقط مستويات `none/read/write` ولا يقبل `inherit`.
+- كود main الحالي (SHA `44319834dc7bd30db1f3308a9062940aabe4ee7c`) وواجهة `src/modules/users/UsersPage.tsx` يدعمان `inherit`. commit `61a25c26131c4ea56169cf2dad9b77b0ee0b6801` أدخل نوع/خيار `inherit` في الواجهة عند 15:51:23Z، وcommit `ad11867c542881dd8a25a0e47b3c87002110ca44` غيّر القيمة الافتراضية المرسلة إلى `inherit` عند 15:53:55Z. Worker version 346 أُنشئ عند 15:50:15Z قبل هذين التغييرين؛ version 348 أُنشئ عند 15:57:40Z بعدهما. لم تُظهر commits التطبيق اللاحقة حتى version 350 تغييرات واجهة أخرى؛ الإصدارات 349/350 نتجت عن تحديثات توثيقية.
+- Worker `ms-factory-erp` هو static-assets Worker (`has_assets=true`, `has_modules=false`) وإعداداته الحية لا تحتوي bindings. لذلك rollback لا يغير Edge Function أو موارد مرتبطة أو بيانات قاعدة البيانات.
+- تم تنفيذ rollback مؤقت إلى Worker version 346 ID `7efd8c37-6ae9-4fea-b056-fd5595eaf0b6` عبر إنشاء deployment جديد ID `0958e856-dc62-4716-99c1-533dcb1c754a` عند 2026-12-20T18:11:08.425581Z؛ تأكد Cloudflare API أن deployment الجديد يوجه 100% من الحركة إلى version 346. لم يتم حذف versions 348–350.
+- هذا إجراء توافق مؤقت: لا تعِد نشر واجهة `inherit` إلى Production قبل تحديث/التحقق من Edge Function Production وتوافقها مع كود main. لم يتم نشر Edge Function Production في هذه الخطوة.
+- التحقق الحي اقتصر على Cloudflare deployment API؛ محاولة فتح عنوان Worker عبر أداة الويب لم تكن متاحة، لذلك لم يُسجل smoke test بصري/تفاعلي للواجهة. يلزم اختبار واجهة Production بعد توفر جلسة متصفح تفاعلية.
+- لم يتم تغيير Supabase Production DB أو Test DB أو أي migrations، ولم يتم تعديل إعدادات Worker أو bindings أو secrets.
