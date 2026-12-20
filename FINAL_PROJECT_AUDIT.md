@@ -115,7 +115,7 @@ The migration name `enforce_positive_one_sided_journal_lines` already existed in
 
 ## Manager ↔ ERP source-document reconciliation update — 2026-12-20
 
-The user-provided Manager API export and Excel files were parsed and reconciled against live Production documents and stock valuation. The three Manager production orders (Lacoste 480, Armani 320, Tommy 360) are marked Complete; purchase/sales line quantities match ERP posted invoices. The Manager item snapshot vs ERP stock reveals exact missing production quantities: 480 + 320 + 360 = 1,160 units. Corresponding inventory-value gap is EGP 94,821.94. MGR-PO-27 has an 8-unit plan conflict (Manager 320 vs ERP planned 312). The API export contains zero goods receipts, zero receipt lines and zero production-order-cost records, so accepted/rejected quantities and cost allocations remain unproven. No receipt, stock, journal, valuation, or FIFO changes were made.
+The user-provided Manager API export and Excel files were parsed and reconciled against live Production documents and stock valuation. The three Manager production orders (Lacoste 480, Armani 320, Tommy 360) are marked Complete; purchase/sales line quantities match ERP posted invoices. The Manager 2026-12-06 snapshot differs from ERP by 480 + 320 + 360 = 1,160 units and EGP 94,821.94 in value. This is a snapshot delta, not a receipt recommendation: the 480-unit MGR-PO-26 receipt was explicitly reversed on 2026-12-15 because goods were never received; MGR-PO-27/28 remain unverified. MGR-PO-27 has an 8-unit plan conflict (Manager 320 vs ERP planned 312). The API export contains zero goods receipts, zero receipt lines and zero production-order-cost records, so accepted/rejected quantities and cost allocations remain unproven. No receipt, stock, journal, valuation, or FIFO changes were made.
 
 
 ## Final catalog parity refinement — 2026-12-20
@@ -215,3 +215,7 @@ A synthetic two-stage subcontract fixture was created only inside a Test transac
 - Stage 2 with no source warehouse was rejected with SQLSTATE 22023.
 - After recording an accepted 360-unit receipt from stage 1 into a branch-valid WIP warehouse, dispatch of stage 2 through that warehouse succeeded and created exactly one send transaction plus one custody dispatch.
 - The transaction was rolled back. Follow-up queries confirmed the temporary stage, receipt transaction, send transaction and custody rows were all absent; the original job and first stage returned to their prior draft/pending/zero-completed state.
+
+
+### Journal-only finished-goods postings (read-only)
+A Production-branch query found 15 posted journals affecting account 1320 with no linked stock-movement rows; their net is credit EGP 66,751.7227. Notable entries include `FIFO-RESTATE-2026` (+EGP 50,071.25 debit), `FIFO-CUT-PHANTOM` (+EGP 3,364.95 debit), MGR-PO-26 reversal (−EGP 29,877.408), Lacoste COGS correction (−EGP 72,469.4465), and `ADJREC09` (−EGP 16,922.6749). These are accounting-only postings, not stock movements; their supporting review trail must be considered when reconciling GL 1320 to FIFO. No adjustment was made.
