@@ -72,6 +72,7 @@ export default function DashboardPage({language,onNavigate,widgetKeys,chartKeys,
    // Reveal the dashboard as soon as its core counts and recent documents are ready.
    // Financial/treasury aggregates continue in the background and fill their cards independently.
    setLoading(false);
+   await new Promise(resolve=>setTimeout(resolve,60));
    { const recentDocs=(d.data||[]) as DocumentRow[]; if(recentDocs.length){ void (async()=>{ try{
     const recentPartyIds=[...new Set(recentDocs.map(x=>x.party_id).filter(Boolean))] as string[],recentDocIds=recentDocs.map(x=>x.id);
     const recentDocIdsKey=recentDocIds.join(",");
