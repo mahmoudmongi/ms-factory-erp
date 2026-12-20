@@ -22,7 +22,7 @@ window.addEventListener("vite:preloadError", (event) => {
       window.location.reload();
     }
   } catch {
-    window.location.reload();
+    // If session storage is unavailable, leave recovery to the workspace boundary.
   }
 });
 
