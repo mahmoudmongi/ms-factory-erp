@@ -408,7 +408,24 @@ export default function TreasuryPage({language,canWrite=false,canSetup=false,vou
  const hasOpening=(type:"cash"|"bank",id:string)=>openingBalances.some(x=>(type==="cash"?x.cash_box_id:x.bank_account_id)===id);
  const fmt=(n:number,currency:string)=><><span className={n<0?"negative-value":""}>{n.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})}</span> <span className="currency-suffix">{currencyLabel(currency,ar)}</span></>;
  const fmtCard=(n:number,currency:string)=><><span className={n<0?"negative-value":""}>{fmtMoneyTrimmed(n)}</span> <span className="currency-suffix">{currencyLabel(currency,ar)}</span></>;
+ async function refreshVoucherParties(){
+  // A voucher must never rely on a stale empty party list. The shared query
+  // cache intentionally serves stale reference data for other screens, but
+  // the party picker is refreshed on every voucher open so permission/scope
+  // changes and newly-created parties are reflected immediately.
+  try{
+   const scope=await getErpScope();
+   const key=`treasury-reference:${scope.userId}:${scope.organizationId}:${scope.branchId}:parties`;
+   const rows=await getOrLoadCached<Party[]>(key,async()=>{
+    const result=await fetchAllRows<Party>(db.from("parties").select("id,party_code,name_ar,name_en,party_kind,phone").eq("organization_id",scope.organizationId).eq("is_active",true).order("party_code"));
+    if(result.error)throw result.error;
+    return result.data||[];
+   },{force:true,ttlMs:60_000,staleMs:0});
+   setParties(rows);
+  }catch(error){setError(getDatabaseError(error,language));}
+ }
  function openVoucher(v:"receipt"|"payment"){
+  void refreshVoucherParties();
   setKind(v);
   setDraft({party_id:"",invoice_id:"",cost_order_id:"",payment_method:"",account_id:"",currency_code:baseCurrency,exchange_rate:"",amount:"",document_date:localDateString(),reference_number:"",notes:""});
   setExpenseMode(false);setCostOrderMode(false);setExpenseAllocations([{id:crypto.randomUUID(),account_id:"",amount:"",memo:""}]);
