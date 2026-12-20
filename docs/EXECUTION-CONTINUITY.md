@@ -481,3 +481,44 @@ These are authorization/integrity differences, not merely a cosmetic version mis
 - لم تُنفذ تغييرات على Production DB/Auth/Worker أو على بيانات Test.
 - لا تزال بوابات إغلاق المشروع: هوية Test مخصصة واختبارات admin-create-user، تأكيد Data API Exposed Schemas من Dashboard، قرار/تحقق Auth leaked-password protection، استكمال migration-ledger source reconciliation، UI acceptance، backup/restore بعد إعداد الأسرار الناقصة، وتسوية Manager حديثة.
 - الحالة الإجمالية: `NOT READY — REMAINING BLOCKERS`. لا تعلن الإغلاق ولا تنشر Worker لمجرد أن v5 من Edge Function أصبح منشوراً.
+
+
+## 2026-12-21 — Live revalidation: Cron / Data API / Vault
+
+### Supabase project health
+- Production `kgnucuzqiauufyiageez` and Test `zscquwqjcjdzswbwzvsc` both report `ACTIVE_HEALTHY` (Postgres 17.12.0.002).
+- Read-only checks only; no SQL writes or settings changes in this checkpoint.
+
+### Cron
+- Both projects have `pg_cron 1.6.4` and exactly one active job, scheduled `5 * * * *`.
+- Job command is `select private.renew_open_financial_periods();`.
+- The function definitions match between Production and Test. It is SECURITY DEFINER with an empty search_path, uses the `Africa/Cairo` date, and updates end dates on open financial periods to maintain date boundaries.
+- Last seven days: 168/168 successful runs in each project; no failed runs in the inspected window.
+- No manual invocation or schedule changes were made.
+
+### Vault
+- Both projects have `supabase_vault 0.3.2`; `vault.secrets` contains zero rows in both.
+- No Cron job references Vault. The only Vault-related routines found are the extension's built-in crypto/create/update routines; no user-facing application function or scheduled task was identified as a consumer.
+- `anon` and `authenticated` have no Vault schema USAGE or direct SELECT on `vault.secrets`; do not add credentials to Vault without a concrete consumer. The backup runbook specifies GitHub Actions Secrets, not Vault.
+
+### Data API / schema exposure gate
+- `current_setting('pgrst.db_schemas', true)` is NULL in both database sessions, and no corresponding `pgrst.db_schemas` role setting was found for `postgres` or `authenticator`. This does NOT prove which schemas are configured in the Supabase Data API.
+- All public tables checked have RLS enabled (zero public tables without RLS).
+- `anon` has no USAGE on `private`; `authenticated` does have USAGE. Therefore the Dashboard Exposed Schemas list must be checked directly for Production and Test; confirm `private` is absent before closing the API exposure gate. No Dashboard configuration was changed.
+- Current SECURITY DEFINER counts: Production 235 total / 198 executable by authenticated; Test 227 total / 199 executable by authenticated. The known Test-only manual journal draft helper remains the documented difference; do not attempt count normalization.
+
+### GitHub / CI / branches
+- Current `main` head remains `ab5ec1b15eb6361f1e317d272dd0dd9e36f0d0f8`.
+- CI run `50679307853` completed successfully: build, edge-functions, and db-invariants all passed.
+- Branch list contains `main` plus `backup-main-20261219-104201`. The backup branch remains untouched; no branch deletion was performed.
+
+### Cloudflare Production
+- Read-only Cloudflare API check confirms deployment `0958e856-dc62-4716-99c1-533dcb1c754a` still routes 100% to Worker v346 `7efd8c37-6ae9-4fea-b056-fd5595eaf0b6`.
+- Uploaded Worker v350 remains a preview version and is not receiving Production traffic. No Worker deployment or traffic change was made.
+
+### Remaining blockers
+- Confirm actual Data API Exposed Schemas in Dashboard for both projects, specifically that `private` is not exposed.
+- Leaked Password Protection remains disabled in both projects; requires an explicit Auth settings decision.
+- Production backup remains blocked until all five GitHub Actions secrets are available and a presence-only preflight plus isolated restore drill succeeds. The workflow uses GitHub Secrets; Vault is not a substitute.
+- Runtime tests for `admin-create-user`, interactive UI acceptance, Manager reconciliation with fresh exports, and migration-ledger reconciliation remain open.
+- Overall status remains `NOT READY — REMAINING BLOCKERS`. No Production DB/Auth/Worker change was performed in this checkpoint.
