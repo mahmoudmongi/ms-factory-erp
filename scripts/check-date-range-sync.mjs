@@ -31,4 +31,11 @@ let previous = -1;
 for (const token of expected) { const index = toolbar.indexOf(token); assert.ok(index > previous, "Toolbar order must remain Export → Clear → Period → Year → Month → Week → Today"); previous = index; }
 assert.ok(source.includes('className="erp-period-bar"'), "Period chips must live in one compact bar instead of stacking rows");
 assert.ok(source.includes('className="erp-period-dates"'), "Custom dates must sit in one slim row under the period bar");
+const choose = source.slice(source.indexOf("function choose(next:Period)"), source.indexOf("function update("));
+assert.match(choose, /if\(next===period&&\(next==="today"\|\|next==="week"\|\|next==="month"\|\|next==="year"\)&&from&&to\)/, "Clicking the active day/week/month/year chip again must step to the previous range.");
+assert.match(choose, /next==="today"\)\{a\.setDate\(a\.getDate\(\)-1\);b\.setDate\(b\.getDate\(\)-1\);\}/, "Repeated Today must move both boundaries back one day.");
+assert.match(choose, /next==="week"\)\{a\.setDate\(a\.getDate\(\)-7\);b\.setDate\(b\.getDate\(\)-7\);\}/, "Repeated Week must move both boundaries back seven days.");
+assert.match(choose, /next==="month"\|\|next==="year"\)\{\(next==="month"\?stepMonth:stepYear\)\(a\);\(next==="month"\?stepMonth:stepYear\)\(b\);\}/, "Repeated Month/Year must use the existing month-end-safe previous-period stepping.");
+assert.match(choose, /setFrom\(na\);setTo\(nb\);emit\(na,nb\);return;/, "Previous-period selection must update both fields and notify the parent.");
+
 console.log("Date range all-history defaults and newest-first ordering checks passed.");
