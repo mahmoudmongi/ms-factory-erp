@@ -241,8 +241,7 @@ export default function TreasuryPage({language,canWrite=false,canSetup=false,vou
     for(const r of [allocationResult,accountAllocationResult])if(r.error)throw r.error;
     setAllocations((allocationResult.data||[]) as Allocation[]);
     setVoucherAccountAllocations((accountAllocationResult.data||[]) as VoucherAccountAllocation[]);
-    
-
+   }
 
    if(tab==="transfers"){
     const transferResult=await buildTransferRegisterQuery(scope.branchId,"id,transfer_number,transfer_date,source_type,source_cash_box_id,source_bank_account_id,source_wallet_account_id,destination_type,destination_cash_box_id,destination_bank_account_id,destination_wallet_account_id,currency_code,exchange_rate,amount,reference_number,notes,status,journal_id,source_name_ar,source_name_en,destination_name_ar,destination_name_en").range(transferPage*voucherPageSize,(transferPage+1)*voucherPageSize-1);
