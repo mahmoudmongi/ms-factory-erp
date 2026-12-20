@@ -281,7 +281,8 @@ test('display metrics: financial and aging totals match source reports', async (
   const base = r => Number(r.remaining)*Number(r.exchange_rate||1);
   assert.equal(Number(aging[0].receivables),invoices.filter(r=>r.document_type==='sales_invoice').reduce((n,r)=>n+base(r),0));
   assert.equal(Number(aging[0].payables),invoices.filter(r=>r.document_type!=='sales_invoice').reduce((n,r)=>n+base(r),0));
-  assert.equal(Number(aging[0].overdue_count),invoices.filter(r=>Number(r.remaining)>0.005 && r.due_date && r.due_date<'2026-12-31').length);
+  const { rows: overdue } = await db.query(`select count(*) as n from public.dashboard_invoice_outstanding('${BRANCH_A}','2026-12-31') where remaining>0.005 and due_date<'2026-12-31'`);
+  assert.equal(Number(aging[0].overdue_count),Number(overdue[0].n));
   const { rows: ledger } = await db.query(`select * from public.party_balances('${ORG_ID}','2026-12-31')`);
   const { rows: totals } = await db.query(`select * from public.dashboard_party_balance_totals('${ORG_ID}','2026-12-31')`);
   assert.equal(Number(totals[0].receivables),ledger.reduce((n,r)=>n+Math.max(Number(r.balance),0),0));
@@ -330,5 +331,32 @@ test('display metrics: compact finance and treasury contracts match source value
   const { rows: aging } = await db.query(`select * from public.dashboard_receivables_display('${BRANCH_A}','2026-12-31')`);
   const { rows: ledger } = await db.query(`select * from public.dashboard_party_balance_totals('${ORG_ID}','2026-12-31')`);
   assert.equal(Number(aging[0].result.net),Number(ledger[0].receivables)-Number(ledger[0].payables));
+  await db.close();
+});
+
+test('display metrics: recent documents and party aging expose server totals', async () => {
+  const db = await openDb();
+  await asUser(db, USER_A);
+  const { rows: recent } = await db.query(`select * from public.dashboard_recent_document_display('${BRANCH_A}',array['${SI1}'::uuid])`);
+  const { rows: lines } = await db.query(`select sum(line_total) as total from public.document_lines where document_id='${SI1}'`);
+  const { rows: doc } = await db.query(`select header_discount_amount from public.documents where id='${SI1}'`);
+  assert.equal(recent.length,1);
+  assert.equal(Number(recent[0].total),Math.max(0,Number(lines[0].total)-Number(doc[0].header_discount_amount||0)));
+  const { rows: display } = await db.query(`select * from public.report_party_aging_display('${BRANCH_A}','2026-12-31')`);
+  const { rows: source } = await db.query(`select * from public.report_party_aging_summary('${BRANCH_A}','2026-12-31')`);
+  assert.equal(Number(display[0].metrics.count),source.length);
+  assert.equal(Number(display[0].metrics.total),source.reduce((n,r)=>n+Number(r.receivable),0));
+  assert.equal(display[0].rows.length,source.length);
+  await db.close();
+});
+
+test('display metrics: operational summaries match stock movement totals', async () => {
+  const db = await openDb();
+  await asUser(db, USER_A);
+  const { rows: display } = await db.query(`select * from public.dashboard_operational_display('${BRANCH_A}',null,null)`);
+  const { rows: movements } = await db.query(`select * from public.dashboard_stock_movement_summary('${BRANCH_A}',null,null)`);
+  const production=movements.filter(r=>r.movement_type==='production_receipt');
+  assert.equal(Number(display[0].metrics.manufactured),production.reduce((n,r)=>n+Number(r.total_value),0));
+  assert.equal(Number(display[0].metrics.production_count),production.reduce((n,r)=>n+Number(r.movement_count),0));
   await db.close();
 });
