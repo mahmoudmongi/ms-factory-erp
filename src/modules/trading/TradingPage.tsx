@@ -115,7 +115,7 @@ export default function TradingPage({language,kind,canWrite=false,canTreasuryVie
       p_from_date:dateRange.from||null,
       p_to_date:dateRange.to||null
     }).abortSignal(controller.signal),
-    supabase.from("organizations").select("base_currency").eq("id",scope.organizationId).single().abortSignal(controller.signal)
+    supabase.from("organizations").select("base_currency").eq("id",scope.organizationId).abortSignal(controller.signal).single()
    ]);
    if(requestToken!==orderLoadTokenRef.current)return;
    if(partyResult.error)throw partyResult.error;
@@ -124,7 +124,7 @@ export default function TradingPage({language,kind,canWrite=false,canTreasuryVie
    if(orgResult.error)throw orgResult.error;
    const payload=(registerResult.data||{}) as {rows?:DocumentView[];total_count?:number;draft_count?:number;quantity_total?:number;amount_total?:number};
    const docs=payload.rows||[];
-   const productRows=productResult.data||[],productIds=productRows.map(x=>x.id);
+   const productRows=(productResult.data||[]) as Array<{id:string;sku:string;name_ar:string;name_en:string|null;base_unit:string;is_active:boolean;barcode:string|null}>,productIds=productRows.map((x:{id:string})=>x.id);
    const [variantResult,unitResult]=await Promise.all([
     productIds.length?fetchRowsInChunks<Variant>((chunk)=>(supabase as any).from("product_variants").select("id,product_id,size_code,color_code,barcode").in("product_id",chunk).abortSignal(controller.signal),productIds):{data:[],error:null},
     productIds.length?fetchRowsInChunks<UnitMapping>((chunk)=>(supabase as any).from("product_units").select("id,product_id,unit_code,conversion_to_base,is_purchase_unit,is_sales_unit").in("product_id",chunk).abortSignal(controller.signal),productIds):{data:[],error:null}
@@ -135,9 +135,10 @@ export default function TradingPage({language,kind,canWrite=false,canTreasuryVie
    const variantRows=(variantResult.data||[]) as Variant[];
    const variantMap=new Map<string,Variant[]>();
    for(const variant of variantRows){const list=variantMap.get(variant.product_id)||[];list.push(variant);variantMap.set(variant.product_id,list);}
-   const productRowsWithVariants=productRows.map(product=>({...product,variants:variantMap.get(product.id)||[]})) as Product[];
+   const productRowsWithVariants=productRows.map((product:typeof productRows[number])=>({...product,variants:variantMap.get(product.id)||[]})) as Product[];
    setBaseCurrency(orgResult.data.base_currency||"EGP");
-   setParties((partyResult.data||[]) as Party[]);
+   const partyRows=(partyResult.data||[]) as Party[];
+    setParties(partyRows);
    setProducts(productRowsWithVariants);
    setProductUnits((unitResult.data||[]) as UnitMapping[]);
    setRows(current=>append?[...current,...docs]:docs);
@@ -146,7 +147,7 @@ export default function TradingPage({language,kind,canWrite=false,canTreasuryVie
    setOrderQuantityTotal(Number(payload.quantity_total||0));
    setOrderAmountTotal(Number(payload.amount_total||0));
    setHasMoreOrders(offset+docs.length<Number(payload.total_count||0));
-   setDraftParty(v=>v||(partyResult.data?.find(x=>isSales?x.party_kind==="customer"||x.party_kind==="both":x.party_kind==="supplier"||x.party_kind==="both")?.id||""));
+   setDraftParty(v=>v||(partyRows.find((x:Party)=>isSales?x.party_kind==="customer"||x.party_kind==="both":x.party_kind==="supplier"||x.party_kind==="both")?.id||""));
    setDraftLines(v=>v.length?v.map(line=>{const product=productRowsWithVariants.find(x=>x.id===line.product)||productRowsWithVariants[0];return {...line,product:line.product||(product?.id||""),productSearch:line.productSearch||(product?productSearchLabel(product):""),variant:line.variant||(product?.variants[0]?.id||""),unit:line.unit||product?.base_unit||""};}):[{product:productRowsWithVariants[0]?.id||"",productSearch:productRowsWithVariants[0]?productSearchLabel(productRowsWithVariants[0]):"",variant:productRowsWithVariants[0]?.variants[0]?.id||"",unit:productRowsWithVariants[0]?.base_unit||"",quantity:"1",price:"0",discount:"0"}]);
   }catch(e){if(requestToken===orderLoadTokenRef.current&&!controller.signal.aborted)setError(getDatabaseError(e,language));}
   finally{if(requestToken===orderLoadTokenRef.current){setLoading(false);if(orderAbortRef.current===controller)orderAbortRef.current=null;}}
