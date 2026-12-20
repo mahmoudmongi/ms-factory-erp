@@ -477,3 +477,23 @@ test('display metrics: account drilldown supplies running balances', async () =>
   if(d.rows.length)assert.equal(Number(d.rows[d.rows.length-1].running_balance),Number(d.metrics.balance));
   await db.close();
 });
+
+test('dashboard drilldowns return rows and server column totals', async () => {
+  const db=await openDb();
+  await asUser(db,USER_A);
+  const keys=['products','warehouses','parties','customersOnly','suppliersOnly','documents',
+    'salesInvoices','purchaseInvoices','currency:EGP','cash','bank','wallets','cashBankCombined','cashBoxes',
+    'inventoryValue','inventoryItems','lowStock','revenue','net','cashIn','cashOut','expenses','netCash','grossMargin',
+    'overdue','dueSoon','overdueSales','overduePurchases','salesReturns','purchaseReturns','periodMoves',
+    'receivables','payables','working','openOrders','manufactured','producedReceipts','stockMovements'];
+  for(const key of keys){
+    const {rows}=await db.query('select * from public.dashboard_drilldown_display($1,$2,null,$3)',[BRANCH_A,key,'2026-12-31']);
+    assert.ok(Array.isArray(rows[0].rows),key);
+    assert.equal(typeof rows[0].totals,'object',key);
+    for(const [column,total] of Object.entries(rows[0].totals)){
+      const expected=rows[0].rows.reduce((n,r)=>n+(typeof r[column]==='number'?r[column]:0),0);
+      assert.ok(Math.abs(Number(total)-expected)<0.00001, key+': '+column);
+    }
+  }
+  await db.close();
+});
