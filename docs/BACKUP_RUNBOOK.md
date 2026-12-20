@@ -23,17 +23,10 @@
 3. احفظ الأسرار في GitHub بنفس أسماء الخطوة السابقة: `B2_BUCKET`، `B2_KEY_ID`، `B2_APP_KEY`، و`B2_REGION` (سر أو Variable).
 
 ## التشغيل
-- **يدوياً من GitHub**: Actions ← **Database Backup (Production)** ← Run workflow (يمكن ضبط `retain_days`).
-- **من جهازك محلياً**: ثبّت أدوات PostgreSQL client (فيها `pg_dump`) ثم في PowerShell:
-  ```powershell
-  $env:PRODUCTION_DATABASE_URL = '<Production connection string>'
-  $env:EXPECTED_SUPABASE_PROJECT_REF = 'kgnucuzqiauufyiageez'
-  $env:B2_BUCKET = 'ms-factory-erp-backups'; $env:B2_KEY_ID = '...'; $env:B2_APP_KEY = '...'; $env:B2_REGION = 'us-west-001'
-  npm run backup:db            # نسخة + رفع
-  npm run backup:db -- --dry-run      # تحقق من الإعدادات فقط
-  npm run backup:db -- --local-only   # نسخة محلية فقط في backups-local/
-  ```
-  الرفع يحتاج AWS CLI مثبتاً؛ بدونه يعمل `--local-only`.
+- **Cloud only — GitHub Actions**: شغّل workflow **Database Backup (Production)** من تبويب Actions بعد التأكد أن الملف موجود على الفرع الافتراضي وأن أسرار GitHub المطلوبة موجودة. لا تشغّل النسخ من جهاز المطور، ولا تستخدم `npm run backup:db` محلياً لهذا المشروع.
+- لا تشغّل workflow قبل التحقق من metadata لأسماء الأسرار الخمسة المطلوبة؛ لا يمكن استنتاج وجودها من وجود ملف workflow. لا تُظهر قيم الأسرار في logs أو التقارير.
+- حالياً الفرع الافتراضي هو `main`، والنسخة الموجودة عليه هي workflow خاص بـQA؛ أما workflow Production موجود على `development-next`. لذلك لا تعتبر النسخ الاحتياطي Production مفعلاً حتى تتم مراجعة ونقل workflow الإنتاج إلى الفرع الافتراضي دون استبدال أو تعطيل نسخة QA.
+- بعد تفعيل workflow على الفرع الافتراضي، يكون التشغيل من GitHub Actions فقط، مع `retain_days` الافتراضي 30 يوماً أو قيمة يحددها مسؤول النظام.
 
 ## المخرجات والاحتفاظ
 - في الباكت تحت `backups/`: `ms-factory-erp-production-<التاريخ-الوقت>.dump` وملف `.manifest.json` مرافق (SHA-256، الحجم، git_sha، عدد عناصر TOC، تاريخ الإنشاء).
