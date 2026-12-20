@@ -525,3 +525,17 @@ test('report table display returns server totals for every report and filtered s
   }
   await db.close();
 });
+
+test('purchase register provides server totals and page summaries', async () => {
+  const db=await openDb();
+  await asUser(db,USER_A);
+  const {rows}=await db.query('select * from public.purchase_invoice_register_display($1,$2)',[BRANCH_A,[PI1]]);
+  assert.equal(rows.length,1);
+  assert.equal(Number(rows[0].invoice_total),210);
+  assert.equal(Number(rows[0].additional_cost),0);
+  assert.equal(Number(rows[0].page_summary.total),210);
+  assert.equal(Number(rows[0].page_summary.outstanding),Number(rows[0].outstanding));
+  const {rows:detail}=await db.query('select * from public.purchase_invoice_display($1,$2,true)',[BRANCH_A,[PI1]]);
+  assert.deepEqual(detail[0].costs,[]);
+  await db.close();
+});
