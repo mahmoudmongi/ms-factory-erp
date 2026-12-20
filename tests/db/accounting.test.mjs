@@ -2313,7 +2313,7 @@ test('journal lines require exactly one positive debit or credit (SQLSTATE 23514
   await expectReject(
     () => db.exec(`
       insert into public.journal_lines(journal_id,account_code,account_id,debit,credit,currency_code)
-      values ('${journalId}','1000','${CASH_ID}',0,0,'EGP')
+      values ('${journalId}','1000',null,0,0,'EGP')
     `),
     'zero/zero journal line must be rejected',
     '23514',
