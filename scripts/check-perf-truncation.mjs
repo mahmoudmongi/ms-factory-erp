@@ -26,7 +26,8 @@ const settings = read("src/modules/settings/SettingsPage.tsx");
 assert.doesNotMatch(settings, /\.limit\(500\)/, "Exchange rates must not be capped at the newest 500 rows");
 
 const users = read("src/modules/users/UsersPage.tsx");
-for (const table of ["profiles", "user_roles", "role_permissions", "user_branch_access", "user_module_access"]) {
+assert.doesNotMatch(users, /from\("role_permissions"\)/, "Users page must not load the role-permission matrix when role inheritance is preserved server-side.");
+for (const table of ["profiles", "user_roles", "user_branch_access", "user_module_access"]) {
   assert.match(users, new RegExp(`fetchAllRows\\(db\\.from\\("${table}"\\)`), `Users page ${table} must page via fetchAllRows, not a bare single query (1000-row cap)`);
 }
 
