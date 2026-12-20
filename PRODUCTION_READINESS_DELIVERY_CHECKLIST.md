@@ -487,3 +487,10 @@
 - Live Production FIFO reconciliation refreshed: 76 product/warehouse/variant combinations, 0 quantity mismatches, 12 value differences > EGP 0.01; aggregate layer minus movement value EGP 4,313.981513. Fifteen posted account-1320 journals lack linked stock movements (net credit EGP 66,751.7227). No FIFO/GL adjustment was made.
 - Backup remains blocked by missing GitHub Actions secrets: `PRODUCTION_DATABASE_URL`, `B2_BUCKET`, `B2_KEY_ID`, `B2_APP_KEY`, `B2_REGION`. No secret values were accessed or changed.
 - Interactive UI acceptance, independent PostgREST exposure confirmation, migration-ledger supported repair, fresh Manager evidence, Accounting sign-off, Production Worker deployment, and backup/restore drill remain open. Overall status stays NOT READY.
+
+
+## Corrected migration reconciliation — 2026-12-21
+
+The previous preliminary name normalization did not strip trailing 14-digit timestamp suffixes. Corrected mapping now removes leading and trailing 14-digit timestamps plus known sync/duplicate suffixes: 395 shared normalized names, 31 Test-only, 55 Production-only; 394 shared version sets differ and one matches. Thirty Production and six Test ledger names have no current main source file; six current source names are absent from both ledgers. See the refreshed CSV/MD mapping.
+- The earlier normalization under-counted matches because it stripped only leading timestamps. The refreshed map also strips trailing timestamps, correctly mapping ledger names such as `invoice_settlement_branch_rpc_20261215130000` to their current source file. No database change was made.
+- Read-only live private SECURITY DEFINER inventory: Production 235 / Test 227; zero missing search_path, 143 / 135 empty paths, 92 non-empty pinned paths each, zero anon/PUBLIC EXECUTE, authenticated EXECUTE 198 / 199. Non-empty paths remain subject to helper dependency review; no settings/grants were modified.
