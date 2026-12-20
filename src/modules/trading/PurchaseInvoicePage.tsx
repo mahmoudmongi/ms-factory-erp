@@ -31,7 +31,6 @@ async function cachedResult<T>(query:any,key:string,force=false,ttlMs=15_000):Pr
 }
 
 type Invoice=Pick<Tables<"documents">,"id"|"document_number"|"document_date"|"status"|"party_id"|"currency_code"|"due_date"|"notes"|"header_discount_amount"|"header_discount_rate">;
-type InvoiceSettlement=Pick<Tables<"invoice_settlement_status">,"invoice_document_id"|"invoice_total"|"paid_amount"|"returned_amount"|"outstanding_amount"|"payment_status">;
 type InvoiceMeta=Pick<Tables<"purchase_invoices">,"document_id"|"purchase_order_id"|"journal_id"|"warehouse_id">;
 type Variant=Pick<Tables<"product_variants">,"id"|"product_id"|"size_code"|"color_code"|"barcode">;
 type InvoiceLine=Pick<Tables<"document_lines">,"id"|"document_id"|"product_id"|"variant_id"|"quantity"|"unit_price"|"discount_amount"|"line_total"|"received_quantity"|"accepted_quantity"|"rejected_quantity"|"unit_code"|"conversion_to_base"|"legacy_source_item_name"> & {purchase_invoice_allocations?:{receipt_line_id:string|null}[]};
@@ -49,7 +48,7 @@ const copy={
 
 export default function PurchaseInvoicePage({language,canWrite=false,isActive=true,initialDocumentId="",onDocumentOpened}:{language:Language;canWrite?:boolean;isActive?:boolean;initialDocumentId?:string;onDocumentOpened?:()=>void}){
  const ar=language==="ar",t=copy[language];
- const [invoices,setInvoices]=useState<Invoice[]>([]),[invoiceMeta,setInvoiceMeta]=useState<InvoiceMeta[]>([]),[settlements,setSettlements]=useState<InvoiceSettlement[]>([]),[journalNumbers,setJournalNumbers]=useState<Map<string,string>>(new Map());
+ const [invoices,setInvoices]=useState<Invoice[]>([]),[invoiceMeta,setInvoiceMeta]=useState<InvoiceMeta[]>([]),[journalNumbers,setJournalNumbers]=useState<Map<string,string>>(new Map());
  const [invoiceLines,setInvoiceLines]=useState<InvoiceLine[]>([]);
  const [products,setProducts]=useState<Product[]>([]),[parties,setParties]=useState<Party[]>([]),[warehouses,setWarehouses]=useState<Warehouse[]>([]),[currencies,setCurrencies]=useState<Currency[]>([]),[units,setUnits]=useState<Unit[]>([]);
  const [loading,setLoading]=useState(true),[show,setShow]=useState(false),[saving,setSaving]=useState(false),[posting,setPosting]=useState(""),[cancelling,setCancelling]=useState(""),[restoring,setRestoring]=useState("");
@@ -236,17 +235,16 @@ export default function PurchaseInvoicePage({language,canWrite=false,isActive=tr
    // Variants, product units and the register meta/lines/settlements depend
    // only on phase-1 results (productIds / invoiceIds) — fetch them in ONE
    // parallel batch instead of three sequential round-trips.
-   const [variantResult,productUnitResult,meta,il,settlementResult,registerDisplayResult]=await Promise.all([
+   const [variantResult,productUnitResult,meta,il,registerDisplayResult]=await Promise.all([
     productIds.length?fetchCachedRowsInChunks<Variant>((chunk)=>(supabase as any).from("product_variants").select("id,product_id,size_code,color_code,barcode").in("product_id",chunk),productIds,referenceKey+"product-variants",{force}):{data:[],error:null},
     productIds.length?fetchCachedRowsInChunks<UnitMapping>((chunk)=>(supabase as any).from("product_units").select("id,product_id,unit_code,conversion_to_base,is_base,is_purchase_unit,is_sales_unit").in("product_id",chunk),productIds,referenceKey+"product-units",{force}):{data:[],error:null},
     invoiceIds.length?fetchCachedRowsInChunks<InvoiceMeta>((chunk)=>(supabase as any).from("purchase_invoices").select("document_id,purchase_order_id,journal_id,warehouse_id").in("document_id",chunk),invoiceIds,operationalKey+"invoice-meta:"+invoiceIdsKey,{force,ttlMs:15_000}):{data:[],error:null},
     invoiceIds.length?fetchCachedRowsInChunks<InvoiceLine>((chunk)=>(supabase as any).from("document_lines").select("id,document_id,product_id,variant_id,quantity,unit_price,discount_amount,line_total,received_quantity,accepted_quantity,rejected_quantity,unit_code,conversion_to_base,legacy_source_item_name,purchase_invoice_allocations(receipt_line_id)").in("document_id",chunk),invoiceIds,operationalKey+"invoice-lines:"+invoiceIdsKey,{force,ttlMs:15_000}):{data:[],error:null},
-    invoiceIds.length?cachedResult<any>((supabase as any).rpc("invoice_settlement_for_branch",{p_branch_id:scope.branchId,p_invoice_ids:invoiceIds}),operationalKey+"settlements:"+invoiceIdsKey,force,15_000):{data:[],error:null},
     invoiceIds.length?cachedResult<any>((supabase as any).rpc("purchase_invoice_register_display",{p_branch_id:scope.branchId,p_ids:invoiceIds}),operationalKey+"purchase-display:"+invoiceIdsKey,force,15_000):{data:[],error:null},
    ]);
    if(variantResult.error)throw variantResult.error;
    if(productUnitResult.error)throw productUnitResult.error;
-   if(meta.error)throw meta.error;if(il.error)throw il.error;if(settlementResult.error)throw settlementResult.error;if(registerDisplayResult.error)throw registerDisplayResult.error;
+   if(meta.error)throw meta.error;if(il.error)throw il.error;if(registerDisplayResult.error)throw registerDisplayResult.error;
    const variantRows=(variantResult.data||[]) as Variant[],variantMap=new Map<string,Variant[]>();
    for(const variant of variantRows){const list=variantMap.get(variant.product_id)||[];list.push(variant);variantMap.set(variant.product_id,list);}
    const unitMap=new Map<string,UnitMapping[]>();
@@ -259,7 +257,7 @@ export default function PurchaseInvoicePage({language,canWrite=false,isActive=tr
    setInvoiceDisplayById(new Map(serverDisplayRows.map(row=>[String(row.document_id),row])));
    const summary=serverDisplayRows[0]?.page_summary;
    setInvoicePageSummary(summary?{currency_count:Number(summary.currency_count||0),currency:String(summary.currency||""),total:Number(summary.total||0),paid:Number(summary.paid||0),returned:Number(summary.returned||0),outstanding:Number(summary.outstanding||0)}:{currency_count:0,currency:"",total:0,paid:0,returned:0,outstanding:0});
-   setInvoices(invoiceRows);setInvoiceMeta((meta.data||[]) as InvoiceMeta[]);setSettlements((settlementResult.data||[]) as InvoiceSettlement[]);
+   setInvoices(invoiceRows);setInvoiceMeta((meta.data||[]) as InvoiceMeta[]);
    
    setInvoiceLines(invoiceLineRows);setProducts(productRowsWithVariants);setUnits((unitResult.data||[]) as Unit[]);setParties((party.data||[]) as Party[]);setWarehouses((w.data||[]) as Warehouse[]);setCurrencies((cur.data||[]) as Currency[]);
    const baseCurrency=org.data?.base_currency||"EGP";
@@ -332,9 +330,8 @@ async function createPurchaseItem(e:FormEvent<HTMLFormElement>){
  const invoiceNetTotal=Math.max(0,invoiceSubtotalAfterLineDiscounts-oneStepHeaderDiscount);
  const metaByInvoice=new Map(invoiceMeta.map(x=>[x.document_id,x]));
  useEffect(()=>{const ids=[...new Set(invoiceMeta.map(m=>m.journal_id).filter(Boolean))] as string[];const missing=ids.filter(id=>!journalNumbers.has(id));if(!missing.length||!supabase)return;let alive=true;fetchRowsInChunks<any>((chunk)=>(supabase as any).from("journals").select("id,journal_number").in("id",chunk),missing).then(({data})=>{if(!alive||!data)return;setJournalNumbers(prev=>{const next=new Map(prev);data.forEach(j=>next.set(j.id,j.journal_number||""));return next;});});return ()=>{alive=false;};},[invoiceMeta]);
- const settlementByInvoice=new Map(settlements.map(x=>[x.invoice_document_id||"",x]));
- const settlementLabel=(id:string)=>{const status=invoiceDisplayById.get(id)?.payment_status||settlementByInvoice.get(id)?.payment_status;if(!status)return "—";return status==="settled"?t.settled:status==="partial"?t.partial:t.unpaid;};
- const settlementAmount=(id:string,key:"paid_amount"|"returned_amount"|"outstanding_amount")=>Number(settlementByInvoice.get(id)?.[key]||0);
+ const settlementLabel=(id:string)=>{const status=invoiceDisplayById.get(id)?.payment_status;if(!status)return "—";return status==="settled"?t.settled:status==="partial"?t.partial:t.unpaid;};
+ const settlementAmount=(id:string,key:"paid_amount"|"returned_amount"|"outstanding_amount")=>Number((invoices.find(invoice=>invoice.id===id) as any)?.[key]||0);
  const invoiceTotal=(id:string)=>Number(invoiceDisplayById.get(id)?.invoice_total||0);
  const invoiceOutstanding=(id:string)=>Number(invoiceDisplayById.get(id)?.outstanding||0);
  function toggleInvoiceSort(key:string){if(invoiceSortKey!==key){setInvoiceSortKey(key);setInvoiceSortDirection("desc");}else if(invoiceSortDirection==="desc")setInvoiceSortDirection("asc");else{setInvoiceSortKey("date");setInvoiceSortDirection("desc");}}
