@@ -1,13 +1,13 @@
 # FINAL REMAINING TASKS — MS Factory ERP
 
 **Overall status:** `NOT READY — EXTERNAL APPROVALS / ACCOUNTING EVIDENCE / MIGRATION HISTORY REMAIN`  
-**Last live verification:** 2026-12-20  
-**Work branch:** `development-next`  
+**Last live verification:** 2026-12-21  
+**Work branch:** `main` only  
 **Production branch:** `main`
 
 ## Executive state
 
-- Latest targeted Production hotfix PR #51 is open, mergeable, and all CI jobs passed (run `50563425686`: build, Edge Functions, DB invariants). It is intentionally not merged because merging to `main` triggers the Production Worker deployment and project instructions require separate approval.
+- PR #51 (`fix: allow direct dispatch from first subcontract stage`) is already merged into `main` (merge commit `16736094e050245daff17175497e457cf3594395`). The fix is present in current main source. Production Worker still routes 100% to v346; v350 is an uploaded preview version, not the active Production deployment. No deployment was performed during the latest continuation.
 - Development Worker #256 is deployed with the first-subcontract-stage NULL-warehouse fix against Test. Production Worker remains unchanged and still contains the old warehouse-required UI.
 - Test transaction checks for first/later subcontract dispatch, material issue, duplicate prevention, expense voucher, balanced journal, and mandatory edit reasons passed and were rolled back. No fixture residue remains.
 - No Production business-data, stock, journal, FIFO, settlement or Worker change was made in this audit. One idempotent/no-op constraint migration was re-applied to both Supabase projects; see R1 for the resulting duplicate ledger entries.
@@ -20,7 +20,7 @@
 | R2 | Schema parity | OPEN — TWO COLUMN DIFFERENCES | Both environments have 103 public tables, 11 views, 193 RLS policies, 626 indexes and 943 constraints. All 193 policy definitions, 11 view definitions and 68 public user-trigger definitions match; six PostgreSQL event triggers also exist in each. Production has `created_at` on `journals` and `stock_movements`; both are NOT NULL with default `now()`. Do not add/backfill these on Test with synthetic historical timestamps; decide on a source-backed migration strategy. |
 | R3 | Private SECURITY DEFINER exposure | PARTIALLY VERIFIED — API CONFIG CHECK OPEN | No public SECURITY DEFINER, missing/unsafe pinned search_path, or anon/PUBLIC execute on reviewed private import helpers was found. Authenticated has USAGE on schema `private` and EXECUTE on many private SECURITY DEFINER routines (199 Test / 198 Production); authenticated/anon cannot CREATE in public/private. Confirm `private` is excluded from PostgREST exposed schemas and review authenticated helper dependencies before closure. |
 | R4 | Auth leaked-password protection | BLOCKED — DASHBOARD SETTING | Both Test and Production report `auth_leaked_password_protection`. Enable Supabase Auth password-security leaked-password protection after reviewing policy, then rerun the issue scan. No supported Auth configuration action is available through the connected Supabase tool. |
-| R5 | Manufacturing SQLSTATE 22023 | BACKEND VERIFIED — PRODUCTION RELEASE GATE OPEN | Root cause: first subcontract stage must dispatch directly with `p_warehouse_id=NULL`; UI on Production `main` incorrectly required/sent a warehouse. Test transaction verified first-stage NULL dispatch, later-stage NULL rejection (22023), later-stage valid WIP warehouse success, one send transaction and one custody dispatch; all rolled back. Development Worker #256 includes the fix. PR #51 CI passed all three jobs and is mergeable. Await separate approval before merge/deployment, then perform authenticated UI retest. |
+| R5 | Manufacturing SQLSTATE 22023 | FIX MERGED TO MAIN — PRODUCTION DEPLOYMENT / UI RETEST OPEN | Main source contains the first-stage direct-dispatch fix and regression assertions. PR #51 was merged as `16736094e050245daff17175497e457cf3594395`. Live Cloudflare state still routes 100% of Production traffic to Worker v346; v350 is preview-only. Do not deploy or change traffic without separate explicit Production approval. After an approved release, perform authenticated UI retest. |
 | R6 | UI acceptance | BLOCKED — INTERACTIVE BROWSER CONTROL | A read-only authenticated browser snapshot showed zero warehouses/loading while an authenticated SQL-role check returned six visible Test warehouses. No click/refresh/Network/Console control is available. The 18 UI acceptance areas still require an interactive authorized browser session and recorded outcomes. |
 | R7 | Production backup readiness | BLOCKED — FIVE GITHUB SECRETS MISSING | One-time preflight run `50562871163` confirmed these secrets are unavailable: `PRODUCTION_DATABASE_URL`, `B2_BUCKET`, `B2_KEY_ID`, `B2_APP_KEY`, `B2_REGION`. It exited before DB/B2 access. Add them in GitHub Actions Secrets (never commit or paste values into chat), then rerun the preflight. Preserve the QA backup workflow on `main`. |
 | R8 | Backup + Restore Drill | OPEN — DEPENDS ON R7 | After R7, run a guarded Production backup to private B2, validate manifest SHA-256 and pg_restore TOC, then restore only into an isolated temporary target and compare critical table counts/invariants. Never restore over Production. |
@@ -60,7 +60,7 @@ All figures below are scoped to Production organization `23de778d-b852-42d5-9403
 
 ## CI and PR evidence
 
-- PR #51 targets `main`, contains only the first-subcontract-stage direct-dispatch UI fix and regression assertions, is open/mergeable, and passed CI run `50563425686` (build, edge-functions, db-invariants).
+- PR #51 is merged into `main` as `16736094e050245daff17175497e457cf3594395`; its original CI run `50563425686` passed build, edge-functions, and db-invariants.
 - PR25 and PR26 remain untouched.
 - Latest documentation-only branch CI run `50564968524` was still in progress at last check; the targeted hotfix PR CI is complete and green.
 - No standalone lint command is configured in `package.json`; TypeScript checking is included in the successful build.
@@ -72,7 +72,7 @@ The idempotent constraint migration `enforce_positive_one_sided_journal_lines` w
 ## Safety constraints retained
 
 - PR25 and PR26 untouched.
-- PR #51 not merged; no Production Worker deployment without separate approval.
+- PR #51 merged; no Production Worker deployment or traffic change without separate approval.
 - No Supabase reset/deletion.
 - No manual migration-ledger edits or blind replay.
 - No Production stock, journal, settlement, FIFO, COGS or balance changes.
@@ -85,3 +85,14 @@ The idempotent constraint migration `enforce_positive_one_sided_journal_lines` w
 - Current Supabase migration ledgers: Test 400 / Production 421; normalized names 357 shared, 37 Test-only, 61 Production-only; duplicate normalized names Test 6 / Production 3. No ledger edits or historical replays were performed.
 - PR #51 remains open/mergeable and targets `main`; do not merge without the separately required Production Worker approval. PR25/PR26 untouched.
 - Cloudflare dev latest version remains `c23c622c-949a-490a-8897-f5f814625415` (2026-12-20 00:24:44 UTC); Production remains `d9d44e65-b76d-42bd-aee9-f7cc728d9480` (2026-12-19 20:21:43 UTC). No deployments performed.
+
+
+## Live revalidation — 2026-12-21 continuation
+
+- PR #51 is merged and the first-subcontract-stage fix is present in current `main`; the previous "PR open" wording above is superseded by this checkpoint.
+- Cloudflare Production remains 100% on Worker v346. Worker v350 is uploaded with preview only. No deployment or traffic update was performed.
+- `admin-create-user` is ACTIVE on Production v5 and Test v10, `verify_jwt=true` in both; deployed `index.ts` matches `main` byte-for-byte in both projects. Runtime invocation tests remain blocked by the available connector surface; recent logs do not show calls to this function.
+- CI on docs-only main commit `57f380be032912b253b57ee7045c4f79e403def7` run `50686536077`: build and edge-functions succeeded; db-invariants was still running at the time of this note.
+- Cron: Production 168/168 successful runs in the last seven days; Test 31/31 successful runs in the retained window (history begins 2026-12-19 16:05 UTC). No failures observed.
+- Vault: zero stored secrets in both projects; no application functions reference Vault. Data API Exposed Schemas remain a Dashboard-only verification gate.
+- No Production DB/Auth/Worker write, migration, deployment, or business-data change occurred.
