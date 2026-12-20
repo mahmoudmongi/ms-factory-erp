@@ -875,3 +875,25 @@ test('production material issue: duplicate JSON lines cannot bypass planned rema
   assert.equal(Number(movements.n),0,'failed duplicate-line payload must leave no issue movement');
   await db.close();
 });
+
+
+test('subcontract material edits cannot remove used materials or complete with unaccounted dispatches', async () => {
+  const db = await createTestDb();
+  const { rows } = await db.query(`
+    select pg_get_functiondef(
+      'private.edit_subcontract_job_materials_impl(uuid,jsonb,text)'::regprocedure
+    ) as definition
+  `);
+  const definition = rows[0].definition;
+  assert.match(
+    definition,
+    /v_mat\.sent_quantity > 0 or v_mat\.consumed_quantity > 0[\s\S]*v_mat\.returned_quantity > 0 or v_mat\.waste_quantity > 0/,
+    'material removal must be blocked after dispatch, consumption, return, or waste',
+  );
+  assert.match(
+    definition,
+    /m\.sent_quantity <> m\.consumed_quantity \+ m\.returned_quantity \+ m\.waste_quantity/,
+    'job must not become ready_to_receive while sent material remains unaccounted',
+  );
+  await db.close();
+});
