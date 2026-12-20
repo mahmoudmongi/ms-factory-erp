@@ -86,3 +86,12 @@ Total quantity difference: 1,160 units; snapshot valuation gap: EGP 94,821.94. P
 - 626 public index definitions, 193 RLS policies, 11 view definitions, and 69 trigger definitions are identical.
 - Both environments have 943 constraints; reviewed journal-line and stock-direction checks are semantically equivalent.
 - Remaining confirmed column drift: Production-only `created_at` on `journals` and `stock_movements`. No timestamps were synthesized.
+
+
+## Migration history and Test data limitations
+
+- Exact ledger comparison: Test 400 rows / 394 unique names (6 duplicates); Production 421 / 418 unique (3 duplicates). 357 normalized names shared; 37 Test-only; 61 Production-only. Only one shared name has the same version value; 356 shared names have different version values.
+- Branch contains 426 migration files; 12 are not recorded in either ledger. Six Test and 36 Production ledger names have no matching current source file. Do not replay or manually repair.
+- Test is not a production-data clone: 5 journals, 10 journal lines, 5 documents, 3 parties vs Production 1,230 journals, 2,816 lines, 232 documents, 38 parties.
+- Journal party attribution is 0 lines in Test vs 166 in Production. A transaction-wrapped dry run of the source migrations on Test was rolled back and affected zero rows due the absent Manager dataset.
+- Settlement view and branch RPC are invoker in both environments; the view is security_invoker + security_barrier. Private schema exposure in PostgREST still needs dashboard/config verification.
