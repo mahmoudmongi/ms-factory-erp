@@ -1743,7 +1743,7 @@ No PR25/PR26, Production data, Production Worker, Supabase reset, or migration l
 
 - [x] Parsed Manager API export and uploaded Items, Purchase Details and Sales Details workbooks.
 - [x] Reconciled posted ERP purchase/sales documents to Manager line details.
-- [x] Confirmed exact finished-goods gaps: Lacoste 480, Armani 320, Tommy 360; total 1,160 units.
+- [x] Confirmed Manager-vs-ERP snapshot deltas: Lacoste 480, Armani 320, Tommy 360; total 1,160 units. MGR-PO-26's 480 was explicitly reversed as never received.
 - [x] Quantified snapshot value gap: EGP 94,821.94.
 - [ ] Manager API export has no goods receipt, receipt-line or production-order-cost records. Original signed production/quality records and costing evidence are still needed.
 - [ ] Resolve Armani MGR-PO-27 planned qty conflict (ERP 312 vs Manager completed 320).
@@ -1797,7 +1797,7 @@ No PR25/PR26, Production data, Production Worker, Supabase reset, or migration l
 - GitHub Actions preflight 50562871163 confirmed all five Production backup secrets are unavailable to the workflow. No backup or restore was attempted. Add secrets or configure the correct GitHub Environment, rerun preflight, then run guarded backup and an isolated GitHub Actions restore drill. Preserve main's QA backup workflow.
 
 ### Manager reconciliation / no-write rule
-- The MGR-PO-26 original receipt journal MF-D073B12D405147 was reversed by MF-62C2E8465B8E44; the posted reversal records that goods were never received and the 480-unit receipt was reversed to zero. The zero-quantity stock movement is historical only. WIP EGP 30,102.408 reconciles to material issues EGP 29,877.408 plus freight EGP 225.
+- The MGR-PO-26 original receipt journal MF-D073B12D405147 was reversed by MF-62C2AC2137E74F; the posted reversal records that goods were never received and the 480-unit receipt was reversed to zero. The zero-quantity stock movement is historical only. WIP EGP 30,102.408 reconciles to material issues EGP 29,877.408 plus freight EGP 225.
 - Manager API Lacoste totalCost exceeds the Excel snapshot by EGP 144,050 (=335×430), with invoice 138 costOfSales zero. The finished-goods quantity roll-forward remains 1,160 units and EGP 94,821.94 value gap; MGR-PO-27 has an 8-unit plan discrepancy. Original receipt/quality and production-cost documents plus explicit accounting approval are still required.
 - No Production stock, receipt, journal, FIFO or balance adjustments were made.
 
@@ -1813,3 +1813,5 @@ See root-level FINAL_PROJECT_AUDIT.md, FINAL_REMAINING_TASKS.md, FINAL_DEPLOYMEN
 - [ ] Get a post-2026-12-15 Manager snapshot and signed acceptance records before considering any MGR-PO-27/28 receipt. Do not change stock/GL/FIFO.
 
 - A second live QA transaction verified the later-stage path: stage 2 rejects a missing warehouse and succeeds only when the previous stage has accepted output in a branch-valid WIP warehouse. All synthetic fixtures rolled back.
+
+- [x] Identified 15 posted account-1320 journals without linked stock movements, net credit EGP 66,751.7227. Major FIFO/MGR corrections require accounting support review; no GL/FIFO write.
