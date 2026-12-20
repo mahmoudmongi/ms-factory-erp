@@ -420,3 +420,18 @@ assert.ok(subcontracting.includes('select("id,status").eq("id",activeJob).eq("or
 assert.ok(subcontracting.includes('select("id").eq("id",warehouseId).eq("branch_id",scope.branchId).eq("is_active",true).maybeSingle()'), "Subcontract material dispatch must validate an active same-branch warehouse before RPC.");
 assert.ok(stages.includes("hasIncompletePriorStage(active)") && stages.includes("requiresDispatchWarehouse(active)"), "External stage dispatch must block incomplete prior stages and determine whether a warehouse is required.");
 assert.ok(stages.includes("p_warehouse_id:needsWarehouse?sendDraft.warehouse_id:null"), "The first external subcontract stage must dispatch without a factory warehouse; later stages pass the selected warehouse.");
+
+
+// Independent production reference requests must start together once their
+// parent IDs are known; avoid serial waits for BOM lines and subcontract receipts.
+assert.ok(
+  internalProduction.includes("const [vr,pu,bl]=await Promise.all([") &&
+  internalProduction.indexOf('from("bom_lines")') > internalProduction.indexOf("const [vr,pu,bl]=await Promise.all(["),
+  "BOM lines must load in parallel with product variants and units after BOM/product IDs are available"
+);
+assert.ok(
+  subcontracting.includes("const [vr,pu,r]=await Promise.all([") &&
+  subcontracting.indexOf('from("subcontract_job_receipts")') > subcontracting.indexOf("const [vr,pu,r]=await Promise.all(["),
+  "Subcontract receipts must load in parallel with product variants and units after job/product IDs are available"
+);
+console.log("Production reference-loading parallelism checks passed.");
