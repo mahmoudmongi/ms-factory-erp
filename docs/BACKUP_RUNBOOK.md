@@ -19,7 +19,7 @@
 
 ### 2) Backblaze B2 — `B2_BUCKET` / `B2_KEY_ID` / `B2_APP_KEY` / `B2_REGION`
 1. أنشئ Bucket **خاص (Private)** — الاسم المقترح: `ms-factory-erp-backups` — ودوّن منطقته (مثلاً `us-west-001`).
-2. من **App Keys → Add a New Application Key**: القدرات `listFiles` و`writeFiles` و`deleteFiles`، ومحددة بهذا الباكت فقط (ليست Master Key).
+2. من **App Keys → Add a New Application Key**: القدرات `listFiles` و`readFiles` و`writeFiles` و`deleteFiles`، ومحددة بهذا الباكت فقط (ليست Master Key). يحتاج `readFiles` إلى فحص `head-object` لأحجام الملفات بعد الرفع.
 3. احفظ الأسرار في GitHub بنفس أسماء الخطوة السابقة: `B2_BUCKET`، `B2_KEY_ID`، `B2_APP_KEY`، و`B2_REGION` (سر أو Variable).
 
 ## التشغيل
