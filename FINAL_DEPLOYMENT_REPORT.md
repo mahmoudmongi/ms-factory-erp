@@ -73,11 +73,11 @@ One-time read-only GitHub Actions preflight run `50562871163` failed because all
 
 ## Manager ↔ ERP reconciliation from user-provided source files
 
-Manager export (2026-12-06) and uploaded Excel workbooks reconcile the missing output quantities exactly:
+Manager export (2026-12-06) and uploaded Excel workbooks reconcile the Manager-vs-ERP snapshot deltas:
 - Lacoste: Manager closing 481 vs ERP 1; difference 480 (Manager production order 480 Complete).
 - Armani: Manager closing 320 vs ERP 0; difference 320 (Manager production order 320 Complete; ERP plan is 312, an 8-unit conflict).
 - Tommy: Manager closing 374 vs ERP 14; difference 360 (Manager order 360 Complete; prior 360 output and purchase/sales flows already match ERP).
-Total quantity difference: 1,160 units; snapshot valuation gap: EGP 94,821.94. Posted ERP purchases and sales match the Manager spreadsheets. Manager API export has no goods receipts, receipt lines or production-order-cost records; accepted/rejected quantities and unit costs are not evidenced. No inventory/financial write was performed.
+Total snapshot delta: 1,160 units; value delta: EGP 94,821.94. MGR-PO-26's 480-unit portion was explicitly reversed because goods were never received; do not post it again. Posted ERP purchases and sales match the Manager spreadsheets. Manager API export has no goods receipts, receipt lines or production-order-cost records; accepted/rejected quantities and unit costs are not evidenced. No inventory/financial write was performed.
 
 
 ## Final lexical schema comparison
@@ -128,7 +128,7 @@ PR #51 is open/mergeable and all CI checks passed (run `50563425686`: build, edg
 - No standalone lint script is configured in `package.json`; build TypeScript checks passed, but a separate lint pass cannot be claimed.
 
 ### MGR-PO-26 / accounting evidence
-- Original journal `MF-D073B12D405147` was reversed by `MF-62C2E8465B8E44`; the posted reversal explicitly states the 480 units were never received and the receipt was reversed to zero. The zero-quantity movement is historical only. WIP EGP 30,102.408 equals material issues EGP 29,877.408 plus freight EGP 225. No receipt or balance change was made.
+- Original journal `MF-D073B12D405147` was reversed by `MF-62C2AC2137E74F`; the posted reversal explicitly states the 480 units were never received and the receipt was reversed to zero. The zero-quantity movement is historical only. WIP EGP 30,102.408 equals material issues EGP 29,877.408 plus freight EGP 225. No receipt or balance change was made.
 - Manager API Lacoste totalCost exceeds the Excel snapshot by EGP 144,050, exactly 335 sold units × EGP 430; invoice 138 reports costOfSales zero. The GL/FIFO residuals remain unresolved and are documented in the Manager reconciliation report.
 
 **Deployment conclusion remains `NOT READY — REMAINING BLOCKERS`.**
@@ -141,3 +141,5 @@ The zero-quantity stock-movement row for MGR-PO-26 is linked to original receipt
 MGR-PO-27/28 have no ERP receipt, movement, cost or journal records. Their Manager Complete status requires signed receiving/quality records before any receipt is posted. Main Production branch GL/FIFO deltas: 1300 −EGP 70.6516; 1320 +EGP 32,881.7818; WIP 1310 EGP 30,102.408. No changes made.
 
 - Subsequent-stage live QA: a synthetic stage-2 dispatch rejected a missing warehouse, then succeeded with accepted prior-stage output and a branch-valid WIP warehouse; all synthetic rows were rolled back and verified absent.
+
+- Additional read-only check: 15 posted Production-branch journals hit account 1320 without linked stock movements (net credit EGP 66,751.7227). Major examples: FIFO-RESTATE-2026, FIFO-CUT-PHANTOM, MGR-PO-26 reversal, Lacoste COGS correction and ADJREC09. These require journal support review; do not rebuild FIFO.
