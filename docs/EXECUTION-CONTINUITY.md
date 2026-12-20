@@ -255,3 +255,15 @@
 - هذا إجراء توافق مؤقت: لا تعِد نشر واجهة `inherit` إلى Production قبل تحديث/التحقق من Edge Function Production وتوافقها مع كود main. لم يتم نشر Edge Function Production في هذه الخطوة.
 - التحقق الحي اقتصر على Cloudflare deployment API؛ محاولة فتح عنوان Worker عبر أداة الويب لم تكن متاحة، لذلك لم يُسجل smoke test بصري/تفاعلي للواجهة. يلزم اختبار واجهة Production بعد توفر جلسة متصفح تفاعلية.
 - لم يتم تغيير Supabase Production DB أو Test DB أو أي migrations، ولم يتم تعديل إعدادات Worker أو bindings أو secrets.
+
+
+## متابعة الاستمرارية بعد Rollback — 2026-12-20
+- تمت إعادة قراءة السجل على main بعد rollback؛ HEAD وقت المراجعة هو `3f0adf38950e772800756ffd7b056237d3a11118`.
+- CI Run `50661422004` على هذا SHA: `build` نجح (بما فيه `check:all` وnpm audit وVite build)، و`edge-functions` نجح؛ `db-invariants` كان ما زال قيد التنفيذ عند آخر فحص، فلا تسجل CI كاملاً أخضر حتى يكتمل.
+- تمت مقارنة `supabase/functions/admin-create-user/index.ts` على main مع النسخة المنشورة على Test: تطابق حرفي كامل (19,649 حرفاً)، Test version 10، `verify_jwt=true`. لم تكن هناك حاجة لإعادة النشر على Test.
+- Production Edge Function ما زالت version 4 ولا تقبل `inherit`؛ لم يتم تغييرها. Worker Production مؤقتاً version 346 بنسبة 100%. لا تعِد نشر التطبيق الحديث على Production قبل معالجة توافق Edge Function واختبارها؛ لا تغيير Production Edge Function أو Worker أو DB دون موافقة مستقلة.
+- إعادة جرد Test migration ledger عبر Supabase API: 440 صفاً، 426 اسماً مميزاً، 10 أسماء مكررة، وصفر تكرار في version. الأسماء العشرة المكررة: `accounting_financial_statements`, `accounting_report_branch_filter`, `accounting_cost_centers`, `accounting_cost_center_statement`, `revoke_public_execute_from_draft_mutation_impls`, `enforce_positive_one_sided_journal_lines`, `dashboard_drilldown_display`, `report_table_display` (مرتان لكل منها)، و`purchase_invoice_display`, `purchase_invoice_register_display` (أربع مرات لكل منهما).
+- Git tree على main عند SHA أعلاه يحتوي 458 ملف migration مميزاً. ملف `docs/MIGRATION_LEDGER_MAP.csv` الموجود مولد لفرع `development-next` وهو قديم ولا يمثل شجرة main الحالية؛ لا تستخدمه كمرجع نهائي للمصالحة. يجب إعادة بناء map من main ومقارنة Test/Production ledgers قبل أي خطة repair.
+- Supabase Test project ما زال ACTIVE_HEALTHY. أحدث Issues API على Test أظهر Warning واحداً فقط: Leaked Password Protection معطّل. لم يتم تعديل إعداد Auth.
+- لا توجد أي كتابة أو DDL أو migration أو تغيير بيانات في Test أو Production خلال هذه المتابعة.
+- العمل التالي الآمن: انتظار اكتمال CI، ثم إعادة بناء خريطة migration ledger من main ومقارنة مصادر SQL مع سجلات Test/Production قراءةً فقط. لا تنفذ `migration repair` ولا تعدّل ledger يدوياً.
