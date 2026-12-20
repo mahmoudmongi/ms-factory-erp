@@ -3,7 +3,7 @@
 آخر تحديث: 2026-12-20 (UTC+02:00)
 المستودع: https://github.com/mahmoudmongi/ms-factory-erp
 الفرع المعتمد: `main` فقط
-آخر Commit عمل: `941ba43fc604974957f8e03782c9a299a99c6c9b` (CI قيد التنفيذ).
+آخر Commit عمل: `941ba43fc604974957f8e03782c9a299a99c6c9b` (build وedge-functions نجحا؛ db-invariants قيد التنفيذ).
 
 ## قواعد التشغيل الثابتة
 - جميع التعديلات مباشرة على `main` فقط؛ ممنوع إنشاء فروع أو PRs أو worktrees.
@@ -17,7 +17,7 @@
 - لا تعتبر نجاح البناء وحده دليلاً على السلامة الوظيفية.
 
 ## المهمة الحالية
-المهمة 3 — UI/UX والتجاوب (In Progress).
+المهمة 4 — مراجعة API والأمان (In Progress).
 
 ## حالة المهام
 | المهمة | الحالة | ملاحظات |
@@ -25,9 +25,9 @@
 | 0. تجهيز العمل | Completed | تم التحقق من main وCommit وCI والفروع وPRs؛ إنشاء هذا السجل. |
 | 1. مراجعة معمارية الواجهة | Completed | تم عزل أخطاء تبويبات التصنيع الأربعة؛ contract suite وtypecheck/build وedge-functions نجحت على commit `5fbadbe`. DB invariants منفصلة عن الواجهة وما زالت قيد التنفيذ في CI. |
 | 2. SearchSelect وProductPicker والوصولية | Completed | CI Run `50644913843` على SHA `93090d2` نجح في build/contract suite وtypecheck وedge-functions؛ اختبار picker الجديد ضمن check:all. DB invariants لا تزال مستقلة وقيد التنفيذ. |
-| 3. UI/UX والتجاوب | In Progress | أضيفت assertions للمقاسات 390/768/1024/1440، RTL/LTR، light/dark، وحالات Loading/Empty/Error/Success؛ Regression test يثبت الضغط المتكرر على الفترة النشطة دون تعديل DateRangeFilter. CI للـ SHA `941ba43` قيد التنفيذ. |
+| 3. UI/UX والتجاوب | Blocked | المراجعة العقدية للمقاسات/الاتجاه/الثيم/حالات الواجهة وDateRangeFilter نجحت؛ اختبار العرض الحي عند 390/768/1024/1440 غير ممكن حالياً لأن Browser connector أعاد أن جلسة المتصفح الأصلية غير متاحة. لا ادعاء باختبار بصري. |
 
-| 4. API والأمان | Pending | Edge Functions، RPCs، AuthZ، scopes، RLS، grants، idempotency، validation. |
+| 4. API والأمان | In Progress | مراجعة Edge Functions وRPCs والصلاحيات والنطاقات وRLS والمنح والتحقق من payload وidempotency. |
 | 5. إدارة المستخدمين والصلاحيات | Pending | admin-create-user، منع privilege escalation، الاتساق والتراجع الذري. |
 | 6. مراجعة الأداء | Pending | Dashboard وSales/Purchase/Invoices/Settlements/Treasury/Inventory/Production/Subcontracting/Reports. |
 | 7. قاعدة بيانات Test | Pending | EXPLAIN، الفهارس، RLS، RPC performance، تكافؤ النتائج؛ Test فقط. |
@@ -66,7 +66,7 @@
 - تحقق اتجاه اللغة: App يضبط document direction إلى RTL للعربية وLTR للإنجليزية؛ قواعد الاتجاه موجودة في CSS.
 - تحقق الثيم: App يضبط light/dark، وقواعد dark theme موجودة؛ light هو النمط الأساسي.
 - تحقق حالات Loading/Empty/Error/Success من CSS classes الحالية.
-- لم تُنفذ جلسة متصفح حية لتغيير viewport أو التقاط screenshots؛ لا يُدّعى اجتياز بصري حي.
+- لم تُنفذ جلسة متصفح حية لتغيير viewport أو التقاط screenshots؛ محاولة قراءة الجلسات أعادت خطأ أن Browser access يتطلب originating browser context. تم تصنيف التحقق البصري الحي Blocked، مع استمرار الفحوصات العقدية.
 - لم يتم تعديل CSS أو سلوك DateRangeFilter. تمت إضافة Regression assertions في `check-date-range-sync.mjs` لتثبيت:
   - الضغط على اليوم النشط يرجع يوماً.
   - الأسبوع يرجع 7 أيام.
@@ -76,7 +76,7 @@
 - الملفات المعدلة: `scripts/check-date-range-sync.mjs`, `scripts/check-mobile-layout.mjs`.
 - commits: `a9d3ec34` و`93f948e7`، ثم إصلاح اختبارات responsive في `47932c7f` و`941ba43f`.
 - أول CI لاختبارات المهمة 3 (Run `50645145862`) كشف خطأ في الاختبار نفسه: استخدام متغير `polish` قبل تعريفه. تم إصلاح ترتيب/مرجع تحميل CSS في `47932c7f`، وتصحيح مرجعي state assertions إلى `uxPolish` في `941ba43f`؛ لم يكن فشلاً في التطبيق أو CSS.
-- لا تغييرات مالية أو DB أو Production.
+- CI Run `50645262723` على SHA `941ba43`: `build` (يشمل `check:all` وtypecheck/build) نجح، و`edge-functions` نجح، و`db-invariants` ما زال قيد التنفيذ. لا تغييرات مالية أو DB أو Production.
 
 ## المهمة 1 — مراجعة معمارية الواجهة (Completed)
 - تم فحص bootstrap في `src/main.tsx`، نقطة الدخول `src/App.tsx`، تحميل الوحدات lazy/Suspense، `WorkspaceErrorBoundary`، service worker، error logging، reference preload، واختبارات workspace/date range الحالية.
@@ -116,3 +116,4 @@
 - 2026-12-20: المهمة 0 أُنجزت؛ سجل الاستمرارية أُنشئ.
 - 2026-12-20: المهمة 1 أُنجزت؛ تم عزل أخطاء تبويبات التصنيع وإضافة اختبارات regression؛ contract suite وtypecheck/build وedge-functions نجحت.
 - 2026-12-20: المهمة 2 أُنجزت؛ SearchSelect/ProductPicker أضيفت لهما علاقات ARIA صحيحة ومعرفات خيارات نشطة، وتحسين فتح القائمة بالأسهم؛ check:all وtypecheck/build وedge-functions نجحت.
+- 2026-12-20: المهمة 3: فحوص responsive/RTL/LTR/theme/states وDateRangeFilter regression اجتازت contract suite وbuild؛ التحقق البصري الحي Blocked بسبب عدم توفر originating browser context. استكمال المهام المستقلة مستمر.
