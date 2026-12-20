@@ -2404,7 +2404,7 @@ test('cash documents linked to production or subcontract cost orders cannot be e
       'public.edit_posted_cash_document(uuid,uuid,uuid,uuid,date,numeric,text,text,text)'::regprocedure
     ) as definition
   `);
-  assert.match(rows[0].definition, /Cash vouchers linked to cost orders cannot be edited here/);
-  assert.match(rows[0].definition, /source_type in \('production_order','subcontract_job'\)/);
+  assert.match(rows[0].definition, /Payment vouchers linked to a cost order cannot be edited after posting/);
+  assert.match(rows[0].definition, /production_order_id is not null or subcontract_job_id is not null/);
   await db.close();
 });
