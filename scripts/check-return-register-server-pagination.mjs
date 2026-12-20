@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 
 const page = fs.readFileSync("src/modules/trading/ReturnsPage.tsx", "utf8");
 const migration = fs.readFileSync("supabase/migrations/20261220134500_return_register_server_pagination.sql", "utf8");
+const settlementFix = fs.readFileSync("supabase/migrations/20261220134600_deduplicate_return_invoice_settlements.sql", "utf8");
+const queryFix = fs.readFileSync("supabase/migrations/20261220134700_fix_return_register_query_scope.sql", "utf8");
 
 assert.match(page, /rpc\("return_register_page"/, "Returns register must use the server RPC");
 assert.match(page, /p_limit:100,p_offset:0/, "Initial page must be bounded");
@@ -23,5 +25,9 @@ assert.match(migration, /revoke all on function .* from public/i, "RPC must not 
 assert.match(migration, /revoke all on function .* from anon/i, "RPC must not be executable by anon");
 assert.match(migration, /grant execute on function .* to authenticated/i, "RPC must be executable by authenticated users");
 assert.doesNotMatch(migration, /\b(insert into|update\s+public\.|delete from|truncate)\b/i, "Register RPC must be read-only");
+
+assert.match(settlementFix, /select distinct fr\.invoice_document_id,a\.cash_document_id/, "Invoice refund settlement totals must deduplicate voucher ids before aggregation");
+assert.doesNotMatch(queryFix, /summary as \(/i, "The final register query must not contain an invalid unused summary CTE");
+assert.match(queryFix, /'total_count',\(select count\(\*\) from filtered_returns\)/, "The final query must return the full filtered count independently of page rows");
 
 console.log("Returns register server pagination contract passed.");
