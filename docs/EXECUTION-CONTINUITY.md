@@ -508,8 +508,8 @@ These are authorization/integrity differences, not merely a cosmetic version mis
 - Current SECURITY DEFINER counts: Production 235 total / 198 executable by authenticated; Test 227 total / 199 executable by authenticated. The known Test-only manual journal draft helper remains the documented difference; do not attempt count normalization.
 
 ### GitHub / CI / branches
-- Current `main` head remains `ab5ec1b15eb6361f1e317d272dd0dd9e36f0d0f8`.
-- CI run `50679307853` completed successfully: build, edge-functions, and db-invariants all passed.
+- The code baseline immediately before this documentation-only checkpoint was `ab5ec1b15eb6361f1e317d272dd0dd9e36f0d0f8`; CI run `50679307853` passed build, edge-functions, and db-invariants.
+- This continuity update was committed as `e46b3a5ea740d5fafc4554589e147a7362123d9f` (documentation-only). No CI run for this docs commit was visible at the time of the check; do not treat the parent commit's CI as a run for this documentation commit.
 - Branch list contains `main` plus `backup-main-20261219-104201`. The backup branch remains untouched; no branch deletion was performed.
 
 ### Cloudflare Production
