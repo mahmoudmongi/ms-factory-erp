@@ -9,6 +9,7 @@ function corsFor(req:Request):Record<string,string>{
  return {...BASE_HEADERS,"Access-Control-Allow-Origin":allowed};
 }
 const modules=["dashboard","sales","purchases","parties","products","warehouses","inventory","production","subcontracting","accounting","treasury","reports","users","settings","hr","quality"];
+const accessRank:Record<string,number>={none:0,read:1,write:2};
 Deno.serve(async(req:Request)=>{
  const cors=corsFor(req);
  const json=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers:cors});
@@ -34,6 +35,7 @@ Deno.serve(async(req:Request)=>{
   if(!manage||(grants??[]).every((x:any)=>x.permission_id!==manage.id))return json({error:"You do not have permission to manage users"},403);
   const callerIsSuper=(roleRows??[]).some((x:any)=>x.roles?.code==="super_admin");
   const body=await req.json();
+  if(!body||typeof body!=="object"||Array.isArray(body))return json({error:"Invalid request body"},400);
   const username=String(body.username??"").trim().toLowerCase();
   const email=String(body.email??"").trim().toLowerCase();
   const password=String(body.password??"");
@@ -58,21 +60,66 @@ Deno.serve(async(req:Request)=>{
   if(branchErr)throw branchErr;
   if((branchRows??[]).length!==branchIds.length)return json({error:"One or more selected branches were not found or are inactive"},400);
   if(new Set((branchRows??[]).map((x:any)=>x.organization_id)).size!==1)return json({error:"All selected branches must belong to the same organization"},400);
-  const {data:callerBranches,error:callerBranchErr}=await admin.from("user_branch_access").select("branch_id").eq("user_id",callerId).in("branch_id",branchIds);
+  const {data:callerBranches,error:callerBranchErr}=await admin.from("user_branch_access").select("branch_id").eq("user_id",callerId);
   if(callerBranchErr)throw callerBranchErr;
-  if(!callerIsSuper&&(callerBranches??[]).length!==branchIds.length)return json({error:"You do not have access to every selected branch"},403);
+  const callerBranchSet=new Set((callerBranches??[]).map((x:any)=>x.branch_id));
+  if(!callerIsSuper&&branchIds.some((id:string)=>!callerBranchSet.has(id)))return json({error:"You do not have access to every selected branch"},403);
   const {data:role,error:roleError}=await admin.from("roles").select("id,code").eq("id",roleId).maybeSingle();
   if(roleError)throw roleError;if(!role)return json({error:"Selected role was not found"},400);
   if(role.code==="super_admin"&&!callerIsSuper)return json({error:"Only a Super Admin can assign the Super Admin role."},403);
+  const [callerRolePermissionsResult,permissionCatalogResult,callerModuleAccessResult,targetRolePermissionsResult]=await Promise.all([
+   admin.from("role_permissions").select("permission_id").in("role_id",roleIds),
+   admin.from("permissions").select("id,code"),
+   admin.from("user_module_access").select("branch_id,module_code,access_level").eq("user_id",callerId),
+   admin.from("role_permissions").select("permission_id").eq("role_id",roleId)
+  ]);
+  if(callerRolePermissionsResult.error)throw callerRolePermissionsResult.error;
+  if(permissionCatalogResult.error)throw permissionCatalogResult.error;
+  if(callerModuleAccessResult.error)throw callerModuleAccessResult.error;
+  if(targetRolePermissionsResult.error)throw targetRolePermissionsResult.error;
+  const permissionCodeById=new Map((permissionCatalogResult.data??[]).map((x:any)=>[x.id,String(x.code)]));
+  const allPermissionCodes=(permissionCatalogResult.data??[]).map((x:any)=>String(x.code));
+  const callerRoleCodes=new Set((callerRolePermissionsResult.data??[]).map((x:any)=>permissionCodeById.get(x.permission_id)).filter(Boolean) as string[]);
+  const targetRoleCodes=(targetRolePermissionsResult.data??[]).map((x:any)=>permissionCodeById.get(x.permission_id)).filter(Boolean) as string[];
+  const callerModuleRows=(callerModuleAccessResult.data??[]) as any[];
+  const getCallerModuleLevel=(branchId:string,moduleCode:string):string=>{
+   const override=callerModuleRows.find(x=>x.module_code===moduleCode&&x.branch_id===branchId)??callerModuleRows.find(x=>x.module_code===moduleCode&&x.branch_id===null);
+   if(override)return String(override.access_level);
+   const codes=[...callerRoleCodes].filter(code=>code.startsWith(moduleCode+"."));
+   return codes.some(code=>code!==moduleCode+".view")?"write":codes.includes(moduleCode+".view")?"read":"none";
+  };
+  const getCallerEffectivePermissions=(branchId:string):Set<string>=>{
+   const effective=new Set<string>();
+   for(const moduleCode of modules){
+    const level=getCallerModuleLevel(branchId,moduleCode);
+    if(level==="write")for(const code of allPermissionCodes)if(code.startsWith(moduleCode+"."))effective.add(code);
+    else if(level==="read"&&allPermissionCodes.includes(moduleCode+".view"))effective.add(moduleCode+".view");
+   }
+   return effective;
+  };
+  if(!callerIsSuper){
+   for(const branchId of branchIds){
+    const effective=getCallerEffectivePermissions(branchId);
+    if(targetRoleCodes.some(code=>!effective.has(code)))return json({error:"You cannot assign a role with permissions beyond your own access."},403);
+    if(moduleAccess.some((item:any)=>accessRank[String(item.access_level)]>accessRank[getCallerModuleLevel(branchId,String(item.module_code))]))return json({error:"You cannot grant module access beyond your own access."},403);
+   }
+  }
   const validLevels=new Set(["none","read","write"]);
-  for(const item of moduleAccess)if(!modules.includes(String(item.module_code))||!validLevels.has(String(item.access_level)))return json({error:"Invalid module permission"},400);
+  const moduleCodes=moduleAccess.map((item:any)=>String(item?.module_code??""));
+  if(moduleAccess.length>modules.length||new Set(moduleCodes).size!==moduleCodes.length)return json({error:"Invalid module permission"},400);
+  for(const item of moduleAccess)if(!item||!modules.includes(String(item.module_code))||!validLevels.has(String(item.access_level)))return json({error:"Invalid module permission"},400);
   const authEmail=email||`${username}@accounts.ms-factory.invalid`;
   if(action==="update"){
+   if(!callerIsSuper&&targetUserId===callerId)return json({error:"You cannot change your own role or access."},403);
    const {data:target,error:targetError}=await admin.from("profiles").select("id").eq("id",targetUserId).maybeSingle();
    if(targetError)throw targetError;if(!target)return json({error:"User account was not found"},404);
+   const {data:targetRoleRows,error:targetRoleRowsError}=await admin.from("user_roles").select("role_id,roles(code)").eq("user_id",targetUserId);
+   if(targetRoleRowsError)throw targetRoleRowsError;
+   if(!callerIsSuper&&(targetRoleRows??[]).some((x:any)=>x.roles?.code==="super_admin"))return json({error:"Only a Super Admin can modify a Super Admin account."},403);
    const {data:targetBranches,error:targetBranchesError}=await admin.from("user_branch_access").select("branch_id").eq("user_id",targetUserId);
    if(targetBranchesError)throw targetBranchesError;
    const targetBranchIds=(targetBranches??[]).map((x:any)=>x.branch_id);
+   if(!callerIsSuper&&(!targetBranchIds.length||targetBranchIds.some((id:string)=>!callerBranchSet.has(id))))return json({error:"You cannot manage a user assigned to branches outside your access."},403);
    if(targetBranchIds.length){
     const {data:targetBranchRows,error:targetBranchRowsError}=await admin.from("branches").select("id,organization_id").in("id",targetBranchIds);
     if(targetBranchRowsError)throw targetBranchRowsError;
@@ -87,26 +134,38 @@ Deno.serve(async(req:Request)=>{
     if(employee.user_id&&employee.user_id!==targetUserId)return json({error:"This employee is already linked to another login account"},409);
     employeeRecord=employee;
    }
-   const callerBranchSet=new Set((callerBranches??[]).map((x:any)=>x.branch_id));
-   if(!callerIsSuper&&!targetBranchIds.some((id:string)=>callerBranchSet.has(id)))return json({error:"You do not have access to manage this user"},403);
    // Snapshot before any write so a mid-sequence failure restores the old
    // state instead of leaving a user with no role/branch/module access.
-   const beforeProfile=(await admin.from("profiles").select("username,display_name,email,preferred_language,is_active,email_confirmed").eq("id",targetUserId).maybeSingle()).data as any;
-   const beforeRoles=((await admin.from("user_roles").select("role_id").eq("user_id",targetUserId)).data??[]) as any[];
-   const beforeBranches=((await admin.from("user_branch_access").select("branch_id").eq("user_id",targetUserId)).data??[]) as any[];
-   const beforeModules=((await admin.from("user_module_access").select("branch_id,module_code,access_level").eq("user_id",targetUserId)).data??[]) as any[];
+   const [profileSnapshot,rolesSnapshot,branchesSnapshot,modulesSnapshot]=await Promise.all([
+    admin.from("profiles").select("username,display_name,email,preferred_language,is_active,email_confirmed").eq("id",targetUserId).maybeSingle(),
+    admin.from("user_roles").select("role_id").eq("user_id",targetUserId),
+    admin.from("user_branch_access").select("branch_id").eq("user_id",targetUserId),
+    admin.from("user_module_access").select("branch_id,module_code,access_level").eq("user_id",targetUserId)
+   ]);
+   if(profileSnapshot.error)throw profileSnapshot.error;
+   if(rolesSnapshot.error)throw rolesSnapshot.error;
+   if(branchesSnapshot.error)throw branchesSnapshot.error;
+   if(modulesSnapshot.error)throw modulesSnapshot.error;
+   if(!profileSnapshot.data)return json({error:"User account was not found"},404);
+   const beforeProfile=profileSnapshot.data as any;
+   const beforeRoles=(rolesSnapshot.data??[]) as any[];
+   const beforeBranches=(branchesSnapshot.data??[]) as any[];
+   const beforeModules=(modulesSnapshot.data??[]) as any[];
    const previousEmployeeUserId=employeeRecord?.user_id??null;
    const rollback=async()=>{
+    const rollbackErrors:string[]=[];
     try{
-     if(beforeProfile)await admin.from("profiles").update(beforeProfile).eq("id",targetUserId);
-     await admin.from("user_roles").delete().eq("user_id",targetUserId);
-     if(beforeRoles.length)await admin.from("user_roles").insert(beforeRoles.map((x:any)=>({user_id:targetUserId,role_id:x.role_id})));
-     await admin.from("user_branch_access").delete().eq("user_id",targetUserId);
-     if(beforeBranches.length)await admin.from("user_branch_access").insert(beforeBranches.map((x:any)=>({user_id:targetUserId,branch_id:x.branch_id})));
-     await admin.from("user_module_access").delete().eq("user_id",targetUserId);
-     if(beforeModules.length)await admin.from("user_module_access").insert(beforeModules.map((x:any)=>({user_id:targetUserId,branch_id:x.branch_id,module_code:x.module_code,access_level:x.access_level})));
-     if(employeeRecord)await admin.from("hr_employees").update({user_id:previousEmployeeUserId}).eq("id",employeeId);
-    }catch(e){console.error("admin-create-user rollback failed",e);}
+     if(beforeProfile){const r=await admin.from("profiles").update(beforeProfile).eq("id",targetUserId);if(r.error)rollbackErrors.push("profile");}
+     const rd=await admin.from("user_roles").delete().eq("user_id",targetUserId);if(rd.error)rollbackErrors.push("clear roles");
+     if(beforeRoles.length){const ri=await admin.from("user_roles").insert(beforeRoles.map((x:any)=>({user_id:targetUserId,role_id:x.role_id})));if(ri.error)rollbackErrors.push("restore roles");}
+     const bd=await admin.from("user_branch_access").delete().eq("user_id",targetUserId);if(bd.error)rollbackErrors.push("clear branches");
+     if(beforeBranches.length){const bi=await admin.from("user_branch_access").insert(beforeBranches.map((x:any)=>({user_id:targetUserId,branch_id:x.branch_id})));if(bi.error)rollbackErrors.push("restore branches");}
+     const md=await admin.from("user_module_access").delete().eq("user_id",targetUserId);if(md.error)rollbackErrors.push("clear module access");
+     if(beforeModules.length){const mi=await admin.from("user_module_access").insert(beforeModules.map((x:any)=>({user_id:targetUserId,branch_id:x.branch_id,module_code:x.module_code,access_level:x.access_level})));if(mi.error)rollbackErrors.push("restore module access");}
+     if(employeeRecord){const er=await admin.from("hr_employees").update({user_id:previousEmployeeUserId}).eq("id",employeeId);if(er.error)rollbackErrors.push("restore employee link");}
+    }catch{rollbackErrors.push("unexpected rollback failure");}
+    if(rollbackErrors.length){console.error("admin-create-user rollback incomplete",rollbackErrors);return false;}
+    return true;
    };
    try{
     const {error:profileUpdateError}=await admin.from("profiles").update({username,display_name:username,email:email||null,preferred_language:body.preferred_language==="en"?"en":"ar",is_active:body.is_active!==false,email_confirmed:true}).eq("id",targetUserId);
@@ -125,7 +184,7 @@ Deno.serve(async(req:Request)=>{
     if(password)authAttributes.password=password;
     const {error:authUpdateError}=await admin.auth.admin.updateUserById(targetUserId,authAttributes);
     if(authUpdateError)throw authUpdateError;
-   }catch(e){await rollback();throw e;}
+   }catch(e){const restored=await rollback();if(!restored)throw new Error("User update failed and rollback was incomplete");throw e;}
    return json({success:true,user_id:targetUserId,username,branch_ids:branchIds,updated:true});
   }
   const {data:created,error:createError}=await admin.auth.admin.createUser({email:authEmail,password,email_confirm:true,user_metadata:{display_name:username,username,preferred_language:body.preferred_language==="en"?"en":"ar"}});
@@ -138,7 +197,7 @@ Deno.serve(async(req:Request)=>{
    const {error:e3}=await admin.from("user_branch_access").insert(branchIds.map(branch_id=>({user_id:userId,branch_id})));if(e3)throw e3;
    const rows=branchIds.flatMap(branch_id=>modules.map(module_code=>({user_id:userId,branch_id,module_code,access_level:moduleAccess.find((x:any)=>x.module_code===module_code)?.access_level??"none"})));
    const {error:e4}=await admin.from("user_module_access").insert(rows);if(e4)throw e4;
-  }catch(e){await admin.auth.admin.deleteUser(userId);throw e;}
+  }catch(e){const cleanup=await admin.auth.admin.deleteUser(userId);if(cleanup.error){console.error("admin-create-user auth cleanup failed");throw new Error("User provisioning failed and account cleanup was incomplete");}throw e;}
   return json({success:true,user_id:userId,username,branch_ids:branchIds,invited:false});
- }catch(e){console.error("admin-create-user error",e);return json({error:"Unable to create or update user"},400);}
+ }catch(e){console.error("admin-create-user failed",e instanceof Error?e.name:"unknown");return json({error:"Unable to create or update user"},500);}
 });
