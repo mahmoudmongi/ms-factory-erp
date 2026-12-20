@@ -308,3 +308,9 @@
 - Supabase security issues check on both projects reports the same warning: Auth leaked-password protection is disabled. This setting was not changed; enabling it requires a separate operational decision and validation.
 - Existing Production hardening remains verified from the previous checkpoint: authenticated read-only on the six user/role access tables, anon denied, service_role writes preserved, RLS enabled, and legacy insert policies removed.
 - Next safe actions: wait for CI run 50670415885 to finish; continue mapping the 36/6 migration-name exceptions against historical source/renames and schema state; prepare a reviewed compatibility deployment plan for `admin-create-user` without deploying; obtain a dedicated test identity before user-management functional writes; verify PostgREST exposed schemas in Dashboard; keep Production Worker at version 346 until compatibility and acceptance gates pass.
+
+
+## CI completion correction — 2026-12-20
+
+- CI run `50670415885` for parent code commit `7b62231f11defa7d0b211952fc92c1baf44967df` has now completed successfully. All three jobs (`build`, `edge-functions`, `db-invariants`) are `success`, including the database accounting/RLS invariant step.
+- Current `main` HEAD is the documentation-only commit `20ee21d785b076ec4b76634a4525bc2675839914`. No separate push CI run was returned for this docs-only commit; the successful run above validates the application/code parent commit, while the documentation commit itself changes no application files.
