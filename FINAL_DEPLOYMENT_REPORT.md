@@ -167,3 +167,14 @@ Tommy sales dated 2026-10-28 through 2026-11-28 were created on 2026-12-11 at bl
 - Supabase Test ledger 400; Production 421; 357 normalized names shared, 37 Test-only, 61 Production-only. Duplicate names: Test 6, Production 3. No ledger changes.
 - Cloudflare dev deployment `0ce5527d-5ac4-41ec-8b45-449925d72c77`, version `c23c622c-949a-490a-8897-f5f814625415`; Production deployment `d21501fe-72d7-4dd3-a835-3f502c96a646`, version `d9d44e65-b76d-42bd-aee9-f7cc728d9480`. Neither was changed.
 - PR #51 remains open/mergeable, base `main`; merge/deployment deliberately withheld pending separate Production approval.
+
+
+## Continuation addendum — 2026-12-21
+
+- Live migration ledger mapping refreshed on `main`; see `docs/MIGRATION_LEDGER_RECONCILIATION.md` and `docs/MIGRATION_LEDGER_MAP.csv`. No ledger repair/replay was performed.
+- CI passed for commit `6713c67770912d8ce5eb5586b8bad990fb004b0f` (run `50688595616`): build, Edge Functions, and database invariants. Later documentation-only commits require their own CI confirmation.
+- Both Supabase projects remain `ACTIVE_HEALTHY`. The sole Advisor warning is the owner-accepted paid-plan leaked-password limitation; no Auth setting was changed.
+- Production-only `journals.created_at` and `stock_movements.created_at` remain a documented schema difference; all Production rows are populated. Test was not backfilled.
+- Production Worker still routes 100% to v346; v350 is preview-only. Deployment is withheld pending explicit Production approval and subsequent UI retest.
+- Deployed Edge Function source parity with `main` was confirmed for `admin-create-user` (Production v5 / Test v10) and `username-login` (Production v5 / Test v4). Runtime invocation tests remain outstanding.
+- Browser interactive acceptance and independent Data API Exposed Schemas verification remain unavailable in the current connected session. Owner confirmed saving `private` unchecked in both Dashboard projects.
