@@ -79,6 +79,7 @@ export default function TreasuryPage({language,canWrite=false,canSetup=false,vou
  const [balances,setBalances]=useState<{account_id:string;balance_base:number;balance_currency:number}[]>([]),[baseCurrency,setBaseCurrency]=useState("EGP");
  const [reconciliations,setReconciliations]=useState<Reconciliation[]>([]),[reconciliationLines,setReconciliationLines]=useState<ReconciliationLine[]>([]),[openingBalances,setOpeningBalances]=useState<{cash_box_id:string|null;bank_account_id:string|null;journal_id:string}[]>([]);
  const [selectedReconId,setSelectedReconId]=useState(""),[matching,setMatching]=useState<Record<string,string>>({});
+ const [reconRefreshKey,setReconRefreshKey]=useState(0);
  const [reconDraft,setReconDraft]=useState({bank_account_id:"",statement_date:localDateString(),opening:"",closing:"",notes:""});
  const [lineDraft,setLineDraft]=useState({date:localDateString(),description:"",debit:"",credit:"",reference:""});
  const [transferDraft,setTransferDraft]=useState({source_type:"",source_id:"",destination_type:"",destination_id:"",currency_code:"",exchange_rate:"",amount:"",date:localDateString(),reference:"",notes:""});
@@ -255,6 +256,7 @@ export default function TreasuryPage({language,canWrite=false,canSetup=false,vou
     if(reconResult.error)throw reconResult.error;
     setReconciliations((reconResult.data||[]) as Reconciliation[]);
     setSelectedReconId(v=>(reconResult.data||[]).some((x:Reconciliation)=>x.id===v)?v:((reconResult.data||[])[0]?.id||""));
+    setReconRefreshKey(v=>v+1);
     setReconciliationLines([]);
     setVouchers([]);
     setTransfers([]);
@@ -383,7 +385,7 @@ export default function TreasuryPage({language,canWrite=false,canSetup=false,vou
    }catch(e){if(alive&&request===reconRequestRef.current)setError(getDatabaseError(e,language));}
   })();
   return()=>{alive=false;};
- },[tab,activeRecon?.id,activeRecon?.bank_account_id,activeRecon?.statement_date,reconBank?.currency_code,db,language]);
+ },[tab,activeRecon?.id,activeRecon?.bank_account_id,activeRecon?.statement_date,reconBank?.currency_code,reconRefreshKey,db,language]);
  const reconVouchers=vouchers;
  const reconTransfers=transfers;
  const tenderTotal=tenders.reduce((sum,line)=>sum+(Number(line.amount)||0),0);
