@@ -282,3 +282,18 @@
 
 - فحص RLS read-only أكد أن 103/103 من جداول public في كل من Test وProduction عليها RLS، ولا توجد جداول public بلا RLS في أي منهما.
 - فحص امتيازات schema أكد أن `anon` لا يملك USAGE أو CREATE على `private` في أي من المشروعين، وأن `authenticated` لديه USAGE دون CREATE. محاولة قراءة إعداد PostgREST exposed schemas من جلسة SQL أعادت NULL، لذلك لا يمكن الجزم من هذه الجلسة وحدها هل `private` ضمن قائمة schemas المكشوفة عبر Data API؛ تظل هذه النقطة غير متحققة وتحتاج مراجعة إعدادات Data API في لوحة Supabase قبل الإغلاق.
+
+## Production authorization hardening — applied with explicit approval — 2026-12-20
+
+- User explicitly approved applying `20261220154857_lock_down_user_access_table_writes` to Production.
+- Confirmed Production project `kgnucuzqiauufyiageez` status `ACTIVE_HEALTHY`, confirmed the migration source byte-for-byte against current main file `supabase/migrations/20261220154857_lock_down_user_access_table_writes.sql`, then applied it using Supabase migration operation. Result: `success=true`.
+- Supabase recorded applied migration as version `20261220190828`, name `lock_down_user_access_table_writes` (the apply time), which is expected because the migration tool assigns its own version. No prior ledger entries were repaired or edited.
+- Post-apply SQL verification across all six target tables (`roles`, `permissions`, `role_permissions`, `user_roles`, `user_branch_access`, `user_module_access`) confirmed:
+  - `authenticated`: SELECT=true; INSERT/UPDATE/DELETE/TRUNCATE/REFERENCES/TRIGGER all false.
+  - `anon`: SELECT/INSERT/UPDATE/DELETE all false.
+  - `service_role`: SELECT/INSERT/UPDATE/DELETE all true, preserving server-side Edge Function write capability.
+  - RLS remains enabled on all six tables.
+- Re-read `pg_policies`: only scoped SELECT policies remain on the six tables; the three legacy INSERT policies were removed.
+- No data rows were changed; no Edge Function was deployed; no Worker was deployed; no other migration or DB setting was changed.
+- Production `admin-create-user` Edge Function remains version 4 and does not support `inherit`, unlike current main/Test source. Keep Production Worker at version 346 and do not publish the current UI that sends `inherit` until Edge Function compatibility is separately approved and verified.
+- Next: functionally verify user/role management against the hardened grants with a safe test identity (avoid editing actual user permissions until a dedicated test account is available); reconcile remaining migration history source-by-source; verify PostgREST exposed schemas in Supabase Dashboard; continue UI acceptance when browser host access is available.
