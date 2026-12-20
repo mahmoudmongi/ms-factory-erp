@@ -83,7 +83,7 @@ Total snapshot delta: 1,160 units; value delta: EGP 94,821.94. MGR-PO-26's 480-u
 ## Final lexical schema comparison
 
 - 444 same-signature functions compared after SQL lexical normalization; six residual textual differences reviewed and found formatting-only or behaviorally equivalent.
-- 626 public index definitions, 193 RLS policies, 11 view definitions, and 69 trigger definitions are identical.
+- 626 public index definitions, 193 RLS policies, 11 view definitions, and 68 public user-trigger definitions are identical (plus six PostgreSQL event triggers in each environment).
 - Both environments have 943 constraints; reviewed journal-line and stock-direction checks are semantically equivalent.
 - Remaining confirmed column drift: Production-only `created_at` on `journals` and `stock_movements`. No timestamps were synthesized.
 
