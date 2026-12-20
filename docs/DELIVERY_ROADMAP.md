@@ -1753,7 +1753,7 @@ No PR25/PR26, Production data, Production Worker, Supabase reset, or migration l
 ## Final lexical catalog comparison — 2026-12-20
 
 - [x] 444 common-signature functions lexically compared; six residual definitions reviewed with no material behavior divergence identified.
-- [x] 626/626 indexes, 193/193 RLS policies, 11/11 views, and 69/69 triggers match.
+- [x] 626/626 indexes, 193/193 RLS policies, 11/11 views, and 68/68 public user triggers match, plus six PostgreSQL event triggers in each environment.
 - [x] Constraint inventories: 943 each; reviewed check differences are semantically equivalent.
 - [ ] Production-only `created_at` columns on `journals` and `stock_movements` need intentionality/backport decision; never fabricate timestamps.
 - [ ] Continue per-file review of migration-only histories; do not treat ledger counts as a direct count of missing schema objects.
