@@ -540,3 +540,14 @@ These are authorization/integrity differences, not merely a cosmetic version mis
 - Latest `main` head is `a2fc0f0367a1941cbe1fba470547951479fa0bd2`. CI run `50685844835` completed successfully for this docs-only commit: build, edge-functions, db-invariants.
 - Branches remain `main` and `backup-main-20261219-104201`; the backup branch was not touched.
 - No Production DB/Auth/Worker writes or deployments occurred in this revalidation.
+
+
+## Live revalidation — 2026-12-21 (latest continuation)
+
+- Current main remains at `d20249fe02cb57443f80031b0dab5454a7aa0be8`; recursive Git tree confirms 458 SQL migration files.
+- Current migration ledger counts from live SQL: Production 453 rows / 450 distinct names; Test 440 / 426. These replace older 400/421 counts. No migration ledger writes or repairs were performed.
+- CI run `50688041920` is for this exact main commit. Build (including contract suite, dependency audit, typecheck/build) and Edge Functions typecheck succeeded. The `db-invariants` job was still in progress at last observation; CI is not yet recorded as fully passed.
+- Both Supabase projects remain `ACTIVE_HEALTHY`. The current private-schema grant check confirms `anon` lacks USAGE while `authenticated` retains USAGE in both projects; authenticated can execute 198 Production / 199 Test private SECURITY DEFINER routines. This does not establish PostgREST exposure by itself.
+- The Supabase connector has no read-only endpoint for retrieving the Dashboard Data API Exposed Schemas configuration. SQL session settings do not expose that setting. The owner previously confirmed saving `private` unchecked in both Dashboard projects; independent verification is still unavailable, so retain the gate as owner-confirmed / not independently verified and do not revoke grants without a separately approved security plan.
+- The owner decision to accept the paid-plan leaked-password warning supersedes all earlier notes requesting an Auth decision. The warning may remain in Security Advisor, but it is an accepted non-blocking limitation and is not a release blocker. No Auth setting was changed.
+- No Production database writes, Auth changes, Worker deployment/traffic changes, or business-data changes were performed in this checkpoint.
