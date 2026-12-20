@@ -1,0 +1,29 @@
+# FINAL REMAINING TASKS — MS Factory ERP
+
+**Status:** `NOT READY — REMAINING BLOCKERS`  
+**Last verified:** 2026-12-20 03:00 +02:00
+
+| ID | Area | State | Evidence / exact closure condition |
+|---|---|---|---|
+| R1 | Migration ledger parity | BLOCKED / INVESTIGATION REQUIRED | Test 399, Production 420; 357 normalized shared, 37 Test-only, 61 Production-only. Do not replay or mark versions manually. Review each non-shared migration SQL and data effects, then prepare forward-only parity migrations and test on Test. |
+| R2 | Remaining schema parity | OPEN | Same 103 public tables, 11 views, 193 policies, 626 indexes. Production has two additional `created_at` columns (`journals`, `stock_movements`). Decide whether intentional/required; preserve historical data and avoid fabricated timestamps. |
+| R3 | Private SECURITY DEFINER exposure | OPEN / SECURITY REVIEW | No public SECURITY DEFINER, unsafe search_path, or anon-executable public SECURITY DEFINER found. However schema `private` has USAGE for authenticated and many private SECURITY DEFINER routines have authenticated EXECUTE (199 Test / 198 Production). Verify PostgREST exposed-schema configuration and each grant/authorization path; revoke only after dependency and runtime review. |
+| R4 | Auth leaked-password protection | BLOCKED — DASHBOARD SETTING | Both Test and Production report `auth_leaked_password_protection`. Enable in Supabase Auth password-security settings after reviewing current policy; connector has no supported Auth configuration action. Re-run issue scan after change. |
+| R5 | Manufacturing SQLSTATE 22023 E2E | OPEN | No matching recent rows in `public.error_logs` in last 24h, but no authenticated end-to-end browser test was possible. Run dispatch from UI with valid/invalid fixtures on Test; verify first and subsequent external stages, duplicate payloads, atomic rollback, no duplicate issue/dispatch, and no unintended stock/journal movement. Capture real SQLSTATE/detail if failure recurs. |
+| R6 | UI acceptance | BLOCKED — BROWSER SESSION | Browser connector reports no originating browser context. Obtain a valid authorized browser session and execute the 18 acceptance areas in the delivery task; record user/role/branch, screenshots or run evidence, console/network failures and outcomes. |
+| R7 | Production backup readiness | BLOCKED — SECRET METADATA | Production workflow exists on `development-next`, while default `main` has QA backup workflow. Available GitHub connector cannot inspect Actions secret metadata. Verify the five names (`PRODUCTION_DATABASE_URL`, `B2_BUCKET`, `B2_KEY_ID`, `B2_APP_KEY`, `B2_REGION`) without revealing values; review safe workflow placement and preserve QA workflow before enabling on default branch. |
+| R8 | Backup execution + Restore Drill | OPEN / DEPENDS ON R7 | No backup or restore evidence. After R7, run a guarded Production backup to private B2, validate manifest SHA-256 and pg_restore TOC, then restore only into an isolated temporary target and compare critical table counts/invariants. Never restore over Production. |
+| R9 | Manager ↔ ERP reconciliation | BLOCKED — SOURCE DOCUMENTS / ACCOUNTING APPROVAL | Existing report documents MGR-PO-26/27/28 and valuation/GL/FIFO differences. Obtain original receipts, production cost evidence, dated Manager stock valuation and COGS journal. Do not post receipts, adjust stock, change journals, or rebuild FIFO without documentary evidence and explicit approval. |
+| R10 | Deployment/source correlation | OPEN | Dev Worker deployment #256 is verified at 00:24:44 UTC. The version metadata does not expose the originating Git commit. Correlate Workers Builds run metadata to the deployed version and confirm its Test-only environment variables. |
+| R11 | Delivery closure | OPEN | After R1-R10, rerun all applicable tests on final commit and update all delivery records with verifiable evidence. |
+
+## Closed in this audit
+- [x] Latest GitHub CI run `50559454777` on commit `5d4214fe4eb5789e581faf507bf9d26b9e043d08`: build, edge-functions and db-invariants all passed.
+- [x] Live Test/Production catalog comparison completed; no table-name drift; two column differences documented.
+- [x] Current Supabase issue scans completed; only leaked-password protection warning currently reported.
+- [x] Cloudflare Development deployment and unchanged Production deployment verified.
+- [x] Manager reconciliation evidence reviewed; prohibited adjustments explicitly withheld.
+- [x] Final audit and deployment documents created on `development-next`.
+
+## Safety constraints retained
+PR25/PR26 untouched; no production Worker deployment; no Supabase reset/deletion; no ledger manipulation; no financial, stock, FIFO, or settlement writes; no backup before secret verification.
