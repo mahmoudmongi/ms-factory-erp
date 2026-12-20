@@ -433,7 +433,7 @@ export default function TreasuryPage({language,canWrite=false,canSetup=false,vou
   // Keep the already-loaded picker instant. Refresh in the background at most
   // once per minute so newly added/deactivated parties become visible without
   // making the user wait for another network round-trip on every open.
-  if(parties.length&&Date.now()-partyRefreshAtRef.current>60_000)void refreshVoucherParties();
+  if(Date.now()-partyRefreshAtRef.current>60_000)void refreshVoucherParties();
   setKind(v);
   setDraft({party_id:"",invoice_id:"",cost_order_id:"",payment_method:"",account_id:"",currency_code:baseCurrency,exchange_rate:"",amount:"",document_date:localDateString(),reference_number:"",notes:""});
   setExpenseMode(false);setCostOrderMode(false);setExpenseAllocations([{id:crypto.randomUUID(),account_id:"",amount:"",memo:""}]);
