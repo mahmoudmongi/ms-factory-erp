@@ -111,3 +111,8 @@ The migration name `enforce_positive_one_sided_journal_lines` already existed in
 - Created isolated hotfix branch `hotfix/first-subcontract-stage-warehouse-20261220` from the exact Production main HEAD and opened PR **#51** to main. It ports only the first-stage direct-dispatch fix and regression assertions; PR25 and PR26 were not modified.
 - PR #51 check run `50563352781` was queued/in progress at this report snapshot. Do not merge until build, Edge Function and DB invariant checks all pass.
 - The matching regression CI on `development-next` commit `d5ea68cb5ddbabf332a5d47d8847a2145d77b4a0` completed PASS for all three jobs.
+
+
+## Manager ↔ ERP source-document reconciliation update — 2026-12-20
+
+The user-provided Manager API export and Excel files were parsed and reconciled against live Production documents and stock valuation. The three Manager production orders (Lacoste 480, Armani 320, Tommy 360) are marked Complete; purchase/sales line quantities match ERP posted invoices. The Manager item snapshot vs ERP stock reveals exact missing production quantities: 480 + 320 + 360 = 1,160 units. Corresponding inventory-value gap is EGP 94,821.94. MGR-PO-27 has an 8-unit plan conflict (Manager 320 vs ERP planned 312). The API export contains zero goods receipts, zero receipt lines and zero production-order-cost records, so accepted/rejected quantities and cost allocations remain unproven. No receipt, stock, journal, valuation, or FIFO changes were made.
