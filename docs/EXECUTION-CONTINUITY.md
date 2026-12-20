@@ -553,3 +553,15 @@ These are authorization/integrity differences, not merely a cosmetic version mis
 - No Production database writes, Auth changes, Worker deployment/traffic changes, or business-data changes were performed in this checkpoint.
 
 - Refreshed the migration comparison using the 458 SQL files on current main and normalized ledger names by removing the leading 14-digit timestamp plus `_prod_sync` / `_legacy_duplicate` suffixes: 391 normalized names shared; 35 Test-only; 59 Production-only; only one shared name has the same version (390 differ). Thirty-six Production and six Test ledger names have no current source file; eight source files are absent from both ledgers. This is an audit mapping only; no ledger repair or migration replay was performed.
+
+
+## Latest safe validation — 2026-12-21
+
+- Current `main` head at this checkpoint: `a73a49a27582c47d13c30634aa914966543efd6d` (migration map and reconciliation document refreshed from live ledgers). CI for the immediately preceding main checkpoint `6713c67770912d8ce5eb5586b8bad990fb004b0f` passed all three jobs: `build`, `edge-functions`, and `db-invariants` (run `50688595616`). A new CI run is expected for the latest docs-only commits; verify it before declaring the current HEAD green.
+- Rebuilt `docs/MIGRATION_LEDGER_MAP.csv` and `docs/MIGRATION_LEDGER_RECONCILIATION.md` from live Test/Production migration lists and current `main` tree. Counts and the full normalized-name map are documented there; no migration ledger mutation was made.
+- Both Supabase projects are `ACTIVE_HEALTHY`; current Advisor scan shows only the owner-accepted `auth_leaked_password_protection` warning in each project. No Critical issue was reported. This warning remains accepted and non-blocking.
+- Production-only audit columns `journals.created_at` / `stock_movements.created_at` are fully populated in Production (1,230 / 464 rows respectively); Test lacks both. Do not fabricate timestamps or backfill Test without a source-backed, approved strategy.
+- Production Worker remains v346 at 100%; v350 is preview-only. No Worker deployment or traffic change was made. Explicit Production deployment approval remains required.
+- Supabase Edge Function deployed source parity with `main` was verified for both functions and projects: `admin-create-user` Production v5 / Test v10 with JWT verification enabled; `username-login` Production v5 / Test v4 with JWT verification disabled. Runtime invocation tests were not performed.
+- The connected Browser extension could not be accessed because the originating browser context is unavailable. Interactive UI acceptance and independent Data API Exposed Schemas verification remain blocked; owner previously confirmed saving `private` unchecked in both projects.
+- No Production database writes, Auth changes, Worker deployments, traffic changes, secrets changes, or business-data changes occurred.
