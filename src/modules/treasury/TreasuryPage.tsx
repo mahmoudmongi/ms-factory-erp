@@ -197,7 +197,7 @@ export default function TreasuryPage({language,canWrite=false,canSetup=false,vou
   })();
   // Attach a handler immediately: matching data is supplementary and loads in
   // the background; a failure must not block the screen or become unhandled.
-  void matchingWork.catch(error=>setError(getDatabaseError(error,language)));
+  void matchingWork.catch(error=>{if(matchingRequest===voucherMatchRequestRef.current)setError(getDatabaseError(error,language));});
   const partyResult=await partyPromise;
   if(partyResult.error)throw partyResult.error;
   setParties((partyResult.data||[]) as Party[]);
