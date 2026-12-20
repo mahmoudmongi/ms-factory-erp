@@ -88,11 +88,6 @@ assert.match(treasury, /setParties\(\(partyResult\.data\|\|\[\]\) as Party\[\]\)
 assert.match(treasury, /void matchingWork\.catch/, "Invoice/return enrichment must continue in the background without blocking the voucher picker");
 assert.doesNotMatch(treasury, /refreshVoucherParties|void refreshVoucherParties\(\)/, "Opening a voucher must not trigger a redundant forced party refetch");
 
-assert.match(treasury, /const partyPromise=cachedRows<Party>/, "Treasury party lookup must start independently from invoice settlement enrichment");
-assert.match(treasury, /setParties\(\(partyResult\.data\|\|\[\]\) as Party\[\]\)/, "Party options must be published immediately after the party query resolves");
-assert.match(treasury, /void matchingWork\.catch/, "Invoice/return enrichment must continue in the background without blocking the voucher picker");
-assert.doesNotMatch(treasury, /refreshVoucherParties|void refreshVoucherParties\(\)/, "Opening a voucher must not trigger a redundant forced party refetch");
-
 assert.doesNotMatch(treasury, /from\("document_lines"\)\.select\("document_id,line_total"\)\.in\("document_id",chunk\),invoiceIds/, "Voucher picker must not download every invoice line to compute totals");
 
 // Pickers show the party balance next to the name without changing matching.
