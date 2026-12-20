@@ -13,7 +13,7 @@
 | R6 | UI acceptance | BLOCKED — INTERACTIVE BROWSER CONTROL | A read-only authenticated browser context was available, but no click/refresh/Network/Console control action was available. Development UI snapshot showed zero warehouses/loading while an authenticated SQL role query returned six visible Test warehouses. Production dashboard snapshot showed stock value EGP 428,719.7 and zero production-receipt value. The 18 UI acceptance areas still require an interactive authorized browser session and recorded outcomes. |
 | R7 | Production backup readiness | BLOCKED — FIVE SECRETS MISSING | One-time read-only preflight run `50562871163` confirmed all five required secrets are empty/unavailable to the workflow: `PRODUCTION_DATABASE_URL`, `B2_BUCKET`, `B2_KEY_ID`, `B2_APP_KEY`, `B2_REGION`. It exited before database/B2 access; no backup or object mutation occurred. Add the correct values to GitHub Actions secrets (never commit or paste them into chat), then rerun the preflight and verify Production ref + B2 access. Preserve QA workflow on `main`. |
 | R8 | Backup execution + Restore Drill | OPEN / DEPENDS ON R7 | No backup or restore evidence. After R7, run a guarded Production backup to private B2, validate manifest SHA-256 and pg_restore TOC, then restore only into an isolated temporary target and compare critical table counts/invariants. Never restore over Production. |
-| R9 | Manager ↔ ERP reconciliation | SOURCE-BASED QUANTITY ROLL-FORWARD COMPLETE / POSTING APPROVAL OPEN | Manager API + three Excel files reconcile Lacoste +480, Armani +320, Tommy +360 (1,160 units) and EGP 94,821.94 snapshot value gap. MGR-PO-27 has an 8-unit plan conflict (ERP 312 vs Manager 320). MGR-PO-26's original EGP 29,877.408 receipt journal MF-D073B12D405147 was reversed by posted journal MF-62C2E8465B8E44 (reversal_of points to original; description says goods never received and 480 receipt reversed to zero). The pair nets to zero; no receipt row exists. Material issues plus EGP 225 freight leave EGP 30,102.408 in WIP. Manager API Lacoste totalCost exceeds Excel by EGP 144,050 (=335×430) and invoice 138 costOfSales is zero. No inventory, journal or FIFO adjustment is authorized. |
+| R9 | Manager ↔ ERP reconciliation | SOURCE-BASED QUANTITY ROLL-FORWARD COMPLETE / POSTING APPROVAL OPEN | Manager API + three Excel files reconcile Lacoste +480, Armani +320, Tommy +360 (1,160 units) and EGP 94,821.94 snapshot value gap. MGR-PO-27 has an 8-unit plan conflict (ERP 312 vs Manager 320). MGR-PO-26's original EGP 29,877.408 receipt journal MF-D073B12D405147 was reversed by posted journal MF-62C2AC2137E74F (reversal_of points to original; description says goods never received and 480 receipt reversed to zero). The pair nets to zero; no receipt row exists. Material issues plus EGP 225 freight leave EGP 30,102.408 in WIP. Manager API Lacoste totalCost exceeds Excel by EGP 144,050 (=335×430) and invoice 138 costOfSales is zero. No inventory, journal or FIFO adjustment is authorized. |
 | R10 | Deployment/source correlation | CLOSED | Workers Builds metadata correlates Development Worker #256 to commit `548667ef5eed90a5b265bd0019bb9877dd2a4962` on `development-next` and Test Supabase `zscquwqjcjdzswbwzvsc`. Production Worker latest version is correlated to commit `d16ef0f12190a6fd135817d11ea1f0a9893de0fa` on `main` and Production Supabase `kgnucuzqiauufyiageez`. The Production commit is confirmed to contain the old unconditional warehouse UI; PR #51 is the targeted fix. |
 | R11 | Delivery closure | OPEN | After R1-R10, rerun all applicable tests on final commit and update all delivery records with verifiable evidence. |
 
@@ -57,11 +57,11 @@ PR25/PR26 untouched; no production Worker deployment; no Supabase reset/deletion
 ### Manager reconciliation evidence now available
 - [x] Parsed the 2026-12-06 Manager API export and all three uploaded Excel workbooks.
 - [x] Matched posted ERP purchase/sales invoices to Manager line details for Lacoste and Tommy.
-- [x] Reconciled finished-goods quantity deltas exactly: Lacoste 480, Armani 320, Tommy 360; total 1,160 units.
+- [x] Reconciled Manager-vs-ERP snapshot deltas: Lacoste 480, Armani 320, Tommy 360; total 1,160 units (MGR-PO-26's 480 is explicitly reversed as never received).
 - [x] Quantified Manager-vs-ERP inventory value gap: EGP 94,821.94.
 - [ ] Obtain original production receipt/quality records and production-cost allocation. Manager API export has no goods-receipt records, receipt-line records or production-order-cost records.
 - [ ] Resolve MGR-PO-27 8-unit difference (Manager completed 320 vs ERP planned 312).
-- [ ] Explicit accounting approval remains required before posting the missing receipts or any valuation/GL/FIFO change.
+- [ ] Explicit accounting approval remains required before considering any receipts or any valuation/GL/FIFO change.
 
 
 ### Final lexical catalog parity
@@ -99,7 +99,7 @@ PR25/PR26 untouched; no production Worker deployment; no Supabase reset/deletion
 - [ ] Authenticated UI retest remains open because the available browser context is read-only.
 
 ### MGR-PO-26 reversal-chain clarification
-- [x] Verified the original receipt journal was reversed by MF-62C2E8465B8E44; both journals net to zero. The zero-quantity stock movement is historical only, not a receipt.
+- [x] Verified the original receipt journal was reversed by MF-62C2AC2137E74F; both journals net to zero. The zero-quantity stock movement is historical only, not a receipt.
 - [x] Reconciled WIP EGP 30,102.408 to EGP 29,877.408 material issues plus EGP 225 freight. No second reversal or receipt is appropriate.
 
 ### Tooling gap
@@ -115,3 +115,5 @@ PR25/PR26 untouched; no production Worker deployment; no Supabase reset/deletion
 
 
 - [x] Subsequent-stage live QA extension: missing warehouse rejected with 22023; valid accepted prior-stage output plus branch-valid WIP warehouse allowed stage-2 dispatch; all synthetic rows rolled back and verified absent.
+
+- [x] Identified 15 posted account-1320 journals without stock movements (net credit EGP 66,751.7227), including FIFO restatement/cutover and MGR-PO-26 corrections. Reconcile their support before any GL/FIFO change.
