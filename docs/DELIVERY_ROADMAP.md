@@ -1592,3 +1592,35 @@ This confirms Production security remediation is not a one-line toggle. It is a 
 - [ ] استكمال UI/E2E بحساب مصادق وfixtures اختبار معزولة، واختبار quality receipt link وsubcontract dispatch وexternal operation sequence.
 - [ ] تفعيل Leaked Password Protection من Supabase Auth Dashboard؛ لا توجد أداة Auth settings mutation في الاتصال الحالي.
 - [ ] Backup/Restore Drill ما زال غير منفذ.
+
+## تحديث مطابقة المحاسبة والتصنيع والتقارير — 2026-12-20
+
+### إصلاحات إضافية نُفذت على Test ثم Production
+- [x] 20261220022000/23000/24000/25000/26000/27000/28000 — تم توثيقها أعلاه: تسلسل المراحل الخارجية، صلاحيات subcontract dispatch، quality receipt helper، import_logs organization scope، منع anon على draft mutation impls، قفل Manager import legacy RPCs، وإزالة legacy material usage RPCs.
+- [x] 20261220029000_enforce_positive_one_sided_journal_lines.sql — أضيفت إلى Test قاعدة تحقق تمنع journal line بصفر debit وصفر credit؛ Production كان لديه القاعدة المكافئة مسبقاً. تحققنا من عدم وجود zero-value journal lines في البيئتين قبل الإضافة، وتم Validate للـconstraint على Test.
+- [x] 20261220030000_fix_subcontract_material_edit_completion_guard.sql — نُقلت نسخة Test المعتمدة إلى Production؛ تمنع حذف خامة بعد الإرسال/الاستهلاك/المرتجع/الهالك، ولا تسمح بـready_to_receive قبل مطابقة sent = consumed + returned + waste.
+- [x] 20261220031000_qualify_subcontract_dispatch_catalog_calls.sql — وُحّدت دالة subcontract dispatch، مع تأهيل pg_catalog advisory-lock/hash functions صراحةً، وبقي search_path فارغاً.
+- [x] 20261220032000_revoke_reasonless_draft_line_rpcs.sql — استُبدلت آخر واجهة UI تستخدم update_draft_invoice_line القديمة بالواجهة update_draft_invoice_line_with_reason مع سبب نظامي واضح، ثم سُحبت صلاحيات التطبيق من الواجهتين القديمتين والدالتين الداخليتين القديمتين. واجهات *_with_reason بقيت متاحة لـauthenticated.
+- [x] 20261220033000_fix_production_material_edit_completion_guard.sql — نُقلت حماية تعديل خامات أمر التصنيع إلى Production؛ تمنع إزالة خامة بعد الإصدار/الاستهلاك/المرتجع/الهالك، ولا تسمح بالاستلام قبل تسوية كل الكمية المصروفة.
+- [x] 20261220034000_align_purchase_invoice_posting_tax_freight.sql — وُحّدت post_purchase_invoice_impl على النسخة التي تعالج رسملة الشحن، الضريبة الشاملة، حساب ضريبة المدخلات 1210، حساب مستحق الشحن 2240، ومنع تكرار تكلفة خدمات التعهيد (ACC-H12). تأكد وجود حسابي 1210 و2240 في مؤسستي Production قبل التطبيق. لا توجد قيود أو فواتير قائمة تم تعديلها.
+- [x] 20261220035000_restore_fifo_sales_invoice_costing.sql — أُعيدت Test إلى FIFO helper المستخدم في Production بدلاً من weighted-average من stock_movements؛ هذا توحيد للكود فقط ولا يتضمن FIFO rebuild أو تعديل أرصدة.
+- [x] 20261220036000_align_manual_journal_account_nature_guard.sql — نُقلت إلى Test حماية Production التي تمنع عكس اتجاه المدين/الدائن لطبيعة الحساب في القيود اليدوية.
+- [x] 20261220037000_guard_manufacturing_journal_reversals.sql — نُقلت إلى Production حماية تمنع عكس قيد تكلفة تصنيع ما زالت إيصالات الإنتاج/التعهيد تشير إليه.
+- [x] 20261220038000_branch_scoped_dashboard_invoice_outstanding.sql — نُقلت إلى Production حسابات المتبقي والتحصيل والمرتجعات مع settlement pool منفصل لكل فرع، مع صلاحية authenticated فقط وسحب service_role من التقرير.
+- [x] 20261220039000_guard_cost_order_cash_document_edits.sql — وُحّدت حماية منع تعديل سند نقدي مرتبط بأمر تصنيع/تعهيد بعد الترحيل.
+- [x] 20261220040000_align_subcontracting_report_cost.sql — وُحّدت تكلفة تقرير التعهيد ليشمل التكلفة القطعية الملتزم بها (planned_quantity × manufacturing_unit_cost) بالإضافة للتكلفة الفعلية.
+- [x] 20261220041000_align_financial_period_renewal_guard.sql — وُحّدت حماية تجديد الفترات المالية بحيث لا تعتبر الفترة التالية صالحة إلا إذا كانت open.
+
+### تحقق Schema / Catalog بعد هذه الدفعة
+- [x] public tables: 114 في كلتا البيئتين، public views: 11 في كلتيهما وتعريفاتها متطابقة، public indexes متطابقة، وpublic RLS policies متطابقة بعد إصلاح import_logs.
+- [x] Constraints: Test أصبح يملك قاعدة journal line المكافئة لقاعدة Production؛ لا توجد zero/zero journal lines حالياً في أي من البيئتين.
+- [x] تعريفات الدوال الحرجة أصبحت متطابقة بعد توحيد: dispatch/receive external operations، subcontract material editing/dispatch، production material editing، quality receipt linking، purchase invoice posting، sales invoice FIFO posting، journal posting/reversal، dashboard invoice outstanding، subcontracting report، وfinancial period renewal.
+- [x] لا توجد SECURITY DEFINER functions قابلة للتنفيذ من anon في أي من البيئتين (0/0). Security Advisor لا يعرض Critical؛ التحذير الوحيد المتبقي هو auth_leaked_password_protection.
+- [ ] يوجد فرق أعمدة benign باقٍ: Production لديه created_at إضافي في journals وstock_movements غير موجود في Test. لم نُنشئ تواريخ مصطنعة لصفوف Test؛ يلزم تقييم الحاجة قبل إضافة الأعمدة.
+- [ ] بقيت فروق غير حرجة في تعريف create_sales_return_draft_impl (تكرار نفس unit_code/conversion_to_base في SELECT على Test) وبعض wrappers تختلف في التنسيق فقط؛ لا يوجد تغيير سلوكي مثبت من هذه الفروق.
+
+### CI / Cloudflare
+- [ ] آخر CI run 50558194415 (#2759) كان قيد التنفيذ عند آخر تحقق؛ edge-function typecheck مرّ، وbuild contract validation وdb-invariants لم ينتهيا بعد.
+- [x] Cloudflare Preview trigger ما زال مربوطاً بـdevelopment-next وSupabase Test. آخر Preview deployment ظاهر عند 2026-12-20 00:14:50 UTC، version d118a050-c013-454f-8fe0-f91d2bc49015؛ Cloudflare build المقابل كان running عند آخر تحقق.
+- [x] لم يتم تعديل أو نشر Cloudflare Production Worker.
+- [ ] لا يُعلن اكتمال CI أو Preview deployment قبل وصول كل العمليات إلى terminal success.
