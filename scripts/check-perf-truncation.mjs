@@ -9,7 +9,8 @@ const read = (p) => readFileSync(p, "utf8");
 
 const trading = read("src/modules/trading/TradingPage.tsx");
 assert.doesNotMatch(trading, /\.limit\(200\)/, "Trading orders register must not be capped at 200 (older orders vanish from search)");
-assert.match(trading, /fetchAllRows\(supabase\.from\("documents"\)/, "Trading orders must page via fetchAllRows");
+assert.match(trading, /rpc\("trade_order_register_page"/, "Trading orders must use server-side pagination and aggregate totals (not download full history)");
+assert.doesNotMatch(trading, /fetchAllRows\(supabase\.from\("documents"\)/, "Trading orders must not fetch the complete document history");
 assert.match(trading, /fetchAllRows\(supabase\.from\("products"\)/, "Trading products reference must page via fetchAllRows (1000-row cap)");
 assert.match(trading, /fetchAllRows\(supabase\.from\("parties"\)/, "Trading parties reference must page via fetchAllRows (1000-row cap)");
 
