@@ -115,7 +115,7 @@ The Production project also contains a separate QA Audit Test Org. Do not aggreg
 
 ## Additional Production stock-ledger observation — 2026-12-20
 
-A read-only query found one historical `stock_movements` row linked to MGR-PO-26 with movement type `subcontract_receipt`, `quantity_in=0`, and `quantity_out=0` (unit cost EGP 62.2446). The subcontract job still has no row in `subcontract_job_receipts`; its ERP status remains In Progress and accepted receipt remains 0. The zero-quantity movement has no effect on stock quantity, but it is an orphan/placeholder ledger artifact requiring original Manager/ERP source review. It was not deleted or altered. This does not change the prior decision: do not receive MGR-PO-26 and do not create any stock or accounting adjustment without documentary evidence.
+A read-only query found one historical `stock_movements` row linked to MGR-PO-26 with movement type `subcontract_receipt`, `quantity_in=0`, and `quantity_out=0` (unit cost EGP 62.2446). The subcontract job still has no row in `subcontract_job_receipts`; its ERP status remains In Progress and accepted receipt remains 0. The zero-quantity movement has no effect on stock quantity, but it is linked to the original posted receipt journal and its posted reversal; it is a historical reversed-receipt artifact, not an orphan or a current receipt. It was not deleted or altered. This does not change the prior decision: do not receive MGR-PO-26 and do not create any stock or accounting adjustment without documentary evidence.
 
 
 ## Source-backed finished-goods reconciliation — Manager export 2026-12-06
@@ -130,7 +130,7 @@ The Manager API export contains the three production orders below with status `C
 
 ### Finished-goods roll-forward (quantities)
 
-| Item | Manager purchase lines | Manager production orders | Manager sales lines | Manager closing qty (Items Details) | ERP posted purchase | ERP posted sales | ERP prior subcontract receipt | ERP current qty | Unexplained difference |
+| Item | Manager purchase lines | Manager production orders | Manager sales lines | Manager closing qty (Items Details) | ERP posted purchase | ERP posted sales | ERP prior subcontract receipt | ERP current qty | Manager-snapshot delta (not a receipt instruction) |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | Lacoste jacket | 336 | 480 (2026-11-18, Complete) | 335 | 481 | 336 | 335 | 0 (a zero-qty receipt movement only) | 1 | **480** |
 | Armani jacket | 0 | 320 (2026-11-18, Complete) | 0 | 320 | 0 | 0 | 0 | 0 | **320** |
@@ -159,7 +159,7 @@ Aggregate quantity gap: **1,160 units**. Aggregate value gap from the two snapsh
 2. Manager API export has no goods receipt, receipt lines, or production-order cost records. The completion status and item snapshot support the missing quantity roll-forward, but do not establish accepted/rejected quantities, receipt date, scrap, or exact unit cost.
 3. ERP MGR-PO-26 has an EGP 225 subcontract-job cost and one zero-quantity `subcontract_receipt` stock-movement row; there is no `subcontract_job_receipts` row. Preserve this as historical evidence.
 4. Manager unit-cost snapshots imply the values above, but the missing production-cost breakdown is not sufficient to post WIP/finished-goods journals or rebuild FIFO.
-5. The stock quantity reconciliation is now evidence-backed; posting the three missing receipts, resolving the 8-unit Armani discrepancy, and valuing the output still require the original signed production/quality records and explicit accounting approval.
+5. The 1,160-unit difference is a source-backed snapshot delta, not authorization or proof of missing receipts. MGR-PO-26's 480-unit receipt was explicitly reversed on 2026-12-15 because the goods were never received; the 2026-12-06 Manager snapshot predates that correction and is stale for this job. MGR-PO-27/28 have no ERP receipt, material movement, cost, or journal records, so their physical acceptance remains unverified. Do not post any receipt without signed production/quality records and explicit accounting approval.
 
 **No production receipt, stock movement, journal, FIFO rebuild, or inventory adjustment was created.** The above is a source-backed reconciliation, not authorization to post the differences.
 
@@ -169,7 +169,7 @@ Aggregate quantity gap: **1,160 units**. Aggregate value gap from the two snapsh
 A targeted read-only recheck of the MGR-PO-26 source chain changes the interpretation of the previously observed zero-quantity receipt movement:
 
 - The zero-quantity `subcontract_receipt` stock-movement row points to original posted journal `MF-D073B12D405147` (debit finished goods 1320 / credit WIP 1310, EGP 29,877.408).
-- That original journal has a posted reversal, `MF-62C2E8465B8E44`; its `reversal_of` points to the original journal. Its description explicitly records that the goods were never received and the 480-unit receipt was reversed to zero on 2026-12-15.
+- That original journal has a posted reversal, `MF-62C2AC2137E74F`; its `reversal_of` points to the original journal. Its description explicitly records that the goods were never received and the 480-unit receipt was reversed to zero on 2026-12-15.
 - The reversal debits WIP 1310 and credits finished goods 1320 by the same EGP 29,877.408. The original and reversal therefore net to zero in both accounts. The zero-quantity movement remains a historical row only; it is not a receipt and has no stock-quantity effect. There is still no `subcontract_job_receipts` row.
 - The two MGR-PO-26 material-issue journals `MF-B674D869506940` (EGP 25,200.000) and `MF-48B54CA7226D41` (EGP 4,677.408) debit WIP. The posted freight cost `MF-A955475FAE7E43` adds EGP 225.000 to WIP. Net WIP for this chain is EGP 30,102.408, matching the Production WIP account balance. Do not create another receipt or reversal.
 
@@ -182,3 +182,36 @@ A targeted read-only recheck of the MGR-PO-26 source chain changes the interpret
 - Total GL 1300 + 1320 is EGP 461,530.8135 versus total raw/accessory/finished-goods FIFO EGP 428,719.6833 (difference +EGP 32,811.1302). Tommy's net stock-movement valuation is EGP 5,405.7554 versus FIFO EGP 7,210.00 (difference EGP 1,804.2446). These residuals require source-document/accounting review; no FIFO rebuild or GL adjustment is authorized.
 
 **No Production stock, receipt, journal, balance, or FIFO data was changed during this verification.**
+
+
+### Corrected interpretation after the 2026-12-15 reversal
+
+The Manager API export and Items Details snapshot are dated 2026-12-06. They predate the posted Production reversal dated 2026-12-15. Therefore the 480-unit Lacoste delta for MGR-PO-26 is **not** a missing ERP receipt: the ERP contains a posted receipt journal followed by a posted reversal whose description explicitly says the goods were never received. The correct ERP state is 0 accepted receipts and WIP remaining, not finished-goods stock. The Manager snapshot must be treated as stale/overstated for MGR-PO-26 until Manager is corrected or a later source snapshot proves otherwise.
+
+For MGR-PO-27 and MGR-PO-28, ERP currently shows In Progress, zero accepted quantity, zero receipt rows, zero stock movements, zero job costs and zero related journals. Manager marks the production orders Complete and reports 320/360 units, but no signed receiving/quality evidence is present in the export. These two differences remain unverified; do not post.
+
+### Verified MGR-PO-26 accounting chain
+
+- Original receipt journal: `MF-D073B12D405147`, posted 2026-11-18, Dr 1320 finished goods EGP 29,877.408 / Cr 1310 WIP EGP 29,877.408.
+- Posted reversal: `MF-62C2AC2137E74F`, dated 2026-12-15, linked by `reversal_of`, Dr 1310 WIP / Cr 1320 finished goods EGP 29,877.408. The description explicitly states goods were never received and the 480-unit receipt was reversed to zero.
+- The zero-quantity `stock_movements` row points to the original receipt journal; it remains historical only and is not a current receipt.
+- Material issue journals: `MF-B674D869506940` EGP 25,200.000 and `MF-48B54CA7226D41` EGP 4,677.408, both posted 2026-12-11.
+- Freight journal: `MF-A955475FAE7E43` EGP 225.000, posted 2026-11-25.
+- Net Production WIP account 1310 balance for the production organization/branch is EGP 30,102.408, exactly 25,200 + 4,677.408 + 225.000. The receipt/reversal pair nets to zero. No additional receipt/reversal is warranted.
+
+### Main Production branch GL ↔ FIFO bridge (read-only)
+
+All amounts below are scoped to Production organization `23de778d-b852-42d5-9403-da2b56849425`, branch `614f90b7-0da2-4d21-9e5d-d795d775a9d8`. Do not sum the separate legacy branch `22222222-2222-4222-8222-222222222222` into these figures.
+
+| Account | Posted GL balance | FIFO valuation | Difference (GL − FIFO) |
+|---|---:|---:|---:|
+| 1300 Raw materials/accessories | EGP 197,339.3668 | EGP 197,410.0184 | **−EGP 70.6516** |
+| 1310 WIP | EGP 30,102.4080 | Not a stock-cost-layer total | Matches MGR-PO-26 issue + freight chain |
+| 1320 Finished goods | EGP 264,191.4467 | EGP 231,309.6649 | **+EGP 32,881.7818** |
+| 1300 + 1320 | EGP 461,530.8135 | EGP 428,719.6833 | **+EGP 32,811.1302** |
+
+Tommy finished-goods stock movements net to 14 units and EGP 5,405.7554 movement value, while its remaining FIFO layer is EGP 7,210.00; difference EGP 1,804.2446. This requires accounting/source review; no FIFO rebuild or GL adjustment was performed.
+
+### Manager Lacoste API valuation caveat
+
+The Manager API export reports Lacoste `qtyOnHand=481`, `averageCost=363.96`, `totalCost=175,065`. The Excel closing snapshot reports EGP 31,015. The EGP 144,050 difference is exactly 335 × EGP 430, matching Manager Sales Invoice 138 (335 units) whose API `costOfSales=0`. The API `totalCost` therefore appears to retain the sold units' cost and should not be used as the closing inventory value. The 2026-12-06 quantity/value snapshot also predates the 2026-12-15 reversal, so it is stale for MGR-PO-26.
