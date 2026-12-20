@@ -7,7 +7,7 @@ const production = readFileSync("src/modules/production/InternalProductionPage.t
 
 assert.match(shortcuts, /key:\s*"productionOrder",\s*page:\s*"manufacturing",\s*action:\s*"productionOrder"/,
   "Dashboard production shortcut must target manufacturing with the productionOrder intent");
-assert.match(app, /if\(shortcutKey\)\{if\(shortcutKey==="productionOrder"\)setProductionTab\("inHouse"\);setCreateIntent\(shortcutKey\);setShortcutOverlay\(/,
+assert.match(app, /if\(shortcutKey\)\{if\(shortcutKey==="productionOrder"\)\{setProductionTab\("inHouse"\);void import\("\.\/modules\/production\/ProductionPage"\)\.catch\(\(\)=>undefined\);void import\("\.\/modules\/production\/InternalProductionPage"\)\.catch\(\(\)=>undefined\);\}setCreateIntent\(shortcutKey\);setShortcutOverlay\(/,
   "Production shortcut overlay must select the in-house tab before dispatching the create intent");
 assert.match(app, /const \[productionTab,\s*setProductionTab\].*\("subcontracting"\)/,
   "Test must continue to protect against the default subcontracting tab masking the production shortcut");
