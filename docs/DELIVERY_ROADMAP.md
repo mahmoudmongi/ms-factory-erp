@@ -1815,3 +1815,12 @@ See root-level FINAL_PROJECT_AUDIT.md, FINAL_REMAINING_TASKS.md, FINAL_DEPLOYMEN
 - A second live QA transaction verified the later-stage path: stage 2 rejects a missing warehouse and succeeds only when the previous stage has accepted output in a branch-valid WIP warehouse. All synthetic fixtures rolled back.
 
 - [x] Identified 15 posted account-1320 journals without linked stock movements, net credit EGP 66,751.7227. Major FIFO/MGR corrections require accounting support review; no GL/FIFO write.
+
+
+## Test transactional manufacturing/accounting QA — 2026-12-20
+
+- [x] Synthetic two-stage subcontract transaction: first stage dispatched with NULL warehouse; later stage without warehouse rejected SQLSTATE 22023; later stage with valid WIP warehouse succeeded.
+- [x] Later-stage test created exactly one send transaction and one custody dispatch record; transaction rolled back.
+- [x] Post-test counts confirm no residue (5 journals, 10 journal lines, 5 documents, 1 cash document, one existing draft job, zero receipts, zero stock movements, zero job costs).
+- [x] Expense-voucher required-account validation, manual-journal balanced/unbalanced checks, and mandatory edit-reason RPC checks passed in rolled-back Test transactions.
+- [ ] Browser snapshot showed zero warehouses/loading while authenticated SQL role sees six; interactive refresh/network/console acceptance still needed.
