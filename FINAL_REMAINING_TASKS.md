@@ -117,3 +117,12 @@ PR25/PR26 untouched; no production Worker deployment; no Supabase reset/deletion
 - [x] Subsequent-stage live QA extension: missing warehouse rejected with 22023; valid accepted prior-stage output plus branch-valid WIP warehouse allowed stage-2 dispatch; all synthetic rows rolled back and verified absent.
 
 - [x] Identified 15 posted account-1320 journals without stock movements (net credit EGP 66,751.7227), including FIFO restatement/cutover and MGR-PO-26 corrections. Reconcile their support before any GL/FIFO change.
+
+
+### Test transactional QA evidence
+- [x] First subcontract stage direct dispatch with NULL warehouse succeeded in Test transaction.
+- [x] Later stage without warehouse rejected SQLSTATE 22023; later stage with branch-valid warehouse succeeded.
+- [x] Exactly one send transaction and one custody dispatch were created in the test transaction; rollback completed.
+- [x] Post-test live counts confirm no residue: 5 journals, 10 journal lines, 5 documents, 1 cash document, 1 existing draft job, 0 receipts, 0 stock movements, 0 job costs.
+- [x] Expense-voucher account validation, manual-journal balancing, and mandatory edit-reason RPC checks passed in rolled-back Test transactions.
+- [ ] Interactive UI acceptance remains blocked because browser connector is read-only.
