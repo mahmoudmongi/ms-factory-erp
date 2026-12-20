@@ -15,7 +15,7 @@ assert.match(shared, /loadVoucherReferences\(scope,referenceKey,force\)/, "The a
 
 assert.match(load, /if\(tab==="cash"\|\|tab==="banks"\)\s*\{[\s\S]*?treasury_opening_balances/, "Opening balances must load only for cash and bank tabs");
 assert.match(load, /if\(tab==="vouchers"\)\s*\{[\s\S]*?buildVoucherRegisterQuery\(scope\.branchId/, "Voucher register rows must load through the server-side view only in the vouchers tab");
-assert.match(load, /else if\(tab==="reconciliation"\)\s*\{[\s\S]*?from\("cash_documents"\)/, "Full voucher history must load only for reconciliation");
+assert.doesNotMatch(load, /from\("cash_documents"\)|from\("bank_reconciliation_lines"\)|from\("cash_transfers"\)/, "Reconciliation tab loader must not fetch full voucher, line or transfer histories");
 const refStart = source.indexOf("async function loadVoucherReferences");
 const refEnd = source.indexOf("async function load(", refStart);
 assert.ok(refStart >= 0 && refEnd > refStart, "Voucher reference loader must exist");
@@ -25,7 +25,9 @@ assert.match(refLoader, /p_open_only:true/, "Voucher picker must load only open 
 assert.doesNotMatch(refLoader, /from\("document_lines"\)/, "Voucher invoice totals must be computed server-side, not by downloading document lines");
 assert.match(refLoader, /referenceKey\+"open-invoices"/, "Invoice references must use the scoped treasury cache key");
 assert.match(load, /if\(tab==="transfers"\)\s*\{[\s\S]*?buildTransferRegisterQuery\(scope\.branchId/, "Transfer register must load through its server-side query only in the transfers tab");
-assert.match(load, /if\(tab==="reconciliation"\)\s*\{[\s\S]*?from\("bank_reconciliations"\)[\s\S]*?from\("bank_reconciliation_lines"\)[\s\S]*?from\("cash_transfers"\)/, "Reconciliation details and transfer matching history must load only in the reconciliation tab");
+assert.match(load, /if\(tab==="reconciliation"\)\s*\{[\s\S]*?from\("bank_reconciliations"\)/, "Only reconciliation headers may load in the tab loader");
+assert.match(source, /if\(tab!=="reconciliation"\|\|!activeRecon\|\|!db\)[\s\S]*?from\("bank_reconciliation_lines"\)[\s\S]*?eq\("reconciliation_id",activeRecon\.id\)[\s\S]*?from\("cash_documents"\)[\s\S]*?eq\("bank_account_id",activeRecon\.bank_account_id\)[\s\S]*?from\("cash_transfers"\)[\s\S]*?destination_bank_account_id\.eq\.\$\{activeRecon\.bank_account_id\}[\s\S]*?setReconciliationLines\([\s\S]*?setVouchers\([\s\S]*?setTransfers\(/, "Only the selected reconciliation and its matching bank movements may be fetched");
+assert.match(source, /reconRefreshKey/, "Reconciliation detail refresh must run after matching and completing a reconciliation");
 assert.match(source, /useEffect\(\(\)=>\{const timer=window\.setTimeout\(\(\)=>\{if\(isActive\)void load\(\);\},250\)/, "Changing tabs and voucher filters must request the corresponding data set with debounce, deferred while the workspace is hidden and flushed on activation");
 assert.match(source, /<strong>\{voucherCount\}<\/strong>/, "Summary card must use the count-only voucher total");
 
