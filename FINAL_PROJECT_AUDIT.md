@@ -219,3 +219,15 @@ A synthetic two-stage subcontract fixture was created only inside a Test transac
 
 ### Journal-only finished-goods postings (read-only)
 A Production-branch query found 15 posted journals affecting account 1320 with no linked stock-movement rows; their net is credit EGP 66,751.7227. Notable entries include `FIFO-RESTATE-2026` (+EGP 50,071.25 debit), `FIFO-CUT-PHANTOM` (+EGP 3,364.95 debit), MGR-PO-26 reversal (−EGP 29,877.408), Lacoste COGS correction (−EGP 72,469.4465), and `ADJREC09` (−EGP 16,922.6749). These are accounting-only postings, not stock movements; their supporting review trail must be considered when reconciling GL 1320 to FIFO. No adjustment was made.
+
+
+## Test transactional manufacturing/accounting validation — 2026-12-20
+
+A synthetic two-stage subcontract scenario was executed inside a single Test transaction and rolled back:
+- First subcontract stage accepted direct dispatch with `p_warehouse_id=NULL`.
+- Later-stage dispatch without a warehouse rejected with SQLSTATE `22023`.
+- Later-stage dispatch with a branch-valid WIP warehouse succeeded and created one send transaction plus one custody dispatch record.
+- The transaction was rolled back. Independent post-test reads show Test still has 5 journals, 10 journal lines, 5 documents, 1 cash document, one pre-existing draft job `SC-2026-0001`, zero subcontract receipts, zero stock movements and zero subcontract-job costs. No test fixture residue remains.
+- Additional Test RPC transaction checks: expense-voucher draft without expense account rejected; balanced manual-journal draft accepted and unbalanced draft rejected; invoice/trade-document line edits rejected without reason and accepted with valid reason (all rolled back).
+
+A read-only authenticated browser snapshot was available, but no browser interaction/control capability was available. The snapshot showed zero warehouses while the authenticated SQL-role check returned six visible Test warehouses; refresh/network/console interaction is still required before UI acceptance.
