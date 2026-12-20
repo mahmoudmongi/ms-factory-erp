@@ -360,3 +360,13 @@ test('display metrics: operational summaries match stock movement totals', async
   assert.equal(Number(display[0].metrics.production_count),production.reduce((n,r)=>n+Number(r.movement_count),0));
   await db.close();
 });
+
+test('display metrics: initial dashboard returns counts and only recent headers', async () => {
+  const db = await openDb();
+  await asUser(db, USER_A);
+  const { rows: display } = await db.query(`select * from public.dashboard_core_display('${BRANCH_A}')`);
+  const { rows: docs } = await db.query(`select count(*) as n from public.documents where branch_id='${BRANCH_A}'`);
+  assert.equal(Number(display[0].stats.documents),Number(docs[0].n));
+  assert.ok(display[0].recent.length<=8);
+  await db.close();
+});
