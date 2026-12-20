@@ -445,3 +445,10 @@ These are authorization/integrity differences, not merely a cosmetic version mis
 3. استكمال اختبارات admin-create-user بهوية اختبار مخصصة؛ لا تستخدم حساب المدير الحقيقي ولا حساب Test الوحيد الحالي.
 4. استكمال تسوية migration ledger وUI acceptance وbackup/restore وManager reconciliation.
 5. لا تنشر Worker Production ولا تعلن الإغلاق قبل اجتياز جميع البوابات.
+
+
+## Cloudflare Production state re-read — 2026-12-20
+
+- Read-only Cloudflare API verification confirms Worker `ms-factory-erp` still routes 100% traffic to version **346** (`7efd8c37-6ae9-4fea-b056-fd5595eaf0b6`) under deployment `0958e856-dc62-4716-99c1-533dcb1c754a`.
+- Deployment annotation remains: temporary rollback to v346 for compatibility with Production admin-create-user v4. The function is now v5 and source-parity with main was confirmed earlier, but this does not itself authorize Worker rollout or replace runtime acceptance.
+- Worker versions 347, 348, 349 and 350 exist as uploaded versions; none is receiving production traffic in the current deployment snapshot. Do not deploy or change percentages without separate explicit approval and completed acceptance gates.
