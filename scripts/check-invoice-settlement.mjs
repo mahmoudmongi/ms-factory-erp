@@ -7,6 +7,7 @@ const purchases = readFileSync("src/modules/trading/PurchaseInvoicePage.tsx", "u
 const types = readFileSync("src/lib/database.types.ts", "utf8");
 const permissionMigration = readFileSync("supabase/migrations/20261207090000_invoice_settlement_view_permissions.sql", "utf8");
 const invokerMigration = readFileSync("supabase/migrations/20261207110000_invoice_settlement_invoker_security.sql", "utf8");
+const purchaseDisplayMigration = readFileSync("supabase/migrations/20261220130200_purchase_invoice_display_tax_and_clamp.sql", "utf8");
 
 assert.match(migration, /create or replace view public\.invoice_settlement_status/);
 assert.match(migration, /d\.status='posted'/);
@@ -44,13 +45,17 @@ assert.match(reports, /journalPaid/, "Invoice allocations report must show manua
 assert.match(readFileSync("supabase/migrations/20261220114125_report_cash_settlement_display.sql","utf8"), /journal_settled_amount/, "Settlement service must include manual journal amounts");
 assert.match(readFileSync("supabase/migrations/20261220114125_report_cash_settlement_display.sql","utf8"), /s\.paid_amount-s\.journal_paid/, "Cash receipts must exclude manual journal settlements");
 assert.match(reports, /report==="invoiceAllocations"\?\[t\.document,t\.date,t\.party,t\.amount,t\.cashPaid,t\.journalPaid,t\.returned,t\.paid,t\.outstanding,t\.status\]/, "Invoice allocations report must show cash, manual journals, returns, paid and outstanding");
-assert.match(purchases, /fetchPurchaseAdditionalCosts/, "Purchase invoices must load companion-journal additional costs");
-assert.match(purchases, /MGRJV-P/, "Companion lookup must key by the MGRJV-P<n> journal number");
-assert.match(purchases, /Reversal of MGRJV-P/, "Reversed companions must net to zero in the additional-cost lines");
+assert.match(purchases, /rpc\("purchase_invoice_display"/, "Purchase invoice detail costs must be loaded through the server display RPC");
+assert.match(purchases, /rpc\("purchase_invoice_register_display"/, "Purchase register totals and page summaries must come from the server display RPC");
+assert.match(purchaseDisplayMigration, /MGRJV-P/, "Server companion lookup must key by the MGRJV-P<n> journal number");
+assert.match(purchaseDisplayMigration, /Reversal of MGRJV-P/, "Server display must net companion reversal journals");
+assert.match(purchaseDisplayMigration, /reversal_of/, "Server display must use the indexed reversal link");
+assert.match(purchaseDisplayMigration, /account_code<>'6120'/, "Shipping must stay out of supplier payable while remaining visible in detail costs");
+assert.match(purchaseDisplayMigration, /tax_amount/, "Purchase display totals must include invoice tax");
 assert.match(purchases, /invoiceAdditionalCosts\.map/, "Additional costs must render as total lines in the invoice detail");
 assert.match(purchases, /additionalCosts:invoiceAdditionalCosts\.filter\(cost=>cost\.account_code!=="6120"\)\.map/, "Printed purchase invoices must include the non-shipping additional-cost lines");
-assert.match(purchases, /c\.account_code!=="6120"/, "Shipping must stay out of the amount due to the supplier while remaining visible in the invoice detail");
-assert.match(purchases, /invoiceOutstanding\(i\.id\)/, "Purchase list outstanding must derive from the total including non-shipping additional costs");
+assert.doesNotMatch(purchases, /from\("journal_lines"\)/, "Purchase companion journal aggregation must not run in the browser");
+assert.match(purchases, /invoiceOutstanding\(i\.id\)/, "Purchase list outstanding must come from the server display result");
 assert.match(invoiceDocument, /additionalCostsTotal/, "Invoice document total must include companion additional costs");
 assert.match(invoiceDocument, /for \(const cost of additionalCosts\) totalRow/, "Invoice document must print one total row per additional-cost account");
 
