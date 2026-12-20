@@ -2151,3 +2151,12 @@ Added date-range controls to subcontractor custody valuation and the detailed cu
 - **Cloudflare:** Worker الإنتاج `ms-factory-erp` على الإصدار `333` بنسبة مرور `100%`، بعد نشر نسخة `main` الحالية.
 - **CI:** `check:all` وTypeScript/build وDependency Audit وEdge Functions نجحت على commit `ee076698`. اختبار `db-invariants` كان جارياً عند تسجيل هذا السطر (run `50634735537`)؛ لا يُعلن اكتمال CI قبل نتيجته النهائية.
 - **حدود التحقق:** لم يُجرَ قياس أداء حي بمتصفح للمردودات في هذه المرحلة؛ نجاح RPC والاختبارات لا يُعدّ قياساً لزمن تحميل الشاشة. لا توجد تغييرات على بيانات الحركات المالية.
+
+
+## 2026-12-20 — تثبيت نظام استمرارية المحادثات
+- تمت مراجعة ملفات السياق الأربعة الموجودة في `docs/project-context/` وسجل `docs/EXECUTION-CONTINUITY.md` و`PROJECT_RULES.md`.
+- تم التحقق read-only من GitHub وSupabase Test/Production وCloudflare Worker الإنتاج.
+- تم تحديث ملفات السياق الأربعة ببروتوكول استعادة السياق بين المحادثات، ومنع الكتابة المتزامنة عند وجود محادثة أخرى نشطة، ولقطة الحالة الحية.
+- ثبت اختلاف migration ledgers: Test 440 مقابل Production 452، واختلاف نسخ Edge Functions: admin-create-user Test v10 مقابل Production v5؛ Worker Production ما زال على rollback version 346 بنسبة 100% حسب deployment الحالي.
+- CI على commit السياق السابق `7b62231f11defa7d0b211952fc92c1baf44967df` نجح في build وedge-functions وdb-invariants.
+- لم يتم إجراء أي تغييرات على قواعد البيانات أو Cloudflare أو Edge Functions. جميع مهام ERP التشغيلية لا تزال مفتوحة حتى التحقق الوظيفي.
