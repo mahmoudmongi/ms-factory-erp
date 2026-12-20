@@ -1,0 +1,4 @@
+-- No-op ledger marker. This version was recorded as an empty migration during
+-- preparation and intentionally contains no DDL. The actual guarded RPC and
+-- branch-safe settlement changes are applied by:
+-- 20261220013100_apply_guarded_rpc_and_branch_settlement_parity.sql

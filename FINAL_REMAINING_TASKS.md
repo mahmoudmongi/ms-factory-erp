@@ -1,0 +1,87 @@
+# FINAL REMAINING TASKS — MS Factory ERP
+
+**Overall status:** `NOT READY — EXTERNAL APPROVALS / ACCOUNTING EVIDENCE / MIGRATION HISTORY REMAIN`  
+**Last live verification:** 2026-12-20  
+**Work branch:** `development-next`  
+**Production branch:** `main`
+
+## Executive state
+
+- Latest targeted Production hotfix PR #51 is open, mergeable, and all CI jobs passed (run `50563425686`: build, Edge Functions, DB invariants). It is intentionally not merged because merging to `main` triggers the Production Worker deployment and project instructions require separate approval.
+- Development Worker #256 is deployed with the first-subcontract-stage NULL-warehouse fix against Test. Production Worker remains unchanged and still contains the old warehouse-required UI.
+- Test transaction checks for first/later subcontract dispatch, material issue, duplicate prevention, expense voucher, balanced journal, and mandatory edit reasons passed and were rolled back. No fixture residue remains.
+- No Production business-data, stock, journal, FIFO, settlement or Worker change was made in this audit. One idempotent/no-op constraint migration was re-applied to both Supabase projects; see R1 for the resulting duplicate ledger entries.
+
+## Remaining tasks
+
+| ID | Area | State | Closure condition |
+|---|---|---|---|
+| R1 | Migration history / ledger parity | BLOCKED — SUPPORTED REPAIR PLAN REQUIRED | Test ledger: 400 rows / 394 unique names (6 duplicates). Production: 421 / 418 unique (3 duplicates). 357 normalized names shared; 37 Test-only; 61 Production-only. Only 1 shared name has the same version value; 356 versions differ. Branch has 426 SQL files; 12 names are not recorded in either ledger, six Test names and 36 Production names have no current source file. Do not edit `supabase_migrations.schema_migrations` directly or replay old migrations. |
+| R2 | Schema parity | OPEN — TWO COLUMN DIFFERENCES | Both environments have 103 public tables, 11 views, 193 RLS policies, 626 indexes and 943 constraints. All 193 policy definitions, 11 view definitions and 68 public user-trigger definitions match; six PostgreSQL event triggers also exist in each. Production has `created_at` on `journals` and `stock_movements`; both are NOT NULL with default `now()`. Do not add/backfill these on Test with synthetic historical timestamps; decide on a source-backed migration strategy. |
+| R3 | Private SECURITY DEFINER exposure | PARTIALLY VERIFIED — API CONFIG CHECK OPEN | No public SECURITY DEFINER, missing/unsafe pinned search_path, or anon/PUBLIC execute on reviewed private import helpers was found. Authenticated has USAGE on schema `private` and EXECUTE on many private SECURITY DEFINER routines (199 Test / 198 Production); authenticated/anon cannot CREATE in public/private. Confirm `private` is excluded from PostgREST exposed schemas and review authenticated helper dependencies before closure. |
+| R4 | Auth leaked-password protection | BLOCKED — DASHBOARD SETTING | Both Test and Production report `auth_leaked_password_protection`. Enable Supabase Auth password-security leaked-password protection after reviewing policy, then rerun the issue scan. No supported Auth configuration action is available through the connected Supabase tool. |
+| R5 | Manufacturing SQLSTATE 22023 | BACKEND VERIFIED — PRODUCTION RELEASE GATE OPEN | Root cause: first subcontract stage must dispatch directly with `p_warehouse_id=NULL`; UI on Production `main` incorrectly required/sent a warehouse. Test transaction verified first-stage NULL dispatch, later-stage NULL rejection (22023), later-stage valid WIP warehouse success, one send transaction and one custody dispatch; all rolled back. Development Worker #256 includes the fix. PR #51 CI passed all three jobs and is mergeable. Await separate approval before merge/deployment, then perform authenticated UI retest. |
+| R6 | UI acceptance | BLOCKED — INTERACTIVE BROWSER CONTROL | A read-only authenticated browser snapshot showed zero warehouses/loading while an authenticated SQL-role check returned six visible Test warehouses. No click/refresh/Network/Console control is available. The 18 UI acceptance areas still require an interactive authorized browser session and recorded outcomes. |
+| R7 | Production backup readiness | BLOCKED — FIVE GITHUB SECRETS MISSING | One-time preflight run `50562871163` confirmed these secrets are unavailable: `PRODUCTION_DATABASE_URL`, `B2_BUCKET`, `B2_KEY_ID`, `B2_APP_KEY`, `B2_REGION`. It exited before DB/B2 access. Add them in GitHub Actions Secrets (never commit or paste values into chat), then rerun the preflight. Preserve the QA backup workflow on `main`. |
+| R8 | Backup + Restore Drill | OPEN — DEPENDS ON R7 | After R7, run a guarded Production backup to private B2, validate manifest SHA-256 and pg_restore TOC, then restore only into an isolated temporary target and compare critical table counts/invariants. Never restore over Production. |
+| R9 | Manager ↔ ERP reconciliation | SOURCE REVIEW COMPLETE — RECEIPT / ACCOUNTING APPROVAL BLOCKED | Manager 2026-12-06 snapshot differs from ERP by Lacoste 480, Armani 320, Tommy 360 (1,160 units; EGP 94,821.94 value delta). This is a snapshot delta, not a receipt instruction. MGR-PO-26's 480-unit receipt was posted then reversed on 2026-12-15 because goods were never received; the Manager snapshot predates that correction. MGR-PO-27/28 have no ERP receipts, stock movements, costs or journals despite Manager Complete status. MGR-PO-27 is 8 units over ERP plan (312 vs Manager 320). Obtain a current Manager snapshot and signed receiving/quality/cost records before considering any receipt or valuation/GL/FIFO change. |
+| R10 | Deployment/source correlation | CLOSED | Development Worker #256 is correlated to commit `548667ef5eed90a5b265bd0019bb9877dd2a4962` on `development-next` and Test Supabase. Production Worker is correlated to commit `d16ef0f12190a6fd135817d11ea1f0a9893de0fa` on `main` and Production Supabase. |
+| R11 | Historical FIFO cutover / GL reconciliation | OPEN — ACCOUNTING REVIEW | 76 product/warehouse combinations have zero quantity mismatches between stock movements and FIFO layers; 12 have value differences > EGP 0.01 (aggregate FIFO minus movement-derived EGP 4,313.981513). Tommy movements predate the 2026-12-13 FIFO cutover and reflect historical weighted-average costing; current Test/Production FIFO functions are identical. Main Production branch GL/FIFO deltas: account 1300 −EGP 70.6516; account 1320 +EGP 32,881.7818. Fifteen posted account-1320 journals have no linked stock movements (net credit EGP 66,751.7227). Reconcile source support with Accounting; do not rebuild FIFO or post COGS/GL adjustments without explicit approval. |
+| R12 | Final delivery | OPEN | Close R1-R11 with evidence, rerun CI on the final code commit, verify Production deployment only after explicit approval, complete UI acceptance, and publish signed handoff. |
+
+## Important source-backed findings
+
+### MGR-PO-26/27/28
+- MGR-PO-26 original receipt journal `MF-D073B12D405147` was reversed by posted journal `MF-62C2AC2137E74F` on 2026-12-15. The reversal explicitly states the goods were never received. The zero-quantity stock-movement row is linked to the original journal and is historical only.
+- MGR-PO-26 WIP account 1310 is EGP 30,102.408 = two material issues (EGP 25,200 + EGP 4,677.408) + freight EGP 225. The receipt/reversal pair nets to zero. Do not create another receipt.
+- MGR-PO-27/28 have zero ERP receipt rows, stock movements, job costs and related journals. Manager Complete status alone does not prove physical receiving/quality acceptance.
+- Manager API export contains zero goods-receipt, receipt-line and production-order-cost records.
+- Manager Lacoste API `totalCost` exceeds the Excel snapshot by EGP 144,050 (=335 × EGP 430); Sales Invoice 138 has `costOfSales=0`, so API totalCost retains sold-unit cost and must not be used as closing inventory value.
+
+### GL / FIFO
+All figures below are scoped to Production organization `23de778d-b852-42d5-9403-da2b56849425`, branch `614f90b7-0da2-4d21-9e5d-d795d775a9d8`:
+- Account 1300 GL EGP 197,339.3668 vs FIFO EGP 197,410.0184 (−EGP 70.6516).
+- Account 1310 WIP EGP 30,102.408.
+- Account 1320 GL EGP 264,191.4467 vs FIFO EGP 231,309.6649 (+EGP 32,881.7818).
+- Fifteen posted account-1320 journals have no linked stock movements, net credit EGP 66,751.7227; major entries include FIFO-RESTATE-2026, FIFO-CUT-PHANTOM, MGR-PO-26 reversal, Lacoste COGS correction and ADJREC09.
+- The separate legacy branch `22222222-2222-4222-8222-222222222222` must not be mixed into these figures.
+
+### Test data sufficiency
+- Test currently has 5 journals, 10 journal lines, 5 documents, 3 parties, one pre-existing draft subcontract job, zero subcontract receipts, zero stock movements and zero subcontract-job costs.
+- Production has 1,230 journals, 2,816 journal lines, 232 documents and 38 parties.
+- A transaction-wrapped dry run of Manager party-attribution migrations on Test affected zero rows and was rolled back; Production has 166 journal lines with `party_id`. A sanitized production-like fixture or approved data clone is required before validating this data backfill on Test.
+
+### Security and function parity
+- 444 same-signature public/private functions were compared with SQL lexical normalization; only six textual differences remain, all reviewed as formatting or behaviorally equivalent.
+- 626/626 public index definitions, 193/193 RLS policies, 11/11 views and 68/68 public user triggers match. Each environment has six PostgreSQL event triggers.
+- Test and Production `private.fifo_unit_cost` and `private.post_sales_invoice_impl` definitions are identical.
+- `invoice_settlement_status` is `security_invoker=true, security_barrier=true` and `invoice_settlement_for_branch` is SECURITY INVOKER in both environments.
+- Authenticated cannot CREATE in `public` or `private`; private schema exposure in PostgREST still needs dashboard/config verification.
+
+## CI and PR evidence
+
+- PR #51 targets `main`, contains only the first-subcontract-stage direct-dispatch UI fix and regression assertions, is open/mergeable, and passed CI run `50563425686` (build, edge-functions, db-invariants).
+- PR25 and PR26 remain untouched.
+- Latest documentation-only branch CI run `50564968524` was still in progress at last check; the targeted hotfix PR CI is complete and green.
+- No standalone lint command is configured in `package.json`; TypeScript checking is included in the successful build.
+
+## Known migration ledger side effect from this audit
+
+The idempotent constraint migration `enforce_positive_one_sided_journal_lines` was re-applied through the Supabase migration API on both Test and Production after the equivalent check was confirmed present. It made no business-data or constraint change, but the API generated additional same-name ledger entries (Test version `20261220010709`, Production `20261220010716`). No manual ledger edit was performed. Include these in the supported ledger-reconciliation plan; do not delete them manually.
+
+## Safety constraints retained
+
+- PR25 and PR26 untouched.
+- PR #51 not merged; no Production Worker deployment without separate approval.
+- No Supabase reset/deletion.
+- No manual migration-ledger edits or blind replay.
+- No Production stock, journal, settlement, FIFO, COGS or balance changes.
+- No backup/restore before secret verification and isolated restore target.
+
+
+## Live recheck — 2026-12-20 09:40 +02:00
+
+- GitHub `development-next` HEAD: `dafdadeac4d3649e1a11923178c0a1508166b5e3`; latest CI run `50565258120` PASS.
+- Current Supabase migration ledgers: Test 400 / Production 421; normalized names 357 shared, 37 Test-only, 61 Production-only; duplicate normalized names Test 6 / Production 3. No ledger edits or historical replays were performed.
+- PR #51 remains open/mergeable and targets `main`; do not merge without the separately required Production Worker approval. PR25/PR26 untouched.
+- Cloudflare dev latest version remains `c23c622c-949a-490a-8897-f5f814625415` (2026-12-20 00:24:44 UTC); Production remains `d9d44e65-b76d-42bd-aee9-f7cc728d9480` (2026-12-19 20:21:43 UTC). No deployments performed.

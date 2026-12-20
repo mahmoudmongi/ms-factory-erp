@@ -17,6 +17,12 @@ npm run typecheck
 npm run build
 ```
 
+## قواعد تسمية وتوجيه قواعد البيانات
+
+- **Production — MS-Factory-ERP:** Supabase project `kgnucuzqiauufyiageez`؛ يستخدمه Worker الإنتاج فقط.
+- **Test — ms-factory-erp-Test:** Supabase project `zscquwqjcjdzswbwzvsc`؛ هو الهدف الوحيد للتطوير المحلي والاختبار وبيئة التطوير.
+- تغيير الاسم الظاهر في لوحة Supabase لا يغيّر project ref أو API URL؛ اعتمد دائماً على project ref عند التحقق من الاتصال.
+
 ## إعداد البيئة
 انسخ `.env.example` إلى `.env.local` واضبط:
 - `VITE_SUPABASE_URL`
@@ -24,11 +30,7 @@ npm run build
 
 لا تضع أبداً service_role أو أي مفتاح سري في متغير يبدأ بـ `VITE_`.
 
-## بيئة التطوير الحالية
-- مستودع المصدر: https://github.com/mahmoudmongi/ms-factory-erp — فرع العمل `development-next`.
-- Supabase QA: المشروع `kgnucuzqiauufyiageez` فقط لأعمال التطوير والاختبار.
-- Cloudflare Worker للتطوير: `ms-factory-erp-dev` — https://ms-factory-erp-dev.msfsys.workers.dev.
-- بيئة Production منفصلة وخارج نطاق التعديلات والاختبارات الحالية.
+المستودع: https://github.com/mahmoudmongi/ms-factory-erp — فرع التطوير `development-next`.
 
 مشروع HR القديم خارج النطاق تماماً ولا يجوز استخدامه أو تعديله.
 
@@ -57,7 +59,7 @@ npm run build
 تُدار مراحل الاستكمال والاختبارات ومعايير القبول في [خارطة التسليم](./docs/DELIVERY_ROADMAP.md)، وتُوثق القرارات في [قواعد المشروع](./PROJECT_RULES.md) و[سجل التنفيذ](./PROJECT_LOG.md) و[المعمارية](./docs/ARCHITECTURE.md).
 
 ## النشر
-Cloudflare Workers Builds لبيئة التطوير مرتبط بفرع `development-next`، ويستخدم `npm run build` ثم `npx wrangler deploy --config wrangler.dev.jsonc`. متغيرات البناء الأمامية المسموح بها فقط هي رابط Supabase QA ومفتاح publishable. لا تستخدم إعداد `wrangler.jsonc` أو Worker الإنتاج ضمن دورة التطوير.
+Cloudflare Workers Builds لبيئة التطوير مرتبط بفرع `development-next`، ويستخدم `npm run build` ثم `npx wrangler deploy --config wrangler.dev.jsonc`. متغيرات البناء الأمامية لبيئة التطوير يجب أن تشير إلى Supabase Test ومفتاحه publishable فقط؛ إعداد الإنتاج يجب أن يشير إلى Supabase Production. لا تستخدم إعداد `wrangler.jsonc` أو Worker الإنتاج ضمن دورة التطوير.
 
 
 ## PWA والتثبيت

@@ -72,7 +72,12 @@ async function createOperation(db, code = 'EMBROIDERY') {
   const { rows } = await db.query(`
     select public.create_external_production_operation('${ORDER}', '${code}', 'تطريز', 'Embroidery', 1, 100, '${CONTRACTOR}', 'طباعة وتطريز')
   `);
-  return rows[0].create_external_production_operation;
+  const operationId = rows[0].create_external_production_operation;
+  // These tests exercise external-operation behavior, not material issue.
+  // Put the parent in the valid post-issue state before dispatch.
+  await asSuperuser(db);
+  await db.exec(`update public.production_orders set status='ready_to_receive' where id='${ORDER}'`);
+  return operationId;
 }
 
 test('external operation: create, dispatch and receive embroidery stage with cost', async () => {
@@ -120,6 +125,9 @@ test('external operation: stage cost is saved and received batches post their sh
     )
   `);
   const operationId = created.rows[0].create_external_production_operation;
+  await asSuperuser(db);
+  await db.exec(`update public.production_orders set status='ready_to_receive' where id='${ORDER}'`);
+  await asUser(db, USER_A);
   const stored = (await db.query(`select stage_unit_cost,stage_discount,stage_currency_code,stage_exchange_rate from public.production_operations where id='${operationId}'`)).rows[0];
   assert.equal(Number(stored.stage_unit_cost), 10);
   assert.equal(Number(stored.stage_discount), 100);
@@ -313,6 +321,43 @@ test('production material issue: partial quantities per selected material line',
   // Full issue auto-completes the order: it becomes ready to receive.
   const ready = (await db.query(`select status from public.production_orders where id='${ORDER}'`)).rows[0];
   assert.equal(ready.status, 'ready_to_receive');
+  await db.close();
+});
+
+test('production material issue: duplicate payload lines cannot exceed the remaining quantity and roll back atomically', async () => {
+  const db = await openDb();
+  const MATERIAL = randomUUID();
+  await asSuperuser(db);
+  await db.exec(`
+    insert into public.units_of_measure(code,name_ar,name_en)
+    values ('piece','قطعة','Piece') on conflict (code) do nothing;
+    insert into public.products(id,organization_id,sku,name_ar,product_kind,base_unit)
+    values ('${MATERIAL}','${ORG}','RM-DUP','خامة مكررة','raw_material','piece');
+    insert into public.stock_movements(organization_id,branch_id,warehouse_id,product_id,movement_date,movement_type,
+      quantity_in,quantity_out,unit_cost,created_by,entered_quantity,unit_code,conversion_to_base)
+    values ('${ORG}','${BRANCH_A}','${WAREHOUSE}','${MATERIAL}','2026-01-01','opening',100,0,10,'${USER_A}',100,'piece',1);
+    insert into public.production_order_materials(production_order_id,material_product_id,unit_code,planned_quantity)
+    values ('${ORDER}','${MATERIAL}','piece',40);
+  `);
+  const materialId = (await db.query(`select id from public.production_order_materials where production_order_id='${ORDER}' and material_product_id='${MATERIAL}'`)).rows[0].id;
+
+  await asUser(db, USER_A);
+  await expectReject(
+    () => db.exec(`select public.issue_production_materials_selected(
+      '${ORDER}','${WAREHOUSE}',
+      '[{"material_id":"${materialId}","quantity":25},{"material_id":"${materialId}","quantity":25}]'::jsonb
+    )`),
+    'duplicate payload lines whose total exceeds the planned remainder must be rejected',
+    '23514',
+  );
+
+  await asSuperuser(db);
+  const material = (await db.query(`select issued_quantity from public.production_order_materials where id='${materialId}'`)).rows[0];
+  assert.equal(Number(material.issued_quantity), 0, 'the failed statement must roll back the first duplicate line');
+  const movements = (await db.query(`select id from public.stock_movements where production_order_id='${ORDER}' and product_id='${MATERIAL}'`)).rows;
+  assert.equal(movements.length, 0, 'no stock movement may survive a rejected duplicate payload');
+  const order = (await db.query(`select status from public.production_orders where id='${ORDER}'`)).rows[0];
+  assert.equal(order.status, 'released', 'a rejected duplicate payload must not advance the order');
   await db.close();
 });
 
@@ -552,5 +597,281 @@ test('legacy material usage RPCs are dropped (full-issue costing owns the cost p
   assert.equal(subExists, null, 'public.record_subcontract_material_usage must be dropped');
   assert.equal(prodImplExists, null, 'private.record_production_material_usage_impl must be dropped');
   assert.equal(subImplExists, null, 'private.record_subcontract_material_usage_impl must be dropped');
+  await db.close();
+});
+
+
+test('SQLSTATE 22023 guards production material issue state/warehouse and first subcontract stage dispatch', async () => {
+  const db = await openDb();
+  const MATERIAL = randomUUID();
+  const JOB = randomUUID();
+  await asSuperuser(db);
+  await db.exec(`
+    insert into public.units_of_measure(code,name_ar,name_en)
+    values ('piece','قطعة','Piece') on conflict (code) do nothing;
+    insert into public.products(id,organization_id,sku,name_ar,product_kind,base_unit)
+    values ('${MATERIAL}','${ORG}','RM-22023','خامة اختبار','raw_material','piece');
+    insert into public.production_order_materials(production_order_id,material_product_id,unit_code,planned_quantity)
+    values ('${ORDER}','${MATERIAL}','piece',10);
+    update public.production_orders set status='draft' where id='${ORDER}';
+    insert into public.warehouses(id,branch_id,code,name_ar,name_en,warehouse_type)
+    values ('${JOB}','${BRANCH_B}','WH-B-22023','مخزن فرع ب','Branch B Warehouse','finished_goods');
+    insert into public.permissions(code,description_ar,description_en)
+    values ('subcontracting.manage','إدارة التعهيد','Subcontracting manage') on conflict (code) do nothing;
+    insert into public.role_permissions(role_id,permission_id)
+    select r.id,p.id from public.roles r cross join public.permissions p
+    where r.code='ops_manager' and p.code='subcontracting.manage' on conflict do nothing;
+    insert into public.subcontract_jobs(id,organization_id,branch_id,job_number,subcontractor_id,product_id,planned_quantity,expected_return_date,status)
+    values ('${JOB}','${ORG}','${BRANCH_A}','SJ-22023','${CONTRACTOR}','${PRODUCT}',10,'2026-12-20','in_progress');
+  `);
+  const materialId = (await db.query(`select id from public.production_order_materials where production_order_id='${ORDER}' and material_product_id='${MATERIAL}'`)).rows[0].id;
+
+  await asUser(db, USER_A);
+  await expectReject(
+    () => db.exec(`select public.issue_production_materials_selected('${ORDER}','${WAREHOUSE}','[{"material_id":"${materialId}","quantity":10}]'::jsonb)`),
+    'draft production order must not accept material issue',
+    '22023',
+  );
+
+  await asSuperuser(db);
+  await db.exec(`update public.production_orders set status='released' where id='${ORDER}'`);
+  await asUser(db, USER_A);
+  await expectReject(
+    () => db.exec(`select public.issue_production_materials_selected('${ORDER}','${JOB}','[{"material_id":"${materialId}","quantity":10}]'::jsonb)`),
+    'warehouse from another branch must be rejected',
+    '22023',
+  );
+
+  const created = await db.query(`
+    select public.create_external_subcontract_operation(
+      p_job_id => '${JOB}', p_operation_code => 'FIRST-22023', p_name_ar => 'مرحلة أولى',
+      p_name_en => 'First Stage', p_sequence_no => 1, p_planned_quantity => 10,
+      p_contractor_party_id => '${CONTRACTOR}', p_service_notes => null,
+      p_stage_unit_cost => 0, p_stage_discount => 0, p_stage_currency_code => 'EGP',
+      p_stage_exchange_rate => 1
+    )
+  `);
+  const operationId = created.rows[0].create_external_subcontract_operation;
+  await expectReject(
+    () => db.exec(`select public.dispatch_subcontract_external_operation('${operationId}',10,'${WAREHOUSE}','2026-12-19',null)`),
+    'first subcontract stage must not use a company warehouse',
+    '22023',
+  );
+  await db.exec(`select public.dispatch_subcontract_external_operation('${operationId}',10,null,'2026-12-19',null)`);
+  await db.close();
+});
+
+
+test('SQLSTATE 22023 subcontract stage chain: first stage is direct, later stage consumes only accepted warehouse output', async () => {
+  const db = await openDb();
+  const JOB = randomUUID();
+  await asSuperuser(db);
+  await db.exec(`
+    insert into public.permissions(code,description_ar,description_en)
+    values ('subcontracting.manage','إدارة التعهيد','Subcontracting manage') on conflict (code) do nothing;
+    insert into public.role_permissions(role_id,permission_id)
+    select r.id,p.id from public.roles r cross join public.permissions p
+    where r.code='ops_manager' and p.code='subcontracting.manage' on conflict do nothing;
+    insert into public.subcontract_jobs(
+      id,organization_id,branch_id,job_number,subcontractor_id,product_id,
+      planned_quantity,expected_return_date,status
+    ) values (
+      '${JOB}','${ORG}','${BRANCH_A}','SJ-STAGE-CHAIN',
+      '${CONTRACTOR}','${PRODUCT}',10,'2026-12-20','in_progress'
+    );
+  `);
+
+  await asUser(db, USER_A);
+  const first = (await db.query(`
+    select public.create_external_subcontract_operation(
+      p_job_id => '${JOB}', p_operation_code => 'CHAIN-1',
+      p_name_ar => 'المرحلة الأولى', p_name_en => 'First stage',
+      p_sequence_no => 1, p_planned_quantity => 10,
+      p_contractor_party_id => '${CONTRACTOR}', p_service_notes => null
+    )
+  `)).rows[0].create_external_subcontract_operation;
+  const second = (await db.query(`
+    select public.create_external_subcontract_operation(
+      p_job_id => '${JOB}', p_operation_code => 'CHAIN-2',
+      p_name_ar => 'المرحلة الثانية', p_name_en => 'Second stage',
+      p_sequence_no => 2, p_planned_quantity => 7,
+      p_contractor_party_id => '${CONTRACTOR}', p_service_notes => null
+    )
+  `)).rows[0].create_external_subcontract_operation;
+
+  // First stage is supplied directly by the primary subcontractor.
+  await db.exec(`
+    select public.dispatch_subcontract_external_operation(
+      '${first}',10,null,'2026-12-19','first stage direct dispatch'
+    )
+  `);
+
+  await asSuperuser(db);
+  const firstCustody = (await db.query(`
+    select source_party_id,source_warehouse_id,destination_party_id,quantity
+    from public.subcontract_operation_custody_transactions
+    where production_operation_id='${first}' and movement_type='dispatch'
+  `)).rows[0];
+  assert.equal(firstCustody.source_party_id,CONTRACTOR,'first stage source is the primary subcontractor');
+  assert.equal(firstCustody.source_warehouse_id,null,'first stage does not invent a company source warehouse');
+  assert.equal(firstCustody.destination_party_id,CONTRACTOR,'first stage custody is assigned to its external operator');
+  assert.equal(Number(firstCustody.quantity),10);
+  await asUser(db, USER_A);
+
+  // A later stage cannot start while its predecessor is still in progress.
+  await expectReject(
+    () => db.exec(`select public.dispatch_subcontract_external_operation(
+      '${second}',1,'${WAREHOUSE}','2026-12-19',null
+    )`),
+    'second stage must wait for first stage completion',
+    '22023',
+  );
+
+  // Only accepted output (7), not rejected output (3), becomes available.
+  await db.exec(`
+    select public.receive_subcontract_external_operation(
+      '${first}',7,3,'${WAREHOUSE}',0,'EGP',1,'2026-12-19','first stage receipt'
+    )
+  `);
+
+  await asSuperuser(db);
+  const firstState = (await db.query(`
+    select status,completed_quantity,rejected_quantity
+    from public.production_operations where id='${first}'
+  `)).rows[0];
+  assert.equal(firstState.status,'completed');
+  assert.equal(Number(firstState.completed_quantity),7);
+  assert.equal(Number(firstState.rejected_quantity),3);
+
+  await asUser(db, USER_A);
+  await expectReject(
+    () => db.exec(`select public.dispatch_subcontract_external_operation(
+      '${second}',8,'${WAREHOUSE}','2026-12-19',null
+    )`),
+    'second stage cannot exceed accepted prior-stage output',
+    '23514',
+  );
+
+  await db.exec(`
+    select public.dispatch_subcontract_external_operation(
+      '${second}',7,'${WAREHOUSE}','2026-12-19','second stage dispatch'
+    )
+  `);
+
+  await asSuperuser(db);
+  const custody = (await db.query(`
+    select movement_type,source_party_id,source_warehouse_id,destination_party_id,quantity,accepted_quantity
+    from public.subcontract_operation_custody_transactions
+    where production_operation_id='${second}' and movement_type='dispatch'
+  `)).rows;
+  assert.equal(custody.length,1,'exactly one successful custody dispatch is recorded');
+  assert.equal(custody[0].source_warehouse_id,WAREHOUSE,'later stage dispatches from the selected company warehouse');
+  assert.equal(Number(custody[0].quantity),7);
+  assert.equal(Number(custody[0].accepted_quantity),7);
+  await db.close();
+});
+
+
+test('production material issue: insufficient stock rolls back every line atomically', async () => {
+  const db = await openDb();
+  const MAT_A = randomUUID(); const MAT_B = randomUUID();
+  await asSuperuser(db);
+  await db.exec(`
+    insert into public.units_of_measure(code,name_ar,name_en)
+    values ('piece','قطعة','Piece') on conflict (code) do nothing;
+    insert into public.products(id,organization_id,sku,name_ar,product_kind,base_unit) values
+      ('${MAT_A}','${ORG}','RM-ATOMIC-A','خامة متاحة','raw_material','piece'),
+      ('${MAT_B}','${ORG}','RM-ATOMIC-B','خامة غير متاحة','raw_material','piece');
+    insert into public.production_order_materials(production_order_id,material_product_id,unit_code,planned_quantity)
+    values ('${ORDER}','${MAT_A}','piece',5),('${ORDER}','${MAT_B}','piece',5);
+    insert into public.stock_movements(organization_id,branch_id,warehouse_id,product_id,movement_date,movement_type,
+      quantity_in,quantity_out,unit_cost,created_by,entered_quantity,unit_code,conversion_to_base)
+    values ('${ORG}','${BRANCH_A}','${WAREHOUSE}','${MAT_A}','2026-01-01','opening',5,0,10,'${USER_A}',5,'piece',1);
+  `);
+  const lines=(await db.query(`select id,material_product_id from public.production_order_materials where production_order_id='${ORDER}' order by material_product_id`)).rows;
+  await asUser(db,USER_A);
+  await expectReject(
+    () => db.exec(`select public.issue_production_materials_selected('${ORDER}','${WAREHOUSE}','[${lines.map(x=>JSON.stringify({material_id:x.id,quantity:5})).join(',')}]'::jsonb)`),
+    'one unavailable material must reject the complete production issue',
+    '23514',
+  );
+  await asSuperuser(db);
+  const state=(await db.query(`select count(*) filter(where issued_quantity>0)::int as issued_lines from public.production_order_materials where production_order_id='${ORDER}'`)).rows[0];
+  assert.equal(Number(state.issued_lines),0,'no material line may remain issued after the failed multi-line operation');
+  const stock=(await db.query(`select coalesce(sum(quantity_in-quantity_out),0)::numeric as balance from public.stock_movements where warehouse_id='${WAREHOUSE}' and product_id='${MAT_A}'`)).rows[0];
+  assert.equal(Number(stock.balance),5,'the earlier available material must not be consumed when a later line fails');
+  const issues=(await db.query(`select count(*)::int as n from public.stock_movements where production_order_id='${ORDER}'`)).rows[0];
+  assert.equal(Number(issues.n),0,'failed operation must leave no production issue movement');
+  await db.close();
+});
+
+test('subcontract material dispatch: insufficient stock rolls back all dispatched lines atomically', async () => {
+  const db=await openDb();
+  const JOB=randomUUID(); const MAT_A=randomUUID(); const MAT_B=randomUUID();
+  await asSuperuser(db);
+  await db.exec(`
+    insert into public.units_of_measure(code,name_ar,name_en)
+    values ('piece','قطعة','Piece') on conflict (code) do nothing;
+    insert into public.permissions(code,description_ar,description_en)
+    values ('subcontracting.manage','إدارة التعهيد','Subcontracting manage') on conflict (code) do nothing;
+    insert into public.role_permissions(role_id,permission_id)
+    select r.id,p.id from public.roles r cross join public.permissions p
+    where r.code='ops_manager' and p.code='subcontracting.manage' on conflict do nothing;
+    insert into public.products(id,organization_id,sku,name_ar,product_kind,base_unit) values
+      ('${MAT_A}','${ORG}','SC-ATOMIC-A','خامة متاحة','raw_material','piece'),
+      ('${MAT_B}','${ORG}','SC-ATOMIC-B','خامة غير متاحة','raw_material','piece');
+    insert into public.subcontract_jobs(id,organization_id,branch_id,job_number,subcontractor_id,product_id,planned_quantity,expected_return_date,status)
+    values ('${JOB}','${ORG}','${BRANCH_A}','SJ-ATOMIC','${CONTRACTOR}','${PRODUCT}',10,'2026-12-20','in_progress');
+    insert into public.subcontract_job_materials(subcontract_job_id,material_product_id,unit_code,planned_quantity,unit_cost)
+    values ('${JOB}','${MAT_A}','piece',5,0),('${JOB}','${MAT_B}','piece',5,0);
+    insert into public.stock_movements(organization_id,branch_id,warehouse_id,product_id,movement_date,movement_type,
+      quantity_in,quantity_out,unit_cost,created_by,entered_quantity,unit_code,conversion_to_base)
+    values ('${ORG}','${BRANCH_A}','${WAREHOUSE}','${MAT_A}','2026-01-01','opening',5,0,10,'${USER_A}',5,'piece',1);
+  `);
+  await asUser(db,USER_A);
+  await expectReject(
+    () => db.exec(`select public.dispatch_subcontract_materials('${JOB}','${WAREHOUSE}')`),
+    'one unavailable material must reject the complete subcontract dispatch',
+    '23514',
+  );
+  await asSuperuser(db);
+  const sent=(await db.query(`select count(*) filter(where sent_quantity>0)::int as sent_lines from public.subcontract_job_materials where subcontract_job_id='${JOB}'`)).rows[0];
+  assert.equal(Number(sent.sent_lines),0,'no subcontract material line may remain dispatched after failure');
+  const stock=(await db.query(`select coalesce(sum(quantity_in-quantity_out),0)::numeric as balance from public.stock_movements where warehouse_id='${WAREHOUSE}' and product_id='${MAT_A}'`)).rows[0];
+  assert.equal(Number(stock.balance),5,'available material balance must be restored by statement rollback');
+  const job=(await db.query(`select status from public.subcontract_jobs where id='${JOB}'`)).rows[0];
+  assert.equal(job.status,'in_progress','failed dispatch must not advance the job status');
+  await db.close();
+});
+
+test('production material issue: duplicate JSON lines cannot bypass planned remaining and rollback atomically', async () => {
+  const db = await openDb();
+  const MATERIAL = randomUUID();
+  await asSuperuser(db);
+  await db.exec(`
+    insert into public.units_of_measure(code,name_ar,name_en)
+    values ('piece','قطعة','Piece') on conflict (code) do nothing;
+    insert into public.products(id,organization_id,sku,name_ar,product_kind,base_unit)
+    values ('${MATERIAL}','${ORG}','RM-DUP-ISSUE','خامة مكررة','raw_material','piece');
+    insert into public.production_order_materials(production_order_id,material_product_id,unit_code,planned_quantity)
+    values ('${ORDER}','${MATERIAL}','piece',5);
+    insert into public.stock_movements(organization_id,branch_id,warehouse_id,product_id,movement_date,movement_type,
+      quantity_in,quantity_out,unit_cost,created_by,entered_quantity,unit_code,conversion_to_base)
+    values ('${ORG}','${BRANCH_A}','${WAREHOUSE}','${MATERIAL}','2026-01-01','opening',10,0,10,'${USER_A}',10,'piece',1);
+  `);
+  const materialId=(await db.query(`select id from public.production_order_materials where production_order_id='${ORDER}' and material_product_id='${MATERIAL}'`)).rows[0].id;
+  await asUser(db,USER_A);
+  await expectReject(
+    () => db.exec(`select public.issue_production_materials_selected('${ORDER}','${WAREHOUSE}','[{"material_id":"${materialId}","quantity":3},{"material_id":"${materialId}","quantity":3}]'::jsonb)`),
+    'duplicate payload lines whose sum exceeds planned remaining must be rejected',
+    '23514',
+  );
+  await asSuperuser(db);
+  const line=(await db.query(`select issued_quantity from public.production_order_materials where id='${materialId}'`)).rows[0];
+  assert.equal(Number(line.issued_quantity),0,'failed duplicate-line payload must not retain a partial issue');
+  const stock=(await db.query(`select coalesce(sum(quantity_in-quantity_out),0)::numeric as balance from public.stock_movements where warehouse_id='${WAREHOUSE}' and product_id='${MATERIAL}'`)).rows[0];
+  assert.equal(Number(stock.balance),10,'failed duplicate-line payload must restore the complete stock balance');
+  const movements=(await db.query(`select count(*)::int as n from public.stock_movements where production_order_id='${ORDER}' and product_id='${MATERIAL}'`)).rows[0];
+  assert.equal(Number(movements.n),0,'failed duplicate-line payload must leave no issue movement');
   await db.close();
 });

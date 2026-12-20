@@ -185,6 +185,46 @@ test('generic reversal still works for a free manual journal (ACC-H05)', async (
   await db.close();
 });
 
+test('generic reversal is blocked for production receipt manufacturing-cost journal (ACC-H05)', async () => {
+  const db = await openDb();
+  const PRODUCT = randomUUID();
+  const WAREHOUSE = randomUUID();
+  const ORDER = randomUUID();
+  const journalId = await createJournal(db, BRANCH_A);
+  await asUser(db, USER_A);
+  await db.exec(`select public.post_journal('${journalId}')`);
+  await asSuperuser(db);
+  await db.exec(`
+    insert into public.product_types(organization_id,code,name_ar,name_en,is_system)
+    values ('${ORG_ID}','finished_good','منتج تام','Finished Good',true)
+    on conflict (organization_id,code) do nothing;
+    insert into public.products(id,organization_id,sku,name_ar,name_en,product_kind,base_unit,can_manufacture)
+    values ('${PRODUCT}','${ORG_ID}','FG-REV-GUARD','منتج اختبار','Test Product','finished_good','piece',true);
+    insert into public.warehouses(id,branch_id,code,name_ar,name_en,warehouse_type)
+    values ('${WAREHOUSE}','${BRANCH_A}','WH-REV-GUARD','مخزن تام','Finished Goods','finished_goods');
+    insert into public.production_orders(id,organization_id,branch_id,order_number,product_id,planned_quantity,status)
+    values ('${ORDER}','${ORG_ID}','${BRANCH_A}','PO-REV-GUARD','${PRODUCT}',10,'completed');
+    insert into public.production_receipts(
+      production_order_id,product_id,warehouse_id,receipt_date,
+      received_quantity,accepted_quantity,rejected_quantity,unit_cost,
+      manufacturing_cost_journal_id
+    ) values (
+      '${ORDER}','${PRODUCT}','${WAREHOUSE}','2026-12-09',
+      10,10,0,5,'${journalId}'
+    );
+  `);
+  await asUser(db, USER_A);
+  await expectReject(
+    () => db.exec(`select public.reverse_journal('${journalId}','2026-12-10','generic reversal must not break production cost accrual')`),
+    'production receipt manufacturing-cost journal reversal must be rejected',
+    '23514',
+  );
+  await asSuperuser(db);
+  const { rows } = await db.query(`select count(*)::int as reversals from public.journals where reversal_of='${journalId}'`);
+  assert.equal(rows[0].reversals, 0, 'no reversal journal may be created for a linked manufacturing-cost accrual');
+  await db.close();
+});
+
 test('editing a posted sales invoice honours the header discount (ACC-H01)', async () => {
   const db = await openDb();
   const PARTY = randomUUID();
@@ -2175,5 +2215,88 @@ test('purchase freight is capitalized into inventory cost and accrued to 2240, n
   assert.equal(Number(jlines.find(r => r.account_code === '2240').credit), 50);
   totals = jlines.reduce((acc, r) => ({ d: acc.d + Number(r.debit), c: acc.c + Number(r.credit) }), { d: 0, c: 0 });
   assert.equal(totals.d, totals.c, 'draft-posted freight journal must balance');
+  await db.close();
+});
+
+test('import logs cannot cross the organization boundary of an authorized branch', async () => {
+  const db = await openDb();
+  const OTHER_ORG = randomUUID();
+  const LOG_ID = randomUUID();
+  await asSuperuser(db);
+  await db.exec(`
+    insert into public.organizations(id,code,name_ar,name_en,base_currency)
+    values ('${OTHER_ORG}','DBTEST-OTHER','منظمة أخرى','Other Organization','EGP');
+    -- Simulate a malformed historical row: the user's branch is valid, but
+    -- the row claims a different organization.
+    insert into public.import_logs(id,organization_id,branch_id,user_id,entity_type,file_name)
+    values ('${LOG_ID}','${OTHER_ORG}','${BRANCH_A}','${USER_A}','products','malformed.xlsx');
+  `);
+  await asUser(db, USER_A);
+  const visible = await db.query(`select count(*)::int as n from public.import_logs where id='${LOG_ID}'`);
+  assert.equal(visible.rows[0].n, 0, 'branch access must not expose a row owned by another organization');
+  await db.exec(`delete from public.import_logs where id='${LOG_ID}'`);
+  await expectReject(
+    () => db.exec(`
+      insert into public.import_logs(organization_id,branch_id,user_id,entity_type,file_name)
+      values ('${OTHER_ORG}','${BRANCH_A}','${USER_A}','products','forged.xlsx')
+    `),
+    'import log insert with a branch/organization mismatch must be rejected',
+    '42501',
+  );
+  await asSuperuser(db);
+  const remaining = await db.query(`select count(*)::int as n from public.import_logs where id='${LOG_ID}'`);
+  assert.equal(remaining.rows[0].n, 1, 'RLS must also prevent deleting the mismatched historical row');
+  await db.close();
+});
+
+test('quality receipt links are written only through a private permission-checked definer helper (ACC-H09)', async () => {
+  const db = await openDb();
+  const { rows } = await db.query(`
+    select p.proname,p.prosecdef,p.proconfig,
+      has_function_privilege('anon',p.oid,'EXECUTE') as anon_execute,
+      has_function_privilege('authenticated',p.oid,'EXECUTE') as authenticated_execute,
+      has_function_privilege('service_role',p.oid,'EXECUTE') as service_role_execute,
+      pg_get_functiondef(p.oid) as definition
+    from pg_proc p
+    where p.oid in (
+      'public.receive_production_output(uuid,uuid,numeric,numeric,numeric,date,text)'::regprocedure,
+      'public.receive_subcontract_output(uuid,uuid,numeric,numeric,numeric,date,text)'::regprocedure
+    )
+    order by p.proname
+  `);
+  assert.equal(rows.length, 2, 'both production and subcontract receipt wrappers must exist');
+  for (const row of rows) {
+    assert.equal(row.prosecdef, false, `${row.proname} must remain SECURITY INVOKER`);
+    assert.ok((row.proconfig ?? []).some(x => x === 'search_path=""' || x === 'search_path='), `${row.proname} must pin an empty search_path`);
+    assert.equal(row.anon_execute, false, `${row.proname} must not be callable by anon`);
+    assert.equal(row.authenticated_execute, true, `${row.proname} must remain callable by authenticated users`);
+    assert.equal(row.service_role_execute, true, `${row.proname} must remain callable by service_role`);
+    assert.match(row.definition, /private\.quality_inspection_for_receipt/);
+    assert.match(row.definition, /private\.receive_(production|subcontract)_output_impl/);
+    assert.match(row.definition, /private\.link_quality_receipt_impl/);
+  }
+  const { rows: helperRows } = await db.query(`
+    select p.prosecdef,p.proconfig,
+      has_function_privilege('anon',p.oid,'EXECUTE') as anon_execute,
+      has_function_privilege('authenticated',p.oid,'EXECUTE') as authenticated_execute,
+      has_function_privilege('service_role',p.oid,'EXECUTE') as service_role_execute,
+      pg_get_functiondef(p.oid) as definition
+    from pg_proc p
+    where p.oid='private.link_quality_receipt_impl(uuid,text,uuid,uuid,numeric,numeric,numeric)'::regprocedure
+  `);
+  assert.equal(helperRows.length, 1, 'private link helper must exist');
+  assert.equal(helperRows[0].prosecdef, true, 'only the private helper may run as SECURITY DEFINER');
+  assert.ok((helperRows[0].proconfig ?? []).some(x => x === 'search_path=""' || x === 'search_path='), 'private helper must pin an empty search_path');
+  assert.equal(helperRows[0].anon_execute, false, 'anon must not call the private helper');
+  assert.equal(helperRows[0].authenticated_execute, true, 'authenticated receipt workflow must call the helper');
+  assert.equal(helperRows[0].service_role_execute, true, 'service role compatibility must be retained');
+  assert.match(helperRows[0].definition, /Only the receipt creator can link its quality inspection/);
+  assert.match(helperRows[0].definition, /Quality dispositions do not match receipt accepted\/rejected quantities/);
+  const tableAccess = await db.query(`
+    select has_table_privilege('authenticated','public.quality_receipt_links','INSERT') as authenticated_insert,
+           has_table_privilege('anon','public.quality_receipt_links','INSERT') as anon_insert
+  `);
+  assert.equal(tableAccess.rows[0].authenticated_insert, false, 'do not expose direct quality link insertion');
+  assert.equal(tableAccess.rows[0].anon_insert, false, 'anon must never insert quality links');
   await db.close();
 });

@@ -265,12 +265,23 @@ export default function InternalProductionPage({language,canWrite=false,isActive
  }
  async function issueMaterials(e:FormEvent<HTMLFormElement>){
   e.preventDefault();if(!supabase||!warehouseId){setError(t.required);return;}
-  const lines=issueDraft.map(x=>({material_id:x.material_id,quantity:Number(String(x.quantity).replace(",",".")||0)})).filter(x=>x.quantity>0);
+  const lines=issueDraft.map(x=>({material_id:x.material_id,quantity:Number(String(x.quantity).replace(",","." )||0)})).filter(x=>x.quantity>0);
   if(!lines.length){setError(ar?"حدّد كمية لكل خامة تريد صرفها.":"Enter a quantity for at least one material.");return;}
-  if(issueDraft.some(x=>Number(String(x.quantity).replace(",",".")||0)>x.remaining+0.000001)){setError(ar?"الكمية المصروفة أكبر من المتبقي المخطط لكل خامة.":"The issue quantity exceeds the planned remaining for a material.");return;}
+  if(issueDraft.some(x=>Number(String(x.quantity).replace(",","." )||0)>x.remaining+0.000001)){setError(ar?"الكمية المصروفة أكبر من المتبقي المخطط لكل خامة.":"The issue quantity exceeds the planned remaining for a material.");return;}
   setSaving(true);setError("");
-  try{const {error}=await supabase.rpc("issue_production_materials_selected",{p_order_id:activeOrder,p_warehouse_id:warehouseId,p_lines:lines as Json});if(error)throw error;setModal(null);setNotice(t.issuedMsg);await load();}
-  catch(e){setError(getDatabaseError(e,language));}finally{setSaving(false);}
+  try{
+    // Re-read the order and warehouse in the currently selected organization/branch.
+    // The RPC remains authoritative and repeats status, branch and stock checks atomically.
+    const scope=await getErpScope();
+    const [orderResult,warehouseResult]=await Promise.all([
+      supabase.from("production_orders").select("id,status").eq("id",activeOrder).eq("organization_id",scope.organizationId).eq("branch_id",scope.branchId).maybeSingle(),
+      supabase.from("warehouses").select("id").eq("id",warehouseId).eq("branch_id",scope.branchId).eq("is_active",true).maybeSingle()
+    ]);
+    if(orderResult.error)throw orderResult.error;if(warehouseResult.error)throw warehouseResult.error;
+    if(!orderResult.data||!["released","in_progress"].includes(orderResult.data.status)){await load();setError((ar?"أمر التصنيع ليس في حالة تسمح بصرف الخامات.":"The production order is not ready for material issue."));return;}
+    if(!warehouseResult.data){await load();setError((ar?"مخزن الصرف غير نشط أو لا يتبع فرع أمر التصنيع.":"The issue warehouse is inactive or belongs to another branch."));return;}
+    const {error}=await supabase.rpc("issue_production_materials_selected",{p_order_id:activeOrder,p_warehouse_id:warehouseId,p_lines:lines as Json});if(error)throw error;setModal(null);setNotice(t.issuedMsg);await load();
+  }catch(e){setError(getDatabaseError(e,language));}finally{setSaving(false);}
  }
   async function saveCost(e:FormEvent<HTMLFormElement>){
   e.preventDefault();if(!supabase||Number(costDraft.amount)<=0){setError(t.required);return;}setSaving(true);setError("");
