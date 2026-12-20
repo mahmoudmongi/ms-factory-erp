@@ -1,13 +1,13 @@
 # FINAL PROJECT AUDIT — MS Factory ERP
 
-**Assessment time:** 2026-12-20 03:00 +02:00  
+**Assessment time:** 2026-12-20 09:40 +02:00  
 **Status:** `NOT READY — REMAINING BLOCKERS`  
 **Repository branch:** `development-next`  
-**Audited commit:** `5d4214fe4eb5789e581faf507bf9d26b9e043d08`
+**Audited branch HEAD at refresh:** `dafdadeac4d3649e1a11923178c0a1508166b5e3`
 
 ## Executive result
 
-The latest GitHub CI run on the audited commit is fully successful (run `50559454777`, push event): build/typecheck, application contract suite, dependency security audit, Edge Function typecheck, and database invariants all passed. Live Supabase and Cloudflare state was re-read. This does **not** establish Production readiness: migration history still diverges, UI and authenticated manufacturing E2E acceptance are incomplete, Auth leaked-password protection remains disabled, and Production backup/restore has not been proven.
+The latest GitHub CI run on the audited commit is fully successful (run `50565258120`, push event): build/typecheck, application contract suite, dependency security audit, Edge Function typecheck, and database invariants all passed. Live Supabase and Cloudflare state was re-read. This does **not** establish Production readiness: migration history still diverges, UI and authenticated manufacturing E2E acceptance are incomplete, Auth leaked-password protection remains disabled, and Production backup/restore has not been proven.
 
 ## Verified live evidence
 
@@ -15,7 +15,7 @@ The latest GitHub CI run on the audited commit is fully successful (run `5055945
 - Repository: `mahmoudmongi/ms-factory-erp`; branch `development-next`.
 - HEAD: `5d4214fe4eb5789e581faf507bf9d26b9e043d08`.
 - Latest CI run: `50559454777`, completed successfully. Jobs: `build`, `edge-functions`, `db-invariants` — all success.
-- Open PR inventory returned PR #26 only; it is draft, open, and non-mergeable. PR25/PR26 were not modified.
+- Open PR #51 remains open and mergeable; it contains the isolated first-subcontract-stage UI hotfix targeting `main`. It is not merged because that would trigger Production Worker deployment, which is expressly gated on separate approval. PR25 and PR26 remain untouched.
 - Default branch remains `main`. Its `.github/workflows/backup.yml` is the QA backup workflow; Production backup workflow exists on `development-next` only.
 
 ### Supabase
@@ -243,3 +243,12 @@ A read-only Production query identified 15 posted Main-branch journals affecting
 Read-only comparison across the main Production organization/branch found 76 product/warehouse combinations with **zero quantity mismatches** between stock movements and FIFO layers, but 12 value mismatches greater than EGP 0.01. Aggregate FIFO minus movement-derived value is **EGP 4,313.981513**. Largest differences include: pump waterproof jacket +EGP 3,412.50 at zero quantity; summer T-shirt −EGP 2,461.6093; Tommy jacket +EGP 1,804.2446; waterproof fabric +EGP 1,594.50; Derby jacket −EGP 1,038.6432; zipper +EGP 673.6532.
 
 Tommy sales movements were created 2026-12-11 with historical movement dates 2026-10-28 to 2026-11-28. All 550 sales units were recorded at EGP 386.1252/386.1253, matching the blended average of 84@500 + 360@316.5962 + 120@515, while the remaining FIFO layer is 14@515 = EGP 7,210 and movement-derived residual is EGP 5,405.7554. Tommy's sales movements were created 2026-12-11, before the 2026-12-13 FIFO cutover; their blended unit costs reflect pre-cutover weighted-average costing. Test and Production currently have identical `fifo_unit_cost` and `post_sales_invoice_impl` definitions. The movement-vs-layer delta is historical transition evidence, not a current code divergence. The helper has no as-of date parameter, so future backdated postings need a chronological-replay policy review. No FIFO/GL change was performed.
+
+
+## Cloud-only execution revalidation — 2026-12-20 09:40 +02:00
+
+- [x] Re-read GitHub `development-next`: HEAD `dafdadeac4d3649e1a11923178c0a1508166b5e3`; latest push CI run `50565258120` completed successfully.
+- [x] Re-read live migration ledgers: Test 400, Production 421; normalized names 357 shared, 37 Test-only, 61 Production-only. Only one shared normalized name has the same version value. Duplicate normalized names remain (Test 6, Production 3). No migration ledger or schema was changed; history remains unsafe for blind replay/reconciliation.
+- [x] Re-read Cloudflare deployment APIs: Development Worker latest deployment `0ce5527d-5ac4-41ec-8b45-449925d72c77`, version `c23c622c-949a-490a-8897-f5f814625415`, 2026-12-20 00:24:44 UTC; Production latest remains `d21501fe-72d7-4dd3-a835-3f502c96a646`, version `d9d44e65-b76d-42bd-aee9-f7cc728d9480`, 2026-12-19 20:21:43 UTC. No Worker deployment was triggered.
+- [x] Re-read PR #51: open, mergeable, targets `main`, head `b91ce52ab1e19945394e1e915641456ec236f8a6`; no merge performed due the explicit Production deployment approval gate.
+- [ ] Remaining gates persist: Auth leaked-password protection Dashboard setting; private-schema PostgREST exposure confirmation; interactive authenticated UI/E2E acceptance; five unavailable Production backup secrets and Restore Drill; Manager source documents/accounting approval; safe migration-history reconciliation.
