@@ -2408,3 +2408,13 @@ test('cash documents linked to production or subcontract cost orders cannot be e
   assert.match(rows[0].definition, /production_order_id is not null or subcontract_job_id is not null/);
   await db.close();
 });
+
+
+test('financial-period renewal only continues through an open next period', async () => {
+  const db = await createTestDb();
+  const { rows } = await db.query(`
+    select pg_get_functiondef('private.renew_open_financial_periods()'::regprocedure) as definition
+  `);
+  assert.equal((rows[0].definition.match(/nx\.status = 'open'/g) || []).length, 2);
+  await db.close();
+});
