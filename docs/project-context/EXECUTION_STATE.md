@@ -1,36 +1,42 @@
 # MS Factory ERP — Execution State
 
-آخر تحديث: 2026-12-20
+آخر تحقق حي: 2026-12-20 (UTC+02:00)
 
-## لقطة GitHub
+## GitHub — متحقق حيًا
 - المستودع: `mahmoudmongi/ms-factory-erp`.
-- الفرع الافتراضي: `main`.
-- آخر commit تحققنا منه أثناء إعداد هذا الملف:
-  - SHA: `383188d64d5cff102e302a3a4ec1e832ff5e0416`
-  - الرسالة: `docs: record production authorization hardening`
-  - التاريخ: 2026-12-20T19:08:49Z
-- بحث الفروع أظهر `main` ونسخة احتياطية باسم `backup-main-20261219-104201`. قاعدة المشروع تمنع استخدام أي فرع غير main؛ لا تحذف النسخة الاحتياطية دون طلب منفصل.
-- آخر CI موثق مكتمل بنجاح هو run `50661683783` على commit `eda45bb180673249f6cb5b28f76bfe5f37ccd423`؛ jobs: build وedge-functions وdb-invariants. لم نتحقق هنا من CI على HEAD الأحدث `383188d...`.
+- الفرع الافتراضي/التشغيلي: `main` فقط.
+- أحدث commit ظاهر في سجل المستودع: `7b62231f11defa7d0b211952fc92c1baf44967df` — `docs: add persistent project context` — 2026-12-20T19:35:09Z.
+- مقارنة `383188d...` إلى `7b62231...`: ahead by 4، behind by 0؛ commits الأربعة أضافت ملفات السياق فقط. لا يوجد دليل هنا على تغييرات تطبيقية ضمنها.
+- آخر CI متحقق على SHA أعلاه: run `50670415885`, run #3094، conclusion success. الوظائف الثلاث `build`, `edge-functions`, `db-invariants` كلها success.
+- الفروع الظاهرة: `main` و`backup-main-20261219-104201`. الفرع الاحتياطي موجود ولم يتم استخدامه أو حذفه. لا تنشئ/تستخدم فروعًا أخرى وفق PROJECT_RULES.
 
-## Production
-- Supabase Production ref: `kgnucuzqiauufyiageez`.
-- تم تطبيق migration `20261220154857_lock_down_user_access_table_writes) بموافقة صريحة، وسجل Supabase النسخة `20261220190828 / lock_down_user_access_table_writes`.
-- التحقق بعد التطبيق: الجداول الستة `roles`, `permissions`, `role_permissions`, `user_roles`, `user_branch_access`, `user_module_access` تحت RLS؛ authenticated لديه SELECT فقط، وservice_role يحتفظ بقدرات الكتابة اللازمة للخدمات الخلفية؛ أزيلت سياسات INSERT القديمة المحددة.
-- لم تتغير صفوف البيانات في هذه الهجرة.
-- Edge Function `admin-create-user` على Production موثقة كنسخة 4 ولا تدعم `inherit`، بينما كود main/Test يدعمه.
-- Worker الإنتاج `ms-factory-erp` موثق على version 346 بنسبة 100% بعد rollback. يمنع إعادة نشر الواجهة الحديثة إلى Production قبل حل توافق Edge Function.
-- فحص RLS سابق أكد 103/103 جدول public عليه RLS في Production وTest.
-- إعداد PostgREST exposed schemas لم يُحسم؛ قراءة SQL السابقة أعادت NULL. يلزم فحص إعداد Data API من لوحة Supabase.
+## Supabase — متحقق حيًا
+| البيئة | Project ref | الحالة | المحرك |
+|---|---|---|---|
+| Test | `zscquwqjcjdzswbwzvsc` | ACTIVE_HEALTHY | PostgreSQL 17.12 |
+| Production | `kgnucuzqiauufyiageez` | ACTIVE_HEALTHY | PostgreSQL 17.12 |
 
-## Test
-- Supabase Test ref: `zscquwqjcjdzswbwzvsc`.
-- آخر حالة موثقة: ACTIVE_HEALTHY.
-- migration ledger: 440 صفاً، 426 اسماً مميزاً، آخر سجل وقت المراجعة `20261220154857 / lock_down_user_access_table_writes`.
-- Edge Function `admin-create-user` على Test كانت version 10 و`verify_jwt=true)، ومصدرها مطابق حرفياً لمصدر main عند آخر مقارنة موثقة.
-- ملاحظة Auth سابقة: Leaked Password Protection معطّل؛ لم يتم تغييره.
+- Test migration ledger: 440 entries؛ آخر migration `20261220154857 / lock_down_user_access_table_writes`.
+- Production migration ledger: 452 entries؛ آخر migration `20261220190828 / lock_down_user_access_table_writes`.
+- اختلاف العدد والتوقيتات بين السجلين مؤكد؛ لا تستنتج أن قاعدة البيانات متطابقة. يلزم مصالحة migration history ومحتوى SQL على حدة، دون migration repair أو تعديل ledger يدوي.
+- Test Edge Function `admin-create-user`: ACTIVE، version 10، verify_jwt=true، SHA256 `45db8948bf953d9f9b5b1d768f89eac1a77a5a1e9d378280f2dfae09b8b04e9d`.
+- Production Edge Function `admin-create-user`: ACTIVE، version 5، verify_jwt=true، SHA256 `002cc9688ae342703608a757a3916cd8723273dce33f5f188a1374e8ad4d925e`.
+- Test `username-login`: version 4؛ Production `username-login`: version 5. لا يوجد إثبات parity لمصدري الدالتين.
+- نسخ Edge Function وأرقام SHA أعلاه لقطة حية وقت هذا التحقق فقط؛ لا تنشر أو تستبدل دوال الإنتاج ضمن مهمة الاستمرارية.
 
-## ما لم يثبت بعد
-- لا يوجد في هذه اللقطة تحقق حي جديد من حالة Worker أو Edge Function أو CI بعد أحدث commit؛ الأرقام أعلاه آخر حالة موثقة وليست ادعاءً بأنها ما زالت الحالة الحالية.
-- لم يكتمل اختبار وظيفي لإدارة المستخدمين والصلاحيات باستخدام هوية اختبار مخصصة بعد تشديد grants.
-- لم يكتمل smoke test تفاعلي للواجهة بعد rollback.
-- لم تكتمل مصالحة migrations بين ملفات main وسجلات Test/Production.
+## Cloudflare — متحقق حيًا
+- Worker الإنتاج: `ms-factory-erp`.
+- أحدث deployment فعّال: `0958e856-dc62-4716-99c1-533dcb1c754a`، created `2026-12-20T18:11:08Z`، يوجّه 100% إلى version `7efd8c37-6ae9-4fea-b056-fd5595eaf0b6` (version 346 حسب annotation rollback).
+- سبب rollback المسجل: توافق واجهة التطبيق مع Production `admin-create-user`؛ annotation تشير تاريخيًا إلى v4، لكن القراءة الحية الآن تعرض Production v5. يلزم فحص مصدر الدالة وسلوك `inherit` قبل أي تغيير نشر.
+- لا يوجد نشر أو تغيير إعدادات Cloudflare في مهمة الاستمرارية هذه.
+
+## حالة المهام والاستمرارية
+- إنشاء ملفات السياق الأربعة: موجودة في main ومؤكدة عبر commits الأربعة أعلاه.
+- توحيد التعارضات: بدأ بتحديث لقطة الحالة الحية؛ ما زال يلزم فحص محتوى ملفات السياق وسجل التنفيذ وتحديث المهام ذات الأولوية.
+- الأولوية الحالية: تحليل توافق `admin-create-user` و`inherit` على Test مقابل Production، ثم مصالحة migrations على مستوى المصدر، ثم اختبار واجهة المستخدمين والصلاحيات.
+- لا تزال اختبارات UI التفاعلية، قبول ERP الشامل، وقياسات الأداء الحية غير مثبتة في هذه اللقطة.
+
+## حدود التحقق
+- هذه لقطة read-only. لم تُنفذ أي migration أو كتابة بيانات أو نشر أو تعديل Edge Function أو Worker.
+- لا تعتبر نجاح CI على commit توثيقي دليلاً على اكتمال اختبارات القبول الوظيفي.
+- عند كل جلسة جديدة، أعد فحص HEAD وCI وحالة Supabase وEdge Functions وWorker deployment؛ لا تعتمد على هذه الأرقام إذا ظهرت تغييرات أحدث.
