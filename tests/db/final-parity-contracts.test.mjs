@@ -53,7 +53,7 @@ test('critical accounting, manufacturing, settlement, and RPC parity contracts',
     assert.match(d.journal_reverse, /subcontract_job_receipts[\s\S]*manufacturing_cost_journal_id/);
 
     assert.match(d.dashboard_outstanding, /private\.invoice_manual_settlement_pool\(k\.branch_id/);
-    assert.match(d.dashboard_outstanding, /partition by k\.branch_id, k\.party_id, k\.document_type/);
+    assert.match(d.dashboard_outstanding, /partition by b\.branch_id, b\.party_id, b\.document_type/);
     assert.match(d.dashboard_outstanding, /private\.has_any_permission/);
 
     assert.match(d.subcontract_report, /coalesce\(j\.planned_quantity\s*\*\s*j\.manufacturing_unit_cost,\s*0\)/);
