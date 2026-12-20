@@ -20,6 +20,9 @@ assert.ok(edge.includes("getCallerEffectivePermissions"), "Role assignment must 
 assert.ok(edge.includes("getCallerModuleLevel"), "Module access levels must not exceed the caller's effective module access.");
 assert.ok(edge.includes('moduleAccess.filter((item:any)=>item.access_level!=="inherit")'), "Inherited module access must not create a broad override row.");
 assert.ok(edge.includes("modulePermissionCodes.every(code=>codes.includes(code))"), "A write-level override must require full module permissions when no explicit override exists.");
+assert.ok(edge.includes('if(rows.length){const {error:moduleInsertError}'), "An all-inherit module access request must not attempt an empty database insert.");
+assert.ok(edge.includes('if(rows.length){const {error:e4}'), "New users with inherited module access must not attempt an empty database insert.");
+
 assert.ok(edge.includes('for(const code of callerRoleCodes)if(code.startsWith(moduleCode+"."))effective.add(code);'), "Role permissions must remain exact when no module override exists.");
 assert.ok(usersUi.includes('type AccessLevel="inherit"|"none"|"read"|"write"'), "Users UI must offer role inheritance instead of silently widening partial role permissions.");
 assert.ok(usersUi.includes('<option value="inherit">{t.inherit}</option>'), "Users UI must expose the inherit option.");
