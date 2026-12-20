@@ -192,7 +192,7 @@ assert.match(dashboard, /from:dateRange\.from/, "Dashboard must pass the period 
 assert.match(dashboard, /indicators\.receivablesDisplay\(/, "Dashboard must use the server receivables display service");
 assert.match(dashboard, /row\.net/, "Working balance must come from the server");
 assert.match(balances, /asOf\?\.lte|asOf \? .*\.lte\("document_date", asOf\)/, "Party ledger must support an inclusive as-of cutoff for historical snapshots");
-assert.match(reports, /financialReports\.partyAging\(/, "Party aging must use its display service");
+assert.ok(reports.includes("financialReports.reportTableDisplay(") && read("supabase/migrations/20261220123000_report_table_display.sql").includes("public.report_party_aging_display"), "Party aging must use its display service");
 
 assert.match(dashboard, /metrics\.sales_returns/, "Sales returns must come from the server");
 assert.match(dashboard, /metrics\.purchase_returns/, "Purchase returns must come from the server");
