@@ -3,7 +3,7 @@
 آخر تحديث: 2026-12-20 (UTC+02:00)
 المستودع: https://github.com/mahmoudmongi/ms-factory-erp
 الفرع المعتمد: `main` فقط
-آخر Commit عمل: `0aa25f7292579d52cef96478a03fdf3e16486a8b` (CI قيد التنفيذ).
+آخر Commit عمل: `93090d2b44fe186f86a39ea0e5ff1557df88e87a`.
 
 ## قواعد التشغيل الثابتة
 - جميع التعديلات مباشرة على `main` فقط؛ ممنوع إنشاء فروع أو PRs أو worktrees.
@@ -17,7 +17,7 @@
 - لا تعتبر نجاح البناء وحده دليلاً على السلامة الوظيفية.
 
 ## المهمة الحالية
-المهمة 2 — SearchSelect وProductPicker والوصولية (In Progress).
+المهمة 3 — UI/UX والتجاوب (In Progress).
 
 ## حالة المهام
 | المهمة | الحالة | ملاحظات |
@@ -25,7 +25,8 @@
 | 0. تجهيز العمل | Completed | تم التحقق من main وCommit وCI والفروع وPRs؛ إنشاء هذا السجل. |
 | 1. مراجعة معمارية الواجهة | Completed | تم عزل أخطاء تبويبات التصنيع الأربعة؛ contract suite وtypecheck/build وedge-functions نجحت على commit `5fbadbe`. DB invariants منفصلة عن الواجهة وما زالت قيد التنفيذ في CI. |
 | 2. SearchSelect وProductPicker والوصولية | In Progress | بدء مراجعة ARIA والكيبورد والتركيز والاختبارات الحالية. |
-| 2. SearchSelect وProductPicker والوصولية | In Progress | إصلاحات ARIA والكيبورد واختبارات regression أضيفت؛ أُصلح فشل CI الناتج عن عدم تسجيل npm script، وأُصلح import useId الناقص في ProductPicker؛ CI للـ SHA `0aa25f7` قيد التنفيذ. |
+| 2. SearchSelect وProductPicker والوصولية | Completed | CI Run `50644913843` على SHA `93090d2` نجح في build/contract suite وtypecheck وedge-functions؛ اختبار picker الجديد ضمن check:all. DB invariants لا تزال مستقلة وقيد التنفيذ. |
+| 3. UI/UX والتجاوب | In Progress | مراجعة breakpoints، RTL/LTR، light/dark، loading/empty/error/success، واختبار سلوك DateRangeFilter الحالي دون تغييره. |
 | 3. UI/UX والتجاوب | Pending | 390/768/1024/1440، RTL/LTR، light/dark، حالات الواجهة؛ تثبيت سلوك DateRangeFilter باختبار. |
 | 4. API والأمان | Pending | Edge Functions، RPCs، AuthZ، scopes، RLS، grants، idempotency، validation. |
 | 5. إدارة المستخدمين والصلاحيات | Pending | admin-create-user، منع privilege escalation، الاتساق والتراجع الذري. |
@@ -81,7 +82,7 @@
 - أي تغييرات إنتاجية في Cloudflare أو Supabase محظورة دون موافقة منفصلة.
 - أي اختلاف في الحسابات المالية/المخزون/FIFO/التسويات يستلزم إيقاف الإصلاح المتأثر، توثيقه، ومواصلة المهام المستقلة الآمنة.
 
-## المهمة 2 — مراجعة وإصلاحات (قيد التحقق)
+## المهمة 2 — SearchSelect وProductPicker والوصولية (Completed)
 - العيب المؤكد: SearchSelect وProductPicker كانا يعلنان `role=combobox` و`role=listbox` لكن دون ربط DOM بينهما عبر IDs/`aria-controls`، ودون `aria-activedescendant`؛ كما أن ArrowUp على قائمة مغلقة لم يفتح القائمة.
 - الإصلاح: `useId()` لكل instance، listbox id، option ids، `aria-haspopup=listbox`، `aria-autocomplete=list`، `aria-controls` و`aria-activedescendant` أثناء الفتح، وفتح القائمة من ArrowUp عند آخر خيار أو ArrowDown عند أول خيار.
 - لم يتغير contract البحث أو قيم onChange/onPick أو آلية التحديد بالنقر/Enter أو blur timer.
@@ -90,10 +91,11 @@
 - commits: `2b8d19d1` (SearchSelect)، `877f0eda` (ProductPicker)، `84ee7525` (توصيل الفحص بـ check:all)، `cc376e8e` (ملف الاختبار).
 - أول CI للاختبار الجديد Run `50644723247` فشل لأن `check:picker-accessibility` لم يكن معرفاً في `package.json` رغم إضافته إلى check:all؛ أضيف تعريف npm script في commit `35351b75`.
 - أثناء مراجعة مصدر ProductPicker اكتُشف أن `useId` لم يكن ضمن import؛ أُضيف في commit `7fb3d638`.
-- تم تبسيط assertion الخاص بمعرف option لتجنب بناء regex معقد في commit `0aa25f72`.
-- CI للـ SHA `0aa25f7292579d52cef96478a03fdf3e16486a8b` Run `50644846646` queued عند آخر فحص؛ لم يتم اعتماد المهمة قبل نجاح الفحوصات.
+- CI أولي فشل بسبب assertion regex لا يطابق template literal JSX لمعرف الخيار؛ استُبدل بـ `source.includes` مباشر في commit `93090d2b`، ثم نجحت `check:all` وTypeScript/build.
+- Run `50644913843` للـ SHA `93090d2b44fe186f86a39ea0e5ff1557df88e87a`: `build` نجح بما فيه `check:all` و`check:picker-accessibility` وTypeScript/Vite build؛ `edge-functions` نجح. `db-invariants` لا تزال قيد التنفيذ، وهي فحوص قاعدة البيانات وليست شرط قبول خاصاً بمكونات الاختيار؛ ستظل ضمن التكامل النهائي.
 - لا توجد تغييرات Supabase/Cloudflare أو بيانات مالية.
 
 ## سجل التنفيذ
 - 2026-12-20: المهمة 0 أُنجزت؛ سجل الاستمرارية أُنشئ.
 - 2026-12-20: المهمة 1 أُنجزت؛ تم عزل أخطاء تبويبات التصنيع وإضافة اختبارات regression؛ contract suite وtypecheck/build وedge-functions نجحت.
+- 2026-12-20: المهمة 2 أُنجزت؛ SearchSelect/ProductPicker أضيفت لهما علاقات ARIA صحيحة ومعرفات خيارات نشطة، وتحسين فتح القائمة بالأسهم؛ check:all وtypecheck/build وedge-functions نجحت.
