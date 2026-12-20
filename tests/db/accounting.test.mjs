@@ -2300,3 +2300,23 @@ test('quality receipt links are written only through a private permission-checke
   assert.equal(tableAccess.rows[0].anon_insert, false, 'anon must never insert quality links');
   await db.close();
 });
+
+
+test('journal lines require exactly one positive debit or credit (SQLSTATE 23514)', async () => {
+  const db = await openDb();
+  const journalId = randomUUID();
+  await asSuperuser(db);
+  await db.exec(`
+    insert into public.journals(id,organization_id,branch_id,journal_number,journal_date,description)
+    values ('${journalId}','${ORG_ID}','${BRANCH_A}','J-ZERO-${journalId}','2026-12-09','zero line guard');
+  `);
+  await expectReject(
+    () => db.exec(`
+      insert into public.journal_lines(journal_id,account_code,account_id,debit,credit,currency_code)
+      values ('${journalId}','1000','${CASH_ID}',0,0,'EGP')
+    `),
+    'zero/zero journal line must be rejected',
+    '23514',
+  );
+  await db.close();
+});
