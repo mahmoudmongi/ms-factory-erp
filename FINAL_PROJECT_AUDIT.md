@@ -102,3 +102,12 @@ A one-time, read-only GitHub Actions preflight was run on commit `53aa7ca1be3251
 ### Migration-ledger caution from this pass
 
 The migration name `enforce_positive_one_sided_journal_lines` already existed in both ledgers (Test version `20261220000153`, Production `20261220000158`). A repeated idempotent apply was then recorded again by the migration tool at Test `20261220010709` and Production `20261220010716`. The SQL made no schema change because the equivalent validated constraint already existed in both environments. This created duplicate same-name ledger entries; do not manually edit migration history. Reconcile only with a supported migration-history repair plan and source-controlled version mapping.
+
+
+## Cloudflare build-to-commit correlation and Production hotfix — 2026-12-20
+
+- Development Worker `ms-factory-erp-dev`: deployment #256, version `c23c622c-949a-490a-8897-f5f814625415`, build `701344a1-bc58-45f0-8168-be1654e9f8d7`, successful. Workers Builds metadata confirms branch `development-next`, source commit `548667ef5eed90a5b265bd0019bb9877dd2a4962`, and Supabase URL points to Test project `zscquwqjcjdzswbwzvsc`. Fetching `ProductionStagesPage.tsx` at that exact commit confirms the first-stage NULL-warehouse fix is included.
+- Production Worker `ms-factory-erp`: deployment version `d9d44e65-b76d-42bd-aee9-f7cc728d9480`, build `1c73fb43-8d44-4ed1-a195-595df274934b`, successful. Metadata confirms branch `main`, source commit `d16ef0f12190a6fd135817d11ea1f0a9893de0fa`, and Supabase URL points to Production `kgnucuzqiauufyiageez`. That source commit still unconditionally requires/sends a warehouse for the first subcontract stage.
+- Created isolated hotfix branch `hotfix/first-subcontract-stage-warehouse-20261220` from the exact Production main HEAD and opened PR **#51** to main. It ports only the first-stage direct-dispatch fix and regression assertions; PR25 and PR26 were not modified.
+- PR #51 check run `50563352781` was queued/in progress at this report snapshot. Do not merge until build, Edge Function and DB invariant checks all pass.
+- The matching regression CI on `development-next` commit `d5ea68cb5ddbabf332a5d47d8847a2145d77b4a0` completed PASS for all three jobs.
