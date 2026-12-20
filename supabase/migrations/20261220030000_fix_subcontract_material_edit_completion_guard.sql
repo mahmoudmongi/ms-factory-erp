@@ -151,7 +151,6 @@ begin
     jsonb_build_object('materials', v_before),
     jsonb_build_object('materials', v_after, 'reason', trim(p_reason)));
 end;
-$function$
-
+$function$;
 
 commit;
