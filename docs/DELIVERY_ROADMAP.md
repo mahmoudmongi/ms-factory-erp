@@ -1775,3 +1775,30 @@ No PR25/PR26, Production data, Production Worker, Supabase reset, or migration l
 - [x] PR #51 is mergeable and contains only the first-subcontract-stage direct-dispatch fix plus regression assertion.
 - [ ] Do not merge until separate Production Worker deployment approval is given; merge to `main` triggers Production deployment.
 - [x] PR25 and PR26 remain untouched.
+
+
+## Delivery status recheck — 2026-12-20 (final cloud verification)
+
+**Overall status remains: NOT READY — REMAINING BLOCKERS.**
+
+### Closed backend verification
+- Live Supabase Test transactions verified material issue atomicity, insufficient-stock rejection, duplicate prevention, external dispatch preconditions, first-stage warehouse handling, expense-voucher allocation totals, balanced/unbalanced journal posting, and mandatory reasons for draft edits. All fixtures were rolled back and post-rollback checks found no residue.
+- First external stage: non-NULL warehouse is correctly rejected with SQLSTATE 22023; NULL succeeds. Development source and Worker #256 use NULL for stage 1. Production main still contains the old UI behavior; PR #51 is the isolated proposed hotfix and its latest CI run 50563425686 passed. Do not merge/deploy without separate Production approval.
+- CI run 50562862440 passed Build, Edge Functions and DB invariants (114/114 DB tests). No separate lint script exists in package.json.
+
+### Remaining database and security gates
+- Migration history is still divergent (Test 400, Production 421; 357 normalized names shared, 37 Test-only, 61 Production-only; duplicate same-name entries). Do not edit ledger rows or replay historical migrations blindly.
+- Catalogs align on 103 public tables, 11 views, 193 RLS policies, 68 public user triggers, 626 indexes and 943 constraints. Production-only journals.created_at and stock_movements.created_at remain documented; do not backfill fabricated timestamps.
+- Verify the hosted PostgREST exposed-schema setting excludes private; this project setting is not readable through the available API connector.
+- Both Supabase projects retain auth_leaked_password_protection warning. Enable through Supabase Dashboard Authentication password-security settings, then re-run advisors.
+
+### UI and backup gates
+- Browser access was read-only. Development UI snapshot showed the warehouse list loading/zero while authenticated SQL returned six visible Test warehouses. Full interactive acceptance across the 18 required areas remains open.
+- GitHub Actions preflight 50562871163 confirmed all five Production backup secrets are unavailable to the workflow. No backup or restore was attempted. Add secrets or configure the correct GitHub Environment, rerun preflight, then run guarded backup and an isolated GitHub Actions restore drill. Preserve main's QA backup workflow.
+
+### Manager reconciliation / no-write rule
+- The MGR-PO-26 original receipt journal MF-D073B12D405147 was reversed by MF-62C2E8465B8E44; the posted reversal records that goods were never received and the 480-unit receipt was reversed to zero. The zero-quantity stock movement is historical only. WIP EGP 30,102.408 reconciles to material issues EGP 29,877.408 plus freight EGP 225.
+- Manager API Lacoste totalCost exceeds the Excel snapshot by EGP 144,050 (=335×430), with invoice 138 costOfSales zero. The finished-goods quantity roll-forward remains 1,160 units and EGP 94,821.94 value gap; MGR-PO-27 has an 8-unit plan discrepancy. Original receipt/quality and production-cost documents plus explicit accounting approval are still required.
+- No Production stock, receipt, journal, FIFO or balance adjustments were made.
+
+See root-level FINAL_PROJECT_AUDIT.md, FINAL_REMAINING_TASKS.md, FINAL_DEPLOYMENT_REPORT.md, and docs/MANAGER_ERP_RECONCILIATION_20261219.md for detailed evidence.
