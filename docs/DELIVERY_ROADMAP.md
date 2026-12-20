@@ -1836,5 +1836,8 @@ See root-level FINAL_PROJECT_AUDIT.md, FINAL_REMAINING_TASKS.md, FINAL_DEPLOYMEN
 
 - [x] 76 product/warehouse combinations compared: 0 quantity mismatches, 12 value mismatches > EGP 0.01; net FIFO-layer minus movement-derived value EGP 4,313.981513.
 - [x] Tommy historical sales cost example: 550 sales posted 2026-12-11 at blended EGP 386.1252/386.1253; remaining 14-unit FIFO layer from PI-JV-107 is EGP 7,210 vs movement residual EGP 5,405.7554.
-- [x] Current `fifo_unit_cost` has no as-of date parameter; sales posting calls it without invoice date. Historical backdated costing requires review.
+- [x] Tommy movement costs predate the 2026-12-13 FIFO cutover and reflect pre-cutover weighted-average costing; current Test/Production FIFO functions are identical.
 - [ ] No FIFO rebuild function exists in Production DB. Do not rebuild or adjust COGS/GL without tested code and accounting approval.
+
+- [ ] Reconcile account 1320 GL/FIFO residual EGP 32,881.7818 and the 15 journal-only postings with Accounting; no FIFO rebuild or COGS/GL adjustment without approval.
+- [ ] Define a safe chronological-replay/guard policy for future backdated sales that exceed stock available on the invoice date.
