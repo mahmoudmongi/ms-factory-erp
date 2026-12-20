@@ -1737,3 +1737,14 @@ No PR25/PR26, Production data, Production Worker, Supabase reset, or migration l
 - [x] Created isolated hotfix branch and PR #51 to port the minimal UI fix and regression assertions to main. PR25 and PR26 were left untouched.
 - [x] Equivalent regression CI on `development-next` passed all three jobs.
 - [ ] PR #51 CI, merge, Production Worker deployment verification, and authenticated E2E remain before closing the 22023 incident.
+
+
+## Manager ↔ ERP source-backed reconciliation — 2026-12-20
+
+- [x] Parsed Manager API export and uploaded Items, Purchase Details and Sales Details workbooks.
+- [x] Reconciled posted ERP purchase/sales documents to Manager line details.
+- [x] Confirmed exact finished-goods gaps: Lacoste 480, Armani 320, Tommy 360; total 1,160 units.
+- [x] Quantified snapshot value gap: EGP 94,821.94.
+- [ ] Manager API export has no goods receipt, receipt-line or production-order-cost records. Original signed production/quality records and costing evidence are still needed.
+- [ ] Resolve Armani MGR-PO-27 planned qty conflict (ERP 312 vs Manager completed 320).
+- [ ] Do not post receipts, stock adjustments, journals or FIFO rebuild until source acceptance/cost documents and explicit accounting approval are obtained.
