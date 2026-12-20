@@ -3,7 +3,7 @@
 آخر تحديث: 2026-12-20 (UTC+02:00)
 المستودع: https://github.com/mahmoudmongi/ms-factory-erp
 الفرع المعتمد: `main` فقط
-آخر Commit عمل: `f7b9a2d183900084b78077b2068c9fefd9ea3ab0` (CI queued بعد إصلاح TypeScript).
+آخر Commit عمل: `7aede9cb5a385d9b5542aeb4393602d8854a4745` (CI queued).
 
 ## قواعد التشغيل الثابتة
 - جميع التعديلات مباشرة على `main` فقط؛ ممنوع إنشاء فروع أو PRs أو worktrees.
@@ -28,7 +28,7 @@
 | 3. UI/UX والتجاوب | Blocked | المراجعة العقدية للمقاسات/الاتجاه/الثيم/حالات الواجهة وDateRangeFilter نجحت؛ اختبار العرض الحي عند 390/768/1024/1440 غير ممكن حالياً لأن Browser connector أعاد أن جلسة المتصفح الأصلية غير متاحة. لا ادعاء باختبار بصري. |
 
 | 4. API والأمان | Completed | مراجعة Test: 103/103 public tables عليها RLS، لا public SECURITY DEFINER، لا anon table grants/policies، 33 public invoker display RPCs فقط متاحة anon؛ source parity للـ Edge Functions مطابق. اكتُشفت 3 سياسات users.manage غير مقيدة بالنطاق؛ تم تحويلها للمهمة 5. |
-| 5. إدارة المستخدمين والصلاحيات | In Progress | تم حظر direct browser writes على جداول الأدوار/الصلاحيات في Test، وإضافة hierarchy checks وrollback checks في Edge Function؛ CI كشف type narrowing وتم إصلاحه؛ يلزم إعادة نشر Edge Function على Test والتحقق النهائي. |
+| 5. إدارة المستخدمين والصلاحيات | In Progress | تم حظر direct browser writes على جداول الأدوار/الصلاحيات في Test؛ إضافة hierarchy checks وSuper Admin/branch protection وrollback checks؛ أضيف خيار Inherit لمنع module overrides من توسيع صلاحيات الدور الجزئية؛ CI النهائي قيد التنفيذ، ثم إعادة نشر Test والتحقق. |
 | 6. مراجعة الأداء | Pending | Dashboard وSales/Purchase/Invoices/Settlements/Treasury/Inventory/Production/Subcontracting/Reports. |
 | 7. قاعدة بيانات Test | Pending | EXPLAIN، الفهارس، RLS، RPC performance، تكافؤ النتائج؛ Test فقط. |
 | 8. الاختبارات الوظيفية | Pending | workflows الأساسية على Test ببيانات اختبار معزولة وتنظيف آمن. |
@@ -74,13 +74,18 @@
   - منع non-super admin من تعديل حسابه وصلاحياته الذاتية.
   - التأكد أن كل فروع target user تقع ضمن فروع المنفذ، وليس مجرد وجود تقاطع واحد.
   - التحقق من أن صلاحيات الدور وmodule_access المطلوب لا تتجاوز الوصول الفعال للمنفذ لكل فرع.
+  - تصحيح دلالة module access: غياب override يعني inherit لصلاحيات الدور الدقيقة؛ override write لا يُسمح به إلا إذا امتلك المنفذ كل صلاحيات الوحدة (أو لديه override write صريح).
   - رفض module_access غير الصحيح/المكرر، والتحقق من body.
   - التحقق من أخطاء كل snapshot read قبل الكتابة.
   - rollback يفحص أخطاء كل عملية ولا يخفي rollback failure.
   - حذف Auth user عند فشل الإنشاء مع التحقق من نتيجة التنظيف، ورسائل الخطأ الخارجية عامة.
-- Regression script جديد scripts/check-user-management-security.mjs ومضاف إلى check:all.
-- نشر Edge Function admin-create-user على Test فقط كإصدار 9 مع verify_jwt=true؛ source parity كان مطابقاً وقت النشر. اكتشف CI بعد ذلك 3 أخطاء TypeScript في branch ID inference؛ أصلحت explicit string typing في commit f7b9a2d. يجب إعادة نشر الإصدار المصحح على Test بعد نجاح CI.
-- CI Run 50646126044 على commit bea7501 فشل في edge-functions بسبب ثلاثة TS2345 حول branchIds/Set<unknown>. تم إصلاحها في f7b9a2d؛ CI جديد queued Run 50646207878.
+- واجهة UsersPage أضافت خيار inherit/حسب صلاحيات الدور كاختيار افتراضي؛ لم تعد تحوّل وجود permission كتابة واحد إلى override write شامل. كما أزيلت استعلامات permissions/role_permissions غير اللازمة من الواجهة.
+- إنشاء المستخدم وتحديثه لا يكتبان user_module_access row للوحدات التي وضعها المستخدم على inherit؛ يتم حفظ overrides الصريحة فقط، مع تجاوز insert الفارغ.
+- Regression script جديد scripts/check-user-management-security.mjs ومضاف إلى check:all، ويغطي inherit semantics وrole permission ceilings.
+- نشر Edge Function admin-create-user على Test فقط كإصدار 9 مع verify_jwt=true؛ source parity كان مطابقاً وقت النشر. اكتشف CI ثلاثة أخطاء TypeScript في branch ID inference؛ أصلحت explicit string typing في commit f7b9a2d. بعد ذلك أضيفت تغييرات inherit semantics على main؛ الإصدار 9 على Test أصبح قديماً ويجب إعادة نشر آخر مصدر بعد نجاح CI.
+- CI Run 50646126044 على commit bea7501 فشل في edge-functions بسبب ثلاثة TS2345 حول branchIds/Set<unknown>. تم إصلاحها في f7b9a2d، وRun 50646207878 نجح في build/edge-functions (DB invariants كانت قيد التنفيذ).
+- تم تصحيح اسم migration في GitHub ليطابق version الذي سجله Test: `20261220154857_lock_down_user_access_table_writes.sql`، وتحديث test script إلى الاسم الصحيح.
+- بعد inherit semantics، آخر SHA `7aede9c` وCI Run `50646690385` queued؛ لا تُعتمد المهمة قبل اكتمال CI وإعادة نشر Test.
 - لم يتم تنفيذ أي كتابة بيانات على Test أو Production؛ migration تغيّر privileges/policies فقط. لم يتم تغيير بيانات المستخدمين أو الحسابات المالية.
 
 ## المهمة 4 — مراجعة API والأمان (Completed — نتائج على Test فقط)
