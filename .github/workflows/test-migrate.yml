@@ -32,12 +32,19 @@ jobs:
           DB_URL="${TEST_DATABASE_URL:-}"
           MIGRATION="${MIGRATION_INPUT:-${REF_NAME#test-migrate-}}"
           if [ -z "$DB_URL" ]; then echo "Missing TEST_DATABASE_URL secret."; exit 1; fi
-          case "$DB_URL" in postgres://*|postgresql://*) ;; *) echo "Invalid PostgreSQL URL."; exit 1 ;; esac
-          case "$DB_URL" in
-            *kgnucuzqiauufyiageez*) echo "Refusing: Production target."; exit 1 ;;
-            *zscquwqjcjdzswbwzvsc*) ;;
-            *) echo "Refusing: URL is not the approved Test project."; exit 1 ;;
-          esac
+          python3 - "$DB_URL" <<'PY'
+          import re, sys, urllib.parse
+          project = "zscquwqjcjdzswbwzvsc"
+          parsed = urllib.parse.urlsplit(sys.argv[1])
+          if parsed.scheme not in ("postgres", "postgresql"):
+              raise SystemExit("Refusing: invalid PostgreSQL URL scheme.")
+          host = (parsed.hostname or "").lower()
+          user = urllib.parse.unquote(parsed.username or "")
+          direct = host == f"db.{project}.supabase.co" and user == "postgres"
+          pooler = bool(re.fullmatch(r"[a-z0-9-]+\\.pooler\\.supabase\\.com", host)) and user == f"postgres.{project}"
+          if not (direct or pooler):
+              raise SystemExit("Refusing: connection host and username do not exactly identify the approved Test project.")
+          PY
           case "$MIGRATION" in */*|*..*|"") echo "Invalid migration filename."; exit 1 ;; esac
           test -f "supabase/migrations/$MIGRATION"
           echo "migration=$MIGRATION" >> "$GITHUB_OUTPUT"
@@ -60,8 +67,6 @@ jobs:
           user = urllib.parse.unquote(u.username or "postgres").strip()
           host, port = u.hostname, str(u.port or 5432)
           db = (u.path or "/postgres").lstrip("/") or "postgres"
-          if host and host.endswith("pooler.supabase.com") and user == "postgres":
-              user = "postgres.zscquwqjcjdzswbwzvsc"
           cmd = ["psql", "-h", host, "-p", port, "-U", user, "-d", db]
           connected = None
           for password in passwords:
