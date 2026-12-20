@@ -336,3 +336,25 @@ These are authorization/integrity differences, not merely a cosmetic version mis
 - Post-deploy read-back confirms Production function version 5, `verify_jwt=true`, 19,649-character source, byte-for-byte identical to current main. No database migrations, data writes, secrets, function configuration, or Cloudflare Worker changes were made.
 - Production Worker `ms-factory-erp` remains version 346 at 100% (deployment `0958e856-dc62-4716-99c1-533dcb1c754a`).
 - No `admin-create-user` invocation appeared in recent edge logs after deployment. Therefore deployment and source parity are verified, but runtime acceptance is NOT yet complete: perform negative tests (missing/invalid JWT, insufficient users.manage, out-of-scope branch, privilege escalation, self-change/Super Admin protection) and positive create/update/rollback tests using a dedicated non-production-like Production test identity, then clean up the identity safely. Do not use the real administrator account for destructive tests. Confirm any test writes/cleanup explicitly and retain audit evidence.
+
+
+## 2026-12-20 — استعادة الاستمرارية والتحقق الحي (إضافة غير متلفة)
+
+تمت مراجعة ملفات السياق الأربعة ومقارنة الحالة الفعلية عبر GitHub وSupabase وCloudflare. هذه الإضافة أحدث من اللقطات التاريخية أعلاه، ولا تحذف أو تعيد كتابة السجل القديم.
+
+### GitHub
+- أحدث commit قبل تحديث هذه الإضافة كان `7b62231f11defa7d0b211952fc92c1baf44967df`، وأضيفت ملفات السياق الأربعة عبر أربعة commits متتالية على main.
+- CI على ذلك commit: run `50670415885`، وجميع jobs: build وedge-functions وdb-invariants نجحت.
+- الفروع الظاهرة: main وbackup-main-20261219-104201؛ لا تستخدم أو تحذف الفرع الاحتياطي.
+
+### الحالة الحية وقت التحقق
+- Supabase Test `zscquwqjcjdzswbwzvsc`: ACTIVE_HEALTHY، 440 migrations، admin-create-user v10، username-login v4.
+- Supabase Production `kgnucuzqiauufyiageez`: ACTIVE_HEALTHY، 452 migrations، admin-create-user v5، username-login v5.
+- Worker Production `ms-factory-erp`: deployment `0958e856-dc62-4716-99c1-533dcb1c754a` يوجه 100% إلى version `7efd8c37-6ae9-4fea-b056-fd5595eaf0b6` (rollback إلى version 346 حسب annotation).
+- اختلاف عدد/توقيتات migration ledgers مؤكد؛ يلزم تحليل source-level ولا يجوز إصلاح ledger يدويًا.
+- Production admin-create-user v5 لا يثبت وحده توافق inherit؛ يجب فحص المصدر والسلوك قبل أي نشر.
+
+### ما تغير
+- تمت مزامنة ملفات MASTER_CONTEXT وEXECUTION_STATE وDECISIONS_LOG وTASK_QUEUE مع بروتوكول الاستمرارية ولقطة الحالة الحية.
+- لم تُنفذ أي كتابة على قواعد البيانات، أو migrations، أو نشر Worker/Edge Function، أو تغيير إعدادات Cloudflare.
+- تبقى المهام الوظيفية والأمنية المدرجة في TASK_QUEUE مفتوحة حتى اختبارها فعليًا.
