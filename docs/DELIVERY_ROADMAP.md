@@ -1757,3 +1757,13 @@ No PR25/PR26, Production data, Production Worker, Supabase reset, or migration l
 - [x] Constraint inventories: 943 each; reviewed check differences are semantically equivalent.
 - [ ] Production-only `created_at` columns on `journals` and `stock_movements` need intentionality/backport decision; never fabricate timestamps.
 - [ ] Continue per-file review of migration-only histories; do not treat ledger counts as a direct count of missing schema objects.
+
+
+## Migration history and data-migration validation limits — 2026-12-20
+
+- [x] Exact ledger version comparison: 357 normalized names shared, 37 Test-only, 61 Production-only; only one shared name has identical version, 356 versions differ.
+- [x] Branch has 426 migration SQL files; 12 names are not in either ledger; six Test and 36 Production ledger names have no matching current file.
+- [x] Test dataset is minimal (5 journals, 10 lines, 5 documents, 3 parties) vs Production (1,230 journals, 2,816 lines, 232 documents, 38 parties).
+- [x] Dry-run of journal party-attribution migrations on Test was wrapped in BEGIN/ROLLBACK; zero rows matched and no persistent data change occurred. Production currently has 166 attributed journal lines.
+- [ ] Do not replay the attribution data migration until a sanitized Manager-like fixture or approved data clone is available.
+- [ ] Confirm PostgREST exposed schemas exclude `private` before closing private SECURITY DEFINER review.
