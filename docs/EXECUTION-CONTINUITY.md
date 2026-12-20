@@ -3,7 +3,7 @@
 آخر تحديث: 2026-12-20 (UTC+02:00)
 المستودع: https://github.com/mahmoudmongi/ms-factory-erp
 الفرع المعتمد: `main` فقط
-آخر Commit عمل: `7aede9cb5a385d9b5542aeb4393602d8854a4745` (CI queued).
+آخر Commit موثق قبل هذه الإضافة: `72eac53584c7c69007daea022ee7ba3f1b0a8661` (CI Run `50673155327` — success في jobs الثلاثة).
 
 ## قواعد التشغيل الثابتة
 - جميع التعديلات مباشرة على `main` فقط؛ ممنوع إنشاء فروع أو PRs أو worktrees.
@@ -28,7 +28,7 @@
 | 3. UI/UX والتجاوب | Blocked — interaction/viewport | أصبح ممكناً قراءة snapshot موثّق لتبويب Production للمشتريات (قائمة 93 فاتورة، 50 صفاً/صفحة والفلاتر ظاهرة)؛ لا توجد أداة click/refresh/resize/console في جلسة Browser الحالية، لذلك لم يتم اعتماد responsive أو اختبار تفاعلي حي. |
 
 | 4. API والأمان | Partial — private schema exposure gate | Test: 103/103 public tables عليها RLS، لا public SECURITY DEFINER، لا anon table grants؛ لكن PostgREST exposed schemas لم يمكن قراءتها عبر الاتصال الحالي، بينما private يحتوي 227 SECURITY DEFINER وauthenticated لديه EXECUTE على 199 منها. لا تعتمد إغلاق R3 قبل تأكيد أن private غير exposed. |
-| 5. إدارة المستخدمين والصلاحيات | Completed — Test verified | Edge Function admin-create-user v10 مطابقة للمصدر على main؛ verify_jwt=true؛ صلاحيات الكتابة المباشرة محظورة على الجداول الستة؛ CI وTest RLS checks ناجحة. Auth leaked-password protection ما زالت تحذيراً منفصلاً. |
+| 5. إدارة المستخدمين والصلاحيات | Partial — source parity; runtime tests blocked | admin-create-user v10 Test وv5 Production متطابقتان حرفياً مع main وverify_jwt=true؛ لا يوجد Test identity مخصص (حساب Auth واحد فقط)، ولا توجد استدعاءات للوظيفة في Production logs؛ لا تعتبر المهمة مكتملة قبل اختبارات الرفض والإنشاء/التعديل/rollback بهوية اختبار معتمدة. |
 | 6. مراجعة الأداء | Completed with follow-up | مسارات التحميل والكاش والـ pagination راجعت؛ لا advisor findings قابلة للتنفيذ. Cloudflare build أظهر main chunk 526.90 kB (gzip 147.57 kB) فوق حد Vite 500 kB؛ split optimization مرشحة لاحقاً، دون تعديل سلوك. |
 | 7. قاعدة بيانات Test | Blocked — migration ledger reconciliation | EXPLAIN، الفهارس، RLS، RPC performance، تكافؤ النتائج؛ Test فقط. |
 | 8. الاختبارات الوظيفية | Partial — backend passed, UI pending | db-invariants 133/133؛ اختبارات rollback للتعهيد/العهدة والمحاسبة موثقة؛ build check:all ناجح. القبول التفاعلي للواجهة ما زال محجوباً. |
@@ -358,3 +358,40 @@ These are authorization/integrity differences, not merely a cosmetic version mis
 - تمت مزامنة ملفات MASTER_CONTEXT وEXECUTION_STATE وDECISIONS_LOG وTASK_QUEUE مع بروتوكول الاستمرارية ولقطة الحالة الحية.
 - لم تُنفذ أي كتابة على قواعد البيانات، أو migrations، أو نشر Worker/Edge Function، أو تغيير إعدادات Cloudflare.
 - تبقى المهام الوظيفية والأمنية المدرجة في TASK_QUEUE مفتوحة حتى اختبارها فعليًا.
+
+
+## 2026-12-20 — متابعة بعد استئناف التنفيذ (الحالة الحية الأحدث)
+
+### GitHub / CI
+- HEAD على main ما زال `72eac53584c7c69007daea022ee7ba3f1b0a8661`، commit: `docs: finalize live continuity snapshot`.
+- CI Run `50673155327` / run number 3107 انتهى `success`؛ jobs الثلاثة كلها نجحت: build وedge-functions وdb-invariants.
+- لا توجد تعديلات تطبيقية أو DB ضمن هذه الجولة؛ التغيير الوحيد المقترح لاحقاً هو تحديث هذا السجل.
+
+### Edge Function admin-create-user
+- تمت مقارنة المصدر المنشور في Test v10 وProduction v5 مع `supabase/functions/admin-create-user/index.ts` على main؛ الثلاثة متطابقة حرفياً (19,649 حرفاً)، و`verify_jwt=true` في البيئتين.
+- Production function v5 نشطة. استعلام سجلات `function_edge_logs` للفترة المتاحة لم يُظهر أي استدعاء إلى `/functions/v1/admin-create-user`؛ النشر والتطابق لا يثبتان الاختبار التشغيلي.
+- قاعدة Test تحتوي حساب Auth واحداً فقط، ولا يوجد حساب اختبار مخصص. لم تُستخدم هوية المدير الحقيقية، ولم يتم إنشاء/تعديل/حذف أي مستخدم.
+- الخطوة الآمنة التالية: توفير/اعتماد Test identity مخصص، ثم تنفيذ اختبارات missing/invalid JWT وusers.manage denial وbranch scope وprivilege escalation وself-role/Super Admin protections، ثم create/update/rollback والتنظيف مع التحقق من عدم وجود بقايا.
+
+### Search path hardening — فجوة مؤكدة بين البيئتين
+- Migration المصدر على main: `supabase/migrations/20261220120000_harden_production_output_search_paths.sql`.
+- Test ledger يحتوي migration باسم `harden_production_output_search_paths` تحت version مسجل `20261220100449`؛ Production ledger لا يحتويها.
+- Test: الدالتان `private.receive_production_output_impl` و`private.receive_subcontract_output_impl` مضبوطتان على `search_path = ''`.
+- Production: الدالتان ما زالتا على `search_path=public,private,pg_temp`، بينما تعريف الدالتين متكافئ في كود العمل.
+- Migration metadata-only، وتصرّح بأنها لا تغير costing أو ledger behavior؛ لكنها تظل Production migration. لا تُطبق قبل موافقة مستقلة وصريحة من المستخدم. لا تستخدم migration repair أو تعديل ledger يدوياً.
+
+### قاعدة البيانات / أمان Auth
+- Test وProduction كلاهما `ACTIVE_HEALTHY`.
+- الفحص السابق أظهر تطابقاً واسعاً في الجداول/RLS/policies/views/indexes/triggers؛ لا يزال PostgREST exposed schemas بحاجة إلى تأكيد من Dashboard، لأن إعداد الإتاحة لم يكن قابلاً للقراءة من SQL connector.
+- Leaked Password Protection ما زالت تحذيراً في Test؛ يلزم مراجعة/تفعيل Auth Password Security عبر Dashboard مع مراعاة أثر ذلك على تسجيل الدخول. لم يتم تغيير إعداد Auth.
+- سجلات الوظائف يجب قراءتها من unified `logs` مع `source='function_edge_logs'`، وليس باعتبار `function_edge_logs` جدولاً مباشراً.
+
+### Cloudflare Production
+- Worker `ms-factory-erp` ما زال على rollback deployment `0958e856-dc62-4716-99c1-533dcb1c754a`، بنسبة 100% إلى version `7efd8c37-6ae9-4fea-b056-fd5595eaf0b6` (version 346).
+- لم يحدث نشر Worker في هذه الجولة. أي نشر Worker Production يتطلب موافقة منفصلة وصريحة.
+
+### قرارات عدم التغيير
+- لا Production migrations أو data writes أو Edge Function deployments أو Worker deployments في هذه الجولة.
+- لا تستخدم الحساب الوحيد الموجود على Test لإجراء اختبارات تغيير صلاحيات المستخدمين.
+- لا تعتبر مهمة إدارة المستخدمين مكتملة حتى اختبارها بهوية اختبار مخصصة.
+- الحالة الإجمالية تبقى `NOT READY — REMAINING BLOCKERS`.
