@@ -183,7 +183,7 @@ The first-stage warehouse mismatch is therefore closed at the database/source le
 
 The zero-quantity `subcontract_receipt` row is not an un-reversed receipt:
 - Original posted journal `MF-D073B12D405147` transferred EGP 29,877.408 from WIP 1310 to finished goods 1320.
-- Posted reversal `MF-62C2E8465B8E44` has `reversal_of` pointing to that original journal and explicitly records that goods were never received and the 480-unit receipt was reversed to zero on 2026-12-15.
+- Posted reversal `MF-62C2AC2137E74F` has `reversal_of` pointing to that original journal and explicitly records that goods were never received and the 480-unit receipt was reversed to zero on 2026-12-15.
 - The original/reversal pair nets to zero in WIP and finished goods. The zero-quantity stock movement remains historical evidence only; no receipt row exists and no stock quantity was added.
 - Material issues of EGP 25,200.000 and EGP 4,677.408 plus the EGP 225.000 freight cost leave EGP 30,102.408 in WIP, matching account 1310. No new receipt or reversal is appropriate.
 
