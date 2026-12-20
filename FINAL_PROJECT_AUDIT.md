@@ -236,3 +236,10 @@ A read-only authenticated browser snapshot was available, but no browser interac
 ### Production account-1320 GL-only journal review — 2026-12-20
 
 A read-only Production query identified 15 posted Main-branch journals affecting account 1320 without a matching stock-movement journal link. Their aggregate net effect is a credit of EGP 66,751.7227. Major entries include FIFO-RESTATE-2026 (EGP 50,071.2500 debit), FIFO-CUT-PHANTOM (EGP 3,364.9500 debit), MGR-PO-26 reversal MF-62C2AC2137E74F (EGP 29,877.4080 credit), Lacoste invoice-138 COGS correction MF-D038B39AE12D48 (EGP 72,469.4465 credit), and ADJREC09 (EGP 16,922.6749 credit). These are GL-only corrections/reclassifications, not physical movements. The net credit does not by itself explain the remaining positive account-1320 GL/FIFO difference of EGP 32,881.7818; each journal requires its supporting source and approval. No journal or stock data was changed.
+
+
+## Product-level FIFO valuation diagnostic — 2026-12-20
+
+Read-only comparison across the main Production organization/branch found 76 product/warehouse combinations with **zero quantity mismatches** between stock movements and FIFO layers, but 12 value mismatches greater than EGP 0.01. Aggregate FIFO minus movement-derived value is **EGP 4,313.981513**. Largest differences include: pump waterproof jacket +EGP 3,412.50 at zero quantity; summer T-shirt −EGP 2,461.6093; Tommy jacket +EGP 1,804.2446; waterproof fabric +EGP 1,594.50; Derby jacket −EGP 1,038.6432; zipper +EGP 673.6532.
+
+Tommy sales movements were created 2026-12-11 with historical movement dates 2026-10-28 to 2026-11-28. All 550 sales units were recorded at EGP 386.1252/386.1253, matching the blended average of 84@500 + 360@316.5962 + 120@515, while the remaining FIFO layer is 14@515 = EGP 7,210 and movement-derived residual is EGP 5,405.7554. The Production `fifo_unit_cost` function has no as-of date parameter, and `post_sales_invoice_impl` calls it without the invoice date. This is a material historical FIFO costing risk; no rebuild function is present in the database and no FIFO/GL change was performed.
