@@ -13,7 +13,7 @@
 | R6 | UI acceptance | BLOCKED — BROWSER SESSION | Browser connector reports no originating browser context. Obtain a valid authorized browser session and execute the 18 acceptance areas in the delivery task; record user/role/branch, screenshots or run evidence, console/network failures and outcomes. |
 | R7 | Production backup readiness | BLOCKED — FIVE SECRETS MISSING | One-time read-only preflight run `50562871163` confirmed all five required secrets are empty/unavailable to the workflow: `PRODUCTION_DATABASE_URL`, `B2_BUCKET`, `B2_KEY_ID`, `B2_APP_KEY`, `B2_REGION`. It exited before database/B2 access; no backup or object mutation occurred. Add the correct values to GitHub Actions secrets (never commit or paste them into chat), then rerun the preflight and verify Production ref + B2 access. Preserve QA workflow on `main`. |
 | R8 | Backup execution + Restore Drill | OPEN / DEPENDS ON R7 | No backup or restore evidence. After R7, run a guarded Production backup to private B2, validate manifest SHA-256 and pg_restore TOC, then restore only into an isolated temporary target and compare critical table counts/invariants. Never restore over Production. |
-| R9 | Manager ↔ ERP reconciliation | BLOCKED — SOURCE DOCUMENTS / ACCOUNTING APPROVAL | Existing report documents MGR-PO-26/27/28 and valuation/GL/FIFO differences. Obtain original receipts, production cost evidence, dated Manager stock valuation and COGS journal. Do not post receipts, adjust stock, change journals, or rebuild FIFO without documentary evidence and explicit approval. |
+| R9 | Manager ↔ ERP reconciliation | SOURCE-BASED QUANTITY ROLL-FORWARD COMPLETE / POSTING APPROVAL OPEN | User-provided Manager API export + three Excel files reconcile the missing finished goods exactly: Lacoste +480, Armani +320, Tommy +360 (1,160 units total); Manager vs ERP valuation gap EGP 94,821.94. Purchase/sales docs match ERP. Manager export has zero goods receipts/receipt lines/production-order-cost records; MGR-PO-27 also differs by 8 planned units (ERP 312 vs Manager 320). Original receipt/quality acceptance and cost documents are still required before posting any receipt, stock movement, journal or FIFO change. No adjustments made. |
 | R10 | Deployment/source correlation | CLOSED | Workers Builds metadata correlates Development Worker #256 to commit `548667ef5eed90a5b265bd0019bb9877dd2a4962` on `development-next` and Test Supabase `zscquwqjcjdzswbwzvsc`. Production Worker latest version is correlated to commit `d16ef0f12190a6fd135817d11ea1f0a9893de0fa` on `main` and Production Supabase `kgnucuzqiauufyiageez`. The Production commit is confirmed to contain the old unconditional warehouse UI; PR #51 is the targeted fix. |
 | R11 | Delivery closure | OPEN | After R1-R10, rerun all applicable tests on final commit and update all delivery records with verifiable evidence. |
 
@@ -52,3 +52,13 @@ PR25/PR26 untouched; no production Worker deployment; no Supabase reset/deletion
 - [x] Production Worker source commit and Production Supabase URL verified; deployed source is the faulty main baseline.
 - [x] Isolated PR #51 created from exact main HEAD; PR25 and PR26 remain untouched.
 - [ ] Wait for PR #51 CI, merge only if all checks pass, then verify Production Worker build/deployment and perform authenticated E2E.
+
+
+### Manager reconciliation evidence now available
+- [x] Parsed the 2026-12-06 Manager API export and all three uploaded Excel workbooks.
+- [x] Matched posted ERP purchase/sales invoices to Manager line details for Lacoste and Tommy.
+- [x] Reconciled finished-goods quantity deltas exactly: Lacoste 480, Armani 320, Tommy 360; total 1,160 units.
+- [x] Quantified Manager-vs-ERP inventory value gap: EGP 94,821.94.
+- [ ] Obtain original production receipt/quality records and production-cost allocation. Manager API export has no goods-receipt records, receipt-line records or production-order-cost records.
+- [ ] Resolve MGR-PO-27 8-unit difference (Manager completed 320 vs ERP planned 312).
+- [ ] Explicit accounting approval remains required before posting the missing receipts or any valuation/GL/FIFO change.
