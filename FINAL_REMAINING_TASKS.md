@@ -131,9 +131,10 @@ PR25/PR26 untouched; no production Worker deployment; no Supabase reset/deletion
 - [x] Production account-1320 review identified 15 posted Main-branch journals without linked stock movements, net credit EGP 66,751.7227. Major entries include FIFO-RESTATE-2026, FIFO-CUT-PHANTOM, MGR-PO-26 reversal, Lacoste invoice-138 COGS correction and ADJREC09. This remains a source-document/approval review item; no physical movement or journal change is authorized.
 
 
-### R12 | Product-level FIFO valuation reconciliation | OPEN — ACCOUNTING / CODE REVIEW REQUIRED
+### R12 | Historical FIFO cutover / GL reconciliation | OPEN — ACCOUNTING REVIEW
 - [x] Read-only comparison found 0 quantity mismatches across 76 product/warehouse combinations.
-- [x] 12 combinations have value mismatches > EGP 0.01; aggregate FIFO-layer minus movement-derived value EGP 4,313.981513.
-- [x] Tommy example: 550 historical sales were posted on 2026-12-11 at blended EGP 386.1252/386.1253 despite receipt layers 84@500, 360@316.5962, 120@515; remaining 14-unit FIFO layer is EGP 7,210 vs movement-derived EGP 5,405.7554.
-- [ ] Review backdated sales posting: current `fifo_unit_cost` has no as-of date parameter and `post_sales_invoice_impl` calls it without invoice date. Determine intended costing policy and source chronology.
-- [ ] No FIFO rebuild function exists in Production DB. Do not rebuild layers, alter COGS or post GL adjustments without tested forward-only code, source evidence and explicit accounting approval.
+- [x] 12 combinations have value differences > EGP 0.01; aggregate FIFO-layer minus movement-derived value EGP 4,313.981513.
+- [x] Tommy sales movements were created 2026-12-11 before the 2026-12-13 FIFO cutover and carry pre-cutover blended weighted-average cost; current FIFO layer is 14@515 = EGP 7,210 vs movement-derived residual EGP 5,405.7554.
+- [x] Test and Production `fifo_unit_cost` and `post_sales_invoice_impl` definitions are identical; current FIFO code path is aligned.
+- [ ] Reconcile the remaining main-branch GL/FIFO differences (1300 −EGP 70.6516; 1320 +EGP 32,881.7818) against FIFO restatement and 15 journal-only account-1320 postings. No FIFO rebuild function exists in Production DB; do not reprice historical movements or post COGS/GL adjustments without source evidence and explicit accounting approval.
+- [ ] Define/test policy for future backdated invoices; `fifo_unit_cost` has no as-of date parameter, so backdated sales that exceed stock available on document date need chronological replay or a guard.
