@@ -5,7 +5,7 @@ name: Database Backup (Production)
 #   PRODUCTION_DATABASE_URL, B2_BUCKET, B2_KEY_ID, B2_APP_KEY, B2_REGION
 # See docs/BACKUP_RUNBOOK.md. NOTE: GitHub only runs schedule and
 # workflow_dispatch workflows from the default branch, so both start
-# once development-next replaces main (as planned).
+# from the default branch (main).
 on:
   schedule:
     - cron: '17 2 * * *'
