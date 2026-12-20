@@ -78,3 +78,11 @@ Manager export (2026-12-06) and uploaded Excel workbooks reconcile the missing o
 - Armani: Manager closing 320 vs ERP 0; difference 320 (Manager production order 320 Complete; ERP plan is 312, an 8-unit conflict).
 - Tommy: Manager closing 374 vs ERP 14; difference 360 (Manager order 360 Complete; prior 360 output and purchase/sales flows already match ERP).
 Total quantity difference: 1,160 units; snapshot valuation gap: EGP 94,821.94. Posted ERP purchases and sales match the Manager spreadsheets. Manager API export has no goods receipts, receipt lines or production-order-cost records; accepted/rejected quantities and unit costs are not evidenced. No inventory/financial write was performed.
+
+
+## Final lexical schema comparison
+
+- 444 same-signature functions compared after SQL lexical normalization; six residual textual differences reviewed and found formatting-only or behaviorally equivalent.
+- 626 public index definitions, 193 RLS policies, 11 view definitions, and 69 trigger definitions are identical.
+- Both environments have 943 constraints; reviewed journal-line and stock-direction checks are semantically equivalent.
+- Remaining confirmed column drift: Production-only `created_at` on `journals` and `stock_movements`. No timestamps were synthesized.
