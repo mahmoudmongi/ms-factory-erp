@@ -111,3 +111,8 @@ The Production project also contains a separate QA Audit Test Org. Do not aggreg
 7. Only after source evidence, prepare an approved, reversible Production adjustment plan. This report does not authorize any Production adjustment.
 
 **Hard safety rule:** No receipt, stock adjustment, journal, FIFO rebuild, or Production data change is authorized by this reconciliation.
+
+
+## Additional Production stock-ledger observation — 2026-12-20
+
+A read-only query found one historical `stock_movements` row linked to MGR-PO-26 with movement type `subcontract_receipt`, `quantity_in=0`, and `quantity_out=0` (unit cost EGP 62.2446). The subcontract job still has no row in `subcontract_job_receipts`; its ERP status remains In Progress and accepted receipt remains 0. The zero-quantity movement has no effect on stock quantity, but it is an orphan/placeholder ledger artifact requiring original Manager/ERP source review. It was not deleted or altered. This does not change the prior decision: do not receive MGR-PO-26 and do not create any stock or accounting adjustment without documentary evidence.
