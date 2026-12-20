@@ -132,3 +132,10 @@ PR #51 is open/mergeable and all CI checks passed (run `50563425686`: build, edg
 - Manager API Lacoste totalCost exceeds the Excel snapshot by EGP 144,050, exactly 335 sold units × EGP 430; invoice 138 reports costOfSales zero. The GL/FIFO residuals remain unresolved and are documented in the Manager reconciliation report.
 
 **Deployment conclusion remains `NOT READY — REMAINING BLOCKERS`.**
+
+
+## MGR-PO-26 reversal / GL-FIFO follow-up
+
+The zero-quantity stock-movement row for MGR-PO-26 is linked to original receipt journal `MF-D073B12D405147` and a posted reversal `MF-62C2AC2137E74F` dated 2026-12-15. The reversal explicitly says goods were never received and reverses EGP 29,877.408 from finished goods back to WIP. The pair nets to zero; MGR-PO-26 remains zero received and WIP EGP 30,102.408. The Manager 2026-12-06 snapshot predates this correction and must not trigger a new receipt.
+
+MGR-PO-27/28 have no ERP receipt, movement, cost or journal records. Their Manager Complete status requires signed receiving/quality records before any receipt is posted. Main Production branch GL/FIFO deltas: 1300 −EGP 70.6516; 1320 +EGP 32,881.7818; WIP 1310 EGP 30,102.408. No changes made.
