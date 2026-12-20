@@ -215,3 +215,15 @@ Tommy finished-goods stock movements net to 14 units and EGP 5,405.7554 movement
 ### Manager Lacoste API valuation caveat
 
 The Manager API export reports Lacoste `qtyOnHand=481`, `averageCost=363.96`, `totalCost=175,065`. The Excel closing snapshot reports EGP 31,015. The EGP 144,050 difference is exactly 335 × EGP 430, matching Manager Sales Invoice 138 (335 units) whose API `costOfSales=0`. The API `totalCost` therefore appears to retain the sold units' cost and should not be used as the closing inventory value. The 2026-12-06 quantity/value snapshot also predates the 2026-12-15 reversal, so it is stale for MGR-PO-26.
+
+
+### Account 1320 journals without stock-movement links
+
+A Production read-only query identified 15 posted Main-branch journals that affect finished-goods account 1320 but have no matching `stock_movements.journal_id`; their aggregate net effect on account 1320 is a credit of EGP 66,751.7227. Examples include:
+- `FIFO-RESTATE-2026`: debit EGP 50,071.2500.
+- `FIFO-CUT-PHANTOM`: debit EGP 3,364.9500.
+- `MF-62C2AC2137E74F`: MGR-PO-26 receipt reversal, credit EGP 29,877.4080.
+- `MF-D038B39AE12D48`: Lacoste invoice-138 COGS correction, credit EGP 72,469.4465.
+- `ADJREC09`: credit EGP 16,922.6749.
+
+These are GL-only correction/reclassification entries, not physical stock movements. Their supporting approval and source-document chain must be reviewed individually. The net credit does not by itself reconcile the remaining positive account-1320 GL/FIFO difference of EGP 32,881.7818. Do not recreate stock movements, rebuild FIFO or reverse these journals without documentary authorization.
