@@ -99,9 +99,10 @@ jobs:
           export PGHOST=127.0.0.1
           export PGPORT=5432
           export PGUSER=supabase_admin
-          psql -d postgres -v ON_ERROR_STOP=1 -c 'CREATE DATABASE restore_drill'
-          pg_restore --exit-on-error --no-owner --no-privileges --dbname=postgresql://supabase_admin:restore-drill-only@127.0.0.1:5432/restore_drill "$remote_dump"
-          psql -d restore_drill -v ON_ERROR_STOP=1 -c "DO \$\$
+          # The Supabase pg_cron extension only permits installation in cron.database_name (postgres).
+          # Restore into the disposable service's initially empty postgres database.
+          pg_restore --exit-on-error --no-owner --no-privileges --dbname=postgresql://supabase_admin:restore-drill-only@127.0.0.1:5432/postgres "$remote_dump"
+          psql -d postgres -v ON_ERROR_STOP=1 -c "DO \$\$
           DECLARE table_count bigint; org_count bigint;
           BEGIN
             SELECT count(*) INTO table_count FROM information_schema.tables
@@ -116,7 +117,7 @@ jobs:
             END IF;
           END
           \$\$;"
-          echo "Isolated PostgreSQL restore completed and key-table checks passed."
+          echo "Isolated Supabase PostgreSQL restore completed and key-table checks passed."
       - name: Job summary
         if: success()
         run: echo "Production backup uploaded, remote checksum verified, and isolated PostgreSQL restore drill passed (see docs/BACKUP_RUNBOOK.md)." >> "$GITHUB_STEP_SUMMARY"
