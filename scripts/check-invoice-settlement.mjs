@@ -8,6 +8,7 @@ const types = readFileSync("src/lib/database.types.ts", "utf8");
 const permissionMigration = readFileSync("supabase/migrations/20261207090000_invoice_settlement_view_permissions.sql", "utf8");
 const invokerMigration = readFileSync("supabase/migrations/20261207110000_invoice_settlement_invoker_security.sql", "utf8");
 const purchaseDisplayMigration = readFileSync("supabase/migrations/20261220130700_purchase_invoice_display_refund_parity.sql", "utf8");
+const purchaseRegisterMigration = readFileSync("supabase/migrations/20261220130800_purchase_invoice_register_cost_filter_parity.sql", "utf8");
 
 assert.match(migration, /create or replace view public\.invoice_settlement_status/);
 assert.match(migration, /d\.status='posted'/);
@@ -57,6 +58,9 @@ assert.match(purchases, /invoiceAdditionalCosts\.map/, "Additional costs must re
 assert.match(purchases, /additionalCosts:invoiceAdditionalCosts\.filter\(cost=>cost\.account_code!=="6120"\)\.map/, "Printed purchase invoices must include the non-shipping additional-cost lines");
 assert.doesNotMatch(purchases, /from\("journal_lines"\)/, "Purchase companion journal aggregation must not run in the browser");
 assert.match(purchases, /invoiceOutstanding\(i\.id\)/, "Purchase list outstanding must come from the server display result");
+assert.match(purchaseRegisterMigration, /create or replace view public\.invoice_register/, "Purchase invoice amount filters and sorting must use the server-side register view");
+assert.match(purchaseRegisterMigration, /security_barrier=true,security_invoker=true/, "The register view must retain invoker and barrier security");
+assert.match(purchaseRegisterMigration, /purchase_invoice_additional_cost_for_document/, "Purchase register totals must include companion costs before filtering and sorting");
 assert.match(invoiceDocument, /additionalCostsTotal/, "Invoice document total must include companion additional costs");
 assert.match(invoiceDocument, /for \(const cost of additionalCosts\) totalRow/, "Invoice document must print one total row per additional-cost account");
 
