@@ -454,3 +454,15 @@ test('display metrics: cash and settlement reports return matching totals', asyn
   assert.equal(Number(invoices[0].metrics.secondary),invoices[0].rows.reduce((n,r)=>n+Number(r.outstanding_amount||0),0));
   await db.close();
 });
+
+test('display metrics: workflow summaries match their rows', async () => {
+  const db=await openDb();
+  await asUser(db,USER_A);
+  const { rows: production }=await db.query(`select * from public.report_workflow_display('${BRANCH_A}','production',null,null,'2026-12-31','EGP')`);
+  assert.equal(Number(production[0].metrics.total),production[0].rows.reduce((n,r)=>n+Number(r.planned_quantity||0),0));
+  const { rows: sub }=await db.query(`select * from public.report_workflow_display('${BRANCH_A}','subcontracting',null,null,'2026-12-31','EGP')`);
+  assert.equal(Number(sub[0].metrics.total),sub[0].rows.reduce((n,r)=>n+Number(r.cost_base||0),0));
+  const { rows: inv }=await db.query(`select * from public.report_workflow_display('${BRANCH_A}','inventory',null,null,'2026-12-31','EGP')`);
+  assert.equal(Number(inv[0].metrics.total),inv[0].rows.reduce((n,r)=>n+Number(r.inventory_value||0),0));
+  await db.close();
+});
