@@ -84,6 +84,7 @@ export default function TreasuryPage({language,canWrite=false,canSetup=false,vou
  const [kind,setKind]=useState<"receipt"|"payment">("receipt"),[error,setError]=useState(""),[notice,setNotice]=useState("");
  const [voucherSide,setVoucherSide]=useState<"receipt"|"payment">(initialVoucherSide);
  const partyRefreshAtRef=useRef(0);
+ const voucherMatchRequestRef=useRef(0);
  useEffect(()=>{setVoucherSide(initialVoucherSide);},[initialVoucherSide]);
  const [draft,setDraft]=useState({party_id:"",invoice_id:"",cost_order_id:"",payment_method:"",account_id:"",currency_code:"",exchange_rate:"",amount:"",document_date:localDateString(),reference_number:"",notes:""});
  const [expenseMode,setExpenseMode]=useState(false);
@@ -135,6 +136,7 @@ export default function TreasuryPage({language,canWrite=false,canSetup=false,vou
   // Parties are needed immediately by the voucher picker. Load this compact
   // list independently from the much heavier invoice/return enrichment chain.
   const partyPromise=cachedRows<Party>(db.from("parties").select("id,party_code,name_ar,name_en,party_kind,phone").eq("organization_id",scope.organizationId).eq("is_active",true).order("party_code"),referenceKey+"parties",force);
+  const matchingRequest=++voucherMatchRequestRef.current;
   const matchingWork=(async()=>{
    const [settlementResult,reservationResult]=await Promise.all([
     (async()=>{try{const rows=await getOrLoadCached<any[]>(referenceKey+"open-invoices",async()=>{const all:any[]=[];let offset=0;while(true){const r=await db.rpc("invoice_settlement_for_branch",{p_branch_id:scope.branchId,p_open_only:true,p_limit:1000,p_offset:offset});if(r.error)throw r.error;const page=r.data||[];all.push(...page);if(page.length<1000)break;offset+=1000;}return all;},{force});return{data:rows,error:null};}catch(error){return{data:null,error};}})(),
@@ -189,6 +191,7 @@ export default function TreasuryPage({language,canWrite=false,canSetup=false,vou
   // minus manual-journal settlements already attributed to the party
   // (journal_settled_amount, FIFO oldest-first in the settlement view).
   // Picker outstanding is total - reserved, matching the settlement view.
+  if(matchingRequest!==voucherMatchRequestRef.current)return;
   setInvoices(allSettlementRows.map((x:any)=>{const doc=docById.get(x.invoice_document_id);return {...x,id:x.invoice_document_id,document_number:doc?.document_number||"",exchange_rate:Number(doc?.exchange_rate||1),notes:doc?.notes??null,total:Math.max(0,Number(x.invoice_total||0)-(returnedByInvoice.get(x.invoice_document_id)||0)+(refundedByInvoice.get(x.invoice_document_id)||0)-Number(x.journal_settled_amount||0)),reserved:reservedByInvoice.get(x.invoice_document_id)||0};}).filter((x:any)=>x.document_number));
  
   })();
