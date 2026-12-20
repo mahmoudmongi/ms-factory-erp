@@ -26,6 +26,19 @@ concurrency:
 jobs:
   backup:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: supabase/postgres:17.12.0.010
+        env:
+          POSTGRES_PASSWORD: restore-drill-only
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U supabase_admin -d postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 12
     timeout-minutes: 30
     steps:
       - name: Checkout
@@ -47,6 +60,59 @@ jobs:
           B2_REGION: ${{ secrets.B2_REGION }}
           RETAIN_DAYS: ${{ inputs.retain_days || '30' }}
         run: node scripts/backup-db.mjs
+      - name: Verify remote backup and restore into isolated PostgreSQL
+        env:
+          B2_BUCKET: ${{ secrets.B2_BUCKET }}
+          B2_KEY_ID: ${{ secrets.B2_KEY_ID }}
+          B2_APP_KEY: ${{ secrets.B2_APP_KEY }}
+          B2_REGION: ${{ secrets.B2_REGION }}
+          PGPASSWORD: restore-drill-only
+        run: |
+          set -euo pipefail
+          export AWS_ACCESS_KEY_ID="$B2_KEY_ID"
+          export AWS_SECRET_ACCESS_KEY="$B2_APP_KEY"
+          export AWS_DEFAULT_REGION="$B2_REGION"
+          export AWS_REGION="$B2_REGION"
+          endpoint="https://s3.${B2_REGION}.backblazeb2.com"
+          dump="$(find backups-local -maxdepth 1 -type f -name '*.dump' -print -quit)"
+          test -n "$dump"
+          manifest="${dump%.dump}.manifest.json"
+          test -s "$manifest"
+          remote_dump="$RUNNER_TEMP/$(basename "$dump")"
+          remote_manifest="$RUNNER_TEMP/$(basename "$manifest")"
+          key="backups/$(basename "$dump")"
+          manifest_key="backups/$(basename "$manifest")"
+          aws s3 cp "s3://$B2_BUCKET/$key" "$remote_dump" --endpoint-url "$endpoint"
+          aws s3 cp "s3://$B2_BUCKET/$manifest_key" "$remote_manifest" --endpoint-url "$endpoint"
+          expected_sha="$(jq -r '.sha256' "$remote_manifest")"
+          expected_size="$(jq -r '.size_bytes' "$remote_manifest")"
+          actual_sha="$(sha256sum "$remote_dump" | awk '{print $1}')"
+          actual_size="$(stat -c '%s' "$remote_dump")"
+          test "$actual_sha" = "$expected_sha"
+          test "$actual_size" = "$expected_size"
+          echo "Remote backup SHA-256 and size verified: $actual_size bytes"
+          pg_restore --list "$remote_dump" >/dev/null
+          export PGHOST=127.0.0.1
+          export PGPORT=5432
+          export PGUSER=supabase_admin
+          psql -d postgres -v ON_ERROR_STOP=1 -c 'CREATE DATABASE restore_drill'
+          pg_restore --exit-on-error --no-owner --no-privileges --dbname=postgresql://supabase_admin:restore-drill-only@127.0.0.1:5432/restore_drill "$remote_dump"
+          psql -d restore_drill -v ON_ERROR_STOP=1 -c "DO \$\$
+          DECLARE table_count bigint; org_count bigint;
+          BEGIN
+            SELECT count(*) INTO table_count FROM information_schema.tables
+              WHERE table_schema='public' AND table_type='BASE TABLE';
+            IF table_count = 0 THEN RAISE EXCEPTION 'Restore contains no public base tables'; END IF;
+            IF to_regclass('public.organizations') IS NOT NULL THEN
+              EXECUTE 'SELECT count(*) FROM public.organizations' INTO org_count;
+              IF org_count = 0 THEN RAISE EXCEPTION 'Restored organizations table is empty'; END IF;
+              RAISE NOTICE 'Restore drill: public tables=%, organizations=%', table_count, org_count;
+            ELSE
+              RAISE EXCEPTION 'Restored public.organizations table is missing';
+            END IF;
+          END
+          \$\$;"
+          echo "Isolated PostgreSQL restore completed and key-table checks passed."
       - name: Job summary
         if: success()
         run: echo "Production backup completed and uploaded to Backblaze B2 (see docs/BACKUP_RUNBOOK.md)." >> "$GITHUB_STEP_SUMMARY"
