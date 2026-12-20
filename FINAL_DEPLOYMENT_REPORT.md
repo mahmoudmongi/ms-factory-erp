@@ -95,3 +95,8 @@ Total quantity difference: 1,160 units; snapshot valuation gap: EGP 94,821.94. P
 - Test is not a production-data clone: 5 journals, 10 journal lines, 5 documents, 3 parties vs Production 1,230 journals, 2,816 lines, 232 documents, 38 parties.
 - Journal party attribution is 0 lines in Test vs 166 in Production. A transaction-wrapped dry run of the source migrations on Test was rolled back and affected zero rows due the absent Manager dataset.
 - Settlement view and branch RPC are invoker in both environments; the view is security_invoker + security_barrier. Private schema exposure in PostgREST still needs dashboard/config verification.
+
+
+## Production hotfix PR status
+
+PR #51 is open/mergeable and all CI checks passed (run `50563425686`: build, edge-functions, db-invariants). It has not been merged because the project requires separate approval before any Production Worker change. PR25 and PR26 remain untouched.
