@@ -1,16 +1,16 @@
 # FINAL DEPLOYMENT REPORT — MS Factory ERP
 
-**As of:** 2026-12-20 03:00 +02:00  
+**As of:** 2026-12-20 09:40 +02:00  
 **Overall:** `NOT READY — REMAINING BLOCKERS`
 
 | Component | Live state | Evidence |
 |---|---|---|
 | GitHub repository | `mahmoudmongi/ms-factory-erp` | Cloud API read |
-| Work branch | `development-next` | HEAD `5d4214fe4eb5789e581faf507bf9d26b9e043d08` |
-| Latest CI | PASS | Run `50559454777`; build, edge-functions, db-invariants all completed success |
+| Work branch | `development-next` | HEAD `dafdadeac4d3649e1a11923178c0a1508166b5e3` |
+| Latest CI | PASS | Run `50565258120`; build, edge-functions, db-invariants all completed success |
 | Open PR | PR #26 open, draft, non-mergeable | Left untouched; PR25/PR26 protected by task constraints |
-| Supabase Test | Active/readable; 399 migrations | Project `zscquwqjcjdzswbwzvsc`; no migration applied in this session |
-| Supabase Production | Active/readable; 420 migrations | Project `kgnucuzqiauufyiageez`; read-only in this session |
+| Supabase Test | Active/readable; 400 migrations | Project `zscquwqjcjdzswbwzvsc`; no migration applied in this session |
+| Supabase Production | Active/readable; 421 migrations | Project `kgnucuzqiauufyiageez`; read-only in this session |
 | Cloudflare Development | Deployed | Worker `ms-factory-erp-dev`; deployment #256; version `c23c622c-949a-490a-8897-f5f814625415`; 2026-12-20 00:24:44 UTC |
 | Cloudflare Production | Unchanged | Worker `ms-factory-erp`; latest observed deployment 2026-12-19 20:21:43 UTC |
 | Production backup | Not verified / not run | Workflow is on development-next; default main still has QA workflow; Actions secret metadata unavailable |
@@ -20,8 +20,8 @@
 
 ## Supabase catalog snapshot
 
-- Test: 399 migration entries.
-- Production: 420 migration entries.
+- Test: 400 migration entries.
+- Production: 421 migration entries.
 - Normalized shared migration names: 357; Test-only 37; Production-only 61.
 - Both: 103 public tables, 11 public views, 193 public RLS policies, 626 public indexes.
 - Production-only columns: `journals.created_at`, `stock_movements.created_at`.
@@ -159,3 +159,11 @@ Read-only Production comparison: 76 product/warehouse combinations, zero quantit
 Tommy sales dated 2026-10-28 through 2026-11-28 were created on 2026-12-11 at blended EGP 386.1252/386.1253, while the remaining FIFO layer is 14 units from PI-JV-107 at EGP 515 (EGP 7,210) and movement-derived residual is EGP 5,405.7554. These sales movements predate the 2026-12-13 FIFO cutover and retain pre-cutover weighted-average cost. Test and Production current `fifo_unit_cost` and `post_sales_invoice_impl` definitions are identical; this is a historical transition, not current code divergence. Future backdated postings still need an as-of/chronological-replay policy. No rebuild or correction was executed.
 
 - A read-only authenticated browser snapshot was available but no interaction/refresh/Network/Console control was available. UI acceptance is still open.
+
+
+## Live revalidation — 2026-12-20 09:40 +02:00
+
+- GitHub `development-next` HEAD `dafdadeac4d3649e1a11923178c0a1508166b5e3`; CI run `50565258120` PASS.
+- Supabase Test ledger 400; Production 421; 357 normalized names shared, 37 Test-only, 61 Production-only. Duplicate names: Test 6, Production 3. No ledger changes.
+- Cloudflare dev deployment `0ce5527d-5ac4-41ec-8b45-449925d72c77`, version `c23c622c-949a-490a-8897-f5f814625415`; Production deployment `d21501fe-72d7-4dd3-a835-3f502c96a646`, version `d9d44e65-b76d-42bd-aee9-f7cc728d9480`. Neither was changed.
+- PR #51 remains open/mergeable, base `main`; merge/deployment deliberately withheld pending separate Production approval.
