@@ -88,15 +88,12 @@ export default function SubcontractingPage({language,canWrite=false,isActive=tru
    if(p.error)throw p.error;if(pa.error)throw pa.error;if(w.error)throw w.error;if(org.error)throw org.error;if(u.error)throw u.error;setCustodyError(c.error||cs.error?getDatabaseError(c.error||cs.error,language):"");
    setBaseCurrency(org.data.base_currency||"EGP");setCostDraft(v=>({...v,currency_code:v.currency_code||org.data.base_currency||"EGP"}));
    const productIds=(p.data||[]).map(x=>x.id);
-   const [vr,pu]=await Promise.all([
+   const [vr,pu,r]=await Promise.all([
     productIds.length?fetchCachedRowsInChunks<ProductVariant>((chunk)=>(supabase as any).from("product_variants").select("id,product_id,size_code,color_code,barcode").in("product_id",chunk),productIds,referenceKey+"product-variants",{force}):{data:[],error:null},
-    productIds.length?fetchCachedRowsInChunks<ProductUnit>((chunk)=>(supabase as any).from("product_units").select("id,product_id,unit_code,conversion_to_base,is_base,is_purchase_unit,is_sales_unit").in("product_id",chunk),productIds,referenceKey+"product-units",{force}):{data:[],error:null}
+    productIds.length?fetchCachedRowsInChunks<ProductUnit>((chunk)=>(supabase as any).from("product_units").select("id,product_id,unit_code,conversion_to_base,is_base,is_purchase_unit,is_sales_unit").in("product_id",chunk),productIds,referenceKey+"product-units",{force}):{data:[],error:null},
+    ids.length?fetchRowsInChunks<any>((chunk)=>(supabase as any).from("subcontract_job_receipts").select("id,subcontract_job_id,variant_id,received_quantity,accepted_quantity,rejected_quantity,unit_cost,receipt_date,notes,stock_movement_id,journal_id,manufacturing_cost_journal_id,waste_journal_id").in("subcontract_job_id",chunk),ids):{data:[],error:null}
    ]);
-   if(vr.error)throw vr.error;if(pu.error)throw pu.error;
-   const [r]=await Promise.all([
-    ids.length?fetchRowsInChunks<any>((chunk)=>(supabase as any).from("subcontract_job_receipts").select("id,subcontract_job_id,variant_id,received_quantity,accepted_quantity,rejected_quantity,unit_cost,receipt_date,notes,stock_movement_id,journal_id,manufacturing_cost_journal_id,waste_journal_id").in("subcontract_job_id",chunk),ids):{data:[],error:null},
-   ]);
-   if(r.error)throw r.error;
+   if(vr.error)throw vr.error;if(pu.error)throw pu.error;if(r.error)throw r.error;
    jobChildrenLoadedRef.current.clear();jobChildrenPendingRef.current.clear();
    setJobs(jobRows);setProducts((p.data||[]) as Product[]);setVariants((vr.data||[]) as ProductVariant[]);setProductUnits((pu.data||[]) as ProductUnit[]);setUnits((u.data||[]) as Unit[]);setParties((pa.data||[]) as Party[]);setWarehouses((w.data||[]) as Warehouse[]);
    setMaterials([]);setReceipts((r.data||[]) as Receipt[]);setCosts([]);setReworkMaterials([]);setCustodyRows((c.error?[]:c.data||[]) as CustodyValuationRow[]);setCustodyStatementRows((cs.error?[]:cs.data||[]) as CustodyStatementRow[]);

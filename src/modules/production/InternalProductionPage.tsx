@@ -86,15 +86,12 @@ export default function InternalProductionPage({language,canWrite=false,isActive
    if(p.error)throw p.error;if(w.error)throw w.error;if(b.error)throw b.error;if(o.error)throw o.error;if(org.error)throw org.error;if(u.error)throw u.error;
    setBaseCurrency(org.data.base_currency||"EGP");setCostDraft(v=>({...v,currency_code:v.currency_code||org.data.base_currency||"EGP"}));
    const bomIds=(b.data||[]).map(x=>x.id),productIds=(p.data||[]).map(x=>x.id);
-   const [vr,pu]=await Promise.all([
+   const [vr,pu,bl]=await Promise.all([
     productIds.length?fetchCachedRowsInChunks<ProductVariant>((chunk)=>(supabase as any).from("product_variants").select("id,product_id,size_code,color_code,barcode").in("product_id",chunk),productIds,referenceKey+"product-variants",{force}):{data:[],error:null},
-    productIds.length?fetchCachedRowsInChunks<ProductUnit>((chunk)=>(supabase as any).from("product_units").select("id,product_id,unit_code,conversion_to_base,is_base,is_purchase_unit,is_sales_unit").in("product_id",chunk),productIds,referenceKey+"product-units",{force}):{data:[],error:null}
+    productIds.length?fetchCachedRowsInChunks<ProductUnit>((chunk)=>(supabase as any).from("product_units").select("id,product_id,unit_code,conversion_to_base,is_base,is_purchase_unit,is_sales_unit").in("product_id",chunk),productIds,referenceKey+"product-units",{force}):{data:[],error:null},
+    bomIds.length?fetchRowsInChunks<any>((chunk)=>(supabase as any).from("bom_lines").select("id,bom_id,material_product_id,variant_id,quantity,expected_waste_percent,source_unit_code,conversion_to_base").in("bom_id",chunk),bomIds):{data:[],error:null}
    ]);
-   if(vr.error)throw vr.error;if(pu.error)throw pu.error;
-   const [bl]=await Promise.all([
-    bomIds.length?fetchRowsInChunks<any>((chunk)=>(supabase as any).from("bom_lines").select("id,bom_id,material_product_id,variant_id,quantity,expected_waste_percent,source_unit_code,conversion_to_base").in("bom_id",chunk),bomIds):{data:[],error:null},
-   ]);
-   if(bl.error)throw bl.error;
+   if(vr.error)throw vr.error;if(pu.error)throw pu.error;if(bl.error)throw bl.error;
    orderChildrenLoadedRef.current.clear();orderChildrenPendingRef.current.clear();orderChildrenDataRef.current={materials:[],receipts:[],costs:[],reworkMaterials:[]};
    setProducts((p.data||[]) as Product[]);setVariants((vr.data||[]) as ProductVariant[]);setProductUnits((pu.data||[]) as ProductUnit[]);setWarehouses((w.data||[]) as Warehouse[]);setUnits((u.data||[]) as Unit[]);setBoms((b.data||[]) as Bom[]);
    setBomLines((bl.data||[]) as BomLine[]);setOrders((o.data||[]) as Order[]);setMaterials([]);
