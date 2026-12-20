@@ -14,7 +14,7 @@
 | R7 | Production backup readiness | BLOCKED — FIVE SECRETS MISSING | One-time read-only preflight run `50562871163` confirmed all five required secrets are empty/unavailable to the workflow: `PRODUCTION_DATABASE_URL`, `B2_BUCKET`, `B2_KEY_ID`, `B2_APP_KEY`, `B2_REGION`. It exited before database/B2 access; no backup or object mutation occurred. Add the correct values to GitHub Actions secrets (never commit or paste them into chat), then rerun the preflight and verify Production ref + B2 access. Preserve QA workflow on `main`. |
 | R8 | Backup execution + Restore Drill | OPEN / DEPENDS ON R7 | No backup or restore evidence. After R7, run a guarded Production backup to private B2, validate manifest SHA-256 and pg_restore TOC, then restore only into an isolated temporary target and compare critical table counts/invariants. Never restore over Production. |
 | R9 | Manager ↔ ERP reconciliation | BLOCKED — SOURCE DOCUMENTS / ACCOUNTING APPROVAL | Existing report documents MGR-PO-26/27/28 and valuation/GL/FIFO differences. Obtain original receipts, production cost evidence, dated Manager stock valuation and COGS journal. Do not post receipts, adjust stock, change journals, or rebuild FIFO without documentary evidence and explicit approval. |
-| R10 | Deployment/source correlation | OPEN | Dev Worker deployment #256 is verified at 00:24:44 UTC. The version metadata does not expose the originating Git commit. Correlate Workers Builds run metadata to the deployed version and confirm its Test-only environment variables. |
+| R10 | Deployment/source correlation | CLOSED | Workers Builds metadata correlates Development Worker #256 to commit `548667ef5eed90a5b265bd0019bb9877dd2a4962` on `development-next` and Test Supabase `zscquwqjcjdzswbwzvsc`. Production Worker latest version is correlated to commit `d16ef0f12190a6fd135817d11ea1f0a9893de0fa` on `main` and Production Supabase `kgnucuzqiauufyiageez`. The Production commit is confirmed to contain the old unconditional warehouse UI; PR #51 is the targeted fix. |
 | R11 | Delivery closure | OPEN | After R1-R10, rerun all applicable tests on final commit and update all delivery records with verifiable evidence. |
 
 ## Closed in this audit
@@ -45,3 +45,10 @@ PR25/PR26 untouched; no production Worker deployment; no Supabase reset/deletion
 - [x] Constraint review: one-sided-positive journal-line invariant is enforced in both environments with equivalent expressions; no invalid journal lines were found.
 - [ ] Duplicate same-name migration records for `enforce_positive_one_sided_journal_lines` need a supported ledger/source-version reconciliation plan. Do not delete or edit ledger rows manually.
 - [x] Confirmed the single zero-quantity Production `subcontract_receipt` movement belongs to MGR-PO-26, which has no receipt row. It does not change stock quantity; preserve pending source-document review.
+
+
+### Hotfix / deployment correlation
+- [x] Development Worker #256 source commit and Test Supabase URL verified through Workers Builds metadata; deployed code includes first-stage NULL-warehouse behavior.
+- [x] Production Worker source commit and Production Supabase URL verified; deployed source is the faulty main baseline.
+- [x] Isolated PR #51 created from exact main HEAD; PR25 and PR26 remain untouched.
+- [ ] Wait for PR #51 CI, merge only if all checks pass, then verify Production Worker build/deployment and perform authenticated E2E.
