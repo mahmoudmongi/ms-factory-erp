@@ -1728,3 +1728,12 @@ No PR25/PR26, Production data, Production Worker, Supabase reset, or migration l
 - [x] The nine Production-only private Manager import functions have no EXECUTE grants to PUBLIC, anon, authenticated, or service_role.
 - [x] Identified one historical zero-quantity `subcontract_receipt` stock movement linked to MGR-PO-26; there is no corresponding receipt row and the movement has no stock quantity effect. Preserve pending source review.
 - [ ] Migration ledger has duplicate same-name `enforce_positive_one_sided_journal_lines` entries due a repeated idempotent no-op apply (Test `20261220010709`, Production `20261220010716`, in addition to prior entries). Do not edit ledger rows manually; use a supported history reconciliation plan.
+
+
+## Cloudflare commit correlation and targeted Production hotfix — 2026-12-20
+
+- [x] Development Worker #256 build `701344a1-bc58-45f0-8168-be1654e9f8d7` correlated to commit `548667ef5eed90a5b265bd0019bb9877dd2a4962`, branch `development-next`, and Test Supabase project `zscquwqjcjdzswbwzvsc`. Deployed source contains first-stage direct dispatch fix.
+- [x] Production Worker version `d9d44e65-b76d-42bd-aee9-f7cc728d9480` correlated to commit `d16ef0f12190a6fd135817d11ea1f0a9893de0fa`, branch `main`, and Production Supabase project `kgnucuzqiauufyiageez`. That deployed source still contains the unconditional warehouse requirement.
+- [x] Created isolated hotfix branch and PR #51 to port the minimal UI fix and regression assertions to main. PR25 and PR26 were left untouched.
+- [x] Equivalent regression CI on `development-next` passed all three jobs.
+- [ ] PR #51 CI, merge, Production Worker deployment verification, and authenticated E2E remain before closing the 22023 incident.
