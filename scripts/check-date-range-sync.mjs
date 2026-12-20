@@ -16,8 +16,8 @@ assert.ok(readFileSync("src/lib/dateInputLocale.ts", "utf8").includes('"en-GB"')
 assert.ok(!readFileSync("src/modules/dashboard/DashboardPage.tsx", "utf8").includes("<p>{selectedDocument.document_date}</p>"), "Dashboard document dates must use the shared formatter");
 const reports = readFileSync("src/modules/reports/ReportsPage.tsx", "utf8");
 assert.match(reports, /\[from,setFrom\]=useState\(""\)/);
-assert.match(reports, /p_from:from\?/);
-assert.match(reports, /p_to:to\?/);
+assert.match(reports, /p_from:from\|\|null/);
+assert.match(reports, /p_to:to\|\|null/);
 const accounting = readFileSync("src/modules/accounting/AccountingPage.tsx", "utf8");
 assert.match(accounting, /\[reportStart,setReportStart\]=useState\(""\)/);
 assert.match(accounting, /effectiveReportStart=reportStart\|\|"1900-01-01"/);

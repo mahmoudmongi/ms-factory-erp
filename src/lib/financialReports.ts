@@ -19,6 +19,9 @@ function readRpc<T = Rows>(name: string, args: object): Query<T> {
  * A new query is created for each call, including each page of a report.
  */
 export const financialReports = {
+  reportTableDisplay: (args: { p_branch_id: string; p_kind: string; p_from: string | null; p_to: string | null; p_as_of: string;
+    p_from_ts: string | null; p_to_ts: string | null; p_as_of_ts: string; p_currency: string; p_ids?: string[] | null; p_totals_only?: boolean }) =>
+    readRpc("report_table_display", args),
   accountLedgerDisplay: (args: { p_branch_id: string; p_account_ref: string; p_from: string | null; p_to: string | null }) =>
     readRpc("report_account_ledger_display", args),
   workflowDisplay: (args: { p_branch_id: string; p_kind: string; p_from: string | null; p_to: string | null; p_as_of: string; p_currency: string }) =>
