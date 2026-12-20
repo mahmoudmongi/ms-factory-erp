@@ -101,3 +101,14 @@ The following historical SQL bodies were recovered from Git commit history where
 ## Closure condition
 
 Close R1 only when every ledger-only and source-only item has an evidence-backed disposition, duplicate groups are explained, exact historical bodies are accounted for or explicitly marked unrecoverable, and any approved remediation is validated.
+
+
+## Live function-catalog comparison — 2026-12-21
+
+- Production has 487 public/private function/procedure signatures; Test has 479. There are 478 shared signatures, nine Production-only helpers (all `private.mgr_import_*` import helpers), and one Test-only helper (`private.create_manual_journal_draft_impl`).
+- Across the 478 shared signatures, SECURITY DEFINER status, `proconfig`/search_path, and `anon`/`authenticated` EXECUTE flags match exactly (zero ACL/security-config mismatches).
+- Raw `prosrc` hashes differ on 51 shared functions. Most are formatting/comments/case differences. After case/comment/whitespace normalization, only three wrappers differ: `public.create_journal_draft`, `public.edit_draft_purchase_return`, and `public.edit_draft_sales_return`.
+  - The two return wrappers differ only in terminal `END` semicolon formatting; their delegated implementation is the same.
+  - The journal wrapper is behaviorally equivalent: Production calls `private.create_journal_draft_impl` then marks the journal `is_manual_entry=true`; Test calls `private.create_manual_journal_draft_impl`, which calls the same implementation and performs the same update. Both helpers use empty search_path and the public wrapper is SECURITY INVOKER.
+- Additional important functions are identical by raw/semantic hash across environments: `invoice_settlement_for_branch`, `product_branch_balances`, `report_movement_ledger`, `report_subcontracting_rows`, `edit_posted_purchase_invoice_impl`, `post_cash_document_impl`, and the three rework material/receipt implementations. This confirms several differently named ledger migrations have the same final function state in both databases.
+- Production's nine Manager import helpers are private-only and were not exposed through public RPC; do not drop or synchronize them blindly. The Test-only manual journal helper is used by the Test wrapper as described above.
