@@ -69,3 +69,12 @@ One-time read-only GitHub Actions preflight run `50562871163` failed because all
 - Production Worker version `d9d44e65-b76d-42bd-aee9-f7cc728d9480`: metadata confirms source commit `d16ef0f12190a6fd135817d11ea1f0a9893de0fa` on `main` and Production Supabase `kgnucuzqiauufyiageez`. This deployed source still requires a warehouse for first-stage subcontract dispatch.
 - Opened targeted hotfix PR #51 from the exact main baseline. It changes only the stage dispatch UI and regression contract. PR25/PR26 are untouched. PR checks run `50563352781` were queued/in progress at report time.
 - Development regression CI run `50562862440` passed build, Edge Functions, and DB invariants.
+
+
+## Manager ↔ ERP reconciliation from user-provided source files
+
+Manager export (2026-12-06) and uploaded Excel workbooks reconcile the missing output quantities exactly:
+- Lacoste: Manager closing 481 vs ERP 1; difference 480 (Manager production order 480 Complete).
+- Armani: Manager closing 320 vs ERP 0; difference 320 (Manager production order 320 Complete; ERP plan is 312, an 8-unit conflict).
+- Tommy: Manager closing 374 vs ERP 14; difference 360 (Manager order 360 Complete; prior 360 output and purchase/sales flows already match ERP).
+Total quantity difference: 1,160 units; snapshot valuation gap: EGP 94,821.94. Posted ERP purchases and sales match the Manager spreadsheets. Manager API export has no goods receipts, receipt lines or production-order-cost records; accepted/rejected quantities and unit costs are not evidenced. No inventory/financial write was performed.
