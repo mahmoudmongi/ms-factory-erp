@@ -1653,3 +1653,16 @@ This confirms Production security remediation is not a one-line toggle. It is a 
 ### Migration Ledger (إعادة قياس)
 - Test: 399 entries؛ Production: 420 entries؛ 357 normalized shared names؛ 37 Test-only؛ 61 Production-only.
 - توجد أسماء مكررة تاريخياً (5 في Test و2 في Production). لم نعدّل migration history يدوياً؛ يلزم إغلاق اختلافات السجل بمراجعة SQL/schema لا بإدخال ledger rows.
+
+## متابعة تنفيذ Cloud — 2026-12-20 (جلسة الاستكمال)
+
+- [x] عولج سببا فشل CI السابق: اختبار صلاحيات قديم كان يتوقع EXECUTE على private reasonless RPC بعد سحبها عمداً، وregex لاختبار dashboard partition كان يستخدم alias غير صحيح.
+- [x] تم دفع التصحيحات إلى `development-next`؛ آخر commit وقت التحديث `ca582f75e910a4186a10d8bb6dc2bf0c753460fe`.
+- [ ] CI run #2778 (`50559118807`) ما زال جارياً وقت آخر فحص: Edge Functions PASS، contract validation وdependency audit PASS، وbuild + db-invariants قيد التنفيذ. لا تعلن CI PASS قبل اكتمالهما.
+- [ ] CI run #2777 (`50559116210`) أُطلق للcommit السابق `8988c7370db0436bdfe788bf4d7088ff422dda37` بالتوازي؛ الاعتماد النهائي على #2778 فقط.
+- [x] Supabase Security Advisor: لا Critical issues على Test أو Production. التحذير الوحيد الخارجي المتبقي في Production هو `auth_leaked_password_protection` ويحتاج تفعيل Auth Password Security من Dashboard؛ لا توجد أداة Supabase Auth config في الاتصال الحالي.
+- [x] إعادة قياس migration ledger: Test 399، Production 420، shared normalized 357، Test-only 37، Production-only 61. هذا drift تاريخي لا يُعالج بتسجيل rows يدوياً أو replay جماعي. كثير من Production-only migrations تخص staging/reconciliation/manager snapshots وحالات بيانات قديمة، لذلك يلزم مراجعة SQL/data effects على حدة.
+- [ ] Backup readiness غير مثبتة: `.github/workflows/backup.yml` على `development-next` يخص Production، لكن الفرع الافتراضي للمستودع ما زال `main`، وملف `main` الحالي هو `Database Backup (QA)`. لا يوجد دليل metadata على وجود أسرار `PRODUCTION_DATABASE_URL`, `B2_BUCKET`, `B2_KEY_ID`, `B2_APP_KEY`, `B2_REGION`، ولا يجوز تشغيل backup قبل التحقق من وجودها. لا تنفذ backup محلياً.
+- [ ] لا يتم استبدال `main` أو نقل workflow الإنتاج إليه تلقائياً قبل مراجعة اختلاف workflow الحالي الخاص بـQA وتأثير أي تغيير على مسار النشر. لا تغيّر Cloudflare Production Worker.
+- [x] آخر Cloudflare Preview deployments سجلت نجاحاً، لكن آخر build metadata المتاح لم يثبت بعد تطابق deployment مع commit `ca582f75...`; يلزم التحقق من إصدار Worker الفعلي بعد اكتمال CI.
+- [ ] Leaked-password protection، Backup/Restore drill، UI smoke tests بحساب مصرح، SQLSTATE 22023 end-to-end، وERP/Manager reconciliation ما زالت موانع تسليم.
