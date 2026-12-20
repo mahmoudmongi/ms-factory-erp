@@ -9,11 +9,11 @@
 | R2 | Remaining schema parity | OPEN | Same 103 public tables, 11 views, 193 policies, 626 indexes; all 193 policies and all 11 view definitions match. Production has two additional `created_at` columns (`journals`, `stock_movements`). One historical zero-quantity `subcontract_receipt` stock-movement row is linked to MGR-PO-26, which still has no receipt row; it has no stock quantity effect. Preserve it pending source review. |
 | R3 | Private SECURITY DEFINER exposure | OPEN / SECURITY REVIEW | No public SECURITY DEFINER, unsafe search_path, or anon-executable public SECURITY DEFINER found. However schema `private` has USAGE for authenticated and many private SECURITY DEFINER routines have authenticated EXECUTE (199 Test / 198 Production). Verify PostgREST exposed-schema configuration and each grant/authorization path; revoke only after dependency and runtime review. |
 | R4 | Auth leaked-password protection | BLOCKED — DASHBOARD SETTING | Both Test and Production report `auth_leaked_password_protection`. Enable in Supabase Auth password-security settings after reviewing current policy; connector has no supported Auth configuration action. Re-run issue scan after change. |
-| R5 | Manufacturing SQLSTATE 22023 E2E | OPEN | No matching recent rows in `public.error_logs` in last 24h, but no authenticated end-to-end browser test was possible. Run dispatch from UI with valid/invalid fixtures on Test; verify first and subsequent external stages, duplicate payloads, atomic rollback, no duplicate issue/dispatch, and no unintended stock/journal movement. Capture real SQLSTATE/detail if failure recurs. |
-| R6 | UI acceptance | BLOCKED — BROWSER SESSION | Browser connector reports no originating browser context. Obtain a valid authorized browser session and execute the 18 acceptance areas in the delivery task; record user/role/branch, screenshots or run evidence, console/network failures and outcomes. |
+| R5 | Manufacturing SQLSTATE 22023 E2E | BACKEND VERIFIED — UI RETEST OPEN | Live QA/Test transactions verified insufficient-stock rejection, valid material issue, duplicate prevention, rejection of external dispatch before material issue, first-stage non-NULL warehouse rejection with 22023 and no state mutation, and successful first-stage dispatch with NULL. All fixtures rolled back; post-rollback checks found no residual rows. CI run 50562862440 passed 114/114 DB invariants. The remaining check is authenticated UI retest after refresh; Development Worker #256 contains the fix, Production still awaits PR #51 approval/deployment. |
+| R6 | UI acceptance | BLOCKED — INTERACTIVE BROWSER CONTROL | A read-only authenticated browser context was available, but no click/refresh/Network/Console control action was available. Development UI snapshot showed zero warehouses/loading while an authenticated SQL role query returned six visible Test warehouses. Production dashboard snapshot showed stock value EGP 428,719.7 and zero production-receipt value. The 18 UI acceptance areas still require an interactive authorized browser session and recorded outcomes. |
 | R7 | Production backup readiness | BLOCKED — FIVE SECRETS MISSING | One-time read-only preflight run `50562871163` confirmed all five required secrets are empty/unavailable to the workflow: `PRODUCTION_DATABASE_URL`, `B2_BUCKET`, `B2_KEY_ID`, `B2_APP_KEY`, `B2_REGION`. It exited before database/B2 access; no backup or object mutation occurred. Add the correct values to GitHub Actions secrets (never commit or paste them into chat), then rerun the preflight and verify Production ref + B2 access. Preserve QA workflow on `main`. |
 | R8 | Backup execution + Restore Drill | OPEN / DEPENDS ON R7 | No backup or restore evidence. After R7, run a guarded Production backup to private B2, validate manifest SHA-256 and pg_restore TOC, then restore only into an isolated temporary target and compare critical table counts/invariants. Never restore over Production. |
-| R9 | Manager ↔ ERP reconciliation | SOURCE-BASED QUANTITY ROLL-FORWARD COMPLETE / POSTING APPROVAL OPEN | User-provided Manager API export + three Excel files reconcile the missing finished goods exactly: Lacoste +480, Armani +320, Tommy +360 (1,160 units total); Manager vs ERP valuation gap EGP 94,821.94. Purchase/sales docs match ERP. Manager export has zero goods receipts/receipt lines/production-order-cost records; MGR-PO-27 also differs by 8 planned units (ERP 312 vs Manager 320). Original receipt/quality acceptance and cost documents are still required before posting any receipt, stock movement, journal or FIFO change. No adjustments made. |
+| R9 | Manager ↔ ERP reconciliation | SOURCE-BASED QUANTITY ROLL-FORWARD COMPLETE / POSTING APPROVAL OPEN | Manager API + three Excel files reconcile Lacoste +480, Armani +320, Tommy +360 (1,160 units) and EGP 94,821.94 snapshot value gap. MGR-PO-27 has an 8-unit plan conflict (ERP 312 vs Manager 320). MGR-PO-26's original EGP 29,877.408 receipt journal MF-D073B12D405147 was reversed by posted journal MF-62C2E8465B8E44 (reversal_of points to original; description says goods never received and 480 receipt reversed to zero). The pair nets to zero; no receipt row exists. Material issues plus EGP 225 freight leave EGP 30,102.408 in WIP. Manager API Lacoste totalCost exceeds Excel by EGP 144,050 (=335×430) and invoice 138 costOfSales is zero. No inventory, journal or FIFO adjustment is authorized. |
 | R10 | Deployment/source correlation | CLOSED | Workers Builds metadata correlates Development Worker #256 to commit `548667ef5eed90a5b265bd0019bb9877dd2a4962` on `development-next` and Test Supabase `zscquwqjcjdzswbwzvsc`. Production Worker latest version is correlated to commit `d16ef0f12190a6fd135817d11ea1f0a9893de0fa` on `main` and Production Supabase `kgnucuzqiauufyiageez`. The Production commit is confirmed to contain the old unconditional warehouse UI; PR #51 is the targeted fix. |
 | R11 | Delivery closure | OPEN | After R1-R10, rerun all applicable tests on final commit and update all delivery records with verifiable evidence. |
 
@@ -51,7 +51,7 @@ PR25/PR26 untouched; no production Worker deployment; no Supabase reset/deletion
 - [x] Development Worker #256 source commit and Test Supabase URL verified through Workers Builds metadata; deployed code includes first-stage NULL-warehouse behavior.
 - [x] Production Worker source commit and Production Supabase URL verified; deployed source is the faulty main baseline.
 - [x] Isolated PR #51 created from exact main HEAD; PR25 and PR26 remain untouched.
-- [ ] Wait for PR #51 CI, merge only if all checks pass, then verify Production Worker build/deployment and perform authenticated E2E.
+- [x] PR #51 latest CI run 50563425686 passed all three jobs. [ ] Await separate Production approval before merge; no Production Worker deployment is authorized in this task.
 
 
 ### Manager reconciliation evidence now available
@@ -69,7 +69,7 @@ PR25/PR26 untouched; no production Worker deployment; no Supabase reset/deletion
 - [x] 626/626 public index definitions identical.
 - [x] 193/193 public RLS policies identical.
 - [x] 11/11 public view definitions identical.
-- [x] 69/69 trigger definitions identical.
+- [x] 68/68 public user trigger definitions identical.
 - [x] 943 constraints each; reviewed differences in journal-line and stock-movement direction checks are semantically equivalent.
 - [ ] Production-only `created_at` columns on `journals` and `stock_movements` still require decision/backport review; do not synthesize timestamps.
 
@@ -86,3 +86,21 @@ PR25/PR26 untouched; no production Worker deployment; no Supabase reset/deletion
 - [x] PR #51 all CI jobs passed: run `50563425686` (build, edge-functions, db-invariants).
 - [x] PR is mergeable and targets only `main`; PR25/PR26 untouched.
 - [ ] Await separate approval before merging, because merge triggers Production Worker deployment.
+
+
+### Live QA/Test transactional checks — 2026-12-20
+- [x] Material issue: insufficient stock rejected atomically; valid issue succeeded; duplicate issue rejected.
+- [x] External dispatch before material issue rejected; first-stage non-NULL warehouse rejected with SQLSTATE 22023 and no mutation; first-stage NULL warehouse succeeded with one send transaction and one custody row.
+- [x] Expense voucher valid allocation succeeded; mismatched allocation total rejected.
+- [x] Balanced manual journal posted; unbalanced journal remained draft after posting rejection.
+- [x] Blank reason rejected by invoice, trade-document, purchase-return and sales-return edit RPCs.
+- [x] All fixtures rolled back. Verified no test vouchers, journals, stock movements, operation-send or custody rows remained; financial period closed and operation sent quantity returned to zero.
+- [x] CI run 50562862440: build, Edge Functions and DB invariants passed; DB invariant suite 114/114.
+- [ ] Authenticated UI retest remains open because the available browser context is read-only.
+
+### MGR-PO-26 reversal-chain clarification
+- [x] Verified the original receipt journal was reversed by MF-62C2E8465B8E44; both journals net to zero. The zero-quantity stock movement is historical only, not a receipt.
+- [x] Reconciled WIP EGP 30,102.408 to EGP 29,877.408 material issues plus EGP 225 freight. No second reversal or receipt is appropriate.
+
+### Tooling gap
+- [ ] No standalone lint command is configured in package.json; TypeScript checking is included in the successful build, but lint remains unexecuted/unconfigured.
