@@ -37,6 +37,10 @@ assert.match(logger, /onAuthStateChange/);
 
 // --- Wiring: installed at startup, boundary + service worker report too.
 assert.match(main, /installGlobalErrorLogging\(\)/);
+assert.match(main, /vite:preloadError/, "A stale lazy chunk after deployment must trigger a guarded one-time app reload.");
+assert.match(main, /ms-factory-chunk-reload-at/, "Chunk reload recovery must be throttled to avoid reload loops.");
+assert.match(boundary, /classifyError\(error\.message\)\.category === "chunk-load"/, "Chunk-load failures must be distinguished from application runtime errors.");
+assert.match(boundary, /chunkLoadFailed \? window\.location\.reload\(\)/, "The workspace retry action must hard-reload stale chunk failures.");
 assert.match(main, /logAppError\(error, "service-worker"\)/);
 assert.match(boundary, /logAppError\(error, "react-boundary"/);
 assert.match(app, /<WorkspaceErrorBoundary title=\{isArabic\?"مساحة العمل"/);
