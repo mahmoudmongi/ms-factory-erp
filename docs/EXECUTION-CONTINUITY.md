@@ -409,3 +409,39 @@ These are authorization/integrity differences, not merely a cosmetic version mis
 - Production migration ledger records `version=20261220203522`, `name=harden_production_output_search_paths` (the migration tool assigned its execution version). No manual ledger repair was performed.
 - This was a function-security metadata change only. No data rows, costing logic, accounting entries, Edge Functions, or Cloudflare Workers were changed.
 - Production Worker remains at version 346. Runtime acceptance for admin-create-user and the other outstanding QA/security/backup/UI gates remain open; project is not closed.
+
+
+## 2026-12-20 — متابعة تدقيق Supabase بعد search_path hardening
+
+### حالة المشاريع وAdvisors
+- Production `kgnucuzqiauufyiageez` وTest `zscquwqjcjdzswbwzvsc` كلاهما `ACTIVE_HEALTHY`، PostgreSQL 17.12.
+- Supabase Security Issues check اكتمل في البيئتين.
+- التحذير الأمني المتبقي في كلتيهما: `auth_leaked_password_protection` — Leaked Password Protection معطلة. لم يتم تغيير إعداد Auth.
+- ظهر lint info في البيئتين لخمس جداول private الخاصة باستيراد Manager، لأن RLS مفعّل دون سياسات. تحققنا من صلاحيات الجداول الخمسة:
+  - لا توجد SELECT أو INSERT grants لـ anon أو authenticated أو service_role على هذه الجداول.
+  - لا توجد سياسات RLS عليها.
+  - anon لا يملك USAGE على schema private؛ authenticated لديه USAGE.
+  - هذا يجعل غياب السياسات deny-by-default لهذه الجداول وفق الصلاحيات المقروءة، وليس دليلاً على ثغرة حالية. أبقِها دون تعديل حتى مراجعة مسار الاستيراد والملكية الفعلية.
+- Supabase Performance Issues check أعاد صفر issues بمستوى warning فأعلى في البيئتين.
+
+### private schema / Data API
+- إعداد `pgrst.db_schemas` غير ظاهر عبر SQL session، كما أن authenticator role settings لا تتضمن override باسم `pgrst.db_schemas`.
+- لا يمكن من هذه النتائج الجزم بقائمة Exposed schemas الفعلية؛ يلزم تأكيد Dashboard > Project Settings > API / Data API لكل من Production وTest قبل إغلاق بوابة private-schema exposure.
+- لا تُجرِ تغييراً في Exposed schemas دون تحليل أثر على التطبيق؛ لا سيما أن authenticated لديه USAGE على private، ويوجد عدد كبير من SECURITY DEFINER functions مع EXECUTE grants للمستخدمين المصادق عليهم. anon لا يملك EXECUTE على private SECURITY DEFINER في الفحص الحالي.
+
+### مقارنة دوال SECURITY DEFINER
+- عدد private SECURITY DEFINER القابلة للتنفيذ بواسطة authenticated: Production 198، Test 199؛ anon صفر في الاثنين.
+- الفارق العددي ليس وحده دليلاً على drift وظيفي: البحث في main وملف `FINAL_PROJECT_AUDIT.md` يوثق أن Test-only helper هو `private.create_manual_journal_draft_impl`، بينما Production public wrapper ينفذ نفس دلالة `is_manual_entry=true` مباشرة. لا تُنشأ هذه الدالة في Production لمجرد مطابقة العدد.
+- التسع private `mgr_import_*` Production-only helpers موثقة سابقاً كدوال بلا EXECUTE grants لـ PUBLIC/anon/authenticated/service_role؛ لا توسّع صلاحياتها.
+
+### GitHub / الاستمرارية
+- آخر main commit: `4c0e724f94ab7d381bfb56236a4d8524bfb8f009`، توثيق تطبيق Production search-path migration.
+- آخر CI أخضر موثق لتغييرات التطبيق: run `50673155327` على commit `72eac53584c7c69007daea022ee7ba3f1b0a8661`; commits اللاحقة توثيق فقط، ولم يُرجع فحص هذه الجولة CI جديداً.
+- لم يحدث تغيير كود تطبيق، أو Auth settings، أو Exposed schemas، أو Worker، أو Edge Functions في هذه الجولة.
+
+### الخطوات التالية
+1. تأكيد Exposed schemas من Dashboard في Production وTest.
+2. تقييم وتفعيل Leaked Password Protection بقرار منفصل بعد التأكد من أثرها على سياسات كلمات المرور الحالية.
+3. استكمال اختبارات admin-create-user بهوية اختبار مخصصة؛ لا تستخدم حساب المدير الحقيقي ولا حساب Test الوحيد الحالي.
+4. استكمال تسوية migration ledger وUI acceptance وbackup/restore وManager reconciliation.
+5. لا تنشر Worker Production ولا تعلن الإغلاق قبل اجتياز جميع البوابات.
