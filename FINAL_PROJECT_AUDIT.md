@@ -231,3 +231,8 @@ A synthetic two-stage subcontract scenario was executed inside a single Test tra
 - Additional Test RPC transaction checks: expense-voucher draft without expense account rejected; balanced manual-journal draft accepted and unbalanced draft rejected; invoice/trade-document line edits rejected without reason and accepted with valid reason (all rolled back).
 
 A read-only authenticated browser snapshot was available, but no browser interaction/control capability was available. The snapshot showed zero warehouses while the authenticated SQL-role check returned six visible Test warehouses; refresh/network/console interaction is still required before UI acceptance.
+
+
+### Production account-1320 GL-only journal review — 2026-12-20
+
+A read-only Production query identified 15 posted Main-branch journals affecting account 1320 without a matching stock-movement journal link. Their aggregate net effect is a credit of EGP 66,751.7227. Major entries include FIFO-RESTATE-2026 (EGP 50,071.2500 debit), FIFO-CUT-PHANTOM (EGP 3,364.9500 debit), MGR-PO-26 reversal MF-62C2AC2137E74F (EGP 29,877.4080 credit), Lacoste invoice-138 COGS correction MF-D038B39AE12D48 (EGP 72,469.4465 credit), and ADJREC09 (EGP 16,922.6749 credit). These are GL-only corrections/reclassifications, not physical movements. The net credit does not by itself explain the remaining positive account-1320 GL/FIFO difference of EGP 32,881.7818; each journal requires its supporting source and approval. No journal or stock data was changed.
