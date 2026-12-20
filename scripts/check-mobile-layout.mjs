@@ -44,8 +44,8 @@ assert.ok(mobile.includes('[dir="rtl"]') && uxPolish.includes('[dir="ltr"]'), "M
 assert.ok(app.includes('document.documentElement.dataset.theme=darkMode?"dark":"light"') && base.includes('html[data-theme="dark"]') && uxPolish.includes('html[data-theme="dark"]'), "Both light and dark theme state must be applied and styled.");
 assert.match(base, /\.auth-message\.error\s*\{/, "Error state must have a defined visual treatment.");
 assert.match(base, /\.auth-message\.success\s*\{/, "Success state must have a defined visual treatment.");
-assert.match(polish, /\.empty-state\s*\{/, "Empty state must have a defined visual treatment.");
-assert.match(polish, /\.page-loading\s*\{/, "Loading state must have a defined visual treatment.");
+assert.match(uxPolish, /\.empty-state\s*\{/, "Empty state must have a defined visual treatment.");
+assert.match(uxPolish, /\.page-loading\s*\{/, "Loading state must have a defined visual treatment.");
 
 
 assert.match(mobile, /\.mobile-bottom-nav\s*\{[^}]*position:\s*relative/s, "Bottom navigation must stay in document flow");
