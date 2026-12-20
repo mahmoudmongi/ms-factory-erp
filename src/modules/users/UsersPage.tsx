@@ -91,7 +91,7 @@ export default function UsersPage({language,canWrite=false,isActive=true}:{langu
   setSaving(true);setError("");setNotice("");
   try{
    const payload={action:editingUserId?"update":"create",user_id:editingUserId,username:draft.username.trim().toLowerCase(),email:draft.email.trim(),password:draft.password,role_id:draft.role_id,branch_id:draft.branch_ids[0],branch_ids:draft.branch_ids,is_active:draft.is_active,preferred_language:language,
-    module_access:modules.map(m=>({module_code:m.code,access_level:moduleAccess[m.code]||"none"}))};
+    module_access:modules.map(m=>({module_code:m.code,access_level:moduleAccess[m.code]||"inherit"}))};
    const {data,error}=await db.functions.invoke("admin-create-user",{body:payload});
    if(error)throw error;if(data?.error)throw new Error(data.error);
    setShow(false);setNotice(editingUserId?t.updated:t.sent);setEditingUserId(null);await load();
