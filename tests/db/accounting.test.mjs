@@ -2336,3 +2336,19 @@ test('purchase invoice posting retains tax, freight capitalization, and outsourc
   assert.match(definition, /Suspected duplicate: this service cost was already accrued to the contractor/);
   await db.close();
 });
+
+
+test('sales invoice posting derives COGS from the FIFO cost-layer helper', async () => {
+  const db = await createTestDb();
+  const { rows } = await db.query(`
+    select pg_get_functiondef('private.post_sales_invoice_impl(uuid)'::regprocedure) as definition
+  `);
+  const definition = rows[0].definition;
+  assert.match(definition, /private\.fifo_unit_cost/);
+  assert.doesNotMatch(
+    definition,
+    /sum\(sm\.quantity_in\s*\*\s*sm\.unit_cost\s*-\s*sm\.quantity_out\s*\*\s*sm\.unit_cost\)/,
+    'sales COGS must not fall back to weighted-average movement cost',
+  );
+  await db.close();
+});
