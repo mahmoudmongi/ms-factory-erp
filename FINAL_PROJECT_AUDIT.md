@@ -252,3 +252,17 @@ Tommy sales movements were created 2026-12-11 with historical movement dates 202
 - [x] Re-read Cloudflare deployment APIs: Development Worker latest deployment `0ce5527d-5ac4-41ec-8b45-449925d72c77`, version `c23c622c-949a-490a-8897-f5f814625415`, 2026-12-20 00:24:44 UTC; Production latest remains `d21501fe-72d7-4dd3-a835-3f502c96a646`, version `d9d44e65-b76d-42bd-aee9-f7cc728d9480`, 2026-12-19 20:21:43 UTC. No Worker deployment was triggered.
 - [x] Re-read PR #51: open, mergeable, targets `main`, head `b91ce52ab1e19945394e1e915641456ec236f8a6`; no merge performed due the explicit Production deployment approval gate.
 - [ ] Remaining gates persist: Auth leaked-password protection Dashboard setting; private-schema PostgREST exposure confirmation; interactive authenticated UI/E2E acceptance; five unavailable Production backup secrets and Restore Drill; Manager source documents/accounting approval; safe migration-history reconciliation.
+
+
+## Live continuation checkpoint — 2026-12-21
+
+- Current normalized migration comparison is maintained in `docs/MIGRATION_LEDGER_RECONCILIATION.md` and `docs/MIGRATION_LEDGER_MAP.csv` on `main`; live counts Test 440 / Production 453 ledger rows and 458 SQL files. No migration ledger changes were made.
+- CI for commit `6713c67770912d8ce5eb5586b8bad990fb004b0f` passed all three jobs (run `50688595616`: build, Edge Functions, database invariants). Documentation commits after that SHA are being validated by their own CI runs; verify latest `main` head before release.
+- Owner accepted `auth_leaked_password_protection` as a non-blocking paid-plan limitation. The Advisor warning may remain; no Auth configuration change is pending or required.
+- The owner confirmed `private` was unchecked and saved in Supabase Data API Exposed Schemas in both projects. This connector cannot read that dashboard allowlist and the connected browser context is unavailable, so independent verification remains open. Authenticated still has `USAGE` on `private` and 199/198 EXECUTE grants to private SECURITY DEFINER routines in Test/Production; do not revoke without a full wrapper/dependency review.
+- Production-only `journals.created_at` and `stock_movements.created_at` remain NOT NULL `timestamptz DEFAULT now()` columns. All 1,230 Production journals and 464 Production stock movements have values; Test lacks both columns. No synthetic timestamps or Test DDL were applied.
+- Production Worker remains v346 at 100% traffic; v350 is preview-only. Production deployment/traffic changes remain gated on separate explicit approval.
+- Deployed Edge Function code matches `main`: `admin-create-user` Production v5 / Test v10 (`verify_jwt=true`); `username-login` Production v5 / Test v4 (`verify_jwt=false`). Runtime invocation tests remain open.
+- Live Production FIFO reconciliation refreshed: 76 product/warehouse/variant combinations, 0 quantity mismatches, 12 value differences > EGP 0.01; aggregate layer minus movement value EGP 4,313.981513. Fifteen posted account-1320 journals lack linked stock movements (net credit EGP 66,751.7227). No FIFO/GL adjustment was made.
+- Backup remains blocked by missing GitHub Actions secrets: `PRODUCTION_DATABASE_URL`, `B2_BUCKET`, `B2_KEY_ID`, `B2_APP_KEY`, `B2_REGION`. No secret values were accessed or changed.
+- Interactive UI acceptance, independent PostgREST exposure confirmation, migration-ledger supported repair, fresh Manager evidence, Accounting sign-off, Production Worker deployment, and backup/restore drill remain open. Overall status stays NOT READY.
