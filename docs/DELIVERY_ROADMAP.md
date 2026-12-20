@@ -1798,7 +1798,7 @@ No PR25/PR26, Production data, Production Worker, Supabase reset, or migration l
 
 ### Manager reconciliation / no-write rule
 - The MGR-PO-26 original receipt journal MF-D073B12D405147 was reversed by MF-62C2AC2137E74F; the posted reversal records that goods were never received and the 480-unit receipt was reversed to zero. The zero-quantity stock movement is historical only. WIP EGP 30,102.408 reconciles to material issues EGP 29,877.408 plus freight EGP 225.
-- Manager API Lacoste totalCost exceeds the Excel snapshot by EGP 144,050 (=335×430), with invoice 138 costOfSales zero. The finished-goods quantity roll-forward remains 1,160 units and EGP 94,821.94 value gap; MGR-PO-27 has an 8-unit plan discrepancy. Original receipt/quality and production-cost documents plus explicit accounting approval are still required.
+- Manager API Lacoste totalCost exceeds the Excel snapshot by EGP 144,050 (=335×430), with invoice 138 costOfSales zero. The 1,160-unit / EGP 94,821.94 difference is a dated Manager-vs-ERP snapshot delta, not a receipt instruction: MGR-PO-26's 480-unit receipt was reversed on 2026-12-15 because goods were never received; MGR-PO-27/28 have no ERP receipts, movements, costs or journals and require signed acceptance evidence. MGR-PO-27 has an 8-unit plan discrepancy. Obtain a current Manager snapshot and production/quality/cost documents before considering any receipt or accounting change.
 - No Production stock, receipt, journal, FIFO or balance adjustments were made.
 
 See root-level FINAL_PROJECT_AUDIT.md, FINAL_REMAINING_TASKS.md, FINAL_DEPLOYMENT_REPORT.md, and docs/MANAGER_ERP_RECONCILIATION_20261219.md for detailed evidence.
