@@ -10,6 +10,15 @@ assert.doesNotMatch(app,/warmNext/,"Workspaces must NOT be background-warmed at 
 assert.doesNotMatch(app,/import\("\.\/modules\/products\/ProductsPage"\)[\s\S]*?import\("\.\/modules\/dashboard\/DashboardPage"\)\]\.forEach/,"Lazy workspace chunks must NOT be prefetched at login; each module downloads only when opened.");
 assert.ok((app.match(/<Suspense fallback=/g)||[]).length>=15,"Each lazy workspace needs its own Suspense boundary so background imports never blank the active page.");
 assert.match(app,/WorkspaceErrorBoundary title=\{isArabic\?"المخازن":"Warehouses"\}/,"Warehouse rendering errors must be isolated and displayed instead of blanking the page.");
+for (const [tab, title] of [
+  ["inHouse", "In-house manufacturing"],
+  ["subcontracting", "Subcontracting"],
+  ["externalStages", "External operations"],
+  ["quality", "Quality & rework"],
+]) {
+  const panel = new RegExp(`<VisitedPanel active=\\{productionTab===\"${tab}\"\\}><WorkspaceErrorBoundary title=\\{isArabic\\?\"[^\"]+\":\"${title}\"\\} language=\\{language\\}><Suspense fallback=\\{loading\\}>`);
+  assert.match(app, panel, `${title} must have its own error boundary so a tab crash does not blank the whole workspace.`);
+}
 for (const page of ["warehouses","manufacturing","sales","parties","accounting","treasury","hr","users","settings","reports"]) {
   assert.ok(app.includes(`(workspaceTabs.some(tab=>tab.page==="${page}")||active==="${page}")&&<div hidden={active!=="${page}"}>`), `${page} workspace must mount while any tab entry shows it (or it is active) and stay mounted (hidden) until its last tab closes.`);
 }
