@@ -1748,3 +1748,12 @@ No PR25/PR26, Production data, Production Worker, Supabase reset, or migration l
 - [ ] Manager API export has no goods receipt, receipt-line or production-order-cost records. Original signed production/quality records and costing evidence are still needed.
 - [ ] Resolve Armani MGR-PO-27 planned qty conflict (ERP 312 vs Manager completed 320).
 - [ ] Do not post receipts, stock adjustments, journals or FIFO rebuild until source acceptance/cost documents and explicit accounting approval are obtained.
+
+
+## Final lexical catalog comparison — 2026-12-20
+
+- [x] 444 common-signature functions lexically compared; six residual definitions reviewed with no material behavior divergence identified.
+- [x] 626/626 indexes, 193/193 RLS policies, 11/11 views, and 69/69 triggers match.
+- [x] Constraint inventories: 943 each; reviewed check differences are semantically equivalent.
+- [ ] Production-only `created_at` columns on `journals` and `stock_movements` need intentionality/backport decision; never fabricate timestamps.
+- [ ] Continue per-file review of migration-only histories; do not treat ledger counts as a direct count of missing schema objects.
