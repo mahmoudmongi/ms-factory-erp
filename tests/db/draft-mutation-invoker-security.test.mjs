@@ -58,6 +58,23 @@ test('public draft mutation RPCs use invoker security and private implementation
   for (const row of rows.filter(r => r.name.startsWith('private_'))) {
     assert.ok((row.proconfig || []).some(v => v === 'search_path=""'), row.name + ' private implementation must pin an empty search_path');
   }
+  const { rows: outputFunctions } = await db.query(`
+    select p.oid::regprocedure::text as signature,p.prosecdef,p.proconfig,
+      pg_get_userbyid(p.proowner) as owner
+    from pg_proc p
+    where p.oid in (
+      'private.receive_production_output_impl(uuid,uuid,numeric,numeric,numeric,date,text)'::regprocedure,
+      'private.receive_subcontract_output_impl(uuid,uuid,numeric,numeric,numeric,date,text)'::regprocedure
+    )
+    order by p.oid::regprocedure::text
+  `);
+  assert.equal(outputFunctions.length, 2, 'both production-output implementation functions must exist');
+  for (const row of outputFunctions) {
+    assert.equal(row.prosecdef, true, row.signature + ' must retain its guarded SECURITY DEFINER boundary');
+    assert.equal(row.owner, 'postgres', row.signature + ' must be owned by postgres');
+    assert.ok((row.proconfig || []).some(v => v === 'search_path=""'),
+      row.signature + ' must pin an empty search_path');
+  }
   const { rows: indexes } = await db.query(`
     select indexname from pg_indexes
     where schemaname='private'
