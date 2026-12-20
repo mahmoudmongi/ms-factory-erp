@@ -116,3 +116,15 @@ The migration name `enforce_positive_one_sided_journal_lines` already existed in
 ## Manager ↔ ERP source-document reconciliation update — 2026-12-20
 
 The user-provided Manager API export and Excel files were parsed and reconciled against live Production documents and stock valuation. The three Manager production orders (Lacoste 480, Armani 320, Tommy 360) are marked Complete; purchase/sales line quantities match ERP posted invoices. The Manager item snapshot vs ERP stock reveals exact missing production quantities: 480 + 320 + 360 = 1,160 units. Corresponding inventory-value gap is EGP 94,821.94. MGR-PO-27 has an 8-unit plan conflict (Manager 320 vs ERP planned 312). The API export contains zero goods receipts, zero receipt lines and zero production-order-cost records, so accepted/rejected quantities and cost allocations remain unproven. No receipt, stock, journal, valuation, or FIFO changes were made.
+
+
+## Final catalog parity refinement — 2026-12-20
+
+A lexical SQL comparison was run across 444 same-signature public/private functions after stripping comments and normalizing whitespace outside quoted literals:
+- Only six function definitions remain textually different.
+- All six were reviewed: `create_journal_draft` uses a Test-only private helper while Production sets the same `is_manual_entry=true` flag in the public wrapper; `create_quality_inspection`, both draft-return wrappers, and both product guard triggers differ only in formatting/terminator layout. No material behavior difference was identified in this six-function set.
+- One Test-only private helper (`create_manual_journal_draft_impl`) and nine Production-only private `mgr_import_*` helpers remain; the nine Production-only helpers have no EXECUTE grants to PUBLIC, anon, authenticated or service_role.
+- All 626 public index definitions match exactly, all 193 RLS policies match exactly, all 11 public views match exactly, all 69 trigger definitions match, and the 943-constraint inventories have only semantically equivalent naming/overlap differences in the reviewed journal/stock direction checks.
+- The remaining confirmed structural column delta is Production-only `created_at` on `journals` and `stock_movements`. Decide whether to backport to Test; do not fabricate historical timestamps.
+
+This means the 37/61 migration-only history is not evidence of 98 missing schema objects. Catalog parity is substantially closer than the ledger suggests, but the migration files still require per-file review before reconciling history.
