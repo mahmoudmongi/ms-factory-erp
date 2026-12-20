@@ -27,6 +27,9 @@ assert.ok(edge.includes('for(const code of callerRoleCodes)if(code.startsWith(mo
 assert.ok(usersUi.includes('type AccessLevel="inherit"|"none"|"read"|"write"'), "Users UI must offer role inheritance instead of silently widening partial role permissions.");
 assert.ok(usersUi.includes('<option value="inherit">{t.inherit}</option>'), "Users UI must expose the inherit option.");
 assert.ok(usersUi.includes('access[module.code]=branchOverride?.access_level||"inherit"'), "Existing users without explicit overrides must inherit role permissions.");
+assert.ok(usersUi.includes('access_level:moduleAccess[m.code]||"inherit"'), "New and edited users must submit role inheritance as the default.");
+assert.ok(usersUi.includes('Object.fromEntries(modules.map(m=>[m.code,"inherit" as AccessLevel]))'), "Resetting role defaults must preserve exact role permissions.");
+
 assert.ok(!usersUi.includes('from("role_permissions")'), "Users UI must not require direct role-permission table access.");
 assert.ok(edge.includes("targetBranchIds.some((id:string)=>!callerBranchSet.has(id))"), "Target users outside the caller's complete branch scope must be protected.");
 assert.ok(edge.includes("profileSnapshot.error") && edge.includes("rolesSnapshot.error") && edge.includes("branchesSnapshot.error") && edge.includes("modulesSnapshot.error"), "Every update snapshot read must be checked before the first write.");
