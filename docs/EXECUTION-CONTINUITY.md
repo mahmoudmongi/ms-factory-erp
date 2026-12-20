@@ -578,3 +578,13 @@ The previous preliminary name normalization did not strip trailing 14-digit time
 
 - Closed R2 as a non-blocking Production schema superset: only `journals.created_at` and `stock_movements.created_at` differ; both are NOT NULL `timestamptz DEFAULT now()`, all existing Production rows are populated, and no current application source or generated database type references either column.
 - No Test DDL/backfill was performed. Production and Test retain equivalent application-facing schema for the current code; the two additional Production metadata columns are documented as intentional environment-specific extras.
+
+
+## أحدث نقطة استمرارية — 2026-12-21
+
+- تمت موافقة المالك صراحةً على ترقية Worker الإنتاج؛ Cloudflare يؤكد أن `ms-factory-erp` يعمل الآن بنسبة 100% على v350، Deployment `71cc401e-9831-4fe8-a5c9-698d6997bccf`. الإصدار v346 محفوظ كهدف Rollback فوري. هذه الحالة تحل محل أي ملاحظة سابقة تقول إن الإنتاج ما زال على v346 أو أن الموافقة لم تصدر.
+- CI على main commit `a2cca506a849b510c11a39b4d3a774b12b2a15c4`، run `50690672586`، اكتمل SUCCESS في jobs الثلاثة: build وedge-functions وdb-invariants.
+- Test وProduction Supabase كلاهما ACTIVE_HEALTHY. Advisor scan لم يجد سوى تحذير Leaked Password Protection المقبول مسبقاً. فحص سجلات آخر 24 ساعة لم يُظهر استجابات >=400؛ لا توجد سجلات Production محفوظة في النافذة، وسجل Test احتوى اتصالَي Realtime ناجحين فقط.
+- Browser originating context غير متاح، كما أن Worker logs/traces معطلة؛ لذلك لا ندعي إتمام اختبار UI تفاعلي أو فحص HTTP حي بعد النشر.
+- بوابات الإغلاق المتبقية: R1 خطة reconciliation مدعومة للمهاجرات؛ R3 إثبات إعداد Exposed Schemas؛ R5 اختبار UI تفاعلي؛ R6 إضافة GitHub Actions secrets الخمسة بواسطة المالك؛ R7 backup/restore drill معزول؛ R8 مستندات Manager/الاستلام/الجودة/التكلفة الحديثة؛ R10 اعتماد المحاسبة لفروقات FIFO/GL؛ ثم R11 handoff نهائي.
+- لم تُجرَ أي كتابة على Production DB أو Auth أو بيانات المخزون/المحاسبة/التسويات.
