@@ -23,6 +23,7 @@ assert.match(page, /p_limit:100/);
 assert.match(page, /p_offset:offset/);
 assert.match(page, /p_search:query\.trim\(\)\|\|null/);
 assert.match(page, /p_from_date:dateRange\.from\|\|null/);
+assert.match(page, /const filtered=rows;/, "Search/date filtering must stay server-side so pagination and summary stay aligned");
 assert.match(page, /setOrderAmountTotal\(Number\(payload\.amount_total\|\|0\)\)/, "Header total must come from the complete filtered result set");
 assert.match(page, /setOrderQuantityTotal\(Number\(payload\.quantity_total\|\|0\)\)/);
 assert.match(page, /setHasMoreOrders\(offset\+docs\.length<Number\(payload\.total_count\|\|0\)\)/);
