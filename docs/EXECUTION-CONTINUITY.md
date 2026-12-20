@@ -522,3 +522,16 @@ These are authorization/integrity differences, not merely a cosmetic version mis
 - Production backup remains blocked until all five GitHub Actions secrets are available and a presence-only preflight plus isolated restore drill succeeds. The workflow uses GitHub Secrets; Vault is not a substitute.
 - Runtime tests for `admin-create-user`, interactive UI acceptance, Manager reconciliation with fresh exports, and migration-ledger reconciliation remain open.
 - Overall status remains `NOT READY — REMAINING BLOCKERS`. No Production DB/Auth/Worker change was performed in this checkpoint.
+
+
+## 2026-12-21 — Revalidation after continuation
+
+- Rechecked both Supabase projects live; both remain `ACTIVE_HEALTHY`.
+- Cron remains one active hourly job per project (`5 * * * *`) invoking `private.renew_open_financial_periods()`. The function definition hashes match across projects; it is SECURITY DEFINER with empty search_path.
+- Corrected the run-history detail from the previous checkpoint: Production has 168 successful runs and zero failures in the last seven days. Test has 31 successful runs and zero failures in the available seven-day window; its retained history starts 2026-12-19 16:05 UTC, so do not extrapolate to 168 runs. No manual execution or schedule change.
+- Vault remains version 0.3.2 with zero stored secrets in both projects. No non-extension application function references Vault. `anon` and `authenticated` have neither Vault schema USAGE nor SELECT on `vault.secrets`; `service_role` and `postgres` retain privileged access. No secrets were read or modified.
+- Data API exposure remains unverified: SQL session settings do not reveal the Dashboard Exposed Schemas list. Confirm that `private` is absent in both projects before closing this gate. No setting changed.
+- Both projects currently show the Auth leaked-password-protection warning; no Auth setting changed.
+- Latest `main` head is `a2fc0f0367a1941cbe1fba470547951479fa0bd2`. CI run `50685844835` completed successfully for this docs-only commit: build, edge-functions, db-invariants.
+- Branches remain `main` and `backup-main-20261219-104201`; the backup branch was not touched.
+- No Production DB/Auth/Worker writes or deployments occurred in this revalidation.
