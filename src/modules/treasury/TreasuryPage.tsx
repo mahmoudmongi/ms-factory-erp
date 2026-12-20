@@ -131,21 +131,15 @@ export default function TreasuryPage({language,canWrite=false,canSetup=false,vou
  // regardless of the active treasury tab (the receipt/payment buttons live in
  // the shared toolbar). Load them once per scope, then reuse the query cache.
  async function loadVoucherReferences(scope:{organizationId:string;branchId:string},referenceKey:string,force=false){
-  // Picker universe comes from the branch-scoped settlement RPC (open
-  // invoices only: outstanding or returned amounts), so totals/returns are
-  // aggregated in SQL instead of downloading every document line and posted
-  // return in branch history. Semantics below are unchanged:
-  // total = invoice_total - returned + refunded, outstanding = total - reserved.
-  const [partyResult,settlementResult,reservationResult]=await Promise.all([
-   cachedRows<Party>(db.from("parties").select("id,party_code,name_ar,name_en,party_kind,phone").eq("organization_id",scope.organizationId).eq("is_active",true).order("party_code"),referenceKey+"parties",force),
-   (async()=>{try{const rows=await getOrLoadCached<any[]>(referenceKey+"open-invoices",async()=>{const all:any[]=[];let offset=0;while(true){const r=await db.rpc("invoice_settlement_for_branch",{p_branch_id:scope.branchId,p_open_only:true,p_limit:1000,p_offset:offset});if(r.error)throw r.error;const page=r.data||[];all.push(...page);if(page.length<1000)break;offset+=1000;}return all;},{force});return{data:rows,error:null};}catch(error){return{data:null,error};}})(),
-   cachedRows<any>(db.from("cash_invoice_allocation_reservations").select("invoice_document_id,reserved_amount").eq("branch_id",scope.branchId),referenceKey+"reservations",force)
-  ]);
-  for(const r of [partyResult,settlementResult,reservationResult])if(r.error)throw r.error;
-  // Publish the party picker as soon as its own query resolves. Invoice
-  // settlement enrichment below performs several dependent round-trips and
-  // must not delay the party list becoming available in the voucher modal.
-  setParties((partyResult.data||[]) as Party[]);
+  // Parties are needed immediately by the voucher picker. Load this compact
+  // list independently from the much heavier invoice/return enrichment chain.
+  const partyPromise=cachedRows<Party>(db.from("parties").select("id,party_code,name_ar,name_en,party_kind,phone").eq("organization_id",scope.organizationId).eq("is_active",true).order("party_code"),referenceKey+"parties",force);
+  const matchingWork=(async()=>{
+   const [settlementResult,reservationResult]=await Promise.all([
+    (async()=>{try{const rows=await getOrLoadCached<any[]>(referenceKey+"open-invoices",async()=>{const all:any[]=[];let offset=0;while(true){const r=await db.rpc("invoice_settlement_for_branch",{p_branch_id:scope.branchId,p_open_only:true,p_limit:1000,p_offset:offset});if(r.error)throw r.error;const page=r.data||[];all.push(...page);if(page.length<1000)break;offset+=1000;}return all;},{force});return{data:rows,error:null};}catch(error){return{data:null,error};}})(),
+    cachedRows<any>(db.from("cash_invoice_allocation_reservations").select("invoice_document_id,reserved_amount").eq("branch_id",scope.branchId),referenceKey+"reservations",force)
+   ]);
+   for(const r of [settlementResult,reservationResult])if(r.error)throw r.error;
   const settlementRows=(settlementResult.data||[]) as any[];
   // Display universe also includes invoices that already carry allocations
   // (reserved amounts), even when fully settled, so allocation rows and the
@@ -189,14 +183,20 @@ export default function TreasuryPage({language,canWrite=false,canSetup=false,vou
    const postedCash=new Set(((cashRows.data||[]) as any[]).filter((r:any)=>r.status==="posted").map((r:any)=>r.id));
    for(const a of allocData as any[]){if(!postedCash.has(a.cash_document_id))continue;const invoiceId=returnInvoiceById.get(a.sales_return_id||a.purchase_return_id);if(invoiceId)refundedByInvoice.set(invoiceId,(refundedByInvoice.get(invoiceId)||0)+Number(a.allocated_amount||0));}
   }
-  const partyRows=(partyResult.data||[]) as Party[];
   // "total" here is the collectible/payable remainder base: invoice value
   // net of posted returns, plus refunds already paid against those returns,
   // minus manual-journal settlements already attributed to the party
   // (journal_settled_amount, FIFO oldest-first in the settlement view).
   // Picker outstanding is total - reserved, matching the settlement view.
   setInvoices(allSettlementRows.map((x:any)=>{const doc=docById.get(x.invoice_document_id);return {...x,id:x.invoice_document_id,document_number:doc?.document_number||"",exchange_rate:Number(doc?.exchange_rate||1),notes:doc?.notes??null,total:Math.max(0,Number(x.invoice_total||0)-(returnedByInvoice.get(x.invoice_document_id)||0)+(refundedByInvoice.get(x.invoice_document_id)||0)-Number(x.journal_settled_amount||0)),reserved:reservedByInvoice.get(x.invoice_document_id)||0};}).filter((x:any)=>x.document_number));
-  return partyRows;
+ 
+  })();
+  // Attach a handler immediately: matching data is supplementary and loads in
+  // the background; a failure must not block the screen or become unhandled.
+  void matchingWork.catch(error=>setError(getDatabaseError(error,language)));
+  const partyResult=await partyPromise;
+  if(partyResult.error)throw partyResult.error;
+  setParties((partyResult.data||[]) as Party[]);
  }
  async function load(force=false){
   if(!db){setError(ar?"اتصال قاعدة البيانات غير مهيأ. تحقق من إعدادات الاتصال ثم حاول مرة أخرى.":"Database connection is not configured. Check the connection settings and try again.");setLoading(false);return;}
