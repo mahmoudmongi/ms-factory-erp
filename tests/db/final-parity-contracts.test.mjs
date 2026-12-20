@@ -111,6 +111,14 @@ test('critical accounting, manufacturing, settlement, and RPC parity contracts',
     assert.equal(security[0].anon_definer_count, 0);
     assert.equal(security[0].manager_import_app_execute_count, 0);
 
+    const { rows: managerIndexes } = await db.query(`
+      select
+        to_regclass('private.idx_manager_import_mfg_costs_production_cost_entry_id') is not null as production_fk_index,
+        to_regclass('private.idx_manager_import_mfg_costs_subcontract_job_cost_id') is not null as subcontract_fk_index
+    `);
+    assert.equal(managerIndexes[0].production_fk_index, true);
+    assert.equal(managerIndexes[0].subcontract_fk_index, true);
+
     const { rows: constraint } = await db.query(`
       select pg_get_constraintdef(oid) as definition, convalidated
       from pg_constraint
