@@ -11,7 +11,13 @@ assert.match(app, /if\(shortcutKey\)\{if\(shortcutKey==="productionOrder"\)setPr
   "Production shortcut overlay must select the in-house tab before dispatching the create intent");
 assert.match(app, /const \[productionTab,\s*setProductionTab\].*\("subcontracting"\)/,
   "Test must continue to protect against the default subcontracting tab masking the production shortcut");
-assert.match(production, /useCreateIntent\("productionOrder",\s*\(\)\s*=>\s*\{\s*if\s*\(!isActive\)\s*return\s*false;\s*setTab\("orders"\);\s*openOrder\(\);\s*\}\)/,
+assert.match(production, /const retryCreateIntent = useCreateIntent\("productionOrder",\s*\(\)\s*=>\s*\{\s*if\s*\(!isActive \|\| loading\)\s*return\s*false;\s*setTab\("orders"\);\s*openOrder\(\);\s*\}\)/,
   "In-house production page must consume the productionOrder intent and open the order form");
 
+assert.match(production, /useEffect\(\(\)=>\{\s*if\(isActive && !loading\) retryCreateIntent\(\);\s*\},\[isActive,loading\]\)/,
+  "The create intent must retry after production reference data and order count are loaded");
+assert.match(production, /createOnly\?supabase\.from\("production_orders"\)\.select\("id",\{count:"exact",head:true\}\)\.eq\("branch_id",scope\.branchId\):fetchAllRows\(/,
+  "Create-only mode must count orders without downloading the full production history");
+assert.match(production, /String\(orderCount\+1\)/,
+  "The new order number must use the loaded exact branch order count");
 console.log("Dashboard production shortcut routing: PASS");
