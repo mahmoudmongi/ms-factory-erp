@@ -227,3 +227,27 @@ A Production read-only query identified 15 posted Main-branch journals that affe
 - `ADJREC09`: credit EGP 16,922.6749.
 
 These are GL-only correction/reclassification entries, not physical stock movements. Their supporting approval and source-document chain must be reviewed individually. The net credit does not by itself reconcile the remaining positive account-1320 GL/FIFO difference of EGP 32,881.7818. Do not recreate stock movements, rebuild FIFO or reverse these journals without documentary authorization.
+
+
+### Product-level stock-movement value vs FIFO-layer diagnostic — read-only
+
+For the main Production organization/branch, all 76 product/warehouse combinations have matching net quantity between stock movements and FIFO layers (0 quantity mismatches). However, 12 combinations have a value difference greater than EGP 0.01; aggregate FIFO-layer value minus movement-derived value is **EGP 4,313.981513**.
+
+| Product | Warehouse | Net qty | Movement-derived value | Remaining FIFO-layer value | FIFO − movement |
+|---|---|---:|---:|---:|---:|
+| جاكت بامب وتر بروف | Finished goods | 0 | −3,412.5000 | 0 | +3,412.5000 |
+| تيشيرت صيفي | Finished goods | 1 | 2,641.6093 | 180.0000 | −2,461.6093 |
+| جاكت وتر بروف Tommy | Finished goods | 14 | 5,405.7554 | 7,210.0000 | +1,804.2446 |
+| قماش وتربروف | Raw materials | 937 | 39,354.0000 | 40,948.5000 | +1,594.5000 |
+| ديربي جاكت | Raw materials | 155.88 | 33,528.6633 | 32,490.0201 | −1,038.6432 |
+| سوستة | Raw materials | 210 | 2,046.3468 | 2,720.0000 | +673.6532 |
+| بطانة سادة | Raw materials | 907 | 24,715.7500 | 24,935.5000 | +219.7500 |
+| بطانة كابوتنيه | Raw materials | 398 | 18,407.5000 | 18,586.0000 | +178.5000 |
+| جاكت وتر بروف | Finished goods | 0 | 73.1122 | 0 | −73.1122 |
+| جاكت بيسبول وتر بروف | Finished goods | 0 | −25.5585 | 0 | +25.5585 |
+| قميص اكسفورد مستورد | Finished goods | 48 | 11,163.3296 | 11,142.1920 | −21.1376 |
+| قماش بسكوتة قطن تيشيرت | Raw materials | 0 | 0.2284 | 0 | −0.2284 |
+
+Tommy detail: inbound layers were 84 @ EGP 500 (PI-JV-97), 360 @ EGP 316.5962 (MGR-PO-25 receipt), and 120 @ EGP 515 (PI-JV-107), total 564 units / EGP 217,774.632. The 550 sales units were posted on 2026-12-11 with historical movement dates 2026-10-28 through 2026-11-28, all at EGP 386.1252/386.1253 (the blended average of all 564 inbound units). The remaining FIFO layer is 14 units from PI-JV-107 at EGP 515 = EGP 7,210, while movement-derived residual is EGP 5,405.7554. Difference: EGP 1,804.2446.
+
+The current Production `private.fifo_unit_cost` signature accepts warehouse/product/variant/quantity but no as-of transaction date; `post_sales_invoice_impl` calls it without the invoice date. This is a material risk for backdated invoice posting because current layers may not represent the layer state on the historical invoice date. The live database has no dedicated FIFO rebuild function. This finding is a diagnostic, not authorization to rebuild layers or alter COGS/GL. Review the backdated posting path, source chronology and approvals before any correction.
