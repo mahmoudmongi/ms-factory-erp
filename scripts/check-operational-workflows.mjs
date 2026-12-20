@@ -52,6 +52,20 @@ const stages = readFileSync("src/modules/production/ProductionStagesPage.tsx", "
 const app = readFileSync("src/App.tsx", "utf8");
 const accounting = readFileSync("src/modules/accounting/AccountingPage.tsx", "utf8");
 
+assert.ok(
+  stages.includes('const requiresDispatchWarehouse=(op:Operation)=>!op.subcontract_job_id||operations.some(x=>x.subcontract_job_id===op.subcontract_job_id&&x.sequence_no<op.sequence_no)'),
+  "The first subcontract external stage must transfer directly from the primary subcontractor; only later stages require a source warehouse"
+);
+assert.ok(
+  stages.includes('p_warehouse_id:needsWarehouse?sendDraft.warehouse_id:null'),
+  "First subcontract stage dispatch must send a NULL warehouse; later stages must send the selected WIP warehouse"
+);
+assert.ok(
+  stages.includes('(needsWarehouse&&!sendDraft.warehouse_id)'),
+  "Dispatch UI must not require a warehouse for the first subcontract stage"
+);
+
+
 for (const rpc of [
   "create_bom_with_variant",
   "create_production_order_with_variant",
