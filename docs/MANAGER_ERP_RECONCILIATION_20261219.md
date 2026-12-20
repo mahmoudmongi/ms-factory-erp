@@ -116,3 +116,49 @@ The Production project also contains a separate QA Audit Test Org. Do not aggreg
 ## Additional Production stock-ledger observation — 2026-12-20
 
 A read-only query found one historical `stock_movements` row linked to MGR-PO-26 with movement type `subcontract_receipt`, `quantity_in=0`, and `quantity_out=0` (unit cost EGP 62.2446). The subcontract job still has no row in `subcontract_job_receipts`; its ERP status remains In Progress and accepted receipt remains 0. The zero-quantity movement has no effect on stock quantity, but it is an orphan/placeholder ledger artifact requiring original Manager/ERP source review. It was not deleted or altered. This does not change the prior decision: do not receive MGR-PO-26 and do not create any stock or accounting adjustment without documentary evidence.
+
+
+## Source-backed finished-goods reconciliation — Manager export 2026-12-06
+
+The user-provided source files were examined:
+- `Manager-API2-Exports.zip` (API export stamped 2026-12-06 19:21:47).
+- `Items Details.xlsx`.
+- `Pur_ Item_Details.xlsx`.
+- `Sales-Details-New.xlsx`.
+
+The Manager API export contains the three production orders below with status `Complete`, but its `goods-receipts`, `goods-receipt-lines`, and `production-order-costs` exports contain **zero records**. Thus it proves the Manager order status and quantity, but does not provide a receipt/acceptance breakdown or production cost allocation.
+
+### Finished-goods roll-forward (quantities)
+
+| Item | Manager purchase lines | Manager production orders | Manager sales lines | Manager closing qty (Items Details) | ERP posted purchase | ERP posted sales | ERP prior subcontract receipt | ERP current qty | Unexplained difference |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Lacoste jacket | 336 | 480 (2026-11-18, Complete) | 335 | 481 | 336 | 335 | 0 (a zero-qty receipt movement only) | 1 | **480** |
+| Armani jacket | 0 | 320 (2026-11-18, Complete) | 0 | 320 | 0 | 0 | 0 | 0 | **320** |
+| Tommy jacket | 204 (84 + 120) | 720 (360 on 2026-11-04 + 360 on 2026-11-18, both Complete) | 550 | 374 | 204 | 550 | 360 (2026-11-04) | 14 | **360** |
+
+These arithmetic roll-forwards reconcile exactly:
+- Lacoste: 336 purchase + 480 completed Manager production − 335 sales = 481 closing; ERP currently reflects 336 − 335 = 1.
+- Armani: 320 completed Manager production = 320 closing; ERP has no stock movement for this finished item.
+- Tommy: 204 purchases + 360 earlier production + 360 later Manager production − 550 sales = 374 closing; ERP reflects 204 + 360 − 550 = 14.
+
+ERP posted invoice documents were independently queried and match the source spreadsheets: Lacoste purchase invoice 111 (336) and sales invoice 138 (335); Tommy purchase invoices 97 (84) and 107 (120), and sales invoices 120, 121, 122, 125, 126, 127, 128, 129, 136, 137 totaling 550.
+
+### ERP job state and valuation delta
+
+| ERP job | Item | ERP planned qty | ERP status / accepted receipt | Manager completed qty | Manager closing qty | ERP closing qty | Manager inventory value | ERP inventory value | Value gap |
+|---|---|---:|---|---:|---:|---:|---:|---:|---:|
+| MGR-PO-26 | Lacoste | 480 | In Progress / 0 accepted / 0 receipt rows | 480 | 481 | 1 | EGP 31,015.00 | EGP 430.00 | **EGP 30,585.00** |
+| MGR-PO-27 | Armani | 312 | In Progress / 0 accepted / 0 receipt rows | 320 | 320 | 0 | EGP 20,390.00 | EGP 0.00 | **EGP 20,390.00** |
+| MGR-PO-28 | Tommy | 360 | In Progress / 0 accepted / 0 receipt rows | 360 | 374 | 14 | EGP 51,056.94 | EGP 7,210.00 | **EGP 43,846.94** |
+
+Aggregate quantity gap: **1,160 units**. Aggregate value gap from the two snapshots: **EGP 94,821.94**.
+
+### Important exceptions / decision required
+
+1. **MGR-PO-27 quantity conflict:** Manager says 320 completed; ERP planned quantity is 312. Do not silently increase the ERP planned quantity or receive 320 until the 8-unit difference is supported.
+2. Manager API export has no goods receipt, receipt lines, or production-order cost records. The completion status and item snapshot support the missing quantity roll-forward, but do not establish accepted/rejected quantities, receipt date, scrap, or exact unit cost.
+3. ERP MGR-PO-26 has an EGP 225 subcontract-job cost and one zero-quantity `subcontract_receipt` stock-movement row; there is no `subcontract_job_receipts` row. Preserve this as historical evidence.
+4. Manager unit-cost snapshots imply the values above, but the missing production-cost breakdown is not sufficient to post WIP/finished-goods journals or rebuild FIFO.
+5. The stock quantity reconciliation is now evidence-backed; posting the three missing receipts, resolving the 8-unit Armani discrepancy, and valuing the output still require the original signed production/quality records and explicit accounting approval.
+
+**No production receipt, stock movement, journal, FIFO rebuild, or inventory adjustment was created.** The above is a source-backed reconciliation, not authorization to post the differences.
