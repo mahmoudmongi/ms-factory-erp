@@ -7,6 +7,10 @@ name: Database Backup (Production)
 # workflow_dispatch workflows from the default branch, so both start
 # from the default branch (main).
 on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/backup.yml'
   schedule:
     - cron: '17 2 * * *'
   workflow_dispatch:
@@ -115,4 +119,4 @@ jobs:
           echo "Isolated PostgreSQL restore completed and key-table checks passed."
       - name: Job summary
         if: success()
-        run: echo "Production backup completed and uploaded to Backblaze B2 (see docs/BACKUP_RUNBOOK.md)." >> "$GITHUB_STEP_SUMMARY"
+        run: echo "Production backup uploaded, remote checksum verified, and isolated PostgreSQL restore drill passed (see docs/BACKUP_RUNBOOK.md)." >> "$GITHUB_STEP_SUMMARY"
