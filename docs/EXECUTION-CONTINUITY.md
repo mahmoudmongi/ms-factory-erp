@@ -161,3 +161,19 @@
 - 2026-12-20: المهمة 2 أُنجزت؛ SearchSelect/ProductPicker أضيفت لهما علاقات ARIA صحيحة ومعرفات خيارات نشطة، وتحسين فتح القائمة بالأسهم؛ check:all وtypecheck/build وedge-functions نجحت.
 - 2026-12-20: المهمة 3: فحوص responsive/RTL/LTR/theme/states وDateRangeFilter regression اجتازت contract suite وbuild؛ التحقق البصري الحي Blocked بسبب عدم توفر originating browser context.
 - 2026-12-20: المهمة 4 أُنجزت كمراجعة؛ رصدت تجاوزات RLS في إدارة المستخدمين، وتم ترحيل الإصلاح للمهمة 5 قبل اعتبار أمان الإدارة مقبولاً.
+
+
+## تحديث الاستمرارية — 2026-12-20 (مطابقة لاحقة على main)
+- تم تصحيح حالة السجل بعد اكتشاف commits أحدث من SHA المذكور في رأسه. آخر commit مرئي على main وقت التحقق: `44c20aaeccbea6134fe8b3f8b12f0f81c869a824` (`test: reflect reduced users permissions query footprint`).
+- CI Run `50646815427` على هذا SHA مكتمل بنجاح، وجميع الوظائف الثلاث نجحت: `build` (contract suite + dependency audit + typecheck/build)، و`edge-functions`، و`db-invariants` (بما فيها environment isolation وdatabase accounting/RLS invariants).
+- المهمة 5 — إدارة المستخدمين والصلاحيات: **Completed على Test**:
+  - Edge Function `admin-create-user` على مشروع `ms-factory-erp-Test` نشطة، version 10، و`verify_jwt=true`.
+  - تمت مقارنة المصدر المنشور كاملاً مع `supabase/functions/admin-create-user/index.ts` على main عند SHA `44c20aae`؛ تطابق بايت-مقابل-بايت (19,649 حرفاً).
+  - migration `20261220154857_lock_down_user_access_table_writes` مسجلة على Test.
+  - استعلامات تحقق read-only على Test أكدت أن `authenticated` يحتفظ بـ SELECT ويفتقد INSERT/UPDATE/DELETE على الجداول الستة: roles, permissions, role_permissions, user_roles, user_branch_access, user_module_access؛ و`service_role` يحتفظ بـ INSERT.
+  - السياسات الحالية لهذه الجداول هي SELECT فقط؛ لم تعد سياسات INSERT الثلاث القديمة موجودة.
+  - لا كتابة بيانات مستخدمين ولا تغيير بيانات مالية خلال التحقق.
+- تنبيه أمني متبقٍ على Test: Supabase Auth Leaked Password Protection معطّل (Warning). يتطلب قرار/إعداد Auth مستقل؛ لم يتم تغيير إعدادات Auth.
+- لم يتم الاتصال بمشروع Production `MS-Factory-ERP` لإجراء أي كتابة أو نشر أو تغيير.
+- لا يزال التحقق البصري الحي للمهمة 3 محجوباً بسبب عدم توفر originating browser context؛ لا يُسجل كمكتمل بصرياً.
+- المهمة التالية: 6 — مراجعة الأداء، تليها 7 قاعدة Test، 8 الاختبارات الوظيفية، 9 التكامل النهائي، 10 تقرير الإغلاق.
