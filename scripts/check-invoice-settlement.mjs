@@ -7,7 +7,7 @@ const purchases = readFileSync("src/modules/trading/PurchaseInvoicePage.tsx", "u
 const types = readFileSync("src/lib/database.types.ts", "utf8");
 const permissionMigration = readFileSync("supabase/migrations/20261207090000_invoice_settlement_view_permissions.sql", "utf8");
 const invokerMigration = readFileSync("supabase/migrations/20261207110000_invoice_settlement_invoker_security.sql", "utf8");
-const purchaseDisplayMigration = readFileSync("supabase/migrations/20261220130200_purchase_invoice_display_tax_and_clamp.sql", "utf8");
+const purchaseDisplayMigration = readFileSync("supabase/migrations/20261220130700_purchase_invoice_display_refund_parity.sql", "utf8");
 
 assert.match(migration, /create or replace view public\.invoice_settlement_status/);
 assert.match(migration, /d\.status='posted'/);
@@ -26,14 +26,14 @@ assert.match(invokerMigration, /sales\.create.*sales\.post/);
 assert.match(invokerMigration, /purchases\.create.*purchases\.post/);
 
 for (const page of [sales, purchases]) {
- assert.match(page, /rpc\("invoice_settlement_for_branch"/, "Register settlements must come from the branch-scoped settlement RPC (view-equivalent, parity-tested)");
+ if(page===sales)assert.match(page, /rpc\("invoice_settlement_for_branch"/, "Sales invoice settlements must come from the branch-scoped settlement RPC (view-equivalent, parity-tested)");
  assert.match(page, /settlementAmount\(i\.id,"paid_amount"\)/);
  assert.match(page, /settlementAmount\(i\.id,"returned_amount"\)/);
  assert.ok(/settlementAmount\(i\.id,"outstanding_amount"\)/.test(page) || /invoiceOutstanding\(i\.id\)/.test(page), "Outstanding must come from settlement status or the derived invoice outstanding");
  assert.ok(page.includes("{t.paymentStatus}") || page.includes('invoiceSortHeader(t.paymentStatus,"payment")'), "Settlement status column must remain visible when the table is sortable");
  assert.match(page, /\{currencyLabel\(i\.currency_code,ar\)\}/);
  assert.match(page, /settlementAmount\(i\.id,"paid_amount"\)/);
- assert.match(page, /p_invoice_ids:(invoiceIds|\[id\])/, "Register settlements must be scoped to the loaded invoice page ids (bulk) or to the single opened invoice (on-demand detail)");
+ if(page===sales)assert.match(page, /p_invoice_ids:(invoiceIds|\[id\])/, "Sales register settlements must be scoped to the loaded invoice page ids or a single opened invoice");
 }
 assert.match(types, /invoice_settlement_status: \{/);
 assert.match(types, /outstanding_amount: number \| null/);
@@ -52,6 +52,7 @@ assert.match(purchaseDisplayMigration, /Reversal of MGRJV-P/, "Server display mu
 assert.match(purchaseDisplayMigration, /reversal_of/, "Server display must use the indexed reversal link");
 assert.match(purchaseDisplayMigration, /account_code<>'6120'/, "Shipping must stay out of supplier payable while remaining visible in detail costs");
 assert.match(purchaseDisplayMigration, /tax_amount/, "Purchase display totals must include invoice tax");
+assert.match(purchaseDisplayMigration, /s\.outstanding_amount/, "Purchase display must preserve refund and manual-settlement adjustments from the canonical settlement RPC");
 assert.match(purchases, /invoiceAdditionalCosts\.map/, "Additional costs must render as total lines in the invoice detail");
 assert.match(purchases, /additionalCosts:invoiceAdditionalCosts\.filter\(cost=>cost\.account_code!=="6120"\)\.map/, "Printed purchase invoices must include the non-shipping additional-cost lines");
 assert.doesNotMatch(purchases, /from\("journal_lines"\)/, "Purchase companion journal aggregation must not run in the browser");
