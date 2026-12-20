@@ -5,9 +5,9 @@
 ## GitHub — متحقق حيًا
 - المستودع: `mahmoudmongi/ms-factory-erp`.
 - الفرع الافتراضي/التشغيلي: `main` فقط.
-- أحدث commit ظاهر في سجل المستودع: `7b62231f11defa7d0b211952fc92c1baf44967df` — `docs: add persistent project context` — 2026-12-20T19:35:09Z.
+- أحدث commit ظاهر قبل هذا التحديث: `3bcc3fa2ec34e5cde01d0918ab07178ff77104d7` — `docs: link new chat startup prompt` — 2026-12-20T20:01:46Z. أضيف بعده تحديث توثيقي لهذه اللقطة؛ راجع أحدث main SHA عند بدء كل جلسة.
 - مقارنة `383188d...` إلى `7b62231...`: ahead by 4، behind by 0؛ commits الأربعة أضافت ملفات السياق فقط. لا يوجد دليل هنا على تغييرات تطبيقية ضمنها.
-- آخر CI متحقق على SHA أعلاه: run `50670415885`, run #3094، conclusion success. الوظائف الثلاث `build`, `edge-functions`, `db-invariants` كلها success.
+- آخر CI متحقق بالكامل على commit السياق الأول `7b62231f11defa7d0b211952fc92c1baf44967df`: run `50670415885`, run #3094، conclusion success (build وedge-functions وdb-invariants). لم يظهر CI run بعد على سلسلة تحديثات Markdown اللاحقة حتى لحظة هذا التحقق؛ لا تعتبرها CI خضراء قبل التحقق. الوظائف الثلاث `build`, `edge-functions`, `db-invariants` كلها success.
 - الفروع الظاهرة: `main` و`backup-main-20261219-104201`. الفرع الاحتياطي موجود ولم يتم استخدامه أو حذفه. لا تنشئ/تستخدم فروعًا أخرى وفق PROJECT_RULES.
 
 ## Supabase — متحقق حيًا
@@ -40,3 +40,8 @@
 - هذه لقطة read-only. لم تُنفذ أي migration أو كتابة بيانات أو نشر أو تعديل Edge Function أو Worker.
 - لا تعتبر نجاح CI على commit توثيقي دليلاً على اكتمال اختبارات القبول الوظيفي.
 - عند كل جلسة جديدة، أعد فحص HEAD وCI وحالة Supabase وEdge Functions وWorker deployment؛ لا تعتمد على هذه الأرقام إذا ظهرت تغييرات أحدث.
+
+
+## تحديث توثيقي لاحق
+- تمت إضافة `docs/project-context/NEW_CHAT_PROMPT.md` كنص جاهز لبدء المحادثة الجديدة، وربطه من MASTER_CONTEXT.
+- تم التحقق من وجود الملفات السبعة على main بعد الكتابة. آخر تحديث لهذه اللقطة لا يغير كود التطبيق أو قاعدة البيانات.
