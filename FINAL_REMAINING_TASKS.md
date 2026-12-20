@@ -5,7 +5,7 @@
 
 | ID | Area | State | Evidence / exact closure condition |
 |---|---|---|---|
-| R1 | Migration ledger parity | BLOCKED / INVESTIGATION REQUIRED | Test 399, Production 420; 357 normalized shared, 37 Test-only, 61 Production-only. Do not replay or mark versions manually. Review each non-shared migration SQL and data effects, then prepare forward-only parity migrations and test on Test. |
+| R1 | Migration + function parity | BLOCKED / INVESTIGATION REQUIRED | Test 399, Production 420; 357 normalized shared, 37 Test-only, 61 Production-only. Live catalog comparison also found 51 same-signature function-body differences (445 Test / 453 Production), one Test-only private function and nine Production-only private Manager-import functions; all 11 views match. Do not replay or mark versions manually. Review each difference and data effects, then prepare forward-only parity migrations and test on Test. |
 | R2 | Remaining schema parity | OPEN | Same 103 public tables, 11 views, 193 policies, 626 indexes. Production has two additional `created_at` columns (`journals`, `stock_movements`). Decide whether intentional/required; preserve historical data and avoid fabricated timestamps. |
 | R3 | Private SECURITY DEFINER exposure | OPEN / SECURITY REVIEW | No public SECURITY DEFINER, unsafe search_path, or anon-executable public SECURITY DEFINER found. However schema `private` has USAGE for authenticated and many private SECURITY DEFINER routines have authenticated EXECUTE (199 Test / 198 Production). Verify PostgREST exposed-schema configuration and each grant/authorization path; revoke only after dependency and runtime review. |
 | R4 | Auth leaked-password protection | BLOCKED — DASHBOARD SETTING | Both Test and Production report `auth_leaked_password_protection`. Enable in Supabase Auth password-security settings after reviewing current policy; connector has no supported Auth configuration action. Re-run issue scan after change. |
@@ -27,3 +27,10 @@
 
 ## Safety constraints retained
 PR25/PR26 untouched; no production Worker deployment; no Supabase reset/deletion; no ledger manipulation; no financial, stock, FIFO, or settlement writes; no backup before secret verification.
+
+
+## Additional verified findings — 2026-12-20
+
+- Production 22023 root cause: first subcontract stage received a non-NULL warehouse in the PostgREST call. The database's rejection is intentional; the UI request was wrong.
+- Development source now sends NULL for stage 1 and requires a valid WIP warehouse for subsequent stages. Regression contract assertions were added; wait for CI result and authenticated preview validation.
+- Same-signature function bodies differ across Test/Production for 51 functions; all 11 views match. The six inspected manufacturing helpers match. This is a forward-only review task, not authorization to replay old migrations.
