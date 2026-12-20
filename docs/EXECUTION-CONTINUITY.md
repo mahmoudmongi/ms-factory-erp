@@ -3,7 +3,7 @@
 آخر تحديث: 2026-12-20 (UTC+02:00)
 المستودع: https://github.com/mahmoudmongi/ms-factory-erp
 الفرع المعتمد: `main` فقط
-آخر Commit عمل: `93f948e7dd6e4a7012e9a4cffcc8c71bdbf58e33` (CI قيد التنفيذ).
+آخر Commit عمل: `941ba43fc604974957f8e03782c9a299a99c6c9b` (CI قيد التنفيذ).
 
 ## قواعد التشغيل الثابتة
 - جميع التعديلات مباشرة على `main` فقط؛ ممنوع إنشاء فروع أو PRs أو worktrees.
@@ -25,7 +25,7 @@
 | 0. تجهيز العمل | Completed | تم التحقق من main وCommit وCI والفروع وPRs؛ إنشاء هذا السجل. |
 | 1. مراجعة معمارية الواجهة | Completed | تم عزل أخطاء تبويبات التصنيع الأربعة؛ contract suite وtypecheck/build وedge-functions نجحت على commit `5fbadbe`. DB invariants منفصلة عن الواجهة وما زالت قيد التنفيذ في CI. |
 | 2. SearchSelect وProductPicker والوصولية | Completed | CI Run `50644913843` على SHA `93090d2` نجح في build/contract suite وtypecheck وedge-functions؛ اختبار picker الجديد ضمن check:all. DB invariants لا تزال مستقلة وقيد التنفيذ. |
-| 3. UI/UX والتجاوب | In Progress | أضيفت assertions للمقاسات 390/768/1024/1440، RTL/LTR، light/dark، وحالات Loading/Empty/Error/Success؛ Regression test يثبت الضغط المتكرر على الفترة النشطة دون تعديل DateRangeFilter. CI للـ SHA `93f948e` قيد التنفيذ. |
+| 3. UI/UX والتجاوب | In Progress | أضيفت assertions للمقاسات 390/768/1024/1440، RTL/LTR، light/dark، وحالات Loading/Empty/Error/Success؛ Regression test يثبت الضغط المتكرر على الفترة النشطة دون تعديل DateRangeFilter. CI للـ SHA `941ba43` قيد التنفيذ. |
 
 | 4. API والأمان | Pending | Edge Functions، RPCs، AuthZ، scopes، RLS، grants، idempotency، validation. |
 | 5. إدارة المستخدمين والصلاحيات | Pending | admin-create-user، منع privilege escalation، الاتساق والتراجع الذري. |
@@ -74,7 +74,8 @@
   - تحديث from/to وإرسال القيم للأب.
 - أضيفت assertions للمقاسات والاتجاه والثيم والحالات في `check-mobile-layout.mjs`.
 - الملفات المعدلة: `scripts/check-date-range-sync.mjs`, `scripts/check-mobile-layout.mjs`.
-- commits: `a9d3ec34` و`93f948e7`.
+- commits: `a9d3ec34` و`93f948e7`، ثم إصلاح اختبارات responsive في `47932c7f` و`941ba43f`.
+- أول CI لاختبارات المهمة 3 (Run `50645145862`) كشف خطأ في الاختبار نفسه: استخدام متغير `polish` قبل تعريفه. تم إصلاح ترتيب/مرجع تحميل CSS في `47932c7f`، وتصحيح مرجعي state assertions إلى `uxPolish` في `941ba43f`؛ لم يكن فشلاً في التطبيق أو CSS.
 - لا تغييرات مالية أو DB أو Production.
 
 ## المهمة 1 — مراجعة معمارية الواجهة (Completed)
