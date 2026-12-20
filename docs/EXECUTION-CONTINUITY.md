@@ -3,7 +3,7 @@
 آخر تحديث: 2026-12-20 (UTC+02:00)
 المستودع: https://github.com/mahmoudmongi/ms-factory-erp
 الفرع المعتمد: `main` فقط
-آخر Commit تم التحقق منه: `5fbadbe7f292c1c6f98df94d2987f557063fd4c1`.
+آخر Commit تم التحقق منه قبل اختبارات المهمة 2: `5fbadbe7f292c1c6f98df94d2987f557063fd4c1`؛ آخر Commit عمل: `cc376e8ef01415ba5a1da01ec472e3db05f11283` (CI قيد التنفيذ).
 
 ## قواعد التشغيل الثابتة
 - جميع التعديلات مباشرة على `main` فقط؛ ممنوع إنشاء فروع أو PRs أو worktrees.
@@ -25,7 +25,7 @@
 | 0. تجهيز العمل | Completed | تم التحقق من main وCommit وCI والفروع وPRs؛ إنشاء هذا السجل. |
 | 1. مراجعة معمارية الواجهة | Completed | تم عزل أخطاء تبويبات التصنيع الأربعة؛ contract suite وtypecheck/build وedge-functions نجحت على commit `5fbadbe`. DB invariants منفصلة عن الواجهة وما زالت قيد التنفيذ في CI. |
 | 2. SearchSelect وProductPicker والوصولية | In Progress | بدء مراجعة ARIA والكيبورد والتركيز والاختبارات الحالية. |
-| 2. SearchSelect وProductPicker والوصولية | Pending | ARIA، keyboard navigation، focus/blur، regression tests. |
+| 2. SearchSelect وProductPicker والوصولية | In Progress | أضيفت علاقات combobox/listbox وIDs فريدة وaria-activedescendant، وتحسين ArrowUp/ArrowDown عند إغلاق القائمة؛ Regression script جديد داخل check:all، والـ CI قيد التنفيذ. |
 | 3. UI/UX والتجاوب | Pending | 390/768/1024/1440، RTL/LTR، light/dark، حالات الواجهة؛ تثبيت سلوك DateRangeFilter باختبار. |
 | 4. API والأمان | Pending | Edge Functions، RPCs، AuthZ، scopes، RLS، grants، idempotency، validation. |
 | 5. إدارة المستخدمين والصلاحيات | Pending | admin-create-user، منع privilege escalation، الاتساق والتراجع الذري. |
@@ -81,12 +81,15 @@
 - أي تغييرات إنتاجية في Cloudflare أو Supabase محظورة دون موافقة منفصلة.
 - أي اختلاف في الحسابات المالية/المخزون/FIFO/التسويات يستلزم إيقاف الإصلاح المتأثر، توثيقه، ومواصلة المهام المستقلة الآمنة.
 
-## المهمة 2 — نقطة البداية
-1. مراجعة `src/components/SearchSelect.tsx` و`ProductPicker.tsx` وأي مكونات بديلة/مشتقة.
-2. فحص IDs وARIA combobox/listbox/option وaria-controls/aria-activedescendant.
-3. فحص ArrowUp/ArrowDown/Enter/Escape/Tab وblur/focus والتحديد المتكرر.
-4. تحديد خلل مؤكد واحد على الأقل قبل الإصلاح؛ أضف regression test ثم شغّل contract suite وCI.
-5. حافظ على البحث الحالي وسلوك المستخدم؛ لا تغيير بيانات أو Production.
+## المهمة 2 — مراجعة وإصلاحات (قيد التحقق)
+- العيب المؤكد: SearchSelect وProductPicker كانا يعلنان `role=combobox` و`role=listbox` لكن دون ربط DOM بينهما عبر IDs/`aria-controls`، ودون `aria-activedescendant`؛ كما أن ArrowUp على قائمة مغلقة لم يفتح القائمة.
+- الإصلاح: `useId()` لكل instance، listbox id، option ids، `aria-haspopup=listbox`، `aria-autocomplete=list`، `aria-controls` و`aria-activedescendant` أثناء الفتح، وفتح القائمة من ArrowUp عند آخر خيار أو ArrowDown عند أول خيار.
+- لم يتغير contract البحث أو قيم onChange/onPick أو آلية التحديد بالنقر/Enter أو blur timer.
+- الملفات: `src/components/SearchSelect.tsx`, `src/components/ProductPicker.tsx`, `package.json`, `scripts/check-picker-accessibility.mjs`.
+- Regression checks تغطي combobox/listbox relationships، option IDs، active descendant، ArrowUp/ArrowDown، Enter/Escape، blur، ومنع فقدان التركيز عند النقر على خيار.
+- commits: `2b8d19d1` (SearchSelect)، `877f0eda` (ProductPicker)، `84ee7525` (توصيل الفحص بـ check:all)، `cc376e8e` (ملف الاختبار).
+- CI للـ commit الأخير: Run `50644723247` queued عند آخر فحص؛ لم يتم اعتماد المهمة قبل نجاح الفحوصات.
+- لا توجد تغييرات Supabase/Cloudflare أو بيانات مالية.
 
 ## سجل التنفيذ
 - 2026-12-20: المهمة 0 أُنجزت؛ سجل الاستمرارية أُنشئ.
