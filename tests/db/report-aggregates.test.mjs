@@ -384,3 +384,29 @@ test('display metrics: accounting statements and cash flow match source rows', a
   assert.equal(Number(aging[0].metrics.total),aging[0].rows.reduce((n,r)=>n+Number(r.remaining_base),0));
   await db.close();
 });
+
+test('display metrics: accounting workspace totals agree with statement rows', async () => {
+  const db=await openDb();
+  await asUser(db,USER_A);
+  const { rows: display }=await db.query(`select * from public.accounting_workspace_display('${BRANCH_A}','1900-01-01','2026-12-31','income_statement')`);
+  const d=display[0];
+  assert.equal(Number(d.metrics.periodDebit),d.rows.reduce((n,r)=>n+Number(r.period_debit||0),0));
+  assert.equal(Number(d.metrics.periodCredit),d.rows.reduce((n,r)=>n+Number(r.period_credit||0),0));
+  const { rows: centers }=await db.query(`select * from public.accounting_cost_center_display('${BRANCH_A}','1900-01-01','2026-12-31')`);
+  assert.equal(Number(centers[0].metrics.net),centers[0].rows.reduce((n,r)=>n+Number(r.net_result||0),0));
+  await db.close();
+});
+
+test('display metrics: journal totals match the journal lines', async () => {
+  const db=await openDb();
+  await asUser(db,USER_A);
+  const { rows: journals }=await db.query(`select id from public.journals where branch_id='${BRANCH_A}' limit 1`);
+  if(journals.length){
+    const id=journals[0].id;
+    const { rows: display }=await db.query(`select * from public.accounting_journal_display('${BRANCH_A}',array['${id}'::uuid])`);
+    const { rows: lines }=await db.query(`select sum(debit) as debit,sum(credit) as credit from public.journal_lines where journal_id='${id}'`);
+    assert.equal(Number(display[0].debit),Number(lines[0].debit||0));
+    assert.equal(Number(display[0].credit),Number(lines[0].credit||0));
+  }
+  await db.close();
+});
