@@ -80,3 +80,9 @@ PR25/PR26 untouched; no production Worker deployment; no Supabase reset/deletion
 - [x] Rolled-back dry run of Manager party-attribution migrations on Test affected zero rows; Production has 166 attributed lines. No persistent data change occurred.
 - [ ] Obtain a sanitized production-like fixture or approved clone before validating/replaying Manager party-attribution data migration on Test.
 - [ ] Verify PostgREST exposed-schema setting excludes `private`; current API connector cannot read this project setting.
+
+
+### PR #51 validation
+- [x] PR #51 all CI jobs passed: run `50563425686` (build, edge-functions, db-invariants).
+- [x] PR is mergeable and targets only `main`; PR25/PR26 untouched.
+- [ ] Await separate approval before merging, because merge triggers Production Worker deployment.
