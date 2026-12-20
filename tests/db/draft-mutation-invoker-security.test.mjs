@@ -37,7 +37,17 @@ test('public draft mutation RPCs use invoker security and private implementation
   assert.equal(rows.length, 17, 'all public wrappers and private implementation functions must exist');
   for (const row of rows) {
     assert.equal(row.prosecdef, row.expected_definer, row.name + ' has the expected security mode');
-    assert.equal(row.authenticated_execute, true, row.name + ' must be executable by authenticated users');
+    const legacyReasonlessImplementation = [
+      'private_update_draft_invoice_line',
+      'private_update_draft_trade_document_line',
+    ].includes(row.name);
+    assert.equal(
+      row.authenticated_execute,
+      !legacyReasonlessImplementation,
+      row.name + (legacyReasonlessImplementation
+        ? ' legacy reasonless implementation must not be executable by application roles'
+        : ' must be executable by authenticated users'),
+    );
     assert.equal(row.anon_execute, false, row.name + ' must not be executable by anon');
     assert.equal(row.service_role_execute, false, row.name + ' must not be executable by service_role without private schema usage');
     assert.notEqual(row.owner, 'service_role', row.name + ' must not be owned by service_role');
