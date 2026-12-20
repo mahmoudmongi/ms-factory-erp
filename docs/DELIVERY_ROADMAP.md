@@ -1666,3 +1666,10 @@ This confirms Production security remediation is not a one-line toggle. It is a 
 - [ ] لا يتم استبدال `main` أو نقل workflow الإنتاج إليه تلقائياً قبل مراجعة اختلاف workflow الحالي الخاص بـQA وتأثير أي تغيير على مسار النشر. لا تغيّر Cloudflare Production Worker.
 - [x] آخر Cloudflare Preview deployments سجلت نجاحاً، لكن آخر build metadata المتاح لم يثبت بعد تطابق deployment مع commit `ca582f75...`; يلزم التحقق من إصدار Worker الفعلي بعد اكتمال CI.
 - [ ] Leaked-password protection، Backup/Restore drill، UI smoke tests بحساب مصرح، SQLSTATE 22023 end-to-end، وERP/Manager reconciliation ما زالت موانع تسليم.
+
+### تحقق إعداد Cloudflare Workers Builds — 2026-12-20
+- [x] إعداد Workers Builds للـWorker `ms-factory-erp-dev` مرتبط بمستودع `mahmoudmongi/ms-factory-erp` وفرع `development-next`، وauto-build مفعّل.
+- [x] أمر النشر الفعلي هو `npx wrangler deploy --config wrangler.dev.jsonc`؛ لا يستعمل `wrangler.jsonc` ولا Worker الإنتاج.
+- [x] متغيرا Vite في إعداد البناء يشيران إلى Supabase Test `zscquwqjcjdzswbwzvsc` ومفتاح publishable فقط. لا توجد bindings إضافية في Worker version الذي فُحص.
+- [x] مسارات التشغيل تشمل ملفات التطبيق والمigrations وبعض عقود الفحص؛ تغييرات الاختبارات `tests/db/**` والتوثيق وحدها لا تستدعي Worker deployment، لذلك لا يلزم نشر جديد بسبب تصحيح اختبارات DB أو هذا التحديث التوثيقي.
+- [x] إعداد `previews_enabled=false`؛ المقصود هنا Worker تطوير مستقل يُنشر مباشرة عند تغيّر الملفات المشمولة على development-next، وليس Cloudflare per-PR Preview.
