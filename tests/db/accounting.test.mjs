@@ -2395,3 +2395,16 @@ test('dashboard invoice outstanding keeps manual settlement pools branch-scoped'
   assert.equal(rows[0].auth_exec, true);
   await db.close();
 });
+
+
+test('cash documents linked to production or subcontract cost orders cannot be edited directly', async () => {
+  const db = await createTestDb();
+  const { rows } = await db.query(`
+    select pg_get_functiondef(
+      'public.edit_posted_cash_document(uuid,uuid,uuid,uuid,date,numeric,text,text,text)'::regprocedure
+    ) as definition
+  `);
+  assert.match(rows[0].definition, /Cash vouchers linked to cost orders cannot be edited here/);
+  assert.match(rows[0].definition, /source_type in \('production_order','subcontract_job'\)/);
+  await db.close();
+});
