@@ -162,3 +162,23 @@ Aggregate quantity gap: **1,160 units**. Aggregate value gap from the two snapsh
 5. The stock quantity reconciliation is now evidence-backed; posting the three missing receipts, resolving the 8-unit Armani discrepancy, and valuing the output still require the original signed production/quality records and explicit accounting approval.
 
 **No production receipt, stock movement, journal, FIFO rebuild, or inventory adjustment was created.** The above is a source-backed reconciliation, not authorization to post the differences.
+
+
+## Final Production journal-chain verification — 2026-12-20
+
+A targeted read-only recheck of the MGR-PO-26 source chain changes the interpretation of the previously observed zero-quantity receipt movement:
+
+- The zero-quantity `subcontract_receipt` stock-movement row points to original posted journal `MF-D073B12D405147` (debit finished goods 1320 / credit WIP 1310, EGP 29,877.408).
+- That original journal has a posted reversal, `MF-62C2E8465B8E44`; its `reversal_of` points to the original journal. Its description explicitly records that the goods were never received and the 480-unit receipt was reversed to zero on 2026-12-15.
+- The reversal debits WIP 1310 and credits finished goods 1320 by the same EGP 29,877.408. The original and reversal therefore net to zero in both accounts. The zero-quantity movement remains a historical row only; it is not a receipt and has no stock-quantity effect. There is still no `subcontract_job_receipts` row.
+- The two MGR-PO-26 material-issue journals `MF-B674D869506940` (EGP 25,200.000) and `MF-48B54CA7226D41` (EGP 4,677.408) debit WIP. The posted freight cost `MF-A955475FAE7E43` adds EGP 225.000 to WIP. Net WIP for this chain is EGP 30,102.408, matching the Production WIP account balance. Do not create another receipt or reversal.
+
+### Manager API valuation exception and GL/FIFO bridge
+
+- Manager API Lacoste `totalCost` is EGP 175,065.00, while the uploaded `Items Details.xlsx` closing snapshot is EGP 31,015.00. The EGP 144,050.00 difference equals exactly 335 sold units × EGP 430.00. Manager Sales Invoice 138 reports `costOfSales = 0`; this strongly indicates that the API item summary retains the sold units' cost. Use the Excel closing snapshot for the quantity/value roll-forward, not the inflated API totalCost.
+- Production GL account 1300 is EGP 197,339.3668 versus raw-material/accessory FIFO EGP 197,410.0184 (difference -EGP 70.6516).
+- Production GL account 1320 is EGP 264,191.4467 versus finished-goods FIFO EGP 231,309.6649 (difference +EGP 32,881.7818).
+- WIP account 1310 is EGP 30,102.4080, matching the MGR-PO-26 material issues plus freight described above. The original receipt/reversal pair nets to zero and does not explain the finished-goods GL/FIFO difference.
+- Total GL 1300 + 1320 is EGP 461,530.8135 versus total raw/accessory/finished-goods FIFO EGP 428,719.6833 (difference +EGP 32,811.1302). Tommy's net stock-movement valuation is EGP 5,405.7554 versus FIFO EGP 7,210.00 (difference EGP 1,804.2446). These residuals require source-document/accounting review; no FIFO rebuild or GL adjustment is authorized.
+
+**No Production stock, receipt, journal, balance, or FIFO data was changed during this verification.**
