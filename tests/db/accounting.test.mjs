@@ -2378,3 +2378,20 @@ test('journal reversal is blocked while manufacturing receipts reference its cos
   assert.match(definition, /subcontract_job_receipts[\s\S]*manufacturing_cost_journal_id/);
   await db.close();
 });
+
+
+test('dashboard invoice outstanding keeps manual settlement pools branch-scoped', async () => {
+  const db = await createTestDb();
+  const { rows } = await db.query(`
+    select pg_get_functiondef('public.dashboard_invoice_outstanding(uuid,date)'::regprocedure) as definition,
+           has_function_privilege('anon','public.dashboard_invoice_outstanding(uuid,date)','EXECUTE') as anon_exec,
+           has_function_privilege('authenticated','public.dashboard_invoice_outstanding(uuid,date)','EXECUTE') as auth_exec
+  `);
+  const definition = rows[0].definition;
+  assert.match(definition, /private\.invoice_manual_settlement_pool\(k\.branch_id/);
+  assert.match(definition, /partition by k\.branch_id, k\.party_id, k\.document_type/);
+  assert.match(definition, /private\.has_any_permission/);
+  assert.equal(rows[0].anon_exec, false);
+  assert.equal(rows[0].auth_exec, true);
+  await db.close();
+});
