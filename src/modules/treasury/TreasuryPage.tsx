@@ -241,11 +241,7 @@ export default function TreasuryPage({language,canWrite=false,canSetup=false,vou
     setAllocations((allocationResult.data||[]) as Allocation[]);
     setVoucherAccountAllocations((accountAllocationResult.data||[]) as VoucherAccountAllocation[]);
     
-   }else if(tab==="reconciliation"){
-    const voucherResult=await fetchAllRows(db.from("cash_documents").select("id,document_number,document_date,document_type,party_id,payment_method,cash_box_id,bank_account_id,currency_code,exchange_rate,amount,reference_number,notes,status,journal_id,posted_at,production_order_id,subcontract_job_id").eq("branch_id",scope.branchId).order("document_date",{ascending:false}));
-    if(voucherResult.error)throw voucherResult.error;
-    setVouchers((voucherResult.data||[]) as Voucher[]);setVoucherListCount(voucherResult.data?.length||0);
-   }
+
 
    if(tab==="transfers"){
     const transferResult=await buildTransferRegisterQuery(scope.branchId,"id,transfer_number,transfer_date,source_type,source_cash_box_id,source_bank_account_id,source_wallet_account_id,destination_type,destination_cash_box_id,destination_bank_account_id,destination_wallet_account_id,currency_code,exchange_rate,amount,reference_number,notes,status,journal_id,source_name_ar,source_name_en,destination_name_ar,destination_name_en").range(transferPage*voucherPageSize,(transferPage+1)*voucherPageSize-1);
@@ -257,15 +253,11 @@ export default function TreasuryPage({language,canWrite=false,canSetup=false,vou
     const bankIds=bankRows.map(x=>x.id);
     const reconResult=bankIds.length?await fetchAllRows(db.from("bank_reconciliations").select("id,bank_account_id,statement_date,statement_opening_balance,statement_closing_balance,status,notes,book_closing_balance,reconciliation_difference").in("bank_account_id",bankIds).order("statement_date",{ascending:false})):{data:[],error:null};
     if(reconResult.error)throw reconResult.error;
-    const reconIds=(reconResult.data||[]).map((x:Reconciliation)=>x.id);
-    const reconLineResult=reconIds.length?await fetchRowsInChunks<any>((chunk)=>db.from("bank_reconciliation_lines").select("id,reconciliation_id,cash_document_id,cash_transfer_id,transaction_date,description,statement_debit,statement_credit,matched,statement_reference").in("reconciliation_id",chunk).order("transaction_date",{ascending:false}),reconIds):{data:[],error:null};
-    if(reconLineResult.error)throw reconLineResult.error;
-    const transferHistory=await fetchAllRows(db.from("cash_transfers").select("id,transfer_number,transfer_date,source_type,source_cash_box_id,source_bank_account_id,source_wallet_account_id,destination_type,destination_cash_box_id,destination_bank_account_id,destination_wallet_account_id,currency_code,exchange_rate,amount,reference_number,notes,status,journal_id").eq("branch_id",scope.branchId).order("transfer_date",{ascending:false}).order("id",{ascending:false}));
-    if(transferHistory.error)throw transferHistory.error;
-    setTransfers((transferHistory.data||[]) as Transfer[]);
     setReconciliations((reconResult.data||[]) as Reconciliation[]);
-    setReconciliationLines((reconLineResult.data||[]) as ReconciliationLine[]);
-    setSelectedReconId(v=>v||(reconResult.data?.[0]?.id||""));
+    setSelectedReconId(v=>(reconResult.data||[]).some((x:Reconciliation)=>x.id===v)?v:((reconResult.data||[])[0]?.id||""));
+    setReconciliationLines([]);
+    setVouchers([]);
+    setTransfers([]);
    }
   }catch(e){setError(getDatabaseError(e,language));}finally{setLoading(false);}
  }
@@ -371,8 +363,29 @@ export default function TreasuryPage({language,canWrite=false,canSetup=false,vou
  const activeReconLines=useMemo(()=>reconciliationLines.filter(x=>x.reconciliation_id===selectedReconId),[reconciliationLines,selectedReconId]);
  const sortedReconLines=useMemo(()=>sortTableRows(activeReconLines,{"recon:date":line=>line.transaction_date,"recon:description":line=>line.description||"","recon:reference":line=>line.statement_reference||"","recon:debit":line=>Number(line.statement_debit),"recon:credit":line=>Number(line.statement_credit),"recon:status":line=>line.matched?1:0}),[activeReconLines,sortState,ar]);
  const reconBank=banks.find(x=>x.id===activeRecon?.bank_account_id);
- const reconVouchers=vouchers.filter(v=>v.status==="posted"&&v.bank_account_id===activeRecon?.bank_account_id&&v.currency_code===reconBank?.currency_code&&v.document_date<=(activeRecon?.statement_date||""));
- const reconTransfers=transfers.filter(v=>v.status==="posted"&&v.currency_code===reconBank?.currency_code&&v.transfer_date<=(activeRecon?.statement_date||"")&&((v.destination_type==="bank"&&v.destination_bank_account_id===activeRecon?.bank_account_id)||(v.source_type==="bank"&&v.source_bank_account_id===activeRecon?.bank_account_id)));
+ const reconRequestRef=useRef(0);
+ useEffect(()=>{
+  if(tab!=="reconciliation"||!activeRecon||!db){setReconciliationLines([]);setVouchers([]);setTransfers([]);return;}
+  const request=++reconRequestRef.current;
+  let alive=true;
+  void(async()=>{
+   try{
+    const [linesResult,voucherResult,transferResult]=await Promise.all([
+     db.from("bank_reconciliation_lines").select("id,reconciliation_id,cash_document_id,cash_transfer_id,transaction_date,description,statement_debit,statement_credit,matched,statement_reference").eq("reconciliation_id",activeRecon.id).order("transaction_date",{ascending:false}).order("id",{ascending:false}),
+     db.from("cash_documents").select("id,document_number,document_date,document_type,party_id,payment_method,cash_box_id,bank_account_id,currency_code,exchange_rate,amount,reference_number,notes,status,journal_id,posted_at,production_order_id,subcontract_job_id").eq("status","posted").eq("bank_account_id",activeRecon.bank_account_id).eq("currency_code",reconBank?.currency_code||"").lte("document_date",activeRecon.statement_date).order("document_date",{ascending:false}),
+     db.from("cash_transfers").select("id,transfer_number,transfer_date,source_type,source_cash_box_id,source_bank_account_id,source_wallet_account_id,destination_type,destination_cash_box_id,destination_bank_account_id,destination_wallet_account_id,currency_code,exchange_rate,amount,reference_number,notes,status,journal_id").eq("status","posted").eq("currency_code",reconBank?.currency_code||"").lte("transfer_date",activeRecon.statement_date).or(`and(destination_type.eq.bank,destination_bank_account_id.eq.${activeRecon.bank_account_id}),and(source_type.eq.bank,source_bank_account_id.eq.${activeRecon.bank_account_id})`).order("transfer_date",{ascending:false}).order("id",{ascending:false})
+    ]);
+    for(const result of [linesResult,voucherResult,transferResult])if(result.error)throw result.error;
+    if(!alive||request!==reconRequestRef.current)return;
+    setReconciliationLines((linesResult.data||[]) as ReconciliationLine[]);
+    setVouchers((voucherResult.data||[]) as Voucher[]);
+    setTransfers((transferResult.data||[]) as Transfer[]);
+   }catch(e){if(alive&&request===reconRequestRef.current)setError(getDatabaseError(e,language));}
+  })();
+  return()=>{alive=false;};
+ },[tab,activeRecon?.id,activeRecon?.bank_account_id,activeRecon?.statement_date,reconBank?.currency_code,db,language]);
+ const reconVouchers=vouchers;
+ const reconTransfers=transfers;
  const tenderTotal=tenders.reduce((sum,line)=>sum+(Number(line.amount)||0),0);
  const expenseAllocationTotal=expenseAllocations.reduce((sum,row)=>sum+(Number(row.amount)||0),0);
  const expenseAllocationsValid=expenseAllocations.length>0&&expenseAllocations.every(row=>!!row.account_id&&Number(row.amount)>0)&&new Set(expenseAllocations.map(row=>row.account_id)).size===expenseAllocations.length&&Math.abs(expenseAllocationTotal-tenderTotal)<=0.005;
