@@ -14,8 +14,8 @@ for (const [path, component, optionName] of [
   assert.match(source, /aria-controls=\{open \? listboxId : undefined\}/, `${component} must connect the combobox to its open listbox.`);
   assert.match(source, /aria-activedescendant=\{open && filtered\[highlight\] \? `\$\{listboxId\}-option-\$\{highlight\}` : undefined\}/, `${component} must expose the active option.`);
   assert.match(source, /id=\{listboxId\}[^>]*role="listbox"/, `${component} listbox must have the controlled id.`);
-  assert.match(source, /id=\\{`\\$\\{listboxId\\}-option-\\$\\{i\\}`\\}/, `${component} options must have unique ids derived from the listbox id.`);
-  assert.match(source, new RegExp(`key=\\{${optionName}\\.id\\} type="button" role="option"`), `${component} options must preserve their stable React keys.`);
+  assert.ok(source.includes("id={`${listboxId}-option-${i}`}"), `${component} options must have unique ids derived from the listbox id.`);
+  assert.ok(source.includes(`key={${optionName}.id} type="button" role="option"`), `${component} options must preserve their stable React keys.`);
   assert.match(source, /if \(!open\) \{ setOpen\(true\); setHighlight\(0\); \}/, `${component} ArrowDown must open the list when closed.`);
   assert.match(source, /if \(!open\) \{ setOpen\(true\); setHighlight\(Math\.max\(filtered\.length - 1, 0\)\); \}/, `${component} ArrowUp must open the list at the last option when closed.`);
   assert.match(source, /e\.key === "Enter" && open && filtered\[highlight\]/, `${component} Enter must select the active option.`);
