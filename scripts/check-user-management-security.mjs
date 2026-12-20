@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const edge = readFileSync("supabase/functions/admin-create-user/index.ts", "utf8");
-const migration = readFileSync("supabase/migrations/20261220153000_lock_down_user_access_table_writes.sql", "utf8");
+const migration = readFileSync("supabase/migrations/20261220154857_lock_down_user_access_table_writes.sql", "utf8");
 const usersUi = readFileSync("src/modules/users/UsersPage.tsx", "utf8");
 
 assert.ok(usersUi.includes('db.functions.invoke("admin-create-user"'), "User provisioning writes must continue through the secured Edge Function.");
