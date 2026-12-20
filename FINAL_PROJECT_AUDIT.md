@@ -88,3 +88,17 @@ The Test project's 22023 log results include deliberate negative tests and CI ro
 ## Production backup preflight result — 2026-12-20
 
 A one-time, read-only GitHub Actions preflight was run on commit `53aa7ca1be3251933eb46e52e633db1e9f15a74e` (run `50562871163`). It safely checked secret presence without printing values and failed before any database or B2 access because all five workflow secrets were empty/unavailable: `PRODUCTION_DATABASE_URL`, `B2_BUCKET`, `B2_KEY_ID`, `B2_APP_KEY`, `B2_REGION`. No backup was created, no B2 object was touched, and no database connection/write was attempted. R7 is therefore confirmed blocked by missing/unavailable GitHub Actions secrets, not merely unverified metadata.
+
+
+## Further live catalog and ledger verification — 2026-12-20
+
+- Rechecked RLS: all 193 public policies match exactly between Test and Production.
+- Rechecked views: all 11 public views match exactly.
+- Rechecked triggers: 69 in each environment; all trigger names and trigger definitions match. Ten trigger-function hashes differ, but the corresponding function text differences are formatting/whitespace-only in the reviewed definitions.
+- Rechecked constraints: 943 in each environment. The `journal_lines` one-sided-positive rule is enforced in both environments, but under different constraint names/overlapping weaker checks. Test has `journal_lines_exactly_one_side_positive`; Production has the equivalent stronger expression as `journal_lines_check`. The stock-movement single-direction checks are also semantically equivalent. No invalid journal-line amounts exist in either environment.
+- Raw function-definition hashes differ for 51 same-signature functions. A simple comment/whitespace normalization reduced this to 16 residual text differences; manual review found most are formatting, and the journal wrapper structure difference is behaviorally equivalent (both paths set `journals.is_manual_entry=true`). No substantive behavior divergence was established in the reviewed set. One private manual-journal helper is Test-only; nine Production-only `mgr_import_*` private functions have no EXECUTE grants for PUBLIC, anon, authenticated, or service_role.
+- The one zero-quantity Production stock movement found is linked to MGR-PO-26 (`subcontract_receipt`, quantity_in=0, quantity_out=0). MGR-PO-26 still has no subcontract receipt row. The zero movement has no stock-quantity effect; retain it as historical evidence and do not delete it without source-document review.
+
+### Migration-ledger caution from this pass
+
+The migration name `enforce_positive_one_sided_journal_lines` already existed in both ledgers (Test version `20261220000153`, Production `20261220000158`). A repeated idempotent apply was then recorded again by the migration tool at Test `20261220010709` and Production `20261220010716`. The SQL made no schema change because the equivalent validated constraint already existed in both environments. This created duplicate same-name ledger entries; do not manually edit migration history. Reconcile only with a supported migration-history repair plan and source-controlled version mapping.
