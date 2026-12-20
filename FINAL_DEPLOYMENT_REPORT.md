@@ -143,3 +143,10 @@ MGR-PO-27/28 have no ERP receipt, movement, cost or journal records. Their Manag
 - Subsequent-stage live QA: a synthetic stage-2 dispatch rejected a missing warehouse, then succeeded with accepted prior-stage output and a branch-valid WIP warehouse; all synthetic rows were rolled back and verified absent.
 
 - Additional read-only check: 15 posted Production-branch journals hit account 1320 without linked stock movements (net credit EGP 66,751.7227). Major examples: FIFO-RESTATE-2026, FIFO-CUT-PHANTOM, MGR-PO-26 reversal, Lacoste COGS correction and ADJREC09. These require journal support review; do not rebuild FIFO.
+
+
+## Test transactional QA (rolled back)
+
+A synthetic two-stage subcontract scenario passed in a Test transaction: first-stage direct dispatch with NULL warehouse; later stage without warehouse rejected SQLSTATE 22023; later stage with a branch-valid WIP warehouse succeeded and created one send transaction and one custody dispatch. The transaction was rolled back. Post-test reads confirm no residue (5 journals, 10 lines, 5 documents, 1 cash document, one pre-existing draft subcontract job, zero receipts, zero stock movements, zero job costs). Expense-voucher account validation, manual-journal balance validation, and mandatory edit-reason RPC checks also passed in rolled-back Test transactions.
+
+UI acceptance remains incomplete: a read-only authenticated browser snapshot showed zero warehouses/loading while authenticated SQL-role visibility returned six Test warehouses; interactive refresh and network/console checks are still required.
