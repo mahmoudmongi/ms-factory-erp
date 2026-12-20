@@ -41,7 +41,7 @@ jobs:
           host = (parsed.hostname or "").lower()
           user = urllib.parse.unquote(parsed.username or "")
           direct = host == f"db.{project}.supabase.co" and user == "postgres"
-          pooler = bool(re.fullmatch(r"[a-z0-9-]+\\.pooler\\.supabase\\.com", host)) and user == f"postgres.{project}"
+          pooler = bool(re.fullmatch(r"[a-z0-9-]+\.pooler\.supabase\.com", host)) and user == f"postgres.{project}"
           if not (direct or pooler):
               raise SystemExit("Refusing: connection host and username do not exactly identify the approved Test project.")
           PY
