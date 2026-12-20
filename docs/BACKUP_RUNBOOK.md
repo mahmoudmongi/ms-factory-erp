@@ -4,7 +4,7 @@
 
 الآلية: `scripts/backup-db.mjs` يأخذ نسخة منطقية (`pg_dump` بصيغة custom) من Postgres، ويكتب بجانبها manifest فيه SHA-256 والحجم وGit SHA وعدد عناصر TOC، ثم يرفع الاثنين إلى باكت **Backblaze B2** خاص عبر S3-compatible API، ويحذف من الباكت ما تجاوز عمره `RETAIN_DAYS` (افتراضي 30 يوماً). التشغيل الآلي عبر `.github/workflows/backup.yml` (يومياً 02:17 UTC + تشغيل يدوي).
 
-> **ملاحظة GitHub**: الجدولة (`schedule`) والتشغيل اليدوي (`workflow_dispatch`) يعملان فقط من ملف الـworkflow الموجود على **الفرع الافتراضي** للمستودع. حالياً الافتراضي هو `main`، لذا يبدأ النسخ الآلي فعلياً بعد استبدال `main` بهذا الفرع كما هو مخطط. وحتى ذلك، التشغيل المحلي (`npm run backup:db`) يعمل فور توفر الأسرار وأدوات `pg_dump`.
+> **ملاحظة GitHub**: الجدولة (`schedule`) والتشغيل اليدوي (`workflow_dispatch`) يعملان من ملف الـworkflow الموجود على الفرع الافتراضي `main`.
 
 ## الإعداد مرة واحدة فقط
 
@@ -77,4 +77,4 @@ If these values are stored as GitHub Environment secrets rather than repository/
 5. Run the restore drill in a disposable PostgreSQL service/container inside GitHub Actions (cloud runner), never over Production or the live QA database. Validate critical table counts and accounting/inventory invariants, then discard the disposable target.
 6. Record the backup object key, timestamp, checksum, retention and restore-drill result in this runbook.
 
-The production backup workflow currently lives on `development-next`; the default `main` branch's QA backup workflow remains unchanged. Do not replace it, and do not claim backup/restore readiness until a real backup and isolated restore drill pass.
+The production backup workflow is present on `main`. Its required secrets were unavailable in the recorded preflight, so it remains blocked until all five secrets are made available and a presence-only preflight succeeds. Do not claim backup/restore readiness until a real backup and isolated restore drill pass.
