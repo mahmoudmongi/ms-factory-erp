@@ -1567,3 +1567,28 @@ This confirms Production security remediation is not a one-line toggle. It is a 
 - [x] لا توجد bindings على مستوى Worker version؛ الفصل الفعلي مثبت من متغيرات Cloudflare Workers Builds وقت البناء، وليس من bindings وقت التشغيل.
 - [ ] لا تزال اختبارات UI/E2E المصادق عليها متعددة الفروع ودورة صرف/إرسال خامات التعهيد بحاجة إلى جلسة مستخدم فعلية وfixtures اختبار معزولة. لا تُنشأ عمليات تشغيلية على Production.
 - [ ] Backup/Restore Drill غير مكتمل.
+
+## تحديث أمني/وظيفي إضافي — 2026-12-20
+
+### إصلاحات Production parity المنفذة (Test أولاً ثم Production)
+- [x] 20261220024000_restore_quality_receipt_link_private_helper.sql — commit 91bd78506a35c7f736f7c0325aaf91dcfe7c1f2f. ثُبّت private.link_quality_receipt_impl الموثوق، وأصبحت receive_production_output وreceive_subcontract_output SECURITY INVOKER مع search_path فارغاً. كان Production قبلها يكتب quality_receipt_links مباشرة من wrapper دون امتياز INSERT للمستخدم authenticated، بينما Test يستخدم helper خاصاً. بعد التطبيق تطابقت MD5 لتعريفات الدوال في البيئتين.
+- [x] 20261220025000_fix_import_logs_org_scope_production.sql — commit 23115e393165990725157c7543b0b963ee88186b. أصلح سياسات import_logs الثلاث؛ أزيل الشرط الخاطئ b.organization_id=b.organization_id واستُبدل بربط b.organization_id=import_logs.organization_id في INSERT/SELECT/DELETE. تعريفات السياسات أصبحت متطابقة في Test وProduction.
+- [x] 20261220026000_revoke_public_execute_from_draft_mutation_impls_acl_fix.sql — commit b7eb97bd933040afbf117078e9a22772394dfc6e (أعيدت تسمية الملف لاحقاً لتفادي تكرار الاسم). سُحبت صلاحية PUBLIC/anon من cancel_journal_draft_impl وupdate_cash_document_draft_header_impl في البيئتين؛ anon=false بعد التحقق.
+- [x] 20261220027000_lock_down_legacy_manager_import_rpcs.sql — commit ec78f52cd682b37617bcf30e513530702e5aac14. اكتُشفت 9 دوال private.mgr_import_* من نوع SECURITY DEFINER بلا auth.uid أو permission guard، وكانت قابلة للتنفيذ من أدوار التطبيق. سُحبت EXECUTE من PUBLIC وanon وauthenticated وservice_role، مع إبقاء ملكية/تنفيذ postgres فقط. لا توجد دوال أخرى تستدعيها في catalog، ولا توجد أي كتابة بيانات.
+- [x] 20261220028000_drop_orphan_legacy_material_usage_rpcs.sql — commit ab9af1baae783a6f0da21fee5494aceb6e893914. أزيلت دالة subcontract material usage قديمة ظلت موجودة على Test رغم migration إسقاط سابق؛ تأكد عدم وجود callers في function bodies، وأصبحت الدوال العامة والخاصة الأربع القديمة غير موجودة في البيئتين.
+- [x] تحقق أمني شامل بعد الإصلاحات: عدد SECURITY DEFINER functions القابلة للتنفيذ من anon = 0 في Test و0 في Production. وعدد دوال mgr_import_* القابلة للتنفيذ من أي دور تطبيق = 0 في البيئتين.
+
+### CI / Preview بعد دفعة الإصلاحات
+- [x] CI run 50556401211 (#2721) اكتمل PASS بالكامل على دفعة quality receipt.
+- [ ] CI run 50556428829 (#2722) — build وedge-functions PASS؛ db-invariants كان قيد التنفيذ عند آخر تحقق.
+- [ ] CI runs #2723/#2724/#2725 فشلت في check:migrations فقط بسبب تكرار اسم migration revoke_public_execute_from_draft_mutation_impls. لم يكن فشل SQL أو build code؛ أُعيدت تسمية الملف إلى revoke_public_execute_from_draft_mutation_impls_acl_fix، دون تعديل SQL أو migration history.
+- [ ] CI run 50556736458 (#2727) على آخر commit cde4386f98b41a1cb5247373434a9c0e0249a1ef قيد الانتظار؛ لا يُعلن PASS قبل انتهاء جميع jobs.
+- [x] Cloudflare Preview build للالتزام 91bd78506a35c7f736f7c0325aaf91dcfe7c1f2f نجح؛ builds الوسيطة أُلغيت/فشلت أثناء سلسلة commits بسبب check:migrations. آخر Preview build على commit cde4386 كان queued عند آخر تحقق. Production Worker لم يُنشر إليه أي تغيير.
+
+### ما تبقى
+- [ ] متابعة CI #2722 و#2727 حتى terminal state؛ إصلاح أي failure حقيقي بعد إعادة تسمية migration.
+- [ ] متابعة Cloudflare Preview build للالتزام cde4386 حتى success والتحقق من deployment version. لا تلمس Production Worker.
+- [ ] مراجعة بقية Test-only/Production-only migration differences دلالياً؛ الأعداد الحالية 37 Test-only و63 Production-only و340 shared normalized names.
+- [ ] استكمال UI/E2E بحساب مصادق وfixtures اختبار معزولة، واختبار quality receipt link وsubcontract dispatch وexternal operation sequence.
+- [ ] تفعيل Leaked Password Protection من Supabase Auth Dashboard؛ لا توجد أداة Auth settings mutation في الاتصال الحالي.
+- [ ] Backup/Restore Drill ما زال غير منفذ.
