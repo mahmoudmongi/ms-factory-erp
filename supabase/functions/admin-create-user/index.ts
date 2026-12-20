@@ -88,7 +88,8 @@ Deno.serve(async(req:Request)=>{
    if(override)return String(override.access_level);
    const codes=[...callerRoleCodes].filter(code=>code.startsWith(moduleCode+"."));
    const modulePermissionCodes=allPermissionCodes.filter(code=>code.startsWith(moduleCode+"."));
-   return modulePermissionCodes.length>0&&modulePermissionCodes.every(code=>codes.includes(code))?"write":codes.includes(moduleCode+".view")?"read":"none";
+   const nonViewCodes=modulePermissionCodes.filter(code=>code!==moduleCode+".view");
+   return nonViewCodes.length>0&&modulePermissionCodes.every(code=>codes.includes(code))?"write":codes.includes(moduleCode+".view")?"read":"none";
   };
   const getCallerEffectivePermissions=(branchId:string):Set<string>=>{
    const effective=new Set<string>();
