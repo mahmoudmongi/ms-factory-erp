@@ -326,3 +326,13 @@ A line-level comparison of Production `admin-create-user` v4 against current mai
 - v4 rollback does not verify individual restore operation errors; current main tracks rollback failures and reports incomplete rollback. The v4 create cleanup also does not check whether Auth-user deletion succeeded.
 
 These are authorization/integrity differences, not merely a cosmetic version mismatch. Treat Production v4 as a high-priority security compatibility gap. Keep the current UI/Function release off Production; prepare and review a controlled Edge Function upgrade with regression tests and a dedicated test identity, but do not deploy until the user separately authorizes the Production function change. Worker remains at version 346.
+
+
+## Production Edge Function compatibility deployment — 2026-12-20
+
+- User explicitly approved deployment of the compatible `admin-create-user` Edge Function to Production, with no Worker deployment in this step.
+- Preflight: Production project `kgnucuzqiauufyiageez` was `ACTIVE_HEALTHY`; current Production function was v4 with `verify_jwt=true`; Test function was v10 and its only source file exactly matched current main `supabase/functions/admin-create-user/index.ts` (GitHub blob SHA `de69d1c9fb2057b3a573355f401ef7e40315c24a`, 19,649 characters).
+- Deployed only `index.ts` from current `main` to Production using the Supabase Edge Function deployment tool, preserving `verify_jwt=true`. Supabase returned function status `ACTIVE`, version 5, deployment/function id `58b77953-aeca-4982-9913-952110867d0a`, deployed source SHA-256 `002cc9688ae342703608a757a3916cd8723273dce33f5f188a1374e8ad4d925e`.
+- Post-deploy read-back confirms Production function version 5, `verify_jwt=true`, 19,649-character source, byte-for-byte identical to current main. No database migrations, data writes, secrets, function configuration, or Cloudflare Worker changes were made.
+- Production Worker `ms-factory-erp` remains version 346 at 100% (deployment `0958e856-dc62-4716-99c1-533dcb1c754a`).
+- No `admin-create-user` invocation appeared in recent edge logs after deployment. Therefore deployment and source parity are verified, but runtime acceptance is NOT yet complete: perform negative tests (missing/invalid JWT, insufficient users.manage, out-of-scope branch, privilege escalation, self-change/Super Admin protection) and positive create/update/rollback tests using a dedicated non-production-like Production test identity, then clean up the identity safely. Do not use the real administrator account for destructive tests. Confirm any test writes/cleanup explicitly and retain audit evidence.
