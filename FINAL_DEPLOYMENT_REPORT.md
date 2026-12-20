@@ -100,3 +100,35 @@ Total quantity difference: 1,160 units; snapshot valuation gap: EGP 94,821.94. P
 ## Production hotfix PR status
 
 PR #51 is open/mergeable and all CI checks passed (run `50563425686`: build, edge-functions, db-invariants). It has not been merged because the project requires separate approval before any Production Worker change. PR25 and PR26 remain untouched.
+
+
+## Final verification addendum — 2026-12-20
+
+### GitHub / CI
+- Development code fix commit: `548667ef5eed90a5b265bd0019bb9877dd2a4962`; regression contract commit: `d5ea68cb5ddbabf332a5d47d8847a2145d77b4a0`.
+- CI run `50562862440` passed build, Edge Functions and DB invariants; DB invariant suite: 114/114.
+- Production hotfix PR #51 is open, based on exact Production `main` baseline, and its latest CI run `50563425686` passed all three jobs. It has not been merged. A separate approval is required before merge/deployment because that would change Production Worker code.
+- PR25 and PR26 remain open and untouched.
+
+### Supabase
+- Latest migration ledger counts after the repeated idempotent journal-constraint apply: Test 400, Production 421. Normalized unique migration names: 357 shared, 37 Test-only, 61 Production-only. Duplicate same-name ledger records remain; no manual history repair was performed.
+- Catalog comparison: 103 public tables, 11 views, 193 RLS policies, 68 public user triggers, 626 indexes and 943 constraints in each environment. Two Production-only audit columns remain (`journals.created_at`, `stock_movements.created_at`); they are NOT NULL with `now()` defaults and are absent from current generated application types. Do not synthesize historical timestamps in Test.
+- Security Advisors report no Critical findings; the remaining warning in both projects is `auth_leaked_password_protection`, which requires Dashboard configuration.
+- Production received read-only queries only. Test write-path checks were transaction-scoped and rolled back.
+
+### Cloudflare
+- Development Worker #256 / version `c23c622c-949a-490a-8897-f5f814625415` remains on source commit `548667ef5eed90a5b265bd0019bb9877dd2a4962` and Test project `zscquwqjcjdzswbwzvsc`.
+- Production Worker version `d9d44e65-b76d-42bd-aee9-f7cc728d9480` remains on main commit `d16ef0f12190a6fd135817d11ea1f0a9893de0fa`; no Production Worker deployment or configuration change was made.
+
+### Backup / restore
+- One-time preflight run `50562871163` found all five backup secrets unavailable to the workflow. It stopped before database or B2 access. No backup, bucket mutation or restore drill occurred. See `docs/BACKUP_RUNBOOK.md`.
+
+### UI / operational acceptance
+- The available browser context was read-only. The Development UI snapshot showed the warehouse list loading/zero while authenticated SQL returned six visible Test warehouses; this needs interactive refresh and Network/Console acceptance. The Production dashboard snapshot showed EGP 428,719.7 stock value and zero production-receipt value, consistent with database evidence.
+- No standalone lint script is configured in `package.json`; build TypeScript checks passed, but a separate lint pass cannot be claimed.
+
+### MGR-PO-26 / accounting evidence
+- Original journal `MF-D073B12D405147` was reversed by `MF-62C2E8465B8E44`; the posted reversal explicitly states the 480 units were never received and the receipt was reversed to zero. The zero-quantity movement is historical only. WIP EGP 30,102.408 equals material issues EGP 29,877.408 plus freight EGP 225. No receipt or balance change was made.
+- Manager API Lacoste totalCost exceeds the Excel snapshot by EGP 144,050, exactly 335 sold units × EGP 430; invoice 138 reports costOfSales zero. The GL/FIFO residuals remain unresolved and are documented in the Manager reconciliation report.
+
+**Deployment conclusion remains `NOT READY — REMAINING BLOCKERS`.**
