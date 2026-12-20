@@ -3,6 +3,7 @@ import { strict as assert } from "node:assert";
 
 const mobile = readFileSync("src/mobile-ux-overrides.css", "utf8");
 const base = readFileSync("src/styles.css", "utf8");
+const uxPolish = readFileSync("src/ux-polish.css", "utf8");
 const dashboard = readFileSync("src/modules/dashboard/DashboardPage.tsx", "utf8");
 const main = readFileSync("src/main.tsx", "utf8");
 const app = readFileSync("src/App.tsx", "utf8");
@@ -39,8 +40,8 @@ assert.ok(mobile.includes("@media (max-width: 760px)"), "390px phone viewport mu
 assert.ok(mobile.includes("@media (min-width:761px) and (max-width:1024px)"), "768px and 1024px tablet viewports must use the tablet layout rules.");
 assert.ok(base.includes("@media (min-width: 761px)"), "1440px desktop viewport must use the desktop shell rules.");
 assert.ok(app.includes('document.documentElement.dir=isArabic?"rtl":"ltr"'), "Language changes must set the document direction for RTL and LTR layouts.");
-assert.ok(mobile.includes('[dir="rtl"]') && polish.includes('[dir="ltr"]'), "Mobile and desktop UI styling must include direction-aware RTL and LTR behavior.");
-assert.ok(app.includes('document.documentElement.dataset.theme=darkMode?"dark":"light"') && base.includes('html[data-theme="dark"]') && polish.includes('html[data-theme="dark"]'), "Both light and dark theme state must be applied and styled.");
+assert.ok(mobile.includes('[dir="rtl"]') && uxPolish.includes('[dir="ltr"]'), "Mobile and desktop UI styling must include direction-aware RTL and LTR behavior.");
+assert.ok(app.includes('document.documentElement.dataset.theme=darkMode?"dark":"light"') && base.includes('html[data-theme="dark"]') && uxPolish.includes('html[data-theme="dark"]'), "Both light and dark theme state must be applied and styled.");
 assert.match(base, /\.auth-message\.error\s*\{/, "Error state must have a defined visual treatment.");
 assert.match(base, /\.auth-message\.success\s*\{/, "Success state must have a defined visual treatment.");
 assert.match(polish, /\.empty-state\s*\{/, "Empty state must have a defined visual treatment.");
