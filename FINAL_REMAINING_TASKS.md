@@ -104,3 +104,11 @@ PR25/PR26 untouched; no production Worker deployment; no Supabase reset/deletion
 
 ### Tooling gap
 - [ ] No standalone lint command is configured in package.json; TypeScript checking is included in the successful build, but lint remains unexecuted/unconfigured.
+
+
+### MGR-PO-26/27/28 final interpretation
+- [x] Verified MGR-PO-26 original receipt journal `MF-D073B12D405147` and posted reversal `MF-62C2AC2137E74F`; reversal explicitly records goods were never received. The zero-quantity movement is historical only.
+- [x] Verified MGR-PO-26 WIP balance EGP 30,102.408 = two material issues EGP 29,877.408 + freight EGP 225; original receipt/reversal nets to zero.
+- [x] MGR-PO-27 and MGR-PO-28 have no ERP receipt rows, stock movements, costs or related journals. Manager Complete status alone is not receipt/quality acceptance evidence.
+- [ ] Obtain current post-2026-12-15 Manager snapshot and signed receiving/quality records for MGR-PO-27/28. Keep MGR-PO-26 at zero received unless new documentary evidence supersedes the explicit reversal.
+- [ ] Review main Production branch GL/FIFO differences (1300 −EGP 70.6516, 1320 +EGP 32,881.7818) with accounting; do not rebuild FIFO or post adjustments.
