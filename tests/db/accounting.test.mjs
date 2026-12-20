@@ -2320,3 +2320,19 @@ test('journal lines require exactly one positive debit or credit (SQLSTATE 23514
   );
   await db.close();
 });
+
+
+test('purchase invoice posting retains tax, freight capitalization, and outsourced-cost duplicate guards', async () => {
+  const db = await createTestDb();
+  const { rows } = await db.query(`
+    select pg_get_functiondef('private.post_purchase_invoice_impl(uuid)'::regprocedure) as definition
+  `);
+  const definition = rows[0].definition;
+  assert.match(definition, /v_freight_base/);
+  assert.match(definition, /v_tax_doc/);
+  assert.match(definition, /v_tax_inclusive/);
+  assert.match(definition, /Freight Payable account 2240 is not configured/);
+  assert.match(definition, /Input VAT account 1210 is not configured/);
+  assert.match(definition, /Suspected duplicate: this service cost was already accrued to the contractor/);
+  await db.close();
+});
