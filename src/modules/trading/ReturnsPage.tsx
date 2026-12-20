@@ -214,12 +214,36 @@ export default function ReturnsPage({language,kind,canWrite=false,canTreasuryVie
 
  useErpRealtimeRefresh(() => { void load(); }, ["documents","stock_movements","journals","sales_returns","purchase_returns","cash_documents"], isActive);
  useEffect(()=>{if(!isActive)return;const timer=window.setTimeout(()=>void load(),250);return()=>window.clearTimeout(timer);},[language,kind,canTreasuryView,isActive,returnSearch,returnStatus,returnParty,returnCurrency,returnWarehouse,returnMin,returnMax,dateRange]);
+ const initialReturnHandledRef=useRef("");
  useEffect(()=>{
-  if(!initialReturnId)return;
+  if(!initialReturnId||initialReturnHandledRef.current===initialReturnId)return;
   const header=headers.find(h=>h.id===initialReturnId);
-  if(!header)return;
-  void openReturnDetail(header);
-  onReturnOpened?.();
+  if(header){
+   initialReturnHandledRef.current=initialReturnId;
+   void openReturnDetail(header);
+   onReturnOpened?.();
+   return;
+  }
+  if(!supabase)return;
+  let alive=true;
+  void(async()=>{
+   const table=isSales?"sales_returns":"purchase_returns";
+   const invoiceField=isSales?"sales_invoice_document_id":"purchase_invoice_document_id";
+   const result=await db.from(table).select("id,return_number,"+invoiceField+",party_id,warehouse_id,return_date,currency_code,exchange_rate,total_amount,status,reason,notes,journal_id").eq("id",initialReturnId).single();
+   if(!alive||result.error||!result.data)return;
+   const fresh=result.data as ReturnHeader;
+   const invoiceId=isSales?fresh.sales_invoice_document_id:fresh.purchase_invoice_document_id;
+   if(invoiceId){
+    const invoice=await db.from("documents").select("id,document_number,document_date,party_id,status").eq("id",invoiceId).maybeSingle();
+    if(alive&&invoice.data)setInvoices(prev=>prev.some(x=>x.id===invoice.data.id)?prev:[...prev,invoice.data as Document]);
+   }
+   if(!alive)return;
+   initialReturnHandledRef.current=initialReturnId;
+   setHeaders(prev=>prev.some(x=>x.id===fresh.id)?prev:[fresh,...prev]);
+   void openReturnDetail(fresh);
+   onReturnOpened?.();
+  })();
+  return()=>{alive=false;};
  },[initialReturnId,headers.length]);
  useEffect(()=>{const ids=[...new Set([...headers.map(h=>h.journal_id),...settlements.map(s=>s.journal_id)].filter(Boolean))] as string[];const missing=ids.filter(id=>!journalNumbers.has(id));if(!missing.length||!supabase)return;let alive=true;fetchRowsInChunks<any>((chunk)=>(supabase as any).from("journals").select("id,journal_number").in("id",chunk),missing).then(({data})=>{if(!alive||!data)return;setJournalNumbers(prev=>{const next=new Map(prev);data.forEach(j=>next.set(j.id,j.journal_number||""));return next;});});return ()=>{alive=false;};},[headers,settlements]);
 
