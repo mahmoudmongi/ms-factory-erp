@@ -198,3 +198,12 @@ The repository has no `lint` script or configured ESLint command in `package.jso
 
 ### Final trigger-count clarification
 The final catalog query counted 68 non-internal user triggers in the public schema in each project (plus six PostgreSQL event triggers). Earlier 69-trigger references were superseded by this final query. All 68 public trigger names and definitions match.
+
+
+## MGR-PO-26 reversal and GL/FIFO chain independently verified — 2026-12-20
+
+A read-only Production recheck confirmed the MGR-PO-26 zero-quantity movement is linked to original receipt journal `MF-D073B12D405147`; a posted reversal `MF-62C2AC2137E74F` on 2026-12-15 reverses EGP 29,877.408 and explicitly states the goods were never received. The pair nets to zero. WIP account 1310 remains EGP 30,102.408 from two material issues (EGP 25,200 + EGP 4,677.408) and freight (EGP 225). Therefore the 480-unit Manager snapshot delta is stale/overstated after the later reversal, not a missing ERP receipt.
+
+MGR-PO-27/28 have no ERP receipts, stock movements, costs or related journals. Their Manager Complete status and 2026-12-06 item snapshot do not prove accepted goods. No stock or financial adjustment was made.
+
+Main Production branch GL/FIFO comparison was rechecked: account 1300 EGP 197,339.3668 vs FIFO EGP 197,410.0184 (−70.6516); account 1320 EGP 264,191.4467 vs FIFO EGP 231,309.6649 (+32,881.7818); WIP 1310 EGP 30,102.408. All scoped to the main Production organization/branch.
