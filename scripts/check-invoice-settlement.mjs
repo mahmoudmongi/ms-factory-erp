@@ -39,7 +39,7 @@ assert.match(types, /outstanding_amount: number \| null/);
 
 const invoiceDocument = readFileSync("src/lib/invoiceDocument.ts", "utf8");
 const reports = readFileSync("src/modules/reports/ReportsPage.tsx", "utf8");
-assert.ok(reports.includes("financialReports.cashSettlementDisplay(") && readFileSync("supabase/migrations/20261220114125_report_cash_settlement_display.sql","utf8").includes("public.invoice_settlement_for_branch"), "Invoice settlements must use the shared branch-scoped report service");
+assert.ok(reports.includes("financialReports.reportTableDisplay(") && readFileSync("supabase/migrations/20261220123000_report_table_display.sql","utf8").includes("public.report_cash_settlement_display") && readFileSync("supabase/migrations/20261220114125_report_cash_settlement_display.sql","utf8").includes("public.invoice_settlement_for_branch"), "Invoice settlements must use the shared branch-scoped report service");
 assert.match(reports, /journalPaid/, "Invoice allocations report must show manual journal settlements");
 assert.match(readFileSync("supabase/migrations/20261220114125_report_cash_settlement_display.sql","utf8"), /journal_settled_amount/, "Settlement service must include manual journal amounts");
 assert.match(readFileSync("supabase/migrations/20261220114125_report_cash_settlement_display.sql","utf8"), /s\.paid_amount-s\.journal_paid/, "Cash receipts must exclude manual journal settlements");

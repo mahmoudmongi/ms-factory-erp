@@ -38,7 +38,7 @@ assert.match(css, /\.product-image-field \.product-image-delete \{ padding: 5px 
 // --- Newest-first movement reports (product + warehouse + daily cash flow).
 assert.match(products, /\[\.\.\.movementProductRows\]\.reverse\(\)\.map/);
 assert.match(warehouses, /\[\.\.\.itemMovementRows\]\.reverse\(\)\.map/);
-assert.ok(reports.includes("financialReports.cashSettlementDisplay(") && readFileSync("supabase/migrations/20261220114125_report_cash_settlement_display.sql","utf8").includes("public.report_daily_cash_flow"), "Daily cash flow must use its server report service");
+assert.ok(reports.includes("financialReports.reportTableDisplay(") && readFileSync("supabase/migrations/20261220123000_report_table_display.sql","utf8").includes("public.report_cash_settlement_display") && readFileSync("supabase/migrations/20261220114125_report_cash_settlement_display.sql","utf8").includes("public.report_daily_cash_flow"), "Daily cash flow must use its server report service");
 assert.match(reports, /balance:Number\(x\.balance\|\|0\)/, "Daily cash flow must display the server balance");
 
 // --- Restore lives ONLY in the timeline (user decision): the treasury
