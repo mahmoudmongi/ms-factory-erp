@@ -39,3 +39,12 @@
 ## Release decision
 
 Do not declare Production Ready until all items in `FINAL_REMAINING_TASKS.md` are closed with evidence. In particular: migration/data drift review, Auth password security, private RPC exposure review, authenticated manufacturing E2E, UI acceptance, verified backup + isolated restore drill, and source-backed Manager reconciliation.
+
+
+## Manufacturing 22023 incident follow-up
+
+Live Production Postgres logs show four repeated SQLSTATE 22023 errors on the first subcontract external-stage dispatch. Exact cause: the UI passed a warehouse ID even though first-stage custody is from the primary subcontractor directly and requires NULL warehouse. Current `development-next` UI now calculates this correctly and passes NULL; later stages require the selected WIP warehouse. Regression assertions were added in commit `d5ea68cb5ddbabf332a5d47d8847a2145d77b4a0`; CI run `50562862440` was queued, not yet verified. No Production Worker deployment or data mutation was performed.
+
+## Function catalog comparison
+
+Live comparison: 445 Test functions vs 453 Production functions; 51 same-signature function definitions differ, one private function is Test-only and nine private Manager-import functions are Production-only. All 11 views have matching definitions. Six inspected manufacturing issue/dispatch helpers match between environments. Migration parity must be handled with forward-only, per-function review.
