@@ -3,7 +3,7 @@
 آخر تحديث: 2026-12-20 (UTC+02:00)
 المستودع: https://github.com/mahmoudmongi/ms-factory-erp
 الفرع المعتمد: `main` فقط
-آخر Commit عمل: `941ba43fc604974957f8e03782c9a299a99c6c9b` (build وedge-functions نجحا؛ db-invariants قيد التنفيذ).
+آخر Commit تم التحقق منه: `a09dbe7f62bac1949b54871f8c5d38cf1559619c` (CI للـ SHA السابق اكتمل بنجاح).
 
 ## قواعد التشغيل الثابتة
 - جميع التعديلات مباشرة على `main` فقط؛ ممنوع إنشاء فروع أو PRs أو worktrees.
@@ -17,7 +17,7 @@
 - لا تعتبر نجاح البناء وحده دليلاً على السلامة الوظيفية.
 
 ## المهمة الحالية
-المهمة 4 — مراجعة API والأمان (In Progress).
+المهمة 5 — إدارة المستخدمين والصلاحيات (In Progress).
 
 ## حالة المهام
 | المهمة | الحالة | ملاحظات |
@@ -27,8 +27,8 @@
 | 2. SearchSelect وProductPicker والوصولية | Completed | CI Run `50644913843` على SHA `93090d2` نجح في build/contract suite وtypecheck وedge-functions؛ اختبار picker الجديد ضمن check:all. DB invariants لا تزال مستقلة وقيد التنفيذ. |
 | 3. UI/UX والتجاوب | Blocked | المراجعة العقدية للمقاسات/الاتجاه/الثيم/حالات الواجهة وDateRangeFilter نجحت؛ اختبار العرض الحي عند 390/768/1024/1440 غير ممكن حالياً لأن Browser connector أعاد أن جلسة المتصفح الأصلية غير متاحة. لا ادعاء باختبار بصري. |
 
-| 4. API والأمان | In Progress | مراجعة Edge Functions وRPCs والصلاحيات والنطاقات وRLS والمنح والتحقق من payload وidempotency. |
-| 5. إدارة المستخدمين والصلاحيات | Pending | admin-create-user، منع privilege escalation، الاتساق والتراجع الذري. |
+| 4. API والأمان | Completed | مراجعة Test: 103/103 public tables عليها RLS، لا public SECURITY DEFINER، لا anon table grants/policies، 33 public invoker display RPCs فقط متاحة anon؛ source parity للـ Edge Functions مطابق. اكتُشفت 3 سياسات users.manage غير مقيدة بالنطاق؛ تم تحويلها للمهمة 5. |
+| 5. إدارة المستخدمين والصلاحيات | In Progress | إصلاح privilege escalation عبر RLS وadmin-create-user، منع تعديل Super Admin والتصعيد، ضمان rollback. |
 | 6. مراجعة الأداء | Pending | Dashboard وSales/Purchase/Invoices/Settlements/Treasury/Inventory/Production/Subcontracting/Reports. |
 | 7. قاعدة بيانات Test | Pending | EXPLAIN، الفهارس، RLS، RPC performance، تكافؤ النتائج؛ Test فقط. |
 | 8. الاختبارات الوظيفية | Pending | workflows الأساسية على Test ببيانات اختبار معزولة وتنظيف آمن. |
@@ -60,6 +60,21 @@
 - المهمة 1: `src/App.tsx` — إضافة ErrorBoundary مستقل للتصنيع الداخلي والتشغيل لدى الغير ومراحل التشغيل الخارجية والجودة وإعادة التشغيل.
 - المهمة 1: `scripts/check-workspace-keepalive.mjs` — Regression assertions لضمان وجود حدود أخطاء مستقلة لكل تبويب تصنيع.
 
+## المهمة 4 — مراجعة API والأمان (Completed — نتائج على Test فقط)
+- المشروع المتصل بالاختبار هو ms-factory-erp-Test؛ جميع استعلامات قاعدة البيانات في هذه المراجعة كانت SELECT فقط على Test. لم يتم تنفيذ أي كتابة أو Migration على Production أو Test.
+- Edge Functions الموجودة على Test: admin-create-user (verify_jwt=true, version 8) وusername-login (verify_jwt=false, version 4). تمت مقارنة محتوى index.ts المنشور على Test مع ملفات main؛ تطابق المصدر في الاثنين.
+- admin-create-user: يتحقق من JWT عبر auth.getUser, active profile, users.manage، نطاق الفرع/المنشأة، شكل username/password، ولا يقبل تعيين super_admin لغير Super Admin. لكنه لا يمنع المدير العادي من تعديل حساب Super Admin القائم، ولا يفرض أن الصلاحيات الممنوحة لا تتجاوز صلاحيات المنفذ؛ تُعالج في المهمة 5.
+- username-login: تعطيل verify_jwt صحيح لأنه مسار ما قبل المصادقة؛ يتحقق من username/password ويعيد رسالة فشل موحدة، ثم يطلب password grant بمفتاح anon. لا يوجد في handler rate limit تطبيقي خاص بعنوان IP/اسم المستخدم؛ يلزم تقييم ذلك كخطر إساءة استخدام، وأي إعداد Cloudflare/Production محظور دون موافقة.
+- قاعدة Test: جميع جداول public وعددها 103 عليها RLS؛ لا جدول public بدون RLS. لا توجد public SECURITY DEFINER functions. يوجد 227 SECURITY DEFINER في private: 135 بـ search_path فارغ، و91 بـ public, private, pg_temp، وواحدة بـ public, pg_temp. لا يملك anon USAGE على private ولا يملك authenticated/anon CREATE على public/private؛ هذا يقلل خطر search_path injection.
+- 33 public RPCs قابلة للتنفيذ من anon كلها SECURITY INVOKER، ولا توجد anon table grants أو anon RLS policies في public؛ بالتالي لا يظهر مسار وصول مباشر للبيانات عبرها دون صلاحيات الجداول.
+- اكتُشفت ثلاث سياسات RLS خطرة على Test:
+  1. user_roles_insert تسمح لأي authenticated يملك users.manage بإضافة أي role لأي user دون قيد branch/role hierarchy.
+  2. role_permissions_insert تسمح له بإضافة أي permission لأي role، ما قد يرفع صلاحيات الدور.
+  3. user_branch_access_insert تسمح له بربط أي user بأي branch دون تحقق من صلاحية الفرع المحدد.
+- السبب: private.has_permission('users.manage') مستخدمة بلا p_branch_id ولا قيود target-role/permission. هذه السياسات تتجاوز تحقق Edge Function، ويجب إغلاقها في المهمة 5.
+- البحث في المستودع لم يعثر على SUPABASE_SERVICE_ROLE_KEY داخل الواجهة؛ استخدامه محصور بملفي Edge Function.
+- CI على SHA 941ba43 (Run 50645262723): build/contract suite/typecheck/Vite build وedge-functions وdb-invariants كلها نجحت.
+- لم تتغير أي قاعدة بيانات أو Edge Function أو Production resource. لا توجد أسرار في السجل.
 ## المهمة 3 — UI/UX والتجاوب (قيد التحقق)
 - تمت مراجعة قواعد responsive في `styles.css`, `mobile-ux-overrides.css`, `ux-polish.css`، واختبار الواجهة الحالي `check-mobile-layout.mjs`.
 - تغطية نقاط القياس عقدياً: 390px عبر mobile max-width 760px؛ 768px و1024px عبر tablet 761–1024px؛ 1440px عبر desktop min-width 761px.
@@ -116,4 +131,5 @@
 - 2026-12-20: المهمة 0 أُنجزت؛ سجل الاستمرارية أُنشئ.
 - 2026-12-20: المهمة 1 أُنجزت؛ تم عزل أخطاء تبويبات التصنيع وإضافة اختبارات regression؛ contract suite وtypecheck/build وedge-functions نجحت.
 - 2026-12-20: المهمة 2 أُنجزت؛ SearchSelect/ProductPicker أضيفت لهما علاقات ARIA صحيحة ومعرفات خيارات نشطة، وتحسين فتح القائمة بالأسهم؛ check:all وtypecheck/build وedge-functions نجحت.
-- 2026-12-20: المهمة 3: فحوص responsive/RTL/LTR/theme/states وDateRangeFilter regression اجتازت contract suite وbuild؛ التحقق البصري الحي Blocked بسبب عدم توفر originating browser context. استكمال المهام المستقلة مستمر.
+- 2026-12-20: المهمة 3: فحوص responsive/RTL/LTR/theme/states وDateRangeFilter regression اجتازت contract suite وbuild؛ التحقق البصري الحي Blocked بسبب عدم توفر originating browser context.
+- 2026-12-20: المهمة 4 أُنجزت كمراجعة؛ رصدت تجاوزات RLS في إدارة المستخدمين، وتم ترحيل الإصلاح للمهمة 5 قبل اعتبار أمان الإدارة مقبولاً.
