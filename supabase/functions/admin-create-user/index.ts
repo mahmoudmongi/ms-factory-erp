@@ -184,7 +184,7 @@ Deno.serve(async(req:Request)=>{
     const {error:branchInsertError}=await admin.from("user_branch_access").insert(branchIds.map(branch_id=>({user_id:targetUserId,branch_id})));if(branchInsertError)throw branchInsertError;
     const {error:moduleDeleteError}=await admin.from("user_module_access").delete().eq("user_id",targetUserId);if(moduleDeleteError)throw moduleDeleteError;
     const rows=branchIds.flatMap(branch_id=>moduleAccess.filter((item:any)=>item.access_level!=="inherit").map((item:any)=>({user_id:targetUserId,branch_id,module_code:String(item.module_code),access_level:String(item.access_level)})));
-    const {error:moduleInsertError}=await admin.from("user_module_access").insert(rows);if(moduleInsertError)throw moduleInsertError;
+    if(rows.length){const {error:moduleInsertError}=await admin.from("user_module_access").insert(rows);if(moduleInsertError)throw moduleInsertError;}
     if(employeeRecord){const {error:employeeLinkError}=await admin.from("hr_employees").update({user_id:targetUserId}).eq("id",employeeId);if(employeeLinkError)throw employeeLinkError;}
     // Auth is last: one atomic admin API call. A new password is only applied
     // here, so a failed update never changes it, and failures roll back the DB writes.
@@ -204,7 +204,7 @@ Deno.serve(async(req:Request)=>{
    const {error:e2}=await admin.from("user_roles").insert({user_id:userId,role_id:roleId});if(e2)throw e2;
    const {error:e3}=await admin.from("user_branch_access").insert(branchIds.map(branch_id=>({user_id:userId,branch_id})));if(e3)throw e3;
    const rows=branchIds.flatMap(branch_id=>moduleAccess.filter((item:any)=>item.access_level!=="inherit").map((item:any)=>({user_id:userId,branch_id,module_code:String(item.module_code),access_level:String(item.access_level)})));
-   const {error:e4}=await admin.from("user_module_access").insert(rows);if(e4)throw e4;
+   if(rows.length){const {error:e4}=await admin.from("user_module_access").insert(rows);if(e4)throw e4;}
   }catch(e){const cleanup=await admin.auth.admin.deleteUser(userId);if(cleanup.error){console.error("admin-create-user auth cleanup failed");throw new Error("User provisioning failed and account cleanup was incomplete");}throw e;}
   return json({success:true,user_id:userId,username,branch_ids:branchIds,invited:false});
  }catch(e){console.error("admin-create-user failed",e instanceof Error?e.name:"unknown");return json({error:"Unable to create or update user"},500);}
