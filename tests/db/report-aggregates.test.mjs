@@ -466,3 +466,14 @@ test('display metrics: workflow summaries match their rows', async () => {
   assert.equal(Number(inv[0].metrics.total),inv[0].rows.reduce((n,r)=>n+Number(r.inventory_value||0),0));
   await db.close();
 });
+
+test('display metrics: account drilldown supplies running balances', async () => {
+  const db=await openDb();
+  await asUser(db,USER_A);
+  const { rows: display }=await db.query(`select * from public.report_account_ledger_display('${BRANCH_A}','${CASH_ID}','1900-01-01','2026-12-31')`);
+  const d=display[0];
+  assert.equal(Number(d.metrics.count),d.rows.length);
+  assert.equal(Number(d.metrics.balance),Number(d.metrics.debit)-Number(d.metrics.credit));
+  if(d.rows.length)assert.equal(Number(d.rows[d.rows.length-1].running_balance),Number(d.metrics.balance));
+  await db.close();
+});
