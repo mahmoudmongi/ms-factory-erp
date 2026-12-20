@@ -25,7 +25,7 @@
 - Normalized shared migration names: 357; Test-only 37; Production-only 61.
 - Both: 103 public tables, 11 public views, 193 public RLS policies, 626 public indexes.
 - Production-only columns: `journals.created_at`, `stock_movements.created_at`.
-- Current issue scan: only `auth_leaked_password_protection` warning in each project; Production Critical query returned no findings.
+- Current issue scan: `auth_leaked_password_protection` warning remains in each project; owner accepted it as a non-blocking paid-plan limitation on 2026-12-21. Production Critical query returned no findings.
 - No DDL, migration, test fixture write, or business-data change was executed in this session.
 
 ## Workflow and environment safety
@@ -38,7 +38,7 @@
 
 ## Release decision
 
-Do not declare Production Ready until all items in `FINAL_REMAINING_TASKS.md` are closed with evidence. In particular: migration/data drift review, Auth password security, private RPC exposure review, authenticated manufacturing E2E, UI acceptance, verified backup + isolated restore drill, and source-backed Manager reconciliation.
+Do not declare Production Ready until all items in `FINAL_REMAINING_TASKS.md` are closed with evidence. In particular: migration/data drift review, private RPC exposure review, authenticated manufacturing E2E, UI acceptance, verified backup + isolated restore drill, and source-backed Manager reconciliation. Auth leaked-password protection is an explicitly accepted non-blocking paid-plan limitation (2026-12-21); the Advisor warning may remain.
 
 
 ## Manufacturing 22023 incident follow-up
