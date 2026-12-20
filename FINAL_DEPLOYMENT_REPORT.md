@@ -113,7 +113,7 @@ PR #51 is open/mergeable and all CI checks passed (run `50563425686`: build, edg
 ### Supabase
 - Latest migration ledger counts after the repeated idempotent journal-constraint apply: Test 400, Production 421. Normalized unique migration names: 357 shared, 37 Test-only, 61 Production-only. Duplicate same-name ledger records remain; no manual history repair was performed.
 - Catalog comparison: 103 public tables, 11 views, 193 RLS policies, 68 public user triggers, 626 indexes and 943 constraints in each environment. Two Production-only audit columns remain (`journals.created_at`, `stock_movements.created_at`); they are NOT NULL with `now()` defaults and are absent from current generated application types. Do not synthesize historical timestamps in Test.
-- Security Advisors report no Critical findings; the remaining warning in both projects is `auth_leaked_password_protection`, which requires Dashboard configuration.
+- Security Advisors report no Critical findings; the remaining warning in both projects is `auth_leaked_password_protection`. By owner decision (2026-12-21), it is an accepted non-blocking paid-plan limitation; no Auth setting change is required for project closure.
 - Production received read-only queries only. Test write-path checks were transaction-scoped and rolled back.
 
 ### Cloudflare
