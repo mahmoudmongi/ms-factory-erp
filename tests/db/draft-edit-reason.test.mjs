@@ -149,3 +149,30 @@ test('reasoned draft line RPCs require a reason and write an audit row', async (
   assert.equal(Number(audit.after_data['quantity']), 12);
   await db.close();
 });
+
+
+test('legacy reasonless draft-line RPCs are not executable by application roles', async () => {
+  const db = await createTestDb();
+  const { rows } = await db.query(`
+    select
+      has_function_privilege('anon','public.update_draft_invoice_line(uuid,uuid,uuid,uuid,numeric,numeric,numeric,text,numeric,numeric,numeric,numeric)','EXECUTE') as anon_invoice,
+      has_function_privilege('authenticated','public.update_draft_invoice_line(uuid,uuid,uuid,uuid,numeric,numeric,numeric,text,numeric,numeric,numeric,numeric)','EXECUTE') as auth_invoice,
+      has_function_privilege('service_role','public.update_draft_invoice_line(uuid,uuid,uuid,uuid,numeric,numeric,numeric,text,numeric,numeric,numeric,numeric)','EXECUTE') as service_invoice,
+      has_function_privilege('authenticated','private.update_draft_invoice_line(uuid,uuid,uuid,uuid,numeric,numeric,numeric,text,numeric,numeric,numeric,numeric)','EXECUTE') as auth_invoice_impl,
+      has_function_privilege('authenticated','public.update_draft_trade_document_line(uuid,uuid,uuid,uuid,numeric,numeric,numeric)','EXECUTE') as auth_trade,
+      has_function_privilege('authenticated','private.update_draft_trade_document_line(uuid,uuid,uuid,uuid,numeric,numeric,numeric)','EXECUTE') as auth_trade_impl,
+      has_function_privilege('authenticated','public.update_draft_invoice_line_with_reason(uuid,uuid,uuid,uuid,numeric,numeric,numeric,text,numeric,numeric,numeric,numeric,text)','EXECUTE') as auth_reasoned_invoice,
+      has_function_privilege('authenticated','public.update_draft_trade_document_line_with_reason(uuid,uuid,uuid,uuid,numeric,numeric,numeric,text)','EXECUTE') as auth_reasoned_trade,
+      has_function_privilege('postgres','private.update_draft_invoice_line(uuid,uuid,uuid,uuid,numeric,numeric,numeric,text,numeric,numeric,numeric,numeric)','EXECUTE') as owner_invoice_impl
+  `);
+  assert.equal(rows[0].anon_invoice, false);
+  assert.equal(rows[0].auth_invoice, false);
+  assert.equal(rows[0].service_invoice, false);
+  assert.equal(rows[0].auth_invoice_impl, false);
+  assert.equal(rows[0].auth_trade, false);
+  assert.equal(rows[0].auth_trade_impl, false);
+  assert.equal(rows[0].auth_reasoned_invoice, true);
+  assert.equal(rows[0].auth_reasoned_trade, true);
+  assert.equal(rows[0].owner_invoice_impl, true, 'reasoned SECURITY DEFINER implementation must retain owner access');
+  await db.close();
+});
