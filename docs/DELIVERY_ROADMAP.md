@@ -1673,3 +1673,11 @@ This confirms Production security remediation is not a one-line toggle. It is a 
 - [x] متغيرا Vite في إعداد البناء يشيران إلى Supabase Test `zscquwqjcjdzswbwzvsc` ومفتاح publishable فقط. لا توجد bindings إضافية في Worker version الذي فُحص.
 - [x] مسارات التشغيل تشمل ملفات التطبيق والمigrations وبعض عقود الفحص؛ تغييرات الاختبارات `tests/db/**` والتوثيق وحدها لا تستدعي Worker deployment، لذلك لا يلزم نشر جديد بسبب تصحيح اختبارات DB أو هذا التحديث التوثيقي.
 - [x] إعداد `previews_enabled=false`؛ المقصود هنا Worker تطوير مستقل يُنشر مباشرة عند تغيّر الملفات المشمولة على development-next، وليس Cloudflare per-PR Preview.
+
+## نتيجة التحقق النهائي لهذه الدفعة — 2026-12-20 00:28 UTC
+- [x] CI run #2778 (`50559118807`) على commit `ca582f75e910a4186a10d8bb6dc2bf0c753460fe`: **build PASS + edge-functions PASS + db-invariants PASS**. جميع 114 اختبارات DB نجحت (0 failures)؛ كما نجح dependency audit وtypecheck/build.
+- [x] CI run #2777 (`50559116210`) على commit أسبق فشل في assertion واحد قديم يطابق alias `k` بدلاً من `b`؛ تم إصلاحه قبل #2778، والـrun الأحدث نجح.
+- [x] Migration `20261220045000_compat_reasoned_legacy_invoice_line_rpc.sql` مطبقة في Test وProduction. تحققنا في القاعدتين أن `public.update_draft_invoice_line` SECURITY INVOKER، و`search_path=''`، anon=false، authenticated=true، service_role=false، وتحوّل التنفيذ إلى `update_draft_invoice_line_with_reason` بسبب توافق صريح مع واجهة Worker الإنتاج القديمة.
+- [x] Cloudflare dev Worker آخر deployment: version `c23c622c-949a-490a-8897-f5f814625415` (#256) عند `2026-12-20 00:24:44 UTC`؛ Worker Builds مرتبط بفرع `development-next` ومهيأ على Supabase Test. آخر build metadata كان commit `548667ef5eed90a5b265bd0019bb9877dd2a4962` الذي أضاف migration التوافق أعلاه. لم يتم نشر Worker الإنتاج.
+- [ ] CI #2778 يثبت commit الاختبارات `ca582f75...`؛ تغييرات التوثيق اللاحقة لا تدخل في مسارات build الخاصة بالتطبيق ولا تستلزم Worker deployment. لا توجد تغييرات تطبيقية لاحقة على هذا commit.
+- [ ] تبقى موانع التسليم المذكورة أعلاه: Auth leaked-password protection من Dashboard، تفعيل النسخ الاحتياطي Production على default branch بعد مراجعة workflow QA الموجود على main والتحقق من secret metadata، Backup/Restore drill، UI smoke tests بحساب مصرح، وERP/Manager reconciliation.
