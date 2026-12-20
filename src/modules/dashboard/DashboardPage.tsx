@@ -69,6 +69,9 @@ export default function DashboardPage({language,onNavigate,widgetKeys,chartKeys,
    for(const x of [p,w,pa,d,tr,si,pi])if(x.error)throw x.error;
    setStats({products:p.count||0,warehouses:w.count||0,parties:pa.count||0,documents:d.count||0,salesInvoices:si.count||0,purchaseInvoices:pi.count||0});
    setRecent((d.data||[]) as DocumentRow[]);setTrendRows((tr.data||[]) as {document_date:string;document_type:string;status:string}[]);
+   // Reveal the dashboard as soon as its core counts and recent documents are ready.
+   // Financial/treasury aggregates continue in the background and fill their cards independently.
+   setLoading(false);
    { const recentDocs=(d.data||[]) as DocumentRow[]; if(recentDocs.length){ void (async()=>{ try{
     const recentPartyIds=[...new Set(recentDocs.map(x=>x.party_id).filter(Boolean))] as string[],recentDocIds=recentDocs.map(x=>x.id);
     const recentDocIdsKey=recentDocIds.join(",");
@@ -139,11 +142,8 @@ export default function DashboardPage({language,onNavigate,widgetKeys,chartKeys,
      const wallets= (walletAccounts.data||[]).reduce((sum:any,row:any)=>sum+(balanceMap.get(row.gl_account_id)||0),0);
     setTreasurySnapshot({currency:organization.data?.base_currency||"EGP",cash,bank,wallets});
    }else setTreasurySnapshot(null);
-   // First paint first: counts, recent documents, finance totals and treasury
-   // above are enough for the opening screen. The heavier snapshots below
-   // (AR/AP aging, profit/cash over all journals, inventory valuation) load
-   // immediately after in the same pass - they must not delay first paint.
-   setLoading(false);
+   // Core dashboard content is already visible. The remaining snapshots below
+   // (AR/AP aging, profit/cash over all journals, inventory valuation) fill in as they finish.
    await new Promise(resolve=>setTimeout(resolve,60));
    // Heavy snapshots are independent (AR/AP, profit/cash, inventory,
    // analytics movements, low-stock counts): run them concurrently instead
