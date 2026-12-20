@@ -460,3 +460,17 @@
 - [ ] استكمال UAT اليدوي، النسخ الاحتياطي/الاستعادة، والمطابقات المالية والمخزنية قبل إعلان READY.
 
 **الحالة بعد هذه الجولة: NOT READY** — أُغلقت اختبارات وإصلاحات عالية الأولوية موثقة، لكن مصدر migration واحد، وdiff سجل migrations، وبيانات فرق التكلفة التاريخي، واختبار UI اليدوي، واعتمادات الأمان وUAT ما زالت مفتوحة.
+
+
+## Cloud consolidation checkpoint — 2026-12-20 08:40 +02
+
+- `main` remains at `de32ba15de7f862b16b10bd3c9eef7e777bc5933`; no Production source, database, Auth setting, or Worker was changed in this consolidation.
+- `development-next` consolidation commits: PR #64 environment isolation `c9c438a597cdd5624654a62f087eda614f46af00`; PR #63 subcontract dispatch RPC search_path/execute-grant hardening `099727dd401db6afeee32b536d96ec6f5fd4c3fc`; PR #62 external production stage sequence/custody guards `0d7edf3cf371ec3393b56b9a12e80d200f791d63`.
+- CI passed on each PR head before merge: PR #64 run `50602004081`; PR #63 run `50602205604`; PR #62 run `50602245478`. Combined post-merge push CI was not observed; treat the individual green PR runs as component validation, not a combined release gate.
+- QA/Test `zscquwqjcjdzswbwzvsc` was read-only checked and is `ACTIVE_HEALTHY`. PostgreSQL confirms subcontract dispatch wrapper/invoker and private helper/security-definer configuration; anon and service_role cannot execute the helper. External stage dispatch/receipt functions have empty search_path and enforce parent state, sequence, accepted-yield custody, and final-receipt closure. No new QA writes were performed in this checkpoint.
+- QA/Test Security Advisor currently reports one warning: leaked-password protection disabled. The exposed PostgREST schema setting was not readable through SQL role/database settings; verify it in Supabase API settings before declaring private-schema exposure closed.
+- PR #61 was closed as superseded; its functional guards are already in `development-next`, with stronger parent-order state checks.
+- PR #25 is retargeted to `development-next`, remains Draft, and its current-head CI run `50534817233` passed all three jobs. No secret values were read; secret presence, real B2 backup, remote checksum verification, and isolated restore remain unverified. Do not merge to `main` or claim DR readiness.
+- PR #26 remains open/ready for review but is not mergeable: 202 commits ahead and 338 behind `development-next`, 41 files changed, GitHub reports conflicts, and no CI run exists for current head `e3e51e15b9594a13845fd708118ab61406f297ac`. Do not merge wholesale; continue selective migration/code review against QA/Test history.
+- The three previously approved redundant branches have been deleted. No new branch was created; `development-next` remains the sole integration branch.
+- Overall status remains **NOT READY** pending PR #25 backup/restore proof, PR #26 selective reconciliation and CI, browser E2E, Production security remediation, Manager/ERP evidence, and GL/FIFO accounting approval.
