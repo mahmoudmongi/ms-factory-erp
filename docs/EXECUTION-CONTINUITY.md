@@ -395,3 +395,17 @@ These are authorization/integrity differences, not merely a cosmetic version mis
 - لا تستخدم الحساب الوحيد الموجود على Test لإجراء اختبارات تغيير صلاحيات المستخدمين.
 - لا تعتبر مهمة إدارة المستخدمين مكتملة حتى اختبارها بهوية اختبار مخصصة.
 - الحالة الإجمالية تبقى `NOT READY — REMAINING BLOCKERS`.
+
+
+## Production output search-path hardening — applied with explicit approval — 2026-12-20
+
+- User explicitly approved applying the exact migration `20261220120000_harden_production_output_search_paths.sql` to Production.
+- Source was read from current `main` (blob SHA `e1bcc46e99574b5929dd615efe73c0f37fb1363d`). It contains only two `ALTER FUNCTION ... SET search_path = ''` statements for:
+  - `private.receive_production_output_impl(uuid,uuid,numeric,numeric,numeric,date,text)`
+  - `private.receive_subcontract_output_impl(uuid,uuid,numeric,numeric,numeric,date,text)`
+- Preflight read confirmed both Production functions still had `search_path=public, private, pg_temp`.
+- Applied only this migration to Production project `kgnucuzqiauufyiageez`; Supabase returned `success=true`.
+- Post-apply read-back confirmed both functions now have `proconfig = {search_path=""}`.
+- Production migration ledger records `version=20261220203522`, `name=harden_production_output_search_paths` (the migration tool assigned its execution version). No manual ledger repair was performed.
+- This was a function-security metadata change only. No data rows, costing logic, accounting entries, Edge Functions, or Cloudflare Workers were changed.
+- Production Worker remains at version 346. Runtime acceptance for admin-create-user and the other outstanding QA/security/backup/UI gates remain open; project is not closed.
