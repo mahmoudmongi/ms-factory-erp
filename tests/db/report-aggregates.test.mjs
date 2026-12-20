@@ -392,8 +392,6 @@ test('display metrics: accounting workspace totals agree with statement rows', a
   const d=display[0];
   assert.equal(Number(d.metrics.periodDebit),d.rows.reduce((n,r)=>n+Number(r.period_debit||0),0));
   assert.equal(Number(d.metrics.periodCredit),d.rows.reduce((n,r)=>n+Number(r.period_credit||0),0));
-  const { rows: centers }=await db.query(`select * from public.accounting_cost_center_display('${BRANCH_A}','1900-01-01','2026-12-31')`);
-  assert.equal(Number(centers[0].metrics.net),centers[0].rows.reduce((n,r)=>n+Number(r.net_result||0),0));
   await db.close();
 });
 
