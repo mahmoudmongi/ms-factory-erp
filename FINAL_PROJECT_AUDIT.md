@@ -58,3 +58,28 @@ The latest GitHub CI run on the audited commit is fully successful (run `5055945
 ## Final decision
 
 `NOT READY — REMAINING BLOCKERS`. A green CI and healthy project connections are necessary but insufficient. See `FINAL_REMAINING_TASKS.md` and `FINAL_DEPLOYMENT_REPORT.md`.
+
+
+## Additional manufacturing incident investigation — 2026-12-20
+
+### SQLSTATE 22023 root cause found from live Production logs
+
+- Queried the live unified PostgreSQL logs for SQLSTATE `22023` (24-hour window).
+- Production contained four repeated PostgREST calls between 2026-12-19 11:59:29 and 12:13:16 UTC, all with the same exact database message: `The first subcontract stage transfers directly from the primary subcontractor; do not select a warehouse`.
+- This is not a stock shortage or a missing material. The first external stage is designed to move semi-finished output directly from the primary subcontractor to the first-stage contractor, so its dispatch must pass `p_warehouse_id = NULL`. A company warehouse is required only for a subsequent stage receiving accepted output from the preceding stage.
+- Current `development-next` source in `src/modules/production/ProductionStagesPage.tsx` has the correct distinction: `requiresDispatchWarehouse(op)` is false for the first subcontract stage and the RPC sends `p_warehouse_id: null`; later stages require and validate an active branch warehouse.
+- Added explicit regression contract assertions to `scripts/check-operational-workflows.mjs` in commit `d5ea68cb5ddbabf332a5d47d8847a2145d77b4a0`. Its CI run `50562862440` was queued at the time of this update; do not record it as passing until completed.
+- No newer matching Production 22023 event was returned after the four historical calls in the queried window. This is encouraging but not a substitute for authenticated UI retesting against the deployed build.
+- The Production Worker was not deployed or modified. The source fix is therefore not declared live in Production.
+
+### Deeper Test ↔ Production function-definition comparison
+
+- Compared live `pg_get_functiondef` hashes for public/private functions: Test 445, Production 453.
+- Same-signature function bodies differ for **51** functions; one private function exists only on Test and nine private Manager-import functions exist only on Production.
+- All **11/11** public views have matching definitions.
+- The six key manufacturing material/dispatch helpers inspected (`issue_production_materials_selected_impl`, `issue_production_materials_impl`, `dispatch_subcontract_materials_impl`, `dispatch_external_production_operation_impl`, `dispatch_subcontract_external_operation_impl`, and `receive_subcontract_external_operation_impl`) have matching Test/Production definitions.
+- This reinforces that migration ledger parity cannot be fixed by blindly replaying SQL. Each function-body difference needs owner, dependency, and data-effect classification before any forward-only change.
+
+### Log interpretation caution
+
+The Test project's 22023 log results include deliberate negative tests and CI rollback assertions; those are expected validation failures, not user-facing production incidents. The four repeated first-stage warehouse errors were found in Production PostgREST logs.
