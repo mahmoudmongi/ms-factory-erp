@@ -28,15 +28,14 @@ with register_docs as materialized (
   from register_docs d
   where d.document_type='purchase_invoice' and d.status='posted' and d.document_number ~ '^[0-9]+$'
 ), purchase_companions as materialized (
-  select d.id as document_id,j.id as journal_id
+  select d.id as document_id,d.branch_id,j.id as journal_id
   from purchase_docs d join public.journals j
     on j.branch_id=d.branch_id and j.status='posted' and j.journal_number='MGRJV-P'||d.document_number
 ), purchase_linked_journals as (
   select document_id,journal_id from purchase_companions
   union
   select c.document_id,j.id from purchase_companions c
-    join public.journals j on j.reversal_of=c.journal_id
-    where j.branch_id in (select branch_id from purchase_docs) and j.status='posted'
+    join public.journals j on j.reversal_of=c.journal_id and j.branch_id=c.branch_id and j.status='posted'
   union
   select d.id,j.id from purchase_docs d join purchase_companions c on c.document_id=d.id
     join public.journals j on j.branch_id=d.branch_id and j.status='posted'
