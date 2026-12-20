@@ -10,6 +10,10 @@ const searchPathMigration = read("supabase/migrations/20261208062931_secure_subc
 const externalOperationsMigration = read("supabase/migrations/20261204202536_subcontract_job_external_operations.sql");
 const dropUsageMigration = read("supabase/migrations/20261217110000_drop_legacy_material_usage_rpcs.sql");
 
+assert.match(page, /import \{[^}]*PackageCheck[^}]*\} from "lucide-react"/, "Subcontracting page icons must be explicitly imported.");
+assert.doesNotMatch(page, /\bClipboardCheck\b/, "Subcontracting page must not render an unbound ClipboardCheck icon.");
+assert.match(page, /\[reworkMaterials,setReworkMaterials\]=useState<ReworkMaterial\[\]>\(\[\]\)/, "Subcontracting rework material state must be declared before its cost helpers.");
+assert.match(page, /const jobReworkValue=\(id:string\)=>reworkMaterials\.filter\(x=>x\.source_id===id\)/, "Subcontracting rework cost aggregation must read the declared rework material state.");
 assert.match(page, /legacyUnposted=receiptRows\.length===0&&Number\(j\.received_quantity\)>0/);
 assert.match(page, /no stock receipt is recorded; inventory remains unchanged/i);
 assert.match(page, /mats\.some\(m=>Number\(m\.sent_quantity\)<Number\(m\.planned_quantity\)\)/);
