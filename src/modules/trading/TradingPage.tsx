@@ -204,7 +204,7 @@ export default function TradingPage({language,kind,canWrite=false,canTreasuryVie
   function lineUnitFactor(productId:string,unit:string){if(!unit)return 1;const product=products.find(p=>p.id===productId);if(product&&unit===product.base_unit)return 1;return productUnits.find(u=>u.product_id===productId&&u.unit_code===unit)?.conversion_to_base||1;}
  function addDraftLine(){const product=products[0];setDraftLines(lines=>[...lines,{product:product?.id||"",productSearch:product?productSearchLabel(product):"",variant:product?.variants[0]?.id||"",unit:product?.base_unit||"",quantity:"1",price:"0",discount:"0"}]);}
  function removeDraftLine(index:number){setDraftLines(lines=>lines.length>1?lines.filter((_,i)=>i!==index):lines);}
- const filtered=useMemo(()=>rows.filter(r=>(!dateRange.from||r.document_date>=dateRange.from)&&(!dateRange.to||r.document_date<=dateRange.to)&&[r.document_number,shortDocumentNumber(r.document_number),r.party?.party_code||"",shortDocumentNumber(r.party?.party_code||""),r.party?.name_ar||"",r.party?.name_en||"",...r.lines.flatMap(l=>[l.product?.sku||"",shortDocumentNumber(l.product?.sku||""),l.product?.barcode||"",shortDocumentNumber(l.product?.barcode||""),...(l.product?.variants.map(v=>v.barcode||"")||[])])].some(v=>v.toLowerCase().includes(query.trim().toLowerCase()))),[rows,query,dateRange]);
+ const filtered=rows;
  const visibleOrders=filtered;
  const sum=orderAmountTotal;
  const selectedDocumentDraftTotal=selectedDocument?selectedDocument.lines.reduce((sum,line)=>{const draft=documentLineDraft(line);return sum+Math.max(0,Number(draft.quantity)*Number(draft.price)-Number(draft.discount));},0):0;
