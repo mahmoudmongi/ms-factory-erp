@@ -1711,3 +1711,10 @@ No PR25/PR26, Production data, Production Worker, Supabase reset, or migration l
 - [x] Compared public/private function definitions: 445 Test, 453 Production; 51 same-signature definitions differ; one private Test-only and nine private Production-only Manager-import functions. All 11 views match. Six key manufacturing issue/dispatch helpers match exactly.
 - [ ] Review the 51 function differences individually before migration parity changes. Do not replay historical migrations or modify migration ledgers.
 
+
+
+## Production backup preflight — 2026-12-20
+
+- [x] Executed one-time read-only secret preflight. Run `50562871163` confirmed all five required GitHub Actions secrets are empty/unavailable: `PRODUCTION_DATABASE_URL`, `B2_BUCKET`, `B2_KEY_ID`, `B2_APP_KEY`, `B2_REGION`.
+- [x] Preflight exited before database connection or B2 bucket access. No backup or object mutation occurred.
+- [ ] Add the five values through GitHub repository Actions Secrets (never in source/chat), rerun preflight, verify Production ref and B2 bucket access, then run guarded backup and isolated restore drill.
