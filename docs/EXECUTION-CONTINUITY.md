@@ -30,7 +30,7 @@
 | 4. API والأمان | Completed | مراجعة Test: 103/103 public tables عليها RLS، لا public SECURITY DEFINER، لا anon table grants/policies، 33 public invoker display RPCs فقط متاحة anon؛ source parity للـ Edge Functions مطابق. اكتُشفت 3 سياسات users.manage غير مقيدة بالنطاق؛ تم تحويلها للمهمة 5. |
 | 5. إدارة المستخدمين والصلاحيات | In Progress | تم حظر direct browser writes على جداول الأدوار/الصلاحيات في Test؛ إضافة hierarchy checks وSuper Admin/branch protection وrollback checks؛ أضيف خيار Inherit لمنع module overrides من توسيع صلاحيات الدور الجزئية؛ CI النهائي قيد التنفيذ، ثم إعادة نشر Test والتحقق. |
 | 6. مراجعة الأداء | Completed | Dashboard وSales/Purchase/Invoices/Settlements/Treasury/Inventory/Production/Subcontracting/Reports. |
-| 7. قاعدة بيانات Test | In Progress | EXPLAIN، الفهارس، RLS، RPC performance، تكافؤ النتائج؛ Test فقط. |
+| 7. قاعدة بيانات Test | Blocked — migration ledger reconciliation | EXPLAIN، الفهارس، RLS، RPC performance، تكافؤ النتائج؛ Test فقط. |
 | 8. الاختبارات الوظيفية | Pending | workflows الأساسية على Test ببيانات اختبار معزولة وتنظيف آمن. |
 | 9. التكامل النهائي | Pending | diff، الاختبارات الشاملة، CI، الأسرار، dependencies، main/preview parity دون افتراض. |
 | 10. تقرير الإغلاق | Pending | تقرير موثق بالنتائج والقيود والموافقات المطلوبة. |
@@ -187,3 +187,20 @@
 - لا يوجد دليل أداء واقعي كافٍ لتغيير SQL أو الفهارس بأمان؛ لم تُجرَ أي تغييرات كود أو DB ضمن المهمة 6. يلزم قياس مستخدمين/بيانات اختبار اصطناعية واقعية معزولة لإكمال القياس الكمي.
 - لا تغيير لسلوك DateRangeFilter أو أي منطق مالي/مخزون/FIFO.
 - المهمة التالية: 7 — مراجعة قاعدة بيانات Test، read-only أولاً، ومقارنة migrations/schema مع main؛ لا Production.
+
+
+## المهمة 7 — قاعدة بيانات Test (مراجعة read-only مكتملة؛ إصلاح السجل محجوب)
+- تم التحقق من مشروع Test فقط `zscquwqjcjdzswbwzvsc`؛ لم يتم الاتصال بقاعدة Production لإجراء أي تغيير.
+- جرد الجداول: 103 public tables، جميعها RLS enabled؛ لا جدول RLS بلا سياسة؛ لا public SECURITY DEFINER؛ لا anon table grants؛ لا anon EXECUTE على دوال SECURITY DEFINER؛ 32 public functions متاحة لـ anon وكلها ليست SECURITY DEFINER؛ لا constraints غير validated ولا invalid indexes.
+- CI Run `50646815427` على SHA `44c20aae`: وظيفة `db-invariants` نجحت، وسجل الاختبار يثبت `133/133` اختباراً ناجحاً، صفر فشل.
+- مراجعة صلاحيات إدارة المستخدمين موثقة أعلاه؛ لا تغيير DDL جديد في هذه المرحلة.
+- اختلاف مهم عن وثائق التدقيق التاريخية: قراءة ledger الحية الحالية على Test أعادت 440 rows، و426 distinct migration names، و10 أسماء مكررة، وصفر duplicate versions. هذا supersedes الأرقام التاريخية 400/394 في `FINAL_REMAINING_TASKS.md` و`docs/MIGRATION_LEDGER_RECONCILIATION.md`؛ لا تعتمد تلك الأرقام دون إعادة قياس.
+- التكرارات الحالية:
+  - `purchase_invoice_display`: 4 versions.
+  - `purchase_invoice_register_display`: 4 versions.
+  - `accounting_cost_center_statement`, `accounting_cost_centers`, `accounting_financial_statements`, `accounting_report_branch_filter`, `dashboard_drilldown_display`, `enforce_positive_one_sided_journal_lines`, `report_table_display`, `revoke_public_execute_from_draft_mutation_impls`: نسختان لكل اسم.
+- لا يوجد duplicate version أو constraint/index غير صالح في Test. مع ذلك، اختلاف أسماء/إصدارات السجل يحتاج خطة إصلاح مدعومة من Supabase CLI migration repair ومقارنة مصدرية كاملة؛ لا توجد أداة إصلاح آمنة متاحة عبر الاتصال الحالي. ممنوع تعديل `supabase_migrations.schema_migrations` يدوياً أو إعادة تشغيل migrations تاريخية.
+- Performance advisor لا يعرض مشاكل قابلة للتنفيذ؛ unused-index advisory معلوماتي فقط بسبب انخفاض بيانات Test.
+- لا توجد كتابة أو Migration على Test في هذه المرحلة؛ ولا أي كتابة/تغيير على Production.
+- المهمة 7 مغلقة كمراجعة، لكن إغلاق المشروع يظل محجوباً بسبب ledger reconciliation الآمن.
+- المهمة التالية: 8 — الاختبارات الوظيفية، مع فصل اختبارات PGlite/transaction rollback عن قبول الواجهة الحي.
