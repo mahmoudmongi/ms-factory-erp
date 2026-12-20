@@ -1767,3 +1767,11 @@ No PR25/PR26, Production data, Production Worker, Supabase reset, or migration l
 - [x] Dry-run of journal party-attribution migrations on Test was wrapped in BEGIN/ROLLBACK; zero rows matched and no persistent data change occurred. Production currently has 166 attributed journal lines.
 - [ ] Do not replay the attribution data migration until a sanitized Manager-like fixture or approved data clone is available.
 - [ ] Confirm PostgREST exposed schemas exclude `private` before closing private SECURITY DEFINER review.
+
+
+## Production hotfix PR validation — 2026-12-20
+
+- [x] PR #51 CI run `50563425686` passed all three jobs: build, Edge Functions, DB invariants.
+- [x] PR #51 is mergeable and contains only the first-subcontract-stage direct-dispatch fix plus regression assertion.
+- [ ] Do not merge until separate Production Worker deployment approval is given; merge to `main` triggers Production deployment.
+- [x] PR25 and PR26 remain untouched.
