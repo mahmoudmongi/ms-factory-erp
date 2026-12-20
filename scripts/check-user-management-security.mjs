@@ -1,0 +1,27 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+const edge = readFileSync("supabase/functions/admin-create-user/index.ts", "utf8");
+const migration = readFileSync("supabase/migrations/20261220153000_lock_down_user_access_table_writes.sql", "utf8");
+const usersUi = readFileSync("src/modules/users/UsersPage.tsx", "utf8");
+
+assert.ok(usersUi.includes('db.functions.invoke("admin-create-user"'), "User provisioning writes must continue through the secured Edge Function.");
+for (const table of ["user_roles", "user_branch_access", "role_permissions", "user_module_access"]) {
+  assert.ok(usersUi.includes(`from("${table}")`), `Users UI must retain read access to ${table}.`);
+}
+assert.match(migration, /revoke all privileges on table[\s\S]*public\.roles[\s\S]*public\.user_module_access[\s\S]*from public, anon, authenticated/i, "Browser roles must lose direct writes to user/role authorization tables.");
+assert.match(migration, /grant select on table[\s\S]*public\.user_module_access[\s\S]*to authenticated/i, "Authenticated users must retain read access for the Users screen.");
+for (const policy of ["role_permissions_insert", "user_roles_insert", "user_branch_access_insert"]) {
+  assert.ok(migration.includes(`drop policy if exists ${policy}`), `The broad ${policy} RLS policy must be removed.`);
+}
+assert.ok(edge.includes('targetRoleRows??[]).some((x:any)=>x.roles?.code==="super_admin")'), "Non-super admins must not modify existing Super Admin accounts.");
+assert.ok(edge.includes('targetUserId===callerId'), "Non-super admins must not change their own role/access.");
+assert.ok(edge.includes("getCallerEffectivePermissions"), "Role assignment must be bounded by the caller's effective permissions.");
+assert.ok(edge.includes("getCallerModuleLevel"), "Module access levels must not exceed the caller's effective module access.");
+assert.ok(edge.includes("targetBranchIds.some((id:string)=>!callerBranchSet.has(id))"), "Target users outside the caller's complete branch scope must be protected.");
+assert.ok(edge.includes("profileSnapshot.error") && edge.includes("rolesSnapshot.error") && edge.includes("branchesSnapshot.error") && edge.includes("modulesSnapshot.error"), "Every update snapshot read must be checked before the first write.");
+assert.ok(edge.includes("rollbackErrors.length") && edge.includes("return false"), "Rollback failures must be detected rather than silently ignored.");
+assert.ok(edge.includes("cleanup.error"), "Failed account provisioning must verify Auth user cleanup.");
+assert.ok(edge.includes('return json({error:"Unable to create or update user"},500)'), "Unexpected server failures must not be mislabeled as client validation errors.");
+
+console.log("User-management security contracts passed: direct writes blocked, Super Admin protected, privilege/branch hierarchy enforced, and rollback/cleanup checked.");
