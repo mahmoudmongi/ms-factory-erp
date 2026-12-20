@@ -1,3 +1,61 @@
+- [x] تمت مزامنة no-op ledger marker `20261220013000_restore_guarded_rpc_and_branch_settlement_parity` على Production أيضاً ليطابق Test؛ الملف في GitHub أعيد ضبطه ليظل تعليقاً فقط كما هو مسجل في ledger. الترحيل الفعلي يظل `20261220013100`.
+## تصحيح عرض تسوية الفواتير على مستوى الفرع — 2026-12-20
+
+- [x] اكتُشف أن تعريف Production القديم لـ`invoice_settlement_status` كان يجمع manual settlement pool على مستوى party/account عبر فروع المؤسسة، بينما Test يقيّده بالفرع.
+- [x] بعد نقل الـhelpers المطلوبة في الترحيل السابق، نُقل تعريف Test المعتمد للـview إلى Production عبر `20261220014000_branch_scope_invoice_settlement_status_view.sql`.
+- [x] طُبق الترحيل على Test ثم Production.
+- [x] تحقق التطابق التام بين تعريف الـview في Test وProduction باستخدام MD5 لـ`pg_get_viewdef`: `e6357099d73471a0db247e4792180c81`.
+- [x] تحقق وجود FIFO partition حسب `branch_id, party_id, document_type`، مع `security_invoker=true` و`security_barrier=true`.
+- [x] SELECT متاح لـauthenticated ومرفوض عن anon. لا توجد Security Critical بعد التغيير.
+- [ ] لا توجد عينة فواتير ظاهرة في سياق استعلام SQL الحالي (القراءة أعادت 0 صفوف سابقاً)، لذلك يلزم اختبار UI بحساب مصرح لديه فواتير حقيقية قبل إغلاق قبول التسويات.
+- [ ] CI للترحيل الجديد `6e9d2edae3377af8de5f8204a5aca382d2eddfc9` بدأ بحالة queued ويجب انتظار نتيجته.
+- [x] فُحصت صلاحيات الجداول الأساسية التي يعتمد عليها `invoice_settlement_status`: SELECT متاح لـauthenticated وservice_role ومرفوض عن anon، وRLS مفعّل على جميع الجداول التي تم فحصها.
+- [x] فُحصت جداول `private.manager_import_*`: لا توجد صلاحيات SELECT/INSERT لـanon أو authenticated أو service_role، وRLS مفعّل على الجداول التي يذكرها Advisor؛ لذلك ملاحظات INFO عن غياب policies ليست تعرضاً مباشراً عبر هذه الأدوار. جدول exceptions غير مفعّل عليه RLS لكنه كذلك بلا grants لهذه الأدوار.
+## استكمال أمان RPC وتسوية الفواتير — 2026-12-20 (دفعة ثانية)
+
+- [x] أضيفت `20261220013100_apply_guarded_rpc_and_branch_settlement_parity.sql` إلى development-next وطُبقت فعلياً على Test ثم Production.
+- [x] نُقلت إلى Production private implementations التي كانت مفقودة: `create_expense_voucher_draft_impl`, `update_draft_invoice_line_with_reason_impl`, `update_draft_trade_document_line_with_reason_impl`.
+- [x] نُقلت helpers المعتمدة لحساب المدفوع/المرتجع/المردود/التسوية اليدوية: `invoice_paid_amount`, `invoice_returned_amount`, `invoice_refunded_amount`, `invoice_manual_settlement_pool`.
+- [x] استُبدلت wrappers الأربع على Production بنسخ Test المراجعة: `create_expense_voucher_draft`, `invoice_settlement_for_branch`, `update_draft_invoice_line_with_reason`, `update_draft_trade_document_line_with_reason`. wrappers أصبحت SECURITY INVOKER وempty search_path.
+- [x] تحقق catalog على Test وProduction: جميع wrappers authenticated-only؛ anon وservice_role ممنوعان؛ private implementations SECURITY DEFINER محمية بـauth.uid/branch permission checks، empty search_path، authenticated-only.
+- [x] Security scan Production بعد الدفعة: لا Critical ولا تحذيرات SECURITY DEFINER قابلة للاستدعاء من authenticated؛ بقي تحذير Auth واحد فقط وهو leaked password protection disabled.
+- [x] فحص قراءة view على Production نفذ دون SQL error وأعاد 0 صفوف في سياق الاستعلام الحالي؛ هذا لا يثبت اختبار عينة فاتورة فعلية، لذلك يلزم smoke test بحساب مستخدم مصرح وبيانات فعلية.
+- [ ] لم تنفذ عمليات كتابة/إنشاء مستندات اختبار على Production. لم تتغير أرصدة أو مستندات أو قيود أو مخزون.
+- [ ] ملاحظة ledger: الاسم `20261220013000_restore_guarded_rpc_and_branch_settlement_parity` سُجل أولاً بعملية no-op (تعليق فقط) أثناء التحضير؛ الترحيل الفعلي الكامل هو `20261220013100_apply_guarded_rpc_and_branch_settlement_parity`. لا تعدل ledger يدوياً.
+- [ ] CI للـcommit `5da5068a18ba0fb7143d847edcf56b04f8a00b36` يحتاج متابعة قبل إعلان PASS.
+- [ ] ما زال Leaked Password Protection يتطلب تفعيل إعداد Auth من لوحة Supabase/إعدادات Auth؛ لم يتغير هنا.
+- [ ] تبقى migration ledger divergence العامة ومراجعة بقية الترحيلات الـ38/59 واختبارات القبول الشاملة وBackup/Restore موانع تسليم.
+
+## تطبيق إصلاحات أمان محددة على Test وProduction — 2026-12-20
+
+- [x] أضيفت migration `20261220010000_invoice_settlement_view_invoker.sql` إلى development-next وطُبقت على Test ثم Production. التغيير metadata-only: الإبقاء على حسابات العرض الحالية مع `security_invoker=true` و`security_barrier=true` دون تعديل مستندات أو أرصدة.
+- [x] تحقق Production بعد التطبيق: view options صحيحة؛ SELECT متاح لـauthenticated وservice_role، ومرفوض عن anon. فحص Supabase Security Critical أصبح `issues=[]` (لا توجد Critical).
+- [x] أضيفت migration `20261220011000_harden_journal_and_return_edit_rpcs.sql` وطُبقت على Test ثم Production.
+- [x] تحولت wrappers الثلاثة `create_journal_draft`, `edit_draft_purchase_return`, `edit_draft_sales_return` إلى SECURITY INVOKER مع empty search_path؛ التنفيذ authenticated فقط، وanon/service_role مرفوضان.
+- [x] أزيلت صلاحيات anon وservice_role من private implementations الثلاثة، وضُبط search_path إلى empty. بقيت implementations SECURITY DEFINER لأنها تنفذ الكتابة بعد التحقق من الهوية والصلاحيات.
+- [x] تحقق Production catalog بعد التطبيق يطابق Test في الدوال الست أعلاه.
+- [ ] ما زالت 4 تحذيرات RPC على Production: `create_expense_voucher_draft`, `invoice_settlement_for_branch`, `update_draft_invoice_line_with_reason`, `update_draft_trade_document_line_with_reason`. لا يمكن تحويلها بأمان قبل توفير/مراجعة implementations الخاصة المفقودة في Production ومراجعة اعتماديات settlement.
+- [ ] تحذير Auth Leaked Password Protection ما زال قائماً؛ لا يتوفر connector action لتعديل Auth security configuration من هذه الجلسة.
+- [ ] CI run `50553177228` المرتبط بآخر migration كان قيد التنفيذ عند التحقق؛ لا يسجل PASS قبل اكتماله.
+- [ ] بقية migration ledger divergence ومراجعة التغييرات المالية/المخزنية واختبارات القبول وBackup/Restore ما زالت موانع تسليم مستقلة.
+
+## تحقق أمني وتشغيلي إضافي — 2026-12-20
+
+- [x] إعادة فحص Test مباشرة بعد آخر migrations: جميع RPCs العامة السبعة محل التدقيق (create_expense_voucher_draft, create_journal_draft, تعديلا المرتجعات، invoice_settlement_for_branch، وتعديلا سطور الفواتير/المستندات) هي SECURITY INVOKER؛ EXECUTE لـauthenticated فقط، ومرفوض عن anon وservice_role.
+- [x] إعادة فحص Test view public.invoice_settlement_status: security_invoker=true وsecurity_barrier=true؛ SELECT لـauthenticated فقط، ومرفوض عن anon.
+- [x] إعادة فحص Production: ما زال فحص Supabase يعيد Critical واحداً مؤكداً على public.invoice_settlement_status بوصفه Security Definer View. لم تُنفذ أي كتابة أو migration أو نشر على Production.
+- [ ] CI run 50552580003 على commit a1d0d608ca6a7bb273ab03b9e5d6056113b579f5: build وedge-functions نجحا؛ db-invariants ما زال قيد التنفيذ عند فحص قاعدة البيانات. لا يُسجل كنجاح كامل قبل اكتماله.
+- [ ] لا يزال إغلاق اختلاف migration ledger بين Test وProduction يتطلب مراجعة SQL دلالية لكل migration؛ لا يجوز تسوية الأرقام أو نسخ schema عشوائياً.
+- [ ] لا يزال اختبار E2E مصادق عليه لدورة صرف الخامات والإرسال الخارجي، واختبار Backup/Restore، واختبارات القبول متعددة الفروع، ومراجعة الوحدات المتبقية موانع تسليم.
+
+## تحديث 2026-12-20 — اختبار تكرار خامة صرف أمر التصنيع
+- [x] مراجعة PR #48: تغيير اختبار واحد فقط في `tests/db/operations.test.mjs`؛ لا migrations ولا تغييرات على قاعدة حية. CI run `50544583127` نجح بالكامل: build وedge-functions وdb-invariants.
+- [x] دمج PR #48 squash في `development-next` بالالتزام `85f919512c1c5368ed4309c104104aacbe8ae7c9`.
+- [x] اختبار PGlite يرسل نفس material_id مرتين (25 + 25 مقابل مخطط 40)، ويتوقع SQLSTATE `23514` ويتحقق من عدم بقاء كمية مصروفة أو حركة مخزون أو تغيير حالة أمر التصنيع.
+- [x] اختبار حي مماثل على Supabase Test بمستخدم فعلي وfixture معزول؛ رفض العملية بـ`23514`، وبقيت الكمية المصروفة صفراً، ولم تنشأ حركة مخزون، وظل الأمر `released`. نفذ داخل transaction مع `ROLLBACK`، وتحققنا من اختفاء كل fixture (الفترة المالية، أمر التصنيع، مواد الأمر، الحركات، والجرد المؤقت).
+- [x] Migration `coa_posting_guards` طبقت على Test فقط باسم `coa_posting_guards_reviewed_test` بعد التحقق أن الحسابين 1100 و1110 بلا journal_lines؛ بعد التطبيق أصبح `allow_posting=false` لكليهما، ولم تُمس Production.
+- [ ] ما زال اختبار E2E حي لصرف الخامات/الإرسال الخارجي بنموذج مخزون معزول غير مكتمل، كما أن سبب البلاغ الأصلي SQLSTATE 22023 لم يُحسم من السجلات المتاحة.
+
 # خارطة استكمال وتسليم MS Factory ERP
 
 ## تحديث 2026-12-19 — اختبارات التراجع الذري لصرف الخامات
@@ -1046,10 +1104,10 @@
 
 - [x] دمج PR #36 في `development-next` بالـSquash بعد اكتمال CI بالكامل: build وedge-functions وdb-invariants كلها PASS. Commit الدمج: `8c508a55bf9084853a2b22604211f6099157cc21`.
 - [x] اختبار PGlite في PR #36 يثبت رفض تكرار نفس خامة التصنيع في payload بكميات مجمعة تتجاوز المتبقي، مع rollback كامل دون تحديث كمية الصرف أو ترك حركة مخزون.
-- [ ] تقوية `private.dispatch_external_production_operation_impl` على مستوى قاعدة البيانات، وليس الواجهة فقط: حالة أمر الأب، تسلسل المراحل السابقة، الحد الأقصى للإنتاج المقبول من المرحلة السابقة، custody المقبول المتاح بالمخزن المحدد بعد خصم ما أُرسل للمرحلة الحالية، والتحقق من المؤسسة/الفرع والمخزن النشط.
-- [ ] مراجعة `private.receive_external_production_operation_impl` لمنع الاستلام لأمر مغلق/غير صالح مع الحفاظ على الاستلام الجزئي الصحيح.
+- [x] تقوية `private.dispatch_external_production_operation_impl` على مستوى قاعدة البيانات: التحقق من جاهزية أمر الأب بعد صرف الخامات، منع تجاوز المراحل السابقة، وقصر إرسال المرحلة التالية على المقبول المستلم من المرحلة الخارجية السابقة في المخزن نفسه بعد خصم ما أُرسل بالفعل، مع التحقق من صلاحية المخزن والفرع.
+- [x] مراجعة وإصلاح `private.receive_external_production_operation_impl`: رفض الاستلام قبل جاهزية أمر الأب أو بعد الاستلام النهائي، منع كسر تسلسل المراحل، الحفاظ على الاستلام الجزئي، وإكمال المرحلة اللاحقة وفق العائد المقبول الفعلي من المرحلة السابقة.
 - [ ] إضافة اختبارات PGlite مباشرة لاستدعاء RPCs: رفض draft/closed، رفض تجاوز المرحلة السابقة، رفض مخزن بلا رصيد custody، قبول المخزن الصحيح بعد الاستلام، وعزل المؤسسة/الفرع.
-- [ ] **حالة التنفيذ:** اكتمل تحليل فجوة DB في migration `20261204135104_external_production_operation_stages.sql`. لم تُنشأ migration ولم تُطبق أي كتابة أو migration على Supabase Test أو Production في هذه المرحلة. يلزم إنشاء migration محلياً بأمر Supabase CLI `supabase migration new` ثم تشغيل `npm run test:db` وCI قبل الدمج.
+- [x] **حالة التنفيذ:** أُنشئت Migration مستقلة واختُبرت على Supabase Test، ثم أضيفت إلى `development-next` بعد نجاح اختبارات PGlite وCI. راجع PR #41 وملفي Migration `20261219200403` و`20261219200508`.
 - [ ] استكمال QA E2E ببيانات اختبار ومستخدم مصادق؛ توفر publishable key في Test لا يثبت وحده اكتمال مسار التشغيل الحي.
 - [ ] لا يُجرى أي تعديل على Production، ولا تشغيل migrations عليه، ولا نشر إنتاجي ضمن هذا المسار.
 
@@ -1066,11 +1124,11 @@
 - [ ] ما زال PR #26 بلا CI على head الحالي `1511e024a08d7e2b6894c476553953674d0807b1`، كما لم تكتمل مراجعة كل الملفات الـ41. أبقه Draft، واستخرج فقط الملفات/التغييرات التي لا يوجد لها مقابل في التطوير وبعد مراجعة كل diff واختبارها.
 
 ### PR #25 — النسخ الاحتياطي وحذف workflow القديم
-- [x] PR #25 ما زال Draft ومفتوحاً؛ CI الناجح الوحيد المعروف هو run `50496480338` على head أقدم `0b0e65b03468afa70913d71c83d5a75f5ca8ad5b`.
-- [x] بعد تحديث التطوير، فرع PR #25 متباعد أيضاً (24 ahead / 113 behind). لا تدمجه مباشرة إلى `main` أو `development-next` قبل إعادة تأسيس ومراجعة التغييرات على القاعدة الصحيحة.
+- [x] PR #25 ما زال Draft ومفتوحاً؛ CI run `50534817233` نجح على الرأس المحدّث `b18639838659921a0d90c37e1164d0aac33e71ce` (Build وEdge Functions وDB Invariants). لم يُشغّل Backup حقيقي.
+- [x] PR #25 يستهدف `main` مباشرة، وهو 24 commit ahead / 0 behind من قاعدته `main` عند آخر مقارنة؛ لا تدمجه قبل استيفاء بوابات التشغيل الفعلية أدناه.
 - [x] ملف `docs/BACKUP_RUNBOOK.md` يحدد الأسرار الخمسة المطلوبة: `PRODUCTION_DATABASE_URL`, `B2_BUCKET`, `B2_KEY_ID`, `B2_APP_KEY`, `B2_REGION`. لم يتم التحقق من وجودها أو صحة قيمها؛ لا تشغّل Backup workflow قبل إثبات جاهزيتها دون كشف القيم.
 - [ ] لا يوجد حتى الآن دليل على Backup إنتاج حقيقي مرفوع إلى B2 أو مطابقة SHA-256/الأحجام البعيدة أو isolated restore drill. أبقِ PR #25 Draft حتى إتمامها.
-- [ ] عند معالجة PR #25، احتفظ بحواجز Production backup، ولا تعطل `test-migrate.yml` المعتمد لبيئة Test الحالية. يجب أن يكون أي تعديل workflow منفصلاً ومراجعاً مع التأكد من عدم توجيه أي مسار إلى Production بالخطأ.
+- [x] أُزيل `.github/workflows/qa-migrate.yml` الخطير من `main` عبر PR #42 (merge `d16ef0f12190a6fd135817d11ea1f0a9893de0fa`) بعد نجاح CI run `50534723408`. تم التحقق أن `test-migrate.yml` ما زال موجوداً في `development-next`.
 
 ### حدود التنفيذ
 - لم تُكشف أو تُقرأ قيم GitHub Secrets، ولم يُشغّل Backup، ولم تُنفذ أي تغييرات على Supabase Production.
@@ -1097,15 +1155,15 @@
 - [x] وصف PR #26 الحالي يحتوي أرقاماً متضاربة عن التباعد: نصه يذكر 186 ahead / 18 behind، بينما سجل المقارنة الأقدم في هذه الخارطة يذكر 201 ahead / 104 behind. لم أعتمد أياً منهما كرقم حالي دون Compare API موثوق؛ يلزم إعادة المقارنة قبل أي rebase أو cherry-pick.
 - [x] نص PR #26 يذكر أن سجل Test أصبح 318 بعد تطبيق 26 migration، لكن الفحص الحي الأحدث الموثق في هذا المستودع يسجل 350 migration وآخرها `20261219163139_fix_invoice_settlement_tax_inclusion`. لذلك لا تستخدم ادعاءات PR التاريخية كخط أساس حالي ولا تعاود تطبيق migrations منه.
 - [ ] لا تدمج PR #26. استخرج فقط التغييرات المفيدة بعد إعادة تأسيسها على `development-next`، وإضافة اختبارات، وتشغيل CI على الرأس الجديد، ومراجعة كل migration مقابل سجل Test الفعلي.
-- [ ] لم تُنشأ migration التصنيع الخارجي في هذه الخطوة؛ ما زالت فجوة DB المسجلة أعلاه بحاجة إلى بيئة محلية فيها Supabase CLI وPGlite harness. لم تُنفذ أي كتابة أو migration على Test أو Production.
+- [x] تم إنشاء Migration التصنيع الخارجي وتطبيقها على Test فقط، مع اختبار تكامل SQL باستخدام fixtures اصطناعية داخل `BEGIN/ROLLBACK`، واختبار PGlite/CI ناجح. لم تُنفذ أي كتابة أو Migration على Production.
 
 
 ## تحقق تكميلي من حالة البيئات وPR #25 — 2026-12-19
 
 - [x] أُعيدت مقارنة PR #26 فعلياً باستخدام Compare API: `development-next` عند `d8272c0b5585889c67710e974a307f3d80389445` مقابل `delivery-audit-fixes-20261219` عند `1511e024a08d7e2b6894c476553953674d0807b1`: **201 commits ahead / 106 behind**، ونقطة الالتقاء `996882d36019d996ee7e80d154a3d0c22eadb8fa`. هذا هو الرقم المعتمد حالياً بدلاً من أرقام الوصف/التوثيق السابقة.
-- [x] أُعيدت مقارنة PR #25 على قاعدته الصحيحة `main`: الرأس `0b0e65b03468afa70913d71c83d5a75f5ca8ad5b` هو **24 commits ahead / 0 behind** من `main` عند المقارنة؛ PR ما زال Draft ومفتوحاً. CI run `50496480338` ناجح على هذا الرأس، لكنه لا يثبت Backup حقيقياً أو استعادة.
+- [x] أُعيدت مقارنة PR #25 على قاعدته الصحيحة `main`: الرأس الحالي `b18639838659921a0d90c37e1164d0aac33e71ce`؛ CI run `50534817233` ناجح، لكنه لا يثبت Backup حقيقياً أو استعادة.
 - [x] مراجعة PR #25: حذف `.github/workflows/qa-migrate.yml` يعالج Workflow تاريخياً خطيراً كان يخلط بين QA وProduction. سكربت النسخ يطابق مشروع Production بدقة على direct host أو project-scoped pooler username، ويرفض missing configuration، ويتطلب `pg_restore --list` وTOC غير فارغ، ويحسب SHA-256، ويتحقق من أحجام كائني B2 بعد الرفع. اختبارات السكربت تستخدم fake executables ولا تتصل بقاعدة أو B2.
-- [ ] ملاحظة تحسين على PR #25: مرحلة الاحتفاظ (B2 listing/deletion) لا تفشل الـworkflow إذا فشل `aws s3 ls` أو حذف ملف قديم؛ كما أن تحقق الرفع الحالي يقارن الحجم فقط ولا يعيد قراءة الكائن البعيد لمقارنة SHA-256. يجب تقوية التحقق/توضيح حدود الضمان قبل اعتماد النسخ كضمان تعافٍ. لم يُشغّل أي Backup حقيقي.
+- [x] تم تقوية PR #25 ليُفشل الـworkflow إذا فشل جرد كائنات B2 أو حذف نسخة منتهية، وأُضيفت اختبارات fake-AWS لهاتين الحالتين. لا يزال التحقق البعيد يقارن الحجم فقط؛ لا توجد مطابقة SHA-256 للبايتات بعد تنزيل الكائن، ولم يُشغّل Backup حقيقي.
 - [x] فحص Supabase حي للقراءة فقط: كلا المشروعين `ACTIVE_HEALTHY` وعلى PostgreSQL `17.12.0.002`. Test `zscquwqjcjdzswbwzvsc` يعرض **350** migration وآخرها `20261219163139_fix_invoice_settlement_tax_inclusion`. Production `kgnucuzqiauufyiageez` يعرض **391** migration وآخرها `20261219120000_fix_sales_return_draft_delivery_units`.
 - [x] Security Advisor الحي على Production ما زال يعرض **1 Critical** (`public.invoice_settlement_status` كـSecurity Definer View)، و**7 Warnings** لدوال SECURITY DEFINER متاحة للمستخدمين المسجلين، وتحذير Leaked Password Protection. Test لا يعرض Critical أو function warnings؛ يعرض فقط Leaked Password Protection و5 INFO لجداول `private.manager_import_*` بلا policies. لم تتغير إعدادات أو بيانات أي مشروع.
 - [x] تم رصد تعارض توثيقي في PR #26: `PRODUCTION_READINESS_DELIVERY_CHECKLIST.md` و`docs/MANAGER_ERP_RECONCILIATION_20261219.md` يذكران 318 migration على Test، بينما السجل الحي الحالي 350. كما أن `docs/QA_TEST_MIGRATION_RECONCILIATION_20261219.md` يصف Test بأنها ممنوعة/غير معتمدة لتطبيق migrations رغم تفويض المستخدم اللاحق والصريح باستخدام Test للترحيلات المنتقاة واختبارات الكتابة. يجب تصحيح هذه التناقضات قبل اعتماد الوثائق.
@@ -1118,9 +1176,9 @@
 
 - [x] قُرئت تعريفات `private.dispatch_external_production_operation_impl(uuid,numeric,uuid,date,text)` و`private.receive_external_production_operation_impl(...)` مباشرة من QA/Test دون تعديل.
 - [x] دالة dispatch الحالية تقفل صف المرحلة وأمر التصنيع، وتتحقق من الصلاحية والكمية والمخزن النشط داخل الفرع، لكنها لا تتحقق من حالة أمر التصنيع الأب، ولا من اكتمال المراحل الخارجية السابقة، ولا من رصيد custody المقبول المتاح بالمخزن للمرحلة السابقة. هذا يؤكد أن ضوابط الواجهة وحدها غير كافية.
-- [x] دالة receive الحالية تقفل المرحلة والأمر وتتحقق من الكمية المتبقية وتكلفة التشغيل والمخزن النشط، لكنها لا تتحقق من حالة الأمر الأب قبل الاستلام، ولا من قواعد إغلاق المرحلة/تسلسل المراحل على مستوى DB.
-- [ ] الإصلاح يتطلب Migration مستقلة تُنشأ عبر `supabase migration new` بعد استعادة repo محلي وSupabase CLI، مع اختبارات PGlite لسيناريوهات الحالة، والتسلسل، والقبول، والـcustody، وعزل المؤسسة/الفرع، وrollback الذري. لا تُطبق migration تخمينية أو غير مختبرة على Test.
-- [ ] بعد نجاح الاختبارات المحلية وCI، تُراجع migration ثم تُطبق على Test فقط وفق التفويض الحالي وبـfixtures اصطناعية معزولة وتنظيف/rollback مثبت. Production محظورة.
+- [x] دالة receive تقفل المرحلة والأمر وتتحقق من جاهزية أمر الأب، والإغلاق بعد الاستلام النهائي، وتسلسل المراحل، والكمية المتبقية، وتكلفة التشغيل، والمخزن النشط؛ كما تحسب إكمال المرحلة التالية وفق المقبول الفعلي من المرحلة السابقة.
+- [x] تم تنفيذ الإصلاح في Migration مستقلة، وإضافة اختبار PGlite لرفض حالة الأب غير الجاهزة، وتجاوز التسلسل، والكمية المرفوضة، واختلاف المخزن، والاستلام الزائد، وإكمال المرحلة وفق العائد المقبول. CI النهائي نجح.
+- [x] طُبقت Migration على Test فقط بعد مراجعتها، ونُفذت اختبارات SQL rollback-only مع إثبات عدم بقاء أوامر/مراحل اختبار. Production محظورة ولم تُمس.
 
 - [x] مقارنة تعريفات RPC على Test وProduction للقراءة فقط باستخدام `md5(pg_get_functiondef(...))`: الدالتان `dispatch_external_production_operation_impl` و`receive_external_production_operation_impl` لهما نفس بصمة التعريف في البيئتين (`254eed7d355dee051e38f682b4a061bf` و`74133fe854682fe341c817acd83645f5` على الترتيب). لذلك فجوة التسلسل/الحالة ليست محصورة في Test؛ هي موجودة أيضاً في Production. لم يُنفذ أي تعديل على Production.
 
@@ -1131,7 +1189,7 @@
 - [x] اختُبرت الدالتان مباشرة على Test داخل معاملة SQL rollback-only وبـfixtures اصطناعية: رفض حالة الأب غير الجاهزة، رفض تجاوز التسلسل، استبعاد المرفوض، منع السحب من مخزن آخر، رفض الكمية الزائدة، قبول الرصيد المقبول بالضبط، وإغلاق المرحلة اللاحقة على عائد المرحلة السابقة الفعلي. نجحت جميع assertions، ثم تم rollback؛ لا توجد fixtures باقية.
 - [x] تحقق cleanup: لا توجد أوامر اختبار باسم `ZZ-ERP-EXT-TEST-%` بعد الاختبار.
 - [x] سُجلت ملفات Migration المطابقة لسجل Test وأضيف اختبار DB regression `tests/db/external-production-stage-guards.test.mjs` في PR #41.
-- [ ] PR #41 مفتوح على `development-next`، والرأس `8d0af2a1272c9626f44f68b6b7558e05cae640b1`. CI run `50533717741` ما زال queued عند آخر تحقق؛ لا تدمج قبل اكتمال CI ومراجعة الاختبار.
+- [x] PR #41 تم دمجه Squash في `development-next` بعد نجاح CI على الرأس النهائي `8208dce40c85a1914243b91c43b75eca6b3ac38a`؛ merge commit: `039149500c6829327f3fb6af79122f905b2f7d71`. نجحت وظائف build وedge-functions وdb-invariants في CI run `50534310578`.
 - [ ] لم تُنفذ أي كتابة أو Migration أو تغيير إعدادات على Production. لا تزال Production تحتاج خطة نشر مستقلة وموافقة صريحة.
 
 ### متابعة CI وإصلاح الاختبارات — 2026-12-19
@@ -1139,4 +1197,657 @@
 - [x] كشف CI الأول عن 6 إخفاقات من أصل 111 اختبار DB: اختبار المراحل الجديد كان ينقصه seed لسجل `product_types`، وخمسة اختبارات قديمة لمسار `production_orders` كانت تنفذ dispatch على أمر بحالة `released` دون المرور بحالة اكتمال صرف الخامات المطلوبة الآن.
 - [x] إصلاح fixtures الاختبارات القديمة لتجهيز أمر الاختبار بحالة `ready_to_receive` فقط في اختبارات dispatch، مع إبقاء اختبارات صرف الخامات على دورة حالتها الأصلية.
 - [x] إضافة سجل نوع المنتج المطلوب إلى fixture اختبار المراحل الجديد.
-- [ ] إعادة CI على commit `48ef8edd474511cf0f086ea9864721924a144685` قيد التنفيذ؛ لا يعتبر نجاح CI مؤكداً حتى اكتمال كل الوظائف.
+- [x] نجح CI بعد تصحيح fixtures على الرأس النهائي `8208dce40c85a1914243b91c43b75eca6b3ac38a`: build وedge-functions وdb-invariants جميعها SUCCESS في run `50534310578`.
+
+
+## متابعة أمن Production ومزامنة قواعد البيانات — 2026-12-19 (فحص حي جديد)
+
+- [x] PR #43 أُدمج Squash في `development-next` بعد نجاح CI الكامل (build + edge-functions + db-invariants)، commit: `6cb7791d1427441701ff8bfb0c62f46382d2e081`. شمل إزالة عنوان ومفتاح Test من `.env.example`، حراسة fail-closed لبيئة التطوير، واختبارات regression مضافة إلى `check:all`. لم يتصل بأي قاعدة ولم يطبق migrations.
+- [x] تأكيد وجود `.github/workflows/test-migrate.yml` على `development-next` بعد الدمج؛ لم يُحذف.
+- [x] أعيد فحص Security Advisor وكتالوج الدوال مباشرة على Production وTest (قراءة فقط). Production ما زال لديه `invoice_settlement_status` بلا `security_invoker=true`، وسبع دوال عامة SECURITY DEFINER متاحة لـauthenticated، ولا توجد صلاحية EXECUTE لـanon على هذه الدوال. إعداد `search_path` فارغ في الدوال التي كانت بلا مسار ثابت، لكن ذلك لا يعالج مشكلة امتيازات SECURITY DEFINER.
+- [x] مقارنة تعريفات الدوال أكدت أن Test يحتوي بالفعل على wrappers من نوع SECURITY INVOKER للدوال السبع، بينما Production ما زال لديه نسخ SECURITY DEFINER. الاختلافات تشمل `create_journal_draft`، `create_expense_voucher_draft`، دالتي تعديل المرتجعات، RPC تسوية الفواتير، ودالتي تعديل سطور الفواتير/أوامر التجارة. Test يحتوي migrations إصلاح مستقلة لهذه الحدود؛ لم يتم تطبيق أي منها على Production.
+- [x] فحص `invoice_settlement_status` أثبت أن Production لديه `reloptions=NULL`، بينما Test لديه `security_barrier=true, security_invoker=true`. لا يجوز إصلاح ذلك بتغيير view منفرداً قبل مطابقة تعريفها الكامل واعتماد migrations المرتبطة بدوال التسوية.
+- [x] فحص سجل migrations الحي: Test = **352** وProduction = **391**. اختلاف الأرقام لا يعني أن Production أحدث؛ سجلات البيئتين تستخدم نسخ/توقيتات مختلفة. من بعد 2026-12-18 تظهر في Test مجموعة إصلاحات لاحقة غير موجودة في سجل Production، منها wrappers الآمنة، تحديثات تسوية الفواتير، إصلاحات التصنيع والتكلفة، وإصلاحات جودة/استيراد. كما أن Production لديه ستة أسماء migrations من توقيت أقدم غير مطابقة حرفياً لأسماء Test. هذا يثبت وجود schema/migration drift ولا يسمح بتطبيق دفعة migrations آلياً.
+- [ ] تجهيز حزمة ترحيل Production مستقلة لإصلاح Security Definer: مراجعة ترتيب واعتماد migrations `invoker_wrappers_for_draft_mutations` و`invoker_expense_voucher_wrapper` و`branch_safe_invoice_settlement_security` و`restore_invoker_manual_journal_wrapper` مع كل تبعياتها، ثم اختبارها على Test من نسخة baseline معزولة وإثبات الصلاحيات والسلوك الوظيفي. لا تُطبق على Production دون Backup/Restore Drill وموافقة مستقلة صريحة.
+- [ ] لا تزال Production Security Advisor بها 1 ERROR (Security Definer View)، و7 WARN للدوال، وتحذير Leaked Password Protection. لا يُغلق بند الأمن بمجرد أن Test نظيفة؛ يلزم نشر منفصل ومتحقق منه.
+- [ ] PR #26 لا يزال غير صالح للدمج ككتلة واحدة بسبب 201 commit ahead / 111 behind، وحذف Workflow ترحيل Test، واختلافات migrations والوثائق. تستمر عملية الانتقاء ملفاً بملف.
+
+
+### تحقق أعمق من إصلاحات Security Definer على Test — 2026-12-19
+
+- [x] استعلام مباشر على Test أثبت أن الدوال العامة السبع كلها `SECURITY INVOKER`، و`search_path=''`، وEXECUTE مسموح لـauthenticated فقط؛ `anon` و`service_role` لا يملكان EXECUTE عليها.
+- [x] View `public.invoice_settlement_status` على Test لديها `security_barrier=true` و`security_invoker=true`؛ SELECT مسموح لـauthenticated ومرفوض لـanon.
+- [x] تمت مراجعة Migration `20261219141500_invoker_wrappers_for_draft_mutations`: تبقي عمليات الكتابة الحساسة داخل private SECURITY DEFINER implementations مع auth/permission/branch checks، وتحوّل الـpublic RPC wrappers إلى SECURITY INVOKER. كما تم فحص Migration `20261219141604_invoker_expense_voucher_wrapper` و`20261219141606_branch_safe_invoice_settlement_security` و`20261219142431_restore_invoker_manual_journal_wrapper`.
+- [x] تبين أن Test ألغت أيضاً EXECUTE عن service_role للدوال/المساعدات الخاصة بتسوية الفواتير، وأن Production ما زالت مختلفة في هذا الجانب؛ لا يتم نقل grants منفردة دون نقل التصميم الأمني المتكامل واختبار سلوك التطبيق.
+- [ ] قبل ترحيل Production: إضافة اختبار انحدار يثبت رفض anon وservice_role، وقبول authenticated ذي الصلاحية فقط، ورفض مستخدم authenticated بلا صلاحية أو بفرع آخر، مع إثبات عدم تسرب بيانات فواتير/سندات من فرع آخر. يجب اختبار الكتابة على draft فقط داخل معاملة rollback أو fixtures مؤقتة مع تنظيف مثبت.
+
+## إغلاق دفعة التوثيق وإعادة فحص Test — 2026-12-19 (20:43 UTC)
+
+- [x] PR #44 أُدمج Squash في `development-next` بعد نجاح وظائف CI الثلاث (Build، Edge Functions، DB Invariants). Merge commit: `144d9b1cf3970fdcf555915f77204715997caf6f`. أضاف `docs/PRODUCTION_SECURITY_REMEDIATION_RUNBOOK_20261219.md`، وهو runbook تحضيري لا ينفذ أي تغيير على Production.
+- [x] PR #45 أُدمج Squash في `development-next` بعد نجاح وظائف CI الثلاث. Merge commit: `b889eac854db95bec9adb7529492050cacbb1809`. أضاف `docs/MANAGER_ERP_RECONCILIATION_20261219.md` مع أدلة الفروقات وتحذيرات عدم إجراء تسويات غير موثقة.
+- [x] أُعيد استرجاع سجل migrations من Supabase Test مباشرة: **352 migration**. من بين الإصدارات الحية: إصلاح استبعاد الهالك من تكلفة المنتج، استعادة قاعدة full-issue costing، تصحيح freight posting، استعادة وحدات مرتجع المبيعات بعد خصم رأس الفاتورة، وحصر import_logs حسب المؤسسة. توجد ملفات المصدر المطابقة لهذه الإصلاحات على `development-next`؛ لا تُعاد هجرتها إلى Test.
+- [x] أعيد فحص تصنيف SQLSTATE `22023` في `src/lib/erp.ts` ووجدت بالفعل رسائل عربية/إنجليزية مخصصة لحالات صرف الخامات والمخازن والتعهيد والمراحل الخارجية، مع رسالة fallback أوضح من رسالة الخطأ العامة. لا تُكرر هذه الإضافة ولا تُنشئ Migration مكررة.
+- [x] PR #44 و#45 اجتازا Build وEdge Functions وDB Invariants قبل الدمج. لا توجد تغييرات تطبيقية أو قواعد بيانات ضمن هذين PR؛ هما توثيق فقط.
+- [ ] PR #26 ما زال Draft وغير قابل للدمج ككتلة واحدة. المقارنة الحية بعد تحديث base: 201 commits ahead / 114 behind، `mergeable=false`. لا تدمج الفرع ولا تنفذ cherry-pick عشوائياً؛ يلزم مراجعة migration-by-migration ومقارنة النسخ الفعلية المطبقة على Test مع الملفات المصدرية واختبارها.
+- [ ] PR #25 ما زال Draft؛ لا يوجد إثبات على وجود أسرار B2/Production المطلوبة في GitHub Actions ولا على Backup حقيقي أو Restore Drill. لا تشغل Workflow قبل إثبات metadata للأسرار، ولا تعتمد الحجم وحده كتحقق checksum.
+- [ ] Production ما زالت NO-GO: 1 Security Definer view و7 public SECURITY DEFINER RPC warnings وفق آخر فحص. لم تُنفذ أي كتابة أو Migration أو تغيير Auth على Production. يلزم Backup/Restore Drill، حزمة Production-specific، اختبارها على نسخة معزولة، ثم موافقة نشر صريحة.
+- [ ] فروق GL/FIFO وManager/ERP ما زالت فروق مطابقة تحتاج مستندات أصلية؛ لا تُنشأ قيود أو استلامات تلقائية. MGR-PO-26 Lacoste يبقى غير مستلم (0 accepted receipt) حسب تأكيد المستخدم.
+
+
+## متابعة التنفيذ بعد PR #46 — 2026-12-19 (21:00 UTC)
+
+- [x] أُعيد فحص CI run `50537488796` الخاص بـPR #46؛ نجحت الوظائف الثلاث: `build` و`edge-functions` و`db-invariants`.
+- [x] تم تحويل PR #46 إلى Ready ثم دمجه Squash في `development-next` بعد مطابقة الرأس المتوقع `3283c939831785e1b414aafd2a9809b46c5d3087`. Merge commit: `ed5c338fa0d0d2caa867eb301ada2f7797c6ef78`. أضاف اختبار PGlite يغطي 15 public/private RPC من حيث SECURITY INVOKER/DEFINER وsearch_path والـACLs والمالك وفهارس FK؛ لا يتصل بقاعدة Supabase الحية.
+- [x] إعادة قراءة سجل Test الحي: **352 migration**، وآخر إصدارين هما `20261219200403_fix_production_external_operation_sequence_and_custody` و`20261219200508_fix_external_operation_completion_for_upstream_yield`. لم تُعد أي Migration ولم تحدث كتابة على Test في هذه المتابعة.
+- [x] بحث سجلات PostgreSQL في Test عن SQLSTATE `22023` خلال نافذة السجلات المتاحة أعاد أربع رسائل: `Manufacturing unit cost cannot be edited after output receipt has started`، و`Inspection details are invalid`، و`Stock count must be created for today with a count number`، و`Choose an active factory/workshop in this organization`. لم يظهر ضمن النتائج المتاحة خطأ صرف خامات أو إرسال مرحلة خارجية؛ لذلك لا يمكن نسبة بلاغ المستخدم إلى أي منها أو إعلان إصلاح السبب الجذري. كما أن سجل الـDB قد يسجل الطلب باسم مستخدم قاعدة postgres ولا يكفي وحده لتحديد المستخدم أو المستند.
+- [ ] متابعة 22023: يلزم التقاط سجل مطابق زمنياً للعملية الفاشلة مع RPC والـarguments غير الحساسة وmessage/details/hint وrequest/correlation id، ثم إعادة الإنتاج على Test ببيانات اختبار معزولة قبل تعديل أي منطق.
+- [ ] PR #25 لا يزال محجوباً حتى التحقق الآمن من وجود أسرار Actions الخمسة دون كشف قيمها، وBackup Production حقيقي، والتحقق من كائن B2، وisolated restore drill. لا تشغّل Workflow النسخ قبل استيفاء الشروط.
+- [ ] PR #26 لا يُدمج ككتلة واحدة؛ انتقاء آمن فقط بعد مطابقة كل migration وملف مع سجل Test الفعلي وCI، مع الحفاظ على `.github/workflows/test-migrate.yml`.
+- [ ] Production ما زالت ممنوعة من أي كتابة أو Migration أو تغيير إعدادات. لا تزال معالجة Security Advisor على Production تتطلب حزمة خاصة بها ونسخة استعادة معزولة وموافقة نشر منفصلة.
+
+
+## متابعة التنفيذ بعد PR #47 — 2026-12-19 (21:08 UTC)
+
+- [x] فُحص PR #47 على الرأس النهائي `d4f9fc8c7d20ab35041cbb1c358ec5769eda2263`؛ نجحت وظائف CI الثلاث: `build` و`edge-functions` و`db-invariants` في run `50538732690`.
+- [x] تم تحويل PR #47 إلى Ready ثم دمجه Squash في `development-next` مع تثبيت الرأس المتوقع. Merge commit: `d875ec882ef7386301cab2ef466e800f8384c2aa`. التغيير يصنف رسائل التحقق المحددة لمراحل التصنيع الخارجي بالعربية والإنجليزية ويضيف regression assertions؛ لا يتضمن migrations أو DB writes.
+- [ ] هذا الدمج يعالج فجوة إظهار رسائل التحقق المعروفة، لكنه لا يثبت السبب الجذري لبلاغ SQLSTATE 22023؛ لا يوجد حتى الآن سجل حادثة مطابق أو reproduction موثق على Test.
+- [ ] أُعيدت مقارنة PR #26 بعد دمج #47: ما زال Draft وغير قابل للدمج؛ 201 commit ahead و120 behind، والحالة diverged/mergeable=false. لا تدمجه ولا تنقل commits بالجملة. يلزم تقسيم التغييرات إلى وحدات صغيرة ومقارنة migrations/الملفات مع Test ثم إنشاء PRs مستقلة مع CI.
+- [ ] PR #25 لا يزال محجوباً: لا metadata موثقة للأسرار الخمسة، ولا Backup حقيقي ولا isolated restore drill. لا تشغّل Workflow النسخ.
+- [ ] لا تزال Production NO-GO بسبب Security Advisor findings وفجوة migration/schema بين البيئتين. لا كتابة أو migration أو إعدادات أو نشر على Production دون موافقة مستقلة صريحة.
+- [x] لم تُنفذ في هذه المتابعة أي كتابة أو migration على Supabase Test أو Production، ولم تُجرَ أي تسوية مخزنية أو محاسبية.
+
+
+## متابعة تدقيق PR #26 وSecurity Advisor — 2026-12-19 (21:20 UTC)
+
+- أُعيد فحص PR #26 عند الرأس `1511e024a08d7e2b6894c476553953674d0807b1`: ما زال Draft ومفتوحاً، ولا توجد GitHub Actions runs مرتبطة بهذا الرأس.
+- المقارنة الحالية مع `development-next` عند `0f9ee9659f7d9e68783d89ba9716cb18d09c4091`: 201 commits ahead و121 behind، والحالة `diverged`. لا دمج شامل ولا cherry-pick عشوائي.
+- تأكد أن PR #26 يحذف `.github/workflows/test-migrate.yml` بينما الملف موجود في `development-next`; هذا سبب مستقل كافٍ لعدم دمج PR كما هو.
+- راجعت ملفات الواجهة الثلاثة الخاصة بالتصنيع والتعهيد: توجد فروق واسعة لكن كثيراً منها تغييرات بنيوية/تحميل بيانات قديمة متداخلة مع نسخ التطوير الحالية. لم أنقلها دون مراجعة diff دلالي واختبارات.
+- اختبارات `tests/db/operations.test.mjs` على `development-next` تحتوي بالفعل تغطية إضافية غير موجودة في PR #26، منها حواجز SQLSTATE 22023 لصرف الخامات وأول مرحلة تعهيد، وسلسلة المراحل مع الكميات المقبولة، وatomic rollback عند نقص المخزون وتكرار أسطر JSON. هذا يدعم إبقاء PR #26 دون دمج.
+- Test live read-only check: 352 migrations، وآخرها `20261219200508_fix_external_operation_completion_for_upstream_yield`. تأكد وجود migrations security/costing/freight/returns/import-scope المطلوبة بأرقامها الفعلية؛ لا حاجة لإعادة تطبيقها.
+- Security Advisor أُعيد فحصه على المشروعين. Test: لا Critical ولا Warnings سوى Leaked Password Protection؛ بقيت 5 INFO لجداول private manager-import بلا policies، مع عدم إنشاء policies عشوائياً. Production: ما زال به 1 ERROR لـ`public.invoice_settlement_status` و7 Warnings لدوال SECURITY DEFINER قابلة للتنفيذ من authenticated، إضافة إلى Leaked Password Protection. لم تُجرَ أي تغييرات على Production.
+- لا يزال سبب بلاغ 22023 الأصلي غير مثبت: سجلات Test المتاحة أظهرت أربع رسائل 22023 لا تخص صرف الخامات/التعهيد. اختبارات PGlite الحالية تغطي سيناريوهات قريبة، لكن يلزم التقاط message/details/hint من حادثة فعلية أو reproduction دقيق قبل إغلاق السبب الجذري.
+- لم تُنفذ أي DB writes أو migrations على Test أو Production خلال هذه المتابعة، ولم تُجرَ تسويات مالية/مخزنية.
+
+
+## استكمال تشخيص خطأ 22023 للمرحلة الخارجية الأولى — 2026-12-19 (متابعة)
+
+- [x] استرجاع سجلات Production للنافذة التاريخية 2026-12-19 11:50–12:20 UTC بوضع القراءة فقط؛ التحقق من رسائل SQLSTATE 22023 المرتبطة بـ`dispatch_subcontract_external_operation` ورسالة `The first subcontract stage transfers directly from the primary subcontractor; do not select a warehouse`.
+- [x] السبب الجذري المحدد: واجهة إرسال المرحلة الخارجية الأولى كانت ترسل `p_warehouse_id` بقيمة مخزن محدد، بينما عقد قاعدة البيانات يشترط `NULL` لأن مصدر المرحلة الأولى هو المتعهد الرئيسي مباشرة. هذا يفسر رفض الإرسال؛ لا توجد أدلة في هذه الحادثة على أن RPC صرف خامات التصنيع الداخلي هو سبب الخطأ.
+- [x] تأكد أن إصلاح الواجهة موجود بالفعل على `development-next`: `requiresDispatchWarehouse` يستثني أول مرحلة تعهيد من اختيار المخزن، ويُرسل `p_warehouse_id: null`؛ المراحل التالية فقط تتطلب مخزن استلام المرحلة السابقة. كما أن RPC الحي على Test يفرض هذا العقد داخل قاعدة البيانات.
+- [x] أضيفت assertions إلى `scripts/check-operational-workflows.mjs` لمنع رجوع اختيار/إرسال مخزن للمرحلة الأولى. الاختبار يدخل ضمن `npm run check:all` عبر `check:operations`.
+- [ ] يلزم تشغيل CI على commit الاختبار الجديد، ثم اختبار E2E بمستخدم فعلي على Test ببيانات تشغيل معزولة. لا تُجرِ أي إرسال فعلي على بيانات الأعمال القائمة.
+- [ ] PR #26 ما زال غير قابل للدمج ككتلة واحدة: التغيير الجذري للمرحلة الأولى موجود بالفعل في `development-next`، بينما حذف `.github/workflows/test-migrate.yml` ومجموعة التغييرات المتباعدة ما زالت أسباباً كافية لعدم الدمج. لا تنقل أي migrations مكررة أو تعيد تطبيقها.
+- لم تُنفذ أي كتابة أو Migration أو تعديل إعدادات على Supabase Test أو Production في هذه المتابعة.
+
+
+## مراجعة محتوى migrations المتبقية في PR #26 — 2026-12-19 (متابعة)
+
+- [x] تمت مقارنة 11 migration في PR #26 مع نظيراتها على `development-next` على مستوى محتوى SQL/Blob، وليس اسم الملف فقط: **9 ملفات متطابقة حرفياً**؛ اختلاف timestamps لا يمثل ترحيلاً جديداً ولا يجوز إعادة تطبيقها.
+- [x] Migration `20261219173000_restore_full_issue_production_costing.sql` في PR #26 ليست مكافئة لنسخة `20261219143331_restore_full_issue_production_costing.sql` على `development-next`؛ نسخة PR #26 تحذف إضافة `production_orders.manufacturing_unit_cost` من التكلفة وتحذف قيد استحقاق تكلفة التصنيع المرتبط بـ`2210` وتفاصيل التدقيق. النسخة الحالية على development-next تتضمن هذه المعالجة، وسجل Test يحتوي الإصدار `20261219143331`، كما أكد `pg_get_functiondef` الحي وجود `manufacturing_unit_cost` وقيد `2210`. **يُرفض نقل نسخة PR #26 القديمة** لأنها قد تعيد خطأ تكلفة.
+- [x] Migration `20261219182000_fix_import_logs_org_scope.sql` تختلف نصياً عن `20261219151205_fix_import_logs_org_scope.sql` فقط في زيادة تأهيل أسماء أعمدة `user_id` و`branch_id` في نسخة PR #26؛ شروط INSERT/SELECT/DELETE وشرط تطابق المؤسسة والفرع متكافئة دلالياً. النسخة المعتمدة موجودة بالفعل على Test وdevelopment-next، فلا حاجة لإعادة تطبيقها.
+- [x] الخلاصة: لا توجد ضمن هذه الدفعة migration جديدة تستحق النقل؛ الملفات المتطابقة موجودة بالفعل، والنسخة الوحيدة ذات فرق وظيفي جوهري في PR #26 أقدم وأقل اكتمالاً من النسخة المعتمدة.
+- [ ] استكمال مراجعة بقية ملفات PR #26 (خاصة تغييرات workflow والوثائق وواجهات التطبيق) مع إبقاء PR Draft وعدم دمجه wholesale.
+
+
+## استكمال مراجعة الفرع وبيئات Supabase — 2026-12-19 (متابعة مباشرة)
+
+- [x] تجاهل مسارات PR #25 وPR #26 في التنفيذ الجاري؛ التركيز على رأس `development-next` الحالي.
+- [x] تحققنا من رأس الفرع: `5c3168481921db14e14f66de97aeb0a3626ad777`. تشغيل CI رقم `50540494400` انتهى بنجاح كامل: `build` (ويشمل `npm run check:all` و`npm audit` و`npm run build`)، `edge-functions`، و`db-invariants`. لا توجد حالياً حالات فشل في هذا التشغيل.
+- [x] فحص Security/Performance/Health على Test: جميع الفحوص مكتملة؛ لا Critical ولا Security warnings سوى Leaked Password Protection. توجد 5 ملاحظات INFO خاصة بجداول manager-import في schema `private` بلا policies، مع استمرار منع grants المباشرة وعدم إضافة policies عشوائية.
+- [x] فحص Production قراءة فقط: ما زال Critical واحد على `public.invoice_settlement_status` و7 تحذيرات SECURITY DEFINER متاحة لـauthenticated، بالإضافة إلى تحذير Leaked Password Protection. لا تغيير على Production.
+- [x] تصحيح مقارنة migration history: مقارنة **اسم migration** بعد إزالة timestamp (وليس version فقط، لأن تطبيقات MCP السابقة ولّدت timestamps مختلفة) أظهرت 395 ملفاً في الفرع، و352 اسماً في Test، و391 اسماً في Production. يتطابق حالياً 357 اسماً بين الفرع وTest، و353 بين الفرع وProduction؛ توجد 38 migration names في الفرع غير مسجلة بالاسم في Test، و5 أسماء Test-only (منها 3 migrations reconciliation مخصصة). هذا فحص أسماء فقط؛ بعض الوظائف كانت مطبقة تحت أسماء بديلة أو عالجتها migrations أحدث، وبعض المتبقي عمليات بيانات لا تُشغّل تلقائياً. لذلك لا يصح استنتاج drift واسع من اختلاف timestamps وحدها.
+- [x] تم تحديث Edge Functions على Test إلى `admin-create-user` v7 و`username-login` v3، وتطابق محتوى `index.ts` مع `development-next` حرفياً. Production ما زالت v4 وv5؛ تمت مقارنة المحتوى للقراءتين فقط ولم يُنفذ أي نشر عليها.
+- [x] تمت مراجعة اختبار `check:operations`؛ كانت assertions الخاصة بعدم تمرير مخزن للمرحلة الخارجية الأولى موجودة مسبقاً، لذلك أزلت التكرار الذي أضيف في متابعة سابقة وأبقيت التغطية الأصلية.
+- [ ] الخطوة التالية: فحص فروق Edge Function source بين الفرع وTest، ومراجعة تعريفات الدوال/RLS الحرجة على Test مقابل ملفات الفرع. لا migrations ولا نشر Production.
+- [ ] لا تزال جاهزية Production محجوبة حتى إصلاح Critical/Warnings عبر خطة مستقلة، والتحقق من backup/restore، واختبارات قبول على نسخة معزولة، وموافقة نشر مستقلة صريحة.
+
+## إصلاح فجوة HR على Test ومزامنة Edge Functions — 2026-12-19 (متابعة)
+
+- [x] مقارنة مخطط Test وProduction read-only: كلاهما يحتوي 109 جداول في public/private، ولا توجد جداول حصرية لأي منهما. بعد تطبيق payroll_cost_center_allocation على Test، بقي عمودان فقط موجودان في Production وغير موجودين في Test: journals.created_at وstock_movements.created_at. لا يظهر استخدام مباشر لهما في تعريفات TypeScript الحالية، ولم أضفهما دون حاجة مؤكدة. لم يظهر أي عمود حصري لـTest.
+- [x] عُثر على خلل وظيفي مؤكد في Test: واجهة HRPage الحالية تقرأ/تكتب cost_center_id للموظف والقسم، بينما العمودان غير موجودين في Test، رغم أن Production يحتويهما. كما أن دالة private.hr_post_payroll_impl في Test كانت نسخة قديمة لا توزع مصروف الرواتب على مراكز التكلفة.
+- [x] تحققت من متطلبات Migration 20261213146000_payroll_cost_center_allocation.sql قبل التنفيذ: جدول مراكز التكلفة، عمود مركز التكلفة في journal_lines، ودوال إنشاء/ترحيل القيود موجودة؛ ولم يكن هناك أي سجل سابق باسم migration. النسخة نفسها موجودة في الفرع ومطبقة على Production.
+- [x] طُبقت Migration payroll_cost_center_allocation على Test فقط. سجل Test الجديد: 20261219212411. التحقق الحي نجح: العمودان موجودان، الفهرسان موجودان، دالة الرواتب تحل مركز الموظف قبل مركز القسم وتتحقق من نشاط المركز وانتمائه للفرع، authenticated لديه EXECUTE وanon لا يملكه. لم تتغير أي بيانات تشغيلية؛ جدولَا الموظفين والأقسام في Test كانا فارغين (0 صفوف) عند التحقق.
+- [x] تمت مزامنة Edge Functions على Test فقط مع development-next: admin-create-user من v6 إلى v7 وusername-login من v2 إلى v3. المقارنة بعد النشر أكدت تطابق محتوى index.ts حرفياً مع الفرع، مع الحفاظ على verify_jwt=true للأولى وfalse للثانية. إصلاحات admin-create-user تشمل rollback لحالة DB عند الفشل وإضافة وحدة quality؛ وإصلاح CORS أزال wildcard لصالح allowlist محددة.
+- [x] فحص سياسات RLS: العدد 193 في كل بيئة، مع 9 اختلافات. الأهم أن سياسة import_logs_insert في Production ما زالت تقارن b.organization_id = b.organization_id (شرط tautology)، بينما Test يقارن b.organization_id = import_logs.organization_id؛ كما أن سياسات القراءة/الحذف في Test تضيف تحقق تطابق المؤسسة والفرع. هذا إصلاح موجود في Migration fix_import_logs_org_scope على Test ويجب إدراجه ضمن حزمة Production لاحقاً بعد اختبارها وموافقة نشر مستقلة.
+- [x] مقارنة وظائف DB: بعد مزامنة الدوال الناقصة، يحتوي كل من Test وProduction على 446 دالة/إجراء في public/private؛ لا يزال هناك 9 توقيعات حصرية لكل بيئة و14 اختلافاً في خصائص الأمان/ACL، لذلك لا يُفترض تطابقهما لمجرد تساوي العدد. ظهرت 14 فروقاً في إعدادات الأمان/الصلاحيات، من أهمها أن سبع public RPCs أصبحت SECURITY INVOKER على Test بينما لا تزال SECURITY DEFINER على Production، وهو سبب تحذيرات Production الحالية. لا يمكن نقل migrations بين البيئتين بالجملة.
+- [ ] تبقى مراجعة journals.created_at وstock_movements.created_at فقط؛ لا توجد حاجة مثبتة لإضافتهما إلى Test الآن.
+- [ ] CI run 50541273725 على commit 7be071e اكتمل بنجاح في الوظائف الثلاث: build وedge-functions وdb-invariants.
+- لم تُنفذ أي كتابة أو Migration أو نشر على Production.
+## استكمال إصلاح فجوات Test الوظيفية والأمنية — 2026-12-19 (آخر تحديث)
+
+- [x] تم تطبيق migrations المتوافقة مع فرع التطوير على Test فقط: payroll_cost_center_allocation، full_posted_purchase_invoice_edit، full_posted_sales_invoice_edit، posted_invoice_party_warehouse_edit، cash_allocation_manual_fifo_guard، fifo_layer_rebuild_and_valuation، dashboard_server_aggregates، manual_journal_fifo_invoice_settlement، edit_subcontract_job_materials، covering_indexes_perf، rls_permission_semi_join، مع استعادة branch-safe/tax-inclusive invoice settlement definitions.
+- [x] أصلحنا فجوة HR: cost_center_id للقسم والموظف موجودان، ودالة payroll تستخدم مركز الموظف ثم القسم وتتحقق من نشاط المركز والفرع. لم تتغير بيانات HR؛ جدولا الموظفين والأقسام كانا فارغين.
+- [x] أصلحنا فجوة تحرير الفواتير المرحلة: أضيفت RPCs ذات التواقيع التي تستدعيها الواجهة لتعديل فواتير البيع/الشراء المرحلة وتعديل party/warehouse، مع public SECURITY INVOKER وprivate implementation محمية.
+- [x] أصلحنا فجوة تحرير مواد أمر التعهيد: أضيف public.edit_subcontract_job_materials، وتحققنا من تطابق التوقيع والـACL: authenticated فقط، لا anon، وsearch_path فارغ للـwrapper والـimplementation.
+- [x] أصلحنا إنشاء سندات التسوية دون تخصيص فاتورة، وأضفنا حارس منع تجاوز التسوية اليدوية FIFO عند تخصيص السند. تحققنا من وجود party-only path ومن helper التسوية اليدوية، وعدم منح anon EXECUTE.
+- [x] أصبحت inventory_valuation على Test تعتمد stock_cost_layers/FIFO. قبل تطبيق migration تحققنا أن Test لا يحتوي أي stock_movements أو stock_cost_layers (0 صفوف)، لذلك إعادة بناء الطبقات لم تغير بيانات مخزون؛ التغيير الفعلي هو تعريف الـview للمستقبل.
+- [x] أضيفت RPCs الخمس التي تستخدمها DashboardPage: dashboard_journal_account_totals وdashboard_cash_monthly وdashboard_finance_summary وdashboard_production_summary وdashboard_stock_movement_summary، بالإضافة إلى party_balances. كلها SECURITY INVOKER، search_path فارغ، EXECUTE لـauthenticated فقط، ورفض anon.
+- [x] أُعيد تثبيت invoice_settlement_status بعد تحديث dashboard: security_barrier=true وsecurity_invoker=true، مع tax_amount وmanual-journal FIFO وbranch-scoped pool. فحص Test Advisor عاد إلى صفر Critical.
+- [x] طُبقت covering indexes الستة على Test، وتأكد وجودها كلها. كما حُولت private.has_permission إلى SQL function مع semi-join policies؛ نفس semantics وصلاحيات الفرع محفوظة، وsearch_path فارغ.
+- [x] الحالة الحية لـTest بعد التحديث: 366 migrations؛ 109 tables؛ 193 RLS policies؛ 446 functions/procedures؛ 1,571 columns؛ 6 covering indexes. Security/Performance/Health checks مكتملة، ولا Critical ولا Warnings سوى Leaked Password Protection.
+- [x] بقيت في Test 38 migration names غير موجودة بالاسم في الفرع؛ لا تُشغّل تلقائياً. تشمل أسماء legacy duplicates، backfills على journal lines، عمليات Manager inventory/order reconciliation، wallet/COA cleanup، وperiod merges. هذه عمليات بيانات أو وظائف سبق أن عالجتها نسخ أحدث؛ تحتاج مراجعة SQL/object-level لكل واحدة قبل أي تطبيق.
+- [x] Production لم تتغير. ما زال فيها Critical واحد على public.invoice_settlement_status، و7 SECURITY DEFINER RPC warnings، وتحذير Leaked Password Protection. كما أن سياسة import_logs في Production ما زالت تحتوي مقارنة organization tautology التي أصلحت على Test.
+- [ ] المتبقي: اختبارات E2E بمستخدم مصرح على Test لسيناريوهات تحرير الفواتير المرحلة، إنشاء سند party-only، تعديل مواد التعهيد، وDashboard، باستخدام fixtures معزولة فقط؛ لا توجد حالياً بيانات تشغيل HR أو مخزون في Test لتجربة هذه المسارات ببيانات حية.
+- [ ] المتبقي: تفعيل Leaked Password Protection في إعدادات Auth لكل بيئة، بعد مراجعة أثره على حسابات الاختبار/المستخدمين.
+- [ ] المتبقي: تجهيز حزمة Production مستقلة تشمل view/RPC security وimport_logs policy، ومراجعة schema dependencies وBackup/Restore Drill واختبارات قبول على نسخة معزولة؛ لا تنفيذ على Production قبل موافقة نشر مستقلة.
+- [ ] المتبقي: لا تُنفذ backfills أو تسويات Manager/GL/FIFO أو إعادة فتح أوامر شراء/فترات مالية دون المستندات الأصلية وموافقة صريحة.
+- [x] CI run 50541273725 نجح بالكامل على commit 7be071e: build + edge-functions + db-invariants. لا توجد تغييرات مصدرية بعد ذلك التشغيل؛ تحديثات Test الحية لم تعدّل ملفات التطبيق.
+- لم تُنفذ أي كتابة أو Migration أو إعدادات أو نشر على Production.
+## اختبارات تشغيلية حية على Test بعد إصلاح RPCs — 2026-12-19
+
+- [x] شغلت RPCs الخاصة بالـDashboard/settlement تحت دور authenticated وبهوية مستخدم Test فعلي، داخل transaction قراءة فقط ثم ROLLBACK. نجحت: dashboard_journal_account_totals (7 rows)، dashboard_cash_monthly (0)، dashboard_finance_summary (3)، dashboard_production_summary (2)، dashboard_stock_movement_summary (0)، party_balances (2)، dashboard_invoice_outstanding (2)، invoice_settlement_for_branch (0)، dashboard_inventory_summary (1). لا أخطاء RPC أو ACL.
+- [x] اختبرت مسار إنشاء سند قبض party-only بمستخدم Test فعلي، cash box وعميل موجودين، وبدون أي تخصيص لفاتورة. الدالة أعادت UUID بنجاح داخل transaction ثم ROLLBACK؛ تحقق مستقل بعد ذلك أكد صفر cash_documents وصفر audit_log للسند التجريبي. لم يبق أي أثر بيانات.
+- [x] اختبرت public.edit_subcontract_job_materials على أمر تعهيد Test الموجود بتمرير سطري المواد الحاليين دون تغيير الكميات وسبب QA. ظهر audit row واحد داخل transaction؛ بعد ROLLBACK تحققنا من صفر audit rows، وبقاء سطري المواد وإجمالي الكمية 400 كما كان. لم تبق أي كتابة.
+- [ ] لم أختبر إرسال خامات التعهيد/أول مرحلة خارجية فعلياً على Test لأن قاعدة Test الحالية لا تحتوي stock_movements أو stock_cost_layers أو أوامر تصنيع؛ لا يجوز اختلاق رصيد مخزني لإكمال الاختبار. اختبارات PGlite في CI تغطي تسلسل المرحلة الأولى، ويظل اختبار E2E بمخزون fixture معزول مطلوباً قبل الإغلاق.
+- [ ] لم أختبر تعديل فاتورة مرحلة حقيقية؛ المستندات الموجودة في Test لا تحتوي document_lines صالحة للاختبار. تم التحقق من signatures والـACLs فقط، ويلزم fixture فاتورة كاملة مع journal/stock layer داخل transaction قبل اعتماد المسار.
+- كل الاختبارات الحية أعلاه على Test فقط وبـROLLBACK؛ Production لم تتغير.
+
+## تحديث 2026-12-20 — تأمين RPC إرسال خامات التعهيد (PR #49)
+- [x] مراجعة فشل CI السابق وتحديد أن سبب الفشل هو صلاحيات EXECUTE الزائدة على دالة التنفيذ الداخلية الخاصة بإرسال خامات التعهيد.
+- [x] تقييد EXECUTE على `public.dispatch_subcontract_materials(uuid, uuid)` و`private.dispatch_subcontract_materials_impl(uuid, uuid)`: authenticated فقط، مع منع PUBLIC وanon وservice_role.
+- [x] الإبقاء على الدالة العامة SECURITY INVOKER والدالة الداخلية SECURITY DEFINER مع `search_path=''`، وتأهيل مراجع الكائنات داخل التنفيذ.
+- [x] تطبيق تصحيح الصلاحيات على Supabase Test فقط، والتحقق الحي من ACLs: authenticated=true، anon=false، service_role=false للدالتين.
+- [x] دمج PR #49 squash في `development-next` بالالتزام `13dcc576404fdb08b6c5742f31aadc9113e26932` بعد نجاح CI على رأس PR `1461675513fc35fd08b29958c362064cbfb5cbf5` (run `50550323472`).
+- [ ] متابعة CI الخاص بدمج الفرع على commit الدمج `13dcc576404fdb08b6c5742f31aadc9113e26932` (run `50550619692`؛ build وdb-invariants كانا قيد التنفيذ عند آخر تحقق، وedge-functions PASS).
+- لم تُنفذ أي كتابة أو Migration أو إعدادات أو نشر على Supabase Production.
+
+
+## تدقيق Production Security مقابل Test — 2026-12-20
+
+- [x] أُعيد فحص Production قراءة فقط (project `kgnucuzqiauufyiageez`) وتأكد استمرار: view `public.invoice_settlement_status` بلا `security_invoker=true`، و7 دوال عامة SECURITY DEFINER وقابلة لـauthenticated، مع search_path غير آمن في 3 دوال تحرير. لم تُنفذ أي كتابة أو إعداد Auth أو Migration على Production.
+- [x] فُحصت نسخة Test قراءة فقط: الـview لديها `security_barrier=true, security_invoker=true`، والدوال العامة السبع SECURITY INVOKER، مع `search_path=''` وEXECUTE لـauthenticated فقط. هذا يؤكد أن إصلاح Test لا يعني أن Production ورثت الإصلاح.
+- [x] فُحصت تبعيات الـview في Test؛ تعتمد على documents وdocument_lines وsales_invoices وpurchase_invoices. لا توجد كائنات view أخرى ظاهرة كمعالٍ مباشر في نتيجة pg_depend.
+- [x] اتضح أن Production لا تحتوي جميع private implementation helpers التي تستخدمها نسخ Test الآمنة؛ المتاح منها فقط بعض helpers، بينما توجد بدائل قديمة بأسماء/تعريفات مختلفة. لذلك لا يجوز نسخ wrappers من Test أو تطبيق ALTER SECURITY INVOKER عشوائياً على Production؛ ذلك قد يعطل عمليات الكتابة أو يمنعها تحت RLS.
+- [ ] المطلوب قبل تجهيز حزمة Production: مطابقة كل public RPC مع private implementation الفعلية وتحديد الوظائف المفقودة، مراجعة الصلاحيات وRLS لكل جدول تلمسه، ثم كتابة migration متوافقة مع schema Production واختبارها على Test/نسخة معزولة قبل أي موافقة نشر.
+- [ ] إعداد Auth Leaked Password Protection ما زال تحذيراً منفصلاً يتطلب قراراً تشغيلياً ومراجعة أثره؛ لم يتغير في أي بيئة.
+- CI بعد PR #49: run `50550619692` على merge commit؛ build وedge-functions PASS، وdb-invariants كان قيد التنفيذ عند آخر تحقق. CI على تحديث خارطة التسليم commit الحالي run `50550680350`؛ build وedge-functions PASS وdb-invariants قيد التنفيذ. لا تُسجل PASS كاملة قبل اكتمال الوظيفة الأخيرة.
+
+
+## تحديث 2026-12-20 — تدقيق فرق أمن Production مقابل Test
+- [x] اكتمل CI بعد دمج PR #49 على run 50550619692: build وedge-functions وdb-invariants جميعها PASS.
+- [ ] CI لتحديث خارطة التسليم commit 55fdf9b3e3390e1c3c508681b8bb0aceed2c7aaf: run 50550907905؛ build وedge-functions PASS، وdb-invariants ما زال قيد التنفيذ عند آخر تحقق.
+- [x] قراءة كتالوج Production وTest دون أي كتابة: Production view `public.invoice_settlement_status` لا تحمل `security_invoker` أو `security_barrier`، بينما Test تحمل الخيارين. تعريف Production أقدم ولا يطبق نفس تضييق صلاحيات الفرع الموجود في Test.
+- [x] تأكيد أن 6 RPCs من مجموعة الفحص في Test أصبحت wrappers من نوع SECURITY INVOKER مع `search_path=''`، وتفويض التنفيذ إلى private implementations.
+- [x] تأكيد أن Production ما زالت تحتوي SECURITY DEFINER و`search_path=public, private, pg_temp` في دوال تحرير سطور الفواتير/المستندات، وأن private implementations المقابلة غير موجودة هناك لدوال `create_expense_voucher_draft` و`update_draft_invoice_line_with_reason` و`update_draft_trade_document_line_with_reason`. لذلك لا يجوز نسخ wrappers من Test إلى Production قبل توفير/مراجعة التنفيذ الداخلي وتبعياته.
+- [x] فحص تبعيات view القديمة في Production؛ تعتمد على جداول المستندات والقيود والتخصيصات والمرتجعات. لم يتم إسقاطها أو إعادة إنشائها.
+- [ ] إعداد migration توافقية مرتبة لـProduction: ترقية الدوال الداخلية المطلوبة أولاً، مراجعة صلاحيات الجداول وRLS لكل تنفيذ، ثم تحويل public RPCs إلى INVOKER wrappers، ثم إعادة بناء view بالنسخة المعتمدة branch-scoped. يجب اختبارها على Test ببيانات fixtures معزولة وrollback قبل أي طلب موافقة نشر.
+- [ ] إكمال اختبار branch isolation عملياً بحسابين/فرعين، واختبار استدعاء كل RPC مع حالات السماح والرفض على Test.
+- [x] لم تُنفذ أي migrations أو تغييرات إعدادات أو كتابات أو نشر على Production خلال هذا التدقيق.
+
+
+## 2026-12-20 — Release blocker: Production/Test migration-history divergence
+- Read-only comparison of Supabase migration ledgers: Production reports 391 entries; approved Test reports 370 entries.
+- Comparing normalized migration names (not timestamps) shows 38 Test migrations absent by name in Production, including the latest invoker-wrapper, branch-safe settlement, manufacturing/subcontract dispatch, freight posting, and ACL hardening migrations.
+- Production also has 60+ migration names absent from Test, including legacy Manager conversion/snapshot/stock adjustments, MGR-PO reopen/retire operations, duplicate-account cleanup, and older settlement/FIFO implementations. These are not safe candidates for replay or rollback by filename alone.
+- This is genuine schema-history drift, not a simple count/version lag. Do not bulk replay migrations, reset Test, or reconcile by inserting migration ledger rows. Build a per-object schema/data impact map, classify each migration (schema, code replacement, data backfill, destructive/one-time), and prepare forward-only compatibility migrations. All validation remains Test-only; Production is read-only.
+- Latest confirmed CI for commit cb31283bf091b880e0a12aa43ce37f5d4692d8ee: run 50551318927 — Build PASS, Edge Functions PASS, DB Invariants PASS.
+- Current Test advisors: no Critical/Warning database findings; only Auth leaked-password protection warning. Production still has 1 Critical SECURITY DEFINER view and 7 authenticated-executable SECURITY DEFINER RPC warnings, plus leaked-password warning.
+
+
+## 2026-12-20 — Exact migration-ledger name reconciliation (read-only)
+
+The ledgers were re-read from both projects and compared after stripping the 14-digit timestamp prefix embedded in Production migration names. This normalization is essential: comparing raw names falsely marks the shared baseline as divergent.
+
+- Test: 370 entries. Production: 391 entries.
+- Shared normalized names: 332.
+- Test-only names: 38.
+- Production-only names: 59.
+- No migration ledger rows were inserted, deleted, or modified.
+
+### Test-only migrations (38)
+
+```text
+invoice_header_discounts_prod_sync
+product_register_balance_and_service_exclusion_prod_sync
+invoker_wrappers_for_draft_mutations
+harden_private_mutation_search_paths_and_fk_indexes
+invoker_expense_voucher_wrapper
+branch_safe_invoice_settlement_security
+revoke_service_role_settlement_access
+restore_invoker_manual_journal_wrapper
+exclude_waste_from_production_output_cost
+restore_full_issue_production_costing
+purchase_invoice_freight_capitalization
+purchase_freight_lines
+fix_purchase_freight_posting_journal
+revoke_public_execute_from_draft_mutation_impls
+fix_return_valuations_header_discount
+restore_sales_return_delivery_units_after_header_discount
+product_branch_balances_rpc
+report_operational_aggregates
+report_movement_ledger_rpc
+returnable_invoices_rpc
+guard_manufacturing_cost_journal_reversal
+fix_import_logs_org_scope
+secure_quality_receipt_link_wrappers
+move_quality_receipt_link_write_to_private_helper
+fix_invoice_settlement_tax_inclusion
+fix_production_external_operation_sequence_and_custody
+fix_external_operation_completion_for_upstream_yield
+cash_allocation_manual_fifo_guard
+manual_journal_fifo_invoice_settlement
+party_balances_tax_inclusion
+restore_branch_safe_invoice_settlement_after_dashboard_sync
+restore_tax_inclusive_invoice_settlement_after_security_sync
+covering_indexes_perf
+rls_permission_semi_join
+coa_posting_guards_reviewed_test
+harden_subcontract_material_dispatch_search_path
+restrict_subcontract_dispatch_impl_execute
+restrict_subcontract_dispatch_rpc_grants
+```
+
+### Production-only migrations (59)
+
+```text
+qa_foundation_reconciliation
+qa_foundation_integrity_alignment
+convert_legacy_manager_orders_to_subcontract_jobs
+preserve_legacy_manager_order_status
+20261207230000_restore_completed_legacy_subcontract_acceptance
+20261207180000_stage_manager_inventory_snapshot
+20261207235000_seed_manager_inventory_snapshot_staging
+20261207183000_apply_manager_inventory_warehouse_mapping_and_open_jobs
+20261207191000_hold_negative_zipper_opening_balance
+invoice_header_discounts
+invoice_header_discounts_posting
+invoice_header_discounts_views
+product_register_balance_and_service_exclusion
+subcontractor_party_kind_only
+fix_posted_sales_edit_header_discount
+fix_return_valuations_header_discount_a
+fix_return_valuations_header_discount_b
+fix_return_valuations_header_discount_c
+fix_return_valuations_header_discount_d
+fix_posted_purchase_edit_header_discount
+discharge_rework_materials_a
+discharge_rework_materials_b
+discharge_rework_materials_c
+20261213144000_party_settlement_cash_vouchers
+attribute_p79_p81_companions_to_hook
+unify_party_balances_tax
+unify_dashboard_outstanding
+unify_settlement_view
+unify_cash_draft_check
+fix_refund_direction_posting
+manual_journal_fifo_outstanding
+manual_journal_fifo_settlement_view
+manual_fifo_helper
+manual_fifo_posting_validator
+manual_fifo_draft_guard
+revoke_manual_fifo_helper_direct_execute
+purchase_invoice_freight_capitalization_part1
+purchase_invoice_freight_capitalization_part2
+purchase_freight_lines_table
+purchase_freight_lines_impl
+subcontract_usage_ready_guard
+covering_indexes_perf_20261215120000
+product_branch_balances_20261215140000
+invoice_settlement_branch_rpc_20261215130000
+settlement_rpc_security_definer_20261215150000
+report_operational_aggregates_20261215160000
+report_movement_ledger_20261215170000
+rls_permission_semi_join_20261215180000
+returnable_invoices_rpc_20261215190000
+reopen_m_po_26_27_28
+wallet_code_retire
+coa_posting_guards
+delete_wallet_legacy_bank
+delete_orphan_mgr_accounts
+delete_duplicate_party_accounts
+restore_party_control_accounts
+coa_structure_and_cashflow
+delete_wallet_legacy_gl
+manager_reconciliation_adjustments
+20261216220000_treasury_expense_account_vouchers
+20261218130000_merge_open_financial_periods
+```
+
+### Current verified implications
+
+- The 38 Test-only entries are a mixture of security/ACL wrappers, RPC/view changes, manufacturing costing/sequence fixes, freight/accounting logic, report RPCs, and performance indexes. They are not safe to replay as a batch.
+- The 59 Production-only entries include historical Manager data staging/conversion, one-time account/wallet cleanup, MGR-PO reopening, multiple staged implementations later consolidated in Test, and legacy settlement/FIFO code. They must not be replayed or reversed by filename.
+- On Test, a live catalog query reconfirmed `public.invoice_settlement_status` has `security_invoker=true` and `security_barrier=true`; all seven audited public RPCs are SECURITY INVOKER, use an empty search_path, and are executable by authenticated but not anon or service_role.
+- Production remains a release blocker: latest security scan still reports one Critical SECURITY DEFINER view and seven authenticated-executable SECURITY DEFINER functions, plus the Auth leaked-password warning. Production was read-only throughout.
+- Classification above is a name/domain triage only, not yet a per-file SQL semantic review. A safe Production migration bundle still requires source-level comparison of each candidate against the actual Production definitions, dependency/RLS/ACL review, and isolated Test validation. Do not claim this ledger report closes the release blocker.
+
+
+## 2026-12-20 — Production RPC security parity check (read-only)
+
+A live catalog comparison was performed for the seven public RPCs currently flagged by the Production Security Advisor, including function identity arguments, SECURITY DEFINER status, search_path, and EXECUTE grants. No SQL writes were made.
+
+### Public API differences
+
+- All seven Production public RPCs are still SECURITY DEFINER; their Test counterparts are SECURITY INVOKER.
+- All seven Production public RPCs are executable by `authenticated`; all seven are also executable by `service_role`. Test counterparts are not executable by `service_role`.
+- The three draft-line mutation RPCs and two return-edit RPCs on Production retain `search_path=public, private, pg_temp`; Test uses an empty search_path for all seven.
+- `anon` cannot execute the seven public Production wrappers, but the private helper audit found Production grants `anon` EXECUTE on both `private.edit_draft_purchase_return_impl` and `private.edit_draft_sales_return_impl`. Test denies anon on the corresponding private helpers.
+- Production has only three of the seven corresponding private implementations found in Test. Missing on Production: `private.create_expense_voucher_draft_impl`, `private.update_draft_invoice_line_with_reason_impl`, and `private.update_draft_trade_document_line_with_reason_impl`. A wrapper-only deployment would fail for these RPCs.
+
+### Required release engineering
+
+1. Do not blindly copy the Test wrapper migration: Production's private helper inventory and ACLs differ.
+2. Recover/compare the complete Production function bodies and all dependent table/view RLS policies before changing SECURITY DEFINER behavior.
+3. Recreate missing private implementations only after verifying the exact Test implementations are compatible with Production schema and business rules.
+4. Revoke unintended `service_role` EXECUTE on exposed public wrappers and unintended `anon` EXECUTE on private return helpers as part of a reviewed, transactional security migration.
+5. Convert public wrappers to SECURITY INVOKER only after verifying the invoker has the required table privileges and RLS policies preserve branch/organization checks.
+6. Re-run Security Advisor and role-level RPC regression tests on an isolated Test clone before requesting a separately authorized Production release.
+
+This confirms Production security remediation is not a one-line toggle. It is a schema-and-ACL compatibility release and remains an explicit Production release blocker. Production was read-only during this check.
+
+## تحديث تنفيذي — 2026-12-20 (Cloud-only parity/security batch)
+
+### إصلاح تسلسل المراحل الخارجية وإكمال الكمية المقبولة
+- [x] أضيفت migration 20261220022000_external_operation_sequence_yield_parity.sql إلى development-next بالالتزام 981f26a28ec83cba963baf7b77a1ab583ebb72f8.
+- [x] جمعت الترحيل تعريفَي private.dispatch_external_production_operation_impl وprivate.receive_external_production_operation_impl المراجَعين على Test: منع إرسال المرحلة قبل اكتمال صرف الخامات/المراحل السابقة، حصر كمية المرحلة التالية في الكمية المقبولة المستلمة من المرحلة السابقة داخل نفس المخزن، وحساب اكتمال المرحلة بناءً على yield المرحلة السابقة.
+- [x] طُبقت migration على Supabase Test أولاً ثم Production. الترحيل يستبدل تعريفات دوال فقط ولا يغيّر مستندات أو أرصدة أو قيوداً أو حركات مخزون قائمة.
+- [x] تحقق catalog بعد التطبيق: تطابق MD5 لتعريف الدالتين في Test وProduction: dispatch=38096ef74b6273586ea4527b021349a3 وreceive=9e48127ae885ed027414221a5a385b4f. كلاهما SECURITY DEFINER مع search_path فارغ.
+- [x] سجل الترحيل موجود في البيئتين: Test 20261219235000 وProduction 20261219235006 (اختلاف timestamp طبيعي من API؛ الاسم موحد).
+- [x] CI run 50555855685 (run #2715) على الالتزام أعلاه اكتمل PASS بالكامل: build، edge-functions، db-invariants، بما فيها إعادة تشغيل migrations واختبارات PGlite.
+
+### تقوية صلاحيات إرسال خامات التعهيد
+- [x] اكتُشف من مقارنة catalog الحي أن Production كان يسمح لـservice_role بتنفيذ public.dispatch_subcontract_materials وprivate.dispatch_subcontract_materials_impl، مع search_path غير فارغ؛ Test كان يقصر التنفيذ على authenticated ويستخدم search_path فارغاً.
+- [x] أضيفت migration 20261220023000_harden_subcontract_material_dispatch_acl.sql إلى development-next بالالتزام fe89afca47b7c07902db1fa44b32137fe0fd0318.
+- [x] طُبقت على Test ثم Production. تم ضبط search_path للدالتين إلى فارغ، وسحب EXECUTE من PUBLIC وanon وservice_role، ومنحه لـauthenticated فقط.
+- [x] تحقق catalog في Test وProduction بعد التطبيق: public wrapper SECURITY INVOKER، private implementation SECURITY DEFINER، search_path فارغ، authenticated=true، anon=false، service_role=false.
+- [ ] CI run 50556008176 (run #2716) على الالتزام أعلاه: build وedge-functions PASS؛ db-invariants ما زال قيد التنفيذ عند آخر تحقق.
+
+### تحديث حالة Migration Ledger
+- [x] بعد الترحيلين الجديدين: Test = 377 migrations، Production = 398.
+- [x] Shared normalized names = 335. Test-only = 38، Production-only = 63. أسماء الترحيلين الجديدين متطابقة في البيئتين؛ لا توجد محاولة لتعديل ledger يدوياً.
+- [ ] ما زالت الاختلافات التاريخية الـ38/63 تحتاج مراجعة SQL دلالية وتصنيفاً؛ لا يجوز إعادة تشغيلها جماعياً أو حذف/إدخال ledger rows يدوياً.
+
+### Security / Cloudflare status
+- [x] Supabase Security Advisor في Test وProduction: لا Critical ولا Warning سوى auth_leaked_password_protection. توجد ملاحظات INFO على جداول private.manager_import_* ذات RLS بلا policies؛ لا grants للأدوار التطبيقية المعنية بحسب الفحوص السابقة.
+- [ ] Leaked Password Protection ما زال يتطلب تفعيلاً من إعدادات Supabase Auth؛ لا تتوفر أداة Auth settings mutation في هذه الجلسة، ولم يُدّعَ تفعيله.
+- [x] Cloudflare API يؤكد وجود Workerين منفصلين. Preview ms-factory-erp-dev آخر deployment تحقق منه بعد الإصلاح هو 2026-12-19 23:51:08 UTC (version d5b34e6e-ccc7-4eb2-b7e1-34c59d4a4c31)، وProduction ms-factory-erp آخر deployment هو 2026-12-19 20:21:43 UTC (version d9d44e65-b76d-42bd-aee9-f7cc728d9480). لم يتم نشر أي تغيير إلى Production Worker.
+- [x] فُحص Cloudflare Workers Builds مباشرة: trigger الخاص بـPreview مربوط بـdevelopment-next ويستخدم wrangler.dev.jsonc، ومتغير VITE_SUPABASE_URL يشير إلى Test project zscquwqjcjdzswbwzvsc؛ trigger الخاص بـProduction مربوط بـmain ويستخدم wrangler.jsonc، ومتغير VITE_SUPABASE_URL يشير إلى Production project kgnucuzqiauufyiageez. القيم السرية/المفاتيح لم تُعرض في التقرير.
+- [x] Cloudflare build للالتزام 981f26a28ec83cba963baf7b77a1ab583ebb72f8 انتهى success ونُشر فعلياً على Preview عند 23:51:08 UTC. كما انتهى Build الالتزام fe89afca47b7c07902db1fa44b32137fe0fd0318 بنجاح ونُشر على Preview عند 23:53:45 UTC (version 6ffb88f3-c1b2-4455-8408-ba947589955d).
+- [x] لا توجد bindings على مستوى Worker version؛ الفصل الفعلي مثبت من متغيرات Cloudflare Workers Builds وقت البناء، وليس من bindings وقت التشغيل.
+- [ ] لا تزال اختبارات UI/E2E المصادق عليها متعددة الفروع ودورة صرف/إرسال خامات التعهيد بحاجة إلى جلسة مستخدم فعلية وfixtures اختبار معزولة. لا تُنشأ عمليات تشغيلية على Production.
+- [ ] Backup/Restore Drill غير مكتمل.
+
+## تحديث أمني/وظيفي إضافي — 2026-12-20
+
+### إصلاحات Production parity المنفذة (Test أولاً ثم Production)
+- [x] 20261220024000_restore_quality_receipt_link_private_helper.sql — commit 91bd78506a35c7f736f7c0325aaf91dcfe7c1f2f. ثُبّت private.link_quality_receipt_impl الموثوق، وأصبحت receive_production_output وreceive_subcontract_output SECURITY INVOKER مع search_path فارغاً. كان Production قبلها يكتب quality_receipt_links مباشرة من wrapper دون امتياز INSERT للمستخدم authenticated، بينما Test يستخدم helper خاصاً. بعد التطبيق تطابقت MD5 لتعريفات الدوال في البيئتين.
+- [x] 20261220025000_fix_import_logs_org_scope_production.sql — commit 23115e393165990725157c7543b0b963ee88186b. أصلح سياسات import_logs الثلاث؛ أزيل الشرط الخاطئ b.organization_id=b.organization_id واستُبدل بربط b.organization_id=import_logs.organization_id في INSERT/SELECT/DELETE. تعريفات السياسات أصبحت متطابقة في Test وProduction.
+- [x] 20261220026000_revoke_public_execute_from_draft_mutation_impls_acl_fix.sql — commit b7eb97bd933040afbf117078e9a22772394dfc6e (أعيدت تسمية الملف لاحقاً لتفادي تكرار الاسم). سُحبت صلاحية PUBLIC/anon من cancel_journal_draft_impl وupdate_cash_document_draft_header_impl في البيئتين؛ anon=false بعد التحقق.
+- [x] 20261220027000_lock_down_legacy_manager_import_rpcs.sql — commit ec78f52cd682b37617bcf30e513530702e5aac14. اكتُشفت 9 دوال private.mgr_import_* من نوع SECURITY DEFINER بلا auth.uid أو permission guard، وكانت قابلة للتنفيذ من أدوار التطبيق. سُحبت EXECUTE من PUBLIC وanon وauthenticated وservice_role، مع إبقاء ملكية/تنفيذ postgres فقط. لا توجد دوال أخرى تستدعيها في catalog، ولا توجد أي كتابة بيانات.
+- [x] 20261220028000_drop_orphan_legacy_material_usage_rpcs.sql — commit ab9af1baae783a6f0da21fee5494aceb6e893914. أزيلت دالة subcontract material usage قديمة ظلت موجودة على Test رغم migration إسقاط سابق؛ تأكد عدم وجود callers في function bodies، وأصبحت الدوال العامة والخاصة الأربع القديمة غير موجودة في البيئتين.
+- [x] تحقق أمني شامل بعد الإصلاحات: عدد SECURITY DEFINER functions القابلة للتنفيذ من anon = 0 في Test و0 في Production. وعدد دوال mgr_import_* القابلة للتنفيذ من أي دور تطبيق = 0 في البيئتين.
+
+### CI / Preview بعد دفعة الإصلاحات
+- [x] CI run 50556401211 (#2721) اكتمل PASS بالكامل على دفعة quality receipt.
+- [ ] CI run 50556428829 (#2722) — build وedge-functions PASS؛ db-invariants كان قيد التنفيذ عند آخر تحقق.
+- [ ] CI runs #2723/#2724/#2725 فشلت في check:migrations فقط بسبب تكرار اسم migration revoke_public_execute_from_draft_mutation_impls. لم يكن فشل SQL أو build code؛ أُعيدت تسمية الملف إلى revoke_public_execute_from_draft_mutation_impls_acl_fix، دون تعديل SQL أو migration history.
+- [ ] CI run 50556736458 (#2727) على آخر commit cde4386f98b41a1cb5247373434a9c0e0249a1ef قيد الانتظار؛ لا يُعلن PASS قبل انتهاء جميع jobs.
+- [x] Cloudflare Preview build للالتزام 91bd78506a35c7f736f7c0325aaf91dcfe7c1f2f نجح؛ builds الوسيطة أُلغيت/فشلت أثناء سلسلة commits بسبب check:migrations. آخر Preview build على commit cde4386 كان queued عند آخر تحقق. Production Worker لم يُنشر إليه أي تغيير.
+
+### ما تبقى
+- [ ] متابعة CI #2722 و#2727 حتى terminal state؛ إصلاح أي failure حقيقي بعد إعادة تسمية migration.
+- [ ] متابعة Cloudflare Preview build للالتزام cde4386 حتى success والتحقق من deployment version. لا تلمس Production Worker.
+- [ ] مراجعة بقية Test-only/Production-only migration differences دلالياً؛ الأعداد الحالية 37 Test-only و63 Production-only و340 shared normalized names.
+- [ ] استكمال UI/E2E بحساب مصادق وfixtures اختبار معزولة، واختبار quality receipt link وsubcontract dispatch وexternal operation sequence.
+- [ ] تفعيل Leaked Password Protection من Supabase Auth Dashboard؛ لا توجد أداة Auth settings mutation في الاتصال الحالي.
+- [ ] Backup/Restore Drill ما زال غير منفذ.
+
+## تحديث مطابقة المحاسبة والتصنيع والتقارير — 2026-12-20
+
+### إصلاحات إضافية نُفذت على Test ثم Production
+- [x] 20261220022000/23000/24000/25000/26000/27000/28000 — تم توثيقها أعلاه: تسلسل المراحل الخارجية، صلاحيات subcontract dispatch، quality receipt helper، import_logs organization scope، منع anon على draft mutation impls، قفل Manager import legacy RPCs، وإزالة legacy material usage RPCs.
+- [x] 20261220029000_enforce_positive_one_sided_journal_lines.sql — أضيفت إلى Test قاعدة تحقق تمنع journal line بصفر debit وصفر credit؛ Production كان لديه القاعدة المكافئة مسبقاً. تحققنا من عدم وجود zero-value journal lines في البيئتين قبل الإضافة، وتم Validate للـconstraint على Test.
+- [x] 20261220030000_fix_subcontract_material_edit_completion_guard.sql — نُقلت نسخة Test المعتمدة إلى Production؛ تمنع حذف خامة بعد الإرسال/الاستهلاك/المرتجع/الهالك، ولا تسمح بـready_to_receive قبل مطابقة sent = consumed + returned + waste.
+- [x] 20261220031000_qualify_subcontract_dispatch_catalog_calls.sql — وُحّدت دالة subcontract dispatch، مع تأهيل pg_catalog advisory-lock/hash functions صراحةً، وبقي search_path فارغاً.
+- [x] 20261220032000_revoke_reasonless_draft_line_rpcs.sql — استُبدلت آخر واجهة UI تستخدم update_draft_invoice_line القديمة بالواجهة update_draft_invoice_line_with_reason مع سبب نظامي واضح، ثم سُحبت صلاحيات التطبيق من الواجهتين القديمتين والدالتين الداخليتين القديمتين. واجهات *_with_reason بقيت متاحة لـauthenticated.
+- [x] 20261220033000_fix_production_material_edit_completion_guard.sql — نُقلت حماية تعديل خامات أمر التصنيع إلى Production؛ تمنع إزالة خامة بعد الإصدار/الاستهلاك/المرتجع/الهالك، ولا تسمح بالاستلام قبل تسوية كل الكمية المصروفة.
+- [x] 20261220034000_align_purchase_invoice_posting_tax_freight.sql — وُحّدت post_purchase_invoice_impl على النسخة التي تعالج رسملة الشحن، الضريبة الشاملة، حساب ضريبة المدخلات 1210، حساب مستحق الشحن 2240، ومنع تكرار تكلفة خدمات التعهيد (ACC-H12). تأكد وجود حسابي 1210 و2240 في مؤسستي Production قبل التطبيق. لا توجد قيود أو فواتير قائمة تم تعديلها.
+- [x] 20261220035000_restore_fifo_sales_invoice_costing.sql — أُعيدت Test إلى FIFO helper المستخدم في Production بدلاً من weighted-average من stock_movements؛ هذا توحيد للكود فقط ولا يتضمن FIFO rebuild أو تعديل أرصدة.
+- [x] 20261220036000_align_manual_journal_account_nature_guard.sql — نُقلت إلى Test حماية Production التي تمنع عكس اتجاه المدين/الدائن لطبيعة الحساب في القيود اليدوية.
+- [x] 20261220037000_guard_manufacturing_journal_reversals.sql — نُقلت إلى Production حماية تمنع عكس قيد تكلفة تصنيع ما زالت إيصالات الإنتاج/التعهيد تشير إليه.
+- [x] 20261220038000_branch_scoped_dashboard_invoice_outstanding.sql — نُقلت إلى Production حسابات المتبقي والتحصيل والمرتجعات مع settlement pool منفصل لكل فرع، مع صلاحية authenticated فقط وسحب service_role من التقرير.
+- [x] 20261220039000_guard_cost_order_cash_document_edits.sql — وُحّدت حماية منع تعديل سند نقدي مرتبط بأمر تصنيع/تعهيد بعد الترحيل.
+- [x] 20261220040000_align_subcontracting_report_cost.sql — وُحّدت تكلفة تقرير التعهيد ليشمل التكلفة القطعية الملتزم بها (planned_quantity × manufacturing_unit_cost) بالإضافة للتكلفة الفعلية.
+- [x] 20261220041000_align_financial_period_renewal_guard.sql — وُحّدت حماية تجديد الفترات المالية بحيث لا تعتبر الفترة التالية صالحة إلا إذا كانت open.
+
+### تحقق Schema / Catalog بعد هذه الدفعة
+- [x] public tables: 114 في كلتا البيئتين، public views: 11 في كلتيهما وتعريفاتها متطابقة، public indexes متطابقة، وpublic RLS policies متطابقة بعد إصلاح import_logs.
+- [x] Constraints: Test أصبح يملك قاعدة journal line المكافئة لقاعدة Production؛ لا توجد zero/zero journal lines حالياً في أي من البيئتين.
+- [x] تعريفات الدوال الحرجة أصبحت متطابقة بعد توحيد: dispatch/receive external operations، subcontract material editing/dispatch، production material editing، quality receipt linking، purchase invoice posting، sales invoice FIFO posting، journal posting/reversal، dashboard invoice outstanding، subcontracting report، وfinancial period renewal.
+- [x] لا توجد SECURITY DEFINER functions قابلة للتنفيذ من anon في أي من البيئتين (0/0). Security Advisor لا يعرض Critical؛ التحذير الوحيد المتبقي هو auth_leaked_password_protection.
+- [ ] يوجد فرق أعمدة benign باقٍ: Production لديه created_at إضافي في journals وstock_movements غير موجود في Test. لم نُنشئ تواريخ مصطنعة لصفوف Test؛ يلزم تقييم الحاجة قبل إضافة الأعمدة.
+- [ ] بقيت فروق غير حرجة في تعريف create_sales_return_draft_impl (تكرار نفس unit_code/conversion_to_base في SELECT على Test) وبعض wrappers تختلف في التنسيق فقط؛ لا يوجد تغيير سلوكي مثبت من هذه الفروق.
+
+### CI / Cloudflare
+- [ ] آخر CI run 50558194415 (#2759) كان قيد التنفيذ عند آخر تحقق؛ edge-function typecheck مرّ، وbuild contract validation وdb-invariants لم ينتهيا بعد.
+- [x] Cloudflare Preview trigger ما زال مربوطاً بـdevelopment-next وSupabase Test. آخر Preview deployment ظاهر عند 2026-12-20 00:14:50 UTC، version d118a050-c013-454f-8fe0-f91d2bc49015؛ Cloudflare build المقابل كان running عند آخر تحقق.
+- [x] لم يتم تعديل أو نشر Cloudflare Production Worker.
+- [ ] لا يُعلن اكتمال CI أو Preview deployment قبل وصول كل العمليات إلى terminal success.
+
+## تحديث التسليم — توافق الواجهة، مؤشرات الأداء، والاختبارات المجمعة
+
+### آخر إصلاحات
+- [x] 20261220044000_index_manager_import_manufacturing_cost_fks.sql — أضيف فهرسان لعمودي FK في private.manager_import_manufacturing_costs. الجدول فارغ (0 rows) في Test وProduction؛ Production Advisor لم يعد يعرض unindexed_foreign_keys (كان 2).
+- [x] 20261220045000_compat_reasoned_legacy_invoice_line_rpc.sql — أُضيف جسر توافق مؤقت للواجهة الإنتاجية القديمة: public.update_draft_invoice_line القديم ما زال يعمل لـauthenticated، لكنه يحول العملية إلى update_draft_invoice_line_with_reason بسبب ثابت واضح في سجل التدقيق. الوصول المباشر إلى private.update_draft_invoice_line ما زال ممنوعاً عن أدوار التطبيق، وanon/service_role لا يملكان تنفيذ الـwrapper. هذا يمنع كسر الواجهة الحالية قبل نشر الواجهة الجديدة على Production Worker.
+- [x] واجهة development-next تستعمل بالفعل update_draft_invoice_line_with_reason مع سبب صريح عند حفظ الكميات الافتراضية.
+- [x] جُمعت اختبارات العقود الجديدة في tests/db/final-parity-contracts.test.mjs لتقليل إعادة تشغيل PGlite لكل اختبار؛ الاختبار الواحد يغطي القيود المحاسبية، FIFO، تسويات الفروع، صلاحيات RPC، قيود التصنيع، والتوافق القديم.
+
+### Supabase Advisors
+- [x] Production: لا توجد Critical Security issues، ولا توجد unindexed_foreign_keys بعد إضافة الفهرسين.
+- [x] Security Advisor يعرض فقط auth_leaked_password_protection كـWARN؛ يلزم تفعيله من Supabase Auth Dashboard.
+- [i] يوجد 5 INFO من نوع rls_enabled_no_policy على جداول private.manager_import_*؛ هذه الجداول RLS عليها مفعّل ولا توجد سياسات (الافتراضي منع الوصول)، ولا توجد صلاحيات جدول لـanon/authenticated/service_role، كما تم قفل دوال mgr_import_* أمام أدوار التطبيق.
+- [i] unused_index INFO: 324 في Test و161 في Production. لم نحذف أي فهرس؛ إحصاءات الاستخدام قصيرة/حديثة ولا تكفي لتقرير حذف فهارس ERP.
+
+### Backup / Restore
+- [x] تمت مراجعة .github/workflows/backup.yml: يثبت postgresql-client وawscli، ويستهدف Production فقط عبر EXPECTED_SUPABASE_PROJECT_REF=kgnucuzqiauufyiageez، ويرفع إلى Backblaze B2 مع retention حذف تلقائي للنسخ الأقدم.
+- [ ] لم نشغّل Backup workflow: لا تتوفر أداة آمنة للتحقق من أسماء GitHub Secrets metadata، كما أن التشغيل يصدّر Production إلى B2 وقد يحذف نسخاً قديمة حسب RETAIN_DAYS. يلزم تحقق إعداد الأسرار واعتماد تشغيل النسخة/الاحتفاظ قبل التنفيذ.
+- [ ] Backup/Restore Drill ما زال مفتوحاً؛ لا يوجد إثبات لاستعادة نسخة إلى قاعدة مؤقتة معزولة.
+- [ ] workflow_dispatch/schedule مرتبطان بالفرع الافتراضي main؛ لا ندمج development-next إلى main ضمن هذه الجلسة.
+
+### حالة CI وCloudflare
+- [ ] CI run 50558932931 (#2775) على commit e1a655a86a981058f136d7447695180d1bb5957e: Edge Functions PASS؛ build contract وdb-invariants كانا قيد التنفيذ عند آخر تحقق.
+- [ ] Cloudflare Preview build للالتزام 08ca7e150a8db72ddfa6a812a8f1aabbfd90c79a كان running، والالتزام 548667ef5eed90a5b265bd0019bb9877dd2a4962 كان queued. آخر Preview deployment المؤكد version 92b00ff3-81ae-4ce0-99f2-744e9368c27f، ويشمل واجهة reasoned RPC.
+- [x] Production Worker ms-factory-erp لم يتم تغييره أو نشره. جسر التوافق في قاعدة البيانات يحافظ على عمل الواجهة القديمة إلى حين اعتماد نشر Production منفصل.
+
+### Migration Ledger (إعادة قياس)
+- Test: 399 entries؛ Production: 420 entries؛ 357 normalized shared names؛ 37 Test-only؛ 61 Production-only.
+- توجد أسماء مكررة تاريخياً (5 في Test و2 في Production). لم نعدّل migration history يدوياً؛ يلزم إغلاق اختلافات السجل بمراجعة SQL/schema لا بإدخال ledger rows.
+
+## متابعة تنفيذ Cloud — 2026-12-20 (جلسة الاستكمال)
+
+- [x] عولج سببا فشل CI السابق: اختبار صلاحيات قديم كان يتوقع EXECUTE على private reasonless RPC بعد سحبها عمداً، وregex لاختبار dashboard partition كان يستخدم alias غير صحيح.
+- [x] تم دفع التصحيحات إلى `development-next`؛ آخر commit وقت التحديث `ca582f75e910a4186a10d8bb6dc2bf0c753460fe`.
+- [ ] CI run #2778 (`50559118807`) ما زال جارياً وقت آخر فحص: Edge Functions PASS، contract validation وdependency audit PASS، وbuild + db-invariants قيد التنفيذ. لا تعلن CI PASS قبل اكتمالهما.
+- [ ] CI run #2777 (`50559116210`) أُطلق للcommit السابق `8988c7370db0436bdfe788bf4d7088ff422dda37` بالتوازي؛ الاعتماد النهائي على #2778 فقط.
+- [x] Supabase Security Advisor: لا Critical issues على Test أو Production. التحذير الوحيد الخارجي المتبقي في Production هو `auth_leaked_password_protection` ويحتاج تفعيل Auth Password Security من Dashboard؛ لا توجد أداة Supabase Auth config في الاتصال الحالي.
+- [x] إعادة قياس migration ledger: Test 399، Production 420، shared normalized 357، Test-only 37، Production-only 61. هذا drift تاريخي لا يُعالج بتسجيل rows يدوياً أو replay جماعي. كثير من Production-only migrations تخص staging/reconciliation/manager snapshots وحالات بيانات قديمة، لذلك يلزم مراجعة SQL/data effects على حدة.
+- [ ] Backup readiness غير مثبتة: `.github/workflows/backup.yml` على `development-next` يخص Production، لكن الفرع الافتراضي للمستودع ما زال `main`، وملف `main` الحالي هو `Database Backup (QA)`. لا يوجد دليل metadata على وجود أسرار `PRODUCTION_DATABASE_URL`, `B2_BUCKET`, `B2_KEY_ID`, `B2_APP_KEY`, `B2_REGION`، ولا يجوز تشغيل backup قبل التحقق من وجودها. لا تنفذ backup محلياً.
+- [ ] لا يتم استبدال `main` أو نقل workflow الإنتاج إليه تلقائياً قبل مراجعة اختلاف workflow الحالي الخاص بـQA وتأثير أي تغيير على مسار النشر. لا تغيّر Cloudflare Production Worker.
+- [x] آخر Cloudflare Preview deployments سجلت نجاحاً، لكن آخر build metadata المتاح لم يثبت بعد تطابق deployment مع commit `ca582f75...`; يلزم التحقق من إصدار Worker الفعلي بعد اكتمال CI.
+- [ ] Leaked-password protection، Backup/Restore drill، UI smoke tests بحساب مصرح، SQLSTATE 22023 end-to-end، وERP/Manager reconciliation ما زالت موانع تسليم.
+
+### تحقق إعداد Cloudflare Workers Builds — 2026-12-20
+- [x] إعداد Workers Builds للـWorker `ms-factory-erp-dev` مرتبط بمستودع `mahmoudmongi/ms-factory-erp` وفرع `development-next`، وauto-build مفعّل.
+- [x] أمر النشر الفعلي هو `npx wrangler deploy --config wrangler.dev.jsonc`؛ لا يستعمل `wrangler.jsonc` ولا Worker الإنتاج.
+- [x] متغيرا Vite في إعداد البناء يشيران إلى Supabase Test `zscquwqjcjdzswbwzvsc` ومفتاح publishable فقط. لا توجد bindings إضافية في Worker version الذي فُحص.
+- [x] مسارات التشغيل تشمل ملفات التطبيق والمigrations وبعض عقود الفحص؛ تغييرات الاختبارات `tests/db/**` والتوثيق وحدها لا تستدعي Worker deployment، لذلك لا يلزم نشر جديد بسبب تصحيح اختبارات DB أو هذا التحديث التوثيقي.
+- [x] إعداد `previews_enabled=false`؛ المقصود هنا Worker تطوير مستقل يُنشر مباشرة عند تغيّر الملفات المشمولة على development-next، وليس Cloudflare per-PR Preview.
+
+## نتيجة التحقق النهائي لهذه الدفعة — 2026-12-20 00:28 UTC
+- [x] CI run #2778 (`50559118807`) على commit `ca582f75e910a4186a10d8bb6dc2bf0c753460fe`: **build PASS + edge-functions PASS + db-invariants PASS**. جميع 114 اختبارات DB نجحت (0 failures)؛ كما نجح dependency audit وtypecheck/build.
+- [x] CI run #2777 (`50559116210`) على commit أسبق فشل في assertion واحد قديم يطابق alias `k` بدلاً من `b`؛ تم إصلاحه قبل #2778، والـrun الأحدث نجح.
+- [x] Migration `20261220045000_compat_reasoned_legacy_invoice_line_rpc.sql` مطبقة في Test وProduction. تحققنا في القاعدتين أن `public.update_draft_invoice_line` SECURITY INVOKER، و`search_path=''`، anon=false، authenticated=true، service_role=false، وتحوّل التنفيذ إلى `update_draft_invoice_line_with_reason` بسبب توافق صريح مع واجهة Worker الإنتاج القديمة.
+- [x] Cloudflare dev Worker آخر deployment: version `c23c622c-949a-490a-8897-f5f814625415` (#256) عند `2026-12-20 00:24:44 UTC`؛ Worker Builds مرتبط بفرع `development-next` ومهيأ على Supabase Test. آخر build metadata كان commit `548667ef5eed90a5b265bd0019bb9877dd2a4962` الذي أضاف migration التوافق أعلاه. لم يتم نشر Worker الإنتاج.
+- [ ] CI #2778 يثبت commit الاختبارات `ca582f75...`؛ تغييرات التوثيق اللاحقة لا تدخل في مسارات build الخاصة بالتطبيق ولا تستلزم Worker deployment. لا توجد تغييرات تطبيقية لاحقة على هذا commit.
+- [ ] تبقى موانع التسليم المذكورة أعلاه: Auth leaked-password protection من Dashboard، تفعيل النسخ الاحتياطي Production على default branch بعد مراجعة workflow QA الموجود على main والتحقق من secret metadata، Backup/Restore drill، UI smoke tests بحساب مصرح، وERP/Manager reconciliation.
+
+
+## Live cloud verification and final handoff — 2026-12-20 03:00 +02:00
+
+**Current disposition: NOT READY — REMAINING BLOCKERS.** This section supersedes earlier point-in-time counts where they conflict.
+
+- [x] Latest CI on audited HEAD `5d4214fe4eb5789e581faf507bf9d26b9e043d08`: run `50559454777` completed PASS for build/typecheck + application contracts + dependency audit, Edge Function typecheck, and database invariants.
+- [x] Re-read Supabase live ledgers: Test 399, Production 420; normalized names 357 shared, 37 Test-only, 61 Production-only. Do not replay historical migrations or alter ledger rows. Every non-shared migration still requires SQL/data-effect review before any parity change.
+- [x] Re-read public catalog: 103 tables, 11 views, 193 policies, 626 indexes in each environment; same table names. Remaining column delta: Production-only `created_at` on `journals` and `stock_movements`.
+- [x] Current issue scan: only `auth_leaked_password_protection` warning in Test and Production; no Production Critical issue returned by the Critical-severity query.
+- [ ] Private-schema least-privilege review remains open: `private` schema USAGE is granted to authenticated; 227/235 private SECURITY DEFINER routines exist on Test/Production, with 199/198 authenticated EXECUTE grants. Verify API exposure and each helper's authorization/dependency before any revocation.
+- [ ] Auth leaked-password protection requires Supabase Auth Dashboard; no supported Auth configuration action is available in this connection.
+- [x] Cloudflare Development Worker latest deployment verified: #256, version `c23c622c-949a-490a-8897-f5f814625415`, 2026-12-20 00:24:44 UTC. Production Worker latest observed deployment remains 2026-12-19 20:21:43 UTC; no Production Worker changes made.
+- [ ] UI acceptance and authenticated manufacturing dispatch E2E remain open. A read-only authenticated browser snapshot is available but no interaction/refresh/Network/Console control is available; snapshot showed zero warehouses/loading while authenticated SQL role sees six Test warehouses. No matching Production 22023/dispatch rows appeared in `public.error_logs` in the last 24 hours, which is not proof of closure.
+- [ ] Production backup/Restore Drill remain open. Default `main` retains QA backup workflow; Production workflow is on `development-next`. Actions secret metadata could not be verified, so backup was not triggered and no restore was claimed.
+- [ ] Manager/ERP discrepancies remain pending original source receipts, production cost evidence, dated Manager valuation and COGS support. No stock/financial adjustments or FIFO rebuilds were performed.
+- [x] Final evidence documents created at repository root: `FINAL_PROJECT_AUDIT.md`, `FINAL_REMAINING_TASKS.md`, `FINAL_DEPLOYMENT_REPORT.md`.
+
+No PR25/PR26, Production data, Production Worker, Supabase reset, or migration ledger was modified in this verification pass.
+
+
+## Additional manufacturing incident and parity investigation — 2026-12-20
+
+- [x] Queried live Production PostgreSQL logs for SQLSTATE 22023. Four repeated PostgREST failures on 2026-12-19 (11:59–12:13 UTC) share the message: `The first subcontract stage transfers directly from the primary subcontractor; do not select a warehouse`.
+- [x] Root cause isolated: first subcontract stage was sent a non-NULL warehouse ID. The database guard is intentional; first stage has a direct party-to-party custody transfer. Current `development-next` UI sends NULL for stage 1 and requires a selected WIP warehouse only for later stages.
+- [x] Added regression assertions to `scripts/check-operational-workflows.mjs` in commit `d5ea68cb5ddbabf332a5d47d8847a2145d77b4a0`. CI run `50562862440` was queued; await PASS and authenticated preview retest before closure.
+- [ ] Production UI deployment remains intentionally unmodified; do not claim the source fix is live in Production.
+- [x] Compared public/private function definitions: 445 Test, 453 Production; 51 same-signature definitions differ; one private Test-only and nine private Production-only Manager-import functions. All 11 views match. Six key manufacturing issue/dispatch helpers match exactly.
+- [ ] Review the 51 function differences individually before migration parity changes. Do not replay historical migrations or modify migration ledgers.
+
+
+
+## Production backup preflight — 2026-12-20
+
+- [x] Executed one-time read-only secret preflight. Run `50562871163` confirmed all five required GitHub Actions secrets are empty/unavailable: `PRODUCTION_DATABASE_URL`, `B2_BUCKET`, `B2_KEY_ID`, `B2_APP_KEY`, `B2_REGION`.
+- [x] Preflight exited before database connection or B2 bucket access. No backup or object mutation occurred.
+- [ ] Add the five values through GitHub repository Actions Secrets (never in source/chat), rerun preflight, verify Production ref and B2 bucket access, then run guarded backup and isolated restore drill.
+
+
+## Further live parity check — 2026-12-20
+
+- [x] RLS policies match exactly: 193/193.
+- [x] Public views match exactly: 11/11.
+- [x] Trigger definitions match: 68/68 public user triggers (plus six PostgreSQL event triggers per environment); constraint inventory is 943 per environment with equivalent one-sided-positive journal-line checks.
+- [x] The nine Production-only private Manager import functions have no EXECUTE grants to PUBLIC, anon, authenticated, or service_role.
+- [x] Identified one historical zero-quantity `subcontract_receipt` stock movement linked to MGR-PO-26; there is no corresponding receipt row and the movement has no stock quantity effect. Preserve pending source review.
+- [ ] Migration ledger has duplicate same-name `enforce_positive_one_sided_journal_lines` entries due a repeated idempotent no-op apply (Test `20261220010709`, Production `20261220010716`, in addition to prior entries). Do not edit ledger rows manually; use a supported history reconciliation plan.
+
+
+## Cloudflare commit correlation and targeted Production hotfix — 2026-12-20
+
+- [x] Development Worker #256 build `701344a1-bc58-45f0-8168-be1654e9f8d7` correlated to commit `548667ef5eed90a5b265bd0019bb9877dd2a4962`, branch `development-next`, and Test Supabase project `zscquwqjcjdzswbwzvsc`. Deployed source contains first-stage direct dispatch fix.
+- [x] Production Worker version `d9d44e65-b76d-42bd-aee9-f7cc728d9480` correlated to commit `d16ef0f12190a6fd135817d11ea1f0a9893de0fa`, branch `main`, and Production Supabase project `kgnucuzqiauufyiageez`. That deployed source still contains the unconditional warehouse requirement.
+- [x] Created isolated hotfix branch and PR #51 to port the minimal UI fix and regression assertions to main. PR25 and PR26 were left untouched.
+- [x] Equivalent regression CI on `development-next` passed all three jobs.
+- [ ] PR #51 CI, merge, Production Worker deployment verification, and authenticated E2E remain before closing the 22023 incident.
+
+
+## Manager ↔ ERP source-backed reconciliation — 2026-12-20
+
+- [x] Parsed Manager API export and uploaded Items, Purchase Details and Sales Details workbooks.
+- [x] Reconciled posted ERP purchase/sales documents to Manager line details.
+- [x] Confirmed Manager-vs-ERP snapshot deltas: Lacoste 480, Armani 320, Tommy 360; total 1,160 units. MGR-PO-26's 480 was explicitly reversed as never received.
+- [x] Quantified snapshot value gap: EGP 94,821.94.
+- [ ] Manager API export has no goods receipt, receipt-line or production-order-cost records. Original signed production/quality records and costing evidence are still needed.
+- [ ] Resolve Armani MGR-PO-27 planned qty conflict (ERP 312 vs Manager completed 320).
+- [ ] Do not post receipts, stock adjustments, journals or FIFO rebuild until source acceptance/cost documents and explicit accounting approval are obtained.
+
+
+## Final lexical catalog comparison — 2026-12-20
+
+- [x] 444 common-signature functions lexically compared; six residual definitions reviewed with no material behavior divergence identified.
+- [x] 626/626 indexes, 193/193 RLS policies, 11/11 views, and 68/68 public user triggers match, plus six PostgreSQL event triggers in each environment.
+- [x] Constraint inventories: 943 each; reviewed check differences are semantically equivalent.
+- [ ] Production-only `created_at` columns on `journals` and `stock_movements` need intentionality/backport decision; never fabricate timestamps.
+- [ ] Continue per-file review of migration-only histories; do not treat ledger counts as a direct count of missing schema objects.
+
+
+## Migration history and data-migration validation limits — 2026-12-20
+
+- [x] Exact ledger version comparison: 357 normalized names shared, 37 Test-only, 61 Production-only; only one shared name has identical version, 356 versions differ.
+- [x] Branch has 426 migration SQL files; 12 names are not in either ledger; six Test and 36 Production ledger names have no matching current file.
+- [x] Test dataset is minimal (5 journals, 10 lines, 5 documents, 3 parties) vs Production (1,230 journals, 2,816 lines, 232 documents, 38 parties).
+- [x] Dry-run of journal party-attribution migrations on Test was wrapped in BEGIN/ROLLBACK; zero rows matched and no persistent data change occurred. Production currently has 166 attributed journal lines.
+- [ ] Do not replay the attribution data migration until a sanitized Manager-like fixture or approved data clone is available.
+- [ ] Confirm PostgREST exposed schemas exclude `private` before closing private SECURITY DEFINER review.
+
+
+## Production hotfix PR validation — 2026-12-20
+
+- [x] PR #51 CI run `50563425686` passed all three jobs: build, Edge Functions, DB invariants.
+- [x] PR #51 is mergeable and contains only the first-subcontract-stage direct-dispatch fix plus regression assertion.
+- [ ] Do not merge until separate Production Worker deployment approval is given; merge to `main` triggers Production deployment.
+- [x] PR25 and PR26 remain untouched.
+
+
+## Delivery status recheck — 2026-12-20 (final cloud verification)
+
+**Overall status remains: NOT READY — REMAINING BLOCKERS.**
+
+### Closed backend verification
+- Live Supabase Test transactions verified material issue atomicity, insufficient-stock rejection, duplicate prevention, external dispatch preconditions, first-stage warehouse handling, expense-voucher allocation totals, balanced/unbalanced journal posting, and mandatory reasons for draft edits. All fixtures were rolled back and post-rollback checks found no residue.
+- First external stage: non-NULL warehouse is correctly rejected with SQLSTATE 22023; NULL succeeds. Development source and Worker #256 use NULL for stage 1. Production main still contains the old UI behavior; PR #51 is the isolated proposed hotfix and its latest CI run 50563425686 passed. Do not merge/deploy without separate Production approval.
+- CI run 50562862440 passed Build, Edge Functions and DB invariants (114/114 DB tests). No separate lint script exists in package.json.
+
+### Remaining database and security gates
+- Migration history is still divergent (Test 400, Production 421; 357 normalized names shared, 37 Test-only, 61 Production-only; duplicate same-name entries). Do not edit ledger rows or replay historical migrations blindly.
+- Catalogs align on 103 public tables, 11 views, 193 RLS policies, 68 public user triggers, 626 indexes and 943 constraints. Production-only journals.created_at and stock_movements.created_at remain documented; do not backfill fabricated timestamps.
+- Verify the hosted PostgREST exposed-schema setting excludes private; this project setting is not readable through the available API connector.
+- Both Supabase projects retain auth_leaked_password_protection warning. Enable through Supabase Dashboard Authentication password-security settings, then re-run advisors.
+
+### UI and backup gates
+- Browser access was read-only. Development UI snapshot showed the warehouse list loading/zero while authenticated SQL returned six visible Test warehouses. Full interactive acceptance across the 18 required areas remains open.
+- GitHub Actions preflight 50562871163 confirmed all five Production backup secrets are unavailable to the workflow. No backup or restore was attempted. Add secrets or configure the correct GitHub Environment, rerun preflight, then run guarded backup and an isolated GitHub Actions restore drill. Preserve main's QA backup workflow.
+
+### Manager reconciliation / no-write rule
+- The MGR-PO-26 original receipt journal MF-D073B12D405147 was reversed by MF-62C2AC2137E74F; the posted reversal records that goods were never received and the 480-unit receipt was reversed to zero. The zero-quantity stock movement is historical only. WIP EGP 30,102.408 reconciles to material issues EGP 29,877.408 plus freight EGP 225.
+- Manager API Lacoste totalCost exceeds the Excel snapshot by EGP 144,050 (=335×430), with invoice 138 costOfSales zero. The 1,160-unit / EGP 94,821.94 difference is a dated Manager-vs-ERP snapshot delta, not a receipt instruction: MGR-PO-26's 480-unit receipt was reversed on 2026-12-15 because goods were never received; MGR-PO-27/28 have no ERP receipts, movements, costs or journals and require signed acceptance evidence. MGR-PO-27 has an 8-unit plan discrepancy. Obtain a current Manager snapshot and production/quality/cost documents before considering any receipt or accounting change.
+- No Production stock, receipt, journal, FIFO or balance adjustments were made.
+
+See root-level FINAL_PROJECT_AUDIT.md, FINAL_REMAINING_TASKS.md, FINAL_DEPLOYMENT_REPORT.md, and docs/MANAGER_ERP_RECONCILIATION_20261219.md for detailed evidence.
+
+
+## MGR-PO-26 reversal and GL/FIFO verification — 2026-12-20
+
+- [x] Verified original MGR-PO-26 receipt journal `MF-D073B12D405147` and posted reversal `MF-62C2AC2137E74F` (2026-12-15). Reversal states goods were never received; both journals net to zero.
+- [x] WIP 1310 EGP 30,102.408 is fully explained by material issues EGP 29,877.408 + freight EGP 225. Do not create another receipt.
+- [x] MGR-PO-27/28 have zero ERP receipt rows, stock movements, costs and related journals; require signed receiving/quality evidence.
+- [x] Main Production branch GL/FIFO deltas rechecked: account 1300 −EGP 70.6516; account 1320 +EGP 32,881.7818; WIP 1310 EGP 30,102.408.
+- [ ] Get a post-2026-12-15 Manager snapshot and signed acceptance records before considering any MGR-PO-27/28 receipt. Do not change stock/GL/FIFO.
+
+- A second live QA transaction verified the later-stage path: stage 2 rejects a missing warehouse and succeeds only when the previous stage has accepted output in a branch-valid WIP warehouse. All synthetic fixtures rolled back.
+
+- [x] Identified 15 posted account-1320 journals without linked stock movements, net credit EGP 66,751.7227. Major FIFO/MGR corrections require accounting support review; no GL/FIFO write.
+
+
+## Test transactional manufacturing/accounting QA — 2026-12-20
+
+- [x] Synthetic two-stage subcontract transaction: first stage dispatched with NULL warehouse; later stage without warehouse rejected SQLSTATE 22023; later stage with valid WIP warehouse succeeded.
+- [x] Later-stage test created exactly one send transaction and one custody dispatch record; transaction rolled back.
+- [x] Post-test counts confirm no residue (5 journals, 10 journal lines, 5 documents, 1 cash document, one existing draft job, zero receipts, zero stock movements, zero job costs).
+- [x] Expense-voucher required-account validation, manual-journal balanced/unbalanced checks, and mandatory edit-reason RPC checks passed in rolled-back Test transactions.
+- [ ] Browser snapshot showed zero warehouses/loading while authenticated SQL role sees six; interactive refresh/network/console acceptance still needed.
+
+
+### Production account-1320 journal bridge — 2026-12-20
+- A read-only Main-branch query found 15 posted account-1320 journals with no matching stock-movement journal link; aggregate net effect is credit EGP 66,751.7227.
+- Examples: FIFO-RESTATE-2026 debit EGP 50,071.2500; FIFO-CUT-PHANTOM debit EGP 3,364.9500; MGR-PO-26 reversal MF-62C2AC2137E74F credit EGP 29,877.4080; Lacoste invoice-138 COGS correction MF-D038B39AE12D48 credit EGP 72,469.4465; ADJREC09 credit EGP 16,922.6749.
+- These are GL-only corrections/reclassifications, not stock movements. The net credit does not independently reconcile the remaining positive account-1320 GL/FIFO delta of EGP 32,881.7818. Obtain journal support and approval; do not recreate movements, rebuild FIFO or reverse entries.
+
+
+## Product-level FIFO value reconciliation — 2026-12-20
+
+- [x] 76 product/warehouse combinations compared: 0 quantity mismatches, 12 value mismatches > EGP 0.01; net FIFO-layer minus movement-derived value EGP 4,313.981513.
+- [x] Tommy historical sales cost example: 550 sales posted 2026-12-11 at blended EGP 386.1252/386.1253; remaining 14-unit FIFO layer from PI-JV-107 is EGP 7,210 vs movement residual EGP 5,405.7554.
+- [x] Tommy movement costs predate the 2026-12-13 FIFO cutover and reflect pre-cutover weighted-average costing; current Test/Production FIFO functions are identical.
+- [ ] No FIFO rebuild function exists in Production DB. Do not rebuild or adjust COGS/GL without tested code and accounting approval.
+
+- [ ] Reconcile account 1320 GL/FIFO residual EGP 32,881.7818 and the 15 journal-only postings with Accounting; no FIFO rebuild or COGS/GL adjustment without approval.
+- [ ] Define a safe chronological-replay/guard policy for future backdated sales that exceed stock available on the invoice date.
+
+
+## إعادة تحقق سحابية نهائية — 2026-12-20 09:40 +02:00
+
+- [x] HEAD الحالي لفرع `development-next`: `dafdadeac4d3649e1a11923178c0a1508166b5e3`؛ CI run `50565258120` ناجح.
+- [x] سجل الهجرات الحالي: Test = 400، Production = 421؛ الأسماء المعيارية المشتركة 357، Test فقط 37، Production فقط 61؛ توجد أسماء مكررة (6 في Test و3 في Production). لم تُعدّل سجلات الهجرات ولم تُشغّل هجرات تاريخية عشوائياً.
+- [x] Worker التطوير آخر نسخة منشورة `c23c622c-949a-490a-8897-f5f814625415` بتاريخ 2026-12-20 00:24:44 UTC. Worker الإنتاج آخر نسخة `d9d44e65-b76d-42bd-aee9-f7cc728d9480` بتاريخ 2026-12-19 20:21:43 UTC؛ لم يتم نشر أو تعديل أي Worker.
+- [x] PR #51 لا يزال مفتوحاً وقابلاً للدمج إلى `main`، ولم يُدمج لأن الدمج سيطلق نشر Production Worker ويتطلب موافقة منفصلة. PR25 وPR26 دون تعديل.
+- [ ] تبقى موانع الإغلاق: تفعيل leaked-password protection من Supabase Dashboard؛ تأكيد استبعاد `private` من PostgREST exposed schemas؛ اختبارات UI/E2E تفاعلية بحساب مصرح؛ توفير أسرار النسخ الاحتياطي الخمسة وتشغيل Backup/Restore Drill؛ مستندات Manager/اعتماد محاسبي للفروقات؛ خطة مدعومة وآمنة لتسوية migration history.
+- **الحالة:** `NOT READY — REMAINING BLOCKERS`.
