@@ -314,3 +314,15 @@
 
 - CI run `50670415885` for parent code commit `7b62231f11defa7d0b211952fc92c1baf44967df` has now completed successfully. All three jobs (`build`, `edge-functions`, `db-invariants`) are `success`, including the database accounting/RLS invariant step.
 - Current `main` HEAD is the documentation-only commit `20ee21d785b076ec4b76634a4525bc2675839914`. No separate push CI run was returned for this docs-only commit; the successful run above validates the application/code parent commit, while the documentation commit itself changes no application files.
+
+
+## Production user-admin authorization delta — high priority
+
+A line-level comparison of Production `admin-create-user` v4 against current main/Test v10 found additional authorization gaps beyond the `inherit` payload incompatibility:
+
+- v4 checks the caller's `users.manage` permission and branch access, and blocks assigning the `super_admin` role to a non-super-admin, but it does not compare the target role's permissions against the caller's effective permissions/module access. Current main adds that ceiling check using caller role permissions, caller module access, and target role permissions.
+- v4 permits a non-super-admin to modify a target user when at least one target branch overlaps the caller's branches. It then replaces the target's entire branch assignment list with the selected branches. Current main rejects management when any existing target branch is outside caller scope (and rejects a target with no branch scope).
+- v4 lacks the current self-role/access-change guard and explicit protection against modifying an existing Super Admin account by a non-Super Admin.
+- v4 rollback does not verify individual restore operation errors; current main tracks rollback failures and reports incomplete rollback. The v4 create cleanup also does not check whether Auth-user deletion succeeded.
+
+These are authorization/integrity differences, not merely a cosmetic version mismatch. Treat Production v4 as a high-priority security compatibility gap. Keep the current UI/Function release off Production; prepare and review a controlled Edge Function upgrade with regression tests and a dedicated test identity, but do not deploy until the user separately authorizes the Production function change. Worker remains at version 346.
