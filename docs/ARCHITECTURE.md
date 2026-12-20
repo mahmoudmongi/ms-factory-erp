@@ -1,6 +1,6 @@
 # MS Factory ERP — Architecture & Workflow Notes
 
-> **تنبيه حداثة:** يحتوي هذا الملف على قرارات وخط أساس تاريخية من مراحل التأسيس الأولى، وبعض أعداد الجداول والمهاجرات وحالات الوحدات الواردة لاحقاً لم تعد تمثل الحالة الحالية. المرجع التنفيذي الأحدث هو `docs/DELIVERY_ROADMAP.md`، ونطاق التطوير الحالي هو `development-next` مع Supabase QA فقط. لا تستخدم معرّفات أو تعليمات النشر التاريخية هنا لتوجيه أي تعديل حالي.
+> **تنبيه حداثة:** يحتوي هذا الملف على قرارات وخط أساس تاريخية من مراحل التأسيس الأولى، وبعض أعداد الجداول والمهاجرات وحالات الوحدات الواردة لاحقاً لم تعد تمثل الحالة الحالية. المرجع التنفيذي الأحدث هو `docs/DELIVERY_ROADMAP.md`، ونطاق التطوير الحالي هو `development-next` مع Supabase Test فقط. لا تستخدم معرّفات أو تعليمات النشر التاريخية هنا لتوجيه أي تعديل حالي.
 
 ## Application structure
 
@@ -11,13 +11,13 @@
 - Hosting target: Cloudflare.
 - Source control: private GitHub repository.
 
-## Important environment boundary
+## Current environment boundary
 
-- Active development branch: `development-next`.
-- Active QA database: Supabase project `kgnucuzqiauufyiageez`.
-- Development Worker: `ms-factory-erp-dev` at `https://ms-factory-erp-dev.msfsys.workers.dev`, configured with `wrangler.dev.jsonc`.
-- Production database and Worker are separate and must not be modified by development tasks.
-- The early project identifiers and migration counts in the historical sections below are not authoritative for the current environment.
+- Production database — `MS-Factory-ERP`: Supabase project ref `kgnucuzqiauufyiageez`; production Worker: `ms-factory-erp`.
+- Test database — `ms-factory-erp-Test`: Supabase project ref `zscquwqjcjdzswbwzvsc`; development Worker: `ms-factory-erp-dev`.
+- Local development, previews, tests, and migrations must use Test only. Production is for live operations and approved production releases only.
+- Supabase project refs and API URLs remain immutable identifiers even when the project display name changes.
+- The historical QA/Production labels in the dated sections below describe the roles at the time those events occurred; do not reinterpret historical audit entries as current routing instructions.
 
 ## Current UI implementation status
 

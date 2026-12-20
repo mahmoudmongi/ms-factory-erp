@@ -2081,3 +2081,25 @@ Added date-range controls to subcontractor custody valuation and the detailed cu
 - **مراجعة الأمان/المحاسبة:** `@erp-auditor` الآلي تعذّر تشغيله (حدّ `free-models-per-day` نفد — محاولات متعددة في الجلسة)، فنُفّذت مراجعة يدائية: التغييرات عرض/واجهة، والتعديل يمر عبر RPC محمي خادم-side (سبب إلزامي، مسودة فقط، صلاحيات، تدقيق قبل/بعد، تحقق كميات) — لا منطق محاسبي جديد، لا كتابة مباشرة. التحقق من المدقق الآلي يوصى بإعادته عند توفر الحدّ.
 - **التحقق الكامل:** `npx tsc -b --pretty` نظيف؛ `npm run check:all` (65) ناجح؛ `npm run build` ناجح (`✓ built in 7.95s`). لم تُلمس قاعدة البيانات أو الإنتاج.
 - **محدودية معروفة (للمالك):** التعديل الجوهي في اللوحة يغطي فواتير المسودة فقط؛ «نفس شكل الشاشة الرئيسية بالكامل» (منتقل أصناف/مقاسات/وحدات + مرفقات + تعديل مرحّل) طلب إضافي كبير لم يُنفَّذ في هذه الجلسة. المردودات لا تظهر في «أحدث المستندات» (غير مبنية على `documents`). على المالك تحديد أن الفاتورة المسودة (لا المرحّلة) عند تجربة التعديل الجوهي.
+
+
+## 2026-12-19 — تثبيت أسماء Production وTest وتصحيح التوجيه
+
+- بناءً على تأكيد المستخدم: اسم قاعدة الإنتاج هو **MS-Factory-ERP**، واسم قاعدة الاختبار/القديمة هو **ms-factory-erp-Test**.
+- تحقق Supabase الفعلي أن الاسمين الظاهرين مضبوطين بالفعل:
+  - Production: `kgnucuzqiauufyiageez` — `ACTIVE_HEALTHY`.
+  - Test: `zscquwqjcjdzswbwzvsc` — `ACTIVE_HEALTHY`.
+- تم تصحيح `.env.example` ومفتاح Test العام، وتشديد `scripts/check-env-isolation.mjs` بحيث يفشل إذا لم يكن عنوان الواجهة موجهاً حصراً إلى Test.
+- تم تحديث `AGENTS.md` و`PROJECT_RULES.md` وREADME وArchitecture وBackup Runbook، وإضافة `docs/DATABASE_ENVIRONMENTS.md` كسجل مركزي للتوجيه.
+- تم استبدال Workflow ترحيلات QA القديم بـ `.github/workflows/test-migrate.yml` مع سر `TEST_DATABASE_URL` وحارس يمنع استهداف Production. تم ضبط النسخ الاحتياطي ليستخدم `PRODUCTION_DATABASE_URL` ويتحقق من project ref المتوقع قبل تشغيل `pg_dump`.
+- تم تحديث Workers Builds لWorker التطوير `ms-factory-erp-dev` إلى Test. إعدادات Worker الإنتاج `ms-factory-erp` وPreview بقيت على Production.
+- Git commits على `development-next`: `1f36ee8`, `fadb5a7`, `285cd60`, `d1a19fd`, `e6e5385`.
+- لم يتم تنفيذ أي migration أو تعديل بيانات أو نشر Worker. فحوص CI كانت ما تزال جارية عند تسجيل هذا التحديث؛ لم يُعلن نجاحها.
+- مراجع QA/Production في الأقسام الأقدم محفوظة كسجل تاريخي ولا تمثل التوجيه الحالي بعد هذا التصحيح.
+
+## 2026-12-19 — دمج PR #34 ومراجعة PR #26 وتصحيح توجيه البيئة المحلية
+
+- **PR #34 (اختبار تسلسل المراحل الخارجية):** روجع الاختبار ملفاً واحداً (`tests/db/operations.test.mjs`، +110 سطور) ويثبت: المرحلة الأولى تُرسل مباشرة من المتعهد الرئيسي بلا مخزن، وحركة العهدة تسجل المصدر/الوجهة الصحيحين، ومنع المرحلة التالية قبل اكتمال السابقة، واستلام 7 مقبول و3 مرفوض، ورفض إرسال 8 ثم السماح بـ7، وتسجيل حركة الصرف من المخزن الصحيح. CI على `6ba321d` ناجح (run `50518784327`: build/contracts/audit، edge-functions، db-invariants). `npm run test:db` محلياً على رأس PR: **107/107 ناجح**، والاختبار الجديد منفرداً ناجح. دُمج squash في `development-next` كـ`417f213`، ثم CI على `417f213` ناجح (run `50519834489`)، و`npm run check:all` + `npm run build` محلياً ناجحان.
+- **توجيه البيئة:** `.env.local` كان يشير إلى `kgnucuzqiauufyiageez` (Production وفق `docs/DATABASE_ENVIRONMENTS.md` و`PROJECT_RULES.md` الحاليين)، ما أفشل `check:env-isolation`. تم تصحيحه محلياً إلى `zscquwqjcjdzswbwzvsc` (Test) من `.env.example`؛ الملف غير متتبع. **تنبيه:** مفتاح Test العام الموجود في `.env.example` يعيد `401 Invalid API key` من REST رغم أن المشروع يستجيب، لذا لا يمكن اعتبار الاتصال الحي بـTest متحققاً حتى يُحدَّث المفتاح من لوحة Supabase.
+- **مراجعة PR #26 (مسودة، 41 ملفاً):** جميع هجراته إما مكررة حرفياً في `development-next` بأسماء/أختام أخرى (R100) أو نسخ أقدم: `20261219151116` يفتقد تقوية `REVOKE/GRANT` الموجودة في الفرع، `20261219173000` يفتقد دعم `manufacturing_unit_cost` الموجود في `20261219143331`، و`20261219182000` مجرد إعادة كتابة لـ`20261219151205`. تغييرات `erp.ts` تحذف رسائل أخطاء أحدث، وتغييرات `.env.example`/`check-env-isolation`/`test-migrate.yml` تتعارض مع توجيه Test الحالي. توجد اختبارات فريدة (FIFO كامل، org scope لـimport logs، تكلفة التصنيع للقطعة، freight، مرتجع التسليم) لكنها مرتبطة بنسخ الهجرات القديمة؛ لا يُدمج PR كاملاً. التوصية: إغلاقه أو استخراج الاختبارات المفيدة في PR صغير مستقل بعد إعادة تأسيسه على `development-next`.
+- **الحالة:** `development-next` = `origin/development-next` عند `417f213`؛ لا تغييرات متتبعة محلية. الاختبارات الحية على Test ما زالت محجوبة بغياب مفتاح Test صالح/رابط قاعدة Test، ولم تُنفَّذ أي كتابة على Production.

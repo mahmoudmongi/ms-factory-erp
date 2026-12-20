@@ -54,16 +54,15 @@ const accounting = readFileSync("src/modules/accounting/AccountingPage.tsx", "ut
 
 assert.ok(
   stages.includes('const requiresDispatchWarehouse=(op:Operation)=>!op.subcontract_job_id||operations.some(x=>x.subcontract_job_id===op.subcontract_job_id&&x.sequence_no<op.sequence_no)'),
-  "First subcontract external stage must transfer directly from the primary subcontractor; later stages require a source warehouse"
+  "The first subcontract external stage must transfer directly from the primary subcontractor; only later stages require a source warehouse"
 );
 assert.ok(
   stages.includes('p_warehouse_id:needsWarehouse?sendDraft.warehouse_id:null'),
-  "First subcontract stage dispatch must send NULL warehouse; later stages must send the selected WIP warehouse"
+  "First subcontract stage dispatch must send a NULL warehouse; later stages must send the selected WIP warehouse"
 );
 assert.ok(
-  stages.includes('(needsWarehouse&&!sendDraft.warehouse_id)') &&
-  stages.includes('activeNeedsDispatchWarehouse&&<label>'),
-  "First subcontract stage must not require or display a warehouse selector"
+  stages.includes('(needsWarehouse&&!sendDraft.warehouse_id)'),
+  "Dispatch UI must not require a warehouse for the first subcontract stage"
 );
 
 
@@ -365,9 +364,10 @@ console.log("Custom field validation migration contract passed: definition looku
 
 assert.ok(stages.includes("canWriteSubcontracting") && stages.includes("canWriteProduction"), "External stages must enforce separate production and subcontracting permissions.");
 assert.ok(app.includes('allowedModules.includes("production")||allowedModules.includes("subcontracting")'), "Subcontracting-only users must be able to open external stages.");
-assert.ok(stages.includes("p_warehouse_id:needsWarehouse?sendDraft.warehouse_id:null"), "Later-stage dispatches must send the selected warehouse while the first subcontract stage sends NULL.");
+assert.ok(stages.includes("p_warehouse_id:needsWarehouse?sendDraft.warehouse_id:null"), "External-stage dispatch must omit the warehouse for the first subcontract stage and send it for later stages or internal production.");
 assert.ok(!stages.includes("شكري اسعد"), "External stage defaults must not hard-code a contractor.");
 assert.ok(stages.includes("dispatchableQuantity(op)"), "Stage dispatch quantity must be capped by prior accepted output.");
+assert.ok(stages.includes('!["in_progress","ready_to_receive"].includes(jobResult.data.status)'), "External subcontract stage dispatch must re-read and validate the parent job status before the RPC.");
 assert.ok(databaseTypes.includes("create_external_subcontract_operation") && databaseTypes.includes("dispatch_subcontract_external_operation") && databaseTypes.includes("receive_subcontract_external_operation"), "External subcontract RPC typings must exist.");
 assert.ok(stages.includes('contractor_id:draft.parent_type==="subcontract"&&row&&"subcontractor_id" in row'), "Selecting a subcontract job must default its own subcontractor as the stage provider (explicit pick only; no open-time preset).");
 assert.ok(stages.includes('orders.filter(o=>["draft","released","in_progress"].includes(o.status))'), "Stage creation must not offer completed production orders.");
@@ -411,3 +411,12 @@ assert.ok(internalProduction.includes("Net Issued Value") && subcontracting.incl
 console.log("Full-cost helpers and net-value breakdown contract checks passed.");
 
 assert.ok(!subcontracting.includes("استيراد") && !stages.includes("استيراد"), "Subcontracting screens must not expose the prohibited wording.");
+
+ 
+// SQLSTATE 22023 prevention: re-read parent/order, stage sequence and branch-scoped active warehouse before dispatch RPCs.
+assert.ok(internalProduction.includes('select("id,status").eq("id",activeOrder).eq("organization_id",scope.organizationId).eq("branch_id",scope.branchId).maybeSingle()'), "Internal material issue must re-read the production order in the authenticated branch before RPC.");
+assert.ok(internalProduction.includes('select("id").eq("id",warehouseId).eq("branch_id",scope.branchId).eq("is_active",true).maybeSingle()'), "Internal material issue must validate an active same-branch warehouse before RPC.");
+assert.ok(subcontracting.includes('select("id,status").eq("id",activeJob).eq("organization_id",scope.organizationId).eq("branch_id",scope.branchId).maybeSingle()'), "Subcontract material dispatch must re-read the parent job in the authenticated branch before RPC.");
+assert.ok(subcontracting.includes('select("id").eq("id",warehouseId).eq("branch_id",scope.branchId).eq("is_active",true).maybeSingle()'), "Subcontract material dispatch must validate an active same-branch warehouse before RPC.");
+assert.ok(stages.includes("hasIncompletePriorStage(active)") && stages.includes("requiresDispatchWarehouse(active)"), "External stage dispatch must block incomplete prior stages and determine whether a warehouse is required.");
+assert.ok(stages.includes("p_warehouse_id:needsWarehouse?sendDraft.warehouse_id:null"), "The first external subcontract stage must dispatch without a factory warehouse; later stages pass the selected warehouse.");

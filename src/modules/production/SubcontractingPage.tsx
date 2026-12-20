@@ -219,8 +219,19 @@ export default function SubcontractingPage({language,canWrite=false,isActive=tru
  }
  async function dispatch(e:FormEvent<HTMLFormElement>){
   e.preventDefault();if(!supabase||!warehouseId){setError(t.required);return;}setSaving(true);setError("");
-  try{const {error}=await supabase.rpc("dispatch_subcontract_materials",{p_job_id:activeJob,p_warehouse_id:warehouseId});if(error)throw error;setModal(null);setNotice(t.dispatched);await load();}
-  catch(e){setError(getDatabaseError(e,language));}finally{setSaving(false);}
+  try{
+   // Revalidate against the currently selected branch immediately before dispatch.
+   // The RPC remains authoritative and repeats these checks under its row lock.
+   const scope=await getErpScope();
+   const [jobResult,warehouseResult]=await Promise.all([
+    supabase.from("subcontract_jobs").select("id,status").eq("id",activeJob).eq("organization_id",scope.organizationId).eq("branch_id",scope.branchId).maybeSingle(),
+    supabase.from("warehouses").select("id").eq("id",warehouseId).eq("branch_id",scope.branchId).eq("is_active",true).maybeSingle()
+   ]);
+   if(jobResult.error)throw jobResult.error;if(warehouseResult.error)throw warehouseResult.error;
+   if(!jobResult.data||!["draft","in_progress"].includes(jobResult.data.status)){await load(true);setError((ar?"أمر التصنيع ليس في حالة تسمح بإرسال الخامات.":"The subcontract job is not open for material dispatch."));return;}
+   if(!warehouseResult.data){await load(true);setError((ar?"مخزن الإرسال غير نشط أو لا يتبع فرع أمر التصنيع.":"The dispatch warehouse is inactive or belongs to another branch."));return;}
+   const {error}=await supabase.rpc("dispatch_subcontract_materials",{p_job_id:activeJob,p_warehouse_id:warehouseId});if(error)throw error;setModal(null);setNotice(t.dispatched);await load();
+  }catch(e){setError(getDatabaseError(e,language));}finally{setSaving(false);}
  }
  async function saveCost(e:FormEvent<HTMLFormElement>){
   e.preventDefault();if(!supabase||Number(costDraft.amount)<=0){setError(t.required);return;}setSaving(true);setError("");
