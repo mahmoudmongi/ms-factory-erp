@@ -919,3 +919,18 @@ test('production material edits cannot remove used materials or complete with un
   );
   await db.close();
 });
+
+
+test('sales-return invoice-line lookup selects unit conversion fields exactly once', async () => {
+  const db = await createTestDb();
+  const { rows } = await db.query(`
+    select pg_get_functiondef(
+      'private.create_sales_return_draft_impl(uuid,text,date,uuid,jsonb,text,text)'::regprocedure
+    ) as definition
+  `);
+  const lookup = rows[0].definition.match(/select a\.quantity as allocated_quantity[\s\S]*?into v_alloc/i)?.[0] || '';
+  assert.ok(lookup, 'direct invoice return lookup must exist');
+  assert.equal((lookup.match(/il\.unit_code/g) || []).length, 1);
+  assert.equal((lookup.match(/il\.conversion_to_base/g) || []).length, 1);
+  await db.close();
+});
