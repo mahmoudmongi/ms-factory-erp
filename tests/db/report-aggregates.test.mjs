@@ -410,3 +410,27 @@ test('display metrics: journal totals match the journal lines', async () => {
   }
   await db.close();
 });
+
+test('display metrics: treasury statement provides running balances', async () => {
+  const db=await openDb();
+  await asUser(db,USER_A);
+  const { rows: display }=await db.query(`select * from public.treasury_statement_display('${BRANCH_A}','${CASH_ID}','2026-01-01','2026-12-31')`);
+  if(display.length){
+    let balance=Number(display[0].opening_balance);
+    for(const row of display){
+      balance+=Number(row.row_data.debit||0)-Number(row.row_data.credit||0);
+      assert.equal(Number(row.running_balance),balance);
+    }
+  }
+  await db.close();
+});
+
+test('display metrics: voucher picker supplies collectible amounts', async () => {
+  const db=await openDb();
+  await asUser(db,USER_A);
+  const { rows: display }=await db.query(`select * from public.treasury_invoice_picker_display('${BRANCH_A}',array['${SI1}'::uuid])`);
+  const { rows: source }=await db.query(`select * from public.invoice_settlement_for_branch('${BRANCH_A}',p_invoice_ids=>array['${SI1}'::uuid])`);
+  assert.equal(display.length,source.length);
+  assert.equal(Number(display[0].collectible_total),Math.max(0,Number(source[0].outstanding_amount)+Number(source[0].paid_amount)-Number(source[0].journal_settled_amount)));
+  await db.close();
+});
