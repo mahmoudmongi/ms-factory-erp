@@ -452,3 +452,32 @@ These are authorization/integrity differences, not merely a cosmetic version mis
 - Read-only Cloudflare API verification confirms Worker `ms-factory-erp` still routes 100% traffic to version **346** (`7efd8c37-6ae9-4fea-b056-fd5595eaf0b6`) under deployment `0958e856-dc62-4716-99c1-533dcb1c754a`.
 - Deployment annotation remains: temporary rollback to v346 for compatibility with Production admin-create-user v4. The function is now v5 and source-parity with main was confirmed earlier, but this does not itself authorize Worker rollout or replace runtime acceptance.
 - Worker versions 347, 348, 349 and 350 exist as uploaded versions; none is receiving production traffic in the current deployment snapshot. Do not deploy or change percentages without separate explicit approval and completed acceptance gates.
+
+
+## 2026-12-20 — استكمال التحقق التشغيلي (جلسة المتابعة الحالية)
+
+### GitHub / CI
+- أُعيد التحقق من CI للتغييرات التطبيقية على commit `72eac53584c7c69007daea022ee7ba3f1b0a8661`: run `50673155327` / #3107 مكتمل بنجاح.
+- آخر commit توثيقي معروف على main هو `229495c4c746608538ea5306348d03be0be93628`؛ فحص commit يؤكد أنه تعديل توثيق فقط في `docs/EXECUTION-CONTINUITY.md`.
+- لا يوجد في هذه الجلسة أي تعديل تطبيق أو DB.
+
+### Supabase / admin-create-user
+- إعادة قراءة Edge Function list: Production `admin-create-user` v5 وTest v10، كلاهما ACTIVE و`verify_jwt=true`.
+- مصدر main الحالي `supabase/functions/admin-create-user/index.ts` له blob SHA `de69d1c9fb2057b3a573355f401ef7e40315c24a`، وهو نفس SHA الموثق سابقاً للتطابق مع نسختي النشر.
+- Test ما زال يحتوي Auth user واحداً وProfile واحداً فقط؛ لا توجد هوية اختبار مخصصة. لم تُنشأ حسابات ولم تُجرَ اختبارات كتابة.
+- Security Issues أُعيد فحصها في Production وTest؛ التحذير الوحيد بمستوى warning فأعلى ما زال `auth_leaked_password_protection`. لم يتم تعديل إعداد Auth.
+
+### Cloudflare Production Worker
+- أُعيد فحص قائمة deployments والversions عبر Cloudflare API:
+  - أحدث deployment ما زال `0958e856-dc62-4716-99c1-533dcb1c754a` ويوجه 100% إلى version 346 `7efd8c37-6ae9-4fea-b056-fd5595eaf0b6`.
+  - version 350 `3a2947c6-7a88-42c9-b83b-0226dbc288cc` موجود كنسخة uploaded/preview، لكنه ليس ضمن deployment الإنتاجي الحالي.
+  - قرأنا metadata لكل من v346 وv350؛ إعدادات runtime الظاهرة (تاريخ التوافق، إعدادات assets/headers، bindings) متشابهة، لكن endpoint المستخدم لا يعرض محتوى modules، لذلك لا يُستنتج منه تطابق الشيفرة.
+- لم يتم نشر Worker أو تغيير traffic percentages.
+
+### UI acceptance
+- تبويب التطبيق ما زال مفتوحاً في Browser، لكن محاولة قراءة محتواه فشلت لأن إضافة المتصفح لا تملك host permission للموقع؛ لا يوجد في هذه الجلسة إجراء click/refresh/resize أو console. لذلك القبول التفاعلي وresponsive ما زالا غير معتمدين.
+
+### قرار الاستمرار
+- لم تُنفذ تغييرات على Production DB/Auth/Worker أو على بيانات Test.
+- لا تزال بوابات إغلاق المشروع: هوية Test مخصصة واختبارات admin-create-user، تأكيد Data API Exposed Schemas من Dashboard، قرار/تحقق Auth leaked-password protection، استكمال migration-ledger source reconciliation، UI acceptance، backup/restore بعد إعداد الأسرار الناقصة، وتسوية Manager حديثة.
+- الحالة الإجمالية: `NOT READY — REMAINING BLOCKERS`. لا تعلن الإغلاق ولا تنشر Worker لمجرد أن v5 من Edge Function أصبح منشوراً.
