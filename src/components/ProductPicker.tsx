@@ -19,6 +19,7 @@ export default function ProductPicker({ products, value, onChange, onPick, place
 }) {
   const defaultClearLabel = clearLabel || (language === "en" ? "Clear selection" : "إفراغ الاختيار");
   const defaultEmptyText = emptyText || (language === "en" ? "No matching results" : "لا توجد نتائج مطابقة");
+  const listboxId = useId();
   const [open, setOpen] = useState(false);
   const [highlight, setHighlight] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -54,6 +55,10 @@ export default function ProductPicker({ products, value, onChange, onPick, place
         type="text"
         role="combobox"
         aria-expanded={open}
+        aria-haspopup="listbox"
+        aria-autocomplete="list"
+        aria-controls={open ? listboxId : undefined}
+        aria-activedescendant={open && filtered[highlight] ? `${listboxId}-option-${highlight}` : undefined}
         aria-label={ariaLabel}
         value={value}
         placeholder={placeholder}
@@ -64,8 +69,16 @@ export default function ProductPicker({ products, value, onChange, onPick, place
         onChange={e => { onChange(e.target.value); setOpen(true); setHighlight(0); }}
         onBlur={() => window.setTimeout(() => setOpen(false), 140)}
         onKeyDown={e => {
-          if (e.key === "ArrowDown") { e.preventDefault(); setOpen(true); setHighlight(h => Math.min(h + 1, Math.max(filtered.length - 1, 0))); }
-          else if (e.key === "ArrowUp") { e.preventDefault(); setHighlight(h => Math.max(h - 1, 0)); }
+          if (e.key === "ArrowDown") {
+            e.preventDefault();
+            if (!open) { setOpen(true); setHighlight(0); }
+            else setHighlight(h => Math.min(h + 1, Math.max(filtered.length - 1, 0)));
+          }
+          else if (e.key === "ArrowUp") {
+            e.preventDefault();
+            if (!open) { setOpen(true); setHighlight(Math.max(filtered.length - 1, 0)); }
+            else setHighlight(h => Math.max(h - 1, 0));
+          }
           else if (e.key === "Enter" && open && filtered[highlight]) { e.preventDefault(); pick(filtered[highlight]); }
           else if (e.key === "Escape") setOpen(false);
         }}
@@ -86,9 +99,9 @@ export default function ProductPicker({ products, value, onChange, onPick, place
         </button>
       )}
       {open && (
-        <div className="product-picker-list" role="listbox">
+        <div id={listboxId} className="product-picker-list" role="listbox" aria-label={ariaLabel}>
           {filtered.length ? filtered.map((p, i) => (
-            <button key={p.id} type="button" role="option" aria-selected={i === highlight}
+            <button id={`${listboxId}-option-${i}`} key={p.id} type="button" role="option" aria-selected={i === highlight}
               className={i === highlight ? "active" : ""}
               onMouseDown={e => { e.preventDefault(); pick(p); }}
               onMouseEnter={() => setHighlight(i)}>
