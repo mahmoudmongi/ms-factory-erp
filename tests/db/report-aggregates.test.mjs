@@ -444,3 +444,13 @@ test('display metrics: operational reports supply headline totals', async () => 
   assert.equal(Number(products[0].metrics.average),Number(products[0].metrics.total)-Number(products[0].metrics.secondary));
   await db.close();
 });
+
+test('display metrics: cash and settlement reports return matching totals', async () => {
+  const db=await openDb();
+  await asUser(db,USER_A);
+  const { rows: cash }=await db.query(`select * from public.report_cash_settlement_display('${BRANCH_A}','dailyCashFlow',null,null)`);
+  assert.equal(Number(cash[0].metrics.total),cash[0].rows.reduce((n,r)=>n+Number(r.inflow_base||0),0));
+  const { rows: invoices }=await db.query(`select * from public.report_cash_settlement_display('${BRANCH_A}','invoiceAllocations',null,null)`);
+  assert.equal(Number(invoices[0].metrics.secondary),invoices[0].rows.reduce((n,r)=>n+Number(r.outstanding_amount||0),0));
+  await db.close();
+});
