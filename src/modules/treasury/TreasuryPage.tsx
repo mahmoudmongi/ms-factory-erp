@@ -83,6 +83,7 @@ export default function TreasuryPage({language,canWrite=false,canSetup=false,vou
  const [query,setQuery]=useState(""),[dateRange,setDateRange]=useState({from:"",to:""}),[loading,setLoading]=useState(true),[saving,setSaving]=useState(false),[modal,setModal]=useState<Modal>(null);
  const [kind,setKind]=useState<"receipt"|"payment">("receipt"),[error,setError]=useState(""),[notice,setNotice]=useState("");
  const [voucherSide,setVoucherSide]=useState<"receipt"|"payment">(initialVoucherSide);
+ const partyRefreshAtRef=useRef(0);
  useEffect(()=>{setVoucherSide(initialVoucherSide);},[initialVoucherSide]);
  const [draft,setDraft]=useState({party_id:"",invoice_id:"",cost_order_id:"",payment_method:"",account_id:"",currency_code:"",exchange_rate:"",amount:"",document_date:localDateString(),reference_number:"",notes:""});
  const [expenseMode,setExpenseMode]=useState(false);
@@ -197,6 +198,7 @@ export default function TreasuryPage({language,canWrite=false,canSetup=false,vou
   const partyResult=await partyPromise;
   if(partyResult.error)throw partyResult.error;
   setParties((partyResult.data||[]) as Party[]);
+  partyRefreshAtRef.current=Date.now();
  }
  async function load(force=false){
   if(!db){setError(ar?"اتصال قاعدة البيانات غير مهيأ. تحقق من إعدادات الاتصال ثم حاول مرة أخرى.":"Database connection is not configured. Check the connection settings and try again.");setLoading(false);return;}
@@ -411,7 +413,24 @@ export default function TreasuryPage({language,canWrite=false,canSetup=false,vou
  const hasOpening=(type:"cash"|"bank",id:string)=>openingBalances.some(x=>(type==="cash"?x.cash_box_id:x.bank_account_id)===id);
  const fmt=(n:number,currency:string)=><><span className={n<0?"negative-value":""}>{n.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})}</span> <span className="currency-suffix">{currencyLabel(currency,ar)}</span></>;
  const fmtCard=(n:number,currency:string)=><><span className={n<0?"negative-value":""}>{fmtMoneyTrimmed(n)}</span> <span className="currency-suffix">{currencyLabel(currency,ar)}</span></>;
+ async function refreshVoucherParties(){
+  try{
+   const scope=await getErpScope();
+   const key=`treasury-reference:${scope.userId}:${scope.organizationId}:${scope.branchId}:parties`;
+   const rows=await getOrLoadCached<Party[]>(key,async()=>{
+    const result=await fetchAllRows<Party>(db.from("parties").select("id,party_code,name_ar,name_en,party_kind,phone").eq("organization_id",scope.organizationId).eq("is_active",true).order("party_code"));
+    if(result.error)throw result.error;
+    return result.data||[];
+   },{force:true,ttlMs:60_000,staleMs:0});
+   setParties(rows);
+   partyRefreshAtRef.current=Date.now();
+  }catch(error){setError(getDatabaseError(error,language));}
+ }
  function openVoucher(v:"receipt"|"payment"){
+  // Keep the already-loaded picker instant. Refresh in the background at most
+  // once per minute so newly added/deactivated parties become visible without
+  // making the user wait for another network round-trip on every open.
+  if(parties.length&&Date.now()-partyRefreshAtRef.current>60_000)void refreshVoucherParties();
   setKind(v);
   setDraft({party_id:"",invoice_id:"",cost_order_id:"",payment_method:"",account_id:"",currency_code:baseCurrency,exchange_rate:"",amount:"",document_date:localDateString(),reference_number:"",notes:""});
   setExpenseMode(false);setCostOrderMode(false);setExpenseAllocations([{id:crypto.randomUUID(),account_id:"",amount:"",memo:""}]);
