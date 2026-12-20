@@ -1700,3 +1700,14 @@ This confirms Production security remediation is not a one-line toggle. It is a 
 - [x] Final evidence documents created at repository root: `FINAL_PROJECT_AUDIT.md`, `FINAL_REMAINING_TASKS.md`, `FINAL_DEPLOYMENT_REPORT.md`.
 
 No PR25/PR26, Production data, Production Worker, Supabase reset, or migration ledger was modified in this verification pass.
+
+
+## Additional manufacturing incident and parity investigation — 2026-12-20
+
+- [x] Queried live Production PostgreSQL logs for SQLSTATE 22023. Four repeated PostgREST failures on 2026-12-19 (11:59–12:13 UTC) share the message: `The first subcontract stage transfers directly from the primary subcontractor; do not select a warehouse`.
+- [x] Root cause isolated: first subcontract stage was sent a non-NULL warehouse ID. The database guard is intentional; first stage has a direct party-to-party custody transfer. Current `development-next` UI sends NULL for stage 1 and requires a selected WIP warehouse only for later stages.
+- [x] Added regression assertions to `scripts/check-operational-workflows.mjs` in commit `d5ea68cb5ddbabf332a5d47d8847a2145d77b4a0`. CI run `50562862440` was queued; await PASS and authenticated preview retest before closure.
+- [ ] Production UI deployment remains intentionally unmodified; do not claim the source fix is live in Production.
+- [x] Compared public/private function definitions: 445 Test, 453 Production; 51 same-signature definitions differ; one private Test-only and nine private Production-only Manager-import functions. All 11 views match. Six key manufacturing issue/dispatch helpers match exactly.
+- [ ] Review the 51 function differences individually before migration parity changes. Do not replay historical migrations or modify migration ledgers.
+
