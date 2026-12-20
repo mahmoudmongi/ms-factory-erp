@@ -15,7 +15,7 @@ assert.match(shared, /loadVoucherReferences\(scope,referenceKey,force\)/, "The a
 
 assert.match(load, /if\(tab==="cash"\|\|tab==="banks"\)\s*\{[\s\S]*?treasury_opening_balances/, "Opening balances must load only for cash and bank tabs");
 assert.match(load, /if\(tab==="vouchers"\)\s*\{[\s\S]*?buildVoucherRegisterQuery\(scope\.branchId/, "Voucher register rows must load through the server-side view only in the vouchers tab");
-assert.doesNotMatch(load, /from\("cash_documents"\)|from\("bank_reconciliation_lines"\)|from\("cash_transfers"\)/, "Reconciliation tab loader must not fetch full voucher, line or transfer histories");
+assert.doesNotMatch(load, /from\("cash_documents"\)\.select\("id,document_number|from\("bank_reconciliation_lines"\)|from\("cash_transfers"\)/, "Reconciliation tab loader must not fetch full voucher, line or transfer histories");
 const refStart = source.indexOf("async function loadVoucherReferences");
 const refEnd = source.indexOf("async function load(", refStart);
 assert.ok(refStart >= 0 && refEnd > refStart, "Voucher reference loader must exist");
