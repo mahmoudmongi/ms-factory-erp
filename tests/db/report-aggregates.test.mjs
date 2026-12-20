@@ -252,3 +252,83 @@ test('report RPCs: returnable invoices picker lists only invoices with available
     'invalid kind must be rejected', '22023');
   await db.close();
 });
+
+test('display metrics: document activity is grouped without transferring documents', async () => {
+  const db = await openDb();
+  await asUser(db, USER_A);
+  const { rows: activity } = await db.query(`select * from public.dashboard_document_activity('${BRANCH_A}',null,null)`);
+  const { rows: docs } = await db.query(`select count(*) as n from public.documents where branch_id='${BRANCH_A}'`);
+  assert.equal(Number(activity.find(r => r.row_kind === 'total').document_count), Number(docs[0].n));
+  assert.equal(activity.filter(r => r.row_kind === 'month').reduce((n,r) => n+Number(r.document_count),0), Number(docs[0].n));
+  const { rows: range } = await db.query(`select * from public.dashboard_document_activity('${BRANCH_A}','2026-12-05','2026-12-05')`);
+  assert.equal(Number(range.find(r => r.row_kind === 'total').document_count), 1);
+  await db.close();
+});
+
+test('display metrics: financial and aging totals match source reports', async () => {
+  const db = await openDb();
+  await asUser(db, USER_A);
+  const { rows: accounts } = await db.query(`select * from public.dashboard_journal_account_totals('${BRANCH_A}',null,null)`);
+  const { rows: perf } = await db.query(`select * from public.dashboard_financial_performance('${BRANCH_A}',null,null)`);
+  const sum = (kind, sign) => accounts.filter(r=>r.account_type===kind)
+    .reduce((n,r)=>n+sign*(Number(r.period_credit)-Number(r.period_debit)),0);
+  assert.equal(Number(perf[0].revenue),sum('revenue',1));
+  assert.equal(Number(perf[0].costs),sum('cost_of_sales',-1));
+  assert.equal(Number(perf[0].expenses),sum('expense',-1));
+  assert.equal(Number(perf[0].net),sum('revenue',1)-sum('cost_of_sales',-1)-sum('expense',-1));
+  const { rows: invoices } = await db.query(`select * from public.dashboard_invoice_outstanding('${BRANCH_A}','2026-12-31')`);
+  const { rows: aging } = await db.query(`select * from public.dashboard_invoice_aging('${BRANCH_A}','2026-12-31')`);
+  const base = r => Number(r.remaining)*Number(r.exchange_rate||1);
+  assert.equal(Number(aging[0].receivables),invoices.filter(r=>r.document_type==='sales_invoice').reduce((n,r)=>n+base(r),0));
+  assert.equal(Number(aging[0].payables),invoices.filter(r=>r.document_type!=='sales_invoice').reduce((n,r)=>n+base(r),0));
+  assert.equal(Number(aging[0].overdue_count),invoices.filter(r=>Number(r.remaining)>0.005 && r.due_date && r.due_date<'2026-12-31').length);
+  const { rows: ledger } = await db.query(`select * from public.party_balances('${ORG_ID}','2026-12-31')`);
+  const { rows: totals } = await db.query(`select * from public.dashboard_party_balance_totals('${ORG_ID}','2026-12-31')`);
+  assert.equal(Number(totals[0].receivables),ledger.reduce((n,r)=>n+Math.max(Number(r.balance),0),0));
+  assert.equal(Number(totals[0].payables),ledger.reduce((n,r)=>n+Math.max(-Number(r.balance),0),0));
+  const { rows: parties } = await db.query(`select * from public.report_party_aging_summary('${BRANCH_A}','2026-12-31')`);
+  const customer = parties.find(r=>r.party_id===CUSTOMER);
+  assert.equal(Number(customer.document_count),2);
+  assert.equal(Number(customer.receivable),Math.max(Number(ledger.find(r=>r.party_id===CUSTOMER)?.balance||0),0));
+  await db.close();
+});
+
+test('display metrics: cash history supplies running balances', async () => {
+  const db = await openDb();
+  await asUser(db, USER_A);
+  const { rows: original } = await db.query(`select * from public.dashboard_cash_monthly('${BRANCH_A}','2026-12-31',array['${CASH_ID}'::uuid],array[]::uuid[])`);
+  const { rows: history } = await db.query(`select * from public.dashboard_cash_history('${BRANCH_A}','2026-12-31')`);
+  let cash=0,bank=0;
+  assert.equal(history.length,original.length);
+  for(let i=0;i<history.length;i++){
+    cash+=Number(original[i].cash_net);bank+=Number(original[i].bank_net);
+    assert.equal(history[i].month_key,original[i].month_key);
+    assert.equal(Number(history[i].cash_balance),cash);
+    assert.equal(Number(history[i].bank_balance),bank);
+    assert.equal(Number(history[i].balance),cash+bank);
+  }
+  await db.close();
+});
+
+test('display metrics: compact finance and treasury contracts match source values', async () => {
+  const db = await openDb();
+  await asUser(db, USER_A);
+  const { rows: display } = await db.query(`select * from public.dashboard_finance_display('${BRANCH_A}',null,null,true)`);
+  const { rows: source } = await db.query(`select * from public.dashboard_finance_summary('${BRANCH_A}',null,null)`);
+  const counts=source.find(r=>r.row_kind==='counts');
+  assert.equal(Number(display[0].metrics.sales_count),Number(counts.sales_count));
+  assert.equal(Number(display[0].metrics.purchase_count),Number(counts.purchase_count));
+  assert.equal(Number(display[0].metrics.sales_returns),source.filter(r=>r.row_kind==='month').reduce((n,r)=>n+Number(r.sales_returns),0));
+  const currency=display[0].summary_rows.find(r=>r.row_kind==='currency'&&r.currency_code==='EGP');
+  assert.equal(Number(currency.net_sales),Number(currency.sales_amount)-Number(currency.sales_returns));
+  const { rows: noRanks } = await db.query(`select * from public.dashboard_finance_display('${BRANCH_A}',null,null,false)`);
+  assert.ok(noRanks[0].summary_rows.every(r=>['currency','month'].includes(r.row_kind)));
+  const { rows: balances } = await db.query(`select * from public.get_treasury_balances('${BRANCH_A}')`);
+  const { rows: treasury } = await db.query(`select * from public.dashboard_treasury_display('${BRANCH_A}')`);
+  const cash=balances.find(r=>r.account_id===CASH_ID);
+  assert.equal(Number(treasury[0].cash),Number(cash?.balance_base||0));
+  const { rows: aging } = await db.query(`select * from public.dashboard_receivables_display('${BRANCH_A}','2026-12-31')`);
+  const { rows: ledger } = await db.query(`select * from public.dashboard_party_balance_totals('${ORG_ID}','2026-12-31')`);
+  assert.equal(Number(aging[0].result.net),Number(ledger[0].receivables)-Number(ledger[0].payables));
+  await db.close();
+});
