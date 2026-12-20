@@ -32,6 +32,7 @@ type ReturnHeader = {
  id:string; return_number:string; sales_invoice_document_id?:string; purchase_invoice_document_id?:string;
  party_id:string; warehouse_id:string; return_date:string; currency_code:string; exchange_rate:number; total_amount:number;
  status:"draft"|"posted"|"cancelled"; journal_id:string|null; reason:string|null; notes:string|null;
+ invoice_number?:string|null; invoice_refund_settled_total?:number;
 };
 type DraftLine = { quantity:string; accepted:string };
 type CashBox = {id:string;account_code:string;name_ar:string;name_en:string;currency_code:string;gl_account_id:string;is_active:boolean};
@@ -90,6 +91,7 @@ approve:"Approve",approved:"Approved",reference:"Reference",postSettlement:"Post
 export default function ReturnsPage({language,kind,canWrite=false,canTreasuryView=false,canSettle=false,isActive=true,initialReturnId="",onReturnOpened}:{language:Language;kind:Kind;canWrite?:boolean;canTreasuryView?:boolean;canSettle?:boolean;isActive?:boolean;initialReturnId?:string;onReturnOpened?:()=>void}){
  const ar=language==="ar",isSales=kind==="sales",t=copy[language];
  const [headers,setHeaders]=useState<ReturnHeader[]>([]),[invoices,setInvoices]=useState<Document[]>([]);
+ const [registerSummary,setRegisterSummary]=useState({totalCount:0,draftCount:0,totalBase:0,currencyTotals:{} as Record<string,number>});
  const [allocations,setAllocations]=useState<ReturnableLine[]>([]),[invoiceOptions,setInvoiceOptions]=useState<Document[]>([]),[parties,setParties]=useState<Party[]>([]),[warehouses,setWarehouses]=useState<Warehouse[]>([]),[cashBoxes,setCashBoxes]=useState<CashBox[]>([]),[banks,setBanks]=useState<BankAccount[]>([]),[settlements,setSettlements]=useState<Settlement[]>([]),[journalNumbers,setJournalNumbers]=useState<Map<string,string>>(new Map());
  const [baseCurrency,setBaseCurrency]=useState("EGP"),[loading,setLoading]=useState(true),[saving,setSaving]=useState(false);
  const [error,setError]=useState(""),[notice,setNotice]=useState(""),[show,setShow]=useState(false);
@@ -100,7 +102,7 @@ export default function ReturnsPage({language,kind,canWrite=false,canTreasuryVie
  const [returnSearch,setReturnSearch]=useState(""),[searchCameraOpen,setSearchCameraOpen]=useState(false),[returnStatus,setReturnStatus]=useState<"all"|"draft"|"posted"|"cancelled">("all"),[returnParty,setReturnParty]=useState(""),[returnCurrency,setReturnCurrency]=useState(""),[returnWarehouse,setReturnWarehouse]=useState(""),[returnMin,setReturnMin]=useState(""),[returnMax,setReturnMax]=useState("");
  const [invoiceId,setInvoiceId]=useState(""),[warehouseId,setWarehouseId]=useState(""),[returnDate,setReturnDate]=useState(localDateString());
  const [reason,setReason]=useState(""),[notes,setNotes]=useState(""),[lineDrafts,setLineDrafts]=useState<Record<string,DraftLine>>({});
- const [invoicePaidTotals,setInvoicePaidTotals]=useState<Map<string,{paid:number;total:number}>>(new Map());
+ const [invoicePaidTotals,setInvoicePaidTotals]=useState<Map<string,{paid:number;total:number;returned:number}>>(new Map());
  const [settlementReturn,setSettlementReturn]=useState<ReturnHeader|null>(null),[settlementDraft,setSettlementDraft]=useState({payment_method:"cash",account_id:"",amount:"",date:localDateString(),reference:"",notes:""}),[settlementModal,setSettlementModal]=useState(false);
  const [selectedReturn,setSelectedReturn]=useState<ReturnHeader|null>(null),[returnDetailLines,setReturnDetailLines]=useState<any[]>([]),[returnDetailLoading,setReturnDetailLoading]=useState(false),[companyLogoUrl,setCompanyLogoUrl]=useState("");
  const [returnEditing,setReturnEditing]=useState(false),[returnEditReason,setReturnEditReason]=useState(""),[returnEditDate,setReturnEditDate]=useState(""),[returnEditNotes,setReturnEditNotes]=useState(""),[returnEditSaving,setReturnEditSaving]=useState(false);
@@ -112,25 +114,32 @@ export default function ReturnsPage({language,kind,canWrite=false,canTreasuryVie
   setLoading(true);setError("");
   try{
    const scope=await getErpScope();
-   const [docResult,headerResult,partyResult,warehouseResult,orgResult,cashResult,bankResult,optionsResult]=await Promise.all([
-    fetchAllRows(db.from("documents").select("id,document_number,document_date,party_id,status")
-      .eq("branch_id",scope.branchId).eq("document_type",isSales?"sales_invoice":"purchase_invoice").eq("status","posted")
-      .order("document_date",{ascending:false})),
-    fetchAllRows(db.from(isSales?"sales_returns":"purchase_returns").select(`id,return_number,${isSales?"sales_invoice_document_id":"purchase_invoice_document_id"},party_id,warehouse_id,return_date,currency_code,exchange_rate,total_amount,status,reason,notes,journal_id`).eq("branch_id",scope.branchId)
-      .order("return_date",{ascending:false}).order("id",{ascending:false})),
+   const [headerResult,partyResult,warehouseResult,orgResult,cashResult,bankResult,optionsResult]=await Promise.all([
+    db.rpc("return_register_page",{
+      p_branch_id:scope.branchId,p_kind:isSales?"sales":"purchase",p_limit:100,p_offset:0,
+      p_search:returnSearch.trim()||null,p_from_date:dateRange.from||null,p_to_date:dateRange.to||null,
+      p_status:returnStatus==="all"?null:returnStatus,p_party_id:returnParty||null,
+      p_currency_code:returnCurrency||null,p_warehouse_id:returnWarehouse||null,
+      p_min_amount:returnMin===""?null:Number(returnMin),p_max_amount:returnMax===""?null:Number(returnMax)
+    }),
     fetchAllRows(db.from("parties").select("id,party_code,name_ar,name_en,phone").eq("is_active",true).order("party_code")),
     fetchAllRows(db.from("warehouses").select("id,code,name_ar,name_en").eq("branch_id",scope.branchId).eq("is_active",true).order("code")),
     db.from("organizations").select("base_currency,logo_path").eq("id",scope.organizationId).single(),
     canTreasuryView?fetchAllRows(db.from("cash_boxes").select("id,account_code,name_ar,name_en,currency_code,gl_account_id,is_active").eq("branch_id",scope.branchId).eq("is_active",true).order("account_code")):{data:[],error:null},
     canTreasuryView?fetchAllRows(db.from("bank_accounts").select("id,bank_code,bank_name_ar,bank_name_en,account_name,currency_code,gl_account_id,is_active").eq("branch_id",scope.branchId).eq("is_active",true).order("bank_code")):{data:[],error:null},
-     (supabase as any).rpc("report_returnable_invoices",{p_branch_id:scope.branchId,p_kind:isSales?"sales":"purchase"})
+    db.rpc("report_returnable_invoices",{p_branch_id:scope.branchId,p_kind:isSales?"sales":"purchase"})
    ]);
-   if(docResult.error)throw docResult.error;if(headerResult.error)throw headerResult.error;
+   if(headerResult.error)throw headerResult.error;
    if(partyResult.error)throw partyResult.error;if(warehouseResult.error)throw warehouseResult.error;if(orgResult.error)throw orgResult.error;
-   if(cashResult.error)throw cashResult.error;if(bankResult.error)throw bankResult.error;if((optionsResult as any).error)throw (optionsResult as any).error;
-   const docs=(docResult.data||[]) as Document[];
+   if(cashResult.error)throw cashResult.error;if(bankResult.error)throw bankResult.error;if(optionsResult.error)throw optionsResult.error;
+   const payload=(headerResult.data||{}) as {rows?:ReturnHeader[];total_count?:number;draft_count?:number;total_base?:number;currency_totals?:Record<string,number>};
+   const rows=(payload.rows||[]) as ReturnHeader[];
+   const invoiceIds=[...new Set(rows.map(h=>isSales?h.sales_invoice_document_id:h.purchase_invoice_document_id).filter(Boolean))] as string[];
+   const docResult=invoiceIds.length?await db.from("documents").select("id,document_number,document_date,party_id,status").in("id",invoiceIds):{data:[],error:null};
+   if(docResult.error)throw docResult.error;
    setInvoiceOptions(((optionsResult.data||[]) as any[]) as Document[]);
-   setInvoices(docs);setHeaders((headerResult.data||[]) as ReturnHeader[]);
+   setInvoices((docResult.data||[]) as Document[]);setHeaders(rows);
+   setRegisterSummary({totalCount:Number(payload.total_count||0),draftCount:Number(payload.draft_count||0),totalBase:Number(payload.total_base||0),currencyTotals:payload.currency_totals||{}});
    setAllocations([]);
    setParties((partyResult.data||[]) as Party[]);setWarehouses((warehouseResult.data||[]) as Warehouse[]);
    setCashBoxes((cashResult.data||[]) as CashBox[]);setBanks((bankResult.data||[]) as BankAccount[]);
@@ -204,7 +213,7 @@ export default function ReturnsPage({language,kind,canWrite=false,canTreasuryVie
  }
 
  useErpRealtimeRefresh(() => { void load(); }, ["documents","stock_movements","journals","sales_returns","purchase_returns","cash_documents"], isActive);
- useEffect(()=>{ if(isActive) void load(); },[language,kind,canTreasuryView,isActive]);
+ useEffect(()=>{if(!isActive)return;const timer=window.setTimeout(()=>void load(),250);return()=>window.clearTimeout(timer);},[language,kind,canTreasuryView,isActive,returnSearch,returnStatus,returnParty,returnCurrency,returnWarehouse,returnMin,returnMax,dateRange]);
  useEffect(()=>{
   if(!initialReturnId)return;
   const header=headers.find(h=>h.id===initialReturnId);
@@ -235,28 +244,17 @@ export default function ReturnsPage({language,kind,canWrite=false,canTreasuryVie
  const warehouseName=(id:string)=>{const w=warehouseMap.get(id);return w?(ar?w.name_ar:(w.name_en||w.name_ar)):"—";};
  const productName=(line:ReturnableLine)=>ar?line.product_name_ar:(line.product_name_en||line.product_name_ar);
  const variantName=(line:ReturnableLine)=>[line.size_code,line.color_code].filter(Boolean).join(" · ");
- const filteredHeaders=useMemo(()=>headers.filter(h=>{
-  const invoiceId=isSales?h.sales_invoice_document_id:h.purchase_invoice_document_id;
-  const invoiceNumber=invoiceId?invoiceMap.get(invoiceId)?.document_number||"":"";
-  const query=returnSearch.trim().toLocaleLowerCase();
-  const searchable=[h.return_number,shortDocumentNumber(h.return_number),invoiceNumber,shortDocumentNumber(invoiceNumber),partyName(h.party_id),warehouseName(h.warehouse_id)].join(" ").toLocaleLowerCase();
-  const amount=Number(h.total_amount||0);
-  return (!dateRange.from||h.return_date>=dateRange.from)&&(!dateRange.to||h.return_date<=dateRange.to)
-   &&(returnStatus==="all"||h.status===returnStatus)&&(!query||searchable.includes(query))
-   &&(!returnParty||h.party_id===returnParty)&&(!returnCurrency||h.currency_code===returnCurrency)
-   &&(!returnWarehouse||h.warehouse_id===returnWarehouse)
-   &&(returnMin===""||amount>=Number(returnMin))&&(returnMax===""||amount<=Number(returnMax));
- }),[headers,isSales,invoiceMap,partyMap,warehouseMap,dateRange,returnSearch,returnStatus,returnParty,returnCurrency,returnWarehouse,returnMin,returnMax,ar]);
+ const filteredHeaders=headers;
  useEffect(()=>{
    if(!canTreasuryView||!supabase)return;
-   const ids=filteredHeaders.map(h=>h.id);
+   const ids=headers.map(h=>h.id);
    let alive=true;
    const timer=window.setTimeout(()=>{void(async()=>{
     try{
      const scope=await getErpScope();
-      const invIds=[...new Set(filteredHeaders.filter(h=>h.status==="posted").map(h=>isSales?h.sales_invoice_document_id:h.purchase_invoice_document_id).filter(Boolean))] as string[];
+      const invIds=[...new Set(headers.filter(h=>h.status==="posted").map(h=>isSales?h.sales_invoice_document_id:h.purchase_invoice_document_id).filter(Boolean))] as string[];
       const paidRes=invIds.length?await (supabase as any).rpc("invoice_settlement_for_branch",{p_branch_id:scope.branchId,p_invoice_ids:invIds}):{data:[],error:null};
-      if(alive&&!paidRes.error)setInvoicePaidTotals(new Map(((paidRes.data||[]) as any[]).map((x:any)=>[x.invoice_document_id,{paid:Number(x.paid_amount||0),total:Number(x.invoice_total||0)}])));
+      if(alive&&!paidRes.error)setInvoicePaidTotals(new Map(((paidRes.data||[]) as any[]).map((x:any)=>[x.invoice_document_id,{paid:Number(x.paid_amount||0),total:Number(x.invoice_total||0),returned:Number(x.returned_amount||0)}])));
       const allocRes=ids.length?await fetchRowsInChunks<any>((chunk)=>db.from("cash_document_return_allocations").select("cash_document_id,sales_return_id,purchase_return_id,allocated_amount").in(isSales?"sales_return_id":"purchase_return_id",chunk),ids):{data:[],error:null};
      if(!alive||allocRes.error)return;
      const docIds=[...new Set(((allocRes.data||[]) as any[]).map((x:any)=>x.cash_document_id))];
@@ -268,11 +266,48 @@ export default function ReturnsPage({language,kind,canWrite=false,canTreasuryVie
    })();},250);
    return ()=>{alive=false;window.clearTimeout(timer);};
   },[filteredHeaders,canTreasuryView,isSales]);
-  const total=useMemo(()=>filteredHeaders.reduce((n,h)=>n+Number(h.total_amount||0)*Number(h.exchange_rate||1),0),[filteredHeaders]);
- const [shownRows,setShownRows]=useState(100);
- useEffect(()=>{setShownRows(100);},[returnSearch,returnStatus,returnParty,returnCurrency,returnWarehouse,returnMin,returnMax,dateRange,isSales]);
- const visibleHeaders=useMemo(()=>filteredHeaders.slice(0,shownRows),[filteredHeaders,shownRows]);
- async function exportReturns(){if(!supabase)return;const __jids=[...new Set(filteredHeaders.map((h:any)=>h.journal_id).filter(Boolean))];const __jrows=__jids.length?await fetchRowsInChunks<any>((chunk)=>(supabase as any).from("journals").select("id,journal_number").in("id",chunk),__jids):{data:[]};const __jmap=new Map((__jrows.data||[]).map((j:any)=>[j.id,j.journal_number]));downloadExcelFile((isSales?"Sales-Returns-":"Purchase-Returns-")+localDateString(),[t.number,t.date,t.invoice,t.party,t.warehouse,t.total,ar?"العملة":"Currency",t.status,t.journal],filteredHeaders.map(h=>{const invoiceId=isSales?h.sales_invoice_document_id:h.purchase_invoice_document_id;return [shortDocumentNumber(h.return_number),formatDate(h.return_date),invoiceId?shortDocumentNumber(invoiceMap.get(invoiceId)?.document_number||""): "",partyName(h.party_id),warehouseName(h.warehouse_id),Number(h.total_amount),h.currency_code,docStatusLabel(h.status,ar),shortJournalNumber(__jmap.get(h.journal_id||""))]; }));}
+  const total=registerSummary.totalBase;
+ const visibleHeaders=filteredHeaders;
+ async function fetchReturnRegisterPage(branchId:string,offset:number,limit:number){
+  return db.rpc("return_register_page",{
+   p_branch_id:branchId,p_kind:isSales?"sales":"purchase",p_limit:limit,p_offset:offset,
+   p_search:returnSearch.trim()||null,p_from_date:dateRange.from||null,p_to_date:dateRange.to||null,
+   p_status:returnStatus==="all"?null:returnStatus,p_party_id:returnParty||null,
+   p_currency_code:returnCurrency||null,p_warehouse_id:returnWarehouse||null,
+   p_min_amount:returnMin===""?null:Number(returnMin),p_max_amount:returnMax===""?null:Number(returnMax)
+  });
+ }
+ async function loadMoreReturns(){
+  if(!supabase||loading||headers.length>=registerSummary.totalCount)return;
+  setLoading(true);
+  try{
+   const scope=await getErpScope(),result=await fetchReturnRegisterPage(scope.branchId,headers.length,100);
+   if(result.error)throw result.error;
+   const rows=((result.data||{}).rows||[]) as ReturnHeader[];
+   const invoiceIds=[...new Set(rows.map(h=>isSales?h.sales_invoice_document_id:h.purchase_invoice_document_id).filter(Boolean))] as string[];
+   const docs=invoiceIds.length?await db.from("documents").select("id,document_number,document_date,party_id,status").in("id",invoiceIds):{data:[],error:null};
+   if(docs.error)throw docs.error;
+   setHeaders(prev=>[...prev,...rows]);
+   setInvoices(prev=>[...prev,...((docs.data||[]) as Document[]).filter((d:Document)=>!prev.some(x=>x.id===d.id))]);
+  }catch(e){setError(getDatabaseError(e,language));}
+  finally{setLoading(false);}
+ }
+ async function exportReturns(){
+  if(!supabase)return;
+  try{
+   const scope=await getErpScope(),all:ReturnHeader[]=[];
+   for(let offset=0;offset<registerSummary.totalCount;offset+=200){
+    const result=await fetchReturnRegisterPage(scope.branchId,offset,200);
+    if(result.error)throw result.error;
+    const rows=((result.data||{}).rows||[]) as ReturnHeader[];
+    all.push(...rows);if(rows.length<200)break;
+   }
+   const __jids=[...new Set(all.map(h=>h.journal_id).filter(Boolean))] as string[];
+   const __jrows=__jids.length?await fetchRowsInChunks<any>((chunk)=>(supabase as any).from("journals").select("id,journal_number").in("id",chunk),__jids):{data:[]};
+   const __jmap=new Map((__jrows.data||[]).map((j:any)=>[j.id,j.journal_number]));
+   downloadExcelFile((isSales?"Sales-Returns-":"Purchase-Returns-")+localDateString(),[t.number,t.date,t.invoice,t.party,t.warehouse,t.total,ar?"العملة":"Currency",t.status,t.journal],all.map(h=>[shortDocumentNumber(h.return_number),formatDate(h.return_date),shortDocumentNumber(h.invoice_number||"—"),partyName(h.party_id),warehouseName(h.warehouse_id),Number(h.total_amount),h.currency_code,docStatusLabel(h.status,ar),shortJournalNumber(__jmap.get(h.journal_id||""))]));
+  }catch(e){setError(getDatabaseError(e,language));}
+ }
 
 
  async function fetchAllocationsForInvoice(targetInvoiceId:string){
@@ -338,9 +373,9 @@ export default function ReturnsPage({language,kind,canWrite=false,canTreasuryVie
   const refundableAvailable=(h:ReturnHeader)=>{
     const invId=returnInvoiceId(h); const st=invId?invoicePaidTotals.get(invId):undefined;
     if(!st) return settlementRemaining(h);
-    const returnsTotal=headers.filter(x=>x.status==="posted"&&returnInvoiceId(x)===invId).reduce((sum,x)=>sum+Number(x.total_amount||0),0);
-    const settledTotal=settlements.filter(x=>["draft","approved","posted"].includes(x.status)&&headers.some(y=>y.id===x.return_id&&returnInvoiceId(y)===invId)).reduce((sum,x)=>sum+Number(x.amount||0),0);
-    return Math.max(0,Math.min(settlementRemaining(h), st.paid+returnsTotal-st.total-settledTotal));
+    const returnedTotal=Number(st.returned||0);
+    const settledTotal=Number(h.invoice_refund_settled_total||0);
+    return Math.max(0,Math.min(settlementRemaining(h), st.paid+returnedTotal-st.total-settledTotal));
   };
  const settlementAccountOptions=settlementReturn?(settlementDraft.payment_method==="cash"
   ?cashBoxes.filter(x=>x.currency_code===settlementReturn.currency_code)
@@ -389,7 +424,7 @@ export default function ReturnsPage({language,kind,canWrite=false,canTreasuryVie
   <div className="module-toolbar"><div><h2>{isSales?t.titleSales:t.titlePurchases}</h2><p>{isSales?t.subtitleSales:t.subtitlePurchases}</p></div>
    <div className="catalog-actions"><button className="catalog-button export-excel-button" onClick={exportReturns}><FileSpreadsheet size={15}/>{ar?"تصدير Excel":"Export Excel"}</button>{canWrite&&<button className="catalog-button primary" onClick={openCreate}><Plus size={16}/>{t.create}</button>}</div>
   </div>
-  <div className="catalog-filters register-filters"><span style={{display:"flex",alignItems:"center",gap:6}}><input value={returnSearch} onChange={e=>setReturnSearch(e.target.value)} placeholder={t.searchReturns} aria-label={t.searchReturns}/><button type="button" className="catalog-button icon-only-action" onClick={()=>setSearchCameraOpen(true)} title={ar?"مسح باركود بكاميرا الموبايل للبحث":"Scan barcode with phone camera to search"} aria-label={ar?"مسح باركود بكاميرا الموبايل للبحث":"Scan barcode with phone camera to search"}><Camera size={16}/></button></span><select value={returnStatus} onChange={e=>setReturnStatus(e.target.value as typeof returnStatus)} aria-label={t.status}><option value="all">{t.allStatuses}</option><option value="draft">{t.draft}</option><option value="posted">{t.posted}</option><option value="cancelled">{t.cancelled}</option></select><SearchSelect value={returnParty} onChange={setReturnParty} ariaLabel={ar?"الطرف":"Party"} placeholder={ar?"الطرف — اكتب للبحث (فارغ = الكل)":"Party — type to search (empty = all)"} options={parties.map(p=>({id:p.id,name:ar?p.name_ar:(p.name_en||p.name_ar),searchText:`${p.name_ar} ${p.name_en||""}`}))}/><PlaceholderSelect value={returnCurrency} hint={ar?"كل العملات":"All currencies"} label={ar?"العملة":"Currency"} onChange={e=>setReturnCurrency(e.target.value)}>{[...new Set(headers.map(h=>h.currency_code))].sort().map(code=><option key={code} value={code}>{code}</option>)}</PlaceholderSelect><SearchSelect value={returnWarehouse} onChange={setReturnWarehouse} ariaLabel={ar?"المخزن":"Warehouse"} placeholder={ar?"المخزن — اكتب للبحث (فارغ = الكل)":"Warehouse — type to search (empty = all)"} options={warehouses.map(w=>({id:w.id,name:(ar?w.name_ar:w.name_en)||w.name_ar,searchText:`${w.name_ar} ${w.name_en||""}`}))}/><input type="number" min="0" value={returnMin} onChange={e=>setReturnMin(e.target.value)} placeholder={ar?"أقل مبلغ":"Minimum amount"} aria-label={ar?"أقل مبلغ":"Minimum amount"}/><input type="number" min="0" value={returnMax} onChange={e=>setReturnMax(e.target.value)} placeholder={ar?"أقصى مبلغ":"Maximum amount"} aria-label={ar?"أقصى مبلغ":"Maximum amount"}/><button type="button" className="catalog-button clear-filters-button" onClick={()=>{setReturnSearch("");setReturnStatus("all");setReturnParty("");setReturnCurrency("");setReturnWarehouse("");setReturnMin("");setReturnMax("");setDateRange({from:"",to:""});setDateFilterResetKey((key)=>key+1);}}>{ar?"مسح الفلاتر":"Clear filters"}</button></div><DateRangeFilter language={language} onChange={(from,to)=>setDateRange({from,to})} key={dateFilterResetKey} hideClear/><div className="catalog-summary register-summary"><article><span>{t.count}</span><strong>{filteredHeaders.length}</strong></article><article><span>{t.total}</span><strong className={((total)<0?"negative-value":"")}>{total.toLocaleString("en-US")} {currencyLabel(baseCurrency,ar)}</strong></article><article><span>{t.status}</span><strong>{filteredHeaders.filter(x=>x.status==="draft").length} {t.draft}</strong></article></div>
+  <div className="catalog-filters register-filters"><span style={{display:"flex",alignItems:"center",gap:6}}><input value={returnSearch} onChange={e=>setReturnSearch(e.target.value)} placeholder={t.searchReturns} aria-label={t.searchReturns}/><button type="button" className="catalog-button icon-only-action" onClick={()=>setSearchCameraOpen(true)} title={ar?"مسح باركود بكاميرا الموبايل للبحث":"Scan barcode with phone camera to search"} aria-label={ar?"مسح باركود بكاميرا الموبايل للبحث":"Scan barcode with phone camera to search"}><Camera size={16}/></button></span><select value={returnStatus} onChange={e=>setReturnStatus(e.target.value as typeof returnStatus)} aria-label={t.status}><option value="all">{t.allStatuses}</option><option value="draft">{t.draft}</option><option value="posted">{t.posted}</option><option value="cancelled">{t.cancelled}</option></select><SearchSelect value={returnParty} onChange={setReturnParty} ariaLabel={ar?"الطرف":"Party"} placeholder={ar?"الطرف — اكتب للبحث (فارغ = الكل)":"Party — type to search (empty = all)"} options={parties.map(p=>({id:p.id,name:ar?p.name_ar:(p.name_en||p.name_ar),searchText:`${p.name_ar} ${p.name_en||""}`}))}/><PlaceholderSelect value={returnCurrency} hint={ar?"كل العملات":"All currencies"} label={ar?"العملة":"Currency"} onChange={e=>setReturnCurrency(e.target.value)}>{Object.keys(registerSummary.currencyTotals).sort().map(code=><option key={code} value={code}>{code}</option>)}</PlaceholderSelect><SearchSelect value={returnWarehouse} onChange={setReturnWarehouse} ariaLabel={ar?"المخزن":"Warehouse"} placeholder={ar?"المخزن — اكتب للبحث (فارغ = الكل)":"Warehouse — type to search (empty = all)"} options={warehouses.map(w=>({id:w.id,name:(ar?w.name_ar:w.name_en)||w.name_ar,searchText:`${w.name_ar} ${w.name_en||""}`}))}/><input type="number" min="0" value={returnMin} onChange={e=>setReturnMin(e.target.value)} placeholder={ar?"أقل مبلغ":"Minimum amount"} aria-label={ar?"أقل مبلغ":"Minimum amount"}/><input type="number" min="0" value={returnMax} onChange={e=>setReturnMax(e.target.value)} placeholder={ar?"أقصى مبلغ":"Maximum amount"} aria-label={ar?"أقصى مبلغ":"Maximum amount"}/><button type="button" className="catalog-button clear-filters-button" onClick={()=>{setReturnSearch("");setReturnStatus("all");setReturnParty("");setReturnCurrency("");setReturnWarehouse("");setReturnMin("");setReturnMax("");setDateRange({from:"",to:""});setDateFilterResetKey((key)=>key+1);}}>{ar?"مسح الفلاتر":"Clear filters"}</button></div><DateRangeFilter language={language} onChange={(from,to)=>setDateRange({from,to})} key={dateFilterResetKey} hideClear/><div className="catalog-summary register-summary"><article><span>{t.count}</span><strong>{registerSummary.totalCount}</strong></article><article><span>{t.total}</span><strong className={((total)<0?"negative-value":"")}>{total.toLocaleString("en-US")} {currencyLabel(baseCurrency,ar)}</strong></article><article><span>{t.status}</span><strong>{registerSummary.draftCount} {t.draft}</strong></article></div>
   {notice&&<div className="auth-message success">{notice}</div>}{error&&<div className="auth-message error" role="alert">{error}</div>}
   <div className="panel catalog-table-panel"><div className="table-wrap"><table><thead><tr><th>{t.number}</th><th>{t.date}</th><th>{t.invoice}</th><th>{t.party}</th><th>{t.warehouse}</th><th>{t.total}</th>{canTreasuryView&&<><th>{t.settled}</th><th>{t.remaining}</th></>}<th>{t.status}</th><th>{t.actions}</th></tr></thead>
    <tbody>{visibleHeaders.map(h=>{const invoiceId=isSales?h.sales_invoice_document_id:h.purchase_invoice_document_id;const invoice=invoiceId?invoiceMap.get(invoiceId):undefined;return <tr key={h.id}>
@@ -398,7 +433,7 @@ export default function ReturnsPage({language,kind,canWrite=false,canTreasuryVie
     {canTreasuryView&&<><td className={((settlementPosted(h))<0?"negative-value":"")}>{settlementPosted(h).toLocaleString("en-US")} {currencyLabel(h.currency_code,ar)}</td><td className={((settlementRemaining(h))<0?"negative-value":"")}>{settlementRemaining(h).toLocaleString("en-US")} {currencyLabel(h.currency_code,ar)}</td></>}
     <td><span className={"status "+(h.status==="posted"?"status-approved":h.status==="cancelled"?"status-closed":"status-open")}>{h.status==="posted"?t.posted:h.status==="cancelled"?t.cancelled:t.draft}</span></td>
     <td><div style={{display:"flex",gap:6,flexWrap:"wrap"}}>{h.status==="draft"&&canWrite?<><button className="catalog-button primary" disabled={saving} onClick={()=>void runAction(h.id,"post")} title={t.post} aria-label={t.post}><CheckCircle2 size={15}/>{t.post}</button><button className="catalog-button" disabled={saving} onClick={()=>void runAction(h.id,"cancel")} title={t.cancelDraft} aria-label={t.cancelDraft}><XCircle size={15}/>{t.cancelDraft}</button></>:h.status==="posted"&&canSettle?(settlementRemaining(h)<=0.005?<span className="status status-approved">{t.settled}</span>:refundableAvailable(h)>0.005?<button className="catalog-button primary" disabled={saving} onClick={()=>openSettlement(h)} title={t.settle} aria-label={t.settle}><HandCoins size={15}/>{t.settle}</button>:<span className="caption">{ar?"إشعار دائن — لا يوجد مبلغ مدفوع للرد":"Open credit — nothing paid to refund"}</span>):"—"}</div></td>
-   </tr>;})}</tbody><tfoot><tr><th>{ar?"الإجمالي":"Total"}: {filteredHeaders.length}</th><th/><th/><th/><th/><th>{new Set(filteredHeaders.map(h=>h.currency_code)).size<=1?filteredHeaders.reduce((s,h)=>s+Number(h.total_amount||0),0).toLocaleString("en-US")+ " " + currencyLabel(filteredHeaders[0]?.currency_code||"",ar):"—"}</th>{canTreasuryView&&<><th>{new Set(filteredHeaders.map(h=>h.currency_code)).size<=1?filteredHeaders.reduce((s,h)=>s+settlementPosted(h),0).toLocaleString("en-US")+ " " + currencyLabel(filteredHeaders[0]?.currency_code||"",ar):"—"}</th><th>{new Set(filteredHeaders.map(h=>h.currency_code)).size<=1?filteredHeaders.reduce((s,h)=>s+settlementRemaining(h),0).toLocaleString("en-US")+ " " + currencyLabel(filteredHeaders[0]?.currency_code||"",ar):"—"}</th></>}<th/><th/></tr></tfoot></table>{visibleHeaders.length<filteredHeaders.length&&<div className="load-more"><button type="button" className="catalog-button" onClick={()=>setShownRows(v=>v+100)}>{ar?"عرض المزيد":"Show more"} ({visibleHeaders.length} / {filteredHeaders.length})</button></div>}{loading&&<div className="empty-state">{t.loading}</div>}{!loading&&headers.length===0&&<div className="empty-state">{t.empty}</div>}</div></div>
+   </tr>;})}</tbody><tfoot><tr><th>{ar?"الإجمالي":"Total"}: {filteredHeaders.length}</th><th/><th/><th/><th/><th>{Object.keys(registerSummary.currencyTotals).length===1?Number(Object.values(registerSummary.currencyTotals)[0]).toLocaleString("en-US")+ " " + currencyLabel(Object.keys(registerSummary.currencyTotals)[0],ar):"—"}</th>{canTreasuryView&&<><th>{"—"}</th><th>{"—"}</th></>}<th/><th/></tr></tfoot></table>{visibleHeaders.length<registerSummary.totalCount&&<div className="load-more"><button type="button" className="catalog-button" onClick={()=>void loadMoreReturns()}>{ar?"عرض المزيد":"Show more"} ({visibleHeaders.length} / {registerSummary.totalCount})</button></div>}{loading&&<div className="empty-state">{t.loading}</div>}{!loading&&registerSummary.totalCount===0&&<div className="empty-state">{t.empty}</div>}</div></div>
   {canTreasuryView&&<div className="panel catalog-table-panel"><h3>{t.settlement}</h3><div className="table-wrap"><table><thead><tr><th>{t.number}</th><th>{t.settlementNo}</th><th>{t.settlementDate}</th><th>{t.settlementType}</th><th>{t.settlementMethod}</th><th>{t.amount}</th><th>{t.status}</th><th>{t.journal}</th><th>{t.actions}</th></tr></thead><tbody>
    {settlements.map(s=>{const ret=headers.find(h=>h.id===s.return_id);const account=s.cash_box_id?cashBoxes.find(x=>x.id===s.cash_box_id):banks.find(x=>x.id===s.bank_account_id);const accountLabel=account?(s.cash_box_id?(ar?(account as CashBox).name_ar:(account as CashBox).name_en):(ar?(account as BankAccount).bank_name_ar:(account as BankAccount).bank_name_en)):"—";return <tr key={s.id}>
     <td>{shortDocumentNumber(ret?.return_number||"—")}</td><td className="document-number">{shortDocumentNumber(s.document_number)}</td><td>{formatDate(s.document_date)}</td>
