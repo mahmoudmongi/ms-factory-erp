@@ -267,3 +267,15 @@
 - Supabase Test project ما زال ACTIVE_HEALTHY. أحدث Issues API على Test أظهر Warning واحداً فقط: Leaked Password Protection معطّل. لم يتم تعديل إعداد Auth.
 - لا توجد أي كتابة أو DDL أو migration أو تغيير بيانات في Test أو Production خلال هذه المتابعة.
 - العمل التالي الآمن: انتظار اكتمال CI، ثم إعادة بناء خريطة migration ledger من main ومقارنة مصادر SQL مع سجلات Test/Production قراءةً فقط. لا تنفذ `migration repair` ولا تعدّل ledger يدوياً.
+
+## متابعة الاستمرارية — CI ومراجعة صلاحيات جداول المستخدمين — 2026-12-20
+
+- CI Run `50661683783` على HEAD `eda45bb180673249f6cb5b28f76bfe5f37ccd423` اكتمل بنجاح: jobs الثلاثة `build` و`edge-functions` و`db-invariants` جميعها `success`. شمل build التحقق من application contracts وnpm audit وtypecheck/build، وشمل db-invariants التحقق من عدم وجود Production Supabase URL.
+- أعيدت قراءة شجرة migrations على main عند SHA أعلاه: 458 ملف SQL فريداً.
+- Test migration ledger: 440 صفاً، 426 اسماً مميزاً، وآخر سجل `20261220154857 / lock_down_user_access_table_writes`.
+- Production migration ledger: 451 صفاً، 448 اسماً مميزاً، وآخر سجل `20261220140140 / fix_return_register_query_scope`. الهجرة `20261220154857_lock_down_user_access_table_writes.sql` موجودة في main ومطبقة في Test، لكنها غير مسجلة في Production. لا تعتمد مطابقة الاسم وحدها لتحديد كل الفروقات؛ توجد أسماء تاريخية ونسخ إعادة تسمية/مزامنة، ويلزم الاستمرار في المطابقة المصدرية قبل أي إصلاح للسجل.
+- تمت قراءة SQL للهجرة المفقودة. وهي تسحب كل صلاحيات الكتابة/الإدارة من `public.roles`, `permissions`, `role_permissions`, `user_roles`, `user_branch_access`, `user_module_access` من أدوار `public`, `anon`, `authenticated` ثم تمنح `SELECT` فقط لـ authenticated وتحذف سياسات INSERT القديمة على ثلاثة جداول.
+- فحص read-only فعلي لـ `information_schema.role_table_grants` و`pg_policies` أكد أن Test لديه SELECT فقط لـ authenticated على الجداول الستة، وسياسات SELECT محددة بالصلاحيات.
+- الفحص نفسه على Production أكد أن `authenticated` ما زال يمتلك INSERT وUPDATE وTRUNCATE وREFERENCES وTRIGGER على الجداول الخمسة `permissions`, `role_permissions`, `roles`, `user_branch_access`, `user_roles`، إضافة إلى SELECT. كما أن سياسات INSERT القديمة ما زالت موجودة على `role_permissions`, `user_branch_access`, `user_roles`. جدول `user_module_access` ظهر له SELECT فقط. صلاحية TRUNCATE لا تخضع لحماية RLS، لذلك هذه فجوة أمنية عالية الأولوية في Production وليست مجرد اختلاف في سجل migrations.
+- لا يتم إعادة نشر التطبيق أو ترقية Worker من 346، ولا تطبيق الهجرة على Production، قبل موافقة صريحة على تغيير قاعدة Production وخطة تحقق/رجوع مناسبة. لم يحدث أي DDL أو تغيير grants/policies أو migration في أي من المشروعين خلال هذا الفحص.
+- CI الأخضر لا يعني أن Production آمن أو متطابق مع Test؛ فجوة الصلاحيات أعلاه تمنع الإغلاق. الأولوية التالية: معالجة فجوة grants/policies في Production بتفويض مستقل، ثم إعادة قراءة الصلاحيات وإجراء اختبارات وظائف إدارة المستخدمين، مع إبقاء Worker 346 حتى إتمام توافق Edge Function.
