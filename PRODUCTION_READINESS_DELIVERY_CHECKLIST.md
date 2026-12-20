@@ -276,7 +276,7 @@
 - [x] `public.invoice_settlement_status` مؤكدة كـ `security_invoker=true` و`security_barrier=true`، وSELECT متاح لـauthenticated وغير متاح لـanon.
 - [x] `private.manager_import_exceptions` لا توجد دالة في `pg_proc.prosrc` تشير إليها مباشرة، والجدول لا يمنح صلاحيات مباشرة لـanon/authenticated حسب الفحص السابق. لم يتم تفعيل RLS أو تغيير grants.
 - [x] تم حصر استدعاءات الدالتين `private.cancel_journal_draft_impl` و`private.update_cash_document_draft_header_impl`: لا توجد دوال أخرى تشير إليهما مباشرة سوى الغلافين العامين `public.cancel_journal_draft` و`public.update_cash_document_draft_header`، وكلاهما `SECURITY INVOKER` وله EXECUTE صريح لـ`authenticated` و`service_role` فقط. مخطط `private` يمنح USAGE لـauthenticated ولا يمنحه لـanon.
-- [ ] تفعيل Leaked Password Protection قرار إعداد Auth يحتاج موافقة مالك النظام وتقييم أثر سياسة كلمات المرور؛ لم يتم تغييره.
+- [x] قرار مالك النظام (2026-12-21): قبول Leaked Password Protection كمخاطرة غير مانعة بسبب اشتراط الخطة المدفوعة؛ أُزيل من قائمة المهام المفتوحة، ولم يتم تغيير إعداد Auth.
 
 
 ## استكمال تدقيق تكلفة التصنيع والصلاحيات — 2026-12-19
