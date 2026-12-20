@@ -25,15 +25,15 @@
 | 0. تجهيز العمل | Completed | تم التحقق من main وCommit وCI والفروع وPRs؛ إنشاء هذا السجل. |
 | 1. مراجعة معمارية الواجهة | Completed | تم عزل أخطاء تبويبات التصنيع الأربعة؛ contract suite وtypecheck/build وedge-functions نجحت على commit `5fbadbe`. DB invariants منفصلة عن الواجهة وما زالت قيد التنفيذ في CI. |
 | 2. SearchSelect وProductPicker والوصولية | Completed | CI Run `50644913843` على SHA `93090d2` نجح في build/contract suite وtypecheck وedge-functions؛ اختبار picker الجديد ضمن check:all. DB invariants لا تزال مستقلة وقيد التنفيذ. |
-| 3. UI/UX والتجاوب | Blocked | المراجعة العقدية للمقاسات/الاتجاه/الثيم/حالات الواجهة وDateRangeFilter نجحت؛ اختبار العرض الحي عند 390/768/1024/1440 غير ممكن حالياً لأن Browser connector أعاد أن جلسة المتصفح الأصلية غير متاحة. لا ادعاء باختبار بصري. |
+| 3. UI/UX والتجاوب | Blocked — interaction/viewport | أصبح ممكناً قراءة snapshot موثّق لتبويب Production للمشتريات (قائمة 93 فاتورة، 50 صفاً/صفحة والفلاتر ظاهرة)؛ لا توجد أداة click/refresh/resize/console في جلسة Browser الحالية، لذلك لم يتم اعتماد responsive أو اختبار تفاعلي حي. |
 
-| 4. API والأمان | Completed | مراجعة Test: 103/103 public tables عليها RLS، لا public SECURITY DEFINER، لا anon table grants/policies، 33 public invoker display RPCs فقط متاحة anon؛ source parity للـ Edge Functions مطابق. اكتُشفت 3 سياسات users.manage غير مقيدة بالنطاق؛ تم تحويلها للمهمة 5. |
-| 5. إدارة المستخدمين والصلاحيات | In Progress | تم حظر direct browser writes على جداول الأدوار/الصلاحيات في Test؛ إضافة hierarchy checks وSuper Admin/branch protection وrollback checks؛ أضيف خيار Inherit لمنع module overrides من توسيع صلاحيات الدور الجزئية؛ CI النهائي قيد التنفيذ، ثم إعادة نشر Test والتحقق. |
-| 6. مراجعة الأداء | Completed | Dashboard وSales/Purchase/Invoices/Settlements/Treasury/Inventory/Production/Subcontracting/Reports. |
+| 4. API والأمان | Partial — private schema exposure gate | Test: 103/103 public tables عليها RLS، لا public SECURITY DEFINER، لا anon table grants؛ لكن PostgREST exposed schemas لم يمكن قراءتها عبر الاتصال الحالي، بينما private يحتوي 227 SECURITY DEFINER وauthenticated لديه EXECUTE على 199 منها. لا تعتمد إغلاق R3 قبل تأكيد أن private غير exposed. |
+| 5. إدارة المستخدمين والصلاحيات | Completed — Test verified | Edge Function admin-create-user v10 مطابقة للمصدر على main؛ verify_jwt=true؛ صلاحيات الكتابة المباشرة محظورة على الجداول الستة؛ CI وTest RLS checks ناجحة. Auth leaked-password protection ما زالت تحذيراً منفصلاً. |
+| 6. مراجعة الأداء | Completed with follow-up | مسارات التحميل والكاش والـ pagination راجعت؛ لا advisor findings قابلة للتنفيذ. Cloudflare build أظهر main chunk 526.90 kB (gzip 147.57 kB) فوق حد Vite 500 kB؛ split optimization مرشحة لاحقاً، دون تعديل سلوك. |
 | 7. قاعدة بيانات Test | Blocked — migration ledger reconciliation | EXPLAIN، الفهارس، RLS، RPC performance، تكافؤ النتائج؛ Test فقط. |
-| 8. الاختبارات الوظيفية | Pending | workflows الأساسية على Test ببيانات اختبار معزولة وتنظيف آمن. |
-| 9. التكامل النهائي | Pending | diff، الاختبارات الشاملة، CI، الأسرار، dependencies، main/preview parity دون افتراض. |
-| 10. تقرير الإغلاق | Pending | تقرير موثق بالنتائج والقيود والموافقات المطلوبة. |
+| 8. الاختبارات الوظيفية | Partial — backend passed, UI pending | db-invariants 133/133؛ اختبارات rollback للتعهيد/العهدة والمحاسبة موثقة؛ build check:all ناجح. القبول التفاعلي للواجهة ما زال محجوباً. |
+| 9. التكامل النهائي | Partial — main/dev source parity achieved | Dev Worker #267 بُني من main على Test؛ Production Worker #350 من نفس مصدر التطبيق (فرق التوثيق فقط). CI/dependencies ناجحة؛ الأسرار والـ backup والـ ledger والـ UI gates ما زالت مفتوحة. |
+| 10. تقرير الإغلاق | Blocked — external gates | يلزم إغلاق migration ledger، private schema exposure، Auth leaked-password، Production backup/restore، والقبول التفاعلي والتسوية المحاسبية/Manager قبل إعلان الإغلاق. |
 
 ## المهمة 0 — ما تم التحقق منه
 - المستودع: `mahmoudmongi/ms-factory-erp`، والفرع الافتراضي هو `main`.
@@ -204,3 +204,37 @@
 - لا توجد كتابة أو Migration على Test في هذه المرحلة؛ ولا أي كتابة/تغيير على Production.
 - المهمة 7 مغلقة كمراجعة، لكن إغلاق المشروع يظل محجوباً بسبب ledger reconciliation الآمن.
 - المهمة التالية: 8 — الاختبارات الوظيفية، مع فصل اختبارات PGlite/transaction rollback عن قبول الواجهة الحي.
+
+
+## تحديث الإغلاق المرحلي — 2026-12-20 (المهام 8–10 ومطابقة النشر)
+- آخر HEAD على main: `af133395871b83b58027061fde29f151288893ab`. آخر تغيير تطبيق فعلي ما زال `44c20aae`؛ المقارنة بين `52420c8` و`af13339` أثبتت أن الفرق الوحيد هو `docs/EXECUTION-CONTINUITY.md` (18 إضافة/حذف واحد)، دون أي تغيير تطبيق.
+- المهمة 5: صف الحالة في هذا الجدول يصحح الحالة القديمة In Progress إلى Completed، بناءً على تطابق Edge Function v10 وRLS/permissions checks أعلاه.
+- المهمة 8 — اختبارات وظيفية:
+  - CI `50646815427`: `db-invariants` = 133/133 ناجحاً، وbuild وedge-functions ناجحتان.
+  - Test transaction QA السابقة موثقة: dispatch للمرحلة الخارجية الأولى مع NULL warehouse نجح؛ المرحلة التالية مع NULL رُفضت SQLSTATE 22023؛ المرحلة التالية بمخزن WIP صحيح نجحت؛ الاختبار كله rollback. اختبارات القيود المحاسبية/سند المصروف والقيد المتوازن موثقة في `FINAL_PROJECT_AUDIT.md`.
+  - قراءات Test بعد الاختبارات: 5 journals، 10 journal lines، 5 documents، 1 cash document، 0 stock movements، 0 subcontract receipts، 0 subcontract costs؛ لا test residue من سيناريوهات rollback.
+  - Error log في Test يحتوي 6 dynamic-import failures قديمة على Dev Worker عند 08:40 UTC؛ لا أخطاء جديدة بعد نشر Dev Worker #267 عند 16:53:26 UTC. السبب المرجح stale hashed chunks بعد deploy، لكنه لم يُثبت عبر إعادة إنتاج تفاعلية. لم يتم مسح السجلات.
+  - Browser snapshot لتبويب Production الحالي كان على صفحة فواتير الموردين: 93 فاتورة، pagination 50/صفحة، filters والـ DateRangeFilter ظاهرة. لم يتم click/refresh/viewport/console؛ لا تُعتبر UI acceptance كاملة.
+- المهمة 9 — تكافؤ main/preview:
+  - Cloudflare Build الخاص بـ `ms-factory-erp-dev` كان يتابع `development-next` عند commit `0d7edf3`، وهو ancestor متأخر 164 commit عن main. تم تعديل **Dev Build config فقط** ليتابع `main` مع الإبقاء على `VITE_SUPABASE_URL=https://zscquwqjcjdzswbwzvsc.supabase.co` وTest publishable key و`wrangler.dev.jsonc`.
+  - Dev build `dc1e6b1a-46c2-47f7-8594-661b31e8b04a` نجح؛ `check:all` وTypeScript/Vite build نجحت؛ تم نشر Worker version `267` ID `23dfea1e-5ad0-453b-ad65-bc0149e90331` بنسبة 100%. مصدر البناء main؛ Test DB محفوظة.
+  - Production Worker version `350` ID `3a2947c6-7a88-42c9-b83b-0226dbc288cc` ما زالت 100%، ومبنية من commit `52420c8`. الفرق من commit المعاينة `af13339` توثيقي فقط؛ كود التطبيق متطابق. لم يحدث أي Production deployment بعد version 350.
+  - بناء Dev أظهر Vite warning: `index-BIznOqZe.js` = 526.90 kB (gzip 147.57 kB)، أعلى من حد التحذير 500 kB. لا يُخفى التحذير؛ split optimization مؤجلة لحين تنفيذها كتغيير تطبيق مع حماية النشر.
+- حادثة Build تلقائي ناتجة عن تحديثات هذا السجل:
+  - Cloudflare Production auto-build كان `path_includes=["*"]` بلا استثناءات؛ commits توثيقية على main أنتجت Worker versions 349 و350 رغم عدم تغيير ملفات التطبيق. كلا build نجح؛ source diff يثبت أن commits المعنية تعدل هذا الملف فقط.
+  - build ثالث من commit `af13339` أُلغي قبل النشر (`d85e1232-affa-4504-832b-ad7b4e8cafef`, outcome=cancelled).
+  - إجراء حماية: Production Build trigger يستثني `*.md`, `**/*.md`, `docs/**`؛ ما زال auto-build مفعلاً لملفات التطبيق. كما تم تعطيل Production PR previews (`previews_enabled=false`) لأن إعداد preview السابق كان يشير إلى Production Supabase؛ تم تحويل متغيرات preview المخزنة إلى Test URL/key أيضاً. لم يتغير Worker runtime أو Production DB، ولم ينشأ deployment جديد بسبب تعديلات الإعدادات.
+  - لا تفعّل Production previews مجدداً دون مراجعة مستقلة؛ بيئة preview الآن Test ومقفولة حالياً.
+- المهمة 6 follow-up: `public/sw.js` يحتفظ بأصول hashed في cache ثابت `ms-factory-shell-v2`، ولا يوجد Vite `preloadError` recovery في bootstrap؛ مع 6 أخطاء dynamic import القديمة، يُوصى بإصلاح استرداد stale chunk/reload مرة واحدة واختباره على Dev قبل أي Production deployment. لا تغيّر هذا السلوك دون regression.
+- المهمة 7 gates الإضافية:
+  - Test: `private` schema فيها 227 SECURITY DEFINER functions؛ authenticated لديه USAGE وEXECUTE على 199 منها، لكنه لا يملك CREATE في private/public، وanon لا يملك USAGE/CREATE على private. إعداد PostgREST exposed schemas لم يظهر في إعدادات SQL المتاحة؛ يلزم تأكيد من Supabase API Settings أن `private` غير exposed قبل الإغلاق.
+  - Migration ledger على Test: 440 rows، 426 distinct names، 10 duplicate names، zero duplicate versions؛ ممنوع التعديل اليدوي أو إعادة تشغيل migrations تاريخية.
+- بوابات الإغلاق المتبقية:
+  1. reconcile migration ledger بمقارنة مصدرية كاملة وخطة Supabase CLI repair آمنة.
+  2. تأكيد PostgREST exposed schemas، وتأكيد فروق schema Test/Production دون أي كتابة على Production.
+  3. تفعيل Leaked Password Protection من Supabase Auth dashboard بعد مراجعة السياسة؛ لا أداة Auth config متاحة عبر الاتصال الحالي.
+  4. Production backup workflow موجود على main، لكن آخر preflight موثق `50562871163` وجد الخمسة secrets غير متاحة: `PRODUCTION_DATABASE_URL`, `B2_BUCKET`, `B2_KEY_ID`, `B2_APP_KEY`, `B2_REGION`. لم يُنفذ backup أو restore drill.
+  5. إكمال 18 نقطة UI acceptance بجلسة تفاعلية تسمح click/refresh/resize/console، ثم إعادة اختبار dynamic imports.
+  6. Manager↔ERP reconciliation يحتاج snapshot حديثاً وسجلات استلام/جودة/تكلفة معتمدة؛ لا receipt أو valuation أو GL/FIFO تعديل دون مستندات واعتماد محاسبي.
+- لا branches أو PRs جديدة؛ لا migrations أو writes على Test ضمن هذه المرحلة؛ لا كتابة أو DDL أو migrations على Production. سلوك DateRangeFilter لم يتغير، و`check:date-range` اجتاز في Dev build.
+- الحالة النهائية: **غير مغلق بعد**؛ أُنجزت المهام 5 و6 و8 (backend) و9 (source parity)، بينما الإغلاق محجوب بالبوابات الستة أعلاه.
