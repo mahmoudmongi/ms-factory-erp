@@ -2098,3 +2098,13 @@ Added date-range controls to subcontractor custody valuation and the detailed cu
 - Git commits على `development-next`: `1f36ee8`, `fadb5a7`, `285cd60`, `d1a19fd`, `e6e5385`.
 - لم يتم تنفيذ أي migration أو تعديل بيانات أو نشر Worker. فحوص CI كانت ما تزال جارية عند تسجيل هذا التحديث؛ لم يُعلن نجاحها.
 - مراجع QA/Production في الأقسام الأقدم محفوظة كسجل تاريخي ولا تمثل التوجيه الحالي بعد هذا التصحيح.
+
+
+## Cloud consolidation checkpoint — 2026-12-20
+
+- PR #64 environment-isolation guard and placeholder-only .env template merged into development-next at `c9c438a597cdd5624654a62f087eda614f46af00`.
+- PR #63 subcontract dispatch search_path/execute-grant hardening and invoker-security regression coverage merged into development-next at `099727dd401db6afeee32b536d96ec6f5fd4c3fc`.
+- PR #62 external production stage sequence/custody guards and regression coverage merged into development-next at `0d7edf3cf371ec3393b56b9a12e80d200f791d63`.
+- PR #61 closed as superseded because its dispatch guards and regression assertions are already present in development-next, with stronger current parent-order status checks.
+- PR #25 retargeted from main to development-next and remains draft pending secret-presence verification, a real Production backup, B2 object/checksum validation, and an isolated restore drill.
+- PR #26 remains unmerged because of base divergence/conflicts. No Production migrations, data writes, or Worker deployments were performed in this consolidation.
