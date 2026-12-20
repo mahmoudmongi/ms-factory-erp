@@ -61,3 +61,11 @@ One-time read-only GitHub Actions preflight run `50562871163` failed because all
 - 51 raw function hashes differ for same signatures; simple normalization leaves 16 textual residuals, mostly formatting; the manual-journal wrapper path is behaviorally equivalent and sets `is_manual_entry=true`. Nine Production-only Manager import helpers have no EXECUTE grants to PUBLIC, anon, authenticated, or service_role.
 - The one Production zero-quantity `subcontract_receipt` stock movement belongs to MGR-PO-26, which has no receipt row. It has no quantity effect and was not deleted.
 - Migration `enforce_positive_one_sided_journal_lines` already existed under earlier versions in both ledgers; repeated idempotent application added duplicate same-name entries (Test `20261220010709`, Production `20261220010716`). No schema change occurred. Do not manually repair ledger rows.
+
+
+## Cloudflare source correlation and Production hotfix
+
+- Development Worker #256 / version `c23c622c-949a-490a-8897-f5f814625415`: Workers Builds metadata confirms source commit `548667ef5eed90a5b265bd0019bb9877dd2a4962` on `development-next` and Test Supabase `zscquwqjcjdzswbwzvsc`. That commit contains the direct first-stage dispatch fix.
+- Production Worker version `d9d44e65-b76d-42bd-aee9-f7cc728d9480`: metadata confirms source commit `d16ef0f12190a6fd135817d11ea1f0a9893de0fa` on `main` and Production Supabase `kgnucuzqiauufyiageez`. This deployed source still requires a warehouse for first-stage subcontract dispatch.
+- Opened targeted hotfix PR #51 from the exact main baseline. It changes only the stage dispatch UI and regression contract. PR25/PR26 are untouched. PR checks run `50563352781` were queued/in progress at report time.
+- Development regression CI run `50562862440` passed build, Edge Functions, and DB invariants.
