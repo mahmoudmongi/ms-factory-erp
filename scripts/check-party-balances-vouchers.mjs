@@ -87,7 +87,7 @@ assert.match(treasury, /const partyPromise=cachedRows<Party>/, "Treasury party l
 assert.match(treasury, /setParties\(\(partyResult\.data\|\|\[\]\) as Party\[\]\)/, "Party options must be published immediately after the party query resolves");
 assert.match(treasury, /void matchingWork\.catch/, "Invoice/return enrichment must continue in the background without blocking the voucher picker");
 assert.match(treasury, /matchingRequest!==voucherMatchRequestRef\.current/, "Late invoice enrichment must not overwrite a newer scope/filter load");
-assert.match(treasury, /if\(parties\.length&&Date\.now\(\)-partyRefreshAtRef\.current>60_000\)void refreshVoucherParties\(\)/, "Party freshness refresh must be throttled to once per minute and only when cached parties are already available");
+assert.match(treasury, /if\(Date\.now\(\)-partyRefreshAtRef\.current>60_000\)void refreshVoucherParties\(\)/, "Party freshness refresh must be throttled to once per minute, including when the current list is empty so newly created parties can appear");
 assert.match(treasury, /partyRefreshAtRef\.current=Date\.now\(\)/, "Successful party loads must reset the freshness throttle");
 assert.doesNotMatch(treasury, /function openVoucher\(v:"receipt"\|"payment"\)\{\s*void refreshVoucherParties/, "Opening a voucher must not block on or unconditionally trigger a forced party refetch");
 
