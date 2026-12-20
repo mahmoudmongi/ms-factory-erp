@@ -45,6 +45,7 @@ Deno.serve(async(req:Request)=>{
   const roleId=String(body.role_id??"");
   const requestedBranchIds=Array.isArray(body.branch_ids)?body.branch_ids.map(String):[String(body.branch_id??"")];
   const branchIds=[...new Set(requestedBranchIds.filter(Boolean))];
+  if(body.module_access!==undefined&&!Array.isArray(body.module_access))return json({error:"Invalid module permission"},400);
   const moduleAccess=Array.isArray(body.module_access)?body.module_access:[];
   if(!/^[a-z0-9][a-z0-9._-]{2,31}$/.test(username)||!roleId||!branchIds.length||branchIds.length>50||(action==="create"&&password.length<10)||(action==="update"&&password.length>0&&password.length<10)||(action==="update"&&!targetUserId))return json({error:"Use a valid username, role, 1–50 branches, and a password of at least 10 characters when creating or changing a password."},400);
   if(email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return json({error:"Enter a valid email address or leave it empty."},400);
@@ -92,8 +93,9 @@ Deno.serve(async(req:Request)=>{
    const effective=new Set<string>();
    for(const moduleCode of modules){
     const level=getCallerModuleLevel(branchId,moduleCode);
-    if(level==="write")for(const code of allPermissionCodes)if(code.startsWith(moduleCode+"."))effective.add(code);
-    else if(level==="read"&&allPermissionCodes.includes(moduleCode+".view"))effective.add(moduleCode+".view");
+    if(level==="write"){
+     for(const code of allPermissionCodes)if(code.startsWith(moduleCode+"."))effective.add(code);
+    }else if(level==="read"&&allPermissionCodes.includes(moduleCode+".view"))effective.add(moduleCode+".view");
    }
    return effective;
   };
