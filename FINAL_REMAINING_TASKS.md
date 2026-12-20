@@ -126,3 +126,6 @@ PR25/PR26 untouched; no production Worker deployment; no Supabase reset/deletion
 - [x] Post-test live counts confirm no residue: 5 journals, 10 journal lines, 5 documents, 1 cash document, 1 existing draft job, 0 receipts, 0 stock movements, 0 job costs.
 - [x] Expense-voucher account validation, manual-journal balancing, and mandatory edit-reason RPC checks passed in rolled-back Test transactions.
 - [ ] Interactive UI acceptance remains blocked because browser connector is read-only.
+
+
+- [x] Production account-1320 review identified 15 posted Main-branch journals without linked stock movements, net credit EGP 66,751.7227. Major entries include FIFO-RESTATE-2026, FIFO-CUT-PHANTOM, MGR-PO-26 reversal, Lacoste invoice-138 COGS correction and ADJREC09. This remains a source-document/approval review item; no physical movement or journal change is authorized.
