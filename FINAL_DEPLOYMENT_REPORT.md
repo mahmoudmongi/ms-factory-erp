@@ -53,3 +53,11 @@ Live comparison: 445 Test functions vs 453 Production functions; 51 same-signatu
 ## Production backup preflight — confirmed blocker
 
 One-time read-only GitHub Actions preflight run `50562871163` failed because all five required secrets were empty/unavailable to that workflow: `PRODUCTION_DATABASE_URL`, `B2_BUCKET`, `B2_KEY_ID`, `B2_APP_KEY`, and `B2_REGION`. The job stopped before connecting to Production or B2. No backup was produced and no bucket/database objects were changed. The secrets must be configured in GitHub Actions before backup readiness can be re-tested.
+
+
+## Further catalog parity and migration ledger findings
+
+- Test/Production: 193 public RLS policies identical; 11 public views identical; 69 trigger definitions identical; 943 constraints each. Journal-line one-sided-positive invariant is enforced in both environments under equivalent check expressions.
+- 51 raw function hashes differ for same signatures; simple normalization leaves 16 textual residuals, mostly formatting; the manual-journal wrapper path is behaviorally equivalent and sets `is_manual_entry=true`. Nine Production-only Manager import helpers have no EXECUTE grants to PUBLIC, anon, authenticated, or service_role.
+- The one Production zero-quantity `subcontract_receipt` stock movement belongs to MGR-PO-26, which has no receipt row. It has no quantity effect and was not deleted.
+- Migration `enforce_positive_one_sided_journal_lines` already existed under earlier versions in both ledgers; repeated idempotent application added duplicate same-name entries (Test `20261220010709`, Production `20261220010716`). No schema change occurred. Do not manually repair ledger rows.
