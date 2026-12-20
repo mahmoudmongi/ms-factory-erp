@@ -2,7 +2,7 @@
 
 النطاق الحالي: النسخ الاحتياطي لقاعدة **Production — MS-Factory-ERP** (`kgnucuzqiauufyiageez`) فقط. قاعدة **Test — ms-factory-erp-Test** (`zscquwqjcjdzswbwzvsc`) منفصلة ولا تُستخدم كهدف لهذا الـworkflow.
 
-الآلية: `scripts/backup-db.mjs` يأخذ نسخة منطقية (`pg_dump` بصيغة custom) من Postgres، ويكتب بجانبها manifest فيه SHA-256 والحجم وGit SHA وعدد عناصر TOC، ثم يرفع الاثنين إلى باكت **Backblaze B2** خاص عبر S3-compatible API، ويحذف من الباكت ما تجاوز عمره `RETAIN_DAYS` (افتراضي 30 يوماً). التشغيل الآلي عبر `.github/workflows/backup.yml` (يومياً 02:17 UTC + تشغيل يدوي).
+الآلية: `scripts/backup-db.mjs` يأخذ نسخة منطقية (`pg_dump` بصيغة custom) من Postgres، ويكتب بجانبها manifest فيه SHA-256 والحجم وGit SHA وعدد عناصر TOC، ثم يرفع الاثنين إلى باكت **Backblaze B2** خاص عبر S3-compatible API، ويحذف من الباكت ما تجاوز عمره `RETAIN_DAYS` (افتراضي 30 يوماً). التشغيل الآلي عبر `.github/workflows/backup.yml` (يومياً 02:17 UTC + تشغيل يدوي + عند تعديل ملف الـworkflow على `main`).
 
 > **ملاحظة GitHub**: الجدولة (`schedule`) والتشغيل اليدوي (`workflow_dispatch`) يعملان من ملف الـworkflow الموجود على الفرع الافتراضي `main`.
 
@@ -36,11 +36,8 @@
 1. نزّل أحدث `.dump` و`.manifest.json` من الباكت.
 2. طابق SHA-256: `Get-FileHash <file> -Algorithm SHA256` وقارنه بقيمة manifest.
 3. سلامة البنية: `pg_restore --list <file>` يجب أن يعرض عناصر دون خطأ.
-4. الاستعادة على **Postgres فارغ مؤقت** (محلي أو حاوية أو قاعدة Supabase Branch جديدة) — **لا تستعد فوق Test الحية** إلا بقرار صريح بعد أخذ نسخة أحدث، ولا فوق Production دون موافقة منفصلة:
-   ```bash
-   pg_restore --dbname='<temp connection string>' --no-owner --clean --if-exists ms-factory-erp-production-<...>.dump
-   ```
-5. عدّ جداول وسجلات محورية (مثلاً `organizations` و`journals` و`journal_lines`) وقارن الأعداد والمجاميع المتوقعة.
+4. نفّذ الاستعادة على **قاعدة مؤقتة فارغة ومعزولة**. الـworkflow المعتمد ينشئ قاعدة `restore_drill` من `template0` داخل حاوية `supabase/postgres:17.12.0.010` مؤقتة، ويضبط `cron.database_name` لهذه القاعدة قبل الاستعادة؛ هذا يمنع تعارض مخططات Supabase المُنشأة مسبقاً ويتيح استعادة `pg_cron`. لا تستخدم Production أو Test كهدف للاستعادة.
+5. بعد `pg_restore --exit-on-error --no-owner --no-privileges`، تحقّق من وجود جداول `public` ومن أن `public.organizations` تحتوي سجلات. أضف لاحقاً فحوصاً مرجعية للأعداد والمجاميع المالية والمخزنية عند اعتماد قيم مرجعية موثوقة.
    ملاحظة: النسخة المنطقية لا تشمل الأدوار المُدارة من Supabase (`auth`/`storage`)؛ الاستعادة التشغيلية الكاملة تتم على مشروع Supabase جديد بعد تهيئته، والاختبار أعلاه يثبت سلامة الملف ومحتواه.
 
 ## الأمان
@@ -52,29 +49,32 @@
 رسالة الـWorkflow ستسرد المتغيرات الناقصة صراحة. تحقق من: وجود الأسرار الخمسة، صحة منطقة الباكت و`B2_REGION`، وأن مفتاح التطبيق له صلاحيات الباكت الثلاث.
 
 
-## Production backup preflight — 2026-12-20
+## Production backup and restore verification — 2026-12-20
 
-**BLOCKED — required secrets unavailable**
+**VERIFIED — backup, remote integrity, and isolated restore passed**
 
-A one-time read-only GitHub Actions preflight (run `50562871163`, commit `53aa7ca1be3251933eb46e52e633db1e9f15a74e`) checked secret presence without printing values. All five variables were empty/unavailable in that workflow context:
+- GitHub Actions workflow run: `50697183276` — conclusion `success`.
+- Commit: `be950936172fb624d87212bbbda669a4e363d62c`.
+- Backup object: `backups/ms-factory-erp-production-2026-12-20-23-53-26.dump`.
+- Manifest: `backups/ms-factory-erp-production-2026-12-20-23-53-26.manifest.json`.
+- Dump size: `3,755,819` bytes; remote object size independently matched.
+- SHA-256: `41a32f5c63eec41a436c23cfd798c668be7b2629edaed6ae9adc5ff18687ea27`.
+- The workflow downloaded the remote dump and manifest, matched the downloaded file's SHA-256 and byte size to the manifest, and passed `pg_restore --list`.
+- Full `pg_restore` completed with `--exit-on-error` in a disposable Supabase PostgreSQL service. Post-restore checks passed: **103 public base tables** and **2 rows in public.organizations**.
+- The isolated service was stopped and discarded after the checks. Neither Production nor Test was used as a restore target or modified by the restore drill.
+- CI for the same commit: run `50697183346` — build, edge-function typecheck, and database invariants all passed.
 
-- `PRODUCTION_DATABASE_URL`
-- `B2_BUCKET`
-- `B2_KEY_ID`
-- `B2_APP_KEY`
-- `B2_REGION`
+### Important implementation detail
 
-The job exited before attempting a Production database connection or any B2 operation. No backup was created, no bucket object was read/written/deleted, and no restore was attempted. The temporary preflight workflow was removed after the result was recorded.
+The disposable Supabase image pre-creates platform schemas, and `pg_cron` is restricted to the database configured in `cron.database_name`. The tested workflow therefore creates `restore_drill` from `template0`, sets `cron.database_name=restore_drill` and restarts only the disposable service before restoring. Do not simplify this to restoring over the image's pre-populated default database or to creating the extension in a differently named database without adapting the cron setting.
 
-If these values are stored as GitHub Environment secrets rather than repository/organization secrets, the production backup workflow must declare the exact Environment name; otherwise add them to the repository/organization Actions secret scope used by the workflow. Never commit or paste secret values into source, logs, or chat.
+The earlier presence-only preflight that found missing GitHub secrets is historical and has been superseded: the five secrets were corrected by the owner, a real Production backup was uploaded, and the above remote restore drill passed. Secret values remain in GitHub Secrets only; never paste or log them.
 
-### Required sequence to resume
+### Ongoing operating procedure
 
-1. Make all five secrets available to the production backup workflow and rerun a presence-only preflight.
-2. Confirm the database URL resolves to Production project `kgnucuzqiauufyiageez` without printing the URL.
-3. Verify B2 endpoint/bucket access using the configured region and scoped application key.
-4. Only after both checks pass, run the guarded Production backup and verify remote object size, SHA-256 manifest and `pg_restore --list` TOC.
-5. Run the restore drill in a disposable PostgreSQL service/container inside GitHub Actions (cloud runner), never over Production or the live QA database. Validate critical table counts and accounting/inventory invariants, then discard the disposable target.
-6. Record the backup object key, timestamp, checksum, retention and restore-drill result in this runbook.
-
-The production backup workflow is present on `main`. Its required secrets were unavailable in the recorded preflight, so it remains blocked until all five secrets are made available and a presence-only preflight succeeds. Do not claim backup/restore readiness until a real backup and isolated restore drill pass.
+1. Keep the five credentials in GitHub Actions Secrets only and retain the Production project-ref guard.
+2. Allow the daily scheduled run to execute; inspect its success and summary.
+3. Treat a backup as verified only when remote size/checksum validation and the isolated restore step both pass.
+4. Preserve the B2 private-bucket policy and 30-day retention unless the owner approves a change.
+5. Repeat a full isolated restore drill periodically and after material changes to the Postgres/Supabase image or backup format.
+6. This logical database backup does not replace separate recovery planning for Supabase-managed platform services, authentication/storage object files, Cloudflare Worker versions, and external secrets.
