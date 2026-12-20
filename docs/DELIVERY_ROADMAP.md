@@ -1824,3 +1824,9 @@ See root-level FINAL_PROJECT_AUDIT.md, FINAL_REMAINING_TASKS.md, FINAL_DEPLOYMEN
 - [x] Post-test counts confirm no residue (5 journals, 10 journal lines, 5 documents, 1 cash document, one existing draft job, zero receipts, zero stock movements, zero job costs).
 - [x] Expense-voucher required-account validation, manual-journal balanced/unbalanced checks, and mandatory edit-reason RPC checks passed in rolled-back Test transactions.
 - [ ] Browser snapshot showed zero warehouses/loading while authenticated SQL role sees six; interactive refresh/network/console acceptance still needed.
+
+
+### Production account-1320 journal bridge — 2026-12-20
+- A read-only Main-branch query found 15 posted account-1320 journals with no matching stock-movement journal link; aggregate net effect is credit EGP 66,751.7227.
+- Examples: FIFO-RESTATE-2026 debit EGP 50,071.2500; FIFO-CUT-PHANTOM debit EGP 3,364.9500; MGR-PO-26 reversal MF-62C2AC2137E74F credit EGP 29,877.4080; Lacoste invoice-138 COGS correction MF-D038B39AE12D48 credit EGP 72,469.4465; ADJREC09 credit EGP 16,922.6749.
+- These are GL-only corrections/reclassifications, not stock movements. The net credit does not independently reconcile the remaining positive account-1320 GL/FIFO delta of EGP 32,881.7818. Obtain journal support and approval; do not recreate movements, rebuild FIFO or reverse entries.
