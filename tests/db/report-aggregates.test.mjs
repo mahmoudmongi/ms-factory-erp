@@ -497,3 +497,31 @@ test('dashboard drilldowns return rows and server column totals', async () => {
   }
   await db.close();
 });
+
+test('report table display returns server totals for every report and filtered selection', async () => {
+  const db=await openDb();
+  await asUser(db,USER_A);
+  const kinds=['sales','purchases','returns','treasury','payroll','inventory','production','subcontracting',
+    'topCustomers','topSuppliers','topProducts','profitability','partyAging','dailyCashFlow','lowStock',
+    'movementLedger','treasuryBalances','invoiceAllocations','arAging','apAging','cashFlow',
+    'trialBalance','incomeStatement','balanceSheet','financialPosition'];
+  for(const kind of kinds){
+    const {rows}=await db.query('select * from public.report_table_display($1,$2,null,null,$3,null,null,$4,$5)',
+      [BRANCH_A,kind,'2026-12-31','2026-12-31T23:59:59Z','EGP']);
+    assert.ok(Array.isArray(rows[0].rows),kind);
+    assert.equal(typeof rows[0].totals,'object',kind);
+    const {rows: filtered}=await db.query('select * from public.report_table_display($1,$2,null,null,$3,null,null,$4,$5,$6,true)',
+      [BRANCH_A,kind,'2026-12-31','2026-12-31T23:59:59Z','EGP',[]]);
+    assert.deepEqual(filtered[0].rows,[],kind);
+    assert.deepEqual(filtered[0].totals,{},kind);
+  }
+  const {rows: sales}=await db.query('select * from public.report_table_display($1,$2,null,null,$3,null,null,$4,$5)',
+    [BRANCH_A,'sales','2026-12-31','2026-12-31T23:59:59Z','EGP']);
+  if(sales[0].rows.length){
+    const first=sales[0].rows[0];
+    const {rows: selected}=await db.query('select * from public.report_table_display($1,$2,null,null,$3,null,null,$4,$5,$6,true)',
+      [BRANCH_A,'sales','2026-12-31','2026-12-31T23:59:59Z','EGP',[first.id]]);
+    assert.equal(Number(selected[0].totals.amount),Number(first.amount_base||0));
+  }
+  await db.close();
+});
