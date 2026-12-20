@@ -43,7 +43,7 @@ Deno.serve(async(req:Request)=>{
   const targetUserId=String(body.user_id??"");
   const employeeId=String(body.employee_id??"");
   const roleId=String(body.role_id??"");
-  const requestedBranchIds=Array.isArray(body.branch_ids)?body.branch_ids.map(String):[String(body.branch_id??"")];
+  const requestedBranchIds:string[]=Array.isArray(body.branch_ids)?body.branch_ids.map((value:unknown)=>String(value)):[String(body.branch_id??"")];
   const branchIds=[...new Set(requestedBranchIds.filter(Boolean))];
   if(body.module_access!==undefined&&!Array.isArray(body.module_access))return json({error:"Invalid module permission"},400);
   const moduleAccess=Array.isArray(body.module_access)?body.module_access:[];
@@ -63,7 +63,7 @@ Deno.serve(async(req:Request)=>{
   if(new Set((branchRows??[]).map((x:any)=>x.organization_id)).size!==1)return json({error:"All selected branches must belong to the same organization"},400);
   const {data:callerBranches,error:callerBranchErr}=await admin.from("user_branch_access").select("branch_id").eq("user_id",callerId);
   if(callerBranchErr)throw callerBranchErr;
-  const callerBranchSet=new Set((callerBranches??[]).map((x:any)=>x.branch_id));
+  const callerBranchSet=new Set<string>((callerBranches??[]).map((x:any)=>String(x.branch_id)));
   if(!callerIsSuper&&branchIds.some((id:string)=>!callerBranchSet.has(id)))return json({error:"You do not have access to every selected branch"},403);
   const {data:role,error:roleError}=await admin.from("roles").select("id,code").eq("id",roleId).maybeSingle();
   if(roleError)throw roleError;if(!role)return json({error:"Selected role was not found"},400);
@@ -120,7 +120,7 @@ Deno.serve(async(req:Request)=>{
    if(!callerIsSuper&&(targetRoleRows??[]).some((x:any)=>x.roles?.code==="super_admin"))return json({error:"Only a Super Admin can modify a Super Admin account."},403);
    const {data:targetBranches,error:targetBranchesError}=await admin.from("user_branch_access").select("branch_id").eq("user_id",targetUserId);
    if(targetBranchesError)throw targetBranchesError;
-   const targetBranchIds=(targetBranches??[]).map((x:any)=>x.branch_id);
+   const targetBranchIds=(targetBranches??[]).map((x:any)=>String(x.branch_id)) as string[];
    if(!callerIsSuper&&(!targetBranchIds.length||targetBranchIds.some((id:string)=>!callerBranchSet.has(id))))return json({error:"You cannot manage a user assigned to branches outside your access."},403);
    if(targetBranchIds.length){
     const {data:targetBranchRows,error:targetBranchRowsError}=await admin.from("branches").select("id,organization_id").in("id",targetBranchIds);
