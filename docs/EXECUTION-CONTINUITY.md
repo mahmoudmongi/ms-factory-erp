@@ -3,7 +3,7 @@
 آخر تحديث: 2026-12-20 (UTC+02:00)
 المستودع: https://github.com/mahmoudmongi/ms-factory-erp
 الفرع المعتمد: `main` فقط
-آخر Commit تم التحقق منه: `a09dbe7f62bac1949b54871f8c5d38cf1559619c` (CI للـ SHA السابق اكتمل بنجاح).
+آخر Commit عمل: `f7b9a2d183900084b78077b2068c9fefd9ea3ab0` (CI queued بعد إصلاح TypeScript).
 
 ## قواعد التشغيل الثابتة
 - جميع التعديلات مباشرة على `main` فقط؛ ممنوع إنشاء فروع أو PRs أو worktrees.
@@ -28,7 +28,7 @@
 | 3. UI/UX والتجاوب | Blocked | المراجعة العقدية للمقاسات/الاتجاه/الثيم/حالات الواجهة وDateRangeFilter نجحت؛ اختبار العرض الحي عند 390/768/1024/1440 غير ممكن حالياً لأن Browser connector أعاد أن جلسة المتصفح الأصلية غير متاحة. لا ادعاء باختبار بصري. |
 
 | 4. API والأمان | Completed | مراجعة Test: 103/103 public tables عليها RLS، لا public SECURITY DEFINER، لا anon table grants/policies، 33 public invoker display RPCs فقط متاحة anon؛ source parity للـ Edge Functions مطابق. اكتُشفت 3 سياسات users.manage غير مقيدة بالنطاق؛ تم تحويلها للمهمة 5. |
-| 5. إدارة المستخدمين والصلاحيات | In Progress | إصلاح privilege escalation عبر RLS وadmin-create-user، منع تعديل Super Admin والتصعيد، ضمان rollback. |
+| 5. إدارة المستخدمين والصلاحيات | In Progress | تم حظر direct browser writes على جداول الأدوار/الصلاحيات في Test، وإضافة hierarchy checks وrollback checks في Edge Function؛ CI كشف type narrowing وتم إصلاحه؛ يلزم إعادة نشر Edge Function على Test والتحقق النهائي. |
 | 6. مراجعة الأداء | Pending | Dashboard وSales/Purchase/Invoices/Settlements/Treasury/Inventory/Production/Subcontracting/Reports. |
 | 7. قاعدة بيانات Test | Pending | EXPLAIN، الفهارس، RLS، RPC performance، تكافؤ النتائج؛ Test فقط. |
 | 8. الاختبارات الوظيفية | Pending | workflows الأساسية على Test ببيانات اختبار معزولة وتنظيف آمن. |
@@ -59,6 +59,29 @@
 - المهمة 0: `docs/EXECUTION-CONTINUITY.md`.
 - المهمة 1: `src/App.tsx` — إضافة ErrorBoundary مستقل للتصنيع الداخلي والتشغيل لدى الغير ومراحل التشغيل الخارجية والجودة وإعادة التشغيل.
 - المهمة 1: `scripts/check-workspace-keepalive.mjs` — Regression assertions لضمان وجود حدود أخطاء مستقلة لكل تبويب تصنيع.
+
+## المهمة 5 — إدارة المستخدمين والصلاحيات (قيد التنفيذ)
+- ثبت من استدعاءات الواجهة أن UsersPage يقرأ roles/permissions/user_roles/user_branch_access/role_permissions/user_module_access فقط، ويجري عمليات create/update عبر Edge Function admin-create-user؛ لذلك لا حاجة إلى direct browser writes.
+- أضيفت migration في GitHub: supabase/migrations/20261220153000_lock_down_user_access_table_writes.sql.
+- طُبقت migration على Supabase Test فقط باسم lock_down_user_access_table_writes؛ لم يتم لمس Production.
+- تحقق Test بعد migration:
+  - authenticated يحتفظ بـ SELECT على roles/permissions/role_permissions/user_roles/user_branch_access/user_module_access.
+  - authenticated فقد INSERT/UPDATE/DELETE على هذه الجداول الستة.
+  - service_role احتفظ بـ INSERT.
+  - سياسات INSERT الثلاث role_permissions_insert/user_roles_insert/user_branch_access_insert أزيلت.
+- تعديلات Edge Function admin-create-user على main:
+  - حماية تعديل حساب Super Admin القائم من غير Super Admin.
+  - منع non-super admin من تعديل حسابه وصلاحياته الذاتية.
+  - التأكد أن كل فروع target user تقع ضمن فروع المنفذ، وليس مجرد وجود تقاطع واحد.
+  - التحقق من أن صلاحيات الدور وmodule_access المطلوب لا تتجاوز الوصول الفعال للمنفذ لكل فرع.
+  - رفض module_access غير الصحيح/المكرر، والتحقق من body.
+  - التحقق من أخطاء كل snapshot read قبل الكتابة.
+  - rollback يفحص أخطاء كل عملية ولا يخفي rollback failure.
+  - حذف Auth user عند فشل الإنشاء مع التحقق من نتيجة التنظيف، ورسائل الخطأ الخارجية عامة.
+- Regression script جديد scripts/check-user-management-security.mjs ومضاف إلى check:all.
+- نشر Edge Function admin-create-user على Test فقط كإصدار 9 مع verify_jwt=true؛ source parity كان مطابقاً وقت النشر. اكتشف CI بعد ذلك 3 أخطاء TypeScript في branch ID inference؛ أصلحت explicit string typing في commit f7b9a2d. يجب إعادة نشر الإصدار المصحح على Test بعد نجاح CI.
+- CI Run 50646126044 على commit bea7501 فشل في edge-functions بسبب ثلاثة TS2345 حول branchIds/Set<unknown>. تم إصلاحها في f7b9a2d؛ CI جديد queued Run 50646207878.
+- لم يتم تنفيذ أي كتابة بيانات على Test أو Production؛ migration تغيّر privileges/policies فقط. لم يتم تغيير بيانات المستخدمين أو الحسابات المالية.
 
 ## المهمة 4 — مراجعة API والأمان (Completed — نتائج على Test فقط)
 - المشروع المتصل بالاختبار هو ms-factory-erp-Test؛ جميع استعلامات قاعدة البيانات في هذه المراجعة كانت SELECT فقط على Test. لم يتم تنفيذ أي كتابة أو Migration على Production أو Test.
