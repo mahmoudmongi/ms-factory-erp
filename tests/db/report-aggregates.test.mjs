@@ -263,7 +263,7 @@ test('subcontracting report includes committed planned piece cost in cost_base',
   `);
   assert.match(
     rows[0].definition,
-    /coalesce\(j\.planned_quantity,0\)\s*\*\s*coalesce\(j\.manufacturing_unit_cost,0\)/,
+    /coalesce\(j\.planned_quantity\s*\*\s*j\.manufacturing_unit_cost,\s*0\)/,
   );
   await db.close();
 });
