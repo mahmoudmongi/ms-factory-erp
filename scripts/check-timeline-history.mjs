@@ -38,8 +38,8 @@ assert.match(css, /\.product-image-field \.product-image-delete \{ padding: 5px 
 // --- Newest-first movement reports (product + warehouse + daily cash flow).
 assert.match(products, /\[\.\.\.movementProductRows\]\.reverse\(\)\.map/);
 assert.match(warehouses, /\[\.\.\.itemMovementRows\]\.reverse\(\)\.map/);
-assert.match(reports, /rpc\("report_daily_cash_flow"/, "Daily cash flow must be grouped and ordered newest-first server-side (report_daily_cash_flow RPC)");
-assert.match(reports, /balance:Number\(x\.inflow_base\|\|0\)-Number\(x\.outflow_base\|\|0\)/, "Daily cash flow balance must remain inflow minus outflow");
+assert.ok(reports.includes("financialReports.cashSettlementDisplay(") && readFileSync("supabase/migrations/20261220114125_report_cash_settlement_display.sql","utf8").includes("public.report_daily_cash_flow"), "Daily cash flow must use its server report service");
+assert.match(reports, /balance:Number\(x\.balance\|\|0\)/, "Daily cash flow must display the server balance");
 
 // --- Restore lives ONLY in the timeline (user decision): the treasury
 //     screen keeps approve/post/cancel, no restore button or RPC wiring.

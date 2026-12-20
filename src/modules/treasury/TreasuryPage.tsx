@@ -6,6 +6,7 @@ import { getOrLoadCached, invalidateQueryCache } from "../../lib/queryCache";
 import { Plus, Search, ArrowDownLeft, ArrowUpRight, Check, Ban, Landmark, X, Printer, Share2, FileSpreadsheet, Stamp, Link2, Save, Pencil } from "lucide-react";
 import type { Language } from "../../i18n";
 import { supabase } from "../../lib/supabase";
+import { financialReports } from "../../lib/financialReports";
 import { getErpScope, getDatabaseError, localDateString, fetchAllRows, fetchAllRpc, fetchRowsInChunks } from "../../lib/erp";
 import DateRangeFilter from "../../components/DateRangeFilter";
 import SearchSelect from "../../components/SearchSelect";
@@ -74,6 +75,7 @@ export default function TreasuryPage({language,canWrite=false,canSetup=false,vou
  const [parties,setParties]=useState<Party[]>([]),[currencies,setCurrencies]=useState<Currency[]>([]),[accounts,setAccounts]=useState<Account[]>([]);
  const partyBalances=usePartyBalances(isActive);
  const [invoices,setInvoices]=useState<Invoice[]>([]),[allocations,setAllocations]=useState<Allocation[]>([]),[voucherAccountAllocations,setVoucherAccountAllocations]=useState<VoucherAccountAllocation[]>([]);
+ const [treasuryTotals,setTreasuryTotals]=useState({cash:0,bank:0,wallets:0});
  const [balances,setBalances]=useState<{account_id:string;balance_base:number;balance_currency:number}[]>([]),[baseCurrency,setBaseCurrency]=useState("EGP");
  const [reconciliations,setReconciliations]=useState<Reconciliation[]>([]),[reconciliationLines,setReconciliationLines]=useState<ReconciliationLine[]>([]),[openingBalances,setOpeningBalances]=useState<{cash_box_id:string|null;bank_account_id:string|null;journal_id:string}[]>([]);
  const [selectedReconId,setSelectedReconId]=useState(""),[matching,setMatching]=useState<Record<string,string>>({});
@@ -139,7 +141,7 @@ export default function TreasuryPage({language,canWrite=false,canSetup=false,vou
   const matchingRequest=++voucherMatchRequestRef.current;
   const matchingWork=(async()=>{
    const [settlementResult,reservationResult]=await Promise.all([
-    (async()=>{try{const rows=await getOrLoadCached<any[]>(referenceKey+"open-invoices",async()=>{const all:any[]=[];let offset=0;while(true){const r=await db.rpc("invoice_settlement_for_branch",{p_branch_id:scope.branchId,p_open_only:true,p_limit:1000,p_offset:offset});if(r.error)throw r.error;const page=r.data||[];all.push(...page);if(page.length<1000)break;offset+=1000;}return all;},{force});return{data:rows,error:null};}catch(error){return{data:null,error};}})(),
+    (async()=>{try{const rows=await getOrLoadCached<any[]>(referenceKey+"open-invoices",async()=>{const all:any[]=[];let offset=0;while(true){const r=await financialReports.treasuryPickerDisplay({p_branch_id:scope.branchId,p_open_only:true,p_limit:1000,p_offset:offset});if(r.error)throw r.error;const page=r.data||[];all.push(...page);if(page.length<1000)break;offset+=1000;}return all;},{force});return{data:rows,error:null};}catch(error){return{data:null,error};}})(),
     cachedRows<any>(db.from("cash_invoice_allocation_reservations").select("invoice_document_id,reserved_amount").eq("branch_id",scope.branchId),referenceKey+"reservations",force)
    ]);
    for(const r of [settlementResult,reservationResult])if(r.error)throw r.error;
@@ -148,7 +150,7 @@ export default function TreasuryPage({language,canWrite=false,canSetup=false,vou
   // (reserved amounts), even when fully settled, so allocation rows and the
   // voucher match panel keep their invoice number/total instead of "—".
   const reservedInvoiceIds=[...new Set(((reservationResult.data||[]) as any[]).map((x:any)=>x.invoice_document_id).filter(Boolean))];
-  const reservedSettlement=await (async()=>{const rows:any[]=[];for(let i=0;i<reservedInvoiceIds.length;i+=200){const r=await db.rpc("invoice_settlement_for_branch",{p_branch_id:scope.branchId,p_invoice_ids:reservedInvoiceIds.slice(i,i+200)});if(r.error)return{data:null,error:r.error};rows.push(...(r.data||[]));}return{data:rows,error:null};})() as any;
+  const reservedSettlement=await (async()=>{const rows:any[]=[];for(let i=0;i<reservedInvoiceIds.length;i+=200){const r=await financialReports.treasuryPickerDisplay({p_branch_id:scope.branchId,p_invoice_ids:reservedInvoiceIds.slice(i,i+200)});if(r.error)return{data:null,error:r.error};rows.push(...(r.data||[]));}return{data:rows,error:null};})() as any;
   if(reservedSettlement.error)throw reservedSettlement.error;
   const settlementById=new Map<string,any>();
   for(const row of [...settlementRows,...((reservedSettlement.data||[]) as any[])])if(!settlementById.has(row.invoice_document_id))settlementById.set(row.invoice_document_id,row);
@@ -158,41 +160,8 @@ export default function TreasuryPage({language,canWrite=false,canSetup=false,vou
   const docById=new Map<string,any>(((docResult.data||[]) as any[]).map(x=>[x.id,x]));
   const reservedByInvoice=new Map<string,number>();
   for(const row of (reservationResult.data||[]) as any[])reservedByInvoice.set(row.invoice_document_id,Number(row.reserved_amount||0));
-  // Posted returns reduce what can still be collected/paid on an invoice
-  // (the same netting as invoice_settlement_status and the party ledger),
-  // and cash refunds already paid against a return add back. Without this
-  // the voucher picker showed returned amounts as still outstanding.
-  const returnedByInvoice=new Map<string,number>(),refundedByInvoice=new Map<string,number>();
-  if(invoiceIds.length){
-   const [salesReturnRows,purchaseReturnRows]=await Promise.all([
-    fetchRowsInChunks<any>((chunk)=>db.from("sales_returns").select("id,sales_invoice_document_id,total_amount").eq("branch_id",scope.branchId).eq("status","posted").in("sales_invoice_document_id",chunk),invoiceIds),
-    fetchRowsInChunks<any>((chunk)=>db.from("purchase_returns").select("id,purchase_invoice_document_id,total_amount").eq("branch_id",scope.branchId).eq("status","posted").in("purchase_invoice_document_id",chunk),invoiceIds),
-   ]);
-   if(salesReturnRows.error)throw salesReturnRows.error;
-   if(purchaseReturnRows.error)throw purchaseReturnRows.error;
-   const returnInvoiceById=new Map<string,string>(),salesReturnIds:string[]=[],purchaseReturnIds:string[]=[];
-   for(const r of (salesReturnRows.data||[]) as any[]){returnInvoiceById.set(r.id,r.sales_invoice_document_id);salesReturnIds.push(r.id);returnedByInvoice.set(r.sales_invoice_document_id,(returnedByInvoice.get(r.sales_invoice_document_id)||0)+Number(r.total_amount||0));}
-   for(const r of (purchaseReturnRows.data||[]) as any[]){returnInvoiceById.set(r.id,r.purchase_invoice_document_id);purchaseReturnIds.push(r.id);returnedByInvoice.set(r.purchase_invoice_document_id,(returnedByInvoice.get(r.purchase_invoice_document_id)||0)+Number(r.total_amount||0));}
-   const [salesAllocRows,purchaseAllocRows]=await Promise.all([
-    salesReturnIds.length?fetchRowsInChunks<any>((chunk)=>db.from("cash_document_return_allocations").select("cash_document_id,sales_return_id,allocated_amount").in("sales_return_id",chunk),salesReturnIds):{data:[],error:null} as any,
-    purchaseReturnIds.length?fetchRowsInChunks<any>((chunk)=>db.from("cash_document_return_allocations").select("cash_document_id,purchase_return_id,allocated_amount").in("purchase_return_id",chunk),purchaseReturnIds):{data:[],error:null} as any,
-   ]);
-   if((salesAllocRows as any).error)throw (salesAllocRows as any).error;
-   if((purchaseAllocRows as any).error)throw (purchaseAllocRows as any).error;
-   const allocData=[...((salesAllocRows.data||[]) as any[]),...((purchaseAllocRows.data||[]) as any[])];
-   const cashIds=[...new Set(allocData.map((r:any)=>r.cash_document_id).filter(Boolean))];
-   const cashRows=cashIds.length?await fetchRowsInChunks<any>((chunk)=>db.from("cash_documents").select("id,status").in("id",chunk),cashIds):{data:[],error:null} as any;
-   if((cashRows as any).error)throw (cashRows as any).error;
-   const postedCash=new Set(((cashRows.data||[]) as any[]).filter((r:any)=>r.status==="posted").map((r:any)=>r.id));
-   for(const a of allocData as any[]){if(!postedCash.has(a.cash_document_id))continue;const invoiceId=returnInvoiceById.get(a.sales_return_id||a.purchase_return_id);if(invoiceId)refundedByInvoice.set(invoiceId,(refundedByInvoice.get(invoiceId)||0)+Number(a.allocated_amount||0));}
-  }
-  // "total" here is the collectible/payable remainder base: invoice value
-  // net of posted returns, plus refunds already paid against those returns,
-  // minus manual-journal settlements already attributed to the party
-  // (journal_settled_amount, FIFO oldest-first in the settlement view).
-  // Picker outstanding is total - reserved, matching the settlement view.
   if(matchingRequest!==voucherMatchRequestRef.current)return;
-  setInvoices(allSettlementRows.map((x:any)=>{const doc=docById.get(x.invoice_document_id);return {...x,id:x.invoice_document_id,document_number:doc?.document_number||"",exchange_rate:Number(doc?.exchange_rate||1),notes:doc?.notes??null,total:Math.max(0,Number(x.invoice_total||0)-(returnedByInvoice.get(x.invoice_document_id)||0)+(refundedByInvoice.get(x.invoice_document_id)||0)-Number(x.journal_settled_amount||0)),reserved:reservedByInvoice.get(x.invoice_document_id)||0};}).filter((x:any)=>x.document_number));
+  setInvoices(allSettlementRows.map((x:any)=>{const doc=docById.get(x.invoice_document_id);return {...x,id:x.invoice_document_id,document_number:doc?.document_number||"",exchange_rate:Number(doc?.exchange_rate||1),notes:doc?.notes??null,total:Number(x.collectible_total||0),reserved:reservedByInvoice.get(x.invoice_document_id)||0};}).filter((x:any)=>x.document_number));
  
   })();
   // Attach a handler immediately: matching data is supplementary and loads in
@@ -210,23 +179,25 @@ export default function TreasuryPage({language,canWrite=false,canSetup=false,vou
    const scope=await getErpScope();
    const referenceKey=`treasury-reference:${scope.userId}:${scope.organizationId}:${scope.branchId}:`;
    // Shared, compact reference data required by every treasury tab.
-   const [cash,banksResult,walletResult,currencyResult,accountResult,balanceResult,organizationResult,voucherCountResult]=await Promise.all([
+   const [cash,banksResult,walletResult,currencyResult,accountResult,balanceResult,organizationResult,voucherCountResult,displayResult]=await Promise.all([
     cachedRows<CashBox>(db.from("cash_boxes").select("id,account_code,name_ar,name_en,currency_code,gl_account_id,is_active").eq("branch_id",scope.branchId).order("account_code"),referenceKey+"cash-boxes",force),
     cachedRows<BankAccount>(db.from("bank_accounts").select("id,bank_code,bank_name_ar,bank_name_en,account_name,account_number,iban,currency_code,gl_account_id,is_active").eq("branch_id",scope.branchId).is("wallet_account_id",null).order("bank_code"),referenceKey+"bank-accounts",force),
     cachedRows<WalletAccount>(db.from("wallet_accounts").select("id,wallet_code,provider_code,name_ar,name_en,currency_code,gl_account_id,legacy_bank_account_id,is_active").eq("branch_id",scope.branchId).order("wallet_code"),referenceKey+"wallet-accounts",force),
     cachedRows<Currency>(db.from("currencies").select("code,name_ar,name_en,decimal_places").eq("is_active",true).order("code"),referenceKey+"currencies",force),
     cachedRows<Account>(db.from("chart_of_accounts").select("id,account_code,name_ar,name_en,account_type,allow_posting,is_active").eq("organization_id",scope.organizationId).eq("is_active",true).eq("allow_posting",true).order("account_code"),referenceKey+"chart-of-accounts",force),
-    cachedValue<any[]>(referenceKey+"balances",async()=>{const r=await db.rpc("get_treasury_balances",{p_branch_id:scope.branchId});if(r.error)throw r.error;return r.data||[];},force,60_000),
+    cachedValue<any[]>(referenceKey+"balances",async()=>{const r=await financialReports.treasuryBalances(scope.branchId);if(r.error)throw r.error;return r.data||[];},force,60_000),
     cachedValue<{base_currency?:string|null;logo_path?:string|null}>(referenceKey+"organization",async()=>{const r=await db.from("organizations").select("base_currency,logo_path").eq("id",scope.organizationId).maybeSingle();if(r.error)throw r.error;return r.data;},force),
-    cachedValue<number>(referenceKey+"voucher-count",async()=>{const r=await db.from("cash_documents").select("id",{count:"exact",head:true}).eq("branch_id",scope.branchId);if(r.error)throw r.error;return r.count||0;},force,60_000)
+    cachedValue<number>(referenceKey+"voucher-count",async()=>{const r=await db.from("cash_documents").select("id",{count:"exact",head:true}).eq("branch_id",scope.branchId);if(r.error)throw r.error;return r.count||0;},force,60_000),
+    cachedValue<any>(referenceKey+"display",async()=>{const r=await financialReports.treasuryDisplay(scope.branchId);if(r.error)throw r.error;return r.data?.[0]||{};},force,60_000)
    ]);
-   for(const r of [cash,banksResult,walletResult,currencyResult,accountResult,balanceResult,organizationResult,voucherCountResult])if(r.error)throw r.error;
+   for(const r of [cash,banksResult,walletResult,currencyResult,accountResult,balanceResult,organizationResult,voucherCountResult,displayResult])if(r.error)throw r.error;
    const cashRows=(cash.data||[]) as CashBox[];
    const bankRows=(banksResult.data||[]) as BankAccount[];
    const walletRows=(walletResult.data||[]) as WalletAccount[];
    const currencyRows=(currencyResult.data||[]) as Currency[];
    const accountRows=(accountResult.data||[]) as Account[];
    setCashBoxes(cashRows);setBanks(bankRows);setWallets(walletRows);setCurrencies(currencyRows);setAccounts(accountRows);
+   setTreasuryTotals({cash:Number(displayResult.data?.cash||0),bank:Number(displayResult.data?.bank||0),wallets:Number(displayResult.data?.wallets||0)});
    setBalances((balanceResult.data||[]) as any[]);setBaseCurrency(organizationResult.data?.base_currency||"EGP");
    setVoucherCount(Number(voucherCountResult.data||0));
    setCompanyLogoUrl(organizationResult.data?.logo_path?db.storage.from("ms-factory-branding").getPublicUrl(organizationResult.data.logo_path).data.publicUrl:"");
@@ -327,7 +298,7 @@ export default function TreasuryPage({language,canWrite=false,canSetup=false,vou
  // البيان كما هو على المستند المصدر (ملاحظات سند القبض/الصرف أو الفاتورة)
  // أولاً — وصف القيد الجاهز ("Cash payment ...") لا يحل محله أبداً.
  const acctDescOf=(r:any)=>{const s=acctStmtSources.get(r.journal_id);const sourceNotes=(s?.notes||"").trim();return sourceNotes||cleanDisplayNote(r.journal_desc||r.description)||"—";};
- const acctStmtRunning=useMemo(()=>{const m=new Map<string,number>();let run=acctRange.from?acctOpeningBase:0;for(const r of acctStmtRows){run+=Number(r.debit||0)-Number(r.credit||0);m.set(r.id,run);}return m;},[acctStmtRows,acctOpeningBase,acctRange.from]);
+ const acctStmtRunning=useMemo(()=>new Map<string,number>(acctStmtRows.map(r=>[r.id,Number(r.running_balance||0)])),[acctStmtRows]);
  const acctStmtFiltered=useMemo(()=>{
   const q=acctSearch.trim().toLocaleLowerCase();
   const rows=acctStmtRows.filter(r=>{
@@ -353,8 +324,7 @@ export default function TreasuryPage({language,canWrite=false,canSetup=false,vou
  },[acctStmtRows,acctRange,acctDir,acctSearch,acctSort,acctStmtRunning,acctStmtSources,parties,ar]);
  function acctSortTh(label:string,key:"date"|"journal"|"description"|"type"|"party"|"debit"|"credit"|"balance"){const active=acctSort.key===key;return <th key={key}><button type="button" className={`table-sort-trigger${active?" active":""}`} onClick={()=>setAcctSort(v=>v.key===key?{key,dir:v.dir==="desc"?"asc":"desc"}:{key,dir:"desc"})} aria-label={`${label}: ${active?(acctSort.dir==="asc"?"ascending":"descending"):"sort"}`}>{label}</button></th>;}
  const acctStmtOpening=acctRange.from?acctOpeningBase:0;
- const baseBalanceFor=(accountId:string)=>Number(balances.find(x=>x.account_id===accountId)?.balance_base||0);
- const cashTotal=cashBoxes.filter(x=>x.is_active).reduce((n,x)=>n+baseBalanceFor(x.gl_account_id),0),bankTotal=banks.filter(x=>x.is_active).reduce((n,x)=>n+baseBalanceFor(x.gl_account_id),0),walletTotal=wallets.filter(x=>x.is_active).reduce((n,x)=>n+baseBalanceFor(x.gl_account_id),0);
+ const cashTotal=treasuryTotals.cash,bankTotal=treasuryTotals.bank,walletTotal=treasuryTotals.wallets;
  const filtered=vouchers;
  const filteredTransfers=transfers;
  async function fetchJournalMap(ids:string[]){const map=new Map(journalNumbers);const missing=[...new Set(ids.filter(Boolean))].filter(id=>!map.has(id));if(missing.length&&supabase){const jr=await fetchRowsInChunks<any>((chunk)=>(supabase as any).from("journals").select("id,journal_number").in("id",chunk),missing);for(const x of (jr.data||[]) as any[])map.set(x.id,x.journal_number);}return map;}
@@ -538,17 +508,17 @@ export default function TreasuryPage({language,canWrite=false,canSetup=false,vou
    // Period filtering happens server-side (joined journals); the opening
    // balance comes from account_balance_as_of (same conversion) so the
    // client never needs pre-period lines.
-   const stmtRes=await fetchAllRpc<any>(()=>(db as any).rpc("treasury_account_statement",{p_branch_id:scope.branchId,p_account_id:glAccountId,p_from:from||null,p_to:to||null}));
+   const stmtRes=await fetchAllRpc<any>(()=>financialReports.treasuryStatementDisplay({p_branch_id:scope.branchId,p_account_id:glAccountId,p_from:from||null,p_to:to||null}));
    if(stmtRes.error)throw stmtRes.error;
    if(request!==acctStmtRequestRef.current)return;
-   if(from){
-    const bal=await (db as any).rpc("account_balance_as_of",{p_branch_id:scope.branchId,p_account_id:glAccountId,p_before_date:from});
-    if(bal.error)throw bal.error;
-    if(request!==acctStmtRequestRef.current)return;
-    setAcctOpeningBase(Number(bal.data||0));
-   }else setAcctOpeningBase(0);
-   const rows=((stmtRes.data||[]) as any[]).map(l=>({...l,debit:Number(l.debit||0),credit:Number(l.credit||0),journal_number:l.journal_number||"",journal_date:l.journal_date||"",journal_desc:l.journal_description||"",journal_kind:journalKindFromRow(l)}))
-    .sort((a,b)=>a.journal_date.localeCompare(b.journal_date)||String(a.journal_number).localeCompare(String(b.journal_number),undefined,{numeric:true})||String(a.id).localeCompare(String(b.id)));
+   const displayRows=(stmtRes.data||[]) as any[];
+   let opening=Number(displayRows[0]?.opening_balance||0);
+   if(!displayRows.length&&from){
+    const balance=await financialReports.accountBalanceBefore({p_branch_id:scope.branchId,p_account_id:glAccountId,p_before_date:from});
+    if(balance.error)throw balance.error;opening=Number(balance.data||0);
+   }
+   setAcctOpeningBase(opening);
+   const rows=displayRows.map((entry:any)=>{const l=entry.row_data||{};return {...l,running_balance:Number(entry.running_balance||0),debit:Number(l.debit||0),credit:Number(l.credit||0),journal_number:l.journal_number||"",journal_date:l.journal_date||"",journal_desc:l.journal_description||"",journal_kind:journalKindFromRow(l)};});
    setAcctStmtRows(rows);
    // Show the movements immediately; source-document labels (type/party and
    // the verbatim source note) enrich the same rows when they resolve.

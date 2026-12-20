@@ -8,7 +8,7 @@ assert.ok(loadStart >= 0 && loadEnd > loadStart, "Treasury loader must exist");
 const load = source.slice(loadStart, loadEnd);
 const shared = load.slice(0, load.indexOf('// Load only the active tab'));
 
-assert.match(shared, /get_treasury_balances/, "Shared balance summary must remain available");
+assert.ok(shared.includes("financialReports.treasuryBalances(") && readFileSync("src/lib/financialReports.ts","utf8").includes('"get_treasury_balances"'), "Shared balance summary must remain available");
 assert.match(shared, /count:"exact",head:true/, "Voucher summary must use a count-only query");
 assert.doesNotMatch(shared, /from\("cash_document_allocations"\)|from\("cash_transfers"\)|from\("bank_reconciliations"\)/, "Initial tab load must not fetch allocation, transfer, or reconciliation detail rows");
 assert.match(shared, /loadVoucherReferences\(scope,referenceKey,force\)/, "The always-visible voucher form must load its party and posted-invoice references through the cached loader");
@@ -20,7 +20,7 @@ const refStart = source.indexOf("async function loadVoucherReferences");
 const refEnd = source.indexOf("async function load(", refStart);
 assert.ok(refStart >= 0 && refEnd > refStart, "Voucher reference loader must exist");
 const refLoader = source.slice(refStart, refEnd);
-assert.match(refLoader, /rpc\("invoice_settlement_for_branch"/, "Voucher invoice choices must come from the branch-scoped settlement RPC");
+assert.ok(refLoader.includes("financialReports.treasuryPickerDisplay(") && readFileSync("src/lib/financialReports.ts","utf8").includes('"treasury_invoice_picker_display"'), "Invoice settlements must use the shared branch-scoped report service");
 assert.match(refLoader, /p_open_only:true/, "Voucher picker must load only open invoices (outstanding or returned amounts) via the RPC open-only filter");
 assert.doesNotMatch(refLoader, /from\("document_lines"\)/, "Voucher invoice totals must be computed server-side, not by downloading document lines");
 assert.match(refLoader, /referenceKey\+"open-invoices"/, "Invoice references must use the scoped treasury cache key");

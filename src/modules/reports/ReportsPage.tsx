@@ -7,11 +7,12 @@ import { resolveReportSource, reportSourceKindLabel, type ReportSourceTarget } f
 import ReportSourceDetail from "../../components/ReportSourceDetail";
 import type { Language } from "../../i18n";
 import { supabase } from "../../lib/supabase";
+import { financialReports } from "../../lib/financialReports";
+import { getOrLoadCached } from "../../lib/queryCache";
 import { getErpScope, getDatabaseError, localDateString, localDateBoundaryIso, fetchAllRows, fetchRowsInChunks } from "../../lib/erp";
 import DateInput from "../../components/DateInput";
 import { downloadExcelFile } from "../../lib/export";
 import SearchSelect from "../../components/SearchSelect";
-import { fetchPartyBalancesMap } from "../../lib/partyBalances";
 
 type Report="sales"|"purchases"|"returns"|"treasury"|"inventory"|"production"|"subcontracting"|"trialBalance"|"financialPosition"|"balanceSheet"|"incomeStatement"|"cashFlow"|"arAging"|"apAging"|"payroll"|"topCustomers"|"topSuppliers"|"topProducts"|"profitability"|"partyAging"|"dailyCashFlow"|"lowStock"|"movementLedger"|"treasuryBalances"|"invoiceAllocations";
 type Row={id:string;document?:string;date?:string;party?:string;amount?:number;currency?:string;status?:string;sku?:string;item?:string;warehouse?:string;quantity?:number;value?:number;planned?:number;received?:number;accepted?:number;rejected?:number;cost?:number;accountCode?:string;account?:string;category?:string;bucket?:string;debit?:number;credit?:number;balance?:number;opening?:number;inflow?:number;outflow?:number;closing?:number;glAccountId?:string;cashPaid?:number;journalPaid?:number;returned?:number;paid?:number;outstanding?:number};
@@ -104,14 +105,27 @@ export default function ReportsPage({language,isActive=true,onOpenSource}:{langu
  const REPORT_CACHE_TTL_MS=5*60*1000;
  const reportCacheRef=useRef(new Map<string,{rows:Row[];metrics:Metrics;baseCurrency:string;branchName:string;companyLogoUrl:string;createdAt:number}>());
  const loadedReportKeyRef=useRef("");
+ const reportRequestRef=useRef(0);
  const [reportUpdatedAt,setReportUpdatedAt]=useState(0);
  const reportGroups:{title:string;items:Report[]}[]=[{title:t.gOperational,items:["sales","purchases","returns","treasury","inventory","production","subcontracting","payroll","lowStock","movementLedger","topProducts","profitability"]},{title:t.gFinancial,items:["trialBalance","financialPosition","balanceSheet","incomeStatement","cashFlow","dailyCashFlow","treasuryBalances"]},{title:t.gParties,items:["topCustomers","topSuppliers","partyAging","arAging","apAging","invoiceAllocations"]}];
+ const reportSetters={setRows,setMetrics,setBaseCurrency,setBranchName,setCompanyLogoUrl,setLoading,setError,setReportUpdatedAt};
  async function load(force=false){
+  const request=++reportRequestRef.current;
+  const setters=reportSetters;
+  const setRows=(value:Row[])=>{if(request===reportRequestRef.current)setters.setRows(value);};
+  const setMetrics=(value:Metrics)=>{if(request===reportRequestRef.current)setters.setMetrics(value);};
+  const setBaseCurrency=(value:string)=>{if(request===reportRequestRef.current)setters.setBaseCurrency(value);};
+  const setBranchName=(value:string)=>{if(request===reportRequestRef.current)setters.setBranchName(value);};
+  const setCompanyLogoUrl=(value:string)=>{if(request===reportRequestRef.current)setters.setCompanyLogoUrl(value);};
+  const setLoading=(value:boolean)=>{if(request===reportRequestRef.current)setters.setLoading(value);};
+  const setError=(value:string)=>{if(request===reportRequestRef.current)setters.setError(value);};
+  const setReportUpdatedAt=(value:number)=>{if(request===reportRequestRef.current)setters.setReportUpdatedAt(value);};
   if(!supabase){setError(ar?"اتصال قاعدة البيانات غير مهيأ. تحقق من إعدادات الاتصال ثم حاول مرة أخرى.":"Database connection is not configured. Check the connection settings and try again.");setLoading(false);return;}
   setLoading(true);setError("");
   let cacheKey="";
   try{
    const scope=await getErpScope();
+   if(request!==reportRequestRef.current)return;
    cacheKey=`erp-report:${scope.userId}:${scope.organizationId}:${scope.branchId}:${report}:${from}:${to}:${language}`;
    if(!force){
     const cachedReport=reportCacheRef.current.get(cacheKey);
@@ -123,29 +137,47 @@ export default function ReportsPage({language,isActive=true,onOpenSource}:{langu
     }
     if(cachedReport)reportCacheRef.current.delete(cacheKey);
    }
-   const [org,branch]=await Promise.all([
-    (supabase as any).from("organizations").select("base_currency,logo_path").eq("id",scope.organizationId).single(),
-    supabase.from("branches").select("code,name_ar,name_en").eq("id",scope.branchId).single()
-   ]);
-   if(org.error)throw org.error;if(branch.error)throw branch.error;
-   const currency=org.data?.base_currency||"EGP";setBaseCurrency(currency);setCompanyLogoUrl(org.data?.logo_path?supabase.storage.from("ms-factory-branding").getPublicUrl(org.data.logo_path).data.publicUrl:"");setBranchName(ar?(branch.data?.name_ar||branch.data?.code):(branch.data?.name_en||branch.data?.code));
+   const metadata=await getOrLoadCached(
+    `erp-report-reference:${scope.userId}:${scope.organizationId}:${scope.branchId}`,
+    async()=>{
+     const [org,branch]=await Promise.all([
+      (supabase as any).from("organizations").select("base_currency,logo_path").eq("id",scope.organizationId).single(),
+      supabase!.from("branches").select("code,name_ar,name_en").eq("id",scope.branchId).single()
+     ]);
+     if(org.error)throw org.error;if(branch.error)throw branch.error;
+     return {currency:org.data?.base_currency||"EGP",logoUrl:org.data?.logo_path?supabase!.storage.from("ms-factory-branding").getPublicUrl(org.data.logo_path).data.publicUrl:"",
+      branchAr:branch.data?.name_ar||branch.data?.code||"",branchEn:branch.data?.name_en||branch.data?.code||""};
+    },{force,ttlMs:300_000,staleMs:0});
+   if(request!==reportRequestRef.current)return;
+   const currency=metadata.currency;setBaseCurrency(currency);setCompanyLogoUrl(metadata.logoUrl);setBranchName(ar?metadata.branchAr:metadata.branchEn);
+   const applyDisplayMetrics=(m:any)=>setMetrics({total:Number(m.total||0),count:Number(m.count||0),average:Number(m.average||0),secondary:Number(m.secondary||0),extra:Number(m.extra||0)});
+   const operationalDisplay=async()=>{
+    const response=await financialReports.operationalDisplay({p_branch_id:scope.branchId,p_kind:report,p_from:from||null,p_to:to||null});
+    if(response.error)throw response.error;
+    const display:any=response.data?.[0]||{},m=display.metrics||{};
+    applyDisplayMetrics(m);
+    return (display.rows||[]) as any[];
+   };
+   const cashDisplay=async()=>{
+    const response=await financialReports.cashSettlementDisplay({p_branch_id:scope.branchId,p_kind:report,p_from:from||null,p_to:to||null});
+    if(response.error)throw response.error;
+    const display:any=response.data?.[0]||{};applyDisplayMetrics(display.metrics||{});return (display.rows||[]) as any[];
+   };
    if(report==="sales"||report==="purchases"){
-    const type=report==="sales"?"sales_invoice":"purchase_invoice";
-    const docs=await fetchAllRpc(() => (supabase as any).rpc("report_document_totals",{p_branch_id:scope.branchId,p_document_type:type,p_from:from||null,p_to:to||null}));
-    if(docs.error)throw docs.error;
-    const result:Row[]=(docs.data||[]).map((x:any)=>({id:x.id,document:shortDocumentNumber(x.document_number),date:x.document_date,party:x.party_id?((ar?x.party_name_ar:(x.party_name_en||x.party_name_ar))||"—"):"—",amount:Number(x.amount_base||0),status:t.posted}));
-    const total=result.reduce((n,x)=>n+Number(x.amount||0),0);setRows(result);setMetrics({total,count:result.length,average:result.length?total/result.length:0,secondary:new Set((docs.data||[]).map((x:any)=>x.party_id).filter(Boolean)).size});
+    const docs=await operationalDisplay();
+    setRows(docs.map((x:any)=>({id:x.id,document:shortDocumentNumber(x.document_number),date:x.document_date,
+      party:x.party_id?((ar?x.party_name_ar:(x.party_name_en||x.party_name_ar))||"—"):"—",amount:Number(x.amount_base||0),status:t.posted})));
    }else if(report==="returns"){
-    const returnsData=await fetchAllRpc(() => (supabase as any).rpc("report_returns_rows",{p_branch_id:scope.branchId,p_from:from||null,p_to:to||null}));
-    if(returnsData.error)throw returnsData.error;
-    const result:Row[]=(returnsData.data||[]).map((row:any)=>({id:(row.kind==="sales"?"sales-":"purchase-")+row.id,document:shortDocumentNumber(row.return_number),date:row.return_date,party:row.party_id?((ar?row.party_name_ar:(row.party_name_en||row.party_name_ar))||"—"):"—",category:row.kind==="sales"?(ar?"مرتجع مبيعات":"Sales Return"):(ar?"مرتجع مشتريات":"Purchase Return"),amount:Number(row.amount_base||0),status:row.status}));
-    result.sort((a,b)=>String(b.date||"").localeCompare(String(a.date||"")));
-    const total=result.reduce((sum,row)=>sum+Number(row.amount||0),0);setRows(result);setMetrics({total,count:result.length,average:result.length?total/result.length:0,secondary:new Set(result.map(row=>row.party).filter(Boolean)).size});
+    const returnsData=await operationalDisplay();
+    setRows(returnsData.map((row:any)=>({id:(row.kind==="sales"?"sales-":"purchase-")+row.id,document:shortDocumentNumber(row.return_number),date:row.return_date,
+      party:row.party_id?((ar?row.party_name_ar:(row.party_name_en||row.party_name_ar))||"—"):"—",
+      category:row.kind==="sales"?(ar?"مرتجع مبيعات":"Sales Return"):(ar?"مرتجع مشتريات":"Purchase Return"),amount:Number(row.amount_base||0),status:row.status})));
    }else if(report==="treasury"){
-    const vouchers=await fetchAllRpc(() => (supabase as any).rpc("report_treasury_rows",{p_branch_id:scope.branchId,p_from:from||null,p_to:to||null}));
-    if(vouchers.error)throw vouchers.error;
-    const result:Row[]=(vouchers.data||[]).map((row:any)=>({id:row.id,document:shortDocumentNumber(row.document_number),date:row.document_date,party:row.party_id?((ar?row.party_name_ar:(row.party_name_en||row.party_name_ar))||"—"):"—",category:((row.document_type==="receipt"?(ar?"سند قبض":"Receipt"):row.document_type==="payment"?(ar?"سند صرف":"Payment"):row.document_type==="customer_refund"?(ar?"رد على عميل":"Customer refund"):row.document_type==="supplier_refund"?(ar?"رد إلى مورد":"Supplier refund"):(ar?"سند خزينة":"Treasury voucher"))+" · "+(row.payment_method==="cash"?(ar?"نقدي":"Cash"):row.payment_method==="check"?(ar?"شيك":"Check"):row.payment_method==="wallet"?(ar?"محفظة إلكترونية":"E-wallet"):row.payment_method==="mixed"?(ar?"مختلط":"Mixed"):(ar?"تحويل بنكي":"Bank transfer"))),amount:Number(row.amount_base||0),status:row.status}));
-    const total=result.reduce((sum,row)=>sum+Number(row.amount||0),0);setRows(result);setMetrics({total,count:result.length,average:result.length?total/result.length:0,secondary:new Set(result.map(row=>row.party).filter(Boolean)).size});
+    const vouchers=await operationalDisplay();
+    setRows(vouchers.map((row:any)=>({id:row.id,document:shortDocumentNumber(row.document_number),date:row.document_date,
+      party:row.party_id?((ar?row.party_name_ar:(row.party_name_en||row.party_name_ar))||"—"):"—",
+      category:((row.document_type==="receipt"?(ar?"سند قبض":"Receipt"):row.document_type==="payment"?(ar?"سند صرف":"Payment"):row.document_type==="customer_refund"?(ar?"رد على عميل":"Customer refund"):row.document_type==="supplier_refund"?(ar?"رد إلى مورد":"Supplier refund"):(ar?"سند خزينة":"Treasury voucher"))+" · "+(row.payment_method==="cash"?(ar?"نقدي":"Cash"):row.payment_method==="check"?(ar?"شيك":"Check"):row.payment_method==="wallet"?(ar?"محفظة إلكترونية":"E-wallet"):row.payment_method==="mixed"?(ar?"مختلط":"Mixed"):(ar?"تحويل بنكي":"Bank transfer"))),
+      amount:Number(row.amount_base||0),status:row.status})));
    }else if(report==="payroll"){
     const periods=await fetchAll(withDateRange((supabase as any).from("hr_payroll_periods").select("id,period_code,period_end,status").eq("branch_id",scope.branchId).eq("status","posted"),"period_end").order("period_end",{ascending:false}));
     const periodIds=periods.data.map((row:any)=>row.id);
@@ -177,61 +209,25 @@ export default function ReportsPage({language,isActive=true,onOpenSource}:{langu
     const result:Row[]=(jobs.data||[]).map((j:any)=>({id:j.id,document:shortDocumentNumber(j.job_number),party:j.contractor_id?((ar?j.contractor_name_ar:(j.contractor_name_en||j.contractor_name_ar))||"—"):"—",item:(ar?j.product_name_ar:(j.product_name_en||j.product_name_ar))||"—",planned:Number(j.planned_quantity),received:Number(j.received_sum||0),accepted:Number(j.accepted_sum||0),rejected:Number(j.rejected_sum||0),cost:Number(j.cost_base||0),status:j.status}));
     setRows(result);setMetrics({total:result.reduce((n,x)=>n+Number(x.cost||0),0),count:result.length,average:0,secondary:result.reduce((n,x)=>n+Number(x.accepted||0),0),extra:result.reduce((n,x)=>n+Number(x.rejected||0),0)});
    }else if(report==="topCustomers"||report==="topSuppliers"){
-     const partyType=report==="topCustomers"?"sales_invoice":"purchase_invoice";
-     const topParties=await fetchAllRpc(() => (supabase as any).rpc("report_top_parties",{p_branch_id:scope.branchId,p_document_type:partyType,p_from:from||null,p_to:to||null}));
-     if(topParties.error)throw topParties.error;
-     const partyResult:Row[]=(topParties.data||[]).map((x:any)=>({id:x.party_id||"",party:x.party_id?((ar?x.party_name_ar:(x.party_name_en||x.party_name_ar))||"—"):"—",amount:Number(x.amount_base||0),quantity:Number(x.doc_count||0)}));
-     partyResult.sort((a,b)=>Number(b.amount||0)-Number(a.amount||0));
-     const partyTotal=partyResult.reduce((n,x)=>n+Number(x.amount||0),0);
-     setRows(partyResult);setMetrics({total:partyTotal,count:partyResult.length,average:partyResult.length?partyTotal/partyResult.length:0,secondary:partyResult[0]?.amount||0,extra:partyResult.reduce((n,x)=>n+Number(x.quantity||0),0)});
+     const parties=await operationalDisplay();
+     setRows(parties.map((x:any)=>({id:x.party_id||"",party:x.party_id?((ar?x.party_name_ar:(x.party_name_en||x.party_name_ar))||"—"):"—",
+       amount:Number(x.amount_base||0),quantity:Number(x.doc_count||0)})));
     }else if(report==="topProducts"||report==="profitability"){
-     const topProducts=await fetchAllRpc(() => (supabase as any).rpc("report_top_products",{p_branch_id:scope.branchId,p_from:from||null,p_to:to||null}));
-     if(topProducts.error)throw topProducts.error;
-     const productResultAll:Row[]=(topProducts.data||[]).map((x:any)=>({id:x.product_id,sku:x.sku||"",item:(ar?x.product_name_ar:(x.product_name_en||x.product_name_ar))||"—",quantity:Number(x.quantity||0),amount:Number(x.revenue_base||0),cost:Number(x.cost_base||0),value:Number(x.profit_base||0)}));
-     productResultAll.sort((a,b)=>Number(b.amount||0)-Number(a.amount||0));
-     const productResult=report==="topProducts"?productResultAll:productResultAll.filter(x=>Number(x.cost||0)>0);
-     const productTotal=productResultAll.reduce((n,x)=>n+Number(x.amount||0),0);
-     const productCostTotal=productResult.reduce((n,x)=>n+Number(x.cost||0),0);
-     setRows(productResult);
-     if(report==="topProducts")setMetrics({total:productTotal,count:productResult.length,average:productResult.length?productTotal/productResult.length:0,secondary:productResultAll[0]?.amount||0,extra:productResultAll.reduce((n,x)=>n+Number(x.quantity||0),0)});
-     else setMetrics({total:productTotal,count:productResult.length,average:productTotal-productCostTotal,secondary:productCostTotal,extra:productTotal-productCostTotal});
+     const products=await operationalDisplay();
+     setRows(products.filter((x:any)=>report==="topProducts"||Number(x.cost_base||0)>0).map((x:any)=>({
+       id:x.product_id,sku:x.sku||"",item:(ar?x.product_name_ar:(x.product_name_en||x.product_name_ar))||"—",
+       quantity:Number(x.quantity||0),amount:Number(x.revenue_base||0),cost:Number(x.cost_base||0),value:Number(x.profit_base||0)})));
     }else if(report==="partyAging"){
-     const partyNameMap2=new Map<string,string>();
-     const grouped=new Map<string,{receivable:number;payable:number;docs:number;oldest:string;overdue:number}>();
-     const asOfDate=to||todayText;
-      for(const isAr of [true,false]){
-       const agingType=isAr?"sales_invoice":"purchase_invoice";
-       const [remainingRes,parties]=await Promise.all([
-        fetchAllRpc(() => (supabase as any).rpc("report_invoice_remaining",{p_branch_id:scope.branchId,p_document_type:agingType,p_as_of:asOfDate})),
-        fetchAll(supabase.from("parties").select("id,name_ar,name_en").eq("organization_id",scope.organizationId).order("id"))
-       ]);
-       if(remainingRes.error)throw remainingRes.error;if(parties.error)throw parties.error;
-       for(const p of parties.data||[])partyNameMap2.set(p.id,ar?p.name_ar:(p.name_en||p.name_ar));
-       for(const d of remainingRes.data||[]){
-        const dueDate=d.due_date||d.document_date;const baseAmount=Number(d.remaining_base||0);
-        const g=grouped.get(d.party_id||"")||{receivable:0,payable:0,docs:0,oldest:dueDate,overdue:0};
-        if(isAr)g.receivable+=baseAmount;else g.payable+=baseAmount;
-        g.docs++;if(dueDate<g.oldest)g.oldest=dueDate;if(dueDate<asOfDate)g.overdue+=baseAmount;
-        grouped.set(d.party_id||"",g);}
-      }
-     // Party totals follow the shared party ledger (posted invoices - posted
-     // vouchers - posted returns through the as-of date, organization-wide),
-     // so unallocated receipts/payments and return credits count too. The
-     // per-invoice loop above only supplies doc count / oldest due / overdue.
-     let ledgerBalances:Map<string,number>|null=null;
-     try{ledgerBalances=await fetchPartyBalancesMap({organizationId:scope.organizationId,branchId:scope.branchId,userId:scope.userId},false,supabase as any,asOfDate);}catch{ledgerBalances=null;}
-     if(ledgerBalances){for(const [pid,raw] of ledgerBalances){const g=grouped.get(pid)||{receivable:0,payable:0,docs:0,oldest:"",overdue:0};g.receivable=raw>0?raw:0;g.payable=raw<0?-raw:0;grouped.set(pid,g);}for(const pid of grouped.keys()){if(!ledgerBalances.has(pid)){const g=grouped.get(pid);if(g){g.receivable=0;g.payable=0;}}}}
-     const agingResult:Row[]=[...grouped.entries()].map(([id,g])=>({id,party:partyNameMap2.get(id)||"—",inflow:g.receivable,outflow:g.payable,balance:g.receivable-g.payable,quantity:g.docs,date:g.oldest,value:g.overdue})).filter(x=>Math.abs(Number(x.balance||0))>0.005||Number(x.quantity||0)>0);
-     agingResult.sort((a,b)=>Math.abs(Number(b.balance||0))-Math.abs(Number(a.balance||0)));
-     const recvTotal=agingResult.reduce((n,x)=>n+Number(x.inflow||0),0),payTotal=agingResult.reduce((n,x)=>n+Number(x.outflow||0),0);
-     setRows(agingResult);setMetrics({total:recvTotal,count:agingResult.length,average:recvTotal-payTotal,secondary:payTotal,extra:agingResult.reduce((n,x)=>n+Number(x.value||0),0)});
-    }else if(report==="dailyCashFlow"){
-     const vouchers=await fetchAllRpc(() => (supabase as any).rpc("report_daily_cash_flow",{p_branch_id:scope.branchId,p_from:from||null,p_to:to||null}));
-     if(vouchers.error)throw vouchers.error;
-     const dailyResult:Row[]=(vouchers.data||[]).map((x:any)=>({id:x.doc_date,date:x.doc_date,inflow:Number(x.inflow_base||0),outflow:Number(x.outflow_base||0),balance:Number(x.inflow_base||0)-Number(x.outflow_base||0)}));
-     const inflowTotal=dailyResult.reduce((n,x)=>n+Number(x.inflow||0),0),outflowTotal=dailyResult.reduce((n,x)=>n+Number(x.outflow||0),0);
-     setRows(dailyResult);setMetrics({total:inflowTotal,count:dailyResult.length,average:inflowTotal-outflowTotal,secondary:outflowTotal});
-    }else if(report==="lowStock"){
+     const result=await financialReports.partyAging({p_branch_id:scope.branchId,p_as_of:to||todayText});
+     if(result.error)throw result.error;
+     const display:any=result.data?.[0]||{},metrics=display.metrics||{};
+     const agingRows:Row[]=(display.rows||[]).map((p:any)=>({id:p.party_id||"",party:(ar?p.party_name_ar:(p.party_name_en||p.party_name_ar))||"—",
+       inflow:Number(p.receivable||0),outflow:Number(p.payable||0),balance:Number(p.balance||0),quantity:Number(p.document_count||0),date:p.oldest_due||"",value:Number(p.overdue_base||0)}));
+     setRows(agingRows);setMetrics({total:Number(metrics.total||0),count:Number(metrics.count||0),average:Number(metrics.average||0),secondary:Number(metrics.secondary||0),extra:Number(metrics.extra||0)});
+     }else if(report==="dailyCashFlow"){
+     const rows=await cashDisplay();
+     setRows(rows.map((x:any)=>({id:x.doc_date,date:x.doc_date,inflow:Number(x.inflow_base||0),outflow:Number(x.outflow_base||0),balance:Number(x.balance||0)})));
+   }else if(report==="lowStock"){
      const balances=await (supabase as any).rpc("inventory_branch_balances",{p_branch_id:scope.branchId,p_as_of:localDateBoundaryIso(to||todayText,true)});
      if(balances.error)throw balances.error;
      const lowResult:Row[]=(balances.data||[]).map((x:any)=>({id:x.product_id+"|"+x.warehouse_id,sku:x.sku,item:ar?x.product_name_ar:(x.product_name_en||x.product_name_ar),warehouse:ar?x.warehouse_name_ar:(x.warehouse_name_en||x.warehouse_name_ar),quantity:Number(x.quantity_on_hand||0),balance:Number(x.reorder_level||0),value:Number(x.reorder_level||0)-Number(x.quantity_on_hand||0)})).filter((x:Row)=>Number(x.balance||0)>0&&Number(x.quantity||0)<=Number(x.balance||0));
@@ -245,96 +241,48 @@ export default function ReportsPage({language,isActive=true,onOpenSource}:{langu
      const ledgerTotal=ledgerResult.reduce((n,x)=>n+Number(x.value||0),0);
      setRows(ledgerResult);setMetrics({total:ledgerTotal,count:ledgerResult.length,average:0,secondary:ledgerResult.reduce((n,x)=>n+Number(x.quantity||0),0),extra:ledgerResult.reduce((n,x)=>n+Number(x.balance||0),0)});
     }else if(report==="treasuryBalances"){
-     const [cashBoxes,bankAccounts,walletAccounts,treasuryBalances]=await Promise.all([
-      fetchAll(supabase.from("cash_boxes").select("id,account_code,name_ar,name_en,gl_account_id,currency_code").eq("branch_id",scope.branchId).order("account_code")),
-      fetchAll((supabase as any).from("bank_accounts").select("id,bank_code,account_name,gl_account_id,currency_code,wallet_account_id").eq("branch_id",scope.branchId).order("bank_code")),
-      fetchAll((supabase as any).from("wallet_accounts").select("id,wallet_code,name_ar,name_en,gl_account_id,currency_code").eq("branch_id",scope.branchId).order("wallet_code")),
-      (supabase as any).rpc("get_treasury_balances",{p_branch_id:scope.branchId})
-     ]);
-     if(cashBoxes.error)throw cashBoxes.error;if(bankAccounts.error)throw bankAccounts.error;if(walletAccounts.error)throw walletAccounts.error;if(treasuryBalances.error)throw treasuryBalances.error;
-     const treasuryBalanceMap=new Map((treasuryBalances.data||[]).map((x:any)=>[x.account_id,Number(x.balance_base||0)]));
-     const treasuryResult:Row[]=[
-      ...(cashBoxes.data||[]).map((x:any)=>({id:x.id,glAccountId:x.gl_account_id,accountCode:x.account_code,account:ar?x.name_ar:(x.name_en||x.name_ar),category:t.cashOnly,balance:Number(treasuryBalanceMap.get(x.gl_account_id)||0)})),
-      ...(bankAccounts.data||[]).filter((x:any)=>!x.wallet_account_id).map((x:any)=>({id:x.id,glAccountId:x.gl_account_id,accountCode:x.bank_code,account:x.account_name||"",category:t.banksOnly,balance:Number(treasuryBalanceMap.get(x.gl_account_id)||0)})),
-      ...(walletAccounts.data||[]).map((x:any)=>({id:x.id,glAccountId:x.gl_account_id,accountCode:x.wallet_code,account:ar?x.name_ar:(x.name_en||x.name_ar),category:t.walletsOnly,balance:Number(treasuryBalanceMap.get(x.gl_account_id)||0)}))
-     ];
-     treasuryResult.sort((a,b)=>(a.accountCode||"").localeCompare(b.accountCode||""));
-     const treasuryTotal=treasuryResult.reduce((n,x)=>n+Number(x.balance||0),0);
-     setRows(treasuryResult);setMetrics({total:treasuryTotal,count:treasuryResult.length,average:0,secondary:treasuryResult.filter(x=>x.category===t.cashOnly).reduce((n,x)=>n+Number(x.balance||0),0),extra:treasuryResult.filter(x=>x.category===t.banksOnly).reduce((n,x)=>n+Number(x.balance||0),0)});
+     const rows=await cashDisplay();
+     setRows(rows.map((x:any)=>({id:x.id,glAccountId:x.gl_account_id,accountCode:x.code,
+       account:ar?x.name_ar:(x.name_en||x.name_ar),category:x.kind==="cash"?t.cashOnly:x.kind==="bank"?t.banksOnly:t.walletsOnly,balance:Number(x.balance||0)})));
     }else if(report==="invoiceAllocations"){
-     const settlements=await fetchAllRpc(()=>(supabase as any).rpc("invoice_settlement_for_branch",{p_branch_id:scope.branchId,p_party_id:null,p_invoice_ids:null,p_open_only:false,p_limit:null,p_offset:0}));
-     if(settlements.error)throw settlements.error;
-     const settlementRows=((settlements.data||[]) as any[]).filter(x=>x.document_type==="sales_invoice");
-     const invoiceIds=[...new Set(settlementRows.map(x=>x.invoice_document_id).filter(Boolean))] as string[];
-     const docs=invoiceIds.length?await fetchByIds("documents","id,document_number,party_id","id",invoiceIds,"id"):{data:[],error:null};
-     if(docs.error)throw docs.error;
-     const docRows=(docs.data||[]) as any[];
-     const partyIds=[...new Set(docRows.map((d:any)=>d.party_id).filter(Boolean))] as string[];
-     const parties=partyIds.length?await fetchByIds("parties","id,name_ar,name_en","id",partyIds,"id"):{data:[],error:null};
-     if(parties.error)throw parties.error;
-     const partyList=(parties.data||[]) as any[];
-     const docMap=new Map(docRows.map((d:any)=>[d.id,d]));
-     const partyMap=new Map(partyList.map((p:any)=>[p.id,p]));
-     const result:Row[]=settlementRows.filter((x:any)=>(!from||x.document_date>=from)&&(!to||x.document_date<=to)).map((x:any)=>{
-      const doc=docMap.get(x.invoice_document_id) as any;
-      const party=doc?partyMap.get(doc.party_id) as any:null;
-      const paid=Number(x.paid_amount||0),journal=Math.min(Math.max(0,Number(x.journal_settled_amount||0)),paid);
-      return {id:x.invoice_document_id,document:doc?shortDocumentNumber(doc.document_number):"—",date:x.document_date,party:party?(ar?party.name_ar:(party.name_en||party.name_ar)):"—",currency:x.currency_code||baseCurrency,amount:Number(x.invoice_total||0),cashPaid:Math.max(0,paid-journal),journalPaid:journal,returned:Number(x.returned_amount||0),paid,outstanding:Number(x.outstanding_amount||0),status:x.payment_status};
-     });
-     result.sort((a,b)=>String(b.date||"").localeCompare(String(a.date||""))||String(a.document||"").localeCompare(String(b.document||"")));
-     setRows(result);
-     setMetrics({total:result.reduce((n,x)=>n+Number(x.amount||0),0),count:result.length,average:result.reduce((n,x)=>n+Number(x.paid||0),0),secondary:result.reduce((n,x)=>n+Number(x.outstanding||0),0)});
-    }else if(report==="arAging"||report==="apAging"){
-    const isAr=report==="arAging",type=isAr?"sales_invoice":"purchase_invoice";
-    const remainingRes=await fetchAllRpc(() => (supabase as any).rpc("report_invoice_remaining",{p_branch_id:scope.branchId,p_document_type:type,p_as_of:to||todayText}));
-    if(remainingRes.error)throw remainingRes.error;
-    const result:Row[]=[];
-    for(const d of remainingRes.data||[]){
-     const dueDate=d.due_date||d.document_date;
-     const age=Math.max(0,Math.floor((Date.parse(to+"T00:00:00")-Date.parse(dueDate+"T00:00:00"))/86400000));
-     const bucket=age<=30?t.current:age<=60?t.days31:age<=90?t.days61:t.days90;
-     result.push({id:d.id,document:shortDocumentNumber(d.document_number),date:dueDate,party:d.party_id?((ar?d.party_name_ar:(d.party_name_en||d.party_name_ar))||"—"):"—",amount:Number(d.remaining_base||0),bucket,status:age>0?t.pending:t.open});
-    }
-    const total=result.reduce((n,x)=>n+Number(x.amount||0),0);setRows(result);setMetrics({total,count:result.length,average:result.length?total/result.length:0,secondary:result.filter(x=>x.bucket!==t.current).reduce((n,x)=>n+Number(x.amount||0),0)});
-   }else if(report==="cashFlow"){
-     const flow=await (supabase as any).rpc("accounting_cash_account_flow",{p_branch_id:scope.branchId,p_start_date:from||"1900-01-01",p_end_date:to||todayText});
-     if(flow.error)throw flow.error;
-     const result:Row[]=(flow.data||[]).filter((x:any)=>Math.abs(Number(x.closing_balance||0))+Math.abs(Number(x.cash_inflow||0))+Math.abs(Number(x.cash_outflow||0))>=0.005).map((x:any)=>({id:x.account_id,accountCode:x.account_code,account:ar?x.account_name_ar:(x.account_name_en||x.account_name_ar),opening:Number(x.opening_balance||0),inflow:Number(x.cash_inflow||0),outflow:Number(x.cash_outflow||0),closing:Number(x.closing_balance||0)}));
-     setRows(result);setMetrics({total:result.reduce((n,x)=>n+Number(x.opening||0),0),count:result.length,average:result.reduce((n,x)=>n+Number(x.outflow||0),0),secondary:result.reduce((n,x)=>n+Number(x.inflow||0),0),extra:result.reduce((n,x)=>n+Number(x.closing||0),0)});
-    }else if(report==="financialPosition"){
-     const stmt=await supabase.rpc("accounting_financial_statement",{p_branch_id:scope.branchId,p_start_date:from||"1900-01-01",p_end_date:to||todayText,p_statement_type:"balance_sheet"});
-     if(stmt.error)throw stmt.error;
-     const data=(stmt.data||[]) as any[];
-     const finName=(x:any)=>ar?x.account_name_ar:(x.account_name_en||x.account_name_ar);
-     const result:Row[]=[];let fpAssets=0,fpLiabilities=0,fpEquity=0;
-     for(const x of data){const amount=x.is_synthetic?Number(x.closing_credit||0)-Number(x.closing_debit||0):x.account_type==="asset"?Number(x.period_debit||0)-Number(x.period_credit||0):Number(x.period_credit||0)-Number(x.period_debit||0);let category="";if(x.account_type==="asset"&&!x.is_synthetic){category=t.assetsCat;fpAssets+=amount;}else if(x.account_type==="liability"){category=t.liabilitiesCat;fpLiabilities+=amount;}else{category=t.equityCat;fpEquity+=amount;}if(Math.abs(amount)<=0.005)continue;result.push({id:x.account_id||x.account_code,glAccountId:x.account_id||undefined,accountCode:x.is_synthetic?"—":x.account_code,account:x.is_synthetic?t.currentProfit:finName(x),category,debit:Math.max(amount,0),credit:Math.max(-amount,0),balance:amount});}
-     result.sort((a,b)=>(a.accountCode||"").localeCompare(b.accountCode||""));
-     setRows(result);setMetrics({total:fpAssets,count:result.length,average:fpAssets-(fpLiabilities+fpEquity),secondary:fpLiabilities,extra:fpEquity});
+     const rows=await cashDisplay();
+     setRows(rows.map((x:any)=>({id:x.invoice_document_id,document:x.document_number?shortDocumentNumber(x.document_number):"—",date:x.document_date,
+       party:ar?(x.party_name_ar||"—"):(x.party_name_en||x.party_name_ar||"—"),currency:x.currency_code||currency,
+       amount:Number(x.invoice_total||0),cashPaid:Number(x.cash_paid||0),journalPaid:Number(x.journal_paid||0),
+       returned:Number(x.returned_amount||0),paid:Number(x.paid_amount||0),outstanding:Number(x.outstanding_amount||0),status:x.payment_status})));
+   }else if(report==="arAging"||report==="apAging"){
+     const response=await financialReports.invoiceAgingDisplay({p_branch_id:scope.branchId,p_document_type:report==="arAging"?"sales_invoice":"purchase_invoice",p_as_of:to||todayText});
+     if(response.error)throw response.error;
+     const display:any=response.data?.[0]||{},m=display.metrics||{},buckets=[t.current,t.days31,t.days61,t.days90];
+     const result:Row[]=(display.rows||[]).map((d:any)=>({id:d.id,document:shortDocumentNumber(d.document_number),
+       date:d.due_date||d.document_date,party:d.party_id?((ar?d.party_name_ar:(d.party_name_en||d.party_name_ar))||"—"):"—",
+       amount:Number(d.remaining_base||0),bucket:buckets[Number(d.bucket_index||0)],status:d.age>0?t.pending:t.open}));
+     setRows(result);setMetrics({total:Number(m.total||0),count:Number(m.count||0),average:Number(m.average||0),secondary:Number(m.secondary||0)});
+    }else if(report==="cashFlow"){
+     const response=await financialReports.cashFlowDisplay({p_branch_id:scope.branchId,p_start_date:from||"1900-01-01",p_end_date:to||todayText});
+     if(response.error)throw response.error;
+     const display:any=response.data?.[0]||{},m=display.metrics||{};
+     const result:Row[]=(display.rows||[]).map((x:any)=>({id:x.account_id,accountCode:x.account_code,
+       account:ar?x.account_name_ar:(x.account_name_en||x.account_name_ar),opening:Number(x.opening_balance||0),
+       inflow:Number(x.cash_inflow||0),outflow:Number(x.cash_outflow||0),closing:Number(x.closing_balance||0)}));
+     setRows(result);setMetrics({total:Number(m.total||0),count:Number(m.count||0),average:Number(m.average||0),secondary:Number(m.secondary||0),extra:Number(m.extra||0)});
     }else{
-     const statementType=report==="trialBalance"?"trial_balance":report==="balanceSheet"?"balance_sheet":"income_statement";
-     const stmt=await supabase.rpc("accounting_financial_statement",{p_branch_id:scope.branchId,p_start_date:from||"1900-01-01",p_end_date:to||todayText,p_statement_type:statementType});
-     if(stmt.error)throw stmt.error;
-     const data=(stmt.data||[]) as any[];
-     const finName=(x:any)=>ar?x.account_name_ar:(x.account_name_en||x.account_name_ar);
-     if(report==="trialBalance"){
-      const result:Row[]=data.map(x=>({id:x.account_id||x.account_code,accountCode:x.account_code,account:finName(x),debit:Number(x.closing_debit||0),credit:Number(x.closing_credit||0),balance:Number(x.closing_debit||0)-Number(x.closing_credit||0)}));
-      result.sort((a,b)=>(a.accountCode||"").localeCompare(b.accountCode||""));
-      const debit=result.reduce((n,x)=>n+Number(x.debit||0),0),credit=result.reduce((n,x)=>n+Number(x.credit||0),0);
-      setRows(result);setMetrics({total:debit,count:result.length,average:0,secondary:credit});
- }else if(report==="balanceSheet"){
-      const result:Row[]=[];let assets=0,liabilitiesEquity=0;
-      for(const x of data){const amount=x.is_synthetic?Number(x.closing_credit||0)-Number(x.closing_debit||0):x.account_type==="asset"?Number(x.period_debit||0)-Number(x.period_credit||0):Number(x.period_credit||0)-Number(x.period_debit||0);if(x.account_type==="asset"&&!x.is_synthetic)assets+=amount;else liabilitiesEquity+=amount;if(Math.abs(amount)<=0.005)continue;result.push({id:x.account_id||x.account_code,accountCode:x.is_synthetic?"—":x.account_code,account:x.is_synthetic?t.currentProfit:finName(x),category:x.account_type==="asset"?t.assets:x.account_type==="liability"?t.liabilitiesEquity:t.equity,debit:Math.max(amount,0),credit:Math.max(-amount,0),balance:amount});}
-      result.sort((a,b)=>(a.accountCode||"").localeCompare(b.accountCode||""));
-      setRows(result);setMetrics({total:assets,count:result.length,average:assets-liabilitiesEquity,secondary:liabilitiesEquity});
-     }else{
-      const result:Row[]=[];let revenue=0,costs=0,expenses=0;
-      for(const x of data){const amount=x.account_type==="revenue"?Number(x.period_credit||0)-Number(x.period_debit||0):Number(x.period_debit||0)-Number(x.period_credit||0);if(x.account_type==="revenue")revenue+=amount;else if(x.account_type==="cost_of_sales")costs+=amount;else expenses+=amount;if(Math.abs(amount)<=0.005)continue;result.push({id:x.account_id||x.account_code,accountCode:x.account_code,account:finName(x),category:x.account_type==="revenue"?t.revenue:x.account_type==="cost_of_sales"?t.cost:t.expenses,amount});}
-      result.sort((a,b)=>(a.accountCode||"").localeCompare(b.accountCode||""));
-      setRows(result);setMetrics({total:revenue,count:result.length,average:revenue-costs-expenses,secondary:costs+expenses});
-     }
+     const statementType=report==="trialBalance"?"trial_balance":report==="incomeStatement"?"income_statement":"balance_sheet";
+     const response=await financialReports.statementDisplay({p_branch_id:scope.branchId,p_start_date:from||"1900-01-01",p_end_date:to||todayText,p_statement_type:statementType});
+     if(response.error)throw response.error;
+     const display:any=response.data?.[0]||{},m=display.metrics||{};
+     const result:Row[]=(display.rows||[]).map((x:any)=>{
+       const account=x.is_synthetic?t.currentProfit:(ar?x.account_name_ar:(x.account_name_en||x.account_name_ar));
+       const common={id:x.account_id||x.account_code,glAccountId:x.account_id||undefined,accountCode:x.is_synthetic?"—":x.account_code,account};
+       if(report==="trialBalance")return {...common,debit:Number(x.debit||0),credit:Number(x.credit||0),balance:Number(x.amount||0)};
+       if(report==="incomeStatement")return {...common,category:x.category==="revenue"?t.revenue:x.category==="cost_of_sales"?t.cost:t.expenses,amount:Number(x.amount||0)};
+       const category=x.category==="asset"?(report==="financialPosition"?t.assetsCat:t.assets):x.category==="liability"?(report==="financialPosition"?t.liabilitiesCat:t.liabilitiesEquity):(report==="financialPosition"?t.equityCat:t.equity);
+       return {...common,category,debit:Number(x.debit||0),credit:Number(x.credit||0),balance:Number(x.amount||0)};
+     });
+     setRows(result);setMetrics({total:Number(m.total||0),count:Number(m.count||0),average:Number(m.average||0),secondary:Number(m.secondary||0),extra:Number(m.extra||0)});
     }
-loadedReportKeyRef.current=cacheKey;
-   }catch(e){loadedReportKeyRef.current="";setError(getDatabaseError(e,language));setRows([]);setMetrics({total:0,count:0,average:0,secondary:0});}
+if(request===reportRequestRef.current)loadedReportKeyRef.current=cacheKey;
+   }catch(e){if(request!==reportRequestRef.current)return;loadedReportKeyRef.current="";setError(getDatabaseError(e,language));setRows([]);setMetrics({total:0,count:0,average:0,secondary:0});}
   finally{setLoading(false);}
  }
  useErpRealtimeRefresh(() => { void load(true); }, ["documents","stock_movements","journals","cash_documents","cash_transfers","sales_returns","purchase_returns","production_orders","subcontract_jobs"], isActive);
@@ -345,7 +293,10 @@ loadedReportKeyRef.current=cacheKey;
  useEffect(()=>{
   if(loading||!loadedReportKeyRef.current)return;
   const savedAt=Date.now();
-  reportCacheRef.current.set(loadedReportKeyRef.current,{rows,metrics,baseCurrency,branchName,companyLogoUrl,createdAt:savedAt});
+  const cache=reportCacheRef.current,key=loadedReportKeyRef.current;
+  cache.delete(key);
+  if(cache.size>=24){const oldest=cache.keys().next().value;if(oldest!==undefined)cache.delete(oldest);}
+  cache.set(key,{rows,metrics,baseCurrency,branchName,companyLogoUrl,createdAt:savedAt});
   setReportUpdatedAt(savedAt);
  },[loading,rows,metrics,baseCurrency,branchName,companyLogoUrl]);
  useEffect(()=>{setRowSearch("");setPartyFilter("all");setWarehouseFilter("all");setStatusFilter("all");setColumnFilters({});setReportSort(null);},[report]);

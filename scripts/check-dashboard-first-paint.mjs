@@ -2,9 +2,9 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const dashboard = readFileSync("src/modules/dashboard/DashboardPage.tsx", "utf8");
-const coreReady = dashboard.indexOf('setRecent((d.data||[]) as DocumentRow[]);');
+const coreReady = dashboard.indexOf('setRecent(recentDocs);');
 const firstPaint = dashboard.indexOf('setLoading(false);', coreReady);
-const finance = dashboard.indexOf('indicators.financeSummary(');
+const finance = dashboard.indexOf('indicators.financeDisplay(');
 const treasuryWait = dashboard.indexOf('=await treasuryPromise');
 
 assert.ok(coreReady >= 0, "Dashboard core recent documents must be loaded");

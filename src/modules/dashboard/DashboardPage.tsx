@@ -6,20 +6,21 @@ import { DASHBOARD_SHORTCUTS } from "../../lib/dashboardShortcuts";
 import { printInvoiceDocument, shareInvoiceDocument, type InvoiceDocumentData } from "../../lib/invoiceDocument";
 import type { Language, TranslationKey } from "../../i18n";
 import { supabase } from "../../lib/supabase";
-import { getErpScope, getDatabaseError, fetchRowsInChunks, fetchAllRows, localDateString } from "../../lib/erp";
+import { getErpScope, getDatabaseError, fetchRowsInChunks, localDateString } from "../../lib/erp";
 import { getOrLoadCached, invalidateQueryCache } from "../../lib/queryCache";
 import DateRangeFilter from "../../components/DateRangeFilter";
 import { companyDisplayName, getCachedBranding } from "../../lib/branding";
 import { loadDashboardDrilldown, type DrillColumn, type Drilldown } from "./dashboardDrilldown";
 import { docStatusLabel } from "../../lib/labels";
-import { fetchPartyBalancesMap } from "../../lib/partyBalances";
 import { setDocumentIntent } from "../../lib/documentIntent";
 import DocumentQuickEditModal from "./DocumentQuickEditModal";
-import { createFinancialIndicators, summarizeJournalIndicators, summarizeInvoiceAging, financialPercentage } from "../../lib/financialIndicators";
+import { createFinancialIndicators } from "../../lib/financialIndicators";
 
 type DocumentRow={id:string;document_number:string;document_type:string;document_date:string;status:string;party_id:string|null;currency_code:string;header_discount_amount:number|null;exchange_rate:number|null};
 type RecentMeta={party?:string;total?:number;warehouse?:string;paid?:number;outstanding?:number;paymentStatus?:string};
 type Stats={products:number;warehouses:number;parties:number;documents:number;salesInvoices:number;purchaseInvoices:number};
+type ActivityRow={row_kind:string;month_key:string|null;document_type:string|null;document_count:number;sales_count:number;purchase_count:number};
+type FinancialMetrics={averageSale:number;averagePurchase:number;netMargin:number;grossMargin:number;netCash:number;working:number};
 type Monthly={key:string;label:string;count:number;sales:number;purchases:number};
 type FinanceTotal={currency:string;sales:number;purchases:number};
 type TreasurySnapshot={currency:string;cash:number;bank:number;wallets:number};
@@ -30,8 +31,6 @@ type InventorySnapshot={currency:string;value:number;items:number};
 type RankRow={label:string;value:number};
 type OutputSnapshot={planned:number;accepted:number};
 type ReturnsSnapshot={sales:number;purchases:number};
-async function fetchAll(query:any){const result=await fetchAllRows<any>(query);if(result.error)throw result.error;return result.data||[];}
-async function cachedRows<T>(query:any,key:string,force=false){return getOrLoadCached<T[]>(key,async()=>fetchAll(query),{force,ttlMs:120_000});}
 async function cachedResult<T>(query:any,key:string,force=false):Promise<T>{return getOrLoadCached<T>(key,async()=>{const result=await query;if(result.error)throw result.error;return result;},{force,ttlMs:120_000});}
 const copy={
  ar:{title:"لوحة التحكم",subtitle:"ملخص مباشر للبيانات المسجلة في قاعدة بيانات الشركة",products:"الأصناف",warehouses:"المخازن",parties:"العملاء والموردون",documents:"المستندات",salesInvoices:"قيمة المبيعات المرحلة",purchaseInvoices:"قيمة المشتريات المرحلة",recent:"أحدث المستندات",number:"رقم المستند",type:"النوع",date:"التاريخ",status:"الحالة",party:"الطرف",total:"الإجمالي",warehouse:"المخزن",paidAmt:"المدفوع",outstandingAmt:"المتبقي",paymentStatus:"حالة السداد",empty:"لا توجد مستندات مسجلة حتى الآن.",loading:"جارٍ تحميل ملخص النظام...",refresh:"تحديث",error:"تعذر تحميل ملخص النظام.",sales:"بيع",sales_order:"أمر بيع",sales_invoice:"فاتورة بيع",purchase:"شراء",purchase_order:"أمر شراء",purchase_invoice:"فاتورة شراء",sales_return:"مرتجع بيع",purchase_return:"مرتجع شراء",draft:"مسودة",posted:"مرحل",cancelled:"ملغي",other:"مستند",active:"مسجل",notConfigured:"إعداد الاتصال بقاعدة البيانات غير مكتمل.",analytics:"مركز التحليلات",trend:"حركة المستندات خلال آخر 6 أشهر",volume:"عدد المستندات",open:"فتح التفاصيل",noChart:"لا توجد بيانات كافية لعرض الرسم البياني.",period:"آخر 6 أشهر",comparison:"المبيعات والمشتريات والتصنيع",typeDistribution:"توزيع المستندات حسب النوع",salesLabel:"مبيعات",purchasesLabel:"مشتريات",financialSnapshot:"ملخص القيم المالية",lastSixMonths:"آخر 6 أشهر",salesValue:"قيمة المبيعات المرحلة",purchaseValue:"قيمة المشتريات المرحلة",dueAlerts:"تنبيهات الاستحقاق",overdue:"متأخر السداد",dueSoon:"مستحق خلال 7 أيام",topCustomersChart:"أفضل العملاء حسب المبيعات",topProductsChart:"أفضل الأصناف حسب المبيعات",productionChart:"إنتاج التصنيع الداخلي",subcontractingChart:"إنتاج التصنيع لدى الغير",warehouseChart:"قيمة المخزون حسب المخزن",planned:"المخطط",accepted:"المقبول",expensesChart:"توزيع المصروفات",purchasesWarehouseChart:"المشتريات حسب المخزن",topProductsQtyChart:"أفضل الأصناف بالكمية المباعة",alerts:"تنبيهات",lowStock:"أصناف تحتاج إعادة طلب",openOrders:"أوامر تصنيع مفتوحة",manufacturedValue:"قيمة الإنتاج المستلم",salesReturnsLabel:"مرتجعات المبيعات",purchaseReturnsLabel:"مرتجعات المشتريات",expensesLabel:"المصروفات",kManufactured:"قيمة التصنيع",kCash:"النقدية والبنوك",kReceivable:"مستحق لنا",kPayable:"مستحق علينا",kAvgSale:"متوسط الفاتورة",kSalesCount:"عدد فواتير البيع",kPurCount:"عدد فواتير الشراء",kAvgPur:"متوسط فاتورة الشراء",kNetProfit:"صافي الربح",kStockValue:"قيمة المخزون",kMargin:"هامش صافي الربح %",kSaleReturns:"مرتجعات البيع",kPurReturns:"مرتجعات الشراء",kCashIn:"داخل الخزائن والبنوك",kCashOut:"خارج الخزائن والبنوك",kNetCash:"صافي حركة النقدية",kWorking:"صافي أرصدة العملاء والموردين",kProduced:"إيصالات الإنتاج",kStockMovements:"حركات المخزون",kLowStock:"أصناف تحت الحد",kCustomers:"عدد العملاء",kSuppliers:"عدد الموردين",kIncome:"الإيرادات",kExpensesVal:"المصروفات",kGrossMargin:"هامش مجمل الربح %",kCashBoxes:"عدد الخزائن والبنوك",kOpenProduction:"أوامر إنتاج جارية",kMoves:"حركات الفترة",kStockUnits:"وحدات المخزون",cashMovementChart:"حركة النقدية والبنوك",cashInLabel:"داخل",cashOutLabel:"خارج",agingChart:"أعمار الذمم المدينة",purchasesTypeChart:"المشتريات حسب نوع المخزن",alertsChart:"تنبيهات",manufacturingLabel:"التصنيع",overdueDocsLabel:"مستندات متأخرة",dueSoonDocsLabel:"مستندات مستحقة قريبًا"},
@@ -52,7 +51,8 @@ export default function DashboardPage({language,onNavigate,widgetKeys,chartKeys,
  const [pullReady,setPullReady]=useState(false);
  const realtimeReloadRef=useRef(0),realtimeTimerRef=useRef<ReturnType<typeof setTimeout>|null>(null);
  const [pullY,setPullY]=useState(0);
- const [stats,setStats]=useState<Stats>({products:0,warehouses:0,parties:0,documents:0,salesInvoices:0,purchaseInvoices:0}),[recent,setRecent]=useState<DocumentRow[]>([]),[recentMeta,setRecentMeta]=useState<Record<string,RecentMeta>>({}),[trendRows,setTrendRows]=useState<{document_date:string;document_type:string}[]>([]),[financeTotals,setFinanceTotals]=useState<FinanceTotal[]>([]),[baseCurrency,setBaseCurrency]=useState("EGP"),[treasurySnapshot,setTreasurySnapshot]=useState<TreasurySnapshot|null>(null),[arApSnapshot,setArApSnapshot]=useState<ArApSnapshot|null>(null),[dueSnapshot,setDueSnapshot]=useState<DueSnapshot|null>(null),[profitCashSnapshot,setProfitCashSnapshot]=useState<ProfitCashSnapshot|null>(null),[inventorySnapshot,setInventorySnapshot]=useState<InventorySnapshot|null>(null),[topCustomers,setTopCustomers]=useState<RankRow[]>([]),[topProducts,setTopProducts]=useState<RankRow[]>([]),[topWarehouses,setTopWarehouses]=useState<RankRow[]>([]),[returnsSnapshot,setReturnsSnapshot]=useState<ReturnsSnapshot|null>(null),[lowStockCount,setLowStockCount]=useState<number|null>(null),[openOrdersCount,setOpenOrdersCount]=useState<number|null>(null),[manufacturedValue,setManufacturedValue]=useState<number|null>(null),[expensesByAccount,setExpensesByAccount]=useState<RankRow[]>([]),[purchasesByWarehouse,setPurchasesByWarehouse]=useState<RankRow[]>([]),[topProductsQty,setTopProductsQty]=useState<RankRow[]>([]),[productionSnapshot,setProductionSnapshot]=useState<OutputSnapshot|null>(null),[subcontractSnapshot,setSubcontractSnapshot]=useState<OutputSnapshot|null>(null),[loading,setLoading]=useState(true),[dateRange,setDateRange]=useState({from:"",to:""}),[error,setError]=useState(""),[view,setView]=useState<"overview"|"analytics">("overview"),[selectedDocument,setSelectedDocument]=useState<DocumentRow|null>(null),[documentDetail,setDocumentDetail]=useState<any>(null),[detailLoading,setDetailLoading]=useState(false),[detailError,setDetailError]=useState(""),[monthlyValues,setMonthlyValues]=useState<Record<string,{sales:number;purchases:number}>>({}),[drilldown,setDrilldown]=useState<{title:string;loading:boolean;error:string;data:Drilldown|null}|null>(null),[periodCounts,setPeriodCounts]=useState({sales:0,purchases:0,moves:0}),[partyKindCounts,setPartyKindCounts]=useState<{customers:number;suppliers:number}|null>(null),[cashBoxesCount,setCashBoxesCount]=useState<number|null>(null),[stockUnitsTotal,setStockUnitsTotal]=useState<number|null>(null),[stockMovementsCount,setStockMovementsCount]=useState<number|null>(null),[productionReceiptsCount,setProductionReceiptsCount]=useState<number|null>(null),[agingRows,setAgingRows]=useState<RankRow[]>([]),[cashMonthly,setCashMonthly]=useState<{key:string;balance:number}[]>([]),[manufacturedByMonth,setManufacturedByMonth]=useState<Record<string,number>>({}),[purchasesByWarehouseType,setPurchasesByWarehouseType]=useState<RankRow[]>([]);
+ const [stats,setStats]=useState<Stats>({products:0,warehouses:0,parties:0,documents:0,salesInvoices:0,purchaseInvoices:0}),[recent,setRecent]=useState<DocumentRow[]>([]),[recentMeta,setRecentMeta]=useState<Record<string,RecentMeta>>({}),[trendRows,setTrendRows]=useState<ActivityRow[]>([]),[financeTotals,setFinanceTotals]=useState<FinanceTotal[]>([]),[baseCurrency,setBaseCurrency]=useState("EGP"),[treasurySnapshot,setTreasurySnapshot]=useState<TreasurySnapshot|null>(null),[arApSnapshot,setArApSnapshot]=useState<ArApSnapshot|null>(null),[dueSnapshot,setDueSnapshot]=useState<DueSnapshot|null>(null),[profitCashSnapshot,setProfitCashSnapshot]=useState<ProfitCashSnapshot|null>(null),[inventorySnapshot,setInventorySnapshot]=useState<InventorySnapshot|null>(null),[topCustomers,setTopCustomers]=useState<RankRow[]>([]),[topProducts,setTopProducts]=useState<RankRow[]>([]),[topWarehouses,setTopWarehouses]=useState<RankRow[]>([]),[returnsSnapshot,setReturnsSnapshot]=useState<ReturnsSnapshot|null>(null),[lowStockCount,setLowStockCount]=useState<number|null>(null),[openOrdersCount,setOpenOrdersCount]=useState<number|null>(null),[manufacturedValue,setManufacturedValue]=useState<number|null>(null),[expensesByAccount,setExpensesByAccount]=useState<RankRow[]>([]),[purchasesByWarehouse,setPurchasesByWarehouse]=useState<RankRow[]>([]),[topProductsQty,setTopProductsQty]=useState<RankRow[]>([]),[productionSnapshot,setProductionSnapshot]=useState<OutputSnapshot|null>(null),[subcontractSnapshot,setSubcontractSnapshot]=useState<OutputSnapshot|null>(null),[loading,setLoading]=useState(true),[dateRange,setDateRange]=useState({from:"",to:""}),[error,setError]=useState(""),[view,setView]=useState<"overview"|"analytics">("overview"),[selectedDocument,setSelectedDocument]=useState<DocumentRow|null>(null),[documentDetail,setDocumentDetail]=useState<any>(null),[detailLoading,setDetailLoading]=useState(false),[detailError,setDetailError]=useState(""),[monthlyValues,setMonthlyValues]=useState<Record<string,{sales:number;purchases:number}>>({}),[drilldown,setDrilldown]=useState<{title:string;loading:boolean;error:string;data:Drilldown|null}|null>(null),[periodCounts,setPeriodCounts]=useState({sales:0,purchases:0,moves:0}),[partyKindCounts,setPartyKindCounts]=useState<{customers:number;suppliers:number}|null>(null),[cashBoxesCount,setCashBoxesCount]=useState<number|null>(null),[stockUnitsTotal,setStockUnitsTotal]=useState<number|null>(null),[stockMovementsCount,setStockMovementsCount]=useState<number|null>(null),[productionReceiptsCount,setProductionReceiptsCount]=useState<number|null>(null),[agingRows,setAgingRows]=useState<RankRow[]>([]),[cashMonthly,setCashMonthly]=useState<{key:string;balance:number}[]>([]),[manufacturedByMonth,setManufacturedByMonth]=useState<Record<string,number>>({}),[purchasesByWarehouseType,setPurchasesByWarehouseType]=useState<RankRow[]>([]);
+ const [financialMetrics,setFinancialMetrics]=useState<FinancialMetrics>({averageSale:0,averagePurchase:0,netMargin:0,grossMargin:0,netCash:0,working:0});
  async function load(force=false){
   if(!supabase){setError(t.notConfigured);setLoading(false);return;}
   setLoading(true);setError("");
@@ -62,66 +62,47 @@ export default function DashboardPage({language,onNavigate,widgetKeys,chartKeys,
    const dashboardKey=`erp-dashboard:${scope.userId}:${scope.organizationId}:${scope.branchId}:`;
    const periodKey=JSON.stringify({from:dateRange.from,to:dateRange.to,view,language});
    const needsTrend=view==="analytics"&&(!chartKeys||chartKeys.some(key=>["trend","typeDistribution","comparison"].includes(key)));
-   const withDashboardDateRange=(query:any,column:string)=>{if(dateRange.from)query=query.gte(column,dateRange.from);if(dateRange.to)query=query.lte(column,dateRange.to);return query;};
-   const [p,w,pa,d,tr,si,pi]=await Promise.all([
-    cachedResult<any>(supabase.from("products").select("id",{count:"exact",head:true}),dashboardKey+"product-count",force),
-    cachedResult<any>(supabase.from("warehouses").select("id",{count:"exact",head:true}).eq("branch_id",scope.branchId),dashboardKey+"warehouse-count",force),
-    cachedResult<any>(supabase.from("parties").select("id",{count:"exact",head:true}),dashboardKey+"party-count",force),
-    cachedResult<any>(supabase.from("documents").select("id,document_number,document_type,document_date,status,party_id,currency_code,header_discount_amount,exchange_rate",{count:"exact"}).eq("branch_id",scope.branchId).order("document_date",{ascending:false}).limit(8),dashboardKey+"recent-documents",force),
-    needsTrend?cachedRows<{document_date:string;document_type:string}>(withDashboardDateRange(supabase.from("documents").select("document_date,document_type").eq("branch_id",scope.branchId),"document_date").order("document_date",{ascending:true}),dashboardKey+"trend:"+periodKey,force).then(data=>({data,error:null})):Promise.resolve({data:[],error:null}),
-    cachedResult<any>(supabase.from("documents").select("id",{count:"exact",head:true}).eq("branch_id",scope.branchId).eq("document_type","sales_invoice").eq("status","posted"),dashboardKey+"sales-count",force),
-    cachedResult<any>(supabase.from("documents").select("id",{count:"exact",head:true}).eq("branch_id",scope.branchId).eq("document_type","purchase_invoice").eq("status","posted"),dashboardKey+"purchase-count",force)
-   ]);
-   for(const x of [p,w,pa,d,tr,si,pi])if(x.error)throw x.error;
-   setStats({products:p.count||0,warehouses:w.count||0,parties:pa.count||0,documents:d.count||0,salesInvoices:si.count||0,purchaseInvoices:pi.count||0});
-   setRecent((d.data||[]) as DocumentRow[]);setTrendRows((tr.data||[]) as {document_date:string;document_type:string;status:string}[]);
+   const core=await indicators.coreDisplay();
+   const coreRow:any=core.data?.[0]||{};
+   const counts:any=coreRow.stats||{};
+   const recentDocs:DocumentRow[]=coreRow.recent||[];
+   setStats({products:Number(counts.products||0),warehouses:Number(counts.warehouses||0),parties:Number(counts.parties||0),
+     documents:Number(counts.documents||0),salesInvoices:Number(counts.salesInvoices||0),purchaseInvoices:Number(counts.purchaseInvoices||0)});
+   setRecent(recentDocs);
+   setTrendRows([]);
    // Reveal the dashboard as soon as its core counts and recent documents are ready.
    // Financial/treasury aggregates continue in the background and fill their cards independently.
    setLoading(false);
    await new Promise(resolve=>setTimeout(resolve,60));
-   { const recentDocs=(d.data||[]) as DocumentRow[]; if(recentDocs.length){ void (async()=>{ try{
-    const recentPartyIds=[...new Set(recentDocs.map(x=>x.party_id).filter(Boolean))] as string[],recentDocIds=recentDocs.map(x=>x.id);
-    const recentDocIdsKey=recentDocIds.join(",");
-    const [recentPartyRes,recentLineRows,recentSettleRes,recentMetaSales,recentMetaPurch,recentMovRes]=await Promise.all([
-     recentPartyIds.length?cachedResult<any>(supabase.from("parties").select("id,name_ar,name_en").in("id",recentPartyIds),dashboardKey+"recent-parties:"+recentPartyIds.join(","),force):Promise.resolve({data:[],error:null} as any),
-     getOrLoadCached<any>(dashboardKey+"recent-lines:"+recentDocIdsKey,()=>fetchAll((supabase as any).from("document_lines").select("document_id,line_total").in("document_id",recentDocIds)),{force,ttlMs:120_000}),
-     indicators.invoiceSettlements(recentDocIds),
-     cachedResult<any>(supabase.from("sales_invoices").select("document_id,warehouse_id").in("document_id",recentDocIds),dashboardKey+"recent-sales-meta:"+recentDocIdsKey,force),
-     cachedResult<any>(supabase.from("purchase_invoices").select("document_id,warehouse_id").in("document_id",recentDocIds),dashboardKey+"recent-purchase-meta:"+recentDocIdsKey,force),
-     cachedResult<any>(supabase.from("stock_movements").select("source_document_id,warehouse_id").in("source_document_id",recentDocIds),dashboardKey+"recent-movements:"+recentDocIdsKey,force)
-    ]);
-    const recentPartyMap=new Map<string,string>((((recentPartyRes as any).data)||[]).map((x:any)=>[x.id,ar?x.name_ar:(x.name_en||x.name_ar)]));
-    const recentTotals=new Map<string,number>();for(const line of recentLineRows as any[])recentTotals.set(line.document_id,(recentTotals.get(line.document_id)||0)+Number(line.line_total||0));
-    const recentSettleMap=new Map<string,any>((((recentSettleRes as any).data)||[]).map((x:any)=>[x.invoice_document_id,x]));
-    const recentWhMap=new Map<string,string>();
-    for(const metaRow of [...((((recentMetaSales as any).data)||[]) as any[]),...((((recentMetaPurch as any).data)||[]) as any[])])if(metaRow.warehouse_id&&!recentWhMap.has(metaRow.document_id))recentWhMap.set(metaRow.document_id,metaRow.warehouse_id);
-    for(const movRow of (((recentMovRes as any).data)||[]) as any[])if(movRow.warehouse_id&&!recentWhMap.has(movRow.source_document_id))recentWhMap.set(movRow.source_document_id,movRow.warehouse_id);
-    const recentWhIds=[...new Set(recentWhMap.values())];
-    const recentWhRes=recentWhIds.length?await cachedResult<any>(supabase.from("warehouses").select("id,code,name_ar,name_en").in("id",recentWhIds),dashboardKey+"recent-warehouses:"+recentWhIds.join(","),force):{data:[],error:null} as any;
-    const recentWhNames=new Map<string,string>((((recentWhRes as any).data)||[]).map((x:any)=>[x.id,`${ar?x.name_ar:(x.name_en||x.name_ar)}`]));
-    const nextMeta:Record<string,RecentMeta>={};
-    for(const doc of recentDocs){const settle=recentSettleMap.get(doc.id);nextMeta[doc.id]={party:doc.party_id?recentPartyMap.get(doc.party_id):undefined,total:recentTotals.has(doc.id)?Math.max(0,(recentTotals.get(doc.id)||0)-Number(doc.header_discount_amount||0)):undefined,warehouse:recentWhNames.get(recentWhMap.get(doc.id)||""),paid:settle?Number(settle.paid_amount||0):undefined,outstanding:settle?Number(settle.outstanding_amount||0):undefined,paymentStatus:settle?.payment_status};}
-    setRecentMeta(nextMeta);
-   }catch{/* recent party/total/warehouse/settlement columns are supplementary */} })(); } }
-   // Independent first-phase loads start now and overlap the finance
+   if(needsTrend)void indicators.documentActivity(dateRange,periodKey).then(result=>setTrendRows((result.data||[]) as unknown as ActivityRow[])).catch(()=>{});
+   if(recentDocs.length){ void (async()=>{ try{
+      const result=await indicators.recentDisplay(recentDocs.map(doc=>doc.id));
+      const nextMeta:Record<string,RecentMeta>={};
+      for(const row of (result.data||[]) as any[]){
+        nextMeta[row.document_id]={party:ar?row.party_name_ar:(row.party_name_en||row.party_name_ar),
+          warehouse:ar?row.warehouse_name_ar:(row.warehouse_name_en||row.warehouse_name_ar),
+          total:row.total==null?undefined:Number(row.total),paid:row.paid==null?undefined:Number(row.paid),
+          outstanding:row.outstanding==null?undefined:Number(row.outstanding),paymentStatus:row.payment_status};
+      }
+      setRecentMeta(nextMeta);
+    }catch{/* supplementary metadata */} })(); }
+    // Independent first-phase loads start now and overlap the finance
    // chain below instead of waiting behind it: returns, treasury bundle,
    // analytics names, and the production/subcontract receipt chains.
-   const returnsPromise=Promise.all([cachedResult<any>(withDashboardDateRange(supabase.from("sales_returns").select("id",{count:"exact",head:true}).eq("branch_id",scope.branchId).eq("status","posted"),"return_date"),dashboardKey+"sales-returns-count:"+periodKey,force),cachedResult<any>(withDashboardDateRange(supabase.from("purchase_returns").select("id",{count:"exact",head:true}).eq("branch_id",scope.branchId).eq("status","posted"),"return_date"),dashboardKey+"purchase-returns-count:"+periodKey,force)]);returnsPromise.catch(()=>{});
-   const treasuryPromise=Promise.all([indicators.treasuryBalances(),cachedResult<any>(supabase.from("cash_boxes").select("gl_account_id").eq("branch_id",scope.branchId).eq("is_active",true),dashboardKey+"cash-boxes",force),cachedResult<any>(supabase.from("bank_accounts").select("gl_account_id,wallet_account_id").eq("branch_id",scope.branchId).eq("is_active",true),dashboardKey+"bank-accounts-v2",force),cachedResult<any>((supabase as any).from("wallet_accounts").select("gl_account_id").eq("branch_id",scope.branchId).eq("is_active",true),dashboardKey+"wallet-accounts",force),cachedResult<any>(supabase.from("organizations").select("base_currency").eq("id",scope.organizationId).single(),dashboardKey+"organization",force)]);treasuryPromise.catch(()=>{});
-   // Top party/product names are returned by dashboard_finance_summary.
+   const treasuryPromise=indicators.treasuryDisplay();treasuryPromise.catch(()=>{});
+    // Top party/product names are returned by dashboard_finance_summary.
    const productionSummaryPromise=view==="analytics"&&(!chartKeys||chartKeys.some(key=>["production","subcontracting"].includes(key)))?indicators.productionSummary(dateRange,periodKey):null;if(productionSummaryPromise)productionSummaryPromise.catch(()=>{});
    // Production/subcontract outputs come from dashboard_production_summary above.
-   const financeResult=await indicators.financeSummary(dateRange,periodKey);
+   const financeResult=await indicators.financeDisplay(dateRange,periodKey,view==="analytics");
    if(financeResult.error)throw financeResult.error;
-   const financeRows:any[]=financeResult.data||[];
-   const financeCountsRow=financeRows.find((row:any)=>row.row_kind==="counts");
-   const financeSalesCount=Number(financeCountsRow?.sales_count||0),financePurchaseCount=Number(financeCountsRow?.purchase_count||0);
-   let salesReturnsCount=0,purchaseReturnsCount=0;
-    try{const [salesReturnsCountResult,purchaseReturnsCountResult]=await returnsPromise;if(!salesReturnsCountResult.error)salesReturnsCount=salesReturnsCountResult.count||0;if(!purchaseReturnsCountResult.error)purchaseReturnsCount=purchaseReturnsCountResult.count||0;}catch{/* counts stay zero; server totals still shown */}
-     const monthFinanceRows=financeRows.filter((row:any)=>row.row_kind==="month");
-     setReturnsSnapshot({sales:monthFinanceRows.reduce((sum:number,row:any)=>sum+Number(row.sales_returns||0),0),purchases:monthFinanceRows.reduce((sum:number,row:any)=>sum+Number(row.purchase_returns||0),0)});
-     setFinanceTotals(financeRows.filter((row:any)=>row.row_kind==="currency").map((row:any)=>({currency:row.currency_code,sales:Number(row.sales_amount||0)-Number(row.sales_returns||0),purchases:Number(row.purchase_amount||0)-Number(row.purchase_returns||0)})).sort((a,b)=>a.currency.localeCompare(b.currency)));
-     setMonthlyValues(Object.fromEntries(monthFinanceRows.map((row:any)=>[row.month_key,{sales:Number(row.sales_amount||0)-Number(row.sales_returns||0),purchases:Number(row.purchase_amount||0)-Number(row.purchase_returns||0)}])));
+   const display:any=financeResult.data?.[0]||{};
+    const financeRows:any[]=display.summary_rows||[],performance:any=display.performance||{},metrics:any=display.metrics||{};
+    const financeSalesCount=Number(metrics.sales_count||0),financePurchaseCount=Number(metrics.purchase_count||0);
+    setFinancialMetrics(prev=>({...prev,averageSale:Number(metrics.average_sale||0),averagePurchase:Number(metrics.average_purchase||0),
+      netMargin:Number(metrics.net_margin||0),grossMargin:Number(metrics.gross_margin||0),netCash:Number(metrics.net_cash||0)}));
+    setReturnsSnapshot({sales:Number(metrics.sales_returns||0),purchases:Number(metrics.purchase_returns||0)});
+    setFinanceTotals(financeRows.filter(row=>row.row_kind==="currency").map(row=>({currency:row.currency_code,sales:Number(row.net_sales||0),purchases:Number(row.net_purchases||0)})).sort((a,b)=>a.currency.localeCompare(b.currency)));
+    setMonthlyValues(Object.fromEntries(financeRows.filter(row=>row.row_kind==="month").map(row=>[row.month_key,{sales:Number(row.net_sales||0),purchases:Number(row.net_purchases||0)}])));
     if(view==="analytics"){
      try{
       const topRows=(kind:string)=>financeRows.filter((row:any)=>row.row_kind===kind).map((row:any)=>({label:String((ar?(row.ref_name_ar||row.ref_name_en):(row.ref_name_en||row.ref_name_ar))||row.ref_id||""),value:Number(row.total_amount||row.quantity||0)})).sort((a,b)=>b.value-a.value).slice(0,5);
@@ -139,17 +120,16 @@ export default function DashboardPage({language,onNavigate,widgetKeys,chartKeys,
       setSubcontractSnapshot({planned:Number(subcontractRow?.planned_quantity||0),accepted:Number(subcontractRow?.accepted_quantity||0)});
      }catch{setProductionSnapshot(null);setSubcontractSnapshot(null);}
     }else{setTopCustomers([]);setTopProducts([]);setTopProductsQty([]);setProductionSnapshot(null);setSubcontractSnapshot(null);}
-   const [treasuryBalances,cashAccounts,bankAccounts,walletAccounts,organization]=await treasuryPromise;
-   if(!organization.error) setBaseCurrency(organization.data?.base_currency||"EGP");
-    {setPeriodCounts({sales:financeSalesCount,purchases:financePurchaseCount,moves:financeSalesCount+financePurchaseCount+salesReturnsCount+purchaseReturnsCount});if(!cashAccounts.error&&!bankAccounts.error)setCashBoxesCount((cashAccounts.data||[]).length+(bankAccounts.data||[]).filter((row:any)=>!row.wallet_account_id).length);}
-   if(!treasuryBalances.error&&!cashAccounts.error&&!bankAccounts.error&&!(walletAccounts as any).error&&!organization.error){
-    const balanceMap=new Map((treasuryBalances.data||[]).map((row:any)=>[row.account_id,Number(row.balance_base)]));
-    const cash= (cashAccounts.data||[]).reduce((sum:any,row:any)=>sum+(balanceMap.get(row.gl_account_id)||0),0);
-    const bank= (bankAccounts.data||[]).filter((row:any)=>!row.wallet_account_id).reduce((sum:any,row:any)=>sum+(balanceMap.get(row.gl_account_id)||0),0);
-     const wallets= (walletAccounts.data||[]).reduce((sum:any,row:any)=>sum+(balanceMap.get(row.gl_account_id)||0),0);
-    setTreasurySnapshot({currency:organization.data?.base_currency||"EGP",cash,bank,wallets});
-   }else setTreasurySnapshot(null);
-   // Core dashboard content is already visible. The remaining snapshots below
+   let displayCurrency=baseCurrency;
+   try{
+     const treasury=await treasuryPromise;
+     const row:any=treasury.data?.[0];
+     if(row){displayCurrency=row.currency_code||"EGP";setBaseCurrency(displayCurrency);setCashBoxesCount(Number(row.account_count||0));
+       setTreasurySnapshot({currency:row.currency_code||"EGP",cash:Number(row.cash||0),bank:Number(row.bank||0),wallets:Number(row.wallets||0)});}
+     else setTreasurySnapshot(null);
+   }catch{setTreasurySnapshot(null);}
+   setPeriodCounts({sales:financeSalesCount,purchases:financePurchaseCount,moves:Number(metrics.movement_count||0)});
+    // Core dashboard content is already visible. The remaining snapshots below
    // (AR/AP aging, profit/cash over all journals, inventory valuation) fill in as they finish.
    await new Promise(resolve=>setTimeout(resolve,60));
    // Heavy snapshots are independent (AR/AP, profit/cash, inventory,
@@ -159,72 +139,58 @@ export default function DashboardPage({language,onNavigate,widgetKeys,chartKeys,
    await Promise.all([
     (async()=>{try{
      const asOf=dateRange.to||localDateString();
-     const ledgerPromise=fetchPartyBalancesMap({organizationId:scope.organizationId,branchId:scope.branchId,userId:scope.userId},force,supabase as any,asOf);ledgerPromise.catch(()=>{});
-     const outstandingResult=await indicators.invoiceOutstanding(asOf);
-     if(outstandingResult.error)throw outstandingResult.error;
-     const invoiceRows:any[]=outstandingResult.data||[];
-     let ledgerReceivables:number|null=0,ledgerPayables=0;
-     try{const ledgerBalances=await ledgerPromise;for(const rawBalance of ledgerBalances.values()){if(rawBalance>0)ledgerReceivables+=rawBalance;else if(rawBalance<0)ledgerPayables-=rawBalance;}}catch{ledgerReceivables=null;}
-     const aging=summarizeInvoiceAging(invoiceRows,asOf);
-     let {receivables,payables}=aging;
-     const {overdue,dueSoon,overdueCount,dueSoonCount,overdueSales,overdueSalesCount,overduePurchases,overduePurchasesCount,agingTotals}=aging;
-     const baseCurrency=organization?.data?.base_currency||"EGP";
-     if(ledgerReceivables!==null){receivables=ledgerReceivables;payables=ledgerPayables;}
-     setAgingRows(agingTotals.map((value,i)=>({label:(ar?["غير مستحقة بعد","1 إلى 30 يوم","31 إلى 60 يوم","61 إلى 90 يوم","أكثر من 90 يوم"]:["Not yet due","1 to 30 days","31 to 60 days","61 to 90 days","Over 90 days"])[i],value})));
-     setArApSnapshot({currency:baseCurrency,receivables,payables});
-     setDueSnapshot({currency:baseCurrency,overdue,dueSoon,overdueCount,dueSoonCount,overdueSales,overdueSalesCount,overduePurchases,overduePurchasesCount});
-    }catch{setArApSnapshot(null);setDueSnapshot(null);setAgingRows([]);} })(),
+     const result=await indicators.receivablesDisplay(asOf);
+     const row:any=(result.data?.[0] as any)?.result||{};
+     const currency=displayCurrency;
+     const receivables=Number(row.receivables||0),payables=Number(row.payables||0);
+     setFinancialMetrics(prev=>({...prev,working:Number(row.net||0)}));
+     const {overdue,overdue_count,due_soon,due_soon_count,overdue_sales,overdue_sales_count,overdue_purchases,overdue_purchases_count}=row;
+     const labels=ar?["غير مستحقة بعد","1 إلى 30 يوم","31 إلى 60 يوم","61 إلى 90 يوم","أكثر من 90 يوم"]:["Not yet due","1 to 30 days","31 to 60 days","61 to 90 days","Over 90 days"];
+     setAgingRows((row.aging_totals||[]).map((value:number,i:number)=>({label:labels[i],value:Number(value)})));
+     setArApSnapshot({currency,receivables,payables});
+     setDueSnapshot({currency,overdue:Number(overdue||0),dueSoon:Number(due_soon||0),overdueCount:Number(overdue_count||0),dueSoonCount:Number(due_soon_count||0),
+       overdueSales:Number(overdue_sales||0),overdueSalesCount:Number(overdue_sales_count||0),overduePurchases:Number(overdue_purchases||0),overduePurchasesCount:Number(overdue_purchases_count||0)});
+     }catch{setArApSnapshot(null);setDueSnapshot(null);setAgingRows([]);} })(),
     (async()=>{try{
-     const totalsResult=await indicators.journalTotals(dateRange,periodKey);
-     if(totalsResult.error)throw totalsResult.error;
-     const accountRows:any[]=totalsResult.data||[];
-     const cashGlIds=new Set<string>(),cashOnlyIds=new Set<string>(),bankOnlyIds=new Set<string>();
-     for(const r of (cashAccounts.data||[]))if(r.gl_account_id){cashGlIds.add(r.gl_account_id);cashOnlyIds.add(r.gl_account_id);}
-     for(const r of (bankAccounts.data||[]))if(!r.wallet_account_id&&r.gl_account_id){cashGlIds.add(r.gl_account_id);bankOnlyIds.add(r.gl_account_id);}
-     const performance=summarizeJournalIndicators(accountRows,cashGlIds,language);
-     setProfitCashSnapshot({currency:organization?.data?.base_currency||"EGP",revenue:performance.revenue,costs:performance.costs,expenses:performance.expenses,net:performance.net,cashIn:performance.cashIn,cashOut:performance.cashOut});
-     setExpensesByAccount(performance.expenseRows);
-     {const cashEnd=dateRange.to||localDateString();try{
-       const monthlyResult=await indicators.cashMonthly(cashEnd,[...cashOnlyIds],[...bankOnlyIds]);
-       if(monthlyResult.error)throw monthlyResult.error;
-       const monthRows:any[]=monthlyResult.data||[];
-       let running=0,cashAsOf=0,bankAsOf=0;const balances:{key:string;balance:number}[]=[];
-       for(const row of monthRows){const cashNet=Number(row.cash_net||0),bankNet=Number(row.bank_net||0);cashAsOf+=cashNet;bankAsOf+=bankNet;running+=cashNet+bankNet;balances.push({key:String(row.month_key||""),balance:running});}
-       setCashMonthly(balances);
-       if(monthRows.length)setTreasurySnapshot(prev=>({currency:organization?.data?.base_currency||"EGP",cash:cashAsOf,bank:bankAsOf,wallets:prev?.wallets||0}));
-      }catch{setCashMonthly([]);}}
-    }catch{setProfitCashSnapshot(null);setExpensesByAccount([]);setCashMonthly([]);} })(),
+     const currency=displayCurrency;
+     setProfitCashSnapshot({currency,revenue:Number(performance.revenue||0),costs:Number(performance.costs||0),expenses:Number(performance.expenses||0),
+       net:Number(performance.net||0),cashIn:Number(performance.cash_in||0),cashOut:Number(performance.cash_out||0)});
+     setExpensesByAccount((performance.expense_rows||[]).map((row:any)=>({label:String(ar?row.name_ar:(row.name_en||row.name_ar)),value:Number(row.value||0)})));
+     try{
+       const history=await indicators.cashHistory(dateRange.to||localDateString());
+       const rows:any[]=history.data||[];
+       setCashMonthly(rows.map(row=>({key:String(row.month_key),balance:Number(row.balance||0)})));
+       const last=rows[rows.length-1];
+       if(last)setTreasurySnapshot(prev=>({currency:prev?.currency||currency,cash:Number(last.cash_balance||0),bank:Number(last.bank_balance||0),wallets:prev?.wallets||0}));
+     }catch{setCashMonthly([]);}
+     }catch{setProfitCashSnapshot(null);setExpensesByAccount([]);setCashMonthly([]);} })(),
    (async()=>{try{
     const summaryResult=await indicators.inventorySummary();
     if(summaryResult.error)throw summaryResult.error;
     const summary=Array.isArray(summaryResult.data)?summaryResult.data[0]:summaryResult.data;
     const warehouses:any[]=Array.isArray(summary?.warehouses)?summary.warehouses:[];
     setTopWarehouses(view==="analytics"?warehouses.filter((row:any)=>Number(row.value)>0).slice(0,5).map((row:any)=>({label:String(ar?row.label_ar:(row.label_en||row.label_ar)),value:Number(row.value)})):[]);
-    setInventorySnapshot({currency:organization.data?.base_currency||"EGP",value:Number(summary?.total_value||0),items:Number(summary?.item_count||0)});
+    setInventorySnapshot({currency:displayCurrency,value:Number(summary?.total_value||0),items:Number(summary?.item_count||0)});
     setLowStockCount(Number(summary?.low_stock_count||0));
     setStockUnitsTotal(Number(summary?.total_units||0));
    }catch{setInventorySnapshot(null);setTopWarehouses([]);setLowStockCount(null);setStockUnitsTotal(null);} })(),
     (async()=>{try{
-     const movementResult=await indicators.stockMovements(dateRange,periodKey);
-     if(movementResult.error)throw movementResult.error;
-     const movementRows:any[]=movementResult.data||[];
-     const productionRows=movementRows.filter((row:any)=>row.movement_type==="production_receipt");
-     setManufacturedValue(productionRows.reduce((sum:number,row:any)=>sum+Number(row.total_value||0),0));
-     setProductionReceiptsCount(productionRows.reduce((sum:number,row:any)=>sum+Number(row.movement_count||0),0));
-     {const byMonth:Record<string,number>={};for(const row of productionRows){const mk=String(row.month_key||"");byMonth[mk]=(byMonth[mk]||0)+Number(row.total_value||0);}setManufacturedByMonth(byMonth);}
-     {const allMovementsCount=await cachedResult<any>(withDashboardDateRange(supabase.from("stock_movements").select("id",{count:"exact",head:true}).eq("branch_id",scope.branchId),"movement_date"),dashboardKey+"stock-movements-count:"+periodKey,force);if(!allMovementsCount.error)setStockMovementsCount(allMovementsCount.count||0);}
-     const byWarehouse=new Map<string,number>();
-     for(const row of movementRows.filter((row:any)=>row.movement_type==="purchase_invoice")){const warehouseLabel=(ar?(row.warehouse_name_ar):(row.warehouse_name_en||row.warehouse_name_ar));byWarehouse.set(warehouseLabel,(byWarehouse.get(warehouseLabel)||0)+Number(row.total_value||0));}
-     setPurchasesByWarehouse([...byWarehouse.entries()].map(([label,value])=>({label,value})).filter(row=>row.value>0).sort((a,b)=>b.value-a.value).slice(0,8));
-     {const typeLabels:Record<string,[string,string]>={raw_materials:["خامات","Raw materials"],work_in_progress:["تحت التشغيل","Work in progress"],finished_goods:["منتج تام","Finished goods"],purchased_goods:["بضاعة مشتراة","Purchased goods"],scrap:["هالك","Scrap"],subcontractor:["عهدة لدى الغير","Subcontractor custody"]};const byType=new Map<string,number>();for(const row of movementRows.filter((row:any)=>row.movement_type==="purchase_invoice")){const kind=String(row.warehouse_type||"other");const label=typeLabels[kind]?(ar?typeLabels[kind][0]:typeLabels[kind][1]):(ar?"أخرى":"Other");byType.set(label,(byType.get(label)||0)+Number(row.total_value||0));}setPurchasesByWarehouseType([...byType.entries()].map(([label,value])=>({label,value})).filter(row=>row.value>0).sort((a,b)=>b.value-a.value));}
+     const result=await indicators.operationalDisplay(dateRange,periodKey);
+     const display:any=result.data?.[0]||{},metrics=display.metrics||{};
+     setManufacturedValue(Number(metrics.manufactured||0));
+     setProductionReceiptsCount(Number(metrics.production_count||0));
+     setStockMovementsCount(Number(metrics.movement_count||0));
+     setOpenOrdersCount(Number(metrics.open_orders||0));
+     setManufacturedByMonth(display.production_months||{});
+     setPurchasesByWarehouse((display.purchases_warehouses||[]).map((row:any)=>({label:String(ar?row.name_ar:(row.name_en||row.name_ar)),value:Number(row.value||0)})));
+     const labels:Record<string,[string,string]>={raw_materials:["خامات","Raw materials"],work_in_progress:["تحت التشغيل","Work in progress"],finished_goods:["منتج تام","Finished goods"],purchased_goods:["بضاعة مشتراة","Purchased goods"],scrap:["هالك","Scrap"],subcontractor:["عهدة لدى الغير","Subcontractor custody"],other:["أخرى","Other"]};
+     setPurchasesByWarehouseType((display.purchases_types||[]).map((row:any)=>({label:(labels[row.kind]||labels.other)[ar?0:1],value:Number(row.value||0)})));
     }catch{setManufacturedValue(null);setPurchasesByWarehouse([]);setProductionReceiptsCount(null);setManufacturedByMonth({});setPurchasesByWarehouseType([]);} })(),
     (async()=>{try{
-     const [openProd,openSub,partyKindResult]=await Promise.all([
-      cachedResult<any>(supabase.from("production_orders").select("id",{count:"exact",head:true}).eq("branch_id",scope.branchId).in("status",["draft","released","in_progress","ready_to_receive"]),dashboardKey+"open-production-orders",force),
-      cachedResult<any>(supabase.from("subcontract_jobs").select("id",{count:"exact",head:true}).eq("branch_id",scope.branchId).in("status",["draft","in_progress","ready_to_receive"]),dashboardKey+"open-subcontract-jobs",force),
+     const [partyKindResult]=await Promise.all([
       cachedResult<any>((supabase as any).rpc("dashboard_party_kind_counts",{p_organization_id:scope.organizationId}),dashboardKey+"party-kind-counts",force)
      ]);
-     setOpenOrdersCount((openProd.count||0)+(openSub.count||0));
+     
      const counts=Array.isArray(partyKindResult.data)?partyKindResult.data[0]:partyKindResult.data;
      setPartyKindCounts({customers:Number(counts?.customers||0),suppliers:Number(counts?.suppliers||0)});
     }catch{setOpenOrdersCount(null);} })()]);
@@ -323,33 +289,33 @@ export default function DashboardPage({language,onNavigate,widgetKeys,chartKeys,
   const monthly=useMemo<Monthly[]>(()=>{
   const months:Monthly[]=[];const now=new Date();
   const endDate=dateRange.to?new Date(dateRange.to+"T00:00:00"):now;
-  const firstTrendDate=trendRows.map(row=>row.document_date).filter(Boolean).sort()[0];
-  let startDate=dateRange.from?new Date(dateRange.from+"T00:00:00"):firstTrendDate?new Date(firstTrendDate+"T00:00:00"):new Date(now.getFullYear(),now.getMonth(),1);
+  const firstTrendDate=trendRows.map(row=>row.month_key).filter((v):v is string=>!!v).sort()[0];
+  let startDate=dateRange.from?new Date(dateRange.from+"T00:00:00"):firstTrendDate?new Date(firstTrendDate+"-01T00:00:00"):new Date(now.getFullYear(),now.getMonth(),1);
   const monthSpan=(endDate.getFullYear()-startDate.getFullYear())*12+endDate.getMonth()-startDate.getMonth();
   if(monthSpan>11)startDate=new Date(endDate.getFullYear(),endDate.getMonth()-11,1);
   for(let d=new Date(startDate.getFullYear(),startDate.getMonth(),1);d<=endDate;d.setMonth(d.getMonth()+1)){
    const key=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0");
-   const rows=trendRows.filter(r=>r.document_date.slice(0,7)===key);
-   const count=rows.length,sales=rows.filter(r=>r.document_type.startsWith("sales")).length,purchases=rows.filter(r=>r.document_type.startsWith("purchase")).length;
+   const row=trendRows.find(r=>r.row_kind==="month"&&r.month_key===key);
+   const count=Number(row?.document_count||0),sales=Number(row?.sales_count||0),purchases=Number(row?.purchase_count||0);
    months.push({key,label:d.toLocaleDateString(ar?"en-US":"en-GB",{month:"short",year:"2-digit"}),count,sales,purchases});
   }
   return months;
  },[trendRows,ar,dateRange]);
- const typeCounts=useMemo(()=>{const map=new Map<string,number>();for(const row of trendRows)map.set(row.document_type,(map.get(row.document_type)||0)+1);return [...map.entries()].sort((a,b)=>b[1]-a[1]).slice(0,8);},[trendRows]);
+ const typeCounts=useMemo(()=>trendRows.filter(row=>row.row_kind==="type").map(row=>[String(row.document_type||""),Number(row.document_count||0)] as [string,number]),[trendRows]);
 
  const baseFinance=financeTotals.find(row=>row.currency===baseCurrency);const cards=[{key:"products",value:stats.products,icon:Package,dest:"products" as TranslationKey},{key:"warehouses",value:stats.warehouses,icon:Boxes,dest:"warehouses" as TranslationKey},{key:"parties",value:stats.parties,icon:Users,dest:"parties" as TranslationKey},{key:"documents",value:stats.documents,icon:Activity,dest:"reports" as TranslationKey},{key:"salesInvoices",value:baseFinance?.sales??0,icon:ShoppingCart,dest:"sales" as TranslationKey},{key:"purchaseInvoices",value:baseFinance?.purchases??0,icon:ShoppingBag,dest:"purchases" as TranslationKey},
-  {key:"kAvgSale",value:periodCounts.sales?(baseFinance?.sales||0)/periodCounts.sales:0,icon:ShoppingCart,dest:"sales" as TranslationKey},
+  {key:"kAvgSale",value:financialMetrics.averageSale,icon:ShoppingCart,dest:"sales" as TranslationKey},
   {key:"kSalesCount",value:periodCounts.sales,icon:ClipboardList,dest:"sales" as TranslationKey},
   {key:"kPurCount",value:periodCounts.purchases,icon:ShoppingBag,dest:"purchases" as TranslationKey},
-  {key:"kAvgPur",value:periodCounts.purchases?(baseFinance?.purchases||0)/periodCounts.purchases:0,icon:ShoppingBag,dest:"purchases" as TranslationKey},
-  {key:"kMargin",value:(baseFinance?.sales?financialPercentage(profitCashSnapshot?.net||0,baseFinance.sales):0),icon:BarChart3,dest:"reports" as TranslationKey},
-  {key:"kNetCash",value:profitCashSnapshot?profitCashSnapshot.cashIn-profitCashSnapshot.cashOut:0,icon:Banknote,dest:"reports" as TranslationKey},
-  {key:"kWorking",value:(arApSnapshot?(arApSnapshot.receivables-arApSnapshot.payables):0),icon:Users,dest:"reports" as TranslationKey},
+  {key:"kAvgPur",value:financialMetrics.averagePurchase,icon:ShoppingBag,dest:"purchases" as TranslationKey},
+  {key:"kMargin",value:financialMetrics.netMargin,icon:BarChart3,dest:"reports" as TranslationKey},
+  {key:"kNetCash",value:financialMetrics.netCash,icon:Banknote,dest:"reports" as TranslationKey},
+  {key:"kWorking",value:financialMetrics.working,icon:Users,dest:"reports" as TranslationKey},
   {key:"kProduced",value:productionReceiptsCount??0,icon:Factory,dest:"reports" as TranslationKey},
   {key:"kStockMovements",value:stockMovementsCount??0,icon:Activity,dest:"reports" as TranslationKey},
   {key:"kCustomers",value:partyKindCounts?.customers??0,icon:Users,dest:"parties" as TranslationKey},
   {key:"kSuppliers",value:partyKindCounts?.suppliers??0,icon:Users,dest:"parties" as TranslationKey},
-  {key:"kGrossMargin",value:(profitCashSnapshot?.revenue?financialPercentage(profitCashSnapshot.revenue-profitCashSnapshot.costs,profitCashSnapshot.revenue):0),icon:BarChart3,dest:"reports" as TranslationKey},
+  {key:"kGrossMargin",value:financialMetrics.grossMargin,icon:BarChart3,dest:"reports" as TranslationKey},
   {key:"kCashBoxes",value:cashBoxesCount??0,icon:Banknote,dest:"reports" as TranslationKey},
   {key:"kMoves",value:periodCounts.moves,icon:Activity,dest:"reports" as TranslationKey},
   {key:"kStockUnits",value:stockUnitsTotal??0,icon:Boxes,dest:"reports" as TranslationKey}];

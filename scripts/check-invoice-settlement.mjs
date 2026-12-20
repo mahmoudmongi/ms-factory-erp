@@ -39,9 +39,10 @@ assert.match(types, /outstanding_amount: number \| null/);
 
 const invoiceDocument = readFileSync("src/lib/invoiceDocument.ts", "utf8");
 const reports = readFileSync("src/modules/reports/ReportsPage.tsx", "utf8");
-assert.match(reports, /rpc\("invoice_settlement_for_branch"/, "Invoice allocations report must reuse the branch-scoped settlement RPC");
-assert.match(reports, /journal_settled_amount/, "Invoice allocations report must expose manual journal settlements");
-assert.match(reports, /cashPaid:Math\.max\(0,paid-journal\)/, "Cash receipts must be the paid total minus manual journal settlements");
+assert.ok(reports.includes("financialReports.cashSettlementDisplay(") && readFileSync("supabase/migrations/20261220114125_report_cash_settlement_display.sql","utf8").includes("public.invoice_settlement_for_branch"), "Invoice settlements must use the shared branch-scoped report service");
+assert.match(reports, /journalPaid/, "Invoice allocations report must show manual journal settlements");
+assert.match(readFileSync("supabase/migrations/20261220114125_report_cash_settlement_display.sql","utf8"), /journal_settled_amount/, "Settlement service must include manual journal amounts");
+assert.match(readFileSync("supabase/migrations/20261220114125_report_cash_settlement_display.sql","utf8"), /s\.paid_amount-s\.journal_paid/, "Cash receipts must exclude manual journal settlements");
 assert.match(reports, /report==="invoiceAllocations"\?\[t\.document,t\.date,t\.party,t\.amount,t\.cashPaid,t\.journalPaid,t\.returned,t\.paid,t\.outstanding,t\.status\]/, "Invoice allocations report must show cash, manual journals, returns, paid and outstanding");
 assert.match(purchases, /fetchPurchaseAdditionalCosts/, "Purchase invoices must load companion-journal additional costs");
 assert.match(purchases, /MGRJV-P/, "Companion lookup must key by the MGRJV-P<n> journal number");

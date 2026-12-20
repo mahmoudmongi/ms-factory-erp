@@ -1,4 +1,4 @@
-import { localDateString, type ErpScope } from "./erp";
+import { type ErpScope } from "./erp";
 import { getOrLoadCached } from "./queryCache";
 import { supabase } from "./supabase";
 
@@ -25,6 +25,14 @@ export function createFinancialIndicators(scope: ErpScope, force = false) {
     }, { force, ttlMs: 120_000 });
   }
   return {
+    coreDisplay: () => load("dashboard_core_display", branch, "core-display"),
+    operationalDisplay: (range: DateRange, key: string) => load("dashboard_operational_display", dates(range), "operational-display:" + key),
+    documentActivity: (range: DateRange, key: string) => load("dashboard_document_activity", dates(range), "document-activity:" + key),
+    financeDisplay: (range: DateRange, key: string, rankings: boolean) => load("dashboard_finance_display", { ...dates(range), p_include_rankings: rankings }, "finance-display:" + key + ":" + rankings),
+    receivablesDisplay: (asOf: string) => load("dashboard_receivables_display", { ...branch, p_as_of_date: asOf }, "receivables-display:" + asOf),
+    treasuryDisplay: () => load("dashboard_treasury_display", branch, "treasury-display"),
+    cashHistory: (to: string) => load("dashboard_cash_history", { ...branch, p_to_date: to }, "cash-history:" + to),
+    recentDisplay: (ids: string[]) => load("dashboard_recent_document_display", { ...branch, p_document_ids: ids }, "recent-display:" + JSON.stringify(ids)),
     financeSummary: (range: DateRange, key: string) =>
       load("dashboard_finance_summary", dates(range), "finance-summary:" + key),
     productionSummary: (range: DateRange, key: string) =>
@@ -52,51 +60,3 @@ export function createFinancialIndicators(scope: ErpScope, force = false) {
   };
 }
 
-/** Derive dashboard performance from the same posted journal totals used by accounting. */
-export function summarizeJournalIndicators(
-  rows: Array<Record<string, unknown>>, cashAccounts: Set<string>, language: "ar" | "en",
-) {
-  let revenue = 0, costs = 0, expenses = 0, cashIn = 0, cashOut = 0;
-  const expenseTotals = new Map<string, { label: string; value: number }>();
-  for (const row of rows) {
-    const debit = Number(row.period_debit || 0), credit = Number(row.period_credit || 0);
-    if (row.account_type === "revenue") revenue += credit - debit;
-    else if (row.account_type === "cost_of_sales") costs += debit - credit;
-    else if (row.account_type === "expense") {
-      const value = debit - credit;
-      expenses += value;
-      const id = String(row.account_id);
-      const current = expenseTotals.get(id) || {
-        label: String((language === "ar" ? row.account_name_ar || row.account_name_en : row.account_name_en || row.account_name_ar) || "—"),
-        value: 0,
-      };
-      current.value += value;
-      expenseTotals.set(id, current);
-    }
-    if (cashAccounts.has(String(row.account_id))) { cashIn += debit; cashOut += credit; }
-  }
-  const ranked = [...expenseTotals.values()].filter(row => row.value !== 0).sort((a, b) => b.value - a.value);
-  const expenseRows = [
-    ...ranked.slice(0, 5),
-    ...(ranked.length > 5 ? [{ label: language === "ar" ? "أخرى" : "Other", value: ranked.slice(5).reduce((sum, row) => sum + row.value, 0) }] : []),
-  ];
-  return { revenue, costs, expenses, net: revenue - costs - expenses, cashIn, cashOut, expenseRows };
-}
-
-/** Calculate due amounts and aging from the server's outstanding invoice rows. */
-export function summarizeInvoiceAging(invoiceRows: Array<Record<string, unknown>>, asOf: string) {
-  let receivables=0,payables=0,overdue=0,dueSoon=0,overdueCount=0,dueSoonCount=0,overdueSales=0,overdueSalesCount=0,overduePurchases=0,overduePurchasesCount=0;const agingTotals=[0,0,0,0,0];
-  const dueSoonDate=(()=>{const d=new Date(asOf+"T00:00:00");d.setDate(d.getDate()+7);return localDateString(d);})();
-  for(const doc of invoiceRows){
-   const remaining=Number(doc.remaining||0),outstanding=remaining*Number(doc.exchange_rate||1);
-   if(doc.document_type==="sales_invoice"){receivables+=outstanding;if(remaining>0.005&&doc.due_date){const agingDue=String(doc.due_date);const agingDays=Math.floor((new Date(asOf+"T12:00:00").getTime()-new Date(agingDue+"T12:00:00").getTime())/86400000);const agingBand=agingDays<=0?0:agingDays<=30?1:agingDays<=60?2:agingDays<=90?3:4;agingTotals[agingBand]+=outstanding;}}
-   else payables+=outstanding;
-   if(remaining>0.005&&doc.due_date){const dueDate=String(doc.due_date);if(dueDate<asOf){overdue+=outstanding;overdueCount++;if(doc.document_type==="sales_invoice"){overdueSales+=outstanding;overdueSalesCount++;}else{overduePurchases+=outstanding;overduePurchasesCount++;}}else if(dueDate<=dueSoonDate){dueSoon+=outstanding;dueSoonCount++;}}
-  }
-
-  return { receivables, payables, overdue, dueSoon, overdueCount, dueSoonCount, overdueSales, overdueSalesCount, overduePurchases, overduePurchasesCount, agingTotals };
-}
-
-export function financialPercentage(amount: number, total: number): number {
-  return total ? (amount / total) * 100 : 0;
-}

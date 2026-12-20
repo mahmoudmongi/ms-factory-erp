@@ -78,11 +78,11 @@ assert.doesNotMatch(parties, /\{t\.suppliers\} \/ \{t\.subcontractors\}/, "No co
 // remainder (same netting as invoice_settlement_status), and cash refunds
 // already paid against a return add back — otherwise returned amounts
 // showed as still outstanding and could be collected/paid twice.
-assert.match(treasury, /from\("sales_returns"\)\.select\("id,sales_invoice_document_id,total_amount"\)/, "Voucher picker must load posted sales returns per invoice");
-assert.match(treasury, /from\("purchase_returns"\)\.select\("id,purchase_invoice_document_id,total_amount"\)/, "Voucher picker must load posted purchase returns per invoice");
-assert.match(treasury, /cash_document_return_allocations/, "Voucher picker must load cash refunds paid against returns");
-assert.match(treasury, /rpc\("invoice_settlement_for_branch"/, "Voucher picker universe must come from the branch-scoped settlement RPC (open invoices only)");
-assert.match(treasury, /Number\(x\.invoice_total\|\|0\)-\(returnedByInvoice\.get\(x\.invoice_document_id\)\|\|0\)\+\(refundedByInvoice\.get\(x\.invoice_document_id\)\|\|0\)/, "Voucher picker totals must be net of posted returns (refunds added back)");
+const pickerDisplayMigration=read("supabase/migrations/20261220113450_treasury_invoice_picker_display.sql");
+assert.match(pickerDisplayMigration, /public\.invoice_settlement_for_branch/, "Voucher picker must use the settlement service");
+assert.match(pickerDisplayMigration, /outstanding_amount[\s\S]*paid_amount[\s\S]*journal_settled_amount/, "Voucher picker must use net collectible amounts");
+assert.ok(treasury.includes("financialReports.treasuryPickerDisplay(") && read("src/lib/financialReports.ts").includes('"treasury_invoice_picker_display"'), "Invoice picker must use its shared display service");
+assert.match(treasury, /total:Number\(x\.collectible_total\|\|0\)/, "Voucher picker must display the server-calculated total");
 assert.match(treasury, /const partyPromise=cachedRows<Party>/, "Treasury party lookup must start independently from invoice settlement enrichment");
 assert.match(treasury, /setParties\(\(partyResult\.data\|\|\[\]\) as Party\[\]\)/, "Party options must be published immediately after the party query resolves");
 assert.match(treasury, /void matchingWork\.catch/, "Invoice/return enrichment must continue in the background without blocking the voucher picker");
@@ -113,7 +113,7 @@ assert.match(accounting, /treasury_opening_balances/, "Chart of accounts must kn
 // Journal lines for the whole ledger must be fetched in small id chunks:
 // one giant journal_id IN list overflows PostgREST/Warp request headers
 // (PGRSTX00 "Request headers too large") once the journal count grows.
-assert.match(accounting, /fetchRowsInChunks<JournalLine>\(\(chunk\)=>supabase!\.from\("journal_lines"\)/, "Accounting journal lines must be fetched through the shared 40-id chunked loader");
+assert.match(accounting, /financialReports\.journalDisplay\(/, "Journal exports must request server totals in bounded batches");
 assert.doesNotMatch(accounting, /\.in\("journal_id",ids\)/, "Accounting must not send every journal id in a single request");
 
 // Data fixes shipped as guarded migrations.
@@ -189,15 +189,15 @@ assert.match(drilldown, /key === "manufactured"/, "Drilldown must expose receive
 assert.match(drilldown, /overduePurchases/, "Overdue drilldown must split purchases from sales");
 assert.match(drilldown, /dashboard_journal_account_totals[\s\S]*p_from_date: ctx\.from/, "Journal drilldowns must respect the selected period through the server totals function");
 assert.match(dashboard, /from:dateRange\.from/, "Dashboard must pass the period into drilldowns");
-assert.match(dashboard, /fetchPartyBalancesMap/, "Dashboard outstanding totals must use the shared party ledger");
-assert.match(dashboard, /ledgerReceivables/, "Dashboard receivables/payables must come from signed party-ledger positives/negatives, including on-account vouchers");
+assert.match(dashboard, /indicators\.receivablesDisplay\(/, "Dashboard must use the server receivables display service");
+assert.match(dashboard, /row\.net/, "Working balance must come from the server");
 assert.match(balances, /asOf\?\.lte|asOf \? .*\.lte\("document_date", asOf\)/, "Party ledger must support an inclusive as-of cutoff for historical snapshots");
-assert.match(reports, /fetchPartyBalancesMap/, "Reports party summary must use the shared party ledger");
-assert.match(reports, /ledgerBalances/, "Reports party totals must come from ledger balances (invoices - vouchers - returns), not capped per-invoice remainders");
-assert.match(dashboard, /sales_returns/, "Finance totals must be net of posted sales returns");
-assert.match(dashboard, /purchase_returns/, "Finance totals must be net of posted purchase returns");
+assert.match(reports, /financialReports\.partyAging\(/, "Party aging must use its display service");
+
+assert.match(dashboard, /metrics\.sales_returns/, "Sales returns must come from the server");
+assert.match(dashboard, /metrics\.purchase_returns/, "Purchase returns must come from the server");
 const indicators=readFileSync("src/lib/financialIndicators.ts","utf8");
-assert.ok(dashboard.includes("indicators.journalTotals(dateRange,periodKey)") && indicators.includes("p_from_date: range.from") && indicators.includes('load("dashboard_journal_account_totals", dates(range)'), "Profit/cash snapshot must use the selected period through the server totals service");
+assert.ok(dashboard.includes("indicators.financeDisplay(dateRange,periodKey") && indicators.includes('load("dashboard_finance_display",'), "Profit and cash must use the period-scoped display service");
 assert.match(dashboard, /overdueSales/, "Alerts must split overdue sales");
 assert.match(dashboard, /lowStockCount/, "Alerts must include low-stock count");
 assert.match(dashboard, /openOrdersCount/, "Alerts must include open orders count");

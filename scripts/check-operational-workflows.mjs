@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
+const financialServices = readFileSync("src/lib/financialReports.ts", "utf8");
 const treasury = readFileSync("src/modules/treasury/TreasuryPage.tsx", "utf8");
 
 // Bank reconciliation must only offer posted entries for the same bank,
@@ -146,7 +147,7 @@ for (const fragment of [
   assert.ok(accountingReportMigration.toLowerCase().includes(fragment.toLowerCase()), "Missing financial statement contract: " + fragment);
 }
 assert.ok(accountingReportFix.includes("case when j.id is not null then jl.debit"), "Financial statement totals must exclude unposted and other-branch journal lines");
-assert.ok(accountingUi.includes('rpc("accounting_financial_statement"'), "Accounting UI must load reports through the protected RPC");
+assert.ok(accountingUi.includes('financialReports.workspaceDisplay(') && financialServices.includes('"accounting_workspace_display"'), "Accounting UI must load reports through the protected RPC");
 assert.ok(accountingUi.includes('tab==="reports"'), "Accounting UI must expose financial reports");
 assert.ok(readFileSync("src/lib/database.types.ts", "utf8").includes("accounting_financial_statement:"), "Generated types must include the financial statement RPC");
 console.log("Financial statement contract checks passed: trial balance, income statement and balance sheet.");
@@ -179,7 +180,7 @@ for (const fragment of [
 ]) {
   assert.ok(costCenterReportMigration.toLowerCase().includes(fragment.toLowerCase()), "Missing cost center analysis contract: " + fragment);
 }
-assert.ok(accountingUi.includes('rpc("accounting_cost_center_statement"'), "Accounting UI must load cost center analysis");
+assert.ok(accountingUi.includes('financialReports.costCenterDisplay(') && financialServices.includes('"accounting_cost_center_display"'), "Accounting UI must load cost center analysis");
 assert.ok(accountingUi.includes('reportType==="cost_center"'), "Financial reports UI must expose cost center analysis");
 assert.ok(readFileSync("src/lib/database.types.ts", "utf8").includes("accounting_cost_center_statement:"), "Generated types must include cost center analysis RPC");
 console.log("Cost center profitability report contract checks passed.");
@@ -241,10 +242,11 @@ for (const fragment of [
 ]) {
   assert.ok(cashFlowMigration.toLowerCase().includes(fragment.toLowerCase()), "Missing cash flow reporting contract: " + fragment);
 }
-assert.ok(accountingUi.includes('rpc("accounting_cash_flow_statement"'), "Accounting UI must load the direct cash flow statement through the protected RPC");
+assert.ok(accountingUi.includes('financialReports.accountingCashDisplay(') && financialServices.includes('"accounting_cash_flow_display"'), "Accounting UI must load the direct cash flow statement through the protected RPC");
 assert.ok(accountingUi.includes('rpc("accounting_set_cash_flow_category"'), "Cash flow account classification must use the protected RPC");
 assert.ok(accountingUi.includes('value="cash_flow"'), "Financial reports UI must expose the cash flow statement");
-assert.ok(accountingUi.includes('row.cash_flow_category==="excluded"?0'), "Excluded accounts must not affect cash flow totals");
+const cashDisplaySql=readFileSync("supabase/migrations/20261220113052_accounting_cash_flow_and_journal_display.sql","utf8");
+assert.ok(accountingUi.includes("cashMetrics.inflow") && cashDisplaySql.includes("cash_flow_category<>'excluded'"), "Excluded accounts must not affect cash flow totals");
 assert.ok(databaseTypes.includes("accounting_cash_flow_statement:"), "Generated types must include cash flow report RPC");
 assert.ok(databaseTypes.includes("cash_flow_category: string"), "Generated types must include account cash flow classification");
 console.log("Cash flow statement contract checks passed: cash/bank counterpart mapping, account classification, branch permission and UI integration.");

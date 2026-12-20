@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Plus, CheckCircle2, FileSpreadsheet, Lock, XCircle, Eye, GitBranch } from "lucide-react";
 import type { Language } from "../../i18n";
 import { supabase } from "../../lib/supabase";
+import { financialReports } from "../../lib/financialReports";
 import { getErpScope, getDatabaseError, localDateString } from "../../lib/erp";
 import { downloadExcelFile } from "../../lib/export";
 import { formatDate, currencyLabel } from "../../lib/format";
@@ -26,6 +27,7 @@ export default function BudgetsPage({language,canWrite=false}:{language:Language
  const [budgets,setBudgets]=useState<Budget[]>([]),[accounts,setAccounts]=useState<Account[]>([]),[centers,setCenters]=useState<CostCenter[]>([]);
  const [branchId,setBranchId]=useState(""),[organizationId,setOrganizationId]=useState(""),[currency,setCurrency]=useState("EGP");
  const [selectedId,setSelectedId]=useState(""),[actuals,setActuals]=useState<ActualRow[]>([]);
+ const [totals,setTotals]=useState({budget:0,actual:0,variance:0});
  const [loading,setLoading]=useState(true),[saving,setSaving]=useState(false),[busy,setBusy]=useState("");
  const [error,setError]=useState(""),[notice,setNotice]=useState("");
  const [createOpen,setCreateOpen]=useState(false),[lineOpen,setLineOpen]=useState(false);
@@ -34,10 +36,10 @@ export default function BudgetsPage({language,canWrite=false}:{language:Language
  const [lineDraft,setLineDraft]=useState({accountId:"",costCenterId:"",month:thisMonth,amount:""});
 
  const loadActuals=useCallback(async(id:string)=>{
-   if(!db||!id){setActuals([]);return;}
-   const {data,error:rpcError}=await db.rpc("financial_budget_vs_actual",{p_budget_id:id});
+   if(!db||!id){setActuals([]);setTotals({budget:0,actual:0,variance:0});return;}
+   const {data,error:rpcError}=await financialReports.budgetDisplay(id);
    if(rpcError)throw rpcError;
-   setActuals((data||[]) as ActualRow[]);
+   const display:any=data?.[0]||{};setActuals((display.rows||[]) as ActualRow[]);setTotals({budget:Number(display.metrics?.budget||0),actual:Number(display.metrics?.actual||0),variance:Number(display.metrics?.variance||0)});
  },[db]);
 
  const load=useCallback(async(keepSelection=true)=>{
@@ -63,8 +65,7 @@ export default function BudgetsPage({language,canWrite=false}:{language:Language
  useEffect(()=>{void load(false);},[language]); // eslint-disable-line react-hooks/exhaustive-deps
 
  const selected=budgets.find(b=>b.id===selectedId)||null;
- const totals=useMemo(()=>actuals.reduce((acc,row)=>({budget:acc.budget+Number(row.budget_amount||0),actual:acc.actual+Number(row.actual_amount||0)}),{budget:0,actual:0}),[actuals]);
- const totalVariance=totals.actual-totals.budget;
+ const totalVariance=totals.variance;
 
  async function selectBudget(id:string){
    setSelectedId(id);setError("");

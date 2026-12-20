@@ -9,11 +9,12 @@ const source = readFileSync("src/modules/treasury/TreasuryPage.tsx", "utf8");
 const journalSource = readFileSync("src/lib/journalSource.ts", "utf8");
 
 assert.match(source, /async function openAccountStatement\(/, "Account statement loader must exist");
-assert.match(source, /fetchAllRpc<any>\(\(\)=>\(db as any\)\.rpc\("treasury_account_statement",\{p_branch_id:scope\.branchId,p_account_id:glAccountId,p_from:from\|\|null,p_to:to\|\|null\}\)\)/, "Statement must page through the treasury_account_statement RPC (server-side branch/status/period filtering + exchange-rate conversion)");
+const financialServices=readFileSync("src/lib/financialReports.ts","utf8");
+assert.ok(source.includes("fetchAllRpc<any>(()=>financialReports.treasuryStatementDisplay(") && financialServices.includes('"treasury_statement_display"'), "Statement must page through the treasury service");
 assert.doesNotMatch(source, /\.from\("journal_lines"\)\.select\("id,journal_id,debit,credit,description,currency_code,exchange_rate,party_id,journals!inner/, "Statement must not download raw journal_lines + embedded journals to aggregate in the browser");
 assert.match(source, /journal_desc:l\.journal_description\|\|"",journal_kind:journalKindFromRow\(l\)/, "Statement must map the RPC journal header fields into the same row shape (desc/type)");
 assert.match(source, /acctStmtRequestRef/, "Statement loader must guard against stale responses overwriting a newer account");
-assert.match(source, /rpc\("account_balance_as_of",\{p_branch_id:scope\.branchId,p_account_id:glAccountId,p_before_date:from\}\)/, "Statement opening balance for a period must come from the account_balance_as_of RPC (same conversion as get_treasury_balances)");
+assert.ok(source.includes("financialReports.accountBalanceBefore(") && financialServices.includes('"account_balance_as_of"'), "Opening balance must use the shared account balance service");
 const c3Migration = readFileSync("supabase/migrations/20261218090000_server_aggregation_c3.sql", "utf8");
 assert.match(c3Migration, /create or replace function public\.treasury_account_statement\(/, "Server-side treasury statement RPC migration must exist");
 assert.match(c3Migration, /language plpgsql stable security invoker set search_path = ''/, "Statement RPC must be security invoker with a pinned search_path");

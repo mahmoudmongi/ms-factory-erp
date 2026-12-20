@@ -2,6 +2,8 @@ import { readFileSync } from "node:fs";
 import { strict as assert } from "node:assert";
 
 const dashboard = readFileSync("src/modules/dashboard/DashboardPage.tsx", "utf8");
+const indicators = readFileSync("src/lib/financialIndicators.ts", "utf8");
+const treasuryMigration = readFileSync("supabase/migrations/20261220111359_dashboard_finance_display.sql", "utf8");
 const drilldown = readFileSync("src/modules/dashboard/dashboardDrilldown.ts", "utf8");
 const settings = readFileSync("src/modules/settings/SettingsPage.tsx", "utf8");
 const app = readFileSync("src/App.tsx", "utf8");
@@ -11,7 +13,9 @@ for (const key of ["kCash", "kReceivable", "kPayable", "kNetProfit", "kStockValu
   assert.ok(!dashboard.includes(`key:"${key}"`), `duplicate metric card ${key} must not reappear in the top cards`);
 }
 // Wallets are their own financial card backed by wallet_accounts, never folded into cash/bank.
-assert.match(dashboard, /from\("wallet_accounts"\)\.select\("gl_account_id"\)/, "Dashboard must load wallet GL accounts for the wallets card");
+assert.match(dashboard, /indicators\.treasuryDisplay\(\)/, "Dashboard must use the treasury display service");
+assert.match(indicators, /dashboard_treasury_display/);
+assert.match(treasuryMigration, /public\.wallet_accounts/);
 assert.match(dashboard, /finHas\("wallets"\)/, "Wallets card must be toggleable via financial keys");
 assert.match(dashboard, /treasurySnapshot\.wallets/, "Wallets card must render the wallets snapshot value");
 assert.match(drilldown, /key === "wallets"/, "Wallets drilldown branch must exist");
