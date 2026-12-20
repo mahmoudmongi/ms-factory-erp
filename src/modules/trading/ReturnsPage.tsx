@@ -271,12 +271,13 @@ export default function ReturnsPage({language,kind,canWrite=false,canTreasuryVie
  const filteredHeaders=headers;
  useEffect(()=>{
    if(!canTreasuryView||!supabase)return;
-   const ids=headers.map(h=>h.id);
+   const settlementHeaders=selectedReturn&&!headers.some(h=>h.id===selectedReturn.id)?[...headers,selectedReturn]:headers;
+   const ids=settlementHeaders.map(h=>h.id);
    let alive=true;
    const timer=window.setTimeout(()=>{void(async()=>{
     try{
      const scope=await getErpScope();
-      const invIds=[...new Set(headers.filter(h=>h.status==="posted").map(h=>isSales?h.sales_invoice_document_id:h.purchase_invoice_document_id).filter(Boolean))] as string[];
+      const invIds=[...new Set(settlementHeaders.filter(h=>h.status==="posted").map(h=>isSales?h.sales_invoice_document_id:h.purchase_invoice_document_id).filter(Boolean))] as string[];
       const paidRes=invIds.length?await (supabase as any).rpc("invoice_settlement_for_branch",{p_branch_id:scope.branchId,p_invoice_ids:invIds}):{data:[],error:null};
       if(alive&&!paidRes.error)setInvoicePaidTotals(new Map(((paidRes.data||[]) as any[]).map((x:any)=>[x.invoice_document_id,{paid:Number(x.paid_amount||0),total:Number(x.invoice_total||0),returned:Number(x.returned_amount||0)}])));
       const allocRes=ids.length?await fetchRowsInChunks<any>((chunk)=>db.from("cash_document_return_allocations").select("cash_document_id,sales_return_id,purchase_return_id,allocated_amount").in(isSales?"sales_return_id":"purchase_return_id",chunk),ids):{data:[],error:null};
@@ -289,7 +290,7 @@ export default function ReturnsPage({language,kind,canWrite=false,canTreasuryVie
     }catch{ if(alive)setSettlements([]); }
    })();},250);
    return ()=>{alive=false;window.clearTimeout(timer);};
-  },[filteredHeaders,canTreasuryView,isSales]);
+  },[headers,selectedReturn,canTreasuryView,isSales]);
   const total=registerSummary.totalBase;
  const visibleHeaders=filteredHeaders;
  async function fetchReturnRegisterPage(branchId:string,offset:number,limit:number){
