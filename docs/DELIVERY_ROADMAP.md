@@ -1724,7 +1724,7 @@ No PR25/PR26, Production data, Production Worker, Supabase reset, or migration l
 
 - [x] RLS policies match exactly: 193/193.
 - [x] Public views match exactly: 11/11.
-- [x] Trigger definitions match: 69/69; constraint inventory is 943 per environment with equivalent one-sided-positive journal-line checks.
+- [x] Trigger definitions match: 68/68 public user triggers (plus six PostgreSQL event triggers per environment); constraint inventory is 943 per environment with equivalent one-sided-positive journal-line checks.
 - [x] The nine Production-only private Manager import functions have no EXECUTE grants to PUBLIC, anon, authenticated, or service_role.
 - [x] Identified one historical zero-quantity `subcontract_receipt` stock movement linked to MGR-PO-26; there is no corresponding receipt row and the movement has no stock quantity effect. Preserve pending source review.
 - [ ] Migration ledger has duplicate same-name `enforce_positive_one_sided_journal_lines` entries due a repeated idempotent no-op apply (Test `20261220010709`, Production `20261220010716`, in addition to prior entries). Do not edit ledger rows manually; use a supported history reconciliation plan.
