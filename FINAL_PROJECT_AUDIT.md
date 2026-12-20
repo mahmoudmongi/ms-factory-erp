@@ -163,3 +163,34 @@ A transaction-wrapped dry run of the two source-controlled journal-line party-at
 - PR #51 (`hotfix/first-subcontract-stage-warehouse-20261220` → `main`) is open and mergeable.
 - CI run `50563425686` completed SUCCESS: `build`, `edge-functions`, and `db-invariants` all passed. The build includes the updated operational contract asserting NULL warehouse for the first subcontract stage and a required selected warehouse for later stages.
 - PR #51 has not been merged. The project instruction requires separate approval before any Production Worker change; merging to `main` triggers the Production build/deployment. PR25 and PR26 remain untouched.
+
+
+## Live QA transactional verification — 2026-12-20
+
+All write-path checks below ran only against Supabase Test project `zscquwqjcjdzswbwzvsc`, inside explicit transactions that were rolled back. No Production write was performed.
+
+- **Raw-material issue:** insufficient stock was rejected atomically; the valid issue completed with the expected stock movements and job transition; repeating the request was rejected without a second issue.
+- **External subcontract dispatch:** dispatch before material issue was rejected. For the first external stage, a non-NULL warehouse produced the expected SQLSTATE `22023` guard and left the operation, transaction and custody tables unchanged. Repeating the call with `NULL` succeeded and created exactly one operation-send transaction and one custody-dispatch row.
+- **Expense voucher:** a valid EGP 100 draft with a matching allocation was created; an EGP 99 allocation against an EGP 100 voucher was rejected with `23514`.
+- **Manual journal:** a balanced EGP 100/100 journal posted successfully; an unbalanced EGP 100/90 draft could not be posted and remained draft (`23514`).
+- **Reasoned edits:** blank reasons were rejected with `22023` by invoice-line, trade-document-line, purchase-return and sales-return edit RPCs.
+- **Post-rollback verification:** no QA voucher, journal, stock fixture or operation-send/custody rows remained; the financial period was closed again and the operation's sent quantity remained zero.
+- CI run `50562862440` passed build, Edge Functions and DB invariants; the DB invariant job reports **114/114 passing**. PR #51's latest run `50563425686` also passed all three jobs.
+
+The first-stage warehouse mismatch is therefore closed at the database/source level on `development-next`: the UI sends `NULL` for stage 1 and requires a branch-valid WIP warehouse for later stages. The same fix is in Development Worker #256 (source commit `548667ef5eed90a5b265bd0019bb9877dd2a4962`). Production still runs the old main baseline; PR #51 is open but is not merged or deployed because a separate Production approval is required.
+
+## Production MGR-PO-26 reversal-chain clarification — 2026-12-20
+
+The zero-quantity `subcontract_receipt` row is not an un-reversed receipt:
+- Original posted journal `MF-D073B12D405147` transferred EGP 29,877.408 from WIP 1310 to finished goods 1320.
+- Posted reversal `MF-62C2E8465B8E44` has `reversal_of` pointing to that original journal and explicitly records that goods were never received and the 480-unit receipt was reversed to zero on 2026-12-15.
+- The original/reversal pair nets to zero in WIP and finished goods. The zero-quantity stock movement remains historical evidence only; no receipt row exists and no stock quantity was added.
+- Material issues of EGP 25,200.000 and EGP 4,677.408 plus the EGP 225.000 freight cost leave EGP 30,102.408 in WIP, matching account 1310. No new receipt or reversal is appropriate.
+
+The Manager API Lacoste totalCost EGP 175,065.00 exceeds the Excel snapshot EGP 31,015.00 by EGP 144,050.00, exactly 335 sold units × EGP 430.00; Manager invoice 138 reports costOfSales zero. This is an API valuation-summary discrepancy, not authority to change ERP inventory. The separate GL/FIFO residuals remain documented in the Manager reconciliation report.
+
+## UI and tooling limitations
+
+A read-only authenticated browser context was available, but no browser interaction/control action was available for full UI acceptance. The Development page snapshot showed zero warehouses/loading while an authenticated SQL role query returned six visible Test warehouses; this requires a browser refresh and interactive Network/Console check before UI acceptance can pass. The Production dashboard snapshot showed stock value EGP 428,719.7 and zero production-receipt value, consistent with the read-only database checks.
+
+The repository has no `lint` script or configured ESLint command in `package.json`; TypeScript checking is included in the successful build, but a separate lint result cannot be claimed.
