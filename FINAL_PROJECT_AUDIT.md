@@ -207,3 +207,11 @@ A read-only Production recheck confirmed the MGR-PO-26 zero-quantity movement is
 MGR-PO-27/28 have no ERP receipts, stock movements, costs or related journals. Their Manager Complete status and 2026-12-06 item snapshot do not prove accepted goods. No stock or financial adjustment was made.
 
 Main Production branch GL/FIFO comparison was rechecked: account 1300 EGP 197,339.3668 vs FIFO EGP 197,410.0184 (−70.6516); account 1320 EGP 264,191.4467 vs FIFO EGP 231,309.6649 (+32,881.7818); WIP 1310 EGP 30,102.408. All scoped to the main Production organization/branch.
+
+
+### Subsequent-stage live QA extension — 2026-12-20
+
+A synthetic two-stage subcontract fixture was created only inside a Test transaction:
+- Stage 2 with no source warehouse was rejected with SQLSTATE 22023.
+- After recording an accepted 360-unit receipt from stage 1 into a branch-valid WIP warehouse, dispatch of stage 2 through that warehouse succeeded and created exactly one send transaction plus one custody dispatch.
+- The transaction was rolled back. Follow-up queries confirmed the temporary stage, receipt transaction, send transaction and custody rows were all absent; the original job and first stage returned to their prior draft/pending/zero-completed state.
