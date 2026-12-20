@@ -221,7 +221,8 @@ export default function InternalProductionPage({language,canWrite=false,createOn
  function openBom(){setBomDraft({product_id:"",variant_id:"",output_quantity:"1"});setBomDraftLines([{material_product_id:"",variant_id:"",unit_code:"",quantity:"1",expected_waste_percent:"0"}]);setError("");setModal("bom");}
  function openOrder(){setOrderDraft({product_id:"",variant_id:"",bom_id:"",order_number:"MO-"+new Date().getFullYear()+"-"+String(orderCount+1).padStart(4,"0"),planned_quantity:"1",planned_start:localDateString(),planned_end:"",notes:"",manufacturing_unit_cost:"0"});setError("");setModal("order");}
  // Dashboard shortcut: same action as this page's own "New production order" button.
- useCreateIntent("productionOrder", () => { if (!isActive) return false; setTab("orders"); openOrder(); });
+ const retryCreateIntent = useCreateIntent("productionOrder", () => { if (!isActive || loading) return false; setTab("orders"); openOrder(); });
+ useEffect(()=>{ if(isActive && !loading) retryCreateIntent(); },[isActive,loading]);
  async function saveBom(e:FormEvent<HTMLFormElement>){
   e.preventDefault();if(!supabase)return;
   const lines=bomDraftLines.filter(x=>x.material_product_id&&Number(x.quantity)>0);
