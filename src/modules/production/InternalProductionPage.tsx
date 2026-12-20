@@ -43,12 +43,12 @@ const copy={
  en:{title:"In-house Manufacturing",subtitle:"Bills of materials, production orders, direct material issue from the warehouse, and finished output.",boms:"Bills of Materials",orders:"Production Orders",newBom:"New BOM",newOrder:"New Production Order",product:"Finished Product",variant:"Variant (Size/Color)",outputQty:"BOM Output Quantity",material:"Material",qty:"Quantity",waste:"Expected Waste %",addMaterial:"Add Material",bomVersion:"Version",active:"Active",inactive:"Inactive",number:"Order No.",planned:"Planned",produced:"Accepted Output",due:"Due Date",status:"Status",draft:"Draft",released:"Released",inProgress:"In Progress",ready:"Ready to Receive",completed:"Completed",release:"Release",issue:"Issue Materials",cost:"Add Cost",receive:"Receive Output",warehouse:"Warehouse",consumed:"Consumed",returned:"Returned",wasteQty:"Actual Waste",costType:"Cost Type",description:"Description",amount:"Amount",currency:"Currency",rate:"Exchange Rate",totalCost:"Total Cost",pieceCost:"Manufacturing Cost per Piece",pieceCostTotal:"Total Piece Manufacturing Cost",editPieceCost:"Edit Piece Cost",unitCostReason:"Reason for Editing Piece Cost",unitCostSaved:"Manufacturing cost per piece updated.",unitCostNegative:"Manufacturing cost per piece cannot be negative.",unitCostNote:"The manufacturing cost per piece can be edited only before output receipt starts, and the reason is recorded in the audit log.",materialsValue:"Net Issued Materials Value",additionalCosts:"Additional Costs",reworkValue:"Rework Materials Value",additionalCostsTotal:"Additional Costs Total",date:"Date",received:"Received",accepted:"Accepted",rejected:"Rejected",remaining:"Remaining",receipts:"Receipt Batches",batchNotes:"Batch Notes",notes:"Notes",save:"Save",cancel:"Cancel",refresh:"Refresh",loading:"Loading…",empty:"No records found.",required:"Complete the required fields.",saved:"Saved successfully.",releasedMsg:"Production order released and material requirements generated from its BOM.",issuedMsg:"Materials issued and stock movements recorded.",costMsg:"Production cost recorded.",receivedMsg:"Receipt batch recorded and cumulative production, inventory and cost updated.",noBom:"No active BOM exists for this product.",costNote:"Materials issued from the warehouse are charged in full to the production order cost on receipt. Output can be received in batches; accepted units enter inventory and rejected units are expensed as manufacturing waste.",actions:"Actions",search:"Search order number or product code...",allStatuses:"All statuses",clearFilters:"Clear filters",materials:"Materials",issued:"Issued",progress:"Progress",saveChanges:"Save changes",editReasonShared:"Reason for edit",noChanges:"No changes to save.",reasonRequired:"Enter a reason for the edit to save changes.",detailSaved:"Production order changes saved.",detailSaveNote:"Edit the fields directly, then press Save changes to record all edits with one reason.",newMaterials:"New Materials",removedOnSave:"Removed on save"}
 };
 
-export default function InternalProductionPage({language,canWrite=false,isActive=true,initialOrderId="",onOrderOpened}:{language:Language;canWrite?:boolean;isActive?:boolean;initialOrderId?:string;onOrderOpened?:()=>void}){
+export default function InternalProductionPage({language,canWrite=false,createOnly=false,isActive=true,initialOrderId="",onOrderOpened}:{language:Language;canWrite?:boolean;createOnly?:boolean;isActive?:boolean;initialOrderId?:string;onOrderOpened?:()=>void}){
  const ar=language==="ar",t=copy[language];
  const [tab,setTab]=useState<"boms"|"orders">("orders");
  const [products,setProducts]=useState<Product[]>([]),[variants,setVariants]=useState<ProductVariant[]>([]),[warehouses,setWarehouses]=useState<Warehouse[]>([]),[units,setUnits]=useState<Unit[]>([]),[productUnits,setProductUnits]=useState<ProductUnit[]>([]);
  const [boms,setBoms]=useState<Bom[]>([]),[bomLines,setBomLines]=useState<BomLine[]>([]);
- const [orders,setOrders]=useState<Order[]>([]),[,setMaterials]=useState<Material[]>([]);
+ const [orders,setOrders]=useState<Order[]>([]),[orderCount,setOrderCount]=useState(0),[,setMaterials]=useState<Material[]>([]);
  const [,setReceipts]=useState<Receipt[]>([]),[,setCosts]=useState<Cost[]>([]),[baseCurrency,setBaseCurrency]=useState("EGP");
  const [,setReworkMaterials]=useState<ReworkMaterial[]>([]);
  const [query,setQuery]=useState(""),[statusFilter,setStatusFilter]=useState("all"),[bomQuery,setBomQuery]=useState(""),[dateFilterResetKey,setDateFilterResetKey]=useState(0),[dateRange,setDateRange]=useState({from:"",to:""}),[sortKey,setSortKey]=useState<"created"|"number"|"product"|"planned_start"|"planned_quantity"|"produced"|"rejected"|"progress"|"status"|"notes">("number"),[sortDirection,setSortDirection]=useState<"asc"|"desc">("desc"),[loading,setLoading]=useState(true),[saving,setSaving]=useState(false),[actionId,setActionId]=useState("");
@@ -79,11 +79,13 @@ export default function InternalProductionPage({language,canWrite=false,isActive
     cachedRows<Product>(supabase.from("products").select("id,sku,name_ar,name_en,barcode,base_unit,product_kind,default_warehouse_id,can_manufacture,can_purchase_ready").eq("organization_id",scope.organizationId).eq("is_active",true).order("sku"),referenceKey+"products",force),
     cachedRows<Warehouse>(supabase.from("warehouses").select("id,code,name_ar,name_en,warehouse_type").eq("branch_id",scope.branchId).eq("is_active",true).order("code"),referenceKey+"warehouses",force),
     fetchAllRows(supabase.from("boms").select("id,product_id,variant_id,version,output_quantity,is_active")),
-    fetchAllRows(supabase.from("production_orders").select("id,order_number,product_id,variant_id,bom_id,planned_quantity,produced_quantity,rejected_quantity,status,planned_start,planned_end,notes,manufacturing_unit_cost,created_at").eq("branch_id",scope.branchId).order("created_at",{ascending:false})),
+    createOnly?supabase.from("production_orders").select("id",{count:"exact",head:true}).eq("branch_id",scope.branchId):fetchAllRows(supabase.from("production_orders").select("id,order_number,product_id,variant_id,bom_id,planned_quantity,produced_quantity,rejected_quantity,status,planned_start,planned_end,notes,manufacturing_unit_cost,created_at").eq("branch_id",scope.branchId).order("created_at",{ascending:false})),
     supabase.from("organizations").select("base_currency").eq("id",scope.organizationId).single(),
     cachedRows<Unit>(supabase.from("units_of_measure").select("code,name_ar,name_en").eq("is_active",true).order("code"),referenceKey+"units",force)
    ]);
    if(p.error)throw p.error;if(w.error)throw w.error;if(b.error)throw b.error;if(o.error)throw o.error;if(org.error)throw org.error;if(u.error)throw u.error;
+   const orderRows=(createOnly?[]:(o.data||[])) as Order[];
+   const nextOrderCount=createOnly?Number((o as any).count||0):orderRows.length;
    setBaseCurrency(org.data.base_currency||"EGP");setCostDraft(v=>({...v,currency_code:v.currency_code||org.data.base_currency||"EGP"}));
    const bomIds=(b.data||[]).map(x=>x.id),productIds=(p.data||[]).map(x=>x.id);
    const [vr,pu,bl]=await Promise.all([
@@ -94,7 +96,7 @@ export default function InternalProductionPage({language,canWrite=false,isActive
    if(vr.error)throw vr.error;if(pu.error)throw pu.error;if(bl.error)throw bl.error;
    orderChildrenLoadedRef.current.clear();orderChildrenPendingRef.current.clear();orderChildrenDataRef.current={materials:[],receipts:[],costs:[],reworkMaterials:[]};
    setProducts((p.data||[]) as Product[]);setVariants((vr.data||[]) as ProductVariant[]);setProductUnits((pu.data||[]) as ProductUnit[]);setWarehouses((w.data||[]) as Warehouse[]);setUnits((u.data||[]) as Unit[]);setBoms((b.data||[]) as Bom[]);
-   setBomLines((bl.data||[]) as BomLine[]);setOrders((o.data||[]) as Order[]);setMaterials([]);
+   setBomLines((bl.data||[]) as BomLine[]);setOrders(orderRows);setOrderCount(nextOrderCount);setMaterials([]);
    setReceipts([]);setCosts([]);setReworkMaterials([]);
   }catch(e){setError(getDatabaseError(e,language));}finally{setLoading(false);}
  }
@@ -217,7 +219,7 @@ export default function InternalProductionPage({language,canWrite=false,isActive
  const statusText=(s:string)=>s==="draft"?t.draft:s==="released"?t.released:s==="in_progress"?t.inProgress:s==="ready_to_receive"?t.ready:s==="completed"?t.completed:s;
 
  function openBom(){setBomDraft({product_id:"",variant_id:"",output_quantity:"1"});setBomDraftLines([{material_product_id:"",variant_id:"",unit_code:"",quantity:"1",expected_waste_percent:"0"}]);setError("");setModal("bom");}
- function openOrder(){setOrderDraft({product_id:"",variant_id:"",bom_id:"",order_number:"MO-"+new Date().getFullYear()+"-"+String(orders.length+1).padStart(4,"0"),planned_quantity:"1",planned_start:localDateString(),planned_end:"",notes:"",manufacturing_unit_cost:"0"});setError("");setModal("order");}
+ function openOrder(){setOrderDraft({product_id:"",variant_id:"",bom_id:"",order_number:"MO-"+new Date().getFullYear()+"-"+String(orderCount+1).padStart(4,"0"),planned_quantity:"1",planned_start:localDateString(),planned_end:"",notes:"",manufacturing_unit_cost:"0"});setError("");setModal("order");}
  // Dashboard shortcut: same action as this page's own "New production order" button.
  useCreateIntent("productionOrder", () => { if (!isActive) return false; setTab("orders"); openOrder(); });
  async function saveBom(e:FormEvent<HTMLFormElement>){
