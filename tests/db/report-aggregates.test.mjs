@@ -434,3 +434,15 @@ test('display metrics: voucher picker supplies collectible amounts', async () =>
   assert.equal(Number(display[0].collectible_total),Math.max(0,Number(source[0].outstanding_amount)+Number(source[0].paid_amount)-Number(source[0].journal_settled_amount)));
   await db.close();
 });
+
+test('display metrics: operational reports supply headline totals', async () => {
+  const db=await openDb();
+  await asUser(db,USER_A);
+  const { rows: display }=await db.query(`select * from public.report_operational_finance_display('${BRANCH_A}','sales',null,null)`);
+  const { rows: source }=await db.query(`select * from public.report_document_totals('${BRANCH_A}','sales_invoice',null,null)`);
+  assert.equal(Number(display[0].metrics.total),source.reduce((n,r)=>n+Number(r.amount_base||0),0));
+  assert.equal(Number(display[0].metrics.count),source.length);
+  const { rows: products }=await db.query(`select * from public.report_operational_finance_display('${BRANCH_A}','profitability',null,null)`);
+  assert.equal(Number(products[0].metrics.average),Number(products[0].metrics.total)-Number(products[0].metrics.secondary));
+  await db.close();
+});
