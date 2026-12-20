@@ -7,11 +7,11 @@ const treasury = readFileSync("src/modules/treasury/TreasuryPage.tsx", "utf8");
 // Bank reconciliation must only offer posted entries for the same bank,
 // currency and statement cutoff; draft/unposted items are never matchable.
 assert.ok(
-  treasury.includes('.from("cash_documents").select("id,document_number,document_date,document_type,party_id,payment_method,cash_box_id,bank_account_id,currency_code,exchange_rate,amount,reference_number,notes,status,journal_id,posted_at,production_order_id,subcontract_job_id").eq("status","posted").eq("bank_account_id",activeRecon.bank_account_id).eq("currency_code",reconBank?.currency_code||"").lte("document_date",activeRecon.statement_date)'),
+  treasury.includes('.from("cash_documents").select("id,document_number,document_date,document_type,party_id,payment_method,cash_box_id,bank_account_id,currency_code,exchange_rate,amount,reference_number,notes,status,journal_id,posted_at,production_order_id,subcontract_job_id").eq("branch_id",scope.branchId).eq("status","posted").eq("bank_account_id",activeRecon.bank_account_id).eq("currency_code",reconBank?.currency_code||"").lte("document_date",activeRecon.statement_date)'),
   "Reconciliation candidates must be fetched server-side for the selected bank/currency and statement date"
 );
 assert.ok(
-  treasury.includes('.from("cash_transfers").select("id,transfer_number,transfer_date,source_type,source_cash_box_id,source_bank_account_id,source_wallet_account_id,destination_type,destination_cash_box_id,destination_bank_account_id,destination_wallet_account_id,currency_code,exchange_rate,amount,reference_number,notes,status,journal_id").eq("status","posted").eq("currency_code",reconBank?.currency_code||"").lte("transfer_date",activeRecon.statement_date).or('),
+  treasury.includes('.from("cash_transfers").select("id,transfer_number,transfer_date,source_type,source_cash_box_id,source_bank_account_id,source_wallet_account_id,destination_type,destination_cash_box_id,destination_bank_account_id,destination_wallet_account_id,currency_code,exchange_rate,amount,reference_number,notes,status,journal_id").eq("branch_id",scope.branchId).eq("status","posted").eq("currency_code",reconBank?.currency_code||"").lte("transfer_date",activeRecon.statement_date).or('),
   "Reconciliation candidates must include only server-filtered posted transfers for the selected bank and cutoff"
 );
 for (const rpc of [
