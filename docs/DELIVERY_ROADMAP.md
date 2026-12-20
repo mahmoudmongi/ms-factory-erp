@@ -1718,3 +1718,13 @@ No PR25/PR26, Production data, Production Worker, Supabase reset, or migration l
 - [x] Executed one-time read-only secret preflight. Run `50562871163` confirmed all five required GitHub Actions secrets are empty/unavailable: `PRODUCTION_DATABASE_URL`, `B2_BUCKET`, `B2_KEY_ID`, `B2_APP_KEY`, `B2_REGION`.
 - [x] Preflight exited before database connection or B2 bucket access. No backup or object mutation occurred.
 - [ ] Add the five values through GitHub repository Actions Secrets (never in source/chat), rerun preflight, verify Production ref and B2 bucket access, then run guarded backup and isolated restore drill.
+
+
+## Further live parity check — 2026-12-20
+
+- [x] RLS policies match exactly: 193/193.
+- [x] Public views match exactly: 11/11.
+- [x] Trigger definitions match: 69/69; constraint inventory is 943 per environment with equivalent one-sided-positive journal-line checks.
+- [x] The nine Production-only private Manager import functions have no EXECUTE grants to PUBLIC, anon, authenticated, or service_role.
+- [x] Identified one historical zero-quantity `subcontract_receipt` stock movement linked to MGR-PO-26; there is no corresponding receipt row and the movement has no stock quantity effect. Preserve pending source review.
+- [ ] Migration ledger has duplicate same-name `enforce_positive_one_sided_journal_lines` entries due a repeated idempotent no-op apply (Test `20261220010709`, Production `20261220010716`, in addition to prior entries). Do not edit ledger rows manually; use a supported history reconciliation plan.
