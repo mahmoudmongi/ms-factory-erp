@@ -52,6 +52,21 @@ const stages = readFileSync("src/modules/production/ProductionStagesPage.tsx", "
 const app = readFileSync("src/App.tsx", "utf8");
 const accounting = readFileSync("src/modules/accounting/AccountingPage.tsx", "utf8");
 
+assert.ok(
+  stages.includes('const requiresDispatchWarehouse=(op:Operation)=>!op.subcontract_job_id||operations.some(x=>x.subcontract_job_id===op.subcontract_job_id&&x.sequence_no<op.sequence_no)'),
+  "First subcontract external stage must transfer directly from the primary subcontractor; later stages require a source warehouse"
+);
+assert.ok(
+  stages.includes('p_warehouse_id:needsWarehouse?sendDraft.warehouse_id:null'),
+  "First subcontract stage dispatch must send NULL warehouse; later stages must send the selected WIP warehouse"
+);
+assert.ok(
+  stages.includes('(needsWarehouse&&!sendDraft.warehouse_id)') &&
+  stages.includes('activeNeedsDispatchWarehouse&&<label>'),
+  "First subcontract stage must not require or display a warehouse selector"
+);
+
+
 for (const rpc of [
   "create_bom_with_variant",
   "create_production_order_with_variant",
@@ -350,7 +365,7 @@ console.log("Custom field validation migration contract passed: definition looku
 
 assert.ok(stages.includes("canWriteSubcontracting") && stages.includes("canWriteProduction"), "External stages must enforce separate production and subcontracting permissions.");
 assert.ok(app.includes('allowedModules.includes("production")||allowedModules.includes("subcontracting")'), "Subcontracting-only users must be able to open external stages.");
-assert.ok(stages.includes("p_warehouse_id:sendDraft.warehouse_id"), "Every external-stage dispatch must send its required warehouse.");
+assert.ok(stages.includes("p_warehouse_id:needsWarehouse?sendDraft.warehouse_id:null"), "Later-stage dispatches must send the selected warehouse while the first subcontract stage sends NULL.");
 assert.ok(!stages.includes("شكري اسعد"), "External stage defaults must not hard-code a contractor.");
 assert.ok(stages.includes("dispatchableQuantity(op)"), "Stage dispatch quantity must be capped by prior accepted output.");
 assert.ok(databaseTypes.includes("create_external_subcontract_operation") && databaseTypes.includes("dispatch_subcontract_external_operation") && databaseTypes.includes("receive_subcontract_external_operation"), "External subcontract RPC typings must exist.");
