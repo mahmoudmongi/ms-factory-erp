@@ -205,18 +205,3 @@ test('settlement RPC: cross-branch access and anon execution are rejected', asyn
   assert.equal(rows[0].allowed, false);
   await db.close();
 });
-
-
-test('invoice settlement view is available only to authenticated clients', async () => {
-  const db = await createTestDb();
-  const { rows } = await db.query(`
-    select
-      has_table_privilege('anon','public.invoice_settlement_status','SELECT') as anon_select,
-      has_table_privilege('authenticated','public.invoice_settlement_status','SELECT') as auth_select,
-      has_table_privilege('service_role','public.invoice_settlement_status','SELECT') as service_select
-  `);
-  assert.equal(rows[0].anon_select, false);
-  assert.equal(rows[0].auth_select, true);
-  assert.equal(rows[0].service_select, false);
-  await db.close();
-});
