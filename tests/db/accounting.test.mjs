@@ -2366,3 +2366,15 @@ test('manual journal posting enforces account normal-balance direction', async (
   assert.match(definition, /Manual journal line direction contradicts account nature/);
   await db.close();
 });
+
+
+test('journal reversal is blocked while manufacturing receipts reference its cost journal', async () => {
+  const db = await createTestDb();
+  const { rows } = await db.query(`
+    select pg_get_functiondef('private.reverse_journal_impl(uuid,date,text)'::regprocedure) as definition
+  `);
+  const definition = rows[0].definition;
+  assert.match(definition, /production_receipts[\s\S]*manufacturing_cost_journal_id/);
+  assert.match(definition, /subcontract_job_receipts[\s\S]*manufacturing_cost_journal_id/);
+  await db.close();
+});
