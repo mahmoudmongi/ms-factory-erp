@@ -6,6 +6,7 @@ const clearPolicyMigration = readFileSync("supabase/migrations/20261210170000_er
 const logger = readFileSync("src/lib/errorLog.ts", "utf8");
 const main = readFileSync("src/main.tsx", "utf8");
 const boundary = readFileSync("src/components/WorkspaceErrorBoundary.tsx", "utf8");
+const serviceWorker = readFileSync("public/sw.js", "utf8");
 const app = readFileSync("src/App.tsx", "utf8");
 const settings = readFileSync("src/modules/settings/SettingsPage.tsx", "utf8");
 const page = readFileSync("src/modules/settings/ErrorLogsPage.tsx", "utf8");
@@ -41,6 +42,7 @@ assert.match(main, /vite:preloadError/, "A stale lazy chunk after deployment mus
 assert.match(main, /ms-factory-chunk-reload-at/, "Chunk reload recovery must be throttled to avoid reload loops.");
 assert.match(boundary, /classifyError\(error\.message\)\.category === "chunk-load"/, "Chunk-load failures must be distinguished from application runtime errors.");
 assert.match(boundary, /chunkLoadFailed \? window\.location\.reload\(\)/, "The workspace retry action must hard-reload stale chunk failures.");
+assert.match(serviceWorker, /fetch\(request, \{ cache: "no-store" \}\)/, "Online navigations must bypass stale cached HTML after a deployment.");
 assert.match(main, /logAppError\(error, "service-worker"\)/);
 assert.match(boundary, /logAppError\(error, "react-boundary"/);
 assert.match(app, /<WorkspaceErrorBoundary title=\{isArabic\?"مساحة العمل"/);
