@@ -94,7 +94,7 @@ A one-time, read-only GitHub Actions preflight was run on commit `53aa7ca1be3251
 
 - Rechecked RLS: all 193 public policies match exactly between Test and Production.
 - Rechecked views: all 11 public views match exactly.
-- Rechecked triggers: 69 in each environment; all trigger names and trigger definitions match. Ten trigger-function hashes differ, but the corresponding function text differences are formatting/whitespace-only in the reviewed definitions.
+- Rechecked triggers: 68 public user triggers in each environment; all trigger names and trigger definitions match. Ten trigger-function hashes differ, but the corresponding function text differences are formatting/whitespace-only in the reviewed definitions.
 - Rechecked constraints: 943 in each environment. The `journal_lines` one-sided-positive rule is enforced in both environments, but under different constraint names/overlapping weaker checks. Test has `journal_lines_exactly_one_side_positive`; Production has the equivalent stronger expression as `journal_lines_check`. The stock-movement single-direction checks are also semantically equivalent. No invalid journal-line amounts exist in either environment.
 - Raw function-definition hashes differ for 51 same-signature functions. A simple comment/whitespace normalization reduced this to 16 residual text differences; manual review found most are formatting, and the journal wrapper structure difference is behaviorally equivalent (both paths set `journals.is_manual_entry=true`). No substantive behavior divergence was established in the reviewed set. One private manual-journal helper is Test-only; nine Production-only `mgr_import_*` private functions have no EXECUTE grants for PUBLIC, anon, authenticated, or service_role.
 - The one zero-quantity Production stock movement found is linked to MGR-PO-26 (`subcontract_receipt`, quantity_in=0, quantity_out=0). MGR-PO-26 still has no subcontract receipt row. The zero movement has no stock-quantity effect; retain it as historical evidence and do not delete it without source-document review.
@@ -124,7 +124,7 @@ A lexical SQL comparison was run across 444 same-signature public/private functi
 - Only six function definitions remain textually different.
 - All six were reviewed: `create_journal_draft` uses a Test-only private helper while Production sets the same `is_manual_entry=true` flag in the public wrapper; `create_quality_inspection`, both draft-return wrappers, and both product guard triggers differ only in formatting/terminator layout. No material behavior difference was identified in this six-function set.
 - One Test-only private helper (`create_manual_journal_draft_impl`) and nine Production-only private `mgr_import_*` helpers remain; the nine Production-only helpers have no EXECUTE grants to PUBLIC, anon, authenticated or service_role.
-- All 626 public index definitions match exactly, all 193 RLS policies match exactly, all 11 public views match exactly, all 69 trigger definitions match, and the 943-constraint inventories have only semantically equivalent naming/overlap differences in the reviewed journal/stock direction checks.
+- All 626 public index definitions match exactly, all 193 RLS policies match exactly, all 11 public views match exactly, all 68 public user trigger definitions match, and the 943-constraint inventories have only semantically equivalent naming/overlap differences in the reviewed journal/stock direction checks.
 - The remaining confirmed structural column delta is Production-only `created_at` on `journals` and `stock_movements`. Decide whether to backport to Test; do not fabricate historical timestamps.
 
 This means the 37/61 migration-only history is not evidence of 98 missing schema objects. Catalog parity is substantially closer than the ledger suggests, but the migration files still require per-file review before reconciling history.
@@ -194,3 +194,7 @@ The Manager API Lacoste totalCost EGP 175,065.00 exceeds the Excel snapshot EGP 
 A read-only authenticated browser context was available, but no browser interaction/control action was available for full UI acceptance. The Development page snapshot showed zero warehouses/loading while an authenticated SQL role query returned six visible Test warehouses; this requires a browser refresh and interactive Network/Console check before UI acceptance can pass. The Production dashboard snapshot showed stock value EGP 428,719.7 and zero production-receipt value, consistent with the read-only database checks.
 
 The repository has no `lint` script or configured ESLint command in `package.json`; TypeScript checking is included in the successful build, but a separate lint result cannot be claimed.
+
+
+### Final trigger-count clarification
+The final catalog query counted 68 non-internal user triggers in the public schema in each project (plus six PostgreSQL event triggers). Earlier 69-trigger references were superseded by this final query. All 68 public trigger names and definitions match.
