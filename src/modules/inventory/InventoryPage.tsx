@@ -146,28 +146,31 @@ export default function InventoryPage({language,canWrite=false,isActive=true}:{l
    ]);
    if(p.error)throw p.error;if(w.error)throw w.error;if(o.error)throw o.error;if(mt.error)throw mt.error;setMovementsTotal(mt.count||0);setMovementsHasMore(((m?.data||[]) as Movement[]).length===MOVEMENT_PAGE_SIZE);
    const productRows=p.data||[],productIds=productRows.map(x=>x.id);
-   const [unitResult,variantResult]=await Promise.all([
+   const transferIds=(tr||[]).map((x:any)=>x.id);
+   const countIds=(sc||[]).map((x:any)=>x.id);
+   // Initialize the source maps before starting lookups. The source-number
+   // lookups do not depend on unit catalogs, transfer lines, count lines or
+   // FIFO, so all of those follow-up requests can share one parallel phase.
+   sourceLookupRef.current={receiptNumbers:new Map(),salesReturnNumbers:new Map(),purchaseReturnNumbers:new Map(),productionNumbers:new Map(),subcontractNumbers:new Map(),transferNumbers:new Map(((tr||[]) as any[]).map((row:any)=>[row.id,String(row.transfer_number||"")])),countNumbers:new Map(((sc||[]) as any[]).map((row:any)=>[row.id,String(row.count_number||"")])),documentsById:new Map()};
+   const [unitResult,variantResult,unitCatalogResult,transferLineResult,countLineResult,fifoResult]=await Promise.all([
      productIds.length?fetchRowsInChunks<UnitMapping>((chunk)=>(supabase as any).from("product_units").select("id,product_id,unit_code,conversion_to_base,is_purchase_unit,is_sales_unit").in("product_id",chunk),productIds):{data:[],error:null},
-     productIds.length?fetchRowsInChunks<Variant>((chunk)=>supabase!.from("product_variants").select("id,product_id,size_code,color_code,barcode").in("product_id",chunk).order("id"),productIds):{data:[],error:null}
-    ]);
+     productIds.length?fetchRowsInChunks<Variant>((chunk)=>supabase!.from("product_variants").select("id,product_id,size_code,color_code,barcode").in("product_id",chunk).order("id"),productIds):{data:[],error:null},
+     supabase.from("units_of_measure").select("code,name_ar,name_en").eq("is_active",true).order("code"),
+     transferIds.length?fetchRowsInChunks<any>((chunk)=>(supabase as any).from("stock_transfer_lines").select("transfer_id,product_id,variant_id,entered_quantity,unit_code").in("transfer_id",chunk).order("id"),transferIds):{data:[],error:null},
+     countIds.length?fetchRowsInChunks<any>((chunk)=>(supabase as any).from("stock_count_lines").select("id,stock_count_id,product_id,variant_id,system_quantity,counted_quantity,variance_quantity,unit_cost,unit_code,notes").in("stock_count_id",chunk).order("id"),countIds):{data:[],error:null},
+     supabase.rpc("inventory_fifo_aging",{p_branch_id:scope.branchId,p_as_of_date:localDateString()}),
+     ensureMovementSourceLookups((m?.data||[]) as Movement[])
+   ]);
    if(unitResult.error)throw unitResult.error;if(variantResult.error)throw variantResult.error;
+   if(transferLineResult.error)throw transferLineResult.error;if(countLineResult.error)throw countLineResult.error;
+   if(fifoResult.error)throw fifoResult.error;
    const variantRows=(variantResult.data||[]) as Variant[];
-   const unitCatalogResult=await supabase.from("units_of_measure").select("code,name_ar,name_en").eq("is_active",true).order("code");
    if(!unitCatalogResult.error)setUnitCatalog(unitCatalogResult.data||[]);
    const unitMap=new Map<string,UnitMapping[]>();
    for(const unit of (unitResult.data||[]) as UnitMapping[]){const list=unitMap.get(unit.product_id)||[];list.push(unit);unitMap.set(unit.product_id,list);}
    const productRowsWithUnits=productRows.map(product=>({...product,units:unitMap.get(product.id)||[]})) as Product[];
-   const transferIds=(tr||[]).map((x:any)=>x.id);
-   const transferLineResult=transferIds.length?await fetchRowsInChunks<any>((chunk)=>(supabase as any).from("stock_transfer_lines").select("transfer_id,product_id,variant_id,entered_quantity,unit_code").in("transfer_id",chunk).order("id"),transferIds):{data:[],error:null};
-   if(transferLineResult.error)throw transferLineResult.error;
    const lineRows=transferLineResult.data||[];
-   const countIds=(sc||[]).map((x:any)=>x.id);
-   const countLineResult=countIds.length?await fetchRowsInChunks<any>((chunk)=>(supabase as any).from("stock_count_lines").select("id,stock_count_id,product_id,variant_id,system_quantity,counted_quantity,variance_quantity,unit_cost,unit_code,notes").in("stock_count_id",chunk).order("id"),countIds):{data:[],error:null};
-   if(countLineResult.error)throw countLineResult.error;
    const countLineRows=countLineResult.data||[];
-   const fifoResult=await supabase.rpc("inventory_fifo_aging",{p_branch_id:scope.branchId,p_as_of_date:localDateString()});if(fifoResult.error)throw fifoResult.error;
-   sourceLookupRef.current={receiptNumbers:new Map(),salesReturnNumbers:new Map(),purchaseReturnNumbers:new Map(),productionNumbers:new Map(),subcontractNumbers:new Map(),transferNumbers:new Map(((tr||[]) as any[]).map((row:any)=>[row.id,String(row.transfer_number||"")])),countNumbers:new Map(((sc||[]) as any[]).map((row:any)=>[row.id,String(row.count_number||"")])),documentsById:new Map()};
-    await ensureMovementSourceLookups((m?.data||[]) as Movement[]);
     const sourceMap:Record<string,string>={};
     for(const movement of ((m?.data||[]) as Movement[])){const label=movementLabelFor(movement);if(label)sourceMap[movement.id]=label;}
     setMovementSources(sourceMap);
