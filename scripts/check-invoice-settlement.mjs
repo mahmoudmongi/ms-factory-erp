@@ -9,6 +9,7 @@ const permissionMigration = readFileSync("supabase/migrations/20261207090000_inv
 const invokerMigration = readFileSync("supabase/migrations/20261207110000_invoice_settlement_invoker_security.sql", "utf8");
 const purchaseDisplayMigration = readFileSync("supabase/migrations/20261220130700_purchase_invoice_display_refund_parity.sql", "utf8");
 const purchaseRegisterMigration = readFileSync("supabase/migrations/20261220130800_purchase_invoice_register_cost_filter_parity.sql", "utf8");
+const registerOptimizationMigration = readFileSync("supabase/migrations/20261220130900_invoice_register_settlement_join_optimization.sql", "utf8");
 
 assert.match(migration, /create or replace view public\.invoice_settlement_status/);
 assert.match(migration, /d\.status='posted'/);
@@ -63,6 +64,9 @@ assert.match(purchases, /invoiceOutstanding\(i\.id\)/, "Purchase list outstandin
 assert.match(purchaseRegisterMigration, /create or replace view public\.invoice_register/, "Purchase invoice amount filters and sorting must use the server-side register view");
 assert.match(purchaseRegisterMigration, /security_barrier=true,security_invoker=true/, "The register view must retain invoker and barrier security");
 assert.match(purchaseRegisterMigration, /purchase_invoice_additional_cost_for_document/, "Purchase register totals must include companion costs before filtering and sorting");
+assert.match(registerOptimizationMigration, /settlement_rows as materialized/, "Register settlement rows must be materialized once per query");
+assert.match(registerOptimizationMigration, /left join settlement_rows s on s\.invoice_document_id=d\.id/, "Register must join settlement rows set-wise rather than laterally per invoice");
+assert.match(registerOptimizationMigration, /purchase_grouped_costs as materialized/, "Purchase companion costs must be aggregated set-wise");
 assert.match(invoiceDocument, /additionalCostsTotal/, "Invoice document total must include companion additional costs");
 assert.match(invoiceDocument, /for \(const cost of additionalCosts\) totalRow/, "Invoice document must print one total row per additional-cost account");
 
