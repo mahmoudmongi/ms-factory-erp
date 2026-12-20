@@ -48,6 +48,8 @@ assert.match(readFileSync("supabase/migrations/20261220114125_report_cash_settle
 assert.match(reports, /report==="invoiceAllocations"\?\[t\.document,t\.date,t\.party,t\.amount,t\.cashPaid,t\.journalPaid,t\.returned,t\.paid,t\.outstanding,t\.status\]/, "Invoice allocations report must show cash, manual journals, returns, paid and outstanding");
 assert.match(purchases, /rpc\("purchase_invoice_display"/, "Purchase invoice detail costs must be loaded through the server display RPC");
 assert.match(purchases, /rpc\("purchase_invoice_register_display"/, "Purchase register totals and page summaries must come from the server display RPC");
+assert.match(purchases, /async function ensureInvoiceLines\(/, "Purchase invoice line details must be fetched on demand");
+assert.doesNotMatch(purchases, /fetchCachedRowsInChunks<InvoiceLine>/, "The purchase register must not bulk-fetch line details for every invoice on the page");
 assert.match(purchaseDisplayMigration, /MGRJV-P/, "Server companion lookup must key by the MGRJV-P<n> journal number");
 assert.match(purchaseDisplayMigration, /Reversal of MGRJV-P/, "Server display must net companion reversal journals");
 assert.match(purchaseDisplayMigration, /reversal_of/, "Server display must use the indexed reversal link");
