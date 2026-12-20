@@ -50,3 +50,31 @@
 
 ## عند الفشل
 رسالة الـWorkflow ستسرد المتغيرات الناقصة صراحة. تحقق من: وجود الأسرار الخمسة، صحة منطقة الباكت و`B2_REGION`، وأن مفتاح التطبيق له صلاحيات الباكت الثلاث.
+
+
+## Production backup preflight — 2026-12-20
+
+<badge>BLOCKED — required secrets unavailable</badge>
+
+A one-time read-only GitHub Actions preflight (run `50562871163`, commit `53aa7ca1be3251933eb46e52e633db1e9f15a74e`) checked secret presence without printing values. All five variables were empty/unavailable in that workflow context:
+
+- `PRODUCTION_DATABASE_URL`
+- `B2_BUCKET`
+- `B2_KEY_ID`
+- `B2_APP_KEY`
+- `B2_REGION`
+
+The job exited before attempting a Production database connection or any B2 operation. No backup was created, no bucket object was read/written/deleted, and no restore was attempted. The temporary preflight workflow was removed after the result was recorded.
+
+If these values are stored as GitHub Environment secrets rather than repository/organization secrets, the production backup workflow must declare the exact Environment name; otherwise add them to the repository/organization Actions secret scope used by the workflow. Never commit or paste secret values into source, logs, or chat.
+
+### Required sequence to resume
+
+1. Make all five secrets available to the production backup workflow and rerun a presence-only preflight.
+2. Confirm the database URL resolves to Production project `kgnucuzqiauufyiageez` without printing the URL.
+3. Verify B2 endpoint/bucket access using the configured region and scoped application key.
+4. Only after both checks pass, run the guarded Production backup and verify remote object size, SHA-256 manifest and `pg_restore --list` TOC.
+5. Run the restore drill in a disposable PostgreSQL service/container inside GitHub Actions (cloud runner), never over Production or the live QA database. Validate critical table counts and accounting/inventory invariants, then discard the disposable target.
+6. Record the backup object key, timestamp, checksum, retention and restore-drill result in this runbook.
+
+The production backup workflow currently lives on `development-next`; the default `main` branch's QA backup workflow remains unchanged. Do not replace it, and do not claim backup/restore readiness until a real backup and isolated restore drill pass.
