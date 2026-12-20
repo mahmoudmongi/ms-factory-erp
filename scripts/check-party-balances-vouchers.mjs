@@ -86,7 +86,9 @@ assert.match(treasury, /Number\(x\.invoice_total\|\|0\)-\(returnedByInvoice\.get
 assert.match(treasury, /const partyPromise=cachedRows<Party>/, "Treasury party lookup must start independently from invoice settlement enrichment");
 assert.match(treasury, /setParties\(\(partyResult\.data\|\|\[\]\) as Party\[\]\)/, "Party options must be published immediately after the party query resolves");
 assert.match(treasury, /void matchingWork\.catch/, "Invoice/return enrichment must continue in the background without blocking the voucher picker");
-assert.doesNotMatch(treasury, /refreshVoucherParties|void refreshVoucherParties\(\)/, "Opening a voucher must not trigger a redundant forced party refetch");
+assert.match(treasury, /if\(parties\.length&&Date\.now\(\)-partyRefreshAtRef\.current>60_000\)void refreshVoucherParties\(\)/, "Party freshness refresh must be throttled to once per minute and only when cached parties are already available");
+assert.match(treasury, /partyRefreshAtRef\.current=Date\.now\(\)/, "Successful party loads must reset the freshness throttle");
+assert.doesNotMatch(treasury, /function openVoucher\(v:"receipt"\|"payment"\)\{\s*void refreshVoucherParties/, "Opening a voucher must not block on or unconditionally trigger a forced party refetch");
 
 assert.doesNotMatch(treasury, /from\("document_lines"\)\.select\("document_id,line_total"\)\.in\("document_id",chunk\),invoiceIds/, "Voucher picker must not download every invoice line to compute totals");
 
