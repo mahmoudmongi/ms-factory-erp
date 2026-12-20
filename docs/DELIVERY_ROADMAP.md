@@ -1624,3 +1624,32 @@ This confirms Production security remediation is not a one-line toggle. It is a 
 - [x] Cloudflare Preview trigger ما زال مربوطاً بـdevelopment-next وSupabase Test. آخر Preview deployment ظاهر عند 2026-12-20 00:14:50 UTC، version d118a050-c013-454f-8fe0-f91d2bc49015؛ Cloudflare build المقابل كان running عند آخر تحقق.
 - [x] لم يتم تعديل أو نشر Cloudflare Production Worker.
 - [ ] لا يُعلن اكتمال CI أو Preview deployment قبل وصول كل العمليات إلى terminal success.
+
+## تحديث التسليم — توافق الواجهة، مؤشرات الأداء، والاختبارات المجمعة
+
+### آخر إصلاحات
+- [x] 20261220044000_index_manager_import_manufacturing_cost_fks.sql — أضيف فهرسان لعمودي FK في private.manager_import_manufacturing_costs. الجدول فارغ (0 rows) في Test وProduction؛ Production Advisor لم يعد يعرض unindexed_foreign_keys (كان 2).
+- [x] 20261220045000_compat_reasoned_legacy_invoice_line_rpc.sql — أُضيف جسر توافق مؤقت للواجهة الإنتاجية القديمة: public.update_draft_invoice_line القديم ما زال يعمل لـauthenticated، لكنه يحول العملية إلى update_draft_invoice_line_with_reason بسبب ثابت واضح في سجل التدقيق. الوصول المباشر إلى private.update_draft_invoice_line ما زال ممنوعاً عن أدوار التطبيق، وanon/service_role لا يملكان تنفيذ الـwrapper. هذا يمنع كسر الواجهة الحالية قبل نشر الواجهة الجديدة على Production Worker.
+- [x] واجهة development-next تستعمل بالفعل update_draft_invoice_line_with_reason مع سبب صريح عند حفظ الكميات الافتراضية.
+- [x] جُمعت اختبارات العقود الجديدة في tests/db/final-parity-contracts.test.mjs لتقليل إعادة تشغيل PGlite لكل اختبار؛ الاختبار الواحد يغطي القيود المحاسبية، FIFO، تسويات الفروع، صلاحيات RPC، قيود التصنيع، والتوافق القديم.
+
+### Supabase Advisors
+- [x] Production: لا توجد Critical Security issues، ولا توجد unindexed_foreign_keys بعد إضافة الفهرسين.
+- [x] Security Advisor يعرض فقط auth_leaked_password_protection كـWARN؛ يلزم تفعيله من Supabase Auth Dashboard.
+- [i] يوجد 5 INFO من نوع rls_enabled_no_policy على جداول private.manager_import_*؛ هذه الجداول RLS عليها مفعّل ولا توجد سياسات (الافتراضي منع الوصول)، ولا توجد صلاحيات جدول لـanon/authenticated/service_role، كما تم قفل دوال mgr_import_* أمام أدوار التطبيق.
+- [i] unused_index INFO: 324 في Test و161 في Production. لم نحذف أي فهرس؛ إحصاءات الاستخدام قصيرة/حديثة ولا تكفي لتقرير حذف فهارس ERP.
+
+### Backup / Restore
+- [x] تمت مراجعة .github/workflows/backup.yml: يثبت postgresql-client وawscli، ويستهدف Production فقط عبر EXPECTED_SUPABASE_PROJECT_REF=kgnucuzqiauufyiageez، ويرفع إلى Backblaze B2 مع retention حذف تلقائي للنسخ الأقدم.
+- [ ] لم نشغّل Backup workflow: لا تتوفر أداة آمنة للتحقق من أسماء GitHub Secrets metadata، كما أن التشغيل يصدّر Production إلى B2 وقد يحذف نسخاً قديمة حسب RETAIN_DAYS. يلزم تحقق إعداد الأسرار واعتماد تشغيل النسخة/الاحتفاظ قبل التنفيذ.
+- [ ] Backup/Restore Drill ما زال مفتوحاً؛ لا يوجد إثبات لاستعادة نسخة إلى قاعدة مؤقتة معزولة.
+- [ ] workflow_dispatch/schedule مرتبطان بالفرع الافتراضي main؛ لا ندمج development-next إلى main ضمن هذه الجلسة.
+
+### حالة CI وCloudflare
+- [ ] CI run 50558932931 (#2775) على commit e1a655a86a981058f136d7447695180d1bb5957e: Edge Functions PASS؛ build contract وdb-invariants كانا قيد التنفيذ عند آخر تحقق.
+- [ ] Cloudflare Preview build للالتزام 08ca7e150a8db72ddfa6a812a8f1aabbfd90c79a كان running، والالتزام 548667ef5eed90a5b265bd0019bb9877dd2a4962 كان queued. آخر Preview deployment المؤكد version 92b00ff3-81ae-4ce0-99f2-744e9368c27f، ويشمل واجهة reasoned RPC.
+- [x] Production Worker ms-factory-erp لم يتم تغييره أو نشره. جسر التوافق في قاعدة البيانات يحافظ على عمل الواجهة القديمة إلى حين اعتماد نشر Production منفصل.
+
+### Migration Ledger (إعادة قياس)
+- Test: 399 entries؛ Production: 420 entries؛ 357 normalized shared names؛ 37 Test-only؛ 61 Production-only.
+- توجد أسماء مكررة تاريخياً (5 في Test و2 في Production). لم نعدّل migration history يدوياً؛ يلزم إغلاق اختلافات السجل بمراجعة SQL/schema لا بإدخال ledger rows.
