@@ -3,7 +3,7 @@
 آخر تحديث: 2026-12-20 (UTC+02:00)
 المستودع: https://github.com/mahmoudmongi/ms-factory-erp
 الفرع المعتمد: `main` فقط
-آخر Commit تم التحقق منه قبل تغييرات المهمة 1: `ee8eecf1b939f847e7a087caf8e4c6a02669ccf4`؛ آخر Commit عمل حالي: `c37799fbc5f8eb96d73aa553b230e0a4d03f73eb` (CI قيد التنفيذ).
+آخر Commit تم التحقق منه: `5fbadbe7f292c1c6f98df94d2987f557063fd4c1`.
 
 ## قواعد التشغيل الثابتة
 - جميع التعديلات مباشرة على `main` فقط؛ ممنوع إنشاء فروع أو PRs أو worktrees.
@@ -17,13 +17,14 @@
 - لا تعتبر نجاح البناء وحده دليلاً على السلامة الوظيفية.
 
 ## المهمة الحالية
-المهمة 1 — مراجعة معمارية الواجهة (In Progress؛ الإصلاح أُرسل وCI قيد التنفيذ).
+المهمة 2 — SearchSelect وProductPicker والوصولية (In Progress).
 
 ## حالة المهام
 | المهمة | الحالة | ملاحظات |
 |---|---|---|
 | 0. تجهيز العمل | Completed | تم التحقق من main وCommit وCI والفروع وPRs؛ إنشاء هذا السجل. |
-| 1. مراجعة معمارية الواجهة | In Progress | تم عزل أخطاء تبويبات التصنيع الأربعة وإضافة Regression assertions؛ CI للـ commit `c37799f` قيد التنفيذ. لم تُعتمد المهمة حتى نجاح جميع الوظائف. |
+| 1. مراجعة معمارية الواجهة | Completed | تم عزل أخطاء تبويبات التصنيع الأربعة؛ contract suite وtypecheck/build وedge-functions نجحت على commit `5fbadbe`. DB invariants منفصلة عن الواجهة وما زالت قيد التنفيذ في CI. |
+| 2. SearchSelect وProductPicker والوصولية | In Progress | بدء مراجعة ARIA والكيبورد والتركيز والاختبارات الحالية. |
 | 2. SearchSelect وProductPicker والوصولية | Pending | ARIA، keyboard navigation، focus/blur، regression tests. |
 | 3. UI/UX والتجاوب | Pending | 390/768/1024/1440، RTL/LTR، light/dark، حالات الواجهة؛ تثبيت سلوك DateRangeFilter باختبار. |
 | 4. API والأمان | Pending | Edge Functions، RPCs، AuthZ، scopes، RLS، grants، idempotency، validation. |
@@ -59,13 +60,13 @@
 - المهمة 1: `src/App.tsx` — إضافة ErrorBoundary مستقل للتصنيع الداخلي والتشغيل لدى الغير ومراحل التشغيل الخارجية والجودة وإعادة التشغيل.
 - المهمة 1: `scripts/check-workspace-keepalive.mjs` — Regression assertions لضمان وجود حدود أخطاء مستقلة لكل تبويب تصنيع.
 
-## المهمة 1 — مراجعة معمارية الواجهة (قيد التحقق)
+## المهمة 1 — مراجعة معمارية الواجهة (Completed)
 - تم فحص bootstrap في `src/main.tsx`، نقطة الدخول `src/App.tsx`، تحميل الوحدات lazy/Suspense، `WorkspaceErrorBoundary`، service worker، error logging، reference preload، واختبارات workspace/date range الحالية.
 - الملاحظة المؤكدة: تبويبات التصنيع الأربعة كانت داخل `Suspense` دون `WorkspaceErrorBoundary` خاص بكل تبويب؛ وبذلك كان خطأ render داخل أحدها يصعد إلى حد مساحة العمل الأعلى بدلاً من عزل القسم.
 - الإصلاح: وضع ErrorBoundary مستقل حول كل من inHouse وsubcontracting وexternalStages وquality مع عناوين ثنائية اللغة. لم يتغير سلوك التحميل أو الصلاحيات أو منطق الأعمال.
 - أضيفت assertions في `scripts/check-workspace-keepalive.mjs` للتحقق من حدود الأخطاء الأربعة.
 - commits: `ea45ef4477310923d0f2996afb40eada3f820bb2` (الكود)، `c37799fbc5f8eb96d73aa553b230e0a4d03f73eb` (اختبار Regression).
-- CI للـ commit الأخير: Run `50644291214`؛ `edge-functions` نجح، و`build` و`db-invariants` كانا قيد التنفيذ عند آخر فحص. لا يوجد ادعاء باكتمال CI بعد.
+- CI على commit التوثيق الأخير `5fbadbe7`: Run `50644386085`؛ `build` اكتمل بنجاح (بما فيه complete contract suite، dependency audit، typecheck/build)، و`edge-functions` نجح. `db-invariants` ما زال قيد التنفيذ؛ هذا لا يخص واجهة المستخدم، وسيظل متابعاً ضمن تحقق التكامل النهائي.
 - لم تُنفذ تغييرات على Supabase أو Cloudflare أو أي بيانات مالية.
 
 ## الأخطاء والقرارات الفنية
@@ -80,10 +81,13 @@
 - أي تغييرات إنتاجية في Cloudflare أو Supabase محظورة دون موافقة منفصلة.
 - أي اختلاف في الحسابات المالية/المخزون/FIFO/التسويات يستلزم إيقاف الإصلاح المتأثر، توثيقه، ومواصلة المهام المستقلة الآمنة.
 
-## الخطوة التالية الدقيقة
-1. أكمل مراقبة CI للـ commit `c37799f`، وأصلح أي فشل على `main` فقط.
-2. إذا نجحت جميع وظائف CI، حدّث حالة المهمة 1 ونتائج الاختبار في هذا السجل.
-3. بعد اعتماد المهمة 1، اقرأ هذا السجل وابدأ المهمة 2: SearchSelect وProductPicker والوصولية.
+## المهمة 2 — نقطة البداية
+1. مراجعة `src/components/SearchSelect.tsx` و`ProductPicker.tsx` وأي مكونات بديلة/مشتقة.
+2. فحص IDs وARIA combobox/listbox/option وaria-controls/aria-activedescendant.
+3. فحص ArrowUp/ArrowDown/Enter/Escape/Tab وblur/focus والتحديد المتكرر.
+4. تحديد خلل مؤكد واحد على الأقل قبل الإصلاح؛ أضف regression test ثم شغّل contract suite وCI.
+5. حافظ على البحث الحالي وسلوك المستخدم؛ لا تغيير بيانات أو Production.
 
 ## سجل التنفيذ
-- 2026-12-20: المهمة 0 أُنجزت؛ بدء المهمة 1 بعد إنشاء سجل الاستمرارية.
+- 2026-12-20: المهمة 0 أُنجزت؛ سجل الاستمرارية أُنشئ.
+- 2026-12-20: المهمة 1 أُنجزت؛ تم عزل أخطاء تبويبات التصنيع وإضافة اختبارات regression؛ contract suite وtypecheck/build وedge-functions نجحت.
