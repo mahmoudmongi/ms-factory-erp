@@ -1,0 +1,60 @@
+# FINAL PROJECT AUDIT — MS Factory ERP
+
+**Assessment time:** 2026-12-20 03:00 +02:00  
+**Status:** `NOT READY — REMAINING BLOCKERS`  
+**Repository branch:** `development-next`  
+**Audited commit:** `5d4214fe4eb5789e581faf507bf9d26b9e043d08`
+
+## Executive result
+
+The latest GitHub CI run on the audited commit is fully successful (run `50559454777`, push event): build/typecheck, application contract suite, dependency security audit, Edge Function typecheck, and database invariants all passed. Live Supabase and Cloudflare state was re-read. This does **not** establish Production readiness: migration history still diverges, UI and authenticated manufacturing E2E acceptance are incomplete, Auth leaked-password protection remains disabled, and Production backup/restore has not been proven.
+
+## Verified live evidence
+
+### GitHub
+- Repository: `mahmoudmongi/ms-factory-erp`; branch `development-next`.
+- HEAD: `5d4214fe4eb5789e581faf507bf9d26b9e043d08`.
+- Latest CI run: `50559454777`, completed successfully. Jobs: `build`, `edge-functions`, `db-invariants` — all success.
+- Open PR inventory returned PR #26 only; it is draft, open, and non-mergeable. PR25/PR26 were not modified.
+- Default branch remains `main`. Its `.github/workflows/backup.yml` is the QA backup workflow; Production backup workflow exists on `development-next` only.
+
+### Supabase
+- Test: `ms-factory-erp-Test`, project `zscquwqjcjdzswbwzvsc`; migration ledger **399**.
+- Production: `MS-Factory-ERP`, project `kgnucuzqiauufyiageez`; migration ledger **420**.
+- Normalized migration-name comparison: **357 shared**, **37 Test-only**, **61 Production-only**. The differences are not safe to reconcile by replaying historical migrations or editing ledger rows. Several Production-only migrations have data/reconciliation semantics.
+- Public catalog comparison: 103 tables in each environment; same table-name set. Eleven public views, 193 public policies and 626 public indexes in each environment.
+- The only detected public table-column differences are Production-only `created_at` columns on `stock_movements` and `journals`. No synthetic timestamps were added.
+- Security issue scan on both environments currently returns only `auth_leaked_password_protection` warning; Critical-severity query on Production returned no findings.
+- Catalog scan: 0 public SECURITY DEFINER functions, 0 unsafe/missing search_path among SECURITY DEFINER functions, and 0 public SECURITY DEFINER functions executable by anon. Private SECURITY DEFINER functions exist (227 Test / 235 Production); authenticated has USAGE on schema `private` and EXECUTE on many private functions (199 Test / 198 Production). Their API exposure and least-privilege intent still need a complete review; do not infer they are publicly reachable solely from catalog counts.
+- No matching 22023 or dispatch-related rows were returned from `public.error_logs` in the last 24 hours on either environment. This is not proof that the original user-reported failure is resolved.
+- No migration, data write, balance change, FIFO rebuild, or Production mutation was performed in this audit.
+
+### Cloudflare
+- Account connection identified one account; Development Worker `ms-factory-erp-dev` latest deployment is version `c23c622c-949a-490a-8897-f5f814625415`, deployment #256, at 2026-12-20 00:24:44 UTC.
+- Production Worker `ms-factory-erp` latest deployment is unchanged from 2026-12-19 20:21:43 UTC. No Production Worker mutation or deployment was made.
+- Dev Worker version metadata reports no additional resource bindings. Existing roadmap records Workers Builds linked to `development-next` and Test project settings; the version API response itself does not independently expose the build's Supabase environment variables.
+- Browser connector could not access an originating browser session, so UI acceptance was not performed.
+
+### Backup and reconciliation
+- Production backup workflow is present on `development-next`, guarded by expected project ref `kgnucuzqiauufyiageez`. Default branch `main` still contains the separate QA backup workflow.
+- GitHub Secrets metadata cannot be safely inspected with the available connector. Therefore no backup was started and no Restore Drill was claimed.
+- Manager ↔ ERP evidence is documented in `docs/MANAGER_ERP_RECONCILIATION_20261219.md`. The outstanding differences require original source documents and dated valuation/COGS evidence. No stock receipt, stock adjustment, journal, FIFO rebuild, or financial correction was made.
+
+## Work performed in this session
+1. Re-read GitHub branch, open PR, current commit, workflow runs/jobs, backup workflows, delivery roadmap, and Manager reconciliation report.
+2. Re-read Test and Production migration ledgers, issues/advisors, table catalogs, and selected security catalog properties.
+3. Compared live table/column signatures and key catalog counts.
+4. Re-read Cloudflare account, Development and Production Worker deployment histories, settings, secrets metadata names, and Development deployed-version metadata.
+5. Created this audit, remaining-task register, and deployment report; updated the delivery roadmap on `development-next`.
+
+## Explicit exclusions
+- No PR25/PR26 changes or merges.
+- No Production Worker deployment or configuration change.
+- No Supabase project deletion/reset.
+- No manual migration-ledger edits or blind migration replay.
+- No Production data, stock, FIFO, journal, settlement, or balance changes.
+- No backup run before secret-presence verification; no Restore Drill without a verified backup and isolated restore target.
+
+## Final decision
+
+`NOT READY — REMAINING BLOCKERS`. A green CI and healthy project connections are necessary but insufficient. See `FINAL_REMAINING_TASKS.md` and `FINAL_DEPLOYMENT_REPORT.md`.
