@@ -1830,3 +1830,11 @@ See root-level FINAL_PROJECT_AUDIT.md, FINAL_REMAINING_TASKS.md, FINAL_DEPLOYMEN
 - A read-only Main-branch query found 15 posted account-1320 journals with no matching stock-movement journal link; aggregate net effect is credit EGP 66,751.7227.
 - Examples: FIFO-RESTATE-2026 debit EGP 50,071.2500; FIFO-CUT-PHANTOM debit EGP 3,364.9500; MGR-PO-26 reversal MF-62C2AC2137E74F credit EGP 29,877.4080; Lacoste invoice-138 COGS correction MF-D038B39AE12D48 credit EGP 72,469.4465; ADJREC09 credit EGP 16,922.6749.
 - These are GL-only corrections/reclassifications, not stock movements. The net credit does not independently reconcile the remaining positive account-1320 GL/FIFO delta of EGP 32,881.7818. Obtain journal support and approval; do not recreate movements, rebuild FIFO or reverse entries.
+
+
+## Product-level FIFO value reconciliation — 2026-12-20
+
+- [x] 76 product/warehouse combinations compared: 0 quantity mismatches, 12 value mismatches > EGP 0.01; net FIFO-layer minus movement-derived value EGP 4,313.981513.
+- [x] Tommy historical sales cost example: 550 sales posted 2026-12-11 at blended EGP 386.1252/386.1253; remaining 14-unit FIFO layer from PI-JV-107 is EGP 7,210 vs movement residual EGP 5,405.7554.
+- [x] Current `fifo_unit_cost` has no as-of date parameter; sales posting calls it without invoice date. Historical backdated costing requires review.
+- [ ] No FIFO rebuild function exists in Production DB. Do not rebuild or adjust COGS/GL without tested code and accounting approval.
