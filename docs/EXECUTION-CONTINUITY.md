@@ -3,7 +3,7 @@
 آخر تحديث: 2026-12-20 (UTC+02:00)
 المستودع: https://github.com/mahmoudmongi/ms-factory-erp
 الفرع المعتمد: `main` فقط
-آخر Commit عمل: `93090d2b44fe186f86a39ea0e5ff1557df88e87a`.
+آخر Commit عمل: `93f948e7dd6e4a7012e9a4cffcc8c71bdbf58e33` (CI قيد التنفيذ).
 
 ## قواعد التشغيل الثابتة
 - جميع التعديلات مباشرة على `main` فقط؛ ممنوع إنشاء فروع أو PRs أو worktrees.
@@ -24,10 +24,9 @@
 |---|---|---|
 | 0. تجهيز العمل | Completed | تم التحقق من main وCommit وCI والفروع وPRs؛ إنشاء هذا السجل. |
 | 1. مراجعة معمارية الواجهة | Completed | تم عزل أخطاء تبويبات التصنيع الأربعة؛ contract suite وtypecheck/build وedge-functions نجحت على commit `5fbadbe`. DB invariants منفصلة عن الواجهة وما زالت قيد التنفيذ في CI. |
-| 2. SearchSelect وProductPicker والوصولية | In Progress | بدء مراجعة ARIA والكيبورد والتركيز والاختبارات الحالية. |
 | 2. SearchSelect وProductPicker والوصولية | Completed | CI Run `50644913843` على SHA `93090d2` نجح في build/contract suite وtypecheck وedge-functions؛ اختبار picker الجديد ضمن check:all. DB invariants لا تزال مستقلة وقيد التنفيذ. |
-| 3. UI/UX والتجاوب | In Progress | مراجعة breakpoints، RTL/LTR، light/dark، loading/empty/error/success، واختبار سلوك DateRangeFilter الحالي دون تغييره. |
-| 3. UI/UX والتجاوب | Pending | 390/768/1024/1440، RTL/LTR، light/dark، حالات الواجهة؛ تثبيت سلوك DateRangeFilter باختبار. |
+| 3. UI/UX والتجاوب | In Progress | أضيفت assertions للمقاسات 390/768/1024/1440، RTL/LTR، light/dark، وحالات Loading/Empty/Error/Success؛ Regression test يثبت الضغط المتكرر على الفترة النشطة دون تعديل DateRangeFilter. CI للـ SHA `93f948e` قيد التنفيذ. |
+
 | 4. API والأمان | Pending | Edge Functions، RPCs، AuthZ، scopes، RLS، grants، idempotency، validation. |
 | 5. إدارة المستخدمين والصلاحيات | Pending | admin-create-user، منع privilege escalation، الاتساق والتراجع الذري. |
 | 6. مراجعة الأداء | Pending | Dashboard وSales/Purchase/Invoices/Settlements/Treasury/Inventory/Production/Subcontracting/Reports. |
@@ -60,6 +59,23 @@
 - المهمة 0: `docs/EXECUTION-CONTINUITY.md`.
 - المهمة 1: `src/App.tsx` — إضافة ErrorBoundary مستقل للتصنيع الداخلي والتشغيل لدى الغير ومراحل التشغيل الخارجية والجودة وإعادة التشغيل.
 - المهمة 1: `scripts/check-workspace-keepalive.mjs` — Regression assertions لضمان وجود حدود أخطاء مستقلة لكل تبويب تصنيع.
+
+## المهمة 3 — UI/UX والتجاوب (قيد التحقق)
+- تمت مراجعة قواعد responsive في `styles.css`, `mobile-ux-overrides.css`, `ux-polish.css`، واختبار الواجهة الحالي `check-mobile-layout.mjs`.
+- تغطية نقاط القياس عقدياً: 390px عبر mobile max-width 760px؛ 768px و1024px عبر tablet 761–1024px؛ 1440px عبر desktop min-width 761px.
+- تحقق اتجاه اللغة: App يضبط document direction إلى RTL للعربية وLTR للإنجليزية؛ قواعد الاتجاه موجودة في CSS.
+- تحقق الثيم: App يضبط light/dark، وقواعد dark theme موجودة؛ light هو النمط الأساسي.
+- تحقق حالات Loading/Empty/Error/Success من CSS classes الحالية.
+- لم تُنفذ جلسة متصفح حية لتغيير viewport أو التقاط screenshots؛ لا يُدّعى اجتياز بصري حي.
+- لم يتم تعديل CSS أو سلوك DateRangeFilter. تمت إضافة Regression assertions في `check-date-range-sync.mjs` لتثبيت:
+  - الضغط على اليوم النشط يرجع يوماً.
+  - الأسبوع يرجع 7 أيام.
+  - الشهر والسنة يستخدمان stepping السابق الآمن لنهاية الشهر.
+  - تحديث from/to وإرسال القيم للأب.
+- أضيفت assertions للمقاسات والاتجاه والثيم والحالات في `check-mobile-layout.mjs`.
+- الملفات المعدلة: `scripts/check-date-range-sync.mjs`, `scripts/check-mobile-layout.mjs`.
+- commits: `a9d3ec34` و`93f948e7`.
+- لا تغييرات مالية أو DB أو Production.
 
 ## المهمة 1 — مراجعة معمارية الواجهة (Completed)
 - تم فحص bootstrap في `src/main.tsx`، نقطة الدخول `src/App.tsx`، تحميل الوحدات lazy/Suspense، `WorkspaceErrorBoundary`، service worker، error logging، reference preload، واختبارات workspace/date range الحالية.
