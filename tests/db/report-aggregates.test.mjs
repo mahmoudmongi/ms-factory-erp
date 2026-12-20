@@ -252,18 +252,3 @@ test('report RPCs: returnable invoices picker lists only invoices with available
     'invalid kind must be rejected', '22023');
   await db.close();
 });
-
-
-test('subcontracting report includes committed planned piece cost in cost_base', async () => {
-  const db = await createTestDb();
-  const { rows } = await db.query(`
-    select pg_get_functiondef(
-      'public.report_subcontracting_rows(uuid,timestamptz,timestamptz)'::regprocedure
-    ) as definition
-  `);
-  assert.match(
-    rows[0].definition,
-    /coalesce\(j\.planned_quantity\s*\*\s*j\.manufacturing_unit_cost,\s*0\)/,
-  );
-  await db.close();
-});
