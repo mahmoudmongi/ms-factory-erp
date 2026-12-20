@@ -91,7 +91,7 @@ The idempotent constraint migration `enforce_positive_one_sided_journal_lines` w
 
 - PR #51 is merged and the first-subcontract-stage fix is present in current `main`; the previous "PR open" wording above is superseded by this checkpoint.
 - Cloudflare Production remains 100% on Worker v346. Worker v350 is uploaded with preview only. No deployment or traffic update was performed.
-- `admin-create-user` is ACTIVE on Production v5 and Test v10, `verify_jwt=true` in both; deployed `index.ts` matches `main` byte-for-byte in both projects. Runtime invocation tests remain blocked by the available connector surface; recent logs do not show calls to this function.
+- `admin-create-user` is ACTIVE on Production v5 and Test v10, `verify_jwt=true` in both; deployed `index.ts` matches `main` byte-for-byte in both projects. Runtime invocation tests remain blocked by the available connector surface. Recent `function_edge_logs` rows have blank `function_name` fields, so they cannot confirm whether this function was invoked.
 - CI on docs-only main commit `57f380be032912b253b57ee7045c4f79e403def7` run `50686536077`: build and edge-functions succeeded; db-invariants was still running at the time of this note.
 - Cron: Production 168/168 successful runs in the last seven days; Test 31/31 successful runs in the retained window (history begins 2026-12-19 16:05 UTC). No failures observed.
 - Vault: zero stored secrets in both projects; no application functions reference Vault. Data API Exposed Schemas remain a Dashboard-only verification gate.
