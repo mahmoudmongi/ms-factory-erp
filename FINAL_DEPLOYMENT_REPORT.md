@@ -178,3 +178,10 @@ Tommy sales dated 2026-10-28 through 2026-11-28 were created on 2026-12-11 at bl
 - Production Worker still routes 100% to v346; v350 is preview-only. Deployment is withheld pending explicit Production approval and subsequent UI retest.
 - Deployed Edge Function source parity with `main` was confirmed for `admin-create-user` (Production v5 / Test v10) and `username-login` (Production v5 / Test v4). Runtime invocation tests remain outstanding.
 - Browser interactive acceptance and independent Data API Exposed Schemas verification remain unavailable in the current connected session. Owner confirmed saving `private` unchecked in both Dashboard projects.
+
+
+## Corrected migration reconciliation — 2026-12-21
+
+The previous preliminary name normalization did not strip trailing 14-digit timestamp suffixes. Corrected mapping now removes leading and trailing 14-digit timestamps plus known sync/duplicate suffixes: 395 shared normalized names, 31 Test-only, 55 Production-only; 394 shared version sets differ and one matches. Thirty Production and six Test ledger names have no current main source file; six current source names are absent from both ledgers. See the refreshed CSV/MD mapping.
+- The earlier normalization under-counted matches because it stripped only leading timestamps. The refreshed map also strips trailing timestamps, correctly mapping ledger names such as `invoice_settlement_branch_rpc_20261215130000` to their current source file. No database change was made.
+- Read-only live private SECURITY DEFINER inventory: Production 235 / Test 227; zero missing search_path, 143 / 135 empty paths, 92 non-empty pinned paths each, zero anon/PUBLIC EXECUTE, authenticated EXECUTE 198 / 199. Non-empty paths remain subject to helper dependency review; no settings/grants were modified.
