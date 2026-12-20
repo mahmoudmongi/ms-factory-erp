@@ -627,6 +627,7 @@ async function createPurchaseItem(e:FormEvent<HTMLFormElement>){
     const {error:dimError}=await (supabase as any).rpc("edit_posted_purchase_invoice_party_warehouse",{p_invoice_id:selectedInvoice.id,p_party_id:editPartyId&&editPartyId!==curParty?editPartyId:null,p_warehouse_id:editWarehouseId&&editWarehouseId!==curWarehouse?editWarehouseId:null,p_reason:editReason.trim()});
     if(dimError)throw dimError;
    }
+   invoiceLinesCache.current.delete(selectedInvoice.id);await ensureInvoiceLines(selectedInvoice.id);
    setSelectedInvoice(v=>v?{...v,document_date:editDate,due_date:editDueDate||null,notes:editNotes,header_discount_amount:Number(editHeaderDiscount||0),party_id:editPartyId||v.party_id}:v);
    setEditOpen(false);setNotice(t.edited);await load(true);
   }catch(e){setError(getDatabaseError(e,language));}
