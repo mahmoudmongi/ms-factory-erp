@@ -57,9 +57,9 @@ One-time read-only GitHub Actions preflight run `50562871163` failed because all
 
 ## Further catalog parity and migration ledger findings
 
-- Test/Production: 193 public RLS policies identical; 11 public views identical; 69 trigger definitions identical; 943 constraints each. Journal-line one-sided-positive invariant is enforced in both environments under equivalent check expressions.
+- Test/Production: 193 public RLS policies identical; 11 public views identical; 68 public user-trigger definitions identical (plus six PostgreSQL event triggers in each environment); 943 constraints each. Journal-line one-sided-positive invariant is enforced in both environments under equivalent check expressions.
 - 51 raw function hashes differ for same signatures; simple normalization leaves 16 textual residuals, mostly formatting; the manual-journal wrapper path is behaviorally equivalent and sets `is_manual_entry=true`. Nine Production-only Manager import helpers have no EXECUTE grants to PUBLIC, anon, authenticated, or service_role.
-- The one Production zero-quantity `subcontract_receipt` stock movement belongs to MGR-PO-26, which has no receipt row. It has no quantity effect and was not deleted.
+- The zero-quantity MGR-PO-26 `subcontract_receipt` movement links to original journal `MF-D073B12D405147`; posted reversal `MF-62C2AC2137E74F` on 2026-12-15 explicitly states goods were never received. The pair nets to zero; preserve the historical row and do not create another receipt.
 - Migration `enforce_positive_one_sided_journal_lines` already existed under earlier versions in both ledgers; repeated idempotent application added duplicate same-name entries (Test `20261220010709`, Production `20261220010716`). No schema change occurred. Do not manually repair ledger rows.
 
 
@@ -67,7 +67,7 @@ One-time read-only GitHub Actions preflight run `50562871163` failed because all
 
 - Development Worker #256 / version `c23c622c-949a-490a-8897-f5f814625415`: Workers Builds metadata confirms source commit `548667ef5eed90a5b265bd0019bb9877dd2a4962` on `development-next` and Test Supabase `zscquwqjcjdzswbwzvsc`. That commit contains the direct first-stage dispatch fix.
 - Production Worker version `d9d44e65-b76d-42bd-aee9-f7cc728d9480`: metadata confirms source commit `d16ef0f12190a6fd135817d11ea1f0a9893de0fa` on `main` and Production Supabase `kgnucuzqiauufyiageez`. This deployed source still requires a warehouse for first-stage subcontract dispatch.
-- Opened targeted hotfix PR #51 from the exact main baseline. It changes only the stage dispatch UI and regression contract. PR25/PR26 are untouched. PR checks run `50563352781` were queued/in progress at report time.
+- Opened targeted hotfix PR #51 from the exact main baseline. It changes only the stage dispatch UI and regression contract. PR25/PR26 are untouched. PR CI run `50563425686` passed build, Edge Functions and DB invariants; PR #51 remains open/mergeable pending separate Production deployment approval.
 - Development regression CI run `50562862440` passed build, Edge Functions, and DB invariants.
 
 
@@ -157,3 +157,5 @@ UI acceptance remains incomplete: a read-only authenticated browser snapshot sho
 Read-only Production comparison: 76 product/warehouse combinations, zero quantity mismatches, but 12 value mismatches > EGP 0.01; aggregate FIFO-layer minus movement-derived value EGP 4,313.981513. Largest: pump waterproof jacket +EGP 3,412.50 at zero qty; summer T-shirt −EGP 2,461.6093; Tommy jacket +EGP 1,804.2446; waterproof fabric +EGP 1,594.50; Derby jacket −EGP 1,038.6432; zipper +EGP 673.6532.
 
 Tommy sales dated 2026-10-28 through 2026-11-28 were created on 2026-12-11 at blended EGP 386.1252/386.1253, while the remaining FIFO layer is 14 units from PI-JV-107 at EGP 515 (EGP 7,210) and movement-derived residual is EGP 5,405.7554. These sales movements predate the 2026-12-13 FIFO cutover and retain pre-cutover weighted-average cost. Test and Production current `fifo_unit_cost` and `post_sales_invoice_impl` definitions are identical; this is a historical transition, not current code divergence. Future backdated postings still need an as-of/chronological-replay policy. No rebuild or correction was executed.
+
+- A read-only authenticated browser snapshot was available but no interaction/refresh/Network/Console control was available. UI acceptance is still open.
