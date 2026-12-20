@@ -49,7 +49,9 @@ const copy={
 export default function PurchaseInvoicePage({language,canWrite=false,isActive=true,initialDocumentId="",onDocumentOpened}:{language:Language;canWrite?:boolean;isActive?:boolean;initialDocumentId?:string;onDocumentOpened?:()=>void}){
  const ar=language==="ar",t=copy[language];
  const [invoices,setInvoices]=useState<Invoice[]>([]),[invoiceMeta,setInvoiceMeta]=useState<InvoiceMeta[]>([]),[journalNumbers,setJournalNumbers]=useState<Map<string,string>>(new Map());
- const [invoiceLines,setInvoiceLines]=useState<InvoiceLine[]>([]);
+ const [invoiceLines,setInvoiceLines]=useState<InvoiceLine[]>([]),[invoiceLinesLoading,setInvoiceLinesLoading]=useState(false);
+ const invoiceLinesCache=useRef<Map<string,InvoiceLine[]>>(new Map());
+ const invoiceLinesRequests=useRef<Map<string,Promise<InvoiceLine[]>>>(new Map());
  const [products,setProducts]=useState<Product[]>([]),[parties,setParties]=useState<Party[]>([]),[warehouses,setWarehouses]=useState<Warehouse[]>([]),[currencies,setCurrencies]=useState<Currency[]>([]),[units,setUnits]=useState<Unit[]>([]);
  const [loading,setLoading]=useState(true),[show,setShow]=useState(false),[saving,setSaving]=useState(false),[posting,setPosting]=useState(""),[cancelling,setCancelling]=useState(""),[restoring,setRestoring]=useState("");
  const [error,setError]=useState(""),[notice,setNotice]=useState(""),[setupMissing,setSetupMissing]=useState(false),[selectedInvoice,setSelectedInvoice]=useState<Invoice|null>(null),[draftWarehouse,setDraftWarehouse]=useState(""),[draftHeaderDiscountAmount,setDraftHeaderDiscountAmount]=useState(""),[draftHeaderDiscountRate,setDraftHeaderDiscountRate]=useState("");
@@ -202,6 +204,23 @@ export default function PurchaseInvoicePage({language,canWrite=false,isActive=tr
   const sortColumn:Record<string,string>={number:"document_number",date:"document_date",supplier:ar?"party_name_ar":"party_name_en",warehouse:ar?"warehouse_name_ar":"warehouse_name_en",total:"invoice_total",paid:"paid_amount",returned:"returned_amount",outstanding:"outstanding_amount",payment:"payment_status",status:"status",journal:"journal_id",notes:"notes"};
   return query.order(sortColumn[invoiceSortKey]||"document_date",{ascending:invoiceSortDirection==="asc",nullsFirst:false}).order("document_id",{ascending:true});
  }
+ async function ensureInvoiceLines(id:string):Promise<InvoiceLine[]>{
+  if(!supabase)return [];
+  const cached=invoiceLinesCache.current.get(id);
+  if(cached){if(selectedInvoice?.id===id)setInvoiceLines(cached);return cached;}
+  const pending=invoiceLinesRequests.current.get(id);
+  if(pending)return pending;
+  const request=(async()=>{
+   const result=await fetchAllRows<InvoiceLine>((supabase as any).from("document_lines").select("id,document_id,product_id,variant_id,quantity,unit_price,discount_amount,line_total,received_quantity,accepted_quantity,rejected_quantity,unit_code,conversion_to_base,legacy_source_item_name,purchase_invoice_allocations(receipt_line_id)").eq("document_id",id));
+   if(result.error)throw result.error;
+   const rows=(result.data||[]) as InvoiceLine[];
+   invoiceLinesCache.current.set(id,rows);
+   if(selectedInvoice?.id===id)setInvoiceLines(rows);
+   return rows;
+  })();
+  invoiceLinesRequests.current.set(id,request);
+  try{return await request;}finally{invoiceLinesRequests.current.delete(id);}
+ }
  async function load(force=false){
   if(!supabase){setLoading(false);setError(ar?"اتصال قاعدة البيانات غير مهيأ. تحقق من إعدادات الاتصال ثم حاول مرة أخرى.":"Database connection is not configured. Check the connection settings and try again.");return;}
   setLoading(true);setError("");
@@ -232,41 +251,37 @@ export default function PurchaseInvoicePage({language,canWrite=false,isActive=tr
    setInvoiceTotalCount(i.count||0);setPostedInvoiceCount(postedCountResult.count||0);setDraftInvoiceCount(draftCountResult.count||0);
    const invoiceIds=invoiceRows.map(x=>x.id);
    const invoiceIdsKey=invoiceIds.join(",");
-   // Variants, product units and the register meta/lines/settlements depend
-   // only on phase-1 results (productIds / invoiceIds) — fetch them in ONE
-   // parallel batch instead of three sequential round-trips.
-   const [variantResult,productUnitResult,meta,il,registerDisplayResult]=await Promise.all([
+   // Variants, product units and register metadata depend only on phase-1
+   // results. Invoice lines are fetched only when a detail is opened or posted.
+   const [variantResult,productUnitResult,meta,registerDisplayResult]=await Promise.all([
     productIds.length?fetchCachedRowsInChunks<Variant>((chunk)=>(supabase as any).from("product_variants").select("id,product_id,size_code,color_code,barcode").in("product_id",chunk),productIds,referenceKey+"product-variants",{force}):{data:[],error:null},
     productIds.length?fetchCachedRowsInChunks<UnitMapping>((chunk)=>(supabase as any).from("product_units").select("id,product_id,unit_code,conversion_to_base,is_base,is_purchase_unit,is_sales_unit").in("product_id",chunk),productIds,referenceKey+"product-units",{force}):{data:[],error:null},
     invoiceIds.length?fetchCachedRowsInChunks<InvoiceMeta>((chunk)=>(supabase as any).from("purchase_invoices").select("document_id,purchase_order_id,journal_id,warehouse_id").in("document_id",chunk),invoiceIds,operationalKey+"invoice-meta:"+invoiceIdsKey,{force,ttlMs:15_000}):{data:[],error:null},
-    invoiceIds.length?fetchCachedRowsInChunks<InvoiceLine>((chunk)=>(supabase as any).from("document_lines").select("id,document_id,product_id,variant_id,quantity,unit_price,discount_amount,line_total,received_quantity,accepted_quantity,rejected_quantity,unit_code,conversion_to_base,legacy_source_item_name,purchase_invoice_allocations(receipt_line_id)").in("document_id",chunk),invoiceIds,operationalKey+"invoice-lines:"+invoiceIdsKey,{force,ttlMs:15_000}):{data:[],error:null},
     invoiceIds.length?cachedResult<any>((supabase as any).rpc("purchase_invoice_register_display",{p_branch_id:scope.branchId,p_ids:invoiceIds}),operationalKey+"purchase-display:"+invoiceIdsKey,force,15_000):{data:[],error:null},
    ]);
    if(variantResult.error)throw variantResult.error;
    if(productUnitResult.error)throw productUnitResult.error;
-   if(meta.error)throw meta.error;if(il.error)throw il.error;if(registerDisplayResult.error)throw registerDisplayResult.error;
+   if(meta.error)throw meta.error;if(registerDisplayResult.error)throw registerDisplayResult.error;
    const variantRows=(variantResult.data||[]) as Variant[],variantMap=new Map<string,Variant[]>();
    for(const variant of variantRows){const list=variantMap.get(variant.product_id)||[];list.push(variant);variantMap.set(variant.product_id,list);}
    const unitMap=new Map<string,UnitMapping[]>();
    for(const unit of (productUnitResult.data||[]) as UnitMapping[]){const list=unitMap.get(unit.product_id)||[];list.push(unit);unitMap.set(unit.product_id,list);}
    const productRowsWithVariants=productRows.map(product=>({...product,variants:variantMap.get(product.id)||[],units:unitMap.get(product.id)||[]})) as Product[];
    setSetupMissing((coa.count||0)<4||(period.count||0)===0);
-   const invoiceLineRows=(il.data||[]) as InvoiceLine[];
-   
    const serverDisplayRows=(registerDisplayResult.data||[]) as any[];
    setInvoiceDisplayById(new Map(serverDisplayRows.map(row=>[String(row.document_id),row])));
    const summary=serverDisplayRows[0]?.page_summary;
    setInvoicePageSummary(summary?{currency_count:Number(summary.currency_count||0),currency:String(summary.currency||""),total:Number(summary.total||0),paid:Number(summary.paid||0),returned:Number(summary.returned||0),outstanding:Number(summary.outstanding||0)}:{currency_count:0,currency:"",total:0,paid:0,returned:0,outstanding:0});
    setInvoices(invoiceRows);setInvoiceMeta((meta.data||[]) as InvoiceMeta[]);
    
-   setInvoiceLines(invoiceLineRows);setProducts(productRowsWithVariants);setUnits((unitResult.data||[]) as Unit[]);setParties((party.data||[]) as Party[]);setWarehouses((w.data||[]) as Warehouse[]);setCurrencies((cur.data||[]) as Currency[]);
+   setProducts(productRowsWithVariants);setUnits((unitResult.data||[]) as Unit[]);setParties((party.data||[]) as Party[]);setWarehouses((w.data||[]) as Warehouse[]);setCurrencies((cur.data||[]) as Currency[]);
    const baseCurrency=org.data?.base_currency||"EGP";
    setBaseCurrency(baseCurrency);
    
    
   }catch(e){setError(getDatabaseError(e,language));}finally{setLoading(false);}
  }
- useErpRealtimeRefresh(() => { invalidateQueryCache("erp-reference:"); invalidateQueryCache("erp-purchase-operational:"); if(isActive)void load(true); }, ["documents","stock_movements","journals","purchase_receipts","purchase_returns","cash_documents","products","product_variants","product_units","parties","warehouses","currencies","units_of_measure"], isActive);
+ useErpRealtimeRefresh(() => { invoiceLinesCache.current.clear();invoiceLinesRequests.current.clear();invalidateQueryCache("erp-reference:"); invalidateQueryCache("erp-purchase-operational:"); if(isActive)void load(true);if(selectedInvoice?.id)void ensureInvoiceLines(selectedInvoice.id).catch(e=>setError(getDatabaseError(e,language))); }, ["documents","stock_movements","journals","purchase_receipts","purchase_returns","cash_documents","products","product_variants","product_units","parties","warehouses","currencies","units_of_measure"], isActive);
  useEffect(()=>{setInvoicePage(0);},[invoiceSearch,invoiceStatus,invoiceParty,invoiceCurrency,invoiceWarehouse,invoiceMin,invoiceMax,dateRange.from,dateRange.to,invoiceSortKey,invoiceSortDirection]);
  const lastInvoiceLoadKey=useRef("");
  useEffect(()=>{
@@ -440,6 +455,7 @@ async function createPurchaseItem(e:FormEvent<HTMLFormElement>){
     setDraftHeaderDiscountRate(rate>0?String(rate):"");
    }
    setDetailEditing(false);setDraftReason("");
+   if(targets.length){invoiceLinesCache.current.delete(selectedInvoice.id);await ensureInvoiceLines(selectedInvoice.id);}
    setNotice(ar?"تم حفظ جميع التعديلات.":"All changes saved.");
    await load(true);
   }catch(e){const message=getDatabaseError(e,language);setError(message);const last=prepared[savedIds.length];if(last)setLineErrors(v=>({...v,[last.line.id]:message}));}
@@ -466,11 +482,22 @@ async function createPurchaseItem(e:FormEvent<HTMLFormElement>){
   setDraftWarehouse(metaByInvoice.get(invoice.id)?.warehouse_id||"");
   setDraftHeaderDiscountAmount(Number(invoice.header_discount_amount||0)>0?String(invoice.header_discount_amount):"");setDraftHeaderDiscountRate("");
   setDirtyLineIds([]);
-  setDraftLineEdits(Object.fromEntries(invoiceLines.filter(line=>line.document_id===invoice.id).map(line=>[line.id,{product_search:(()=>{const p=products.find(x=>x.id===line.product_id);return p?productSearchLabel(p):"";})(),product_id:line.product_id,variant_id:line.variant_id||"",quantity:String(line.quantity),unit_price:String(line.unit_price),discount_amount:String(line.discount_amount),unit_code:line.unit_code||products.find(p=>p.id===line.product_id)?.base_unit||"",conversion_to_base:String(line.conversion_to_base||1),received_quantity:String(line.received_quantity??line.quantity),accepted_quantity:String(line.accepted_quantity??line.quantity),rejected_quantity:String(line.rejected_quantity??0)}])));
+  setDraftLineEdits({});
   setLineErrors({});
   setDraftReason("");
   setDetailEditing(false);
  }
+ useEffect(()=>{
+  const id=selectedInvoice?.id;
+  if(!id||!supabase){setInvoiceLines([]);setInvoiceLinesLoading(false);return;}
+  let alive=true;
+  setInvoiceLines([]);setInvoiceLinesLoading(true);
+  ensureInvoiceLines(id).then(rows=>{
+   if(!alive)return;
+   if(selectedInvoice?.status==="draft")setDraftLineEdits(Object.fromEntries(rows.map(line=>[line.id,{product_search:(()=>{const p=products.find(x=>x.id===line.product_id);return p?productSearchLabel(p):"";})(),product_id:line.product_id,variant_id:line.variant_id||"",quantity:String(line.quantity),unit_price:String(line.unit_price),discount_amount:String(line.discount_amount),unit_code:line.unit_code||products.find(p=>p.id===line.product_id)?.base_unit||"",conversion_to_base:String(line.conversion_to_base||1),received_quantity:String(line.received_quantity??line.quantity),accepted_quantity:String(line.accepted_quantity??line.quantity),rejected_quantity:String(line.rejected_quantity??0)}])));
+  }).catch(e=>{if(alive)setError(getDatabaseError(e,language));}).finally(()=>{if(alive)setInvoiceLinesLoading(false);});
+  return()=>{alive=false;};
+ },[selectedInvoice?.id]);
  function openInvoiceDetails(invoice:Invoice){
   resetDraftPurchaseEdits(invoice);
   setError("");setNotice("");setSelectedInvoice(invoice);
@@ -501,10 +528,10 @@ async function createPurchaseItem(e:FormEvent<HTMLFormElement>){
    }catch(e){setError(getDatabaseError(e,language));}finally{setSaving(false);}
    return;
   }
-  async function assignOnlyEligibleWarehouse(id:string):Promise<string|null>{
+  async function assignOnlyEligibleWarehouse(id:string,sourceLines:InvoiceLine[]):Promise<string|null>{
    const existingWarehouse=metaByInvoice.get(id)?.warehouse_id||null;
    if(!supabase||existingWarehouse)return existingWarehouse;
-   const lineTypes=invoiceLines.filter(l=>l.document_id===id).map(l=>allowedWarehouseTypes(products.find(p=>p.id===l.product_id)?.product_kind||""));
+   const lineTypes=sourceLines.map(l=>allowedWarehouseTypes(products.find(p=>p.id===l.product_id)?.product_kind||""));
    if(!lineTypes.length||lineTypes.some(types=>!types.length))return null;
    const eligibleTypes=lineTypes.reduce((a,types)=>a.filter(x=>types.includes(x)));
    if(!eligibleTypes.length)return null;
@@ -521,10 +548,9 @@ async function createPurchaseItem(e:FormEvent<HTMLFormElement>){
   // fail inside post_purchase_invoice with "allocation is incomplete".
   // Persist the visible/defaulted quantities first — the same values the
   // editor presents — then let posting proceed.
-  async function persistDraftLineQuantitiesBeforePost(id:string){
+  async function persistDraftLineQuantitiesBeforePost(id:string,sourceLines:InvoiceLine[]){
    if(!supabase)return;
    const isOpen=selectedInvoice?.id===id;
-   const sourceLines=isOpen?selectedInvoiceDetailLines:invoiceLines.filter(line=>line.document_id===id);
    for(const line of sourceLines){
     const draft=isOpen?draftLineEdit(line):null;
     const needsPersist=line.received_quantity==null||line.accepted_quantity==null||line.rejected_quantity==null||(draft!==null&&dirtyLineIds.includes(line.id));
@@ -550,10 +576,11 @@ async function createPurchaseItem(e:FormEvent<HTMLFormElement>){
     const {error:warehouseError}=await supabase.rpc("set_purchase_invoice_draft_warehouse",{p_invoice_id:id,p_warehouse_id:pickedWarehouse});
     if(warehouseError)throw warehouseError;
    }
-   const effectiveWarehouse=pickedWarehouse||await assignOnlyEligibleWarehouse(id);
+   const sourceLines=await ensureInvoiceLines(id);
+   const effectiveWarehouse=pickedWarehouse||await assignOnlyEligibleWarehouse(id,sourceLines);
    if(!effectiveWarehouse){setError(ar?"اختر مخزن الاستلام من قائمة «المخزن» في تفاصيل الفاتورة أولاً، ثم رحّل الفاتورة.":"Choose the receiving warehouse in the invoice details first, then post the invoice.");return;}
-   await persistDraftLineQuantitiesBeforePost(id);
-    const {error}=await supabase.rpc("post_purchase_invoice",{p_invoice_id:id});if(error)throw error;if(selectedInvoice?.id===id)setSelectedInvoice(v=>v?{...v,status:"posted"}:v);setNotice(t.postedMsg);await load(true);}
+   await persistDraftLineQuantitiesBeforePost(id,sourceLines);
+    const {error}=await supabase.rpc("post_purchase_invoice",{p_invoice_id:id});if(error)throw error;invoiceLinesCache.current.delete(id);await ensureInvoiceLines(id);if(selectedInvoice?.id===id)setSelectedInvoice(v=>v?{...v,status:"posted"}:v);setNotice(t.postedMsg);await load(true);}
   catch(e){setError(getDatabaseError(e,language));}finally{setPosting("");}
  }
  async function cancel(id:string){if(!canWrite)return;
