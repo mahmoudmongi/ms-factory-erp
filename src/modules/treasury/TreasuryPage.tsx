@@ -83,6 +83,8 @@ export default function TreasuryPage({language,canWrite=false,canSetup=false,vou
  const [query,setQuery]=useState(""),[dateRange,setDateRange]=useState({from:"",to:""}),[loading,setLoading]=useState(true),[saving,setSaving]=useState(false),[modal,setModal]=useState<Modal>(null);
  const [kind,setKind]=useState<"receipt"|"payment">("receipt"),[error,setError]=useState(""),[notice,setNotice]=useState("");
  const [voucherSide,setVoucherSide]=useState<"receipt"|"payment">(initialVoucherSide);
+ const partyRefreshAtRef=useRef(0);
+ const voucherMatchRequestRef=useRef(0);
  useEffect(()=>{setVoucherSide(initialVoucherSide);},[initialVoucherSide]);
  const [draft,setDraft]=useState({party_id:"",invoice_id:"",cost_order_id:"",payment_method:"",account_id:"",currency_code:"",exchange_rate:"",amount:"",document_date:localDateString(),reference_number:"",notes:""});
  const [expenseMode,setExpenseMode]=useState(false);
@@ -131,17 +133,16 @@ export default function TreasuryPage({language,canWrite=false,canSetup=false,vou
  // regardless of the active treasury tab (the receipt/payment buttons live in
  // the shared toolbar). Load them once per scope, then reuse the query cache.
  async function loadVoucherReferences(scope:{organizationId:string;branchId:string},referenceKey:string,force=false){
-  // Picker universe comes from the branch-scoped settlement RPC (open
-  // invoices only: outstanding or returned amounts), so totals/returns are
-  // aggregated in SQL instead of downloading every document line and posted
-  // return in branch history. Semantics below are unchanged:
-  // total = invoice_total - returned + refunded, outstanding = total - reserved.
-  const [partyResult,settlementResult,reservationResult]=await Promise.all([
-   cachedRows<Party>(db.from("parties").select("id,party_code,name_ar,name_en,party_kind,phone").eq("organization_id",scope.organizationId).eq("is_active",true).order("party_code"),referenceKey+"parties",force),
-   (async()=>{try{const rows=await getOrLoadCached<any[]>(referenceKey+"open-invoices",async()=>{const all:any[]=[];let offset=0;while(true){const r=await db.rpc("invoice_settlement_for_branch",{p_branch_id:scope.branchId,p_open_only:true,p_limit:1000,p_offset:offset});if(r.error)throw r.error;const page=r.data||[];all.push(...page);if(page.length<1000)break;offset+=1000;}return all;},{force});return{data:rows,error:null};}catch(error){return{data:null,error};}})(),
-   cachedRows<any>(db.from("cash_invoice_allocation_reservations").select("invoice_document_id,reserved_amount").eq("branch_id",scope.branchId),referenceKey+"reservations",force)
-  ]);
-  for(const r of [partyResult,settlementResult,reservationResult])if(r.error)throw r.error;
+  // Parties are needed immediately by the voucher picker. Load this compact
+  // list independently from the much heavier invoice/return enrichment chain.
+  const partyPromise=cachedRows<Party>(db.from("parties").select("id,party_code,name_ar,name_en,party_kind,phone").eq("organization_id",scope.organizationId).eq("is_active",true).order("party_code"),referenceKey+"parties",force);
+  const matchingRequest=++voucherMatchRequestRef.current;
+  const matchingWork=(async()=>{
+   const [settlementResult,reservationResult]=await Promise.all([
+    (async()=>{try{const rows=await getOrLoadCached<any[]>(referenceKey+"open-invoices",async()=>{const all:any[]=[];let offset=0;while(true){const r=await db.rpc("invoice_settlement_for_branch",{p_branch_id:scope.branchId,p_open_only:true,p_limit:1000,p_offset:offset});if(r.error)throw r.error;const page=r.data||[];all.push(...page);if(page.length<1000)break;offset+=1000;}return all;},{force});return{data:rows,error:null};}catch(error){return{data:null,error};}})(),
+    cachedRows<any>(db.from("cash_invoice_allocation_reservations").select("invoice_document_id,reserved_amount").eq("branch_id",scope.branchId),referenceKey+"reservations",force)
+   ]);
+   for(const r of [settlementResult,reservationResult])if(r.error)throw r.error;
   const settlementRows=(settlementResult.data||[]) as any[];
   // Display universe also includes invoices that already carry allocations
   // (reserved amounts), even when fully settled, so allocation rows and the
@@ -185,15 +186,22 @@ export default function TreasuryPage({language,canWrite=false,canSetup=false,vou
    const postedCash=new Set(((cashRows.data||[]) as any[]).filter((r:any)=>r.status==="posted").map((r:any)=>r.id));
    for(const a of allocData as any[]){if(!postedCash.has(a.cash_document_id))continue;const invoiceId=returnInvoiceById.get(a.sales_return_id||a.purchase_return_id);if(invoiceId)refundedByInvoice.set(invoiceId,(refundedByInvoice.get(invoiceId)||0)+Number(a.allocated_amount||0));}
   }
-  const partyRows=(partyResult.data||[]) as Party[];
-  setParties(partyRows);
   // "total" here is the collectible/payable remainder base: invoice value
   // net of posted returns, plus refunds already paid against those returns,
   // minus manual-journal settlements already attributed to the party
   // (journal_settled_amount, FIFO oldest-first in the settlement view).
   // Picker outstanding is total - reserved, matching the settlement view.
+  if(matchingRequest!==voucherMatchRequestRef.current)return;
   setInvoices(allSettlementRows.map((x:any)=>{const doc=docById.get(x.invoice_document_id);return {...x,id:x.invoice_document_id,document_number:doc?.document_number||"",exchange_rate:Number(doc?.exchange_rate||1),notes:doc?.notes??null,total:Math.max(0,Number(x.invoice_total||0)-(returnedByInvoice.get(x.invoice_document_id)||0)+(refundedByInvoice.get(x.invoice_document_id)||0)-Number(x.journal_settled_amount||0)),reserved:reservedByInvoice.get(x.invoice_document_id)||0};}).filter((x:any)=>x.document_number));
-  return partyRows;
+ 
+  })();
+  // Attach a handler immediately: matching data is supplementary and loads in
+  // the background; a failure must not block the screen or become unhandled.
+  void matchingWork.catch(error=>{if(matchingRequest===voucherMatchRequestRef.current)setError(getDatabaseError(error,language));});
+  const partyResult=await partyPromise;
+  if(partyResult.error)throw partyResult.error;
+  setParties((partyResult.data||[]) as Party[]);
+  partyRefreshAtRef.current=Date.now();
  }
  async function load(force=false){
   if(!db){setError(ar?"اتصال قاعدة البيانات غير مهيأ. تحقق من إعدادات الاتصال ثم حاول مرة أخرى.":"Database connection is not configured. Check the connection settings and try again.");setLoading(false);return;}
@@ -409,10 +417,6 @@ export default function TreasuryPage({language,canWrite=false,canSetup=false,vou
  const fmt=(n:number,currency:string)=><><span className={n<0?"negative-value":""}>{n.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})}</span> <span className="currency-suffix">{currencyLabel(currency,ar)}</span></>;
  const fmtCard=(n:number,currency:string)=><><span className={n<0?"negative-value":""}>{fmtMoneyTrimmed(n)}</span> <span className="currency-suffix">{currencyLabel(currency,ar)}</span></>;
  async function refreshVoucherParties(){
-  // A voucher must never rely on a stale empty party list. The shared query
-  // cache intentionally serves stale reference data for other screens, but
-  // the party picker is refreshed on every voucher open so permission/scope
-  // changes and newly-created parties are reflected immediately.
   try{
    const scope=await getErpScope();
    const key=`treasury-reference:${scope.userId}:${scope.organizationId}:${scope.branchId}:parties`;
@@ -422,10 +426,14 @@ export default function TreasuryPage({language,canWrite=false,canSetup=false,vou
     return result.data||[];
    },{force:true,ttlMs:60_000,staleMs:0});
    setParties(rows);
+   partyRefreshAtRef.current=Date.now();
   }catch(error){setError(getDatabaseError(error,language));}
  }
  function openVoucher(v:"receipt"|"payment"){
-  void refreshVoucherParties();
+  // Keep the already-loaded picker instant. Refresh in the background at most
+  // once per minute so newly added/deactivated parties become visible without
+  // making the user wait for another network round-trip on every open.
+  if(parties.length&&Date.now()-partyRefreshAtRef.current>60_000)void refreshVoucherParties();
   setKind(v);
   setDraft({party_id:"",invoice_id:"",cost_order_id:"",payment_method:"",account_id:"",currency_code:baseCurrency,exchange_rate:"",amount:"",document_date:localDateString(),reference_number:"",notes:""});
   setExpenseMode(false);setCostOrderMode(false);setExpenseAllocations([{id:crypto.randomUUID(),account_id:"",amount:"",memo:""}]);
