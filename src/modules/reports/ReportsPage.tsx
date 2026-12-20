@@ -9,7 +9,7 @@ import type { Language } from "../../i18n";
 import { supabase } from "../../lib/supabase";
 import { financialReports } from "../../lib/financialReports";
 import { getOrLoadCached } from "../../lib/queryCache";
-import { getErpScope, getDatabaseError, localDateString, localDateBoundaryIso, fetchAllRows, fetchRowsInChunks } from "../../lib/erp";
+import { getErpScope, getDatabaseError, localDateString, localDateBoundaryIso } from "../../lib/erp";
 import DateInput from "../../components/DateInput";
 import { downloadExcelFile } from "../../lib/export";
 import SearchSelect from "../../components/SearchSelect";
@@ -21,32 +21,6 @@ const words={
  ar:{today:"اليوم",week:"الأسبوع",month:"الشهر",year:"السنة",custom:"فترة مخصصة",clear:"مسح الفترة",title:"التقارير",subtitle:"تقارير تشغيلية ومالية مستخرجة مباشرة من المستندات والقيود وحركات المخزون المرحلة.",sales:"المبيعات",purchases:"المشتريات",returns:"المرتجعات",treasury:"الخزائن والبنوك",inventory:"المخزون",production:"التصنيع الداخلي",subcontracting:"التصنيع لدى الغير",trialBalance:"ميزان المراجعة",financialPosition:"المركز المالي",balanceSheet:"الميزانية العمومية",incomeStatement:"قائمة الدخل",cashFlow:"حركة النقدية والبنوك",payroll:"مسير الرواتب",arAging:"أعمار ديون العملاء",apAging:"أعمار ديون الموردين",dueDate:"تاريخ الاستحقاق",from:"من تاريخ",to:"حتى تاريخ",branch:"الفرع",metric1:"إجمالي القيمة",metric2:"عدد السجلات",metric3:"متوسط القيمة",metric4:"قيمة/رصيد إضافي",itemsWithStock:"أصناف لها رصيد",assets:"إجمالي الأصول",equity:"حقوق الملكية",liabilitiesEquity:"الالتزامات وحقوق الملكية",difference:"الفرق",revenue:"الإيرادات",expenses:"التكاليف والمصروفات",netProfit:"صافي الربح",opening:"رصيد أول الفترة",inflow:"مقبوضات",outflow:"مدفوعات",closing:"رصيد آخر الفترة",bucket:"شريحة التأخير",current:"حتى 30 يوم",days31:"31–60 يوم",days61:"61–90 يوم",days90:"أكثر من 90 يوم",currentProfit:"صافي ربح الفترة",overdue:"الرصيد المتأخر",category:"التصنيف",document:"المستند",date:"التاريخ",party:"الطرف",amount:"القيمة",status:"الحالة",item:"الصنف",warehouse:"المخزن",quantity:"الرصيد",value:"قيمة المخزون",planned:"المخطط",received:"المستلم",accepted:"المقبول",rejected:"المرفوض",cost:"التكلفة",account:"الحساب",debit:"مدين",credit:"دائن",balance:"الرصيد حتى التاريخ",print:"طباعة",export:"تصدير Excel",refresh:"تحديث",empty:"لا توجد بيانات في الفترة المحددة.",loading:"جارٍ استخراج التقرير من قاعدة البيانات...",error:"تعذر تحميل التقرير.",posted:"مرحل",released:"تم إصداره",pending:"متأخر",cancelled:"ملغي",open:"مفتوح",inProgress:"تحت التشغيل",completed:"مكتمل",totalDebit:"إجمالي المدين",totalCredit:"إجمالي الدائن",balanced:"الفرق بين المدين والدائن",noCurrency:"لا توجد عملة أساسية محددة",topCustomers:"أفضل العملاء",topSuppliers:"أفضل الموردين",topProducts:"أفضل الأصناف مبيعًا",profitability:"ربحية الأصناف",dailyCashFlow:"التدفق النقدي اليومي",lowStock:"أصناف تحت حد الطلب",movementLedger:"سجل حركات المخزون",partyAging:"ملخص الديون حسب الطرف",treasuryBalances:"أرصدة الحسابات النقدية",partiesCount:"عدد الأطراف",productsCount:"عدد الأصناف",largestParty:"أكبر طرف",largestProduct:"أكبر صنف",netFlow:"صافي التدفق",daysCount:"عدد الأيام",qtyIn:"كمية واردة",qtyOut:"كمية منصرفة",reorderLevel:"حد إعادة الطلب",deficit:"العجز",soldQty:"كمية مباعة",profitMargin:"هامش الربح",oldestDue:"أقدم تاريخ استحقاق",cashOnly:"الخزائن",banksOnly:"البنوك",walletsOnly:"المحافظ",docCount:"عدد المستندات",receivables:"مستحق من العملاء",payables:"مستحق للموردين",employeesCount:"عدد الموظفين",gOperational:"التشغيل والمخزون",gFinancial:"القوائم المالية والنقدية",gParties:"الأطراف والديون",reportsNav:"قائمة التقارير",assetsCat:"الأصول",liabilitiesCat:"الالتزامات",equityCat:"حقوق الملكية",hideList:"إخفاء القائمة",showList:"إظهار القائمة",accountDetails:"تفاصيل الحساب",amountFrom:"القيمة من",amountTo:"القيمة إلى",dueFromF:"الاستحقاق من",dueToF:"الاستحقاق إلى",allValues:"الكل",runningBalance:"الرصيد التراكمي في الفترة",invoiceAllocations:"تخصيصات الفواتير",cashPaid:"سندات التحصيل",journalPaid:"تسويات قيود يدوية",returned:"مرتجع",paid:"المدفوع",outstanding:"المتبقي",settled:"مسددة",partial:"مسددة جزئياً",unpaid:"غير مسددة",allocationsNote:"المدفوع = سندات التحصيل + تسويات القيود اليدوية. المتبقي وفق تعريف التسوية الموحد.",rowDetails:"تفاصيل الصف",close:"إغلاق",rowDetailsHint:"اضغط على أي صف لعرض كل قيمه",openSourceDocument:"فتح المستند المصدر"},
  en:{today:"Today",week:"Week",month:"Month",year:"Year",custom:"Custom period",clear:"Clear filter",title:"Reports",subtitle:"Live operational and financial reports sourced from posted documents, journals and stock movements.",sales:"Sales",purchases:"Purchases",returns:"Returns",treasury:"Treasury & Banks",inventory:"Inventory",production:"In-house Production",subcontracting:"Subcontracting",trialBalance:"Trial Balance",financialPosition:"Financial Position",balanceSheet:"Balance Sheet",incomeStatement:"Income Statement",cashFlow:"Cash & Bank Flow",payroll:"Payroll",arAging:"Customer Aging",apAging:"Supplier Aging",dueDate:"Due Date",from:"From Date",to:"Through Date",branch:"Branch",metric1:"Total Value",metric2:"Records",metric3:"Average Value",metric4:"Additional Value / Balance",itemsWithStock:"Items with Stock",assets:"Total Assets",equity:"Equity",liabilitiesEquity:"Liabilities & Equity",difference:"Difference",revenue:"Revenue",expenses:"Costs & Expenses",netProfit:"Net Profit",opening:"Opening Balance",inflow:"Cash In",outflow:"Cash Out",closing:"Closing Balance",bucket:"Aging Bucket",current:"Up to 30 days",days31:"31–60 days",days61:"61–90 days",days90:"Over 90 days",currentProfit:"Current Period Earnings",overdue:"Overdue Balance",category:"Category",document:"Document",date:"Date",party:"Party",amount:"Value",status:"Status",item:"Item",warehouse:"Warehouse",quantity:"On Hand",value:"Inventory Value",planned:"Planned",received:"Received",accepted:"Accepted",rejected:"Rejected",cost:"Cost",account:"Account",debit:"Debit",credit:"Credit",balance:"Balance to Date",print:"Print",export:"Export Excel",refresh:"Refresh",empty:"No data for the selected period.",loading:"Building report from live database records...",error:"Unable to load report.",posted:"Posted",released:"Released",pending:"Pending",cancelled:"Cancelled",open:"Open",inProgress:"In Progress",completed:"Completed",totalDebit:"Total Debit",totalCredit:"Total Credit",balanced:"Debit / Credit Difference",noCurrency:"No organization base currency is configured",topCustomers:"Top Customers",topSuppliers:"Top Suppliers",topProducts:"Top Selling Products",profitability:"Product Profitability",dailyCashFlow:"Daily Cash Flow",lowStock:"Below Reorder Level",movementLedger:"Stock Movement Ledger",partyAging:"Aging Summary by Party",treasuryBalances:"Treasury Account Balances",partiesCount:"Parties",productsCount:"Products",largestParty:"Largest Party",largestProduct:"Largest Product",netFlow:"Net Flow",daysCount:"Days",qtyIn:"Qty In",qtyOut:"Qty Out",reorderLevel:"Reorder Level",deficit:"Deficit",soldQty:"Qty Sold",profitMargin:"Profit Margin",oldestDue:"Oldest Due Date",cashOnly:"Cash",banksOnly:"Banks",walletsOnly:"Wallets",docCount:"Documents",receivables:"Receivables",payables:"Payables",employeesCount:"Employees",gOperational:"Operations & Inventory",gFinancial:"Financial Statements & Cash",gParties:"Parties & Aging",reportsNav:"Reports list",assetsCat:"Assets",liabilitiesCat:"Liabilities",equityCat:"Equity",hideList:"Hide list",showList:"Show list",accountDetails:"Account details",amountFrom:"Amount from",amountTo:"Amount to",dueFromF:"Due from",dueToF:"Due to",allValues:"All",runningBalance:"Running balance in period",invoiceAllocations:"Invoice Allocations",cashPaid:"Collection vouchers",journalPaid:"Manual journal settlements",returned:"Returned",paid:"Paid",outstanding:"Outstanding",settled:"Settled",partial:"Partially settled",unpaid:"Unpaid",allocationsNote:"Paid = collection vouchers + manual journal settlements. Outstanding follows the unified settlement definition.",rowDetails:"Row details",close:"Close",rowDetailsHint:"Click any row to view all of its values",openSourceDocument:"Open source document"}
 };
-async function fetchByIds(table:string,selection:string,field:string,ids:string[],orderBy:string){
- if(!supabase||!ids.length)return {data:[],error:null};
- const result=await fetchRowsInChunks<any>((chunk)=>(supabase as any).from(table).select(selection).in(field,chunk).order(orderBy).order("id"),ids,40);
- if(result.error)throw result.error;
- return {data:result.data||[],error:null};
-}
-async function fetchAll(query:any){
- const result=await fetchAllRows<any>(query);if(result.error)throw result.error;
- return {data:result.data||[],error:null};
-}
-// Page through a report RPC result with a fresh builder per page (PostgREST
-// range on function results). The advancing-first-key guard turns a server
-// that ignores range into an error instead of an infinite loop.
-async function fetchAllRpc(makeQuery:()=>any){
- const rows:any[]=[];let offset=0;let firstKey="";
- for(let pageIdx=0;pageIdx<200;pageIdx++){
-  const r=await makeQuery().range(offset,offset+999);
-  if(r.error)throw r.error;
-  const batch=(r.data||[]) as any[];rows.push(...batch);
-  if(batch.length<1000)break;
-  const key=String(batch[0]?.id??batch[0]?.party_id??batch[0]?.product_id??batch[0]?.doc_date??pageIdx);
-  if(key&&key===firstKey)throw new Error("Report pagination did not advance");
-  firstKey=key;offset+=1000;
- }
- return {data:rows,error:null};
-}
 export default function ReportsPage({language,isActive=true,onOpenSource}:{language:Language;isActive?:boolean;onOpenSource?:(target:ReportSourceTarget)=>void}){
  const ar=language==="ar",t=words[language];
  const movementLabel=(type:string)=>{const map:Record<string,string>={opening_balance:ar?"رصيد افتتاحي":"Opening balance",purchase_in:ar?"وارد شراء":"Purchase in",purchase:ar?"وارد شراء":"Purchase in",purchase_return:ar?"منصرف مرتجع شراء":"Purchase return out",purchase_return_out:ar?"منصرف مرتجع شراء":"Purchase return out",sales_out:ar?"منصرف بيع":"Sales out",sales:ar?"منصرف بيع":"Sales out",sales_return:ar?"وارد مرتجع بيع":"Sales return in",sales_return_in:ar?"وارد مرتجع بيع":"Sales return in",production_in:ar?"وارد إنتاج":"Production in",production_out:ar?"صرف إنتاج":"Production out",transfer_in:ar?"تحويل وارد":"Transfer in",transfer_out:ar?"تحويل منصرف":"Transfer out",stock_transfer_in:ar?"تحويل وارد":"Transfer in",stock_transfer_out:ar?"تحويل منصرف":"Transfer out",adjustment_in:ar?"تسوية وارد":"Adjustment in",adjustment_out:ar?"تسوية منصرف":"Adjustment out",stock_count_in:ar?"تسوية جرد وارد":"Count in",stock_count_out:ar?"تسوية جرد منصرف":"Count out",subcontract_in:ar?"وارد تصنيع لدى الغير":"Subcontract in",subcontract_out:ar?"صرف تصنيع لدى الغير":"Subcontract out",manual_in:ar?"إضافة يدوية":"Manual in",manual_out:ar?"صرف يدوي":"Manual out"};return map[type]||(ar?"حركة مخزون":"Stock movement");};
@@ -64,13 +38,13 @@ export default function ReportsPage({language,isActive=true,onOpenSource}:{langu
  function clearPeriod(){setPeriodType("all");setPeriodIndex(0);setFrom("");setTo("");}
  function changeFrom(value:string){setFrom(value);setPeriodType("custom");setPeriodIndex(0);}
  function changeTo(value:string){setTo(value);setPeriodType("custom");setPeriodIndex(0);}
- function withDateRange(query:any,column:string){if(from)query=query.gte(column,from);if(to)query=query.lte(column,to);return query;}
  const [rows,setRows]=useState<Row[]>([]),[metrics,setMetrics]=useState<Metrics>({total:0,count:0,average:0,secondary:0});
  const [baseCurrency,setBaseCurrency]=useState("EGP"),[branchName,setBranchName]=useState(""),[companyLogoUrl,setCompanyLogoUrl]=useState(""),[loading,setLoading]=useState(true),[error,setError]=useState("");
  const [rowSearch,setRowSearch]=useState(""),[partyFilter,setPartyFilter]=useState("all"),[warehouseFilter,setWarehouseFilter]=useState("all"),[statusFilter,setStatusFilter]=useState("all");
  const [columnFilters,setColumnFilters]=useState<Record<string,string>>({});
  const [reportSort,setReportSort]=useState<{index:number;direction:"asc"|"desc"}|null>(null);
  const [sidebarHidden,setSidebarHidden]=useState(()=>{try{return localStorage.getItem("ms-factory-reports-sidebar-hidden")==="1";}catch{return false;}});
+ const [drillMetrics,setDrillMetrics]=useState({count:0,debit:0,credit:0,balance:0});
  const [drillAccount,setDrillAccount]=useState<Row|null>(null),[drillLines,setDrillLines]=useState<any[]>([]),[drillLoading,setDrillLoading]=useState(false),[drillError,setDrillError]=useState("");
  const [detailRow,setDetailRow]=useState<Row|null>(null);
  const [sourceTarget,setSourceTarget]=useState<ReportSourceTarget|null>(null);
@@ -87,13 +61,11 @@ export default function ReportsPage({language,isActive=true,onOpenSource}:{langu
   setDrillAccount(row);setDrillLines([]);setDrillError("");setDrillLoading(true);
   try{
    const scope=await getErpScope();
-   let query=(supabase as any).from("journal_lines").select("debit,credit,description,currency_code,journals!inner(journal_number,journal_date,description,status,branch_id)").eq("journals.branch_id",scope.branchId).eq("journals.status","posted");
-   if(row.accountCode&&row.accountCode!=="—")query=query.eq("account_code",row.accountCode);else query=query.eq("account_id",row.glAccountId||row.id);
-   if(from)query=query.gte("journals.journal_date",from);
-   if(to)query=query.lte("journals.journal_date",to);
-   query=query.order("journal_date",{foreignTable:"journals",ascending:true}).order("id",{ascending:true});
-   const result=await fetchAll(query);
-   setDrillLines(result.data||[]);
+   const result=await financialReports.accountLedgerDisplay({p_branch_id:scope.branchId,
+     p_account_ref:row.glAccountId||(row.accountCode&&row.accountCode!=="—"?row.accountCode:row.id),p_from:from||null,p_to:to||null});
+   if(result.error)throw result.error;
+   const display:any=result.data?.[0]||{},m=display.metrics||{};
+   setDrillLines(display.rows||[]);setDrillMetrics({count:Number(m.count||0),debit:Number(m.debit||0),credit:Number(m.credit||0),balance:Number(m.balance||0)});
   }catch(e){setDrillError(getDatabaseError(e,language));}
   finally{setDrillLoading(false);}
  }
@@ -158,6 +130,14 @@ export default function ReportsPage({language,isActive=true,onOpenSource}:{langu
     applyDisplayMetrics(m);
     return (display.rows||[]) as any[];
    };
+   const workflowDisplay=async()=>{
+    const response=await financialReports.workflowDisplay({p_branch_id:scope.branchId,p_kind:report,
+      p_from:from?(report==="payroll"?from+"T00:00:00Z":localDateBoundaryIso(from)):null,
+      p_to:to?(report==="payroll"?to+"T23:59:59Z":localDateBoundaryIso(to,true)):null,
+      p_as_of:localDateBoundaryIso(to||todayText,true),p_currency:currency});
+    if(response.error)throw response.error;
+    const display:any=response.data?.[0]||{};applyDisplayMetrics(display.metrics||{});return (display.rows||[]) as any[];
+   };
    const cashDisplay=async()=>{
     const response=await financialReports.cashSettlementDisplay({p_branch_id:scope.branchId,p_kind:report,p_from:from||null,p_to:to||null});
     if(response.error)throw response.error;
@@ -179,35 +159,23 @@ export default function ReportsPage({language,isActive=true,onOpenSource}:{langu
       category:((row.document_type==="receipt"?(ar?"سند قبض":"Receipt"):row.document_type==="payment"?(ar?"سند صرف":"Payment"):row.document_type==="customer_refund"?(ar?"رد على عميل":"Customer refund"):row.document_type==="supplier_refund"?(ar?"رد إلى مورد":"Supplier refund"):(ar?"سند خزينة":"Treasury voucher"))+" · "+(row.payment_method==="cash"?(ar?"نقدي":"Cash"):row.payment_method==="check"?(ar?"شيك":"Check"):row.payment_method==="wallet"?(ar?"محفظة إلكترونية":"E-wallet"):row.payment_method==="mixed"?(ar?"مختلط":"Mixed"):(ar?"تحويل بنكي":"Bank transfer"))),
       amount:Number(row.amount_base||0),status:row.status})));
    }else if(report==="payroll"){
-    const periods=await fetchAll(withDateRange((supabase as any).from("hr_payroll_periods").select("id,period_code,period_end,status").eq("branch_id",scope.branchId).eq("status","posted"),"period_end").order("period_end",{ascending:false}));
-    const periodIds=periods.data.map((row:any)=>row.id);
-    const [items,employees]=await Promise.all([
-     periodIds.length?fetchByIds("hr_payroll_items","payroll_period_id,employee_id,net_salary,currency_code","payroll_period_id",periodIds,"payroll_period_id"):Promise.resolve({data:[],error:null}),
-     fetchAll((supabase as any).from("hr_employees").select("id,employee_number,full_name_ar,full_name_en").eq("branch_id",scope.branchId))
-    ]);
-    const employeeMap=new Map(employees.data.map((row:any)=>[row.id,ar?(row.full_name_ar||row.employee_number):(row.full_name_en||row.full_name_ar||row.employee_number)]));
-    const periodMap=new Map(periods.data.map((row:any)=>[row.id,row]));
-    const grouped=new Map<string,{period:any;currency:string;amount:number;employees:Set<string>;names:Set<string>}>();
-    for(const item of items.data){const period=periodMap.get(item.payroll_period_id);if(!period)continue;const key=item.payroll_period_id+"|"+item.currency_code;const row=grouped.get(key)||{period,currency:item.currency_code,amount:0,employees:new Set<string>(),names:new Set<string>()};row.amount+=Number(item.net_salary);row.employees.add(item.employee_id);row.names.add(String(employeeMap.get(item.employee_id)||item.employee_id));grouped.set(key,row);}
-    const result:Row[]=[...grouped.entries()].map(([id,row])=>({id,document:row.period.period_code,date:row.period.period_end,party:row.names.size<=3?[...row.names].join(", "):[...row.names].slice(0,3).join(", ")+(ar?" وآخرون":" + others"),category:row.currency,amount:row.amount,currency:row.currency,status:row.period.status}));
-    const total=result.filter(row=>row.currency===currency).reduce((sum,row)=>sum+Number(row.amount||0),0);setRows(result);setMetrics({total,count:periods.data.length,average:periods.data.length?total/periods.data.length:0,secondary:new Set(items.data.map((x:any)=>x.employee_id)).size});
+    const rows=await workflowDisplay();
+    setRows(rows.map((x:any)=>({id:x.period_id+"|"+x.currency_code,document:x.period_code,date:x.period_end,
+      party:((ar?x.names_ar:x.names_en)||[]).join(", ")+(Number(x.employee_count||0)>3?(ar?" وآخرون":" + others"):""),
+      category:x.currency_code,amount:Number(x.amount||0),currency:x.currency_code,status:x.status})));
    }else if(report==="inventory"){
-     const balances=await (supabase as any).rpc("inventory_branch_balances",{p_branch_id:scope.branchId,p_as_of:localDateBoundaryIso(to||todayText,true)});
-     if(balances.error)throw balances.error;
-     const result:Row[]=(balances.data||[]).filter((x:any)=>Math.abs(Number(x.quantity_on_hand||0))>=0.000001).map((x:any)=>({id:x.product_id+"|"+x.warehouse_id,sku:x.sku,item:ar?x.product_name_ar:(x.product_name_en||x.product_name_ar),warehouse:ar?x.warehouse_name_ar:(x.warehouse_name_en||x.warehouse_name_ar),quantity:Number(x.quantity_on_hand||0),value:Number(x.inventory_value||0)}));
-     result.sort((a,b)=>(a.sku||"").localeCompare(b.sku||""));const totalValue=result.reduce((n,x)=>n+Number(x.value||0),0);
-     setRows(result);setMetrics({total:totalValue,count:result.length,average:result.length?totalValue/result.length:0,secondary:new Set(result.map(x=>x.sku).filter(Boolean)).size});
-}else if(report==="production"){
-    const orders=await fetchAllRpc(() => (supabase as any).rpc("report_production_rows",{p_branch_id:scope.branchId,p_from:from?localDateBoundaryIso(from):null,p_to:to?localDateBoundaryIso(to,true):null}));
-    if(orders.error)throw orders.error;
-    const result:Row[]=(orders.data||[]).map((o:any)=>({id:o.id,document:shortDocumentNumber(o.order_number),item:(ar?o.product_name_ar:(o.product_name_en||o.product_name_ar))||"—",planned:Number(o.planned_quantity),received:Number(o.received_sum||0),accepted:Number(o.accepted_sum||0),rejected:Number(o.rejected_sum||0),status:o.status}));
-    const planned=result.reduce((n,x)=>n+Number(x.planned||0),0),accepted=result.reduce((n,x)=>n+Number(x.accepted||0),0),rejected=result.reduce((n,x)=>n+Number(x.rejected||0),0);
-    setRows(result);setMetrics({total:planned,count:result.length,average:0,secondary:accepted,extra:rejected});
+    const rows=await workflowDisplay();
+    setRows(rows.map((x:any)=>({id:x.product_id+"|"+x.warehouse_id,sku:x.sku,item:ar?x.product_name_ar:(x.product_name_en||x.product_name_ar),
+      warehouse:ar?x.warehouse_name_ar:(x.warehouse_name_en||x.warehouse_name_ar),quantity:Number(x.quantity_on_hand||0),value:Number(x.inventory_value||0)})));
+   }else if(report==="production"){
+    const rows=await workflowDisplay();
+    setRows(rows.map((o:any)=>({id:o.id,document:shortDocumentNumber(o.order_number),item:(ar?o.product_name_ar:(o.product_name_en||o.product_name_ar))||"—",
+      planned:Number(o.planned_quantity),received:Number(o.received_sum||0),accepted:Number(o.accepted_sum||0),rejected:Number(o.rejected_sum||0),status:o.status})));
    }else if(report==="subcontracting"){
-    const jobs=await fetchAllRpc(() => (supabase as any).rpc("report_subcontracting_rows",{p_branch_id:scope.branchId,p_from:from?localDateBoundaryIso(from):null,p_to:to?localDateBoundaryIso(to,true):null}));
-    if(jobs.error)throw jobs.error;
-    const result:Row[]=(jobs.data||[]).map((j:any)=>({id:j.id,document:shortDocumentNumber(j.job_number),party:j.contractor_id?((ar?j.contractor_name_ar:(j.contractor_name_en||j.contractor_name_ar))||"—"):"—",item:(ar?j.product_name_ar:(j.product_name_en||j.product_name_ar))||"—",planned:Number(j.planned_quantity),received:Number(j.received_sum||0),accepted:Number(j.accepted_sum||0),rejected:Number(j.rejected_sum||0),cost:Number(j.cost_base||0),status:j.status}));
-    setRows(result);setMetrics({total:result.reduce((n,x)=>n+Number(x.cost||0),0),count:result.length,average:0,secondary:result.reduce((n,x)=>n+Number(x.accepted||0),0),extra:result.reduce((n,x)=>n+Number(x.rejected||0),0)});
+    const rows=await workflowDisplay();
+    setRows(rows.map((j:any)=>({id:j.id,document:shortDocumentNumber(j.job_number),party:j.contractor_id?((ar?j.contractor_name_ar:(j.contractor_name_en||j.contractor_name_ar))||"—"):"—",
+      item:(ar?j.product_name_ar:(j.product_name_en||j.product_name_ar))||"—",planned:Number(j.planned_quantity),received:Number(j.received_sum||0),
+      accepted:Number(j.accepted_sum||0),rejected:Number(j.rejected_sum||0),cost:Number(j.cost_base||0),status:j.status})));
    }else if(report==="topCustomers"||report==="topSuppliers"){
      const parties=await operationalDisplay();
      setRows(parties.map((x:any)=>({id:x.party_id||"",party:x.party_id?((ar?x.party_name_ar:(x.party_name_en||x.party_name_ar))||"—"):"—",
@@ -228,19 +196,16 @@ export default function ReportsPage({language,isActive=true,onOpenSource}:{langu
      const rows=await cashDisplay();
      setRows(rows.map((x:any)=>({id:x.doc_date,date:x.doc_date,inflow:Number(x.inflow_base||0),outflow:Number(x.outflow_base||0),balance:Number(x.balance||0)})));
    }else if(report==="lowStock"){
-     const balances=await (supabase as any).rpc("inventory_branch_balances",{p_branch_id:scope.branchId,p_as_of:localDateBoundaryIso(to||todayText,true)});
-     if(balances.error)throw balances.error;
-     const lowResult:Row[]=(balances.data||[]).map((x:any)=>({id:x.product_id+"|"+x.warehouse_id,sku:x.sku,item:ar?x.product_name_ar:(x.product_name_en||x.product_name_ar),warehouse:ar?x.warehouse_name_ar:(x.warehouse_name_en||x.warehouse_name_ar),quantity:Number(x.quantity_on_hand||0),balance:Number(x.reorder_level||0),value:Number(x.reorder_level||0)-Number(x.quantity_on_hand||0)})).filter((x:Row)=>Number(x.balance||0)>0&&Number(x.quantity||0)<=Number(x.balance||0));
-     lowResult.sort((a,b)=>(a.sku||"").localeCompare(b.sku||""));
-     const qtySum=lowResult.reduce((n,x)=>n+Number(x.quantity||0),0),reorderSum=lowResult.reduce((n,x)=>n+Number(x.balance||0),0),deficitSum=lowResult.reduce((n,x)=>n+Number(x.value||0),0);
-     setRows(lowResult);setMetrics({total:lowResult.length,count:lowResult.length,average:deficitSum,secondary:qtySum,extra:reorderSum});
-}else if(report==="movementLedger"){
-     const ledgerRes=await fetchAllRpc(()=>(supabase as any).rpc("report_movement_ledger",{p_branch_id:scope.branchId,p_from:from?from+"T00:00:00Z":null,p_to:to?to+"T00:00:00Z":null}));
-     if(ledgerRes.error)throw ledgerRes.error;
-     const ledgerResult:Row[]=(ledgerRes.data||[]).map((m:any)=>({id:m.id,date:m.movement_date,sku:m.sku||"",item:(ar?m.product_name_ar:(m.product_name_en||m.product_name_ar))||"—",warehouse:(ar?m.warehouse_name_ar:(m.warehouse_name_en||m.warehouse_name_ar))||"",category:movementLabel(m.movement_type),quantity:Number(m.quantity_in||0),balance:Number(m.quantity_out||0),value:Number(m.value_base||0)}));
-     const ledgerTotal=ledgerResult.reduce((n,x)=>n+Number(x.value||0),0);
-     setRows(ledgerResult);setMetrics({total:ledgerTotal,count:ledgerResult.length,average:0,secondary:ledgerResult.reduce((n,x)=>n+Number(x.quantity||0),0),extra:ledgerResult.reduce((n,x)=>n+Number(x.balance||0),0)});
-    }else if(report==="treasuryBalances"){
+    const rows=await workflowDisplay();
+    setRows(rows.map((x:any)=>({id:x.product_id+"|"+x.warehouse_id,sku:x.sku,item:ar?x.product_name_ar:(x.product_name_en||x.product_name_ar),
+      warehouse:ar?x.warehouse_name_ar:(x.warehouse_name_en||x.warehouse_name_ar),quantity:Number(x.quantity_on_hand||0),
+      balance:Number(x.reorder_level||0),value:Number(x.deficit||0)})));
+   }else if(report==="movementLedger"){
+    const rows=await workflowDisplay();
+    setRows(rows.map((m:any)=>({id:m.id,date:m.movement_date,sku:m.sku||"",item:(ar?m.product_name_ar:(m.product_name_en||m.product_name_ar))||"—",
+      warehouse:(ar?m.warehouse_name_ar:(m.warehouse_name_en||m.warehouse_name_ar))||"",category:movementLabel(m.movement_type),
+      quantity:Number(m.quantity_in||0),balance:Number(m.quantity_out||0),value:Number(m.value_base||0)})));
+   }else if(report==="treasuryBalances"){
      const rows=await cashDisplay();
      setRows(rows.map((x:any)=>({id:x.id,glAccountId:x.gl_account_id,accountCode:x.code,
        account:ar?x.name_ar:(x.name_en||x.name_ar),category:x.kind==="cash"?t.cashOnly:x.kind==="bank"?t.banksOnly:t.walletsOnly,balance:Number(x.balance||0)})));
@@ -409,7 +374,7 @@ if(request===reportRequestRef.current)loadedReportKeyRef.current=cacheKey;
   {(report==="trialBalance"||report==="balanceSheet"||report==="financialPosition")&&<div className="notice"><span className="notice-dot"/>{report==="trialBalance"?t.balanced:t.difference}: {money(report==="trialBalance"?metrics.total-metrics.secondary:metrics.average)}</div>}
   {report==="invoiceAllocations"&&<div className="notice"><span className="notice-dot"/>{t.allocationsNote}</div>}
   {error&&<div className="auth-message error" role="alert">{error}</div>}
-  {drillAccount&&<div className="modal-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget&&!drillLoading)setDrillAccount(null);}}><div className="catalog-modal wide" role="dialog" aria-modal="true"><div className="document-detail-heading"><div><span className="eyebrow">{t.accountDetails}</span><h2>{drillAccount.accountCode} · {drillAccount.account}</h2><p>{from||to?dateFmt(from||"—")+" — "+dateFmt(to||"—"):(ar?"كل الفترة":"All time")}</p></div><button className="catalog-button icon-only-action" onClick={()=>setDrillAccount(null)} disabled={drillLoading} title={ar?"إغلاق":"Close"} aria-label={ar?"إغلاق":"Close"}>×</button></div>{drillLoading?<div className="empty-state">{t.loading}</div>:drillError?<div className="auth-message error">{drillError}</div>:<div className="table-wrap"><table><thead><tr><th>{t.date}</th><th>{ar?"القيد":"Journal"}</th><th>{ar?"البيان":"Description"}</th><th>{t.debit}</th><th>{t.credit}</th><th>{t.runningBalance}</th></tr></thead><tbody>{(()=>{let running=0;return drillLines.map((line,idx)=>{running+=Number(line.debit||0)-Number(line.credit||0);const j=line.journals||{};return <tr key={idx}><td>{j.journal_date?dateFmt(j.journal_date):"—"}</td><td>{j.journal_number?shortDocumentNumber(j.journal_number):"—"}</td><td>{cleanDisplayNote(line.description||j.description)||"—"}</td><td>{Number(line.debit||0)?fmt(Number(line.debit||0)):"—"}</td><td>{Number(line.credit||0)?fmt(Number(line.credit||0)):"—"}</td><td>{fmt(running)}</td></tr>;});})()}</tbody><tfoot><tr><th>{ar?"الإجمالي":"Total"}: {drillLines.length}</th><th/><th/><th>{fmt(drillLines.reduce((s,l)=>s+Number(l.debit||0),0))}</th><th>{fmt(drillLines.reduce((s,l)=>s+Number(l.credit||0),0))}</th><th>{fmt(drillLines.reduce((s,l)=>s+Number(l.debit||0)-Number(l.credit||0),0))}</th></tr></tfoot></table>{drillLines.length===0&&<div className="empty-state">{t.empty}</div>}</div>}</div></div>}
+  {drillAccount&&<div className="modal-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget&&!drillLoading)setDrillAccount(null);}}><div className="catalog-modal wide" role="dialog" aria-modal="true"><div className="document-detail-heading"><div><span className="eyebrow">{t.accountDetails}</span><h2>{drillAccount.accountCode} · {drillAccount.account}</h2><p>{from||to?dateFmt(from||"—")+" — "+dateFmt(to||"—"):(ar?"كل الفترة":"All time")}</p></div><button className="catalog-button icon-only-action" onClick={()=>setDrillAccount(null)} disabled={drillLoading} title={ar?"إغلاق":"Close"} aria-label={ar?"إغلاق":"Close"}>×</button></div>{drillLoading?<div className="empty-state">{t.loading}</div>:drillError?<div className="auth-message error">{drillError}</div>:<div className="table-wrap"><table><thead><tr><th>{t.date}</th><th>{ar?"القيد":"Journal"}</th><th>{ar?"البيان":"Description"}</th><th>{t.debit}</th><th>{t.credit}</th><th>{t.runningBalance}</th></tr></thead><tbody>{drillLines.map((line,idx)=><tr key={idx}><td>{line.journal_date?dateFmt(line.journal_date):"—"}</td><td>{line.journal_number?shortDocumentNumber(line.journal_number):"—"}</td><td>{cleanDisplayNote(line.line_description||line.journal_description)||"—"}</td><td>{Number(line.debit||0)?fmt(Number(line.debit||0)):"—"}</td><td>{Number(line.credit||0)?fmt(Number(line.credit||0)):"—"}</td><td>{fmt(Number(line.running_balance||0))}</td></tr>)}</tbody><tfoot><tr><th>{ar?"الإجمالي":"Total"}: {drillLines.length}</th><th/><th/><th>{fmt(drillMetrics.debit)}</th><th>{fmt(drillMetrics.credit)}</th><th>{fmt(drillMetrics.balance)}</th></tr></tfoot></table>{drillLines.length===0&&<div className="empty-state">{t.empty}</div>}</div>}</div></div>}
   {detailRow&&<div className="modal-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget)setDetailRow(null);}}><div className="catalog-modal wide document-detail-modal report-row-detail-modal" role="dialog" aria-modal="true" aria-label={t.rowDetails}><div className="document-detail-heading"><div><span className="eyebrow">{t[report]} · {t.rowDetails}</span><h2>{detailRow.document||detailRow.account||detailRow.party||detailRow.item||detailRow.date||t[report]}</h2><p>{detailRow.accountCode&&detailRow.account?detailRow.accountCode+" · "+detailRow.account:(from||to?dateFmt(from||"—")+" — "+dateFmt(to||"—"):(ar?"كل الفترة":"All time"))}</p></div><button type="button" className="catalog-button" onClick={()=>setDetailRow(null)}>{t.close}</button></div><div className="document-detail-meta">{headers.map((h,i)=>{const value=cells(detailRow)[i];return <div key={h+i}><small>{h}</small><strong>{value}</strong></div>;})}</div>{detailSourceTarget&&<div className="document-detail-actions"><button type="button" className="catalog-button primary report-source-open" onClick={()=>openSourceTarget(detailSourceTarget)}><ExternalLink size={15}/>{t.openSourceDocument}</button></div>}</div></div>}
   {sourceTarget&&<ReportSourceDetail language={language} target={sourceTarget} onClose={()=>setSourceTarget(null)} onOpenInPage={onOpenSource?(target)=>{setSourceTarget(null);onOpenSource(target);}:undefined}/>}
   <div className="field-hint report-row-hint">{t.rowDetailsHint}</div>
