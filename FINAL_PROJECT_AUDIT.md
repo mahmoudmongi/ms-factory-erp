@@ -128,3 +128,31 @@ A lexical SQL comparison was run across 444 same-signature public/private functi
 - The remaining confirmed structural column delta is Production-only `created_at` on `journals` and `stock_movements`. Decide whether to backport to Test; do not fabricate historical timestamps.
 
 This means the 37/61 migration-only history is not evidence of 98 missing schema objects. Catalog parity is substantially closer than the ledger suggests, but the migration files still require per-file review before reconciling history.
+
+
+## Migration-ledger identity and Test data sufficiency — 2026-12-20
+
+### Exact ledger identity comparison
+
+- Test: 400 migration rows, 394 unique normalized names (six duplicate names).
+- Production: 421 migration rows, 418 unique normalized names (three duplicate names).
+- Normalized shared migration names: 357; Test-only: 37; Production-only: 61.
+- Only **one** of the 357 shared names has the same version value in both ledgers; **356** shared names have different version values. This indicates independently timestamped application/history, not necessarily different SQL results.
+- Development branch contains 426 migration files. Of the shared names, 356 have a source file in the branch. Twelve branch migration names are absent from both ledgers; six Test-ledger names and 36 Production-ledger names have no matching current source file.
+- Four of the 12 pending branch files are explicitly labeled legacy duplicates. Other pending files include data-attribution and FIFO/accounting changes; they must not be applied just to reduce counts.
+- No supported migration-history repair operation is available through the connected Supabase API. Do not edit `supabase_migrations.schema_migrations` directly and do not replay the 356 shared migrations.
+
+### Test database is a schema/invariant environment, not a production-data clone
+
+Read-only live counts:
+- Test: 5 journals, 10 journal lines, 5 documents, 3 parties.
+- Production: 1,230 journals, 2,816 journal lines, 232 documents, 38 parties.
+
+A transaction-wrapped dry run of the two source-controlled journal-line party-attribution migrations was executed on Test and rolled back. It attributed zero rows because Test has no Manager-import journals. Production currently has 166 attributed journal lines. This confirms Test cannot validate this data backfill against the real Manager dataset without a sanitized fixture/approved data clone.
+
+### Security / settlement follow-up
+
+- `invoice_settlement_status` is `security_invoker=true, security_barrier=true` in both environments; `invoice_settlement_for_branch` is SECURITY INVOKER in both. The later `SECURITY DEFINER` migration is superseded by the invoker-view design and should not be replayed.
+- Authenticated and anon cannot CREATE in `public` or `private`; authenticated has USAGE on `private`. The nine Production-only Manager import helpers have no EXECUTE grants to PUBLIC, anon, authenticated or service_role.
+- The API exposed-schema setting is not readable from the connected project metadata/DB catalog. Confirm that `private` is not in PostgREST exposed schemas before closing the private-RPC exposure review.
+- Test has 0 `journal_lines.party_id` values; Production has 166. This affects party-balance attribution (not journal debit/credit totals). The source-controlled migrations use Manager invoice/manual-journal evidence, but the data backfill was not rerun because Test lacks the underlying Manager journals and a production data write would require approval.
