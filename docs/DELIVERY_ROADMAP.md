@@ -1802,3 +1802,12 @@ No PR25/PR26, Production data, Production Worker, Supabase reset, or migration l
 - No Production stock, receipt, journal, FIFO or balance adjustments were made.
 
 See root-level FINAL_PROJECT_AUDIT.md, FINAL_REMAINING_TASKS.md, FINAL_DEPLOYMENT_REPORT.md, and docs/MANAGER_ERP_RECONCILIATION_20261219.md for detailed evidence.
+
+
+## MGR-PO-26 reversal and GL/FIFO verification — 2026-12-20
+
+- [x] Verified original MGR-PO-26 receipt journal `MF-D073B12D405147` and posted reversal `MF-62C2AC2137E74F` (2026-12-15). Reversal states goods were never received; both journals net to zero.
+- [x] WIP 1310 EGP 30,102.408 is fully explained by material issues EGP 29,877.408 + freight EGP 225. Do not create another receipt.
+- [x] MGR-PO-27/28 have zero ERP receipt rows, stock movements, costs and related journals; require signed receiving/quality evidence.
+- [x] Main Production branch GL/FIFO deltas rechecked: account 1300 −EGP 70.6516; account 1320 +EGP 32,881.7818; WIP 1310 EGP 30,102.408.
+- [ ] Get a post-2026-12-15 Manager snapshot and signed acceptance records before considering any MGR-PO-27/28 receipt. Do not change stock/GL/FIFO.
