@@ -35,6 +35,17 @@ assert.match(base, /@media \(min-width: 761px\)[\s\S]*?\.app \{[\s\S]*?height: 1
 assert.match(base, /@media \(min-width: 761px\)[\s\S]*?\.content \{[\s\S]*?overflow-y: auto;/, "Desktop workspace must provide a vertical scroll area");
 assert.match(base, /@media \(min-width: 761px\)[\s\S]*?\.sidebar \{[\s\S]*?overflow-y: auto;/, "Long navigation must remain scrollable");
 assert.match(base, /@media \(min-width: 761px\)[\s\S]*?\.document-detail-modal[\s\S]*?overflow-y: auto;/, "Long document details must remain scrollable");
+assert.ok(mobile.includes("@media (max-width: 760px)"), "390px phone viewport must use the mobile layout rules.");
+assert.ok(mobile.includes("@media (min-width:761px) and (max-width:1024px)"), "768px and 1024px tablet viewports must use the tablet layout rules.");
+assert.ok(base.includes("@media (min-width: 761px)"), "1440px desktop viewport must use the desktop shell rules.");
+assert.ok(app.includes('document.documentElement.dir=isArabic?"rtl":"ltr"'), "Language changes must set the document direction for RTL and LTR layouts.");
+assert.ok(mobile.includes('[dir="rtl"]') && polish.includes('[dir="ltr"]'), "Mobile and desktop UI styling must include direction-aware RTL and LTR behavior.");
+assert.ok(app.includes('document.documentElement.dataset.theme=darkMode?"dark":"light"') && base.includes('html[data-theme="dark"]') && polish.includes('html[data-theme="dark"]'), "Both light and dark theme state must be applied and styled.");
+assert.match(base, /\.auth-message\.error\s*\{/, "Error state must have a defined visual treatment.");
+assert.match(base, /\.auth-message\.success\s*\{/, "Success state must have a defined visual treatment.");
+assert.match(polish, /\.empty-state\s*\{/, "Empty state must have a defined visual treatment.");
+assert.match(polish, /\.page-loading\s*\{/, "Loading state must have a defined visual treatment.");
+
 
 assert.match(mobile, /\.mobile-bottom-nav\s*\{[^}]*position:\s*relative/s, "Bottom navigation must stay in document flow");
 assert.match(mobile, /\.mobile-bottom-nav\s*\{[^}]*grid-row:\s*3/s, "Bottom navigation must occupy the third shell row");
