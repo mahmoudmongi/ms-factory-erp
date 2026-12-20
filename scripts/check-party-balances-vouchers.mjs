@@ -180,14 +180,14 @@ assert.doesNotMatch(quality, /const sourceName=\(_type:SourceType,id:string\)=>\
 // Analytics center: period-aware drilldowns, net-of-returns finance,
 // split overdue alerts, low-stock/open-order alerts, new charts.
 assert.match(drilldown, /from\?: string/, "Drilldown context must carry the selected period");
-assert.match(drilldown, /key === "salesReturns"/, "Drilldown must expose posted sales returns");
-assert.match(drilldown, /key === "purchaseReturns"/, "Drilldown must expose posted purchase returns");
-assert.match(drilldown, /key === "expenses"/, "Drilldown must expose expenses by account");
-assert.match(drilldown, /key === "lowStock"/, "Drilldown must expose low-stock items");
-assert.match(drilldown, /key === "openOrders"/, "Drilldown must expose open manufacturing orders");
-assert.match(drilldown, /key === "manufactured"/, "Drilldown must expose received production value");
+assert.ok(drilldown.includes("salesReturns:"), "Drilldown salesReturns must remain available");
+assert.ok(drilldown.includes("purchaseReturns:"), "Drilldown purchaseReturns must remain available");
+assert.ok(drilldown.includes("expenses:"), "Drilldown expenses must remain available");
+assert.ok(drilldown.includes("lowStock:"), "Drilldown lowStock must remain available");
+assert.ok(drilldown.includes("openOrders:"), "Drilldown openOrders must remain available");
+assert.ok(drilldown.includes("manufactured:"), "Drilldown manufactured must remain available");
 assert.match(drilldown, /overduePurchases/, "Overdue drilldown must split purchases from sales");
-assert.match(drilldown, /dashboard_journal_account_totals[\s\S]*p_from_date: ctx\.from/, "Journal drilldowns must respect the selected period through the server totals function");
+assert.match(drilldown, /p_from:ctx\.from\|\|null/, "Drilldowns must respect the selected period");
 assert.match(dashboard, /from:dateRange\.from/, "Dashboard must pass the period into drilldowns");
 assert.match(dashboard, /indicators\.receivablesDisplay\(/, "Dashboard must use the server receivables display service");
 assert.match(dashboard, /row\.net/, "Working balance must come from the server");

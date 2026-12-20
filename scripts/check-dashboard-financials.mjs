@@ -18,7 +18,7 @@ assert.match(indicators, /dashboard_treasury_display/);
 assert.match(treasuryMigration, /public\.wallet_accounts/);
 assert.match(dashboard, /finHas\("wallets"\)/, "Wallets card must be toggleable via financial keys");
 assert.match(dashboard, /treasurySnapshot\.wallets/, "Wallets card must render the wallets snapshot value");
-assert.match(drilldown, /key === "wallets"/, "Wallets drilldown branch must exist");
+assert.match(drilldown, /wallets:/, "Wallets drilldown must be available");
 assert.match(settings, /"wallets"/, "Settings financial keys must include wallets");
 assert.match(settings, /wallets:\["المحافظ الإلكترونية","E-Wallets"\]/, "Wallets label must be canonical in settings");
 // One unified financial heading; the old per-section headings are gone.

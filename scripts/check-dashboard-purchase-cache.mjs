@@ -39,13 +39,10 @@ for (const rpc of ["dashboard_finance_display","dashboard_receivables_display","
 assert.ok(!dashboard.includes('from("inventory_valuation")')&&!dashboard.includes('from("parties").select("party_kind")'),"Dashboard must not download raw inventory valuation or party rows just to aggregate them in the browser.");
 assert.ok(!dashboard.includes('.in("journal_id",journalIds)')&&!dashboard.includes('.in("journal_id",histIds)'),"Dashboard must not send every journal id in a single request URI (live HTTP 500 at 417 ids).");
 const drilldown=readFileSync("src/modules/dashboard/dashboardDrilldown.ts","utf8");
-assert.ok(drilldown.includes("allInChunks"),"Dashboard drilldowns must fetch journal/invoice lines through the chunked loader.");
-assert.ok(drilldown.includes('rpcAll(dbc, "dashboard_journal_account_totals"')&&drilldown.includes('rpcAll(dbc, "dashboard_invoice_outstanding"'),"Heavy drilldowns must use the server aggregate functions instead of downloading journal/document lines.");
-assert.ok(!drilldown.includes('.in("journal_id", jids)')&&!drilldown.includes('.in("journal_id", ids)'),"Drilldowns must not send every journal id in a single request URI.");
-assert.ok(!drilldown.includes('.in("id", partyIds)')&&!drilldown.includes('.in("id", ids)'),"Drilldown party-name lookups must go through the 40-id chunked loader instead of one unbounded request URI.");
+assert.ok(drilldown.includes("dashboard_drilldown_display"), "Drilldowns must use the server display service.");
+assert.ok(!drilldown.includes(".reduce("), "Drilldowns must use server totals.");
 assert.ok(dashboard.includes("treasuryPromise=indicators.treasuryDisplay()")&&dashboard.includes('productionSummaryPromise=view==="analytics"'),"Treasury and production requests must overlap finance loading.");
 assert.ok(dashboard.includes("(async()=>{try{")&&dashboard.includes("})()]);"),"Heavy dashboard snapshots (AR/AP, profit/cash, inventory, analytics movements, low-stock) must load concurrently after first paint, not sequentially.");
 assert.ok(dashboard.includes("indicators.recentDisplay(")&&indicators.includes('"dashboard_recent_document_display"'),"Recent metadata must use the cached display service.");
 assert.ok(dashboard.includes(':drilldown:${drillKey}:'),"Drilldown results must reuse the scoped 120s dashboard cache so reopening a card's details does not re-run the full aggregation.");
-assert.ok(!drilldown.includes('returnIds.join(",")'),"Drilldown return allocations must be fetched in 40-id chunks, not joined into a single request URI.");
 console.log("Dashboard and purchasing cache contracts passed: scoped keys, short TTL, forced refresh, realtime invalidation, mutation invalidation, chunked .in() URI guard, concurrent snapshots and cached drilldowns.");

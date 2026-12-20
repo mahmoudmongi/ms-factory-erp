@@ -67,12 +67,12 @@ for (const index of [
 
 const c3Migration = read("supabase/migrations/20261218090000_server_aggregation_c3.sql");
 const drilldown = read("src/modules/dashboard/dashboardDrilldown.ts");
-assert.match(drilldown, /rpcPage<any>\(dbc, "dashboard_invoice_list"/, "Invoice drilldowns must use the server-aggregated dashboard_invoice_list RPC");
-assert.match(drilldown, /fetchAllRpc<T>\(\(\) => client\.rpc\(name, args\)\)/, "Paged drilldown RPCs must page through fetchAllRpc (no silent 1000-row cap)");
+assert.match(drilldown, /rpc\("dashboard_drilldown_display"/, "Drilldowns must use the server display service");
+assert.doesNotMatch(drilldown, /\.reduce\(/, "Drilldowns must not aggregate in the browser");
 assert.doesNotMatch(drilldown, /from\("document_lines"\)/, "Dashboard drilldowns must not download document_lines to aggregate invoice totals in the browser");
 assert.match(c3Migration, /create or replace function public\.dashboard_invoice_list\([\s\S]*?security invoker set search_path = ''/, "dashboard_invoice_list must be security invoker with pinned search_path");
 assert.match(c3Migration, /create or replace function public\.report_movement_timeline\([\s\S]*?security invoker set search_path = ''/, "report_movement_timeline must be security invoker with pinned search_path");
-assert.match(drilldown, /dashboard_invoice_list[\s\S]*?p_document_type: documentType[\s\S]*?p_currency_code: currencyCode[\s\S]*?p_from: ctx\.from \|\| null[\s\S]*?p_to: ctx\.to \|\| null/, "Dashboard invoice RPC must pass branch/type/currency/period filters server-side");
+assert.match(drilldown, /p_from:ctx\.from\|\|null,p_to:ctx\.to\|\|null/, "Drilldowns must pass the selected period");
 assert.match(timeline, /fetchAllRpc<any>\(\(\) => db\.rpc\("report_movement_timeline",\s*\{[\s\S]*?p_branch_id: scope\.branchId,\s*p_from: dateRange\.from \|\| null,\s*p_to: dateRange\.to \|\| null,/, "Movement timeline must load merged rows from the branch/date-scoped report_movement_timeline RPC");
 assert.doesNotMatch(timeline, /db\.from\("document_lines"\)\.select\("document_id,line_total"\)\.in\("document_id", part\)/, "Movement timeline must not download document lines per chunk to aggregate invoice totals");
 assert.match(c3Migration, /revoke all on function public\.report_movement_timeline\(uuid, date, date\) from public, anon;/, "Movement timeline RPC must not be callable by anon");

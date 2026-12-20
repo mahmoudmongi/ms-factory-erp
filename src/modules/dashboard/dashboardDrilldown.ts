@@ -1,772 +1,140 @@
-import { fetchAllRows, fetchAllRpc, localDateString } from "../../lib/erp";
 import type { Language } from "../../i18n";
 import { supabase } from "../../lib/supabase";
 import { currencyLabel } from "../../lib/format";
 import { docStatusLabel, movementTypeLabel } from "../../lib/labels";
-import { fetchPartyBalancesMap } from "../../lib/partyBalances";
 
 export type DrillFormat = "text" | "number" | "currency" | "qty" | "date";
-
-export type DrillColumn = {
-  key: string;
-  label: string;
-  format?: DrillFormat;
-  sum?: boolean;
-};
-
+export type DrillColumn = { key: string; label: string; format?: DrillFormat; sum?: boolean };
 export type Drilldown = {
-  title: string;
-  columns: DrillColumn[];
-  rows: Record<string, unknown>[];
-  currency?: string;
-  showTotals?: boolean;
-  note?: string;
+  title: string; columns: DrillColumn[]; rows: Record<string, unknown>[];
+  totals: Record<string, number>; currency?: string; showTotals?: boolean; note?: string;
 };
-
 export type DrillContext = {
-  organizationId: string;
-  branchId: string;
-  language: Language;
-  baseCurrency: string;
-  from?: string;
-  to?: string;
+  organizationId: string; branchId: string; language: Language; baseCurrency: string;
+  from?: string; to?: string;
 };
 
-const ar = (ctx: DrillContext) => ctx.language === "ar";
-const label = (ctx: DrillContext, row: any) =>
-  ar(ctx) ? row?.name_ar || row?.name_en || "" : row?.name_en || row?.name_ar || "";
-
-function productKindLabel(kind: string, ctx: DrillContext) {
-  const map: Record<string, [string, string]> = {
-    raw_material: ["خامات", "Raw material"],
-    accessory: ["إكسسوار", "Accessory"],
-    finished_good: ["منتج مصنع", "Finished good"],
-    purchased_good: ["بضاعة مشتراة", "Purchased good"],
-    service: ["خدمة", "Service"],
-  };
-  const found = map[kind];
-  return found ? (ar(ctx) ? found[0] : found[1]) : (ar(ctx) ? "صنف" : "Item");
-}
-
-function warehouseKindLabel(kind: string, ctx: DrillContext) {
-  const map: Record<string, [string, string]> = {
-    raw_materials: ["خامات", "Raw materials"],
-    work_in_progress: ["تحت التشغيل", "Work in progress"],
-    finished_goods: ["منتج تام", "Finished goods"],
-    purchased_goods: ["بضاعة مشتراة", "Purchased goods"],
-    scrap: ["هالك", "Scrap"],
-    subcontractor: ["عهدة لدى الغير", "Subcontractor custody"],
-  };
-  const found = map[kind];
-  return found ? (ar(ctx) ? found[0] : found[1]) : (ar(ctx) ? "مخزن" : "Warehouse");
-}
-
-function partyKindLabel(kind: string, ctx: DrillContext) {
-  const map: Record<string, [string, string]> = {
-    customer: ["عميل", "Customer"],
-    supplier: ["مورد", "Supplier"],
-    both: ["عميل ومورد", "Customer & supplier"],
-    subcontractor: ["مصنع / ورشة تشغيل", "Subcontractor"],
-  };
-  const found = map[kind];
-  return found ? (ar(ctx) ? found[0] : found[1]) : (ar(ctx) ? "طرف" : "Party");
-}
-
-function db(ctx: DrillContext) {
-  if (!supabase) throw new Error(ar(ctx) ? "اتصال قاعدة البيانات غير مهيأ. تحقق من إعدادات الاتصال ثم حاول مرة أخرى." : "Database connection is not configured. Check the connection settings and try again.");
-  return supabase;
-}
-
-async function all<T = any>(query: any): Promise<T[]> {
-  const result = await fetchAllRows<T>(query);
-  if (result.error) throw result.error;
-  return result.data || [];
-}
-
-// Same URI-length guard as DashboardPage: one `.in()` over every posted
-// journal/invoice id exceeds PostgREST's request-URI limit (HTTP 500 on QA
-// at 417 journal ids, live). Fetch in 40-id chunks, query built fresh each.
-async function allInChunks<T = any>(build: (chunk: string[]) => any, ids: string[]): Promise<T[]> {
-  const chunks: string[][] = [];
-  for (let i = 0; i < ids.length; i += 40) chunks.push(ids.slice(i, i + 40));
-  const parts = await Promise.all(chunks.map((chunk) => all<T>(build(chunk))));
-  return parts.flat() as T[];
-}
-
-async function rpcAll<T = any>(client: any, name: string, args: Record<string, unknown>): Promise<T[]> {
-  const result = await client.rpc(name, args);
-  if (result.error) throw result.error;
-  return result.data || [];
-}
-async function rpcPage<T = any>(client: any, name: string, args: Record<string, unknown>): Promise<T[]> {
-  const result = await fetchAllRpc<T>(() => client.rpc(name, args));
-  if (result.error) throw result.error;
-  return result.data || [];
-}
-
-function invoiceName(type: string, ctx: DrillContext) {
-  if (type === "sales_invoice") return ar(ctx) ? "فاتورة بيع" : "Sales invoice";
-  if (type === "purchase_invoice") return ar(ctx) ? "فاتورة شراء" : "Purchase invoice";
-  return ar(ctx) ? "مستند" : "Document";
-}
+type ColumnSpec = [string, string, string, DrillFormat?, boolean?];
+type Spec = { title: [string,string]; columns: ColumnSpec[]; totals?: boolean };
+const c = {
+  code: ["code","الكود","Code"] as ColumnSpec,
+  name: ["name","الاسم","Name"] as ColumnSpec,
+  kind: ["kind","النوع","Type"] as ColumnSpec,
+  active: ["active","الحالة","Status"] as ColumnSpec,
+  sku: ["sku","الكود","SKU"] as ColumnSpec,
+  product: ["product","الصنف","Item"] as ColumnSpec,
+  number: ["number","الرقم","No."] as ColumnSpec,
+  date: ["date","التاريخ","Date","date"] as ColumnSpec,
+  party: ["party","الطرف","Party"] as ColumnSpec,
+  currency: ["currency","العملة","Currency"] as ColumnSpec,
+  type: ["type","النوع","Type"] as ColumnSpec,
+  total: ["total","الإجمالي","Total","currency",false] as ColumnSpec,
+  base: ["base","بالعملة الأساسية","Base value","currency"] as ColumnSpec,
+  value: ["value","القيمة","Value","currency"] as ColumnSpec,
+  qty: ["qty","الكمية","Qty","qty"] as ColumnSpec,
+  balance: ["balance","الرصيد","Balance","currency"] as ColumnSpec,
+  account: ["account","الحساب","Account"] as ColumnSpec,
+  status: ["status","الحالة","Status"] as ColumnSpec,
+};
+const invoiceColumns: ColumnSpec[] = [c.number,c.date,c.party,c.currency,["total","الإجمالي","Total","currency"]];
+const balanceColumns: ColumnSpec[] = [c.code,c.name,c.currency,c.balance];
+const accountColumns: ColumnSpec[] = [c.code,c.account,c.value];
+const specs: Record<string,Spec> = {
+  products: {title:["الأصناف","Items"],columns:[c.sku,c.name,c.kind,["unit","الوحدة","Unit"]],totals:false},
+  warehouses: {title:["المخازن","Warehouses"],columns:[c.code,c.name,c.kind,c.active],totals:false},
+  parties: {title:["العملاء والموردون","Customers & Suppliers"],columns:[c.code,c.name,c.kind,c.active],totals:false},
+  customersOnly: {title:["العملاء","Customers"],columns:[c.code,c.name,c.kind,c.active],totals:false},
+  suppliersOnly: {title:["الموردون","Suppliers"],columns:[c.code,c.name,c.kind,c.active],totals:false},
+  documents: {title:["المستندات","Documents"],columns:[c.number,c.type,c.date,c.party,c.status],totals:false},
+  salesInvoices: {title:["الفواتير المرحلة - مبيعات","Posted sales invoices"],columns:invoiceColumns},
+  purchaseInvoices: {title:["الفواتير المرحلة - مشتريات","Posted purchase invoices"],columns:invoiceColumns,totals:false},
+  cash: {title:["أرصدة الخزائن","Cash balances"],columns:balanceColumns},
+  bank: {title:["أرصدة البنوك","Bank balances"],columns:balanceColumns},
+  wallets: {title:["أرصدة المحافظ الإلكترونية","E-wallet balances"],columns:balanceColumns},
+  cashBankCombined: {title:["النقدية والبنوك","Cash and banks"],columns:[c.kind,c.code,c.name,c.balance]},
+  cashBoxes: {title:["الخزائن والبنوك","Cash boxes & banks"],columns:[c.kind,c.code,c.name,c.balance]},
+  inventoryValue: {title:["قيمة المخزون","Inventory value"],columns:[c.sku,c.product,["warehouse","المخزن","Warehouse"],c.qty,c.value]},
+  inventoryItems: {title:["أصناف لها رصيد","Items with stock"],columns:[c.sku,c.product,c.qty,c.value]},
+  lowStock: {title:["أصناف عند حد إعادة الطلب أو تحته","Items at or below reorder level"],columns:[c.sku,c.product,["qty","الرصيد الحالي","On hand","qty"],["reorder","حد إعادة الطلب","Reorder level","qty",false],c.value]},
+  revenue: {title:["الإيرادات","Revenue"],columns:accountColumns},
+  expenses: {title:["المصروفات","Expenses"],columns:accountColumns},
+  cashIn: {title:["التدفقات الداخلة","Cash inflow"],columns:accountColumns},
+  cashOut: {title:["التدفقات الخارجة","Cash outflow"],columns:accountColumns},
+  net: {title:["صافي الربح","Net profit"],columns:[["item","البند","Item"],c.value],totals:false},
+  grossMargin: {title:["هامش مجمل الربح","Gross margin"],columns:[["item","البند","Item"],c.value],totals:false},
+  netCash: {title:["صافي حركة النقدية","Net cash movement"],columns:[c.code,c.account,["inflow","داخل","Inflow","currency"],["outflow","خارج","Outflow","currency"],["net","الصافي","Net","currency"]]},
+  overdue: {title:["متأخر السداد","Overdue"],columns:[c.number,c.date,c.party,["due","الاستحقاق","Due","date"],c.currency,["remaining","المتبقي","Remaining","currency",false],c.base]},
+  overdueSales: {title:["متأخر السداد - مبيعات","Overdue sales"],columns:[]},
+  overduePurchases: {title:["متأخر السداد - مشتريات","Overdue purchases"],columns:[]},
+  dueSoon: {title:["مستحق خلال 7 أيام","Due within 7 days"],columns:[]},
+  salesReturns: {title:["مرتجعات المبيعات المرحلة","Posted sales returns"],columns:[c.number,c.date,c.party,c.currency,c.total,c.base]},
+  purchaseReturns: {title:["مرتجعات المشتريات المرحلة","Posted purchase returns"],columns:[c.number,c.date,c.party,c.currency,c.total,c.base]},
+  openOrders: {title:["أوامر تصنيع مفتوحة","Open manufacturing orders"],columns:[["source","المصدر","Source"],c.number,c.product,["qty","المخطط","Planned","qty"],c.status,c.date],totals:false},
+  manufactured: {title:["قيمة الإنتاج المستلم","Received production value"],columns:[["source","المصدر","Source"],c.number,c.date,c.qty,["unit","تكلفة الوحدة","Unit cost","currency",false],["total","القيمة","Value","currency"]]},
+  producedReceipts: {title:["إيصالات الإنتاج","Production receipts"],columns:[c.number,c.date,c.qty],totals:false},
+  stockMovements: {title:["حركات المخزون","Stock movements"],columns:[c.date,c.type,c.product,["warehouse","المخزن","Warehouse"],["qtyIn","وارد","In","qty"],["qtyOut","منصرف","Out","qty"]]},
+  periodMoves: {title:["حركات الفترة","Period movements"],columns:[c.type,c.number,c.date,c.party,c.currency,c.total],totals:false},
+  receivables: {title:["مستحق من العملاء","Customer receivables"],columns:[c.code,c.party,c.kind,c.balance]},
+  payables: {title:["مستحق للموردين","Supplier payables"],columns:[c.code,c.party,c.kind,c.balance]},
+  working: {title:["صافي أرصدة العملاء والموردين","Net customer/supplier balances"],columns:[c.code,c.party,["receivables","مستحق له","Receivable","currency"],["payables","مستحق عليه","Payable","currency"],c.balance]},
+};
+for (const key of ["overdueSales","overduePurchases","dueSoon"]) specs[key].columns=specs.overdue.columns;
 
 export async function loadDashboardDrilldown(key: string, ctx: DrillContext): Promise<Drilldown> {
-  const dbc = db(ctx);
-  const arText = ar(ctx);
-  const applyPeriod = (query: any, column = "document_date") => {
-    if (ctx.from) query = query.gte(column, ctx.from);
-    if (ctx.to) query = query.lte(column, ctx.to);
-    return query;
-  };
-  const asOf = ctx.to || localDateString();
-  const partiesByIds = async (ids: string[], columns = "id,name_ar,name_en") =>
-    allInChunks<any>((chunk) => dbc.from("parties").select(columns).in("id", chunk), ids);
-  const invoiceRows = (documentType: string | null, currencyCode: string | null) =>
-    rpcPage<any>(dbc, "dashboard_invoice_list", {
-      p_branch_id: ctx.branchId,
-      p_document_type: documentType,
-      p_currency_code: currencyCode,
-      p_from: ctx.from || null,
-      p_to: ctx.to || null,
-    });
-  const invoiceParty = (row: any) => {
-    if (!row.party_id) return "—";
-    const name = arText ? (row.party_name_ar || row.party_name_en) : (row.party_name_en || row.party_name_ar);
-    return name || "—";
-  };
-  const journalAccountTotals = () =>
-    rpcAll(dbc, "dashboard_journal_account_totals", { p_branch_id: ctx.branchId, p_from_date: ctx.from || null, p_to_date: ctx.to || null });
-  const treasuryGlIds = async () => {
-    const [cashRows, bankRows] = await Promise.all([
-      all<any>(dbc.from("cash_boxes").select("id,account_code,name_ar,name_en,gl_account_id,is_active").eq("branch_id", ctx.branchId)),
-      all<any>(dbc.from("bank_accounts").select("id,bank_code,bank_name_ar,bank_name_en,gl_account_id,wallet_account_id,is_active").eq("branch_id", ctx.branchId)),
-    ]);
-    const ids = new Set<string>();
-    for (const r of cashRows) if (r.gl_account_id && r.is_active) ids.add(r.gl_account_id);
-    for (const r of bankRows) if (r.gl_account_id && r.is_active && !r.wallet_account_id) ids.add(r.gl_account_id);
-    return { cashRows, bankRows, ids };
-  };
-  const glBalancesAsOf = async (ids: Set<string>) => {
-    const map = new Map<string, number>();
-    if (!ids.size) return map;
-    const rows = await rpcAll(dbc, "dashboard_journal_account_totals", { p_branch_id: ctx.branchId, p_from_date: null, p_to_date: asOf });
-    for (const row of rows) {
-      if (!ids.has(row.account_id)) continue;
-      map.set(row.account_id, (map.get(row.account_id) || 0) + Number(row.period_debit || 0) - Number(row.period_credit || 0));
+  if (!supabase) throw new Error(ctx.language === "ar" ? "اتصال قاعدة البيانات غير مهيأ." : "Database connection is not configured.");
+  const currencyKey=key.startsWith("currency:");
+  const spec=currencyKey
+    ? {title: [`فواتير بعملة ${currencyLabel(key.slice(9),true)}`,`Invoices in ${currencyLabel(key.slice(9),false)}`] as [string,string],columns:[c.number,c.type,c.date,c.party,c.total],totals:false}
+    : specs[key];
+  if (!spec) throw new Error(ctx.language === "ar" ? "لا توجد تفاصيل لهذا المؤشر." : "No details are available for this metric.");
+  const client=supabase as unknown as { rpc: (name: string,args: object) => PromiseLike<{data: any; error: any}> };
+  const result=await client.rpc("dashboard_drilldown_display",{p_branch_id:ctx.branchId,p_key:key,p_from:ctx.from||null,p_to:ctx.to||null});
+  if (result.error) throw result.error;
+  const display=result.data?.[0] || {};
+  const isAr=ctx.language==="ar";
+  const name=(row: any,prefix: string) => (isAr ? row[prefix+"_ar"]||row[prefix+"_en"] : row[prefix+"_en"]||row[prefix+"_ar"]) || "—";
+  const rows=(display.rows||[]).map((row: any) => {
+    const out={...row};
+    for (const field of ["name","party","account","product","warehouse"]) {
+      if (row[field+"_ar"]!==undefined || row[field+"_en"]!==undefined) out[field]=name(row,field);
     }
-    return map;
-  };
-
-  if (key === "products") {
-    const rows = await all<any>(dbc.from("products").select("sku,name_ar,name_en,product_kind,base_unit,is_active").eq("organization_id", ctx.organizationId).order("sku"));
-    return {
-      title: arText ? "الأصناف" : "Items",
-      columns: [
-        { key: "sku", label: arText ? "الكود" : "SKU" },
-        { key: "name", label: arText ? "اسم الصنف" : "Item name" },
-        { key: "kind", label: arText ? "النوع" : "Type" },
-        { key: "unit", label: arText ? "الوحدة" : "Unit" },
-      ],
-      rows: rows.map((row) => ({ sku: row.sku, name: label(ctx, row), kind: productKindLabel(row.product_kind, ctx), unit: row.base_unit })),
-      showTotals: false,
-    };
-  }
-
-  if (key === "warehouses") {
-    const rows = await all<any>(dbc.from("warehouses").select("code,name_ar,name_en,warehouse_type,is_active").eq("branch_id", ctx.branchId).order("code"));
-    return {
-      title: arText ? "المخازن" : "Warehouses",
-      columns: [
-        { key: "code", label: arText ? "الكود" : "Code" },
-        { key: "name", label: arText ? "اسم المخزن" : "Warehouse" },
-        { key: "kind", label: arText ? "النوع" : "Type" },
-        { key: "active", label: arText ? "الحالة" : "Status" },
-      ],
-      rows: rows.map((row) => ({ code: row.code, name: label(ctx, row), kind: warehouseKindLabel(row.warehouse_type, ctx), active: row.is_active ? (arText ? "فعال" : "Active") : (arText ? "موقوف" : "Inactive") })),
-      showTotals: false,
-    };
-  }
-
-  if (key === "parties") {
-    const rows = await all<any>(dbc.from("parties").select("party_code,name_ar,name_en,party_kind,is_active").eq("organization_id", ctx.organizationId).order("party_code"));
-    return {
-      title: arText ? "العملاء والموردون" : "Customers & Suppliers",
-      columns: [
-        { key: "code", label: arText ? "الكود" : "Code" },
-        { key: "name", label: arText ? "الاسم" : "Name" },
-        { key: "kind", label: arText ? "النوع" : "Type" },
-        { key: "active", label: arText ? "الحالة" : "Status" },
-      ],
-      rows: rows.map((row) => ({ code: row.party_code, name: label(ctx, row), kind: partyKindLabel(row.party_kind, ctx), active: row.is_active ? (arText ? "فعال" : "Active") : (arText ? "موقوف" : "Inactive") })),
-      showTotals: false,
-    };
-  }
-
-  if (key === "documents") {
-    const rows = await all<any>(applyPeriod(dbc.from("documents").select("id,document_number,document_type,document_date,status,party_id,currency_code").eq("branch_id", ctx.branchId)).order("document_date", { ascending: false }));
-    const partyIds = [...new Set(rows.map((row) => row.party_id).filter(Boolean))];
-    const parties = await partiesByIds(partyIds);
-    const partyMap = new Map(parties.map((party: any) => [party.id, label(ctx, party)]));
-    return {
-      title: arText ? "المستندات" : "Documents",
-      columns: [
-        { key: "number", label: arText ? "رقم المستند" : "Document No." },
-        { key: "type", label: arText ? "النوع" : "Type" },
-        { key: "date", label: arText ? "التاريخ" : "Date", format: "date" },
-        { key: "party", label: arText ? "الطرف" : "Party" },
-        { key: "status", label: arText ? "الحالة" : "Status" },
-      ],
-      rows: rows.map((row) => ({
-        number: row.document_number,
-        type: invoiceName(row.document_type, ctx),
-        date: row.document_date,
-        party: row.party_id ? partyMap.get(row.party_id) || "—" : "—",
-        status: docStatusLabel(row.status, arText, true),
-      })),
-      showTotals: false,
-    };
-  }
-
-  if (key === "salesInvoices" || key === "purchaseInvoices") {
-    const type = key === "salesInvoices" ? "sales_invoice" : "purchase_invoice";
-    // Totals are aggregated server-side (lines - header discount - posted
-    // returns clamped at 0) so the drilldown never downloads document lines.
-    const docs = await invoiceRows(type, null);
-    const currencies = [...new Set(docs.map((row: any) => row.currency_code))];
-    return {
-      title: arText ? (type === "sales_invoice" ? "الفواتير المرحلة - مبيعات" : "الفواتير المرحلة - مشتريات") : (type === "sales_invoice" ? "Posted sales invoices" : "Posted purchase invoices"),
-      columns: [
-        { key: "number", label: arText ? "رقم الفاتورة" : "Invoice No." },
-        { key: "date", label: arText ? "التاريخ" : "Date", format: "date" },
-        { key: "party", label: arText ? "الطرف" : "Party" },
-        { key: "currency", label: arText ? "العملة" : "Currency" },
-        { key: "total", label: arText ? "الإجمالي" : "Total", format: "currency" },
-      ],
-      rows: docs.map((row: any) => ({
-        number: row.document_number,
-        date: row.document_date,
-        party: invoiceParty(row),
-        currency: currencyLabel(row.currency_code, arText),
-        total: Math.max(0, Number(row.total || 0) - Number(row.returned_total || 0)),
-      })),
-      currency: currencies.length === 1 ? currencies[0] : undefined,
-      showTotals: currencies.length <= 1,
-    };
-  }
-
-  if (key === "cash" || key === "bank" || key === "wallets") {
-    const table = key === "cash" ? "cash_boxes" : key === "bank" ? "bank_accounts" : "wallet_accounts";
-    const codeKey = key === "cash" ? "account_code" : key === "bank" ? "bank_code" : "wallet_code";
-    const nameAr = key === "bank" ? "bank_name_ar" : "name_ar";
-    const nameEn = key === "bank" ? "bank_name_en" : "name_en";
-    const query = (dbc as any).from(table).select(`id,${codeKey},${nameAr},${nameEn},gl_account_id,is_active`).eq("branch_id", ctx.branchId).order(codeKey);
-    if (key === "bank") query.is("wallet_account_id", null);
-    const accounts = await all<any>(query);
-    let balanceMap = new Map<string, number>();
-    try { balanceMap = await glBalancesAsOf(new Set(accounts.map((a: any) => a.gl_account_id).filter(Boolean))); } catch { /* balances stay empty; the list still opens */ }
-    return {
-      title: arText ? (key === "cash" ? "أرصدة الخزائن" : key === "bank" ? "أرصدة البنوك" : "أرصدة المحافظ الإلكترونية") : (key === "cash" ? "Cash balances" : key === "bank" ? "Bank balances" : "E-wallet balances"),
-      columns: [
-        { key: "code", label: arText ? "الكود" : "Code" },
-        { key: "name", label: arText ? "الاسم" : "Name" },
-        { key: "currency", label: arText ? "العملة" : "Currency" },
-        { key: "balance", label: arText ? "الرصيد" : "Balance", format: "currency" },
-      ],
-      rows: accounts.map((row) => ({
-        code: row[codeKey],
-        name: arText ? row[nameAr] : row[nameEn] || row[nameAr],
-        currency: ctx.baseCurrency,
-        balance: balanceMap.get(row.gl_account_id) || 0,
-      })),
-      currency: ctx.baseCurrency,
-      showTotals: true,
-    };
-  }
-
-  if (key === "inventoryValue" || key === "inventoryItems") {
-    const rows = await all<any>(dbc.from("inventory_valuation").select("product_id,sku,product_name_ar,product_name_en,warehouse_name_ar,warehouse_name_en,quantity_on_hand,inventory_value").eq("branch_id", ctx.branchId).gt("quantity_on_hand", 0));
-    if (key === "inventoryValue") {
-      return {
-        title: arText ? "قيمة المخزون" : "Inventory value",
-        columns: [
-          { key: "sku", label: arText ? "الكود" : "SKU" },
-          { key: "product", label: arText ? "الصنف" : "Item" },
-          { key: "warehouse", label: arText ? "المخزن" : "Warehouse" },
-          { key: "qty", label: arText ? "الكمية" : "Qty", format: "qty" },
-          { key: "value", label: arText ? "القيمة" : "Value", format: "currency" },
-        ],
-        rows: rows.map((row) => ({
-          sku: row.sku,
-          product: arText ? row.product_name_ar : row.product_name_en || row.product_name_ar,
-          warehouse: arText ? row.warehouse_name_ar : row.warehouse_name_en || row.warehouse_name_ar,
-          qty: Number(row.quantity_on_hand || 0),
-          value: Number(row.inventory_value || 0),
-        })),
-        currency: ctx.baseCurrency,
+    if (row.product_name_ar!==undefined || row.product_name_en!==undefined) out.product=name(row,"product_name");
+    if (row.warehouse_name_ar!==undefined || row.warehouse_name_en!==undefined) out.warehouse=name(row,"warehouse_name");
+    if (row.account_name_ar!==undefined || row.account_name_en!==undefined) out.account=name(row,"account_name");
+    if (key==="stockMovements" && row.sku) out.product=row.sku+" · "+name(row,"product");
+    if (row.currency) out.currency=currencyLabel(row.currency,isAr);
+    if (["cash","bank","wallets"].includes(key)) out.currency=currencyLabel(ctx.baseCurrency,isAr);
+      if (row.kind) {
+      const labels: Record<string,[string,string]> = {
+        raw_material:["خامات","Raw material"],accessory:["إكسسوار","Accessory"],finished_good:["منتج مصنع","Finished good"],
+        purchased_good:["بضاعة مشتراة","Purchased good"],service:["خدمة","Service"],
+        raw_materials:["خامات","Raw materials"],work_in_progress:["تحت التشغيل","Work in progress"],
+        finished_goods:["منتج تام","Finished goods"],purchased_goods:["بضاعة مشتراة","Purchased goods"],scrap:["هالك","Scrap"],subcontractor:["مصنع / ورشة تشغيل","Subcontractor"],
+        customer:["عميل","Customer"],supplier:["مورد","Supplier"],both:["عميل ومورد","Customer & supplier"],
+        cash:["خزينة","Cash box"],bank:["بنك","Bank"],wallet:["محفظة","Wallet"]
       };
+      const pair=labels[row.kind]; if(pair) out.kind=pair[isAr?0:1];
     }
-    const grouped = new Map<string, any>();
-    for (const row of rows) {
-      const current = grouped.get(row.product_id) || { sku: row.sku, product: arText ? row.product_name_ar : row.product_name_en || row.product_name_ar, qty: 0, value: 0 };
-      current.qty += Number(row.quantity_on_hand || 0);
-      current.value += Number(row.inventory_value || 0);
-      grouped.set(row.product_id, current);
+    if (row.active!==undefined) out.active=row.active?(isAr?"فعال":"Active"):(isAr?"موقوف":"Inactive");
+    if (row.status) out.status=docStatusLabel(row.status,isAr,true);
+    if (row.type) {
+      const names: Record<string,[string,string]>={sales_invoice:["فاتورة بيع","Sales invoice"],purchase_invoice:["فاتورة شراء","Purchase invoice"],sales_return:["مرتجع بيع","Sales return"],purchase_return:["مرتجع شراء","Purchase return"]};
+      out.type=key==="stockMovements"?movementTypeLabel(row.type,isAr):(names[row.type]?.[isAr?0:1]||row.type);
     }
-    return {
-      title: arText ? "أصناف لها رصيد" : "Items with stock",
-      columns: [
-        { key: "sku", label: arText ? "الكود" : "SKU" },
-        { key: "product", label: arText ? "الصنف" : "Item" },
-        { key: "qty", label: arText ? "الكمية" : "Qty", format: "qty" },
-        { key: "value", label: arText ? "القيمة" : "Value", format: "currency" },
-      ],
-      rows: [...grouped.values()].sort((a, b) => b.value - a.value),
-      currency: ctx.baseCurrency,
-    };
-  }
-
-  if (key === "revenue" || key === "net" || key === "cashIn" || key === "cashOut") {
-    const [accountRows, { ids: treasuryIds }] = await Promise.all([journalAccountTotals(), treasuryGlIds()]);
-    const totals = new Map<string, { code: string; nameAr: string; nameEn: string; value: number }>();
-    let revenue = 0, costs = 0, expenses = 0;
-    for (const row of accountRows) {
-      const debit = Number(row.period_debit || 0), credit = Number(row.period_credit || 0);
-      const addTotal = (value: number) => {
-        const current = totals.get(row.account_id) || { code: row.account_code, nameAr: row.account_name_ar, nameEn: row.account_name_en, value: 0 };
-        current.value += value;
-        totals.set(row.account_id, current);
-      };
-      if (row.account_type === "revenue") {
-        const value = credit - debit;
-        revenue += value;
-        if (key === "revenue") addTotal(value);
-      } else if (row.account_type === "cost_of_sales") costs += debit - credit;
-      else if (row.account_type === "expense") expenses += debit - credit;
-      if ((key === "cashIn" || key === "cashOut") && treasuryIds.has(row.account_id)) {
-        const value = key === "cashIn" ? debit : credit;
-        if (value !== 0) addTotal(value);
-      }
+    if (row.source) out.source=row.source==="internal"?(isAr?"تصنيع داخلي":"In-house"):(isAr?"تشغيل لدى الغير":"Subcontracting");
+    if (row.item) {
+      const names: Record<string,[string,string]>={revenue:["الإيرادات","Revenue"],costs:["تكلفة المبيعات","Cost of sales"],expenses:["المصروفات","Expenses"],net:["صافي الربح","Net profit"],gross:["مجمل الربح","Gross profit"]};
+      out.item=names[row.item]?.[isAr?0:1]||row.item;
     }
-    if (key === "net") {
-      const net = revenue - costs - expenses;
-      return {
-        title: arText ? "صافي الربح" : "Net profit",
-        columns: [
-          { key: "item", label: arText ? "البند" : "Item" },
-          { key: "value", label: arText ? "القيمة" : "Value", format: "currency" },
-        ],
-        rows: [
-          { item: arText ? "الإيرادات" : "Revenue", value: revenue },
-          { item: arText ? "تكلفة المبيعات" : "Cost of sales", value: -costs },
-          { item: arText ? "المصروفات" : "Expenses", value: -expenses },
-          { item: arText ? "صافي الربح" : "Net profit", value: net },
-        ],
-        currency: ctx.baseCurrency,
-      };
-    }
-    const titles: Record<string, string> = {
-      revenue: arText ? "الإيرادات" : "Revenue",
-      cashIn: arText ? "التدفقات الداخلة" : "Cash inflow",
-      cashOut: arText ? "التدفقات الخارجة" : "Cash outflow",
-    };
-    return {
-      title: titles[key],
-      columns: [
-        { key: "code", label: arText ? "كود الحساب" : "Account code" },
-        { key: "account", label: arText ? "الحساب" : "Account" },
-        { key: "value", label: arText ? "القيمة" : "Value", format: "currency" },
-      ],
-      rows: [...totals.values()].map((row) => ({ code: row.code, account: arText ? row.nameAr : row.nameEn || row.nameAr, value: row.value })).sort((a, b) => b.value - a.value),
-      currency: ctx.baseCurrency,
-    };
-  }
-
-  if (key === "overdue" || key === "dueSoon" || key === "overdueSales" || key === "overduePurchases") {
-    const type = key === "overduePurchases" ? "purchase_invoice" : "sales_invoice";
-    const outstanding = await rpcAll(dbc, "dashboard_invoice_outstanding", { p_branch_id: ctx.branchId, p_as_of_date: asOf });
-    const docs = outstanding.filter((row: any) => row.document_type === type);
-    const partyIds = [...new Set(docs.map((row: any) => row.party_id).filter(Boolean))];
-    const parties = await partiesByIds(partyIds);
-    const partyMap = new Map(parties.map((party: any) => [party.id, label(ctx, party)]));
-    const today = asOf;
-    const soon = (() => { const d = new Date(asOf + "T00:00:00"); d.setDate(d.getDate() + 7); return localDateString(d); })();
-    const rows = docs.map((doc: any) => {
-      const remaining = Number(doc.remaining || 0);
-      return {
-        number: doc.document_number,
-        date: doc.document_date,
-        party: doc.party_id ? partyMap.get(doc.party_id) || "—" : "—",
-        due: doc.due_date || null,
-        currency: currencyLabel(doc.currency_code, arText),
-        remaining,
-        base: remaining * Number(doc.exchange_rate || 1),
-      };
-    });
-    const filtered = rows.filter((row) => {
-      if (row.remaining <= 0.005) return false;
-      if (key === "overdue" || key === "overdueSales" || key === "overduePurchases") return !!row.due && row.due < today;
-      if (key === "dueSoon") return !!row.due && row.due >= today && row.due <= soon;
-      return true;
-    });
-    const titles: Record<string, string> = {
-      receivables: arText ? "مستحق من العملاء" : "Customer receivables",
-      payables: arText ? "مستحق للموردين" : "Supplier payables",
-      overdue: arText ? "متأخر السداد" : "Overdue",
-      overdueSales: arText ? "متأخر السداد - مبيعات" : "Overdue sales",
-      overduePurchases: arText ? "متأخر السداد - مشتريات" : "Overdue purchases",
-      dueSoon: arText ? "مستحق خلال 7 أيام" : "Due within 7 days",
-    };
-    return {
-      title: titles[key],
-      columns: [
-        { key: "number", label: arText ? "رقم الفاتورة" : "Invoice No." },
-        { key: "date", label: arText ? "التاريخ" : "Date", format: "date" },
-        { key: "party", label: arText ? "الطرف" : "Party" },
-        { key: "due", label: arText ? "الاستحقاق" : "Due", format: "date" },
-        { key: "currency", label: arText ? "العملة" : "Currency" },
-        { key: "remaining", label: arText ? "المتبقي" : "Remaining", format: "currency", sum: false },
-        { key: "base", label: arText ? "بالعملة الأساسية" : "Base value", format: "currency" },
-      ],
-      rows: filtered,
-      currency: ctx.baseCurrency,
-      note: arText
-        ? "المبالغ من الفواتير المفتوحة بعد سنداتها المخصّصة وتسويات القيود اليومية المرحّلة المُسنَدة للطرف نفسه (تُطبَّق على الأقدم أولًا)، فتطابق إجمالي المفتوح رصيدَ الطرف في الدفاتر (مستحق من/لـ)."
-        : "Amounts are open invoices after their allocated vouchers and posted manual-journal settlements attributed to the same party (applied oldest first), so the open total matches the ledger party balance (receivables/payables).",
-    };
-  }
-
-
-  if (key === "salesReturns" || key === "purchaseReturns") {
-    const isSales = key === "salesReturns";
-    const table = isSales ? "sales_returns" : "purchase_returns";
-    const rows = await all<any>(applyPeriod(dbc.from(table).select("id,return_number,return_date,party_id,currency_code,total_amount,exchange_rate,status").eq("branch_id", ctx.branchId).eq("status", "posted"), "return_date").order("return_date", { ascending: false }));
-    const partyIds = [...new Set(rows.map((row) => row.party_id).filter(Boolean))];
-    const parties = await partiesByIds(partyIds);
-    const partyMap = new Map(parties.map((party: any) => [party.id, label(ctx, party)]));
-    return {
-      title: arText ? (isSales ? "مرتجعات المبيعات المرحلة" : "مرتجعات المشتريات المرحلة") : (isSales ? "Posted sales returns" : "Posted purchase returns"),
-      columns: [
-        { key: "number", label: arText ? "رقم المرتجع" : "Return No." },
-        { key: "date", label: arText ? "التاريخ" : "Date", format: "date" },
-        { key: "party", label: arText ? "الطرف" : "Party" },
-        { key: "currency", label: arText ? "العملة" : "Currency" },
-        { key: "total", label: arText ? "الإجمالي" : "Total", format: "currency", sum: false },
-        { key: "base", label: arText ? "بالعملة الأساسية" : "Base value", format: "currency" },
-      ],
-      rows: rows.map((row) => ({
-        number: row.return_number,
-        date: row.return_date,
-        party: row.party_id ? partyMap.get(row.party_id) || "—" : "—",
-        currency: currencyLabel(row.currency_code, arText),
-        total: Number(row.total_amount || 0),
-        base: Number(row.total_amount || 0) * Number(row.exchange_rate || 1),
-      })),
-      currency: ctx.baseCurrency,
-    };
-  }
-
-  if (key === "expenses") {
-    const accountRows = await journalAccountTotals();
-    const rows = accountRows
-      .filter((row: any) => row.account_type === "expense")
-      .map((row: any) => ({ code: row.account_code, account: arText ? row.account_name_ar : row.account_name_en || row.account_name_ar, value: Number(row.period_debit || 0) - Number(row.period_credit || 0) }))
-      .sort((a, b) => b.value - a.value);
-    return {
-      title: arText ? "المصروفات" : "Expenses",
-      columns: [
-        { key: "code", label: arText ? "كود الحساب" : "Account code" },
-        { key: "account", label: arText ? "الحساب" : "Account" },
-        { key: "value", label: arText ? "القيمة" : "Value", format: "currency" },
-      ],
-      rows,
-      currency: ctx.baseCurrency,
-    };
-  }
-
-  if (key === "lowStock") {
-    const [products, valuation] = await Promise.all([
-      all<any>(dbc.from("products").select("id,sku,name_ar,name_en,reorder_level").eq("organization_id", ctx.organizationId).eq("is_active", true).gt("reorder_level", 0)),
-      all<any>(dbc.from("inventory_valuation").select("product_id,quantity_on_hand,inventory_value").eq("branch_id", ctx.branchId)),
-    ]);
-    const stock = new Map<string, { qty: number; value: number }>();
-    for (const row of valuation) {
-      const current = stock.get(row.product_id) || { qty: 0, value: 0 };
-      current.qty += Number(row.quantity_on_hand || 0);
-      current.value += Number(row.inventory_value || 0);
-      stock.set(row.product_id, current);
-    }
-    return {
-      title: arText ? "أصناف عند حد إعادة الطلب أو تحته" : "Items at or below reorder level",
-      columns: [
-        { key: "sku", label: arText ? "الكود" : "SKU" },
-        { key: "product", label: arText ? "الصنف" : "Item" },
-        { key: "qty", label: arText ? "الرصيد الحالي" : "On hand", format: "qty" },
-        { key: "reorder", label: arText ? "حد إعادة الطلب" : "Reorder level", format: "qty", sum: false },
-        { key: "value", label: arText ? "القيمة" : "Value", format: "currency" },
-      ],
-      rows: products
-        .map((row: any) => ({ sku: row.sku, product: label(ctx, row), qty: stock.get(row.id)?.qty || 0, reorder: Number(row.reorder_level || 0), value: stock.get(row.id)?.value || 0 }))
-        .filter((row: any) => row.qty <= row.reorder)
-        .sort((a: any, b: any) => a.qty - b.qty),
-      currency: ctx.baseCurrency,
-    };
-  }
-
-  if (key === "openOrders") {
-    const openStatuses = ["draft", "released", "in_progress", "ready_to_receive"];
-    const [orders, jobs, products] = await Promise.all([
-      all<any>(dbc.from("production_orders").select("id,order_number,product_id,planned_quantity,status,created_at").eq("branch_id", ctx.branchId).in("status", openStatuses)),
-      all<any>(dbc.from("subcontract_jobs").select("id,job_number,product_id,planned_quantity,status,created_at").eq("branch_id", ctx.branchId).in("status", openStatuses)),
-      all<any>(dbc.from("products").select("id,sku,name_ar,name_en").eq("organization_id", ctx.organizationId)),
-    ]);
-    const productMap = new Map(products.map((p: any) => [p.id, p]));
-    const statusLabel = (v: string) => docStatusLabel(v, arText, true);
-    const rows = [
-      ...orders.map((row: any) => { const p = productMap.get(row.product_id); return { source: arText ? "تصنيع داخلي" : "In-house", number: row.order_number, product: p ? label(ctx, p) : "—", qty: Number(row.planned_quantity || 0), status: statusLabel(row.status), date: row.created_at }; }),
-      ...jobs.map((row: any) => { const p = productMap.get(row.product_id); return { source: arText ? "تصنيع" : "Manufacturing", number: row.job_number, product: p ? label(ctx, p) : "—", qty: Number(row.planned_quantity || 0), status: statusLabel(row.status), date: row.created_at }; }),
-    ].sort((a, b) => String(b.date).localeCompare(String(a.date)));
-    return {
-      title: arText ? "أوامر تصنيع مفتوحة" : "Open manufacturing orders",
-      columns: [
-        { key: "source", label: arText ? "المصدر" : "Source" },
-        { key: "number", label: arText ? "رقم الأمر" : "Order No." },
-        { key: "product", label: arText ? "المنتج" : "Product" },
-        { key: "qty", label: arText ? "المخطط" : "Planned", format: "qty" },
-        { key: "status", label: arText ? "الحالة" : "Status" },
-        { key: "date", label: arText ? "الإنشاء" : "Created", format: "date" },
-      ],
-      rows,
-      showTotals: false,
-    };
-  }
-
-  if (key === "manufactured") {
-    const [prodReceipts, orders] = await Promise.all([
-      all<any>(applyPeriod(dbc.from("production_receipts").select("id,production_order_id,receipt_date,accepted_quantity,unit_cost"), "receipt_date").order("receipt_date", { ascending: false })),
-      all<any>(dbc.from("production_orders").select("id,order_number").eq("branch_id", ctx.branchId)),
-    ]);
-    const orderMap = new Map(orders.map((o: any) => [o.id, o.order_number]));
-    const rows = prodReceipts.filter((r: any) => orderMap.has(r.production_order_id)).map((r: any) => ({ source: arText ? "تصنيع داخلي" : "In-house", number: orderMap.get(r.production_order_id), date: r.receipt_date, qty: Number(r.accepted_quantity || 0), unit: Number(r.unit_cost || 0), total: Number(r.accepted_quantity || 0) * Number(r.unit_cost || 0) })).sort((a, b) => String(b.date).localeCompare(String(a.date)));
-    return {
-      title: arText ? "قيمة الإنتاج المستلم" : "Received production value",
-      columns: [
-        { key: "source", label: arText ? "المصدر" : "Source" },
-        { key: "number", label: arText ? "رقم الأمر" : "Order No." },
-        { key: "date", label: arText ? "التاريخ" : "Date", format: "date" },
-        { key: "qty", label: arText ? "المقبول" : "Accepted", format: "qty" },
-        { key: "unit", label: arText ? "تكلفة الوحدة" : "Unit cost", format: "currency", sum: false },
-        { key: "total", label: arText ? "القيمة" : "Value", format: "currency" },
-      ],
-      rows,
-      currency: ctx.baseCurrency,
-    };
-  }
-
-  if (key.startsWith("currency:")) {
-    const code = key.slice("currency:".length);
-    const docs = await invoiceRows(null, code);
-    return {
-      title: arText ? `فواتير بعملة ${currencyLabel(code, arText)}` : `Invoices in ${currencyLabel(code, arText)}`,
-      columns: [
-        { key: "number", label: arText ? "رقم الفاتورة" : "Invoice No." },
-        { key: "type", label: arText ? "النوع" : "Type" },
-        { key: "date", label: arText ? "التاريخ" : "Date", format: "date" },
-        { key: "party", label: arText ? "الطرف" : "Party" },
-        { key: "total", label: arText ? "الإجمالي" : "Total", format: "currency" },
-      ],
-      rows: docs.map((row: any) => ({
-        number: row.document_number,
-        type: invoiceName(row.document_type, ctx),
-        date: row.document_date,
-        party: invoiceParty(row),
-        total: Number(row.total || 0),
-      })),
-      currency: code,
-    };
-  }
-
-
-  const ledgerRows = async () => {
-    const balances = await fetchPartyBalancesMap({ organizationId: ctx.organizationId, branchId: ctx.branchId }, false, supabase as any, asOf);
-    const ids = [...balances.keys()];
-    const parties = await partiesByIds(ids, "id,party_code,name_ar,name_en,party_kind");
-    const pmap = new Map(parties.map((p: any) => [p.id, p]));
-    return ids.map((id) => { const p = pmap.get(id); const b = balances.get(id) || 0; return { code: p?.party_code || "—", party: p ? label(ctx, p) : id, kind: p ? partyKindLabel(p.party_kind, ctx) : "—", balance: b, receivables: Math.max(0, b), payables: Math.max(0, -b) }; }).filter((r) => Math.abs(r.balance) > 0.005).sort((x, y) => Math.abs(y.balance) - Math.abs(x.balance));
-  };
-
-  if (key === "receivables" || key === "payables") {
-    const rows = (await ledgerRows()).filter((r) => key === "receivables" ? r.balance > 0 : r.balance < 0).map((r) => ({ code: r.code, party: r.party, kind: r.kind, balance: key === "receivables" ? r.balance : -r.balance }));
-    return {
-      title: arText ? (key === "receivables" ? "مستحق من العملاء" : "مستحق للموردين") : (key === "receivables" ? "Customer receivables" : "Supplier payables"),
-      columns: [
-        { key: "code", label: arText ? "الكود" : "Code" },
-        { key: "party", label: arText ? "الطرف" : "Party" },
-        { key: "kind", label: arText ? "النوع" : "Type" },
-        { key: "balance", label: arText ? "الرصيد" : "Balance", format: "currency" },
-      ],
-      rows, currency: ctx.baseCurrency,
-    };
-  }
-
-  if (key === "working") {
-    const rows = await ledgerRows();
-    return {
-      title: arText ? "صافي أرصدة العملاء والموردين" : "Net customer/supplier balances",
-      columns: [
-        { key: "code", label: arText ? "الكود" : "Code" },
-        { key: "party", label: arText ? "الطرف" : "Party" },
-        { key: "receivables", label: arText ? "مستحق له" : "Receivable", format: "currency" },
-        { key: "payables", label: arText ? "مستحق عليه" : "Payable", format: "currency" },
-        { key: "balance", label: arText ? "الصافي" : "Net", format: "currency" },
-      ],
-      rows, currency: ctx.baseCurrency,
-    };
-  }
-
-  if (key === "cashBankCombined" || key === "cashBoxes") {
-    const { cashRows, bankRows, ids } = await treasuryGlIds();
-    const balances = await glBalancesAsOf(ids);
-    const rows = [
-      ...cashRows.filter((r: any) => r.is_active).map((r: any) => ({ kind: arText ? "خزينة" : "Cash box", code: r.account_code, name: arText ? r.name_ar : r.name_en || r.name_ar, balance: balances.get(r.gl_account_id) || 0 })),
-      ...bankRows.filter((r: any) => r.is_active && !r.wallet_account_id).map((r: any) => ({ kind: arText ? "بنك" : "Bank", code: r.bank_code, name: arText ? r.bank_name_ar : r.bank_name_en || r.bank_name_ar, balance: balances.get(r.gl_account_id) || 0 })),
-    ].sort((a, b) => String(a.code).localeCompare(String(b.code)));
-    return {
-      title: arText ? (key === "cashBoxes" ? "الخزائن والبنوك" : "النقدية والبنوك") : (key === "cashBoxes" ? "Cash boxes & banks" : "Cash and banks"),
-      columns: [
-        { key: "kind", label: arText ? "النوع" : "Type" },
-        { key: "code", label: arText ? "الكود" : "Code" },
-        { key: "name", label: arText ? "الاسم" : "Name" },
-        { key: "balance", label: arText ? "الرصيد" : "Balance", format: "currency" },
-      ],
-      rows, currency: ctx.baseCurrency,
-    };
-  }
-
-  if (key === "netCash") {
-    const [{ ids: treasuryIds }, accountRows] = await Promise.all([treasuryGlIds(), journalAccountTotals()]);
-    const rows = accountRows
-      .filter((row: any) => treasuryIds.has(row.account_id))
-      .map((row: any) => {
-        const inflow = Number(row.period_debit || 0), outflow = Number(row.period_credit || 0);
-        return { code: row.account_code, account: arText ? row.account_name_ar : row.account_name_en || row.account_name_ar, inflow, outflow, net: inflow - outflow };
-      })
-      .sort((a, b) => b.net - a.net);
-    return {
-      title: arText ? "صافي حركة النقدية" : "Net cash movement",
-      columns: [
-        { key: "code", label: arText ? "كود الحساب" : "Account code" },
-        { key: "account", label: arText ? "الحساب" : "Account" },
-        { key: "inflow", label: arText ? "داخل" : "Inflow", format: "currency" },
-        { key: "outflow", label: arText ? "خارج" : "Outflow", format: "currency" },
-        { key: "net", label: arText ? "الصافي" : "Net", format: "currency" },
-      ],
-      rows, currency: ctx.baseCurrency,
-    };
-  }
-
-  if (key === "grossMargin") {
-    const accountRows = await journalAccountTotals();
-    let revenue = 0, costs = 0;
-    for (const row of accountRows) {
-      if (row.account_type === "revenue") revenue += Number(row.period_credit || 0) - Number(row.period_debit || 0);
-      else if (row.account_type === "cost_of_sales") costs += Number(row.period_debit || 0) - Number(row.period_credit || 0);
-    }
-    return {
-      title: arText ? "هامش مجمل الربح" : "Gross margin",
-      columns: [{ key: "item", label: arText ? "البند" : "Item" }, { key: "value", label: arText ? "القيمة" : "Value", format: "currency" }],
-      rows: [
-        { item: arText ? "الإيرادات" : "Revenue", value: revenue },
-        { item: arText ? "تكلفة المبيعات" : "Cost of sales", value: -costs },
-        { item: arText ? "مجمل الربح" : "Gross profit", value: revenue - costs },
-      ],
-      currency: ctx.baseCurrency,
-    };
-  }
-
-  if (key === "producedReceipts") {
-    const [receipts, orders] = await Promise.all([
-      all<any>(applyPeriod(dbc.from("production_receipts").select("id,production_order_id,receipt_date,accepted_quantity").eq("branch_id", ctx.branchId), "receipt_date").order("receipt_date", { ascending: false })),
-      all<any>(dbc.from("production_orders").select("id,order_number").eq("branch_id", ctx.branchId)),
-    ]);
-    const omap = new Map(orders.map((o: any) => [o.id, o.order_number]));
-    return {
-      title: arText ? "إيصالات الإنتاج" : "Production receipts",
-      columns: [
-        { key: "number", label: arText ? "رقم الأمر" : "Order No." },
-        { key: "date", label: arText ? "التاريخ" : "Date", format: "date" },
-        { key: "qty", label: arText ? "المقبول" : "Accepted", format: "qty" },
-      ],
-      rows: receipts.filter((r: any) => omap.has(r.production_order_id)).map((r: any) => ({ number: omap.get(r.production_order_id), date: r.receipt_date, qty: Number(r.accepted_quantity || 0) })),
-      showTotals: false,
-    };
-  }
-
-  if (key === "stockMovements") {
-    const rowsRaw = await all<any>(applyPeriod(dbc.from("stock_movements").select("movement_date,movement_type,quantity_in,quantity_out,warehouse_id,product_id").eq("branch_id", ctx.branchId), "movement_date").order("movement_date", { ascending: false }));
-    const [whs, prods] = await Promise.all([
-      all<any>(dbc.from("warehouses").select("id,code,name_ar,name_en").eq("branch_id", ctx.branchId)),
-      all<any>(dbc.from("products").select("id,sku,name_ar,name_en").eq("organization_id", ctx.organizationId)),
-    ]);
-    const wmap = new Map(whs.map((w: any) => [w.id, label(ctx, w)]));
-    const pmap = new Map(prods.map((p: any) => [p.id, p.sku + " · " + label(ctx, p)]));
-    return {
-      title: arText ? "حركات المخزون" : "Stock movements",
-      columns: [
-        { key: "date", label: arText ? "التاريخ" : "Date", format: "date" },
-        { key: "type", label: arText ? "النوع" : "Type" },
-        { key: "product", label: arText ? "الصنف" : "Item" },
-        { key: "warehouse", label: arText ? "المخزن" : "Warehouse" },
-        { key: "qtyIn", label: arText ? "وارد" : "In", format: "qty" },
-        { key: "qtyOut", label: arText ? "منصرف" : "Out", format: "qty" },
-      ],
-      rows: rowsRaw.map((r: any) => ({ date: r.movement_date, type: movementTypeLabel(r.movement_type, arText), product: pmap.get(r.product_id) || "—", warehouse: wmap.get(r.warehouse_id) || "—", qtyIn: Number(r.quantity_in || 0), qtyOut: Number(r.quantity_out || 0) })),
-    };
-  }
-
-  if (key === "periodMoves") {
-    const docs = await invoiceRows(null, null);
-    const [sr, pr] = await Promise.all([
-      all<any>(applyPeriod(dbc.from("sales_returns").select("return_number,return_date,party_id,currency_code,total_amount").eq("branch_id", ctx.branchId).eq("status", "posted"), "return_date")),
-      all<any>(applyPeriod(dbc.from("purchase_returns").select("return_number,return_date,party_id,currency_code,total_amount").eq("branch_id", ctx.branchId).eq("status", "posted"), "return_date")),
-    ]);
-    const partyIds = [...new Set([...sr.map((r: any) => r.party_id), ...pr.map((r: any) => r.party_id)].filter(Boolean))];
-    const parties = await partiesByIds(partyIds);
-    const pmap = new Map(parties.map((p: any) => [p.id, label(ctx, p)]));
-    const typeLabel = (t: string) => t === "sales_invoice" ? (arText ? "فاتورة بيع" : "Sales invoice") : t === "purchase_invoice" ? (arText ? "فاتورة شراء" : "Purchase invoice") : t === "sales_return" ? (arText ? "مرتجع بيع" : "Sales return") : (arText ? "مرتجع شراء" : "Purchase return");
-    const rows = [
-      ...docs.map((d: any) => ({ type: typeLabel(d.document_type), number: d.document_number, date: d.document_date, party: invoiceParty(d), currency: currencyLabel(d.currency_code, arText), total: Number(d.total || 0) })),
-      ...sr.map((r: any) => ({ type: typeLabel("sales_return"), number: r.return_number, date: r.return_date, party: r.party_id ? pmap.get(r.party_id) || "—" : "—", currency: currencyLabel(r.currency_code, arText), total: Number(r.total_amount || 0) })),
-      ...pr.map((r: any) => ({ type: typeLabel("purchase_return"), number: r.return_number, date: r.return_date, party: r.party_id ? pmap.get(r.party_id) || "—" : "—", currency: currencyLabel(r.currency_code, arText), total: Number(r.total_amount || 0) })),
-    ].sort((a, b) => String(b.date).localeCompare(String(a.date)));
-    return {
-      title: arText ? "حركات الفترة" : "Period movements",
-      columns: [
-        { key: "type", label: arText ? "النوع" : "Type" },
-        { key: "number", label: arText ? "الرقم" : "No." },
-        { key: "date", label: arText ? "التاريخ" : "Date", format: "date" },
-        { key: "party", label: arText ? "الطرف" : "Party" },
-        { key: "currency", label: arText ? "العملة" : "Currency" },
-        { key: "total", label: arText ? "الإجمالي" : "Total", format: "currency", sum: false },
-      ],
-      rows, showTotals: false,
-    };
-  }
-
-  if (key === "customersOnly" || key === "suppliersOnly") {
-    const kinds = key === "customersOnly" ? ["customer", "both"] : ["supplier", "both"];
-    const rows = await all<any>(dbc.from("parties").select("party_code,name_ar,name_en,party_kind,is_active").eq("organization_id", ctx.organizationId).in("party_kind", kinds).order("party_code"));
-    return {
-      title: arText ? (key === "customersOnly" ? "العملاء" : "الموردون") : (key === "customersOnly" ? "Customers" : "Suppliers"),
-      columns: [
-        { key: "code", label: arText ? "الكود" : "Code" },
-        { key: "name", label: arText ? "الاسم" : "Name" },
-        { key: "kind", label: arText ? "النوع" : "Type" },
-        { key: "active", label: arText ? "الحالة" : "Status" },
-      ],
-      rows: rows.map((r: any) => ({ code: r.party_code, name: label(ctx, r), kind: partyKindLabel(r.party_kind, ctx), active: r.is_active ? (arText ? "فعال" : "Active") : (arText ? "موقوف" : "Inactive") })),
-      showTotals: false,
-    };
-  }
-
-  throw new Error(arText ? "لا توجد تفاصيل متاحة لهذا المؤشر." : "No details are available for this metric.");
+    return out;
+  });
+  const totals: Record<string,number>={...display.totals};
+  const invoiceList=key==="salesInvoices"||key==="purchaseInvoices";
+  const invoiceCurrency=invoiceList?display.rows?.[0]?.currency:undefined;
+  const sameCurrency=!invoiceList || (display.rows||[]).every((r:any)=>r.currency===invoiceCurrency);
+  return {title:spec.title[isAr?0:1],columns:spec.columns.map(([key,ar,en,format,sum])=>({key,label:isAr?ar:en,format,sum})),
+    rows,totals,currency:currencyKey?key.slice(9):invoiceCurrency||ctx.baseCurrency,showTotals:spec.totals!==false && sameCurrency,
+    note:["overdue","overdueSales","overduePurchases","dueSoon"].includes(key)?(isAr
+      ?"المبالغ بعد تخصيص السندات وتسويات القيود المرحلة للطرف نفسه."
+      :"Amounts reflect allocated vouchers and posted journal settlements for the same party."):undefined};
 }
