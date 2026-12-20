@@ -1811,3 +1811,5 @@ See root-level FINAL_PROJECT_AUDIT.md, FINAL_REMAINING_TASKS.md, FINAL_DEPLOYMEN
 - [x] MGR-PO-27/28 have zero ERP receipt rows, stock movements, costs and related journals; require signed receiving/quality evidence.
 - [x] Main Production branch GL/FIFO deltas rechecked: account 1300 −EGP 70.6516; account 1320 +EGP 32,881.7818; WIP 1310 EGP 30,102.408.
 - [ ] Get a post-2026-12-15 Manager snapshot and signed acceptance records before considering any MGR-PO-27/28 receipt. Do not change stock/GL/FIFO.
+
+- A second live QA transaction verified the later-stage path: stage 2 rejects a missing warehouse and succeeds only when the previous stage has accepted output in a branch-valid WIP warehouse. All synthetic fixtures rolled back.
