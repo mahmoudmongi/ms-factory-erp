@@ -77,3 +77,11 @@ The idempotent constraint migration `enforce_positive_one_sided_journal_lines` w
 - No manual migration-ledger edits or blind replay.
 - No Production stock, journal, settlement, FIFO, COGS or balance changes.
 - No backup/restore before secret verification and isolated restore target.
+
+
+## Live recheck — 2026-12-20 09:40 +02:00
+
+- GitHub `development-next` HEAD: `dafdadeac4d3649e1a11923178c0a1508166b5e3`; latest CI run `50565258120` PASS.
+- Current Supabase migration ledgers: Test 400 / Production 421; normalized names 357 shared, 37 Test-only, 61 Production-only; duplicate normalized names Test 6 / Production 3. No ledger edits or historical replays were performed.
+- PR #51 remains open/mergeable and targets `main`; do not merge without the separately required Production Worker approval. PR25/PR26 untouched.
+- Cloudflare dev latest version remains `c23c622c-949a-490a-8897-f5f814625415` (2026-12-20 00:24:44 UTC); Production remains `d9d44e65-b76d-42bd-aee9-f7cc728d9480` (2026-12-19 20:21:43 UTC). No deployments performed.
