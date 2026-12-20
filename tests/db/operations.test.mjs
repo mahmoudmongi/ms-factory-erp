@@ -897,3 +897,25 @@ test('subcontract material edits cannot remove used materials or complete with u
   );
   await db.close();
 });
+
+
+test('production material edits cannot remove used materials or complete with unaccounted issues', async () => {
+  const db = await createTestDb();
+  const { rows } = await db.query(`
+    select pg_get_functiondef(
+      'private.edit_production_order_materials_impl(uuid,jsonb,text)'::regprocedure
+    ) as definition
+  `);
+  const definition = rows[0].definition;
+  assert.match(
+    definition,
+    /v_mat\.issued_quantity > 0 or v_mat\.consumed_quantity > 0[\s\S]*v_mat\.returned_quantity > 0 or v_mat\.waste_quantity > 0/,
+    'material removal must be blocked after issue, consumption, return, or waste',
+  );
+  assert.match(
+    definition,
+    /m\.issued_quantity <> m\.consumed_quantity \+ m\.returned_quantity \+ m\.waste_quantity/,
+    'order must not become ready_to_receive while issued material remains unaccounted',
+  );
+  await db.close();
+});
