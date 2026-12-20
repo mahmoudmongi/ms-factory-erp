@@ -219,7 +219,8 @@ export default function ReturnsPage({language,kind,canWrite=false,canTreasuryVie
  useEffect(()=>{if(!isActive)return;const timer=window.setTimeout(()=>void load(),250);return()=>window.clearTimeout(timer);},[language,kind,canTreasuryView,isActive,returnSearch,returnStatus,returnParty,returnCurrency,returnWarehouse,returnMin,returnMax,dateRange]);
  const initialReturnHandledRef=useRef("");
  useEffect(()=>{
-  if(!initialReturnId||initialReturnHandledRef.current===initialReturnId)return;
+  if(!initialReturnId){initialReturnHandledRef.current="";return;}
+  if(initialReturnHandledRef.current===initialReturnId)return;
   const header=headers.find(h=>h.id===initialReturnId);
   if(header){
    initialReturnHandledRef.current=initialReturnId;
