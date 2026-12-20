@@ -156,3 +156,10 @@ A transaction-wrapped dry run of the two source-controlled journal-line party-at
 - Authenticated and anon cannot CREATE in `public` or `private`; authenticated has USAGE on `private`. The nine Production-only Manager import helpers have no EXECUTE grants to PUBLIC, anon, authenticated or service_role.
 - The API exposed-schema setting is not readable from the connected project metadata/DB catalog. Confirm that `private` is not in PostgREST exposed schemas before closing the private-RPC exposure review.
 - Test has 0 `journal_lines.party_id` values; Production has 166. This affects party-balance attribution (not journal debit/credit totals). The source-controlled migrations use Manager invoice/manual-journal evidence, but the data backfill was not rerun because Test lacks the underlying Manager journals and a production data write would require approval.
+
+
+## Production hotfix PR validation result — 2026-12-20
+
+- PR #51 (`hotfix/first-subcontract-stage-warehouse-20261220` → `main`) is open and mergeable.
+- CI run `50563425686` completed SUCCESS: `build`, `edge-functions`, and `db-invariants` all passed. The build includes the updated operational contract asserting NULL warehouse for the first subcontract stage and a required selected warehouse for later stages.
+- PR #51 has not been merged. The project instruction requires separate approval before any Production Worker change; merging to `main` triggers the Production build/deployment. PR25 and PR26 remain untouched.
