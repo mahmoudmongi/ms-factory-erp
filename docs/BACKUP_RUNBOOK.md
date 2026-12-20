@@ -54,7 +54,7 @@
 
 ## Production backup preflight — 2026-12-20
 
-<badge>BLOCKED — required secrets unavailable</badge>
+**BLOCKED — required secrets unavailable**
 
 A one-time read-only GitHub Actions preflight (run `50562871163`, commit `53aa7ca1be3251933eb46e52e633db1e9f15a74e`) checked secret presence without printing values. All five variables were empty/unavailable in that workflow context:
 
