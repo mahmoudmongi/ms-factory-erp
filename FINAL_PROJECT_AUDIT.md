@@ -83,3 +83,8 @@ The latest GitHub CI run on the audited commit is fully successful (run `5055945
 ### Log interpretation caution
 
 The Test project's 22023 log results include deliberate negative tests and CI rollback assertions; those are expected validation failures, not user-facing production incidents. The four repeated first-stage warehouse errors were found in Production PostgREST logs.
+
+
+## Production backup preflight result — 2026-12-20
+
+A one-time, read-only GitHub Actions preflight was run on commit `53aa7ca1be3251933eb46e52e633db1e9f15a74e` (run `50562871163`). It safely checked secret presence without printing values and failed before any database or B2 access because all five workflow secrets were empty/unavailable: `PRODUCTION_DATABASE_URL`, `B2_BUCKET`, `B2_KEY_ID`, `B2_APP_KEY`, `B2_REGION`. No backup was created, no B2 object was touched, and no database connection/write was attempted. R7 is therefore confirmed blocked by missing/unavailable GitHub Actions secrets, not merely unverified metadata.
