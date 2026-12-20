@@ -108,8 +108,10 @@ export default function ReturnsPage({language,kind,canWrite=false,canTreasuryVie
  const [returnEditing,setReturnEditing]=useState(false),[returnEditReason,setReturnEditReason]=useState(""),[returnEditDate,setReturnEditDate]=useState(""),[returnEditNotes,setReturnEditNotes]=useState(""),[returnEditSaving,setReturnEditSaving]=useState(false);
  const [returnEditLines,setReturnEditLines]=useState<Record<string,{returned_quantity:string;accepted_quantity:string}>>({});
  const db=supabase as any;
+ const registerLoadTokenRef=useRef(0);
 
  async function load(){
+  const requestToken=++registerLoadTokenRef.current;
   if(!supabase){setError(t.config);setLoading(false);return;}
   setLoading(true);setError("");
   try{
@@ -137,6 +139,7 @@ export default function ReturnsPage({language,kind,canWrite=false,canTreasuryVie
    const invoiceIds=[...new Set(rows.map(h=>isSales?h.sales_invoice_document_id:h.purchase_invoice_document_id).filter(Boolean))] as string[];
    const docResult=invoiceIds.length?await db.from("documents").select("id,document_number,document_date,party_id,status").in("id",invoiceIds):{data:[],error:null};
    if(docResult.error)throw docResult.error;
+   if(requestToken!==registerLoadTokenRef.current)return;
    setInvoiceOptions(((optionsResult.data||[]) as any[]) as Document[]);
    setInvoices((docResult.data||[]) as Document[]);setHeaders(rows);
    setRegisterSummary({totalCount:Number(payload.total_count||0),draftCount:Number(payload.draft_count||0),totalBase:Number(payload.total_base||0),currencyTotals:payload.currency_totals||{}});
@@ -146,7 +149,7 @@ export default function ReturnsPage({language,kind,canWrite=false,canTreasuryVie
    setSettlements([]);
    setBaseCurrency(orgResult.data.base_currency||"EGP");setCompanyLogoUrl(orgResult.data.logo_path?db.storage.from("ms-factory-branding").getPublicUrl(orgResult.data.logo_path).data.publicUrl:"");
   }catch(e){setError(getDatabaseError(e,language));}
-  finally{setLoading(false);}
+  finally{if(requestToken===registerLoadTokenRef.current)setLoading(false);}
  }
  async function openReturnDetail(header:ReturnHeader){
   if(!supabase)return;setSelectedReturn(header);setReturnEditing(false);setReturnDetailLoading(true);setReturnDetailLines([]);
@@ -239,7 +242,6 @@ export default function ReturnsPage({language,kind,canWrite=false,canTreasuryVie
    }
    if(!alive)return;
    initialReturnHandledRef.current=initialReturnId;
-   setHeaders(prev=>prev.some(x=>x.id===fresh.id)?prev:[fresh,...prev]);
    void openReturnDetail(fresh);
    onReturnOpened?.();
   })();
@@ -305,6 +307,7 @@ export default function ReturnsPage({language,kind,canWrite=false,canTreasuryVie
  async function loadMoreReturns(){
   if(!supabase||loading||headers.length>=registerSummary.totalCount)return;
   setLoading(true);
+  const requestToken=registerLoadTokenRef.current;
   try{
    const scope=await getErpScope(),result=await fetchReturnRegisterPage(scope.branchId,headers.length,100);
    if(result.error)throw result.error;
@@ -312,10 +315,11 @@ export default function ReturnsPage({language,kind,canWrite=false,canTreasuryVie
    const invoiceIds=[...new Set(rows.map(h=>isSales?h.sales_invoice_document_id:h.purchase_invoice_document_id).filter(Boolean))] as string[];
    const docs=invoiceIds.length?await db.from("documents").select("id,document_number,document_date,party_id,status").in("id",invoiceIds):{data:[],error:null};
    if(docs.error)throw docs.error;
+   if(requestToken!==registerLoadTokenRef.current)return;
    setHeaders(prev=>[...prev,...rows]);
    setInvoices(prev=>[...prev,...((docs.data||[]) as Document[]).filter((d:Document)=>!prev.some(x=>x.id===d.id))]);
   }catch(e){setError(getDatabaseError(e,language));}
-  finally{setLoading(false);}
+  finally{if(requestToken===registerLoadTokenRef.current)setLoading(false);}
  }
  async function exportReturns(){
   if(!supabase)return;
