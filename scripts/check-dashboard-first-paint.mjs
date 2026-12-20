@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 const dashboard = readFileSync("src/modules/dashboard/DashboardPage.tsx", "utf8");
 const coreReady = dashboard.indexOf('setRecent((d.data||[]) as DocumentRow[]);');
 const firstPaint = dashboard.indexOf('setLoading(false);', coreReady);
-const finance = dashboard.indexOf('rpc("dashboard_finance_summary"');
+const finance = dashboard.indexOf('indicators.financeSummary(');
 const treasuryWait = dashboard.indexOf('=await treasuryPromise');
 
 assert.ok(coreReady >= 0, "Dashboard core recent documents must be loaded");

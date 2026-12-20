@@ -196,7 +196,8 @@ assert.match(reports, /fetchPartyBalancesMap/, "Reports party summary must use t
 assert.match(reports, /ledgerBalances/, "Reports party totals must come from ledger balances (invoices - vouchers - returns), not capped per-invoice remainders");
 assert.match(dashboard, /sales_returns/, "Finance totals must be net of posted sales returns");
 assert.match(dashboard, /purchase_returns/, "Finance totals must be net of posted purchase returns");
-assert.match(dashboard, /dashboard_journal_account_totals[\s\S]*p_from_date:dateRange\.from/, "Profit/cash snapshot must respect the selected period through the server totals function");
+const indicators=readFileSync("src/lib/financialIndicators.ts","utf8");
+assert.ok(dashboard.includes("indicators.journalTotals(dateRange,periodKey)") && indicators.includes("p_from_date: range.from") && indicators.includes('load("dashboard_journal_account_totals", dates(range)'), "Profit/cash snapshot must use the selected period through the server totals service");
 assert.match(dashboard, /overdueSales/, "Alerts must split overdue sales");
 assert.match(dashboard, /lowStockCount/, "Alerts must include low-stock count");
 assert.match(dashboard, /openOrdersCount/, "Alerts must include open orders count");

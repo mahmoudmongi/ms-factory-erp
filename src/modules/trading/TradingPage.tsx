@@ -131,12 +131,12 @@ export default function TradingPage({language,kind,canWrite=false,canTreasuryVie
   const ordersLoadedKeyRef=useRef("");
   useEffect(()=>{
    const view=isSales?salesView:purchaseView;
-   if(view!=="orders")return;
+   if(!isActive||view!=="orders")return;
    const key=`${kind}:${language}`;
    if(ordersLoadedKeyRef.current===key)return;
    ordersLoadedKeyRef.current=key;
    void load();
-  },[language,kind,salesView,purchaseView]);
+  },[isActive,language,kind,salesView,purchaseView]);
   useEffect(()=>{
    const apply=()=>{
     const intent=takeDocumentIntent(kind);

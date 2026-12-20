@@ -15,6 +15,7 @@ import { docStatusLabel } from "../../lib/labels";
 import { fetchPartyBalancesMap } from "../../lib/partyBalances";
 import { setDocumentIntent } from "../../lib/documentIntent";
 import DocumentQuickEditModal from "./DocumentQuickEditModal";
+import { createFinancialIndicators, summarizeJournalIndicators, summarizeInvoiceAging, financialPercentage } from "../../lib/financialIndicators";
 
 type DocumentRow={id:string;document_number:string;document_type:string;document_date:string;status:string;party_id:string|null;currency_code:string;header_discount_amount:number|null;exchange_rate:number|null};
 type RecentMeta={party?:string;total?:number;warehouse?:string;paid?:number;outstanding?:number;paymentStatus?:string};
@@ -39,6 +40,9 @@ const copy={
 const SHORTCUT_ICONS:Record<string,typeof ClipboardList>={newPurchaseInvoice:ShoppingCart,newSalesInvoice:ShoppingBag,newReceiptVoucher:Receipt,newPaymentVoucher:Banknote,newTransfer:ArrowRightLeft,purchaseOrder:ClipboardList,salesOrder:ClipboardList,goodsReceipt:Package,salesReturn:Undo2,purchaseReturn:Undo2,newProduct:PackagePlus,productionOrder:Factory,stockCount:Boxes,partyStatement:Users,reports:BarChart3,timeline:History};
 export default function DashboardPage({language,onNavigate,widgetKeys,chartKeys,shortcutKeys,financialKeys,isActive=true,canWriteSales=false,canWritePurchases=false}:{language:Language;onNavigate?:(key:TranslationKey,voucherSide?: "receipt"|"payment",shortcutKey?:string)=>void;widgetKeys?:string[];chartKeys?:string[];shortcutKeys?:string[];financialKeys?:string[];isActive?:boolean;canWriteSales?:boolean;canWritePurchases?:boolean}){
  const ar=language==="ar",t=copy[language];
+ const lastLoadKeyRef=useRef("");
+ const dashboardDirtyRef=useRef(false);
+ const chartSelectionKey=JSON.stringify(chartKeys??null);
  const [quickEditOpen,setQuickEditOpen]=useState(false);
  const pullStartRef=useRef<number|null>(null);
  const pullFiredRef=useRef(false);
@@ -48,21 +52,23 @@ export default function DashboardPage({language,onNavigate,widgetKeys,chartKeys,
  const [pullReady,setPullReady]=useState(false);
  const realtimeReloadRef=useRef(0),realtimeTimerRef=useRef<ReturnType<typeof setTimeout>|null>(null);
  const [pullY,setPullY]=useState(0);
- const [stats,setStats]=useState<Stats>({products:0,warehouses:0,parties:0,documents:0,salesInvoices:0,purchaseInvoices:0}),[recent,setRecent]=useState<DocumentRow[]>([]),[recentMeta,setRecentMeta]=useState<Record<string,RecentMeta>>({}),[trendRows,setTrendRows]=useState<{document_date:string;document_type:string;status:string}[]>([]),[financeTotals,setFinanceTotals]=useState<FinanceTotal[]>([]),[baseCurrency,setBaseCurrency]=useState("EGP"),[treasurySnapshot,setTreasurySnapshot]=useState<TreasurySnapshot|null>(null),[arApSnapshot,setArApSnapshot]=useState<ArApSnapshot|null>(null),[dueSnapshot,setDueSnapshot]=useState<DueSnapshot|null>(null),[profitCashSnapshot,setProfitCashSnapshot]=useState<ProfitCashSnapshot|null>(null),[inventorySnapshot,setInventorySnapshot]=useState<InventorySnapshot|null>(null),[topCustomers,setTopCustomers]=useState<RankRow[]>([]),[topProducts,setTopProducts]=useState<RankRow[]>([]),[topWarehouses,setTopWarehouses]=useState<RankRow[]>([]),[returnsSnapshot,setReturnsSnapshot]=useState<ReturnsSnapshot|null>(null),[lowStockCount,setLowStockCount]=useState<number|null>(null),[openOrdersCount,setOpenOrdersCount]=useState<number|null>(null),[manufacturedValue,setManufacturedValue]=useState<number|null>(null),[expensesByAccount,setExpensesByAccount]=useState<RankRow[]>([]),[purchasesByWarehouse,setPurchasesByWarehouse]=useState<RankRow[]>([]),[topProductsQty,setTopProductsQty]=useState<RankRow[]>([]),[productionSnapshot,setProductionSnapshot]=useState<OutputSnapshot|null>(null),[subcontractSnapshot,setSubcontractSnapshot]=useState<OutputSnapshot|null>(null),[loading,setLoading]=useState(true),[dateRange,setDateRange]=useState({from:"",to:""}),[error,setError]=useState(""),[view,setView]=useState<"overview"|"analytics">("overview"),[selectedDocument,setSelectedDocument]=useState<DocumentRow|null>(null),[documentDetail,setDocumentDetail]=useState<any>(null),[detailLoading,setDetailLoading]=useState(false),[detailError,setDetailError]=useState(""),[monthlyValues,setMonthlyValues]=useState<Record<string,{sales:number;purchases:number}>>({}),[drilldown,setDrilldown]=useState<{title:string;loading:boolean;error:string;data:Drilldown|null}|null>(null),[periodCounts,setPeriodCounts]=useState({sales:0,purchases:0,moves:0}),[partyKindCounts,setPartyKindCounts]=useState<{customers:number;suppliers:number}|null>(null),[cashBoxesCount,setCashBoxesCount]=useState<number|null>(null),[stockUnitsTotal,setStockUnitsTotal]=useState<number|null>(null),[stockMovementsCount,setStockMovementsCount]=useState<number|null>(null),[productionReceiptsCount,setProductionReceiptsCount]=useState<number|null>(null),[agingRows,setAgingRows]=useState<RankRow[]>([]),[cashMonthly,setCashMonthly]=useState<{key:string;balance:number}[]>([]),[manufacturedByMonth,setManufacturedByMonth]=useState<Record<string,number>>({}),[purchasesByWarehouseType,setPurchasesByWarehouseType]=useState<RankRow[]>([]);
+ const [stats,setStats]=useState<Stats>({products:0,warehouses:0,parties:0,documents:0,salesInvoices:0,purchaseInvoices:0}),[recent,setRecent]=useState<DocumentRow[]>([]),[recentMeta,setRecentMeta]=useState<Record<string,RecentMeta>>({}),[trendRows,setTrendRows]=useState<{document_date:string;document_type:string}[]>([]),[financeTotals,setFinanceTotals]=useState<FinanceTotal[]>([]),[baseCurrency,setBaseCurrency]=useState("EGP"),[treasurySnapshot,setTreasurySnapshot]=useState<TreasurySnapshot|null>(null),[arApSnapshot,setArApSnapshot]=useState<ArApSnapshot|null>(null),[dueSnapshot,setDueSnapshot]=useState<DueSnapshot|null>(null),[profitCashSnapshot,setProfitCashSnapshot]=useState<ProfitCashSnapshot|null>(null),[inventorySnapshot,setInventorySnapshot]=useState<InventorySnapshot|null>(null),[topCustomers,setTopCustomers]=useState<RankRow[]>([]),[topProducts,setTopProducts]=useState<RankRow[]>([]),[topWarehouses,setTopWarehouses]=useState<RankRow[]>([]),[returnsSnapshot,setReturnsSnapshot]=useState<ReturnsSnapshot|null>(null),[lowStockCount,setLowStockCount]=useState<number|null>(null),[openOrdersCount,setOpenOrdersCount]=useState<number|null>(null),[manufacturedValue,setManufacturedValue]=useState<number|null>(null),[expensesByAccount,setExpensesByAccount]=useState<RankRow[]>([]),[purchasesByWarehouse,setPurchasesByWarehouse]=useState<RankRow[]>([]),[topProductsQty,setTopProductsQty]=useState<RankRow[]>([]),[productionSnapshot,setProductionSnapshot]=useState<OutputSnapshot|null>(null),[subcontractSnapshot,setSubcontractSnapshot]=useState<OutputSnapshot|null>(null),[loading,setLoading]=useState(true),[dateRange,setDateRange]=useState({from:"",to:""}),[error,setError]=useState(""),[view,setView]=useState<"overview"|"analytics">("overview"),[selectedDocument,setSelectedDocument]=useState<DocumentRow|null>(null),[documentDetail,setDocumentDetail]=useState<any>(null),[detailLoading,setDetailLoading]=useState(false),[detailError,setDetailError]=useState(""),[monthlyValues,setMonthlyValues]=useState<Record<string,{sales:number;purchases:number}>>({}),[drilldown,setDrilldown]=useState<{title:string;loading:boolean;error:string;data:Drilldown|null}|null>(null),[periodCounts,setPeriodCounts]=useState({sales:0,purchases:0,moves:0}),[partyKindCounts,setPartyKindCounts]=useState<{customers:number;suppliers:number}|null>(null),[cashBoxesCount,setCashBoxesCount]=useState<number|null>(null),[stockUnitsTotal,setStockUnitsTotal]=useState<number|null>(null),[stockMovementsCount,setStockMovementsCount]=useState<number|null>(null),[productionReceiptsCount,setProductionReceiptsCount]=useState<number|null>(null),[agingRows,setAgingRows]=useState<RankRow[]>([]),[cashMonthly,setCashMonthly]=useState<{key:string;balance:number}[]>([]),[manufacturedByMonth,setManufacturedByMonth]=useState<Record<string,number>>({}),[purchasesByWarehouseType,setPurchasesByWarehouseType]=useState<RankRow[]>([]);
  async function load(force=false){
   if(!supabase){setError(t.notConfigured);setLoading(false);return;}
   setLoading(true);setError("");
   try{
    const scope=await getErpScope();
+   const indicators=createFinancialIndicators(scope,force);
    const dashboardKey=`erp-dashboard:${scope.userId}:${scope.organizationId}:${scope.branchId}:`;
    const periodKey=JSON.stringify({from:dateRange.from,to:dateRange.to,view,language});
+   const needsTrend=view==="analytics"&&(!chartKeys||chartKeys.some(key=>["trend","typeDistribution","comparison"].includes(key)));
    const withDashboardDateRange=(query:any,column:string)=>{if(dateRange.from)query=query.gte(column,dateRange.from);if(dateRange.to)query=query.lte(column,dateRange.to);return query;};
    const [p,w,pa,d,tr,si,pi]=await Promise.all([
     cachedResult<any>(supabase.from("products").select("id",{count:"exact",head:true}),dashboardKey+"product-count",force),
     cachedResult<any>(supabase.from("warehouses").select("id",{count:"exact",head:true}).eq("branch_id",scope.branchId),dashboardKey+"warehouse-count",force),
     cachedResult<any>(supabase.from("parties").select("id",{count:"exact",head:true}),dashboardKey+"party-count",force),
     cachedResult<any>(supabase.from("documents").select("id,document_number,document_type,document_date,status,party_id,currency_code,header_discount_amount,exchange_rate",{count:"exact"}).eq("branch_id",scope.branchId).order("document_date",{ascending:false}).limit(8),dashboardKey+"recent-documents",force),
-    view==="analytics"?cachedRows<{document_date:string;document_type:string;status:string}>(withDashboardDateRange(supabase.from("documents").select("document_date,document_type,status").eq("branch_id",scope.branchId),"document_date").order("document_date",{ascending:true}),dashboardKey+"trend:"+periodKey,force).then(data=>({data,error:null})):Promise.resolve({data:[],error:null}),
+    needsTrend?cachedRows<{document_date:string;document_type:string}>(withDashboardDateRange(supabase.from("documents").select("document_date,document_type").eq("branch_id",scope.branchId),"document_date").order("document_date",{ascending:true}),dashboardKey+"trend:"+periodKey,force).then(data=>({data,error:null})):Promise.resolve({data:[],error:null}),
     cachedResult<any>(supabase.from("documents").select("id",{count:"exact",head:true}).eq("branch_id",scope.branchId).eq("document_type","sales_invoice").eq("status","posted"),dashboardKey+"sales-count",force),
     cachedResult<any>(supabase.from("documents").select("id",{count:"exact",head:true}).eq("branch_id",scope.branchId).eq("document_type","purchase_invoice").eq("status","posted"),dashboardKey+"purchase-count",force)
    ]);
@@ -79,7 +85,7 @@ export default function DashboardPage({language,onNavigate,widgetKeys,chartKeys,
     const [recentPartyRes,recentLineRows,recentSettleRes,recentMetaSales,recentMetaPurch,recentMovRes]=await Promise.all([
      recentPartyIds.length?cachedResult<any>(supabase.from("parties").select("id,name_ar,name_en").in("id",recentPartyIds),dashboardKey+"recent-parties:"+recentPartyIds.join(","),force):Promise.resolve({data:[],error:null} as any),
      getOrLoadCached<any>(dashboardKey+"recent-lines:"+recentDocIdsKey,()=>fetchAll((supabase as any).from("document_lines").select("document_id,line_total").in("document_id",recentDocIds)),{force,ttlMs:120_000}),
-     cachedResult<any>((supabase as any).rpc("invoice_settlement_for_branch",{p_branch_id:scope.branchId,p_invoice_ids:recentDocIds}),dashboardKey+"recent-settlements:"+recentDocIdsKey,force),
+     indicators.invoiceSettlements(recentDocIds),
      cachedResult<any>(supabase.from("sales_invoices").select("document_id,warehouse_id").in("document_id",recentDocIds),dashboardKey+"recent-sales-meta:"+recentDocIdsKey,force),
      cachedResult<any>(supabase.from("purchase_invoices").select("document_id,warehouse_id").in("document_id",recentDocIds),dashboardKey+"recent-purchase-meta:"+recentDocIdsKey,force),
      cachedResult<any>(supabase.from("stock_movements").select("source_document_id,warehouse_id").in("source_document_id",recentDocIds),dashboardKey+"recent-movements:"+recentDocIdsKey,force)
@@ -101,11 +107,11 @@ export default function DashboardPage({language,onNavigate,widgetKeys,chartKeys,
    // chain below instead of waiting behind it: returns, treasury bundle,
    // analytics names, and the production/subcontract receipt chains.
    const returnsPromise=Promise.all([cachedResult<any>(withDashboardDateRange(supabase.from("sales_returns").select("id",{count:"exact",head:true}).eq("branch_id",scope.branchId).eq("status","posted"),"return_date"),dashboardKey+"sales-returns-count:"+periodKey,force),cachedResult<any>(withDashboardDateRange(supabase.from("purchase_returns").select("id",{count:"exact",head:true}).eq("branch_id",scope.branchId).eq("status","posted"),"return_date"),dashboardKey+"purchase-returns-count:"+periodKey,force)]);returnsPromise.catch(()=>{});
-   const treasuryPromise=Promise.all([cachedResult<any>(supabase.rpc("get_treasury_balances",{p_branch_id:scope.branchId}),dashboardKey+"treasury-balances",force),cachedResult<any>(supabase.from("cash_boxes").select("gl_account_id").eq("branch_id",scope.branchId).eq("is_active",true),dashboardKey+"cash-boxes",force),cachedResult<any>(supabase.from("bank_accounts").select("gl_account_id,wallet_account_id").eq("branch_id",scope.branchId).eq("is_active",true),dashboardKey+"bank-accounts-v2",force),cachedResult<any>((supabase as any).from("wallet_accounts").select("gl_account_id").eq("branch_id",scope.branchId).eq("is_active",true),dashboardKey+"wallet-accounts",force),cachedResult<any>(supabase.from("organizations").select("base_currency").eq("id",scope.organizationId).single(),dashboardKey+"organization",force)]);treasuryPromise.catch(()=>{});
+   const treasuryPromise=Promise.all([indicators.treasuryBalances(),cachedResult<any>(supabase.from("cash_boxes").select("gl_account_id").eq("branch_id",scope.branchId).eq("is_active",true),dashboardKey+"cash-boxes",force),cachedResult<any>(supabase.from("bank_accounts").select("gl_account_id,wallet_account_id").eq("branch_id",scope.branchId).eq("is_active",true),dashboardKey+"bank-accounts-v2",force),cachedResult<any>((supabase as any).from("wallet_accounts").select("gl_account_id").eq("branch_id",scope.branchId).eq("is_active",true),dashboardKey+"wallet-accounts",force),cachedResult<any>(supabase.from("organizations").select("base_currency").eq("id",scope.organizationId).single(),dashboardKey+"organization",force)]);treasuryPromise.catch(()=>{});
    // Top party/product names are returned by dashboard_finance_summary.
-   const productionSummaryPromise=view==="analytics"?cachedResult<any>((supabase as any).rpc("dashboard_production_summary",{p_branch_id:scope.branchId,p_from_date:dateRange.from||null,p_to_date:dateRange.to||null}),dashboardKey+"production-summary:"+periodKey,force):null;if(productionSummaryPromise)productionSummaryPromise.catch(()=>{});
+   const productionSummaryPromise=view==="analytics"&&(!chartKeys||chartKeys.some(key=>["production","subcontracting"].includes(key)))?indicators.productionSummary(dateRange,periodKey):null;if(productionSummaryPromise)productionSummaryPromise.catch(()=>{});
    // Production/subcontract outputs come from dashboard_production_summary above.
-   const financeResult=await cachedResult<any>((supabase as any).rpc("dashboard_finance_summary",{p_branch_id:scope.branchId,p_from_date:dateRange.from||null,p_to_date:dateRange.to||null}),dashboardKey+"finance-summary:"+periodKey,force);
+   const financeResult=await indicators.financeSummary(dateRange,periodKey);
    if(financeResult.error)throw financeResult.error;
    const financeRows:any[]=financeResult.data||[];
    const financeCountsRow=financeRows.find((row:any)=>row.row_kind==="counts");
@@ -154,19 +160,14 @@ export default function DashboardPage({language,onNavigate,widgetKeys,chartKeys,
     (async()=>{try{
      const asOf=dateRange.to||localDateString();
      const ledgerPromise=fetchPartyBalancesMap({organizationId:scope.organizationId,branchId:scope.branchId,userId:scope.userId},force,supabase as any,asOf);ledgerPromise.catch(()=>{});
-     const outstandingResult=await cachedResult<any>((supabase as any).rpc("dashboard_invoice_outstanding",{p_branch_id:scope.branchId,p_as_of_date:asOf}),dashboardKey+"invoice-outstanding:"+asOf,force);
+     const outstandingResult=await indicators.invoiceOutstanding(asOf);
      if(outstandingResult.error)throw outstandingResult.error;
      const invoiceRows:any[]=outstandingResult.data||[];
      let ledgerReceivables:number|null=0,ledgerPayables=0;
      try{const ledgerBalances=await ledgerPromise;for(const rawBalance of ledgerBalances.values()){if(rawBalance>0)ledgerReceivables+=rawBalance;else if(rawBalance<0)ledgerPayables-=rawBalance;}}catch{ledgerReceivables=null;}
-     let receivables=0,payables=0,overdue=0,dueSoon=0,overdueCount=0,dueSoonCount=0,overdueSales=0,overdueSalesCount=0,overduePurchases=0,overduePurchasesCount=0;const agingTotals=[0,0,0,0,0];
-     const dueSoonDate=(()=>{const d=new Date(asOf+"T00:00:00");d.setDate(d.getDate()+7);return localDateString(d);})();
-     for(const doc of invoiceRows){
-      const remaining=Number(doc.remaining||0),outstanding=remaining*Number(doc.exchange_rate||1);
-      if(doc.document_type==="sales_invoice"){receivables+=outstanding;if(remaining>0.005&&doc.due_date){const agingDue=doc.due_date;const agingDays=Math.floor((new Date(asOf+"T12:00:00").getTime()-new Date(agingDue+"T12:00:00").getTime())/86400000);const agingBand=agingDays<=0?0:agingDays<=30?1:agingDays<=60?2:agingDays<=90?3:4;agingTotals[agingBand]+=outstanding;}}
-      else payables+=outstanding;
-      if(remaining>0.005&&doc.due_date){const dueDate=doc.due_date;if(dueDate<asOf){overdue+=outstanding;overdueCount++;if(doc.document_type==="sales_invoice"){overdueSales+=outstanding;overdueSalesCount++;}else{overduePurchases+=outstanding;overduePurchasesCount++;}}else if(dueDate<=dueSoonDate){dueSoon+=outstanding;dueSoonCount++;}}
-     }
+     const aging=summarizeInvoiceAging(invoiceRows,asOf);
+     let {receivables,payables}=aging;
+     const {overdue,dueSoon,overdueCount,dueSoonCount,overdueSales,overdueSalesCount,overduePurchases,overduePurchasesCount,agingTotals}=aging;
      const baseCurrency=organization?.data?.base_currency||"EGP";
      if(ledgerReceivables!==null){receivables=ledgerReceivables;payables=ledgerPayables;}
      setAgingRows(agingTotals.map((value,i)=>({label:(ar?["غير مستحقة بعد","1 إلى 30 يوم","31 إلى 60 يوم","61 إلى 90 يوم","أكثر من 90 يوم"]:["Not yet due","1 to 30 days","31 to 60 days","61 to 90 days","Over 90 days"])[i],value})));
@@ -174,25 +175,17 @@ export default function DashboardPage({language,onNavigate,widgetKeys,chartKeys,
      setDueSnapshot({currency:baseCurrency,overdue,dueSoon,overdueCount,dueSoonCount,overdueSales,overdueSalesCount,overduePurchases,overduePurchasesCount});
     }catch{setArApSnapshot(null);setDueSnapshot(null);setAgingRows([]);} })(),
     (async()=>{try{
-     const totalsResult=await cachedResult<any>((supabase as any).rpc("dashboard_journal_account_totals",{p_branch_id:scope.branchId,p_from_date:dateRange.from||null,p_to_date:dateRange.to||null}),dashboardKey+"journal-account-totals:"+periodKey,force);
+     const totalsResult=await indicators.journalTotals(dateRange,periodKey);
      if(totalsResult.error)throw totalsResult.error;
      const accountRows:any[]=totalsResult.data||[];
      const cashGlIds=new Set<string>(),cashOnlyIds=new Set<string>(),bankOnlyIds=new Set<string>();
      for(const r of (cashAccounts.data||[]))if(r.gl_account_id){cashGlIds.add(r.gl_account_id);cashOnlyIds.add(r.gl_account_id);}
      for(const r of (bankAccounts.data||[]))if(!r.wallet_account_id&&r.gl_account_id){cashGlIds.add(r.gl_account_id);bankOnlyIds.add(r.gl_account_id);}
-     let revenue=0,costs=0,expenses=0,cashIn=0,cashOut=0;const expenseTotals=new Map<string,{label:string;value:number}>();
-     for(const row of accountRows){
-      const debit=Number(row.period_debit||0),credit=Number(row.period_credit||0);
-      if(row.account_type==="revenue")revenue+=credit-debit;
-      else if(row.account_type==="cost_of_sales")costs+=debit-credit;
-      else if(row.account_type==="expense"){const value=debit-credit;expenses+=value;const current=expenseTotals.get(row.account_id)||{label:String((ar?(row.account_name_ar||row.account_name_en):(row.account_name_en||row.account_name_ar))||"—"),value:0};current.value+=value;expenseTotals.set(row.account_id,current);}
-      if(cashGlIds.has(row.account_id)){cashIn+=debit;cashOut+=credit;}
-     }
-     setProfitCashSnapshot({currency:organization?.data?.base_currency||"EGP",revenue,costs,expenses,net:revenue-costs-expenses,cashIn,cashOut});
-     const expenseRows=[...expenseTotals.values()].filter(row=>row.value!==0).sort((a,b)=>b.value-a.value);
-     setExpensesByAccount([...expenseRows.slice(0,5),...(expenseRows.length>5?[{label:ar?"أخرى":"Other",value:expenseRows.slice(5).reduce((sum,row)=>sum+row.value,0)}]:[])]);
+     const performance=summarizeJournalIndicators(accountRows,cashGlIds,language);
+     setProfitCashSnapshot({currency:organization?.data?.base_currency||"EGP",revenue:performance.revenue,costs:performance.costs,expenses:performance.expenses,net:performance.net,cashIn:performance.cashIn,cashOut:performance.cashOut});
+     setExpensesByAccount(performance.expenseRows);
      {const cashEnd=dateRange.to||localDateString();try{
-       const monthlyResult=await cachedResult<any>((supabase as any).rpc("dashboard_cash_monthly",{p_branch_id:scope.branchId,p_to_date:cashEnd,p_cash_account_ids:[...cashOnlyIds],p_bank_account_ids:[...bankOnlyIds]}),dashboardKey+"cash-monthly:"+cashEnd+"-"+cashOnlyIds.size+"-"+bankOnlyIds.size,force);
+       const monthlyResult=await indicators.cashMonthly(cashEnd,[...cashOnlyIds],[...bankOnlyIds]);
        if(monthlyResult.error)throw monthlyResult.error;
        const monthRows:any[]=monthlyResult.data||[];
        let running=0,cashAsOf=0,bankAsOf=0;const balances:{key:string;balance:number}[]=[];
@@ -202,7 +195,7 @@ export default function DashboardPage({language,onNavigate,widgetKeys,chartKeys,
       }catch{setCashMonthly([]);}}
     }catch{setProfitCashSnapshot(null);setExpensesByAccount([]);setCashMonthly([]);} })(),
    (async()=>{try{
-    const summaryResult=await cachedResult<any>((supabase as any).rpc("dashboard_inventory_summary",{p_branch_id:scope.branchId}),dashboardKey+"inventory-summary",force);
+    const summaryResult=await indicators.inventorySummary();
     if(summaryResult.error)throw summaryResult.error;
     const summary=Array.isArray(summaryResult.data)?summaryResult.data[0]:summaryResult.data;
     const warehouses:any[]=Array.isArray(summary?.warehouses)?summary.warehouses:[];
@@ -212,7 +205,7 @@ export default function DashboardPage({language,onNavigate,widgetKeys,chartKeys,
     setStockUnitsTotal(Number(summary?.total_units||0));
    }catch{setInventorySnapshot(null);setTopWarehouses([]);setLowStockCount(null);setStockUnitsTotal(null);} })(),
     (async()=>{try{
-     const movementResult=await cachedResult<any>((supabase as any).rpc("dashboard_stock_movement_summary",{p_branch_id:scope.branchId,p_from_date:dateRange.from||null,p_to_date:dateRange.to||null}),dashboardKey+"stock-movement-summary:"+periodKey,force);
+     const movementResult=await indicators.stockMovements(dateRange,periodKey);
      if(movementResult.error)throw movementResult.error;
      const movementRows:any[]=movementResult.data||[];
      const productionRows=movementRows.filter((row:any)=>row.movement_type==="production_receipt");
@@ -235,7 +228,7 @@ export default function DashboardPage({language,onNavigate,widgetKeys,chartKeys,
      const counts=Array.isArray(partyKindResult.data)?partyKindResult.data[0]:partyKindResult.data;
      setPartyKindCounts({customers:Number(counts?.customers||0),suppliers:Number(counts?.suppliers||0)});
     }catch{setOpenOrdersCount(null);} })()]);
-  }catch(e){setError(getDatabaseError(e,language));}finally{setLoading(false);}
+  }catch(e){lastLoadKeyRef.current="";setError(getDatabaseError(e,language));}finally{setLoading(false);}
  }
  async function openDocument(row:DocumentRow){
   if(!supabase)return;setSelectedDocument(row);setDocumentDetail(null);setDetailError("");setDetailLoading(true);
@@ -291,7 +284,7 @@ export default function DashboardPage({language,onNavigate,widgetKeys,chartKeys,
   }catch(e){setDetailError(getDatabaseError(e,language));}
   finally{setDetailLoading(false);}
  }
- useErpRealtimeRefresh(() => { invalidateQueryCache("erp-dashboard:"); if(!isActive)return; const now=Date.now(); const wait=Math.max(0,8000-(now-realtimeReloadRef.current)); if(wait===0){realtimeReloadRef.current=now;void load(true);return;} if(realtimeTimerRef.current)return; realtimeTimerRef.current=setTimeout(()=>{realtimeTimerRef.current=null;realtimeReloadRef.current=Date.now();if(isActive)void load(true);},wait); }, ["documents","stock_movements","journals","cash_documents","cash_transfers","sales_deliveries","purchase_receipts","sales_returns","purchase_returns","stock_counts","stock_transfers","production_orders","subcontract_jobs","cash_boxes","bank_accounts","treasury_opening_balances","warehouses","cost_centers"], isActive);
+ useErpRealtimeRefresh(() => { invalidateQueryCache("erp-dashboard:"); if(!isActive){dashboardDirtyRef.current=true;return;} const now=Date.now(); const wait=Math.max(0,8000-(now-realtimeReloadRef.current)); if(wait===0){realtimeReloadRef.current=now;void load(true);return;} if(realtimeTimerRef.current)return; realtimeTimerRef.current=setTimeout(()=>{realtimeTimerRef.current=null;realtimeReloadRef.current=Date.now();if(isActive)void load(true);},wait); }, ["documents","stock_movements","journals","cash_documents","cash_transfers","sales_deliveries","purchase_receipts","sales_returns","purchase_returns","stock_counts","stock_transfers","production_orders","subcontract_jobs","cash_boxes","bank_accounts","treasury_opening_balances","warehouses","cost_centers"], isActive);
  useEffect(()=>()=>{if(realtimeTimerRef.current)clearTimeout(realtimeTimerRef.current);},[]);
  async function openDrilldown(key:string){
    const drillAliases:Record<string,string>={kManufactured:"manufactured",kCash:"cashBankCombined",kReceivable:"receivables",kPayable:"payables",kAvgSale:"salesInvoices",kSalesCount:"salesInvoices",kPurCount:"purchaseInvoices",kAvgPur:"purchaseInvoices",kNetProfit:"net",kStockValue:"inventoryValue",kMargin:"net",kSaleReturns:"salesReturns",kPurReturns:"purchaseReturns",kCashIn:"cashIn",kCashOut:"cashOut",kNetCash:"netCash",kWorking:"working",kProduced:"producedReceipts",kStockMovements:"stockMovements",kLowStock:"lowStock",kCustomers:"customersOnly",kSuppliers:"suppliersOnly",kIncome:"revenue",kExpensesVal:"expenses",kGrossMargin:"grossMargin",kCashBoxes:"cashBoxes",kOpenProduction:"openOrders",kMoves:"periodMoves",kStockUnits:"inventoryItems"};
@@ -307,7 +300,12 @@ export default function DashboardPage({language,onNavigate,widgetKeys,chartKeys,
    setDrilldown({title:data.title,loading:false,error:"",data});
   }catch(e){setDrilldown({title:"",loading:false,error:getDatabaseError(e,language),data:null});}
  }
- useEffect(()=>{void load();},[language,dateRange.from,dateRange.to,view]);
+ useEffect(()=>{
+  if(!isActive)return;
+  const key=JSON.stringify([language,dateRange.from,dateRange.to,view,chartSelectionKey]);
+  if(lastLoadKeyRef.current===key&&!dashboardDirtyRef.current)return;
+  lastLoadKeyRef.current=key;dashboardDirtyRef.current=false;void load();
+ },[language,dateRange.from,dateRange.to,view,isActive,chartSelectionKey]);
  const buildDetailDocument=():InvoiceDocumentData=>{
    const partyName=documentDetail?.party?(ar?documentDetail.party.name_ar:(documentDetail.party.name_en||documentDetail.party.name_ar)):"—";
    const branding=getCachedBranding();
@@ -344,14 +342,14 @@ export default function DashboardPage({language,onNavigate,widgetKeys,chartKeys,
   {key:"kSalesCount",value:periodCounts.sales,icon:ClipboardList,dest:"sales" as TranslationKey},
   {key:"kPurCount",value:periodCounts.purchases,icon:ShoppingBag,dest:"purchases" as TranslationKey},
   {key:"kAvgPur",value:periodCounts.purchases?(baseFinance?.purchases||0)/periodCounts.purchases:0,icon:ShoppingBag,dest:"purchases" as TranslationKey},
-  {key:"kMargin",value:(baseFinance?.sales?((profitCashSnapshot?.net||0)/(baseFinance.sales))*100:0),icon:BarChart3,dest:"reports" as TranslationKey},
+  {key:"kMargin",value:(baseFinance?.sales?financialPercentage(profitCashSnapshot?.net||0,baseFinance.sales):0),icon:BarChart3,dest:"reports" as TranslationKey},
   {key:"kNetCash",value:profitCashSnapshot?profitCashSnapshot.cashIn-profitCashSnapshot.cashOut:0,icon:Banknote,dest:"reports" as TranslationKey},
   {key:"kWorking",value:(arApSnapshot?(arApSnapshot.receivables-arApSnapshot.payables):0),icon:Users,dest:"reports" as TranslationKey},
   {key:"kProduced",value:productionReceiptsCount??0,icon:Factory,dest:"reports" as TranslationKey},
   {key:"kStockMovements",value:stockMovementsCount??0,icon:Activity,dest:"reports" as TranslationKey},
   {key:"kCustomers",value:partyKindCounts?.customers??0,icon:Users,dest:"parties" as TranslationKey},
   {key:"kSuppliers",value:partyKindCounts?.suppliers??0,icon:Users,dest:"parties" as TranslationKey},
-  {key:"kGrossMargin",value:(profitCashSnapshot?.revenue?((profitCashSnapshot.revenue-profitCashSnapshot.costs)/profitCashSnapshot.revenue)*100:0),icon:BarChart3,dest:"reports" as TranslationKey},
+  {key:"kGrossMargin",value:(profitCashSnapshot?.revenue?financialPercentage(profitCashSnapshot.revenue-profitCashSnapshot.costs,profitCashSnapshot.revenue):0),icon:BarChart3,dest:"reports" as TranslationKey},
   {key:"kCashBoxes",value:cashBoxesCount??0,icon:Banknote,dest:"reports" as TranslationKey},
   {key:"kMoves",value:periodCounts.moves,icon:Activity,dest:"reports" as TranslationKey},
   {key:"kStockUnits",value:stockUnitsTotal??0,icon:Boxes,dest:"reports" as TranslationKey}];
@@ -457,7 +455,7 @@ export default function DashboardPage({language,onNavigate,widgetKeys,chartKeys,
   };
   return <section {...pullHandlers}>
    {pullY>0&&<div className={`pull-refresh-indicator${pullReady?" ready":""}`} style={{height:pullY}} aria-hidden="true"><LoaderCircle size={20} className="pull-refresh-spin" style={{opacity:Math.min(1,pullY/60)}}/></div>}
-  <div className="page-heading"><div><div className="eyebrow">MS Factory ERP</div><h1>{t.title}</h1><p>{t.subtitle}</p></div><div className="dashboard-actions"><div className="dashboard-tabs"><button className={view==="overview"?"selected":""} onClick={()=>setView("overview")}>{t.title}</button><button className={view==="analytics"?"selected":""} onClick={()=>setView("analytics")}><BarChart3 size={15}/>{t.analytics}</button></div></div></div>
+  <div className="page-heading"><div><div className="eyebrow">MS Factory ERP</div><h1>{t.title}</h1><p>{t.subtitle}</p></div><div className="dashboard-actions"><div className="dashboard-tabs" role="group" aria-label={ar?"عرض لوحة التحكم":"Dashboard view"}><button aria-pressed={view==="overview"} className={view==="overview"?"selected":""} onClick={()=>setView("overview")}>{t.title}</button><button aria-pressed={view==="analytics"} className={view==="analytics"?"selected":""} onClick={()=>setView("analytics")}><BarChart3 size={15}/>{t.analytics}</button></div></div></div>
   {shortcutKeys&&shortcutKeys.length>0&&<div className="dashboard-shortcuts"><strong>{ar?"اختصارات سريعة":"Quick actions"}</strong><div className="dashboard-shortcuts-row">{shortcutKeys.map(key=>{const s=DASHBOARD_SHORTCUTS.find(x=>x.key===key);if(!s)return null;const Icon=SHORTCUT_ICONS[key]||ClipboardList;return <button key={key} type="button" className="catalog-button dashboard-shortcut" onClick={()=>onNavigate?.(s.page as TranslationKey,s.voucherSide,s.action||s.key)} title={ar?s.labelAr:s.labelEn}><Icon size={16}/>{ar?s.labelAr:s.labelEn}</button>;})}</div></div>}
   <DateRangeFilter language={language} onChange={(from,to)=>setDateRange({from,to})} onExport={exportDashboardExcel}/>
   {error&&<div className="auth-message error" role="alert">{error}</div>}

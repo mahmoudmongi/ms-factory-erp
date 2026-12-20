@@ -105,7 +105,7 @@ assert.ok(subcontracting.includes("setCustodyError(c.error||cs.error"), "Optiona
 assert.ok(!subcontracting.includes("if(c.error)throw c.error;if(cs.error)throw cs.error"), "Custody valuation/statement errors must remain isolated to their tabs");
 assert.ok(app.includes('productionTab==="externalStages"?(has("production")||has("subcontracting"))'), "External stages tab must be valid under production or subcontracting module permission (there is no standalone externalStages module)");
 assert.ok(!app.includes('has("externalStages")'), "External stages must not be validated against a non-existent externalStages module code (it resets the tab immediately)");
-assert.ok(app.includes('hidden={productionTab!=="externalStages"'), "External stages workspace must be mounted under the productionTab externalStages switch");
+assert.ok(app.includes('<VisitedPanel active={active==="manufacturing"&&productionTab==="externalStages"}>'), "External stages workspace must be mounted under the productionTab externalStages switch");
 assert.ok(app.includes("<ProductionStagesPage") && app.includes('isActive={active==="manufacturing"&&productionTab==="externalStages"}'), "External stages workspace must only be active while its manufacturing tab is selected");
 assert.ok(app.includes('productionTab==="externalStages"?"externalStages"'), "External stages page must still compute read-only state from production/subcontracting write levels");
 console.log("Operational integration contract checks passed: internal production, subcontracting and general-ledger RPC wiring.");

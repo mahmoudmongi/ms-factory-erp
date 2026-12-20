@@ -261,11 +261,15 @@ export default function SalesInvoicePage({language,canWrite=false,initialDocumen
  useEffect(()=>{setInvoicePage(0);},[invoiceSearch,invoiceStatus,invoiceParty,invoiceCurrency,invoiceWarehouse,invoiceMin,invoiceMax,dateRange.from,dateRange.to,invoiceSortKey,invoiceSortDirection]);
  // The first load runs immediately; only later filter/page changes are
  // debounced so typing in the search box cannot fire a request per keystroke.
- const initialLoadRef=useRef(false);
+ const initialLoadRef=useRef("");
  useEffect(()=>{
-  if(!initialLoadRef.current){initialLoadRef.current=true;void load();return;}
-  const timer=window.setTimeout(()=>void load(),250);return()=>window.clearTimeout(timer);
- },[language,invoicePage,invoiceSearch,invoiceStatus,invoiceParty,invoiceCurrency,invoiceWarehouse,invoiceMin,invoiceMax,dateRange.from,dateRange.to,invoiceSortKey,invoiceSortDirection]);
+  if(!isActive)return;
+  const key=JSON.stringify([language,invoicePage,invoiceSearch,invoiceStatus,invoiceParty,invoiceCurrency,invoiceWarehouse,invoiceMin,invoiceMax,dateRange.from,dateRange.to,invoiceSortKey,invoiceSortDirection]);
+  if(initialLoadRef.current===key)return;
+  const run=()=>{initialLoadRef.current=key;void load();};
+  if(!initialLoadRef.current){run();return;}
+  const timer=window.setTimeout(run,250);return()=>window.clearTimeout(timer);
+ },[isActive,language,invoicePage,invoiceSearch,invoiceStatus,invoiceParty,invoiceCurrency,invoiceWarehouse,invoiceMin,invoiceMax,dateRange.from,dateRange.to,invoiceSortKey,invoiceSortDirection]);
  function scanBarcode(raw?:string){
   const code=(raw??barcodeInput).trim();if(!code)return;
   const product=products.find(p=>p.barcode===code||p.variants.some(v=>v.barcode===code));

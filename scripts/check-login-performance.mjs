@@ -35,7 +35,7 @@ assert.match(dashboard, /ttlMs:120_000/, "Dashboard query cache TTL must be 120s
 assert.doesNotMatch(dashboard, /ttlMs:15_000/, "15s dashboard TTL caused refetch storms on every navigation/realtime tick.");
 const dashboardCoreReady = dashboard.indexOf('setRecent((d.data||[]) as DocumentRow[]);');
 const dashboardFirstPaint = dashboard.indexOf("setLoading(false);", dashboardCoreReady);
-const dashboardFinance = dashboard.indexOf('rpc("dashboard_finance_summary"');
+const dashboardFinance = dashboard.indexOf('indicators.financeSummary(');
 const dashboardTreasuryWait = dashboard.indexOf("=await treasuryPromise");
 assert.ok(dashboardCoreReady >= 0 && dashboardFirstPaint > dashboardCoreReady, "Dashboard must reveal after core counts and recent documents are assigned.");
 assert.ok(dashboardFinance > dashboardFirstPaint && dashboardTreasuryWait > dashboardFirstPaint, "Slow finance and treasury aggregates must not block the first dashboard paint.");
@@ -59,7 +59,7 @@ assert.match(columnPicker, /`erp-preferences:\$\{scope\.userId\}`/,"TableColumnP
 
 // --- TradingPage: orders data only when the orders tab is opened -----------
 assert.doesNotMatch(tradingPage, /useEffect\(\(\)=>\{void load\(\);\},\[language,kind\]\);/, "TradingPage must not load orders data unconditionally on mount (default view is invoices).");
-assert.match(tradingPage, /if\(view!=="orders"\)return;/, "TradingPage orders load must wait until the orders tab is actually opened.");
+assert.match(tradingPage, /if\(!isActive\|\|view!=="orders"\)return;/, "TradingPage orders load must wait until the orders tab is actually opened.");
 assert.match(tradingPage, /ordersLoadedKeyRef/, "TradingPage must load orders data only once per kind+language.");
 
 // --- Invoice pages: no sequential waterfalls --------------------------------
