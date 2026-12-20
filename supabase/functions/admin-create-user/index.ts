@@ -95,8 +95,9 @@ Deno.serve(async(req:Request)=>{
    for(const moduleCode of modules){
     const override=callerModuleRows.find(x=>x.module_code===moduleCode&&x.branch_id===branchId)??callerModuleRows.find(x=>x.module_code===moduleCode&&x.branch_id===null);
     if(override){
-     if(override.access_level==="write")for(const code of allPermissionCodes)if(code.startsWith(moduleCode+"."))effective.add(code);
-     else if(override.access_level==="read"&&allPermissionCodes.includes(moduleCode+".view"))effective.add(moduleCode+".view");
+     if(override.access_level==="write"){
+      for(const code of allPermissionCodes)if(code.startsWith(moduleCode+"."))effective.add(code);
+     }else if(override.access_level==="read"&&allPermissionCodes.includes(moduleCode+".view"))effective.add(moduleCode+".view");
     }else{
      for(const code of callerRoleCodes)if(code.startsWith(moduleCode+"."))effective.add(code);
     }
