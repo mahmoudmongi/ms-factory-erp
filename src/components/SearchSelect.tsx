@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { ChevronDown, X } from "lucide-react";
 import type { Language } from "../i18n";
 
@@ -25,6 +25,7 @@ export default function SearchSelect({ value, onChange, options, placeholder, em
 }) {
   const defaultClearLabel = language === "en" ? "Clear selection" : "إفراغ الاختيار";
   const defaultEmptyText = language === "en" ? "No matching results" : "لا توجد نتائج مطابقة";
+  const listboxId = useId();
   const [open, setOpen] = useState(false);
   const [highlight, setHighlight] = useState(0);
   const [text, setText] = useState(() => options.find(o => o.id === value)?.name || "");
@@ -77,6 +78,10 @@ export default function SearchSelect({ value, onChange, options, placeholder, em
         type="text"
         role="combobox"
         aria-expanded={open}
+        aria-haspopup="listbox"
+        aria-autocomplete="list"
+        aria-controls={open ? listboxId : undefined}
+        aria-activedescendant={open && filtered[highlight] ? `${listboxId}-option-${highlight}` : undefined}
         aria-label={ariaLabel}
         value={text}
         placeholder={placeholder}
@@ -93,8 +98,16 @@ export default function SearchSelect({ value, onChange, options, placeholder, em
           }, 140);
         }}
         onKeyDown={e => {
-          if (e.key === "ArrowDown") { e.preventDefault(); setOpen(true); setHighlight(h => Math.min(h + 1, Math.max(filtered.length - 1, 0))); }
-          else if (e.key === "ArrowUp") { e.preventDefault(); setHighlight(h => Math.max(h - 1, 0)); }
+          if (e.key === "ArrowDown") {
+            e.preventDefault();
+            if (!open) { setOpen(true); setHighlight(0); }
+            else setHighlight(h => Math.min(h + 1, Math.max(filtered.length - 1, 0)));
+          }
+          else if (e.key === "ArrowUp") {
+            e.preventDefault();
+            if (!open) { setOpen(true); setHighlight(Math.max(filtered.length - 1, 0)); }
+            else setHighlight(h => Math.max(h - 1, 0));
+          }
           else if (e.key === "Enter" && open && filtered[highlight]) { e.preventDefault(); pick(filtered[highlight]); }
           else if (e.key === "Escape") setOpen(false);
         }}
@@ -115,9 +128,9 @@ export default function SearchSelect({ value, onChange, options, placeholder, em
         </button>
       )}
       {open && (
-        <div className="product-picker-list" role="listbox">
+        <div id={listboxId} className="product-picker-list" role="listbox" aria-label={ariaLabel}>
           {filtered.length ? filtered.map((o, i) => (
-            <button key={o.id} type="button" role="option" aria-selected={i === highlight}
+            <button id={`${listboxId}-option-${i}`} key={o.id} type="button" role="option" aria-selected={i === highlight}
               className={i === highlight ? "active" : ""}
               onMouseDown={e => { e.preventDefault(); pick(o); }}
               onMouseEnter={() => setHighlight(i)}>
