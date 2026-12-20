@@ -29,8 +29,8 @@
 
 | 4. API والأمان | Completed | مراجعة Test: 103/103 public tables عليها RLS، لا public SECURITY DEFINER، لا anon table grants/policies، 33 public invoker display RPCs فقط متاحة anon؛ source parity للـ Edge Functions مطابق. اكتُشفت 3 سياسات users.manage غير مقيدة بالنطاق؛ تم تحويلها للمهمة 5. |
 | 5. إدارة المستخدمين والصلاحيات | In Progress | تم حظر direct browser writes على جداول الأدوار/الصلاحيات في Test؛ إضافة hierarchy checks وSuper Admin/branch protection وrollback checks؛ أضيف خيار Inherit لمنع module overrides من توسيع صلاحيات الدور الجزئية؛ CI النهائي قيد التنفيذ، ثم إعادة نشر Test والتحقق. |
-| 6. مراجعة الأداء | Pending | Dashboard وSales/Purchase/Invoices/Settlements/Treasury/Inventory/Production/Subcontracting/Reports. |
-| 7. قاعدة بيانات Test | Pending | EXPLAIN، الفهارس، RLS، RPC performance، تكافؤ النتائج؛ Test فقط. |
+| 6. مراجعة الأداء | Completed | Dashboard وSales/Purchase/Invoices/Settlements/Treasury/Inventory/Production/Subcontracting/Reports. |
+| 7. قاعدة بيانات Test | In Progress | EXPLAIN، الفهارس، RLS، RPC performance، تكافؤ النتائج؛ Test فقط. |
 | 8. الاختبارات الوظيفية | Pending | workflows الأساسية على Test ببيانات اختبار معزولة وتنظيف آمن. |
 | 9. التكامل النهائي | Pending | diff، الاختبارات الشاملة، CI، الأسرار، dependencies، main/preview parity دون افتراض. |
 | 10. تقرير الإغلاق | Pending | تقرير موثق بالنتائج والقيود والموافقات المطلوبة. |
@@ -177,3 +177,13 @@
 - لم يتم الاتصال بمشروع Production `MS-Factory-ERP` لإجراء أي كتابة أو نشر أو تغيير.
 - لا يزال التحقق البصري الحي للمهمة 3 محجوباً بسبب عدم توفر originating browser context؛ لا يُسجل كمكتمل بصرياً.
 - المهمة التالية: 6 — مراجعة الأداء، تليها 7 قاعدة Test، 8 الاختبارات الوظيفية، 9 التكامل النهائي، 10 تقرير الإغلاق.
+
+
+## المهمة 6 — مراجعة الأداء (Completed — مراجعة المصدر وبيانات Test)
+- تمت مراجعة مسارات التحميل في Dashboard وTrading (Sales/Purchase Orders)، Treasury، Inventory، Subcontracting، Reports، وأدوات fetch/cache المشتركة.
+- تأكد وجود تحسينات قائمة ومطبقة بالفعل: تحميل dashboard على مراحل مع توازي المؤشرات الثقيلة، cache/deduplication بحد أقصى 300 عنصر، pagination وchunking محدود بأربع طلبات متزامنة، إلغاء طلبات البحث القديمة في Trading، lazy loading عند فتح Inventory، وعدم إعادة تحميل كتالوجات Inventory عند تغيير DateRange (تُعاد حركات المخزون فقط).
+- فحوص Supabase Performance على Test مكتملة ولا تعرض findings أداء قابلة للإصلاح. Advisor الوحيد هو INFO: عدد 323 unused indexes؛ لا تُحذف لأن قاعدة Test شبه خالية (أغلب جداول التشغيل بها 0–5 صفوف) ولا تمثل workload إنتاجياً، كما أن بعض الفهارس تخص مسارات تشغيل/تقارير غير مستخدمة في Test.
+- pg_stat_statements خلال القياس لم يقدم عينة موثوقة لأداء استخدام ERP: أكثر الاستدعاءات زمناً مرتبطة بـ Supabase Realtime/Management API وفحوص الكتالوج، لا بطلبات واجهة ERP. إحصاءات seq_scan متأثرة بصغر حجم Test، ولا تبرر إنشاء/حذف فهارس.
+- لا يوجد دليل أداء واقعي كافٍ لتغيير SQL أو الفهارس بأمان؛ لم تُجرَ أي تغييرات كود أو DB ضمن المهمة 6. يلزم قياس مستخدمين/بيانات اختبار اصطناعية واقعية معزولة لإكمال القياس الكمي.
+- لا تغيير لسلوك DateRangeFilter أو أي منطق مالي/مخزون/FIFO.
+- المهمة التالية: 7 — مراجعة قاعدة بيانات Test، read-only أولاً، ومقارنة migrations/schema مع main؛ لا Production.
