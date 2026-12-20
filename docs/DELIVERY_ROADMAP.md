@@ -1681,3 +1681,22 @@ This confirms Production security remediation is not a one-line toggle. It is a 
 - [x] Cloudflare dev Worker آخر deployment: version `c23c622c-949a-490a-8897-f5f814625415` (#256) عند `2026-12-20 00:24:44 UTC`؛ Worker Builds مرتبط بفرع `development-next` ومهيأ على Supabase Test. آخر build metadata كان commit `548667ef5eed90a5b265bd0019bb9877dd2a4962` الذي أضاف migration التوافق أعلاه. لم يتم نشر Worker الإنتاج.
 - [ ] CI #2778 يثبت commit الاختبارات `ca582f75...`؛ تغييرات التوثيق اللاحقة لا تدخل في مسارات build الخاصة بالتطبيق ولا تستلزم Worker deployment. لا توجد تغييرات تطبيقية لاحقة على هذا commit.
 - [ ] تبقى موانع التسليم المذكورة أعلاه: Auth leaked-password protection من Dashboard، تفعيل النسخ الاحتياطي Production على default branch بعد مراجعة workflow QA الموجود على main والتحقق من secret metadata، Backup/Restore drill، UI smoke tests بحساب مصرح، وERP/Manager reconciliation.
+
+
+## Live cloud verification and final handoff — 2026-12-20 03:00 +02:00
+
+**Current disposition: NOT READY — REMAINING BLOCKERS.** This section supersedes earlier point-in-time counts where they conflict.
+
+- [x] Latest CI on audited HEAD `5d4214fe4eb5789e581faf507bf9d26b9e043d08`: run `50559454777` completed PASS for build/typecheck + application contracts + dependency audit, Edge Function typecheck, and database invariants.
+- [x] Re-read Supabase live ledgers: Test 399, Production 420; normalized names 357 shared, 37 Test-only, 61 Production-only. Do not replay historical migrations or alter ledger rows. Every non-shared migration still requires SQL/data-effect review before any parity change.
+- [x] Re-read public catalog: 103 tables, 11 views, 193 policies, 626 indexes in each environment; same table names. Remaining column delta: Production-only `created_at` on `journals` and `stock_movements`.
+- [x] Current issue scan: only `auth_leaked_password_protection` warning in Test and Production; no Production Critical issue returned by the Critical-severity query.
+- [ ] Private-schema least-privilege review remains open: `private` schema USAGE is granted to authenticated; 227/235 private SECURITY DEFINER routines exist on Test/Production, with 199/198 authenticated EXECUTE grants. Verify API exposure and each helper's authorization/dependency before any revocation.
+- [ ] Auth leaked-password protection requires Supabase Auth Dashboard; no supported Auth configuration action is available in this connection.
+- [x] Cloudflare Development Worker latest deployment verified: #256, version `c23c622c-949a-490a-8897-f5f814625415`, 2026-12-20 00:24:44 UTC. Production Worker latest observed deployment remains 2026-12-19 20:21:43 UTC; no Production Worker changes made.
+- [ ] UI acceptance and authenticated manufacturing dispatch E2E remain open. Browser connector had no originating browser context; no 22023/dispatch-related rows appeared in `public.error_logs` during the last 24 hours, which is not proof of closure.
+- [ ] Production backup/Restore Drill remain open. Default `main` retains QA backup workflow; Production workflow is on `development-next`. Actions secret metadata could not be verified, so backup was not triggered and no restore was claimed.
+- [ ] Manager/ERP discrepancies remain pending original source receipts, production cost evidence, dated Manager valuation and COGS support. No stock/financial adjustments or FIFO rebuilds were performed.
+- [x] Final evidence documents created at repository root: `FINAL_PROJECT_AUDIT.md`, `FINAL_REMAINING_TASKS.md`, `FINAL_DEPLOYMENT_REPORT.md`.
+
+No PR25/PR26, Production data, Production Worker, Supabase reset, or migration ledger was modified in this verification pass.
