@@ -282,6 +282,14 @@ export default function AccountingPage({language,canWrite=false,canManageSetting
 
  const reportTotals=workspaceMetrics;
  const costCenterTotals=centerMetrics;
+ const journalDebitTotal=journalLines.reduce((sum,line)=>sum+(Number(line.debit)||0),0);
+ const journalCreditTotal=journalLines.reduce((sum,line)=>sum+(Number(line.credit)||0),0);
+ const journalBalanced=journalLines.length>=2&&journalDebitTotal>0&&Math.abs(journalDebitTotal-journalCreditTotal)<=0.000001;
+ function updateJournalLine(index:number,patch:Partial<JournalDraftLine>){setJournalLines(lines=>lines.map((line,i)=>i===index?{...line,...patch}:line));}
+ function addJournalLine(){setJournalLines(lines=>[...lines,{accountId:accounts.find(a=>a.is_active&&a.allow_posting)?.id||"",costCenterId:"",debit:"0",credit:"0",description:""}]);}
+ function removeJournalLine(index:number){setJournalLines(lines=>lines.length>2?lines.filter((_,i)=>i!==index):lines);}
+ const typeLabel=(type:string)=>t[type as keyof typeof t]||type;
+ const effReportStart=reportStart||"1900-01-01",effReportEnd=reportEnd||localDateString();
  const amountOf=(r:StatementRow)=>Number(r.display_amount||0);
  const prevByKey=new Map((prevRows||[]).map(r=>[r.account_id||r.account_code,r] as const));
  const prevAmountOf=(r:StatementRow)=>{const p=prevByKey.get(r.account_id||r.account_code);return p?amountOf(p):null;};
