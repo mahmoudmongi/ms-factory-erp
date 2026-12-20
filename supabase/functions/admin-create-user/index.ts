@@ -87,15 +87,19 @@ Deno.serve(async(req:Request)=>{
    const override=callerModuleRows.find(x=>x.module_code===moduleCode&&x.branch_id===branchId)??callerModuleRows.find(x=>x.module_code===moduleCode&&x.branch_id===null);
    if(override)return String(override.access_level);
    const codes=[...callerRoleCodes].filter(code=>code.startsWith(moduleCode+"."));
-   return codes.some(code=>code!==moduleCode+".view")?"write":codes.includes(moduleCode+".view")?"read":"none";
+   const modulePermissionCodes=allPermissionCodes.filter(code=>code.startsWith(moduleCode+"."));
+   return modulePermissionCodes.length>0&&modulePermissionCodes.every(code=>codes.includes(code))?"write":codes.includes(moduleCode+".view")?"read":"none";
   };
   const getCallerEffectivePermissions=(branchId:string):Set<string>=>{
    const effective=new Set<string>();
    for(const moduleCode of modules){
-    const level=getCallerModuleLevel(branchId,moduleCode);
-    if(level==="write"){
-     for(const code of allPermissionCodes)if(code.startsWith(moduleCode+"."))effective.add(code);
-    }else if(level==="read"&&allPermissionCodes.includes(moduleCode+".view"))effective.add(moduleCode+".view");
+    const override=callerModuleRows.find(x=>x.module_code===moduleCode&&x.branch_id===branchId)??callerModuleRows.find(x=>x.module_code===moduleCode&&x.branch_id===null);
+    if(override){
+     if(override.access_level==="write")for(const code of allPermissionCodes)if(code.startsWith(moduleCode+"."))effective.add(code);
+     else if(override.access_level==="read"&&allPermissionCodes.includes(moduleCode+".view"))effective.add(moduleCode+".view");
+    }else{
+     for(const code of callerRoleCodes)if(code.startsWith(moduleCode+"."))effective.add(code);
+    }
    }
    return effective;
   };
@@ -103,7 +107,7 @@ Deno.serve(async(req:Request)=>{
    for(const branchId of branchIds){
     const effective=getCallerEffectivePermissions(branchId);
     if(targetRoleCodes.some(code=>!effective.has(code)))return json({error:"You cannot assign a role with permissions beyond your own access."},403);
-    if(moduleAccess.some((item:any)=>accessRank[String(item.access_level)]>accessRank[getCallerModuleLevel(branchId,String(item.module_code))]))return json({error:"You cannot grant module access beyond your own access."},403);
+    if(moduleAccess.some((item:any)=>item.access_level!=="inherit"&&accessRank[String(item.access_level)]>accessRank[getCallerModuleLevel(branchId,String(item.module_code))]))return json({error:"You cannot grant module access beyond your own access."},403);
    }
   }
   const validLevels=new Set(["none","read","write"]);
@@ -177,7 +181,7 @@ Deno.serve(async(req:Request)=>{
     const {error:branchDeleteError}=await admin.from("user_branch_access").delete().eq("user_id",targetUserId);if(branchDeleteError)throw branchDeleteError;
     const {error:branchInsertError}=await admin.from("user_branch_access").insert(branchIds.map(branch_id=>({user_id:targetUserId,branch_id})));if(branchInsertError)throw branchInsertError;
     const {error:moduleDeleteError}=await admin.from("user_module_access").delete().eq("user_id",targetUserId);if(moduleDeleteError)throw moduleDeleteError;
-    const rows=branchIds.flatMap(branch_id=>modules.map(module_code=>({user_id:targetUserId,branch_id,module_code,access_level:moduleAccess.find((x:any)=>x.module_code===module_code)?.access_level??"none"})));
+    const rows=branchIds.flatMap(branch_id=>moduleAccess.filter((item:any)=>item.access_level!=="inherit").map((item:any)=>({user_id:targetUserId,branch_id,module_code:String(item.module_code),access_level:String(item.access_level)})));
     const {error:moduleInsertError}=await admin.from("user_module_access").insert(rows);if(moduleInsertError)throw moduleInsertError;
     if(employeeRecord){const {error:employeeLinkError}=await admin.from("hr_employees").update({user_id:targetUserId}).eq("id",employeeId);if(employeeLinkError)throw employeeLinkError;}
     // Auth is last: one atomic admin API call. A new password is only applied
@@ -197,7 +201,7 @@ Deno.serve(async(req:Request)=>{
    if(e1)throw e1;
    const {error:e2}=await admin.from("user_roles").insert({user_id:userId,role_id:roleId});if(e2)throw e2;
    const {error:e3}=await admin.from("user_branch_access").insert(branchIds.map(branch_id=>({user_id:userId,branch_id})));if(e3)throw e3;
-   const rows=branchIds.flatMap(branch_id=>modules.map(module_code=>({user_id:userId,branch_id,module_code,access_level:moduleAccess.find((x:any)=>x.module_code===module_code)?.access_level??"none"})));
+   const rows=branchIds.flatMap(branch_id=>moduleAccess.filter((item:any)=>item.access_level!=="inherit").map((item:any)=>({user_id:userId,branch_id,module_code:String(item.module_code),access_level:String(item.access_level)})));
    const {error:e4}=await admin.from("user_module_access").insert(rows);if(e4)throw e4;
   }catch(e){const cleanup=await admin.auth.admin.deleteUser(userId);if(cleanup.error){console.error("admin-create-user auth cleanup failed");throw new Error("User provisioning failed and account cleanup was incomplete");}throw e;}
   return json({success:true,user_id:userId,username,branch_ids:branchIds,invited:false});
