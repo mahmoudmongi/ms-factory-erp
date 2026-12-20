@@ -17,6 +17,12 @@ as $$
   )
   select v.document_id,v.invoice_total,v.additional_cost,v.outstanding,v.payment_status,
     jsonb_build_object('currency_count',s.currency_count,'currency',s.currency,'total',s.total,
-      'paid',s.paid,'returned',s.returned,'outstanding',s.outstanding)
-  from display v cross join summary s;
+      'paid',s.paid,'returned',s.returned,'outstanding',s.outstanding,'line_summary',
+      jsonb_build_object('received',l.received,'accepted',l.accepted,'rejected',l.rejected,'discount',l.discount,'total',l.total))
+  from display v cross join summary s left join lateral (
+    select coalesce(sum(coalesce(d.received_quantity,d.quantity)),0) as received,
+      coalesce(sum(coalesce(d.accepted_quantity,d.quantity)),0) as accepted,coalesce(sum(d.rejected_quantity),0) as rejected,
+      coalesce(sum(d.discount_amount),0) as discount,coalesce(sum(d.line_total),0) as total
+    from public.document_lines d where d.document_id=v.document_id
+  ) l on true;
 $$;
