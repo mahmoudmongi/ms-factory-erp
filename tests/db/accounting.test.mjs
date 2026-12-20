@@ -2352,3 +2352,17 @@ test('sales invoice posting derives COGS from the FIFO cost-layer helper', async
   );
   await db.close();
 });
+
+
+test('manual journal posting enforces account normal-balance direction', async () => {
+  const db = await createTestDb();
+  const { rows } = await db.query(`
+    select pg_get_functiondef('private.post_journal_impl(uuid)'::regprocedure) as definition
+  `);
+  const definition = rows[0].definition;
+  assert.match(definition, /v_journal\.is_manual_entry/);
+  assert.match(definition, /ca\.normal_balance='debit'/);
+  assert.match(definition, /ca\.normal_balance='credit'/);
+  assert.match(definition, /Manual journal line direction contradicts account nature/);
+  await db.close();
+});
