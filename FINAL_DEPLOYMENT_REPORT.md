@@ -150,3 +150,10 @@ MGR-PO-27/28 have no ERP receipt, movement, cost or journal records. Their Manag
 A synthetic two-stage subcontract scenario passed in a Test transaction: first-stage direct dispatch with NULL warehouse; later stage without warehouse rejected SQLSTATE 22023; later stage with a branch-valid WIP warehouse succeeded and created one send transaction and one custody dispatch. The transaction was rolled back. Post-test reads confirm no residue (5 journals, 10 lines, 5 documents, 1 cash document, one pre-existing draft subcontract job, zero receipts, zero stock movements, zero job costs). Expense-voucher account validation, manual-journal balance validation, and mandatory edit-reason RPC checks also passed in rolled-back Test transactions.
 
 UI acceptance remains incomplete: a read-only authenticated browser snapshot showed zero warehouses/loading while authenticated SQL-role visibility returned six Test warehouses; interactive refresh and network/console checks are still required.
+
+
+## Product-level FIFO valuation mismatch
+
+Read-only Production comparison: 76 product/warehouse combinations, zero quantity mismatches, but 12 value mismatches > EGP 0.01; aggregate FIFO-layer minus movement-derived value EGP 4,313.981513. Largest: pump waterproof jacket +EGP 3,412.50 at zero qty; summer T-shirt −EGP 2,461.6093; Tommy jacket +EGP 1,804.2446; waterproof fabric +EGP 1,594.50; Derby jacket −EGP 1,038.6432; zipper +EGP 673.6532.
+
+Tommy sales dated 2026-10-28 through 2026-11-28 were created on 2026-12-11 at blended EGP 386.1252/386.1253, while the remaining FIFO layer is 14 units from PI-JV-107 at EGP 515 (EGP 7,210) and movement-derived residual is EGP 5,405.7554. Current `fifo_unit_cost` accepts no transaction date and `post_sales_invoice_impl` does not pass invoice date. Treat as a historical FIFO costing risk; no rebuild function or correction was executed.
