@@ -8,23 +8,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - name: Explain register base query as authenticated user
+      - name: Print invoice_register definition
         env:
           DB_URL: ${{ secrets.PRODUCTION_DATABASE_URL }}
         run: |
           set -euo pipefail
           case "${DB_URL:-}" in *kgnucuzqiauufyiageez*) ;; *) echo "Refusing: not production"; exit 1 ;; esac
           export PGSSLMODE=require
-          psql "$DB_URL" -v ON_ERROR_STOP=1 <<'SQL'
-          select id as uid from auth.users where email='mahmoud.mongihr@gmail.com' limit 1 \gset
-          select id as bid from public.branches where code='MAIN' limit 1 \gset
-          begin;
-          select set_config('request.jwt.claims', json_build_object('sub', :'uid', 'role', 'authenticated')::text, true);
-          set local role authenticated;
-          explain (analyze, buffers, format text)
-          select document_id,document_number,document_date,status,party_id,currency_code,due_date,notes,warehouse_id,invoice_total,header_discount_amount
-          from public.invoice_register
-          where branch_id=:'bid' and document_type='sales_invoice'
-          order by document_date desc, document_id limit 50;
-          rollback;
-          SQL
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -At -c "select pg_get_viewdef('public.invoice_register'::regclass, true);" | head -120
