@@ -28,10 +28,12 @@ jobs:
             where lower(u.email) = lower('mongy.02.2026@gmail.com');
           "
           psql "$DB_URL" -v ON_ERROR_STOP=1 -P pager=off -c "
-            select id, username, is_active from public.profiles where username ilike 'mongy%' order by username;
+            select count(*) as auth_users from auth.users;
           "
           psql "$DB_URL" -v ON_ERROR_STOP=1 -P pager=off -c "
-            select count(*) as auth_users from auth.users;
+            select r.code as role, count(*) as users
+            from public.user_roles ur join public.roles r on r.id = ur.role_id
+            group by r.code order by r.code;
           "
       - name: Query test auth/profiles (read-only)
         env:
@@ -52,5 +54,7 @@ jobs:
             where lower(u.email) = lower('mongy.02.2026@gmail.com');
           "
           psql "$DB_URL" -v ON_ERROR_STOP=1 -P pager=off -c "
-            select id, username, is_active from public.profiles where username ilike 'mongy%' order by username;
+            select r.code as role, count(*) as users
+            from public.user_roles ur join public.roles r on r.id = ur.role_id
+            group by r.code order by r.code;
           "
