@@ -970,3 +970,24 @@ Runtime limitations: this session has no Supabase Edge Function invoke/HTTP acti
   - مشروع Production ما زال `ACTIVE_HEALTHY`.
   - Supabase issue scan اكتمل لكل الفئات؛ التحذير الوحيد هو leaked-password protection disabled، وهو مستثنى بقرار المالك السابق.
 - لم تُشغّل أي عملية استيراد، ولم تُنشأ فواتير أو قيود أو حركات مخزون أو تخصيصات. التغيير DDL على دالة الاستيراد فقط، مع إبقاء Import Hold سارياً.
+
+
+## Live verification refresh — 2026-12-21 18:xx +02
+
+- Latest main: `8f440d69a4cdaad69db5a8aa3beff33969fe3e29`.
+- CI run `50843288299` for this exact HEAD completed successfully: `build`, `db-invariants`, and `edge-functions` all PASS.
+- The previously approved importer-safety migration is now applied in **both Test and Production**:
+  - Test ledger: `20261221151501`.
+  - Production ledger: `20261221161315`.
+  - Live function in both projects has whole-invoice missing-quantity hold and per-invoice notes; the `v_qty := 1` fallback is absent.
+  - EXECUTE remains denied to anon and authenticated; no privilege broadening occurred.
+  - Both Supabase projects report `ACTIVE_HEALTHY`.
+- No import was run. No documents, journals, allocations, stock movements, or inventory valuation rows were created by this deployment. The Manager import hold remains in effect.
+- Latest Advisors (18:xx +02):
+  - Test Security: 5 INFO private import tables with RLS/no policies; 1 WARN leaked-password protection disabled.
+  - Production Security: same 5 INFO + 1 WARN; no Critical settlement-view finding and no seven SECURITY DEFINER warnings remain.
+  - Test Performance: 1 INFO archive table without PK + 289 unused-index INFO.
+  - Production Performance: 169 unused-index INFO; no FK-index warning.
+  - No broad RLS policies, unused-index drops, or Auth policy changes were made.
+- GitHub issues #27, #28 and #30 received evidence-based status comments. #27/#28 remain open for UI E2E; #30 remains open for Dashboard/API exposure verification and owner policy decisions.
+- Earlier sentence in this file saying the immediate approval gate was applying the importer migration is superseded: that approval was granted and the migration was applied successfully. The remaining gates are import source/reconciliation, browser E2E, R3 Dashboard evidence, and accounting decisions.
