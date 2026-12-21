@@ -156,3 +156,39 @@ Fresh read-only inventory after the latest Test and Production workspaces were r
 - No migration ledger rows, schema objects, business data, or migration files were changed in this refresh. No migration was applied, repaired, replayed, or removed.
 
 **Disposition:** R1 remains open. The normalized counts are inventory evidence only. Every ledger-only migration still needs exact historical SQL/effect evidence or an explicit unrecoverable/environment-specific disposition, and any desired-state remediation must be forward-only, Test-validated, and separately approved before Production.
+
+
+## Source-alias inventory — 2026-12-21
+
+The refreshed CSV now includes **490 normalized names** across current source and both live ledgers, based on 461 SQL files (455 normalized source names). For 26 Production-only ledger names with no exact same-name source file, the map records a **candidate consolidated/current source file** rather than leaving the source blank. These are search/review leads only; the mapping does not prove byte-identical SQL, full effect equivalence, or safe replay.
+
+| Production-only ledger name | Candidate current source file |
+|---|---|
+| `discharge_rework_materials_a` | `20261213132000_discharge_rework_materials.sql` |
+| `discharge_rework_materials_b` | `20261213132000_discharge_rework_materials.sql` |
+| `discharge_rework_materials_c` | `20261213132000_discharge_rework_materials.sql` |
+| `fix_refund_direction_posting` | `20261214120000_unify_invoice_outstanding_refund_direction.sql` |
+| `fix_return_valuations_header_discount_a` | `20261213124000_fix_return_valuations_header_discount.sql` |
+| `fix_return_valuations_header_discount_b` | `20261213124000_fix_return_valuations_header_discount.sql` |
+| `fix_return_valuations_header_discount_c` | `20261213124000_fix_return_valuations_header_discount.sql` |
+| `fix_return_valuations_header_discount_d` | `20261213124000_fix_return_valuations_header_discount.sql` |
+| `invoice_header_discounts_posting` | `20261212150000_invoice_header_discounts.sql` |
+| `invoice_header_discounts_views` | `20261212150000_invoice_header_discounts.sql` |
+| `manual_fifo_draft_guard` | `20261214132000_cash_allocation_manual_fifo_guard.sql` |
+| `manual_fifo_helper` | `20261214132000_cash_allocation_manual_fifo_guard.sql` |
+| `manual_fifo_posting_validator` | `20261214132000_cash_allocation_manual_fifo_guard.sql` |
+| `manual_journal_fifo_outstanding` | `20261214131000_manual_journal_fifo_invoice_settlement.sql` |
+| `manual_journal_fifo_settlement_view` | `20261214131000_manual_journal_fifo_invoice_settlement.sql` |
+| `product_branch_balances` | `20261215140000_product_branch_balances_rpc.sql` |
+| `purchase_freight_lines_impl` | `20261214144000_purchase_freight_lines.sql` |
+| `purchase_freight_lines_table` | `20261214144000_purchase_freight_lines.sql` |
+| `purchase_invoice_freight_capitalization_part1` | `20261214142000_purchase_invoice_freight_capitalization.sql` |
+| `purchase_invoice_freight_capitalization_part2` | `20261214142000_purchase_invoice_freight_capitalization.sql` |
+| `report_movement_ledger` | `20261215170000_report_movement_ledger_rpc.sql` |
+| `revoke_manual_fifo_helper_direct_execute` | `20261214132000_cash_allocation_manual_fifo_guard.sql` |
+| `unify_cash_draft_check` | `20261214132000_cash_allocation_manual_fifo_guard.sql` |
+| `unify_dashboard_outstanding` | `20261214131000_manual_journal_fifo_invoice_settlement.sql` |
+| `unify_party_balances_tax` | `20261214120000_unify_invoice_outstanding_refund_direction.sql` |
+| `unify_settlement_view` | `20261214131000_manual_journal_fifo_invoice_settlement.sql` |
+
+Additional non-aliased ledger-only entries (including QA foundation/data-only items and entries with no defensible current-source candidate) remain intentionally unmapped. Do not replay any candidate source or alter migration history based on this alias table. Close each item only after historical SQL or commit-tree evidence, catalog/data effect comparison, and an explicit disposition (combined, superseded, data-only, environment-specific, unrecoverable, or missing desired state).
