@@ -654,3 +654,39 @@ The previous preliminary name normalization did not strip trailing 14-digit time
 - Continue the independent blockers: R1 migration-ledger source/effect reconciliation and supported repair plan (read-only until reviewed); R3 independent confirmation of PostgREST exposed schemas; R5 interactive UI acceptance; runtime user-management negative/positive/rollback tests using a dedicated Test identity; and final handoff R11.
 - R8 Manager source reconciliation, warehouse matching, and R10 FIFO/GL/accounting work are deferred by the owner's current instruction until after the Manager database upload/import. Do not use old spreadsheets/API exports as authority to post or reconcile balances.
 - Overall release status remains **NOT READY**. Green CI and matching Edge Function source do not replace UI UAT, migration-ledger disposition, or runtime permission tests.
+
+
+## Live continuation — 2026-12-21 13:30 +02
+
+### Owner constraints still active
+- Manager full-database import remains paused until explicit owner notice and upload of the full Manager database backup.
+- Warehouse matching, stock reconciliation, accounting/GL/FIFO/settlement work, and all financial or stock corrections remain deferred until after the Manager import. No such work was performed in this continuation.
+- Continue safe code/UI/security/test work on `main` only. No Production DB writes, no Production Worker deployment/traffic/config changes.
+
+### CI and Preview deployment — exact SHA now verified
+- Current `main` HEAD: `569e0401314633361e1c7538f522015a91b24f31` (`docs: record owner-directed continuation checkpoint`).
+- GitHub Actions run `50786830734` for that exact SHA completed `success`; all jobs passed: `build`, `edge-functions`, and `db-invariants`.
+- Cloudflare Preview build `4e771758-6744-4851-9844-e9802ffd3ff4` was explicitly started for branch `main` and that exact commit SHA. It ran `npm run build` (including the package prebuild `check:all` gate), dependency installation reported 0 vulnerabilities, all contract checks passed, and the deploy command completed successfully.
+- Preview Worker `ms-factory-erp-dev` is now version **281**, version ID `3547ee94-512f-4f20-ac42-65d7bdb5c4b3`, 100% traffic; deployment ID `dfe1771b-5caf-4e15-a988-c0ae20cfa457`, created `2026-12-21T11:19:06Z`. Build logs explicitly report the deployed Preview URL and the same version ID.
+- Production Worker remains unchanged at version **363**, version ID `0c1b19e6-7dfc-4d58-9dcb-46732cc9a997`, 100% traffic. No Production deployment or traffic mutation occurred.
+- Cloudflare Build triggers rechecked: Preview trigger targets `main`, Test Supabase URL, and `wrangler.dev.jsonc`; Production trigger remains disabled by sentinel branch `__disabled_until_production_schema_approval__`. This is intentional. Do not re-enable it or start a Production build without explicit approval.
+
+### Test security and platform checks
+- Test `public` schema: 103/103 base tables have RLS enabled; zero have RLS disabled; zero public tables grant anon SELECT; zero public SECURITY DEFINER functions.
+- Supabase Test/Production warning-level issue scan returned only `auth_leaked_password_protection`, previously accepted by owner as a non-blocking paid-plan limitation. No Auth setting was changed.
+- Test performance info scan includes 292 unused-index notices (expected to be noisy after the requested data cleanup) and a no-primary-key notice for the internal `maintenance_archive.test_reset_snapshot` table. Do not drop application indexes based on an empty Test database. The archive remains an in-DB forensic snapshot, not a restorable backup.
+- Source review confirms `public/_headers` now exists with CSP, nosniff, frame denial, referrer and permissions headers; both Edge Functions have explicit default origin allowlists; `admin-create-user` update path snapshots state and attempts rollback with rollback-error reporting; `keepalive.yml` performs a read-only PostgREST heartbeat only.
+- Test and Production deployed Edge Function source files still match current `main`: `admin-create-user` (Test v10 / Production v6, verify_jwt=true) and `username-login` (Test v4 / Production v6, verify_jwt=false). No live create/update/login test was invoked.
+
+### UI acceptance limitation
+- The only connected browser tab is an authenticated Production manufacturing page. Browser connector exposes read-only tab snapshots only; it does not provide click, refresh, resize, console, or network inspection. Preview page could not be independently opened through the available web/browser surface. Do not claim interactive UI or responsive UAT.
+- Current UI snapshot shows the manufacturing page renders its list, filters, tabs and detail actions, but this is not an interactive acceptance test and does not validate data correctness. Do not make business-data changes based on the snapshot.
+
+### Remaining gates / disposition
+- R1 migration ledger: still open; name/version divergence requires per-migration historical SQL/effect disposition. No ledger DML, migration repair, replay or DDL was performed.
+- R3 PostgREST exposed-schema allowlist: owner previously stated `private` is unchecked in both projects, but the current connector cannot independently read the Dashboard allowlist. No blanket revoke of `private` grants.
+- R5 interactive browser UAT: blocked by lack of browser control/viewport tooling.
+- User-management runtime positive/negative/rollback tests: blocked until a disposable Test identity/session is available; source parity and CI do not replace runtime tests.
+- Production backup/restore: prior verified run `50697183276` completed a remote checksum check and isolated Supabase PostgreSQL restore. The current Production backup workflow is present on `main`; do not claim a newer scheduled run unless separately observed.
+- Stock/accounting/FIFO/Manager import work remains explicitly deferred by owner.
+- Overall release status remains **NOT READY** until the remaining external/runtime gates are closed; green CI and Preview deployment alone do not authorize Production release.
