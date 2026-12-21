@@ -92,3 +92,21 @@ Never match by invoice reference alone. References can be reused by different su
 ## Production safety
 
 This document records classification rules and read-only findings only. No Production journal, invoice, cost, party attribution, payment, stock, or migration-ledger data was changed.
+
+
+## User clarifications received on 2026-12-21
+
+The user resolved the previous open identity and allocation questions:
+
+- **MGR-PO-22 is a real external production order** and must exist in the ERP. Its absence from the current subcontract-job register is a missing-master-data issue, not evidence that the order is invalid. It must be reconstructed from the authoritative Manager production-order source record and validated against product, variant, quantity, dates, and existing receipts/material movements before insertion. Do not invent missing fields or create a duplicate.
+- **MS Factory purchase reference 96 belongs to مصنع MS Factory.** The invoice was edited after the Manager API2 export was generated; the older export's supplier identity (محمد علامة) is stale and must not override the user's confirmation. Reconcile the latest invoice revision before importing its line details. Keep the existing AP journal intact.
+- **Shukri Asaad reference 26:** EGP 76 is a supplier discount. The gross source-line amount EGP 5,576 must be reduced by the discount to EGP 5,500 net cost. Represent the discount distinctly (or as a negative adjustment) so gross and net remain auditable.
+- **Shukri Asaad reference 77:** belongs to external production order MGR-PO-15, not MGR-PO-23. The supplier granted an EGP 128 discount. Reconcile the source invoice gross, discount, and net; attach the operation-stage cost to the exact operation under MGR-PO-15 and preserve any freight as a separate cost if present.
+
+### Updated hold/release decisions
+
+- Ref 39 may be linked to MGR-PO-22 only after the missing job master is reconstructed and verified against the Manager source record. The source invoice is EGP 1,600 and the order/source relationship is recorded in the reconciliation evidence.
+- Ref 96 is no longer a supplier-identity hold. It remains subject to latest-invoice-line reconciliation because the supplied API2 export predates the invoice edit.
+- Ref 26 and ref 77 must not be loaded at gross amount. Their respective discounts (EGP 76 and EGP 128) must be included in net-cost reconciliation.
+- Ref 77 must be remapped from the current operation/job association to MGR-PO-15 only after verifying the exact operation record and avoiding duplicate stage/job cost rows.
+- These clarifications authorize classification and implementation work, but do not authorize any Production financial-data, stock, journal, or supplier-balance mutation. Production changes still require a separate explicit approval after an exact before/after plan is presented.
