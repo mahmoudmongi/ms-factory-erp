@@ -812,3 +812,13 @@ Runtime limitations: this session has no Supabase Edge Function invoke/HTTP acti
 - اسما Production-only qa_foundation_reconciliation وqa_foundation_integrity_alignment لا يزالان بلا SQL مصدر مستعاد أو أثر محدد؛ يبقيان unrecovered ولا يجوز استنتاج أثرهما من الاسم.
 - link_subcontract_sheet_invoices موجود في سجلات البيئتين باسم/version مختلف، لكن لا يوجد ملف مصدر حالي محدد له في خريطة المصدر؛ لا يمكن إغلاقه بمجرد التطابق الدلالي للاسم.
 - لا توجد تغييرات على البيانات أو migrations. جميع استعلامات هذه المتابعة SELECT فقط؛ لا يزال R1 مفتوحاً.
+
+## تصحيح حالة PR #51 والنسخ الاحتياطي — تحقق حي 2026-12-21
+
+- تصحيحاً لأي بند أقدم في الوثائق يذكر أن PR #51 ما زال مفتوحاً: GitHub يؤكد أن PR #51 مغلق ومُدمج في 2026-12-20T05:46:13Z بالالتزام 16736094e050245daff17175497e457cf3594395، ورسالة الدمج تسجل أنه PR معتمد. مقارنة الالتزامات تؤكد أن main الحالي يتضمن merge commit (head أحدث منه بـ665 commit ولا يتأخر عنه). لا تُعامل PR #51 كعمل مفتوح.
+- التغيير يخص إرسال المرحلة الأولى من أمر التعهيد دون مخزن شركة، مع استمرار طلب المخزن للمراحل التالية. سجل الدمج يوثق نجاح CI وPreview build وقت الدمج. هذا لا يثبت وحده أن Production Worker الحالي يخدم النسخة ذاتها؛ يلزم فحص إصدار Cloudflare المنشور قبل أي ادعاء بذلك.
+- تصحيحاً لبند Backup قديم يقول إن إعداد النسخ غير مثبت أو أن أسرار GitHub غير معروفة: docs/BACKUP_RUNBOOK.md على main يوثق بالفعل Production backup run 50757583871 بتاريخ 2026-12-21، مع تحقق remote SHA-256/الحجم وpg_restore --list واستعادة كاملة على PostgreSQL معزول وفحوص 103 public tables و2 organizations. لذلك Backup/Restore Drill **منجز ومثبت بتاريخ ذلك التشغيل**؛ يلزم استمرار مراقبة التشغيلات اليومية ولا يُستنتج نجاح مستقبلي.
+- .github/workflows/backup.yml الحالي على main هو Database Backup (Production)، مجدول يومياً 02:17 UTC، ويحتوي أيضاً workflow_dispatch؛ ويستخدم RETAIN_DAYS الافتراضي 30 ويحذف النسخ الأقدم. لا حاجة لإعادة تشغيله الآن، ولا تغيّر سياسة الاحتفاظ أو الأسرار.
+- راجعت scripts/backup-db.mjs وscripts/check-backup-db.mjs وdocs/BACKUP_RUNBOOK.md. فحوص المصدر تشمل مطابقة مشروع Supabase المحدد، رفض host spoofing/المشروع الخطأ، التحقق من إعداد المنطقة والاحتفاظ، فحص pg_restore، manifest SHA-256 والحجم، وremote size check. لا يظهر من هذه المراجعة ما يبرر تعديل الكود أو إعادة تشغيل backup.
+- CI للتوثيق الحالي commit 8fe6d643f2d934ca287a1713ae3ea41f0f0fc60b: edge-functions وbuild نجحا؛ db-invariants كان لا يزال جارياً عند آخر فحص. لا تسجل CI كاملة PASS قبل terminal success.
+- لم يتم تشغيل backup أو تغيير retention، ولم يتم تعديل Worker أو Production DB أو أي بيانات أعمال في هذه المتابعة.
