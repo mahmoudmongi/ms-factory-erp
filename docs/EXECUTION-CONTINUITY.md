@@ -754,3 +754,13 @@ The previous preliminary name normalization did not strip trailing 14-digit time
 - One Auth HTTP 422 was traced to a duplicate-email attempt (`email_exists`) on 2026-12-20 21:45:59Z. The same email then had a successful Admin API 200 / `user_signedup` event at 21:46:40Z, producing Test user ID `80a96fad-fdf3-4a3f-9b91-c4a1939f72e2`. Treat the 422 as an expected duplicate guard, not a systemic auth outage. No additional 4xx/5xx or ERROR text appeared in the queried application/function edge log window.
 - Log queries were read-only. No user, role, grant, RLS policy, database object, or business data was changed.
 - Remaining release gates and all owner holds in the preceding checkpoint remain unchanged.
+
+
+## Additional Test private-schema RPC exposure gate — 2026-12-21
+
+- Rechecked database-side PostgREST settings: `current_setting('pgrst.db_schemas', true)` and `pgrst.db_extra_search_path` both return NULL, so SQL cannot independently establish the Dashboard's effective Data API exposed-schema list.
+- Test role privileges: `anon` has no USAGE on schema `private`; `authenticated` **does** have USAGE; `service_role` does not. This makes the Dashboard's Exposed Schemas setting material.
+- A catalog-only privilege inventory found **211 private-schema routines executable by authenticated and 0 executable by anon**; 199 of the 211 are SECURITY DEFINER. This includes Manager-import staging/review routines. Their authenticated EXECUTE grants are used by existing invoker wrappers and must not be revoked blindly.
+- If `private` is excluded from PostgREST Exposed Schemas, direct RPC exposure is blocked at the API schema boundary. If `private` is exposed, authenticated callers may be able to invoke many internal SECURITY DEFINER routines directly; this requires immediate review before any release.
+- **Action gate:** independently verify that `private` is absent from Test and Production Dashboard → Settings → API → Data API → Exposed schemas, and that it is absent from Extra Search Path. User previously reported it unchecked, but this remains owner-reported, not independently evidenced. No grants, function ACLs, schema settings, or migration rows were changed.
+- Do not revoke authenticated EXECUTE or change schema USAGE without a complete wrapper dependency analysis and a separate approved migration. Production remains untouched.
