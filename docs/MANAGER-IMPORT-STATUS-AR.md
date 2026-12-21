@@ -329,3 +329,19 @@ A read-only audit found an existing Production batch record for `MS-Factory (202
 - The `staged` label must not be interpreted as proof that the batch is untouched: mappings already exist. Do not rerun it or attempt another import until its existing mappings/documents are reconciled and the actual source file is available.
 
 The current live `private.import_manager_purchase_invoice_drafts` definition in Production still contains the quantity-1 fallback. The source file `20261208161000_preserve_manager_purchase_invoice_numbers.sql` exists in `main` but has no corresponding migration version in either database. The live definition includes source-reference preservation and the subcontractor manufacturing-cost path, but its origin is not established by the migration ledger. The new forward correction is applied to Test only. Production remains unchanged and requires explicit approval before that correction is applied.
+
+
+## تطبيق حماية الاستيراد على Production بعد موافقة المالك — 2026-12-21
+
+**تصحيح للحالة السابقة أعلاه:** الفقرة التي تقول إن Production لم يتغير وأن الدالة ما زالت تستنتج كمية 1 كانت صحيحة قبل الموافقة والتنفيذ، لكنها لم تعد الحالة الحالية.
+
+- وافق المالك صراحةً على تطبيق Migration حماية الاستيراد على Production.
+- Test ledger يسجل `20261221151501`، وProduction ledger يسجل `20261221161315` باسم `hold_manager_purchase_invoice_missing_quantities_preserve_refs`.
+- فحص التعريف الحي بعد التطبيق في البيئتين أكد:
+  - إيقاف الفاتورة بالكامل في staging إذا كان أي سطر بلا كمية مصدر.
+  - تسجيل عدد الفواتير/الأسطر وملاحظة تشغيلية لكل فاتورة.
+  - عدم وجود fallback `v_qty := 1`.
+  - EXECUTE غير متاح لـanon أو authenticated؛ يظل المسار الداخلي محصوراً في service_role.
+- المشروعان `ACTIVE_HEALTHY` بعد التنفيذ.
+- لم يتم تشغيل أي import، ولم تُنشأ مستندات أو قيود أو تخصيصات أو حركات مخزون. Import Hold مستمر حتى استلام ملف المصدر الكامل وموافقة الاستئناف.
+- CI على main `8f440d69a4cdaad69db5a8aa3beff33969fe3e29` ناجح بالكامل في build وdb-invariants وedge-functions (run `50843288299`).
