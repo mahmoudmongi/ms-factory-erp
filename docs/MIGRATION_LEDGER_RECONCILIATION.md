@@ -132,3 +132,27 @@ A fresh read-only `list_migrations` comparison after the purchase-invoice Test w
 - New Test-only migration: `20261221055607_exclude_mgr_purchase_companion_from_manual_pool`. Its source exists on `main`; it has not been applied to Production.
 
 The new duplicate was not included in the original map snapshot above. The live counts supersede the earlier Test row count and duplicate-group count for current-state reporting; the prior reconciliation dispositions remain unchanged. No migration ledger rows were edited.
+
+
+## Live refresh — 2026-12-21 13:32 +02
+
+Fresh read-only inventory after the latest Test and Production workspaces were rechecked:
+
+| Metric | Test | Production |
+|---|---:|---:|
+| Ledger rows | 444 | 454 |
+| Distinct normalized names | 429 | 451 |
+| Duplicate normalized groups | 11 | 3 |
+| Ledger names without current source file | 6 | 30 |
+
+- Current `main` SQL files: **461**.
+- Shared normalized names: **396**.
+- Shared names with any overlapping version value: **1**; the other **395** shared names have disjoint version sets. Version equality is not a semantic-effect proof.
+- Test-only names: **33**; Production-only names: **55**.
+- Current source names absent from both ledgers: **6**: `journal_line_party_attribution`, `journal_line_party_from_manager_export`, `discharge_rework_materials`, `guard_purchase_edit_fifo_rebuild`, `unify_invoice_outstanding_refund_direction`, `revoke_public_execute_from_draft_mutation_impls_acl_fix`. Prior historical-source/function-effect review remains relevant; do not replay any of these by slug alone.
+- Test duplicate normalized groups: 11. The previously documented ten groups remain, and the newly observed group is `purchase_invoice_companion_settlement_parity` with ledger versions `20261221055158` and `20261221055230`.
+- Production duplicate groups remain the three previously documented: `fix_custom_field_value_validation`, `manager_purchase_missing_quantity_hold`, and `enforce_positive_one_sided_journal_lines`.
+- Test ledger-only names remain the six previously listed. Production ledger-only names remain 30; the existing list is retained above.
+- No migration ledger rows, schema objects, business data, or migration files were changed in this refresh. No migration was applied, repaired, replayed, or removed.
+
+**Disposition:** R1 remains open. The normalized counts are inventory evidence only. Every ledger-only migration still needs exact historical SQL/effect evidence or an explicit unrecoverable/environment-specific disposition, and any desired-state remediation must be forward-only, Test-validated, and separately approved before Production.
