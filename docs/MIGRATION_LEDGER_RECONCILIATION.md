@@ -241,3 +241,22 @@ Scope: PostgreSQL functions (`pg_proc.prokind = 'f'`) in `public` and `private`.
 ### Disposition
 
 The historical ledger review has progressed beyond name matching: live table columns, constraints, function signatures, selected function definitions, and grants have been compared. It is **not closed**. Remaining evidence gaps are the unrecovered historical SQL/effects for the nine distinct unaliased ledger names, a line-level disposition for the five functional function-body differences, and the two missing Test columns. No ledger row, schema object, function, business row, or Production setting was changed by this audit. CI run `50789997411` is fully green, including `db-invariants`.
+
+
+## Live refresh — 2026-12-21 14:xx +02 (read-only)
+
+Fresh `list_migrations` reads from both live projects:
+
+| Metric | Test | Production |
+|---|---:|---:|
+| Ledger rows | 444 | 454 |
+| Distinct migration names | 429 | 451 |
+| Duplicate-name groups | 11 | 3 |
+
+- Test duplicate groups remain: `accounting_financial_statements`, `accounting_report_branch_filter`, `accounting_cost_centers`, `accounting_cost_center_statement`, `revoke_public_execute_from_draft_mutation_impls`, `enforce_positive_one_sided_journal_lines`, `dashboard_drilldown_display`, `report_table_display`, `purchase_invoice_display`, `purchase_invoice_register_display`, and `purchase_invoice_companion_settlement_parity`.
+- The last group has two live Test versions: `20261221055158` and `20261221055230`; current main contains one source migration, `20261221055158_purchase_invoice_companion_settlement_parity.sql`. Its SQL defines/replaces settlement and companion-cost functions, so replay/repair or deleting either ledger row is not justified by the name alone. Treat the second version as historical/provisional duplicate until its exact applied body and application history are recovered.
+- Production duplicate groups remain: `fix_custom_field_value_validation`, `manager_purchase_missing_quantity_hold`, and `enforce_positive_one_sided_journal_lines`.
+- `manager_manufacturing_cost_component_review` is present in both live ledgers (Test `20261221085623`, Production `20261221093637`) and has one current source file. The source is review/staging integrity work: it adds component/source-line identity, constraints, indexes, and validation/staging triggers; it explicitly does not post costs or clear invoices. Different ledger versions are not evidence of different final effects.
+- The Test-only `exclude_mgr_purchase_companion_from_manual_pool` remains at `20261221055607`; its source excludes original/reversal MGRJV-P companion journals from manual FIFO settlement pools. It is not present in Production. Do not sync this accounting behavior to Production without a separate accounting review and explicit approval.
+- This refresh confirms the previously documented row/name/duplicate counts; it does not resolve all historical duplicate groups. R1 remains OPEN pending per-group historical SQL/body and effect evidence, especially the multiple purchase display/register entries and repeated security/journal guard entries.
+- No ledger DML, migration replay/repair, schema change, business-data write, or Production mutation was performed.
