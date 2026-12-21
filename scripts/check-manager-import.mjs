@@ -28,10 +28,10 @@ assert.match(importer,/فرق الكمية × سعر الوحدة عن مبلغ 
 assert.match(importer,/purchase_invoice_drafts_imported_pending_review/);
 assert.match(importer,/v_skipped_headers/,"Missing-quantity invoices must be counted as whole-invoice holds");
 assert.match(importer,/v_missing_qty_pending/,"Missing-quantity invoice references must remain in operational review");
-assert.match(importer,/if v_missing_qty_header>0 then[\\s\\S]*?continue;/,"An invoice with any missing source quantity must be skipped before document creation");
+assert.match(importer,/if v_missing_qty_header>0 then[\s\S]*?continue;/,"An invoice with any missing source quantity must be skipped before document creation");
 assert.match(importer,/v_document_number:=v_reference/,"The exact Manager source invoice reference must be preserved");
 assert.match(importer,/invoices_skipped_for_missing_quantity/);
-assert.doesNotMatch(importer,/v_qty\\s*:=\\s*1/i,"Never infer quantity 1 for a missing source quantity");
+assert.doesNotMatch(importer,/v_qty\s*:=\s*1/i,"Never infer quantity 1 for a missing source quantity");
 assert.doesNotMatch(importer,/display quantity of 1/i,"Never describe a default quantity as a valid draft-line workaround");
 assert.match(gate,/Manager purchase import QA passed/);
 assert.match(gate,/Repeated Manager purchase import unexpectedly succeeded/);
@@ -41,7 +41,7 @@ assert.match(gate,/QA-IMPORT-002/,"The SQL gate must include a synthetic invoice
 assert.match(gate,/held in staging/,"The SQL gate must assert a per-invoice hold note");
 assert.match(gate,/invoices_skipped_for_missing_quantity/,"The SQL gate must assert skipped invoice counts");
 assert.match(gate,/rollback;/i,"The SQL gate must roll back all synthetic test data");
-assert.doesNotMatch(gate,/v_qty\\s*:=\\s*1/i,"The SQL gate must not allow default quantity inference");
+assert.doesNotMatch(gate,/v_qty\s*:=\s*1/i,"The SQL gate must not allow default quantity inference");
 assert.match(status,/Manager API2/);
 assert.match(intake,/prepare_manager_purchase_invoice_batch/);
 assert.match(intake,/batchBusy/);
