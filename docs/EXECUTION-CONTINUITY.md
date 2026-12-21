@@ -588,3 +588,37 @@ The previous preliminary name normalization did not strip trailing 14-digit time
 - Browser originating context غير متاح، كما أن Worker logs/traces معطلة؛ لذلك لا ندعي إتمام اختبار UI تفاعلي أو فحص HTTP حي بعد النشر.
 - بوابات الإغلاق المتبقية: R1 خطة reconciliation مدعومة للمهاجرات؛ R3 إثبات إعداد Exposed Schemas؛ R5 اختبار UI تفاعلي؛ R6 إضافة GitHub Actions secrets الخمسة بواسطة المالك؛ R7 backup/restore drill معزول؛ R8 مستندات Manager/الاستلام/الجودة/التكلفة الحديثة؛ R10 اعتماد المحاسبة لفروقات FIFO/GL؛ ثم R11 handoff نهائي.
 - لم تُجرَ أي كتابة على Production DB أو Auth أو بيانات المخزون/المحاسبة/التسويات.
+
+
+## Live continuation checkpoint — 2026-12-21 08:31 UTC
+
+### Source and verified current state
+- Work continues on `main` only. Current source commit for this checkpoint: `172b898af4871d07ed4e0d3ea6113316a918fe8d`.
+- CI run `50760620581` (#3199) for this exact commit completed SUCCESS: `build`, `edge-functions`, and `db-invariants`. The complete `check:all` suite, purchase companion/FIFO regression, npm audit, TypeScript/Vite build, Deno checks, environment isolation, and PGlite migration/accounting/RLS tests passed.
+- The new Manager cost-accounting static guard initially failed because it read the wrong migration and then used an incorrectly escaped whitespace regex. It now checks the actual `20261204122405_manufacturing_wip_accounting_posting.sql` trigger and all assertions pass. The fix is source-only; no database migration was applied.
+- Live Test migration ledger: 443 rows / 428 distinct names, latest `20261221055607`. Live Production: 453 rows / 450 distinct names, latest `20261220203522`. These counts match the latest refresh in `docs/MIGRATION_LEDGER_RECONCILIATION.md`; no ledger rows were changed.
+- Both Supabase projects have one active hourly Cron job (`5 * * * *`) calling `private.renew_open_financial_periods()`. Test currently has zero Manager import batches/source rows/staged manufacturing-cost rows/entity maps. No database writes were made during this checkpoint.
+- Production Worker `ms-factory-erp` remains 100% on approved stable v355 (`8943dccc-6d83-4b08-ad50-e7702941726a`), deployment `c61d7496-748f-482a-9df7-c46bf0b91428`. v356-v358 remain preview versions; no new Production deployment or traffic change occurred.
+- Production clearing package remains verified: seven posted journals, Dr 2210 EGP 8,800 / Cr 7200 EGP 8,700 / Cr 6120 EGP 100. `MGR-PO-15` remains 96/96 and `MGR-PO-22` remains 34/34. No further Production financial, stock, AP, or operational data was changed.
+
+### Manager manufacturing-cost import — next implementation gap
+- The current staging ledger `private.manager_import_manufacturing_costs` is a review-only holding area. It has no operation-level destination ID, source journal ID, exact source expense-account ID, clearing-journal ID, or cross-batch immutable source-line identity.
+- `public.subcontract_job_costs` also has no `production_operation_id`; therefore a stage-specific source line cannot yet be linked to the exact embroidery/printing/washing operation.
+- Existing source-row staging recognizes only `مصروفات التصنيع لدى الغير` and `نثريات انتاج`. It does not yet capture freight and purchase-discount companion lines as components of a manufacturing invoice. This is insufficient for invoices like source ref 77 (manufacturing EGP 1,600 + freight EGP 100) and ref 26 (gross EGP 5,576 + discount EGP 76).
+- Required next design: stable invoice/line source identity, explicit operation/job allocation, separate manufacturing/freight/discount components, exact source journal/account linkage, atomic WIP + accrual clearing, replay protection across batches, and complete source-to-destination reconciliation. Keep all such rows in `pending_review`; do not mark loaded or post any future batch until the feature and its duplicate/rollback cases pass Test.
+- The supplied 2026-12-06 Manager API2 export has `production-order-costs.totalRecords=0`; production costs are represented in purchase-invoice lines. The source evidence is therefore invoice-line driven and must not infer operation links from amount/date alone.
+
+### Remaining project gates
+- R1: migration-ledger historical source/effect dispositions and a supported repair plan; no direct ledger edits or blind replay.
+- R3: Dashboard Data API Exposed Schemas independently unverified; owner previously confirmed `private` unchecked in both projects. Do not revoke grants as a substitute.
+- R5: interactive authenticated UI acceptance remains open; Browser connection can read the existing app tab but cannot click/refresh or inspect Network/Console.
+- R8: Manager reconciliation still requires a current Manager snapshot and signed receiving/quality/cost evidence before any stock receipt or valuation/GL/FIFO adjustment.
+- R10: historical FIFO/GL differences still require Accounting evidence and approval.
+- R6/R7: Production backup and isolated restore drill are closed by verified run `50757215754`.
+- The owner-accepted leaked-password-protection warning remains non-blocking.
+- Overall status remains `NOT READY`; a green CI is not a Production-readiness sign-off.
+
+### Safety
+- No Production database, Auth, business-data, Worker deployment, or traffic mutation in this checkpoint.
+- No Supabase migration was applied to Test or Production; PGlite CI is disposable and isolated.
+- No branch was created or deleted; branch list remains `main` and the owner-managed `backup-main-20261219-104201`.

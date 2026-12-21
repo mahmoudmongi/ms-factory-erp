@@ -147,3 +147,16 @@ This checkpoint supersedes earlier statements in this file about the active Prod
 - CHECK constraints: cash_document_tenders matches; journal_lines and stock_movements have naming differences but equivalent enforcement. Production has a redundant journal_lines one-sided check. No DDL was performed.
 - Cron job history: both projects show 168 successful runs and zero failures in the rolling seven-day query; latest recorded run 2026-12-21 00:05 UTC.
 - Migration ledger totals remain Production 453 rows / 450 distinct names / 3 duplicate normalized groups; Test 440 rows / 426 distinct names / 10 duplicate normalized groups. No ledger edits.
+
+
+## Live continuation update — 2026-12-21 08:31 UTC
+
+- Main head: `172b898af4871d07ed4e0d3ea6113316a918fe8d`.
+- CI run `50760620581` (#3199) passed all three jobs: build, edge-functions, db-invariants.
+- Manager manufacturing cost guard is corrected and included in `check:all`.
+- Production seven-journal clearing remains verified and unchanged; total EGP 8,800. MGR-PO-15 remains 96/96 and MGR-PO-22 remains 34/34.
+- Test/Production migration ledgers are 443/453 rows (428/450 distinct names). No migration ledger repair or replay was performed.
+- Test has no Manager import batches or staged rows. Current cost staging still lacks exact operation/source-journal/account/clearing linkage and freight/discount companion capture. Future cost rows must remain pending review until these are implemented and tested.
+- Production Worker remains 100% on approved v355. No deployment or traffic mutation.
+- Remaining blockers: R1 migration ledger source/effect reconciliation; R3 independent Data API Exposed Schemas verification (owner-confirmed private unchecked); R5 interactive UI acceptance; R8 fresh Manager receiving/quality/cost evidence; R10 historical FIFO/GL accounting reconciliation. R6/R7 backup and isolated restore drill remain closed.
+- Overall status remains NOT READY.
