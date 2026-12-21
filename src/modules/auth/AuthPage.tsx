@@ -78,12 +78,35 @@ export default function AuthPage({ client, language, onLanguageChange, logoUrl, 
   const [notice, setNotice] = useState("");
   const t = copy[language];
   useEffect(() => {
-    // The dashboard is the landing workspace; fetch only its code chunk while
-    // the user types credentials. No workspace is mounted and no data query
-    // runs before sign-in. Respect Save-Data.
-    if ((navigator as any).connection?.saveData) return;
+    // Warm the paths the sign-in button needs without mounting a workspace or
+    // querying business data: preconnect to Supabase, prefetch the landing
+    // chunk, and boot the login function once per session so its cold start
+    // overlaps the time the user spends typing. Respect Save-Data.
+    const connection = (navigator as any).connection;
+    if (connection?.saveData) return;
+    try {
+      const origin = new URL((client as any).supabaseUrl).origin;
+      for (const rel of ["preconnect", "dns-prefetch"]) {
+        if (document.head.querySelector(`link[rel="${rel}"][href="${origin}"]`)) continue;
+        const link = document.createElement("link");
+        link.rel = rel;
+        link.href = origin;
+        if (rel === "preconnect") link.crossOrigin = "anonymous";
+        document.head.appendChild(link);
+      }
+    } catch { /* the login screen must stay usable if the URL is unavailable */ }
     void import("../dashboard/DashboardPage").catch(() => undefined);
-  }, []);
+    let timer = 0;
+    try {
+      if (!sessionStorage.getItem("ms-login-warm")) {
+        sessionStorage.setItem("ms-login-warm", "1");
+        timer = window.setTimeout(() => {
+          void client.functions.invoke("username-login", { body: { username: "zzzzzz", password: "x" } }).catch(() => undefined);
+        }, 400);
+      }
+    } catch { /* private mode may block sessionStorage */ }
+    return () => window.clearTimeout(timer);
+  }, [client]);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
