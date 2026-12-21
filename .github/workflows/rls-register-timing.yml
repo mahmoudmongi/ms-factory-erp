@@ -8,7 +8,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - name: Measure invoice_register as authenticated user
+      - name: Measure register column groups as authenticated user
         env:
           DB_URL: ${{ secrets.PRODUCTION_DATABASE_URL }}
         run: |
@@ -22,8 +22,10 @@ jobs:
           select set_config('request.jwt.claims', json_build_object('sub', :'uid', 'role', 'authenticated')::text, true);
           set local role authenticated;
           \timing on
-          select count(*) as sales_count from public.invoice_register where branch_id=:'bid' and document_type='sales_invoice';
-          select document_id from public.invoice_register where branch_id=:'bid' and document_type='sales_invoice' order by document_date desc, document_id limit 50;
-          select document_id,document_number,document_date,status,party_id,party_code,party_name_ar,party_name_en,currency_code,due_date,notes,warehouse_id,warehouse_name_ar,warehouse_name_en,journal_id,header_discount_amount,invoice_total,paid_amount,returned_amount,outstanding_amount,payment_status from public.invoice_register where branch_id=:'bid' and document_type='sales_invoice' order by document_date desc, document_id limit 50;
+          select document_id,document_number,document_date,status,party_id,currency_code,due_date,notes,warehouse_id,invoice_total,header_discount_amount from public.invoice_register where branch_id=:'bid' and document_type='sales_invoice' order by document_date desc, document_id limit 50;
+          select document_id,party_code,party_name_ar,party_name_en from public.invoice_register where branch_id=:'bid' and document_type='sales_invoice' order by document_date desc, document_id limit 50;
+          select document_id,warehouse_name_ar,warehouse_name_en,journal_id from public.invoice_register where branch_id=:'bid' and document_type='sales_invoice' order by document_date desc, document_id limit 50;
+          select document_id,paid_amount,returned_amount,outstanding_amount,payment_status from public.invoice_register where branch_id=:'bid' and document_type='sales_invoice' order by document_date desc, document_id limit 50;
+          select document_id,search_text from public.invoice_register where branch_id=:'bid' and document_type='sales_invoice' order by document_date desc, document_id limit 50;
           rollback;
           SQL
