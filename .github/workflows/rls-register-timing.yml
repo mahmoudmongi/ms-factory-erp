@@ -8,11 +8,22 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - name: Print settlement status definition
+      - name: Measure register filtered by page ids
         env:
           DB_URL: ${{ secrets.PRODUCTION_DATABASE_URL }}
         run: |
           set -euo pipefail
           case "${DB_URL:-}" in *kgnucuzqiauufyiageez*) ;; *) echo "Refusing: not production"; exit 1 ;; esac
           export PGSSLMODE=require
-          psql "$DB_URL" -v ON_ERROR_STOP=1 -At -c "select pg_get_viewdef('public.invoice_settlement_status'::regclass, true);"
+          psql "$DB_URL" -v ON_ERROR_STOP=1 <<'SQL'
+          select id as uid from auth.users where email='mahmoud.mongihr@gmail.com' limit 1 \gset
+          select id as bid from public.branches where code='MAIN' limit 1 \gset
+          begin;
+          select set_config('request.jwt.claims', json_build_object('sub', :'uid', 'role', 'authenticated')::text, true);
+          set local role authenticated;
+          \timing on
+          select document_id from public.invoice_register where branch_id=:'bid' and document_type='sales_invoice' order by document_date desc, document_id limit 50;
+          select document_id,party_name_ar,warehouse_name_ar,invoice_total,paid_amount,returned_amount,outstanding_amount,payment_status from public.invoice_register where document_id in (select id from public.documents where branch_id=:'bid' and document_type='sales_invoice' order by document_date desc, id limit 50);
+          select invoice_document_id,paid_amount,returned_amount,outstanding_amount,payment_status from public.invoice_settlement_status where invoice_document_id in (select id from public.documents where branch_id=:'bid' and document_type='sales_invoice' order by document_date desc, id limit 50);
+          rollback;
+          SQL
