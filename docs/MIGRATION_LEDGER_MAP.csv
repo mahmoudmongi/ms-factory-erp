@@ -207,6 +207,7 @@
 "invoice_draft_warehouse_rpc","20261209054931","20261208005326","1","1","20261208025000_invoice_draft_warehouse_rpc.sql","20261208025000","shared"
 "invoice_due_dates_and_alerts","20261205085650","20261206150018","1","1","20261205085650_invoice_due_dates_and_alerts.sql","20261205085650","shared"
 "invoice_header_discounts","20261211220016","20261211210928","1","1","20261212150000_invoice_header_discounts.sql","20261212150000","shared"
+"hold_manager_purchase_invoice_missing_quantities_preserve_refs","20261221151501","","1","0","20261221151501_hold_manager_purchase_invoice_missing_quantities_preserve_refs.sql","20261221151501","test_only"
 "invoice_header_discounts_posting","","20261211210953","0","1","20261212150000_invoice_header_discounts.sql","20261212150000","production_only_alias_candidate"
 "invoice_header_discounts_views","","20261211211340","0","1","20261212150000_invoice_header_discounts.sql","20261212150000","production_only_alias_candidate"
 "invoice_register_pushdown_optimization","20261220131946","20261220132410","1","1","20261220131100_invoice_register_pushdown_optimization.sql","20261220131100","shared"
