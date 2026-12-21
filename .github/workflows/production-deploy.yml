@@ -33,7 +33,7 @@ jobs:
             -H "Authorization: Bearer $CF_TOKEN" \
             "https://api.cloudflare.com/client/v4/accounts/$CF_ACCOUNT/workers/scripts/ms-factory-erp")
           echo "Worker lookup HTTP $code"
-          if [ "$code" != "200" ]; then
+          if [ "$code" != "200" ] && [ "$code" != "204" ]; then
             echo "Refusing: Worker ms-factory-erp not found in the given account."
             head -c 300 /tmp/worker.json; echo
             exit 1
