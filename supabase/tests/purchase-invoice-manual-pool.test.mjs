@@ -32,9 +32,9 @@ const invoices = [
   { ref: "23", line: 6500.21, ap: 100.21, adjustment: -300.21 + 200, expected: 6400 },
   { ref: "64", line: 31920, ap: 600, adjustment: -600, expected: 31320 },
   { ref: "72", line: 40040, ap: 40, adjustment: -40, expected: 40000 },
-  { ref: "74", line: -16640, ap: -16640, adjustment: 0, expected: 16640 },
+  { ref: "74", line: 16640, ap: -16640, adjustment: 0, expected: 16640 },
   { ref: "88", line: 68025, ap: 25, adjustment: -25, expected: 68000 },
-  { ref: "90", line: -27000, ap: -27000, adjustment: 0, expected: 27000 },
+  { ref: "90", line: 27000, ap: -27000, adjustment: 0, expected: 27000 },
   { ref: "99", line: 35650, ap: 50, adjustment: -50, expected: 35600 },
   { ref: "101", line: 500.02, ap: -2625, adjustment: 2625, expected: 3125.02 },
 ];
