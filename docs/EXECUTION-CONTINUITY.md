@@ -743,3 +743,14 @@ The previous preliminary name normalization did not strip trailing 14-digit time
 - No Production DB/Auth/business data/Worker deployment or traffic mutation.
 - No Supabase Test writes or migrations.
 - No branch, PR, worktree, or backup-branch mutation.
+
+
+## Additional Test security and runtime-log review — 2026-12-21
+
+- Reconfirmed Test project `zscquwqjcjdzswbwzvsc` is `ACTIVE_HEALTHY`; its only listed Supabase development branch is the default `main` preview branch, healthy, with no extra database branch created.
+- Reviewed current Supabase Test findings at info severity. The single warning remains `auth_leaked_password_protection` (owner-approved disabled setting). Info findings include five private Manager-import staging tables with RLS enabled but no policies, and `private.manager_import_exceptions` with RLS disabled. A direct privilege check confirms **all six tables grant table privileges only to postgres**; neither `anon` nor `authenticated` has SELECT. This supports keeping the staging tables private and untouched during the import hold. No grants or policies were changed.
+- The `maintenance_archive.test_reset_snapshot` no-primary-key notice is isolated to an archive table; no schema change made.
+- Reviewed Test project logs for the last 24 hours: application bootstrap calls for products, parties, organizations, warehouses, units, currencies, chart of accounts, financial periods, invoice register, and dashboard display RPCs returned HTTP 200 in the observed page session. Realtime websocket returned 101 (normal upgrade).
+- One Auth HTTP 422 was traced to a duplicate-email attempt (`email_exists`) on 2026-12-20 21:45:59Z. The same email then had a successful Admin API 200 / `user_signedup` event at 21:46:40Z, producing Test user ID `80a96fad-fdf3-4a3f-9b91-c4a1939f72e2`. Treat the 422 as an expected duplicate guard, not a systemic auth outage. No additional 4xx/5xx or ERROR text appeared in the queried application/function edge log window.
+- Log queries were read-only. No user, role, grant, RLS policy, database object, or business data was changed.
+- Remaining release gates and all owner holds in the preceding checkpoint remain unchanged.
