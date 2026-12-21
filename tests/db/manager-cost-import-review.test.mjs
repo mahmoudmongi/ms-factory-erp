@@ -74,5 +74,7 @@ test('Manager manufacturing invoice stages freight and discounts with source ide
     plainRows.map(r=>"('"+batchPlain+"',"+r.n+",'purchase_invoice','"+r.type+"','"+JSON.stringify(r.cells).replace(/'/g,"''")+"'::jsonb)").join(','));
   const plain=(await db.query("select count(*)::int n from private.manager_import_manufacturing_costs where batch_id='"+batchPlain+"'")).rows[0];
   assert.equal(plain.n,0,'ordinary freight/discount invoices without manufacturing cost are not misclassified');
-  await db.close();
+  } finally {
+    await db.close();
+  }
 });
