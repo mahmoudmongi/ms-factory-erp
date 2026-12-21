@@ -690,3 +690,10 @@ The previous preliminary name normalization did not strip trailing 14-digit time
 - Production backup/restore: prior verified run `50697183276` completed a remote checksum check and isolated Supabase PostgreSQL restore. The current Production backup workflow is present on `main`; do not claim a newer scheduled run unless separately observed.
 - Stock/accounting/FIFO/Manager import work remains explicitly deferred by owner.
 - Overall release status remains **NOT READY** until the remaining external/runtime gates are closed; green CI and Preview deployment alone do not authorize Production release.
+
+
+## Backup verification refresh — 2026-12-21 13:40 +02
+- Latest Production backup workflow run found in GitHub history: `50757583871`, completed SUCCESS at `2026-12-21T08:16:02Z` (workflow commit `d7b037259abf1c5adde5e5d615330f23a4024c81`).
+- Dump `ms-factory-erp-production-2026-12-21-08-13-49.dump`, 3,758,227 bytes; SHA-256 `9ca649e341110aae97aa431d3580b05d35a3b814fc39269d72f663f21c71237d`.
+- Remote dump and manifest were downloaded and verified against SHA-256/size; `pg_restore --list` passed; isolated restore passed with 103 public base tables and 2 organizations. All workflow steps, including cleanup, succeeded. No live DB was used as a restore target.
+- The previous backup evidence in the earlier section is superseded by this newer daily run.
