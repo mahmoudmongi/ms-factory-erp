@@ -822,3 +822,11 @@ Runtime limitations: this session has no Supabase Edge Function invoke/HTTP acti
 - راجعت scripts/backup-db.mjs وscripts/check-backup-db.mjs وdocs/BACKUP_RUNBOOK.md. فحوص المصدر تشمل مطابقة مشروع Supabase المحدد، رفض host spoofing/المشروع الخطأ، التحقق من إعداد المنطقة والاحتفاظ، فحص pg_restore، manifest SHA-256 والحجم، وremote size check. لا يظهر من هذه المراجعة ما يبرر تعديل الكود أو إعادة تشغيل backup.
 - CI للتوثيق الحالي commit 8fe6d643f2d934ca287a1713ae3ea41f0f0fc60b: edge-functions وbuild نجحا؛ db-invariants كان لا يزال جارياً عند آخر فحص. لا تسجل CI كاملة PASS قبل terminal success.
 - لم يتم تشغيل backup أو تغيير retention، ولم يتم تعديل Worker أو Production DB أو أي بيانات أعمال في هذه المتابعة.
+
+## تحقق Cloudflare الفعلي من إصدارات Production وPreview — 2026-12-21
+
+- فحص Cloudflare API للقراءة فقط أكد أن Production Worker `ms-factory-erp` يوجّه 100% من الحركة إلى Deployment `02071618-610a-4993-9999-c96a289f0c05`، Worker version **363** (`0c1b19e6-7dfc-4d58-9dcb-46732cc9a997`)، المنشور في `2026-12-21T09:41:19Z`. وصف النشر: `Deploy approved Manager manufacturing cost review UI after Production migration and green CI 50766424922`.
+- آخر Production build ظاهر في Cloudflare هو build `feeaceab-d882-44b9-a172-9aa15beb65f9` بنتيجة SUCCESS، لفرع main والالتزام `ac55ebbcab63d01f8d3ff37e115195d7c2b6bcf6`، مع اكتمال `check:all` و`test:db` و`npm run build` في سجل البناء. Worker version 363 أُنشئ في نفس نافذة انتهاء هذا البناء ثم نُشر لاحقاً؛ لا أستنتج أن أي commit أحدث من ac55 موجود في Production.
+- إعداد Production Workers Build الحالي يوقف النشر التلقائي من main عبر `branch=__disabled_until_production_schema_approval__`، كما أن `previews_enabled=false`. هذا حاجز مهم؛ لا تعدّل الإعداد أو تفعّل النشر التلقائي دون قرار مستقل. تغييرات main اللاحقة لا تنتقل إلى Production تلقائياً وفق الإعداد الحالي.
+- Preview Worker `ms-factory-erp-dev` يوجّه 100% إلى Deployment `d498d4a9-2fdc-4a01-b85b-a1d986c94855`، version `0511c583-bfa2-47ad-a3dc-9e9557e870ec`، من build ناجح للالتزام `375bfcd9b9c35a5fa7a9eb9040ffab9198bb80f8` في `2026-12-21T13:08–13:09Z`، باستخدام Supabase Test URL.
+- لا يوجد في هذا الفحص نشر أو تعديل أو تغيير traffic؛ كل عمليات Cloudflare كانت GET فقط. يلزم اختبار UI تفاعلي قبل اعتماد Preview، كما يلزم قرار نشر منفصل لأي نسخة Production جديدة.
