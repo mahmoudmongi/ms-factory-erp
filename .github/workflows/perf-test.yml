@@ -30,6 +30,8 @@ jobs:
           insert into public.parties(id,organization_id,party_code,name_ar,name_en,party_kind,credit_limit)
           values ('dddddddd-dddd-4ddd-8ddd-dddddddddddd','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','P-PERF','عميل أداء','Perf Customer','customer',0);
           insert into public.units_of_measure(code,name_ar,name_en) values ('piece','قطعة','Piece') on conflict (code) do nothing;
+          insert into public.product_types(organization_id,code,name_ar,name_en,is_system)
+          values ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','finished_good','منتج تام','Finished Good',true) on conflict (organization_id,code) do nothing;
           insert into public.products(id,organization_id,sku,name_ar,name_en,product_kind,base_unit)
           values ('eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','FG-PERF','منتج أداء','Perf Product','finished_good','piece');
           insert into public.warehouses(id,branch_id,code,name_ar,name_en,warehouse_type)
