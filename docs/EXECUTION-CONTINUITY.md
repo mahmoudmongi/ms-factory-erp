@@ -712,7 +712,7 @@ The previous preliminary name normalization did not strip trailing 14-digit time
 - No Production DB/Worker changes, no Test schema changes, no migration ledger edits, and no Manager import activity were performed during this audit. The Manager import pause and Production accounting/stock approval boundary remain in force.
 
 
-## Live continuation checkpoint — 2026-12-21 14:xx +02
+## Live continuation checkpoint — 2026-12-21
 
 ### GitHub / CI / Preview
 - Current source commit observed on `main`: `375bfcd9b9c35a5fa7a9eb9040ffab9198bb80f8` (`fix(ui): keep tablet invoice filters and reports accessible`).
