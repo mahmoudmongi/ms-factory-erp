@@ -316,3 +316,16 @@
 - أُحدث `scripts/check-manager-import.mjs` ليختبر Migration التصحيحية الحالية ويرفض أي عودة إلى `v_qty := 1`. وأُعيد بناء `supabase/tests/manager_purchase_invoice_import_gate.sql` كاختبار اصطناعي مستقل يعمل داخل transaction وينتهي بـROLLBACK.
 - فحص Production للبيانات القائمة أظهر 94 فاتورة مشتريات posted و143 سطر مستند و153 حركة مخزون مرتبطة بمستندات مشتريات؛ كما توجد دفعة `.manager` مسجلة باسم `MS-Factory (2026-12-11).manager` وحالتها `staged` مع روابط مستندات سابقة. هذه بيانات قائمة لم تُنشأ أو تُعدل في هذه المتابعة. يجب مطابقة حالة هذه الدفعة وروابطها قبل أي استيراد إضافي؛ لا تعِد تشغيل الاستيراد أو تنشئ مستندات مكررة.
 - حزمة `Manager-API2-Exports.zip` المرفوعة في المحادثة هي JSON API2 export بتاريخ 2026-12-06 وليست ملف `.manager`; ملفات Excel الثلاثة تطابق أعداد تفاصيلها فقط. لا تستخدمها لاستئناف استيراد Manager المؤجل.
+
+
+## Existing Production .manager batch metadata — 2026-12-21
+
+A read-only audit found an existing Production batch record for `MS-Factory (2026-12-11).manager`:
+
+- `parse_status=staged`, metadata reports 1,379 source rows, 0 source columns and 996 transaction groups.
+- `payload_gzip` is NULL, and the batch has zero rows in `private.manager_import_source_rows`; the original `.manager` payload is therefore not available from this record.
+- The batch nevertheless has existing entity mappings, including 93 purchase-invoice mappings and 136 sales-invoice mappings. All 93 purchase-invoice mapping targets currently resolve to posted documents.
+- Production currently contains 94 posted purchase invoices, 143 purchase document lines and 153 stock movements linked to purchase invoices. These are pre-existing records; this continuation did not create or modify them.
+- The `staged` label must not be interpreted as proof that the batch is untouched: mappings already exist. Do not rerun it or attempt another import until its existing mappings/documents are reconciled and the actual source file is available.
+
+The current live `private.import_manager_purchase_invoice_drafts` definition in Production still contains the quantity-1 fallback. The source file `20261208161000_preserve_manager_purchase_invoice_numbers.sql` exists in `main` but has no corresponding migration version in either database. The live definition includes source-reference preservation and the subcontractor manufacturing-cost path, but its origin is not established by the migration ledger. The new forward correction is applied to Test only. Production remains unchanged and requires explicit approval before that correction is applied.

@@ -889,3 +889,44 @@ Runtime limitations: this session has no Supabase Edge Function invoke/HTTP acti
 - هذه المطابقة تثبت اتساق أعداد الصفوف فقط، ولا تثبت اكتمال العلاقات أو صحة الأرصدة أو حداثة البيانات. تاريخ الحزمة 2026-12-06، لذا لا تُعامل كنسخة حية أو أحدث تصدير حتى تاريخ المراجعة.
 - محتويات ZIP هي API2 JSON exports وmanifest؛ لا يحتوي على ملف Manager بصيغة `.manager`. لا تُستأنف عملية الاستيراد من هذه الحزمة أو ملفات Excel، لأن قرار المالك السابق بتأجيل الاستيراد لحين رفع ملف `.manager` الكامل وإذن الاستئناف ما زال سارياً.
 - لم تُعرض قيم أو بيانات شخصية/مالية في هذا الفحص، ولم تُنفذ أي كتابة أو استيراد أو تعديل على Test أو Production.
+
+
+## Continuation update — 2026-12-21
+
+### Repository and CI
+
+- Current `main` before this continuity note: `5573b3a8f5039ae1e441b99c685ee5594942b44f`.
+- CI run `50833276833` for that commit completed **SUCCESS**: `build`, `db-invariants`, and `edge-functions` all passed.
+- The source tree now contains the Test-only forward migration `20261221151501_hold_manager_purchase_invoice_missing_quantities_preserve_refs.sql`, the self-contained rollback-only SQL gate, and static checks that reject any return to quantity inference.
+- Removed the two unrecorded stale duplicate migration files `20261207190000_manager_purchase_missing_quantity_hold.sql` and `20261207191500_manager_purchase_import_review_wording.sql`; both were exact copies of older SQL bodies already represented by earlier ledger versions and could have overwritten the later missing-quantity guard.
+- `docs/MIGRATION_LEDGER_MAP.csv` includes the new Test-only version.
+
+### Migration reconciliation
+
+- R1 historical SQL-body recovery is complete: Test has 445/445 rows with SQL bodies; Production has 451/454. The three Production rows without bodies were recovered from matching main source files and their live effects verified. No rollback bodies are stored in either ledger.
+- All duplicate-name groups were retrieved and classified in `docs/MIGRATION_LEDGER_RECONCILIATION.md`. No ledger row was deleted, repaired, or replayed.
+- The separate Test/Production functional differences and missing Test `created_at` columns remain parity gates; they are not permission to sync accounting behavior to Production.
+
+### Manager purchase import safety
+
+- Live function inspection showed the actual importer in both environments had a `v_qty := 1` fallback despite the historical Production ledger containing a missing-quantity hold migration.
+- Migration `20261221151501` is applied to **Test only**. It preserves Manager invoice references and the restricted subcontractor manufacturing-cost mapping, while holding an entire invoice in staging if any source line lacks quantity. No quantity is inferred.
+- The synthetic SQL gate passed on Test and rolled back. Post-test verification found zero remaining QA parties, products, batches or documents.
+- Production importer remains unsafe until the same forward migration is explicitly approved and applied. No Production import or data mutation was performed.
+- The existing Production `.manager` batch record has 1,379 source-row metadata and 996 groups, but no stored payload and no rows in the API2 source-row table; it already has mappings to posted purchase/sales documents. It is not a reusable import source. Reconcile the existing mappings before any further import.
+
+### Security, settlement and advisor status
+
+- Both Test and Production now expose the settlement RPC wrappers as `SECURITY INVOKER`; `invoice_settlement_status` is `security_invoker=true` and `security_barrier=true`.
+- `dashboard_invoice_outstanding`, `invoice_settlement_for_branch`, and `private.invoice_manual_settlement_pool` explicitly filter/partition by branch. The private FIFO helper is SECURITY DEFINER with an empty search_path; authenticated can execute it, anon and service_role cannot.
+- Latest Supabase Security Advisor: zero Critical findings. Remaining results are the owner-accepted `auth_leaked_password_protection` warning and informational private-schema tables without RLS policies. Performance Advisor no longer reports unindexed foreign keys; remaining items are unused-index information (170 Production / 289 Test) and the Test-only archive table without a primary key. No indexes or auth settings were changed.
+- R3 remains open because the actual Dashboard Data API Exposed Schemas / Extra Search Path settings have not been independently verified. Authenticated has USAGE on `private`; 211 private functions are executable by authenticated. Do not change grants or expose the schema without Dashboard evidence and a reviewed plan.
+- Eight normalized function definitions still differ between Test and Production, including settlement, dashboard outstanding, purchase additional cost/display and draft-journal functions. Two Test columns (`public.journals.created_at`, `public.stock_movements.created_at`) remain absent. No accounting parity migration was applied to Production.
+
+### Runtime and release gates
+
+- Browser connector still cannot read the connected browser context; it offers no click/type/DevTools interaction. UI UAT and live debugging therefore remain incomplete.
+- Supabase Edge Function invocation is unavailable through the connected tools; User Management positive/negative runtime tests and rollback injection remain unrun.
+- Production Worker remains v363 and Preview Worker remains v282 (previously verified deployments); no Worker deploy, traffic change, Production DB change, or Production schema change was made in this continuation.
+- Open GitHub issues #27–#31 remain tracked: dispatch-material E2E, settlement UI E2E/parity, FIFO/GL reconciliation, R3/advisor closure, and MGR-PO-27/28 physical receipt reconciliation.
+- The only immediate approval gate raised by this continuation is applying `20261221151501_hold_manager_purchase_invoice_missing_quantities_preserve_refs.sql` to Production. It changes only the importer function: whole-invoice staging hold on any missing source quantity, exact source-reference preservation, and no quantity default. It does not import data, post invoices, create journals or create stock movements. Do not apply until the owner explicitly approves.
