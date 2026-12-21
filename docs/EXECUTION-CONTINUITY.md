@@ -856,3 +856,23 @@ Runtime limitations: this session has no Supabase Edge Function invoke/HTTP acti
   - `20261220029000_enforce_positive_one_sided_journal_lines.sql` migration idempotent يضيف/يتحقق من constraint القيد أحادي الجانب؛ لا يوجد مبرر لتعديل ledger.
 - لم يُعثر في شجرة migrations الحالية على مصدر باسم `link_subcontract_sheet_invoices` أو `qa_foundation_reconciliation`، لذلك لا تزال أجسامهما التاريخية/آثارهما غير مستردة. لا يتم اختلاق migration أو replay أو حذف ledger rows.
 - لا تغييرات على Production أو Test DB، ولا عمليات نشر أو استيراد أو حركات محاسبية/مخزنية. جميع عمليات هذه المتابعة كانت قراءة GitHub وقراءة migration ledgers فقط.
+
+
+## متابعة استمرارية التنفيذ — إغلاق CI وإعادة فحص Supabase وسجل مصادر Migration — 2026-12-21 16:xx UTC+02
+
+- رأس `main` الحالي عند بدء هذه المتابعة هو `91bc8135182afe354d8d783b5f4aa897a640c5cc`.
+- اكتمل GitHub Actions run `50826856638` على هذا الرأس بنتيجة `success`، والوظائف الثلاث كلها PASS:
+  - `build`: complete application contract suite، purchase companion settlement/FIFO regression، dependency security audit، typecheck/build، ورفع build artifact.
+  - `db-invariants`: التحقق من عزل Test عن Production ثم accounting + RLS invariants.
+  - `edge-functions`: Deno typecheck.
+- هذا هو أحدث CI أخضر مؤكد حتى وقت التحديث، ويصحح أي إشارة سابقة إلى أن db-invariants لا تزال ملغاة/قيد التنفيذ. نجاح CI لا يثبت نشر هذا commit على Preview أو Production.
+- فحص Supabase الحي أكد أن Test `zscquwqjcjdzswbwzvsc` وProduction `kgnucuzqiauufyiageez` كلاهما `ACTIVE_HEALTHY` على PostgreSQL 17.12.
+- Security/Performance/Health issues في المشروعين: لا تزال ملاحظة `auth_leaked_password_protection` الوحيدة من نوع warning، وهي مخاطرة مقبولة بقرار المالك السابق. Test يعرض أيضاً جدول الأرشيف `maintenance_archive.test_reset_snapshot` بلا primary key، وهو غير متعلق بجداول التشغيل. ظهرت ملاحظات معلوماتية بأن جداول `private.manager_import_*` عليها RLS دون سياسات؛ لا تُعد هذه مشكلة وصول بذاتها طالما ظل schema غير مكشوف وبدون grants مناسبة، وتبقى بوابة R3 قائمة حتى التحقق من Exposed Schemas في Dashboard. لا تحذف unused indexes تلقائياً؛ تقارير الاستخدام في بيئة Test/قاعدة حديثة لا تكفي لتبرير حذفها.
+- أُعيد حساب migration ledger مباشرة: Test = 444 rows / 429 distinct names / 11 duplicate-name groups؛ Production = 454 rows / 451 distinct names / 3 groups. لا توجد تغييرات ledger.
+- تعميق تتبع التاريخ عبر GitHub:
+  - مصدر `fix_custom_field_value_validation` الحالي دخل المستودع في commit `f47b73c` ثم أضيف alias في `18b5120`، واستُعيد alias ضمن commit `299c4e4`. الملفان الحاليان لهما blob SHA واحد؛ هذا دليل تطابق source files لا دليل قاطع على أجسام SQL المنفذة في ledger التاريخي.
+  - مصدر `manager_purchase_missing_quantity_hold` دخل المستودع في merge commit `92cef52` (PR #8). المصدر الحالي معروف، لكن لا توجد في سجل migration المتاح بيانات SQL body أو execution log تربط كل نسخة تاريخية به.
+  - مصدرَي `revoke_public_execute_from_draft_mutation_impls` و`enforce_positive_one_sided_journal_lines` لهما commits مصدرية محددة؛ لا يثبت ذلك وحده أن ledger duplicates التاريخية نُفذت بأجسام مطابقة.
+  - بحث GitHub في تاريخ commits لم يعثر على commits باسم `link_subcontract_sheet_invoices` أو `qa_foundation_reconciliation` أو `qa_foundation_integrity_alignment` أو `discharge_rework_materials`. تظل هذه الأجسام التاريخية/الآثار غير مستردة من المصادر المتاحة.
+- R1 لا يزال مفتوحاً؛ لا replay أو حذف أو تعديل ledger rows. R3 لا يزال مفتوحاً حتى إثبات إعداد Data API Exposed Schemas وExtra Search Path من Dashboard.
+- لا توجد تغييرات على بيانات أو schema أو privileges في أي من قواعد البيانات، ولا نشر Workers، ولا تشغيل استيراد Manager، ولا قيود أو حركات مالية/مخزنية.
