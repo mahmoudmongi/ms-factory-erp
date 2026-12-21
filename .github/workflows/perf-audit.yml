@@ -8,21 +8,20 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - name: Time settlement RPC for one page
+      - name: Count manual settlement journal lines
         env:
           DB_URL: ${{ secrets.PRODUCTION_DATABASE_URL }}
         run: |
           set -euo pipefail
           case "${DB_URL:-}" in *kgnucuzqiauufyiageez*) ;; *) echo "Refusing: not production"; exit 1 ;; esac
           export PGSSLMODE=require
-          psql "$DB_URL" -v ON_ERROR_STOP=1 <<'SQL'
-          select id as uid from auth.users where email='mahmoud.mongihr@gmail.com' limit 1 \gset
-          select id as bid from public.branches where code='MAIN' limit 1 \gset
-          begin;
-          select set_config('request.jwt.claims', json_build_object('sub', :'uid', 'role', 'authenticated')::text, true);
-          set local role authenticated;
-          \timing on
-          select count(*) from public.invoice_settlement_for_branch(:'bid', null, (select array_agg(id) from (select id from public.documents where branch_id=:'bid' and document_type='sales_invoice' order by document_date desc, id limit 50) x), false, null, 0);
-          select count(*) from public.invoice_settlement_for_branch(:'bid', null, null, false, 50, 0);
-          rollback;
-          SQL
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -c "
+          select count(*) manual_lines
+          from public.journal_lines jl
+          join public.journals j on j.id=jl.journal_id and j.status='posted'
+          where jl.party_id is not null and jl.account_code in ('1200','2100')
+            and not exists(select 1 from public.sales_invoices si where si.journal_id=j.id)
+            and not exists(select 1 from public.purchase_invoices pi where pi.journal_id=j.id)
+            and not exists(select 1 from public.cash_documents cd where cd.journal_id=j.id and cd.organization_id=j.organization_id)
+            and not exists(select 1 from public.sales_returns sr where sr.journal_id=j.id and sr.organization_id=j.organization_id)
+            and not exists(select 1 from public.purchase_returns pr where pr.journal_id=j.id and pr.organization_id=j.organization_id);"
