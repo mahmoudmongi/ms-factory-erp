@@ -7,6 +7,13 @@ on:
     branches: [main, development-next]
   workflow_dispatch:
 
+# Keep only the newest validation run for a given branch/ref. This avoids
+# wasting runners on superseded documentation-only pushes while preserving
+# independent PR runs.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: ubuntu-latest
