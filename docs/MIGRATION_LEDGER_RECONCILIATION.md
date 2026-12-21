@@ -260,3 +260,50 @@ Fresh `list_migrations` reads from both live projects:
 - The Test-only `exclude_mgr_purchase_companion_from_manual_pool` remains at `20261221055607`; its source excludes original/reversal MGRJV-P companion journals from manual FIFO settlement pools. It is not present in Production. Do not sync this accounting behavior to Production without a separate accounting review and explicit approval.
 - This refresh confirms the previously documented row/name/duplicate counts; it does not resolve all historical duplicate groups. R1 remains OPEN pending per-group historical SQL/body and effect evidence, especially the multiple purchase display/register entries and repeated security/journal guard entries.
 - No ledger DML, migration replay/repair, schema change, business-data write, or Production mutation was performed.
+
+
+## Reconciliation by stored SQL bodies — 2026-12-21
+
+### Evidence source and completeness
+
+- Confirmed that `supabase_migrations.schema_migrations` stores the original SQL in `statements`, allowing body-level comparison rather than relying only on version/name.
+- After the new Test-only importer safety migration, Test has 445 ledger rows and all 445 have non-empty SQL bodies. Production has 454 rows; 451 have SQL bodies and 3 have empty `statements`.
+- Neither environment stores rollback SQL in the `rollback` array. A rollback plan must therefore be authored and reviewed separately for any future Production schema change.
+- The three Production rows without stored statements are not unresolved source gaps: matching source files exist on `main`, and the resulting effects were verified live in both environments:
+  - `20261218162221 / 20261218150000_manufacturing_unit_cost`: manufacturing-cost columns and nonnegative checks exist; the related production/subcontract creation, edit, and receipt functions exist in both projects.
+  - `20261218170000 / 20261218170000_draft_edit_reason_and_returns`: draft edit-reason and return-edit functions exist; normalized return-edit definitions match.
+  - `20261219120000 / 20261219120000_fix_sales_return_draft_delivery_units`: `private.create_sales_return_draft_impl` exists identically in both projects and includes delivery-line, delivery-cost, unit-code and conversion references.
+- The 3 rows above have no SQL body in the ledger, but their source and live effects are independently established; no ledger repair is required.
+
+### Duplicate-name groups: recovered bodies and disposition
+
+All duplicate bodies were retrieved from `statements`, hashed, and compared. No row was deleted, repaired, or replayed.
+
+| Migration name | Body-level finding | Effect classification |
+|---|---|---|
+| `accounting_cost_center_statement` | Both Test versions have identical 3,047-character SQL body and MD5 `da191c5052e4d886477caf786f96174c`. | Exact duplicate body; repeated function definition is idempotent. |
+| `accounting_financial_statements` | Both Test versions have identical 6,172-character body and MD5 `1aa8d0018e89044861ebdf2c9561072a`. | Exact duplicate body; idempotent function/index DDL. |
+| `accounting_report_branch_filter` | Both Test versions have identical 6,258-character body and MD5 `ccadb03836525316089e662f2d033664`. | Exact duplicate body; no distinct second effect. |
+| `accounting_cost_centers` | Test versions differ: 6,242 chars / `7fd4ec3dd45d30b8efcaa3fe0b1661e1` versus 7,127 chars / `837776cd51bb3c95af023d3753abc9d4`. The later body adds policy drops before recreation. | Real idempotency hardening, not an identical replay. The earlier body is recoverable from the ledger; do not replay it. |
+| `dashboard_drilldown_display` | Test versions differ (13,123 vs 13,186 chars); later body fixes the payables balance sign. | Functional correction. Current live function uses the corrected sign. |
+| `report_table_display` | Test versions differ (10,066 vs 10,431 chars); later body changes revenue/expense section classification. | Functional evolution. Current live definition uses a consistent grouping expression. |
+| `enforce_positive_one_sided_journal_lines` | Test and Production each have two distinct guard bodies. | Constraint-only evolution; current Test and Production both have the strong one-sided-positive guard. Constraint names differ, but the intended invariant is present. No journal data was changed. |
+| `purchase_invoice_companion_settlement_parity` | Test versions differ (27,170 vs 26,878 chars); the later body adds `public.invoice_settlement_for_branch` (3 functions become 4; both versions define 2 views). | Functional extension, not a no-op. Current main source contains the branch settlement function. |
+| `purchase_invoice_display` | Four Test bodies: 3,760; 3,831; 3,831; 3,830 chars. Earlier versions differ in posted-document filtering and additional-cost clamping; the last two are equivalent apart from a trailing character/newline. | Sequential function evolution; current source and later tax/refund-parity migrations define the intended current behavior. |
+| `purchase_invoice_register_display` | Four Test bodies: 1,501; 1,469; 2,016; 2,015 chars. Later versions remove the earlier total filter and add line-summary output; the last two differ only at the end. | Sequential function evolution; current source is the latest display/register definition. |
+| `revoke_public_execute_from_draft_mutation_impls` | Test bodies differ in wrapper/comments (201 vs 605 chars) but perform the same two REVOKEs. | Same effective ACL result; repeat is idempotent. |
+| `fix_custom_field_value_validation` | Production bodies differ by the table alias used in the validation query; the later body fixes the alias. | Functional bug fix. Current live function uses the corrected `defs` alias. |
+| `manager_purchase_missing_quantity_hold` | Production bodies differ only in the review-message wording (16,750 vs 16,837 chars). | Message-only version difference. The current live importer was later overwritten by a separate definition and is tracked under the Manager import safety correction below. |
+
+### Historical ledger-only SQL recovered
+
+- `link_subcontract_sheet_invoices` was recovered from both ledgers (Test version `20261212170159`, Production `20261212170050`). Production's body contains extra comments, but the executable SQL is the same. It updates null party attribution/descriptions and inserts guarded production-operation rows; it does not change journal debit/credit amounts or create journals. It is data-specific and already applied, so the body is retained as ledger evidence rather than copied into the public migration directory or replayed.
+- `qa_foundation_reconciliation` (Production `20261206145450`) and `qa_foundation_integrity_alignment` (Production `20261206150449`) were recovered from stored SQL. The first is a historical baseline reconciliation containing table/constraint work, a data update and a drop of the legacy `audit_logs` table; the second adds integrity constraints. Neither may be replayed.
+- `coa_posting_guards_reviewed_test` (Test `20261219215609`) was recovered. It only disables posting for reviewed accounts when no journal lines exist; Test currently has no matching account rows, so it has no remaining data effect.
+- The other ledger names previously listed as lacking a same-named file are historical aliases/consolidations whose SQL objects are present in current source migrations (including the consolidated rework-material, return-valuation, invoice-discount, manual-FIFO, freight-line, settlement and movement-report migrations). Their live helper functions/views and relevant grants were checked; no missing body remains.
+
+### R1 disposition
+
+<badge color="success">Historical body recovery complete</badge>
+
+R1's historical SQL-body recovery and duplicate-effect classification are complete. This does **not** authorize synchronization of the remaining Test/Production functional differences: the five accounting/settlement candidates and the two missing `created_at` columns remain separate parity/release gates and require accounting review before Production changes. No migration was replayed, repaired, or deleted from either database.
