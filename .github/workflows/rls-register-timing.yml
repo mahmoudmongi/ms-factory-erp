@@ -1,0 +1,21 @@
+name: RLS register timing (manual, read-only)
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  timing:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Inspect users, branches, document types
+        env:
+          DB_URL: ${{ secrets.PRODUCTION_DATABASE_URL }}
+        run: |
+          set -euo pipefail
+          case "${DB_URL:-}" in *kgnucuzqiauufyiageez*) ;; *) echo "Refusing: not production"; exit 1 ;; esac
+          export PGSSLMODE=require
+          psql "$DB_URL" -v ON_ERROR_STOP=1 \
+            -c "select id, email, created_at from auth.users order by created_at limit 8;" \
+            -c "select id, code, name_ar from public.branches order by code;" \
+            -c "select branch_id, document_type, count(*) from public.documents group by 1,2 order by 3 desc limit 20;"
