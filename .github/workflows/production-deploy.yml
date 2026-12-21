@@ -1,6 +1,7 @@
-name: Production Deploy (manual, temporary)
-# One-off guarded deploy of the approved main build. Remove after use.
+name: Production Deploy (manual)
+# Guarded manual deploy of the approved main build.
 # Requires repo secrets CLOUDFLARE_API_TOKEN (Workers Scripts:Edit) and CLOUDFLARE_ACCOUNT_ID.
+# It refuses to deploy unless the Worker ms-factory-erp already exists in that account.
 on:
   workflow_dispatch:
 permissions:
