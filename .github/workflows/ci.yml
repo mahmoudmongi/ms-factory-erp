@@ -21,6 +21,8 @@ jobs:
         run: npm ci
       - name: Validate complete application contract suite
         run: npm run check:all
+      - name: Validate purchase companion settlement and FIFO regression
+        run: node supabase/tests/purchase-invoice-manual-pool.test.mjs
       - name: Dependency security audit
         run: npm audit --audit-level=high
       - name: Typecheck and build
