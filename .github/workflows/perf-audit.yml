@@ -8,7 +8,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - name: Time dashboard RPCs as authenticated user
+      - name: Time settlement RPC for one page
         env:
           DB_URL: ${{ secrets.PRODUCTION_DATABASE_URL }}
         run: |
@@ -22,13 +22,7 @@ jobs:
           select set_config('request.jwt.claims', json_build_object('sub', :'uid', 'role', 'authenticated')::text, true);
           set local role authenticated;
           \timing on
-          select count(*) from public.dashboard_core_display(:'bid');
-          select count(*) from public.dashboard_finance_display(:'bid', null, null, false);
-          select count(*) from public.dashboard_treasury_display(:'bid');
-          select count(*) from public.dashboard_receivables_display(:'bid', current_date);
-          select count(*) from public.dashboard_inventory_summary(:'bid');
-          select count(*) from public.dashboard_production_summary(:'bid', null, null);
-          select count(*) from public.dashboard_operational_display(:'bid', null, null);
-          select count(*) from public.dashboard_cash_history(:'bid', current_date);
+          select count(*) from public.invoice_settlement_for_branch(:'bid', null, (select array_agg(id) from (select id from public.documents where branch_id=:'bid' and document_type='sales_invoice' order by document_date desc, id limit 50) x), false, null, 0);
+          select count(*) from public.invoice_settlement_for_branch(:'bid', null, null, false, 50, 0);
           rollback;
           SQL
