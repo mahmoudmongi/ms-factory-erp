@@ -1,0 +1,58 @@
+-- Read-only integrity audit. Safe to run against Production: SELECT statements only.
+\echo '1) posted journals unbalanced (> 0.01)'
+select j.id, j.journal_number, j.branch_id,
+       round(sum(l.debit), 4) as debit_total,
+       round(sum(l.credit), 4) as credit_total,
+       round(sum(l.debit) - sum(l.credit), 4) as diff
+from public.journals j
+join public.journal_lines l on l.journal_id = j.id
+where j.status = 'posted'
+group by j.id, j.journal_number, j.branch_id
+having abs(sum(l.debit) - sum(l.credit)) > 0.01
+order by abs(sum(l.debit) - sum(l.credit)) desc
+limit 50;
+
+\echo '2) posted journals without lines'
+select count(*) as posted_journals_without_lines
+from public.journals j
+where j.status = 'posted'
+  and not exists (select 1 from public.journal_lines l where l.journal_id = j.id);
+
+\echo '3) posted sales invoices without journal_id'
+select count(*) as posted_sales_invoices_without_journal
+from public.sales_invoices si
+where si.posted_at is not null
+  and si.journal_id is null;
+
+\echo '4) posted sales invoices whose journal is missing or not posted'
+select count(*) as posted_sales_invoices_with_bad_journal
+from public.sales_invoices si
+left join public.journals j on j.id = si.journal_id
+where si.posted_at is not null
+  and (si.journal_id is null or j.status is distinct from 'posted');
+
+\echo '5) posted purchase invoices without journal_id'
+select count(*) as posted_purchase_invoices_without_journal
+from public.purchase_invoices pi
+where pi.posted_at is not null
+  and pi.journal_id is null;
+
+\echo '6) posted purchase invoices whose journal is missing or not posted'
+select count(*) as posted_purchase_invoices_with_bad_journal
+from public.purchase_invoices pi
+left join public.journals j on j.id = pi.journal_id
+where pi.posted_at is not null
+  and (pi.journal_id is null or j.status is distinct from 'posted');
+
+\echo '7) negative stock balances'
+select warehouse_id, product_id, round(sum(quantity_in - quantity_out), 4) as balance
+from public.stock_movements
+group by warehouse_id, product_id
+having sum(quantity_in - quantity_out) < -0.0001
+order by balance asc
+limit 50;
+
+\echo '8) zero-quantity stock movements'
+select count(*) as zero_quantity_movements
+from public.stock_movements
+where quantity_in = 0 and quantity_out = 0;
