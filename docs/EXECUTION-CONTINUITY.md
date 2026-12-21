@@ -710,3 +710,36 @@ The previous preliminary name normalization did not strip trailing 14-digit time
 - Browser context is currently the Production Worker and Chat-mode browser access is read-only. Interactive/responsive UAT requires Work mode and the Preview Worker `https://ms-factory-erp-dev.msfsys.workers.dev/`; user should sign in there with the existing Test identity without sharing passwords in chat.
 - CI run `50789997411` completed success across build, edge-functions, and db-invariants. The audit documentation commit above triggers a new CI run; verify that latest run before calling CI fully current.
 - No Production DB/Worker changes, no Test schema changes, no migration ledger edits, and no Manager import activity were performed during this audit. The Manager import pause and Production accounting/stock approval boundary remain in force.
+
+
+## Live continuation checkpoint — 2026-12-21 14:xx +02
+
+### GitHub / CI / Preview
+- Current source commit observed on `main`: `375bfcd9b9c35a5fa7a9eb9040ffab9198bb80f8` (`fix(ui): keep tablet invoice filters and reports accessible`).
+- Exact-commit CI run `50807533762` completed SUCCESS. All three jobs passed: `build` (contract suite, purchase companion/FIFO regression, dependency audit, typecheck/build), `edge-functions`, and `db-invariants`.
+- Cloudflare Preview Worker `ms-factory-erp-dev` currently routes 100% to version **282**, version ID `0511c583-bfa2-47ad-a3dc-9e9557e870ec`, deployment `d498d4a9-2fdc-4a01-b85b-a1d986c94855`, created `2026-12-21T13:09:24Z`. This is chronologically after commit 375 (13:08:09Z), but Cloudflare version metadata does not expose a source commit SHA; do not claim cryptographic source-to-version correlation.
+- Production Worker was not queried for mutation and was not changed. No Production deployment, traffic change, or DB operation occurred.
+
+### Preview UI snapshot (read-only)
+- Connected Preview tab is currently `/?page=sales`. The app shell, navigation, sales invoice filters, date shortcuts, column selector, table headers, pagination, and empty-state message render in Arabic.
+- The Test database is intentionally empty after cleanup; the sales register shows zero invoices and zero totals. The page also correctly warns that chart of accounts and financial period setup are prerequisites before posting.
+- Browser connector remains read-only: page text can be inspected, but click/type/refresh/viewport/console/network operations are unavailable. Therefore this snapshot is not interactive UAT and cannot certify responsive behavior.
+- Commit 375 adds tablet-width grid layout for register filters and a report mobile picker at 761–1100px; CI passed, but live viewport acceptance remains open.
+
+### Supabase Test checks
+- Test project `zscquwqjcjdzswbwzvsc` issue scan at warning severity completed; the only finding is the owner-accepted `auth_leaked_password_protection` warning. Security, performance, and health checks reported complete.
+- No migration, DDL, or data write was performed in this continuation.
+- The live ledger/source divergence remains unresolved as documented in `docs/MIGRATION_LEDGER_RECONCILIATION.md`; no manual ledger DML, migration repair, replay, or deletion is permitted.
+- The owner-reported Data API setting (`private` unchecked) is still not independently verified through the current connector; retain R3 until Dashboard evidence is available.
+- User-management runtime create/update/rollback tests still require an approved disposable Test identity/session. Do not use the real administrator or assign roles to the existing unassigned user without approval.
+
+### Active owner constraints / remaining gates
+- Manager full-database import remains paused until explicit owner notice and upload of the full backup.
+- Warehouse matching, stock reconciliation, GL/FIFO/settlement corrections, and manufacturing-cost import remain deferred until after Manager import and evidence review.
+- Remaining release gates: R1 migration-ledger historical disposition; R3 independent PostgREST exposed-schema confirmation; R5 interactive browser/viewport UAT; user-management runtime positive/negative/rollback tests; Manager/warehouse/accounting reconciliation after the hold is lifted.
+- Overall status remains **NOT READY**. Green CI and the current Preview deployment do not authorize Production release.
+
+### Safety
+- No Production DB/Auth/business data/Worker deployment or traffic mutation.
+- No Supabase Test writes or migrations.
+- No branch, PR, worktree, or backup-branch mutation.
