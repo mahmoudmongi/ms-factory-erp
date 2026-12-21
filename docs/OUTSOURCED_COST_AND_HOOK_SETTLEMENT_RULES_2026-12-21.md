@@ -120,7 +120,7 @@ The user explicitly confirms there is **no discount** on Shukri Asaad ref 77. Th
 - Discount: EGP 0.
 - **Total production cost: EGP 1,700.**
 
-This supersedes all earlier statements that ref 77 had an EGP 28 or EGP 128 discount. The user corrected the source quantity to 96 units while keeping the EGP 1,600 fixed embroidery total; calculated unit cost is EGP 16.6667. Keep ref 77 attached to MGR-PO-15 and separately identifiable from ref 26. No Production data was changed.
+This supersedes all earlier statements that ref 77 had an EGP 28 or EGP 128 discount. The user corrected the source quantity to 96 units while keeping the EGP 1,600 fixed embroidery total; calculated unit cost is EGP 16.6667. Keep ref 77 attached to MGR-PO-15 and separately identifiable from ref 26. At the time of that read-only audit, no Production data had been changed; subsequent owner-approved corrections are recorded below.
 
 
 ## Live Production read-only confirmation — 2026-12-21
@@ -130,7 +130,7 @@ This supersedes all earlier statements that ref 77 had an EGP 28 or EGP 128 disc
 - Posted journal MGRJV-P77 exists and records Dr 7200 EGP 1,600 + Dr 6120 freight EGP 100 / Cr 2100 Shukri Asaad EGP 1,700. The existing operation note for ref 77 is incorrectly attached to MGR-PO-23 (planned/completed 204); its current planned/completed quantities are 204 and stage cost fields are zero. It has no operation transaction, no custody transaction, and no linked subcontract-job cost row. Source invoice lines establish 96 units total with EGP 1,600 fixed embroidery cost (EGP 16.6667 per unit) plus EGP 100 freight. The target MGR-PO-15 job is completed at 96 units and already has a separate ref 26 embroidery operation. A correction must preserve that ref 26 operation and keep ref 77 as a distinct 80-unit stage.
 - Posted journal MGRJV-P26 records Dr 7200 EGP 5,576 / Cr 2100 Shukri Asaad EGP 5,500 / Cr 4910 purchase discounts EGP 76. Existing job-cost rows for ref 26 total EGP 5,576 across MGR-PO-14/15/16/17 (1,400 / 1,728 / 1,008 / 1,440). The user confirms net production cost must be EGP 5,500. The cost table rejects negative amounts and its insert trigger creates a WIP journal (Dr 1310 / Cr 2210), so a discount cannot safely be represented as an ordinary negative cost row. Proposed accounting-safe adjustment is to reduce WIP and contractor payable by EGP 76 using explicit adjustment records/journals. If allocated proportionally to existing gross job costs, the rounded distribution is: PO-14 EGP 19.08, PO-15 EGP 23.55, PO-16 EGP 13.74, PO-17 EGP 19.63. This allocation is a proposal only and requires owner approval.
 - Ref 96 remains unchanged: MGRJV-P96 is posted for EGP 1,280 with supplier AP attributed to MS Factory. The user's supplier correction is consistent with the existing party attribution. The API2 export predates the invoice edit, so no new production cost allocation should be made until the latest invoice lines and total are supplied/reconciled.
-- No Production rows, journals, supplier balances, operation links, costs, receipts, or stock movements were changed during this audit. All findings above are read-only.
+- No Production rows, journals, supplier balances, operation links, costs, receipts, or stock movements were changed during the initial read-only audit. Subsequent owner-approved corrections are recorded below.
 
 
 - The current Production party master confirms MS Factory is active as a subcontractor under the party ID used by existing MGR-PO jobs and MGRJV-P39; the older conversion migration's hard-coded party UUID does not match the current live party master and must not be copied into a repair script.
@@ -141,3 +141,37 @@ This supersedes all earlier statements that ref 77 had an EGP 28 or EGP 128 disc
 The owner approved the previously presented Production repair plan, with this explicit amendment: Shukri Asaad ref 77 embroidery quantity is **96 pieces**, not 80; MGR-PO-15 quantity is also **96 pieces**. Live Production already has MGR-PO-15 planned and received at 96, so no quantity change is needed on the job itself. The ref 77 operation currently belongs to MGR-PO-23 (204 pieces) and must be re-parented to MGR-PO-15 and set to 96 pieces, retaining EGP 1,600 embroidery + EGP 100 freight, zero discount, total EGP 1,700. The derived unit embroidery rate is EGP 16.6667. Keep it as a distinct operation (sequence 3) because PO-15 already has a separate embroidery operation for ref 26 (sequence 2).
 
 The owner also approved creating the missing MGR-PO-22 source order (34 pieces) and the approved ref 26 discount correction of EGP 76 using the previously documented proportional allocation. No Production write is to be made until a fresh verified Production backup and isolated restore drill succeeds.
+
+
+## Owner-approved Production corrections executed — 2026-12-21
+
+The owner approved the correction plan with the amendment that ref 77 and MGR-PO-15 both use 96 pieces. The following changes were committed in one guarded Production transaction after a successful dry-run:
+
+1. Created `MGR-PO-22` as a completed 34-piece subcontract job for the verified active finished-good product SKU `MGR-C478CD458B09` and MS Factory. Source order date 2025-08-23; no receipt, custody, or stock movement was fabricated.
+2. Added its 34-piece external manufacturing operation and allocated EGP 1,600 from posted invoice `MGRJV-P39`. The cost row generated WIP/accrual journal `MF-73DA7448545841`.
+3. Re-parented the existing ref 77 embroidery operation from `MGR-PO-23` to `MGR-PO-15`, changed its sequence to 3 (sequence 2 remains the separate ref 26 embroidery stage), and set planned/completed/sent quantity to 96. Stage cost is EGP 1,600 / 96 = EGP 16.6666666667 per piece; discount is zero.
+4. Added separate ref 77 cost rows: EGP 1,600 outsourced embroidery and EGP 100 freight, total EGP 1,700. Their initial WIP/accrual journals are `MF-9479D805557B40` and `MF-0697FB1CDD8047`.
+5. Applied the EGP 76 ref 26 discount proportionally to the four existing job allocations: PO-14 EGP 19.08, PO-15 EGP 23.55, PO-16 EGP 13.74, PO-17 EGP 19.63. Net job-cost rows now total EGP 5,500. Matching operation stage cost/discount fields and cached labor_cost values were updated. Four posted discount adjustment journals total EGP 76.
+6. MGR-PO-15 itself was already planned and received at 96 pieces; it was verified and left at 96.
+7. Ref 96 was not changed. Its posted AP line already attributes EGP 1,280 to MS Factory; the post-export invoice edit still requires its latest invoice lines before any cost allocation.
+
+### Post-correction verification
+
+- Ref 26 net cost rows: EGP 5,500.
+- Ref 39 cost linked to MGR-PO-22: EGP 1,600.
+- Ref 77 embroidery + freight linked to MGR-PO-15: EGP 1,700.
+- Four ref 26 discount adjustment journals: Dr 2210 / Cr 1310, total EGP 76.
+- Ref 39 and ref 77 source purchase journals and supplier AP lines remain unchanged.
+- MGR-PO-22 has zero receipts and zero stock movements; ref 77 has zero operation transactions and zero custody transactions.
+- All created cost and adjustment journals are posted and balanced. Audit log rows were written for the order import, operation correction, cost journal creation, and each discount allocation.
+
+### Additional accounting reconciliation pending owner approval
+
+The existing subcontract cost trigger posts Dr 1310 / Cr 2210 for every cost row. The corresponding source purchase journals already debit expense accounts 7200 (and 6120 freight for ref 77) and credit supplier AP 2100. The cost rows now total EGP 8,800 across refs 26, 39 and 77; their WIP/accrual postings also net to EGP 8,800. To avoid leaving both the supplier AP and a duplicate accrued-cost liability/expense, a separate seven-journal clearing/reclassification package is proposed but **not yet executed**:
+
+- Ref 26: Dr 2210 / Cr 7200 for PO-14 EGP 1,380.92; PO-15 EGP 1,704.45; PO-16 EGP 994.26; PO-17 EGP 1,420.37.
+- Ref 39 / MGR-PO-22: Dr 2210 / Cr 7200 EGP 1,600.
+- Ref 77 / MGR-PO-15 embroidery: Dr 2210 / Cr 7200 EGP 1,600.
+- Ref 77 freight: Dr 2210 / Cr 6120 EGP 100.
+
+Total proposed clearing: Dr 2210 EGP 8,800; Cr 7200 EGP 8,700; Cr 6120 EGP 100. This clears the related accrual and reverses the source expense while preserving WIP EGP 8,800 and leaving supplier AP 2100 untouched. Do not post until the owner explicitly approves this additional financial reclassification. This review applies only to refs 26, 39 and 77; other legacy invoice-backed cost rows require a separate audit before applying the same pattern.
