@@ -116,3 +116,32 @@
 
 ‏`npm run build` وفحص Deno وأي فحص حي/متصفح لم تُنفَّذ (سُجّلت صراحة في `00` §5)؛ سياسات RLS الحيّة على QA/Production وصلاحيات Storage لم تُتحقق حيًا؛ ونتائج التنفيذ الوحيدة الملزمة هي: ‏`typecheck` PASS، ‏`check:all` PASS (بطبقة شجرة)، ‏`check:css-conflicts` PASS، ‏`test:db` ‏FAIL ‏21/22 — ولا يُعلن أي عيب أعلاه مغلقًا قبل اختبار إعادته الموثّق على شجرة نظيفة مطابقة للـ commit.
 
+
+
+## Superseding live source/CI revalidation — 2026-12-21 13:35 +02
+
+This section supersedes stale historical reproductions above where current source or live evidence has since changed. It does not waive runtime acceptance or owner approval gates.
+
+| Historical finding | Current evidence | Current disposition |
+|---|---|---|
+| AUD-TECH-C01 — environment isolation | `scripts/check-env-isolation.mjs` now fails closed for Production and unknown refs and requires explicit QA opt-in; Cloudflare Preview build trigger uses the Test Supabase URL and `wrangler.dev.jsonc`; Production build trigger is disabled by an approval sentinel. CI and Preview build gates passed on `569e0401314633361e1c7538f522015a91b24f31`. | **Mitigated, not fully closed**: still retain a future artifact-level cross-environment bundle assertion and negative cross-deploy test. No Production deploy/config change performed. |
+| AUD-TECH-C02 — Production backup/restore | `.github/workflows/backup.yml` is present on `main`; prior run `50697183276` uploaded Production dump, downloaded it, verified SHA-256/size and completed isolated Supabase PostgreSQL restore with 103 public tables and 2 organizations. | **Closed for the documented backup/restore proof**. Do not claim a newer scheduled backup without a fresh successful run record; keep routine monitoring. |
+| AUD-DB-C01 — DB invariants 21/22 | GitHub run `50786830734` for current main completed SUCCESS; `db-invariants` job is green. | **Historical failure superseded by current green CI**. Keep the invariant suite mandatory. |
+| AUD-TECH-H01 — Edge Function CORS | Current `admin-create-user` and `username-login` sources define explicit allowlists for Production, Preview and local development; deployed Test/Production source matches `main`. | **CORS wildcard finding superseded**. Brute-force/rate-limit runtime validation remains open; do not claim rate limiting is proven. |
+| AUD-TECH-H02 — user update partial writes | Current `admin-create-user` snapshots profile/roles/branches/module access and restores them on mid-update failure; rollback failures are logged and surfaced. Source matches deployed Test/Production versions. | **Source-level mitigation present**. Runtime fault-injection and rollback verification with a disposable Test identity remain open. |
+| AUD-TECH-H03 — security headers | `public/_headers` exists with CSP, nosniff, frame denial, referrer and permissions headers. | **Source-level mitigation present**. Verify actual response headers and PDF/print compatibility during interactive browser UAT. |
+| AUD-TECH-H04 — keepalive mutates periods | Current `.github/workflows/keepalive.yml` performs only a PostgREST GET heartbeat and contains no period-renewal RPC. | **Historical mutation finding superseded**. Continue to keep this workflow read-only. |
+
+### Current Preview/CI evidence
+- Main HEAD at the time of verification: `569e0401314633361e1c7538f522015a91b24f31`; CI `50786830734` all three jobs successful.
+- Preview build `4e771758-6744-4851-9844-e9802ffd3ff4` built that exact SHA and deployed Preview Worker v281 (ID `3547ee94-512f-4f20-ac42-65d7bdb5c4b3`) at 100% traffic. Production remains v363, unchanged.
+- Test database security recheck: 103/103 public base tables have RLS; zero anon SELECT grants on public tables; zero public SECURITY DEFINER routines.
+- Test performance info findings include unused indexes after the requested data cleanup and no PK on the internal archive table. Do not remove application indexes from an empty Test project; no schema change was made.
+
+### Findings deliberately left open / deferred
+- AUD-FUNC-C01 (direct invoice vs receiving/delivery double inventory path), stock/FIFO/GL reconciliation, and any warehouse matching are not changed in this phase per owner instruction; revisit only after Manager import and owner notice.
+- R1 migration-ledger source/effect reconciliation remains open; no migration repair, ledger DML, replay or DDL.
+- PostgREST exposed-schema allowlist needs independent confirmation; owner previously stated `private` is unchecked, but the connector cannot independently read the Dashboard allowlist. Do not mass-revoke authenticated private grants.
+- Interactive UI/responsive UAT and user-management runtime fault-injection remain open due missing browser interaction and disposable Test identity.
+- Leaked Password Protection warning remains owner-accepted as a paid-plan limitation and is not an outstanding remediation.
+- Overall release status remains **NOT READY** until the remaining external/runtime gates are satisfied.
