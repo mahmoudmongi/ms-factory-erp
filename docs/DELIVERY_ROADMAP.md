@@ -1848,7 +1848,8 @@ See root-level FINAL_PROJECT_AUDIT.md, FINAL_REMAINING_TASKS.md, FINAL_DEPLOYMEN
 
 - [x] HEAD الحالي لفرع `development-next`: `dafdadeac4d3649e1a11923178c0a1508166b5e3`؛ CI run `50565258120` ناجح.
 - [x] سجل الهجرات الحالي: Test = 400، Production = 421؛ الأسماء المعيارية المشتركة 357، Test فقط 37، Production فقط 61؛ توجد أسماء مكررة (6 في Test و3 في Production). لم تُعدّل سجلات الهجرات ولم تُشغّل هجرات تاريخية عشوائياً.
-- [x] Worker التطوير آخر نسخة منشورة `c23c622c-949a-490a-8897-f5f814625415` بتاريخ 2026-12-20 00:24:44 UTC. Worker الإنتاج آخر نسخة `d9d44e65-b76d-42bd-aee9-f7cc728d9480` بتاريخ 2026-12-19 20:21:43 UTC؛ لم يتم نشر أو تعديل أي Worker.
+- [x] Worker التطوير آخر نسخة منشورة `c23c622c-949a-490a-8897-f5f814625415` بتاريخ 2026-12-20 00:24:44 UTC. Worker الإنتاج آخر نسخة `d9d44e65-b76d-42bd-aee9-f7cc728d9480` بتاريخ 2026-12-19 20:21:43 UTC؛ حتى 2026-12-20 لم يتم نشر أو تعديل أي Worker.
+- [x] 2026-12-21: نُشر Worker الإنتاج يدوياً عبر `production-deploy.yml` (run `50888855843`)؛ الأصول `index-BfJ0wwN8.js`، والحزمة Production فقط. تحقق حي: 200، anon 401، chunks الأساسية 200.
 - [x] PR #51 لا يزال مفتوحاً وقابلاً للدمج إلى `main`، ولم يُدمج لأن الدمج سيطلق نشر Production Worker ويتطلب موافقة منفصلة. PR25 وPR26 دون تعديل.
 - [ ] تبقى موانع الإغلاق: تفعيل leaked-password protection من Supabase Dashboard؛ اختبارات UI/E2E تفاعلية بحساب مصرح؛ توفير أسرار النسخ الاحتياطي الخمسة وتشغيل Backup/Restore Drill؛ مستندات Manager/اعتماد محاسبي للفروقات؛ خطة مدعومة وآمنة لتسوية migration history.
 - **الحالة:** `NOT READY — REMAINING BLOCKERS`.

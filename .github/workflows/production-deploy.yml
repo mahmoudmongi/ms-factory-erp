@@ -60,10 +60,12 @@ jobs:
           set -euo pipefail
           ASSET=$(grep -oE '/assets/index-[^"]+\.js' dist/index.html | head -1)
           echo "Built asset: $ASSET"
-          code=$(curl -s -o /tmp/live.html -w "%{http_code}" "https://ms-factory-erp.msfsys.workers.dev/?v=$(date +%s)")
-          echo "Live HTTP $code"
-          [ "$code" = "200" ]
-          grep -q "$ASSET" /tmp/live.html
-          LIVE_ASSET=$(grep -oE '/assets/index-[^"]+\.js' /tmp/live.html | head -1)
-          echo "Live asset: $LIVE_ASSET"
-          [ "$ASSET" = "$LIVE_ASSET" ]
+          ok=0
+          for i in $(seq 1 30); do
+            code=$(curl -s -o /tmp/live.html -w "%{http_code}" "https://ms-factory-erp.msfsys.workers.dev/?v=$(date +%s)-$i" || true)
+            live=$(grep -oE '/assets/index-[^"]+\.js' /tmp/live.html | head -1 || true)
+            echo "attempt $i: HTTP $code asset ${live:-none}"
+            if [ "$code" = "200" ] && [ "$live" = "$ASSET" ]; then ok=1; break; fi
+            sleep 2
+          done
+          [ "$ok" = "1" ]
