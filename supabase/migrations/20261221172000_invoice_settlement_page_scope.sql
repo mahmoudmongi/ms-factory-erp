@@ -58,8 +58,25 @@ begin
   manual_full_parties as (
     select distinct sp.party_id
     from scoped_parties sp
-    where private.invoice_manual_settlement_pool(p_branch_id, sp.party_id, '1200') > 0
-       or private.invoice_manual_settlement_pool(p_branch_id, sp.party_id, '2100') > 0
+    where (
+      v_can_sales
+      and exists (
+        select 1 from public.documents sd
+        where sd.id = any (p_invoice_ids)
+          and sd.party_id = sp.party_id
+          and sd.document_type = 'sales_invoice'
+      )
+      and private.invoice_manual_settlement_pool(p_branch_id, sp.party_id, '1200') > 0
+    ) or (
+      v_can_purchases
+      and exists (
+        select 1 from public.documents pd
+        where pd.id = any (p_invoice_ids)
+          and pd.party_id = sp.party_id
+          and pd.document_type = 'purchase_invoice'
+      )
+      and private.invoice_manual_settlement_pool(p_branch_id, sp.party_id, '2100') > 0
+    )
   ),
   all_docs as (
     select d.*
