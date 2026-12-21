@@ -940,3 +940,11 @@ Runtime limitations: this session has no Supabase Edge Function invoke/HTTP acti
 - هذا يصحح الاستنتاج السابق: 30,102.41 هو مكون MGR-PO-26 فقط، وليس كامل WIP. يوجد 3,276.45 تقريباً في أوامر مكتملة/مستنفدة يحتاج قراراً محاسبياً بشأن COGS/expense أو المعالجة الأخرى.
 - MGR-PO-27: planned 312 / received 0 / no receipts, costs or material rows. MGR-PO-28: planned 360 / received 0 / no receipts, costs or material rows. ملف API2 المرفوع يحوي 28 production orders، لكن production-order-costs وgoods-receipts وgoods-receipt-lines كلها صفر؛ معاملات الأصناف الأربعة أرصدة افتتاحية فقط. ملف الأصناف يعرض Tommy 374 وArmani 320 وLacoste 481، لكنه لا يثبت استلام 27/28. لا تُنشأ إيصالات دون مستند فعلي.
 - لا journal/reclass/FIFO rebuild/receipt/stock movement نُفذ في هذه المراجعة. يلزم اعتماد محاسبي منفصل لتصنيف WIP المتبقي، وتأكيد استلام فعلي لـ27/28.
+
+
+## تأكيد تسلسل الحركات ونشر إصلاح مراحل التعهيد — 2026-12-21
+
+- تأكد من حركات Production أن MGR-PO-15 استلم 96 قطعة ثم باع 96 قطعة بالكامل قبل إضافة تكاليف التشغيل الخارجي/الشحن في 2026؛ لذلك رصيد WIP 1,676.4468 يخص بضاعة مستنفدة.
+- MGR-PO-22: استلام سابق 348 قطعة من أمر آخر، مبيعات 382 قطعة، ثم جرد +34 في 2026-12-11 لإغلاق عجز 34؛ صافي المخزون الحالي صفر. حركة الجرد غير مرتبطة بإيصال مقاول أو بأمر التشغيل، وتكلفة PO-22 البالغة 1,600 ما زالت في 1310 بعد بيع آخر 34 قطعة. هذا يحتاج قرار COGS/expense محاسبياً، ولا يُعالج تلقائياً.
+- بالنسبة إلى Issue #27: ملف `src/modules/production/ProductionStagesPage.tsx` مطابق حرفياً بين `main` ونسخة Production المبنية من `ac55ebbcab63d01f8d3ff37e115195d7c2b6bcf6` ونسخة Preview المبنية من `375bfcd9b9c35a5fa7a9eb9040ffab9198bb80f8` (51,645 حرفاً لكل نسخة). كما أن دوال dispatch الخاصة بالتعهيد موجودة متطابقة في Test وProduction؛ تسمح بـNULL للمخزن في المرحلة الخارجية الأولى فقط، وتشترط مخزناً نشطاً من نفس الفرع للمراحل اللاحقة. لذلك إصلاح الكود/قاعدة البيانات منشور بالفعل في Worker v363 وPreview v282؛ المتبقي هو اختبار UI/E2E تفاعلي، والمتصفح المتصل ما زال غير متاح.
+- CI run `50835948663` للالتزام الذي وثّق تحديث WIP اكتمل بنجاح في الوظائف الثلاث: build وdb-invariants وedge-functions.
