@@ -92,6 +92,13 @@ export default function DashboardPage({language,onNavigate,widgetKeys,chartKeys,
    // chain below instead of waiting behind it: returns, treasury bundle,
    // analytics names, and the production/subcontract receipt chains.
    const treasuryPromise=indicators.treasuryDisplay();treasuryPromise.catch(()=>{});
+   // These cards are independent of the finance/treasury chain; start their
+   // RPCs now so their 0.4-1.0s work overlaps it instead of starting after it.
+   const asOfDate=dateRange.to||localDateString();
+   const receivablesPromise=indicators.receivablesDisplay(asOfDate);receivablesPromise.catch(()=>{});
+   const inventoryPromise=indicators.inventorySummary();inventoryPromise.catch(()=>{});
+   const operationalPromise=indicators.operationalDisplay(dateRange,periodKey);operationalPromise.catch(()=>{});
+   const cashHistoryPromise=indicators.cashHistory(asOfDate);cashHistoryPromise.catch(()=>{});
     // Top party/product names are returned by dashboard_finance_summary.
    const productionSummaryPromise=view==="analytics"&&(!chartKeys||chartKeys.some(key=>["production","subcontracting"].includes(key)))?indicators.productionSummary(dateRange,periodKey):null;if(productionSummaryPromise)productionSummaryPromise.catch(()=>{});
    // Production/subcontract outputs come from dashboard_production_summary above.
@@ -141,8 +148,7 @@ export default function DashboardPage({language,onNavigate,widgetKeys,chartKeys,
    // than after every earlier block (was ~7.7s cold for net profit).
    await Promise.all([
     (async()=>{try{
-     const asOf=dateRange.to||localDateString();
-     const result=await indicators.receivablesDisplay(asOf);
+     const result=await receivablesPromise;
      const row:any=(result.data?.[0] as any)?.result||{};
      const currency=displayCurrency;
      const receivables=Number(row.receivables||0),payables=Number(row.payables||0);
@@ -160,7 +166,7 @@ export default function DashboardPage({language,onNavigate,widgetKeys,chartKeys,
        net:Number(performance.net||0),cashIn:Number(performance.cash_in||0),cashOut:Number(performance.cash_out||0)});
      setExpensesByAccount((performance.expense_rows||[]).map((row:any)=>({label:String(ar?row.name_ar:(row.name_en||row.name_ar)),value:Number(row.value||0)})));
      try{
-       const history=await indicators.cashHistory(dateRange.to||localDateString());
+       const history=await cashHistoryPromise;
        const rows:any[]=history.data||[];
        setCashMonthly(rows.map(row=>({key:String(row.month_key),balance:Number(row.balance||0)})));
        const last=rows[rows.length-1];
@@ -168,7 +174,7 @@ export default function DashboardPage({language,onNavigate,widgetKeys,chartKeys,
      }catch{setCashMonthly([]);}
      }catch{setProfitCashSnapshot(null);setExpensesByAccount([]);setCashMonthly([]);} })(),
    (async()=>{try{
-    const summaryResult=await indicators.inventorySummary();
+    const summaryResult=await inventoryPromise;
     if(summaryResult.error)throw summaryResult.error;
     const summary=Array.isArray(summaryResult.data)?summaryResult.data[0]:summaryResult.data;
     const warehouses:any[]=Array.isArray(summary?.warehouses)?summary.warehouses:[];
@@ -178,7 +184,7 @@ export default function DashboardPage({language,onNavigate,widgetKeys,chartKeys,
     setStockUnitsTotal(Number(summary?.total_units||0));
    }catch{setInventorySnapshot(null);setTopWarehouses([]);setLowStockCount(null);setStockUnitsTotal(null);} })(),
     (async()=>{try{
-     const result=await indicators.operationalDisplay(dateRange,periodKey);
+     const result=await operationalPromise;
      const display:any=result.data?.[0]||{},metrics=display.metrics||{};
      setManufacturedValue(Number(metrics.manufactured||0));
      setProductionReceiptsCount(Number(metrics.production_count||0));

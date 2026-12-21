@@ -25,6 +25,13 @@ export function prefetchInvoiceRegister(scope: ErpScope, documentType: "sales_in
   const filterKey = JSON.stringify({page:0,search:"",status:"all",party:"",currency:"",warehouse:"",min:"",max:"",from:"",to:"",sort:"date",direction:"desc",language});
   const key = `${prefix}:${scope.userId}:${scope.organizationId}:${scope.branchId}:register:${filterKey}`;
   return getOrLoadCached(key, async () => {
+    const rpc = await (supabase as any).rpc("invoice_register_page", {
+      p_branch_id: scope.branchId,
+      p_document_type: documentType,
+      p_limit: 50,
+      p_offset: 0,
+    });
+    if (!rpc.error) return rpc;
     const result = await (supabase as any)
       .from("invoice_register")
       .select(REGISTER_FIELDS)

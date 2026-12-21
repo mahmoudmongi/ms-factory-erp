@@ -232,6 +232,14 @@ begin
     (a.manual_alloc_base / a.rate)::numeric(20,4) as journal_settled_amount
   from allocated a
   where (p_invoice_ids is null or a.id = any (p_invoice_ids))
+    and (
+      (a.document_type = 'sales_invoice' and exists (
+        select 1 from public.sales_invoices si where si.document_id = a.id and si.journal_id is not null
+      ))
+      or (a.document_type = 'purchase_invoice' and exists (
+        select 1 from public.purchase_invoices pi where pi.document_id = a.id and pi.journal_id is not null
+      ))
+    )
     and (coalesce(p_open_only, false) = false
          or greatest(a.net_ccy - (a.voucher_paid_ccy + a.manual_alloc_base / a.rate) - a.returned_ccy + a.refunded_ccy, 0) > 0.005
          or a.returned_ccy > 0.005)

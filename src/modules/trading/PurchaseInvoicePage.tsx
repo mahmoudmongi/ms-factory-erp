@@ -233,7 +233,12 @@ export default function PurchaseInvoicePage({language,canWrite=false,isActive=tr
    const referenceKey=`erp-reference:${scope.userId}:${scope.organizationId}:${scope.branchId}:`;
    const operationalKey=`erp-purchase-operational:${scope.userId}:${scope.organizationId}:${scope.branchId}:`;
    const filterKey=JSON.stringify({page:invoicePage,search:invoiceSearch.trim(),status:invoiceStatus,party:invoiceParty,currency:invoiceCurrency,warehouse:invoiceWarehouse,min:invoiceMin,max:invoiceMax,from:dateRange.from,to:dateRange.to,sort:invoiceSortKey,direction:invoiceSortDirection,language});
-   const registerPromise=cachedResult<any>(buildInvoiceRegisterDataQuery("document_id,document_number,document_date,status,party_id,party_code,party_name_ar,party_name_en,currency_code,due_date,notes,warehouse_id,warehouse_name_ar,warehouse_name_en,journal_id,header_discount_amount,invoice_total,paid_amount,returned_amount,outstanding_amount,payment_status").eq("branch_id",scope.branchId).eq("document_type","purchase_invoice").range(invoicePage*invoicePageSize,(invoicePage+1)*invoicePageSize-1),operationalKey+"register:"+filterKey,force,INVOICE_REGISTER_CACHE_TTL_MS);
+   const useRegisterRpc=invoicePage>=0&&!invoiceSearch.trim()&&invoiceStatus==="all"&&!invoiceParty&&!invoiceCurrency&&!invoiceWarehouse&&!invoiceMin&&!invoiceMax&&!dateRange.from&&!dateRange.to&&invoiceSortKey==="date"&&invoiceSortDirection==="desc";
+const registerKey=operationalKey+"register:"+filterKey;
+   const registerView=()=>cachedResult<any>(buildInvoiceRegisterDataQuery("document_id,document_number,document_date,status,party_id,party_code,party_name_ar,party_name_en,currency_code,due_date,notes,warehouse_id,warehouse_name_ar,warehouse_name_en,journal_id,header_discount_amount,invoice_total,paid_amount,returned_amount,outstanding_amount,payment_status").eq("branch_id",scope.branchId).eq("document_type","purchase_invoice").range(invoicePage*invoicePageSize,(invoicePage+1)*invoicePageSize-1),registerKey,force,INVOICE_REGISTER_CACHE_TTL_MS);
+   const registerPromise=useRegisterRpc
+    ?cachedResult<any>((supabase as any).rpc("invoice_register_page",{p_branch_id:scope.branchId,p_document_type:"purchase_invoice",p_limit:invoicePageSize,p_offset:invoicePage*invoicePageSize}),registerKey,force,INVOICE_REGISTER_CACHE_TTL_MS).catch(registerView)
+    :registerView();
    // Row first, everything else after: the register query must not compete
    // with reference/count queries for the same connection pool.
    const i=await registerPromise;
