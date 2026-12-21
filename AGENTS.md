@@ -2,7 +2,7 @@
 
 > **الأولوية عند التعارض:** `PROJECT_RULES.md` → هذا الملف → `docs/DELIVERY_ROADMAP.md` → بقية `docs/`. تفاصيل التصميم في `docs/DESIGN_FOUNDATION.md`، واختبارات DB في `tests/db/README.md` — لا تُكرَّر هنا.
 > **المشروع غير جاهز للإنتاج.** وجود شاشة/جدول/دالة أو نجاح بناء ≠ اكتمال قواعد العمل. الحالة في `docs/DELIVERY_ROADMAP.md`، وآخر تحقق موثق في `PROJECT_LOG.md`. مشروع HR القديم خارج النطاق تماماً: لا يُستخدم ولا تُجلب منه بيانات.
-> آخر تحديث: 2026-12-18 (موثّق ضد `package.json` وCI والكود الحالي).
+> آخر تحديث: 2026-12-21 (بعد تطبيق هجرتي الصلاحيات على Test وProduction، وإغلاق R3، وتدقيق تكامل حي على Production).
 
 ## الأوامر الدقيقة (لا تخترع غيرها)
 
@@ -22,6 +22,7 @@
 - `check:env-isolation` يفشل إذا أشار `.env.example`/`.env.local` إلى Production أو إلى أي مشروع غير Test (وُضع بعد حادثة تطبيق 26 migration على الإنتاج بالخطأ 2026-12-09). شغّله قبل أي migration أو نشر.
 - انسخ `.env.example` إلى `.env.local` (قيمه الافتراضية تشير إلى Test). **يُمنع منعاً باتاً** وضع `service_role`/أي سر في `VITE_*` أو المتصفح.
 - نشر التطوير فقط: `npx wrangler deploy --config wrangler.dev.jsonc` (Worker `ms-factory-erp-dev`)؛ **يُمنع** `wrangler.jsonc` في دورة التطوير. نجاح النشر/CI يثبت بناء الحزمة فقط، لا جاهزية العمل.
+- هجرتا الصلاحيات `20261221162500` (منح `cost_centers`) و`20261221162600` (سحب `anon` من دوال العرض) مطبّقتان على Test وProduction في 2026-12-21؛ راجع `PROJECT_LOG.md` قبل أي migration جديدة.
 
 ## Git والفروع — قاعدة حاكمة
 
@@ -64,6 +65,7 @@
 - كل هجرة تُعاد على قاعدة نظيفة: `npm run test:db`. الاستثناء الوحيد `DATA_DEPENDENT_MIGRATIONS` في `tests/db/harness.mjs` (تعتمد بيانات Manager.io الحية وتُتخطّى). شيمز `tests/db/shims.sql`/`shims-post.sql` فقط للأشياء الحية خارج تاريخ الهجرات (أدوار Supabase و`auth`/`storage`) — لا تُضف shim قبل التحقق أن الكائن لا يملك هجرة حقيقية (مثل `wallet_accounts` و`fixed_assets`)؛ الشيمز تخفي الانحراف.
 - كل اختبار داخل `BEGIN/ROLLBACK` بلا أثر. RLS إلزامية على كل جدول `public` بسياسات مبنية على الصلاحية ونطاق الفرع؛ `anon` محظور على الجداول/views العامة؛ دوال `SECURITY DEFINER` بـ `search_path` صريح وغير قابلة للتنفيذ من `anon`.
 - `supabase/tests/*.sql` بوابات يدوية تُقرأ كنصوص في بعض `check-*` ولا تُنفَّذ في CI؛ نفّذها يدوياً عند مساس السلوك المرتبط.
+- تدقيق قراءة فقط على الإنتاج: `supabase/audit/production_integrity.sql` (SELECT فقط: توازن القيود، ربط الفواتير بالقيود، أرصدة المخزون) — لا يكتب شيئاً ولا يصلح بيانات.
 
 ## الصلاحيات والأمان
 

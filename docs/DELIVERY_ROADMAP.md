@@ -1766,7 +1766,7 @@ No PR25/PR26, Production data, Production Worker, Supabase reset, or migration l
 - [x] Test dataset is minimal (5 journals, 10 lines, 5 documents, 3 parties) vs Production (1,230 journals, 2,816 lines, 232 documents, 38 parties).
 - [x] Dry-run of journal party-attribution migrations on Test was wrapped in BEGIN/ROLLBACK; zero rows matched and no persistent data change occurred. Production currently has 166 attributed journal lines.
 - [ ] Do not replay the attribution data migration until a sanitized Manager-like fixture or approved data clone is available.
-- [ ] Confirm PostgREST exposed schemas exclude `private` before closing private SECURITY DEFINER review.
+- [x] Confirm PostgREST exposed schemas exclude `private` before closing private SECURITY DEFINER review. (2026-12-21: Data API exposes only `public` and `graphql_public`; `auth`/`storage` return 406 PGRST106; `graphql_public` has no objects.)
 
 
 ## Production hotfix PR validation — 2026-12-20
@@ -1789,7 +1789,8 @@ No PR25/PR26, Production data, Production Worker, Supabase reset, or migration l
 ### Remaining database and security gates
 - Migration history is still divergent (Test 400, Production 421; 357 normalized names shared, 37 Test-only, 61 Production-only; duplicate same-name entries). Do not edit ledger rows or replay historical migrations blindly.
 - Catalogs align on 103 public tables, 11 views, 193 RLS policies, 68 public user triggers, 626 indexes and 943 constraints. Production-only journals.created_at and stock_movements.created_at remain documented; do not backfill fabricated timestamps.
-- Verify the hosted PostgREST exposed-schema setting excludes private; this project setting is not readable through the available API connector.
+- [x] Verified 2026-12-21 via PostgREST `Accept-Profile` probes on Test and Production: only `public` and `graphql_public` are exposed; `private` is excluded and `graphql_public` is empty.
+- 2026-12-21 live read-only audit (`supabase/audit/production_integrity.sql`): 0 unbalanced posted journals, 0 posted invoices without a posted journal, 0 negative stock balances; 2 posted journals without lines (`SI-JV-SI-QA-T08-1`, `PI-JV-PI-QA-T07-1`) and 1 zero-quantity `subcontract_receipt` (2026-11-18) need owner-approved cleanup.
 - Both Supabase projects retain auth_leaked_password_protection warning. Enable through Supabase Dashboard Authentication password-security settings, then re-run advisors.
 
 ### UI and backup gates
@@ -1849,5 +1850,5 @@ See root-level FINAL_PROJECT_AUDIT.md, FINAL_REMAINING_TASKS.md, FINAL_DEPLOYMEN
 - [x] سجل الهجرات الحالي: Test = 400، Production = 421؛ الأسماء المعيارية المشتركة 357، Test فقط 37، Production فقط 61؛ توجد أسماء مكررة (6 في Test و3 في Production). لم تُعدّل سجلات الهجرات ولم تُشغّل هجرات تاريخية عشوائياً.
 - [x] Worker التطوير آخر نسخة منشورة `c23c622c-949a-490a-8897-f5f814625415` بتاريخ 2026-12-20 00:24:44 UTC. Worker الإنتاج آخر نسخة `d9d44e65-b76d-42bd-aee9-f7cc728d9480` بتاريخ 2026-12-19 20:21:43 UTC؛ لم يتم نشر أو تعديل أي Worker.
 - [x] PR #51 لا يزال مفتوحاً وقابلاً للدمج إلى `main`، ولم يُدمج لأن الدمج سيطلق نشر Production Worker ويتطلب موافقة منفصلة. PR25 وPR26 دون تعديل.
-- [ ] تبقى موانع الإغلاق: تفعيل leaked-password protection من Supabase Dashboard؛ تأكيد استبعاد `private` من PostgREST exposed schemas؛ اختبارات UI/E2E تفاعلية بحساب مصرح؛ توفير أسرار النسخ الاحتياطي الخمسة وتشغيل Backup/Restore Drill؛ مستندات Manager/اعتماد محاسبي للفروقات؛ خطة مدعومة وآمنة لتسوية migration history.
+- [ ] تبقى موانع الإغلاق: تفعيل leaked-password protection من Supabase Dashboard؛ اختبارات UI/E2E تفاعلية بحساب مصرح؛ توفير أسرار النسخ الاحتياطي الخمسة وتشغيل Backup/Restore Drill؛ مستندات Manager/اعتماد محاسبي للفروقات؛ خطة مدعومة وآمنة لتسوية migration history.
 - **الحالة:** `NOT READY — REMAINING BLOCKERS`.
