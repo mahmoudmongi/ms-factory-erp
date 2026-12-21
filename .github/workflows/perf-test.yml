@@ -1,0 +1,18 @@
+name: Perf test (manual, Test only)
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Inspect Test data and call register RPC
+        env:
+          DB_URL: ${{ secrets.TEST_DATABASE_URL }}
+        run: |
+          set -euo pipefail
+          case "${DB_URL:-}" in *zscquwqjcjdzswbwzvsc*) ;; *) echo "Refusing: not Test"; exit 1 ;; esac
+          export PGSSLMODE=require
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -c "select count(*) documents from public.documents; select id,email from auth.users limit 5; select id,code from public.branches limit 5;"
