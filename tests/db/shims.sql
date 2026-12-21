@@ -54,6 +54,8 @@ create table if not exists private.manager_import_batches (
   source_format text,
   parse_status text,
   parse_notes jsonb not null default '{}'::jsonb,
+  source_sha256 text,
+  imported_by uuid,
   created_at timestamptz not null default now()
 );
 create table if not exists private.manager_import_control_totals (
