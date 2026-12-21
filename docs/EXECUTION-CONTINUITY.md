@@ -836,3 +836,23 @@ Runtime limitations: this session has no Supabase Edge Function invoke/HTTP acti
 - آخر تشغيل مرتبط بمتابعة هذا التوثيق هو GitHub Actions run `50821774949` (#3236) على commit `8fe6d643f2d934ca287a1713ae3ea41f0f0fc60b`. وظيفتا `edge-functions` و`build` نجحتا، لكن `db-invariants` انتهت `cancelled` أثناء خطوة `npm run test:db`؛ لذلك التشغيل **ليس PASS كاملاً**.
 - لا توجد workflow run ظاهرة مرتبطة بآخر commit توثيقي `1709859d68f1eebeb77055f4039fdab8645d4ca9` عند آخر استعلام. لا تسجل CI كاملة ناجحة على هذا الرأس. آخر CI كامل ناجح مؤكد يظل run `50807533762` للالتزام البرمجي `375bfcd9b9c35a5fa7a9eb9040ffab9198bb80f8`.
 - تحديثات التوثيق الأخيرة لا تغيّر ملفات التطبيق أو migrations أو إعدادات النشر. لم أعد تشغيل workflow يدوياً لعدم توفر إجراء dispatch مصرح به في أدوات GitHub الحالية.
+
+
+## متابعة استمرارية التنفيذ — تحقق CI واسترداد بعض مصادر التكرارات — 2026-12-21
+
+- تم التحقق مجدداً من رأس `main`: `bc601354741d22a7ac7b2c689f70826407550f75`.
+- اكتمل CI Run `50822410360` على هذا الرأس بنتيجة **success** لجميع الوظائف الثلاث:
+  - `build`: contract suite، purchase companion settlement/FIFO regression، dependency security audit، typecheck/build، ورفع build artifact — PASS.
+  - `db-invariants`: تأكيد عدم وجود Production Supabase URL في بيئة الاختبار ثم accounting + RLS invariants — PASS.
+  - `edge-functions`: Deno typecheck — PASS.
+- هذا يصحح حالة CI السابقة: تشغيل `50821774949` كان ملغى في db-invariants، لكن التشغيل الأحدث على رأس main الحالي أخضر بالكامل. لا يعني ذلك أن Worker Preview أو Production نُشر من هذا الالتزام.
+- قراءة ledger الحية أعادت نفس الأرقام: Test ‏444 rows / 429 distinct / 11 duplicate-name groups؛ Production ‏454 rows / 451 distinct / 3 groups. لم يحدث أي تغيير في ledger أو قاعدة البيانات.
+- استرداد مصدرين تاريخيين من شجرة main:
+  - Production `fix_custom_field_value_validation`: الملفان `20261207110713_fix_custom_field_value_validation_alias.sql` و`20261207171000_fix_custom_field_value_validation.sql` لهما نفس Git blob SHA `e17d1d625c119df844eae3750177e15c5b9e21ca`، وبالتالي محتواهما متطابق byte-for-byte. هذا يثبت تطابق مصدري الملفين الحاليين، لكنه لا يثبت وحده أن كل من ledger versions `20261207110646` و`20261207114604` نُفذ بهذين الملفين تحديداً؛ يلزم ربط سجل التنفيذ التاريخي.
+  - Production `manager_purchase_missing_quantity_hold`: استُعيد المصدر الحالي `20261207190000_manager_purchase_missing_quantity_hold.sql` (16,837 bytes). يوقف استيراد فواتير الشراء عند وجود سطر بلا كمية، ويشترط تطابق كل سطر مع Header واحد. لا يوجد دليل يربط كل من ledger versions `20261207123914` و`20261207133801` بجسم SQL المنفذ، ولا يجوز تشغيل الاستيراد أثناء Import Hold.
+- استُعيدت أيضاً ملفات المصدر الحالية:
+  - `20261219150332_revoke_public_execute_from_draft_mutation_impls.sql` يسحب PUBLIC EXECUTE من دالتين داخليتين.
+  - `20261220026000_revoke_public_execute_from_draft_mutation_impls_acl_fix.sql` يعيد نفس السحب داخل معاملة؛ لا يكفي ذلك لإثبات الجسم التاريخي لكل نسخة ledger أو أثرها الفعلي وقت التنفيذ.
+  - `20261220029000_enforce_positive_one_sided_journal_lines.sql` migration idempotent يضيف/يتحقق من constraint القيد أحادي الجانب؛ لا يوجد مبرر لتعديل ledger.
+- لم يُعثر في شجرة migrations الحالية على مصدر باسم `link_subcontract_sheet_invoices` أو `qa_foundation_reconciliation`، لذلك لا تزال أجسامهما التاريخية/آثارهما غير مستردة. لا يتم اختلاق migration أو replay أو حذف ledger rows.
+- لا تغييرات على Production أو Test DB، ولا عمليات نشر أو استيراد أو حركات محاسبية/مخزنية. جميع عمليات هذه المتابعة كانت قراءة GitHub وقراءة migration ledgers فقط.
