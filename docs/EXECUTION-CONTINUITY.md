@@ -789,3 +789,16 @@ Read-only checks on Supabase Test (`zscquwqjcjdzswbwzvsc`):
 - Static security-contract script on main covers direct-write restrictions, Super Admin protection, self-edit prevention, complete branch scope, permission/module ceilings, inherit semantics, snapshot read error handling, rollback error detection, and Auth cleanup checks.
 
 Runtime limitations: this session has no Supabase Edge Function invoke/HTTP action and the connected Browser read failed because the selected browser context was unavailable. No user password, session token, or Auth service secret is available through authorized tools. Therefore actual authenticated positive/negative requests, update rollback injection, and create/delete cleanup were NOT executed. Do not create an Auth user through direct SQL or assign the currently unassigned profile as a shortcut. Keep user-management runtime gate PARTIAL until the deployed function is exercised through the app with a disposable Test identity/session or an authorized invocation path. No Auth users, profiles, roles, branches, or access rows were changed.
+
+## متابعة مراجعة تكرارات Migration — 2026-12-21 (قراءة مصدرية)
+
+- تمت مراجعة ملفات المصدر الحالية الخاصة بتكرارات فواتير الشراء على main:
+  - 20261220130000_purchase_invoice_display.sql: النسخة الأساسية لحساب إجمالي فاتورة الشراء وتكاليف قيود Manager المصاحبة.
+  - 20261220130200_purchase_invoice_display_tax_and_clamp.sql: تضيف ضريبة الفاتورة إلى الإجمالي وتمنع الإجمالي الأساسي السالب.
+  - 20261220130700_purchase_invoice_display_refund_parity.sql: تجعل الرصيد المتبقي متسقاً مع outstanding_amount المحسوب من settlement RPC، مع إبقاء تكاليف القيود المصاحبة كتعديل منفصل.
+  - 20261220130100_purchase_invoice_register_display.sql: تضيف ملخص الصفحة ومجاميع المقبوض/المرتجع/المتبقي وكميات البنود.
+  - 20261220130800_purchase_invoice_register_cost_filter_parity.sql: تضيف دالة تكلفة إضافية وتعيد تعريف invoice_register ليدخل تأثير التكلفة في العرض والفرز/التصفية.
+- هذا يثبت وجود تطور وظيفي متعمد في مصدر main، ولا يثبت أن كل واحدة من نسخ ledger الأربع لكل اسم تمثل هذه الملفات واحداً بواحد؛ لا تتوفر حتى الآن الأجسام التاريخية التي نفذتها كل عملية apply أو ربط موثوق بين version وملف SQL.
+- بالنسبة إلى enforce_positive_one_sided_journal_lines: مصدر main هو migration idempotent يتحقق من وجود constraint مكافئ قبل الإضافة؛ وسجل التدقيق السابق يثبت أن إعادة التطبيق الثانية لم تحدث تغييراً في schema. لا تحذف أي صف ledger.
+- بالنسبة إلى revoke_public_execute_from_draft_mutation_impls: ملف المصدر يسحب EXECUTE من PUBLIC عن دالتين داخليتين محددتين فقط. التكرار في ledger لا يثبت أن كل تطبيق كان مطابقاً؛ يلزم historical body/effect evidence قبل أي repair.
+- تم إبقاء R1 مفتوحاً: لا يزال يلزم استرداد SQL المنفذ تاريخياً لكل نسخة ledger أو تصنيفها صراحةً كـ duplicate/no-op مدعوم بدليل التنفيذ. لم يتم تعديل قاعدة بيانات أو تطبيق/إصلاح/حذف أي Migration.
