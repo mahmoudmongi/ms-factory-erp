@@ -160,3 +160,15 @@ This checkpoint supersedes earlier statements in this file about the active Prod
 - Production Worker remains 100% on approved v355. No deployment or traffic mutation.
 - Remaining blockers: R1 migration ledger source/effect reconciliation; R3 independent Data API Exposed Schemas verification (owner-confirmed private unchecked); R5 interactive UI acceptance; R8 fresh Manager receiving/quality/cost evidence; R10 historical FIFO/GL accounting reconciliation. R6/R7 backup and isolated restore drill remain closed.
 - Overall status remains NOT READY.
+
+
+## Superseding live revalidation — 2026-12-21 13:30 +02
+
+- Current `main` HEAD: `569e0401314633361e1c7538f522015a91b24f31`; GitHub CI run `50786830734` completed SUCCESS with build, Edge Functions, and DB invariants all green.
+- Cloudflare Preview build `4e771758-6744-4851-9844-e9802ffd3ff4` built exact SHA above, ran `npm run build` (which invokes `prebuild -> check:all`), and deployed successfully. Preview Worker is version 281 / ID `3547ee94-512f-4f20-ac42-65d7ddb5c4b3` at 100% traffic. Production remains v363 / ID `0c1b19e6-7dfc-4d58-9dcb-46732cc9a997` at 100%; no Production deployment or traffic changes.
+- Cloudflare Preview build trigger is bound to `main`, Test Supabase and `wrangler.dev.jsonc`; Production trigger remains disabled pending explicit approval.
+- Supabase Test read-only security recheck: 103 public base tables, all 103 with RLS; zero public tables with RLS disabled; zero anon SELECT grants on public tables; zero public SECURITY DEFINER routines. Warning-level scan only shows owner-accepted leaked-password protection limitation. Performance info warnings include unused indexes after Test cleanup and no PK on the internal archive table; do not drop indexes based on empty Test data.
+- Current source revalidation: security headers exist in `public/_headers`; both Edge Functions use explicit allowlists; admin user update includes snapshot/rollback with failure reporting; keepalive workflow is read-only. Deployed Test/Production Edge Function source matches `main` for both functions. Runtime user-management tests and interactive UI UAT remain unverified.
+- Prior Production backup + remote checksum + isolated restore drill remains verified at run `50697183276`; do not infer a newer scheduled backup without a fresh run record.
+- Owner's current hold remains absolute: no Manager import until full database backup upload and explicit notice; no warehouse matching, stock reconciliation, GL/accounting/FIFO/settlement work until after import. No such changes were made.
+- Open blockers: migration-ledger per-entry history/effect disposition; independent PostgREST exposed-schema verification (owner previously confirmed `private` unchecked, but connector cannot inspect Dashboard allowlist); interactive browser/viewport UAT; live user-management positive/negative/rollback tests using a disposable Test identity; final Production release approval. Overall status: **NOT READY**.
