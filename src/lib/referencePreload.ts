@@ -1,6 +1,7 @@
 import type { TranslationKey } from "../i18n";
 import { fetchAllRows, getErpScope } from "./erp";
 import { getOrLoadCached } from "./queryCache";
+import { prefetchInvoiceRegister } from "./invoiceRegisterPrefetch";
 import { supabase } from "./supabase";
 
 /**
@@ -9,8 +10,8 @@ import { supabase } from "./supabase";
  * This module never mounts a workspace and never downloads a page chunk: it
  * fills the same scoped query-cache entries the owning pages already load on
  * first open (identical keys and queries), so a first visit served from the
- * cache skips its reference round trips. Transactional/history data (journals,
- * movements, invoices, balances) is never preloaded here.
+ * cache skips its reference round trips. Transactional data is limited to the
+ * first unfiltered invoice-register page, warmed only on sales/purchases intent.
  *
  * Shared `erp-reference:` entries (products, parties, product-units, warehouses,
  * currencies) now use one union-column select and the same active-row filter in
@@ -219,6 +220,11 @@ export function preloadForNavigation(key: TranslationKey): void {
     : key === "parties" || key === "warehouses" ? ["catalog"]
     : key === "sales" || key === "purchases" || key === "manufacturing" ? ["invoice"]
     : [];
-  if (!groups.length || !supabase || !connectionAllowsPreload()) return;
-  void getErpScope().then((scope) => { for (const g of groups) runGroup(g, scope); }).catch(() => undefined);
+  const wantsRegister = key === "sales" || key === "purchases";
+  if ((!groups.length && !wantsRegister) || !supabase || !connectionAllowsPreload()) return;
+  void getErpScope().then((scope) => {
+    for (const g of groups) runGroup(g, scope);
+    if (key === "sales") void prefetchInvoiceRegister(scope, "sales_invoice");
+    if (key === "purchases") void prefetchInvoiceRegister(scope, "purchase_invoice");
+  }).catch(() => undefined);
 }

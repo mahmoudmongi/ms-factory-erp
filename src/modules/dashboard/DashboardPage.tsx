@@ -258,7 +258,7 @@ export default function DashboardPage({language,onNavigate,widgetKeys,chartKeys,
  useEffect(()=>()=>{if(realtimeTimerRef.current)clearTimeout(realtimeTimerRef.current);},[]);
  useEffect(()=>{
   if(!isActive)return;
-  const timer=window.setTimeout(()=>{void getErpScope().then(scope=>prefetchInvoiceRegister(scope,"sales_invoice").then(()=>prefetchInvoiceRegister(scope,"purchase_invoice"))).catch(()=>undefined);},6000);
+  const timer=window.setTimeout(()=>{void getErpScope().then(scope=>prefetchInvoiceRegister(scope,"sales_invoice").then(()=>prefetchInvoiceRegister(scope,"purchase_invoice"))).catch(()=>undefined);},1500);
   return ()=>window.clearTimeout(timer);
  },[isActive]);
  async function openDrilldown(key:string){
