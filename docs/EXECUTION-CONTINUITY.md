@@ -957,3 +957,16 @@ Runtime limitations: this session has no Supabase Edge Function invoke/HTTP acti
 - ملف API2 ZIP يحوي 28 سجل أمر إنتاج لكنه لا يتضمن النصين `MGR-PO-27` أو `MGR-PO-28`؛ كما أن مصفوفات تكاليف الإنتاج وإيصالات الاستلام وخطوط الإيصالات فارغة. لا توجد مستندات فعلية مرفوعة تثبت استلام 27/28.
 - إعادة محاولة قراءة المتصفح المتصل فشلت لأن الاتصال يحتاج سياق المتصفح الأصلي؛ لم يتم فتح صفحات أو تنفيذ نقر/كتابة أو اختبار واجهة. اختبار UI/E2E ما زال محجوباً إلى أن يُفتح ChatGPT في Chrome مع الإضافة المتصلة وبنفس المحادثة.
 - CI run `50837405655` للالتزام السابق `a89438d1adff0247c1b16c7731f1831dca1e0752` اكتمل بنجاح: build وdb-invariants وedge-functions.
+
+## تطبيق حماية كميات فواتير Manager على Production — 2026-12-21
+
+- وافق المالك صراحةً على تطبيق migration `20261221151501_hold_manager_purchase_invoice_missing_quantities_preserve_refs.sql` على Production.
+- قبل التنفيذ: مشروع Production `kgnucuzqiauufyiageez` كان `ACTIVE_HEALTHY`، والـmigration غير موجودة في ledger.
+- مصدر SQL جرى جلبه مباشرة من `main`، Git blob SHA `e3bd801796deac3d82bdb489fe8418e3e311b355`، بطول 18,010 حرفاً. طُبق عبر Supabase migration API وكانت النتيجة `success: true`.
+- تحقق ما بعد التطبيق:
+  - Production ledger يحتوي `20261221161315 hold_manager_purchase_invoice_missing_quantities_preserve_refs`.
+  - تعريف `private.import_manager_purchase_invoice_drafts(uuid,uuid)` يحجز الفاتورة كاملة عند وجود كمية ناقصة؛ لا يحتوي fallback القديم `v_qty:=1`؛ ويحتفظ برسالة صريحة بأن الكمية لم تُستنتج.
+  - صلاحيات التنفيذ: anon=false، authenticated=false، service_role=true؛ لم تُفتح صلاحية RPC للمستخدمين.
+  - مشروع Production ما زال `ACTIVE_HEALTHY`.
+  - Supabase issue scan اكتمل لكل الفئات؛ التحذير الوحيد هو leaked-password protection disabled، وهو مستثنى بقرار المالك السابق.
+- لم تُشغّل أي عملية استيراد، ولم تُنشأ فواتير أو قيود أو حركات مخزون أو تخصيصات. التغيير DDL على دالة الاستيراد فقط، مع إبقاء Import Hold سارياً.
