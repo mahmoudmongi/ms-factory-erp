@@ -17,6 +17,7 @@ import { useErpRealtimeRefresh } from "../../lib/realtime";
 import { resolveProductImageUrls } from "../../lib/attachments";
 import { AttachmentViewer, DocumentAttachmentsPanel, ProductImageButton, type AttachmentViewTarget } from "../../components/attachments";
 import { getOrLoadCached, invalidateQueryCache } from "../../lib/queryCache";
+import { INVOICE_REGISTER_CACHE_TTL_MS } from "../../lib/invoiceRegisterPrefetch";
 import { docStatusLabel, paymentStatusLabel } from "../../lib/labels";
 import { usePartyBalances, partyBalanceLabel } from "../../lib/partyBalances";
 import { useCreateIntent } from "../../lib/createIntent";
@@ -232,7 +233,7 @@ export default function PurchaseInvoicePage({language,canWrite=false,isActive=tr
    const referenceKey=`erp-reference:${scope.userId}:${scope.organizationId}:${scope.branchId}:`;
    const operationalKey=`erp-purchase-operational:${scope.userId}:${scope.organizationId}:${scope.branchId}:`;
    const filterKey=JSON.stringify({page:invoicePage,search:invoiceSearch.trim(),status:invoiceStatus,party:invoiceParty,currency:invoiceCurrency,warehouse:invoiceWarehouse,min:invoiceMin,max:invoiceMax,from:dateRange.from,to:dateRange.to,sort:invoiceSortKey,direction:invoiceSortDirection,language});
-   const registerPromise=cachedResult<any>(buildInvoiceRegisterDataQuery("document_id,document_number,document_date,status,party_id,party_code,party_name_ar,party_name_en,currency_code,due_date,notes,warehouse_id,warehouse_name_ar,warehouse_name_en,journal_id,header_discount_amount,invoice_total,paid_amount,returned_amount,outstanding_amount,payment_status").eq("branch_id",scope.branchId).eq("document_type","purchase_invoice").range(invoicePage*invoicePageSize,(invoicePage+1)*invoicePageSize-1),operationalKey+"register:"+filterKey,force);
+   const registerPromise=cachedResult<any>(buildInvoiceRegisterDataQuery("document_id,document_number,document_date,status,party_id,party_code,party_name_ar,party_name_en,currency_code,due_date,notes,warehouse_id,warehouse_name_ar,warehouse_name_en,journal_id,header_discount_amount,invoice_total,paid_amount,returned_amount,outstanding_amount,payment_status").eq("branch_id",scope.branchId).eq("document_type","purchase_invoice").range(invoicePage*invoicePageSize,(invoicePage+1)*invoicePageSize-1),operationalKey+"register:"+filterKey,force,INVOICE_REGISTER_CACHE_TTL_MS);
    // Row first, everything else after: the register query must not compete
    // with reference/count queries for the same connection pool.
    const i=await registerPromise;

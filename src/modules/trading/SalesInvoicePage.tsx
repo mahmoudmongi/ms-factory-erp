@@ -17,6 +17,7 @@ import { useErpRealtimeRefresh } from "../../lib/realtime";
 import { resolveProductImageUrls } from "../../lib/attachments";
 import { AttachmentViewer, DocumentAttachmentsPanel, ProductImageButton, type AttachmentViewTarget } from "../../components/attachments";
 import { getOrLoadCached, invalidateQueryCache } from "../../lib/queryCache";
+import { INVOICE_REGISTER_CACHE_TTL_MS } from "../../lib/invoiceRegisterPrefetch";
 import { docStatusLabel, paymentStatusLabel } from "../../lib/labels";
 import { usePartyBalances, partyBalanceLabel } from "../../lib/partyBalances";
 import { useCreateIntent } from "../../lib/createIntent";
@@ -211,7 +212,7 @@ export default function SalesInvoicePage({language,canWrite=false,initialDocumen
    // Stage 1 — the register page and its counters only. invoice_register
    // already returns invoice_total/paid/returned/outstanding/payment_status/
    // warehouse/journal, so the table renders without any per-invoice detail.
-   const registerPromise=cachedResult<any>(buildInvoiceRegisterDataQuery("document_id,document_number,document_date,status,party_id,party_code,party_name_ar,party_name_en,currency_code,due_date,notes,warehouse_id,warehouse_name_ar,warehouse_name_en,journal_id,header_discount_amount,invoice_total,paid_amount,returned_amount,outstanding_amount,payment_status").eq("branch_id",scope.branchId).eq("document_type","sales_invoice").range(invoicePage*invoicePageSize,(invoicePage+1)*invoicePageSize-1),operationalKey+"register:"+filterKey,force);
+   const registerPromise=cachedResult<any>(buildInvoiceRegisterDataQuery("document_id,document_number,document_date,status,party_id,party_code,party_name_ar,party_name_en,currency_code,due_date,notes,warehouse_id,warehouse_name_ar,warehouse_name_en,journal_id,header_discount_amount,invoice_total,paid_amount,returned_amount,outstanding_amount,payment_status").eq("branch_id",scope.branchId).eq("document_type","sales_invoice").range(invoicePage*invoicePageSize,(invoicePage+1)*invoicePageSize-1),operationalKey+"register:"+filterKey,force,INVOICE_REGISTER_CACHE_TTL_MS);
    // Let the register query run alone so concurrent count/reference queries
    // cannot delay the rows the user is waiting for.
    const i=await registerPromise;

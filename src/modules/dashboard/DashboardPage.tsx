@@ -7,6 +7,7 @@ import { printInvoiceDocument, shareInvoiceDocument, type InvoiceDocumentData } 
 import type { Language, TranslationKey } from "../../i18n";
 import { supabase } from "../../lib/supabase";
 import { getErpScope, getDatabaseError, fetchRowsInChunks, localDateString } from "../../lib/erp";
+import { prefetchInvoiceRegister } from "../../lib/invoiceRegisterPrefetch";
 import { getOrLoadCached, invalidateQueryCache } from "../../lib/queryCache";
 import DateRangeFilter from "../../components/DateRangeFilter";
 import { companyDisplayName, getCachedBranding } from "../../lib/branding";
@@ -255,6 +256,11 @@ export default function DashboardPage({language,onNavigate,widgetKeys,chartKeys,
  }
  useErpRealtimeRefresh(() => { invalidateQueryCache("erp-dashboard:"); if(!isActive){dashboardDirtyRef.current=true;return;} const now=Date.now(); const wait=Math.max(0,8000-(now-realtimeReloadRef.current)); if(wait===0){realtimeReloadRef.current=now;void load(true);return;} if(realtimeTimerRef.current)return; realtimeTimerRef.current=setTimeout(()=>{realtimeTimerRef.current=null;realtimeReloadRef.current=Date.now();if(isActive)void load(true);},wait); }, ["documents","stock_movements","journals","cash_documents","cash_transfers","sales_deliveries","purchase_receipts","sales_returns","purchase_returns","stock_counts","stock_transfers","production_orders","subcontract_jobs","cash_boxes","bank_accounts","treasury_opening_balances","warehouses","cost_centers"], isActive);
  useEffect(()=>()=>{if(realtimeTimerRef.current)clearTimeout(realtimeTimerRef.current);},[]);
+ useEffect(()=>{
+  if(!isActive)return;
+  const timer=window.setTimeout(()=>{void getErpScope().then(scope=>prefetchInvoiceRegister(scope,"sales_invoice").then(()=>prefetchInvoiceRegister(scope,"purchase_invoice"))).catch(()=>undefined);},6000);
+  return ()=>window.clearTimeout(timer);
+ },[isActive]);
  async function openDrilldown(key:string){
    const drillAliases:Record<string,string>={kManufactured:"manufactured",kCash:"cashBankCombined",kReceivable:"receivables",kPayable:"payables",kAvgSale:"salesInvoices",kSalesCount:"salesInvoices",kPurCount:"purchaseInvoices",kAvgPur:"purchaseInvoices",kNetProfit:"net",kStockValue:"inventoryValue",kMargin:"net",kSaleReturns:"salesReturns",kPurReturns:"purchaseReturns",kCashIn:"cashIn",kCashOut:"cashOut",kNetCash:"netCash",kWorking:"working",kProduced:"producedReceipts",kStockMovements:"stockMovements",kLowStock:"lowStock",kCustomers:"customersOnly",kSuppliers:"suppliersOnly",kIncome:"revenue",kExpensesVal:"expenses",kGrossMargin:"grossMargin",kCashBoxes:"cashBoxes",kOpenProduction:"openOrders",kMoves:"periodMoves",kStockUnits:"inventoryItems"};
   const drillKey=drillAliases[key]||key;
