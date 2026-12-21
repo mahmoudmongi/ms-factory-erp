@@ -876,3 +876,16 @@ Runtime limitations: this session has no Supabase Edge Function invoke/HTTP acti
   - بحث GitHub في تاريخ commits لم يعثر على commits باسم `link_subcontract_sheet_invoices` أو `qa_foundation_reconciliation` أو `qa_foundation_integrity_alignment` أو `discharge_rework_materials`. تظل هذه الأجسام التاريخية/الآثار غير مستردة من المصادر المتاحة.
 - R1 لا يزال مفتوحاً؛ لا replay أو حذف أو تعديل ledger rows. R3 لا يزال مفتوحاً حتى إثبات إعداد Data API Exposed Schemas وExtra Search Path من Dashboard.
 - لا توجد تغييرات على بيانات أو schema أو privileges في أي من قواعد البيانات، ولا نشر Workers، ولا تشغيل استيراد Manager، ولا قيود أو حركات مالية/مخزنية.
+
+
+## فحص ملفات تصدير Manager المرفوعة — تحضير فقط دون استيراد — 2026-12-21
+
+- تم فحص بنية `Manager-API2-Exports.zip` فقط للتحقق من سلامة الحزمة وعدد السجلات، دون نسخ بيانات أعمال إلى قاعدة البيانات أو تعديلها.
+- الحزمة تحتوي على 43 ملف JSON مطابقاً لـ43 مدخلاً في `export-manifest-20261206-192147.json`. كل الملفات موجودة وصالحة JSON، ولكل ملف حقل بيانات واحد من نوع array، وعدد عناصره يطابق `records` في manifest، كما يطابق `totalRecords`/ `expectedRecords`. الإجمالي 2,364 سجل عبر 23 endpoint غير فارغ؛ 20 endpoint سجلها صفر وفق manifest (لا تعتبر أخطاء تصدير).
+- ملفات Excel المرفوعة تطابق عدد تفاصيل السجلات المعلن في الحزمة:
+  - `Sales-Details-New.xlsx`: ‏218 صف بيانات، مقابل 218 sales invoice lines.
+  - `Items Details.xlsx`: ‏71 صف بيانات، مقابل 71 inventory items.
+  - `Pur_ Item_Details.xlsx`: ‏203 صف بيانات، مقابل 203 purchase invoice lines.
+- هذه المطابقة تثبت اتساق أعداد الصفوف فقط، ولا تثبت اكتمال العلاقات أو صحة الأرصدة أو حداثة البيانات. تاريخ الحزمة 2026-12-06، لذا لا تُعامل كنسخة حية أو أحدث تصدير حتى تاريخ المراجعة.
+- محتويات ZIP هي API2 JSON exports وmanifest؛ لا يحتوي على ملف Manager بصيغة `.manager`. لا تُستأنف عملية الاستيراد من هذه الحزمة أو ملفات Excel، لأن قرار المالك السابق بتأجيل الاستيراد لحين رفع ملف `.manager` الكامل وإذن الاستئناف ما زال سارياً.
+- لم تُعرض قيم أو بيانات شخصية/مالية في هذا الفحص، ولم تُنفذ أي كتابة أو استيراد أو تعديل على Test أو Production.
