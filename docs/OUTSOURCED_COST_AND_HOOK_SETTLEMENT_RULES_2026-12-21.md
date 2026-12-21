@@ -180,3 +180,62 @@ Total proposed clearing: Dr 2210 EGP 8,800; Cr 7200 EGP 8,700; Cr 6120 EGP 100. 
 ### Backup and CI evidence
 
 A fresh Production backup was completed before the owner-approved data transaction on 2026-12-21. GitHub Actions backup run `50757215754` completed successfully: dump and remote upload succeeded, remote SHA/size validation succeeded, and restore into an isolated PostgreSQL service plus key-table checks succeeded. The associated CI run `50757215652` passed build, Edge Functions, and DB invariants.
+
+
+## Owner approval and accounting clearing executed — 2026-12-21
+
+The owner explicitly approved the seven-journal clearing/reclassification package. Before posting, the Production source journals, exact account UUIDs, branch permission, and open financial periods were revalidated. A dry-run transaction created and posted all seven journals successfully, then rolled back. The production transaction was then committed.
+
+### Posted clearing journals
+
+| Journal | Source allocation | Debit | Credit | Amount EGP |
+|---|---|---:|---:|---:|
+| MFS-CLR-MGR-P26-PO14 | Ref 26 / MGR-PO-14 | 2210 | 7200 | 1,380.92 |
+| MFS-CLR-MGR-P26-PO15 | Ref 26 / MGR-PO-15 | 2210 | 7200 | 1,704.45 |
+| MFS-CLR-MGR-P26-PO16 | Ref 26 / MGR-PO-16 | 2210 | 7200 | 994.26 |
+| MFS-CLR-MGR-P26-PO17 | Ref 26 / MGR-PO-17 | 2210 | 7200 | 1,420.37 |
+| MFS-CLR-MGR-P39-PO22 | Ref 39 / MGR-PO-22 | 2210 | 7200 | 1,600.00 |
+| MFS-CLR-MGR-P77-PO15-EMB | Ref 77 embroidery / MGR-PO-15 | 2210 | 7200 | 1,600.00 |
+| MFS-CLR-MGR-P77-PO15-FRT | Ref 77 freight / MGR-PO-15 | 2210 | 6120 | 100.00 |
+
+All seven journals are posted and balanced (14 lines). Total debit is EGP 8,800; total credit is EGP 8,800. The journals use the exact account IDs already present on the original source and cost journals, not an ambiguous account-code lookup.
+
+### Verified accounting treatment
+
+- Production cost/WIP remains EGP 8,800: ref 26 net EGP 5,500, ref 39 EGP 1,600, ref 77 EGP 1,700.
+- Accrued manufacturing liability 2210 is cleared for these seven allocations by Dr 2210 EGP 8,800.
+- Expense reclassification is Cr 7200 EGP 8,700 and Cr 6120 EGP 100.
+- Ref 26 source journal remains intact: Dr 7200 EGP 5,576, Cr supplier AP 2100 EGP 5,500, Cr purchase discount 4910 EGP 76. The EGP 5,500 reclassification is the net capitalized cost; the separate EGP 76 discount remains visible in 4910.
+- Ref 39 source journal remains intact: Dr 7200 / Cr supplier AP 2100 EGP 1,600.
+- Ref 77 source journal remains intact: Dr 7200 EGP 1,600 + Dr 6120 EGP 100 / Cr supplier AP 2100 EGP 1,700.
+- Original supplier AP credit across refs 26/39/77 remains EGP 8,800. No AP line, supplier attribution, payment allocation, source invoice, stock quantity, receipt, or stock movement was changed by the clearing package.
+- Each journal was posted through `private.post_journal_impl`, which performed standard balance, account, permission, and open-period validation and wrote its posting audit record.
+
+### Mandatory rule for every future Manager import batch
+
+The above seven journals are a concrete accounting pattern to apply only after source evidence and destination allocation are validated. Do not blindly replay these amounts or assume every supplier invoice is a manufacturing cost.
+
+For any future invoice where (a) the source companion journal already debits an expense account and credits supplier AP, and (b) the same invoice line is capitalized into a production/subcontract cost row that triggers Dr 1310 / Cr 2210:
+
+1. Keep the original source companion journal and supplier AP line unchanged. It is the invoice liability; it is not a payment and must not be duplicated.
+2. Link each cost row to the exact source invoice line and exact production job/operation allocation using immutable batch/source-row identity. Require explicit allocations when one source line is split across jobs.
+3. Calculate the net production allocation after documented discounts. Never apply a discount twice. Keep freight and other separately evidenced production charges in distinct cost types and expense accounts.
+4. The production-cost trigger posts WIP Dr 1310 / accrued manufacturing Cr 2210. For the amount actually capitalized, create the corresponding clearing/reclassification entry Dr 2210 / Cr the exact source expense account (e.g. 7200 for outsourced operation, 6120 for freight). Use exact account IDs from the source journal; do not select a possibly duplicated account by code alone.
+5. Reconcile the clearing amount to the net production-cost allocation, not the gross invoice total. A discount already credited to 4910 remains separately recorded; do not reverse it or reclassify it again.
+6. Require idempotency by source batch + document type + supplier + invoice date + invoice reference + source line key/index + destination allocation. A replay must not create another cost row or another clearing journal.
+7. If supplier, source expense account, source invoice journal, destination job/operation, discount allocation, freight classification, or amount reconciliation is ambiguous, keep the line pending review. Never infer a job from date/amount alone.
+8. Do not create a clearing entry for a cost that is not actually capitalized into WIP. Do not clear unrelated source invoice expenses, supplier AP, or payment settlements.
+9. The import should commit cost rows, linked source identities, and clearing journals atomically after a complete dry-run. If any line fails validation, roll back the entire linked allocation batch or leave it in a review state; do not partially mark the batch loaded.
+10. Until operation-level cost linkage and source-row idempotency are implemented and tested in Test, keep stage-specific imports in review; do not mark them loaded or silently store them as generic job costs.
+
+### Future import acceptance checks
+
+For each batch, produce a source-to-destination reconciliation showing gross source lines, discounts, freight, net capitalized cost, job/operation allocations, source AP credits, WIP debits, accrued-liability clearings, and expense reclassifications. Require:
+- allocated net production cost = posted WIP amount = clearing debit to 2210;
+- clearing credits by expense account = capitalized net amounts by source expense account;
+- supplier AP remains equal to the source invoice journal and is never touched by the clearing journal;
+- every journal is balanced and posted once;
+- duplicate source-row replay produces zero additional financial or production records;
+- ambiguous or stale source rows remain pending and visible.
+
+**Scope warning:** This rule is validated for the three reconciled references 26, 39, and 77 only. Other historical Manager invoice references must be audited individually before any automatic reclassification is applied.
