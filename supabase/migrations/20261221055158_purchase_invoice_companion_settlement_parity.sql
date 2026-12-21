@@ -572,8 +572,8 @@ as $$
       when greatest(0,coalesce(s.outstanding_amount,t.base_total+t.extra))<=0.005 then 'settled'
       when coalesce(s.paid_amount,0)>0 or coalesce(s.returned_amount,0)>0 then 'partial' else 'unpaid' end,
     t.costs
-  from totals t left join settlements s on s.invoice_document_id=t.id;;
-
+  from totals t left join settlements s on s.invoice_document_id=t.id;
+$;
 
 -- Keep register filters/pagination pushable into the source relations while joining
 -- settlement rows set-wise (never through a per-document LATERAL subquery).
