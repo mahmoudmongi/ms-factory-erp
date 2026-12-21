@@ -139,9 +139,11 @@ export default function SalesInvoicePage({language,canWrite=false,initialDocumen
  const [oneStepDate,setOneStepDate]=useState(localDateString());
  const [oneStepLines,setOneStepLines]=useState<{id:string;product_id:string;product_search:string;variant_id:string;quantity:string;price:string;discount:string;unit_code:string;conversion_to_base:string}[]>([{id:"line-1",product_id:"",product_search:"",variant_id:"",quantity:"",price:"",discount:"",unit_code:"",conversion_to_base:"1"}]);
 
- function buildInvoiceRegisterQuery(selectFields:string,head=false,statusOverride?:string){
+ function buildRegisterQuery(selectFields:string,head=false,statusOverride?:string,countMode:"exact"|"none"="exact"){
   if(!supabase)throw new Error(ar?"اتصال قاعدة البيانات غير مهيأ. تحقق من إعدادات الاتصال ثم حاول مرة أخرى.":"Database connection is not configured. Check the connection settings and try again.");
-  let query=(supabase as any).from("invoice_register").select(selectFields,{count:"exact",head});
+  let query=countMode==="none"
+   ?(supabase as any).from("invoice_register").select(selectFields,head?{head}:undefined)
+   :(supabase as any).from("invoice_register").select(selectFields,{count:"exact",head});
   const effectiveStatus=statusOverride??invoiceStatus;
   if(effectiveStatus!=="all")query=query.eq("status",effectiveStatus);
   if(statusOverride&&invoiceStatus!=="all"&&invoiceStatus!==statusOverride)query=query.eq("status","__no_matching_status__");
@@ -156,6 +158,12 @@ export default function SalesInvoicePage({language,canWrite=false,initialDocumen
   if(invoiceMax!=="")query=query.lte("invoice_total",Number(invoiceMax));
   const sortColumn:Record<string,string>={number:"document_number",date:"document_date",customer:ar?"party_name_ar":"party_name_en",warehouse:ar?"warehouse_name_ar":"warehouse_name_en",total:"invoice_total",paid:"paid_amount",returned:"returned_amount",outstanding:"outstanding_amount",payment:"payment_status",status:"status",journal:"journal_id",notes:"notes"};
   return query.order(sortColumn[invoiceSortKey]||"document_date",{ascending:invoiceSortDirection==="asc",nullsFirst:false}).order("document_id",{ascending:true});
+ }
+ function buildInvoiceRegisterQuery(selectFields:string,head=false,statusOverride?:string){
+  return buildRegisterQuery(selectFields,head,statusOverride,"exact");
+ }
+ function buildInvoiceRegisterDataQuery(selectFields:string){
+  return buildRegisterQuery(selectFields,false,undefined,"none");
  }
  const loadTokenRef=useRef(0);
  const openTokenRef=useRef(0);
@@ -203,23 +211,26 @@ export default function SalesInvoicePage({language,canWrite=false,initialDocumen
    // Stage 1 — the register page and its counters only. invoice_register
    // already returns invoice_total/paid/returned/outstanding/payment_status/
    // warehouse/journal, so the table renders without any per-invoice detail.
-   const registerPromise=cachedResult<any>(buildInvoiceRegisterQuery("document_id,document_number,document_date,status,party_id,party_code,party_name_ar,party_name_en,currency_code,due_date,notes,warehouse_id,warehouse_name_ar,warehouse_name_en,journal_id,header_discount_amount,invoice_total,paid_amount,returned_amount,outstanding_amount,payment_status,search_text").eq("branch_id",scope.branchId).eq("document_type","sales_invoice").range(invoicePage*invoicePageSize,(invoicePage+1)*invoicePageSize-1),operationalKey+"register:"+filterKey,force);
+   const registerPromise=cachedResult<any>(buildInvoiceRegisterDataQuery("document_id,document_number,document_date,status,party_id,party_code,party_name_ar,party_name_en,currency_code,due_date,notes,warehouse_id,warehouse_name_ar,warehouse_name_en,journal_id,header_discount_amount,invoice_total,paid_amount,returned_amount,outstanding_amount,payment_status").eq("branch_id",scope.branchId).eq("document_type","sales_invoice").range(invoicePage*invoicePageSize,(invoicePage+1)*invoicePageSize-1),operationalKey+"register:"+filterKey,force);
    // Let the register query run alone so concurrent count/reference queries
    // cannot delay the rows the user is waiting for.
    const i=await registerPromise;
    if(token!==loadTokenRef.current)return;
    if(i.error)throw i.error;
    const invoiceRows=(i.data||[]).map((row:any)=>({...row,id:row.document_id})) as Invoice[];
-   setInvoiceTotalCount(i.count||0);
+   // Show rows before the exact total arrives; pagination corrects itself.
+   setInvoiceTotalCount(invoiceRows.length);
    setInvoices(invoiceRows);
    setLoading(false);
-   const [postedCountResult,draftCountResult]=await Promise.all([
+   const [postedCountResult,draftCountResult,totalCountResult]=await Promise.all([
     cachedResult<any>(buildInvoiceRegisterQuery("document_id",true,"posted").eq("branch_id",scope.branchId).eq("document_type","sales_invoice"),operationalKey+"posted-count:"+filterKey,force),
     cachedResult<any>(buildInvoiceRegisterQuery("document_id",true,"draft").eq("branch_id",scope.branchId).eq("document_type","sales_invoice"),operationalKey+"draft-count:"+filterKey,force),
+    cachedResult<any>(buildInvoiceRegisterQuery("document_id",true).eq("branch_id",scope.branchId).eq("document_type","sales_invoice"),operationalKey+"total-count:"+filterKey,force),
    ]);
    if(token!==loadTokenRef.current)return;
    if(!postedCountResult.error)setPostedInvoiceCount(postedCountResult.count||0);
    if(!draftCountResult.error)setDraftInvoiceCount(draftCountResult.count||0);
+   if(!totalCountResult.error)setInvoiceTotalCount(totalCountResult.count||0);
    // Stage 2 — reference lists plus variant/unit maps for the pickers. This
    // never blocks the register, which is already on screen.
    const [p,pa,w,cur,unitResult,org,setup]=await Promise.all([
