@@ -140,3 +140,10 @@ This checkpoint supersedes earlier statements in this file about the active Prod
 ### Safety
 - No Production database, Auth, stock, journal, settlement, FIFO, GL, or Manager business-data change was made in this checkpoint.
 - Leaked Password Protection remains the owner-accepted paid-plan limitation; no Auth setting was changed.
+
+### Additional live schema parity spot-check — 2026-12-21 02:06 +02:00
+- Production/Test read-only catalog counts: 103 public base tables, 11 views, 190 public policies, 626 indexes, 68 public user triggers, 943 public constraints in each.
+- Exact catalog hashes match for public policies, views, indexes, and user triggers. Primary, foreign-key, and unique constraints match by type and definition.
+- CHECK constraints: cash_document_tenders matches; journal_lines and stock_movements have naming differences but equivalent enforcement. Production has a redundant journal_lines one-sided check. No DDL was performed.
+- Cron job history: both projects show 168 successful runs and zero failures in the rolling seven-day query; latest recorded run 2026-12-21 00:05 UTC.
+- Migration ledger totals remain Production 453 rows / 450 distinct names / 3 duplicate normalized groups; Test 440 rows / 426 distinct names / 10 duplicate normalized groups. No ledger edits.
