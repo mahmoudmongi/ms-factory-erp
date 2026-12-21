@@ -18,6 +18,13 @@ from public.journals j
 where j.status = 'posted'
   and not exists (select 1 from public.journal_lines l where l.journal_id = j.id);
 
+\echo '2b) details of posted journals without lines'
+select j.id, j.journal_number, j.journal_date, j.branch_id, j.description, j.posted_at, j.created_by
+from public.journals j
+where j.status = 'posted'
+  and not exists (select 1 from public.journal_lines l where l.journal_id = j.id)
+order by j.journal_date;
+
 \echo '3) posted sales invoices without journal_id'
 select count(*) as posted_sales_invoices_without_journal
 from public.sales_invoices si
@@ -56,3 +63,9 @@ limit 50;
 select count(*) as zero_quantity_movements
 from public.stock_movements
 where quantity_in = 0 and quantity_out = 0;
+
+\echo '8b) details of zero-quantity stock movements'
+select id, movement_date, movement_type, warehouse_id, product_id, source_document_id, created_by
+from public.stock_movements
+where quantity_in = 0 and quantity_out = 0
+order by movement_date;
