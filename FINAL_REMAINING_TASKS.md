@@ -172,3 +172,9 @@ This checkpoint supersedes earlier statements in this file about the active Prod
 - Prior Production backup + remote checksum + isolated restore drill remains verified at run `50697183276`; do not infer a newer scheduled backup without a fresh run record.
 - Owner's current hold remains absolute: no Manager import until full database backup upload and explicit notice; no warehouse matching, stock reconciliation, GL/accounting/FIFO/settlement work until after import. No such changes were made.
 - Open blockers: migration-ledger per-entry history/effect disposition; independent PostgREST exposed-schema verification (owner previously confirmed `private` unchecked, but connector cannot inspect Dashboard allowlist); interactive browser/viewport UAT; live user-management positive/negative/rollback tests using a disposable Test identity; final Production release approval. Overall status: **NOT READY**.
+
+
+## Latest Production backup proof — 2026-12-21 13:40 +02
+- Latest workflow run `50757583871` completed SUCCESS at 08:16 UTC. Remote dump and manifest verified by downloaded SHA-256/size; `pg_restore --list` and isolated Supabase PostgreSQL restore passed; 103 public tables and 2 organizations verified.
+- Dump: `ms-factory-erp-production-2026-12-21-08-13-49.dump`, 3,758,227 bytes, SHA-256 `9ca649e341110aae97aa431d3580b05d35a3b814fc39269d72f663f21c71237d`.
+- Production backup/restore is currently evidenced as healthy. Keep monitoring daily runs; this does not authorize any Production business-data changes.
