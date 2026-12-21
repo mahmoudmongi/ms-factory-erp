@@ -51,28 +51,58 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 20
-      - name: Install PostgreSQL 17 client and AWS CLI
+      - name: Install AWS CLI
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq awscli
+      - name: Configure PostgreSQL tools from the matching Supabase service container
         run: |
           set -euo pipefail
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq ca-certificates curl gnupg awscli
-          sudo install -d /usr/share/postgresql-common/pgdg
-          curl -fsSL https://www.postgresql.org/media/keys/ACCC4CF8.asc | sudo gpg --dearmor -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.gpg
-          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.gpg] https://apt.postgresql.org/pub/repos/apt $(. /etc/os-release && echo "$VERSION_CODENAME")-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq postgresql-client-17
-      - name: Verify PostgreSQL 17 client versions
-        env:
-          EXPECTED_POSTGRES_MAJOR: '17'
-        run: |
+          service_container="$(docker ps --filter 'ancestor=supabase/postgres:17.12.0.010' -q | head -n 1)"
+          test -n "$service_container"
+          echo "PG_TOOL_CONTAINER=$service_container" >> "$GITHUB_ENV"
+          cat > "$RUNNER_TEMP/pg_dump17" <<'SH'
+          #!/usr/bin/env bash
           set -euo pipefail
-          dump_major="$(pg_dump --version | awk '{print $3}' | cut -d. -f1)"
-          restore_major="$(pg_restore --version | awk '{print $3}' | cut -d. -f1)"
-          printf 'PostgreSQL major versions — expected=%s pg_dump=%s pg_restore=%s\n' "$EXPECTED_POSTGRES_MAJOR" "$dump_major" "$restore_major"
-          test "$dump_major" = "$EXPECTED_POSTGRES_MAJOR"
-          test "$restore_major" = "$EXPECTED_POSTGRES_MAJOR"
+          if [[ "\${1:-}" == "--version" ]]; then
+            docker exec "$PG_TOOL_CONTAINER" pg_dump --version
+            exit
+          fi
+          args=()
+          output_file=""
+          while (($#)); do
+            if [[ "$1" == "--file" ]]; then
+              output_file="$2"
+              shift 2
+            else
+              args+=("$1")
+              shift
+            fi
+          done
+          test -n "$output_file"
+          docker exec "$PG_TOOL_CONTAINER" pg_dump "\${args[@]}" > "$output_file"
+          SH
+          cat > "$RUNNER_TEMP/pg_restore17" <<'SH'
+          #!/usr/bin/env bash
+          set -euo pipefail
+          if [[ "\${1:-}" == "--version" ]]; then
+            docker exec "$PG_TOOL_CONTAINER" pg_restore --version
+            exit
+          fi
+          if [[ "\${1:-}" == "--list" && -n "\${2:-}" ]]; then
+            docker cp "$2" "$PG_TOOL_CONTAINER:/tmp/backup-check.dump"
+            docker exec "$PG_TOOL_CONTAINER" pg_restore --list /tmp/backup-check.dump
+            docker exec "$PG_TOOL_CONTAINER" rm -f /tmp/backup-check.dump
+            exit
+          fi
+          echo "Unsupported pg_restore wrapper arguments" >&2
+          exit 2
+          SH
+          chmod +x "$RUNNER_TEMP/pg_dump17" "$RUNNER_TEMP/pg_restore17"
+          docker exec "$service_container" pg_dump --version
+          docker exec "$service_container" pg_restore --version
       - name: Dump Production database and upload to Backblaze B2
         env:
+          PG_DUMP_BIN: ${{ runner.temp }}/pg_dump17
+          PG_RESTORE_BIN: ${{ runner.temp }}/pg_restore17
           DATABASE_URL: ${{ secrets.PRODUCTION_DATABASE_URL }}
           EXPECTED_SUPABASE_PROJECT_REF: kgnucuzqiauufyiageez
           BACKUP_LABEL: production
@@ -84,10 +114,10 @@ jobs:
         run: node scripts/backup-db.mjs
       - name: Verify remote backup and restore into isolated PostgreSQL
         env:
-          B2_BUCKET: ${{ secrets.B2_BUCKET }}
-          B2_KEY_ID: ${{ secrets.B2_KEY_ID }}
-          B2_APP_KEY: ${{ secrets.B2_APP_KEY }}
-          B2_REGION: ${{ secrets.B2_REGION }}
+          B2_BUCKET: \${{ secrets.B2_BUCKET }}
+          B2_KEY_ID: \${{ secrets.B2_KEY_ID }}
+          B2_APP_KEY: \${{ secrets.B2_APP_KEY }}
+          B2_REGION: \${{ secrets.B2_REGION }}
           PGPASSWORD: restore-drill-only
         run: |
           set -euo pipefail
@@ -95,10 +125,10 @@ jobs:
           export AWS_SECRET_ACCESS_KEY="$B2_APP_KEY"
           export AWS_DEFAULT_REGION="$B2_REGION"
           export AWS_REGION="$B2_REGION"
-          endpoint="https://s3.${B2_REGION}.backblazeb2.com"
+          endpoint="https://s3.\${B2_REGION}.backblazeb2.com"
           dump="$(find backups-local -maxdepth 1 -type f -name '*.dump' -print -quit)"
           test -n "$dump"
-          manifest="${dump%.dump}.manifest.json"
+          manifest="\${dump%.dump}.manifest.json"
           test -s "$manifest"
           remote_dump="$RUNNER_TEMP/$(basename "$dump")"
           remote_manifest="$RUNNER_TEMP/$(basename "$manifest")"
@@ -113,24 +143,21 @@ jobs:
           test "$actual_sha" = "$expected_sha"
           test "$actual_size" = "$expected_size"
           echo "Remote backup SHA-256 and size verified: $actual_size bytes"
-          pg_restore --list "$remote_dump" >/dev/null
-          export PGHOST=127.0.0.1
-          export PGPORT=5432
-          export PGUSER=supabase_admin
-          # Create a clean database (template0 avoids pre-created Supabase auth/storage schemas).
-          # pg_cron is configured to use this disposable database for the duration of the restore drill.
-          psql -d postgres -v ON_ERROR_STOP=1 -c 'CREATE DATABASE restore_drill TEMPLATE template0'
-          psql -d postgres -v ON_ERROR_STOP=1 -c "ALTER SYSTEM SET cron.database_name = 'restore_drill'"
           service_container="$(docker ps --filter 'ancestor=supabase/postgres:17.12.0.010' -q | head -n 1)"
           test -n "$service_container"
+          docker cp "$remote_dump" "$service_container:/tmp/production-backup.dump"
+          docker exec "$service_container" pg_restore --list /tmp/production-backup.dump >/dev/null
+          docker exec "$service_container" psql -U supabase_admin -d postgres -v ON_ERROR_STOP=1 -c 'CREATE DATABASE restore_drill TEMPLATE template0'
+          docker exec "$service_container" psql -U supabase_admin -d postgres -v ON_ERROR_STOP=1 -c "ALTER SYSTEM SET cron.database_name = 'restore_drill'"
           docker restart "$service_container"
           for attempt in $(seq 1 30); do
-            if pg_isready -h 127.0.0.1 -p 5432 -U supabase_admin -d restore_drill; then break; fi
+            if docker exec -e PGPASSWORD="$PGPASSWORD" "$service_container" pg_isready -h 127.0.0.1 -p 5432 -U supabase_admin -d restore_drill; then break; fi
             sleep 2
           done
-          pg_isready -h 127.0.0.1 -p 5432 -U supabase_admin -d restore_drill
-          pg_restore --exit-on-error --no-owner --no-privileges --dbname=postgresql://supabase_admin:restore-drill-only@127.0.0.1:5432/restore_drill "$remote_dump"
-          psql -d restore_drill -v ON_ERROR_STOP=1 -c "DO \$\$
+          docker exec -e PGPASSWORD="$PGPASSWORD" "$service_container" pg_isready -h 127.0.0.1 -p 5432 -U supabase_admin -d restore_drill
+          docker exec -e PGPASSWORD="$PGPASSWORD" "$service_container" pg_restore --exit-on-error --no-owner --no-privileges --dbname=postgresql://supabase_admin:restore-drill-only@127.0.0.1:5432/restore_drill /tmp/production-backup.dump
+          docker exec -i -e PGPASSWORD="$PGPASSWORD" "$service_container" psql -U supabase_admin -d restore_drill -v ON_ERROR_STOP=1 <<'SQL'
+          DO $$
           DECLARE table_count bigint; org_count bigint;
           BEGIN
             SELECT count(*) INTO table_count FROM information_schema.tables
@@ -144,7 +171,8 @@ jobs:
               RAISE EXCEPTION 'Restored public.organizations table is missing';
             END IF;
           END
-          \$\$;"
+          $$;
+          SQL
           echo "Isolated Supabase PostgreSQL restore completed and key-table checks passed."
       - name: Job summary
         if: success()
