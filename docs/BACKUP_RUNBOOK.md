@@ -78,3 +78,16 @@ The earlier presence-only preflight that found missing GitHub secrets is histori
 4. Preserve the B2 private-bucket policy and 30-day retention unless the owner approves a change.
 5. Repeat a full isolated restore drill periodically and after material changes to the Postgres/Supabase image or backup format.
 6. This logical database backup does not replace separate recovery planning for Supabase-managed platform services, authentication/storage object files, Cloudflare Worker versions, and external secrets.
+
+
+## Latest verified Production backup — 2026-12-21
+
+- GitHub Actions run: `50757583871` — completed **success** at `2026-12-21T08:16:02Z`.
+- Commit used by the workflow: `d7b037259abf1c5adde5e5d615330f23a4024c81`.
+- Remote dump: `backups/ms-factory-erp-production-2026-12-21-08-13-49.dump`.
+- Remote manifest: `backups/ms-factory-erp-production-2026-12-21-08-13-49.manifest.json`.
+- Dump size: **3,758,227 bytes**; uploaded object size and downloaded size matched.
+- SHA-256: `9ca649e341110aae97aa431d3580b05d35a3b814fc39269d72f663f21c71237d`.
+- The job downloaded the remote dump and manifest, independently matched SHA-256 and size, passed `pg_restore --list`, restored into the isolated Supabase PostgreSQL service, and verified **103 public base tables** and **2 organizations**.
+- Every step in the `backup` job passed, including remote verification/restore and cleanup. Neither Production nor Test was used as the restore target.
+- This is the latest verified Production backup/restore evidence in the current run history. Continue daily monitoring; do not infer future backup success from this run.
