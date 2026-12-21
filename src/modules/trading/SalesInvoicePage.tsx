@@ -204,17 +204,22 @@ export default function SalesInvoicePage({language,canWrite=false,initialDocumen
    // already returns invoice_total/paid/returned/outstanding/payment_status/
    // warehouse/journal, so the table renders without any per-invoice detail.
    const registerPromise=cachedResult<any>(buildInvoiceRegisterQuery("document_id,document_number,document_date,status,party_id,party_code,party_name_ar,party_name_en,currency_code,due_date,notes,warehouse_id,warehouse_name_ar,warehouse_name_en,journal_id,header_discount_amount,invoice_total,paid_amount,returned_amount,outstanding_amount,payment_status,search_text").eq("branch_id",scope.branchId).eq("document_type","sales_invoice").range(invoicePage*invoicePageSize,(invoicePage+1)*invoicePageSize-1),operationalKey+"register:"+filterKey,force);
-   void registerPromise.then(result=>{if(token!==loadTokenRef.current||result.error)return;const rows=(result.data||[]).map((row:any)=>({...row,id:row.document_id})) as Invoice[];setInvoiceTotalCount(result.count||0);setInvoices(rows);setLoading(false);});
-   const [i,postedCountResult,draftCountResult]=await Promise.all([registerPromise,
+   // Let the register query run alone so concurrent count/reference queries
+   // cannot delay the rows the user is waiting for.
+   const i=await registerPromise;
+   if(token!==loadTokenRef.current)return;
+   if(i.error)throw i.error;
+   const invoiceRows=(i.data||[]).map((row:any)=>({...row,id:row.document_id})) as Invoice[];
+   setInvoiceTotalCount(i.count||0);
+   setInvoices(invoiceRows);
+   setLoading(false);
+   const [postedCountResult,draftCountResult]=await Promise.all([
     cachedResult<any>(buildInvoiceRegisterQuery("document_id",true,"posted").eq("branch_id",scope.branchId).eq("document_type","sales_invoice"),operationalKey+"posted-count:"+filterKey,force),
     cachedResult<any>(buildInvoiceRegisterQuery("document_id",true,"draft").eq("branch_id",scope.branchId).eq("document_type","sales_invoice"),operationalKey+"draft-count:"+filterKey,force),
    ]);
    if(token!==loadTokenRef.current)return;
-   if(i.error)throw i.error;if(postedCountResult.error)throw postedCountResult.error;if(draftCountResult.error)throw draftCountResult.error;
-   const invoiceRows=(i.data||[]).map((row:any)=>({...row,id:row.document_id})) as Invoice[];
-   setInvoiceTotalCount(i.count||0);setPostedInvoiceCount(postedCountResult.count||0);setDraftInvoiceCount(draftCountResult.count||0);
-   setInvoices(invoiceRows);
-   setLoading(false);
+   if(!postedCountResult.error)setPostedInvoiceCount(postedCountResult.count||0);
+   if(!draftCountResult.error)setDraftInvoiceCount(draftCountResult.count||0);
    // Stage 2 — reference lists plus variant/unit maps for the pickers. This
    // never blocks the register, which is already on screen.
    const [p,pa,w,cur,unitResult,org,setup]=await Promise.all([

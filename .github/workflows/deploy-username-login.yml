@@ -24,4 +24,5 @@ jobs:
           if [ -z "${SUPABASE_ACCESS_TOKEN:-}" ]; then echo "Missing SUPABASE_ACCESS_TOKEN secret"; exit 1; fi
           npx --yes supabase@latest functions deploy username-login \
             --project-ref kgnucuzqiauufyiageez \
-            --use-api
+            --use-api \
+            --yes

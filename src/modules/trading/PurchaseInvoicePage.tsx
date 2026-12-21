@@ -231,8 +231,16 @@ export default function PurchaseInvoicePage({language,canWrite=false,isActive=tr
    const operationalKey=`erp-purchase-operational:${scope.userId}:${scope.organizationId}:${scope.branchId}:`;
    const filterKey=JSON.stringify({page:invoicePage,search:invoiceSearch.trim(),status:invoiceStatus,party:invoiceParty,currency:invoiceCurrency,warehouse:invoiceWarehouse,min:invoiceMin,max:invoiceMax,from:dateRange.from,to:dateRange.to,sort:invoiceSortKey,direction:invoiceSortDirection,language});
    const registerPromise=cachedResult<any>(buildInvoiceRegisterQuery("document_id,document_number,document_date,status,party_id,party_code,party_name_ar,party_name_en,currency_code,due_date,notes,warehouse_id,warehouse_name_ar,warehouse_name_en,journal_id,header_discount_amount,invoice_total,paid_amount,returned_amount,outstanding_amount,payment_status,search_text").eq("branch_id",scope.branchId).eq("document_type","purchase_invoice").range(invoicePage*invoicePageSize,(invoicePage+1)*invoicePageSize-1),operationalKey+"register:"+filterKey,force);
-   void registerPromise.then(result=>{if(result.error||registerSeq!==registerSeqRef.current)return;const rows=(result.data||[]).map((row:any)=>({...row,id:row.document_id})) as Invoice[];setInvoiceTotalCount(result.count||0);setInvoices(rows);setLoading(false);});
-   const [i,postedCountResult,draftCountResult,p,party,w,cur,unitResult,org,coa,period,inventoryStock]=await Promise.all([registerPromise,
+   // Row first, everything else after: the register query must not compete
+   // with reference/count queries for the same connection pool.
+   const i=await registerPromise;
+   if(registerSeq!==registerSeqRef.current)return;
+   if(i.error)throw i.error;
+   const registerRows=(i.data||[]).map((row:any)=>({...row,id:row.document_id})) as Invoice[];
+   setInvoiceTotalCount(i.count||0);
+   setInvoices(registerRows);
+   setLoading(false);
+   const [postedCountResult,draftCountResult,p,party,w,cur,unitResult,org,coa,period,inventoryStock]=await Promise.all([
     cachedResult<any>(buildInvoiceRegisterQuery("document_id",true,"posted").eq("branch_id",scope.branchId).eq("document_type","purchase_invoice"),operationalKey+"posted-count:"+filterKey,force),
     cachedResult<any>(buildInvoiceRegisterQuery("document_id",true,"draft").eq("branch_id",scope.branchId).eq("document_type","purchase_invoice"),operationalKey+"draft-count:"+filterKey,force),
        cachedRows<Pick<Tables<"products">,"id"|"name_ar"|"name_en"|"sku"|"barcode"|"default_warehouse_id"|"base_unit"|"product_kind">>(supabase.from("products").select("id,sku,name_ar,name_en,barcode,base_unit,product_kind,default_warehouse_id,can_manufacture,can_purchase_ready").eq("organization_id",scope.organizationId).eq("is_active",true).order("sku"),referenceKey+"products",force),
@@ -245,7 +253,7 @@ export default function PurchaseInvoicePage({language,canWrite=false,isActive=tr
     cachedResult<any>(supabase.from("financial_periods").select("id",{count:"exact",head:true}).eq("organization_id",scope.organizationId).eq("status","open"),operationalKey+"open-periods",force),
     cachedRows<any>(supabase.from("inventory_valuation").select("product_id,warehouse_id,quantity_on_hand").eq("branch_id",scope.branchId),operationalKey+"inventory-stock",force,15_000)
    ]);
-   if(i.error)throw i.error;if(postedCountResult.error)throw postedCountResult.error;if(draftCountResult.error)throw draftCountResult.error;if(p.error)throw p.error;if(party.error)throw party.error;if(w.error)throw w.error;if(cur.error)throw cur.error;if(unitResult.error)throw unitResult.error;if(org.error)throw org.error;if(coa.error)throw coa.error;if(period.error)throw period.error;if(inventoryStock.error)throw inventoryStock.error;
+   if(postedCountResult.error)throw postedCountResult.error;if(draftCountResult.error)throw draftCountResult.error;if(p.error)throw p.error;if(party.error)throw party.error;if(w.error)throw w.error;if(cur.error)throw cur.error;if(unitResult.error)throw unitResult.error;if(org.error)throw org.error;if(coa.error)throw coa.error;if(period.error)throw period.error;if(inventoryStock.error)throw inventoryStock.error;
    setCompanyLogoUrl(org.data?.logo_path?supabase.storage.from("ms-factory-branding").getPublicUrl(org.data.logo_path).data.publicUrl:"");
    setCompanyInfo({nameAr:org.data?.name_ar||"",nameEn:org.data?.name_en||"",address:org.data?.address||"",tax:org.data?.tax_number||""});
    const productRows=p.data||[],productIds=productRows.map(x=>x.id);
