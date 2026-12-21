@@ -1,0 +1,18 @@
+name: Perf audit (manual, read-only)
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: List dashboard function signatures
+        env:
+          DB_URL: ${{ secrets.PRODUCTION_DATABASE_URL }}
+        run: |
+          set -euo pipefail
+          case "${DB_URL:-}" in *kgnucuzqiauufyiageez*) ;; *) echo "Refusing: not production"; exit 1 ;; esac
+          export PGSSLMODE=require
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -At -c "select p.proname||'('||pg_get_function_identity_arguments(p.oid)||')' from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname like 'dashboard_%' order by 1;"
