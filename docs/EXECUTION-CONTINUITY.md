@@ -764,3 +764,11 @@ The previous preliminary name normalization did not strip trailing 14-digit time
 - If `private` is excluded from PostgREST Exposed Schemas, direct RPC exposure is blocked at the API schema boundary. If `private` is exposed, authenticated callers may be able to invoke many internal SECURITY DEFINER routines directly; this requires immediate review before any release.
 - **Action gate:** independently verify that `private` is absent from Test and Production Dashboard → Settings → API → Data API → Exposed schemas, and that it is absent from Extra Search Path. User previously reported it unchecked, but this remains owner-reported, not independently evidenced. No grants, function ACLs, schema settings, or migration rows were changed.
 - Do not revoke authenticated EXECUTE or change schema USAGE without a complete wrapper dependency analysis and a separate approved migration. Production remains untouched.
+
+
+### Private Manager-import routine source review
+- Read the live definitions of the seven Test private Manager-import routines (staging, listing, review, purchase-batch preparation, and the generic-sales posting guard). This was a catalog read only; no function was invoked.
+- The CSV staging functions require `auth.uid()`, branch-scoped `settings.manage`, validate batch metadata/row payload, enforce batch-to-branch association, and make repeated chunks idempotent/conflict-checked.
+- The review/list routines require authentication, branch-scoped company-settings permission, and restrict batch visibility to `imported_by=auth.uid()`.
+- The purchase-batch preparation routine requires branch-scoped `purchases.create` or `purchases.manage`, checks source lines/quantities/costs/warehouse consistency, and explicitly returns `posted: 0` and `stock_movements_created: 0`; it does update draft preparation metadata and therefore must not be invoked during the current hold.
+- These checks are useful defense-in-depth but do not replace the PostgREST exposed-schema boundary. Do not execute staging/preparation functions or alter their ACLs until the owner lifts the import hold and private-schema exposure is independently confirmed.
