@@ -11,7 +11,7 @@
 - R3 (Schemas المكشوفة): فحص Data API على Test وProduction: المكشوف `public, graphql_public` فقط؛ `auth` و`storage` ترجع 406 `PGRST106`؛ `graphql_public` بلا كائنات؛ `anon` مرفوض على `public.organizations` (401).
 - تدقيق تكامل Production قراءة فقط (runs `50881204473`, `50881473690`): 0 قيود غير متوازنة، 0 فواتير مرحّلة بلا قيد أو بقيد غير مرحّل، 0 أرصدة مخزون سالبة. Findings: قيدان مرحّلان بلا سطور `SI-JV-SI-QA-T08-1` و`PI-JV-PI-QA-T07-1` (فرع QA، أثر مالي صفر)، وحركة `subcontract_receipt` بكمية صفر (2026-11-18). تحتاج قرار مالك/تنظيفاً معتمداً؛ لا حذف آلي. السكربت: `supabase/audit/production_integrity.sql`.
 - المتبقي: UAT بحساب حقيقي (R5)، أدلة Manager (R8)، مطابقة FIFO/GL التاريخية (R10)، تنظيف البنود أعلاه.
-- نُشر Worker الإنتاج (2026-12-21، run `50888855843`) عبر `.github/workflows/production-deploy.yml` بعد إضافة سرّي `CLOUDFLARE_API_TOKEN` و`CLOUDFLARE_ACCOUNT_ID`: الأصول الجديدة `index-BfJ0wwN8.js` بدل `index-DuzFvVcQ.js`، والحزمة تشير إلى `kgnucuzqiauufyiageez` فقط بلا أثر لـTest. تحقق حي: الصفحة 200، `accounting_cash_flow_display` و`dashboard_core_display` و`cost_centers` ترجع 401 لـanon، و`AccountingPage`/`ConfirmDialog` chunks ترجع 200.
+- نُشر Worker الإنتاج (2026-12-21، runs `50888855843` أول نشر و`50889346288` تشغيل كامل أخضر) عبر `.github/workflows/production-deploy.yml` بعد إضافة سرّي `CLOUDFLARE_API_TOKEN` و`CLOUDFLARE_ACCOUNT_ID`: الأصول الجديدة `index-BfJ0wwN8.js` بدل `index-DuzFvVcQ.js`، والحزمة تشير إلى `kgnucuzqiauufyiageez` فقط بلا أثر لـTest. تحقق حي: الصفحة 200، `accounting_cash_flow_display` و`dashboard_core_display` و`cost_centers` ترجع 401 لـanon، و`AccountingPage`/`ConfirmDialog` chunks ترجع 200.
 
 ## 2026-12-21 — مراجعة التسليم النهائي: صلاحيات مراكز التكلفة وتحصين anon
 
