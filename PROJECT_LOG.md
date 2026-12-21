@@ -5,9 +5,10 @@
 - اكتشاف: مسارات العمل (أوامر البيع/الشراء، أذون التسليم/الاستلام) كانت مخفية افتراضياً للمستخدم الجديد؛ صارت ظاهرة افتراضياً وتظل قابلة للإخفاء من الإعدادات.
 - اختبار جديد `tests/db/frontend-schema-contract.test.mjs`: يستخرج من `src/**/*.tsx` كل RPC ووسائطه، والجداول والأعمدة في select/filters/writes، ويقارنها بالمخطط المعاد بناؤه في PGlite. أُثبت أنه يكتشف عيب `product_variants.organization_id` (أُعيد مؤقتاً فسقط الاختبار ثم أُزيل).
 - تحقق حي عبر CDP على خادم Vite: نافذة تجريبية استقبلت التركيز، Tab دار من آخر عنصر لأوله، Escape الحقيقي أغلقها، والتركيز عاد للزر المفتِح؛ وزر الرجوع أغلقها وبقيت الصفحة `?page=dashboard`.
-- نُشر الالتزام `ebd1c53` على `main` ونجح CI بالكامل (`build` و`edge-functions` و`db-invariants`). بعد تحديث السر `TEST_DATABASE_URL` نُفِّذت هجرتا `20261221162500` و`20261221162600` على Test عبر `Test Migration (manual)` ونجحتا (runs `50867585058`, `50867675434`). تحقق حي بمفتاح anon: `accounting_cash_flow_display` و`dashboard_core_display` و`accounting_statement_display` ترجع 401 `42501 permission denied`، و`cost_centers` ترجع 401 لـ anon. Production لم يُمس.
-- التحقق: `npx tsc -b` ✅، `npm run build` ✅ (يشمل `check:all`)، `npm run test:db` **136/136** ✅. لا كتابة على QA/Production ولا نشر.
-- يتبقى تطبيق الهجرتين على Production بعد نسخة احتياطية وموافقة منفصلة صريحة، ثم قبول حي بحسابات/فروع حقيقية.
+- نُشر الالتزام `ebd1c53` على `main` ونجح CI بالكامل (`build` و`edge-functions` و`db-invariants`). بعد تحديث السر `TEST_DATABASE_URL` نُفِّذت هجرتا `20261221162500` و`20261221162600` على Test عبر `Test Migration (manual)` ونجحتا (runs `50867585058`, `50867675434`). تحقق حي بمفتاح anon: `accounting_cash_flow_display` و`dashboard_core_display` و`accounting_statement_display` ترجع 401 `42501 permission denied`، و`cost_centers` ترجع 401 لـ anon.
+- بعد نسخة احتياطية Production ناجحة (run `50878811689`) طُبِّقت الهجرتان على Production عبر workflow مؤقت محروس يرفض أي هدف غير `kgnucuzqiauufyiageez` (runs `50879364869`, `50879504185`): منح `cost_centers` كان مطبَّقاً مسبقاً وأُعيد تأكيده (authenticated: select/insert/update = t، anon = f)، و`anon_display_exec` انخفض **30 → 0**. تحقق حي على Production: `accounting_cash_flow_display` و`dashboard_core_display` ترجع 401، و`cost_centers` ترجع 401 لـ anon. حُذف الـworkflow المؤقت بعد الاستخدام.
+- التحقق قبل التطبيق: `npx tsc -b` ✅، `npm run build` ✅ (يشمل `check:all`)، `npm run test:db` **136/136** ✅. لم يُنشر كود أو Worker؛ الكتابة على Production اقتصرت على الهجرتين بعد نسخة احتياطية.
+- يتبقى القبول الحي بحسابات/فروع حقيقية وإغلاق بوابات R1/R3/R5/R8/R10.
 
 ## 2026-12-21 — مراجعة التسليم النهائي: صلاحيات مراكز التكلفة وتحصين anon
 
