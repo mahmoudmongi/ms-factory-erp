@@ -8,14 +8,22 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - name: Inspect users, branches, document types
+      - name: Measure invoice_register as authenticated user
         env:
           DB_URL: ${{ secrets.PRODUCTION_DATABASE_URL }}
         run: |
           set -euo pipefail
           case "${DB_URL:-}" in *kgnucuzqiauufyiageez*) ;; *) echo "Refusing: not production"; exit 1 ;; esac
           export PGSSLMODE=require
-          psql "$DB_URL" -v ON_ERROR_STOP=1 \
-            -c "select id, email, created_at from auth.users order by created_at limit 8;" \
-            -c "select id, code, name_ar from public.branches order by code;" \
-            -c "select branch_id, document_type, count(*) from public.documents group by 1,2 order by 3 desc limit 20;"
+          psql "$DB_URL" -v ON_ERROR_STOP=1 <<'SQL'
+          select id as uid from auth.users where email='mahmoud.mongihr@gmail.com' limit 1 \gset
+          select id as bid from public.branches where code='MAIN' limit 1 \gset
+          begin;
+          select set_config('request.jwt.claims', json_build_object('sub', :'uid', 'role', 'authenticated')::text, true);
+          set local role authenticated;
+          \timing on
+          select count(*) as sales_count from public.invoice_register where branch_id=:'bid' and document_type='sales_invoice';
+          select document_id from public.invoice_register where branch_id=:'bid' and document_type='sales_invoice' order by document_date desc, document_id limit 50;
+          select document_id,document_number,document_date,status,party_id,party_code,party_name_ar,party_name_en,currency_code,due_date,notes,warehouse_id,warehouse_name_ar,warehouse_name_en,journal_id,header_discount_amount,invoice_total,paid_amount,returned_amount,outstanding_amount,payment_status from public.invoice_register where branch_id=:'bid' and document_type='sales_invoice' order by document_date desc, document_id limit 50;
+          rollback;
+          SQL
