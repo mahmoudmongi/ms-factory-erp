@@ -772,3 +772,8 @@ The previous preliminary name normalization did not strip trailing 14-digit time
 - The review/list routines require authentication, branch-scoped company-settings permission, and restrict batch visibility to `imported_by=auth.uid()`.
 - The purchase-batch preparation routine requires branch-scoped `purchases.create` or `purchases.manage`, checks source lines/quantities/costs/warehouse consistency, and explicitly returns `posted: 0` and `stock_movements_created: 0`; it does update draft preparation metadata and therefore must not be invoked during the current hold.
 - These checks are useful defense-in-depth but do not replace the PostgREST exposed-schema boundary. Do not execute staging/preparation functions or alter their ACLs until the owner lifts the import hold and private-schema exposure is independently confirmed.
+
+
+## Migration ledger live refresh — 2026-12-21
+
+A fresh read-only comparison reports Test 444 ledger rows / 429 distinct names / 11 duplicate-name groups and Production 454 rows / 451 distinct names / 3 duplicate-name groups. Test's additional duplicate group is `purchase_invoice_companion_settlement_parity` (versions `20261221055158` and `20261221055230`), while current main has one source migration. `manager_manufacturing_cost_component_review` exists in both ledgers at different versions (Test `20261221085623`, Production `20261221093637`); its source is review/staging integrity work and does not post costs or clear invoices. Test-only `exclude_mgr_purchase_companion_from_manual_pool` remains unapplied to Production and must not be synced without separate accounting approval. R1 remains OPEN; duplicate history/effects need per-group evidence. No migration ledger or database writes were performed.
