@@ -224,13 +224,15 @@ export default function PurchaseInvoicePage({language,canWrite=false,isActive=tr
  async function load(force=false){
   if(!supabase){setLoading(false);setError(ar?"اتصال قاعدة البيانات غير مهيأ. تحقق من إعدادات الاتصال ثم حاول مرة أخرى.":"Database connection is not configured. Check the connection settings and try again.");return;}
   setLoading(true);setError("");
+  const registerSeq=++registerSeqRef.current;
   try{
    const scope=await getErpScope();
    const referenceKey=`erp-reference:${scope.userId}:${scope.organizationId}:${scope.branchId}:`;
    const operationalKey=`erp-purchase-operational:${scope.userId}:${scope.organizationId}:${scope.branchId}:`;
    const filterKey=JSON.stringify({page:invoicePage,search:invoiceSearch.trim(),status:invoiceStatus,party:invoiceParty,currency:invoiceCurrency,warehouse:invoiceWarehouse,min:invoiceMin,max:invoiceMax,from:dateRange.from,to:dateRange.to,sort:invoiceSortKey,direction:invoiceSortDirection,language});
-   const [i,postedCountResult,draftCountResult,p,party,w,cur,unitResult,org,coa,period,inventoryStock]=await Promise.all([
-    cachedResult<any>(buildInvoiceRegisterQuery("document_id,document_number,document_date,status,party_id,party_code,party_name_ar,party_name_en,currency_code,due_date,notes,warehouse_id,warehouse_name_ar,warehouse_name_en,journal_id,header_discount_amount,invoice_total,paid_amount,returned_amount,outstanding_amount,payment_status,search_text").eq("branch_id",scope.branchId).eq("document_type","purchase_invoice").range(invoicePage*invoicePageSize,(invoicePage+1)*invoicePageSize-1),operationalKey+"register:"+filterKey,force),
+   const registerPromise=cachedResult<any>(buildInvoiceRegisterQuery("document_id,document_number,document_date,status,party_id,party_code,party_name_ar,party_name_en,currency_code,due_date,notes,warehouse_id,warehouse_name_ar,warehouse_name_en,journal_id,header_discount_amount,invoice_total,paid_amount,returned_amount,outstanding_amount,payment_status,search_text").eq("branch_id",scope.branchId).eq("document_type","purchase_invoice").range(invoicePage*invoicePageSize,(invoicePage+1)*invoicePageSize-1),operationalKey+"register:"+filterKey,force);
+   void registerPromise.then(result=>{if(result.error||registerSeq!==registerSeqRef.current)return;const rows=(result.data||[]).map((row:any)=>({...row,id:row.document_id})) as Invoice[];setInvoiceTotalCount(result.count||0);setInvoices(rows);setLoading(false);});
+   const [i,postedCountResult,draftCountResult,p,party,w,cur,unitResult,org,coa,period,inventoryStock]=await Promise.all([registerPromise,
     cachedResult<any>(buildInvoiceRegisterQuery("document_id",true,"posted").eq("branch_id",scope.branchId).eq("document_type","purchase_invoice"),operationalKey+"posted-count:"+filterKey,force),
     cachedResult<any>(buildInvoiceRegisterQuery("document_id",true,"draft").eq("branch_id",scope.branchId).eq("document_type","purchase_invoice"),operationalKey+"draft-count:"+filterKey,force),
        cachedRows<Pick<Tables<"products">,"id"|"name_ar"|"name_en"|"sku"|"barcode"|"default_warehouse_id"|"base_unit"|"product_kind">>(supabase.from("products").select("id,sku,name_ar,name_en,barcode,base_unit,product_kind,default_warehouse_id,can_manufacture,can_purchase_ready").eq("organization_id",scope.organizationId).eq("is_active",true).order("sku"),referenceKey+"products",force),
@@ -284,6 +286,7 @@ export default function PurchaseInvoicePage({language,canWrite=false,isActive=tr
  useErpRealtimeRefresh(() => { invoiceLinesCache.current.clear();invoiceLinesRequests.current.clear();invalidateQueryCache("erp-reference:"); invalidateQueryCache("erp-purchase-operational:"); if(isActive)void load(true);if(selectedInvoice?.id)void ensureInvoiceLines(selectedInvoice.id).catch(e=>setError(getDatabaseError(e,language))); }, ["documents","stock_movements","journals","purchase_receipts","purchase_returns","cash_documents","products","product_variants","product_units","parties","warehouses","currencies","units_of_measure"], isActive);
  useEffect(()=>{setInvoicePage(0);},[invoiceSearch,invoiceStatus,invoiceParty,invoiceCurrency,invoiceWarehouse,invoiceMin,invoiceMax,dateRange.from,dateRange.to,invoiceSortKey,invoiceSortDirection]);
  const lastInvoiceLoadKey=useRef("");
+ const registerSeqRef=useRef(0);
  useEffect(()=>{
   if(!isActive)return;
   const key=JSON.stringify([language,invoicePage,invoiceSearch,invoiceStatus,invoiceParty,invoiceCurrency,invoiceWarehouse,invoiceMin,invoiceMax,dateRange.from,dateRange.to,invoiceSortKey,invoiceSortDirection]);

@@ -1112,6 +1112,12 @@ html body #root .catalog-summary article strong span { font-size: 16px !importan
 html body #root .metric-card { padding: 14px 16px !important; min-height: 0 !important; border-radius: 11px !important; }
 html body #root .metric-card > span, html body #root .metric-card > small { font-size: 11px !important; line-height: 1.35 !important; }
 html body #root .metric-card strong { font-size: 16px !important; margin-top: 2px !important; line-height: 1.25 !important; }
+.metric-card .metric-pending{display:inline-block;width:64px;height:.95em;border-radius:6px;background:linear-gradient(90deg,var(--erp-surface-soft,#eef2f7) 25%,#dfe6ef 37%,var(--erp-surface-soft,#eef2f7) 63%);background-size:400% 100%;animation:metricPendingSweep 1.3s ease-in-out infinite;}
+html[data-theme="dark"] .metric-card .metric-pending{background:linear-gradient(90deg,#2a3442 25%,#3a4759 37%,#2a3442 63%);background-size:400% 100%;}
+@keyframes metricPendingSweep{0%{background-position:100% 0}100%{background-position:0 0}}
+@media (prefers-reduced-motion: reduce){.metric-card .metric-pending{animation:none}}
+.metric-card .metric-missing{color:var(--erp-muted);font-weight:600;}
+
 /* Summary boxes share one swipeable row with a readable minimum width so
    long amounts never wrap digit by digit. */
 @media (max-width: 760px) {
