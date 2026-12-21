@@ -8,11 +8,45 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - name: Inspect Test data and call register RPC
+      - name: Benchmark register RPC at 5k invoices on Test
         env:
           DB_URL: ${{ secrets.TEST_DATABASE_URL }}
         run: |
           set -euo pipefail
           case "${DB_URL:-}" in *zscquwqjcjdzswbwzvsc*) ;; *) echo "Refusing: not Test"; exit 1 ;; esac
           export PGSSLMODE=require
-          psql "$DB_URL" -v ON_ERROR_STOP=1 -c "select count(*) documents from public.documents; select id,email from auth.users limit 5; select id,code from public.branches limit 5;"
+          psql "$DB_URL" -v ON_ERROR_STOP=1 <<'SQL'
+          begin;
+          insert into public.organizations(id,code,name_ar,name_en,base_currency)
+          values ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','PERFTEST','اختبار أداء','Perf Test','EGP');
+          insert into public.branches(id,organization_id,code,name_ar,name_en)
+          values ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','PERF','فرع أداء','Perf Branch');
+          insert into auth.users(id,email) values ('cccccccc-cccc-4ccc-8ccc-cccccccccccc','perf@dbtest.local');
+          insert into public.roles(code,name_ar,name_en) values ('perf_bench','أداء','Perf') on conflict (code) do nothing;
+          insert into public.role_permissions(role_id,permission_id)
+          select r.id,p.id from public.roles r cross join public.permissions p where r.code='perf_bench' on conflict do nothing;
+          insert into public.user_roles(user_id,role_id) select 'cccccccc-cccc-4ccc-8ccc-cccccccccccc', id from public.roles where code='perf_bench';
+          insert into public.user_branch_access(user_id,branch_id) values ('cccccccc-cccc-4ccc-8ccc-cccccccccccc','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb');
+          insert into public.parties(id,organization_id,party_code,name_ar,name_en,party_kind,credit_limit)
+          values ('dddddddd-dddd-4ddd-8ddd-dddddddddddd','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','P-PERF','عميل أداء','Perf Customer','customer',0);
+          insert into public.units_of_measure(code,name_ar,name_en) values ('piece','قطعة','Piece') on conflict (code) do nothing;
+          insert into public.products(id,organization_id,sku,name_ar,name_en,product_kind,base_unit)
+          values ('eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','FG-PERF','منتج أداء','Perf Product','finished_good','piece');
+          insert into public.warehouses(id,branch_id,code,name_ar,name_en,warehouse_type)
+          values ('ffffffff-ffff-4fff-8fff-ffffffffffff','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','WH-PERF','مخزن أداء','Perf Warehouse','finished_goods');
+          insert into public.documents(id,organization_id,branch_id,document_type,document_number,document_date,party_id,currency_code,exchange_rate,status,header_discount_amount,tax_amount)
+          select gen_random_uuid(),'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','sales_invoice','PERF-'||g,date '2026-01-01'+(g%365),'dddddddd-dddd-4ddd-8ddd-dddddddddddd','EGP',1,'posted',0,0
+          from generate_series(1,5000) g;
+          insert into public.sales_invoices(document_id)
+          select id from public.documents where organization_id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+          insert into public.document_lines(document_id,product_id,quantity,unit_price,discount_amount,line_total)
+          select d.id,'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee',1,100,0,100 from public.documents d where d.organization_id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+          select set_config('request.jwt.claims', json_build_object('sub','cccccccc-cccc-4ccc-8ccc-cccccccccccc','role','authenticated')::text, true);
+          set local role authenticated;
+          \timing on
+          select count(*) from public.invoice_register_page('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','sales_invoice',50,0);
+          select count(*) from public.invoice_register_page('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','sales_invoice',50,2500);
+          select count(*) from public.invoice_register_page('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','sales_invoice',50,4999);
+          reset role;
+          rollback;
+          SQL
