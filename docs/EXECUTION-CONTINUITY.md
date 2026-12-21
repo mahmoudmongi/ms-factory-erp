@@ -697,3 +697,16 @@ The previous preliminary name normalization did not strip trailing 14-digit time
 - Dump `ms-factory-erp-production-2026-12-21-08-13-49.dump`, 3,758,227 bytes; SHA-256 `9ca649e341110aae97aa431d3580b05d35a3b814fc39269d72f663f21c71237d`.
 - Remote dump and manifest were downloaded and verified against SHA-256/size; `pg_restore --list` passed; isolated restore passed with 103 public base tables and 2 organizations. All workflow steps, including cleanup, succeeded. No live DB was used as a restore target.
 - The previous backup evidence in the earlier section is superseded by this newer daily run.
+
+
+## Live audit checkpoint — 2026-12-21
+
+- Latest migration/catalog audit is recorded in `docs/MIGRATION_LEDGER_RECONCILIATION.md`, commit `723136e5142bf4b8e2bffe89955ad162b2fcebb9`. The migration source tree reviewed is unchanged at `cbaf40bd177a2e79aa3ef18584d807685e108e4c`; the audit commit is documentation-only.
+- Current live migration counts: Test 444, Production 454; current main SQL files 461 / 455 normalized names. The 490-row CSV map exactly matches both live ledgers.
+- Structural drift: Test lacks `public.journals.created_at` and `public.stock_movements.created_at`, although both are present in current initial-schema source and Production. No schema repair was applied.
+- Function catalog (functions only): 483 Test / 491 Production; 482 shared signatures; 56 raw source-body hashes differ, eight remain different after case/comment/whitespace normalization; shared-function ACL/SECURITY DEFINER/search_path metadata has zero differences. Five functional candidates align with Test-only settlement/purchase-companion migrations; do not synchronize them to Production without separate approval.
+- Test identity `80a96fad-fdf3-4a3f-9b91-c4a1939f72e2` is active and email-confirmed but has no role, branch access, or module access. Use it only for login/deny-by-default testing unless a temporary role is approved. Existing Test admin/super-admin identities remain available for elevated-path testing.
+- PostgREST Exposed Schemas cannot be independently verified from SQL settings or the Supabase connector. User-reported `private` unchecked is not independent proof. Obtain a Dashboard screenshot or interactive Work-mode access to API settings for both Test and Production before closing.
+- Browser context is currently the Production Worker and Chat-mode browser access is read-only. Interactive/responsive UAT requires Work mode and the Preview Worker `https://ms-factory-erp-dev.msfsys.workers.dev/`; user should sign in there with the existing Test identity without sharing passwords in chat.
+- CI run `50789997411` completed success across build, edge-functions, and db-invariants. The audit documentation commit above triggers a new CI run; verify that latest run before calling CI fully current.
+- No Production DB/Worker changes, no Test schema changes, no migration ledger edits, and no Manager import activity were performed during this audit. The Manager import pause and Production accounting/stock approval boundary remain in force.
