@@ -10,6 +10,15 @@ type Branch = { id: string; code: string; name_ar: string; name_en: string };
 type ImportBatch = { id:string; source_filename:string; source_format:string; source_row_count:number; transaction_group_count:number; date_from:string|null; date_to:string|null; parse_status:string; imported_at:string };
 type BatchReviewRow = { document_type:string; source_rows:number; staged_rows:number; linked_rows:number; pending_rows:number; transaction_count:number; referenced_groups:number; unreferenced_rows:number; debit_total:number|null; credit_total:number|null; unmarked_detail_rows:number; has_control_totals:boolean; balanced:boolean|null; subtypes:string[] };
 type BatchReview = { batch:ImportBatch & {source_column_count:number}; document_types:BatchReviewRow[] };
+type ManufacturingCostReviewRow = {
+  id:string; source_row_number:number; source_invoice_reference:string|null; source_invoice_date:string|null;
+  source_supplier_name:string|null; source_account:string; component_type:string; source_description:string|null;
+  source_quantity:number|null; source_unit_price:number|null; source_amount:number; currency_code:string;
+  source_invoice_key:string|null; source_line_index:number|null; source_line_key:string|null;
+  review_status:string; review_note:string|null; is_duplicate:boolean;
+  source_journal_linked:boolean; expense_account_linked:boolean; operation_linked:boolean; clearing_journal_linked:boolean;
+};
+type ManufacturingCostReview = { batch_id:string; total_rows:number; pending_rows:number; duplicate_rows:number; rows:ManufacturingCostReviewRow[] };
 type ParsedRow = {
   source_row_number: number;
   document_type: string;
@@ -98,10 +107,13 @@ export default function ManagerCsvIntake({language,canWrite,canPreparePurchases=
   const [selectedBatchId,setSelectedBatchId]=useState("");
   const [batchReview,setBatchReview]=useState<BatchReview|null>(null);
   const [reviewBusy,setReviewBusy]=useState(false);
+  const [manufacturingCostReview,setManufacturingCostReview]=useState<ManufacturingCostReview|null>(null);
+  const [costReviewBusy,setCostReviewBusy]=useState(false);
   useEffect(()=>{let alive=true;(async()=>{try{const scope=await getErpScope();const {data,error}=await db.from("branches").select("id,code,name_ar,name_en").eq("organization_id",scope.organizationId).eq("is_active",true).order("code");if(error)throw error;if(alive){setBranches(data||[]);setBranchId((data||[]).find((b:Branch)=>b.id===scope.branchId)?.id||(data||[])[0]?.id||"");}}catch(e){if(alive)setError(getDatabaseError(e,language));}})();return()=>{alive=false;};},[language]);
   const selectedName=useMemo(()=>{const branch=branches.find(b=>b.id===branchId);return branch?(ar?branch.name_ar:branch.name_en):"";},[branches,branchId,ar]);
   useEffect(()=>{let alive=true;(async()=>{if(!branchId||!canWrite){setBatches([]);setSelectedBatchId("");setBatchReview(null);return;}try{const {data,error}=await db.rpc("list_manager_import_batches",{p_branch_id:branchId});if(error)throw error;const rows=(Array.isArray(data)?data:[]) as ImportBatch[];if(alive){setBatches(rows);setSelectedBatchId(current=>rows.some(row=>row.id===current)?current:(rows[0]?.id||""));}}catch(e){if(alive)setError(getDatabaseError(e,language));}})();return()=>{alive=false;};},[branchId,canWrite,language]);
   useEffect(()=>{let alive=true;(async()=>{if(!branchId||!selectedBatchId||!canWrite){setBatchReview(null);return;}setReviewBusy(true);try{const {data,error}=await db.rpc("get_manager_import_batch_review_summary",{p_batch_id:selectedBatchId,p_branch_id:branchId});if(error)throw error;if(alive)setBatchReview(data as BatchReview);}catch(e){if(alive){setBatchReview(null);setError(getDatabaseError(e,language));}}finally{if(alive)setReviewBusy(false);}})();return()=>{alive=false;};},[branchId,selectedBatchId,canWrite,language]);
+  useEffect(()=>{let alive=true;(async()=>{if(!branchId||!selectedBatchId||!canWrite){setManufacturingCostReview(null);return;}setCostReviewBusy(true);try{const {data,error}=await db.rpc("get_manager_import_manufacturing_cost_review",{p_batch_id:selectedBatchId,p_branch_id:branchId});if(error)throw error;if(alive)setManufacturingCostReview(data as ManufacturingCostReview);}catch(e){if(alive){setManufacturingCostReview(null);setError(getDatabaseError(e,language));}}finally{if(alive)setCostReviewBusy(false);}})();return()=>{alive=false;};},[branchId,selectedBatchId,canWrite,language]);
 
   async function preparePurchaseBatch(){
     if(!branchId||!db||!canPreparePurchases||batchBusy)return;
@@ -193,6 +205,32 @@ export default function ManagerCsvIntake({language,canWrite,canPreparePurchases=
           <td>{row.balanced==null?"—":row.balanced?(ar?"متوازن":"Balanced"):(ar?"مراجعة":"Review")}</td>
         </tr>)}</tbody><tfoot><tr><th>{ar?"الإجمالي":"Total"}: {batchReview.document_types.length}</th><th>{batchReview.document_types.reduce((s,row)=>s+Number(row.source_rows||0),0).toLocaleString("en-US")}</th><th>{batchReview.document_types.reduce((s,row)=>s+Number(row.transaction_count||0),0).toLocaleString("en-US")}</th><th>{batchReview.document_types.reduce((s,row)=>s+Number(row.referenced_groups||0),0).toLocaleString("en-US")}</th><th>{batchReview.document_types.reduce((s,row)=>s+Number(row.staged_rows||0),0).toLocaleString("en-US")}</th><th>{batchReview.document_types.reduce((s,row)=>s+Number(row.linked_rows||0),0).toLocaleString("en-US")}</th><th>{batchReview.document_types.reduce((s,row)=>s+Number(row.pending_rows||0),0).toLocaleString("en-US")}</th><th>{batchReview.document_types.every(row=>row.debit_total!=null)?batchReview.document_types.reduce((s,row)=>s+Number(row.debit_total||0),0).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2}):"—"}</th><th>{batchReview.document_types.every(row=>row.credit_total!=null)?batchReview.document_types.reduce((s,row)=>s+Number(row.credit_total||0),0).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2}):"—"}</th><th>{batchReview.document_types.reduce((s,row)=>s+Number(row.unmarked_detail_rows||0),0).toLocaleString("en-US")}</th><th/></tr></tfoot></table></div>
       </>}
+      {costReviewBusy&&<div className="notice">{ar?"جارٍ تحميل مكونات تكاليف التصنيع…":"Loading manufacturing cost components…"}</div>}
+      {manufacturingCostReview&&manufacturingCostReview.total_rows>0&&<div className="panel" style={{marginTop:16}}>
+        <div className="panel-heading"><div><h3>{ar?"مكونات تكاليف التصنيع المصاحبة":"Manufacturing cost invoice components"}</h3><p>{ar?"مراجعة قراءة فقط لأسطر التصنيع والشحن والخصومات؛ لا يوجد تحميل أو ترحيل من هذه الشاشة.":"Read-only review of manufacturing, freight and discount lines. This screen does not load or post costs."}</p></div><ShieldCheck size={18}/></div>
+        <div className="notice"><span className="notice-dot"/>{ar?"إجمالي الأسطر: ":"Rows: "}{manufacturingCostReview.total_rows} · {ar?"قيد المراجعة: ":"Pending review: "}{manufacturingCostReview.pending_rows} · {ar?"مكرر/متغير: ":"Duplicate/changed: "}{manufacturingCostReview.duplicate_rows}</div>
+        <div className="table-wrap"><table><thead><tr>
+          <th>{ar?"المرجع / التاريخ":"Invoice / date"}</th><th>{ar?"المورد":"Supplier"}</th><th>{ar?"نوع المكون":"Component"}</th><th>{ar?"الحساب":"Source account"}</th><th>{ar?"البيان":"Description"}</th><th>{ar?"الكمية":"Quantity"}</th><th>{ar?"المبلغ":"Amount"}</th><th>{ar?"الحالة":"Status"}</th><th>{ar?"الربط المحاسبي والتشغيلي":"Accounting / operation links"}</th>
+        </tr></thead><tbody>
+          {manufacturingCostReview.rows.map(row=><tr key={row.id}>
+            <td>{row.source_invoice_reference||"—"}<small style={{display:"block"}}>{row.source_invoice_date||"—"} · #{row.source_row_number}</small></td>
+            <td>{row.source_supplier_name||"—"}</td>
+            <td>{({outsourced_operation:ar?"تشغيل لدى الغير":"Outsourced operation",production_misc:ar?"نثريات إنتاج":"Production misc",freight:ar?"شحن":"Freight",purchase_discount:ar?"خصم مشتريات":"Purchase discount",unclassified:ar?"غير مصنف":"Unclassified"} as Record<string,string>)[row.component_type]||row.component_type}</td>
+            <td>{row.source_account}</td><td>{row.source_description||"—"}</td>
+            <td>{row.source_quantity==null?"—":Number(row.source_quantity).toLocaleString("en-US")}</td>
+            <td>{Number(row.source_amount).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})} {row.currency_code}</td>
+            <td>{row.is_duplicate?(ar?"مكرر/متغير — موقوف":"Duplicate/changed — held"):row.review_status}</td>
+            <td>{[
+              [row.source_journal_linked,ar?"قيد المصدر":"Source journal"],
+              [row.expense_account_linked,ar?"حساب المصروف":"Expense account"],
+              [row.operation_linked,ar?"مرحلة التشغيل":"Operation"],
+              [row.clearing_journal_linked,ar?"قيد التسوية":"Clearing journal"]
+            ].map(([ok,label])=><span key={String(label)} style={{display:"block"}}>{ok?"✓ ":"○ "}{label}</span>)}
+              <small style={{display:"block"}}>{row.source_line_key||row.review_note||"—"}</small>
+            </td>
+          </tr>)}
+        </tbody></table></div>
+      </div>}
     </div>}
     <div className="notice"><span className="notice-dot"/>{ar?"هذه الخطوة تحفظ نسخة المصدر ومفاتيح منع التكرار فقط. لن تُنشأ فواتير أو سندات أو قيود أو حركات مخزون في هذه الخطوة.":"This step stores source rows and an idempotency key only. It does not create invoices, vouchers, journals or stock movements."}</div>
     <div className="notice"><span className="notice-dot"/>{ar?"بعد تأكيد أن كمية السطر هي الكمية المستلمة والمقبولة بالكامل، يمكن تجهيز فواتير الشراء المطابقة دفعة واحدة. الفواتير ذات اختلاف التكلفة أو أكثر من مخزن ستظل دون تغيير.":"After confirming each line quantity is fully received and accepted, matching purchase invoices can be prepared in one batch. Invoices with cost or multi-warehouse conflicts remain unchanged."}</div>

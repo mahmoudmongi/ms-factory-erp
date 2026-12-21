@@ -6,6 +6,8 @@ const staging = read("supabase/migrations/20261207210000_manager_import_manufact
 const stageTrigger = read("supabase/migrations/20261207212000_manager_stage_manufacturing_invoice_lines.sql");
 const costJournal = read("supabase/migrations/20261204122405_manufacturing_wip_accounting_posting.sql");
 const rules = read("docs/OUTSOURCED_COST_AND_HOOK_SETTLEMENT_RULES_2026-12-21.md");
+const componentReview = read("supabase/migrations/20261221090000_manager_manufacturing_cost_component_review.sql");
+const intakePage = read("src/modules/settings/ManagerCsvIntake.tsx");
 
 assert.match(staging, /unique index if not exists manager_import_manufacturing_cost_source_uq[\s\S]*?\(batch_id,source_row_number\)/i);
 assert.match(staging, /review_status <> 'loaded'[\s\S]*?subcontract_job_cost_id is not null/i);
