@@ -991,3 +991,15 @@ Runtime limitations: this session has no Supabase Edge Function invoke/HTTP acti
   - No broad RLS policies, unused-index drops, or Auth policy changes were made.
 - GitHub issues #27, #28 and #30 received evidence-based status comments. #27/#28 remain open for UI E2E; #30 remains open for Dashboard/API exposure verification and owner policy decisions.
 - Earlier sentence in this file saying the immediate approval gate was applying the importer migration is superseded: that approval was granted and the migration was applied successfully. The remaining gates are import source/reconciliation, browser E2E, R3 Dashboard evidence, and accounting decisions.
+
+
+## Final parity checks for the importer guard and live Workers — 2026-12-21 18:xx +02
+
+- Re-read the active importer definition in both databases after the Production deployment. The MD5 of pg_get_functiondef(...) is identical in Test and Production: 820db28c6ce53069385d3dd3be368e57.
+- Both environments return: whole-invoice skip enabled; no v_qty := 1; anon EXECUTE=false; authenticated EXECUTE=false; service_role EXECUTE=true.
+- Cloudflare API independently confirms:
+  - Production ms-factory-erp: deployment 02071618-610a-4993-9999-c96a289f0c05, 100% on Worker version 363.
+  - Preview ms-factory-erp-dev: deployment 5118a9d2-a838-47b5-a915-9326ffb9c141, 100% on Worker version 285.
+  - Both are Wrangler-uploaded versions; version metadata does not expose a Git commit SHA, so no source SHA is inferred.
+- The code HEAD before documentation-only status updates (8f440d69a4cdaad69db5a8aa3beff33969fe3e29) has a fully green CI run 50843288299 across all three jobs. The later commits only append continuity/status documentation; GitHub returned no workflow run for the latest docs-only HEAD.
+- Browser connector was retried and again returned: Browser access requires the originating browser context. UI E2E and R3 Dashboard settings remain blocked by lack of a usable originating browser session; no UI actions were claimed.
