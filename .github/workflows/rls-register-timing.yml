@@ -8,13 +8,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - name: Print full invoice_register definition
+      - name: Print settlement status definition
         env:
           DB_URL: ${{ secrets.PRODUCTION_DATABASE_URL }}
         run: |
           set -euo pipefail
           case "${DB_URL:-}" in *kgnucuzqiauufyiageez*) ;; *) echo "Refusing: not production"; exit 1 ;; esac
           export PGSSLMODE=require
-          psql "$DB_URL" -v ON_ERROR_STOP=1 -At -c "select pg_get_viewdef('public.invoice_register'::regclass, true);" > /tmp/view.sql
-          wc -l /tmp/view.sql
-          sed -n '1,220p' /tmp/view.sql
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -At -c "select pg_get_viewdef('public.invoice_settlement_status'::regclass, true);"
