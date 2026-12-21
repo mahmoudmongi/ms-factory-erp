@@ -777,3 +777,15 @@ The previous preliminary name normalization did not strip trailing 14-digit time
 ## Migration ledger live refresh — 2026-12-21
 
 A fresh read-only comparison reports Test 444 ledger rows / 429 distinct names / 11 duplicate-name groups and Production 454 rows / 451 distinct names / 3 duplicate-name groups. Test's additional duplicate group is `purchase_invoice_companion_settlement_parity` (versions `20261221055158` and `20261221055230`), while current main has one source migration. `manager_manufacturing_cost_component_review` exists in both ledgers at different versions (Test `20261221085623`, Production `20261221093637`); its source is review/staging integrity work and does not post costs or clear invoices. Test-only `exclude_mgr_purchase_companion_from_manual_pool` remains unapplied to Production and must not be synced without separate accounting approval. R1 remains OPEN; duplicate history/effects need per-group evidence. No migration ledger or database writes were performed.
+
+
+## User-management security verification refresh — 2026-12-21
+
+Read-only checks on Supabase Test (`zscquwqjcjdzswbwzvsc`):
+- Deployed `admin-create-user` Edge Function is ACTIVE, version 10, `verify_jwt=true`; its deployed `index.ts` is byte-for-byte identical to `main` (19,649 characters). No redeployment was needed.
+- Three Auth users currently exist. One is an active Super Admin with `users.manage`, one is an active Admin with `users.manage`, both assigned only to active branch `MAIN`; the third active profile has no role and no branch access. No role or branch assignments were changed.
+- Authenticated has SELECT on the user/role access tables but does not have INSERT on `user_roles`, `user_branch_access`, or `user_module_access`. This confirms the browser-side direct-write grants are closed at the table privilege layer.
+- Existing Admin role currently has 36 permissions, including `users.manage`; Super Admin has 44. The existing Admin has one branch scope (MAIN). Super Admin has explicit write overrides for 15 modules, including users.
+- Static security-contract script on main covers direct-write restrictions, Super Admin protection, self-edit prevention, complete branch scope, permission/module ceilings, inherit semantics, snapshot read error handling, rollback error detection, and Auth cleanup checks.
+
+Runtime limitations: this session has no Supabase Edge Function invoke/HTTP action and the connected Browser read failed because the selected browser context was unavailable. No user password, session token, or Auth service secret is available through authorized tools. Therefore actual authenticated positive/negative requests, update rollback injection, and create/delete cleanup were NOT executed. Do not create an Auth user through direct SQL or assign the currently unassigned profile as a shortcut. Keep user-management runtime gate PARTIAL until the deployed function is exercised through the app with a disposable Test identity/session or an authorized invocation path. No Auth users, profiles, roles, branches, or access rows were changed.
