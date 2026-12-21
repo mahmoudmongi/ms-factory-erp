@@ -29,7 +29,7 @@ set component_type = case source_account
 end
 where component_type='unclassified';
 
-do $$
+do $do$
 begin
   if not exists(select 1 from pg_constraint where conrelid='private.manager_import_manufacturing_costs'::regclass and conname='manager_import_manufacturing_cost_component_type_check') then
     alter table private.manager_import_manufacturing_costs
@@ -41,7 +41,7 @@ begin
       add constraint manager_import_manufacturing_cost_source_line_index_check
       check (source_line_index is null or source_line_index>0);
   end if;
-end; $;
+end; $do$;
 
 alter table private.manager_import_manufacturing_costs
   drop constraint if exists manager_import_manufacturing_cost_loaded_check;
