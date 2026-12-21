@@ -22,4 +22,13 @@ assert.match(rules, /duplicate source-row replay produces zero additional financ
 assert.match(rules, /Until operation-level cost linkage and source-row idempotency are implemented and tested in Test, keep stage-specific imports in review/i);
 assert.match(rules, /commit cost rows, linked source identities, and clearing journals atomically/i);
 
+assert.match(componentReview, /مصروفات شحن','خصومات المشتريات/);
+assert.match(componentReview, /source_line_key/);
+assert.match(componentReview, /source_journal_id is not null[\s\S]*?source_expense_account_id is not null[\s\S]*?production_operation_id is not null[\s\S]*?clearing_journal_id is not null/);
+assert.match(componentReview, /duplicate_of_id/);
+assert.match(componentReview, /get_manager_import_manufacturing_cost_review/);
+assert.match(componentReview, /manager_source_allocation_key/);
+assert.match(intakePage, /get_manager_import_manufacturing_cost_review/);
+assert.match(intakePage, /Manufacturing cost invoice components/);
+assert.match(intakePage, /This screen does not load or post costs/);
 console.log("Manager manufacturing cost accounting gates passed: pending staging, source-row idempotency, WIP/accrual trigger, expense clearing, discount/freight separation, AP preservation, and atomic import requirements are documented and guarded.");
