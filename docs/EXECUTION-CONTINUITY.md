@@ -802,3 +802,13 @@ Runtime limitations: this session has no Supabase Edge Function invoke/HTTP acti
 - بالنسبة إلى enforce_positive_one_sided_journal_lines: مصدر main هو migration idempotent يتحقق من وجود constraint مكافئ قبل الإضافة؛ وسجل التدقيق السابق يثبت أن إعادة التطبيق الثانية لم تحدث تغييراً في schema. لا تحذف أي صف ledger.
 - بالنسبة إلى revoke_public_execute_from_draft_mutation_impls: ملف المصدر يسحب EXECUTE من PUBLIC عن دالتين داخليتين محددتين فقط. التكرار في ledger لا يثبت أن كل تطبيق كان مطابقاً؛ يلزم historical body/effect evidence قبل أي repair.
 - تم إبقاء R1 مفتوحاً: لا يزال يلزم استرداد SQL المنفذ تاريخياً لكل نسخة ledger أو تصنيفها صراحةً كـ duplicate/no-op مدعوم بدليل التنفيذ. لم يتم تعديل قاعدة بيانات أو تطبيق/إصلاح/حذف أي Migration.
+
+## متابعة أسماء Migration الخاصة ببيانات/بيئات مختلفة — 2026-12-21
+
+- راجعت مصدر تكراري Production إضافيين:
+  - fix_custom_field_value_validation: ملف المصدر الحالي يعيد تعريف private.save_custom_field_values_impl، ويتحقق من صلاحية المنفذ، وتكرار field IDs، وانتماء الحقول للمنظمة/نوع الكيان، والقيم المطلوبة؛ إعادة تعريف الدالة نفسها لا تثبت أن كل نسخة ledger تاريخية مطابقة لهذا الجسم.
+  - manager_purchase_missing_quantity_hold: ملف المصدر الحالي يعيد تعريف private.import_manager_purchase_invoice_drafts ويوقف الفاتورة كاملة في staging إذا غابت كمية أي بند، ولا ينشئ قيداً أو حركة مخزون أو تخصيصات. لا يجوز إعادة تشغيله أثناء Manager import hold؛ النسختان في Production تحتاجان ربطاً تاريخياً بالأجسام التي نُفذت.
+- اسم Test-only coa_posting_guards_reviewed_test ليس ملف Migration مستقلًا على main؛ هو اسم تطبيق Test موثق لملف المصدر coa_posting_guards. فحص Production الحي أكد الحسابين 1100 و1110 allow_posting=false ولا توجد لهما journal_lines. استعلام Test أعاد صفوفاً فارغة بسبب قاعدة Test المنظفة، لذلك لا أستنتج من ذلك حالة الحسابين في Test ولا أعيد تطبيق التغيير.
+- اسما Production-only qa_foundation_reconciliation وqa_foundation_integrity_alignment لا يزالان بلا SQL مصدر مستعاد أو أثر محدد؛ يبقيان unrecovered ولا يجوز استنتاج أثرهما من الاسم.
+- link_subcontract_sheet_invoices موجود في سجلات البيئتين باسم/version مختلف، لكن لا يوجد ملف مصدر حالي محدد له في خريطة المصدر؛ لا يمكن إغلاقه بمجرد التطابق الدلالي للاسم.
+- لا توجد تغييرات على البيانات أو migrations. جميع استعلامات هذه المتابعة SELECT فقط؛ لا يزال R1 مفتوحاً.
