@@ -70,7 +70,7 @@ Never match by invoice reference alone. References can be reused by different su
   - Ref 96: the API2 export is stale because the invoice was edited after export. The user confirms the correct supplier is مصنع MS Factory; the old export's محمد علامة identity and line details must not be used for any new cost allocation. Obtain/reconcile the latest invoice revision before importing its current lines.
 - Existing شكري أسعد operation rows are present for refs 26, 40, 77, 85, and 95. Existing stage/job cost evidence needs correction/reconciliation:
   - Ref 26 source lines total EGP 5,576 before a purchase discount of EGP 76; invoice net is EGP 5,500. Existing linked job-cost rows total EGP 5,576, so the discount treatment must be reconciled before cost is considered final.
-  - Ref 77 source export shows outsourced-stage cost EGP 1,600 plus freight EGP 100. The user confirms the operation belongs to MGR-PO-15 and that EGP 128 discount was received. The existing source-labelled operation is currently attached to MGR-PO-23 (planned quantity 204), while MGR-PO-15 already has a separate Shukri embroidery operation for ref 26. Correct the parent/order and stage quantity only after reviewing the exact operation semantics; treat the EGP 128 as a stage discount and keep EGP 100 freight separate. The export's invoice gross is EGP 1,700; based on discount applying to the stage fee, provisional net is EGP 1,472 stage + EGP 100 freight = EGP 1,572, subject to latest source verification.
+  - Ref 77 source export shows outsourced-stage cost EGP 1,600 plus freight EGP 100. The user confirms the operation belongs to MGR-PO-15 and that EGP 28 discount was received. The existing source-labelled operation is currently attached to MGR-PO-23 (planned quantity 204), while MGR-PO-15 already has a separate Shukri embroidery operation for ref 26. Correct the parent/order and stage quantity only after reviewing the exact operation semantics; treat the EGP 28 as a stage discount and keep EGP 100 freight separate. The export's invoice gross is EGP 1,700; based on discount applying to the stage fee, provisional net is EGP 1,572 stage + EGP 100 freight = EGP 1,672, subject to latest source verification.
   - Refs 40, 85, and 95 have source-labelled cost rows matching EGP 1,000, EGP 16,500, and EGP 5,400 respectively.
 - Hook refs 79 and 81 are EGP 1,260 and EGP 2,480. MGR-JRN-069 (2026-05-19) records the exact settlement: debit Hook AP by EGP 3,740 and credit عبد الرحمن الجمل AR by EGP 3,740. MGRJV-P79/P81 remain invoice-companion journals, not payment journals.
 - The private staging table `private.manager_import_manufacturing_costs` currently has zero rows in Production. The application/schema currently stages future API2 manufacturing cost lines for review, but an operation-level destination key is not present in `public.subcontract_job_costs`; stage-specific import must not be marked loaded until this is represented safely.
@@ -101,12 +101,23 @@ The user resolved the previous open identity and allocation questions:
 - **MGR-PO-22 is a real external production order** and must exist in the ERP. Its absence from the current subcontract-job register is a missing-master-data issue, not evidence that the order is invalid. It must be reconstructed from the authoritative Manager production-order source record and validated against product, variant, quantity, dates, and existing receipts/material movements before insertion. Do not invent missing fields or create a duplicate.
 - **MS Factory purchase reference 96 belongs to مصنع MS Factory.** The invoice was edited after the Manager API2 export was generated; the older export's supplier identity (محمد علامة) is stale and must not override the user's confirmation. Reconcile the latest invoice revision before importing its line details. Keep the existing AP journal intact.
 - **Shukri Asaad reference 26:** EGP 76 is a supplier discount. The gross source-line amount EGP 5,576 must be reduced by the discount to EGP 5,500 net cost. Represent the discount distinctly (or as a negative adjustment) so gross and net remain auditable.
-- **Shukri Asaad reference 77:** belongs to external production order MGR-PO-15, not MGR-PO-23. The supplier granted an EGP 128 discount. Reconcile the source invoice gross, discount, and net; attach the operation-stage cost to the exact operation under MGR-PO-15 and preserve any freight as a separate cost if present.
+- **Shukri Asaad reference 77:** belongs to external production order MGR-PO-15, not MGR-PO-23. The supplier granted an EGP 28 discount. Reconcile the source invoice gross, discount, and net; attach the operation-stage cost to the exact operation under MGR-PO-15 and preserve any freight as a separate cost if present.
 
 ### Updated hold/release decisions
 
 - Ref 39 is confirmed for MGR-PO-22. The exact Manager order record has source key afc71916-4e74-4266-ac1a-4e6e291f75fd, date 2025-08-23, finished item “تيشيرت بسكوتة نص سوستة”, quantity 34, status Complete. The mapped ERP product candidate is SKU MGR-C478CD458B09 (source item key c478cd45-8b09-43d1-a654-f652d4c35096); confirm this exact mapping and the source job's required metadata before restoring MGR-PO-22. No duplicate receipts or material movements may be synthesized.
 - Ref 96 is no longer a supplier-identity hold: supplier is confirmed as مصنع MS Factory. It remains on hold for latest-invoice-line reconciliation because the supplied API2 export predates the invoice edit.
-- Ref 26 and ref 77 must not be loaded at gross amount. Their respective discounts (EGP 76 and EGP 128) must be included in net-cost reconciliation.
+- Ref 26 and ref 77 must not be loaded at gross amount. Their respective discounts (EGP 76 and EGP 28) must be included in net-cost reconciliation.
 - Ref 77 must be corrected from the current operation/job association (MGR-PO-23) to MGR-PO-15. Existing MGR-PO-15 already has a distinct Shukri operation for ref 26, so the ref 77 stage must remain separately identifiable and must not overwrite the ref 26 operation.
 - These clarifications authorize classification and implementation work, but do not authorize any Production financial-data, stock, journal, or supplier-balance mutation. Production changes still require a separate explicit approval after an exact before/after plan is presented.
+
+
+### Correction received after the initial clarification — 2026-12-21 09:44
+
+The user corrected the Shukri Asaad ref 77 discount from EGP 128 to **EGP 28**. The confirmed components are:
+- External operation cost: EGP 1,600.
+- Freight: EGP 100, kept as a separate cost type.
+- Supplier discount: EGP 28, applied against the operation cost.
+- Net operation cost: EGP 1,572; plus freight EGP 100; **total net production cost EGP 1,672**.
+
+This supersedes every earlier mention of a EGP 128 discount. Keep ref 77 attached to MGR-PO-15 and separately identifiable from ref 26. No Production data was changed.
