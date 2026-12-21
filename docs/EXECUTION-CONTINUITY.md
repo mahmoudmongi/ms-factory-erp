@@ -930,3 +930,13 @@ Runtime limitations: this session has no Supabase Edge Function invoke/HTTP acti
 - Production Worker remains v363 and Preview Worker remains v282 (previously verified deployments); no Worker deploy, traffic change, Production DB change, or Production schema change was made in this continuation.
 - Open GitHub issues #27–#31 remain tracked: dispatch-material E2E, settlement UI E2E/parity, FIFO/GL reconciliation, R3/advisor closure, and MGR-PO-27/28 physical receipt reconciliation.
 - The only immediate approval gate raised by this continuation is applying `20261221151501_hold_manager_purchase_invoice_missing_quantities_preserve_refs.sql` to Production. It changes only the importer function: whole-invoice staging hold on any missing source quantity, exact source-reference preservation, and no quantity default. It does not import data, post invoices, create journals or create stock movements. Do not apply until the owner explicitly approves.
+
+
+## تحديث محاسبي حي — Production — 2026-12-21
+
+- أُعيد احتساب GL/FIFO مباشرة: 1300 = 197,339.37 مقابل FIFO خامات 197,410.02 (فرق -70.65)؛ 1320 = 264,191.45 مقابل FIFO تام 231,309.66 (فرق +32,881.79)؛ 1310 WIP = 33,326.41.
+- تم تفكيك 1310 حسب رقم أمر التشغيل. MGR-PO-26 يمثل 30,102.4080 (مواد 29,877.408 + شحن 225، وما زال in_progress/مستلم صفر/بلا إيصال). MGR-PO-15 يمثل 1,676.4468 بعد إيصال 96 قطعة في 2025 ثم إضافة تكاليف فاتورة 77 في 2026 (1,600 تشغيل خارجي +100 شحن ناقص خصم 23.55)، والمنتج المرتبط رصيده صفر. MGR-PO-22 يمثل 1,600؛ أمره مكتمل ومستلم 34 في سجل الأمر لكن لا يوجد subcontract_job_receipts. يوجد بدلاً من ذلك قيد جرد `JV-STOCK-MGR-PO-22` بتاريخ 2026-12-11 لزيادة 34 قطعة من صفر بقيمة 1,600، دون ربط بحركة إيصال مقاول؛ والمنتج الناتج رصيده صفر.
+- توجد بقايا خصومات/تقريب في أوامر مكتملة أخرى بصافي يقارب -52.45، وقيد تقريب غير منسوب يقارب +0.03. لا تُسوّى تلقائياً.
+- هذا يصحح الاستنتاج السابق: 30,102.41 هو مكون MGR-PO-26 فقط، وليس كامل WIP. يوجد 3,276.45 تقريباً في أوامر مكتملة/مستنفدة يحتاج قراراً محاسبياً بشأن COGS/expense أو المعالجة الأخرى.
+- MGR-PO-27: planned 312 / received 0 / no receipts, costs or material rows. MGR-PO-28: planned 360 / received 0 / no receipts, costs or material rows. ملف API2 المرفوع يحوي 28 production orders، لكن production-order-costs وgoods-receipts وgoods-receipt-lines كلها صفر؛ معاملات الأصناف الأربعة أرصدة افتتاحية فقط. ملف الأصناف يعرض Tommy 374 وArmani 320 وLacoste 481، لكنه لا يثبت استلام 27/28. لا تُنشأ إيصالات دون مستند فعلي.
+- لا journal/reclass/FIFO rebuild/receipt/stock movement نُفذ في هذه المراجعة. يلزم اعتماد محاسبي منفصل لتصنيف WIP المتبقي، وتأكيد استلام فعلي لـ27/28.

@@ -251,3 +251,42 @@ For the main Production organization/branch, all 76 product/warehouse combinatio
 Tommy detail: inbound layers were 84 @ EGP 500 (PI-JV-97), 360 @ EGP 316.5962 (MGR-PO-25 receipt), and 120 @ EGP 515 (PI-JV-107), total 564 units / EGP 217,774.632. The 550 sales units were posted on 2026-12-11 with historical movement dates 2026-10-28 through 2026-11-28, all at EGP 386.1252/386.1253 (the blended average of all 564 inbound units). The remaining FIFO layer is 14 units from PI-JV-107 at EGP 515 = EGP 7,210, while movement-derived residual is EGP 5,405.7554. Difference: EGP 1,804.2446.
 
 The Tommy sales movements were created on 2026-12-11, before the FIFO cutover migrations dated 2026-12-13. Their blended EGP 386.1252/386.1253 unit costs are consistent with the pre-cutover weighted-average costing described in the FIFO migration header. The FIFO layer rebuild then reconstructed the remaining 14 units from PI-JV-107 at EGP 515. Test and Production currently have identical hashes for `private.fifo_unit_cost` and `private.post_sales_invoice_impl`; the current FIFO code path is aligned. Thus this movement-vs-layer difference is a historical cost-method transition, not evidence of a current code divergence. The current FIFO helper has no as-of date argument, so future backdated postings that exceed stock available on their document date still need a policy/chronological-replay review. Do not reprice historical movements or rebuild layers without accounting approval.
+
+
+## تحديث حي للإنتاج — 2026-12-21: تفصيل رصيد WIP وفواتير الأوامر المكتملة
+
+هذه قراءة فقط من Production؛ لا قيود أو تسويات أو حركات مخزون أُنشئت أو عُدلت.
+
+### أرصدة GL مقابل FIFO الحالية
+
+| الحساب | GL posted | قيمة FIFO | الفرق (GL − FIFO) |
+|---|---:|---:|---:|
+| 1300 خامات | 197,339.37 | 197,410.02 | -70.65 |
+| 1320 تام | 264,191.45 | 231,309.66 | +32,881.79 |
+| 1310 تحت التشغيل | 33,326.41 | — | — |
+
+القيم 1300 و1320 ما زالت تحمل نفس فروق المراجعة السابقة. أما 1310 فقد تم تفكيكه حسب رقم أمر التشغيل، واتضح أن 30,102.41 تخص MGR-PO-26 فقط وليست كامل رصيد WIP.
+
+### مكونات حساب 1310
+
+| أمر التشغيل | رصيد WIP | الحالة/الدليل الحي | التقييم |
+|---|---:|---|---|
+| MGR-PO-26 | 30,102.4080 | `in_progress`, المستلم 0، بلا إيصال. يشمل 29,877.408 مواد و225 شحن. | WIP مفتوح؛ لا يُقفل قبل إثبات الاستلام الفعلي. |
+| MGR-PO-15 | 1,676.4468 | مكتمل، مستلم 96، وله إيصال رسمي بتاريخ 2025-05-13. أضيفت لاحقاً في 2026-05-17 تكاليف فاتورة 77: تشغيل خارجي 1,600 وشحن 100، مع خصم 23.55. المنتج المرتبط `MGR-234D88D6C523` رصيده الحالي صفر. | تكلفة لاحقة بعد الإيصال وبضاعة مستنفدة؛ مرشح لتكلفة مبيعات/مصروف، وليس مخزوناً متبقياً. يحتاج اعتماداً محاسبياً. |
+| MGR-PO-22 | 1,600.0000 | مكتمل ومستلم 34 في سجل أمر التشغيل، لكن لا يوجد أي صف في `subcontract_job_receipts`. تكلفة فاتورة 39 مثبتة بقيد `MF-73DA7448545841` مدين 1310/دائن 2210 بقيمة 1,600. | توجد مخاطرة ازدواج: قيد مخزون مستقل `JV-STOCK-MGR-PO-22` بتاريخ 2026-12-11 أثبت 34 قطعة كزيادة جرد من صفر إلى 34 بسعر 47.0588، مدين 1320/دائن 4900 بقيمة 1,600. حركة الجرد لا ترتبط بأمر التشغيل أو بإيصال مقاول، والمنتج `MGR-C478CD458B09` رصيده الحالي صفر. يلزم قرار محاسبي ومصدر استلام قبل أي تسوية. |
+
+- صافي بقايا الخصومات/التقريب في أوامر مكتملة أخرى يقارب `-52.45`، مع قيد تقريب غير منسوب يقارب `+0.03`. هذه البقايا داخلة في إجمالي 1310 البالغ 33,326.41.
+- تكاليف MGR-PO-15 المتأخرة موثقة في القيدين `MF-9479D805557B40` (1,600) و`MF-0697FB1CDD8047` (100)، والخصم 23.55 في `MF-CF80C76E20FA48`. إيصال الـ96 قطعة سابق لهذه التكاليف، والمنتج صفر حالياً.
+- تكلفة MGR-PO-22 البالغة 1,600 ما زالت في 1310 رغم قيد زيادة الجرد الذي أثبت 34 قطعة في 1320. لا نفترض أن قيد الجرد بديل عن إيصال إنتاج/مقاول.
+- لذلك فإن وصف 1310 السابق بأنه 30,102.41 فقط كان ناقصاً: هذا هو مكون MGR-PO-26، بينما توجد 3,276.45 تقريباً من أرصدة أوامر مكتملة/مستنفدة تحتاج تصنيفاً محاسبياً قبل أي إعادة بناء FIFO.
+
+### إعادة التحقق من MGR-PO-27 وMGR-PO-28
+
+- في Production: `MGR-PO-27` حالته `in_progress`, المخطط 312، المستلم صفر، بلا إيصالات أو تكاليف أو حركات مواد. `MGR-PO-28` حالته `in_progress`, المخطط 360، المستلم صفر، وبلا إيصالات أو تكاليف أو حركات مواد.
+- ملف API2 ZIP المرفوع يحتوي 28 أمر إنتاج، لكن مصفوفات `production-order-costs` و`goods-receipts` و`goods-receipt-lines` كلها صفر. معاملات الأصناف الأربعة الموجودة هي أرصدة افتتاحية فقط، وليست إيصالات إنتاج.
+- ملف `Items Details.xlsx` يعرض أرصدة إجمالية حالية: Tommy 374، Armani 320، Lacoste 481. هذه أرصدة أصناف عامة ولا تثبت استلاماً فعلياً خاصاً بأمري 27/28.
+- لا يوجد دليل مادي كافٍ لإنشاء إيصالات 27/28. تظل أي كمية مستلمة أو تكلفة أو حركة مخزون متوقفة حتى تقديم مستند استلام/تأكيد فعلي.
+
+### بوابة القرار
+
+لا تنفذ إعادة تصنيف لـ1,676.45 أو 1,600 أو البقايا الصغيرة، ولا تعِد بناء FIFO، ولا تعدّل أرصدة 1300/1320 قبل مراجعة المستندات واعتماد المعالجة المحاسبية. لا تُنشئ إيصالات لـ27/28 اعتماداً على حالة Manager وحدها.
