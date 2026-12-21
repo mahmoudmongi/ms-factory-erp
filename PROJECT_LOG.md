@@ -91,3 +91,15 @@
 - Worker الإنتاج ما زال 100% على v355 المعتمد؛ لم يحدث نشر أو تغيير traffic. لم تُطبق migrations على Test أو Production.
 - تظل حالة المشروع NOT READY حتى إغلاق مراجعة migration ledger، قبول UI التفاعلي، أدلة استلام Manager، ومطابقة FIFO/GL وموافقة المحاسبة.
 
+
+## 2026-12-21 — تسريع سجل المبيعات/المشتريات: RPC مقسّم على الصفحة + تسوية مجموعة
+
+- قياس الإنتاج (authenticated، 50 صفاً): `invoice_register` ≈ **5.0s** (2.1s أعمدة أساسية + 1.3s أسماء الأطراف)، بينما `postgres` ≈ 0.35s. السبب: `private.has_any_permission` لكل صف + `invoice_settlement_status` FIFO على كل المستندات.
+- أُضيف `public.invoice_register_page(branch, type, limit, offset)` (هجرة `20261221170000`): فحص صلاحية/فرع مرة واحدة، جلب صفحة المستندات فقط، وحساب التكلفة الإضافية للمشتريات على الصفحة. أُضيف فهرس `documents(branch_id, document_type, document_date desc, id)`.
+- أُعيدت كتابة التسوية على مجموعات (هجرة `20261221171000`): `invoice_settlement_for_branch_fast` تجمع المدفوعات/المرتجعات/المردودات مرة واحدة بدل استدعاء `private.invoice_*_amount` لكل فاتورة، وتُبقي FIFO/الرصيد اليدوي كما هو. `invoice_settlement_for_branch` صار غلافاً لها.
+- هجرة `20261221172000`: عند طلب `p_invoice_ids` تُقرأ صفحة المستندات + تاريخ الأطراف التي لديها رصيد تسوية يدوي فقط؛ الصفحات بلا رصيد يدوي لا تمسح كل السجل. أُبقي شرط `journal_id is not null` لمطابقة العرض.
+- الواجهة: الصفحة الافتراضية غير المفلترة في `SalesInvoicePage`/`PurchaseInvoicePage` تستخدم RPC مع fallback تلقائي إلى العرض عند أي خطأ؛ البحث/الفلاتر/الترتيب تبقى على العرض. `invoiceRegisterPrefetch` يجرّب RPC أولاً. لوحة التحكم تبدأ RPCs البطاقات المستقلة (المدينون/المخزون/التشغيل/النقدية) بالتوازي مع finance/treasury بدل تسلسلها.
+- اختبارات: `tests/db/settlement-rpc.test.mjs` أُضيفت مطابقة صف-بصف للمبيعات والمشتريات، عزل الفرع، ومنع anon. `npm run test:db` **139/139** ✅، `npx tsc -b` ✅، `npm run build` (يشمل `check:all`) ✅.
+- اختبار حمل على Test فقط (هجرة مطبقة عبر `Test Migration (manual)`): 5,000 فاتورة، صفحة 50 صفاً = **0.13–0.41s** بعد أن كان **120s timeout** قبل تحسين التسوية. السيناريو داخل `BEGIN/ROLLBACK` ولا يترك بيانات.
+- قياس RPCs لوحة التحكم (authenticated): core 347ms، finance 633ms، treasury 127ms، receivables 1,041ms، inventory 403ms، production 233ms، operational 106ms، cash history 109ms. البطاقات كانت تنتظر تسلسل finance←treasury←receivables؛ صار البدء متوازياً.
+- **لم تُطبَّق هجرات الإنتاج بعد** ولا نُشر Worker الإنتاج؛ التطبيق يحتاج موافقة صريحة. Test عليه الهجرات الثلاث.
