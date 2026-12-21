@@ -830,3 +830,9 @@ Runtime limitations: this session has no Supabase Edge Function invoke/HTTP acti
 - إعداد Production Workers Build الحالي يوقف النشر التلقائي من main عبر `branch=__disabled_until_production_schema_approval__`، كما أن `previews_enabled=false`. هذا حاجز مهم؛ لا تعدّل الإعداد أو تفعّل النشر التلقائي دون قرار مستقل. تغييرات main اللاحقة لا تنتقل إلى Production تلقائياً وفق الإعداد الحالي.
 - Preview Worker `ms-factory-erp-dev` يوجّه 100% إلى Deployment `d498d4a9-2fdc-4a01-b85b-a1d986c94855`، version `0511c583-bfa2-47ad-a3dc-9e9557e870ec`، من build ناجح للالتزام `375bfcd9b9c35a5fa7a9eb9040ffab9198bb80f8` في `2026-12-21T13:08–13:09Z`، باستخدام Supabase Test URL.
 - لا يوجد في هذا الفحص نشر أو تعديل أو تغيير traffic؛ كل عمليات Cloudflare كانت GET فقط. يلزم اختبار UI تفاعلي قبل اعتماد Preview، كما يلزم قرار نشر منفصل لأي نسخة Production جديدة.
+
+## حالة CI بعد تحديثات التوثيق — 2026-12-21
+
+- آخر تشغيل مرتبط بمتابعة هذا التوثيق هو GitHub Actions run `50821774949` (#3236) على commit `8fe6d643f2d934ca287a1713ae3ea41f0f0fc60b`. وظيفتا `edge-functions` و`build` نجحتا، لكن `db-invariants` انتهت `cancelled` أثناء خطوة `npm run test:db`؛ لذلك التشغيل **ليس PASS كاملاً**.
+- لا توجد workflow run ظاهرة مرتبطة بآخر commit توثيقي `1709859d68f1eebeb77055f4039fdab8645d4ca9` عند آخر استعلام. لا تسجل CI كاملة ناجحة على هذا الرأس. آخر CI كامل ناجح مؤكد يظل run `50807533762` للالتزام البرمجي `375bfcd9b9c35a5fa7a9eb9040ffab9198bb80f8`.
+- تحديثات التوثيق الأخيرة لا تغيّر ملفات التطبيق أو migrations أو إعدادات النشر. لم أعد تشغيل workflow يدوياً لعدم توفر إجراء dispatch مصرح به في أدوات GitHub الحالية.
