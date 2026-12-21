@@ -205,3 +205,40 @@ test('settlement RPC: cross-branch access and anon execution are rejected', asyn
   assert.equal(rows[0].allowed, false);
   await db.close();
 });
+
+test('invoice_register_page: page rows match invoice_register for sales', async () => {
+  const db = await openDb();
+  await asUser(db, USER_A);
+  const { rows } = await db.query(
+    `select * from public.invoice_register_page('${BRANCH_A}', 'sales_invoice', 50, 0)`);
+  const { rows: viewRows } = await db.query(
+    `select * from public.invoice_register where branch_id='${BRANCH_A}' and document_type='sales_invoice' order by document_date desc, document_id asc limit 50`);
+  assert.equal(rows.length, viewRows.length, 'page row count parity');
+  const fields = ['document_id','document_number','document_date','status','party_id','party_code','party_name_ar','party_name_en','currency_code','due_date','notes','warehouse_id','warehouse_name_ar','warehouse_name_en','journal_id','header_discount_amount','invoice_total','paid_amount','returned_amount','outstanding_amount','payment_status'];
+  for (let i = 0; i < rows.length; i++) {
+    for (const field of fields) {
+      const a = rows[i][field], b = viewRows[i][field];
+      if (['header_discount_amount','invoice_total','paid_amount','returned_amount','outstanding_amount'].includes(field)) {
+        assert.equal(Number(a), Number(b), `${field} parity at row ${i}`);
+      } else if (['document_date','due_date'].includes(field)) {
+        assert.equal(a == null ? null : new Date(a).toISOString(), b == null ? null : new Date(b).toISOString(), `${field} parity at row ${i}`);
+      } else {
+        assert.equal(a, b, `${field} parity at row ${i}`);
+      }
+    }
+  }
+  await db.close();
+});
+
+test('invoice_register_page: cross-branch access and anon execution are rejected', async () => {
+  const db = await openDb();
+  await asUser(db, USER_A);
+  await expectReject(
+    () => db.query(`select * from public.invoice_register_page('${BRANCH_B}', 'sales_invoice', 50, 0)`),
+    'branch without access must be rejected', '42501');
+  await asSuperuser(db);
+  const { rows } = await db.query(
+    `select has_function_privilege('anon','public.invoice_register_page(uuid,text,integer,integer)','EXECUTE') as allowed`);
+  assert.equal(rows[0].allowed, false);
+  await db.close();
+});
