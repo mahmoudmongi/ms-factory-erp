@@ -10,7 +10,7 @@ const invokerMigration = readFileSync("supabase/migrations/20261207110000_invoic
 const purchaseDisplayMigration = readFileSync("supabase/migrations/20261220130700_purchase_invoice_display_refund_parity.sql", "utf8");
 const purchaseRegisterMigration = readFileSync("supabase/migrations/20261220130800_purchase_invoice_register_cost_filter_parity.sql", "utf8");
 const registerPushdownMigration = readFileSync("supabase/migrations/20261220131100_invoice_register_pushdown_optimization.sql", "utf8");
-const companionParityMigration = readFileSync("supabase/migrations/20261221081500_purchase_invoice_companion_settlement_parity.sql", "utf8");
+const companionParityMigration = readFileSync("supabase/migrations/20261221055158_purchase_invoice_companion_settlement_parity.sql", "utf8");
 
 assert.match(migration, /create or replace view public\.invoice_settlement_status/);
 assert.match(migration, /d\.status='posted'/);
