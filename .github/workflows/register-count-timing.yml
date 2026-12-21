@@ -1,0 +1,23 @@
+name: Register count timing (manual, read-only)
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  timing:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Measure invoice_register counts
+        env:
+          DB_URL: ${{ secrets.PRODUCTION_DATABASE_URL }}
+        run: |
+          set -euo pipefail
+          case "${DB_URL:-}" in *kgnucuzqiauufyiageez*) ;; *) echo "Refusing: not production"; exit 1 ;; esac
+          export PGSSLMODE=require
+          psql "$DB_URL" -v ON_ERROR_STOP=1 \
+            -c "\timing on" \
+            -c "select count(*) as sales_count from public.invoice_register where branch_id='614f90b7-0da2-4d21-9e5d-d795d775a9d8' and document_type='sales_invoice';" \
+            -c "select document_id from public.invoice_register where branch_id='614f90b7-0da2-4d21-9e5d-d795d775a9d8' and document_type='sales_invoice' order by document_date desc, document_id limit 50;" \
+            -c "select count(*) as purchase_count from public.invoice_register where branch_id='614f90b7-0da2-4d21-9e5d-d795d775a9d8' and document_type='purchase_invoice';" \
+            -c "select count(*) as documents_count from public.documents where branch_id='614f90b7-0da2-4d21-9e5d-d795d775a9d8';"
