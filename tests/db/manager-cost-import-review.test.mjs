@@ -28,7 +28,8 @@ function sourceRows(batchId,includeManufacturing=true,changed=false){
 
 test('Manager manufacturing invoice stages freight and discounts with source identity and holds cross-batch replays',async()=>{
   const db=await createTestDb();
-  await asSuperuser(db);
+  try {
+    await asSuperuser(db);
   await db.exec("insert into private.manager_import_batches(id,source_format,source_sha256,imported_by) values "+
     "('"+batchA+"','manager-api2-json','"+sourceHash+"','"+importedBy+"'),"+
     "('"+batchB+"','manager-api2-json','"+replayHash+"','"+importedBy+"'),"+
