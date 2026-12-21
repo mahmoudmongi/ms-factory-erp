@@ -213,14 +213,13 @@ export default function TreasuryPage({language,canWrite=false,canSetup=false,vou
    // Cost-order picker: production/subcontract lists are permission-gated by
    // RLS, so an unauthorized list is simply unavailable instead of failing the
    // whole treasury page. Each order type is isolated on its own.
-   const costOrdersResult=await cachedValue<CostOrder[]>(referenceKey+"cost-orders",async()=>{
+   void cachedValue<CostOrder[]>(referenceKey+"cost-orders",async()=>{
     const [prod,sub]=await Promise.all([
      (async():Promise<CostOrder[]>=>{try{const r=await fetchAllRows<any>(db.from("production_orders").select("id,order_number,planned_quantity,status").eq("organization_id",scope.organizationId).eq("branch_id",scope.branchId).in("status",["in_progress","ready_to_receive","completed"]).order("order_number"));if(r.error)throw r.error;return ((r.data||[]) as any[]).map(x=>({id:x.id,kind:"production" as const,number:x.order_number,status:x.status,planned_quantity:Number(x.planned_quantity)}));}catch{return [];}})(),
      (async():Promise<CostOrder[]>=>{try{const r=await fetchAllRows<any>(db.from("subcontract_jobs").select("id,job_number,planned_quantity,status").eq("organization_id",scope.organizationId).eq("branch_id",scope.branchId).in("status",["in_progress","ready_to_receive","completed"]).order("job_number"));if(r.error)throw r.error;return ((r.data||[]) as any[]).map(x=>({id:x.id,kind:"subcontract" as const,number:x.job_number,status:x.status,planned_quantity:Number(x.planned_quantity)}));}catch{return [];}})()
     ]);
     return [...prod,...sub];
-   },force);
-   if(!costOrdersResult.error)setCostOrders(costOrdersResult.data||[]);
+   },force).then(result=>{if(!result.error)setCostOrders(result.data||[]);}).catch(()=>undefined);
 
    // Load only the active tab's working set; the rest remains cached in state.
    if(tab==="cash"||tab==="banks"){

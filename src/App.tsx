@@ -728,29 +728,57 @@ export default function App() {
     let alive = true;
     setAccessState("checking");
     setBootPhase("branches");
+    // Start the module-permission RPC for the stored branch while the account
+    // and branch checks run, so the common path needs one fewer round trip.
+    const preferredBranchId = localStorage.getItem("ms-factory-active-branch");
+    const modulePrefetch = preferredBranchId
+      ? Promise.resolve(client.rpc("get_my_module_access", { p_branch_id: preferredBranchId })).then(result => ({ data: result.data, error: result.error })).catch(() => ({ data: null, error: new Error("module access prefetch failed") }))
+      : null;
     void Promise.all([
       client.from("profiles").select("is_active").eq("id", userId).maybeSingle(),
       client.from("user_roles").select("role_id").eq("user_id", userId),
-      client.from("user_branch_access").select("branch_id").eq("user_id", userId).order("branch_id"),
+      client.from("user_branch_access").select("branch_id,branches!user_branch_access_branch_id_fkey(id,code,name_ar,name_en,organization_id,is_active)").eq("user_id", userId).order("branch_id"),
     ]).then(async ([profileResult, roleResult, branchResult]) => {
       if (!alive) return;
-      const accessQueryError = profileResult.error || roleResult.error || branchResult.error;
+      // If the embedded branch projection is rejected (relationship name or
+      // schema drift), retry the plain grants query so sign-in still works.
+      let branchAccessRows: any[] | null = branchResult.data as any[] | null;
+      let branchQueryError = branchResult.error;
+      if (branchQueryError) {
+        const retry = await client.from("user_branch_access").select("branch_id").eq("user_id", userId).order("branch_id");
+        if (!alive) return;
+        if (retry.error) {
+          setAllowedModules([]); setModuleAccessLevels({}); setBranches([]);
+          setAccessState("error");
+          return;
+        }
+        branchAccessRows = retry.data;
+        branchQueryError = null;
+      }
+      const accessQueryError = profileResult.error || roleResult.error || branchQueryError;
       if (accessQueryError) {
         setAllowedModules([]); setModuleAccessLevels({}); setBranches([]);
         setAccessState("error");
         return;
       }
-      const branchIds = (branchResult.data || []).map(row => row.branch_id);
+      const branchIds = (branchAccessRows || []).map(row => row.branch_id);
       if (!profileResult.data?.is_active || !(roleResult.data?.length ?? 0) || !branchIds.length) {
         setAllowedModules([]); setModuleAccessLevels({}); setBranches([]); setAccessState("pending"); return;
       }
-      const {data: branchRows, error: branchLookupError} = await client.from("branches")
-        .select("id,code,name_ar,name_en,organization_id").in("id", branchIds).eq("is_active", true).order("code");
-      if (!alive) return;
-      if (branchLookupError) {
-        setAllowedModules([]); setModuleAccessLevels({}); setBranches([]); setAccessState("error"); return;
+      const embeddedBranches = (branchAccessRows || []).flatMap((row: any) => {
+        const value = Array.isArray(row.branches) ? row.branches : row.branches ? [row.branches] : [];
+        return value;
+      }).filter((branch: any) => branch?.is_active) as BranchOption[];
+      let availableBranches = embeddedBranches;
+      if (!availableBranches.length) {
+        const {data: branchRows, error: branchLookupError} = await client.from("branches")
+          .select("id,code,name_ar,name_en,organization_id").in("id", branchIds).eq("is_active", true).order("code");
+        if (!alive) return;
+        if (branchLookupError) {
+          setAllowedModules([]); setModuleAccessLevels({}); setBranches([]); setAccessState("error"); return;
+        }
+        availableBranches = (branchRows || []) as BranchOption[];
       }
-      const availableBranches = (branchRows || []) as BranchOption[];
       setBranches(availableBranches);
       const selectedBranchId = availableBranches.some(branch => branch.id === activeBranchId)
         ? activeBranchId : availableBranches[0]?.id;
@@ -769,7 +797,18 @@ export default function App() {
         primeErpScopeCache({ organizationId: selectedBranchRow.organization_id, branchId: selectedBranchId, userId });
       }
       setBootPhase("modules");
-      const {data: moduleRows, error: moduleError} = await client.rpc("get_my_module_access", {p_branch_id: selectedBranchId});
+      let moduleRows: any[] | null = null;
+      let moduleError: any = null;
+      if (modulePrefetch && preferredBranchId === selectedBranchId) {
+        const prefetched = await modulePrefetch;
+        moduleRows = prefetched.data as any[] | null;
+        moduleError = prefetched.error;
+      }
+      if (!moduleRows || moduleError) {
+        const result = await client.rpc("get_my_module_access", {p_branch_id: selectedBranchId});
+        moduleRows = result.data as any[] | null;
+        moduleError = result.error;
+      }
       if (!alive) return;
       if (moduleError) {
         setAllowedModules([]); setModuleAccessLevels({}); setAccessState("error"); return;

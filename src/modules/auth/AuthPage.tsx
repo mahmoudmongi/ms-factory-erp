@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Eye, EyeOff } from "lucide-react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "../../lib/database.types";
@@ -77,6 +77,13 @@ export default function AuthPage({ client, language, onLanguageChange, logoUrl, 
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const t = copy[language];
+  useEffect(() => {
+    // The dashboard is the landing workspace; fetch only its code chunk while
+    // the user types credentials. No workspace is mounted and no data query
+    // runs before sign-in. Respect Save-Data.
+    if ((navigator as any).connection?.saveData) return;
+    void import("../dashboard/DashboardPage").catch(() => undefined);
+  }, []);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
