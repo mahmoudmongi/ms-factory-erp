@@ -70,7 +70,7 @@ Never match by invoice reference alone. References can be reused by different su
   - Ref 96: the API2 export is stale because the invoice was edited after export. The user confirms the correct supplier is مصنع MS Factory; the old export's محمد علامة identity and line details must not be used for any new cost allocation. Obtain/reconcile the latest invoice revision before importing its current lines.
 - Existing شكري أسعد operation rows are present for refs 26, 40, 77, 85, and 95. Existing stage/job cost evidence needs correction/reconciliation:
   - Ref 26 source lines total EGP 5,576 before a purchase discount of EGP 76; invoice net is EGP 5,500. Existing linked job-cost rows total EGP 5,576, so the discount treatment must be reconciled before cost is considered final.
-  - Ref 77 source export shows outsourced-stage cost EGP 1,600 plus freight EGP 100. The user confirms the operation belongs to MGR-PO-15 and that EGP 28 discount was received. The existing source-labelled operation is currently attached to MGR-PO-23 (planned quantity 204), while MGR-PO-15 already has a separate Shukri embroidery operation for ref 26. Correct the parent/order and stage quantity only after reviewing the exact operation semantics; treat the EGP 28 as a stage discount and keep EGP 100 freight separate. The export's invoice gross is EGP 1,700; based on discount applying to the stage fee, provisional net is EGP 1,572 stage + EGP 100 freight = EGP 1,672, subject to latest source verification.
+  - Ref 77 source export shows outsourced-stage cost EGP 1,600 plus freight EGP 100. The user confirms the operation belongs to MGR-PO-15 and that EGP 28 discount was received. The existing source-labelled operation is currently attached to MGR-PO-23 (planned quantity 204), while MGR-PO-15 already has a separate Shukri embroidery operation for ref 26. Correct the parent/order and stage quantity only after reviewing the exact operation semantics; apply no discount and keep EGP 100 freight separate. The export's invoice gross is EGP 1,700; based on discount applying to the stage fee, provisional net is EGP 1,572 stage + EGP 100 freight = EGP 1,672, subject to latest source verification.
   - Refs 40, 85, and 95 have source-labelled cost rows matching EGP 1,000, EGP 16,500, and EGP 5,400 respectively.
 - Hook refs 79 and 81 are EGP 1,260 and EGP 2,480. MGR-JRN-069 (2026-05-19) records the exact settlement: debit Hook AP by EGP 3,740 and credit عبد الرحمن الجمل AR by EGP 3,740. MGRJV-P79/P81 remain invoice-companion journals, not payment journals.
 - The private staging table `private.manager_import_manufacturing_costs` currently has zero rows in Production. The application/schema currently stages future API2 manufacturing cost lines for review, but an operation-level destination key is not present in `public.subcontract_job_costs`; stage-specific import must not be marked loaded until this is represented safely.
@@ -114,10 +114,12 @@ The user resolved the previous open identity and allocation questions:
 
 ### Correction received after the initial clarification — 2026-12-21 09:44
 
-The user corrected the Shukri Asaad ref 77 discount from EGP 128 to **EGP 28**. The confirmed components are:
-- External operation cost: EGP 1,600.
-- Freight: EGP 100, kept as a separate cost type.
-- Supplier discount: EGP 28, applied against the operation cost.
-- Net operation cost: EGP 1,572; plus freight EGP 100; **total net production cost EGP 1,672**.
+Correction received after the prior discount assumption — 2026-12-21 09:47
 
-This supersedes every earlier mention of a EGP 128 discount. Keep ref 77 attached to MGR-PO-15 and separately identifiable from ref 26. No Production data was changed.
+The user explicitly confirms there is **no discount** on Shukri Asaad ref 77. The confirmed components are:
+- Embroidery operation cost: EGP 1,600.
+- Freight: EGP 100, kept as a separate cost type.
+- Discount: EGP 0.
+- **Total production cost: EGP 1,700.**
+
+This supersedes all earlier statements that ref 77 had an EGP 28 or EGP 128 discount. Keep ref 77 attached to MGR-PO-15 and separately identifiable from ref 26. No Production data was changed.
