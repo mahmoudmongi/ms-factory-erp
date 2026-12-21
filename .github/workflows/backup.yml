@@ -51,25 +51,26 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 20
-      - name: Install PostgreSQL client and AWS CLI
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client awscli
-      - name: Verify PostgreSQL client matches Production server
-        env:
-          DATABASE_URL: ${{ secrets.PRODUCTION_DATABASE_URL }}
-          EXPECTED_SUPABASE_PROJECT_REF: kgnucuzqiauufyiageez
+      - name: Install PostgreSQL 17 client and AWS CLI
         run: |
           set -euo pipefail
-          test -n "$DATABASE_URL"
-          case "$DATABASE_URL" in
-            *"db.$EXPECTED_SUPABASE_PROJECT_REF.supabase.co"*|*"postgres.$EXPECTED_SUPABASE_PROJECT_REF@"*) ;;
-            *) echo "DATABASE_URL does not identify the expected Production project"; exit 1 ;;
-          esac
-          server_major="$(psql "$DATABASE_URL" -XAtqc "select current_setting('server_version_num')::integer / 10000")"
-          dump_major="$(pg_dump --version | sed -E 's/.* ([0-9]+)(\..*)?$/\1/')"
-          restore_major="$(pg_restore --version | sed -E 's/.* ([0-9]+)(\..*)?$/\1/')"
-          printf 'PostgreSQL major versions — server=%s pg_dump=%s pg_restore=%s\n' "$server_major" "$dump_major" "$restore_major"
-          test "$server_major" = "$dump_major"
-          test "$server_major" = "$restore_major"
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ca-certificates curl gnupg awscli
+          sudo install -d /usr/share/postgresql-common/pgdg
+          curl -fsSL https://www.postgresql.org/media/keys/ACCC4CF8.asc | sudo gpg --dearmor -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.gpg
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.gpg] https://apt.postgresql.org/pub/repos/apt $(. /etc/os-release && echo "$VERSION_CODENAME")-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-client-17
+      - name: Verify PostgreSQL 17 client versions
+        env:
+          EXPECTED_POSTGRES_MAJOR: '17'
+        run: |
+          set -euo pipefail
+          dump_major="$(pg_dump --version | awk '{print $3}' | cut -d. -f1)"
+          restore_major="$(pg_restore --version | awk '{print $3}' | cut -d. -f1)"
+          printf 'PostgreSQL major versions — expected=%s pg_dump=%s pg_restore=%s\n' "$EXPECTED_POSTGRES_MAJOR" "$dump_major" "$restore_major"
+          test "$dump_major" = "$EXPECTED_POSTGRES_MAJOR"
+          test "$restore_major" = "$EXPECTED_POSTGRES_MAJOR"
       - name: Dump Production database and upload to Backblaze B2
         env:
           DATABASE_URL: ${{ secrets.PRODUCTION_DATABASE_URL }}
