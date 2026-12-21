@@ -486,3 +486,6 @@
 "wallet_transaction_compatibility","20261211195812","20261208092400","1","1","20261208092400_wallet_transaction_compatibility.sql","20261208092400","shared_version_mismatch"
 "warehouse_product_auto_sku","20261205085647","20261206150016","1","1","20261205085647_warehouse_product_auto_sku.sql","20261205085647","shared_version_mismatch"
 "widen_manufacturing_cost_types","20261211200254","20261211173625","1","1","20261212130000_widen_manufacturing_cost_types.sql","20261212130000","shared_version_mismatch"
+
+"purchase_invoice_companion_settlement_parity","20261221055158;20261221055230","","2","0","20261221055158_purchase_invoice_companion_settlement_parity.sql","20261221055158","test_only_duplicate_version"
+"exclude_mgr_purchase_companion_from_manual_pool","20261221055607","","1","0","20261221055607_exclude_mgr_purchase_companion_from_manual_pool.sql","20261221055607","test_only"
