@@ -41,7 +41,31 @@ begin
       add constraint manager_import_manufacturing_cost_source_line_index_check
       check (source_line_index is null or source_line_index>0);
   end if;
-end $$;
+end $;
+
+alter table private.manager_import_manufacturing_costs
+  drop constraint if exists manager_import_manufacturing_cost_loaded_check;
+alter table private.manager_import_manufacturing_costs
+  add constraint manager_import_manufacturing_cost_loaded_check
+  check (
+    review_status <> 'loaded'
+    or (
+      component_type in ('outsourced_operation','production_misc','freight')
+      and source_invoice_key is not null
+      and source_line_key is not null
+      and source_journal_id is not null
+      and source_expense_account_id is not null
+      and production_operation_id is not null
+      and clearing_journal_id is not null
+      and (
+        (destination_type='production_order' and production_order_id is not null
+          and production_cost_entry_id is not null and subcontract_job_cost_id is null)
+        or
+        (destination_type='subcontract_job' and subcontract_job_id is not null
+          and subcontract_job_cost_id is not null and production_cost_entry_id is null)
+      )
+    )
+  );
 
 create index if not exists manager_import_manufacturing_cost_invoice_line_idx
   on private.manager_import_manufacturing_costs(source_invoice_key,source_line_index)
@@ -191,7 +215,8 @@ begin
         row_number() over(partition by c.id order by p.created_at,p.id) as duplicate_rank
       from private.manager_import_manufacturing_costs c
       join private.manager_import_manufacturing_costs p
-        on p.source_invoice_key=c.source_invoice_key and p.source_line_index=c.source_line_index
+        on p.source_invoice_key=c.source_invoice_key
+       and (p.source_line_index=c.source_line_index or p.source_line_hash=c.source_line_hash)
        and p.batch_id<>c.batch_id
        and (p.created_at<c.created_at or (p.created_at=c.created_at and p.id<c.id))
       where c.batch_id=v_batch_id and c.source_invoice_key is not null and c.review_status<>'loaded'
