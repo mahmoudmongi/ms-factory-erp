@@ -112,3 +112,23 @@ Close R1 only when every ledger-only and source-only item has an evidence-backed
   - The journal wrapper is behaviorally equivalent: Production calls `private.create_journal_draft_impl` then marks the journal `is_manual_entry=true`; Test calls `private.create_manual_journal_draft_impl`, which calls the same implementation and performs the same update. Both helpers use empty search_path and the public wrapper is SECURITY INVOKER.
 - Additional important functions are identical by raw/semantic hash across environments: `invoice_settlement_for_branch`, `product_branch_balances`, `report_movement_ledger`, `report_subcontracting_rows`, `edit_posted_purchase_invoice_impl`, `post_cash_document_impl`, and the three rework material/receipt implementations. This confirms several differently named ledger migrations have the same final function state in both databases.
 - Production's nine Manager import helpers are private-only and were not exposed through public RPC; do not drop or synchronize them blindly. The Test-only manual journal helper is used by the Test wrapper as described above.
+
+
+## Live refresh — 2026-12-21 06:21 UTC
+
+A fresh read-only `list_migrations` comparison after the purchase-invoice Test work found the following current counts (the original sections above are the earlier snapshot and are retained for traceability):
+
+| Metric | Test | Production |
+|---|---:|---:|
+| Ledger rows | 443 | 453 |
+| Distinct raw / normalized names | 428 | 450 |
+| Duplicate normalized-name groups | 11 | 3 |
+| Ledger names without a current main source | 6 | 30 |
+
+- Current `main` SQL migration files: **460**.
+- Shared normalized names: **395**; shared names with matching version values: **1**; shared names with non-intersecting version sets: **394**.
+- Test-only normalized names: **33**; Production-only: **55**; source-only: **6**.
+- New Test duplicate group: `purchase_invoice_companion_settlement_parity` has versions `20261221055158` and `20261221055230`. Current `main` contains only `20261221055158_purchase_invoice_companion_settlement_parity.sql`; the second ledger version is a historical/provisional filename application and has no current source file. Do not delete or repair either ledger row without a documented per-environment migration-history plan and explicit approval.
+- New Test-only migration: `20261221055607_exclude_mgr_purchase_companion_from_manual_pool`. Its source exists on `main`; it has not been applied to Production.
+
+The new duplicate was not included in the original map snapshot above. The live counts supersede the earlier Test row count and duplicate-group count for current-state reporting; the prior reconciliation dispositions remain unchanged. No migration ledger rows were edited.
