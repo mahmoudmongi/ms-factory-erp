@@ -2,7 +2,7 @@
 
 **Generated:** 2026-12-21  
 **Branch:** `main`  
-**Source commit used for tree:** `ef9793c359811acd7e20d70189097b116ef8c581`  
+**Source commit used for tree:** `cbaf40bd177a2e79aa3ef18584d807685e108e4c`  
 **Projects:** Test `zscquwqjcjdzswbwzvsc`; Production `kgnucuzqiauufyiageez`
 
 ## Matching rule
@@ -192,3 +192,52 @@ The refreshed CSV now includes **490 normalized names** across current source an
 | `unify_settlement_view` | `20261214131000_manual_journal_fifo_invoice_settlement.sql` |
 
 Additional non-aliased ledger-only entries (including QA foundation/data-only items and entries with no defensible current-source candidate) remain intentionally unmapped. Do not replay any candidate source or alter migration history based on this alias table. Close each item only after historical SQL or commit-tree evidence, catalog/data effect comparison, and an explicit disposition (combined, superseded, data-only, environment-specific, unrecoverable, or missing desired state).
+
+
+## Latest live schema/function comparison — 2026-12-21 (current snapshot)
+
+**Source commit:** `cbaf40bd177a2e79aa3ef18584d807685e108e4c`. The live ledger inventory remains Test **444** rows / Production **454** rows; `main` contains **461** SQL files and **455** normalized source names. The existing 490-row CSV map was compared with both current live ledgers: **zero row/version mismatches**. Counts in the earlier sections are historical snapshots; the `13:32 +02` refresh and this section supersede them for current state.
+
+### Structural comparison
+
+- Columns: Test **1,588**, Production **1,590**. No Test-only columns and no changed shared column definitions were found. Production alone has:
+  - `public.journals.created_at timestamptz NOT NULL DEFAULT now()`
+  - `public.stock_movements.created_at timestamptz NOT NULL DEFAULT now()`
+- Both columns are present in the current `20261204085942_initial_schema.sql` source, but are absent from the live Test schema despite its initial-schema ledger row. This is a real Test schema gap; the precise historical cause is not established. Do not patch the old ledger entry. Any correction should be a new forward-only migration, first validated on Test.
+- Constraints: **972** in each environment. The differing names on `journal_lines` and `stock_movements` are mostly naming drift:
+  - Both environments enforce the strong journal invariant “exactly one positive debit or credit”; Test names the strong constraint `journal_lines_exactly_one_side_positive`, while Production has it as `journal_lines_check`. Both also retain a weaker legacy constraint.
+  - Both environments have the same weaker stock-movement direction check under different constraint names.
+- The source-only `journal_line_party_attribution` effect is present in both schemas (`journal_lines.party_id` and its indexes). Production has 166 attributed lines out of 2,844; Test has 0 rows after the approved Test cleanup. Do not replay or synthesize historical attribution in Test.
+
+### Function catalog comparison
+
+Scope: PostgreSQL functions (`pg_proc.prokind = 'f'`) in `public` and `private`.
+
+- Test: **483** functions; Production: **491**; **482** signatures are shared.
+- One Test-only helper: `private.create_manual_journal_draft_impl`.
+- Nine Production-only helpers are private `mgr_import_*` routines. They are not executable by `anon` or `authenticated`; preserve them during the Manager-import hold.
+- Raw `prosrc` hashes differ for **56** shared signatures. After case, comment, and whitespace normalization, **8** definitions still differ. There are **zero** differences in `SECURITY DEFINER`, function `proconfig`/search-path, or `anon`/`authenticated` EXECUTE flags for shared signatures.
+- The eight normalized differences are:
+  - `private.invoice_manual_settlement_pool`
+  - `public.dashboard_invoice_outstanding`
+  - `public.invoice_settlement_for_branch`
+  - `public.purchase_invoice_additional_cost_for_document`
+  - `public.purchase_invoice_display`
+  - `public.create_journal_draft`
+  - `public.edit_draft_purchase_return`
+  - `public.edit_draft_sales_return`
+- The two return-edit wrapper differences are terminal `END;` formatting only. The journal-draft wrapper uses a Test-only helper but delegates to the same implementation and sets the same manual-entry flag, as documented in the earlier function review.
+- The five remaining differences are functional review candidates, not permission mismatches. They align with Test-only branch/tax-settlement and purchase-companion parity migrations, including `20261221055158_purchase_invoice_companion_settlement_parity.sql` and `20261221055607_exclude_mgr_purchase_companion_from_manual_pool.sql`. These are intentionally not synchronized to Production during this audit; do not apply them to Production without separate accounting/settlement review and approval.
+- `public.create_purchase_invoice_draft` and `public.create_sales_invoice_draft` differ only by case/formatting and normalize identically.
+
+### Additional live security evidence
+
+- Both environments still have 103/103 public base tables with RLS enabled and zero public tables granting `anon` SELECT.
+- `private.manager_import_exceptions` has RLS disabled in both environments, but neither `anon` nor `authenticated` has SELECT privilege. Keep the schema unexposed; independently verify the Dashboard Exposed Schemas setting before closing this control.
+- `public.dashboard_drilldown_display` and `public.report_table_display` are SECURITY INVOKER functions with `anon` EXECUTE in both environments. Public tables still grant no `anon` SELECT, so this is not evidence of direct row exposure; retain it as a least-privilege review item rather than changing grants during this audit.
+- The source-only `revoke_public_execute_from_draft_mutation_impls_acl_fix` effect is present for the checked internal draft-mutation helpers: `anon` cannot execute them in either environment.
+- The current rework helper functions, settlement views/RPCs, purchase freight-line table, and product/movement reporting RPCs exist in both environments. Their presence supports final-state parity for those objects, but does not reconstruct every historical migration body.
+
+### Disposition
+
+The historical ledger review has progressed beyond name matching: live table columns, constraints, function signatures, selected function definitions, and grants have been compared. It is **not closed**. Remaining evidence gaps are the unrecovered historical SQL/effects for the nine distinct unaliased ledger names, a line-level disposition for the five functional function-body differences, and the two missing Test columns. No ledger row, schema object, function, business row, or Production setting was changed by this audit. CI run `50789997411` is fully green, including `db-invariants`.
