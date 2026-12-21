@@ -53,6 +53,23 @@ jobs:
           node-version: 20
       - name: Install PostgreSQL client and AWS CLI
         run: sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client awscli
+      - name: Verify PostgreSQL client matches Production server
+        env:
+          DATABASE_URL: ${{ secrets.PRODUCTION_DATABASE_URL }}
+          EXPECTED_SUPABASE_PROJECT_REF: kgnucuzqiauufyiageez
+        run: |
+          set -euo pipefail
+          test -n "$DATABASE_URL"
+          case "$DATABASE_URL" in
+            *"db.$EXPECTED_SUPABASE_PROJECT_REF.supabase.co"*|*"postgres.$EXPECTED_SUPABASE_PROJECT_REF@"*) ;;
+            *) echo "DATABASE_URL does not identify the expected Production project"; exit 1 ;;
+          esac
+          server_major="$(psql "$DATABASE_URL" -XAtqc "select current_setting('server_version_num')::integer / 10000")"
+          dump_major="$(pg_dump --version | sed -E 's/.* ([0-9]+)(\\..*)?$/\\1/')"
+          restore_major="$(pg_restore --version | sed -E 's/.* ([0-9]+)(\\..*)?$/\\1/')"
+          printf 'PostgreSQL major versions — server=%s pg_dump=%s pg_restore=%s\\n' "$server_major" "$dump_major" "$restore_major"
+          test "$server_major" = "$dump_major"
+          test "$server_major" = "$restore_major"
       - name: Dump Production database and upload to Backblaze B2
         env:
           DATABASE_URL: ${{ secrets.PRODUCTION_DATABASE_URL }}
