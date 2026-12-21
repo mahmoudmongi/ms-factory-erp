@@ -9,7 +9,10 @@ const batchPlain=randomUUID();
 const batchChanged=randomUUID();
 const invoiceKey='manager-invoice-ref-26';
 const sourceHash='a'.repeat(64);
-const changedHash='c'.repeat(64);
+const replayHash='b'.repeat(64);
+const plainHash='c'.repeat(64);
+const changedHash='d'.repeat(64);
+const importedBy='bb66d16a-a0b4-4504-b63a-d1f3d62e589b';
 const date='2025-05-14';
 const supplier='شكري اسعد';
 
@@ -26,13 +29,11 @@ function sourceRows(batchId,includeManufacturing=true,changed=false){
 test('Manager manufacturing invoice stages freight and discounts with source identity and holds cross-batch replays',async()=>{
   const db=await createTestDb();
   await asSuperuser(db);
-  const userA=randomUUID(),userB=randomUUID(),userPlain=randomUUID();
-  const userChanged=randomUUID();
   await db.exec("insert into private.manager_import_batches(id,source_format,source_sha256,imported_by) values "+
-    "('"+batchA+"','manager-api2-json','"+sourceHash+"','"+userA+"'),"+
-    "('"+batchB+"','manager-api2-json','"+sourceHash+"','"+userB+"'),"+
-    "('"+batchPlain+"','manager-api2-json','"+'b'.repeat(64)+"','"+userPlain+"'),"+
-    "('"+batchChanged+"','manager-api2-json','"+changedHash+"','"+userChanged+"')");
+    "('"+batchA+"','manager-api2-json','"+sourceHash+"','"+importedBy+"'),"+
+    "('"+batchB+"','manager-api2-json','"+replayHash+"','"+importedBy+"'),"+
+    "('"+batchPlain+"','manager-api2-json','"+plainHash+"','"+importedBy+"'),"+
+    "('"+batchChanged+"','manager-api2-json','"+changedHash+"','"+importedBy+"')");
   await db.exec("insert into private.manager_import_source_rows(batch_id,source_row_number,document_type,document_subtype,raw_cells) values "+sourceRows(batchA,true));
   const first=(await db.query("select source_row_number,component_type,source_amount,source_invoice_key,source_line_index,source_line_key,source_line_hash,review_status,source_journal_id,source_expense_account_id,production_operation_id,clearing_journal_id from private.manager_import_manufacturing_costs where batch_id='"+batchA+"' order by source_row_number")).rows;
   assert.equal(first.length,3,'manufacturing, freight and discount rows are preserved');

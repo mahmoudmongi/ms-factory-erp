@@ -51,11 +51,17 @@ create schema if not exists private;
 -- Manager import tables created directly in the live project; missing from migrations.
 create table if not exists private.manager_import_batches (
   id uuid primary key default gen_random_uuid(),
-  source_format text,
-  parse_status text,
-  parse_notes jsonb not null default '{}'::jsonb,
-  source_sha256 text,
+  source_filename text not null default 'test.json',
+  source_sha256 text not null unique,
+  sheet_name text not null default 'test',
+  source_format text not null default 'manager-api2-json',
+  payload_encoding text not null default 'json',
+  source_row_count integer not null default 0,
+  source_column_count integer not null default 0,
+  transaction_group_count integer not null default 0,
   imported_by uuid,
+  parse_status text not null default 'staged',
+  parse_notes jsonb not null default '{}'::jsonb,
   created_at timestamptz not null default now()
 );
 create table if not exists private.manager_import_control_totals (
