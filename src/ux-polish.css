@@ -1155,6 +1155,9 @@ html body #root .metric-card strong { font-size: 16px !important; margin-top: 2p
 @keyframes erpSplashSlideRtl { 0% { transform: translateX(-160%); } 100% { transform: translateX(260%); } }
 @keyframes erpDotsWave { 0%,60%,100% { transform: translateY(0); opacity: .35; } 30% { transform: translateY(-4px); opacity: 1; } }
 .auth-card-logo { width: 64px; height: 64px; border-radius: 16px; display: block; margin: 0 auto 10px; }
+/* The brand SVG carries its own dark tile, which disappears against the dark
+   card. A hairline ring keeps the mark visible without recoloring the asset. */
+html[data-theme="dark"] .auth-card-logo { box-shadow: 0 0 0 1px #3b4b66; }
 .auth-brand-mark img { width: 100%; height: 100%; object-fit: cover; border-radius: inherit; display: block; }
 
 /* Currency suffixes (e.g. ج.م) stay visually secondary to the amount. */

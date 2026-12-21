@@ -76,6 +76,31 @@ function mergeLegacyDashboardCardKeys(widgetValue: unknown, financialValue: unkn
 
 type BranchOption = { id:string; code:string; name_ar:string; name_en:string; organization_id?:string };
 
+const ERP_MODAL_SELECTOR = '.catalog-modal,[role="dialog"],.barcode-camera-modal';
+function visibleModalRoots(): HTMLElement[] {
+  return [...document.querySelectorAll<HTMLElement>(ERP_MODAL_SELECTOR)]
+    .filter((el) => el.getClientRects().length > 0 && !el.parentElement?.closest(ERP_MODAL_SELECTOR));
+}
+function topVisibleModal(): HTMLElement | null {
+  const roots = visibleModalRoots();
+  return roots[roots.length - 1] || null;
+}
+function modalFocusables(root: HTMLElement): HTMLElement[] {
+  const selector = 'a[href],button:not([disabled]),input:not([disabled]):not([type="hidden"]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
+  return [...root.querySelectorAll<HTMLElement>(selector)]
+    .filter((el) => el.getClientRects().length > 0 && el.getAttribute("aria-hidden") !== "true");
+}
+function closeTopModalByButton(): boolean {
+  const top = topVisibleModal();
+  if (!top) return false;
+  const button = top.querySelector<HTMLButtonElement>('button[data-modal-close],button[aria-label="إغلاق"],button[aria-label="Close"]')
+    || [...top.querySelectorAll("button")].find((b) => ["×","✕","إغلاق","Close","إلغاء","Cancel"].includes((b.textContent || "").trim()))
+    || [...top.querySelectorAll("button")].find((b) => ["إلغاء","Cancel","Close","إغلاق"].includes((b.getAttribute("aria-label") || "").trim()));
+  if (!button) return false;
+  button.click();
+  return true;
+}
+
 const navigation: { key: TranslationKey; icon: typeof LayoutDashboard }[] = [
   { key: "dashboard", icon: LayoutDashboard }, { key: "sales", icon: ShoppingCart },
   { key: "purchases", icon: ShoppingBag }, { key: "warehouses", icon: Boxes },
@@ -123,6 +148,8 @@ export default function App() {
   const modalPopConsumedRef=useRef(0);
   const modalSilentBackRef=useRef(0);
   const modalLastCountRef=useRef(0);
+  const modalFocusStackRef=useRef<HTMLElement[]>([]);
+  const lastOutsideFocusRef=useRef<HTMLElement|null>(null);
   const historySeededRef=useRef(false);
   // Boot phases for the startup splash + a console timing log ([boot] lines).
   // Purely diagnostic: naming the current phase lets a slow sign-in show
@@ -171,17 +198,11 @@ export default function App() {
       history.pushState({erpSeed:true,erpPage:"dashboard"},"",`?page=dashboard`);
       history.pushState({erpPage:initialPage},"",`?page=${encodeURIComponent(initialPage)}`);
     }
-    const closeTopModal=()=>{
-      const roots=[...document.querySelectorAll<HTMLElement>('.catalog-modal,[role="dialog"],.barcode-camera-modal')].filter(el=>el.getClientRects().length>0&&!el.parentElement?.closest('.catalog-modal,[role="dialog"],.barcode-camera-modal'));
-      const top=roots[roots.length-1]; if(!top)return false;
-      const btn=top.querySelector<HTMLButtonElement>('button[data-modal-close],button[aria-label="إغلاق"],button[aria-label="Close"]')||[...top.querySelectorAll("button")].find(b=>["×","✕","إغلاق","Close"].includes((b.textContent||"").trim()))||[...top.querySelectorAll("button")].find(b=>{const l=(b.getAttribute("aria-label")||"").trim();return l.startsWith("إلغاء")||l.startsWith("Close")||l.startsWith("Cancel");});
-      if(!btn)return false; btn.click(); return true;
-    };
     const onPop=(event:PopStateEvent)=>{
       if(leavingAppRef.current)return;
       const state=event.state as {erpPage?:string;erpSeed?:boolean;erpModal?:boolean}|null;
       if(modalSilentBackRef.current>0){ modalSilentBackRef.current-=1; return; }
-      if(modalEntryCountRef.current>0&&closeTopModal()){ modalEntryCountRef.current-=1; modalPopConsumedRef.current+=1; return; }
+      if(modalEntryCountRef.current>0&&closeTopModalByButton()){ modalEntryCountRef.current-=1; modalPopConsumedRef.current+=1; return; }
       if(state?.erpModal){ return; }
       if(state?.erpSeed){
         const wasHome=activeRef.current==="dashboard";
@@ -204,11 +225,31 @@ export default function App() {
   // so one back press closes only the topmost window (one step) instead of
   // leaving the page. Closing a window by hand consumes its entry silently.
   useEffect(()=>{
-    const roots=()=>[...document.querySelectorAll<HTMLElement>('.catalog-modal,[role="dialog"],.barcode-camera-modal')].filter(el=>el.getClientRects().length>0&&!el.parentElement?.closest('.catalog-modal,[role="dialog"],.barcode-camera-modal'));
+    const roots=visibleModalRoots;
     let scheduled=false,raf=0;
     const sync=()=>{ scheduled=false; const count=roots().length; const last=modalLastCountRef.current;
-      if(count>last){ const add=count-last; for(let i=0;i<add;i++){ history.pushState({erpModal:true},"",window.location.href); modalEntryCountRef.current+=1; } }
-      else if(count<last){ let steps=last-count; if(modalPopConsumedRef.current>0){ const used=Math.min(steps,modalPopConsumedRef.current); modalPopConsumedRef.current-=used; steps-=used; } for(let i=0;i<steps;i++){ if(modalEntryCountRef.current>0){ modalEntryCountRef.current-=1; modalSilentBackRef.current+=1; history.back(); } } }
+      if(count>last){
+        const add=count-last;
+        const top=roots()[count-1];
+        for(let i=0;i<add;i++){
+          const active=document.activeElement as HTMLElement|null;
+          const opener=active&&top&&!top.contains(active)?active:(modalFocusStackRef.current.length===0?lastOutsideFocusRef.current:active);
+          modalFocusStackRef.current.push(opener||document.body);
+          history.pushState({erpModal:true},"",window.location.href); modalEntryCountRef.current+=1;
+        }
+        if(top) requestAnimationFrame(()=>{ if(!top.contains(document.activeElement)) modalFocusables(top)[0]?.focus(); });
+      }
+      else if(count<last){
+        const remove=last-count;
+        const previous=modalFocusStackRef.current[modalFocusStackRef.current.length-remove]||null;
+        for(let i=0;i<remove;i++) modalFocusStackRef.current.pop();
+        const top=count>0?roots()[count-1]:null;
+        const restoreFocus=()=>{
+          if(top){ if(previous?.isConnected&&top.contains(previous)) previous.focus(); else if(!top.contains(document.activeElement)) modalFocusables(top)[0]?.focus(); }
+          else if(previous?.isConnected) previous.focus();
+        };
+        let steps=remove; if(modalPopConsumedRef.current>0){ const used=Math.min(steps,modalPopConsumedRef.current); modalPopConsumedRef.current-=used; steps-=used; } for(let i=0;i<steps;i++){ if(modalEntryCountRef.current>0){ modalEntryCountRef.current-=1; modalSilentBackRef.current+=1; history.back(); } }
+        window.setTimeout(restoreFocus,80); }
       modalLastCountRef.current=count; };
     const queue=()=>{ if(!scheduled){ scheduled=true; raf=requestAnimationFrame(sync); } };
     const modalSelector='.catalog-modal,[role="dialog"],.barcode-camera-modal';
@@ -228,6 +269,37 @@ export default function App() {
     observer.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:["class","style","hidden"]});
     queue();
     return ()=>{ observer.disconnect(); cancelAnimationFrame(raf); };
+  },[]);
+  useEffect(()=>{
+    const onFocusIn=(event:FocusEvent)=>{
+      const target=event.target as HTMLElement|null;
+      if(target&&!target.closest(ERP_MODAL_SELECTOR)) lastOutsideFocusRef.current=target;
+    };
+    document.addEventListener("focusin",onFocusIn);
+    return ()=>document.removeEventListener("focusin",onFocusIn);
+  },[]);
+  // Escape closes the topmost window and Tab stays inside it, so keyboard
+  // users follow the same path as the back button and touch users.
+  useEffect(()=>{
+    const onKeyDown=(event:KeyboardEvent)=>{
+      const top=topVisibleModal();
+      if(!top)return;
+      if(event.key==="Escape"){
+        if(event.defaultPrevented)return;
+        if([...document.querySelectorAll('[role="listbox"]')].some((el) => el.getClientRects().length > 0))return;
+        if(closeTopModalByButton())event.preventDefault();
+        return;
+      }
+      if(event.key!=="Tab")return;
+      const items=modalFocusables(top);
+      if(!items.length)return;
+      const first=items[0],last=items[items.length-1],active=document.activeElement as HTMLElement|null;
+      if(!active||!top.contains(active)){event.preventDefault();first.focus();return;}
+      if(event.shiftKey&&active===first){event.preventDefault();last.focus();}
+      else if(!event.shiftKey&&active===last){event.preventDefault();first.focus();}
+    };
+    window.addEventListener("keydown",onKeyDown);
+    return ()=>window.removeEventListener("keydown",onKeyDown);
   },[]);
   function confirmExitApp(){
     setExitConfirmOpen(false);
@@ -358,7 +430,7 @@ export default function App() {
   const [navigationOrder, setNavigationOrder] = useState<TranslationKey[]>(() => {
     try { const v=JSON.parse(localStorage.getItem("ms-factory-navigation-order")||"[]"); return Array.isArray(v)?v:[]; } catch { return []; }
   });
-  const [workflowVisibleKeys,setWorkflowVisibleKeys] = useState<string[]>(() => { try { const v=JSON.parse(localStorage.getItem("ms-factory-workflows-visible")||"[]"); return Array.isArray(v)?v:[]; } catch { return []; } });
+  const [workflowVisibleKeys,setWorkflowVisibleKeys] = useState<string[]>(() => { try { const v=JSON.parse(localStorage.getItem("ms-factory-workflows-visible")||"null"); return Array.isArray(v)?v:["salesOrders","salesDeliveries","purchaseOrders","purchaseReceipts"]; } catch { return ["salesOrders","salesDeliveries","purchaseOrders","purchaseReceipts"]; } });
   const [navigationVisibleKeys, setNavigationVisibleKeys] = useState<TranslationKey[]|null>(() => {
     try { const raw=localStorage.getItem("ms-factory-navigation-visible"); return raw===null?null:JSON.parse(raw); } catch { return null; }
   });

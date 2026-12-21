@@ -7,6 +7,7 @@ import { getErpScope, getDatabaseError, localDateString } from "../../lib/erp";
 import { downloadExcelFile } from "../../lib/export";
 import { formatDate, currencyLabel } from "../../lib/format";
 import PlaceholderSelect from "../../components/PlaceholderSelect";
+import ConfirmDialog from "../../components/ConfirmDialog";
 
 type Account={id:string;account_code:string;name_ar:string;name_en:string;account_type:string};
 type CostCenter={id:string;code:string;name_ar:string;name_en:string|null};
@@ -31,6 +32,7 @@ export default function BudgetsPage({language,canWrite=false}:{language:Language
  const [loading,setLoading]=useState(true),[saving,setSaving]=useState(false),[busy,setBusy]=useState("");
  const [error,setError]=useState(""),[notice,setNotice]=useState("");
  const [createOpen,setCreateOpen]=useState(false),[lineOpen,setLineOpen]=useState(false);
+ const [pendingConfirm,setPendingConfirm]=useState<{key:string;message:string;action:()=>Promise<any>;success:string}|null>(null);
  const thisMonth=localDateString().slice(0,7);
  const [createDraft,setCreateDraft]=useState({code:"",nameAr:"",nameEn:"",fromMonth:thisMonth,toMonth:localDateString(new Date(new Date().getFullYear(),11,31)).slice(0,7)});
  const [lineDraft,setLineDraft]=useState({accountId:"",costCenterId:"",month:thisMonth,amount:""});
@@ -96,12 +98,15 @@ export default function BudgetsPage({language,canWrite=false}:{language:Language
    }catch(e){setError(getDatabaseError(e,language));}finally{setSaving(false);}
  }
 
- async function runAction(key:string,confirm:string,action:()=>Promise<any>,success:string){
-   if(!db||!canWrite)return;
-   if(confirm&&!window.confirm(confirm))return;
+ async function executeAction(key:string,action:()=>Promise<any>,success:string){
    setBusy(key);setError("");setNotice("");
    try{const result=await action();setNotice(success);await load();return result;}
    catch(e){setError(getDatabaseError(e,language));}finally{setBusy("");}
+ }
+ async function runAction(key:string,confirm:string,action:()=>Promise<any>,success:string){
+   if(!db||!canWrite)return;
+   if(confirm){setPendingConfirm({key,message:confirm,action,success});return;}
+   await executeAction(key,action,success);
  }
 
  function statusLabel(status:string){return (t as Record<string,string>)[status]||status;}
@@ -165,5 +170,6 @@ export default function BudgetsPage({language,canWrite=false}:{language:Language
    <label className="full">{t.costCenter}<PlaceholderSelect value={lineDraft.costCenterId} hint={t.withoutCenter} onChange={e=>setLineDraft(v=>({...v,costCenterId:e.target.value}))}>{centers.map(c=><option key={c.id} value={c.id}>{c.code} · {ar?c.name_ar:c.name_en||c.name_ar}</option>)}</PlaceholderSelect></label>
    <p className="notice full">{t.lineHint}</p>
   </div><div className="catalog-form-actions"><button type="button" className="catalog-button" onClick={()=>setLineOpen(false)}>{t.cancel}</button><button className="catalog-button primary" disabled={saving||!canWrite||!accounts.length}>{saving?"…":t.saveLine}</button></div></form></div></div>}
+  <ConfirmDialog open={!!pendingConfirm} title={ar?"تأكيد الإجراء":"Confirm action"} message={pendingConfirm?.message} confirmLabel={ar?"متابعة":"Continue"} cancelLabel={t.cancel} onCancel={()=>setPendingConfirm(null)} onConfirm={()=>{const pending=pendingConfirm;setPendingConfirm(null);if(pending)void executeAction(pending.key,pending.action,pending.success);}}/>
  </section>;
 }
