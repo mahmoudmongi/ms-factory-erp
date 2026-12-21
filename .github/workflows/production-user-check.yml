@@ -31,9 +31,8 @@ jobs:
             select count(*) as auth_users from auth.users;
           "
           psql "$DB_URL" -v ON_ERROR_STOP=1 -P pager=off -c "
-            select r.code as role, count(*) as users
-            from public.user_roles ur join public.roles r on r.id = ur.role_id
-            group by r.code order by r.code;
+            select u.email, p.username, p.is_active
+            from auth.users u left join public.profiles p on p.id = u.id;
           "
       - name: Query test auth/profiles (read-only)
         env:
