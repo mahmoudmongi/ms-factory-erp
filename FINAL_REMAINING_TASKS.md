@@ -111,7 +111,7 @@ This section supersedes any earlier status above that says Production Worker is 
 - All other open gates remain unchanged: R1 migration history requires supported evidence-backed dispositions/repair plan; R3 independent verification of Data API exposed-schema allowlist; R5 interactive UI acceptance; R6 five GitHub Actions backup secrets; R7 isolated backup/restore drill; R8 fresh Manager snapshot and signed receiving/quality/cost records; R10 Accounting sign-off on FIFO/GL variances; R11 final signed handoff after closure.
 - No Production database, Auth, stock, journal, FIFO, settlement, GL or business-data changes were made during this checkpoint.
 
-## Superseding live checkpoint — 2026-12-21 02:10 +02:00
+## Superseding live checkpoint — 2026-12-21 02:06 +02:00
 
 This checkpoint supersedes earlier statements in this file about the active Production Worker and backup readiness.
 
