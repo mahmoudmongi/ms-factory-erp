@@ -1,0 +1,22 @@
+name: Register Timing (manual, read-only)
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  time:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Explain invoice_register queries (read-only)
+        env:
+          DB_URL: ${{ secrets.PRODUCTION_DATABASE_URL }}
+        run: |
+          set -euo pipefail
+          case "${DB_URL:-}" in *kgnucuzqiauufyiageez*) ;; *) echo "Refusing: not production"; exit 1 ;; esac
+          export PGSSLMODE=require
+          BID=$(psql "$DB_URL" -tA -c "select id from public.branches where is_active order by code limit 1")
+          echo "branch=$BID"
+          psql "$DB_URL" -P pager=off -c "EXPLAIN (ANALYZE, BUFFERS, TIMING OFF) select document_id,document_number,document_date,status,party_name_ar,invoice_total,paid_amount,returned_amount,outstanding_amount,payment_status from public.invoice_register where branch_id='$BID' and document_type='sales_invoice' order by document_date desc, document_id limit 100;" | tail -12
+          psql "$DB_URL" -P pager=off -c "EXPLAIN (ANALYZE, BUFFERS, TIMING OFF) select count(*) from public.invoice_register where branch_id='$BID' and document_type='sales_invoice' and status='posted';" | tail -6
+          psql "$DB_URL" -P pager=off -c "EXPLAIN (ANALYZE, BUFFERS, TIMING OFF) select status,count(*) from public.documents where branch_id='$BID' and document_type='sales_invoice' group by status;" | tail -6
