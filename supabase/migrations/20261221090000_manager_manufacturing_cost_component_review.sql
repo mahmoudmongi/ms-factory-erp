@@ -41,7 +41,7 @@ begin
       add constraint manager_import_manufacturing_cost_source_line_index_check
       check (source_line_index is null or source_line_index>0);
   end if;
-end $;
+end; $;
 
 alter table private.manager_import_manufacturing_costs
   drop constraint if exists manager_import_manufacturing_cost_loaded_check;
