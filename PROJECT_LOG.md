@@ -5,9 +5,9 @@
 - اكتشاف: مسارات العمل (أوامر البيع/الشراء، أذون التسليم/الاستلام) كانت مخفية افتراضياً للمستخدم الجديد؛ صارت ظاهرة افتراضياً وتظل قابلة للإخفاء من الإعدادات.
 - اختبار جديد `tests/db/frontend-schema-contract.test.mjs`: يستخرج من `src/**/*.tsx` كل RPC ووسائطه، والجداول والأعمدة في select/filters/writes، ويقارنها بالمخطط المعاد بناؤه في PGlite. أُثبت أنه يكتشف عيب `product_variants.organization_id` (أُعيد مؤقتاً فسقط الاختبار ثم أُزيل).
 - تحقق حي عبر CDP على خادم Vite: نافذة تجريبية استقبلت التركيز، Tab دار من آخر عنصر لأوله، Escape الحقيقي أغلقها، والتركيز عاد للزر المفتِح؛ وزر الرجوع أغلقها وبقيت الصفحة `?page=dashboard`.
-- نُشر الالتزام `ebd1c53` على `main` ونجح CI بالكامل (`build` و`edge-functions` و`db-invariants`). تشغيل `Test Migration (manual)` للهجرة `20261221162500` اجتاز التحقق من هدف Test لكنه فشل عند الاتصال: `TEST_DATABASE_URL` غير صالح (كلمة مرور منتهية أو مضيف `db.<ref>` IPv6 غير قابل للوصول من runners). لم تُطبَّق أي هجرة، وProduction لم يُمس. يلزم تحديث السر بسلسلة pooler حديثة ثم إعادة التشغيل.
+- نُشر الالتزام `ebd1c53` على `main` ونجح CI بالكامل (`build` و`edge-functions` و`db-invariants`). بعد تحديث السر `TEST_DATABASE_URL` نُفِّذت هجرتا `20261221162500` و`20261221162600` على Test عبر `Test Migration (manual)` ونجحتا (runs `50867585058`, `50867675434`). تحقق حي بمفتاح anon: `accounting_cash_flow_display` و`dashboard_core_display` و`accounting_statement_display` ترجع 401 `42501 permission denied`، و`cost_centers` ترجع 401 لـ anon. Production لم يُمس.
 - التحقق: `npx tsc -b` ✅، `npm run build` ✅ (يشمل `check:all`)، `npm run test:db` **136/136** ✅. لا كتابة على QA/Production ولا نشر.
-- لا توجد بيانات اعتماد Supabase في بيئة التنفيذ (لا CLI ولا access token)، لذا لم تُطبَّق الهجرتان `20261221162500` و`20261221162600`؛ يلزم تنفيذهما على Test أولاً بموافقة المالك ثم Production.
+- يتبقى تطبيق الهجرتين على Production بعد نسخة احتياطية وموافقة منفصلة صريحة، ثم قبول حي بحسابات/فروع حقيقية.
 
 ## 2026-12-21 — مراجعة التسليم النهائي: صلاحيات مراكز التكلفة وتحصين anon
 
