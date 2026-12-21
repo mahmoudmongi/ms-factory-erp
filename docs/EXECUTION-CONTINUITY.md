@@ -622,3 +622,35 @@ The previous preliminary name normalization did not strip trailing 14-digit time
 - No Production database, Auth, business-data, Worker deployment, or traffic mutation in this checkpoint.
 - No Supabase migration was applied to Test or Production; PGlite CI is disposable and isolated.
 - No branch was created or deleted; branch list remains `main` and the owner-managed `backup-main-20261219-104201`.
+
+
+## Owner-directed continuation checkpoint — 2026-12-21 13:02 UTC+02
+
+### Owner decisions for this phase
+- Manager import is **paused** until the owner explicitly resumes it and uploads the full Manager database backup. Do not prepare or execute an import batch before that notice and source upload.
+- Warehouse matching and all accounting/financial reconciliation or correction are **temporarily deferred** until after the Manager import. Do not change stock balances, warehouse allocations, journals, WIP, FIFO, AP/AR, settlements, or production-cost postings in this phase.
+- Continue independent code, UI, security, performance, and test work on `main` only. No branches, PRs, worktrees, or Production database writes. No Production Worker deployment or traffic change without separate explicit approval.
+
+### Live state rechecked
+- Main HEAD before this documentation checkpoint: `9704980bc4c903126a46c8ef017f6b058878456c`.
+- Latest CI for that exact SHA: run `50766424922`, completed SUCCESS; all three jobs succeeded: `build`, `edge-functions`, and `db-invariants`.
+- Preview Worker `ms-factory-erp-dev`: version 280, version ID `385056f3-15ac-424b-9601-57849eb4a279`, 100% traffic, uploaded 2026-12-21 10:56:30 UTC. Its version metadata says source `wrangler`; no source-commit correlation was established in this check.
+- Production Worker `ms-factory-erp`: version 363, version ID `0c1b19e6-7dfc-4d58-9dcb-46732cc9a997`, 100% traffic, deployment `02071618-610a-4993-9999-c96a289f0c05`, created 2026-12-21 09:41:19 UTC. No deployment or traffic change was made in this phase.
+- GitHub `.github/workflows/ci.yml` contains validation/build/artifact upload, Edge Function typecheck, and isolated DB invariants; it does not contain a Worker deploy step. Worker version metadata currently reports `source=wrangler`. Do not assume a successful CI run automatically deployed either Worker; separately verify the Cloudflare build/deploy mechanism before changing it.
+
+### Test database cleanup verification
+- Test archive `maintenance_archive.test_reset_snapshot`: 503 JSONB snapshot rows. This is an in-database forensic snapshot only, **not** an independent backup or tested restore point.
+- Direct counts rechecked: `parties=0`, `products=0`, `sales_invoices=0`, `purchase_invoices=0`, `journals=0`, `production_orders=0`, `production_operations=0`.
+- Foundational organization/branch/warehouse/user/access/configuration records were intentionally preserved during the previously requested Test cleanup. Production was not modified.
+- Test `maintenance_archive.test_reset_snapshot` has RLS disabled, but neither anon/authenticated/service_role has schema USAGE or table privileges. `private.manager_import_exceptions` also has RLS disabled, but anon/authenticated/service_role have no table SELECT privilege; `private` is not in the Data API exposed schemas per the owner's prior confirmation. No private function body referencing `manager_import_exceptions` was found. Do not change these controls without a separate dependency/policy review.
+
+### Edge Function parity rechecked
+- `admin-create-user`: Test v10, Production v6, both `verify_jwt=true`; deployed `index.ts` content in both environments matches current `main` exactly.
+- `username-login`: Test v4, Production v6, both `verify_jwt=false`; deployed `index.ts` content in both environments matches current `main` exactly.
+- Runtime user-management tests remain open: no dedicated disposable Test identity was provisioned and no live create/update/rollback invocation was performed. CI static/source checks passing is not runtime acceptance.
+
+### UI acceptance and outstanding independent work
+- The connected browser tab is on the Production manufacturing URL. Only a read-only page snapshot was available; no click, refresh, viewport resize, console, or network inspection capability was available. Do not treat that snapshot as Preview UAT or as proof of responsive acceptance.
+- Continue the independent blockers: R1 migration-ledger source/effect reconciliation and supported repair plan (read-only until reviewed); R3 independent confirmation of PostgREST exposed schemas; R5 interactive UI acceptance; runtime user-management negative/positive/rollback tests using a dedicated Test identity; and final handoff R11.
+- R8 Manager source reconciliation, warehouse matching, and R10 FIFO/GL/accounting work are deferred by the owner's current instruction until after the Manager database upload/import. Do not use old spreadsheets/API exports as authority to post or reconcile balances.
+- Overall release status remains **NOT READY**. Green CI and matching Edge Function source do not replace UI UAT, migration-ledger disposition, or runtime permission tests.
