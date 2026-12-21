@@ -76,6 +76,21 @@ create index if not exists manager_import_manufacturing_cost_source_hash_idx
 create index if not exists manager_import_manufacturing_cost_operation_idx
   on private.manager_import_manufacturing_costs(production_operation_id)
   where production_operation_id is not null;
+create index if not exists manager_import_manufacturing_cost_duplicate_of_idx
+  on private.manager_import_manufacturing_costs(duplicate_of_id)
+  where duplicate_of_id is not null;
+create index if not exists manager_import_manufacturing_cost_source_journal_idx
+  on private.manager_import_manufacturing_costs(source_journal_id)
+  where source_journal_id is not null;
+create index if not exists manager_import_manufacturing_cost_expense_account_idx
+  on private.manager_import_manufacturing_costs(source_expense_account_id)
+  where source_expense_account_id is not null;
+create index if not exists manager_import_manufacturing_cost_clearing_journal_idx
+  on private.manager_import_manufacturing_costs(clearing_journal_id)
+  where clearing_journal_id is not null;
+create index if not exists manager_import_manufacturing_cost_invoice_hash_idx
+  on private.manager_import_manufacturing_costs(source_invoice_key,source_line_hash)
+  where source_invoice_key is not null and source_line_hash is not null;
 
 alter table public.subcontract_job_costs
   add column if not exists production_operation_id uuid references public.production_operations(id) on delete restrict,
@@ -92,6 +107,12 @@ create unique index if not exists subcontract_job_costs_manager_allocation_uq
 create unique index if not exists production_cost_entries_manager_allocation_uq
   on public.production_cost_entries(manager_source_allocation_key)
   where manager_source_allocation_key is not null;
+create index if not exists subcontract_job_costs_production_operation_idx
+  on public.subcontract_job_costs(production_operation_id)
+  where production_operation_id is not null;
+create index if not exists production_cost_entries_production_operation_idx
+  on public.production_cost_entries(production_operation_id)
+  where production_operation_id is not null;
 
 create or replace function private.validate_manager_manufacturing_cost_operation_link()
 returns trigger language plpgsql security definer set search_path=''

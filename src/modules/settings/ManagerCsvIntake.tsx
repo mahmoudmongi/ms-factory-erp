@@ -113,7 +113,7 @@ export default function ManagerCsvIntake({language,canWrite,canPreparePurchases=
   const selectedName=useMemo(()=>{const branch=branches.find(b=>b.id===branchId);return branch?(ar?branch.name_ar:branch.name_en):"";},[branches,branchId,ar]);
   useEffect(()=>{let alive=true;(async()=>{if(!branchId||!canWrite){setBatches([]);setSelectedBatchId("");setBatchReview(null);return;}try{const {data,error}=await db.rpc("list_manager_import_batches",{p_branch_id:branchId});if(error)throw error;const rows=(Array.isArray(data)?data:[]) as ImportBatch[];if(alive){setBatches(rows);setSelectedBatchId(current=>rows.some(row=>row.id===current)?current:(rows[0]?.id||""));}}catch(e){if(alive)setError(getDatabaseError(e,language));}})();return()=>{alive=false;};},[branchId,canWrite,language]);
   useEffect(()=>{let alive=true;(async()=>{if(!branchId||!selectedBatchId||!canWrite){setBatchReview(null);return;}setReviewBusy(true);try{const {data,error}=await db.rpc("get_manager_import_batch_review_summary",{p_batch_id:selectedBatchId,p_branch_id:branchId});if(error)throw error;if(alive)setBatchReview(data as BatchReview);}catch(e){if(alive){setBatchReview(null);setError(getDatabaseError(e,language));}}finally{if(alive)setReviewBusy(false);}})();return()=>{alive=false;};},[branchId,selectedBatchId,canWrite,language]);
-  useEffect(()=>{let alive=true;(async()=>{if(!branchId||!selectedBatchId||!canWrite){setManufacturingCostReview(null);setCostReviewBusy(false);return;}setCostReviewBusy(true);try{const {data,error}=await db.rpc("get_manager_import_manufacturing_cost_review",{p_batch_id:selectedBatchId,p_branch_id:branchId});if(error)throw error;if(alive)setManufacturingCostReview(data as ManufacturingCostReview);}catch(e){if(alive){setManufacturingCostReview(null);setError(getDatabaseError(e,language));}}finally{if(alive)setCostReviewBusy(false);}})();return()=>{alive=false;};},[branchId,selectedBatchId,canWrite,language]);
+  useEffect(()=>{let alive=true;(async()=>{if(!branchId||!selectedBatchId||!canWrite){setManufacturingCostReview(null);setCostReviewBusy(false);return;}setManufacturingCostReview(null);setCostReviewBusy(true);try{const {data,error}=await db.rpc("get_manager_import_manufacturing_cost_review",{p_batch_id:selectedBatchId,p_branch_id:branchId});if(error)throw error;if(alive)setManufacturingCostReview(data as ManufacturingCostReview);}catch(e){if(alive){setManufacturingCostReview(null);setError(getDatabaseError(e,language));}}finally{if(alive)setCostReviewBusy(false);}})();return()=>{alive=false;};},[branchId,selectedBatchId,canWrite,language]);
 
   async function preparePurchaseBatch(){
     if(!branchId||!db||!canPreparePurchases||batchBusy)return;
@@ -219,14 +219,14 @@ export default function ManagerCsvIntake({language,canWrite,canPreparePurchases=
             <td>{row.source_account}</td><td>{row.source_description||"—"}</td>
             <td>{row.source_quantity==null?"—":Number(row.source_quantity).toLocaleString("en-US")}</td>
             <td>{Number(row.source_amount).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})} {row.currency_code}</td>
-            <td>{row.is_duplicate?(ar?"مكرر/متغير — موقوف":"Duplicate/changed — held"):row.review_status}</td>
+            <td>{row.is_duplicate?(ar?"مكرر/متغير — موقوف":"Duplicate/changed — held"):row.review_status==="pending_review"?(ar?"معلق للمراجعة":"Pending review"):row.review_status}</td>
             <td>{[
               [row.source_journal_linked,ar?"قيد المصدر":"Source journal"],
               [row.expense_account_linked,ar?"حساب المصروف":"Expense account"],
               [row.operation_linked,ar?"مرحلة التشغيل":"Operation"],
               [row.clearing_journal_linked,ar?"قيد التسوية":"Clearing journal"]
             ].map(([ok,label])=><span key={String(label)} style={{display:"block"}}>{ok?"✓ ":"○ "}{label}</span>)}
-              <small style={{display:"block"}}>{row.source_line_key||row.review_note||"—"}</small>
+              <small style={{display:"block"}}>{row.is_duplicate?(row.review_note||"—"):(row.source_line_key||row.review_note||"—")}</small>
             </td>
           </tr>)}
         </tbody></table></div>
