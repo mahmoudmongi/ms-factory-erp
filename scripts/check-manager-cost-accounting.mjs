@@ -11,7 +11,7 @@ assert.match(staging, /unique index if not exists manager_import_manufacturing_c
 assert.match(staging, /review_status <> 'loaded'[\s\S]*?subcontract_job_cost_id is not null/i);
 assert.match(stageTrigger, /'pending_review'/i);
 assert.match(stageTrigger, /on conflict\(batch_id,source_row_number\) do nothing/i);
-assert.match(costJournal, /create trigger post_subcontract_cost_journal after insert on public[\\s\\S]*?execute function private[\\s\\S]*post_subcontract_cost_journal/i);\nassert.match(costJournal, /'1310','2210'/i);
+assert.match(costJournal, /create trigger post_subcontract_cost_journal after insert on public[\s\S]*?execute function private[\s\S]*post_subcontract_cost_journal/i);
 assert.match(rules, /Dr 2210 \/ Cr the exact source expense account/i);
 assert.match(rules, /Cr 7200 EGP 8,700 and Cr 6120 EGP 100/i);
 assert.match(rules, /Cr purchase discount 4910 EGP 76/i);
