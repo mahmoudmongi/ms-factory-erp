@@ -175,3 +175,8 @@ The existing subcontract cost trigger posts Dr 1310 / Cr 2210 for every cost row
 - Ref 77 freight: Dr 2210 / Cr 6120 EGP 100.
 
 Total proposed clearing: Dr 2210 EGP 8,800; Cr 7200 EGP 8,700; Cr 6120 EGP 100. This clears the related accrual and reverses the source expense while preserving WIP EGP 8,800 and leaving supplier AP 2100 untouched. Do not post until the owner explicitly approves this additional financial reclassification. This review applies only to refs 26, 39 and 77; other legacy invoice-backed cost rows require a separate audit before applying the same pattern.
+
+
+### Backup and CI evidence
+
+A fresh Production backup was completed before the owner-approved data transaction on 2026-12-21. GitHub Actions backup run `50757215754` completed successfully: dump and remote upload succeeded, remote SHA/size validation succeeded, and restore into an isolated PostgreSQL service plus key-table checks succeeded. The associated CI run `50757215652` passed build, Edge Functions, and DB invariants.
