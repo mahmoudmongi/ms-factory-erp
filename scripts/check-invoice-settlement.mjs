@@ -10,6 +10,7 @@ const invokerMigration = readFileSync("supabase/migrations/20261207110000_invoic
 const purchaseDisplayMigration = readFileSync("supabase/migrations/20261220130700_purchase_invoice_display_refund_parity.sql", "utf8");
 const purchaseRegisterMigration = readFileSync("supabase/migrations/20261220130800_purchase_invoice_register_cost_filter_parity.sql", "utf8");
 const registerPushdownMigration = readFileSync("supabase/migrations/20261220131100_invoice_register_pushdown_optimization.sql", "utf8");
+const companionParityMigration = readFileSync("supabase/migrations/20261221081500_purchase_invoice_companion_settlement_parity.sql", "utf8");
 
 assert.match(migration, /create or replace view public\.invoice_settlement_status/);
 assert.match(migration, /d\.status='posted'/);
@@ -70,6 +71,34 @@ assert.match(registerPushdownMigration, /purchase_grouped_costs as not materiali
 assert.match(registerPushdownMigration, /line_aggregates as not materialized/, "Document line aggregates must preserve pagination filter pushdown");
 assert.match(invoiceDocument, /additionalCostsTotal/, "Invoice document total must include companion additional costs");
 assert.match(invoiceDocument, /for \(const cost of additionalCosts\) totalRow/, "Invoice document must print one total row per additional-cost account");
+
+// Companion journals are netted consistently: AP and partner equity are control
+// accounts, while discounts, freight and other purchase costs retain their signs.
+assert.match(companionParityMigration, /g\.account_code<>'2100' and g\.account_code<>'0001'/);
+assert.doesNotMatch(companionParityMigration, /g\.account_code<>'2100' and g\.account_code<>'6120'/);
+assert.match(companionParityMigration, /purchase_invoice_additional_cost_for_document\(d\.branch_id,d\.id\)/, "Settlement and dashboard calculations must include companion adjustments");
+assert.match(companionParityMigration, /CREATE OR REPLACE VIEW public\.invoice_settlement_status/);
+assert.match(companionParityMigration, /create or replace view public\.invoice_register/);
+assert.match(companionParityMigration, /greatest\(0,coalesce\(s\.outstanding_amount,t\.base_total\+t\.extra\)\)/, "Purchase display must not add companion costs twice");
+
+const companionCases = [
+  { ref: "18", base: 1275, journal: { "2100": 35, "4910": -50, "6120": 85 }, expected: 1310 },
+  { ref: "23", base: 6500.21, journal: { "2100": 100.21, "4910": -300.21, "6120": 200 }, expected: 6400 },
+  { ref: "64", base: 31920, journal: { "2100": 600, "4910": -600 }, expected: 31320 },
+  { ref: "72", base: 40040, journal: { "2100": 40, "4910": -40 }, expected: 40000 },
+  { ref: "74", base: 16640, journal: { "0001": 16640, "2100": -16640 }, expected: 16640 },
+  { ref: "88", base: 68025, journal: { "2100": 25, "4910": -25 }, expected: 68000 },
+  { ref: "90", base: 27000, journal: { "0001": 27000, "2100": -27000 }, expected: 27000 },
+  { ref: "99", base: 35650, journal: { "2100": 50, "4910": -50 }, expected: 35600 },
+  { ref: "101", base: 500.02, journal: { "2100": -2625, "7110": 2625 }, expected: 3125.02 },
+];
+for (const invoice of companionCases) {
+  const adjustment = Object.entries(invoice.journal)
+    .filter(([account]) => account !== "2100" && account !== "0001")
+    .reduce((sum, [, amount]) => sum + amount, 0);
+  assert.equal(Number((invoice.base + adjustment).toFixed(2)), invoice.expected, `Purchase invoice ${invoice.ref} companion net`);
+}
+
 
 const invoiceTotal = 1000, paid = 400, returned = 100;
 assert.equal(Math.max(0, invoiceTotal - paid - returned), 500);
