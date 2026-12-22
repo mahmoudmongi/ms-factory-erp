@@ -35,7 +35,47 @@ jobs:
              and lower(u.email) = 'mongy.02.2026@gmail.com'
              and (p.username is null or p.username = '')
           returning p.id, p.email, p.username, p.is_active;
-          select count(*) as matching_accounts
+
+          with target as (
+            select p.id as uid, p.organization_id as org
+              from public.profiles p join auth.users u on u.id = p.id
+             where lower(u.email) = 'mongy.02.2026@gmail.com'
+          ), branch as (
+            select b.id from public.branches b join target t on t.org = b.organization_id
+             order by b.created_at limit 1
+          )
+          insert into public.user_roles(user_id, role_id)
+          select t.uid, r.id from target t join public.roles r on r.code = 'super_admin'
+          on conflict do nothing;
+
+          with target as (
+            select p.id as uid from public.profiles p join auth.users u on u.id = p.id
+             where lower(u.email) = 'mongy.02.2026@gmail.com'
+          ), branch as (
+            select b.id from public.branches b join public.profiles p on p.organization_id = b.organization_id
+              join target t on t.uid = p.id order by b.created_at limit 1
+          )
+          insert into public.user_branch_access(user_id, branch_id)
+          select t.uid, b.id from target t cross join branch b
+          on conflict do nothing;
+
+          with target as (
+            select p.id as uid from public.profiles p join auth.users u on u.id = p.id
+             where lower(u.email) = 'mongy.02.2026@gmail.com'
+          ), branch as (
+            select b.id from public.branches b join public.profiles p on p.organization_id = b.organization_id
+              join target t on t.uid = p.id order by b.created_at limit 1
+          ), modules as (
+            select unnest(array['dashboard','sales','purchases','parties','products','warehouses','inventory','production','subcontracting','accounting','treasury','reports','users','settings','hr','quality']) as module_code
+          )
+          insert into public.user_module_access(user_id, branch_id, module_code, access_level)
+          select t.uid, b.id, m.module_code, 'write' from target t cross join branch b cross join modules m
+          on conflict do nothing;
+
+          select p.id, p.email, p.username, p.is_active,
+                 (select count(*) from public.user_roles ur where ur.user_id=p.id) as roles,
+                 (select count(*) from public.user_branch_access ba where ba.user_id=p.id) as branches,
+                 (select count(*) from public.user_module_access ma where ma.user_id=p.id) as modules
             from public.profiles p join auth.users u on u.id = p.id
            where lower(u.email) = 'mongy.02.2026@gmail.com';
           SQL
