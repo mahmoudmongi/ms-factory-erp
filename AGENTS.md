@@ -49,6 +49,7 @@
 - `check:env-isolation` يفشل إذا أشار `.env.example`/`.env.local` إلى Production أو إلى أي مشروع غير Test (وُضع بعد حادثة تطبيق 26 migration على الإنتاج بالخطأ 2026-12-09). شغّله قبل أي migration أو نشر.
 - انسخ `.env.example` إلى `.env.local` (قيمه الافتراضية تشير إلى Test). **يُمنع منعاً باتاً** وضع `service_role`/أي سر في `VITE_*` أو المتصفح.
 - نشر التطوير فقط: `npx wrangler deploy --config wrangler.dev.jsonc` (Worker `ms-factory-erp-dev`)؛ **يُمنع** `wrangler.jsonc` في دورة التطوير. نجاح النشر/CI يثبت بناء الحزمة فقط، لا جاهزية العمل.
+- تطهير بيانات Test التشغيلية: `.github/workflows/test-cleanup.yml` يدوي فقط (`confirm=CLEAN_TEST`)، يتحقق من project ref، ويأخذ `pg_dump` ثم dry-run قبل التنفيذ. **لا يُشغّل على Production**؛ نطاقه محدد في `supabase/cleanup/test_cleanup.sql`.
 - هجرتا الصلاحيات `20261221162500` (منح `cost_centers`) و`20261221162600` (سحب `anon` من دوال العرض) مطبّقتان على Test وProduction في 2026-12-21؛ راجع `PROJECT_LOG.md` قبل أي migration جديدة.
 - نشر الإنتاج عبر `.github/workflows/production-deploy.yml` (workflow_dispatch فقط، بيئة `production`) ويحتاج سرّي المستودع `CLOUDFLARE_API_TOKEN` و`CLOUDFLARE_ACCOUNT_ID`؛ يتحقق من وجود Worker `ms-factory-erp` قبل النشر ويرفض أي حزمة تشير إلى Test.
 
