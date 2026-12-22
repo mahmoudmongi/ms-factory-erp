@@ -19,6 +19,8 @@ const inventory = readFileSync("src/modules/inventory/InventoryPage.tsx", "utf8"
 const invoiceDocument = readFileSync("src/lib/invoiceDocument.ts", "utf8");
 const dashboard = readFileSync("src/modules/dashboard/DashboardPage.tsx", "utf8");
 const timeline = readFileSync("src/modules/reports/MovementTimelinePage.tsx", "utf8");
+const shareMenu = readFileSync("src/components/ShareDocumentMenu.tsx", "utf8");
+const polishCss = readFileSync("src/ux-polish.css", "utf8");
 
 // Sharing must open the native share sheet directly with the PDF file and no
 // intermediate form or prepared message.
@@ -93,6 +95,8 @@ assert.ok(dashboard.includes("shareInvoiceDocument(buildDetailDocument(), format
 assert.ok(!dashboard.includes("detailShareMessage"), "Dashboard sharing must not build a message");
 assert.ok(timeline.includes("shareInvoiceDocument(data, format)"), "Movement timeline invoices must share the PDF/image directly");
 assert.ok(timeline.includes("shareDocumentFile(detailRef.current, { partyName, dateLabel, fallbackTitle }, format)"), "Movement timeline vouchers must share the PDF/image directly");
+assert.ok(shareMenu.includes('left: position.left ?? "auto", right: position.right ?? "auto"'), "Share menu must set both physical edges so it stays attached to its button in RTL and LTR");
+assert.ok(!/\.share-document-options\s*\{[^}]*inset-inline-end/.test(polishCss), "Share menu must not mix logical inset with fixed left/right positioning");
 assert.ok(!timeline.includes("detailShareMessage"), "Movement timeline must not build a message");
 assert.ok(inventory.includes("downloadExcelFile(")&&inventory.includes("Inventory-FIFO-Aging"),"Inventory ledgers, counts, transfers and valuations must export Excel workbooks");
 console.log("PDF sharing contract passed: direct native PDF file share named customer name - dd-mm-yyyy without a share form or text message, printed invoice layout, download fallback, and Excel exports intact.");

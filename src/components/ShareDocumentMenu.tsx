@@ -85,7 +85,7 @@ export default function ShareDocumentMenu({ language, onShare, disabled, busy, l
         <Share2 size={15} />{busy ? "…" : (label || t.shareDocument)}
       </button>
       {open && (
-        <div ref={menuRef} className="share-document-options" role="menu" aria-label={t.shareOptions} style={position ? { position: "fixed", top: position.top, ...(position.left !== undefined ? { left: position.left } : { right: position.right }) } : undefined}>
+        <div ref={menuRef} className="share-document-options" role="menu" aria-label={t.shareOptions} style={position ? { position: "fixed", top: position.top, left: position.left ?? "auto", right: position.right ?? "auto" } : undefined}>
           <button type="button" role="menuitem" onClick={() => pick("pdf")}>
             <FileText size={16} /><span>{t.shareAsPdf}</span>
           </button>

@@ -2812,7 +2812,7 @@ html[data-density="compact"] .subcontracting-page .subcontracting-filters .erp-p
 .share-document-options {
   position: absolute;
   top: calc(100% + 4px);
-  inset-inline-end: 0;
+  right: 0;
   z-index: 80;
   display: grid;
   gap: 2px;
