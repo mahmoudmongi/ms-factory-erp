@@ -1,0 +1,41 @@
+name: Test User Username (manual)
+on:
+  workflow_dispatch:
+jobs:
+  set-username:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Validate Test target
+        env:
+          TEST_DATABASE_URL: ${{ secrets.TEST_DATABASE_URL }}
+        run: |
+          set -euo pipefail
+          python3 - "$TEST_DATABASE_URL" <<'PY'
+          import sys, urllib.parse
+          project = "zscquwqjcjdzswbwzvsc"
+          u = urllib.parse.urlsplit(sys.argv[1])
+          host = (u.hostname or "").lower()
+          user = urllib.parse.unquote(u.username or "")
+          direct = host == f"db.{project}.supabase.co" and user == "postgres"
+          pooler = bool(__import__('re').fullmatch(r"[a-z0-9-]+\.pooler\.supabase\.com", host)) and user == f"postgres.{project}"
+          if u.scheme not in ("postgres", "postgresql") or not (direct or pooler):
+              raise SystemExit("Refusing: target is not the approved Test project.")
+          PY
+      - name: Set username for provided Test account
+        env:
+          TEST_DATABASE_URL: ${{ secrets.TEST_DATABASE_URL }}
+        run: |
+          set -euo pipefail
+          psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
+          update public.profiles p
+             set username = 'mongy.02.2026'
+            from auth.users u
+           where p.id = u.id
+             and lower(u.email) = 'mongy.02.2026@gmail.com'
+             and (p.username is null or p.username = '')
+          returning p.id, p.email, p.username, p.is_active;
+          select count(*) as matching_accounts
+            from public.profiles p join auth.users u on u.id = p.id
+           where lower(u.email) = 'mongy.02.2026@gmail.com';
+          SQL
