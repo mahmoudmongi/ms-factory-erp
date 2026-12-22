@@ -72,11 +72,11 @@ Main Orchestrator (المحادثة الرئيسية / منسّق)
 
 ## 5.1) التثبيت على مستوى المستخدم (لأي مشروع)
 
-- **28 مهارة** (27 Claude Code + `machine-learning-engineer` GPT-compatible) في `~/.agents/skills/`.
-- `load_user_skills=true` في إعدادات OpenHands (`/var/openhands/settings.json`)، مع إبقاء `load_project_skills=true` لمهارات ERP الخاصة.
+- **33 مهارة** (27 Claude Code + `machine-learning-engineer` GPT-compatible + 5 ERP) في `~/.agents/skills/`.
+- `load_user_skills=true` في إعدادات OpenHands (`/var/openhands/settings.json`)، مع إبقاء `load_project_skills=true` لنسخ المشروع الرسمية.
 - إعادة التثبيت: `python3 .agents/orchestrator/install_user_skills.py [--force]`.
-- التحقق: `POST /api/skills {load_user:true, load_project:false}` → **28/28**؛ ومشروع فارغ (`a92ddec9-f1ec-4f7b-9a9f-6292c0fd49e8`) حمّل **28/28** مهارة.
-- مهارات ERP الخمس الخاصة تبقى في مستوى المشروع (`ms-factory-*`).
+- التحقق: `POST /api/skills {load_user:true, load_project:false}` → **33/33**؛ ومشروع فارغ حمّل **33/33** مهارة.
+- مهارات ERP الخمس (`ms-factory-*`) مثبتة عالمياً أيضاً، مع بقاء نسخها في مستوى المشروع كمصدر رسمي.
 
 ## 6) آلية التفويض المدعومة
 

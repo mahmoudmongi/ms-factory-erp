@@ -1081,3 +1081,9 @@ Runtime limitations: this session has no Supabase Edge Function invoke/HTTP acti
 - 28 skills in `~/.agents/skills`; `load_user_skills=true`.
 - Verified 28/28 user-only and in empty project `a92ddec9-f1ec-4f7b-9a9f-6292c0fd49e8`.
 - Reproducible installer `.agents/orchestrator/install_user_skills.py`.
+
+## 2026-12-22 — Checkpoint: ERP Skills at User Level
+
+- 5 ERP skills copied to `~/.agents/skills`; total 33.
+- Verified 33/33 user-only, no duplicates.
+- Installer updated to include all 33.

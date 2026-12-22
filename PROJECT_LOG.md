@@ -286,3 +286,10 @@
 - اختبار مشروع فارغ `/tmp/msf-other-project`: المحادثة `a92ddec9-f1ec-4f7b-9a9f-6292c0fd49e8` حمّلت **28/28**.
 - سكربت الإعادة: `.agents/orchestrator/install_user_skills.py`.
 - مهارات ERP الخمس تبقى في مستوى المشروع.
+
+## 2026-12-22 — تعميم مهارات ERP على مستوى المستخدم
+
+- نُسخت 5 مهارات ERP (`ms-factory-erp-architect`, `ms-factory-supabase-expert`, `ms-factory-accounting-expert`, `ms-factory-inventory-expert`, `ms-factory-ml-expert`) إلى `~/.agents/skills/`.
+- المجموع العام: **33 مهارة** (28 سابقة + 5 ERP).
+- التحقق: `POST /api/skills` (user only) → **33/33** بلا تكرار.
+- سكربت `install_user_skills.py` محدّث ليشمل الـ33.

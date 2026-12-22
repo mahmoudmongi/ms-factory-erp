@@ -28,7 +28,7 @@
 
 **حالة تثبيت Claude Code (2026-12-22):** 27 مهارة مثبتة في `.agents/skills/` ومتحققة عبر `POST /api/skills` (44 مهارة مشروع). الإسناد محدّث في `.agents/SKILL_INVENTORY.md`؛ `setup-pr-review` معطّلة.
 
-**التثبيت العام (2026-12-22):** 28 مهارة (27 Claude Code + `machine-learning-engineer`) في `~/.agents/skills` مع `load_user_skills=true`؛ لإعادة التثبيت: `python3 .agents/orchestrator/install_user_skills.py`.
+**التثبيت العام (2026-12-22):** 33 مهارة (27 Claude Code + `machine-learning-engineer` + 5 ERP) في `~/.agents/skills` مع `load_user_skills=true`؛ لإعادة التثبيت: `python3 .agents/orchestrator/install_user_skills.py`.
 
 
 ## الأوامر الدقيقة (لا تخترع غيرها)

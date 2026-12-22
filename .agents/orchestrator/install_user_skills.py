@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Install the project's Claude Code and GPT-compatible skills at user level.
 
-Copies the 27 Claude Code skills plus the GPT-compatible
-``machine-learning-engineer`` skill from ``.agents/skills/`` into
-``~/.agents/skills/`` so they are available to every project in this OpenHands
-environment. Project-specific ERP skills stay at project level.
+Copies the 27 Claude Code skills, the GPT-compatible
+``machine-learning-engineer`` skill, and the five project-specific ERP skills
+from ``.agents/skills/`` into ``~/.agents/skills/`` so they are available to
+every project in this OpenHands environment. The project copies remain
+authoritative for this repository.
 
 After running, enable user skills in OpenHands settings:
   PATCH /api/settings
@@ -44,6 +45,11 @@ SKILLS = [
     "frontend-a11y",
     "i18n-sync",
     "machine-learning-engineer",
+    "ms-factory-erp-architect",
+    "ms-factory-supabase-expert",
+    "ms-factory-accounting-expert",
+    "ms-factory-inventory-expert",
+    "ms-factory-ml-expert",
 ]
 
 SOURCE = os.path.normpath(os.path.join(os.path.dirname(__file__), "..", "skills"))

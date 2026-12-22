@@ -80,3 +80,9 @@
 - 28 مهارة في `~/.agents/skills` (27 Claude Code + GPT-compatible)؛ `load_user_skills=true`.
 - تحقق user-only 28/28؛ مشروع فارغ `a92ddec9-f1ec-4f7b-9a9f-6292c0fd49e8` 28/28.
 - سكربت الإعادة `.agents/orchestrator/install_user_skills.py`.
+
+## تحديث 2026-12-22 — تعميم مهارات ERP
+
+- 5 مهارات ERP في `~/.agents/skills`؛ المجموع العام 33.
+- تحقق user-only 33/33؛ لا تكرار.
+- سكربت `install_user_skills.py` يشمل الـ33.
