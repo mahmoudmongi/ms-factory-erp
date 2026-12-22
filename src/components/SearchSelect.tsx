@@ -92,7 +92,11 @@ export default function SearchSelect({ value, onChange, options, placeholder, em
         onChange={e => handleText(e.target.value)}
         onBlur={() => {
           focusedRef.current = false;
+          const input = inputRef.current;
           window.setTimeout(() => {
+            // Some mobile browsers fire a transient blur while opening the
+            // keyboard; keep the list if the field still owns focus.
+            if (input && document.activeElement === input) return;
             setOpen(false);
             setText(options.find(o => o.id === value)?.name || "");
           }, 140);

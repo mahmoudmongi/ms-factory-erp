@@ -151,8 +151,12 @@ function updateLabels() {
 function positionPopup(select: HTMLSelectElement) {
   if (!popup) return;
   const rect = select.getBoundingClientRect();
-  const viewportWidth = window.innerWidth;
-  const viewportHeight = window.innerHeight;
+  // On phones the virtual keyboard shrinks the visual viewport without
+  // changing the layout viewport. Use the visible height so the list opens
+  // above the field when the keyboard would cover it.
+  const visual = window.visualViewport;
+  const viewportWidth = visual?.width ?? window.innerWidth;
+  const viewportHeight = visual?.height ?? window.innerHeight;
   const width = Math.max(120, Math.min(rect.width, viewportWidth - 16));
   const left = Math.max(8, Math.min(rect.left, viewportWidth - width - 8));
   const top = Math.max(4, rect.top);
@@ -403,14 +407,30 @@ function install() {
   }
   document.addEventListener("click", onClick, true);
   document.addEventListener("keydown", onKeyDown, true);
-  window.addEventListener("resize", () => { if (activeSelect) close(false); });
+  let lastWidth = window.innerWidth;
+  const reposition = () => { if (activeSelect) positionPopup(activeSelect); };
+  window.addEventListener("resize", () => {
+    const widthChanged = Math.abs(window.innerWidth - lastWidth) > 1;
+    lastWidth = window.innerWidth;
+    if (!activeSelect) return;
+    // A phone keyboard fires resize while the width stays the same; keep the
+    // list open and re-anchor it. Orientation changes still close it.
+    if (widthChanged) close(false);
+    else reposition();
+  });
+  window.visualViewport?.addEventListener("resize", reposition);
+  window.visualViewport?.addEventListener("scroll", reposition);
   window.addEventListener("scroll", (e) => {
     if (!activeSelect) return;
     const target = e.target;
     if (popup && target instanceof Node && popup.contains(target)) return;
-    close(false);
+    // Scrolling to reveal the focused field (often caused by the keyboard)
+    // must not dismiss the list.
+    reposition();
   }, true);
-  window.addEventListener("blur", () => { if (activeSelect) close(false); });
+  window.addEventListener("blur", () => {
+    if (activeSelect && document.activeElement !== searchInput) close(false);
+  });
 }
 
 export function installSearchableSelects() {

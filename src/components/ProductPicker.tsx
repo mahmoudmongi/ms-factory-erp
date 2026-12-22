@@ -67,7 +67,15 @@ export default function ProductPicker({ products, value, onChange, onPick, place
         autoComplete="off"
         onFocus={() => { setOpen(true); setHighlight(0); }}
         onChange={e => { onChange(e.target.value); setOpen(true); setHighlight(0); }}
-        onBlur={() => window.setTimeout(() => setOpen(false), 140)}
+        onBlur={() => {
+          const input = inputRef.current;
+          window.setTimeout(() => {
+            // Some mobile browsers fire a transient blur while opening the
+            // keyboard; keep the list if the field still owns focus.
+            if (input && document.activeElement === input) return;
+            setOpen(false);
+          }, 140);
+        }}
         onKeyDown={e => {
           if (e.key === "ArrowDown") {
             e.preventDefault();
