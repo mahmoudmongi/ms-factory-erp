@@ -1,0 +1,155 @@
+name: Test Reset to Defaults (manual, destructive, Test only)
+# Clears all transactional and business master data from Test, then restores
+# the built-in reference data (currencies, units, roles, permissions,
+# warehouses, product types, quality defect codes) and supabase/seed.sql.
+# Keeps company/branch/users/roles/chart of accounts.
+# A full logical backup is uploaded as an artifact before any truncate.
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: 'Type RESET_TEST_DEFAULTS to confirm the destructive Test reset'
+        required: true
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: test-reset-defaults
+  cancel-in-progress: false
+jobs:
+  reset:
+    if: inputs.confirm == 'RESET_TEST_DEFAULTS'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate Test target
+        env:
+          DB_URL: ${{ secrets.TEST_DATABASE_URL }}
+        run: |
+          set -euo pipefail
+          test -n "${DB_URL:-}"
+          case "$DB_URL" in
+            *kgnucuzqiauufyiageez*) echo "Refusing: Production project reference found."; exit 1 ;;
+            *zscquwqjcjdzswbwzvsc*) ;;
+            *) echo "Refusing: connection does not identify the Test project."; exit 1 ;;
+          esac
+          python3 - "$DB_URL" <<'PY'
+          import re, sys, urllib.parse
+          project = "zscquwqjcjdzswbwzvsc"
+          u = urllib.parse.urlsplit(sys.argv[1])
+          if u.scheme not in ("postgres", "postgresql"):
+              raise SystemExit("Refusing: invalid PostgreSQL URL scheme.")
+          host = (u.hostname or "").lower()
+          user = urllib.parse.unquote(u.username or "")
+          direct = host == f"db.{project}.supabase.co" and user == "postgres"
+          pooler = bool(re.fullmatch(r"[a-z0-9-]+\.pooler\.supabase\.com", host)) and user == f"postgres.{project}"
+          if not (direct or pooler):
+              raise SystemExit("Refusing: connection does not identify the approved Test project.")
+          PY
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install PostgreSQL client
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client
+      - name: Backup Test before reset
+        env:
+          DATABASE_URL: ${{ secrets.TEST_DATABASE_URL }}
+          EXPECTED_SUPABASE_PROJECT_REF: zscquwqjcjdzswbwzvsc
+          BACKUP_LABEL: test-pre-reset-defaults
+        run: node scripts/backup-db.mjs --local-only --out-dir backups-test
+      - name: Upload pre-reset backup
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-pre-reset-defaults-backup
+          path: backups-test
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Pre-reset counts
+        env:
+          DB_URL: ${{ secrets.TEST_DATABASE_URL }}
+        run: |
+          set -euo pipefail
+          export PGSSLMODE=require
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -At -F'|' -c "
+            select 'organizations', count(*) from public.organizations
+            union all select 'branches', count(*) from public.branches
+            union all select 'profiles', count(*) from public.profiles
+            union all select 'chart_of_accounts', count(*) from public.chart_of_accounts
+            union all select 'products', count(*) from public.products
+            union all select 'parties', count(*) from public.parties
+            union all select 'warehouses', count(*) from public.warehouses
+            union all select 'product_types', count(*) from public.product_types
+            union all select 'quality_defect_codes', count(*) from public.quality_defect_codes
+            union all select 'bank_accounts', count(*) from public.bank_accounts
+            union all select 'documents', count(*) from public.documents
+            union all select 'journal_lines', count(*) from public.journal_lines
+            union all select 'stock_movements', count(*) from public.stock_movements
+          " | tee pre-reset-counts.log
+      - name: Dry run reset and roll back
+        env:
+          DB_URL: ${{ secrets.TEST_DATABASE_URL }}
+        run: |
+          set -euo pipefail
+          export PGSSLMODE=require
+          sed 's/^commit;$/rollback;/' supabase/cleanup/test_reset_defaults.sql > supabase/cleanup/.test_reset_defaults_dryrun.sql
+          grep -q '^rollback;$' supabase/cleanup/.test_reset_defaults_dryrun.sql
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/cleanup/.test_reset_defaults_dryrun.sql | tee dry-run.log
+          rm -f supabase/cleanup/.test_reset_defaults_dryrun.sql
+      - name: Reset Test to default reference data
+        env:
+          DB_URL: ${{ secrets.TEST_DATABASE_URL }}
+        run: |
+          set -euo pipefail
+          export PGSSLMODE=require
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/cleanup/test_reset_defaults.sql | tee reset.log
+      - name: Verify transactional cleanup
+        env:
+          DB_URL: ${{ secrets.TEST_DATABASE_URL }}
+        run: |
+          set -euo pipefail
+          export PGSSLMODE=require
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/cleanup/test_cleanup_verify.sql | tee verify-transactional.log
+      - name: Verify default reference data
+        env:
+          DB_URL: ${{ secrets.TEST_DATABASE_URL }}
+        run: |
+          set -euo pipefail
+          export PGSSLMODE=require
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/cleanup/test_reset_defaults_verify.sql | tee verify-defaults.log
+      - name: Post-reset counts
+        env:
+          DB_URL: ${{ secrets.TEST_DATABASE_URL }}
+        run: |
+          set -euo pipefail
+          export PGSSLMODE=require
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -At -F'|' -c "
+            select 'organizations', count(*) from public.organizations
+            union all select 'branches', count(*) from public.branches
+            union all select 'profiles', count(*) from public.profiles
+            union all select 'chart_of_accounts', count(*) from public.chart_of_accounts
+            union all select 'products', count(*) from public.products
+            union all select 'parties', count(*) from public.parties
+            union all select 'warehouses', count(*) from public.warehouses
+            union all select 'product_types', count(*) from public.product_types
+            union all select 'quality_defect_codes', count(*) from public.quality_defect_codes
+            union all select 'bank_accounts', count(*) from public.bank_accounts
+            union all select 'documents', count(*) from public.documents
+            union all select 'journal_lines', count(*) from public.journal_lines
+            union all select 'stock_movements', count(*) from public.stock_movements
+          " | tee post-reset-counts.log
+      - name: Upload reset evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-reset-defaults-evidence
+          path: |
+            pre-reset-counts.log
+            dry-run.log
+            reset.log
+            verify-transactional.log
+            verify-defaults.log
+            post-reset-counts.log
+          if-no-files-found: warn
+          retention-days: 14

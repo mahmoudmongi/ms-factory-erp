@@ -82,10 +82,7 @@ declare
     'organizations',
     'branches',
     'profiles',
-    'chart_of_accounts',
-    'products',
-    'warehouses',
-    'parties'
+    'chart_of_accounts'
   ];
 begin
   foreach t in array tx_tables loop
