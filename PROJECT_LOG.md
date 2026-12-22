@@ -278,3 +278,11 @@
 - الهجرات الثلاث **لم تُطبق على Test أو Production**؛ تحتاج موافقة صريحة. **Production لم يُلمس.**
 - TASK-1 (حذف قيدين فارغين مرحّلين) ما زال محظوراً: مرتبطان بفاتورتي بيع/شراء مرحّلتين، والحذف يتطلب فك ارتباط أو إجراء معتمد على مستند مرحّل؛ ينتظر قرار المالك.
 - CI على `ff23734`: build ✅، edge-functions ✅، db-invariants ✅ (run `51086585155`).
+## 2026-12-22 — تثبيت المهارات على مستوى المستخدم (لأي مشروع)
+
+- نُسخت 28 مهارة (27 Claude Code + `machine-learning-engineer` GPT-compatible) إلى `~/.agents/skills/` (6.0MB).
+- `load_user_skills=true` في `/var/openhands/settings.json` مع إبقاء `load_project_skills=true`.
+- التحقق: `POST /api/skills` (user only) → **28/28** بلا تكرار؛ user+public → 105 بلا تكرار.
+- اختبار مشروع فارغ `/tmp/msf-other-project`: المحادثة `a92ddec9-f1ec-4f7b-9a9f-6292c0fd49e8` حمّلت **28/28**.
+- سكربت الإعادة: `.agents/orchestrator/install_user_skills.py`.
+- مهارات ERP الخمس تبقى في مستوى المشروع.

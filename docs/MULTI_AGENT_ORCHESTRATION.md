@@ -70,6 +70,14 @@ Main Orchestrator (المحادثة الرئيسية / منسّق)
 - **27/27 مهارة Claude Code مثبتة ومتحققة** (2026-12-22)، مع ملفات الدعم (`references/scripts/assets`).
 - **المهارات المفقودة:** لا شيء. جميع المهارات الـ27 مسندة؛ مهارات ML الثلاث مسندة إلى `backend-engineer`.
 
+## 5.1) التثبيت على مستوى المستخدم (لأي مشروع)
+
+- **28 مهارة** (27 Claude Code + `machine-learning-engineer` GPT-compatible) في `~/.agents/skills/`.
+- `load_user_skills=true` في إعدادات OpenHands (`/var/openhands/settings.json`)، مع إبقاء `load_project_skills=true` لمهارات ERP الخاصة.
+- إعادة التثبيت: `python3 .agents/orchestrator/install_user_skills.py [--force]`.
+- التحقق: `POST /api/skills {load_user:true, load_project:false}` → **28/28**؛ ومشروع فارغ (`a92ddec9-f1ec-4f7b-9a9f-6292c0fd49e8`) حمّل **28/28** مهارة.
+- مهارات ERP الخمس الخاصة تبقى في مستوى المشروع (`ms-factory-*`).
+
 ## 6) آلية التفويض المدعومة
 
 ### لماذا لا نستخدم `task` مباشرة؟

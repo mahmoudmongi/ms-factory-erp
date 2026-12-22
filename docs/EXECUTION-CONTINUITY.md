@@ -1075,3 +1075,9 @@ Runtime limitations: this session has no Supabase Edge Function invoke/HTTP acti
 ### المتبقي
 - مهام قبول ERP الأوسع (Test/Production) خارج نطاق هذه الجولة وتحتاج موافقة منفصلة.
 - اختياري: وكيل ML مخصص إذا تضخم سياق backend.
+
+## 2026-12-22 — Checkpoint: User-Level Skills
+
+- 28 skills in `~/.agents/skills`; `load_user_skills=true`.
+- Verified 28/28 user-only and in empty project `a92ddec9-f1ec-4f7b-9a9f-6292c0fd49e8`.
+- Reproducible installer `.agents/orchestrator/install_user_skills.py`.
