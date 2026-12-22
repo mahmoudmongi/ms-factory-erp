@@ -124,3 +124,12 @@
 - نشر Production Worker: run `50938607645` ✅؛ الأصل الحي `index-G2h3iTn4.js` و`TreasuryPage-Ku90wH4L.js` يحتوي `cash_voucher_register_page`.
 - نشر Preview Worker `ms-factory-erp-dev`: run `50938952142` ✅ عبر `Preview Deploy (manual)` الذي يبني بإعداد Test؛ الأصل الحي `index-BQzjbljc.js` و`TreasuryPage-xCCyTpEK.js` يحتوي الدالة، والحزمة تشير إلى Test فقط.
 - ملاحظة Preview Builds: خطأ Cloudflare «build token deleted or rolled» خاص بـWorkers Builds التلقائي، وليس بالنشر اليدوي. توكن Cloudflare الحالي لا يملك `Workers CI Read/Write` (كل محاولات API ترجع 403)، لذلك لا يمكن تدوير التوكن من CI. النشر اليدوي أصبح المسار المعتمد؛ لإزالة الخطأ الأحمر يلزم تحديث Build Token أو حذف Auto-build من إعدادات Worker Builds في لوحة Cloudflare.
+
+## 2026-12-22 — كثافة موحّدة لكل الشاشات + زر رجوع للوضع القديم
+
+- أضيفت طبقة كثافة مشتركة في `src/ux-polish.css` تعمل فقط عند `html[data-density="compact"]`: تقليل هوامش `module-toolbar`/`inventory-tabs`، وحشو بطاقات `catalog-summary`، والجداول، وأزرار الفترة، مع الحفاظ على حد لمس 38px على الهاتف.
+- شاشة التصنيع لدى الغير أعيد ترتيبها في الوضع المضغوط: التابات والأزرار في صف واحد، والبحث والفترة في صف واحد، دون تكرار العنوان.
+- مفتاح الرجوع: **الإعدادات ← المظهر والتنقل ← كثافة العرض**، خياران «مضغوط» (افتراضي) و«مريح» (يعيد الشكل القديم، بما في ذلك بنية شاشة التصنيع لدى الغير). يُحفظ في `localStorage` تحت `ms-factory-density` ويُطبّق فوراً.
+- تحقق: `npm run build` (يشمل `check:all`) ✅، `npm run check:css-conflicts` ✅، TypeScript ✅.
+- نشر المعاينة `ms-factory-erp-dev` (Test): run `50941046013` ✅؛ الأصل الحي `index-FH4kv9S1.js` ويحتوي `ms-factory-density` و`SettingsPage-hA-1jHtz.js` يحتوي خيار «كثافة العرض».
+- **Production لم يُنشر عليه هذا التغيير بعد** بانتظار مراجعة صاحب النظام للمعاينة.
