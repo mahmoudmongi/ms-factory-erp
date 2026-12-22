@@ -1,0 +1,143 @@
+name: Test Cleanup (manual, destructive, Test only)
+# Clears transactional data from the Test Supabase project only.
+# Keeps company setup, users/roles, chart of accounts, currencies, units,
+# products, warehouses, parties, BOMs, bank/cash/wallet accounts and HR masters.
+# A full logical backup is uploaded as an artifact before any truncate.
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: 'Type CLEAN_TEST to confirm the destructive Test cleanup'
+        required: true
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: test-cleanup
+  cancel-in-progress: false
+jobs:
+  cleanup:
+    if: inputs.confirm == 'CLEAN_TEST'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate Test target
+        env:
+          DB_URL: ${{ secrets.TEST_DATABASE_URL }}
+        run: |
+          set -euo pipefail
+          test -n "${DB_URL:-}"
+          case "$DB_URL" in
+            *kgnucuzqiauufyiageez*) echo "Refusing: Production project reference found."; exit 1 ;;
+            *zscquwqjcjdzswbwzvsc*) ;;
+            *) echo "Refusing: connection does not identify the Test project."; exit 1 ;;
+          esac
+          python3 - "$DB_URL" <<'PY'
+          import re, sys, urllib.parse
+          project = "zscquwqjcjdzswbwzvsc"
+          u = urllib.parse.urlsplit(sys.argv[1])
+          if u.scheme not in ("postgres", "postgresql"):
+              raise SystemExit("Refusing: invalid PostgreSQL URL scheme.")
+          host = (u.hostname or "").lower()
+          user = urllib.parse.unquote(u.username or "")
+          direct = host == f"db.{project}.supabase.co" and user == "postgres"
+          pooler = bool(re.fullmatch(r"[a-z0-9-]+\.pooler\.supabase\.com", host)) and user == f"postgres.{project}"
+          if not (direct or pooler):
+              raise SystemExit("Refusing: connection does not identify the approved Test project.")
+          PY
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install PostgreSQL client
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client
+      - name: Backup Test before cleanup
+        env:
+          DATABASE_URL: ${{ secrets.TEST_DATABASE_URL }}
+          EXPECTED_SUPABASE_PROJECT_REF: zscquwqjcjdzswbwzvsc
+          BACKUP_LABEL: test-pre-cleanup
+        run: node scripts/backup-db.mjs --local-only --out-dir backups-test
+      - name: Upload pre-cleanup backup
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-pre-cleanup-backup
+          path: backups-test
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Pre-cleanup counts
+        env:
+          DB_URL: ${{ secrets.TEST_DATABASE_URL }}
+        run: |
+          set -euo pipefail
+          export PGSSLMODE=require
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -At -F'|' -c "
+            select 'organizations', count(*) from public.organizations
+            union all select 'branches', count(*) from public.branches
+            union all select 'profiles', count(*) from public.profiles
+            union all select 'products', count(*) from public.products
+            union all select 'warehouses', count(*) from public.warehouses
+            union all select 'parties', count(*) from public.parties
+            union all select 'documents', count(*) from public.documents
+            union all select 'journal_lines', count(*) from public.journal_lines
+            union all select 'stock_movements', count(*) from public.stock_movements
+            union all select 'cash_documents', count(*) from public.cash_documents
+            union all select 'production_orders', count(*) from public.production_orders
+            union all select 'subcontract_jobs', count(*) from public.subcontract_jobs
+          " | tee pre-cleanup-counts.log
+      - name: Dry run cleanup and roll back
+        env:
+          DB_URL: ${{ secrets.TEST_DATABASE_URL }}
+        run: |
+          set -euo pipefail
+          export PGSSLMODE=require
+          sed 's/^commit;$/rollback;/' supabase/cleanup/test_cleanup.sql > /tmp/test_cleanup_dryrun.sql
+          grep -q '^rollback;$' /tmp/test_cleanup_dryrun.sql
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -f /tmp/test_cleanup_dryrun.sql | tee dry-run.log
+      - name: Clean Test transactional data
+        env:
+          DB_URL: ${{ secrets.TEST_DATABASE_URL }}
+        run: |
+          set -euo pipefail
+          export PGSSLMODE=require
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/cleanup/test_cleanup.sql | tee cleanup.log
+      - name: Verify cleanup
+        env:
+          DB_URL: ${{ secrets.TEST_DATABASE_URL }}
+        run: |
+          set -euo pipefail
+          export PGSSLMODE=require
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/cleanup/test_cleanup_verify.sql | tee verify.log
+      - name: Post-cleanup counts
+        env:
+          DB_URL: ${{ secrets.TEST_DATABASE_URL }}
+        run: |
+          set -euo pipefail
+          export PGSSLMODE=require
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -At -F'|' -c "
+            select 'organizations', count(*) from public.organizations
+            union all select 'branches', count(*) from public.branches
+            union all select 'profiles', count(*) from public.profiles
+            union all select 'products', count(*) from public.products
+            union all select 'warehouses', count(*) from public.warehouses
+            union all select 'parties', count(*) from public.parties
+            union all select 'documents', count(*) from public.documents
+            union all select 'journal_lines', count(*) from public.journal_lines
+            union all select 'stock_movements', count(*) from public.stock_movements
+            union all select 'cash_documents', count(*) from public.cash_documents
+            union all select 'production_orders', count(*) from public.production_orders
+            union all select 'subcontract_jobs', count(*) from public.subcontract_jobs
+          " | tee post-cleanup-counts.log
+      - name: Upload cleanup evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-cleanup-evidence
+          path: |
+            pre-cleanup-counts.log
+            dry-run.log
+            cleanup.log
+            verify.log
+            post-cleanup-counts.log
+          if-no-files-found: warn
+          retention-days: 14
