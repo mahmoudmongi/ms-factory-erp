@@ -112,3 +112,15 @@
 - نُشرت الواجهة عبر `Production Deploy (manual)` run `50933822975` بنجاح. التحقق الحي: الصفحة 200، الأصول الجديدة `index-UJtujeIE.js`، والحزمة تحتوي `invoice_register_page`.
 - لم تُكتب أي بيانات تشغيلية؛ التحقق تم داخل `BEGIN/ROLLBACK`. سجل الترحيل في Supabase يحتفظ بالهجرات الثلاث.
 - أدوات دائمة: `Production Migration (manual)` محمي بهوية Production + رقم نسخة احتياطية ناجحة، و`Perf test (manual, Test only)` لاختبار الحمل داخل rollback.
+
+## 2026-12-22 — سندات القبض والصرف: RPC مقسّم على الصفحة + نشر الإنتاج والمعاينة
+
+- قياس الإنتاج قبل التغيير: عرض سندات القبض 50 صفاً **375ms** والعدد **448ms**؛ القيد لكل صف و`count exact` على العرض هما سبب عدم القابلية للتوسع.
+- أُضيفت `public.cash_voucher_register_page(branch, types, search, from, to, sort, direction, limit, offset)` (هجرة `20261222010000`): فحص صلاحية واحد، صفحة واحدة فقط، بحث/تاريخ/ترتيب على الخادم، و`total_count` للترقيم. فهرس `cash_documents(branch_id, document_type, document_date desc, id)`.
+- الواجهة: تابا القبض والصرف يستخدمان RPC مع fallback تلقائي لعرض `cash_voucher_register` عند أي خطأ؛ البحث والفلاتر والترتيب لا تتغير نتائجها.
+- اختبارات: `tests/db/settlement-rpc.test.mjs` أضاف مطابقة صف-بصف للقبض، بحث خادمي، عزل فرع، ومنع anon. `npm run test:db` **141/141** ✅، `npm run build` (يشمل `check:all`) ✅.
+- نسخة احتياطية Production: run `50937788480` ✅. تطبيق الهجرة على Production: run `50938531541` ✅.
+- تحقق Production (authenticated، MAIN، 50 صفاً): القبض **273ms**، الصرف **147ms**، ومقارنة الصفوف مع العرض **0 اختلاف** (run `50938823956`).
+- نشر Production Worker: run `50938607645` ✅؛ الأصل الحي `index-G2h3iTn4.js` و`TreasuryPage-Ku90wH4L.js` يحتوي `cash_voucher_register_page`.
+- نشر Preview Worker `ms-factory-erp-dev`: run `50938952142` ✅ عبر `Preview Deploy (manual)` الذي يبني بإعداد Test؛ الأصل الحي `index-BQzjbljc.js` و`TreasuryPage-xCCyTpEK.js` يحتوي الدالة، والحزمة تشير إلى Test فقط.
+- ملاحظة Preview Builds: خطأ Cloudflare «build token deleted or rolled» خاص بـWorkers Builds التلقائي، وليس بالنشر اليدوي. توكن Cloudflare الحالي لا يملك `Workers CI Read/Write` (كل محاولات API ترجع 403)، لذلك لا يمكن تدوير التوكن من CI. النشر اليدوي أصبح المسار المعتمد؛ لإزالة الخطأ الأحمر يلزم تحديث Build Token أو حذف Auto-build من إعدادات Worker Builds في لوحة Cloudflare.
