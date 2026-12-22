@@ -69,3 +69,21 @@ select id, movement_date, movement_type, warehouse_id, product_id, source_docume
 from public.stock_movements
 where quantity_in = 0 and quantity_out = 0
 order by movement_date;
+
+\echo '2c) references to the orphan zero-effect posted journals'
+with orphan as (
+  select id from public.journals
+  where status = 'posted'
+    and not exists (select 1 from public.journal_lines l where l.journal_id = public.journals.id)
+)
+select 'sales_invoices' as ref_table, count(*) as ref_count from public.sales_invoices where journal_id in (select id from orphan)
+union all select 'purchase_invoices', count(*) from public.purchase_invoices where journal_id in (select id from orphan)
+union all select 'cash_documents', count(*) from public.cash_documents where journal_id in (select id from orphan)
+union all select 'sales_returns', count(*) from public.sales_returns where journal_id in (select id from orphan)
+union all select 'purchase_returns', count(*) from public.purchase_returns where journal_id in (select id from orphan)
+union all select 'stock_movements', count(*) from public.stock_movements where journal_id in (select id from orphan)
+union all select 'production_cost_entries', count(*) from public.production_cost_entries where journal_id in (select id from orphan)
+union all select 'production_receipts', count(*) from public.production_receipts where journal_id in (select id from orphan)
+union all select 'subcontract_job_costs', count(*) from public.subcontract_job_costs where journal_id in (select id from orphan)
+union all select 'subcontract_job_receipts', count(*) from public.subcontract_job_receipts where journal_id in (select id from orphan)
+order by ref_table;
