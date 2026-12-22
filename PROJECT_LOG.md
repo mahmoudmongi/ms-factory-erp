@@ -277,3 +277,4 @@
 - التحقق: `npm run typecheck` ✅، `MSF_ALLOW_QA_TEST_DATABASE=1 npm run check:all` ✅، `npm run test:db` ✅ **152/152** (منها اختبار RLS وصلاحيات الإشعارات)، `MSF_ALLOW_QA_TEST_DATABASE=1 npm run build` ✅.
 - الهجرات الثلاث **لم تُطبق على Test أو Production**؛ تحتاج موافقة صريحة. **Production لم يُلمس.**
 - TASK-1 (حذف قيدين فارغين مرحّلين) ما زال محظوراً: مرتبطان بفاتورتي بيع/شراء مرحّلتين، والحذف يتطلب فك ارتباط أو إجراء معتمد على مستند مرحّل؛ ينتظر قرار المالك.
+- CI على `ff23734`: build ✅، edge-functions ✅، db-invariants ✅ (run `51086585155`).
