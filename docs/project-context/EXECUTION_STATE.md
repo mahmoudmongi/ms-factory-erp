@@ -55,3 +55,13 @@
 - فشل موثق: `MaxIterationsReached` في `d7f80142-ff7f-4404-aed1-c2b65767569d`، ورفض تأكيد في `6f26d242-8d9f-45cc-a1d1-c6900f018fa3`.
 - لا تغييرات في `src/` أو `supabase/migrations/` أو `.github/workflows/`؛ `main` فقط، لا branches/worktrees.
 - التفاصيل: `docs/MULTI_AGENT_ORCHESTRATION.md`.
+
+## تحديث 2026-12-22 — تثبيت مهارات Claude Code (27)
+
+- ثُبّتت 27 مهارة Claude Code من المصادر الخمسة في `.agents/skills/` مع ملفات الدعم (`references/scripts/assets`).
+- التحقق: `POST /api/skills` مع `load_project=true` → **44 مهارة مشروع**؛ **27/27 موجودة**؛ لا تكرار.
+- الإسناد محدّث: project-architect (6)، backend (14)، frontend (13)، db-security (13)، qa (9)، reviewer (12).
+- اختبار runtime: `frontend-engineer` (`9d240026-86c9-432a-ad5c-f82193f43c63`) استخدم `ui-ux-pro-max` وأعاد مبدأ RTL؛ 19 مهارة محمّلة.
+- `setup-pr-review` معطّلة في محادثات الوكلاء.
+- غير مسندة: `mle-workflow`, `pytorch-patterns`, `ml-adoption-playbook` (مهام ML عرضية).
+- لم تُلمس `src/` أو `supabase/migrations/` أو `.github/workflows/`.

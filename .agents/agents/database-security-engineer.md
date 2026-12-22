@@ -13,6 +13,15 @@ skills:
   - security
   - ms-factory-accounting-expert
   - ms-factory-inventory-expert
+  - supabase
+  - supabase-postgres-best-practices
+  - database-migrations
+  - semgrep
+  - differential-review
+  - supply-chain-risk-auditor
+  - sharp-edges
+  - fp-check
+  - agentic-actions-auditor
 permission_mode: never_confirm
 max_iteration_per_run: 50
 ---

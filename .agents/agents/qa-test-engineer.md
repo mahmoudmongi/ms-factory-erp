@@ -14,6 +14,11 @@ skills:
   - ms-factory-accounting-expert
   - ms-factory-inventory-expert
   - security
+  - webapp-testing
+  - metric-reconciliation
+  - differential-review
+  - semgrep
+  - returns-reverse-logistics
 permission_mode: never_confirm
 max_iteration_per_run: 50
 ---

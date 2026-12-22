@@ -26,6 +26,8 @@
 
 **نظام الوكلاء المتعددين:** `docs/MULTI_AGENT_ORCHESTRATION.md` — التعريفات في `.agents/agents/`، والتنسيق عبر `.agents/orchestrator/run_agent.py`. التفويض الفعلي عبر محادثات فرعية مستقلة (`NeverConfirm`)؛ أداة `task` تُنشئ الوكلاء لكنها ترفض إجراءاتهم لطلب تأكيد تفاعلي غير متاح.
 
+**حالة تثبيت Claude Code (2026-12-22):** 27 مهارة مثبتة في `.agents/skills/` ومتحققة عبر `POST /api/skills` (44 مهارة مشروع). الإسناد محدّث في `.agents/SKILL_INVENTORY.md`؛ `setup-pr-review` معطّلة.
+
 
 ## الأوامر الدقيقة (لا تخترع غيرها)
 

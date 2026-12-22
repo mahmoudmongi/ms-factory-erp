@@ -13,6 +13,16 @@ skills:
   - frontend-design
   - technical-writing
   - code-review
+  - react-patterns
+  - react-performance
+  - typescript-patterns
+  - vite-patterns
+  - ui-ux-pro-max
+  - design-system
+  - make-interfaces-feel-better
+  - frontend-a11y
+  - i18n-sync
+  - webapp-testing
 permission_mode: never_confirm
 max_iteration_per_run: 50
 ---

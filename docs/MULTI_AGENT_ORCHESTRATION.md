@@ -1,7 +1,7 @@
 # Multi-Agent + Skills Orchestration — MS Factory ERP
 
 آخر تحديث: 2026-12-22
-الحالة: **مُنفَّذ جزئياً ومتحقق** — التفويض عبر محادثات فرعية مستقلة يعمل؛ أداة `task` الأصلية تُنشئ الوكلاء لكنها ترفض إجراءاتهم لطلب تأكيد تفاعلي غير متاح في OpenHands 1.73.1.
+الحالة: **مُنفَّذ ومتحقق** — التفويض عبر محادثات فرعية مستقلة يعمل؛ **27 مهارة Claude Code مثبتة ومتحققة**؛ أداة `task` الأصلية تُنشئ الوكلاء لكنها ترفض إجراءاتهم لطلب تأكيد تفاعلي غير متاح في OpenHands 1.73.1.
 
 > هذا الملف يوثّق نظام الوكلاء المتعددين. لا يستبدل `PROJECT_RULES.md` أو `AGENTS.md` أو ملفات `docs/project-context/`؛ بل يكمّلها. عند التعارض، تعلو `PROJECT_RULES.md` ثم `AGENTS.md`.
 
@@ -23,6 +23,7 @@
 | `TaskToolSet` / `task` | AVAILABLE WITH CONFIGURATION | موجود في `usable_tools`؛ أُنشئت `task:task_00000001` فعلياً |
 | إجراءات الوكيل داخل `task` | BLOCKED | `Action rejected: Action requires interactive confirmation, which is unavailable during sub-agent delegation` |
 | تعريفات وكلاء ملفية | AVAILABLE AND VERIFIED | `.agents/agents/*.md` — 6/6 عبر `POST /api/sub-agents` |
+| مهارات Claude Code (27) | **INSTALLED AND VERIFIED** | `POST /api/skills` → 44؛ 27/27؛ اختبار runtime `9d240026-86c9-432a-ad5c-f82193f43c63` |
 | تعليمات نظام مستقلة | AVAILABLE AND VERIFIED | `system_message_suffix` لكل وكيل |
 | مهارات مستقلة لكل وكيل | AVAILABLE AND VERIFIED | `agent_context.skills` ككائنات `Skill` |
 | محادثات فرعية مستقلة | AVAILABLE AND VERIFIED | إنشاء عبر `POST /api/conversations` مع `NeverConfirm` |
@@ -51,12 +52,13 @@ Main Orchestrator (المحادثة الرئيسية / منسّق)
 
 | الوكيل | الملف | الأدوات | المهارات | permission_mode |
 |---|---|---|---|---|
-| `project-architect` | `.agents/agents/project-architect.md` | terminal | ms-factory-erp-architect, code-review, technical-writing | never_confirm |
-| `backend-engineer` | `.agents/agents/backend-engineer.md` | terminal, file_editor | ms-factory-accounting-expert, ms-factory-inventory-expert, ms-factory-supabase-expert, code-review, security, deno | never_confirm |
-| `frontend-engineer` | `.agents/agents/frontend-engineer.md` | terminal, file_editor, browser_tool_set | frontend-design, technical-writing, code-review | never_confirm |
-| `database-security-engineer` | `.agents/agents/database-security-engineer.md` | terminal, file_editor | ms-factory-supabase-expert, security, ms-factory-accounting-expert, ms-factory-inventory-expert | never_confirm |
-| `qa-test-engineer` | `.agents/agents/qa-test-engineer.md` | terminal, file_editor, browser_tool_set | code-review, ms-factory-accounting-expert, ms-factory-inventory-expert, security | never_confirm |
-| `independent-reviewer` | `.agents/agents/independent-reviewer.md` | terminal | code-review, security, ms-factory-accounting-expert, ms-factory-inventory-expert, ms-factory-erp-architect | never_confirm |
+| `project-architect` | `.agents/agents/project-architect.md` | terminal | ms-factory-erp-architect, code-review, technical-writing, differential-review, supabase-postgres-best-practices, typescript-patterns | never_confirm |
+| `backend-engineer` | `.agents/agents/backend-engineer.md` | terminal, file_editor | ms-factory-accounting-expert, ms-factory-inventory-expert, ms-factory-supabase-expert, code-review, security, deno, supabase, supabase-postgres-best-practices, database-migrations, inventory-demand-planning, production-scheduling, quality-nonconformance, returns-reverse-logistics, metric-reconciliation | never_confirm |
+| `frontend-engineer` | `.agents/agents/frontend-engineer.md` | terminal, file_editor, browser_tool_set | frontend-design, technical-writing, code-review, react-patterns, react-performance, typescript-patterns, vite-patterns, ui-ux-pro-max, design-system, make-interfaces-feel-better, frontend-a11y, i18n-sync, webapp-testing | never_confirm |
+| `database-security-engineer` | `.agents/agents/database-security-engineer.md` | terminal, file_editor | ms-factory-supabase-expert, security, ms-factory-accounting-expert, ms-factory-inventory-expert, supabase, supabase-postgres-best-practices, database-migrations, semgrep, differential-review, supply-chain-risk-auditor, sharp-edges, fp-check, agentic-actions-auditor | never_confirm |
+| `qa-test-engineer` | `.agents/agents/qa-test-engineer.md` | terminal, file_editor, browser_tool_set | code-review, ms-factory-accounting-expert, ms-factory-inventory-expert, security, webapp-testing, metric-reconciliation, differential-review, semgrep, returns-reverse-logistics | never_confirm |
+| `independent-reviewer` | `.agents/agents/independent-reviewer.md` | terminal | code-review, security, ms-factory-accounting-expert, ms-factory-inventory-expert, ms-factory-erp-architect, differential-review, semgrep, supply-chain-risk-auditor, sharp-edges, fp-check, agentic-actions-auditor, metric-reconciliation | never_confirm |
+
 
 `permission_mode: never_confirm` ضروري لأن التأكيد التفاعلي غير متاح في المحادثات الفرعية. القيود الأمنية مكتوبة في تعليمات كل وكيل، والـ Orchestrator مسؤول عن مراجعة أي كتابة.
 
@@ -64,8 +66,9 @@ Main Orchestrator (المحادثة الرئيسية / منسّق)
 
 - الجرد الرسمي: `.agents/SKILL_INVENTORY.md` و`.agents/skills-inventory.json`.
 - سياسة الأولوية: `AGENTS.md` (قسم «سياسة أولوية المهارات»).
-- كل مهارات الوكلاء مثبتة ومتحققة عبر `POST /api/skills` (16 مهارة مشروع).
-- **المهارات المفقودة:** لا شيء ضمن المثبت. مهارات Claude Code الـ27 بانتظار الموافقة.
+- **44 مهارة مشروع** محمّلة عبر `POST /api/skills` (16 سابقة + 27 Claude Code جديدة + AGENTS.md).
+- **27/27 مهارة Claude Code مثبتة ومتحققة** (2026-12-22)، مع ملفات الدعم (`references/scripts/assets`).
+- **المهارات المفقودة:** لا شيء. غير المسندة للوكلاء الستة: `mle-workflow`, `pytorch-patterns`, `ml-adoption-playbook` (متاحة لمهام ML العرضية).
 
 ## 6) آلية التفويض المدعومة
 
@@ -164,6 +167,8 @@ python3 .agents/orchestrator/run_agent.py --review report.md
 3. السياق 1M؛ المراجعة العميقة قد تقترب من الحد.
 4. لا عزل worktree/branch بسبب قواعد المشروع؛ الاعتماد على القراءة فقط والكتابة المتسلسلة.
 5. أتمتة المتصفح لم تُختبر بعد على التطبيق الفعلي.
+6. مهارات ML الثلاث مثبتة لكن غير مسندة للوكلاء الستة (لتجنب تضخيم السياق)؛ تُستخدم في محادثة مخصصة عند الحاجة.
+7. `setup-pr-review` معطّلة في محادثات الوكلاء لتعارضها مع منع PR.
 
 ## 14) بدء جلسة جديدة
 
@@ -186,3 +191,4 @@ python3 .agents/orchestrator/run_agent.py --review report.md
 | فشل task confirmation | blocked | `6f26d242-8d9f-45cc-a1d1-c6900f018fa3` |
 | Git | main فقط، لا worktrees | `git branch` / `git worktree list` |
 | سلامة | لا تغييرات src/migrations/workflows | `git status --short -- src supabase/migrations .github/workflows` |
+| تحميل مهارات Claude Code runtime | finished | `9d240026-86c9-432a-ad5c-f82193f43c63` — استخدم `ui-ux-pro-max`؛ 19 مهارة محمّلة (13 مسندة + agents + plugin) |

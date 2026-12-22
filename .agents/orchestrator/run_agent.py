@@ -126,7 +126,7 @@ def build_agent(base_llm, include_default_tools, agent_def, skills):
             "load_user_skills": False,
             "load_public_skills": False,
             "load_project_skills": False,
-            "disabled_skills": [],
+            "disabled_skills": ["setup-pr-review"],
             "system_message_suffix": agent_def.get("system_prompt", ""),
         },
         "include_default_tools": include_default_tools,

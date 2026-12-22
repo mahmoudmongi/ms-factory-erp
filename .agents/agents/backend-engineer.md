@@ -15,6 +15,14 @@ skills:
   - code-review
   - security
   - deno
+  - supabase
+  - supabase-postgres-best-practices
+  - database-migrations
+  - inventory-demand-planning
+  - production-scheduling
+  - quality-nonconformance
+  - returns-reverse-logistics
+  - metric-reconciliation
 permission_mode: never_confirm
 max_iteration_per_run: 50
 ---

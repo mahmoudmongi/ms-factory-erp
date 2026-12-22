@@ -11,6 +11,9 @@ skills:
   - ms-factory-erp-architect
   - code-review
   - technical-writing
+  - differential-review
+  - supabase-postgres-best-practices
+  - typescript-patterns
 permission_mode: never_confirm
 max_iteration_per_run: 30
 ---

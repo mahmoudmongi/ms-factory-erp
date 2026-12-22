@@ -13,6 +13,13 @@ skills:
   - ms-factory-accounting-expert
   - ms-factory-inventory-expert
   - ms-factory-erp-architect
+  - differential-review
+  - semgrep
+  - supply-chain-risk-auditor
+  - sharp-edges
+  - fp-check
+  - agentic-actions-auditor
+  - metric-reconciliation
 permission_mode: never_confirm
 max_iteration_per_run: 30
 ---

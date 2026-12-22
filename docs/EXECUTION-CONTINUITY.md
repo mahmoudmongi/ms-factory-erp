@@ -1039,3 +1039,26 @@ Runtime limitations: this session has no Supabase Edge Function invoke/HTTP acti
 - `.agents/SKILL_INVENTORY.md` + `.agents/skills-inventory.json`.
 - `docs/MULTI_AGENT_ORCHESTRATION.md`.
 - ملفات الاستمرارية هذه.
+
+## 2026-12-22 — Checkpoint: Claude Code Skills (27)
+
+### المكتمل
+- تثبيت 27 مهارة Claude Code مع ملفات الدعم.
+- التحقق عبر `POST /api/skills`: 44 مهارة مشروع، 27/27، لا تكرار.
+- تحديث إسناد الوكلاء الستة (6/14/13/13/9/12).
+- اختبار runtime: `frontend-engineer` (`9d240026-86c9-432a-ad5c-f82193f43c63`) — `ui-ux-pro-max`، 19 مهارة محمّلة.
+- `setup-pr-review` معطّلة.
+- commit/push لنظام الوكلاء: `20cdf33` (تم).
+
+### المتبقي
+- commit/push لتثبيت المهارات (قيد التنفيذ).
+- اختبار المتصفح.
+- كتابة متسلسلة + ملكية ملفات.
+- تحديث `PROJECT_LOG.md` إن لزم.
+
+### الملفات المتغيرة
+- `.agents/skills/` (27 مجلداً جديداً).
+- `.agents/agents/*.md` (تحديث skills).
+- `.agents/SKILL_INVENTORY.md` + `.agents/skills-inventory.json`.
+- `.agents/orchestrator/run_agent.py` (تعطيل setup-pr-review).
+- `AGENTS.md`, `docs/MULTI_AGENT_ORCHESTRATION.md`, ملفات الاستمرارية.

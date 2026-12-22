@@ -38,37 +38,37 @@
 | `setup-openhands` | OpenHands/extensions (plugin `onboarding`) | Meta / Onboarding | 3 | مثبتة | plugin |
 | `setup-pr-review` | OpenHands/extensions (plugin `onboarding`) | Meta / PR Review | 3 | معطّلة | `disabled_skills` — متعارضة مع منع PR |
 
-## مهارات Claude Code المخطط تثبيتها (الأولوية 1 — بانتظار الموافقة)
+## مهارات Claude Code المثبتة (الأولوية 1 — متحقق 2026-12-22)
 
 | المهارة | المصدر | الفئة | الأولوية | الحالة |
 |---|---|---|---|---|
-| `react-patterns` | affaan-m/everything-claude-code | Software Engineering / React | 1 | بانتظار الموافقة |
-| `react-performance` | affaan-m/everything-claude-code | Software Engineering / React Performance | 1 | بانتظار الموافقة |
-| `typescript-patterns` | affaan-m/everything-claude-code | Software Engineering / TypeScript | 1 | بانتظار الموافقة |
-| `vite-patterns` | affaan-m/everything-claude-code | Software Engineering / Vite | 1 | بانتظار الموافقة |
-| `webapp-testing` | anthropics/skills | Software Engineering / Testing | 1 | بانتظار الموافقة |
-| `supabase` | supabase/agent-skills | Database / Supabase | 1 | بانتظار الموافقة |
-| `supabase-postgres-best-practices` | supabase/agent-skills | Database / PostgreSQL | 1 | بانتظار الموافقة |
-| `database-migrations` | affaan-m/everything-claude-code | Database / Migrations | 1 | بانتظار الموافقة |
-| `inventory-demand-planning` | affaan-m/everything-claude-code | ERP / Demand Planning | 1 | بانتظار الموافقة |
-| `production-scheduling` | affaan-m/everything-claude-code | ERP / Manufacturing | 1 | بانتظار الموافقة |
-| `returns-reverse-logistics` | affaan-m/everything-claude-code | ERP / Returns | 1 | بانتظار الموافقة |
-| `quality-nonconformance` | affaan-m/everything-claude-code | ERP / Quality | 1 | بانتظار الموافقة |
-| `metric-reconciliation` | affaan-m/everything-claude-code | ERP / Financial Reporting | 1 | بانتظار الموافقة |
-| `mle-workflow` | affaan-m/everything-claude-code | Machine Learning / MLOps | 1 | بانتظار الموافقة |
-| `pytorch-patterns` | affaan-m/everything-claude-code | Machine Learning / PyTorch | 1 | بانتظار الموافقة |
-| `ml-adoption-playbook` | affaan-m/everything-claude-code | Machine Learning / Adoption | 1 | بانتظار الموافقة |
-| `differential-review` | trailofbits/skills | Security / Code Review | 1 | بانتظار الموافقة |
-| `semgrep` | trailofbits/skills | Security / SAST | 1 | بانتظار الموافقة |
-| `supply-chain-risk-auditor` | trailofbits/skills | Security / Supply Chain | 1 | بانتظار الموافقة |
-| `sharp-edges` | trailofbits/skills | Security / API Safety | 1 | بانتظار الموافقة |
-| `fp-check` | trailofbits/skills | Security / False Positives | 1 | بانتظار الموافقة |
-| `agentic-actions-auditor` | trailofbits/skills | Security / GitHub Actions | 1 | بانتظار الموافقة |
-| `ui-ux-pro-max` | nextlevelbuilder/ui-ux-pro-max-skill | UI/UX / Design Intelligence | 1 | بانتظار الموافقة |
-| `design-system` | nextlevelbuilder/ui-ux-pro-max-skill | UI/UX / Design System | 1 | بانتظار الموافقة |
-| `make-interfaces-feel-better` | affaan-m/everything-claude-code | UI/UX / Polish | 1 | بانتظار الموافقة |
-| `frontend-a11y` | affaan-m/everything-claude-code | UI/UX / Accessibility | 1 | بانتظار الموافقة |
-| `i18n-sync` | affaan-m/everything-claude-code | UI/UX / i18n & RTL | 1 | بانتظار الموافقة |
+| `react-patterns` | affaan-m/everything-claude-code | Software Engineering / React | 1 | مثبتة |
+| `react-performance` | affaan-m/everything-claude-code | Software Engineering / React Performance | 1 | مثبتة |
+| `typescript-patterns` | affaan-m/everything-claude-code | Software Engineering / TypeScript | 1 | مثبتة |
+| `vite-patterns` | affaan-m/everything-claude-code | Software Engineering / Vite | 1 | مثبتة |
+| `webapp-testing` | anthropics/skills | Software Engineering / Testing | 1 | مثبتة |
+| `supabase` | supabase/agent-skills | Database / Supabase | 1 | مثبتة |
+| `supabase-postgres-best-practices` | supabase/agent-skills | Database / PostgreSQL | 1 | مثبتة |
+| `database-migrations` | affaan-m/everything-claude-code | Database / Migrations | 1 | مثبتة |
+| `inventory-demand-planning` | affaan-m/everything-claude-code | ERP / Demand Planning | 1 | مثبتة |
+| `production-scheduling` | affaan-m/everything-claude-code | ERP / Manufacturing | 1 | مثبتة |
+| `returns-reverse-logistics` | affaan-m/everything-claude-code | ERP / Returns | 1 | مثبتة |
+| `quality-nonconformance` | affaan-m/everything-claude-code | ERP / Quality | 1 | مثبتة |
+| `metric-reconciliation` | affaan-m/everything-claude-code | ERP / Financial Reporting | 1 | مثبتة |
+| `mle-workflow` | affaan-m/everything-claude-code | Machine Learning / MLOps | 1 | مثبتة |
+| `pytorch-patterns` | affaan-m/everything-claude-code | Machine Learning / PyTorch | 1 | مثبتة |
+| `ml-adoption-playbook` | affaan-m/everything-claude-code | Machine Learning / Adoption | 1 | مثبتة |
+| `differential-review` | trailofbits/skills | Security / Code Review | 1 | مثبتة |
+| `semgrep` | trailofbits/skills | Security / SAST | 1 | مثبتة |
+| `supply-chain-risk-auditor` | trailofbits/skills | Security / Supply Chain | 1 | مثبتة |
+| `sharp-edges` | trailofbits/skills | Security / API Safety | 1 | مثبتة |
+| `fp-check` | trailofbits/skills | Security / False Positives | 1 | مثبتة |
+| `agentic-actions-auditor` | trailofbits/skills | Security / GitHub Actions | 1 | مثبتة |
+| `ui-ux-pro-max` | nextlevelbuilder/ui-ux-pro-max-skill | UI/UX / Design Intelligence | 1 | مثبتة |
+| `design-system` | nextlevelbuilder/ui-ux-pro-max-skill | UI/UX / Design System | 1 | مثبتة |
+| `make-interfaces-feel-better` | affaan-m/everything-claude-code | UI/UX / Polish | 1 | مثبتة |
+| `frontend-a11y` | affaan-m/everything-claude-code | UI/UX / Accessibility | 1 | مثبتة |
+| `i18n-sync` | affaan-m/everything-claude-code | UI/UX / i18n & RTL | 1 | مثبتة |
 
 ## إضافات اختيارية (لا تُثبّت تلقائياً)
 
@@ -96,13 +96,13 @@
 
 | الوكيل | الملف | الأدوات | المهارات | permission_mode | الاكتشاف |
 |---|---|---|---|---|---|
-| `project-architect` | `.agents/agents/project-architect.md` | terminal | ms-factory-erp-architect, code-review, technical-writing | never_confirm | متحقق |
-| `backend-engineer` | `.agents/agents/backend-engineer.md` | terminal, file_editor | ms-factory-accounting-expert, ms-factory-inventory-expert, ms-factory-supabase-expert, code-review, security, deno | never_confirm | متحقق |
-| `frontend-engineer` | `.agents/agents/frontend-engineer.md` | terminal, file_editor, browser_tool_set | frontend-design, technical-writing, code-review | never_confirm | متحقق |
-| `database-security-engineer` | `.agents/agents/database-security-engineer.md` | terminal, file_editor | ms-factory-supabase-expert, security, ms-factory-accounting-expert, ms-factory-inventory-expert | never_confirm | متحقق |
-| `qa-test-engineer` | `.agents/agents/qa-test-engineer.md` | terminal, file_editor, browser_tool_set | code-review, ms-factory-accounting-expert, ms-factory-inventory-expert, security | never_confirm | متحقق |
-| `independent-reviewer` | `.agents/agents/independent-reviewer.md` | terminal | code-review, security, ms-factory-accounting-expert, ms-factory-inventory-expert, ms-factory-erp-architect | never_confirm | متحقق |
+| `project-architect` | `.agents/agents/project-architect.md` | terminal | ms-factory-erp-architect, code-review, technical-writing, differential-review, supabase-postgres-best-practices, typescript-patterns | never_confirm | متحقق |
+| `backend-engineer` | `.agents/agents/backend-engineer.md` | terminal, file_editor | ms-factory-accounting-expert, ms-factory-inventory-expert, ms-factory-supabase-expert, code-review, security, deno, supabase, supabase-postgres-best-practices, database-migrations, inventory-demand-planning, production-scheduling, quality-nonconformance, returns-reverse-logistics, metric-reconciliation | never_confirm | متحقق |
+| `frontend-engineer` | `.agents/agents/frontend-engineer.md` | terminal, file_editor, browser_tool_set | frontend-design, technical-writing, code-review, react-patterns, react-performance, typescript-patterns, vite-patterns, ui-ux-pro-max, design-system, make-interfaces-feel-better, frontend-a11y, i18n-sync, webapp-testing | never_confirm | متحقق |
+| `database-security-engineer` | `.agents/agents/database-security-engineer.md` | terminal, file_editor | ms-factory-supabase-expert, security, ms-factory-accounting-expert, ms-factory-inventory-expert, supabase, supabase-postgres-best-practices, database-migrations, semgrep, differential-review, supply-chain-risk-auditor, sharp-edges, fp-check, agentic-actions-auditor | never_confirm | متحقق |
+| `qa-test-engineer` | `.agents/agents/qa-test-engineer.md` | terminal, file_editor, browser_tool_set | code-review, ms-factory-accounting-expert, ms-factory-inventory-expert, security, webapp-testing, metric-reconciliation, differential-review, semgrep, returns-reverse-logistics | never_confirm | متحقق |
+| `independent-reviewer` | `.agents/agents/independent-reviewer.md` | terminal | code-review, security, ms-factory-accounting-expert, ms-factory-inventory-expert, ms-factory-erp-architect, differential-review, semgrep, supply-chain-risk-auditor, sharp-edges, fp-check, agentic-actions-auditor, metric-reconciliation | never_confirm | متحقق |
 
-**المهارات المفقودة:** لا شيء ضمن المهارات المثبتة. مهارات Claude Code المخططة (27) ما زالت بانتظار الموافقة، وتُضاف إلى مصفوفة الإسناد بعد تثبيتها.
+**المهارات المفقودة:** لا شيء ضمن المثبت.
 
 **آلية التفويض المتحققة:** محادثات فرعية مستقلة عبر `.agents/orchestrator/run_agent.py` مع `NeverConfirm` و`system_message_suffix` و`Skill` كاملة. أداة `task` تُنشئ الوكلاء لكنها ترفض إجراءاتهم لطلب تأكيد تفاعلي غير متاح.
