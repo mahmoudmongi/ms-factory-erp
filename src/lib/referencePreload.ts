@@ -36,7 +36,7 @@ export type PreloadScope = { userId: string; organizationId: string; branchId: s
 type Group = "invoice" | "treasury" | "catalog";
 
 // Must stay identical to the selects in PartiesPage/WarehousesPage loaders.
-const PARTY_COLS = "id,party_code,name_ar,name_en,party_kind,phone,email,tax_number,credit_limit,is_active,created_at";
+const PARTY_COLS = "id,party_code,name_ar,name_en,party_kind,phone,email,tax_number,credit_limit,payment_terms_days,is_active,created_at";
 const WAREHOUSE_COLS = "id,code,name_ar,name_en,warehouse_type,location,is_active";
 
 const scheduled = new Set<string>();

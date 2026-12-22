@@ -63,6 +63,10 @@ export type InvoiceDocumentData = {
   journalSettled?: number;
   /** Whole-invoice (header) discount in document currency, if any. */
   headerDiscount?: number;
+  /** Tax amount stored on the posted document (0 while tax is dormant). */
+  taxAmount?: number;
+  /** Authoritative document total when the caller already has it. */
+  totalOverride?: number;
   /** Companion-journal additional costs/discounts in document currency. */
   additionalCosts?: InvoiceDocumentAdditionalCost[];
   /** Actual settlement vouchers allocated to this invoice (posted only). */
@@ -135,7 +139,9 @@ export function buildInvoiceDocumentElement(data: InvoiceDocumentData, options?:
   const headerDiscount = Math.max(0, Number(data.headerDiscount || 0));
   const additionalCosts = (data.additionalCosts || []).filter(cost => Math.abs(Number(cost.amount || 0)) > 0.005);
   const additionalCostsTotal = additionalCosts.reduce((sum, cost) => sum + Number(cost.amount || 0), 0);
-  const grandTotal = data.lines.reduce((sum, l) => sum + l.total, 0) - headerDiscount + additionalCostsTotal;
+  const taxAmount = Math.max(0, Number(data.taxAmount || 0));
+  const computedGrandTotal = data.lines.reduce((sum, l) => sum + l.total, 0) - headerDiscount + additionalCostsTotal + taxAmount;
+  const grandTotal = data.totalOverride !== undefined && Number.isFinite(Number(data.totalOverride)) ? Number(data.totalOverride) : computedGrandTotal;
 
   const root = el("div", {
     width: "794px",
@@ -304,6 +310,7 @@ export function buildInvoiceDocumentElement(data: InvoiceDocumentData, options?:
   if (discountTotal > 0) totalRow(ar ? "خصم البنود" : "Line Discounts", `${money(discountTotal)} ${curr}`, false, false, undefined, discountTotal < 0);
   if (headerDiscount > 0) totalRow(ar ? "خصم الفاتورة" : "Invoice Discount", `${money(headerDiscount)} ${curr}`, false, false, undefined, headerDiscount < 0);
   for (const cost of additionalCosts) totalRow(cost.label, `${money(cost.amount)} ${curr}`, false, false, undefined, cost.amount < 0);
+  if (taxAmount > 0) totalRow(ar ? "الضريبة" : "Tax", `${money(taxAmount)} ${curr}`, false, false, undefined, false);
   totalRow(ar ? "الإجمالي" : "Total", `${money(grandTotal)} ${curr}`, true, true, undefined, grandTotal < 0);
   if (data.paid !== undefined && ((data.paid || 0) > 0 || (data.payments?.length || 0) > 0)) totalRow(ar ? "المدفوع" : "Paid", `${money(data.paid)} ${curr}`, false, false, "#1d4e79", (data.paid || 0) < 0);
   if ((data.journalSettled || 0) > 0) totalRow(ar ? "منها تسويات قيود يدوية" : "Of which manual journal settlements", `${money(data.journalSettled || 0)} ${curr}`, false, false, MUTED, false);

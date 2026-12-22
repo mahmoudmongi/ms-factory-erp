@@ -1170,6 +1170,7 @@ export type Database = {
           approved_by: string | null
           branch_id: string
           created_at: string
+          converted_invoice_id: string | null
           created_by: string | null
           currency_code: string
           due_date: string | null
@@ -1185,6 +1186,8 @@ export type Database = {
           organization_id: string
           party_id: string | null
           status: string
+          tax_amount: number
+          valid_until: string | null
         }
         ComputedFields: never
         Insert: {
@@ -1192,6 +1195,7 @@ export type Database = {
           approved_by?: string | null
           branch_id: string
           created_at?: string
+          converted_invoice_id?: string | null
           created_by?: string | null
           currency_code: string
           due_date?: string | null
@@ -1206,12 +1210,15 @@ export type Database = {
           organization_id: string
           party_id?: string | null
           status?: string
+          tax_amount?: number
+          valid_until?: string | null
         }
         Update: {
           approved_at?: string | null
           approved_by?: string | null
           branch_id?: string
           created_at?: string
+          converted_invoice_id?: string | null
           created_by?: string | null
           currency_code?: string
           due_date?: string | null
@@ -1226,6 +1233,8 @@ export type Database = {
           organization_id?: string
           party_id?: string | null
           status?: string
+          tax_amount?: number
+          valid_until?: string | null
         }
         Relationships: [
           {
@@ -1548,6 +1557,7 @@ export type Database = {
           organization_id: string
           party_code: string
           party_kind: string
+          payment_terms_days: number
           phone: string | null
           tax_number: string | null
         }
@@ -1563,6 +1573,7 @@ export type Database = {
           organization_id: string
           party_code: string
           party_kind: string
+          payment_terms_days?: number
           phone?: string | null
           tax_number?: string | null
         }
@@ -1577,6 +1588,7 @@ export type Database = {
           organization_id?: string
           party_code?: string
           party_kind?: string
+          payment_terms_days?: number
           phone?: string | null
           tax_number?: string | null
         }

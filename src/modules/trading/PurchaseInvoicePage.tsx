@@ -33,7 +33,7 @@ async function cachedResult<T>(query:any,key:string,force=false,ttlMs=15_000):Pr
  return getOrLoadCached<T>(key,async()=>{const result=await query;if(result.error)throw result.error;return result;},{force,ttlMs});
 }
 
-type Invoice=Pick<Tables<"documents">,"id"|"document_number"|"document_date"|"status"|"party_id"|"currency_code"|"due_date"|"notes"|"header_discount_amount"|"header_discount_rate">;
+type Invoice=Pick<Tables<"documents">,"id"|"document_number"|"document_date"|"status"|"party_id"|"currency_code"|"due_date"|"notes"|"header_discount_amount"|"header_discount_rate"|"tax_amount">&{invoice_total?:number|null};
 type InvoiceMeta=Pick<Tables<"purchase_invoices">,"document_id"|"purchase_order_id"|"journal_id"|"warehouse_id">;
 type Variant=Pick<Tables<"product_variants">,"id"|"product_id"|"size_code"|"color_code"|"barcode">;
 type InvoiceLine=Pick<Tables<"document_lines">,"id"|"document_id"|"product_id"|"variant_id"|"quantity"|"unit_price"|"discount_amount"|"line_total"|"received_quantity"|"accepted_quantity"|"rejected_quantity"|"unit_code"|"conversion_to_base"|"legacy_source_item_name"> & {purchase_invoice_allocations?:{receipt_line_id:string|null}[]};
@@ -237,7 +237,7 @@ export default function PurchaseInvoicePage({language,canWrite=false,isActive=tr
    const filterKey=JSON.stringify({page:invoicePage,search:invoiceSearch.trim(),status:invoiceStatus,party:invoiceParty,currency:invoiceCurrency,warehouse:invoiceWarehouse,min:invoiceMin,max:invoiceMax,from:dateRange.from,to:dateRange.to,sort:invoiceSortKey,direction:invoiceSortDirection,language});
    const useRegisterRpc=invoicePage>=0&&!invoiceSearch.trim()&&invoiceStatus==="all"&&!invoiceParty&&!invoiceCurrency&&!invoiceWarehouse&&!invoiceMin&&!invoiceMax&&!dateRange.from&&!dateRange.to&&invoiceSortKey==="date"&&invoiceSortDirection==="desc";
 const registerKey=operationalKey+"register:"+filterKey;
-   const registerView=()=>cachedResult<any>(buildInvoiceRegisterDataQuery("document_id,document_number,document_date,status,party_id,party_code,party_name_ar,party_name_en,currency_code,due_date,notes,warehouse_id,warehouse_name_ar,warehouse_name_en,journal_id,header_discount_amount,invoice_total,paid_amount,returned_amount,outstanding_amount,payment_status").eq("branch_id",scope.branchId).eq("document_type","purchase_invoice").range(invoicePage*invoicePageSize,(invoicePage+1)*invoicePageSize-1),registerKey,force,INVOICE_REGISTER_CACHE_TTL_MS);
+   const registerView=()=>cachedResult<any>(buildInvoiceRegisterDataQuery("document_id,document_number,document_date,status,party_id,party_code,party_name_ar,party_name_en,currency_code,due_date,notes,warehouse_id,warehouse_name_ar,warehouse_name_en,journal_id,header_discount_amount,tax_amount,invoice_total,paid_amount,returned_amount,outstanding_amount,payment_status").eq("branch_id",scope.branchId).eq("document_type","purchase_invoice").range(invoicePage*invoicePageSize,(invoicePage+1)*invoicePageSize-1),registerKey,force,INVOICE_REGISTER_CACHE_TTL_MS);
    const registerPromise=useRegisterRpc
     ?cachedResult<any>((supabase as any).rpc("invoice_register_page",{p_branch_id:scope.branchId,p_document_type:"purchase_invoice",p_limit:invoicePageSize,p_offset:invoicePage*invoicePageSize}),registerKey,force,INVOICE_REGISTER_CACHE_TTL_MS).catch(registerView)
     :registerView();
@@ -416,7 +416,7 @@ async function createPurchaseItem(e:FormEvent<HTMLFormElement>){
    currency:selectedInvoice.currency_code,
    notes:cleanDisplayNote(selectedInvoice.notes)||undefined,
    lines:selectedInvoiceDetailLines.map(line=>{const quantity=Number(line.quantity)||0,unitPrice=Number(line.unit_price)||0,discount=Number(line.discount_amount)||0;return {name:line.productName,variant:line.variantName||undefined,imageUrl:lineProductImages[line.product_id]||undefined,quantity,unit:line.unitCode||undefined,unitPrice,discount,total:Math.max(0,quantity*unitPrice-discount)};}),
-   headerDiscount:Math.max(0,Number(selectedInvoice.header_discount_amount||0)),
+   headerDiscount:Math.max(0,Number(selectedInvoice.header_discount_amount||0)),taxAmount:Math.max(0,Number(selectedInvoice.tax_amount||0)),totalOverride:selectedInvoice.invoice_total!=null?Number(selectedInvoice.invoice_total):undefined,
     additionalCosts:invoiceAdditionalCosts.filter(cost=>cost.account_code!=="6120").map(cost=>({label:ar?cost.label_ar:cost.label_en,amount:cost.amount})),
    ...(selectedInvoice.status==="posted"?{paid:settlementAmount(selectedInvoice.id,"paid_amount"),outstanding:invoiceOutstanding(selectedInvoice.id),payments:purchaseInvoiceVouchers.map(v=>({number:v.docNumber,dateLabel:v.docDate?formatDate(v.docDate):"—",amount:v.amount,statusLabel:docStatusLabel(v.status,ar)}))}:{}),
   };
