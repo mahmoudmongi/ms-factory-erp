@@ -204,6 +204,21 @@ test('external subcontract operation: stage cost is posted to the subcontract jo
   const op = (await db.query(`select stage_unit_cost,stage_discount from public.production_operations where id='${operationId}'`)).rows[0];
   assert.equal(Number(op.stage_unit_cost), 12);
   assert.equal(Number(op.stage_discount), 200);
+  const statement = (await db.query(`
+    select movement_type,quantity,accepted_quantity,rejected_quantity,signed_custody_quantity,
+           signed_custody_value,source_party_code,destination_party_code,
+           source_warehouse_code,destination_warehouse_code
+    from public.subcontractor_custody_statement
+    where subcontract_job_id='${jobId}' order by transaction_date,created_at
+  `)).rows;
+  assert.equal(statement.length, 2, 'dispatch and receipt must both appear in the custody statement');
+  assert.deepEqual(statement.map(r => r.movement_type), ['dispatch', 'receipt']);
+  assert.equal(Number(statement[0].signed_custody_quantity), 50);
+  assert.equal(statement[0].destination_party_code, 'CONT-1');
+  assert.equal(Number(statement[1].signed_custody_quantity), -50);
+  assert.equal(statement[1].source_party_code, 'CONT-1');
+  assert.equal(statement[1].destination_warehouse_code, 'FG');
+  assert.equal(Number(statement[0].signed_custody_quantity) + Number(statement[1].signed_custody_quantity), 0);
   await db.close();
 });
 

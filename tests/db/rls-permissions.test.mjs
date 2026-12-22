@@ -153,3 +153,31 @@ test('RLS semi-join policies: journal lines and movements follow their module ga
   assert.equal(cd[0].c, 1);
   await db.close();
 });
+
+test('audit log is append-only for authenticated users', async () => {
+  const db = await openDb();
+  const AUDIT = randomUUID();
+  await asSuperuser(db);
+  await db.exec(`
+    insert into public.audit_log(id,organization_id,branch_id,action,entity_type,entity_id,after_data)
+    values ('${AUDIT}','${ORG_ID}','${BRANCH_A}','test.audit','test_entity','${randomUUID()}','{"v":1}'::jsonb)
+  `);
+  await asUser(db, USERS.allPerms);
+  await expectReject(
+    () => db.exec(`insert into public.audit_log(organization_id,branch_id,action,entity_type) values ('${ORG_ID}','${BRANCH_A}','forged','test_entity')`),
+    'authenticated users must not insert audit rows directly',
+    '42501',
+  );
+  await db.exec(`update public.audit_log set action='tampered' where id='${AUDIT}'`);
+  await expectReject(
+    () => db.exec(`delete from public.audit_log where id='${AUDIT}'`),
+    'authenticated users must not delete audit rows',
+    '42501',
+  );
+  await asSuperuser(db);
+  const row = await db.query(`select action,after_data from public.audit_log where id='${AUDIT}'`);
+  assert.equal(row.rows.length, 1, 'authenticated update/delete must not remove the audit row');
+  assert.equal(row.rows[0].action, 'test.audit');
+  assert.equal(row.rows[0].after_data.v, 1);
+  await db.close();
+});
