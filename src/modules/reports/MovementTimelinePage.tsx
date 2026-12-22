@@ -1,14 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Ban, Printer, RotateCcw, Share2, Trash2, X } from "lucide-react";
+import { Ban, Printer, RotateCcw, Trash2, X } from "lucide-react";
 import type { Language } from "../../i18n";
 import { supabase } from "../../lib/supabase";
 import { fetchAllRows, fetchAllRpc, fetchRowsInChunks, getDatabaseError, getErpScope } from "../../lib/erp";
 import { useErpRealtimeRefresh } from "../../lib/realtime";
 import { currencyLabel, formatDate, shortDocumentNumber, shortJournalNumber, cleanDisplayNote } from "../../lib/format";
 import DateRangeFilter from "../../components/DateRangeFilter";
+import ShareDocumentMenu from "../../components/ShareDocumentMenu";
 import { companyDisplayName, getCachedBranding } from "../../lib/branding";
 import { printInvoiceDocument, shareInvoiceDocument, type InvoiceDocumentData } from "../../lib/invoiceDocument";
-import { printElementAsA4, shareDocumentPdf } from "../../lib/pdf";
+import { printElementAsA4, shareDocumentFile, type ShareDocumentFormat } from "../../lib/pdf";
 import { downloadExcelFile } from "../../lib/export";
 
 type Kind = "sales_invoice" | "purchase_invoice" | "cash_document" | "cash_transfer";
@@ -232,7 +233,7 @@ export default function MovementTimelinePage({ language, canSalesWrite, canPurch
     }
   }
 
-  function shareDetail() {
+  function shareDetail(format: ShareDocumentFormat = "pdf") {
     if (!detailRow || !detail) return;
     if (detailRow.kind === "sales_invoice" || detailRow.kind === "purchase_invoice") {
       const branding = getCachedBranding();
@@ -242,13 +243,13 @@ export default function MovementTimelinePage({ language, canSalesWrite, canPurch
         statusLabel: statusLabel(detail.status || ""), currency: detail.currency_code || detailRow.currency, headerDiscount: Math.max(0, Number(detail.header_discount_amount || 0)),
         lines: (detail.lines || []).map((line: any) => ({ name: (ar ? line.product?.name_ar : (line.product?.name_en || line.product?.name_ar)) || line.product?.sku || "—", variant: [line.variant?.size_code, line.variant?.color_code].filter(Boolean).join(" / ") || undefined, quantity: Number(line.quantity) || 0, unitPrice: Number(line.unit_price) || 0, discount: Number(line.discount_amount) || 0, total: Number(line.line_total) || 0 })),
         notes: cleanDisplayNote(detail.notes) || undefined };
-      void shareInvoiceDocument(data);
+      void shareInvoiceDocument(data, format);
     } else if (detailRef.current) {
       const partyName = detail.party ? (ar ? detail.party.name_ar : (detail.party.name_en || detail.party.name_ar)) : "";
       const dateLabel = formatDate(detail.document_date || detail.transfer_date || detailRow.date);
       const isCash = detailRow.kind === "cash_document";
       const fallbackTitle = ar ? (isCash ? "سند خزينة" : "تحويل بين الخزائن") : (isCash ? "Cash voucher" : "Cash transfer");
-      void shareDocumentPdf(detailRef.current, { partyName, dateLabel, fallbackTitle });
+      void shareDocumentFile(detailRef.current, { partyName, dateLabel, fallbackTitle }, format);
     }
   }
 
@@ -297,7 +298,7 @@ export default function MovementTimelinePage({ language, canSalesWrite, canPurch
     {loading && <div className="empty-state">{t.loading}</div>}
     {!loading && !filtered.length && <div className="empty-state">{t.empty}</div>}
     </div></div>
-    {detailRow && <div className="modal-backdrop document-detail-backdrop" role="presentation" onMouseDown={e => { if (e.target === e.currentTarget && !detailLoading) setDetailRow(null); }}><div ref={detailRef} className="catalog-modal wide document-detail-modal" role="dialog" aria-modal="true"><div className="document-detail-heading"><div><span className="eyebrow">{t.details}</span><h2>{shortDocumentNumber(detailRow.number)}</h2><p>{kindLabel(detailRow)} · {formatDate(detailRow.date)}</p></div><div className="catalog-actions"><button type="button" className="catalog-button primary" disabled={detailLoading || !!detailError || !detail} onClick={printDetail} title={t.printL} aria-label={t.printL}><Printer size={15}/>{t.printL}</button><button type="button" className="catalog-button" disabled={detailLoading || !!detailError || !detail} onClick={shareDetail} title={t.shareL} aria-label={t.shareL}><Share2 size={15}/>{t.shareL}</button><button type="button" className="catalog-button icon-only-action" onClick={() => setDetailRow(null)} disabled={detailLoading} title={t.closeL} aria-label={t.closeL}><X size={17}/></button></div></div>
+    {detailRow && <div className="modal-backdrop document-detail-backdrop" role="presentation" onMouseDown={e => { if (e.target === e.currentTarget && !detailLoading) setDetailRow(null); }}><div ref={detailRef} className="catalog-modal wide document-detail-modal" role="dialog" aria-modal="true"><div className="document-detail-heading"><div><span className="eyebrow">{t.details}</span><h2>{shortDocumentNumber(detailRow.number)}</h2><p>{kindLabel(detailRow)} · {formatDate(detailRow.date)}</p></div><div className="catalog-actions"><button type="button" className="catalog-button primary" disabled={detailLoading || !!detailError || !detail} onClick={printDetail} title={t.printL} aria-label={t.printL}><Printer size={15}/>{t.printL}</button><ShareDocumentMenu language={language} disabled={detailLoading || !!detailError || !detail} onShare={shareDetail} label={t.shareL} /><button type="button" className="catalog-button icon-only-action" onClick={() => setDetailRow(null)} disabled={detailLoading} title={t.closeL} aria-label={t.closeL}><X size={17}/></button></div></div>
     {detailLoading && <div className="empty-state">{t.loading}</div>}
     {detailError && <div className="auth-message error" role="alert">{detailError}</div>}
     {!detailLoading && !detailError && detail && (detailRow.kind === "sales_invoice" || detailRow.kind === "purchase_invoice") && <>

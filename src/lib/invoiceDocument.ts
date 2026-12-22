@@ -1,4 +1,4 @@
-import { buildDocumentShareFilename, printInlineElementAsA4, shareElementAsPdf } from "./pdf";
+import { buildDocumentShareFilename, printInlineElementAsA4, shareElementAsImage, shareElementAsPdf, type ShareDocumentFormat } from "./pdf";
 import { currencyLabel } from "./format";
 import { partyDisplayBalance } from "./money";
 
@@ -47,6 +47,10 @@ export type InvoiceDocumentData = {
   partyPhone?: string | null;
   partyTaxNumber?: string | null;
   documentNumber: string;
+  /** Override the default "Invoice No." label for returns/vouchers. */
+  documentNumberLabel?: string;
+  /** Override the default "Sales/Purchase Invoice" title. */
+  documentTitle?: string;
   documentDateLabel: string;
   dueDateLabel?: string;
   statusLabel?: string;
@@ -64,6 +68,8 @@ export type InvoiceDocumentData = {
   /** Actual settlement vouchers allocated to this invoice (posted only). */
   payments?: InvoiceDocumentPayment[];
   notes?: string;
+  /** Extra labelled fields (voucher account, method, reference…). */
+  metaFields?: Array<[string, string]>;
 };
 
 const BORDER = "#d7e2ee";
@@ -167,13 +173,14 @@ export function buildInvoiceDocumentElement(data: InvoiceDocumentData, options?:
   metaRow.className = "inv-doc-meta-row";
   metaRow.appendChild(el("div",
     { fontSize: "25px", fontWeight: "bold", color: ACCENT_DARK, lineHeight: "1.15" },
-    ar ? (data.kind === "sales" ? "فاتورة مبيعات" : "فاتورة مشتريات") : (data.kind === "sales" ? "Sales Invoice" : "Purchase Invoice")));
+    data.documentTitle || (ar ? (data.kind === "sales" ? "فاتورة مبيعات" : "فاتورة مشتريات") : (data.kind === "sales" ? "Sales Invoice" : "Purchase Invoice"))));
   const metaGroup = el("div", { display: "flex", gap: "24px", flexWrap: "wrap" });
   const metaLines: Array<[string, string]> = [
-    [ar ? "رقم الفاتورة" : "Invoice No.", data.documentNumber],
+    [data.documentNumberLabel || (ar ? "رقم الفاتورة" : "Invoice No."), data.documentNumber],
     [ar ? "التاريخ" : "Date", data.documentDateLabel],
   ];
   if (data.dueDateLabel) metaLines.push([ar ? "تاريخ الاستحقاق" : "Due Date", data.dueDateLabel]);
+  for (const [label, value] of data.metaFields || []) metaLines.push([label, value]);
   for (const [label, value] of metaLines) {
     const item = el("div", {});
     item.appendChild(el("div", { fontSize: "11.5px", fontWeight: "bold", color: MUTED }, label));
@@ -415,7 +422,7 @@ function withDocumentElement<T>(built: HTMLElement, run: (element: HTMLElement) 
 }
 
 /** Share the clean invoice exactly as printed as "customer name - dd-mm-yyyy.pdf". */
-export async function shareInvoiceDocument(data: InvoiceDocumentData): Promise<"shared" | "downloaded" | "cancelled" | "printed"> {
+export async function shareInvoiceDocument(data: InvoiceDocumentData, format: ShareDocumentFormat = "pdf"): Promise<"shared" | "downloaded" | "cancelled" | "printed"> {
   const filename = buildDocumentShareFilename(
     data.partyName,
     data.documentDateLabel,
@@ -424,7 +431,7 @@ export async function shareInvoiceDocument(data: InvoiceDocumentData): Promise<"
   // Sent copies use the same full invoice layout as the printed document
   // (signature boxes included) rather than a reduced shared variant.
   return withDocumentElement(buildInvoiceDocumentElement(data), element =>
-    shareElementAsPdf(element, filename)
+    format === "image" ? shareElementAsImage(element, filename) : shareElementAsPdf(element, filename)
   );
 }
 
@@ -686,14 +693,14 @@ export function buildStatementDocumentElement(data: StatementDocumentData, optio
 
 /** Share the clean statement: native share sheet with the PDF file where the
  *  browser supports it (mobile), otherwise the text A4 print document. */
-export async function shareStatementDocument(data: StatementDocumentData): Promise<"shared" | "downloaded" | "cancelled" | "printed"> {
+export async function shareStatementDocument(data: StatementDocumentData, format: ShareDocumentFormat = "pdf"): Promise<"shared" | "downloaded" | "cancelled" | "printed"> {
   const shareName = buildDocumentShareFilename(
     data.partyName,
     data.generatedAtLabel,
     data.language === "ar" ? "كشف حساب" : "Account statement",
   );
   return withDocumentElement(buildStatementDocumentElement(data, { shared: true }), element =>
-    shareElementAsPdf(element, shareName)
+    format === "image" ? shareElementAsImage(element, shareName) : shareElementAsPdf(element, shareName)
   );
 }
 

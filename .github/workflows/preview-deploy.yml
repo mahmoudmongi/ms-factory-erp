@@ -1,12 +1,8 @@
-name: Preview Deploy (manual + auto)
+name: Preview Deploy (manual only — auto paused)
 # Deploys the Test-backed preview Worker from GitHub Actions only.
-# Automatic runs start after a successful CI run on main; the manual run stays available.
+# Auto-deploy after CI is paused temporarily; use workflow_dispatch when needed.
 on:
   workflow_dispatch:
-  workflow_run:
-    workflows: ["CI"]
-    types: [completed]
-    branches: [main]
 permissions:
   contents: read
 concurrency:
@@ -14,7 +10,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   deploy:
-    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:

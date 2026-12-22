@@ -1,4 +1,5 @@
 export type PdfShareResult = "shared" | "downloaded" | "cancelled" | "printed";
+export type ShareDocumentFormat = "pdf" | "image";
 
 export type DocumentShareInfo = {
   partyName?: string | null;
@@ -79,39 +80,6 @@ function scopeCssForA4(css: string, scope: string): string {
   });
 }
 
-/** Rasterize an SVG data-URL document into a paged A4-width PDF blob. */
-async function rasterizeSvgToPdfBlob(svgUrl: string, width: number, outputHeight: number): Promise<Blob> {
-  const image = new Image();
-  image.src = svgUrl;
-  await new Promise<void>((resolve, reject) => {
-    image.onload = () => resolve();
-    image.onerror = () => reject(new Error("تعذر تجهيز معاينة PDF. جرّب الطباعة أو تحديث الصفحة."));
-  });
-  const fullCanvas = document.createElement("canvas");
-  fullCanvas.width = width;
-  fullCanvas.height = outputHeight;
-  const fullContext = fullCanvas.getContext("2d");
-  if (!fullContext) throw new Error("Canvas is not supported in this browser");
-  fullContext.fillStyle = "#ffffff";
-  fullContext.fillRect(0, 0, width, outputHeight);
-  fullContext.drawImage(image, 0, 0, width, outputHeight);
-  const pagePixelHeight = Math.floor((width * 841.89) / 595.28);
-  const pageImages: { jpeg: Uint8Array; height: number }[] = [];
-  for (let top = 0; top < outputHeight; top += pagePixelHeight) {
-    const sliceHeight = Math.min(pagePixelHeight, outputHeight - top);
-    const page = document.createElement("canvas");
-    page.width = width;
-    page.height = sliceHeight;
-    const context = page.getContext("2d");
-    if (!context) throw new Error("Canvas is not supported in this browser");
-    context.fillStyle = "#ffffff";
-    context.fillRect(0, 0, width, sliceHeight);
-    context.drawImage(fullCanvas, 0, top, width, sliceHeight, 0, 0, width, sliceHeight);
-    pageImages.push({ jpeg: await canvasJpeg(page), height: sliceHeight });
-  }
-  return makePdf(pageImages.map((page) => page.jpeg), width, pageImages.map((page) => page.height));
-}
-
 /** Share a PDF blob through the native share sheet when available, else download it. */
 async function sharePdfFile(pdf: Blob, filename: string): Promise<PdfShareResult> {
   const cleanName = filename.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, " ").replace(/\s+/g, " ").trim() || "Document";
@@ -138,18 +106,46 @@ async function sharePdfFile(pdf: Blob, filename: string): Promise<PdfShareResult
   return "downloaded";
 }
 
+/** Share a PNG blob through the native share sheet when available, else download it. */
+async function shareImageFile(png: Blob, filename: string): Promise<PdfShareResult> {
+  const cleanName = filename.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, " ").replace(/\s+/g, " ").trim() || "Document";
+  const safeName = cleanName.toLowerCase().endsWith(".png") ? cleanName : cleanName + ".png";
+  const file = new File([png], safeName, { type: "image/png" });
+  const shareNavigator = navigator as Navigator & { canShare?: (data: { files: File[] }) => boolean; share?: (data: ShareData) => Promise<void> };
+  if (shareNavigator.share && shareNavigator.canShare?.({ files: [file] }) === true) {
+    try {
+      await shareNavigator.share({ files: [file], title: safeName.replace(/\.png$/i, "") });
+      return "shared";
+    } catch (error) {
+      if (error instanceof DOMException && error.name === "AbortError") return "cancelled";
+      // fall through to download when sharing fails for any other reason
+    }
+  }
+  const url = URL.createObjectURL(png);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = safeName;
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  return "downloaded";
+}
+
+function canvasPng(canvas: HTMLCanvasElement) {
+  return new Promise<Blob>((resolve, reject) => canvas.toBlob(value => value ? resolve(value) : reject(new Error("Could not encode image")), "image/png"));
+}
+
 const A4_PDF_SCOPE = "erp-pdf-a4-root";
 const A4_PDF_WIDTH_PX = 794; // A4 width at 96dpi
 const A4_PDF_MARGIN_PX = 40; // ~12mm page margin
 
 /**
- * Export a document view as a PDF that looks like its printed A4 form rather
- * than a screenshot of the on-screen modal. Builds a print clone (computed
- * styles without screen geometry), renders it in a scoped offscreen container
- * using the shared print stylesheet, then rasterizes it to paged A4-width PDF
- * pages. Used by every modal document (returns, treasury vouchers, timeline).
+ * Render a document view in its printed A4 form (not a screenshot of the
+ * on-screen modal) and return the full-resolution canvas. The same canvas
+ * feeds both PDF pages and the PNG share option, so both formats match.
  */
-export async function shareElementAsA4Pdf(element: HTMLElement, filename: string): Promise<PdfShareResult> {
+async function renderA4Canvas(element: HTMLElement): Promise<HTMLCanvasElement> {
   await document.fonts.ready;
   const clone = element.cloneNode(true) as HTMLElement;
   try { copyComputedStyles(element, clone, true); } catch { /* keep the clone's own inline styles */ }
@@ -199,11 +195,52 @@ export async function shareElementAsA4Pdf(element: HTMLElement, filename: string
       html +
       "</div></foreignObject></svg>";
     const svgUrl = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
-    const pdf = await rasterizeSvgToPdfBlob(svgUrl, width, outputHeight);
-    return await sharePdfFile(pdf, filename);
+    const image = new Image();
+    image.src = svgUrl;
+    await new Promise<void>((resolve, reject) => {
+      image.onload = () => resolve();
+      image.onerror = () => reject(new Error("تعذر تجهيز معاينة المستند. جرّب الطباعة أو تحديث الصفحة."));
+    });
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = outputHeight;
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error("Canvas is not supported in this browser");
+    context.fillStyle = "#ffffff";
+    context.fillRect(0, 0, width, outputHeight);
+    context.drawImage(image, 0, 0, width, outputHeight);
+    return canvas;
   } finally {
     container.remove();
   }
+}
+
+/** Export a document view as a paged A4 PDF. */
+export async function shareElementAsA4Pdf(element: HTMLElement, filename: string): Promise<PdfShareResult> {
+  const fullCanvas = await renderA4Canvas(element);
+  const width = fullCanvas.width;
+  const pagePixelHeight = Math.floor((width * 841.89) / 595.28);
+  const pageImages: { jpeg: Uint8Array; height: number }[] = [];
+  for (let top = 0; top < fullCanvas.height; top += pagePixelHeight) {
+    const sliceHeight = Math.min(pagePixelHeight, fullCanvas.height - top);
+    const page = document.createElement("canvas");
+    page.width = width;
+    page.height = sliceHeight;
+    const context = page.getContext("2d");
+    if (!context) throw new Error("Canvas is not supported in this browser");
+    context.fillStyle = "#ffffff";
+    context.fillRect(0, 0, width, sliceHeight);
+    context.drawImage(fullCanvas, 0, top, width, sliceHeight, 0, 0, width, sliceHeight);
+    pageImages.push({ jpeg: await canvasJpeg(page), height: sliceHeight });
+  }
+  const pdf = makePdf(pageImages.map((page) => page.jpeg), width, pageImages.map((page) => page.height));
+  return sharePdfFile(pdf, filename);
+}
+
+/** Share the same A4 document as a single PNG image. */
+export async function shareElementAsA4Image(element: HTMLElement, filename: string): Promise<PdfShareResult> {
+  const canvas = await renderA4Canvas(element);
+  return shareImageFile(await canvasPng(canvas), filename);
 }
 
 // Geometry properties are resolved to px against the on-screen modal (often a
@@ -428,7 +465,7 @@ function makePdf(pageImages: Uint8Array[], imageWidth: number, pagePixelHeights:
   return new Blob([concatBytes(parts)], { type: "application/pdf" });
 }
 
-export async function shareElementAsPdf(element: HTMLElement, filename: string): Promise<PdfShareResult> {
+async function renderElementCanvas(element: HTMLElement): Promise<HTMLCanvasElement> {
   await document.fonts.ready;
   const clone = element.cloneNode(true) as HTMLElement;
   copyComputedStyles(element, clone);
@@ -459,26 +496,31 @@ export async function shareElementAsPdf(element: HTMLElement, filename: string):
   // Chromium (toBlob throws "Tainted canvases may not be exported"), while the
   // same SVG as a data: URL stays origin-clean. Always rasterize from data:.
   const svgUrl = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+  const image = new Image();
+  image.src = svgUrl;
+  await new Promise<void>((resolve, reject) => {
+    image.onload = () => resolve();
+    image.onerror = () => reject(new Error("تعذر تجهيز معاينة المستند. جرّب الطباعة أو تحديث الصفحة."));
+  });
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = outputHeight;
+  const context = canvas.getContext("2d");
+  if (!context) throw new Error("Canvas is not supported in this browser");
+  context.fillStyle = "#ffffff";
+  context.fillRect(0, 0, width, outputHeight);
+  context.drawImage(image, 0, 0, width, outputHeight);
+  return canvas;
+}
+
+export async function shareElementAsPdf(element: HTMLElement, filename: string): Promise<PdfShareResult> {
   try {
-    const image = new Image();
-    image.src = svgUrl;
-    await new Promise<void>((resolve, reject) => {
-      image.onload = () => resolve();
-      image.onerror = () => reject(new Error("تعذر تجهيز معاينة PDF. جرّب الطباعة أو تحديث الصفحة."));
-    });
-    const fullHeight = outputHeight;
-    const fullCanvas = document.createElement("canvas");
-    fullCanvas.width = width;
-    fullCanvas.height = fullHeight;
-    const fullContext = fullCanvas.getContext("2d");
-    if (!fullContext) throw new Error("Canvas is not supported in this browser");
-    fullContext.fillStyle = "#ffffff";
-    fullContext.fillRect(0, 0, width, fullHeight);
-    fullContext.drawImage(image, 0, 0, width, fullHeight);
+    const fullCanvas = await renderElementCanvas(element);
+    const width = fullCanvas.width;
     const pagePixelHeight = Math.floor(width * 841.89 / 595.28);
     const pageImages: { jpeg: Uint8Array; height: number }[] = [];
-    for (let top = 0; top < fullHeight; top += pagePixelHeight) {
-      const sliceHeight = Math.min(pagePixelHeight, fullHeight - top);
+    for (let top = 0; top < fullCanvas.height; top += pagePixelHeight) {
+      const sliceHeight = Math.min(pagePixelHeight, fullCanvas.height - top);
       const page = document.createElement("canvas");
       page.width = width;
       page.height = sliceHeight;
@@ -490,30 +532,7 @@ export async function shareElementAsPdf(element: HTMLElement, filename: string):
       pageImages.push({ jpeg: await canvasJpeg(page), height: sliceHeight });
     }
     const pagePdf = makePdf(pageImages.map(p => p.jpeg), width, pageImages.map(p => p.height));
-    const cleanName = filename.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, " ").replace(/\s+/g, " ").trim() || "Document";
-    const safeName = cleanName.toLowerCase().endsWith(".pdf") ? cleanName : cleanName + ".pdf";
-    const file = new File([pagePdf], safeName, { type: "application/pdf" });
-    const shareNavigator = navigator as Navigator & { canShare?: (data: { files: File[] }) => boolean; share?: (data: ShareData) => Promise<void> };
-    // Mobile browsers with file sharing get the native share sheet with the
-    // actual PDF file. Desktops without file sharing download the same file.
-    if (shareNavigator.share && shareNavigator.canShare?.({ files: [file] }) === true) {
-      try {
-        await shareNavigator.share({ files: [file], title: safeName.replace(/\.pdf$/i, "") });
-        return "shared";
-      } catch (error) {
-        if (error instanceof DOMException && error.name === "AbortError") return "cancelled";
-        // fall through to download when sharing fails for any other reason
-      }
-    }
-    const url = URL.createObjectURL(pagePdf);
-    const anchor = document.createElement("a");
-    anchor.href = url;
-    anchor.download = safeName;
-    document.body.appendChild(anchor);
-    anchor.click();
-    anchor.remove();
-    window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
-    return "downloaded";
+    return sharePdfFile(pagePdf, filename);
   } catch (error) {
     // Last resort: if rasterization is blocked (tainted canvas / image load),
     // open the standalone A4 print document so the user can save it as PDF.
@@ -524,7 +543,18 @@ export async function shareElementAsPdf(element: HTMLElement, filename: string):
   }
 }
 
-export async function shareSummaryAsPdf(filename:string,title:string,fields:Array<[string,string]>,info?:DocumentShareInfo):Promise<PdfShareResult>{
+export async function shareElementAsImage(element: HTMLElement, filename: string): Promise<PdfShareResult> {
+  try {
+    return shareImageFile(await canvasPng(await renderElementCanvas(element)), filename);
+  } catch (error) {
+    try {
+      if (await printElementAsA4(element, filename)) return "downloaded";
+    } catch { /* fall through to the original error */ }
+    throw error;
+  }
+}
+
+export async function shareSummaryAsPdf(filename:string,title:string,fields:Array<[string,string]>,info?:DocumentShareInfo,format:ShareDocumentFormat="pdf"):Promise<PdfShareResult>{
  const root=document.createElement("div");
  root.dir="rtl";
  Object.assign(root.style,{position:"fixed",inset:"0 auto auto -10000px",width:"760px",padding:"36px",background:"#fff",color:"#111",fontFamily:"Times New Roman,serif",fontSize:"16px",lineHeight:"1.7",boxSizing:"border-box"});
@@ -534,14 +564,19 @@ export async function shareSummaryAsPdf(filename:string,title:string,fields:Arra
  root.appendChild(table);document.body.appendChild(root);
  try{
   const shareName=buildDocumentShareFilename(info?.partyName,info?.dateLabel,info?.fallbackTitle||filename||title);
-  return await shareElementAsPdf(root,shareName);
+  return format==="image" ? await shareElementAsImage(root,shareName) : await shareElementAsPdf(root,shareName);
  }finally{root.remove();}
 }
 
-/** Share an existing document view directly as "customer name - dd-mm-yyyy.pdf".
+/** Share an existing document view as PDF or PNG.
  *  Renders the document in its printed A4 form (not a screenshot of the on-screen
- *  modal) so a shared PDF matches what printing produces. */
-export async function shareDocumentPdf(element:HTMLElement,input:DocumentShareInfo):Promise<PdfShareResult>{
+ *  modal) so both formats match what printing produces. */
+export async function shareDocumentFile(element:HTMLElement,input:DocumentShareInfo,format:ShareDocumentFormat="pdf"):Promise<PdfShareResult>{
  const filename=buildDocumentShareFilename(input.partyName,input.dateLabel,input.fallbackTitle);
- return shareElementAsA4Pdf(element,filename);
+ return format==="image" ? shareElementAsA4Image(element,filename) : shareElementAsA4Pdf(element,filename);
+}
+
+/** Backward-compatible PDF-only wrapper. */
+export async function shareDocumentPdf(element:HTMLElement,input:DocumentShareInfo):Promise<PdfShareResult>{
+ return shareDocumentFile(element,input,"pdf");
 }

@@ -330,21 +330,24 @@ console.log("Cost center organization-scope RLS regression contract passed.");
 
 
 const pdfUtility = readFileSync("src/lib/pdf.ts", "utf8");
-for (const contract of ["application/pdf", "canShare", "shareNavigator.share", "makePdf", "canvasJpeg", "image/jpeg"]) {
+for (const contract of ["application/pdf", "image/png", "canShare", "shareNavigator.share", "makePdf", "canvasJpeg", "image/jpeg"]) {
   assert.ok(pdfUtility.includes(contract), `PDF export utility is missing required file/share contract: ${contract}`);
 }
 const invoiceDocumentUtility = readFileSync("src/lib/invoiceDocument.ts", "utf8");
 assert.ok(invoiceDocumentUtility.includes("shareElementAsPdf(element, filename)"), "Clean invoice document must share the real PDF file through the shared utility");
+assert.ok(invoiceDocumentUtility.includes("shareElementAsImage(element, filename)"), "Clean invoice document must offer an image share with the same layout");
 for (const path of ["src/modules/trading/SalesInvoicePage.tsx", "src/modules/trading/PurchaseInvoicePage.tsx"]) {
   const page = readFileSync(path, "utf8");
   assert.ok(page.includes("shareInvoiceDocument("), `Document screen must provide real PDF file sharing: ${path}`);
-  assert.ok(page.includes("Share2"), `Document screen must expose a PDF share action: ${path}`);
+  assert.ok(page.includes("ShareDocumentMenu"), `Document screen must expose a PDF/image share menu: ${path}`);
+  assert.ok(page.includes("ShareDocumentFormat"), `Document screen must accept both PDF and image formats: ${path}`);
   assert.ok(page.includes("invoicePdfRef"), `Document screen must bind the document preview for PDF generation: ${path}`);
 }
 {
   const page = readFileSync("src/modules/treasury/TreasuryPage.tsx", "utf8");
-  assert.ok(page.includes("shareDocumentPdf"), "Document screen must provide real PDF file sharing: src/modules/treasury/TreasuryPage.tsx");
-  assert.ok(page.includes("Share2"), "Document screen must expose a PDF share action: src/modules/treasury/TreasuryPage.tsx");
+  assert.ok(page.includes("shareInvoiceDocument("), "Document screen must provide real document file sharing: src/modules/treasury/TreasuryPage.tsx");
+  assert.ok(page.includes("ShareDocumentMenu"), "Document screen must expose a PDF/image share menu: src/modules/treasury/TreasuryPage.tsx");
+  assert.ok(page.includes("ShareDocumentFormat"), "Document screen must accept both PDF and image formats: src/modules/treasury/TreasuryPage.tsx");
   assert.ok(page.includes("voucherPdfRef"), "Document screen must bind the document preview for PDF generation: src/modules/treasury/TreasuryPage.tsx");
 }
 console.log("PDF file-sharing contracts passed: generated PDF Blob/File, Web Share file support and download fallback on sales, purchase and treasury screens.");

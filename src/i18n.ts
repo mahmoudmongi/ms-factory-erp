@@ -39,6 +39,12 @@ export const translations = {
     language: "English",
     welcome: "مرحباً بك",
     demoNotice: "هذه بيانات تجريبية للمعاينة وليست بيانات تشغيل فعلية.",
+    shareDocument: "مشاركة المستند",
+    shareAsPdf: "مشاركة PDF",
+    shareAsImage: "مشاركة صورة",
+    shareOptions: "اختر صيغة المشاركة",
+    documentDownloaded: "تم تنزيل المستند على جهازك.",
+    shareOpened: "تم فتح خيارات مشاركة المستند.",
   },
   en: {
     appName: "MS Factory ERP",
@@ -78,6 +84,12 @@ export const translations = {
     language: "العربية",
     welcome: "Welcome",
     demoNotice: "These are sample preview figures, not live operational data.",
+    shareDocument: "Share document",
+    shareAsPdf: "Share PDF",
+    shareAsImage: "Share image",
+    shareOptions: "Choose share format",
+    documentDownloaded: "Document downloaded to your device.",
+    shareOpened: "Document sharing options opened.",
   },
 } as const;
 

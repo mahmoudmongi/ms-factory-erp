@@ -57,24 +57,25 @@ assert.ok(
   "Shared invoice copies must not drop signature boxes or use a different layout than the printed invoice"
 );
 for (const { path, source } of invoicePages) {
-  assert.ok(source.includes("shareInvoiceDocument(documentData)"), path + " must share the actual PDF file directly");
+  assert.ok(source.includes("shareInvoiceDocument(documentData, format)"), path + " must share the actual PDF/image file directly");
   assert.ok(!source.includes("selectedInvoiceShareMessage"), path + " must not build a share message");
-  assert.ok(source.includes("مشاركة PDF") || source.includes("Share PDF"), path + " must label the action as PDF sharing");
+  assert.ok(source.includes("ShareDocumentMenu"), path + " must expose the PDF/image share menu");
+  assert.ok(source.includes("ShareDocumentFormat"), path + " must support both PDF and image sharing");
   assert.ok(!source.includes("buildWhatsAppUrl("), path + " must not build a WhatsApp chat URL");
   assert.ok(!source.includes("window.open(selected"), path + " must not open a WhatsApp chat");
   assert.ok(!source.includes("MessageCircle"), path + " must not expose a direct WhatsApp chat action");
   assert.ok(!/مشاركة PDF[^"]*واتساب|Share PDF[^"]*WhatsApp/i.test(source), path + " must not mention WhatsApp in the PDF action label");
 }
-assert.ok(treasury.includes("shareDocumentPdf("), "Treasury vouchers must share the actual PDF file directly");
-assert.ok(treasury.includes('from "../../lib/pdf"'), "Treasury must import the PDF share helper directly");
+assert.ok(treasury.includes("shareInvoiceDocument("), "Treasury vouchers must share the actual document file directly");
+assert.ok(treasury.includes('from "../../lib/pdf"'), "Treasury must import the PDF/image share helper directly");
 assert.ok(!treasury.includes("selectedVoucherShareMessage") && !treasury.includes("shareMessage"), "Treasury must not build a share message");
-assert.ok(treasury.includes("مشاركة PDF"), "Treasury share action must use the exact requested label");
+assert.ok(treasury.includes("ShareDocumentMenu"), "Treasury share action must expose the PDF/image menu");
 assert.ok(!treasury.includes("buildWhatsAppUrl("), "Treasury must not open a WhatsApp chat automatically");
 assert.ok(!treasury.includes("window.open(selectedVoucher"), "Treasury must not navigate directly to WhatsApp");
-assert.ok(returns.includes("shareDocumentPdf("), "Sales and purchase returns must share the actual PDF file directly");
-assert.ok(returns.includes('from "../../lib/pdf"'), "Returns must import the PDF share helper directly");
-assert.ok(returns.includes("مشاركة PDF"), "Return PDF action must use the exact requested label");
-assert.ok(parties.includes("shareStatementDocument(data)"), "Party account statements must share the actual PDF file directly");
+assert.ok(returns.includes("shareInvoiceDocument("), "Sales and purchase returns must share the actual document file directly");
+assert.ok(returns.includes('from "../../lib/pdf"'), "Returns must import the PDF/image share helper directly");
+assert.ok(returns.includes("ShareDocumentMenu"), "Return action must expose the PDF/image menu");
+assert.ok(parties.includes("shareStatementDocument(data,format)"), "Party account statements must share the actual PDF/image file directly");
 assert.ok(!parties.includes("مرفق كشف الحساب بتاريخ"), "Party statement sharing must not build a message");
 assert.ok(parties.includes("exportStatement()"), "Party account statements must be exportable");
 assert.ok(parties.includes('x.document_type==="customer_refund"')&&parties.includes('x.document_type==="supplier_refund"'),"Customer and supplier refund vouchers must be reflected in party statements");
@@ -88,10 +89,10 @@ assert.ok(deliveries.includes("shareSummaryAsPdf(")&&deliveries.includes("sales_
 assert.ok(receiving.includes("shareSummaryAsPdf(")&&receiving.includes("purchase_receipt_lines"),"Purchase receipt PDFs must include received, accepted and rejected line quantities");
 assert.ok(!deliveries.includes("const message=") && !deliveries.includes("phone:party?.phone"), "Sales delivery sharing must not build a message or require a phone");
 assert.ok(!receiving.includes("const message=") && !receiving.includes("phone:party?.phone"), "Purchase receipt sharing must not build a message or require a phone");
-assert.ok(dashboard.includes("shareInvoiceDocument(buildDetailDocument())"), "Dashboard document details must share the PDF directly");
+assert.ok(dashboard.includes("shareInvoiceDocument(buildDetailDocument(), format)"), "Dashboard document details must share the PDF/image directly");
 assert.ok(!dashboard.includes("detailShareMessage"), "Dashboard sharing must not build a message");
-assert.ok(timeline.includes("shareInvoiceDocument(data)"), "Movement timeline invoices must share the PDF directly");
-assert.ok(timeline.includes("shareDocumentPdf(detailRef.current, { partyName, dateLabel, fallbackTitle })"), "Movement timeline vouchers must share the PDF directly");
+assert.ok(timeline.includes("shareInvoiceDocument(data, format)"), "Movement timeline invoices must share the PDF/image directly");
+assert.ok(timeline.includes("shareDocumentFile(detailRef.current, { partyName, dateLabel, fallbackTitle }, format)"), "Movement timeline vouchers must share the PDF/image directly");
 assert.ok(!timeline.includes("detailShareMessage"), "Movement timeline must not build a message");
 assert.ok(inventory.includes("downloadExcelFile(")&&inventory.includes("Inventory-FIFO-Aging"),"Inventory ledgers, counts, transfers and valuations must export Excel workbooks");
 console.log("PDF sharing contract passed: direct native PDF file share named customer name - dd-mm-yyyy without a share form or text message, printed invoice layout, download fallback, and Excel exports intact.");

@@ -2806,3 +2806,45 @@ html[data-density="compact"] .subcontracting-page .subcontracting-filters .erp-p
   html[data-density="compact"] .subcontracting-page .subcontracting-filters .catalog-search { width: 100%; min-width: 0; }
   html[data-density="compact"] .subcontracting-page .subcontracting-filters .erp-period-filter { min-width: 0; }
 }
+
+/* Share document format picker: PDF or image, same rendered document. */
+.share-document-menu { position: relative; display: inline-flex; }
+.share-document-options {
+  position: absolute;
+  top: calc(100% + 4px);
+  inset-inline-end: 0;
+  z-index: 80;
+  display: grid;
+  gap: 2px;
+  min-width: 172px;
+  padding: 6px;
+  background: #ffffff;
+  border: 1px solid #cfdae7;
+  border-radius: 10px;
+  box-shadow: 0 12px 28px rgba(15, 39, 66, 0.18);
+}
+.share-document-options button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 36px;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: #1d3550;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.share-document-options button:hover,
+.share-document-options button:focus-visible { background: #eaf2fb; }
+html[data-theme="dark"] .share-document-options { background: #17212b; border-color: #34475a; box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45); }
+html[data-theme="dark"] .share-document-options button { color: #e6eef7; }
+html[data-theme="dark"] .share-document-options button:hover,
+html[data-theme="dark"] .share-document-options button:focus-visible { background: #223446; }
+@media (max-width: 760px) {
+  .share-document-options { min-width: 156px; }
+  .share-document-options button { min-height: 42px; }
+}
