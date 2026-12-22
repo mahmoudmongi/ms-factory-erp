@@ -69,6 +69,7 @@ export default function TreasuryPage({language,canWrite=false,canSetup=false,vou
  useEffect(()=>{const ids=[...new Set([...vouchers.map(v=>v.journal_id),...transfers.map(v=>v.journal_id)].filter(Boolean) as string[])].filter(id=>!journalNumbers.has(id));if(!ids.length||!supabase)return;let cancelled=false;(async()=>{const r=await fetchRowsInChunks<any>((chunk)=>(supabase as any).from("journals").select("id,journal_number").in("id",chunk),ids);if(cancelled||r.error)return;setJournalNumbers(prev=>{const next=new Map(prev);for(const x of (r.data||[]) as any[])next.set(x.id,x.journal_number);return next;});})();return ()=>{cancelled=true;};},[vouchers,transfers]);
  const [voucherCount,setVoucherCount]=useState(0),[voucherListCount,setVoucherListCount]=useState(0),[voucherPage,setVoucherPage]=useState(0),[transferListCount,setTransferListCount]=useState(0),[transferPage,setTransferPage]=useState(0);
  const voucherPageSize=50;
+ const voucherRegisterFields="id,document_number,document_date,document_type,party_id,payment_method,cash_box_id,bank_account_id,wallet_account_id,currency_code,exchange_rate,amount,reference_number,notes,status,journal_id,posted_at,production_order_id,subcontract_job_id,production_order_number,subcontract_job_number";
  const voucherPdfRef=useRef<HTMLDivElement>(null);
  const [pdfBusy,setPdfBusy]=useState(false);
  const [companyLogoUrl,setCompanyLogoUrl]=useState("");
@@ -104,17 +105,37 @@ export default function TreasuryPage({language,canWrite=false,canSetup=false,vou
  const [voucherEditSaving,setVoucherEditSaving]=useState(false),[voucherEditDraft,setVoucherEditDraft]=useState({document_date:"",amount:"",reference_number:"",notes:"",party_id:"",cash_box_id:"",bank_account_id:"",reason:""});const [transferEditSaving,setTransferEditSaving]=useState(false),[transferEditDraft,setTransferEditDraft]=useState({transfer_date:"",amount:"",reference_number:"",notes:"",source_id:"",destination_id:"",reason:""});
  const [voucherEditing,setVoucherEditing]=useState(false),[transferEditing,setTransferEditing]=useState(false);
 
+ function voucherSortColumn(){
+  const sortColumns:Record<string,string>={"voucher:number":"document_number","voucher:date":"document_date","voucher:type":"document_type","voucher:party":ar?"party_name_ar":"party_name_en","voucher:invoice":"document_number","voucher:method":"payment_method","voucher:amount":"amount","voucher:status":"status","voucher:journal":"journal_id","voucher:notes":"notes"};
+  return sortColumns[sortState.key]||"document_date";
+ }
+ function voucherSortAscending(){return sortState.key.startsWith("voucher:")&&sortState.direction==="asc";}
  function buildVoucherRegisterQuery(branchId:string,selectFields:string,head=false){
   let q=db.from("cash_voucher_register").select(selectFields,{count:"exact",head}).eq("branch_id",branchId);
   if(vouchersOnly)q=q.in("document_type",voucherSide==="receipt"?["receipt","supplier_refund"]:["payment","customer_refund"]);
   if(query.trim())q=q.ilike("search_text","%"+query.trim()+"%");
   if(dateRange.from)q=q.gte("document_date",dateRange.from);
   if(dateRange.to)q=q.lte("document_date",dateRange.to);
-  const sortColumns:Record<string,string>={"voucher:number":"document_number","voucher:date":"document_date","voucher:type":"document_type","voucher:party":ar?"party_name_ar":"party_name_en","voucher:invoice":"document_number","voucher:method":"payment_method","voucher:amount":"amount","voucher:status":"status","voucher:journal":"journal_id","voucher:notes":"notes"};
-  const hasVoucherSort=Boolean(sortColumns[sortState.key]);
-  const sortColumn=sortColumns[sortState.key]||"document_date";
-  const ascending=hasVoucherSort?sortState.direction==="asc":false;
-  return q.order(sortColumn,{ascending,nullsFirst:false}).order("id",{ascending:true});
+  return q.order(voucherSortColumn(),{ascending:voucherSortAscending(),nullsFirst:false}).order("id",{ascending:true});
+ }
+ async function loadVoucherRegisterPage(scope:{branchId:string}){
+  const types=vouchersOnly?(voucherSide==="receipt"?["receipt","supplier_refund"]:["payment","customer_refund"]):null;
+  try{
+   const rpc=await db.rpc("cash_voucher_register_page",{
+    p_branch_id:scope.branchId,
+    p_document_types:types,
+    p_search:query.trim()||null,
+    p_from:dateRange.from||null,
+    p_to:dateRange.to||null,
+    p_sort_column:voucherSortColumn(),
+    p_sort_direction:voucherSortAscending()?"asc":"desc",
+    p_limit:voucherPageSize,
+    p_offset:voucherPage*voucherPageSize
+   });
+   if(!rpc.error){const rows=(rpc.data||[]) as Voucher[];return{data:rows,error:null,count:rows.length?Number((rows[0] as any).total_count||0):0};}
+  }catch{}
+  const fallback=await buildVoucherRegisterQuery(scope.branchId,voucherRegisterFields).range(voucherPage*voucherPageSize,(voucherPage+1)*voucherPageSize-1);
+  return{data:(fallback.data||[]) as Voucher[],error:fallback.error,count:fallback.count||0};
  }
  function buildTransferRegisterQuery(branchId:string,selectFields:string,head=false){
   let q=db.from("cash_transfer_register").select(selectFields,{count:"exact",head}).eq("branch_id",branchId);
@@ -229,7 +250,7 @@ export default function TreasuryPage({language,canWrite=false,canSetup=false,vou
    }
 
    if(tab==="vouchers"){
-    const voucherResult=await buildVoucherRegisterQuery(scope.branchId,"id,document_number,document_date,document_type,party_id,payment_method,cash_box_id,bank_account_id,wallet_account_id,currency_code,exchange_rate,amount,reference_number,notes,status,journal_id,posted_at,production_order_id,subcontract_job_id,production_order_number,subcontract_job_number").range(voucherPage*voucherPageSize,(voucherPage+1)*voucherPageSize-1);
+    const voucherResult=await loadVoucherRegisterPage(scope);
     if(voucherResult.error)throw voucherResult.error;
     const voucherRows=(voucherResult.data||[]) as Voucher[],voucherIds=voucherRows.map(v=>v.id);
     setVouchers(voucherRows);setVoucherListCount(voucherResult.count||0);

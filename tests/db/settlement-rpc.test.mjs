@@ -278,3 +278,45 @@ test('invoice_register_page: purchase rows match invoice_register', async () => 
   }
   await db.close();
 });
+
+test('cash_voucher_register_page: receipt rows match cash_voucher_register', async () => {
+  const db = await openDb();
+  await asUser(db, USER_A);
+  const { rows } = await db.query(
+    `select * from public.cash_voucher_register_page('${BRANCH_A}', array['receipt','supplier_refund'], null, null, null, 'document_date', 'desc', 50, 0)`);
+  const { rows: viewRows } = await db.query(
+    `select * from public.cash_voucher_register where branch_id='${BRANCH_A}' and document_type in ('receipt','supplier_refund') order by document_date desc, id asc limit 50`);
+  assert.equal(rows.length, viewRows.length, 'receipt row count parity');
+  const fields = ['id','organization_id','branch_id','document_type','document_number','document_date','party_id','party_code','party_name_ar','party_name_en','payment_method','cash_box_id','bank_account_id','wallet_account_id','currency_code','exchange_rate','amount','reference_number','notes','status','journal_id','posted_at','production_order_id','subcontract_job_id','production_order_number','subcontract_job_number'];
+  for (let i = 0; i < rows.length; i++) {
+    for (const field of fields) {
+      const a = rows[i][field], b = viewRows[i][field];
+      if (['exchange_rate','amount'].includes(field)) {
+        assert.equal(Number(a), Number(b), `${field} parity at row ${i}`);
+      } else if (['document_date','posted_at'].includes(field)) {
+        assert.equal(a == null ? null : new Date(a).toISOString(), b == null ? null : new Date(b).toISOString(), `${field} parity at row ${i}`);
+      } else {
+        assert.equal(a, b, `${field} parity at row ${i}`);
+      }
+    }
+    assert.equal(Number(rows[i].total_count), viewRows.length, 'total_count parity');
+  }
+  const { rows: searched } = await db.query(
+    `select * from public.cash_voucher_register_page('${BRANCH_A}', array['receipt','supplier_refund'], 'REC-STL-1', null, null, 'amount', 'asc', 50, 0)`);
+  assert.equal(searched.length, 1, 'server search parity');
+  assert.equal(searched[0].document_number, 'REC-STL-1');
+  await db.close();
+});
+
+test('cash_voucher_register_page: cross-branch access and anon execution are rejected', async () => {
+  const db = await openDb();
+  await asUser(db, USER_A);
+  await expectReject(
+    () => db.query(`select * from public.cash_voucher_register_page('${BRANCH_B}', array['receipt'], null, null, null, 'document_date', 'desc', 50, 0)`),
+    'branch without access must be rejected', '42501');
+  await asSuperuser(db);
+  const { rows } = await db.query(
+    `select has_function_privilege('anon','public.cash_voucher_register_page(uuid,text[],text,date,date,text,text,integer,integer)','EXECUTE') as allowed`);
+  assert.equal(rows[0].allowed, false);
+  await db.close();
+});

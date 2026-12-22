@@ -14,7 +14,8 @@ assert.doesNotMatch(shared, /from\("cash_document_allocations"\)|from\("cash_tra
 assert.match(shared, /loadVoucherReferences\(scope,referenceKey,force\)/, "The always-visible voucher form must load its party and posted-invoice references through the cached loader");
 
 assert.match(load, /if\(tab==="cash"\|\|tab==="banks"\)\s*\{[\s\S]*?treasury_opening_balances/, "Opening balances must load only for cash and bank tabs");
-assert.match(load, /if\(tab==="vouchers"\)\s*\{[\s\S]*?buildVoucherRegisterQuery\(scope\.branchId/, "Voucher register rows must load through the server-side view only in the vouchers tab");
+assert.match(load, /if\(tab==="vouchers"\)\s*\{[\s\S]*?loadVoucherRegisterPage\(scope\)/, "Voucher register rows must load only in the vouchers tab");
+assert.match(source, /async function loadVoucherRegisterPage\(scope:\{branchId:string\}\)\{[\s\S]*?cash_voucher_register_page[\s\S]*?buildVoucherRegisterQuery\(scope\.branchId,voucherRegisterFields\)/, "Voucher page RPC must keep the server-side view as a safe fallback");
 assert.doesNotMatch(load, /from\("cash_documents"\)\.select\("id,document_number|from\("bank_reconciliation_lines"\)|from\("cash_transfers"\)/, "Reconciliation tab loader must not fetch full voucher, line or transfer histories");
 const refStart = source.indexOf("async function loadVoucherReferences");
 const refEnd = source.indexOf("async function load(", refStart);
