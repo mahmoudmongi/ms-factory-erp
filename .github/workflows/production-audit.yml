@@ -1,0 +1,45 @@
+name: Production Audit (read-only, manual)
+# Read-only integrity audit. This workflow never writes to Production.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate Production target
+        env:
+          DB_URL: ${{ secrets.PRODUCTION_DATABASE_URL }}
+        run: |
+          set -euo pipefail
+          test -n "${DB_URL:-}"
+          python3 - "$DB_URL" <<'PY'
+          import re, sys, urllib.parse
+          project = "kgnucuzqiauufyiageez"
+          u = urllib.parse.urlsplit(sys.argv[1])
+          if u.scheme not in ("postgres", "postgresql"):
+              raise SystemExit("Refusing: invalid PostgreSQL URL scheme.")
+          host = (u.hostname or "").lower()
+          user = urllib.parse.unquote(u.username or "")
+          direct = host == f"db.{project}.supabase.co" and user == "postgres"
+          pooler = bool(re.fullmatch(r"[a-z0-9-]+\.pooler\.supabase\.com", host)) and user == f"postgres.{project}"
+          if not (direct or pooler):
+              raise SystemExit("Refusing: connection does not identify the approved Production project.")
+          PY
+      - name: Install PostgreSQL client
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client
+      - name: Run read-only integrity audit
+        env:
+          DB_URL: ${{ secrets.PRODUCTION_DATABASE_URL }}
+        run: |
+          set -euo pipefail
+          export PGSSLMODE=require
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/audit/production_integrity.sql | tee production-audit.log
+      - name: Upload audit log
+        uses: actions/upload-artifact@v4
+        with:
+          name: production-audit-log
+          path: production-audit.log
