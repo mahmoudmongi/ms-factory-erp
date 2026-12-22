@@ -304,3 +304,13 @@
 - أُعيدت كتابة `README.md` و`docs/ARCHITECTURE.md` ليوصفا الحالة الحالية فقط، وحُذفت منهما الأرقام والفروع والحالات القديمة. وُضع تنبيه «لقطة تاريخية» على تقارير `docs/audit/*` والتقارير الجذرية القديمة بدل تقديمها كحالة حالية.
 - التحقق: `npm run typecheck` ✅، `npm run build` ✅ (65 فحص عقد)، `npm run test:db` ✅ 152/152، وفحوص `check:direct-invoice` و`check:direct-sales-units` و`check:direct-purchase-units` ✅.
 - لا تغيير على schema أو RPCs أو البيانات، ولم يُلمس Production ولم يُنشر شيء.
+
+## 2026-12-22 — دفع main ونشر المعاينة وتدقيق Production (قراءة فقط)
+
+- دُفع `main` بعد rebase على `892c7e5`؛ commit العملة/الوثائق `b70a2d6`.
+- Preview Deploy run `51107208904`: نجح، والنسخة الحية `https://ms-factory-erp-dev.msfsys.workers.dev` تخدم `index-Bw41sfYv.js`.
+- تحقق حي على المعاينة: فاتورة البيع والمورد `EGP` افتراضيًا، التغيير إلى `EUR` يعمل، وإعادة الفتح تعيد `EGP`. جرس الإشعارات ظاهر واللوحة تعرض الإشعارات.
+- أُضيف `.github/workflows/production-audit.yml` (يدوي، قراءة فقط) لتشغيل `supabase/audit/production_integrity.sql` على Production بعد التحقق من Project Ref. لا كتابة.
+- Audit run `51108220107`: 0 قيود غير متوازنة، 2 قيود فارغة فقط، 0 فواتير بلا قيد، 0 أرصدة سالبة، 1 حركة صفرية.
+- فحص المراجع: القيد `SI-JV-SI-QA-T08-1` مرتبط بفاتورة بيع واحدة، و`PI-JV-PI-QA-T07-1` مرتبط بفاتورة شراء واحدة، ولا مراجع أخرى. الحذف المباشر غير ممكن؛ يلزم قرار مالك/محاسبة.
+- لا تغيير على بيانات Production أو Auth أو المخزون أو القيود. البوابات R8/R10 وتوقيع UAT ما زالت مفتوحة.
