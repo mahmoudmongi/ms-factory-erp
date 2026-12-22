@@ -41,8 +41,7 @@ jobs:
               from public.profiles p join auth.users u on u.id = p.id
              where lower(u.email) = 'mongy.02.2026@gmail.com'
           ), branch as (
-            select b.id from public.branches b join target t on t.org = b.organization_id
-             order by b.created_at limit 1
+            select b.id from public.branches b order by b.created_at limit 1
           )
           insert into public.user_roles(user_id, role_id)
           select t.uid, r.id from target t join public.roles r on r.code = 'super_admin'
@@ -52,8 +51,7 @@ jobs:
             select p.id as uid from public.profiles p join auth.users u on u.id = p.id
              where lower(u.email) = 'mongy.02.2026@gmail.com'
           ), branch as (
-            select b.id from public.branches b join public.profiles p on p.organization_id = b.organization_id
-              join target t on t.uid = p.id order by b.created_at limit 1
+            select b.id from public.branches b order by b.created_at limit 1
           )
           insert into public.user_branch_access(user_id, branch_id)
           select t.uid, b.id from target t cross join branch b
@@ -63,8 +61,7 @@ jobs:
             select p.id as uid from public.profiles p join auth.users u on u.id = p.id
              where lower(u.email) = 'mongy.02.2026@gmail.com'
           ), branch as (
-            select b.id from public.branches b join public.profiles p on p.organization_id = b.organization_id
-              join target t on t.uid = p.id order by b.created_at limit 1
+            select b.id from public.branches b order by b.created_at limit 1
           ), modules as (
             select unnest(array['dashboard','sales','purchases','parties','products','warehouses','inventory','production','subcontracting','accounting','treasury','reports','users','settings','hr','quality']) as module_code
           )
