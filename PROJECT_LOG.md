@@ -103,3 +103,12 @@
 - اختبار حمل على Test فقط (هجرة مطبقة عبر `Test Migration (manual)`): 5,000 فاتورة، صفحة 50 صفاً = **0.13–0.41s** بعد أن كان **120s timeout** قبل تحسين التسوية. السيناريو داخل `BEGIN/ROLLBACK` ولا يترك بيانات.
 - قياس RPCs لوحة التحكم (authenticated): core 347ms، finance 633ms، treasury 127ms، receivables 1,041ms، inventory 403ms، production 233ms، operational 106ms، cash history 109ms. البطاقات كانت تنتظر تسلسل finance←treasury←receivables؛ صار البدء متوازياً.
 - **لم تُطبَّق هجرات الإنتاج بعد** ولا نُشر Worker الإنتاج؛ التطبيق يحتاج موافقة صريحة. Test عليه الهجرات الثلاث.
+
+## 2026-12-22 — تطبيق تسريع السجل على Production والتحقق الحي
+
+- نسخة احتياطية Production ناجحة أولاً: `Database Backup (Production)` run `50932924378` (conclusion=success).
+- طُبِّقت الهجرات الثلاث على Production عبر `Production Migration (manual)` run `50933524241` بعد التحقق من هوية المشروع `kgnucuzqiauufyiageez` ومن نجاح النسخة الاحتياطية: `20261221170000`، `20261221171000`، `20261221172000`.
+- تحقق قراءة فقط على Production (authenticated، فرع MAIN، 50 صفاً): `invoice_register_page` للمبيعات **390ms**، للمشتريات **202ms**، و`invoice_settlement_for_branch` لصفحة **119ms**. مقارنة كاملة مع `invoice_register` لنفس الصفحة: **0 اختلاف** في الإجمالي/المدفوع/المرتجع/المتبقي/حالة السداد (run `50933731791`).
+- نُشرت الواجهة عبر `Production Deploy (manual)` run `50933822975` بنجاح. التحقق الحي: الصفحة 200، الأصول الجديدة `index-UJtujeIE.js`، والحزمة تحتوي `invoice_register_page`.
+- لم تُكتب أي بيانات تشغيلية؛ التحقق تم داخل `BEGIN/ROLLBACK`. سجل الترحيل في Supabase يحتفظ بالهجرات الثلاث.
+- أدوات دائمة: `Production Migration (manual)` محمي بهوية Production + رقم نسخة احتياطية ناجحة، و`Perf test (manual, Test only)` لاختبار الحمل داخل rollback.
