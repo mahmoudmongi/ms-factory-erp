@@ -2704,3 +2704,64 @@ html body #root .catalog-modal .acct-stmt-filters > input:not([type="checkbox"])
     grid-column: 1 / -1;
   }
 }
+
+
+/* Dense operational layout shared by every workspace page. Spacing is reduced
+   without shrinking controls below the mobile touch minimum. */
+html[data-density="compact"] .content .module-toolbar { margin: 2px 0 8px; gap: 8px; }
+html[data-density="compact"] .content .module-toolbar h2 { font-size: clamp(18px, 1.3vw, 21px); }
+html[data-density="compact"] .content .module-toolbar p { font-size: 11.5px; line-height: 1.45; }
+html[data-density="compact"] .content .inventory-tabs { margin: 6px 0 8px; gap: 6px; }
+html[data-density="compact"] .content .inventory-tabs button { padding: 7px 12px; }
+html[data-density="compact"] .content .catalog-summary { gap: 8px; margin: 0 0 8px; }
+html[data-density="compact"] .content .catalog-summary article { padding: 9px 12px; }
+html[data-density="compact"] .content .catalog-summary span { font-size: 11px; }
+html[data-density="compact"] .content .catalog-summary strong { margin-top: 1px; font-size: 15px; }
+html[data-density="compact"] .content .catalog-search { min-width: 200px; padding: 8px 11px; }
+html[data-density="compact"] .content .catalog-button { padding: 8px 12px; }
+html[data-density="compact"] .content .panel { padding: clamp(12px, 1.2vw, 17px); }
+html[data-density="compact"] .content .erp-period-filter { margin: 6px 0 8px; }
+html[data-density="compact"] body #root .content .erp-period-bar > button {
+  min-height: 34px !important;
+  padding: 5px 10px !important;
+}
+html[data-density="compact"] .content .notice { margin-top: 8px; padding: 8px 11px; }
+html[data-density="compact"] .content .catalog-table-panel .table-wrap { padding: 0 8px 6px; }
+html[data-density="compact"] .content .catalog-table-panel th,
+html[data-density="compact"] .content .catalog-table-panel td { padding: 10px 9px; }
+
+/* Subcontracting also joins its tab strip, actions and filters so the table
+   starts immediately below the module tabs. */
+html[data-density="compact"] .subcontracting-page .subcontracting-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 8px;
+}
+html[data-density="compact"] .subcontracting-page .subcontracting-filters {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 6px;
+}
+html[data-density="compact"] .subcontracting-page .subcontracting-filters .catalog-search { flex: 0 1 260px; min-width: 180px; }
+html[data-density="compact"] .subcontracting-page .subcontracting-filters .erp-period-filter { flex: 1 1 auto; margin: 0; }
+html[data-density="compact"] .subcontracting-page .subcontracting-filters .erp-period-bar { gap: 5px; }
+
+@media (max-width: 760px) {
+  html[data-density="compact"] .content .catalog-search { width: 100%; min-width: 0; }
+  html[data-density="compact"] body #root .content .erp-period-bar > button { min-height: 38px !important; }
+  html[data-density="compact"] .content .catalog-summary { gap: 8px; margin: 8px 0; }
+  html[data-density="compact"] .content .catalog-summary article { padding: 8px 10px; }
+  html[data-density="compact"] .content .inventory-tabs { margin: 6px 0; }
+  html[data-density="compact"] .content .catalog-table-panel th,
+  html[data-density="compact"] .content .catalog-table-panel td { padding: 9px 8px; }
+  html[data-density="compact"] .subcontracting-page .subcontracting-header { align-items: stretch; }
+  html[data-density="compact"] .subcontracting-page .subcontracting-header .catalog-actions { width: 100%; }
+  html[data-density="compact"] .subcontracting-page .subcontracting-filters { display: grid; grid-template-columns: minmax(0, 1fr); }
+  html[data-density="compact"] .subcontracting-page .subcontracting-filters .catalog-search { width: 100%; min-width: 0; }
+  html[data-density="compact"] .subcontracting-page .subcontracting-filters .erp-period-filter { min-width: 0; }
+}
