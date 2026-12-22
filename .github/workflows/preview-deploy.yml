@@ -1,18 +1,28 @@
-name: Preview Deploy (manual)
-# Guarded manual deploy of the approved main build to the Test-backed preview Worker.
+name: Preview Deploy (manual + auto)
+# Deploys the Test-backed preview Worker from GitHub Actions only.
+# Automatic runs start after a successful CI run on main; the manual run stays available.
 on:
   workflow_dispatch:
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
+    branches: [main]
 permissions:
   contents: read
 concurrency:
   group: preview-deploy
-  cancel-in-progress: false
+  cancel-in-progress: true
 jobs:
   deploy:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
+        with:
+          # workflow_run defaults to the current default branch; pin the commit
+          # whose CI run succeeded so an older queued run cannot deploy a newer tree.
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
       - uses: actions/setup-node@v4
         with:
           node-version: 20
