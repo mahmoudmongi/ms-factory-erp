@@ -31,7 +31,7 @@
 | مساحة عمل مشتركة | AVAILABLE AND VERIFIED | `LocalWorkspace` + `worktree: false` |
 | Worktrees / فروع Git | AVAILABLE لكن **محظورة بالمشروع** | `PROJECT_RULES.md`/`AGENTS.md`: `main` فقط، لا worktrees/PRs |
 | استئناف/استمرارية | AVAILABLE AND VERIFIED | المحادثات ونتائجها محفوظة في `/var/openhands/conversations` |
-| أتمتة المتصفح | AVAILABLE BUT NOT TESTED | `browser_tool_set` متاح؛ لم يُشغَّل خادم التطبيق في هذه الجولة |
+| أتمتة المتصفح | **AVAILABLE AND VERIFIED** | login smoke عبر `qa-test-engineer` — `f42880fe-7616-4a23-af64-ded95f923661` |
 
 ## 3) المعمارية
 
@@ -53,7 +53,7 @@ Main Orchestrator (المحادثة الرئيسية / منسّق)
 | الوكيل | الملف | الأدوات | المهارات | permission_mode |
 |---|---|---|---|---|
 | `project-architect` | `.agents/agents/project-architect.md` | terminal | ms-factory-erp-architect, code-review, technical-writing, differential-review, supabase-postgres-best-practices, typescript-patterns | never_confirm |
-| `backend-engineer` | `.agents/agents/backend-engineer.md` | terminal, file_editor | ms-factory-accounting-expert, ms-factory-inventory-expert, ms-factory-supabase-expert, code-review, security, deno, supabase, supabase-postgres-best-practices, database-migrations, inventory-demand-planning, production-scheduling, quality-nonconformance, returns-reverse-logistics, metric-reconciliation | never_confirm |
+| `backend-engineer` | `.agents/agents/backend-engineer.md` | terminal, file_editor | ms-factory-accounting-expert, ms-factory-inventory-expert, ms-factory-supabase-expert, code-review, security, deno, supabase, supabase-postgres-best-practices, database-migrations, inventory-demand-planning, production-scheduling, quality-nonconformance, returns-reverse-logistics, metric-reconciliation, mle-workflow, pytorch-patterns, ml-adoption-playbook | never_confirm |
 | `frontend-engineer` | `.agents/agents/frontend-engineer.md` | terminal, file_editor, browser_tool_set | frontend-design, technical-writing, code-review, react-patterns, react-performance, typescript-patterns, vite-patterns, ui-ux-pro-max, design-system, make-interfaces-feel-better, frontend-a11y, i18n-sync, webapp-testing | never_confirm |
 | `database-security-engineer` | `.agents/agents/database-security-engineer.md` | terminal, file_editor | ms-factory-supabase-expert, security, ms-factory-accounting-expert, ms-factory-inventory-expert, supabase, supabase-postgres-best-practices, database-migrations, semgrep, differential-review, supply-chain-risk-auditor, sharp-edges, fp-check, agentic-actions-auditor | never_confirm |
 | `qa-test-engineer` | `.agents/agents/qa-test-engineer.md` | terminal, file_editor, browser_tool_set | code-review, ms-factory-accounting-expert, ms-factory-inventory-expert, security, webapp-testing, metric-reconciliation, differential-review, semgrep, returns-reverse-logistics | never_confirm |
@@ -68,7 +68,7 @@ Main Orchestrator (المحادثة الرئيسية / منسّق)
 - سياسة الأولوية: `AGENTS.md` (قسم «سياسة أولوية المهارات»).
 - **44 مهارة مشروع** محمّلة عبر `POST /api/skills` (16 سابقة + 27 Claude Code جديدة + AGENTS.md).
 - **27/27 مهارة Claude Code مثبتة ومتحققة** (2026-12-22)، مع ملفات الدعم (`references/scripts/assets`).
-- **المهارات المفقودة:** لا شيء. غير المسندة للوكلاء الستة: `mle-workflow`, `pytorch-patterns`, `ml-adoption-playbook` (متاحة لمهام ML العرضية).
+- **المهارات المفقودة:** لا شيء. جميع المهارات الـ27 مسندة؛ مهارات ML الثلاث مسندة إلى `backend-engineer`.
 
 ## 6) آلية التفويض المدعومة
 
@@ -159,6 +159,8 @@ python3 .agents/orchestrator/run_agent.py --review report.md
 - مراجعة مستقلة: `run_agent.py --review report.md`.
 - فشل: مهمة واسعة → `MaxIterationsReached`؛ مهمة `task` → رفض تأكيد.
 - سلامة: `git status` + `git branch` + `git worktree list`.
+- Browser smoke: `run_agent.py --agent qa-test-engineer --task "Open http://localhost:12000 ..."` بعد تشغيل Vite.
+- كتابة متسلسلة: تشغيل `backend-engineer` ثم `frontend-engineer` في `/tmp`، ثم `independent-reviewer` للتحقق.
 
 ## 13) القيود المعروفة
 
@@ -166,8 +168,8 @@ python3 .agents/orchestrator/run_agent.py --review report.md
 2. `MaxIterationsReached` للمهام الواسعة؛ يجب تضييق النطاق أو رفع الحد.
 3. السياق 1M؛ المراجعة العميقة قد تقترب من الحد.
 4. لا عزل worktree/branch بسبب قواعد المشروع؛ الاعتماد على القراءة فقط والكتابة المتسلسلة.
-5. أتمتة المتصفح لم تُختبر بعد على التطبيق الفعلي.
-6. مهارات ML الثلاث مثبتة لكن غير مسندة للوكلاء الستة (لتجنب تضخيم السياق)؛ تُستخدم في محادثة مخصصة عند الحاجة.
+5. أتمتة المتصفح اختُبرت (login smoke، `f42880fe-7616-4a23-af64-ded95f923661`).
+6. مهارات ML الثلاث مسندة إلى `backend-engineer`؛ إن تضخم سياقه تُنقل إلى وكيل ML مخصص.
 7. `setup-pr-review` معطّلة في محادثات الوكلاء لتعارضها مع منع PR.
 
 ## 14) بدء جلسة جديدة
@@ -192,3 +194,8 @@ python3 .agents/orchestrator/run_agent.py --review report.md
 | Git | main فقط، لا worktrees | `git branch` / `git worktree list` |
 | سلامة | لا تغييرات src/migrations/workflows | `git status --short -- src supabase/migrations .github/workflows` |
 | تحميل مهارات Claude Code runtime | finished | `9d240026-86c9-432a-ad5c-f82193f43c63` — استخدم `ui-ux-pro-max`؛ 19 مهارة محمّلة (13 مسندة + agents + plugin) |
+| Browser smoke | finished | `f42880fe-7616-4a23-af64-ded95f923661` — login page: title MS Factory ERP، حقول الدخول، زر English |
+| Sequential write backend | finished | `aafdea6a-3f62-4626-95b1-dd4af1d70b4b` — `/tmp/msf_write_test/backend.txt` = backend-ok |
+| Sequential write frontend | finished | `916e3075-a1e9-4667-ad22-4bbc1ced1c53` — `/tmp/msf_write_test/frontend.txt` = frontend-ok |
+| Write review | finished — APPROVED | `794d4d3a-9603-4649-9b2c-c5a4d21f66a7` — `git status` نظيف |
+| ML skills runtime | finished | `da4f491b-2ce7-48ab-a5d2-8617da2b2525` — 22 مهارة محمّلة منها ML الثلاث |

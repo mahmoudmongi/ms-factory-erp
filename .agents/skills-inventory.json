@@ -483,7 +483,8 @@
       "installed_path": ".agents/skills/mle-workflow",
       "installed_at": "2026-12-22",
       "verified_at": "2026-12-22",
-      "verification": "POST /api/skills load_project=true -> present"
+      "verification": "POST /api/skills load_project=true -> present",
+      "assigned_to": "backend-engineer"
     },
     {
       "name": "pytorch-patterns",
@@ -497,7 +498,8 @@
       "installed_path": ".agents/skills/pytorch-patterns",
       "installed_at": "2026-12-22",
       "verified_at": "2026-12-22",
-      "verification": "POST /api/skills load_project=true -> present"
+      "verification": "POST /api/skills load_project=true -> present",
+      "assigned_to": "backend-engineer"
     },
     {
       "name": "ml-adoption-playbook",
@@ -511,7 +513,8 @@
       "installed_path": ".agents/skills/ml-adoption-playbook",
       "installed_at": "2026-12-22",
       "verified_at": "2026-12-22",
-      "verification": "POST /api/skills load_project=true -> present"
+      "verification": "POST /api/skills load_project=true -> present",
+      "assigned_to": "backend-engineer"
     },
     {
       "name": "differential-review",
@@ -759,7 +762,10 @@
         "production-scheduling",
         "quality-nonconformance",
         "returns-reverse-logistics",
-        "metric-reconciliation"
+        "metric-reconciliation",
+        "mle-workflow",
+        "pytorch-patterns",
+        "ml-adoption-playbook"
       ],
       "permission_mode": "never_confirm",
       "discovery": "verified",
@@ -877,10 +883,7 @@
     "loader_total_project_skills": 44,
     "method": "copy skill dirs with support files into .agents/skills",
     "date": "2026-12-22",
-    "unassigned": [
-      "mle-workflow",
-      "pytorch-patterns",
-      "ml-adoption-playbook"
-    ]
+    "unassigned": [],
+    "ml_assigned_to": "backend-engineer"
   }
 }

@@ -23,6 +23,9 @@ skills:
   - quality-nonconformance
   - returns-reverse-logistics
   - metric-reconciliation
+  - mle-workflow
+  - pytorch-patterns
+  - ml-adoption-playbook
 permission_mode: never_confirm
 max_iteration_per_run: 50
 ---

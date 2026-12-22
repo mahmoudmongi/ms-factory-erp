@@ -65,3 +65,12 @@
 - `setup-pr-review` معطّلة في محادثات الوكلاء.
 - غير مسندة: `mle-workflow`, `pytorch-patterns`, `ml-adoption-playbook` (مهام ML عرضية).
 - لم تُلمس `src/` أو `supabase/migrations/` أو `.github/workflows/`.
+
+## تحديث 2026-12-22 — استكمال المتبقي (متصفح + كتابة + ML)
+
+- اختبار المتصفح: `qa-test-engineer` (`f42880fe-7616-4a23-af64-ded95f923661`) فحص `http://localhost:12000` عبر أدوات المتصفح فقط؛ العنوان `MS Factory ERP`، حقول اسم المستخدم/كلمة المرور، زر دخول، تبديل English. كشف فجوة إتاحة: زر إظهار كلمة المرور بلا label.
+- اختبار الكتابة المتسلسلة: `backend-engineer` (`aafdea6a-3f62-4626-95b1-dd4af1d70b4b`) كتب `/tmp/msf_write_test/backend.txt` = `backend-ok`، ثم `frontend-engineer` (`916e3075-a1e9-4667-ad22-4bbc1ced1c53`) كتب `frontend.txt` = `frontend-ok`. لا تعديلات في المستودع.
+- المراجعة المستقلة: `independent-reviewer` (`794d4d3a-9603-4649-9b2c-c5a4d21f66a7`) — **APPROVED**، `git status` نظيف.
+- إسناد ML: `mle-workflow`, `pytorch-patterns`, `ml-adoption-playbook` أُسندت إلى `backend-engineer` (17 مهارة). تحقق runtime: `da4f491b-2ce7-48ab-a5d2-8617da2b2525` حمّل 22 مهارة منها الثلاث.
+- Vite أُوقف؛ لا عمليات خلفية.
+- لم تُلمس `src/` أو `supabase/migrations/` أو `.github/workflows/`.

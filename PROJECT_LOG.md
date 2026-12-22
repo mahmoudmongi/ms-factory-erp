@@ -234,3 +234,11 @@
 - لا تغييرات على `src/` أو `supabase/migrations/` أو `.github/workflows/`.
 - push: `20cdf33..056e89d main -> main` بعد rebase على `f2a9060` (عروض الأسعار). لا force-push.
 - قيود قائمة: أداة `task` ترفض إجراءات الوكلاء (تأكيد تفاعلي)؛ الحل المعتمد محادثات فرعية مستقلة. اختبار المتصفح والكتابة المتسلسلة لم يُنفذا بعد.
+
+## 2026-12-22 — استكمال المتبقي: المتصفح + الكتابة المتسلسلة + ML
+
+- `qa-test-engineer` (`f42880fe-7616-4a23-af64-ded95f923661`): login smoke على `http://localhost:12000`؛ العنوان MS Factory ERP، حقول الدخول، زر دخول، English؛ فجوة إتاحة: زر إظهار كلمة المرور بلا label.
+- `backend-engineer` (`aafdea6a-3f62-4626-95b1-dd4af1d70b4b`) + `frontend-engineer` (`916e3075-a1e9-4667-ad22-4bbc1ced1c53`): كتابة متسلسلة في `/tmp/msf_write_test`؛ المحتوى مطابق؛ `git status` نظيف.
+- `independent-reviewer` (`794d4d3a-9603-4649-9b2c-c5a4d21f66a7`): **APPROVED**.
+- ML: `mle-workflow`, `pytorch-patterns`, `ml-adoption-playbook` → `backend-engineer` (17 مهارة)؛ runtime `da4f491b-2ce7-48ab-a5d2-8617da2b2525` حمّل 22 مهارة.
+- Vite أُوقف؛ لا تغييرات على `src/`/migrations/CI.
