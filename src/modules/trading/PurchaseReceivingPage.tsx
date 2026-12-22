@@ -8,6 +8,7 @@ import type { Language } from "../../i18n";
 import DateRangeFilter from "../../components/DateRangeFilter";
 import PlaceholderSelect from "../../components/PlaceholderSelect";
 import { getDatabaseError, getErpScope, localDateString, fetchAllRows, fetchRowsInChunks, fetchCachedRowsInChunks } from "../../lib/erp";
+import { nextDocumentNumber } from "../../lib/documentNumber";
 import { supabase } from "../../lib/supabase";
 import { downloadExcelFile } from "../../lib/export";
 import { shareSummaryAsPdf, type ShareDocumentFormat } from "../../lib/pdf";
@@ -143,7 +144,7 @@ export default function PurchaseReceivingPage({ language,canWrite=false,isActive
   setSaving(true);setError("");setNotice("");
   try {
    const scope=await getErpScope();
-   const number="GR-"+localDateString().replaceAll("-","")+"-"+crypto.randomUUID().slice(0,6).toUpperCase();
+   const number=await nextDocumentNumber("GR");
    const {error}=await supabase.rpc("create_purchase_receipt_draft",{
     p_organization_id:scope.organizationId,p_branch_id:scope.branchId,p_receipt_number:number,
     p_receipt_date:localDateString(),p_purchase_order_id:selectedOrder,

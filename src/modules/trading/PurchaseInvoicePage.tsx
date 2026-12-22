@@ -13,6 +13,7 @@ import type { Language } from "../../i18n";
 import type { Json, Tables } from "../../lib/database.types";
 import { supabase } from "../../lib/supabase";
 import { getErpScope, getDatabaseError, localDateString, fetchAllRows, fetchRowsInChunks, fetchCachedRowsInChunks } from "../../lib/erp";
+import { nextDocumentNumber } from "../../lib/documentNumber";
 import { printInvoiceDocument, shareInvoiceDocument, type InvoiceDocumentData } from "../../lib/invoiceDocument";
 import { downloadExcelFile } from "../../lib/export";
 import { useErpRealtimeRefresh } from "../../lib/realtime";
@@ -551,7 +552,7 @@ async function createPurchaseItem(e:FormEvent<HTMLFormElement>){
    setSaving(true);setError("");setNotice("");
    try{
     const scope=await getErpScope();
-    const number="PI-"+(oneStepDate||localDateString()).replaceAll("-","")+"-"+crypto.randomUUID().slice(0,6).toUpperCase();
+    const number=await nextDocumentNumber("PU");
     const {error}=await (supabase as any).rpc("create_purchase_invoice_one_step",{p_organization_id:scope.organizationId,p_branch_id:scope.branchId,p_party_id:oneStepDraft.party_id,p_warehouse_id:oneStepDraft.warehouse_id,p_invoice_number:number,p_invoice_date:oneStepDate||localDateString(),p_currency_code:oneStepDraft.currency_code,p_exchange_rate:oneStepDraft.currency_code===baseCurrency?1:Number(oneStepDraft.exchange_rate),p_lines:linePayload as Json,p_auto_stock_effect:oneStepDraft.auto_stock_effect,p_header_discount_amount:oneStepHeaderDiscount,p_freight_amount:oneStepFreight,p_freight_lines:freightLines.map(l=>({description:l.description.trim(),amount:Number(l.amount)||0}))});
     if(error)throw error;setShow(false);setFreightLines([]);setNotice(oneStepDraft.auto_stock_effect?t.oneStepPosted:t.oneStepDraftSaved);await load(true);
    }catch(e){setError(getDatabaseError(e,language));}finally{setSaving(false);}

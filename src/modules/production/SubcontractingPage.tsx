@@ -11,6 +11,7 @@ import MoneyInput from "../../components/MoneyInput";
 import type { Json, Tables } from "../../lib/database.types";
 import { supabase } from "../../lib/supabase";
 import { getErpScope, getDatabaseError, localDateString, fetchAllRows, fetchRowsInChunks, fetchCachedRowsInChunks } from "../../lib/erp";
+import { nextDocumentNumber } from "../../lib/documentNumber";
 import { shortDocumentNumber, formatDate, currencyLabel, cleanDisplayNote } from "../../lib/format";
 import { downloadExcelFile } from "../../lib/export";
 import DateInput from "../../components/DateInput";
@@ -195,7 +196,7 @@ export default function SubcontractingPage({language,canWrite=false,isActive=tru
  }
  const statusText=(s:string)=>s==="draft"?t.draft:s==="in_progress"?t.progress:s==="ready_to_receive"?t.ready:s==="completed"?t.completed:s;
 
- function openCreate(){setDraft({job_number:"SC-"+new Date().getFullYear()+"-"+String(jobs.length+1).padStart(4,"0"),subcontractor_id:"",product_id:"",variant_id:"",planned_quantity:"1",expected_return_date:"",notes:"",manufacturing_unit_cost:"0"});setDraftLines([{material_product_id:"",variant_id:"",unit_code:"",quantity:"1"}]);setError("");setModal("create");}
+ async function openCreate(){let number="";try{number=await nextDocumentNumber("SJ");}catch(e){setError(getDatabaseError(e,language));return;}setDraft({job_number:number,subcontractor_id:"",product_id:"",variant_id:"",planned_quantity:"1",expected_return_date:"",notes:"",manufacturing_unit_cost:"0"});setDraftLines([{material_product_id:"",variant_id:"",unit_code:"",quantity:"1"}]);setError("");setModal("create");}
  async function createJob(e:FormEvent<HTMLFormElement>){
   e.preventDefault();if(!supabase)return;
   const lines=draftLines.filter(x=>x.material_product_id&&Number(x.quantity)>0);
@@ -315,8 +316,8 @@ export default function SubcontractingPage({language,canWrite=false,isActive=tru
  return <section className="subcontracting-page">
   {compactLayout?<div className="subcontracting-header">
    <div className="inventory-tabs"><button className={activeTab==="jobs"?"selected":""} onClick={()=>setActiveTab("jobs")}>{t.title}</button><button className={activeTab==="custody"?"selected":""} onClick={()=>setActiveTab("custody")}>{t.custody}</button><button className={activeTab==="statement"?"selected":""} onClick={()=>setActiveTab("statement")}>{t.statement}</button></div>
-   <div className="catalog-actions"><button className="catalog-button export-excel-button" onClick={exportSubcontracting}><FileSpreadsheet size={15}/>{ar?"تصدير Excel":"Export Excel"}</button>{canWrite&&<button hidden={activeTab==="custody"||activeTab==="statement"} className="catalog-button primary" onClick={openCreate}><Plus size={15}/>{t.new}</button>}</div>
-  </div>:<div className="module-toolbar"><div><h2>{t.title}</h2><p>{t.subtitle}</p></div><div className="catalog-actions"><button className="catalog-button export-excel-button" onClick={exportSubcontracting}><FileSpreadsheet size={15}/>{ar?"تصدير Excel":"Export Excel"}</button>{canWrite&&<button hidden={activeTab==="custody"||activeTab==="statement"} className="catalog-button primary" onClick={openCreate}><Plus size={15}/>{t.new}</button>}</div></div>}
+   <div className="catalog-actions"><button className="catalog-button export-excel-button" onClick={exportSubcontracting}><FileSpreadsheet size={15}/>{ar?"تصدير Excel":"Export Excel"}</button>{canWrite&&<button hidden={activeTab==="custody"||activeTab==="statement"} className="catalog-button primary" onClick={()=>void openCreate()}><Plus size={15}/>{t.new}</button>}</div>
+  </div>:<div className="module-toolbar"><div><h2>{t.title}</h2><p>{t.subtitle}</p></div><div className="catalog-actions"><button className="catalog-button export-excel-button" onClick={exportSubcontracting}><FileSpreadsheet size={15}/>{ar?"تصدير Excel":"Export Excel"}</button>{canWrite&&<button hidden={activeTab==="custody"||activeTab==="statement"} className="catalog-button primary" onClick={()=>void openCreate()}><Plus size={15}/>{t.new}</button>}</div></div>}
   <div className="catalog-summary"><article><span>{t.title}</span><strong>{jobs.length}</strong></article><article><span>{t.progress}</span><strong>{jobs.filter(x=>x.status==="in_progress").length}</strong></article><article><span>{t.completed}</span><strong>{jobs.filter(x=>x.status==="completed"&&!(Number(x.received_quantity)>0&&jobReceipts(x.id).length===0)).length}</strong></article></div>
   {notice&&<div className="auth-message success">{notice}</div>}{error&&<div className="auth-message error" role="alert">{error}</div>}{custodyError&&(activeTab==="custody"||activeTab==="statement")&&<div className="auth-message error" role="status">{custodyError}</div>}
   {!compactLayout&&<div className="inventory-tabs"><button className={activeTab==="jobs"?"selected":""} onClick={()=>setActiveTab("jobs")}>{t.title}</button><button className={activeTab==="custody"?"selected":""} onClick={()=>setActiveTab("custody")}>{t.custody}</button><button className={activeTab==="statement"?"selected":""} onClick={()=>setActiveTab("statement")}>{t.statement}</button></div>}

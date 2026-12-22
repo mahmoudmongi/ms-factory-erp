@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import WorkspaceErrorBoundary from "./components/WorkspaceErrorBoundary";
 import TableColumnPicker from "./components/TableColumnPicker";
+import NotificationBell from "./components/NotificationBell";
 import type { Session } from "@supabase/supabase-js";
 import {
   Banknote, Boxes, Calculator, ChartNoAxesCombined, Factory, History,
@@ -959,6 +960,15 @@ export default function App() {
         <div className="brand-copy"><strong>{brandTitle}</strong><span>{t.subtitle}</span></div>
         {branches.length>1&&<label className="branch-selector-wrap"><span>{isArabic?"الفرع":"Branch"}</span><select className="branch-selector" value={activeBranchId} onChange={e=>changeActiveBranch(e.target.value)}>{branches.map(branch=><option key={branch.id} value={branch.id}>{isArabic?branch.name_ar:branch.name_en||branch.name_ar}</option>)}</select></label>}{branches.length===1&&<span className="branch-selector-wrap"><span>{isArabic?"الفرع":"Branch"}</span><strong>{isArabic?branches[0].name_ar:branches[0].name_en||branches[0].name_ar}</strong></span>}
         <div className="topbar-spacer" />
+        {session && <NotificationBell
+          key={`${activeBranchId}:${session.user.id}`}
+          language={language}
+          userId={session.user.id}
+          organizationId={branches.find(branch => branch.id === activeBranchId)?.organization_id || ""}
+          branchId={activeBranchId}
+          canSend={moduleAccessLevels.users === "write" || moduleAccessLevels.settings === "write"}
+          onNavigate={key => { if (navigation.some(item => item.key === key)) navigatePage(key); }}
+        />}
         <button className="theme-toggle" aria-label={isArabic?"تحديث الصفحة الحالية":"Refresh current page"} title={isArabic?"تحديث الصفحة الحالية":"Refresh current page"} onClick={()=>{clearQueryCache();setWorkspaceRefreshNonce(n=>n+1);}}><RefreshCw size={18}/></button>
         <button className="theme-toggle" aria-label={darkMode?(isArabic?"الوضع الفاتح":"Light mode"):(isArabic?"الوضع الليلي":"Dark mode")} title={darkMode?(isArabic?"الوضع الفاتح":"Light mode"):(isArabic?"الوضع الليلي":"Dark mode")} onClick={()=>setDarkMode(v=>!v)}>{darkMode?<Sun size={18}/>:<Moon size={18}/>}</button>
       </header>

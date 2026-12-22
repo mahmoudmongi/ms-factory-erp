@@ -7,6 +7,7 @@ import type { Json, Tables } from "../../lib/database.types";
 import { supabase } from "../../lib/supabase";
 import { financialReports } from "../../lib/financialReports";
 import { getErpScope, getDatabaseError, localDateString, fetchAllRows } from "../../lib/erp";
+import { nextDocumentNumber } from "../../lib/documentNumber";
 import { invalidateQueryCache } from "../../lib/queryCache";
 import { downloadExcelFile } from "../../lib/export";
 import DateRangeFilter from "../../components/DateRangeFilter";
@@ -427,7 +428,7 @@ export default function AccountingPage({language,canWrite=false,canManageSetting
     const result=await supabase.rpc("update_journal_draft",{p_journal_id:journalEditId,p_journal_date:journalDraft.date,p_description:journalDraft.description,p_lines:normalizedLines as Json});
     error=result.error;
    }else{
-    const number="JV-"+journalDraft.date.slice(0,4)+"-"+crypto.randomUUID().slice(0,6).toUpperCase();
+    const number=await nextDocumentNumber("JV");
     const result=await supabase.rpc("create_journal_draft",{p_organization_id:scope.organizationId,p_branch_id:scope.branchId,p_journal_number:number,p_journal_date:journalDraft.date,p_description:journalDraft.description,p_lines:normalizedLines as Json});
     error=result.error;
    }

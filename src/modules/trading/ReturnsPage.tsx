@@ -9,6 +9,7 @@ import SearchSelect from "../../components/SearchSelect";
 import PlaceholderSelect from "../../components/PlaceholderSelect";
 import MoneyInput from "../../components/MoneyInput";
 import { getDatabaseError, getErpScope, localDateString, fetchAllRows, fetchRowsInChunks } from "../../lib/erp";
+import { nextDocumentNumber } from "../../lib/documentNumber";
 import { useErpRealtimeRefresh } from "../../lib/realtime";
 import { supabase } from "../../lib/supabase";
 import { downloadExcelFile } from "../../lib/export";
@@ -409,7 +410,7 @@ export default function ReturnsPage({language,kind,canWrite=false,canTreasuryVie
   });
   setSaving(true);setError("");setNotice("");
   try{
-   const number=(isSales?"SR":"PR")+"-"+returnDate.replaceAll("-","")+"-"+crypto.randomUUID().slice(0,6).toUpperCase();
+   const number=await nextDocumentNumber(isSales?"SR":"PR");
    const {error}=await db.rpc(isSales?"create_sales_return_draft":"create_purchase_return_draft",{
     p_invoice_document_id:invoiceId,p_return_number:number,p_return_date:returnDate,p_warehouse_id:warehouseId,
     p_lines:lines,p_reason:reason||null,p_notes:notes||null
@@ -462,7 +463,7 @@ export default function ReturnsPage({language,kind,canWrite=false,canTreasuryVie
   setSaving(true);setError("");setNotice("");
   try{
    const scope=await getErpScope();
-   const number=(isSales?"CRF":"SRF")+"-"+settlementDraft.date.replaceAll("-","")+"-"+crypto.randomUUID().slice(0,6).toUpperCase();
+   const number=await nextDocumentNumber(isSales?"RF":"SF");
    const {error}=await db.rpc("create_return_cash_document_draft",{
     p_organization_id:scope.organizationId,p_branch_id:scope.branchId,
     p_document_type:isSales?"customer_refund":"supplier_refund",

@@ -3,6 +3,7 @@ import { ClipboardCheck, RefreshCw, Plus, CheckCircle2, Wrench, AlertTriangle } 
 import type { Language } from "../../i18n";
 import { supabase } from "../../lib/supabase";
 import { getErpScope, getDatabaseError, fetchAllRows, fetchRowsInChunks, localDateString } from "../../lib/erp";
+import { nextDocumentNumber } from "../../lib/documentNumber";
 import { useErpRealtimeRefresh } from "../../lib/realtime";
 import SearchSelect from "../../components/SearchSelect";
 import PlaceholderSelect from "../../components/PlaceholderSelect";
@@ -53,7 +54,7 @@ export default function QualityPage({language,isActive=true}:{language:Language;
  const [error,setError]=useState(""),[notice,setNotice]=useState("");
  const [sourceId,setSourceId]=useState(""),[inspectionType,setInspectionType]=useState<"full"|"sample"|"reinspection">("full");
  const [previousInspectionId,setPreviousInspectionId]=useState(""),[reworkOrderId,setReworkOrderId]=useState("");
- const [inspectionNumber,setInspectionNumber]=useState("QI-"+new Date().getFullYear()+"-"+Date.now().toString().slice(-6)),[presentedQuantity,setPresentedQuantity]=useState(""),[inspector,setInspector]=useState("");
+ const [inspectionNumber,setInspectionNumber]=useState(""),[presentedQuantity,setPresentedQuantity]=useState(""),[inspector,setInspector]=useState("");
  const [defectDrafts,setDefectDrafts]=useState<DefectDraft[]>([{defect_code_id:"",affected_quantity:"",severity:"medium",operation_stage:"",defect_location:""}]);
  const [activeInspection,setActiveInspection]=useState(""),[accepted,setAccepted]=useState(""),[reworkQty,setReworkQty]=useState(""),[scrapped,setScrapped]=useState(""),[decisionReason,setDecisionReason]=useState("");
 
@@ -119,7 +120,8 @@ export default function QualityPage({language,isActive=true}:{language:Language;
  const productLabelFor=(productId:string)=>{const p=reworkProducts.find(x=>x.id===productId);return p?(shortDocumentNumber(p.sku)+" · "+(ar?p.name_ar:(p.name_en||p.name_ar))):"—";};
  const sourceName=(_type:SourceType,id:string)=>{const src=sources.find(x=>x.id===id);return src?(shortDocumentNumber(src.code)+" · "+productLabelFor(src.product_id)):"—";};
  const label=(code:DefectCode)=>ar?code.name_ar:code.name_en;
- function resetDraft(){setInspectionNumber("QI-"+new Date().getFullYear()+"-"+Date.now().toString().slice(-6));setPresentedQuantity("");setInspector("");setDefectDrafts([{defect_code_id:codes.find(c=>c.is_active)?.id||"",affected_quantity:"",severity:codes.find(c=>c.is_active)?.default_severity||"medium",operation_stage:"",defect_location:""}]);setPreviousInspectionId("");setReworkOrderId("");setInspectionType("full");}
+ async function resetDraft(){try{setInspectionNumber(await nextDocumentNumber("QI"));}catch(e){setError(getDatabaseError(e,language));}setPresentedQuantity("");setInspector("");setDefectDrafts([{defect_code_id:codes.find(c=>c.is_active)?.id||"",affected_quantity:"",severity:codes.find(c=>c.is_active)?.default_severity||"medium",operation_stage:"",defect_location:""}]);setPreviousInspectionId("");setReworkOrderId("");setInspectionType("full");}
+ useEffect(()=>{void resetDraft();},[]);
  async function createInspection(e:FormEvent<HTMLFormElement>){
   e.preventDefault();if(!supabase||!sourceId||Number(presentedQuantity)<=0||!inspectionNumber){setError(ar?"أكمل بيانات الفحص والكمية":"Complete inspection details and quantity");return;}
   if(inspectionType==="reinspection"&&(!previousInspectionId||!reworkOrderId)){setError(ar?"إعادة الفحص تتطلب ربط أمر إعادة تشغيل مكتمل والفحص الأصلي":"Reinspection requires a completed rework order and its original inspection");return;}
@@ -127,7 +129,7 @@ export default function QualityPage({language,isActive=true}:{language:Language;
   try{
    const defects=defectDrafts.filter(d=>d.defect_code_id&&Number(d.affected_quantity)>0).map(d=>({defect_code_id:d.defect_code_id,affected_quantity:Number(d.affected_quantity),severity:d.severity,operation_stage:d.operation_stage||null,defect_location:d.defect_location||null}));
    const {error}=await (supabase as any).rpc("create_quality_inspection",{p_source_type:sourceType,p_source_id:sourceId,p_inspection_number:inspectionNumber,p_presented_quantity:Number(presentedQuantity),p_inspection_type:inspectionType,p_inspector_name:inspector||null,p_inspected_at:new Date().toISOString(),p_previous_inspection_id:previousInspectionId||null,p_rework_order_id:reworkOrderId||null,p_notes:null,p_defects:defects});
-   if(error)throw error;setNotice(ar?"تم تسجيل الفحص. راجع الكميات ثم اعتمد القرار.":"Inspection saved. Review quantities and finalize the disposition.");resetDraft();await load();
+   if(error)throw error;setNotice(ar?"تم تسجيل الفحص. راجع الكميات ثم اعتمد القرار.":"Inspection saved. Review quantities and finalize the disposition.");await resetDraft();await load();
   }catch(e){setError(getDatabaseError(e,language));}finally{setSaving(false);}
  }
  async function finalizeInspection(e:FormEvent<HTMLFormElement>){
@@ -220,7 +222,7 @@ export default function QualityPage({language,isActive=true}:{language:Language;
    <div className="form-grid">
     <label>{text("أمر الإنتاج / التصنيع","Production / manufacturing order")}<PlaceholderSelect required value={sourceId} hint={text("اختر الأمر","Select job")} onChange={e=>setSourceId(e.target.value)}>{filteredSources.map(x=><option key={x.id} value={x.id}>{productLabelFor(x.product_id)} · {shortDocumentNumber(x.code)} · {sourceStatusLabel(x.status)}</option>)}</PlaceholderSelect></label>
     <label>{text("نوع الفحص","Inspection type")}<select value={inspectionType} onChange={e=>setInspectionType(e.target.value as any)}><option value="full">{text("كامل","Full")}</option><option value="sample">{text("عينة","Sample")}</option><option value="reinspection">{text("إعادة فحص بعد الإصلاح","Reinspection")}</option></select></label>
-    <label>{text("رقم الفحص","Inspection no.")}<input required value={inspectionNumber} onChange={e=>setInspectionNumber(e.target.value)} placeholder="QI-2026-0001"/></label>
+    <label>{text("رقم الفحص","Inspection no.")}<input required value={inspectionNumber} onChange={e=>setInspectionNumber(e.target.value)} placeholder="QI-0001"/></label>
     <label>{text("الكمية المعروضة للفحص","Presented quantity")}<input required type="number" min="0.000001" step="0.000001" value={presentedQuantity} onChange={e=>setPresentedQuantity(e.target.value)}/></label>
     <label>{text("اسم المفتش","Inspector")}<input value={inspector} onChange={e=>setInspector(e.target.value)}/></label>
     {inspectionType==="reinspection"&&<><label>{text("الفحص الأصلي","Original inspection")}<PlaceholderSelect required value={previousInspectionId} hint={text("اختر الفحص الأصلي","Select original inspection")} onChange={e=>{setPreviousInspectionId(e.target.value);setReworkOrderId("");}}>{inspections.filter(x=>x.source_type===sourceType&&x.source_id===sourceId&&x.status==="finalized"&&reworks.some(rw=>rw.source_inspection_id===x.id&&rw.status==="completed"&&!rw.reinspection_id)).map(x=><option key={x.id} value={x.id}>{shortDocumentNumber(x.inspection_number)}</option>)}</PlaceholderSelect></label><label>{text("أمر إعادة التشغيل المكتمل","Completed rework order")}<PlaceholderSelect required value={reworkOrderId} hint={text("اختر أمر إعادة التشغيل","Select rework order")} onChange={e=>{setReworkOrderId(e.target.value);const rw=reworks.find(x=>x.id===e.target.value);if(rw)setPresentedQuantity(String(rw.rework_quantity));}}>{reworks.filter(x=>x.source_type===sourceType&&x.source_id===sourceId&&x.source_inspection_id===previousInspectionId&&x.status==="completed"&&!x.reinspection_id).map(x=><option key={x.id} value={x.id}>{shortDocumentNumber(x.rework_number)} · {x.rework_quantity}</option>)}</PlaceholderSelect></label></>}

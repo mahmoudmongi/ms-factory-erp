@@ -9,6 +9,7 @@ import PlaceholderSelect from "../../components/PlaceholderSelect";
 import type { Json, Tables } from "../../lib/database.types";
 import { supabase } from "../../lib/supabase";
 import { getErpScope, getDatabaseError, localDateString, fetchAllRows, fetchRowsInChunks } from "../../lib/erp";
+import { nextDocumentNumber } from "../../lib/documentNumber";
 import { downloadExcelFile } from "../../lib/export";
 import { shareSummaryAsPdf, type ShareDocumentFormat } from "../../lib/pdf";
 import ShareDocumentMenu from "../../components/ShareDocumentMenu";
@@ -86,7 +87,7 @@ export default function SalesDeliveryPage({language,canWrite=false,isActive=true
   if(!selectedOrder||!warehouseId||!selectedLine||!Number.isFinite(qty)||qty<=0){setError(t.required);return;}
   setSaving(true);setError("");setNotice("");
   try{
-   const number="DN-"+localDateString().replaceAll("-","")+"-"+crypto.randomUUID().slice(0,6).toUpperCase();
+   const number=await nextDocumentNumber("DN");
    const {error}=await supabase.rpc("create_sales_delivery_draft",{p_sales_order_id:orderId,p_warehouse_id:warehouseId,p_delivery_number:number,p_delivery_date:localDateString(),p_notes:"",p_lines:[{sales_order_line_id:lineId,quantity:qty}] as Json});
    if(error)throw error;
    setShow(false);setNotice(t.saved);setQuantity("");setLineId("");await load();

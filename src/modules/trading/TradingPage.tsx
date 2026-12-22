@@ -17,6 +17,7 @@ import PlaceholderSelect from "../../components/PlaceholderSelect";
 import type { Json, Tables } from "../../lib/database.types";
 import { supabase } from "../../lib/supabase";
 import { getErpScope, getDatabaseError, localDateString, fetchRowsInChunks, fetchAllRows } from "../../lib/erp";
+import { nextDocumentNumber } from "../../lib/documentNumber";
 import { useErpRealtimeRefresh } from "../../lib/realtime";
 import { invalidateQueryCache } from "../../lib/queryCache";
 import { takeDocumentIntent } from "../../lib/documentIntent";
@@ -231,7 +232,7 @@ export default function TradingPage({language,kind,canWrite=false,canTreasuryVie
   setSaving(true);setError("");setNotice("");
   try{
    const scope=await getErpScope();
-   const prefix=isSales?"SO":"PO",number=prefix+"-"+localDateString().replaceAll("-","")+"-"+crypto.randomUUID().slice(0,6).toUpperCase();
+   const number=await nextDocumentNumber(isSales?"SO":"PO");
    const {error}=await supabase.rpc("create_draft_trade_document",{
     p_organization_id:scope.organizationId,
     p_branch_id:scope.branchId,

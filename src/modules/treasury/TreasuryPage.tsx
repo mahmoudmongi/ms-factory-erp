@@ -8,6 +8,7 @@ import type { Language } from "../../i18n";
 import { supabase } from "../../lib/supabase";
 import { financialReports } from "../../lib/financialReports";
 import { getErpScope, getDatabaseError, localDateString, fetchAllRows, fetchAllRpc, fetchRowsInChunks } from "../../lib/erp";
+import { nextDocumentNumber } from "../../lib/documentNumber";
 import DateRangeFilter from "../../components/DateRangeFilter";
 import SearchSelect from "../../components/SearchSelect";
 import PlaceholderSelect from "../../components/PlaceholderSelect";
@@ -518,8 +519,8 @@ export default function TreasuryPage({language,canWrite=false,canSetup=false,vou
   }else if(!draft.party_id||!draft.document_date||!tendersValid||!Number.isFinite(amount)||amount<=0||amount>outstanding+0.005||!Number.isFinite(rate)||rate<=0){setError(t.required);return;}
   setSaving(true);setError("");setNotice("");
   try{
-   const scope=await getErpScope(),prefix=kind==="receipt"?"CR":"CP";
-   const number=prefix+"-"+draft.document_date.replaceAll("-","")+"-"+crypto.randomUUID().slice(0,6).toUpperCase();
+   const scope=await getErpScope();
+   const number=await nextDocumentNumber(kind==="receipt"?"CR":"CP");
    const p_tenders=tenders.map(line=>({payment_method:line.payment_method,cash_box_id:line.payment_method==="cash"?line.account_id:null,bank_account_id:line.payment_method==="cash"?null:line.payment_method==="wallet"?(wallets.find(w=>w.id===line.account_id)?.legacy_bank_account_id||null):line.account_id,currency_code:draft.currency_code,exchange_rate:rate,amount:Number(line.amount),reference_number:(line.payment_method==="bank"||line.payment_method==="check")?line.reference_number||null:null}));
    let result;
    if(accountMode||orderMode){
@@ -742,7 +743,7 @@ export default function TreasuryPage({language,canWrite=false,canSetup=false,vou
   const amount=Number(transferDraft.amount),rate=transferDraft.currency_code===baseCurrency?1:Number(transferDraft.exchange_rate);
   if(transferSource.id===transferDestination.id||transferSource.currency_code!==transferDestination.currency_code||transferSource.currency_code!==transferDraft.currency_code||amount<=0||rate<=0){setError(t.required);return;}
   setSaving(true);setError("");
-  try{const scope=await getErpScope();const number="TR-"+transferDraft.date.replaceAll("-","")+"-"+crypto.randomUUID().slice(0,6).toUpperCase();
+  try{const scope=await getErpScope();const number=await nextDocumentNumber("TR");
    const {error}=await db.rpc("create_cash_transfer_draft",{p_organization_id:scope.organizationId,p_branch_id:scope.branchId,p_transfer_number:number,p_transfer_date:transferDraft.date,p_source_type:transferDraft.source_type==="wallet"?"bank":transferDraft.source_type,p_source_id:transferDraft.source_type==="wallet"?(wallets.find(w=>w.id===transferDraft.source_id)?.legacy_bank_account_id||""):transferDraft.source_id,p_destination_type:transferDraft.destination_type==="wallet"?"bank":transferDraft.destination_type,p_destination_id:transferDraft.destination_type==="wallet"?(wallets.find(w=>w.id===transferDraft.destination_id)?.legacy_bank_account_id||""):transferDraft.destination_id,p_currency_code:transferDraft.currency_code,p_exchange_rate:rate,p_amount:amount,p_reference_number:transferDraft.reference||null,p_notes:transferDraft.notes||null});
    if(error)throw error;setModal(null);setNotice(t.saved);await load();
   }catch(e){setError(getDatabaseError(e,language));}finally{setSaving(false);}

@@ -12,6 +12,7 @@ import MoneyInput from "../../components/MoneyInput";
 import type { Json, Tables } from "../../lib/database.types";
 import { supabase } from "../../lib/supabase";
 import { getErpScope, getDatabaseError, localDateString, fetchAllRows, fetchRowsInChunks, fetchCachedRowsInChunks } from "../../lib/erp";
+import { nextDocumentNumber } from "../../lib/documentNumber";
 import { downloadExcelFile } from "../../lib/export";
 import DateInput from "../../components/DateInput";
 import { useCreateIntent } from "../../lib/createIntent";
@@ -48,7 +49,7 @@ export default function InternalProductionPage({language,canWrite=false,createOn
  const [tab,setTab]=useState<"boms"|"orders">("orders");
  const [products,setProducts]=useState<Product[]>([]),[variants,setVariants]=useState<ProductVariant[]>([]),[warehouses,setWarehouses]=useState<Warehouse[]>([]),[units,setUnits]=useState<Unit[]>([]),[productUnits,setProductUnits]=useState<ProductUnit[]>([]);
  const [boms,setBoms]=useState<Bom[]>([]),[bomLines,setBomLines]=useState<BomLine[]>([]);
- const [orders,setOrders]=useState<Order[]>([]),[orderCount,setOrderCount]=useState(0),[,setMaterials]=useState<Material[]>([]);
+ const [orders,setOrders]=useState<Order[]>([]),[,setOrderCount]=useState(0),[,setMaterials]=useState<Material[]>([]);
  const [,setReceipts]=useState<Receipt[]>([]),[,setCosts]=useState<Cost[]>([]),[baseCurrency,setBaseCurrency]=useState("EGP");
  const [,setReworkMaterials]=useState<ReworkMaterial[]>([]);
  const [query,setQuery]=useState(""),[statusFilter,setStatusFilter]=useState("all"),[bomQuery,setBomQuery]=useState(""),[dateFilterResetKey,setDateFilterResetKey]=useState(0),[dateRange,setDateRange]=useState({from:"",to:""}),[sortKey,setSortKey]=useState<"created"|"number"|"product"|"planned_start"|"planned_quantity"|"produced"|"rejected"|"progress"|"status"|"notes">("number"),[sortDirection,setSortDirection]=useState<"asc"|"desc">("desc"),[loading,setLoading]=useState(true),[saving,setSaving]=useState(false),[actionId,setActionId]=useState("");
@@ -219,9 +220,9 @@ export default function InternalProductionPage({language,canWrite=false,createOn
  const statusText=(s:string)=>s==="draft"?t.draft:s==="released"?t.released:s==="in_progress"?t.inProgress:s==="ready_to_receive"?t.ready:s==="completed"?t.completed:s;
 
  function openBom(){setBomDraft({product_id:"",variant_id:"",output_quantity:"1"});setBomDraftLines([{material_product_id:"",variant_id:"",unit_code:"",quantity:"1",expected_waste_percent:"0"}]);setError("");setModal("bom");}
- function openOrder(){setOrderDraft({product_id:"",variant_id:"",bom_id:"",order_number:"MO-"+new Date().getFullYear()+"-"+String(orderCount+1).padStart(4,"0"),planned_quantity:"1",planned_start:localDateString(),planned_end:"",notes:"",manufacturing_unit_cost:"0"});setError("");setModal("order");}
+ async function openOrder(){let number="";try{number=await nextDocumentNumber("MO");}catch(e){setError(getDatabaseError(e,language));return;}setOrderDraft({product_id:"",variant_id:"",bom_id:"",order_number:number,planned_quantity:"1",planned_start:localDateString(),planned_end:"",notes:"",manufacturing_unit_cost:"0"});setError("");setModal("order");}
  // Dashboard shortcut: same action as this page's own "New production order" button.
- const retryCreateIntent = useCreateIntent("productionOrder", () => { if (!isActive || loading) return false; setTab("orders"); openOrder(); });
+ const retryCreateIntent = useCreateIntent("productionOrder", () => { if (!isActive || loading) return false; setTab("orders"); void openOrder(); });
  useEffect(()=>{ if(isActive && !loading) retryCreateIntent(); },[isActive,loading]);
  async function saveBom(e:FormEvent<HTMLFormElement>){
   e.preventDefault();if(!supabase)return;
@@ -365,7 +366,7 @@ export default function InternalProductionPage({language,canWrite=false,createOn
 
 
  return <section>
-  <div className="module-toolbar"><div><h2>{t.title}</h2><p>{t.subtitle}</p></div><div className="catalog-actions">{tab==="orders"&&<button className="catalog-button export-excel-button" onClick={exportProductionOrders}><FileSpreadsheet size={15}/>{ar?"تصدير Excel":"Export Excel"}</button>}{canWrite&&<button className="catalog-button primary" onClick={tab==="boms"?openBom:openOrder}><Plus size={15}/>{tab==="boms"?t.newBom:t.newOrder}</button>}</div></div>
+  <div className="module-toolbar"><div><h2>{t.title}</h2><p>{t.subtitle}</p></div><div className="catalog-actions">{tab==="orders"&&<button className="catalog-button export-excel-button" onClick={exportProductionOrders}><FileSpreadsheet size={15}/>{ar?"تصدير Excel":"Export Excel"}</button>}{canWrite&&<button className="catalog-button primary" onClick={tab==="boms"?openBom:()=>void openOrder()}><Plus size={15}/>{tab==="boms"?t.newBom:t.newOrder}</button>}</div></div>
   <div className="catalog-summary"><article><span>{t.boms}</span><strong>{activeBoms.length}</strong></article><article><span>{t.orders}</span><strong>{orders.length}</strong></article><article><span>{t.produced}</span><strong className={((orders.reduce((n,o)=>n+Number(o.produced_quantity),0))<0?"negative-value":"")}>{orders.reduce((n,o)=>n+Number(o.produced_quantity),0).toLocaleString("en-US")}</strong></article></div>
   {notice&&<div className="auth-message success">{notice}</div>}{error&&<div className="auth-message error" role="alert">{error}</div>}
   {tab==="orders"&&(()=>{const rejected=orders.filter(o=>Number(o.rejected_quantity)>0);const shortfall=orders.filter(o=>o.status==="completed"&&Number(o.produced_quantity)+Number(o.rejected_quantity)<Number(o.planned_quantity));const over=orders.filter(o=>Number(o.produced_quantity)+Number(o.rejected_quantity)>Number(o.planned_quantity));if(!rejected.length&&!shortfall.length&&!over.length)return null;const names=(list:typeof orders)=>list.slice(0,3).map(o=>shortDocumentNumber(o.order_number)).join(ar?"، ":", ")+(list.length>3?` ${gt.productionDeviationMore}`:"");return <div className="notice" role="status"><span className="notice-dot"/><div><strong>{gt.productionDeviationTitle}</strong>{rejected.length>0&&<div className="caption">{gt.productionDeviationRejected}: {rejected.length} — {names(rejected)}</div>}{shortfall.length>0&&<div className="caption">{gt.productionDeviationShortfall}: {shortfall.length} — {names(shortfall)}</div>}{over.length>0&&<div className="caption">{gt.productionDeviationOver}: {over.length} — {names(over)}</div>}</div></div>;})()}
