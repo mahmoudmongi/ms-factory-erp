@@ -1,0 +1,81 @@
+name: Production Migration (manual)
+# Guarded, manual-only. Requires a successful Production backup run id.
+on:
+  workflow_dispatch:
+    inputs:
+      migrations:
+        description: 'Comma-separated migration filenames under supabase/migrations/'
+        required: true
+        type: string
+      backup_run_id:
+        description: 'Successful Database Backup (Production) run id'
+        required: true
+        type: string
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: production-migrate
+  cancel-in-progress: false
+jobs:
+  migrate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify backup succeeded
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BACKUP_RUN_ID: ${{ inputs.backup_run_id }}
+        run: |
+          set -euo pipefail
+          conclusion=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$BACKUP_RUN_ID" --jq '.conclusion')
+          workflow=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$BACKUP_RUN_ID" --jq '.name')
+          echo "backup run $BACKUP_RUN_ID: $workflow / $conclusion"
+          test "$conclusion" = "success"
+          test "$workflow" = "Database Backup (Production)"
+      - name: Validate Production target and migration list
+        env:
+          DB_URL: ${{ secrets.PRODUCTION_DATABASE_URL }}
+          MIGRATIONS: ${{ inputs.migrations }}
+        run: |
+          set -euo pipefail
+          test -n "${DB_URL:-}"
+          python3 - "$DB_URL" <<'PY'
+          import re, sys, urllib.parse
+          project = "kgnucuzqiauufyiageez"
+          u = urllib.parse.urlsplit(sys.argv[1])
+          if u.scheme not in ("postgres", "postgresql"):
+              raise SystemExit("Refusing: invalid PostgreSQL URL scheme.")
+          host = (u.hostname or "").lower()
+          user = urllib.parse.unquote(u.username or "")
+          direct = host == f"db.{project}.supabase.co" and user == "postgres"
+          pooler = bool(re.fullmatch(r"[a-z0-9-]+\.pooler\.supabase\.com", host)) and user == f"postgres.{project}"
+          if not (direct or pooler):
+              raise SystemExit("Refusing: connection does not identify the approved Production project.")
+          PY
+          python3 - "$MIGRATIONS" <<'PY'
+          import os, sys
+          files = [x.strip() for x in sys.argv[1].split(",") if x.strip()]
+          if not files: raise SystemExit("No migrations supplied.")
+          for f in files:
+              if "/" in f or ".." in f: raise SystemExit(f"Invalid migration name: {f}")
+              if not os.path.isfile(f"supabase/migrations/{f}"): raise SystemExit(f"Missing migration: {f}")
+          print("Migrations:", *files, sep="\n- ")
+          PY
+      - name: Install PostgreSQL client
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client
+      - name: Apply migrations to Production
+        env:
+          DB_URL: ${{ secrets.PRODUCTION_DATABASE_URL }}
+          MIGRATIONS: ${{ inputs.migrations }}
+        run: |
+          set -euo pipefail
+          export PGSSLMODE=require
+          IFS=',' read -ra files <<< "$MIGRATIONS"
+          for raw in "${files[@]}"; do
+            migration="$(echo "$raw" | xargs)"
+            [ -n "$migration" ] || continue
+            echo "Applying $migration"
+            psql "$DB_URL" -v ON_ERROR_STOP=1 -1 -f "supabase/migrations/$migration"
+          done
