@@ -629,17 +629,17 @@ html body #root .erp-period-filter>button.selected {
   button svg, .catalog-button svg, .primary-button svg { width: 16px; height: 16px; flex: 0 0 auto; }
   .menu-toggle, .theme-toggle, .icon-button,
   .table-action, .row-action, .workspace-tab-close {
-    width: 36px;
-    min-width: 36px;
-    height: 36px;
-    min-height: 36px;
+    width: 38px;
+    min-width: 38px;
+    height: 38px;
+    min-height: 38px;
     padding: 7px;
     flex: 0 0 auto;
   }
   .mobile-bottom-nav > button, .bottom-more-wrap > button {
     min-height: 44px;
     padding: 4px 2px;
-    font-size: 10px;
+    font-size: 11px;
   }
   .catalog-actions, .toolbar-actions, .catalog-form-actions,
   .document-actions, .modal-actions, .form-actions {
@@ -728,7 +728,7 @@ textarea {
   td button { min-height: 32px; padding: 5px 7px; font-size: 12px; }
   /* Touch targets on phones stay comfortable even though desktop row
      actions are compact (30px global rule below in the cascade order). */
-  html body #root td .catalog-button:not(.icon-only-action) { min-height: 36px !important; padding: 6px 10px !important; }
+  html body #root td .catalog-button:not(.icon-only-action) { min-height: 38px !important; padding: 6px 10px !important; }
 
   /* Summary cards and charts keep a stable two-column rhythm. */
   .metric-card, .catalog-summary article { min-width: 0; }
@@ -736,6 +736,7 @@ textarea {
   .panel, .catalog-table-panel, .report-filters { border-radius: 11px; }
   .workspace-tabs, .inventory-tabs, .settings-nav, .dashboard-tabs,
   .report-tabs { max-width: 100%; overflow-x: auto; overscroll-behavior-inline: contain; }
+  .dashboard-tabs button { min-height: 38px; }
   .workspace-tabs { scroll-snap-type: x proximity; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
   .workspace-tabs::-webkit-scrollbar { display: none; }
   .workspace-tab { flex: 0 0 auto; scroll-snap-align: start; }
@@ -780,14 +781,14 @@ textarea {
   .one-step-line input, .one-step-line select { min-width: 0; }
   .erp-period-filter { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .erp-period-filter label { grid-column: 1 / -1; }
-  .erp-period-filter > *:last-child, .module-toolbar .catalog-actions > *:last-child { grid-column: 1 / -1; }
+  .erp-period-filter > *:last-child { grid-column: 1 / -1; }
   .report-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px;  }
   .report-filters label:not(:has(.erp-period-filter)) { grid-column: auto !important; }
 }
 @media (max-width: 380px) {
   .content { padding-inline: 9px; }
   .page-heading h1 { font-size: 18px; }
-  .module-toolbar .catalog-actions > button, .toolbar-actions > button { flex: 1 1 calc(50% - 7px); }
+  .toolbar-actions > button { flex: 1 1 calc(50% - 7px); }
   .metric-card, .catalog-summary article { padding: 8px 10px; }
   .metric-card strong, .catalog-summary article strong { font-size: 16px; }
 }
@@ -971,6 +972,9 @@ html body #root .erp-period-dates input:not([type="checkbox"]):not([type="radio"
 }
 .erp-date-shell[data-empty="true"] .erp-date-face { color: var(--erp-muted); }
 .erp-date-shell:not(.is-focused) > input[type="date"]::-webkit-datetime-edit { color: transparent; }
+@media (max-width: 380px) {
+  .erp-date-shell .erp-date-face { left: 6px; font-size: 12px; }
+}
 html body #root .erp-period-dates .erp-date-shell { flex: 1; min-width: 0; }
 html body #root .erp-period-dates .erp-date-shell input { width: 100% !important; }
 @media (max-width: 760px) {
@@ -984,10 +988,10 @@ html body #root .erp-period-dates .erp-date-shell input { width: 100% !important
     overflow-x: visible;
     padding-bottom: 2px;
   }
-  .erp-period-bar > button { min-height: 33px; padding: 5px 11px; font-size: 12.5px; }
+  .erp-period-bar > button { min-height: 38px; padding: 5px 11px; font-size: 12.5px; }
   .erp-period-dates { flex-wrap: nowrap; margin-top: 5px; }
   .erp-period-dates label { flex: 1 1 0; min-width: 0; }
-  html body #root .erp-period-dates input:not([type="checkbox"]):not([type="radio"]) { width: auto; flex: 1; min-width: 0; min-height: 34px !important; padding: 5px 8px !important; }
+  html body #root .erp-period-dates input:not([type="checkbox"]):not([type="radio"]) { width: auto; flex: 1; min-width: 0; min-height: 38px !important; padding: 5px 8px !important; }
   /* Reports period chips: wrap so the last chips are never cut off. */
   .period-filter-actions {
     display: flex !important;
@@ -996,7 +1000,7 @@ html body #root .erp-period-dates .erp-date-shell input { width: 100% !important
     gap: 6px !important;
     padding-bottom: 2px;
   }
-  html body #root .reports-page .period-filter-actions button { flex: 0 0 auto !important; min-height: 33px !important; padding: 5px 11px !important; white-space: nowrap; }
+  html body #root .reports-page .period-filter-actions button { flex: 0 0 auto !important; min-height: 38px !important; padding: 5px 11px !important; white-space: nowrap; }
   .report-filters { display: block !important; margin: 6px 0; padding: 8px 10px; }
   /* Reports filter fields: a readable two-column card on phones. The old
      nowrap/overflow-x row clipped date inputs outside the card and lost the
@@ -1039,14 +1043,15 @@ html body #root .erp-period-dates .erp-date-shell input { width: 100% !important
   /* The free-text results search deserves the whole row (long placeholder). */
   html body #root .reports-page .report-filter-fields > .report-filter-search { grid-column: 1 / -1; }
   html body #root .report-filters input:not([type="checkbox"]):not([type="radio"]),
-  html body #root .report-filters select { min-height: 34px !important; padding: 5px 9px !important; }
+  html body #root .report-filters select { min-height: 38px !important; padding: 5px 9px !important; }
   /* Phones: one grouped native select replaces the desktop report sidebar. */
   html body #root .report-mobile-picker { display: flex; flex-direction: column; gap: 4px; margin: 6px 0 0; color: var(--erp-muted, #64748b); font-size: 11.5px; font-weight: 600; }
   html body #root .report-mobile-picker > select { width: 100%; min-height: 38px; padding: 6px 10px; border: 1px solid var(--erp-border); border-radius: 10px; background: var(--erp-surface); color: var(--erp-text); font: inherit; font-size: 13px; font-weight: 600; }
   html body #root .report-sidebar,
   html body #root .report-sidebar-toggle { display: none !important; }
-  /* Invoice/return register filters: one swipeable row, fixed control widths. */
-  .catalog-filters {
+  /* General catalog filters: one swipeable row, fixed control widths.
+     Invoice registers own a two-column grid in the register block below. */
+  .catalog-filters:not(.register-filters) {
     display: flex !important;
     overscroll-behavior-inline: contain;
     -webkit-overflow-scrolling: touch;
@@ -1055,11 +1060,11 @@ html body #root .erp-period-dates .erp-date-shell input { width: 100% !important
     margin: 0 0 8px !important;
     padding-bottom: 5px;
   }
-  .catalog-filters > * { width: auto !important; }
-  .catalog-filters > button { white-space: nowrap; }
+  .catalog-filters:not(.register-filters) > * { width: auto !important; }
+  .catalog-filters:not(.register-filters) > button { white-space: nowrap; }
   html body #root .catalog-filters input:not([type="checkbox"]):not([type="radio"]),
-  html body #root .catalog-filters select { min-height: 34px !important; padding: 5px 10px !important; }
-  .catalog-filters > button { min-height: 33px; padding: 5px 11px; }
+  html body #root .catalog-filters select { min-height: 38px !important; padding: 5px 10px !important; }
+  .catalog-filters:not(.register-filters) > button { min-height: 38px; padding: 5px 11px; }
 }
 @media (min-width: 761px) {
   /* Register/report inputs keep the taller desktop hit area at every width. */
@@ -1087,10 +1092,10 @@ html body #root .erp-period-dates .erp-date-shell input { width: 100% !important
    (edit/post/approve/save/print/share...) carries a visible text label
    beside its icon. */
 html body #root .catalog-button.icon-only-action {
-  width: 32px !important;
-  min-width: 32px !important;
-  height: 32px !important;
-  min-height: 32px !important;
+  width: 38px !important;
+  min-width: 38px !important;
+  height: 38px !important;
+  min-height: 38px !important;
   padding: 0 !important;
   justify-content: center !important;
   flex: 0 0 auto !important;
@@ -1168,6 +1173,7 @@ html[data-theme="dark"] .auth-card-logo { box-shadow: 0 0 0 1px #3b4b66; }
 
 /* Currency suffixes (e.g. ج.م) stay visually secondary to the amount. */
 .currency-suffix { font-size: .68em; font-weight: 600; opacity: .78; }
+@media (max-width: 760px) { .currency-suffix { font-size: 11px; } }
 
 /* Theme toggle icon is colorful in both modes. */
 html[data-theme="light"] .theme-toggle { color: #a89bff; background: rgba(146,124,255,.16); }
@@ -1181,9 +1187,13 @@ html body #root .product-editor-modal .catalog-form-actions { position: static; 
    table/lines above them (they covered the last rows on narrow screens). */
 html body #root .catalog-modal .catalog-form-actions { position: static; z-index: auto; margin-top: 10px; }
 
-/* Header action bars and same-function buttons are unified everywhere. */
-.module-toolbar .catalog-actions { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.module-toolbar .catalog-actions .catalog-button { height: 38px; }
+/* Header action bars and same-function buttons are unified everywhere.
+   Phones own the same bar as a two-column grid in mobile-ux-overrides.css;
+   this desktop rule must not leak into that breakpoint. */
+@media (min-width: 761px) {
+  .module-toolbar .catalog-actions { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .module-toolbar .catalog-actions .catalog-button { height: 38px; }
+}
 .catalog-button.export-excel-button {
   border-color: #bfe6cf;
 }
@@ -1656,19 +1666,15 @@ html body #root .one-step-line .one-step-discount input { width: 100%; min-width
 /* Mobile: list filters wrap onto stacked rows instead of a sideways swipe
    row, so every control is visible without horizontal scrolling. */
 @media (max-width: 760px) {
-  html body #root .catalog-filters { flex-wrap: wrap !important; overflow-x: visible !important; }
-  html body #root .catalog-filters > * { flex: 1 1 44% !important; min-width: 0 !important; }
-  html body #root .catalog-filters > input[type="number"] { flex: 1 1 44% !important; }
-  html body #root .catalog-filters > input:not([type="number"]):not([type="checkbox"]):not([type="radio"]) { flex-basis: 100% !important; }
-  html body #root .catalog-filters > input[type="checkbox"],
-  html body #root .catalog-filters > input[type="radio"] { flex: 0 0 auto !important; }
+  html body #root .catalog-filters:not(.register-filters) { flex-wrap: wrap !important; overflow-x: visible !important; }
+  html body #root .catalog-filters:not(.register-filters) > * { flex: 1 1 44% !important; min-width: 0 !important; }
+  html body #root .catalog-filters:not(.register-filters) > input[type="number"] { flex: 1 1 44% !important; }
+  html body #root .catalog-filters:not(.register-filters) > input:not([type="number"]):not([type="checkbox"]):not([type="radio"]) { flex-basis: 100% !important; }
+  html body #root .catalog-filters:not(.register-filters) > input[type="checkbox"],
+  html body #root .catalog-filters:not(.register-filters) > input[type="radio"] { flex: 0 0 auto !important; }
   /* An action button never stretches across the row, so the filter panel
      keeps its height for the table. */
-  html body #root .catalog-filters > button { flex: 0 0 auto !important; }
-  /* Invoice register: amount fields and the clear button share one row
-     instead of leaving the button alone on its own row. */
-  html body #root .catalog-filters.register-filters > input[type="number"] { flex: 1 1 30% !important; }
-  html body #root .catalog-filters.register-filters > button { flex: 1 1 33% !important; }
+  html body #root .catalog-filters:not(.register-filters) > button { flex: 0 0 auto !important; }
   html body #root .erp-period-filter { flex-wrap: wrap !important; }
   html body #root .erp-period-filter > * { flex: 1 1 28% !important; min-width: 0 !important; }
 }
@@ -2218,27 +2224,56 @@ html body #root .settings-panel td select { width: 100%; min-width: 0; box-sizin
 
 /* Toolbar date fields (accounting financial-statement "from/to" dates):
    the label sits beside its date box on the same line as the neighbouring
-   select/button, instead of stacking above it and pushing the box down. */
-html body #root .module-toolbar .catalog-actions > label:has(> .erp-date-shell) {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--erp-muted);
-  font-size: 12px;
-  font-weight: 600;
-  white-space: nowrap;
+   select/button, instead of stacking above it and pushing the box down.
+   Phones let the date box shrink inside its grid cell; the fixed 130px
+   desktop box overflowed a 360px screen. */
+@media (min-width: 761px) {
+  html body #root .module-toolbar .catalog-actions > label:has(> .erp-date-shell) {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--erp-muted);
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  html body #root .module-toolbar .catalog-actions > label:has(> .erp-date-shell) > .erp-date-shell {
+    flex: 0 0 130px;
+    width: 130px;
+  }
+  /* That toolbar also packs a report-type select, both date fields, the run
+     button and hide-zero toggles: on narrower screens it may wrap onto a
+     second line instead of squeezing the heading out of the row. */
+  html body #root .module-toolbar .catalog-actions:has(> label > .erp-date-shell) {
+    flex: 0 1 auto;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+  }
 }
-html body #root .module-toolbar .catalog-actions > label:has(> .erp-date-shell) > .erp-date-shell {
-  flex: 0 0 130px;
-  width: 130px;
+@media (max-width: 760px) {
+  html body #root .module-toolbar .catalog-actions > label:has(> .erp-date-shell) {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    min-width: 0;
+    color: var(--erp-muted);
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  html body #root .module-toolbar .catalog-actions > label:has(> .erp-date-shell) > .erp-date-shell {
+    flex: 1 1 auto;
+    width: auto;
+    min-width: 0;
+  }
 }
-/* That toolbar also packs a report-type select, both date fields, the run
-   button and hide-zero toggles: on narrower screens it may wrap onto a
-   second line instead of squeezing the heading out of the row. */
-html body #root .module-toolbar .catalog-actions:has(> label > .erp-date-shell) {
-  flex: 0 1 auto;
-  flex-wrap: wrap;
-  justify-content: flex-start;
+@media (max-width: 380px) {
+  /* A half-row date field is narrower than the native dd/mm/yyyy text at
+     360px; give each date label and its report-type select the full row. */
+  html body #root .module-toolbar .catalog-actions > label:has(> .erp-date-shell),
+  html body #root .module-toolbar .catalog-actions:has(> label > .erp-date-shell) > select {
+    grid-column: 1 / -1;
+  }
 }
 
 /* Subcontract job entry follows the internal production order pattern:
@@ -2691,16 +2726,22 @@ html body #root .catalog-modal .acct-stmt-filters > input:not([type="checkbox"])
   html body #root .catalog-filters.register-filters {
     display: grid !important;
     grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    grid-auto-flow: dense;
     gap: 8px !important;
     overflow: visible !important;
     padding-bottom: 0;
   }
   html body #root .catalog-filters.register-filters > * {
+    grid-column: span 1;
     width: 100% !important;
     min-width: 0 !important;
   }
-  html body #root .catalog-filters.register-filters > input:not([type="number"]),
-  html body #root .catalog-filters.register-filters > .product-picker {
+  /* Search, party picker, warehouse picker and the clear action own a full
+     row. Status and currency then pair together (dense flow) instead of
+     leaving an empty half-row; min/max amounts pair as well. */
+  html body #root .catalog-filters.register-filters > :first-child,
+  html body #root .catalog-filters.register-filters > .product-picker,
+  html body #root .catalog-filters.register-filters > button {
     grid-column: 1 / -1;
   }
 }
@@ -2722,7 +2763,7 @@ html[data-density="compact"] .content .catalog-button { padding: 8px 12px; }
 html[data-density="compact"] .content .panel { padding: clamp(12px, 1.2vw, 17px); }
 html[data-density="compact"] .content .erp-period-filter { margin: 6px 0 8px; }
 html[data-density="compact"] body #root .content .erp-period-bar > button {
-  min-height: 34px !important;
+  min-height: 38px !important;
   padding: 5px 10px !important;
 }
 html[data-density="compact"] .content .notice { margin-top: 8px; padding: 8px 11px; }

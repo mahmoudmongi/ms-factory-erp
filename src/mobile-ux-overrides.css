@@ -143,8 +143,8 @@
   .catalog-form input,.catalog-form select,.catalog-form textarea {  font-size:16px; }
   .one-step-line { display:grid; gap:9px; padding:12px; }
   .one-step-line label:first-child { grid-column:1; }
-  .settings-nav { display:flex; max-width:100%; overflow-x:auto; flex-wrap:nowrap; gap:6px; padding-bottom:5px; -webkit-overflow-scrolling:touch; }
-  .settings-nav button { flex:0 0 auto; min-height:38px; white-space:nowrap; }
+  .settings-nav { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); max-width:100%; overflow:visible; gap:6px; padding-bottom:0; }
+  .settings-nav button { min-width:0; min-height:38px; white-space:normal; justify-content:flex-start; text-align:start; }
   .modal-backdrop { align-items:flex-end; padding:0; }
   html[data-theme="dark"] .mobile-bottom-nav {   box-shadow:0 -5px 22px #0005; }
 }
@@ -183,23 +183,30 @@
 }
 
 
-/* Prevent the header controls and branch selector from colliding on narrow phones. */
+/* Prevent the header controls and branch selector from colliding on narrow phones.
+   The brand keeps its full name; the subtitle and the "branch" caption are
+   redundant on a phone and are removed so the branch value stays readable. */
 @media (max-width:480px) {
+  .topbar { gap:6px; padding-inline:10px; }
   .brand-copy { min-width:0; flex:1 1 auto; }
-  .brand-copy strong { max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .brand-copy strong { max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:13px; }
+  .brand-copy span { display:none; }
   .topbar-spacer { min-width:0; }
-  .branch-selector-wrap { min-width:0; max-width:132px; }
-  .branch-selector { width:100%; min-width:0; max-width:100%; }
+  .branch-selector-wrap { min-width:0; max-width:92px; gap:0; }
+  .branch-selector-wrap>span { display:none; }
+  .branch-selector-wrap>strong { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:11px; }
+  .branch-selector { width:100%; min-width:0; max-width:100%; padding:6px; font-size:11px; }
 }
 @media (max-width:380px) {
-  .topbar { gap:5px; padding-inline:8px; }
-  .menu-toggle,.theme-toggle { width:34px; height:34px; min-height:34px; flex:0 0 34px; }
-  .brand-mark { width:32px; height:32px; flex:0 0 32px; }
+  .topbar { gap:4px; padding-inline:8px; }
+  .menu-toggle,.theme-toggle { width:38px; height:38px; min-height:38px; flex:0 0 38px; }
+  .brand-mark { width:30px; height:30px; flex:0 0 30px; }
   .brand-copy { min-width:0; flex:1 1 auto; }
   .brand-copy strong { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:12px; }
-  .branch-selector-wrap { flex:0 1 82px; min-width:0; max-width:82px; }
+  .branch-selector-wrap { flex:0 1 68px; min-width:0; max-width:68px; }
   .branch-selector-wrap>span { display:none; }
-  .branch-selector { min-width:0; width:100%; max-width:100%; padding:6px 4px; font-size:11px; }
+  .branch-selector-wrap>strong { font-size:11px; }
+  .branch-selector { min-width:0; width:100%; max-width:100%; padding:5px 4px; font-size:10.5px; }
   .topbar-spacer { display:none; }
 }
 

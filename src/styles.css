@@ -74,7 +74,7 @@ th, td { padding: 12px 9px; border-bottom: 1px solid #edf0f4; text-align: start;
 @media (min-width: 761px) and (max-width: 1100px) { .metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); } .lower-grid { grid-template-columns: 1fr; } }
 @media (max-width: 760px) { .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); } .lower-grid { grid-template-columns: 1fr; } }
 @media (max-width: 760px) { .environment-label { display: none; } .layout { grid-template-columns: 1fr; } .sidebar {   border-bottom: 1px solid #e6eaf0; } .nav-item { width: auto; min-width: max-content;  } .page-heading { align-items: flex-start; flex-direction: column; } }
-@media (max-width: 430px) { .metrics { gap: 9px; } .brand-copy span { display: none; } .brand-copy strong { font-size: 16px; } }
+@media (max-width: 430px) { .metrics { gap: 9px; } }
 
 
 /* Product catalog module */
@@ -237,16 +237,14 @@ input, select, textarea { max-width:100%; }
     .catalog-table-panel { padding:0; }
 }
 @media (max-width:480px) {
-  .topbar { gap:7px; }
-  .brand-copy strong { font-size:15px; }
   .language-button { min-height:38px; padding:7px 9px; font-size:12px; }
   .content { padding-inline:10px; }
   .metrics { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
   .metric-top { font-size:11px; }
   .metric-icon { width:30px; height:30px; }
   .module-toolbar { align-items:stretch; }
-  .module-toolbar .catalog-actions, .catalog-form-actions { flex-wrap:wrap; }
-  .module-toolbar .catalog-actions > *, .catalog-form-actions > * { min-width:0; }
+  .catalog-form-actions { flex-wrap:wrap; }
+  .catalog-form-actions > * { min-width:0; }
   .catalog-search { width:100%; }
   .catalog-summary { gap:8px; }
   .report-filters { display:grid; grid-template-columns:1fr; }
@@ -255,7 +253,6 @@ input, select, textarea { max-width:100%; }
   .auth-card { padding:23px 16px; }
 }
 @media (max-width:360px) {
-  .brand-copy span { display:none; }
   .nav-item { padding-inline:8px; font-size:12px; }
   .nav-item svg { width:16px; height:16px; }
   .metrics { grid-template-columns:1fr 1fr; }
