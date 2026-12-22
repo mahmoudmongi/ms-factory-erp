@@ -1,0 +1,697 @@
+{
+  "policy_ref": "AGENTS.md#سياسة-أولوية-المهارات",
+  "inventory_doc": ".agents/SKILL_INVENTORY.md",
+  "last_updated": "2026-12-22",
+  "priority_order": [
+    {
+      "priority": 1,
+      "category": "claude-code",
+      "description": "Claude Code Skills — highest priority"
+    },
+    {
+      "priority": 2,
+      "category": "gpt-compatible",
+      "description": "GPT-compatible / Generic Agent Skills — second priority"
+    },
+    {
+      "priority": 3,
+      "category": "openhands-native",
+      "description": "OpenHands Native + project-custom skills — third priority"
+    }
+  ],
+  "rules": [
+    "Search Claude Code first, then GPT-compatible, then OpenHands Native.",
+    "Prefer the highest-priority source when multiple skills cover the same task.",
+    "A lower-priority skill may supplement only with genuinely different, non-conflicting capability.",
+    "A lower-priority skill must never override a higher-priority skill.",
+    "Do not load redundant skills.",
+    "Project rules and accounting/inventory/security invariants always override any skill.",
+    "Priority is defined here and in AGENTS.md, never inferred from folder names."
+  ],
+  "skills": [
+    {
+      "name": "agent-memory",
+      "source": "OpenHands/extensions",
+      "category": "Memory / Platform",
+      "priority": 3,
+      "status": "installed",
+      "triggers": [
+        "/remember"
+      ],
+      "notes": ""
+    },
+    {
+      "name": "code-review",
+      "source": "OpenHands/extensions",
+      "category": "Software Engineering / Review",
+      "priority": 3,
+      "status": "installed",
+      "triggers": [
+        "/codereview",
+        "/codereview-roasted"
+      ],
+      "notes": ""
+    },
+    {
+      "name": "code-simplifier",
+      "source": "OpenHands/extensions",
+      "category": "Software Engineering / Refactoring",
+      "priority": 3,
+      "status": "installed",
+      "triggers": [
+        "/simplify"
+      ],
+      "notes": ""
+    },
+    {
+      "name": "deno",
+      "source": "OpenHands/extensions",
+      "category": "Runtime / Deno",
+      "priority": 3,
+      "status": "installed",
+      "triggers": [
+        "deno",
+        "deno.json",
+        "deno.jsonc",
+        "deno.lock"
+      ],
+      "notes": ""
+    },
+    {
+      "name": "frontend-design",
+      "source": "OpenHands/extensions",
+      "category": "UI/UX",
+      "priority": 3,
+      "status": "installed",
+      "triggers": [],
+      "notes": ""
+    },
+    {
+      "name": "github-actions",
+      "source": "OpenHands/extensions",
+      "category": "CI/CD",
+      "priority": 3,
+      "status": "installed",
+      "triggers": [
+        "github actions",
+        "github workflow",
+        "actions workflow",
+        "gh actions",
+        ".github/workflows"
+      ],
+      "notes": ""
+    },
+    {
+      "name": "npm",
+      "source": "OpenHands/extensions",
+      "category": "Package Management",
+      "priority": 3,
+      "status": "installed",
+      "triggers": [
+        "npm"
+      ],
+      "notes": ""
+    },
+    {
+      "name": "security",
+      "source": "OpenHands/extensions",
+      "category": "Security",
+      "priority": 3,
+      "status": "installed",
+      "triggers": [
+        "security",
+        "vulnerability",
+        "authentication",
+        "authorization",
+        "permissions",
+        "csp",
+        "xss",
+        "secrets",
+        "owasp",
+        "rate limit"
+      ],
+      "notes": ""
+    },
+    {
+      "name": "skill-creator",
+      "source": "OpenHands/extensions",
+      "category": "Meta / Skill Authoring",
+      "priority": 3,
+      "status": "installed",
+      "triggers": [],
+      "notes": ""
+    },
+    {
+      "name": "technical-writing",
+      "source": "OpenHands/extensions",
+      "category": "Documentation",
+      "priority": 3,
+      "status": "installed",
+      "triggers": [],
+      "notes": ""
+    },
+    {
+      "name": "machine-learning-engineer",
+      "source": "jshearin01/agent-skills",
+      "category": "Machine Learning",
+      "priority": 2,
+      "status": "installed",
+      "triggers": [],
+      "notes": "Generic AgentSkill (GPT-compatible)"
+    },
+    {
+      "name": "ms-factory-erp-architect",
+      "source": "ms-factory-erp (custom)",
+      "category": "ERP / Architecture",
+      "priority": 3,
+      "status": "installed",
+      "triggers": [
+        "erp-architect",
+        "/erp-architect",
+        "erp architecture",
+        "module dependencies",
+        "module dependency"
+      ],
+      "notes": "project-specific"
+    },
+    {
+      "name": "ms-factory-supabase-expert",
+      "source": "ms-factory-erp (custom)",
+      "category": "Database / Supabase",
+      "priority": 3,
+      "status": "installed",
+      "triggers": [
+        "supabase",
+        "postgres",
+        "postgresql",
+        "rls",
+        "row level security",
+        "security definer",
+        "security invoker",
+        "migration",
+        "rpc"
+      ],
+      "notes": "project-specific"
+    },
+    {
+      "name": "ms-factory-accounting-expert",
+      "source": "ms-factory-erp (custom)",
+      "category": "ERP / Accounting",
+      "priority": 3,
+      "status": "installed",
+      "triggers": [
+        "accounting",
+        "journal",
+        "trial balance",
+        "financial period",
+        "invoice settlement",
+        "vat",
+        "reversal"
+      ],
+      "notes": "project-specific"
+    },
+    {
+      "name": "ms-factory-inventory-expert",
+      "source": "ms-factory-erp (custom)",
+      "category": "ERP / Inventory & Manufacturing",
+      "priority": 3,
+      "status": "installed",
+      "triggers": [
+        "inventory",
+        "stock",
+        "warehouse",
+        "fifo",
+        "custody",
+        "wip",
+        "production receipt"
+      ],
+      "notes": "project-specific"
+    },
+    {
+      "name": "ms-factory-ml-expert",
+      "source": "ms-factory-erp (custom)",
+      "category": "ML / ERP Forecasting",
+      "priority": 3,
+      "status": "installed",
+      "triggers": [
+        "machine learning",
+        "forecast",
+        "predict",
+        "anomaly",
+        "time series",
+        "xgboost",
+        "pytorch"
+      ],
+      "notes": "project-specific"
+    },
+    {
+      "name": "agent-readiness-report",
+      "source": "OpenHands/extensions (plugin onboarding)",
+      "category": "Meta / Onboarding",
+      "priority": 3,
+      "status": "installed",
+      "triggers": [],
+      "notes": ""
+    },
+    {
+      "name": "improve-agent-readiness",
+      "source": "OpenHands/extensions (plugin onboarding)",
+      "category": "Meta / Onboarding",
+      "priority": 3,
+      "status": "installed",
+      "triggers": [],
+      "notes": ""
+    },
+    {
+      "name": "setup-agents-md",
+      "source": "OpenHands/extensions (plugin onboarding)",
+      "category": "Meta / Onboarding",
+      "priority": 3,
+      "status": "installed",
+      "triggers": [],
+      "notes": ""
+    },
+    {
+      "name": "setup-openhands",
+      "source": "OpenHands/extensions (plugin onboarding)",
+      "category": "Meta / Onboarding",
+      "priority": 3,
+      "status": "installed",
+      "triggers": [],
+      "notes": ""
+    },
+    {
+      "name": "setup-pr-review",
+      "source": "OpenHands/extensions (plugin onboarding)",
+      "category": "Meta / PR Review",
+      "priority": 3,
+      "status": "disabled",
+      "triggers": [],
+      "notes": "disabled via disabled_skills; conflicts with no-PR policy"
+    },
+    {
+      "name": "react-patterns",
+      "source": "affaan-m/everything-claude-code",
+      "category": "Software Engineering / React",
+      "priority": 1,
+      "status": "pending_approval",
+      "triggers": [],
+      "notes": ""
+    },
+    {
+      "name": "react-performance",
+      "source": "affaan-m/everything-claude-code",
+      "category": "Software Engineering / React Performance",
+      "priority": 1,
+      "status": "pending_approval",
+      "triggers": [],
+      "notes": ""
+    },
+    {
+      "name": "typescript-patterns",
+      "source": "affaan-m/everything-claude-code",
+      "category": "Software Engineering / TypeScript",
+      "priority": 1,
+      "status": "pending_approval",
+      "triggers": [],
+      "notes": ""
+    },
+    {
+      "name": "vite-patterns",
+      "source": "affaan-m/everything-claude-code",
+      "category": "Software Engineering / Vite",
+      "priority": 1,
+      "status": "pending_approval",
+      "triggers": [],
+      "notes": ""
+    },
+    {
+      "name": "webapp-testing",
+      "source": "anthropics/skills",
+      "category": "Software Engineering / Testing",
+      "priority": 1,
+      "status": "pending_approval",
+      "triggers": [],
+      "notes": ""
+    },
+    {
+      "name": "supabase",
+      "source": "supabase/agent-skills",
+      "category": "Database / Supabase",
+      "priority": 1,
+      "status": "pending_approval",
+      "triggers": [],
+      "notes": ""
+    },
+    {
+      "name": "supabase-postgres-best-practices",
+      "source": "supabase/agent-skills",
+      "category": "Database / PostgreSQL",
+      "priority": 1,
+      "status": "pending_approval",
+      "triggers": [],
+      "notes": ""
+    },
+    {
+      "name": "database-migrations",
+      "source": "affaan-m/everything-claude-code",
+      "category": "Database / Migrations",
+      "priority": 1,
+      "status": "pending_approval",
+      "triggers": [],
+      "notes": ""
+    },
+    {
+      "name": "inventory-demand-planning",
+      "source": "affaan-m/everything-claude-code",
+      "category": "ERP / Demand Planning",
+      "priority": 1,
+      "status": "pending_approval",
+      "triggers": [],
+      "notes": ""
+    },
+    {
+      "name": "production-scheduling",
+      "source": "affaan-m/everything-claude-code",
+      "category": "ERP / Manufacturing",
+      "priority": 1,
+      "status": "pending_approval",
+      "triggers": [],
+      "notes": ""
+    },
+    {
+      "name": "returns-reverse-logistics",
+      "source": "affaan-m/everything-claude-code",
+      "category": "ERP / Returns",
+      "priority": 1,
+      "status": "pending_approval",
+      "triggers": [],
+      "notes": ""
+    },
+    {
+      "name": "quality-nonconformance",
+      "source": "affaan-m/everything-claude-code",
+      "category": "ERP / Quality",
+      "priority": 1,
+      "status": "pending_approval",
+      "triggers": [],
+      "notes": ""
+    },
+    {
+      "name": "metric-reconciliation",
+      "source": "affaan-m/everything-claude-code",
+      "category": "ERP / Financial Reporting",
+      "priority": 1,
+      "status": "pending_approval",
+      "triggers": [],
+      "notes": ""
+    },
+    {
+      "name": "mle-workflow",
+      "source": "affaan-m/everything-claude-code",
+      "category": "Machine Learning / MLOps",
+      "priority": 1,
+      "status": "pending_approval",
+      "triggers": [],
+      "notes": ""
+    },
+    {
+      "name": "pytorch-patterns",
+      "source": "affaan-m/everything-claude-code",
+      "category": "Machine Learning / PyTorch",
+      "priority": 1,
+      "status": "pending_approval",
+      "triggers": [],
+      "notes": ""
+    },
+    {
+      "name": "ml-adoption-playbook",
+      "source": "affaan-m/everything-claude-code",
+      "category": "Machine Learning / Adoption",
+      "priority": 1,
+      "status": "pending_approval",
+      "triggers": [],
+      "notes": ""
+    },
+    {
+      "name": "differential-review",
+      "source": "trailofbits/skills",
+      "category": "Security / Code Review",
+      "priority": 1,
+      "status": "pending_approval",
+      "triggers": [],
+      "notes": ""
+    },
+    {
+      "name": "semgrep",
+      "source": "trailofbits/skills",
+      "category": "Security / SAST",
+      "priority": 1,
+      "status": "pending_approval",
+      "triggers": [],
+      "notes": ""
+    },
+    {
+      "name": "supply-chain-risk-auditor",
+      "source": "trailofbits/skills",
+      "category": "Security / Supply Chain",
+      "priority": 1,
+      "status": "pending_approval",
+      "triggers": [],
+      "notes": ""
+    },
+    {
+      "name": "sharp-edges",
+      "source": "trailofbits/skills",
+      "category": "Security / API Safety",
+      "priority": 1,
+      "status": "pending_approval",
+      "triggers": [],
+      "notes": ""
+    },
+    {
+      "name": "fp-check",
+      "source": "trailofbits/skills",
+      "category": "Security / False Positives",
+      "priority": 1,
+      "status": "pending_approval",
+      "triggers": [],
+      "notes": ""
+    },
+    {
+      "name": "agentic-actions-auditor",
+      "source": "trailofbits/skills",
+      "category": "Security / GitHub Actions",
+      "priority": 1,
+      "status": "pending_approval",
+      "triggers": [],
+      "notes": ""
+    },
+    {
+      "name": "ui-ux-pro-max",
+      "source": "nextlevelbuilder/ui-ux-pro-max-skill",
+      "category": "UI/UX / Design Intelligence",
+      "priority": 1,
+      "status": "pending_approval",
+      "triggers": [],
+      "notes": ""
+    },
+    {
+      "name": "design-system",
+      "source": "nextlevelbuilder/ui-ux-pro-max-skill",
+      "category": "UI/UX / Design System",
+      "priority": 1,
+      "status": "pending_approval",
+      "triggers": [],
+      "notes": ""
+    },
+    {
+      "name": "make-interfaces-feel-better",
+      "source": "affaan-m/everything-claude-code",
+      "category": "UI/UX / Polish",
+      "priority": 1,
+      "status": "pending_approval",
+      "triggers": [],
+      "notes": ""
+    },
+    {
+      "name": "frontend-a11y",
+      "source": "affaan-m/everything-claude-code",
+      "category": "UI/UX / Accessibility",
+      "priority": 1,
+      "status": "pending_approval",
+      "triggers": [],
+      "notes": ""
+    },
+    {
+      "name": "i18n-sync",
+      "source": "affaan-m/everything-claude-code",
+      "category": "UI/UX / i18n & RTL",
+      "priority": 1,
+      "status": "pending_approval",
+      "triggers": [],
+      "notes": ""
+    },
+    {
+      "name": "change-impact",
+      "source": "affaan-m/everything-claude-code",
+      "category": "Software Engineering / Impact Analysis",
+      "priority": 1,
+      "status": "optional",
+      "triggers": [],
+      "notes": ""
+    },
+    {
+      "name": "module-regression",
+      "source": "affaan-m/everything-claude-code",
+      "category": "Software Engineering / Regression",
+      "priority": 1,
+      "status": "optional",
+      "triggers": [],
+      "notes": ""
+    },
+    {
+      "name": "audit-context-building",
+      "source": "trailofbits/skills",
+      "category": "Security / Audit Context",
+      "priority": 1,
+      "status": "optional",
+      "triggers": [],
+      "notes": ""
+    },
+    {
+      "name": "cvss-scoring",
+      "source": "trailofbits/skills",
+      "category": "Security / Scoring",
+      "priority": 1,
+      "status": "optional",
+      "triggers": [],
+      "notes": ""
+    },
+    {
+      "name": "ms-factory-erp-forecasting",
+      "source": "ms-factory-erp (custom)",
+      "category": "ML / ERP Forecasting",
+      "priority": 3,
+      "status": "optional",
+      "triggers": [],
+      "notes": "custom proposed skill"
+    }
+  ],
+  "compatibility_notes": [
+    "Claude Code-specific frontmatter (allowed-tools, argument-hint, metadata) is preserved but not enforced by OpenHands.",
+    "agents/openai.yaml and skill scripts are preserved as supporting files and are not executed automatically.",
+    "Claude Code hooks/commands/MCP are not activated by OpenHands.",
+    "Project rules and accounting/inventory/security invariants override all skills."
+  ],
+  "agents": [
+    {
+      "name": "project-architect",
+      "file": ".agents/agents/project-architect.md",
+      "tools": [
+        "terminal"
+      ],
+      "skills": [
+        "ms-factory-erp-architect",
+        "code-review",
+        "technical-writing"
+      ],
+      "permission_mode": "never_confirm",
+      "discovery": "verified",
+      "last_validation": "2026-12-22"
+    },
+    {
+      "name": "backend-engineer",
+      "file": ".agents/agents/backend-engineer.md",
+      "tools": [
+        "terminal",
+        "file_editor"
+      ],
+      "skills": [
+        "ms-factory-accounting-expert",
+        "ms-factory-inventory-expert",
+        "ms-factory-supabase-expert",
+        "code-review",
+        "security",
+        "deno"
+      ],
+      "permission_mode": "never_confirm",
+      "discovery": "verified",
+      "last_validation": "2026-12-22"
+    },
+    {
+      "name": "frontend-engineer",
+      "file": ".agents/agents/frontend-engineer.md",
+      "tools": [
+        "terminal",
+        "file_editor",
+        "browser_tool_set"
+      ],
+      "skills": [
+        "frontend-design",
+        "technical-writing",
+        "code-review"
+      ],
+      "permission_mode": "never_confirm",
+      "discovery": "verified",
+      "last_validation": "2026-12-22"
+    },
+    {
+      "name": "database-security-engineer",
+      "file": ".agents/agents/database-security-engineer.md",
+      "tools": [
+        "terminal",
+        "file_editor"
+      ],
+      "skills": [
+        "ms-factory-supabase-expert",
+        "security",
+        "ms-factory-accounting-expert",
+        "ms-factory-inventory-expert"
+      ],
+      "permission_mode": "never_confirm",
+      "discovery": "verified",
+      "last_validation": "2026-12-22"
+    },
+    {
+      "name": "qa-test-engineer",
+      "file": ".agents/agents/qa-test-engineer.md",
+      "tools": [
+        "terminal",
+        "file_editor",
+        "browser_tool_set"
+      ],
+      "skills": [
+        "code-review",
+        "ms-factory-accounting-expert",
+        "ms-factory-inventory-expert",
+        "security"
+      ],
+      "permission_mode": "never_confirm",
+      "discovery": "verified",
+      "last_validation": "2026-12-22"
+    },
+    {
+      "name": "independent-reviewer",
+      "file": ".agents/agents/independent-reviewer.md",
+      "tools": [
+        "terminal"
+      ],
+      "skills": [
+        "code-review",
+        "security",
+        "ms-factory-accounting-expert",
+        "ms-factory-inventory-expert",
+        "ms-factory-erp-architect"
+      ],
+      "permission_mode": "never_confirm",
+      "discovery": "verified",
+      "last_validation": "2026-12-22"
+    }
+  ],
+  "orchestrator": {
+    "script": ".agents/orchestrator/run_agent.py",
+    "mechanism": "independent child conversations with NeverConfirm + system_message_suffix + Skill objects",
+    "doc": "docs/MULTI_AGENT_ORCHESTRATION.md"
+  }
+}

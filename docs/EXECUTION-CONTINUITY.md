@@ -1003,3 +1003,39 @@ Runtime limitations: this session has no Supabase Edge Function invoke/HTTP acti
   - Both are Wrangler-uploaded versions; version metadata does not expose a Git commit SHA, so no source SHA is inferred.
 - The code HEAD before documentation-only status updates (8f440d69a4cdaad69db5a8aa3beff33969fe3e29) has a fully green CI run 50843288299 across all three jobs. The later commits only append continuity/status documentation; GitHub returned no workflow run for the latest docs-only HEAD.
 - Browser connector was retried and again returned: Browser access requires the originating browser context. UI E2E and R3 Dashboard settings remain blocked by lack of a usable originating browser session; no UI actions were claimed.
+
+## 2026-12-22 — Checkpoint: Multi-Agent Orchestration
+
+### الحالة الحالية
+- Main Orchestrator + 6 وكلاء فرعيين.
+- التفويض عبر محادثات فرعية مستقلة (NeverConfirm + system_message_suffix + Skill objects).
+- سكربت التنسيق: `.agents/orchestrator/run_agent.py`.
+- التوثيق: `docs/MULTI_AGENT_ORCHESTRATION.md`.
+
+### المكتمل
+- اكتشاف البيئة (OpenHands 1.73.1، local).
+- تعريفات الوكلاء واكتشافها 6/6.
+- سجل المهارات + مصفوفة الإسناد.
+- تفويض فردي + 3 مهام متوازية finished.
+- مراجعة مستقلة finished (CHANGES REQUIRED).
+- فشل موثق (MaxIterations + task confirmation).
+- تحقق Git/سلامة (main فقط، لا تغييرات src/migrations/workflows).
+
+### المتبقي
+- تثبيت مهارات Claude Code الـ27 (بانتظار الموافقة).
+- اختبار المتصفح على التطبيق.
+- اختبار كتابة متسلسلة + ملكية ملفات.
+- commit/push (بانتظار الموافقة).
+
+### القيود
+- `task` tool sub-agent actions blocked by interactive confirmation.
+- MaxIterations/context للمهام الواسعة.
+- لا worktrees/branches وفق قواعد المشروع.
+
+### الملفات المتغيرة
+- `AGENTS.md` (سياسة أولوية المهارات + إشارة للنظام).
+- `.agents/agents/*.md` (6).
+- `.agents/orchestrator/run_agent.py`.
+- `.agents/SKILL_INVENTORY.md` + `.agents/skills-inventory.json`.
+- `docs/MULTI_AGENT_ORCHESTRATION.md`.
+- ملفات الاستمرارية هذه.

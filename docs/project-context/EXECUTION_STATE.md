@@ -45,3 +45,13 @@
 ## تحديث توثيقي لاحق
 - تمت إضافة `docs/project-context/NEW_CHAT_PROMPT.md` كنص جاهز لبدء المحادثة الجديدة، وربطه من MASTER_CONTEXT.
 - تم التحقق من وجود الملفات السبعة على main بعد الكتابة. آخر تحديث لهذه اللقطة لا يغير كود التطبيق أو قاعدة البيانات.
+
+## تحديث 2026-12-22 — نظام الوكلاء المتعددين (متحقق)
+
+- 6 وكلاء فرعيين في `.agents/agents/` اكتُشفوا 6/6 عبر `POST /api/sub-agents`.
+- التفويض الفعلي عبر محادثات فرعية مستقلة (`.agents/orchestrator/run_agent.py`) بعد تعذّر إجراءات `task` tool بسبب تأكيد تفاعلي غير متاح.
+- 3 مهام قراءة متوازية انتهت `finished`: `7a57cb7b-de92-495c-af3c-42b538d4481c` (architect)، `7cdd7a21-343f-4a87-abd1-4cb49a7e87cf` (backend)، `67c8c7ec-525e-4b03-94aa-5c5baca61df8` (qa).
+- مراجعة مستقلة `finished` — **CHANGES REQUIRED**: `3b8d7f6c-c5c7-42a9-98b4-b74608708d8a`.
+- فشل موثق: `MaxIterationsReached` في `d7f80142-ff7f-4404-aed1-c2b65767569d`، ورفض تأكيد في `6f26d242-8d9f-45cc-a1d1-c6900f018fa3`.
+- لا تغييرات في `src/` أو `supabase/migrations/` أو `.github/workflows/`؛ `main` فقط، لا branches/worktrees.
+- التفاصيل: `docs/MULTI_AGENT_ORCHESTRATION.md`.
