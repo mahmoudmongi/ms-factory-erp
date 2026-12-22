@@ -1,5 +1,8 @@
 # FINAL DEPLOYMENT REPORT — MS Factory ERP
 
+> **سجل تاريخي — لا يمثل الحالة الحالية.** الحالة الحالية في `docs/FINAL_DELIVERY_REVIEW_2026-12-21.md` و`docs/UAT_2026-12-21.md` و`PROJECT_LOG.md` و`README.md`.
+
+
 **As of:** 2026-12-20 09:40 +02:00  
 **Overall:** `NOT READY — REMAINING BLOCKERS`
 

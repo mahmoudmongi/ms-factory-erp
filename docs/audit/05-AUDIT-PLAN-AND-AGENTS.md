@@ -1,5 +1,8 @@
 # خطة التدقيق التفصيلية وخطة عمل الوكلاء — Production Readiness Audit
 
+> **لقطة تاريخية — لا تصف الحالة الحالية.** هذا الملف محفوظ كسجل تدقيق قديم فقط. الحالة الحالية في `docs/FINAL_DELIVERY_REVIEW_2026-12-21.md` و`docs/UAT_2026-12-21.md` و`PROJECT_LOG.md` و`README.md` و`docs/ARCHITECTURE.md`.
+
+
 > الفرع المعتمد: `development-next` · خط الأساس: `cdb7447` · المرحلة: فحص وتوثيق فقط (لا كود، لا Production، لا دمج، لا GitHub Actions). انظر قواعد النطاق في `00-BASELINE-REPORT.md` §1.
 
 ## 1) نموذج العمل ووكلاء التدقيق

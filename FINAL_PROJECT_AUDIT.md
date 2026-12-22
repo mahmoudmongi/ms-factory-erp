@@ -1,5 +1,8 @@
 # FINAL PROJECT AUDIT — MS Factory ERP
 
+> **سجل تاريخي — لا يمثل الحالة الحالية.** الحالة الحالية في `docs/FINAL_DELIVERY_REVIEW_2026-12-21.md` و`docs/UAT_2026-12-21.md` و`PROJECT_LOG.md` و`README.md`.
+
+
 **Assessment time:** 2026-12-20 09:40 +02:00  
 **Status:** `NOT READY — REMAINING BLOCKERS`  
 **Repository branch:** `development-next`  

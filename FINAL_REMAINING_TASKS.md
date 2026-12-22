@@ -1,5 +1,8 @@
 # FINAL REMAINING TASKS — MS Factory ERP
 
+> **سجل تاريخي — لا يمثل الحالة الحالية.** الحالة الحالية في `docs/FINAL_DELIVERY_REVIEW_2026-12-21.md` و`docs/UAT_2026-12-21.md` و`PROJECT_LOG.md` و`README.md`.
+
+
 **Overall status:** `NOT READY — EXTERNAL APPROVALS / ACCOUNTING EVIDENCE / MIGRATION HISTORY REMAIN`  
 **Last live verification:** 2026-12-21
 

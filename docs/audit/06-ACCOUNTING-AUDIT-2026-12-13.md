@@ -1,5 +1,8 @@
 # تقرير التدقيق المحاسبي المستقل — MS Factory ERP
 
+> **لقطة تاريخية — لا تصف الحالة الحالية.** هذا الملف محفوظ كسجل تدقيق قديم فقط. الحالة الحالية في `docs/FINAL_DELIVERY_REVIEW_2026-12-21.md` و`docs/UAT_2026-12-21.md` و`PROJECT_LOG.md` و`README.md` و`docs/ARCHITECTURE.md`.
+
+
 - **التاريخ:** 2026-12-13
 - **النطاق:** مراجعة محاسبية كاملة للكود (React/TypeScript) وقاعدة البيانات (Supabase QA: `kgnucuzqiauufyiageez`) والهجرات (migrations) وRPCs والتقارير — لا الواجهات فقط.
 - **الفرع والنسخة:** `development-next` عند الالتزام `881e668`.
