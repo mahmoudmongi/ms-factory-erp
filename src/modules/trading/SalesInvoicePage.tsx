@@ -283,6 +283,8 @@ const registerKey=operationalKey+"register:"+filterKey;
   }catch(e){if(token===loadTokenRef.current){setError(getDatabaseError(e,language));setLoading(false);}}
  }
  useErpRealtimeRefresh(() => { detailLoadedIds.current.clear(); invalidateQueryCache("erp-reference:"); invalidateQueryCache("erp-sales-operational:"); if(isActive)void load(true); }, ["documents","stock_movements","journals","sales_deliveries","sales_returns","cash_documents","products","product_variants","product_units","parties","warehouses","currencies","units_of_measure"], isActive);
+ const wasActiveRef=useRef(isActive);
+ useEffect(()=>{if(isActive&&!wasActiveRef.current)void load(true);wasActiveRef.current=isActive;},[isActive]);
  useEffect(()=>{setInvoicePage(0);},[invoiceSearch,invoiceStatus,invoiceParty,invoiceCurrency,invoiceWarehouse,invoiceMin,invoiceMax,dateRange.from,dateRange.to,invoiceSortKey,invoiceSortDirection]);
  // The first load runs immediately; only later filter/page changes are
  // debounced so typing in the search box cannot fire a request per keystroke.

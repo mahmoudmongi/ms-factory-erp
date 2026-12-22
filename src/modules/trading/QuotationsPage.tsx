@@ -13,7 +13,7 @@ import SearchSelect from "../../components/SearchSelect";
 type Party = Pick<Tables<"parties">, "id" | "name_ar" | "name_en" | "party_kind" | "payment_terms_days">;
 type Variant = Pick<Tables<"product_variants">, "id" | "product_id" | "size_code" | "color_code" | "barcode">;
 type ProductUnit = Pick<Tables<"product_units">, "id" | "product_id" | "unit_code" | "conversion_to_base" | "is_sales_unit">;
-type Product = Pick<Tables<"products">, "id" | "sku" | "name_ar" | "name_en" | "base_unit"> & {
+type Product = Pick<Tables<"products">, "id" | "sku" | "name_ar" | "name_en" | "base_unit" | "default_warehouse_id"> & {
   product_variants: Variant[];
   product_units: ProductUnit[];
 };
@@ -184,8 +184,8 @@ export default function QuotationsPage({ language, canWrite = false, isActive = 
           if (result.error) throw result.error;
           return result.data || [];
         }, { force }),
-        getOrLoadCached<Product[]>(referenceKey + "quotation-products", async () => {
-          const result = await fetchAllRows<Product>(supabase!.from("products").select("id,sku,name_ar,name_en,base_unit,product_variants(id,product_id,size_code,color_code,barcode),product_units(id,product_id,unit_code,conversion_to_base,is_sales_unit)").eq("organization_id", scope.organizationId).eq("is_active", true).order("sku"));
+        getOrLoadCached<Product[]>(referenceKey + "quotation-products-v2", async () => {
+          const result = await fetchAllRows<Product>(supabase!.from("products").select("id,sku,name_ar,name_en,base_unit,default_warehouse_id,product_variants(id,product_id,size_code,color_code,barcode),product_units(id,product_id,unit_code,conversion_to_base,is_sales_unit)").eq("organization_id", scope.organizationId).eq("is_active", true).order("sku"));
           if (result.error) throw result.error;
           return result.data || [];
         }, { force }),
@@ -317,8 +317,10 @@ export default function QuotationsPage({ language, canWrite = false, isActive = 
   }
 
   function openConvert(q: Quotation) {
+    const quotationLines = lines.filter(line => line.document_id === q.id);
+    const preferredWarehouses = [...new Set(quotationLines.map(line => products.find(product => product.id === line.product_id)?.default_warehouse_id).filter((id): id is string => Boolean(id)))];
     setConvertTarget(q);
-    setConvertWarehouse(warehouses[0]?.id || "");
+    setConvertWarehouse(preferredWarehouses.length === 1 && warehouses.some(warehouse => warehouse.id === preferredWarehouses[0]) ? preferredWarehouses[0] : warehouses[0]?.id || "");
     setConvertNumber(`SI-${localDateString().replaceAll("-", "")}-${crypto.randomUUID().slice(0, 6).toUpperCase()}`);
     setError(""); setNotice("");
   }
