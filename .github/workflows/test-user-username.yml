@@ -37,7 +37,7 @@ jobs:
           returning p.id, p.email, p.username, p.is_active;
 
           with target as (
-            select p.id as uid, p.organization_id as org
+            select p.id as uid
               from public.profiles p join auth.users u on u.id = p.id
              where lower(u.email) = 'mongy.02.2026@gmail.com'
           ), branch as (
