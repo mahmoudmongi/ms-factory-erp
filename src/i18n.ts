@@ -45,6 +45,11 @@ export const translations = {
     shareOptions: "اختر صيغة المشاركة",
     documentDownloaded: "تم تنزيل المستند على جهازك.",
     shareOpened: "تم فتح خيارات مشاركة المستند.",
+    productionDeviationTitle: "تنبيه انحرافات الإنتاج",
+    productionDeviationRejected: "أوامر بها هالك أو مرفوض",
+    productionDeviationShortfall: "أوامر مكتملة أقل من الكمية المخططة",
+    productionDeviationOver: "أوامر تجاوزت الكمية المخططة",
+    productionDeviationMore: "وغيرها",
   },
   en: {
     appName: "MS Factory ERP",
@@ -90,6 +95,11 @@ export const translations = {
     shareOptions: "Choose share format",
     documentDownloaded: "Document downloaded to your device.",
     shareOpened: "Document sharing options opened.",
+    productionDeviationTitle: "Production deviation alert",
+    productionDeviationRejected: "Orders with waste or rejected output",
+    productionDeviationShortfall: "Completed orders below planned quantity",
+    productionDeviationOver: "Orders above planned quantity",
+    productionDeviationMore: "more",
   },
 } as const;
 
