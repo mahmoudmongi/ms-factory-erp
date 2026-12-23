@@ -82,6 +82,7 @@ begin
   if v_total<>174280 then raise exception 'Sales return total % is not 174,280',v_total; end if;
 
   -- Purchase returns: (return number, invoice ref, SKU, qty, unit price, DN journal)
+  v_total:=0;
   for r in select * from (values
     ('MGR-PR-1','3','MGR-0052',5,125,'MGR-MJ-DN2-1','عجز البنجالين المضلغ'),
     ('MGR-PR-2','1','MGR-0064',51,92,'MGR-MJ-DN2-2','توب زهري به مشكلة'),
