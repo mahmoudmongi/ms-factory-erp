@@ -2887,3 +2887,29 @@ html[data-theme="dark"] .notification-compose { background: var(--surface-soft);
 html[data-theme="dark"] .notification-compose input, html[data-theme="dark"] .notification-compose select, html[data-theme="dark"] .notification-compose textarea { background: var(--surface); border-color: var(--border); color: var(--text); }
 html[data-theme="dark"] .notification-copy span { color: #b6c2d6; }
 @media (max-width: 760px) { .notification-panel { position: fixed; inset-block-start: calc(64px + env(safe-area-inset-top)); inset-inline: 10px; width: auto; max-height: 72vh; } }
+
+/* Party statement: visible/total count is a compact badge at the inline
+   start (the right edge in RTL), not a loose item between the buttons. */
+html body #root .statement-filters > .statement-filter-count {
+  margin-inline-end: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 74px;
+  min-height: 36px;
+  padding: 4px 10px;
+  border: 1px solid var(--erp-border);
+  border-radius: 10px;
+  background: var(--erp-surface);
+  color: var(--erp-text);
+  font-size: 12.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+@media (max-width: 760px) {
+  html body #root .statement-filters > .statement-filter-count {
+    flex: 0 0 auto !important;
+    margin-inline-end: 0;
+  }
+}
