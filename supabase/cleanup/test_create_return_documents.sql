@@ -12,6 +12,7 @@ declare
   v_user uuid;
   r record;
   v_invoice public.documents%rowtype;
+  v_warehouse uuid;
   v_alloc record;
   v_return uuid;
   v_journal uuid;
@@ -44,6 +45,7 @@ begin
     select * into v_invoice from public.documents
       where document_type='sales_invoice' and document_number='MGR-SI-'||r.inv_ref and status='posted';
     if not found then raise exception 'Sales invoice % not found',r.inv_ref; end if;
+    select warehouse_id into v_warehouse from public.sales_invoices where document_id=v_invoice.id;
     select a.id allocation_id,a.delivery_line_id,il.id invoice_line_id,il.product_id,il.variant_id,
            il.unit_code,il.conversion_to_base,a.quantity allocated
       into v_alloc
@@ -61,7 +63,7 @@ begin
       organization_id,branch_id,return_number,sales_invoice_document_id,party_id,warehouse_id,
       return_date,currency_code,exchange_rate,total_amount,status,reason,journal_id,created_by,posted_at
     ) values (
-      v_org,v_branch,r.return_no,v_invoice.id,v_invoice.party_id,v_invoice.warehouse_id,
+      v_org,v_branch,r.return_no,v_invoice.id,v_invoice.party_id,v_warehouse,
       v_invoice.document_date,v_invoice.currency_code,v_invoice.exchange_rate,round(r.qty*r.price,2),
       'posted',r.reason,v_journal,v_user,now()
     ) returning id into v_return;
@@ -97,6 +99,7 @@ begin
     select * into v_invoice from public.documents
       where document_type='purchase_invoice' and document_number='MGR-PI-'||r.inv_ref and status='posted';
     if not found then raise exception 'Purchase invoice % not found',r.inv_ref; end if;
+    select warehouse_id into v_warehouse from public.purchase_invoices where document_id=v_invoice.id;
     select a.id allocation_id,a.receipt_line_id,il.id invoice_line_id,il.product_id,il.variant_id,
            il.unit_code,il.conversion_to_base,a.quantity allocated
       into v_alloc
@@ -113,7 +116,7 @@ begin
       organization_id,branch_id,return_number,purchase_invoice_document_id,party_id,warehouse_id,
       return_date,currency_code,exchange_rate,total_amount,status,reason,journal_id,created_by,posted_at
     ) values (
-      v_org,v_branch,r.return_no,v_invoice.id,v_invoice.party_id,v_invoice.warehouse_id,
+      v_org,v_branch,r.return_no,v_invoice.id,v_invoice.party_id,v_warehouse,
       v_invoice.document_date,v_invoice.currency_code,v_invoice.exchange_rate,round(r.qty*r.price,2),
       'posted',r.reason,v_journal,v_user,now()
     ) returning id into v_return;
