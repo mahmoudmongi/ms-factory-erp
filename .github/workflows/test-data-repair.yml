@@ -1,0 +1,95 @@
+name: Test Data Repair (manual, Test only)
+# TEST only: runs a reviewed SQL repair file under supabase/cleanup against
+# zscquwqjcjdzswbwzvsc. The target project is validated before any connection.
+on:
+  workflow_dispatch:
+    inputs:
+      sql_file:
+        description: 'SQL file under supabase/cleanup/'
+        required: true
+        default: 'test_backfill_party_attribution.sql'
+        type: string
+      confirm:
+        description: 'Type RUN_TEST_REPAIR to confirm'
+        required: true
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: test-data-repair
+  cancel-in-progress: false
+jobs:
+  repair:
+    if: inputs.confirm == 'RUN_TEST_REPAIR'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate Test target and SQL file
+        env:
+          DB_URL: ${{ secrets.TEST_DATABASE_URL }}
+          SQL_INPUT: ${{ inputs.sql_file }}
+        run: |
+          set -euo pipefail
+          test -n "${DB_URL:-}"
+          python3 - "$DB_URL" <<'PY'
+          import re, sys, urllib.parse
+          project = "zscquwqjcjdzswbwzvsc"
+          parsed = urllib.parse.urlsplit(sys.argv[1])
+          if parsed.scheme not in ("postgres", "postgresql"):
+              raise SystemExit("Refusing: invalid PostgreSQL URL scheme.")
+          host = (parsed.hostname or "").lower()
+          user = urllib.parse.unquote(parsed.username or "")
+          direct = host == f"db.{project}.supabase.co" and user == "postgres"
+          pooler = bool(re.fullmatch(r"[a-z0-9-]+\.pooler\.supabase\.com", host)) and user == f"postgres.{project}"
+          if not (direct or pooler):
+              raise SystemExit("Refusing: connection does not identify the approved Test project.")
+          PY
+          case "$SQL_INPUT" in */*|*..*|"") echo "Invalid SQL filename."; exit 1 ;; esac
+          test -f "supabase/cleanup/$SQL_INPUT"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install PostgreSQL client
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client
+      - name: Backup Test before repair
+        env:
+          DATABASE_URL: ${{ secrets.TEST_DATABASE_URL }}
+          EXPECTED_SUPABASE_PROJECT_REF: zscquwqjcjdzswbwzvsc
+          BACKUP_LABEL: test-pre-repair
+        run: node scripts/backup-db.mjs --local-only --out-dir backups-test
+      - name: Upload pre-repair backup
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-pre-repair-backup
+          path: backups-test
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Apply repair
+        env:
+          TEST_DATABASE_URL: ${{ secrets.TEST_DATABASE_URL }}
+          SQL_FILE: ${{ inputs.sql_file }}
+        run: |
+          set -euo pipefail
+          python3 - "$TEST_DATABASE_URL" "$SQL_FILE" <<'PY'
+          import os, subprocess, sys, urllib.parse
+          url, sql_file = sys.argv[1], sys.argv[2]
+          u = urllib.parse.urlsplit(url)
+          raw = u.password or ""
+          passwords = []
+          for value in (urllib.parse.unquote(raw).strip(), raw.strip()):
+              if value and value not in passwords: passwords.append(value)
+          user = urllib.parse.unquote(u.username or "postgres").strip()
+          host, port = u.hostname, str(u.port or 5432)
+          db = (u.path or "/postgres").lstrip("/") or "postgres"
+          cmd = ["psql", "-h", host, "-p", port, "-U", user, "-d", db]
+          connected = None
+          for password in passwords:
+              env = os.environ.copy(); env["PGPASSWORD"] = password
+              probe = subprocess.run(cmd + ["-c", "select 1"], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+              if probe.returncode == 0: connected = password; break
+          if connected is None: raise SystemExit("Test database authentication failed.")
+          env = os.environ.copy(); env["PGPASSWORD"] = connected
+          raise SystemExit(subprocess.call(cmd + ["-v", "ON_ERROR_STOP=1", "-f", f"supabase/cleanup/{sql_file}"], env=env))
+          PY
