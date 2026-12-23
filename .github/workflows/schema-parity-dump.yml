@@ -1,0 +1,61 @@
+name: Schema Parity Dump (read-only, manual)
+# Read-only: dumps schema DDL and generates migra diff. Never applies DDL.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  dump:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install PostgreSQL client and migra
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client
+          python3 -m pip install --quiet 'migra' 'psycopg2-binary'
+      - name: Dump Test schema
+        env:
+          DB_URL: ${{ secrets.TEST_DATABASE_URL }}
+        run: |
+          set -euo pipefail
+          test -n "${DB_URL:-}"
+          export PGSSLMODE=require
+          pg_dump "$DB_URL" --schema-only --no-owner --no-privileges --schema=public --schema=private > test_schema.sql
+          psql "$DB_URL" -At -F '|' -c "select table_schema,table_name from information_schema.tables where table_schema in ('public','private') order by 1,2" > test_tables.txt
+          psql "$DB_URL" -At -F '|' -c "select n.nspname,p.proname,pg_get_function_identity_arguments(p.oid),md5(pg_get_functiondef(p.oid)) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname in ('public','private') and p.prokind='f' order by 1,2,3" > test_functions.txt
+      - name: Dump Production schema
+        env:
+          DB_URL: ${{ secrets.PRODUCTION_DATABASE_URL }}
+        run: |
+          set -euo pipefail
+          test -n "${DB_URL:-}"
+          export PGSSLMODE=require
+          pg_dump "$DB_URL" --schema-only --no-owner --no-privileges --schema=public --schema=private > prod_schema.sql
+          psql "$DB_URL" -At -F '|' -c "select table_schema,table_name from information_schema.tables where table_schema in ('public','private') order by 1,2" > prod_tables.txt
+          psql "$DB_URL" -At -F '|' -c "select n.nspname,p.proname,pg_get_function_identity_arguments(p.oid),md5(pg_get_functiondef(p.oid)) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname in ('public','private') and p.prokind='f' order by 1,2,3" > prod_functions.txt
+      - name: Generate migra parity diffs
+        env:
+          TEST_URL: ${{ secrets.TEST_DATABASE_URL }}
+          PROD_URL: ${{ secrets.PRODUCTION_DATABASE_URL }}
+        run: |
+          set -uo pipefail
+          export PGSSLMODE=require
+          migra "$TEST_URL" "$PROD_URL" > parity_test_to_prod.sql 2> migra_test_to_prod.err || true
+          migra "$PROD_URL" "$TEST_URL" > parity_prod_to_test.sql 2> migra_prod_to_test.err || true
+          wc -l parity_test_to_prod.sql parity_prod_to_test.sql || true
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: schema-parity-dump
+          path: |
+            test_schema.sql
+            prod_schema.sql
+            test_tables.txt
+            prod_tables.txt
+            test_functions.txt
+            prod_functions.txt
+            parity_test_to_prod.sql
+            parity_prod_to_test.sql
+            migra_test_to_prod.err
+            migra_prod_to_test.err
