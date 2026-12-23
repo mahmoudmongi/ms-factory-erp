@@ -87,3 +87,51 @@ union all select 'production_receipts', count(*) from public.production_receipts
 union all select 'subcontract_job_costs', count(*) from public.subcontract_job_costs where journal_id in (select id from orphan)
 union all select 'subcontract_job_receipts', count(*) from public.subcontract_job_receipts where journal_id in (select id from orphan)
 order by ref_table;
+
+\echo '8) stock movement totals per item and movement type (read-only)'
+select p.sku, p.name_ar, sm.movement_type,
+       count(*) as movement_rows,
+       round(sum(sm.quantity_in), 4) as qty_in,
+       round(sum(sm.quantity_out), 4) as qty_out
+from public.stock_movements sm
+join public.products p on p.id = sm.product_id
+group by p.sku, p.name_ar, sm.movement_type
+order by p.name_ar, sm.movement_type;
+
+\echo '9) stock balance per item (read-only)'
+select p.sku, p.name_ar,
+       round(sum(sm.quantity_in - sm.quantity_out), 4) as balance,
+       count(*) as movement_rows
+from public.stock_movements sm
+join public.products p on p.id = sm.product_id
+group by p.sku, p.name_ar
+order by p.name_ar;
+
+\echo '10) stock movements by type (read-only)'
+select sm.movement_type,
+       count(*) as movement_rows,
+       count(distinct sm.product_id) as products,
+       round(sum(sm.quantity_in), 2) as qty_in,
+       round(sum(sm.quantity_out), 2) as qty_out
+from public.stock_movements sm
+group by sm.movement_type
+order by sm.movement_type;
+
+\echo '11) posted vs total invoices (read-only)'
+select 'sales_invoice' as kind,
+       count(*) filter (where si.posted_at is not null) as posted,
+       count(*) as total
+from public.sales_invoices si
+union all
+select 'purchase_invoice',
+       count(*) filter (where pi.posted_at is not null),
+       count(*)
+from public.purchase_invoices pi;
+
+\echo '12) document notes markers (read-only, counts only)'
+select d.document_type, d.status, count(*) as documents,
+       count(*) filter (where d.notes like '%استيراد Manager API2%') as manager_import_notes,
+       count(*) filter (where d.notes like '%وصف المصدر%') as with_source_description
+from public.documents d
+group by d.document_type, d.status
+order by d.document_type, d.status;
