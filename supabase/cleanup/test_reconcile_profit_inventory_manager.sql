@@ -42,7 +42,7 @@ begin
   select id into v_org from public.organizations order by created_at limit 1;
   select id into v_branch from public.branches where organization_id=v_org order by created_at limit 1;
   select id into v_user from public.profiles where username='mahmoud.mongy' and is_active limit 1;
-  select id into v_warehouse from public.warehouses where branch_id=v_branch and is_active order by created_at limit 1;
+  select id into v_warehouse from public.warehouses where branch_id=v_branch and is_active order by id limit 1;
   if v_org is null or v_branch is null or v_user is null or v_warehouse is null then
     raise exception 'Missing Test organization/branch/user/warehouse';
   end if;
