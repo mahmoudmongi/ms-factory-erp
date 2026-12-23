@@ -65,7 +65,12 @@ export function shortDocumentNumber(value: string | null | undefined): string {
  *  ordinary text passes through unchanged. Display only — the stored
  *  notes/description is never modified, and edit fields keep the raw value. */
 export function cleanDisplayNote(value: string | null | undefined): string {
-  let text = String(value ?? "").trim();
+  const raw = String(value ?? "").trim();
+  // Manager imports keep the original document statement in a technical
+  // "وصف المصدر" segment; the statement is the user-facing note.
+  const sourceDescription = /(?:^|\|)\s*(?:وصف المصدر|Source description)\s*:\s*([^|]+)/i.exec(raw);
+  if (sourceDescription?.[1]?.trim()) return cleanDisplayNote(sourceDescription[1].trim());
+  let text = raw;
   const importedPrefix = /^(?:manager\b[^—–\n]{0,80}?mgr-[a-z0-9][a-z0-9-]*\s*(?:—|–|-|$)\s*|manager\b[^—–\n]{0,40}?\bref\s*\d+\s*(?:mgr-[a-z0-9][a-z0-9-]*\s*)?(?:—|–|-|$)\s*|mgr-[a-z0-9][a-z0-9-]*\s*(?:—|–|-|$)\s*)/i;
   while (importedPrefix.test(text)) text = text.replace(importedPrefix, "").trim();
   text = text.replace(/\s*(?:—|–|-)\s*manager\b[^—–\n]{0,80}?mgr-[a-z0-9][a-z0-9-]*\s*$/i, "").trim();
