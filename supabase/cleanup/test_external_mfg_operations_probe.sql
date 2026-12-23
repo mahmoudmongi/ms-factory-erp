@@ -4,7 +4,7 @@ with c as (select id,name_ar from public.parties where name_ar ilike '%MS Factor
 select po.id,po.operation_code,po.name_ar,po.production_order_id,po.subcontract_job_id,c.name_ar contractor,
   po.planned_quantity,po.completed_quantity,po.status,po.stage_unit_cost,po.stage_discount
 from public.production_operations po join c on c.id=po.contractor_party_id
-order by po.created_at;
+order by po.id;
 with c as (select id,name_ar from public.parties where name_ar ilike '%MS Factory%' or name_ar ilike '%شكري%')
 select t.production_operation_id,c.name_ar contractor,t.transaction_type,t.quantity,t.rejected_quantity,t.cost_amount,t.currency_code,t.exchange_rate,t.transaction_date,t.notes
 from public.production_operation_transactions t join c on c.id=t.contractor_party_id
