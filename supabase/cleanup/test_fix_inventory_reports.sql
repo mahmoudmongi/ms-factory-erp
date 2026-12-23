@@ -66,7 +66,7 @@ begin
       union all
       select null::uuid,'WIP'::text,'مخزون تحت التشغيل'::text,'Work in Progress'::text,
         null::uuid,'WIP'::text,'مخزون تحت التشغيل'::text,'Work in Progress'::text,
-        0::numeric,w.value,0::numeric,coalesce(v_currency,'EGP')
+        0::numeric,w.value,0::numeric,coalesce(v_currency,'EGP'),0::numeric
       from wip w where p_kind='inventory' and abs(w.value)>0.005
     ), totals as (
       select count(*) n,count(distinct nullif(sku,'')) skus,coalesce(sum(inventory_value),0) value,
