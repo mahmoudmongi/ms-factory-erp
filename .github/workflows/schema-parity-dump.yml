@@ -41,8 +41,8 @@ jobs:
         run: |
           set -uo pipefail
           export PGSSLMODE=require
-          migra "$TEST_URL" "$PROD_URL" > parity_test_to_prod.sql 2> migra_test_to_prod.err || true
-          migra "$PROD_URL" "$TEST_URL" > parity_prod_to_test.sql 2> migra_prod_to_test.err || true
+          migra --unsafe --schema public --schema private "$TEST_URL" "$PROD_URL" > parity_test_to_prod.sql 2> migra_test_to_prod.err || true
+          migra --unsafe --schema public --schema private "$PROD_URL" "$TEST_URL" > parity_prod_to_test.sql 2> migra_prod_to_test.err || true
           wc -l parity_test_to_prod.sql parity_prod_to_test.sql || true
       - name: Upload artifacts
         uses: actions/upload-artifact@v4
