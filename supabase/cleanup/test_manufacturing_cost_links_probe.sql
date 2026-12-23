@@ -1,6 +1,6 @@
 \pset pager off
 \pset format aligned
-select sj.job_number,co.name_ar,co.description,co.amount,co.cost_type,co.production_operation_id,
+select sj.job_number,co.description,co.amount,co.cost_type,co.production_operation_id,
   co.manager_source_line_key,co.manager_source_allocation_key
 from public.subcontract_job_costs co join public.subcontract_jobs sj on sj.id=co.subcontract_job_id
 where co.cost_type='outsourced_operation' or co.manager_source_line_key is not null
