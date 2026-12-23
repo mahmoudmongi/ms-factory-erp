@@ -163,3 +163,11 @@ select r.document_type, r.document_subtype, count(*) as rows,
 from private.manager_import_source_rows r
 group by r.document_type, r.document_subtype
 order by r.document_type, r.document_subtype;
+
+\echo '16) imported document numbers and note text sample (read-only)'
+select d.document_type, d.document_number, d.document_date,
+       left(coalesce(d.notes,''), 70) as note_sample
+from public.documents d
+where d.document_type in ('sales_invoice','purchase_invoice')
+order by d.document_type, d.document_date desc
+limit 20;
