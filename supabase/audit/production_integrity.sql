@@ -170,4 +170,12 @@ select d.document_type, d.document_number, d.document_date,
 from public.documents d
 where d.document_type = 'sales_invoice'
 order by d.document_date desc
-limit 20;
+limit 5;
+
+\echo '17) generic direct-invoice notes (read-only)'
+select d.document_type, d.status, count(*) as documents,
+       count(*) filter (where d.notes like 'Direct sales invoice%') as direct_sales,
+       count(*) filter (where d.notes like 'Direct purchase invoice%') as direct_purchase
+from public.documents d
+group by d.document_type, d.status
+order by d.document_type, d.status;
