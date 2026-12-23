@@ -135,3 +135,31 @@ select d.document_type, d.status, count(*) as documents,
 from public.documents d
 group by d.document_type, d.status
 order by d.document_type, d.status;
+
+\echo '13) document note prefixes (read-only, format diagnosis)'
+select left(regexp_replace(coalesce(d.notes,''),'[0-9]+','#','g'), 40) as note_prefix, count(*) as documents
+from public.documents d
+where d.notes is not null and btrim(d.notes) <> ''
+group by 1
+order by 2 desc
+limit 25;
+
+\echo '14) manager import staging coverage (read-only)'
+select b.source_filename, b.source_format, b.parse_status,
+       count(distinct r.document_type) as document_types,
+       count(r.source_row_number) as source_rows
+from private.manager_import_batches b
+left join private.manager_import_source_rows r on r.batch_id = b.id
+group by b.id, b.source_filename, b.source_format, b.parse_status
+order by b.imported_at desc;
+
+\echo '15) source row document types and header key sets (read-only)'
+select r.document_type, r.document_subtype, count(*) as rows,
+       (select string_agg(k, ',' order by k)
+        from (select jsonb_object_keys(r2.raw_cells) as k
+              from private.manager_import_source_rows r2
+              where r2.document_type = r.document_type and r2.document_subtype = r.document_subtype
+              limit 1) keys) as sample_keys
+from private.manager_import_source_rows r
+group by r.document_type, r.document_subtype
+order by r.document_type, r.document_subtype;
