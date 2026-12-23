@@ -1,0 +1,83 @@
+name: Schema Compare (read-only, manual)
+# Read-only comparison of Test vs Production migrations, functions and table columns.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client
+      - name: Dump Test schema metadata
+        env:
+          DB_URL: ${{ secrets.TEST_DATABASE_URL }}
+        run: |
+          set -euo pipefail
+          test -n "${DB_URL:-}"
+          export PGSSLMODE=require
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -At -F '|' > test_schema.txt <<'SQL'
+          select 'MIGRATION',version,name from supabase_migrations.schema_migrations order by version;
+          select 'FUNCTION',n.nspname,p.proname,pg_get_function_identity_arguments(p.oid),md5(pg_get_functiondef(p.oid)),p.prosecdef
+          from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+          where n.nspname in ('public','private') and p.prokind='f'
+          order by n.nspname,p.proname,pg_get_function_identity_arguments(p.oid);
+          select 'COLUMN',table_schema,table_name,column_name,data_type,is_nullable,coalesce(column_default,'')
+          from information_schema.columns where table_schema='public'
+          order by table_name,ordinal_position;
+          select 'POLICY',schemaname,tablename,policyname,cmd,coalesce(qual,''),coalesce(with_check,'')
+          from pg_policies where schemaname='public' order by tablename,policyname;
+          SQL
+      - name: Dump Production schema metadata
+        env:
+          DB_URL: ${{ secrets.PRODUCTION_DATABASE_URL }}
+        run: |
+          set -euo pipefail
+          test -n "${DB_URL:-}"
+          export PGSSLMODE=require
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -At -F '|' > prod_schema.txt <<'SQL'
+          select 'MIGRATION',version,name from supabase_migrations.schema_migrations order by version;
+          select 'FUNCTION',n.nspname,p.proname,pg_get_function_identity_arguments(p.oid),md5(pg_get_functiondef(p.oid)),p.prosecdef
+          from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+          where n.nspname in ('public','private') and p.prokind='f'
+          order by n.nspname,p.proname,pg_get_function_identity_arguments(p.oid);
+          select 'COLUMN',table_schema,table_name,column_name,data_type,is_nullable,coalesce(column_default,'')
+          from information_schema.columns where table_schema='public'
+          order by table_name,ordinal_position;
+          select 'POLICY',schemaname,tablename,policyname,cmd,coalesce(qual,''),coalesce(with_check,'')
+          from pg_policies where schemaname='public' order by tablename,policyname;
+          SQL
+      - name: Compare metadata
+        run: |
+          echo '=== counts ==='
+          for kind in MIGRATION FUNCTION COLUMN POLICY; do
+            echo "$kind test=$(grep -c "^$kind|" test_schema.txt || true) prod=$(grep -c "^$kind|" prod_schema.txt || true)"
+          done
+          echo '=== migrations only in Test ==='
+          comm -23 <(grep '^MIGRATION|' test_schema.txt | sort) <(grep '^MIGRATION|' prod_schema.txt | sort) || true
+          echo '=== migrations only in Production ==='
+          comm -13 <(grep '^MIGRATION|' test_schema.txt | sort) <(grep '^MIGRATION|' prod_schema.txt | sort) || true
+          echo '=== function signatures only in Test (first 100) ==='
+          comm -23 <(grep '^FUNCTION|' test_schema.txt | cut -d'|' -f1-5 | sort) <(grep '^FUNCTION|' prod_schema.txt | cut -d'|' -f1-5 | sort) | head -100 || true
+          echo '=== function signatures only in Production (first 100) ==='
+          comm -13 <(grep '^FUNCTION|' test_schema.txt | cut -d'|' -f1-5 | sort) <(grep '^FUNCTION|' prod_schema.txt | cut -d'|' -f1-5 | sort) | head -100 || true
+          echo '=== function definitions differing (same signature, first 100) ==='
+          join -t'|' -j 1 <(grep '^FUNCTION|' test_schema.txt | awk -F'|' '{print $2"|"$3"|"$4"|"$5"|"$6}' | sort) <(grep '^FUNCTION|' prod_schema.txt | awk -F'|' '{print $2"|"$3"|"$4"|"$5"|"$6}' | sort) | awk -F'|' '$4!=$5{print}' | head -100 || true
+          echo '=== columns only in Test (first 100) ==='
+          comm -23 <(grep '^COLUMN|' test_schema.txt | sort) <(grep '^COLUMN|' prod_schema.txt | sort) | head -100 || true
+          echo '=== columns only in Production (first 100) ==='
+          comm -13 <(grep '^COLUMN|' test_schema.txt | sort) <(grep '^COLUMN|' prod_schema.txt | sort) | head -100 || true
+          echo '=== policies only in Test (first 100) ==='
+          comm -23 <(grep '^POLICY|' test_schema.txt | sort) <(grep '^POLICY|' prod_schema.txt | sort) | head -100 || true
+          echo '=== policies only in Production (first 100) ==='
+          comm -13 <(grep '^POLICY|' test_schema.txt | sort) <(grep '^POLICY|' prod_schema.txt | sort) | head -100 || true
+      - name: Upload dumps
+        uses: actions/upload-artifact@v4
+        with:
+          name: schema-compare
+          path: |
+            test_schema.txt
+            prod_schema.txt
