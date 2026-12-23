@@ -376,3 +376,12 @@
   - الأعمدة: Test 1,536، Production 1,514. Production يملك `journals.created_at` و`stock_movements.created_at` غير موجودين في Test، وTest يملك 24 عمودًا جديدًا (إشعارات/عروض/تسلسل مستندات/شروط سداد).
   - السياسات: Test 191، Production 190؛ الفرق سياسة إشعارات واحدة فقط، وتعريفات السياسات المشتركة متطابقة.
 - **الخلاصة:** Test ليس مطابقًا لـ Production في schema/الدوال. لا يجوز مسح Production أو نقل Test إليه قبل مصالحة الهجرات والدوال والأعمدة، وبعد موافقة صريحة منفصلة. Production لم يُلمس.
+
+## 2026-12-23 — مصالحة Test/Production: schema ودوال وأعمدة وسياسات متطابقة
+
+- أُنشئت هجرة `20261223150000_schema_parity_union.sql` (اتحاد Test ∪ Production، forward-only/idempotent): أضافت إلى Test عمودي `journals.created_at` و`stock_movements.created_at` ودوال `mgr_import_*` التسع، وأضافت إلى Production جداول `document_number_sequences` و`notifications` وأعمدة عروض الأسعار/شروط السداد والقيود/الفهارس/السياسات/المشاهدات/الدوال/المشغلات الناقصة. نُقل إنشاء مشغلات الإشعارات بعد تعريف دوالها.
+- هجرة `20261223160000_schema_parity_acl_cleanup.sql` أزالت منح Supabase الافتراضية `authenticated`/`anon` عن الجدولين الجديدين وأبقت `authenticated SELECT` على `notifications` فقط، لمطابقة Test.
+- Test: run `51327892740` ثم `51331806850` ✅. Production: backup run `51328045503` ✅، dry-run داخل معاملة و`ROLLBACK` run `51329809235` ✅، ثم تطبيق فعلي run `51330104251` و`51331954747` ✅.
+- التحقق النهائي (read-only) `51332157854` و`51332891414`: **0 فرق** في migra public/private، والدوال 511=511، والأعمدة 1,538=1,538، والسياسات 191=191، والجداول 122=122، وACL جداول/دوال = 0 فرق.
+- سجل الهجرات التاريخي لا يزال مختلف الأرقام (Test 445، Production 455) لأن Production يحمل ترحيلًا تأسيسيًا/مصالحة QA بأسماء وأختام قديمة؛ كل ملفات الهجرات الحالية (475) موجودة في البيئتين، والفرق محاسبي/تاريخي فقط وليس schema. توحيد السجل نفسه يحتاج إعادة كتابة تاريخ Production ولم يُنفّذ.
+- `npm run test:db` ✅ 152/152، `npm run typecheck` ✅، `npm run check:migrations` ✅ (475 ملفًا). لم تُغيَّر بيانات أعمال أو كود تطبيق.
