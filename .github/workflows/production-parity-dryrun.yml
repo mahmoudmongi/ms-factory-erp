@@ -1,0 +1,54 @@
+name: Production Parity Dry Run (rollback only)
+# Executes the parity migration inside an explicit transaction and rolls back.
+on:
+  workflow_dispatch:
+    inputs:
+      migration:
+        description: 'Migration filename under supabase/migrations/'
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  dryrun:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate Production target
+        env:
+          DB_URL: ${{ secrets.PRODUCTION_DATABASE_URL }}
+        run: |
+          set -euo pipefail
+          test -n "${DB_URL:-}"
+          python3 - "$DB_URL" <<'PY'
+          import re, sys, urllib.parse
+          project = "kgnucuzqiauufyiageez"
+          u = urllib.parse.urlsplit(sys.argv[1])
+          if u.scheme not in ("postgres", "postgresql"):
+              raise SystemExit("Refusing: invalid PostgreSQL URL scheme.")
+          host = (u.hostname or "").lower()
+          user = urllib.parse.unquote(u.username or "")
+          direct = host == f"db.{project}.supabase.co" and user == "postgres"
+          pooler = bool(re.fullmatch(r"[a-z0-9-]+\.pooler\.supabase\.com", host)) and user == f"postgres.{project}"
+          if not (direct or pooler):
+              raise SystemExit("Refusing: connection does not identify the approved Production project.")
+          PY
+      - name: Install PostgreSQL client
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client
+      - name: Execute inside transaction and roll back
+        env:
+          DB_URL: ${{ secrets.PRODUCTION_DATABASE_URL }}
+          MIGRATION: ${{ inputs.migration }}
+        run: |
+          set -euo pipefail
+          export PGSSLMODE=require
+          test -f "supabase/migrations/$MIGRATION"
+          sed -e '/^begin;$/d' -e '/^commit;$/d' "supabase/migrations/$MIGRATION" > /tmp/parity_no_tx.sql
+          psql "$DB_URL" -v ON_ERROR_STOP=1 <<'SQL'
+          \set ON_ERROR_STOP on
+          set lock_timeout = '20s';
+          begin;
+          \i /tmp/parity_no_tx.sql
+          rollback;
+          SQL
