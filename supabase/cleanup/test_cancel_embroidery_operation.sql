@@ -20,6 +20,7 @@ begin
   else
     select count(*) into v_tx from public.production_operation_transactions where production_operation_id=v_op;
     select count(*) into v_costs from public.subcontract_job_costs where production_operation_id=v_op;
+    delete from public.subcontract_operation_custody_transactions where production_operation_id=v_op;
     delete from public.production_operation_transactions where production_operation_id=v_op;
     delete from public.subcontract_job_costs where production_operation_id=v_op;
     delete from public.production_operations where id=v_op;
