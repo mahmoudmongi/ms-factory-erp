@@ -168,6 +168,6 @@ order by r.document_type, r.document_subtype;
 select d.document_type, d.document_number, d.document_date,
        left(coalesce(d.notes,''), 70) as note_sample
 from public.documents d
-where d.document_type in ('sales_invoice','purchase_invoice')
-order by d.document_type, d.document_date desc
+where d.document_type = 'sales_invoice'
+order by d.document_date desc
 limit 20;
