@@ -2644,17 +2644,9 @@ to authenticated
 using ((user_id = auth.uid()));
 
 
-DROP TRIGGER IF EXISTS notify_approval_request_after_insert ON public.approval_requests;
-CREATE TRIGGER notify_approval_request_after_insert AFTER INSERT ON public.approval_requests FOR EACH ROW EXECUTE FUNCTION private.notify_approval_request();
 
-DROP TRIGGER IF EXISTS notify_production_deviation_after_insert ON public.production_receipts;
-CREATE TRIGGER notify_production_deviation_after_insert AFTER INSERT ON public.production_receipts FOR EACH ROW EXECUTE FUNCTION private.notify_production_deviation();
 
-DROP TRIGGER IF EXISTS notify_low_stock_after_insert ON public.stock_movements;
-CREATE TRIGGER notify_low_stock_after_insert AFTER INSERT ON public.stock_movements FOR EACH ROW EXECUTE FUNCTION private.notify_low_stock();
 
-DROP TRIGGER IF EXISTS notify_subcontract_deviation_after_insert ON public.subcontract_job_receipts;
-CREATE TRIGGER notify_subcontract_deviation_after_insert AFTER INSERT ON public.subcontract_job_receipts FOR EACH ROW EXECUTE FUNCTION private.notify_subcontract_deviation();
 
 
 
@@ -4871,6 +4863,17 @@ $function$
 
 
 
+
+
+-- Notification triggers after the private functions exist.
+DROP TRIGGER IF EXISTS notify_approval_request_after_insert ON public.approval_requests;
+CREATE TRIGGER notify_approval_request_after_insert AFTER INSERT ON public.approval_requests FOR EACH ROW EXECUTE FUNCTION private.notify_approval_request();
+DROP TRIGGER IF EXISTS notify_production_deviation_after_insert ON public.production_receipts;
+CREATE TRIGGER notify_production_deviation_after_insert AFTER INSERT ON public.production_receipts FOR EACH ROW EXECUTE FUNCTION private.notify_production_deviation();
+DROP TRIGGER IF EXISTS notify_low_stock_after_insert ON public.stock_movements;
+CREATE TRIGGER notify_low_stock_after_insert AFTER INSERT ON public.stock_movements FOR EACH ROW EXECUTE FUNCTION private.notify_low_stock();
+DROP TRIGGER IF EXISTS notify_subcontract_deviation_after_insert ON public.subcontract_job_receipts;
+CREATE TRIGGER notify_subcontract_deviation_after_insert AFTER INSERT ON public.subcontract_job_receipts FOR EACH ROW EXECUTE FUNCTION private.notify_subcontract_deviation();
 
 -- ACL parity for new objects (dynamic resolution avoids signature ambiguity).
 do $p$
