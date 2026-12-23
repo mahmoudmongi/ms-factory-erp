@@ -26,17 +26,12 @@ begin
 
   select id into v_op from public.production_operations where subcontract_job_id=v_job and operation_code='EMB';
   if v_op is null then raise exception 'EMB operation not found'; end if;
-  select id,journal_id into v_cost,v_journal from public.subcontract_job_costs
-   where production_operation_id=v_op and cost_type='outsourced_operation' and amount=5664;
-  if v_cost is null then
-    raise notice 'Auto embroidery cost already absent';
-  else
-    select account_id into v_acct1310 from public.journal_lines where journal_id=v_journal and account_code='1310';
-    select account_id into v_acct2100 from public.journal_lines where journal_id=v_journal and account_code='2100';
-    if v_acct1310 is null or v_acct2100 is null then raise exception 'Auto-cost journal lines missing'; end if;
-    if exists(select 1 from public.journals where branch_id=v_branch and journal_number='MGR-ADJ-EMB-COST-REV') then
-      raise exception 'MGR-ADJ-EMB-COST-REV already exists';
-    end if;
+  select id into v_journal from public.journals where branch_id=v_branch and journal_number='MF-584E12F185F741';
+  if v_journal is null then raise exception 'Auto embroidery journal not found'; end if;
+  select account_id into v_acct1310 from public.journal_lines where journal_id=v_journal and account_code='1310';
+  select account_id into v_acct2100 from public.journal_lines where journal_id=v_journal and account_code='2100';
+  if v_acct1310 is null or v_acct2100 is null then raise exception 'Auto-cost journal lines missing'; end if;
+  if not exists(select 1 from public.journals where branch_id=v_branch and journal_number='MGR-ADJ-EMB-COST-REV') then
     v_reversal:=private.create_journal_draft_impl(
       v_org,v_branch,'MGR-ADJ-EMB-COST-REV','2026-12-23',
       'عكس تكلفة تطريز آلية غير معتمدة لأمر Lacoste',
@@ -46,8 +41,8 @@ begin
       )
     );
     perform private.post_journal_impl(v_reversal);
-    delete from public.subcontract_job_costs where id=v_cost;
   end if;
+  delete from public.subcontract_job_costs where production_operation_id=v_op and amount=5664;
 
   update public.production_operations
      set status='pending',planned_quantity=480,completed_quantity=0,stage_unit_cost=0,stage_discount=0
