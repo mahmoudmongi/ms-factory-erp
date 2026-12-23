@@ -61,6 +61,9 @@ begin
   ) as x(ref,amount) loop
     select document_date into v_date from public.documents
      where document_type='sales_invoice' and document_number='MGR-SI-'||r.ref and status='posted' limit 1;
+    if v_date is null and r.ref='107' then
+      select document_date into v_date from public.documents where document_type='sales_invoice' and document_number='MGR-SI-107-A' and status='posted' limit 1;
+    end if;
     if v_date is null then raise exception 'Sales invoice MGR-SI-% not found',r.ref; end if;
     v_journal := private.create_journal_draft_impl(
       v_org,v_branch,'MGR-ADJ-SIDISC-'||r.ref,v_date,
