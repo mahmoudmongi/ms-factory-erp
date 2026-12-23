@@ -26,10 +26,11 @@ begin
   delete from public.stock_cost_layers where branch_id=v_branch;
   for r in
     select p.id,p.sku,mi.value,
-      coalesce(sum(sm.quantity_in-sm.quantity_out),0) total_qty
+      coalesce((select sum(greatest(q.qty,0)) from (
+        select sum(sm.quantity_in-sm.quantity_out) qty
+        from public.stock_movements sm where sm.product_id=p.id group by sm.warehouse_id
+      ) q),0) total_qty
     from public.products p join _manager_inv mi on mi.sku=p.sku
-    left join public.stock_movements sm on sm.product_id=p.id
-    group by p.id,p.sku,mi.value
   loop
     if r.sku='MGR-0023' or r.total_qty<=0 or r.value<=0 then continue; end if;
     v_cost:=r.value/r.total_qty;
