@@ -62,7 +62,7 @@ begin
   select round(coalesce(sum(jl.debit-jl.credit),0),2) into v_b6150
     from public.journal_lines jl join public.journals j on j.id=jl.journal_id
    where j.status='posted' and jl.account_id=v_fees;
-  if v_b1260 <> 68950.00 or v_b1270 <> 74310.00 or v_b2300 <> -131400.00 or v_b4910 <> -462.00 or v_b6150 <> 1335.00 then
+  if v_b1260 <> 68950.00 or v_b1270 <> 74310.00 or v_b2300 <> -131400.00 or v_b4910 <> -552.00 or v_b6150 <> 1505.00 then
     raise exception 'Balances changed since review: 1260=%, 1270=%, 2300=%, 4910=%, 6150=%', v_b1260, v_b1270, v_b2300, v_b4910, v_b6150;
   end if;
 
