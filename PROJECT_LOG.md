@@ -4,11 +4,11 @@
 - المفتاح = SHA-256(username|client_ip)؛ لا يُخزَّن اسم المستخدم أو IP. الحد: **10 محاولات / 15 دقيقة**، وحظر **15 دقيقة**، ثم إعادة تصفير عند نجاح الدخول.
 - `username-login` يفحص الحد قبل البحث عن الحساب، ويعيد **429** مع `Retry-After` عند الحظر، ويستخدم رسالة عامة. إذا تعذر فحص الحد يعيد **503** (fail-closed) بدل تجاوز الحماية.
 - **ترتيب النشر إلزامي:** تطبيق الهجرة على Test أولاً، ثم نشر Edge Function. نشر الدالة قبل الهجرة سيمنع الدخول (503).
-- الملفات: `supabase/migrations/20261224152000_login_rate_limit.sql`، `supabase/functions/username-login/index.ts`، `src/modules/auth/AuthPage.tsx`، `src/i18n.ts`، `tests/db/login-rate-limit.test.mjs`، `tests/db/README.md`، `supabase/cleanup/login_rate_limit_verify.sql`.
+- الملفات: `supabase/migrations/20261224152000_login_rate_limit.sql`، `supabase/functions/username-login/index.ts`، `src/modules/auth/AuthPage.tsx`، `src/i18n.ts`، `tests/db/login-rate-limit.test.mjs`، `tests/db/README.md`، `supabase/cleanup/login_rate_limit_verify.sql`، `.github/workflows/test-deploy-username-login.yml`.
 - رسالتا 429 و503 مُترجمتان عربياً/إنجليزياً في `AuthPage` و`i18n.ts` (لا تظهر رسالة إنجليزية خام في واجهة عربية).
 - التحقق: `node --test tests/db/login-rate-limit.test.mjs` ✅؛ `npm run test:db` ✅ **155/155**؛ `npm run check:migrations` ✅ (486)؛ `npm run typecheck` ✅؛ Deno 2.9.10 مؤقت: `deno check` للدالتين ✅؛ `check:login-performance` ✅؛ `check:user-management-security` ✅. أُعيد `deno.lock` كما كان.
 - طُبقت الهجرة على **Test** عبر `test-migrate` run **51614301522** ✅ (19s)، وتحققت حياً عبر `test-sql-read` run **51614433034** ✅: `table_exists=t`, `rls_enabled=t`, `anon_table_select=f`, `authenticated_table_select=f`, `anon_exec=f`, `authenticated_exec=f`, `service_exec=t`, `service_reset_exec=t`، والدالتان `prosecdef=t` مع `search_path=public, pg_temp`. أُضيف ملف التحقق `supabase/cleanup/login_rate_limit_verify.sql`.
-- Edge Function **لم يُنشر بعد**؛ يحتاج مسار Test/موافقة منفصلة. **Production لم يُلمس.**
+- نُشرت Edge Function على **Test** عبر workflow `test-deploy-username-login` run **51617127543** ✅ (16s). الاختبار الحي على Test: **10 محاولات 401** ثم المحاولة **11 = 429** مع `Retry-After: 900`. **Production لم يُلمس.**
 - خطر متبقٍ: الحد لكل (username+IP)؛ الهجمات الموزعة عبر IPs متعددة تعتمد على حدود Supabase Auth. يُنصح بمراقبة/تنظيف الجدول وإضافة حد IP عام لاحقاً.
 - ملاحظة بيئة: `MSF_ALLOW_QA_TEST_DATABASE=1 npm run check:all` توقف عند `check:env-isolation` لأن `.env.local` غير موجود/غير صالح؛ لم يكمل. الفحوص ذات الصلة أعلاه نجحت، ولم يُنشأ `.env.local` ولم يُعدّل.
 
