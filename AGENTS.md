@@ -36,7 +36,7 @@
 - `npm ci` (Node 20+) · `npm run dev` (Vite) · `npm run preview`. **لا يوجد `lint` ولا اختبارات وحدة أمامية** — لا تخترع `npm run lint`/`npm test`.
 - `npm run typecheck` = `tsc -b --pretty` صارم (`strict` + `noUnusedLocals`/`noUnusedParameters`).
 - `npm run build` = `tsc -b && vite build`، لكن `prebuild` يشغّل `check:all` أولاً — أي خرق عقد يفشل البناء.
-- `npm run check:all` = **65** فحص عقد متسلسلاً (`scripts/check-*.mjs`)؛ للفحص المفرد: `npm run check:<name>` بالاسم من `package.json`.
+- `npm run check:all` = **74** فحص عقد متسلسلاً (`scripts/check-*.mjs`، آخر تحقق 2026-12-24)؛ للفحص المفرد: `npm run check:<name>` بالاسم من `package.json`.
 - `npm run test:db` = `node --test tests/db/*.test.mjs` (PGlite): يعيد تشغيل كل `supabase/migrations/` على Postgres مؤقت، ولا يتصل بـ QA/Prod أبداً.
 - Edge Functions (Deno): `deno install --config supabase/functions/deno.json` ثم `deno check --config supabase/functions/deno.json supabase/functions/admin-create-user/index.ts supabase/functions/username-login/index.ts`. CI يفحص هذين الملفين فقط； أي دالة جديدة لا تُفحص حتى يُحدَّث `.github/workflows/ci.yml`.
 - CI: وظيفة `build` تشغّل `check:all` ← `npm audit --audit-level=high` ← `build`؛ ووظيفتان منفصلتان: Deno، و`check:env-isolation`+`test:db`.
@@ -90,7 +90,7 @@
 
 ## قاعدة البيانات والهجرات
 
-- افحص الـ schema الحالي (`supabase/migrations/` والأحدث في `PROJECT_LOG.md`) قبل أي جدول/عمود/دالة. **أعداد الجداول/السياسات/الهجرات في README/docs التاريخية متجاوَزة** (472 ملف migration حالياً) — تحقق حياً لا تعتمد رقماً منقولاً.
+- افحص الـ schema الحالي (`supabase/migrations/` والأحدث في `PROJECT_LOG.md`) قبل أي جدول/عمود/دالة. **أعداد الجداول/السياسات/الهجرات في README/docs التاريخية متجاوَزة** (479 ملف migration حالياً، وسجل Test 445 صفًا — تحقق حياً) — لا تعتمد رقماً منقولاً.
 - الهجرات بختم 14 رقماً **فريد لا يُعاد** (`check-migrations` يفحص version+name)؛ تصاعدي كاصطلاح؛ تصادم الختم يمنع إعادة `test:db`.
 - كل هجرة تُعاد على قاعدة نظيفة: `npm run test:db`. الاستثناء الوحيد `DATA_DEPENDENT_MIGRATIONS` في `tests/db/harness.mjs` (تعتمد بيانات Manager.io الحية وتُتخطّى). شيمز `tests/db/shims.sql`/`shims-post.sql` فقط للأشياء الحية خارج تاريخ الهجرات (أدوار Supabase و`auth`/`storage`) — لا تُضف shim قبل التحقق أن الكائن لا يملك هجرة حقيقية (مثل `wallet_accounts` و`fixed_assets`)؛ الشيمز تخفي الانحراف.
 - كل اختبار داخل `BEGIN/ROLLBACK` بلا أثر. RLS إلزامية على كل جدول `public` بسياسات مبنية على الصلاحية ونطاق الفرع؛ `anon` محظور على الجداول/views العامة؛ دوال `SECURITY DEFINER` بـ `search_path` صريح وغير قابلة للتنفيذ من `anon`.

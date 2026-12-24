@@ -7,7 +7,7 @@ This is the shared verification policy for all MS Factory ERP skills. It reflect
 - `npm ci` — install from lockfile (Node 20+; no `engines` field is declared).
 - `npm run dev` — Vite dev server (`host: 0.0.0.0`).
 - `npm run typecheck` — `tsc -b --pretty` (strict).
-- `npm run check:all` — runs **75** sequential `scripts/check-*.mjs` contract checks.
+- `npm run check:all` — runs **74** sequential `scripts/check-*.mjs` contract checks (verified 2026-12-24; `check:all` itself is the runner, 75 `check:*` scripts total).
 - `npm run check:<name>` — one contract check by name from `package.json`.
 - `npm run test:db` — `node --test tests/db/*.test.mjs` on **PGlite** (replays every migration on an in-memory Postgres; never connects to QA/Production).
 - `npm run build` — `tsc -b && vite build`; `prebuild` runs `check:all` first, so a contract breach fails the build.

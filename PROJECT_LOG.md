@@ -1,3 +1,24 @@
+### 2026-12-24 — تصحيح أرقام الوثائق واستعادة ذاكرة المشروع + عيب أمني مكتشف
+
+**نُفِّذ (توثيق فقط — لا تغيير في المخطط أو الكود أو البيانات):**
+1. `README.md`: استُبدلت لقطة الأرقام القديمة (472 هجرة / 103 جدول / 190 سياسة / 123 دالة / 65 فحص / «11 view آمنة») بلقطة متحققة في 2026-12-24، وأُضيف قسم «مخاطر أمنية مفتوحة».
+2. `AGENTS.md`: `check:all` 65 ← **74**، وعدد الهجرات 472 ← **479** (مع ذكر سجل Test = 445 صفًا).
+3. `.agents/skills/ms-factory-erp-architect/references/testing-and-qa.md`: «75 فحصًا متسلسلًا» ← **74** (الـ75 هو عدد سكربتات `check:*` شاملًا `check:all` نفسه).
+4. `.openhands/memory/MEMORY.md`: استُعيد من HEAD بعد أن كان قد استُبدل بمحتوى مشروع **MS Factory card** (النسخة الأخرى محفوظة في `archive-ms-factory-card-2026-12-22.md`)، وصُحّحت أرقامه وأُضيف قسم اللقطة المتحققة.
+
+**التحقق الفعلي (2026-12-24):**
+- `npm ci` ✅ · `npm run typecheck` ✅ · `npm run check:all` ✅ (74) · `npm run test:db` ✅ **152/152** · `npx vite build` ✅ (تحذير حجم حزمة 552 KB فقط).
+- قراءة حية **للقراءة فقط** على Test: `begin read only` عبر `TEST_DATABASE_URL` (المستخدم `postgres.zscquwqjcjd…` = مشروع `zscquwqjcjdzswbwzvsc`): **105** جدول public كلها RLS، **191** سياسة، **249** دالة public غير trigger (248 لـauthenticated)، **11** view، **0** عمود float/double، **0** منح جدول لـanon، وسجل الهجرات **445** صفًا مقابل **479** ملفًا.
+
+**عيب أمني مؤكد على Test (لم يُصلح — يحتاج موافقة على migration):**
+- **6 views فقدت `security_invoker`**: `inventory_valuation`، `product_register`، `invoice_register`، `invoice_settlement_status`، `purchase_returnable_allocations`، `sales_returnable_allocations`. السبب: `20261223150000_schema_parity_union` تحذف/تعيد إنشاء الـviews بـ`create or replace view` دون `with (security_invoker=true)`؛ وأثبت اختبار على PGlite أن غياب جملة `WITH` في `CREATE OR REPLACE VIEW` **يصفّر `reloptions`**. أربع من الست بلا أي فلتر صلاحية داخل تعريفها ⇒ قراءة بصلاحيات المالك بدل المستخدم (خرق عزل الفروع).
+- **دالة عامة قابلة لتنفيذ `anon`**: `public.purchase_invoice_additional_cost_for_document(uuid,uuid)` (`SECURITY INVOKER`، `search_path=''`). `anon` لا يملك منح جداول فلا تسريب فعلي حالي، لكنه خرق لقاعدة منع `anon`.
+- **انحراف سجل الهجرات**: كائنات 2026-12-22 وما بعدها موجودة على Test لكنها غير مسجلة في `supabase_migrations` (آخر مسجل `20261221151501`). لا يُعدّل السجل يدويًا؛ يحتاج مصالحة موثقة.
+- الإصلاح المقترح: هجرة جديدة تعيد `security_invoker=true, security_barrier=true` للست views، وتسحب `anon` من الدالة؛ تُطبّق على Test أولًا بعد موافقة، ثم Production بموافقة منفصلة.
+
+**لم يُنفَّذ:** أي migration، أو كتابة على Test/Production، أو نشر Worker، أو commit. لم تتغير الأرصدة أو المستندات أو القيود.
+
+
 ### 2026-12-24 — أوديت سلامة بيانات Test وإصلاحات (Test)
 
 **ملاحظة منهجية مهمة:** نوع فاتورة البيع في `documents.document_type` هو **`sales_invoice`** وليس `sales`.

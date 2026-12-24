@@ -1,12 +1,15 @@
 # MS Factory ERP — project memory
 
 ## Repo shape
-React 19 + Vite SPA (`src/`), Supabase/Postgres backend (`supabase/migrations/`, 478 files),
+React 19 + Vite SPA (`src/`), Supabase/Postgres backend (`supabase/migrations/`, 479 files),
 manual `?page=` routing in `src/App.tsx`, no state library. Branch rule: work on `main` only,
 never open PRs/branches.
 
 ## Test-data surgery (how changes reach the Test DB)
-- No direct DB credentials in the sandbox. Changes run through GitHub workflows:
+- Read-only access to Test **does** work locally via `$TEST_DATABASE_URL`
+  (user `postgres.zscquwqjcjd…` = project `zscquwqjcjdzswbwzvsc`); wrap queries in
+  `begin read only` (no `psql` needed — install `pg` in `/tmp`, not the repo).
+- Writes/repairs have no local credentials and run through GitHub workflows:
   - `.github/workflows/test-data-repair.yml` — inputs `sql_file` + `confirm=RUN_TEST_REPAIR`;
     takes a `pg_dump` backup, uploads it, then applies the file. Whole run ≈ 2–8 min but the
     Actions API often reports `in_progress` for several extra minutes after the job finished;
@@ -21,9 +24,9 @@ never open PRs/branches.
   then strip the timestamp prefix with `sed 's/^[0-9T:.Z-]* //'`.
 
 ## Verification commands that matter
-- `npm run test:db` = replay of every migration on PGlite + 152 tests, ~10–12 min, writes
-  nothing to QA/Prod. `npm run check:all` = 65 contract checks, ~2 min. `npm run typecheck`.
-- `npm run build` runs `check:all` first via `prebuild`.
+- `npm run test:db` = replay of every migration on PGlite + 152 tests, ~4 min (measured
+  2026-12-24), writes nothing to QA/Prod. `npm run check:all` = 74 contract checks (not 65),
+  ~2 min. `npm run typecheck`. `npm run build` runs `check:all` first via `prebuild`.
 
 ## Data quirks learned the hard way
 - Imported Manager invoices carried placeholder notes (`Direct sales invoice`); the real
@@ -61,6 +64,25 @@ never open PRs/branches.
 - `purchase_invoices` has **no** `party_id`; the supplier is on `documents.party_id`, lines in
   `document_lines`. `financial_periods` uses `period_code`. `min(uuid)` does not exist — use a scalar
   subquery. `purchase_receipts` has `purchase_order_id`, not `document_id`.
+
+## Doc baseline + open security finding (verified 2026-12-24)
+- Test live catalog (read-only): 105 public tables (all RLS), 191 policies, 249 non-trigger
+  public functions (248 authenticated-executable), 11 views, 0 float/double columns,
+  0 anon table grants. Repo has 479 migration files but Test ledger has only 445 rows
+  (post-2026-12-21 migrations applied outside the ledger; their objects DO exist).
+- **Open security bug on Test:** only 5/11 views still have `security_invoker`.
+  `20261223150000_schema_parity_union` drops/recreates all views with `create or replace view`
+  and no `with (security_invoker=true)`; PostgreSQL resets reloptions when the WITH clause is
+  omitted. Views that lost it: `inventory_valuation`, `product_register`, `invoice_register`,
+  `invoice_settlement_status`, `purchase_returnable_allocations`,
+  `sales_returnable_allocations` (four have no permission predicate at all → owner-rights read,
+  branch isolation broken). Fix = new migration re-applying the options; not applied yet.
+- Also on Test: `public.purchase_invoice_additional_cost_for_document(uuid,uuid)` is the only
+  anon-executable public function (SECURITY INVOKER; anon has no table grants, so no live leak).
+- `README.md` counts were stale (472/103/190/123/65/11-of-11) and are now the verified snapshot;
+  `AGENTS.md` and the architect skill reference were corrected to 479 files / 74 checks.
+- `.openhands/memory/MEMORY.md` had been overwritten with MS Factory **card** content; restored
+  from HEAD on 2026-12-24 (the card copy is preserved in `archive-ms-factory-card-2026-12-22.md`).
 
 ## Audit findings on Test (2026-12-24)
 - **`documents.document_type` for sales invoices is `sales_invoice`, not `sales`.** A probe using
