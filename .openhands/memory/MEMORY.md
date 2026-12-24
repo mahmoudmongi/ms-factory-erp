@@ -51,6 +51,9 @@ never open PRs/branches.
   post a new AP journal.
 - `MGR-ADJ-MANAGER-FINAL` forced every P&L/stock account to Manager's figures; «تخفيض خسائر فروق
   الجرد إلى 1,029.04» means 6400 must stay at 1,029.04 (suspense is 3900 «معلق»).
+- Owner decisions (2026-12-24): all 8 shortage movements (228.2 units, incl. اكسفورد 51 / بنجالين 5 /
+  قماش بسكوتة 2.2) are `stock_write_off` (هالك), NOT purchase returns — the imported MGR-PR-* documents
+  stay without stock movements by design.
 - Genuine write-offs stay `stock_write_off` (labels in `src/lib/labels.ts` + `ReportsPage.movementLabel`);
   a write-off never moves goods to the SCR scrap warehouse (that would break the Manager stock total).
 - `party_balances()` needs `auth.uid()`; in repair SQL compute 1200/2100 balances from `journal_lines`
