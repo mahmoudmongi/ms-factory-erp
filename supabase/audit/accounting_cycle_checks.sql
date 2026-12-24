@@ -117,3 +117,46 @@ union all
 select 'purchase' as kind, r.id, r.return_number
 from public.purchase_returns r
 where r.status = 'posted' and r.journal_id is null;
+
+\echo '10) posted journals with no journal.posted audit row'
+select j.id, j.journal_number, j.journal_date, j.created_by
+from public.journals j
+where j.status = 'posted'
+  and not exists (
+    select 1 from public.audit_log a
+    where a.entity_type = 'journals'
+      and a.entity_id = j.id
+      and a.action = 'journal.posted'
+  )
+order by j.journal_date;
+
+\echo '11) posted invoices whose VAT lines differ from documents.tax_amount by > 0.01'
+with sales_vat as (
+  select si.document_id, d.tax_amount,
+         coalesce(sum(case when jl.account_code = '2200' then jl.credit - jl.debit else 0 end), 0) as vat_lines
+  from public.sales_invoices si
+  join public.documents d on d.id = si.document_id
+  join public.journals j on j.id = si.journal_id and j.status = 'posted'
+  left join public.journal_lines jl on jl.journal_id = j.id
+  where coalesce(d.tax_amount, 0) <> 0
+  group by si.document_id, d.tax_amount
+),
+purchase_vat as (
+  select pi.document_id, d.tax_amount,
+         coalesce(sum(case when jl.account_code = '1210' then jl.debit - jl.credit else 0 end), 0) as vat_lines
+  from public.purchase_invoices pi
+  join public.documents d on d.id = pi.document_id
+  join public.journals j on j.id = pi.journal_id and j.status = 'posted'
+  left join public.journal_lines jl on jl.journal_id = j.id
+  where coalesce(d.tax_amount, 0) <> 0
+  group by pi.document_id, d.tax_amount
+)
+select 'sales' as kind, document_id, tax_amount, vat_lines,
+       round(vat_lines - tax_amount, 2) as diff
+from sales_vat
+where abs(vat_lines - tax_amount) > 0.01
+union all
+select 'purchase' as kind, document_id, tax_amount, vat_lines,
+       round(vat_lines - tax_amount, 2) as diff
+from purchase_vat
+where abs(vat_lines - tax_amount) > 0.01;
