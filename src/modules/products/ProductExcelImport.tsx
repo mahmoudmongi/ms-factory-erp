@@ -420,7 +420,7 @@ export default function ProductExcelImport({
           <p>{ar ? "اختر نوع البيانات، نزّل القالب الجاهز واملأه (احذف صف المثال)، ثم ارفع الملف للمعاينة والتحقق قبل الإنشاء. الفواتير والسندات تُستورد كمسودات فقط وتُراجع وتُرحَّل من شاشاتها. كل عملية تُسجَّل في سجل الاستيراد بالأسفل." : "Pick the data type, download its ready template and fill it in (delete the example row), then upload the file to preview and validate before creating. Invoices and vouchers are imported as drafts only and are reviewed/posted from their screens. Every run is recorded in the import log below."}</p>
         </div>
       </div>}
-      {panel && <div className="catalog-form" style={{ marginBottom: 12 }}>
+      {panel && <div className="catalog-form excel-import-form" style={{ marginBottom: 12 }}>
         <label>{ar ? "نوع البيانات المستوردة" : "Data type to import"}
           <PlaceholderSelect value={entity} hint={ar ? "اختر النوع" : "Select type"} label={ar ? "نوع البيانات" : "Data type"} onChange={(e) => setEntity(e.target.value as ImportEntity)}>
             {ENTITIES.map((x) => <option key={x.key} value={x.key}>{ar ? x.ar : x.en}</option>)}

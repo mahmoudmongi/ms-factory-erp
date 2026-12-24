@@ -2215,6 +2215,13 @@ test('purchase freight is capitalized into inventory cost and accrued to 2240, n
   assert.equal(Number(jlines.find(r => r.account_code === '2240').credit), 50);
   totals = jlines.reduce((acc, r) => ({ d: acc.d + Number(r.debit), c: acc.c + Number(r.credit) }), { d: 0, c: 0 });
   assert.equal(totals.d, totals.c, 'draft-posted freight journal must balance');
+
+  await asUser(db, USER_A);
+  const noted = await db.query(`select public.create_purchase_invoice_one_step_with_notes('${ORG_ID}','${BRANCH_A}','${PARTY}','${WAREHOUSE}','PI-NOTE-1','2026-12-07','EGP',1,'${line(2, 50)}'::jsonb,false,0,0,'[]'::jsonb,'ملاحظة فاتورة') as id`);
+  await asSuperuser(db);
+  const notedDoc = (await db.query(`select status,notes from public.documents where id='${noted.rows[0].id}'`)).rows[0];
+  assert.equal(notedDoc.status, 'draft');
+  assert.equal(notedDoc.notes, 'ملاحظة فاتورة');
   await db.close();
 });
 

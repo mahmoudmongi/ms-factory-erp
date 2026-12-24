@@ -103,6 +103,7 @@ export default function DashboardPage({language,onNavigate,widgetKeys,chartKeys,
    const cashHistoryPromise=indicators.cashHistory(asOfDate);cashHistoryPromise.catch(()=>{});
     // Top party/product names are returned by dashboard_finance_summary.
    const productionSummaryPromise=view==="analytics"&&(!chartKeys||chartKeys.some(key=>["production","subcontracting"].includes(key)))?indicators.productionSummary(dateRange,periodKey):null;if(productionSummaryPromise)productionSummaryPromise.catch(()=>{});
+   const stockMovementPromise=view==="analytics"&&(!chartKeys||chartKeys.includes("comparison"))?indicators.stockMovements(dateRange,periodKey):null;if(stockMovementPromise)stockMovementPromise.catch(()=>{});
    // Production/subcontract outputs come from dashboard_production_summary above.
    const financeResult=await indicators.financeDisplay(dateRange,periodKey,view==="analytics");
    if(financeResult.error)throw financeResult.error;
@@ -192,7 +193,21 @@ export default function DashboardPage({language,onNavigate,widgetKeys,chartKeys,
      setProductionReceiptsCount(Number(metrics.production_count||0));
      setStockMovementsCount(Number(metrics.movement_count||0));
      setOpenOrdersCount(Number(metrics.open_orders||0));
-     setManufacturedByMonth(display.production_months||{});
+     let manufacturedMonths:Record<string,number>={...(display.production_months||{})};
+     if(stockMovementPromise){
+       try{
+         const movementResult=await stockMovementPromise;
+         if(!movementResult.error){
+           const fromMovements:Record<string,number>={};
+           for(const row of (movementResult.data||[]) as any[]){
+             if(!["production_receipt","subcontract_receipt"].includes(String(row.movement_type))||!row.month_key)continue;
+             fromMovements[row.month_key]=(fromMovements[row.month_key]||0)+Number(row.total_value||0);
+           }
+           if(Object.keys(fromMovements).length)manufacturedMonths=fromMovements;
+         }
+       }catch{/* keep the production-only fallback */}
+     }
+     setManufacturedByMonth(manufacturedMonths);
      setPurchasesByWarehouse((display.purchases_warehouses||[]).map((row:any)=>({label:String(ar?row.name_ar:(row.name_en||row.name_ar)),value:Number(row.value||0)})));
      const labels:Record<string,[string,string]>={raw_materials:["خامات","Raw materials"],work_in_progress:["تحت التشغيل","Work in progress"],finished_goods:["منتج تام","Finished goods"],purchased_goods:["بضاعة مشتراة","Purchased goods"],scrap:["هالك","Scrap"],subcontractor:["عهدة لدى الغير","Subcontractor custody"],other:["أخرى","Other"]};
      setPurchasesByWarehouseType((display.purchases_types||[]).map((row:any)=>({label:(labels[row.kind]||labels.other)[ar?0:1],value:Number(row.value||0)})));
