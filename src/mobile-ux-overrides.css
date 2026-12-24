@@ -223,3 +223,9 @@
 @media(max-width:760px) {
   .modal-backdrop { overflow-x:hidden; overflow-y:auto; -webkit-overflow-scrolling:touch; overscroll-behavior:contain; touch-action:pan-y pinch-zoom; }
 }
+
+/* Desktop hidden sidebar: keep the content in the full-width grid column
+   even though the sidebar element no longer occupies a grid cell. */
+@media (min-width: 761px) {
+  .layout.sidebar-hidden .content { grid-column: 2; }
+}
