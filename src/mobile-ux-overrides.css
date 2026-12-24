@@ -188,12 +188,12 @@
    The brand keeps its full name; the subtitle and the "branch" caption are
    redundant on a phone and are removed so the branch value stays readable. */
 @media (max-width:480px) {
-  .topbar { gap:6px; padding-inline:10px; }
+  .topbar { gap:3px; padding-inline:6px; }
   .brand-copy { min-width:0; flex:1 1 auto; }
-  .brand-copy strong { max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:13px; }
+  .brand-copy strong { max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:11.5px; letter-spacing:-.5px; }
   .brand-copy span { display:none; }
-  .topbar-spacer { min-width:0; }
-  .branch-selector-wrap { min-width:0; max-width:92px; gap:0; }
+  .topbar-spacer { display:none; }
+  .branch-selector-wrap { min-width:0; max-width:78px; gap:0; }
   .branch-selector-wrap>span { display:none; }
   .branch-selector-wrap>strong { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:11px; }
   .branch-selector { width:100%; min-width:0; max-width:100%; padding:6px; font-size:11px; }

@@ -180,3 +180,10 @@ assert.match(mobilePolish, /\.reports-page \.report-filters\.filters-open \.repo
 assert.match(mobilePolish, /@media \(min-width: 901px\) and \(max-width: 1024px\)[\s\S]{0,220}grid-template-columns:\s*repeat\(3, minmax\(0, 1fr\)\) !important/, "Tablet registers must use three-column cards");
 assert.match(mobilePolish, /\.invoice-register-table th:nth-child\(11\)[\s\S]{0,240}display:\s*none/, "1440px invoice register must hide low-priority columns");
 assert.match(readFileSync("src/modules/trading/SalesInvoicePage.tsx", "utf8"), /<table className="invoice-register-table">/, "Invoice register must carry the responsive table class");
+
+// Open report filters use the full panel width on tablets; phone topbar
+// keeps the full brand visible without clipping.
+assert.match(mobilePolish, /\.reports-page \.report-filters\.filters-open \{ display:\s*block !important; width:\s*100%; \}/, "Open report filters must occupy the full panel width");
+assert.match(mobilePolish, /@media \(min-width: 761px\) and \(max-width: 1000px\)[\s\S]{0,180}grid-template-columns:\s*repeat\(3, minmax\(0, 1fr\)\) !important/, "Tablet report filters must use three compact columns");
+assert.match(mobile, /\.topbar \{ gap:3px; padding-inline:6px; \}/, "Phone topbar must use compact spacing");
+assert.match(mobile, /\.brand-copy strong \{[^}]*font-size:11\.5px; letter-spacing:-\.5px;/, "Phone brand must stay visible without ellipsis");

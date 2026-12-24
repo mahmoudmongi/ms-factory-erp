@@ -3324,6 +3324,7 @@ html[data-theme="dark"] .party-statement-modal .document-detail-lines thead th {
 .report-filter-toggle { display: none; }
 @media (max-width: 1000px) {
   .reports-page .report-filter-toggle { display: inline-flex; align-items: center; justify-content: center; }
+  html body #root .reports-page .report-filters.filters-open { display: block !important; width: 100%; }
   html body #root .reports-page .report-filters:not(.filters-open) .report-filter-fields { display: none !important; }
   html body #root .reports-page .report-filters.filters-open .report-filter-fields { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
   html body #root .reports-page .report-filters.filters-open .report-filter-fields > label {
@@ -3376,4 +3377,12 @@ html[data-theme="dark"] .party-statement-modal .document-detail-lines thead th {
     overflow-wrap: normal !important;
   }
   .invoice-register-table .status { white-space: nowrap; }
+}
+
+/* Tablet filter panel: three compact columns use the available width and
+   keep the open panel from becoming a tall list of two-column rows. */
+@media (min-width: 761px) and (max-width: 1000px) {
+  html body #root .reports-page .report-filters.filters-open .report-filter-fields {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  }
 }
