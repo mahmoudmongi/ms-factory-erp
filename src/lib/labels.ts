@@ -25,6 +25,8 @@ export function movementTypeLabel(type: string | null | undefined, ar: boolean):
     adjustment_out: ["تسوية منصرف", "Adjustment out"],
     stock_count_in: ["تسوية جرد وارد", "Count in"],
     stock_count_out: ["تسوية جرد منصرف", "Count out"],
+    stock_count_adjustment: ["تسوية جرد", "Stock count adjustment"],
+    stock_write_off: ["شطب مخزون", "Stock write-off"],
     subcontract_in: ["وارد تصنيع لدى الغير", "Subcontract in"],
     subcontract_out: ["صرف تصنيع لدى الغير", "Subcontract out"],
     dispatch: ["صرف للتصنيع لدى الغير", "Dispatch to subcontractor"],
