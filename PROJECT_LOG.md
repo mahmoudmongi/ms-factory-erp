@@ -616,3 +616,11 @@
 - تم دفع التعديلات إلى `main` (61fb7f0) وتشغيل `preview-deploy.yml` يدوياً (Run #17 / 51583305688).
 - البناء استخدم Supabase Test فقط، وفحص الـ workflow عدم وجود مرجع Production في الحزمة.
 - النشر والتحقق الآلي نجحا: `https://ms-factory-erp-dev.msfsys.workers.dev` يعيد HTTP 200.
+
+## 2026-12-24 — نشر Test: فلاتر ومركز تحليلات وألوان القائمة
+
+- Commit `b64f08c` على `main`؛ Actions `preview-deploy.yml` Run `51593905982` نجح، ونُشر Worker `ms-factory-erp-dev` من حزمة Test فقط.
+- التحقق الحي: `https://ms-factory-erp-dev.msfsys.workers.dev` يرد HTTP 200، والأصل `/assets/index-NgU7kLJD.js` مطابق للحزمة المبنية، ولا يوجد مرجع لمشروع Production في الحزمة.
+- ما نُشر: إخفاء الفلتر العام المكرر من الشاشات التي لها بحث أصلي، فلاتر بيع/شراء متقدمة مطوية، تحديث تقارير الحسابات تلقائياً، مودال تأكيد داخلي، سحب وإفلات باللمس، إجمالي أرصدة الأطراف، ألوان أيقونات هادئة، ورسوم تحليلات مناسبة لكل مؤشر.
+- أصلح أيضاً فشل البحث في سجل الفواتير الناتج عن طلب `tax_amount` غير الموجود في `invoice_register`، مع إعادة جلب الضريبة عند فتح الفاتورة بعد البحث.
+- التحقق: `npm run typecheck` ✅، `MSF_ALLOW_QA_TEST_DATABASE=1 npm run check:all` ✅ (65)، `npm run build` ✅. لم تُلمس قاعدة البيانات أو Production.
