@@ -63,15 +63,17 @@ never open PRs/branches.
   subquery. `purchase_receipts` has `purchase_order_id`, not `document_id`.
 
 ## Audit findings on Test (2026-12-24)
-- Stock quantities tie to Manager's report exactly (22 items, 4,422.03 total); no negative balances.
-- **All 155 posted sales invoices have ZERO `document_lines`** — the AR amounts live only in the SI-JV
-  journals (3,091,569.00 on 1200). `party_balances` and `dashboard_invoice_outstanding` sum
-  `document_lines`, so every sales invoice contributes 0: customer statements, aging, credit limits and
-  per-invoice outstanding are wrong. Purchase invoices do have lines (151 lines, 2,489,727.72).
-- 97 purchase-invoice journals and 155 sales-invoice journals carry 1200/2100 lines with `party_id`
-  NULL, so per-party GL tracking is incomplete even though the control totals tie.
-- AP control ties: suppliers −16,027.52 + subcontractor −54,676.20 = GL 2100 −70,703.72.
-- 9 purchase-return and 11 sales-return lines have `stock_movement_id` NULL (imported that way).
-- Manager's own stock summary (`Book1.xlsx`) puts اكسفورد 51 / بنجالين 5 / قماش بسكوتة 2.2 in the
-  «إشعارات مدينة» column and only 170 units in «شطب المخزون»; the ERP currently has all 228.2 as
-  `stock_write_off` per the owner's instruction, so it disagrees with Manager on those 58.2 units.
+- **`documents.document_type` for sales invoices is `sales_invoice`, not `sales`.** A probe using
+  `'sales'` reports zero sales and makes invoices look line-less — a false alarm I raised once; the data
+  was fine (155 sales invoices / 224 lines, 97 purchase invoices / 151 lines).
+- Before every manual 2100/1200 entry check `purchase_returns`/`sales_returns`: imported returns already
+  carry their journals (MGR-MJ-DN2-*), and `party_balances` counts return totals instead of those
+  journals — an extra journal double-books the party.
+- After the 2026-12-24 repair: customers 130,779.00 = GL 1200, suppliers −16,027.52 + subcontractor
+  −54,676.20 = −70,703.72 = GL 2100, 0 unbalanced journals, stock 4,422.03 (matches Manager item by item).
+- Owner's classification (matches Manager's stock summary): اكسفورد 51 / بنجالين 5 / قماش بسكوتة 2.2 are
+  purchase returns linked to MGR-PR-1/2/3; the other 170 units are `stock_write_off`.
+- `private.document_net_amount(uuid)` resolves an invoice amount from its lines or, if absent, from the
+  1200/2100 line of its journal; used by `party_balances` and `dashboard_invoice_outstanding`.
+- Known gaps: 9 purchase-return + 11 sales-return lines have no stock movement; 1310 differs from Manager
+  by 0.01. Neither affects balances.
