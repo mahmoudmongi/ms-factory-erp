@@ -1090,6 +1090,10 @@ html body #root .erp-period-dates .erp-date-shell input { width: 100% !important
 @media (min-width: 1101px) {
   /* Wide desktop registers: the wrapping grid fits every control. */
   .catalog-filters { display: grid !important; grid-template-columns: repeat(auto-fit, minmax(132px, 1fr)) !important; gap: 7px !important; margin-bottom: 7px !important; }
+  .catalog-filters.register-filters { display: flex !important; flex-wrap: wrap; align-items: center; gap: 8px !important; }
+  .catalog-filters.register-filters > input { flex: 1 1 360px; width: auto !important; }
+  .catalog-filters.register-filters > select { flex: 0 0 190px; width: auto !important; }
+  .catalog-filters.register-filters > button { flex: 0 0 auto; width: auto !important; }
 }
 @media (min-width: 761px) and (max-width: 1100px) {
   /* The icon rail gives the tablet workspace more width, but a long title
@@ -1231,7 +1235,7 @@ html body #root .catalog-modal .catalog-form-actions { position: static; z-index
 .dashboard-financial-card > div { margin-top: 1px; }
 .dashboard-financial-card b { white-space: nowrap; }
 @media (min-width: 1100px) {
-  .dashboard-financial-summary { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+  .dashboard-financial-summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
   .dashboard-financial-summary > .panel-heading { grid-column: 1 / -1; }
   .dashboard-financial-group, .dashboard-financial-grid { display: contents; }
   .dashboard-financial-group-label { display: none; }
@@ -2748,17 +2752,16 @@ html body #root .catalog-modal .acct-stmt-filters > input:not([type="checkbox"])
 /* Keep invoice filters visible at tablet widths without horizontal scrolling. */
 @media (min-width: 761px) and (max-width: 1100px) {
   html body #root .catalog-filters.register-filters {
-    display: grid !important;
-    grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)) !important;
+    display: flex !important;
+    flex-wrap: wrap !important;
     align-items: center;
     gap: 8px !important;
     overflow: visible !important;
     padding-bottom: 0;
   }
-  html body #root .catalog-filters.register-filters > * {
-    width: 100% !important;
-    min-width: 0 !important;
-  }
+  html body #root .catalog-filters.register-filters > input { flex: 1 1 260px; width: auto !important; min-width: 0 !important; }
+  html body #root .catalog-filters.register-filters > select { flex: 0 0 170px; width: auto !important; min-width: 0 !important; }
+  html body #root .catalog-filters.register-filters > button { flex: 0 0 auto; width: auto !important; min-width: 0 !important; }
   html body #root .catalog-filters.register-filters > .product-picker input {
     width: 100%;
     min-width: 0;
