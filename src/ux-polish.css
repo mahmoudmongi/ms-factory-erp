@@ -491,7 +491,7 @@ html body #root .erp-period-filter>button.selected {
 
 
 /* Treasury overview cards are navigable summaries, not static labels. */
-.catalog-summary { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.catalog-summary { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
 /* Registers with exactly three totals (count / posted / draft) fill the row
    instead of leaving an empty fourth track. Four-card summaries (treasury)
    keep the contract above unchanged. */
@@ -814,42 +814,51 @@ textarea {
 /* === Lively section icons + maximum space density (final layer) === */
 /* One friendly hue per module, keyed by data-navkey so user reordering or
    hiding entries in Settings never recolors a section. */
-.sidebar nav .nav-item[data-navkey="dashboard"], .mobile-bottom-nav button[data-navkey="dashboard"] { --nav-color:#4f6f9f; --nav-tint:#e8eef7; }
-.sidebar nav .nav-item[data-navkey="sales"], .mobile-bottom-nav button[data-navkey="sales"] { --nav-color:#4f8069; --nav-tint:#e8f1ec; }
-.sidebar nav .nav-item[data-navkey="purchases"], .mobile-bottom-nav button[data-navkey="purchases"] { --nav-color:#a97742; --nav-tint:#f6efe5; }
-.sidebar nav .nav-item[data-navkey="warehouses"], .mobile-bottom-nav button[data-navkey="warehouses"] { --nav-color:#77699d; --nav-tint:#eeebf5; }
-.sidebar nav .nav-item[data-navkey="manufacturing"], .mobile-bottom-nav button[data-navkey="manufacturing"] { --nav-color:#a86681; --nav-tint:#f5eaf0; }
-.sidebar nav .nav-item[data-navkey="parties"], .mobile-bottom-nav button[data-navkey="parties"] { --nav-color:#4f8195; --nav-tint:#e7f1f4; }
-.sidebar nav .nav-item[data-navkey="accounting"], .mobile-bottom-nav button[data-navkey="accounting"] { --nav-color:#59619b; --nav-tint:#ececf5; }
-.sidebar nav .nav-item[data-navkey="treasury"], .mobile-bottom-nav button[data-navkey="treasury"] { --nav-color:#4f8060; --nav-tint:#e8f1ea; }
-.sidebar nav .nav-item[data-navkey="reports"], .mobile-bottom-nav button[data-navkey="reports"] { --nav-color:#a9704c; --nav-tint:#f6eee8; }
-.sidebar nav .nav-item[data-navkey="timeline"], .mobile-bottom-nav button[data-navkey="timeline"] { --nav-color:#697b8f; --nav-tint:#ebf0f4; }
-.sidebar nav .nav-item[data-navkey="vouchers"], .mobile-bottom-nav button[data-navkey="vouchers"] { --nav-color:#8a6b4c; --nav-tint:#f3ece6; }
-.sidebar nav .nav-item[data-navkey="hr"], .mobile-bottom-nav button[data-navkey="hr"] { --nav-color:#4f857f; --nav-tint:#e7f2f0; }
-.sidebar nav .nav-item[data-navkey="users"], .mobile-bottom-nav button[data-navkey="users"] { --nav-color:#82609a; --nav-tint:#f1ebf5; }
-.sidebar nav .nav-item[data-navkey="settings"], .mobile-bottom-nav button[data-navkey="settings"] { --nav-color:#5d6b7e; --nav-tint:#e9eef3; }
+.sidebar nav .nav-item[data-navkey="dashboard"], .mobile-bottom-nav button[data-navkey="dashboard"] { --nav-color:#2563eb; --nav-tint:#dbeafe; }
+.sidebar nav .nav-item[data-navkey="sales"], .mobile-bottom-nav button[data-navkey="sales"] { --nav-color:#059669; --nav-tint:#d1fae5; }
+.sidebar nav .nav-item[data-navkey="purchases"], .mobile-bottom-nav button[data-navkey="purchases"] { --nav-color:#d97706; --nav-tint:#fef3c7; }
+.sidebar nav .nav-item[data-navkey="warehouses"], .mobile-bottom-nav button[data-navkey="warehouses"] { --nav-color:#7c3aed; --nav-tint:#ede9fe; }
+.sidebar nav .nav-item[data-navkey="manufacturing"], .mobile-bottom-nav button[data-navkey="manufacturing"] { --nav-color:#db2777; --nav-tint:#fce7f3; }
+.sidebar nav .nav-item[data-navkey="parties"], .mobile-bottom-nav button[data-navkey="parties"] { --nav-color:#0891b2; --nav-tint:#cffafe; }
+.sidebar nav .nav-item[data-navkey="accounting"], .mobile-bottom-nav button[data-navkey="accounting"] { --nav-color:#4f46e5; --nav-tint:#e0e7ff; }
+.sidebar nav .nav-item[data-navkey="treasury"], .mobile-bottom-nav button[data-navkey="treasury"] { --nav-color:#0d9488; --nav-tint:#ccfbf1; }
+.sidebar nav .nav-item[data-navkey="reports"], .mobile-bottom-nav button[data-navkey="reports"] { --nav-color:#ea580c; --nav-tint:#ffedd5; }
+.sidebar nav .nav-item[data-navkey="timeline"], .mobile-bottom-nav button[data-navkey="timeline"] { --nav-color:#64748b; --nav-tint:#e2e8f0; }
+.sidebar nav .nav-item[data-navkey="vouchers"], .mobile-bottom-nav button[data-navkey="vouchers"] { --nav-color:#b45309; --nav-tint:#fef3c7; }
+.sidebar nav .nav-item[data-navkey="hr"], .mobile-bottom-nav button[data-navkey="hr"] { --nav-color:#0f766e; --nav-tint:#ccfbf1; }
+.sidebar nav .nav-item[data-navkey="users"], .mobile-bottom-nav button[data-navkey="users"] { --nav-color:#9333ea; --nav-tint:#f3e8ff; }
+.sidebar nav .nav-item[data-navkey="settings"], .mobile-bottom-nav button[data-navkey="settings"] { --nav-color:#475569; --nav-tint:#e2e8f0; }
 .sidebar nav .nav-item svg {
   box-sizing: content-box;
-  padding: 4px;
-  border-radius: 9px;
-  background: var(--nav-tint, var(--erp-surface-soft));
+  padding: 5px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, var(--nav-tint, var(--erp-surface-soft)), color-mix(in srgb, var(--nav-color, var(--erp-primary)) 14%, #fff));
   color: var(--nav-color, var(--erp-primary));
-  transition: background-color .18s ease, color .18s ease, transform .18s ease;
+  filter: drop-shadow(0 2px 4px color-mix(in srgb, var(--nav-color, var(--erp-primary)) 18%, transparent));
+  transition: background .18s ease, color .18s ease, transform .18s ease, box-shadow .18s ease;
 }
-.sidebar nav .nav-item.active svg { background: var(--nav-color, var(--erp-primary)); color: #fff; }
-.sidebar nav .nav-item:hover svg { transform: translateY(-1px); }
+.sidebar nav .nav-item.active svg {
+  background: linear-gradient(135deg, var(--nav-color, var(--erp-primary)), color-mix(in srgb, var(--nav-color, var(--erp-primary)) 72%, #000));
+  color: #fff;
+  box-shadow: 0 4px 10px color-mix(in srgb, var(--nav-color, var(--erp-primary)) 30%, transparent);
+}
+.sidebar nav .nav-item:hover svg { transform: translateY(-1px) scale(1.03); }
 .mobile-bottom-nav button svg {
   box-sizing: content-box;
-  padding: 3px 7px;
+  padding: 4px 8px;
   border-radius: 999px;
-  background: var(--nav-tint, transparent);
+  background: linear-gradient(135deg, var(--nav-tint, transparent), color-mix(in srgb, var(--nav-color, var(--erp-primary)) 12%, #fff));
   color: var(--nav-color, inherit);
 }
-.mobile-bottom-nav button.active svg { background: var(--nav-color, var(--erp-primary)); color: #fff; }
-html[data-theme="dark"] .sidebar nav .nav-item svg { background: color-mix(in srgb, var(--nav-color, var(--erp-primary)) 24%, transparent); }
-html[data-theme="dark"] .mobile-bottom-nav button svg { background: color-mix(in srgb, var(--nav-color, var(--erp-primary)) 24%, transparent); }
+.mobile-bottom-nav button.active svg {
+  background: linear-gradient(135deg, var(--nav-color, var(--erp-primary)), color-mix(in srgb, var(--nav-color, var(--erp-primary)) 72%, #000));
+  color: #fff;
+  box-shadow: 0 3px 8px color-mix(in srgb, var(--nav-color, var(--erp-primary)) 28%, transparent);
+}
+html[data-theme="dark"] .sidebar nav .nav-item svg { background: linear-gradient(135deg, color-mix(in srgb, var(--nav-color, var(--erp-primary)) 30%, transparent), color-mix(in srgb, var(--nav-color, var(--erp-primary)) 12%, transparent)); }
+html[data-theme="dark"] .mobile-bottom-nav button svg { background: linear-gradient(135deg, color-mix(in srgb, var(--nav-color, var(--erp-primary)) 30%, transparent), color-mix(in srgb, var(--nav-color, var(--erp-primary)) 12%, transparent)); }
 html[data-theme="dark"] .sidebar nav .nav-item.active svg,
-html[data-theme="dark"] .mobile-bottom-nav button.active svg { background: var(--nav-color, var(--erp-primary)); color: #fff; }
+html[data-theme="dark"] .mobile-bottom-nav button.active svg { background: linear-gradient(135deg, var(--nav-color, var(--erp-primary)), color-mix(in srgb, var(--nav-color, var(--erp-primary)) 65%, #000)); color: #fff; }
 /* Dashboard metric tiles share the same section palette. */
 .metric-card[data-metric="products"] { --metric-color:#7c3aed; --metric-tint:#ede9fe; }
 .metric-card[data-metric="warehouses"] { --metric-color:#2563eb; --metric-tint:#dbeafe; }
@@ -858,10 +867,12 @@ html[data-theme="dark"] .mobile-bottom-nav button.active svg { background: var(-
 .metric-card[data-metric="salesInvoices"] { --metric-color:#059669; --metric-tint:#d1fae5; }
 .metric-card[data-metric="purchaseInvoices"] { --metric-color:#d97706; --metric-tint:#fef3c7; }
 .metric-card .metric-icon {
-  background: var(--metric-tint, var(--erp-surface-soft));
+  width: 38px;
+  height: 38px;
+  background: linear-gradient(135deg, var(--metric-tint, var(--erp-surface-soft)), color-mix(in srgb, var(--metric-color, var(--erp-primary)) 16%, #fff));
   color: var(--metric-color, var(--erp-primary));
   border-radius: 12px;
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--metric-color, var(--erp-primary)) 18%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--metric-color, var(--erp-primary)) 22%, transparent), 0 3px 8px color-mix(in srgb, var(--metric-color, var(--erp-primary)) 14%, transparent);
 }
 html[data-theme="dark"] .metric-card .metric-icon { background: color-mix(in srgb, var(--metric-color, var(--erp-primary)) 24%, transparent); }
 /* Friendly touches: colored heading/action icons and gentle hover motion. */
@@ -1080,6 +1091,15 @@ html body #root .erp-period-dates .erp-date-shell input { width: 100% !important
   .catalog-filters { display: grid !important; grid-template-columns: repeat(auto-fit, minmax(132px, 1fr)) !important; gap: 7px !important; margin-bottom: 7px !important; }
 }
 @media (min-width: 761px) and (max-width: 1100px) {
+  /* The icon rail gives the tablet workspace more width, but a long title
+     and a dense action group still collide. Give the title its own line and
+     let actions wrap underneath instead of clipping the heading. */
+  .page-heading { flex-wrap: wrap; align-items: flex-start; }
+  .page-heading > div:first-child { flex: 1 1 100%; min-width: 0; }
+  .page-heading .dashboard-actions { width: 100%; }
+  .module-toolbar { align-items: flex-start; }
+  .module-toolbar > div:first-child { flex: 1 1 100%; min-width: 0; }
+  .module-toolbar .catalog-actions { flex: 1 1 100%; justify-content: flex-start; }
   /* Tablet registers (e.g. 816px): one swipeable row like phones, instead
      of the grid wrapping controls onto a second row that pushes the
      register table well down the page. */
@@ -1599,16 +1619,20 @@ html body #root .catalog-actions input.catalog-search {
     flex: 1 1 150px;
     min-width: 0;
   }
-  /* Section tab rows wrap onto neat chip rows on phones instead of
-     clipping the partially-visible tab's label mid-word. The reports
-     tab strip (23 reports) keeps its single-row swipe. */
+  /* Section tab rows stay on one swipeable line like the workspace tabs.
+     Wrapping 6–9 modules into three chip rows pushed registers far below
+     the fold; labels keep their natural width and scroll horizontally. */
   html body #root .inventory-tabs:not(.report-tabs) {
-    flex-wrap: wrap !important;
-    overflow: visible !important;
+    flex-wrap: nowrap !important;
+    overflow-x: auto !important;
+    overscroll-behavior-inline: contain;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: thin;
+    padding-bottom: 4px;
   }
   html body #root .inventory-tabs:not(.report-tabs) > * {
-    flex: 0 1 auto;
-    min-width: 0;
+    flex: 0 0 auto !important;
+    min-width: max-content !important;
   }
   /* The sort-direction toggle must stay a small square button beside
      its select, not stretch across a whole filter row. */
