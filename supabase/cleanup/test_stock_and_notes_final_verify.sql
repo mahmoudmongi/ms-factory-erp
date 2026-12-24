@@ -31,13 +31,18 @@ select round(sum(quantity_remaining), 4) as layer_qty,
        max(layer_date)::date as newest_layer
 from public.stock_cost_layers;
 
-\echo '=== 4. aging buckets (as of today) ==='
-select age_bucket, count(*) as layers, round(sum(quantity_remaining), 2) as qty,
+\echo '=== 4. aging buckets (same rule as inventory_fifo_aging) ==='
+select case when current_date - layer_date::date <= 30 then '0-30'
+            when current_date - layer_date::date <= 60 then '31-60'
+            when current_date - layer_date::date <= 90 then '61-90'
+            else '90+' end as age_bucket,
+       count(*) as layers,
+       round(sum(quantity_remaining), 2) as qty,
        round(sum(quantity_remaining * unit_cost), 2) as value
-from public.inventory_fifo_aging(
-       (select id from public.branches order by created_at limit 1), current_date)
-group by age_bucket
-order by age_bucket;
+from public.stock_cost_layers
+where quantity_remaining > 0
+group by 1
+order by 1;
 
 \echo '=== 5. document notes ==='
 select count(*) filter (where notes is null) as without_note,
