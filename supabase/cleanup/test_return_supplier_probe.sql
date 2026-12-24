@@ -7,7 +7,7 @@ from public.document_lines pil
 join public.purchase_invoices pi on pi.document_id = pil.document_id
 join public.documents d on d.id = pi.document_id
 join public.products p on p.id = pil.product_id
-join public.parties pt on pt.id = pi.party_id
+join public.parties pt on pt.id = d.party_id
 where p.name_ar in ('اكسفورد مصري','بنجالين مضلغ','قماش بسكوتة قطن تيشيرت')
 group by 1,2,3,4,5,6
 order by 1, 3;
