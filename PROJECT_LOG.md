@@ -7,6 +7,7 @@
 - الهجرة: `20261224153000_login_rate_limit_five_cleanup.sql`؛ الاختبارات: 5 محاولات، السادسة محظورة، والتطهير.
 - التحقق المحلي: `node --test tests/db/login-rate-limit.test.mjs` ✅؛ `npm run test:db` ✅ **155/155**؛ `npm run check:migrations` ✅ (487)؛ `npm run typecheck` ✅؛ `deno check` للدالتين ✅ (مع إعادة `deno.lock`).
 - طُبقت الهجرة الجديدة على **Test** عبر `test-migrate` run **51620470197** ✅، ونُشرت الدالة عبر `test-deploy-username-login` run **51620568591** ✅. الاختبار الحي: 5 محاولات 401 ثم السادسة 429 مع `Retry-After: 900`. **Production لم يُلمس.**
+- تحقق Test إضافي: `test-sql-read` run **51620746667** ✅ — `cleanup_login_rate_limits` موجودة، `anon/authenticated` ممنوعان، `service_role` مسموح، وجميع الدوال `SECURITY DEFINER` مع `search_path=public, pg_temp`. CI run **51620725240** ✅ (build + db-invariants + edge-functions).
 
 ## 2026-12-22 — تقييد محاولات تسجيل الدخول (P1 أمني)
 
