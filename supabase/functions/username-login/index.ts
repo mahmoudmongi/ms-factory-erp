@@ -8,9 +8,21 @@ function corsFor(req:Request):Record<string,string>{
  const allowed=origin&&ALLOWED_ORIGINS.includes(origin)?origin:ALLOWED_ORIGINS[0];
  return {...BASE_HEADERS,"Access-Control-Allow-Origin":allowed};
 }
+const LOGIN_LIMIT=10;
+const LOGIN_WINDOW_SECONDS=900;
+const LOGIN_BLOCK_SECONDS=900;
+function clientIp(req:Request):string{
+ const forwarded=req.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
+ return forwarded||req.headers.get("cf-connecting-ip")?.trim()||"unknown";
+}
+async function loginRateLimitKey(username:string,ip:string):Promise<string>{
+ const bytes=new TextEncoder().encode(`${username}|${ip}`);
+ const digest=await crypto.subtle.digest("SHA-256",bytes);
+ return Array.from(new Uint8Array(digest),byte=>byte.toString(16).padStart(2,"0")).join("");
+}
 Deno.serve(async(req:Request)=>{
  const cors=corsFor(req);
- const json=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers:cors});
+ const json=(body:unknown,status=200,extra:Record<string,string>={})=>new Response(JSON.stringify(body),{status,headers:{...cors,...extra}});
  if(req.method==="OPTIONS")return new Response("ok",{headers:cors});
  if(req.method!=="POST")return json({error:"Method not allowed"},405);
  const url=Deno.env.get("SUPABASE_URL"),serviceKey=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY"),anonKey=Deno.env.get("SUPABASE_ANON_KEY");
@@ -19,6 +31,22 @@ Deno.serve(async(req:Request)=>{
   const body=await req.json(),username=String(body.username??"").trim().toLowerCase(),password=String(body.password??"");
   if(!/^[a-z0-9][a-z0-9._-]{2,31}$/.test(username)||!password)return json({error:"Invalid username or password"},401);
   const admin=createClient(url,serviceKey,{auth:{persistSession:false,autoRefreshToken:false}});
+  const rateLimitKey=await loginRateLimitKey(username,clientIp(req));
+  const throttle=await admin.rpc("consume_login_attempt",{
+   p_key_hash:rateLimitKey,
+   p_limit:LOGIN_LIMIT,
+   p_window_seconds:LOGIN_WINDOW_SECONDS,
+   p_block_seconds:LOGIN_BLOCK_SECONDS
+  });
+  if(throttle.error){
+   console.error("login rate limit check failed",throttle.error.message);
+   return json({error:"Authentication service is temporarily unavailable"},503);
+  }
+  const throttleRow=(Array.isArray(throttle.data)?throttle.data[0]:throttle.data) as {allowed?:boolean;retry_after?:number}|null;
+  if(!throttleRow?.allowed){
+   const retryAfter=Math.max(1,Math.floor(Number(throttleRow?.retry_after)||LOGIN_BLOCK_SECONDS));
+   return json({error:"Too many login attempts. Try again later."},429,{"Retry-After":String(retryAfter)});
+  }
   const {data:profile,error:profileError}=await admin.from("profiles").select("id,is_active").eq("username",username).maybeSingle();
   if(profileError||!profile?.is_active)return json({error:"Invalid username or password"},401);
   const {data:userData,error:userError}=await admin.auth.admin.getUserById(profile.id);
@@ -27,6 +55,8 @@ Deno.serve(async(req:Request)=>{
   const response=await fetch(url+"/auth/v1/token?grant_type=password",{method:"POST",headers:{"Content-Type":"application/json","apikey":anonKey},body:JSON.stringify({email,password})});
   const result=await response.json();
   if(!response.ok)return json({error:"Invalid username or password"},401);
+  const reset=await admin.rpc("reset_login_attempts",{p_key_hash:rateLimitKey});
+  if(reset.error)console.error("login rate limit reset failed",reset.error.message);
   return json(result,200);
  }catch{return json({error:"Invalid username or password"},401);}
 });
