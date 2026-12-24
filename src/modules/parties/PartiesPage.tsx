@@ -70,7 +70,12 @@ export default function PartiesPage({language,canWrite=false,isActive=true}:{lan
  const visibleParties=useMemo(()=>filtered.slice(0,shownRows),[filtered,shownRows]);
  function sortHeader(label:string,key:typeof sortKey){return <button type="button" className={`table-sort-trigger${sortKey===key?" active":""}`} onClick={()=>toggleSort(key)} aria-label={`${label}: ${sortKey===key?(sortDirection==="asc"?"ascending":"descending"):"sort"}`}>{label}</button>;}
  const count=(kind:PartyKind)=>rows.filter(p=>p.party_kind===kind||p.party_kind==="both").length;
- const filteredBalance=filtered.reduce((sum,party)=>sum+partyDisplayBalance(partyBalances.get(party.id)||0,party.party_kind),0);
+ // Single-nature totals show the amount due to/from that nature (supplier
+ // and subcontractor signs flipped). A mixed view must instead net the raw
+ // debit-positive ledger; otherwise customer receivables and supplier
+ // payables are both added as positive and the card overstates the total.
+ const mixedBalanceView=filter==="all"||filter==="both";
+ const filteredBalance=filtered.reduce((sum,party)=>{const balance=Number(partyBalances.get(party.id)||0);return sum+(mixedBalanceView?balance:partyDisplayBalance(balance,party.party_kind));},0);
  const balanceCardLabel=filter==="customer"?(ar?"إجمالي أرصدة العملاء":"Customer total balance"):filter==="supplier"?(ar?"إجمالي أرصدة الموردين":"Supplier total balance"):filter==="subcontractor"?(ar?"إجمالي أرصدة مصانع التشغيل":"Subcontractor total balance"):filter==="both"?(ar?"إجمالي أرصدة العملاء والموردين":"Customers & suppliers total balance"):(ar?"إجمالي الأرصدة":"Total balance");
  const kindLabel=(k:string)=>({customer:t.customer,supplier:t.supplier,both:t.both,subcontractor:t.subcontractor}[k]??k);
  function exportParties(){downloadExcelFile("MS-Factory-Parties-"+localDateString(),[t.code,t.name,t.kind,t.phone,t.email,t.tax,t.address,t.credit+" ("+baseCurrency+")",t.balance+" ("+baseCurrency+")",t.status],filtered.map(p=>[shortDocumentNumber(p.party_code),p.name_ar,kindLabel(p.party_kind),p.phone||"",p.email||"",p.tax_number||"",p.address||"",Number(p.credit_limit)>0?p.credit_limit:(ar?"بلا حد":"Unlimited"),partyDisplayBalance(partyBalances.get(p.id)||0,p.party_kind),p.is_active?t.active:t.inactive]));}

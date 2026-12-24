@@ -67,6 +67,10 @@ assert.match(parties, /useState<[^>]+>\("balance"\)/, "Parties default sort must
 assert.match(parties, /sortDirection.*useState<"asc"\|"desc">\("desc"\)/, "Parties default direction must be descending");
 assert.match(parties, /sortHeader\(t\.balance,"balance"\)/, "Parties table must expose a sortable balance column");
 assert.match(parties, /partyBalances\.get\(p\.id\)\|\|0/, "Parties rows/export must render the computed balance");
+// Mixed views (all / both) must net raw debit-positive balances; only a
+// single-nature view may flip supplier/subcontractor signs for display.
+assert.match(parties, /const mixedBalanceView=filter==="all"\|\|filter==="both"/, "Mixed party views must be identified explicitly");
+assert.match(parties, /mixedBalanceView\?balance:partyDisplayBalance\(balance,party\.party_kind\)/, "Mixed party totals must sum raw balances, not display-flipped balances");
 // The old combined "الموردون / مصانع التشغيل" card showed "2 / 13" without
 // saying which number belonged to which role; each count now has its own
 // labeled card (4 cards, a clean 2x2 grid on phones).
