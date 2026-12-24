@@ -113,6 +113,11 @@ export default function PartiesPage({language,canWrite=false,isActive=true}:{lan
    const ids=(docs.data||[]).map(x=>x.id);let lineRows:any[]=[];
    if(ids.length){const lines=await fetchRowsInChunks<any>((chunk)=>(supabase as any).from("document_lines").select("document_id,line_total,product_id,quantity,legacy_source_item_name").in("document_id",chunk),ids);if(lines.error)throw lines.error;lineRows=lines.data||[];}
    const totals=new Map<string,number>();for(const line of lineRows)totals.set(line.document_id,(totals.get(line.document_id)||0)+Number(line.line_total||0));
+   const invoiceJournal=new Map<string,string>();
+   if(ids.length)for(const table of ["sales_invoices","purchase_invoices"]){const jr=await fetchRowsInChunks<any>((chunk)=>(supabase as any).from(table).select("document_id,journal_id").in("document_id",chunk).not("journal_id","is",null),ids);if(jr.error)throw jr.error;for(const r of (jr.data||[]) as any[])if(r.journal_id)invoiceJournal.set(r.document_id,r.journal_id);}
+   const journalControl=new Map<string,number>();
+   {const jids=[...new Set(invoiceJournal.values())];if(jids.length){const jl=await fetchRowsInChunks<any>((chunk)=>(supabase as any).from("journal_lines").select("journal_id,debit,credit").in("journal_id",chunk).in("account_code",["1200","2100"]),jids);if(jl.error)throw jl.error;for(const l of (jl.data||[]) as any[])journalControl.set(l.journal_id,(journalControl.get(l.journal_id)||0)+Number(l.debit||0)-Number(l.credit||0));}}
+   const journalAmount=(docId:string)=>{const j=invoiceJournal.get(docId);return j?Math.abs(journalControl.get(j)||0):0;};
 
    const lineProductIds=[...new Set(lineRows.map((l:any)=>l.product_id).filter(Boolean))];const productNameMap=new Map<string,string>();
 
@@ -128,7 +133,7 @@ export default function PartiesPage({language,canWrite=false,isActive=true}:{lan
 
    for(const a of ((allocationResult.data||[]) as any[])){const invNo=docNumberById.get(a.invoice_document_id);if(invNo){const list=allocationsByCash.get(a.cash_document_id)||[];list.push(invNo+" ("+fmtMoney(a.allocated_amount)+")");allocationsByCash.set(a.cash_document_id,list);}}
    const docItems=(docs.data||[]).filter(d=>d.status==="posted").map(d=>{
-    const amount=Math.max(0,(totals.get(d.id)||0)-Number((d as any).header_discount_amount||0));const type=d.document_type;
+    const amount=totals.has(d.id)?Math.max(0,(totals.get(d.id)||0)-Number((d as any).header_discount_amount||0)):journalAmount(d.id);const type=d.document_type;
     const debit=type==="sales_invoice"||type==="sales"?amount:type==="purchase_return"?amount:0;
     const credit=type==="purchase_invoice"||type==="purchase"||type==="sales_return"?amount:0;
     return {id:d.id,date:d.document_date,number:d.document_number,type,description:[itemsSummary(d.id),cleanDisplayNote((d as any).notes)].filter(Boolean).join(" — ")||statementTypeLabel(type),status:d.status,currency:d.currency_code,debit,credit};

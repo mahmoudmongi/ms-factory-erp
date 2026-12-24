@@ -184,10 +184,29 @@ export async function fetchPartyBalancesMap(
       if (lineResult.error) throw lineResult.error;
       const totals = new Map<string, number>();
       for (const line of lineResult.data || []) totals.set(line.document_id, (totals.get(line.document_id) || 0) + Number(line.line_total || 0));
+      // Manager-imported invoices carry the amount only in their journal, so an
+      // invoice without lines falls back to its 1200/2100 control amount.
+      const docJournal = new Map<string, string>();
+      for (const table of ["sales_invoices", "purchase_invoices"]) {
+        const rows = await fetchRowsInChunks<{ document_id: string; journal_id: string | null }>((chunk) => (client as any).from(table).select("document_id,journal_id").in("document_id", chunk).not("journal_id", "is", null), ids);
+        if (rows.error) throw rows.error;
+        for (const row of rows.data || []) if (row.journal_id) docJournal.set(row.document_id, row.journal_id);
+      }
+      const journalControl = new Map<string, number>();
+      const journalIds = [...new Set(docJournal.values())];
+      if (journalIds.length) {
+        const rows = await fetchRowsInChunks<{ journal_id: string; debit: number; credit: number }>((chunk) => (client as any).from("journal_lines").select("journal_id,debit,credit").in("journal_id", chunk).in("account_code", ["1200", "2100"]), journalIds);
+        if (rows.error) throw rows.error;
+        for (const line of rows.data || []) journalControl.set(line.journal_id, (journalControl.get(line.journal_id) || 0) + Number(line.debit || 0) - Number(line.credit || 0));
+      }
       for (const doc of documents) {
         const sign = partyMovementSign(doc.document_type, kindByParty.get(doc.party_id || ""));
         if (!sign) continue;
-        add(doc.party_id, sign * Math.max(0, (totals.get(doc.id) || 0) - Number(doc.header_discount_amount || 0) + Number(doc.tax_amount || 0)) * rateOf(doc.exchange_rate));
+        const lineTotal = totals.get(doc.id);
+        const gross = lineTotal === undefined
+          ? Math.abs(journalControl.get(docJournal.get(doc.id) || "") || 0)
+          : Math.max(0, lineTotal - Number(doc.header_discount_amount || 0) + Number(doc.tax_amount || 0));
+        add(doc.party_id, sign * gross * rateOf(doc.exchange_rate));
       }
     }
 
