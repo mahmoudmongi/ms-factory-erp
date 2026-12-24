@@ -8,16 +8,28 @@ function corsFor(req:Request):Record<string,string>{
  const allowed=origin&&ALLOWED_ORIGINS.includes(origin)?origin:ALLOWED_ORIGINS[0];
  return {...BASE_HEADERS,"Access-Control-Allow-Origin":allowed};
 }
-const LOGIN_LIMIT=10;
+const LOGIN_LIMIT=5;
 const LOGIN_WINDOW_SECONDS=900;
 const LOGIN_BLOCK_SECONDS=900;
-function clientIp(req:Request):string{
- const forwarded=req.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
- return forwarded||req.headers.get("cf-connecting-ip")?.trim()||"unknown";
+function normalizeIp(value:string):string{
+ let ip=value.trim().toLowerCase().split("%")[0]??"";
+ if(ip.startsWith("[")){
+  const end=ip.indexOf("]");
+  ip=end>0?ip.slice(1,end):ip;
+ }else if(/^\d{1,3}(?:\.\d{1,3}){3}:\d+$/.test(ip)){
+  ip=ip.split(":")[0]??"";
+ }
+ if(!/^[0-9a-f:.]{3,45}$/.test(ip)||(!ip.includes(".")&&!ip.includes(":")))return "unknown";
+ return ip;
 }
-async function loginRateLimitKey(username:string,ip:string):Promise<string>{
- const bytes=new TextEncoder().encode(`${username}|${ip}`);
- const digest=await crypto.subtle.digest("SHA-256",bytes);
+function clientIp(req:Request):string{
+ const forwarded=req.headers.get("x-forwarded-for")?.split(",")[0]??req.headers.get("cf-connecting-ip")??"unknown";
+ return normalizeIp(forwarded);
+}
+async function loginRateLimitKey(username:string,ip:string,pepper:string):Promise<string>{
+ // HMAC keeps username/IP unrecoverable if the throttle table is exposed.
+ const key=await crypto.subtle.importKey("raw",new TextEncoder().encode(pepper),{name:"HMAC",hash:"SHA-256"},false,["sign"]);
+ const digest=await crypto.subtle.sign("HMAC",key,new TextEncoder().encode(`${username}|${ip}`));
  return Array.from(new Uint8Array(digest),byte=>byte.toString(16).padStart(2,"0")).join("");
 }
 Deno.serve(async(req:Request)=>{
@@ -31,7 +43,7 @@ Deno.serve(async(req:Request)=>{
   const body=await req.json(),username=String(body.username??"").trim().toLowerCase(),password=String(body.password??"");
   if(!/^[a-z0-9][a-z0-9._-]{2,31}$/.test(username)||!password)return json({error:"Invalid username or password"},401);
   const admin=createClient(url,serviceKey,{auth:{persistSession:false,autoRefreshToken:false}});
-  const rateLimitKey=await loginRateLimitKey(username,clientIp(req));
+  const rateLimitKey=await loginRateLimitKey(username,clientIp(req),serviceKey);
   const throttle=await admin.rpc("consume_login_attempt",{
    p_key_hash:rateLimitKey,
    p_limit:LOGIN_LIMIT,

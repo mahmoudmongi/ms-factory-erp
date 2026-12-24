@@ -1,7 +1,17 @@
+## 2026-12-24 — تخفيض الحد إلى 5 وتطهير مفاتيح IP
+
+- الحد الآن **5 محاولات فاشلة / 15 دقيقة**، والحظر **15 دقيقة**؛ المحاولة السادسة تُرجع 429.
+- مفتاح IP أصبح **HMAC-SHA256(username|normalized_ip)** بمفتاح service_role بدل SHA-256 قابل للاسترجاع؛ لا يُخزَّن IP/username خام.
+- `normalizeIp` يطبّع `x-forwarded-for`/`cf-connecting-ip` ويرفض القيم غير الصالحة إلى `unknown`.
+- `cleanup_login_rate_limits(86400)` يحذف الصفوف الأقدم من 24 ساعة بعد انتهاء الحظر؛ يُستدعى من `consume_login_attempt`، مع فهرس `updated_at`.
+- الهجرة: `20261224153000_login_rate_limit_five_cleanup.sql`؛ الاختبارات: 5 محاولات، السادسة محظورة، والتطهير.
+- التحقق المحلي: `node --test tests/db/login-rate-limit.test.mjs` ✅؛ `npm run test:db` ✅ **155/155**؛ `npm run check:migrations` ✅ (487)؛ `npm run typecheck` ✅؛ `deno check` للدالتين ✅ (مع إعادة `deno.lock`).
+- لم تُطبق الهجرة الجديدة على Test/Production بعد في هذا البند؛ ستُطبق على Test أولاً.
+
 ## 2026-12-22 — تقييد محاولات تسجيل الدخول (P1 أمني)
 
 - أُضيف جدول `public.login_rate_limits` (RLS، بلا سياسات، لا وصول لـanon/authenticated) ودالتا `consume_login_attempt` و`reset_login_attempts` بـ`SECURITY DEFINER` و`search_path` صريح، وصلاحية `service_role` فقط.
-- المفتاح = SHA-256(username|client_ip)؛ لا يُخزَّن اسم المستخدم أو IP. الحد: **10 محاولات / 15 دقيقة**، وحظر **15 دقيقة**، ثم إعادة تصفير عند نجاح الدخول.
+- المفتاح الأولي = SHA-256(username|client_ip)؛ لا يُخزَّن اسم المستخدم أو IP. الحد الأولي: 10 محاولات / 15 دقيقة، وحظر 15 دقيقة، ثم خُفّض إلى **5** في 2026-12-24 مع HMAC وتطهير IP.
 - `username-login` يفحص الحد قبل البحث عن الحساب، ويعيد **429** مع `Retry-After` عند الحظر، ويستخدم رسالة عامة. إذا تعذر فحص الحد يعيد **503** (fail-closed) بدل تجاوز الحماية.
 - **ترتيب النشر إلزامي:** تطبيق الهجرة على Test أولاً، ثم نشر Edge Function. نشر الدالة قبل الهجرة سيمنع الدخول (503).
 - الملفات: `supabase/migrations/20261224152000_login_rate_limit.sql`، `supabase/functions/username-login/index.ts`، `src/modules/auth/AuthPage.tsx`، `src/i18n.ts`، `tests/db/login-rate-limit.test.mjs`، `tests/db/README.md`، `supabase/cleanup/login_rate_limit_verify.sql`، `.github/workflows/test-deploy-username-login.yml`.
