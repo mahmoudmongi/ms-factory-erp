@@ -288,7 +288,7 @@ const registerKey=operationalKey+"register:"+filterKey;
    const mergedRows=searchNeedle?[...invoiceRows,...localMatches.filter(invoice=>!invoiceRows.some(row=>row.id===invoice.id))]:invoiceRows;
    const localFallback=!!searchNeedle&&invoiceRows.length===0&&localMatches.length>0;
    if(localFallback){setInvoiceTotalCount(mergedRows.length);setPostedInvoiceCount(mergedRows.filter(invoice=>invoice.status==="posted").length);setDraftInvoiceCount(mergedRows.filter(invoice=>invoice.status==="draft").length);}
-   else{setInvoiceTotalCount(i.count||0);setPostedInvoiceCount(postedCountResult.count||0);setDraftInvoiceCount(draftCountResult.count||0);}
+   else{setInvoiceTotalCount(totalCountResult.count??invoiceRows.length);setPostedInvoiceCount(postedCountResult.count||0);setDraftInvoiceCount(draftCountResult.count||0);}
    const invoiceIds=invoiceRows.map(x=>x.id);
    const invoiceIdsKey=invoiceIds.join(",");
    // Variants, product units and register metadata depend only on phase-1
