@@ -603,3 +603,9 @@
 - تم التحقق من `check:env-isolation` بنجاح، وبناء `dist` بنجاح.
 - `npx wrangler deploy --config wrangler.dev.jsonc` لم يُنفّذ لأن البيئة لا تحتوي `CLOUDFLARE_API_TOKEN`؛ لا يوجد تغيير على Worker Test.
 - إعادة محاولة النشر بعد تأكيد المستخدم: `CLOUDFLARE_API_TOKEN` ما زال غير مُحقَن في البيئة (طوله 0)، لذلك لم يتغير Worker Test.
+
+## 2026-12-24 — نشر Test ناجح
+
+- تم دفع التعديلات إلى `main` (61fb7f0) وتشغيل `preview-deploy.yml` يدوياً (Run #17 / 51583305688).
+- البناء استخدم Supabase Test فقط، وفحص الـ workflow عدم وجود مرجع Production في الحزمة.
+- النشر والتحقق الآلي نجحا: `https://ms-factory-erp-dev.msfsys.workers.dev` يعيد HTTP 200.
