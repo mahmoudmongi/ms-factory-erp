@@ -13,7 +13,7 @@ group by 1,2,3,4,5,6
 order by 1, 3;
 
 \echo '=== open financial periods around 2026-12-23 ==='
-select period_name, start_date, end_date, status
+select period_code, start_date, end_date, status
 from public.financial_periods
 where start_date <= '2026-12-23' and end_date >= '2026-12-23';
 
