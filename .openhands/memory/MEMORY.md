@@ -61,3 +61,17 @@ never open PRs/branches.
 - `purchase_invoices` has **no** `party_id`; the supplier is on `documents.party_id`, lines in
   `document_lines`. `financial_periods` uses `period_code`. `min(uuid)` does not exist — use a scalar
   subquery. `purchase_receipts` has `purchase_order_id`, not `document_id`.
+
+## Audit findings on Test (2026-12-24)
+- Stock quantities tie to Manager's report exactly (22 items, 4,422.03 total); no negative balances.
+- **All 155 posted sales invoices have ZERO `document_lines`** — the AR amounts live only in the SI-JV
+  journals (3,091,569.00 on 1200). `party_balances` and `dashboard_invoice_outstanding` sum
+  `document_lines`, so every sales invoice contributes 0: customer statements, aging, credit limits and
+  per-invoice outstanding are wrong. Purchase invoices do have lines (151 lines, 2,489,727.72).
+- 97 purchase-invoice journals and 155 sales-invoice journals carry 1200/2100 lines with `party_id`
+  NULL, so per-party GL tracking is incomplete even though the control totals tie.
+- AP control ties: suppliers −16,027.52 + subcontractor −54,676.20 = GL 2100 −70,703.72.
+- 9 purchase-return and 11 sales-return lines have `stock_movement_id` NULL (imported that way).
+- Manager's own stock summary (`Book1.xlsx`) puts اكسفورد 51 / بنجالين 5 / قماش بسكوتة 2.2 in the
+  «إشعارات مدينة» column and only 170 units in «شطب المخزون»; the ERP currently has all 228.2 as
+  `stock_write_off` per the owner's instruction, so it disagrees with Manager on those 58.2 units.
