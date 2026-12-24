@@ -75,5 +75,10 @@ never open PRs/branches.
   purchase returns linked to MGR-PR-1/2/3; the other 170 units are `stock_write_off`.
 - `private.document_net_amount(uuid)` resolves an invoice amount from its lines or, if absent, from the
   1200/2100 line of its journal; used by `party_balances` and `dashboard_invoice_outstanding`.
-- Known gaps: 9 purchase-return + 11 sales-return lines have no stock movement; 1310 differs from Manager
-  by 0.01. Neither affects balances.
+- Known gaps: 9 purchase-return + 11 sales-return lines have no stock movement (owner decided to leave them;
+  the flows are netted elsewhere and every closing quantity matches Manager).
+- **Do not "round" 1310.** Manager's own analysis values the Armani PO-29 draft at 17,606.28 and totals
+  522,718.21; the books hold 17,606.2761 and 522,718.21 exactly. An earlier 0.0061 correction was reversed.
+- Inventory review 2026-12-24: 73 items match Manager quantity-wise (4,422.03) and the 22 stocked items match
+  value-wise (505,111.93 + 17,606.28 WIP). Only six items differ in movement *classification*
+  (debit/credit-note pairs vs stock-count adjustments), all quantity-neutral.
