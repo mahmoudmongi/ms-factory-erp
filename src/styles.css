@@ -295,7 +295,7 @@ input, select, textarea { max-width:100%; }
 
 /* User administration */
 .user-search { position:relative; display:flex; align-items:center; }
-.user-search svg { position:absolute; inset-inline-start:11px; color:#8792a5; }
+.user-search > svg { position:absolute; inset-inline-start:11px; color:#8792a5; }
 .user-search .catalog-search { padding-inline-start:34px; }
 .catalog-modal.wide.user-modal { width:min(780px,100%); }
 .user-modal-head, .user-permissions-head { display:flex; align-items:center; justify-content:space-between; gap:12px; }
@@ -718,7 +718,7 @@ html[data-theme="dark"] .sidebar-footer { border-color:#344258;  }
 /* Data-appropriate dashboard chart primitives */
 :root { --chart-track:#edf1f7; --chart-gridline:#e6ebf2; --chart-label:#748097; --chart-value:#526078; }
 .svg-chart-wrap { width:100%; min-width:0; padding:8px 2px 0; }
-.svg-chart { display:block; width:100%; height:auto; max-height:230px; overflow:visible; }
+.svg-chart { display:block; width:100%; height:auto; max-height:230px; overflow:hidden; }
 .chart-gridline { stroke:var(--chart-gridline); stroke-width:1; stroke-dasharray:3 4; }
 .chart-line { fill:none; stroke:#3b82f6; stroke-width:3; stroke-linecap:round; stroke-linejoin:round; }
 .chart-point { fill:#fff; stroke:#3b82f6; stroke-width:3; }
@@ -960,8 +960,8 @@ html[data-theme="dark"] .notice-dot { background:#8aaeff; }
 html[data-theme="dark"] .shortcut-overlay { background:#0d1526; }
 html[data-theme="dark"] .shortcut-overlay-head { background:#111c30; border-bottom-color:#24334d; }
 /* Form shortcuts: only the creation modal shows — the host page behind it stays invisible. */
-.shortcut-overlay-form .shortcut-overlay-body section,
-.shortcut-overlay-form .shortcut-overlay-body > div { visibility:hidden; }
+.shortcut-overlay-form:has(.modal-backdrop) .shortcut-overlay-body section,
+.shortcut-overlay-form:has(.modal-backdrop) .shortcut-overlay-body > div { visibility:hidden; }
 .shortcut-overlay-form .modal-backdrop { visibility:visible; }
 .metrics { gap:10px; margin:8px 0; }
 .metric-card strong { margin:5px 0 0; }

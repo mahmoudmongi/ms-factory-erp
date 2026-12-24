@@ -46,6 +46,7 @@ export type InvoiceDocumentData = {
   partyName: string;
   partyPhone?: string | null;
   partyTaxNumber?: string | null;
+  partyAddress?: string | null;
   documentNumber: string;
   /** Override the default "Invoice No." label for returns/vouchers. */
   documentNumberLabel?: string;
@@ -204,6 +205,7 @@ export function buildInvoiceDocumentElement(data: InvoiceDocumentData, options?:
     ar ? (data.kind === "sales" ? "فاتورة إلى" : "المورد") : (data.kind === "sales" ? "Billed To" : "Supplier")));
   partyBlock.appendChild(el("div", { fontSize: "19px", fontWeight: "bold", color: "#22384f", marginTop: "4px" }, data.partyName));
   if (data.partyPhone) partyBlock.appendChild(el("div", { fontSize: "13.5px", color: MUTED }, `${ar ? "الهاتف" : "Phone"}: ${data.partyPhone}`));
+  if (data.partyAddress) partyBlock.appendChild(el("div", { fontSize: "13.5px", color: MUTED }, `${ar ? "العنوان" : "Address"}: ${data.partyAddress}`));
   if (data.partyTaxNumber) partyBlock.appendChild(el("div", { fontSize: "13.5px", color: MUTED }, `${ar ? "الرقم الضريبي" : "Tax No."}: ${data.partyTaxNumber}`));
   root.appendChild(partyBlock);
 
@@ -484,6 +486,7 @@ export type StatementDocumentData = {
   partyPhone?: string | null;
   partyEmail?: string | null;
   partyTaxNumber?: string | null;
+  partyAddress?: string | null;
   creditLimitLabel?: string;
   generatedAtLabel: string;
   rows: StatementDocumentRow[];
@@ -563,6 +566,7 @@ export function buildStatementDocumentElement(data: StatementDocumentData, optio
     [ar ? "الهاتف" : "Phone", data.partyPhone],
     [ar ? "البريد الإلكتروني" : "Email", data.partyEmail],
     [ar ? "الرقم الضريبي" : "Tax No.", data.partyTaxNumber],
+    [ar ? "العنوان" : "Address", data.partyAddress],
     [ar ? "الحد الائتماني" : "Credit Limit", data.creditLimitLabel],
   ];
   for (const [label, value] of partyDetails) {

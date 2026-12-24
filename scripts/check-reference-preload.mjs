@@ -45,7 +45,7 @@ for (const forbidden of ["public.journals", "public.journal_lines", "public.stoc
 }
 
 // --- Trimmed catalog selects stay identical between pages and preload --------
-const PARTY_COLS = "id,party_code,name_ar,name_en,party_kind,phone,email,tax_number,credit_limit,payment_terms_days,is_active,created_at";
+const PARTY_COLS = "id,party_code,name_ar,name_en,party_kind,phone,email,tax_number,address,credit_limit,payment_terms_days,is_active,created_at";
 const WAREHOUSE_COLS = "id,code,name_ar,name_en,warehouse_type,location,is_active";
 assert.ok(parties.includes(`.select("${PARTY_COLS}")`), "Parties register must fetch only the columns it uses.");
 assert.ok(preload.includes(`"${PARTY_COLS}"`), "Preload parties shape must match PartiesPage exactly.");

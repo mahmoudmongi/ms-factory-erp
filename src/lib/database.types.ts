@@ -1547,6 +1547,7 @@ export type Database = {
       }
       parties: {
         Row: {
+          address: string | null
           created_at: string
           credit_limit: number
           email: string | null
@@ -1563,6 +1564,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          address?: string | null
           created_at?: string
           credit_limit?: number
           email?: string | null
@@ -1578,6 +1580,7 @@ export type Database = {
           tax_number?: string | null
         }
         Update: {
+          address?: string | null
           created_at?: string
           credit_limit?: number
           email?: string | null

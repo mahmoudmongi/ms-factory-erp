@@ -71,7 +71,8 @@ assert.match(purchasePage, /const \[variantResult,productUnitResult,meta,/, "Pur
 assert.doesNotMatch(purchasePage, /const variantResult=productIds\.length\?await cachedRows<Variant>/, "PurchaseInvoicePage: variants must not be awaited sequentially before product units.");
 assert.match(salesPage, /const \[variantResult,productUnitResult\]=await Promise\.all\(\[/, "SalesInvoicePage: variants and product units must load in ONE parallel batch in stage 2.");
 assert.doesNotMatch(salesPage, /const variantResult=productIds\.length\?await cachedRows<Variant>/, "SalesInvoicePage: variants must not be awaited sequentially before product units.");
-assert.ok(salesPage.includes('setInvoices(invoiceRows);') && salesPage.indexOf('setInvoices(invoiceRows);') < salesPage.indexOf('const [p,pa,w,cur,unitResult,org,setup]') && salesPage.indexOf('setInvoices(invoiceRows);') < salesPage.indexOf('const [variantResult,productUnitResult]'), "SalesInvoicePage: the register list must render as soon as stage 1 (register + counters) resolves, before reference lists and variants load.");
+const salesRowsSetter = ['setInvoices(invoiceRows);','setInvoices(mergedRows);'].map(token=>salesPage.indexOf(token)).filter(index=>index>=0);
+assert.ok(salesRowsSetter.length>0 && Math.min(...salesRowsSetter) < salesPage.indexOf('const [p,pa,w,cur,unitResult,org,setup]') && Math.min(...salesRowsSetter) < salesPage.indexOf('const [variantResult,productUnitResult]'), "SalesInvoicePage: the register list must render as soon as stage 1 (register + counters) resolves, before reference lists and variants load.");
 assert.match(salesPage, /async function fetchInvoiceDetail/, "SalesInvoicePage: invoice lines/meta/settlement must be fetched on demand for the opened or posted invoice.");
 
 // --- HRPage: scope + one parallel batch, tolerant indexes preserved --------
