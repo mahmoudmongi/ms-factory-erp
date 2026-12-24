@@ -78,6 +78,7 @@ declare
   lot_date timestamptz[] := '{}';
   lot_wh uuid[] := '{}';
   lot_qty numeric[] := '{}';
+  v_deficit numeric;
 begin
   select b.organization_id, b.id into v_org, v_branch
   from public.branches b order by b.created_at limit 1;
@@ -101,6 +102,7 @@ begin
     lot_date := '{}';
     lot_wh := '{}';
     lot_qty := '{}';
+    v_deficit := 0;
 
     for mv in
       select sm.movement_date, sm.warehouse_id, sm.quantity_in, sm.quantity_out
@@ -109,9 +111,20 @@ begin
       order by sm.movement_date, sm.created_at, sm.id
     loop
       if mv.quantity_in > 0 then
-        lot_date := lot_date || mv.movement_date;
-        lot_wh := lot_wh || mv.warehouse_id;
-        lot_qty := lot_qty || mv.quantity_in;
+        -- An earlier issue that ran ahead of any receipt is carried as a
+        -- deficit, so the next receipt only contributes what is left.
+        take := mv.quantity_in - v_deficit;
+        if take < 0 then
+          v_deficit := -take;
+          take := 0;
+        else
+          v_deficit := 0;
+        end if;
+        if take > 0 then
+          lot_date := lot_date || mv.movement_date;
+          lot_wh := lot_wh || mv.warehouse_id;
+          lot_qty := lot_qty || take;
+        end if;
       end if;
       if mv.quantity_out > 0 then
         left_out := mv.quantity_out;
@@ -122,6 +135,9 @@ begin
           left_out := left_out - take;
           i := i + 1;
         end loop;
+        if left_out > 0 then
+          v_deficit := v_deficit + left_out;
+        end if;
       end if;
     end loop;
 
@@ -136,6 +152,18 @@ begin
   end loop;
 end
 $fix$;
+
+\echo '=== products whose layer quantity differs from the movement balance ==='
+select p.sku, p.name_ar,
+       round(mv.qty, 4) as movement_qty,
+       round(coalesce(l.qty, 0), 4) as layer_qty
+from (select product_id, sum(quantity_in - quantity_out) as qty
+      from public.stock_movements group by product_id) mv
+join public.products p on p.id = mv.product_id
+left join (select product_id, sum(quantity_remaining) as qty
+           from public.stock_cost_layers group by product_id) l on l.product_id = mv.product_id
+where abs(mv.qty - coalesce(l.qty, 0)) > 0.0001
+order by p.sku;
 
 \echo '=== layer totals ==='
 select round(sum(quantity_remaining), 4) as layer_qty,
