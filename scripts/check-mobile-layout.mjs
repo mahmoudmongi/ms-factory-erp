@@ -167,3 +167,16 @@ assert.match(mobilePolish, /\.document-detail-lines tbody td:has\(input\)[\s\S]{
 assert.match(mobilePolish, /\.document-detail-modal tbody tr, \.party-statement-modal tbody tr \{[\s\S]{0,100}grid-template-columns:\s*repeat\(2, minmax\(0, 1fr\)\); gap:\s*2px 10px;/, "Document/statement modal rows must pair fields tightly in two columns");
 assert.match(mobilePolish, /\.document-detail-modal tbody td\[data-label\]::before,\s*\.party-statement-modal tbody td\[data-label\]::before \{\s*content:\s*attr\(data-label\) ": "/, "Document/statement modal cells must print \"label: \" inline before their value");
 assert.match(mobilePolish, /html body #root \.catalog-table-panel \.table-wrap tbody td > \.catalog-actions \{\s*display:\s*flex; flex-wrap:\s*nowrap !important;/, "Action buttons inside compact cards must stay in one row");
+
+// Final UI pass: hidden desktop sidebar must release the content column;
+// reports filters must collapse behind an accessible toggle; tablet cards
+// use three columns; and the 1440px invoice register keeps status/actions
+// visible without a horizontal scrollbar.
+assert.match(mobile, /\.layout\.sidebar-hidden \.content \{ grid-column:2; \}/, "Hidden desktop sidebar must place content in the second grid column");
+assert.match(reportsSource, /className="catalog-button report-filter-toggle"[\s\S]{0,220}aria-expanded=\{filtersOpen\}[\s\S]{0,120}aria-controls="report-filter-fields"/, "Reports filter toggle must expose expanded state and its controlled panel");
+assert.match(reportsSource, /className=\{filtersOpen\?"report-filters filters-open":"report-filters"\}/, "Reports filter panel must reflect the toggle state");
+assert.match(mobilePolish, /\.reports-page \.report-filters:not\(\.filters-open\) \.report-filter-fields \{ display:\s*none !important; \}/, "Closed report filters must not render their fields");
+assert.match(mobilePolish, /\.reports-page \.report-filters\.filters-open \.report-filter-fields \{[\s\S]{0,120}display:\s*grid !important;[\s\S]{0,80}grid-template-columns:\s*repeat\(2, minmax\(0, 1fr\)\)/, "Open report filters must use a two-column grid");
+assert.match(mobilePolish, /@media \(min-width: 901px\) and \(max-width: 1024px\)[\s\S]{0,220}grid-template-columns:\s*repeat\(3, minmax\(0, 1fr\)\) !important/, "Tablet registers must use three-column cards");
+assert.match(mobilePolish, /\.invoice-register-table th:nth-child\(11\)[\s\S]{0,240}display:\s*none/, "1440px invoice register must hide low-priority columns");
+assert.match(readFileSync("src/modules/trading/SalesInvoicePage.tsx", "utf8"), /<table className="invoice-register-table">/, "Invoice register must carry the responsive table class");

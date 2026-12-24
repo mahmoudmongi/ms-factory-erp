@@ -3326,7 +3326,28 @@ html[data-theme="dark"] .party-statement-modal .document-detail-lines thead th {
   .reports-page .report-filter-toggle { display: inline-flex; align-items: center; justify-content: center; }
   html body #root .reports-page .report-filters:not(.filters-open) .report-filter-fields { display: none !important; }
   html body #root .reports-page .report-filters.filters-open .report-filter-fields { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-  html body #root .reports-page .report-filters.filters-open .report-filter-fields > label { grid-column: auto !important; }
+  html body #root .reports-page .report-filters.filters-open .report-filter-fields > label {
+    display: flex !important;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
+    min-width: 0;
+    grid-column: auto !important;
+    color: var(--erp-muted, #64748b);
+    font-size: 11.5px;
+    line-height: 1.4;
+    white-space: normal;
+  }
+  html body #root .reports-page .report-filters.filters-open .report-filter-fields > label > input,
+  html body #root .reports-page .report-filters.filters-open .report-filter-fields > label > select,
+  html body #root .reports-page .report-filters.filters-open .report-filter-fields > label > .erp-date-shell,
+  html body #root .reports-page .report-filters.filters-open .report-filter-fields > label > .product-picker {
+    flex: 0 0 auto !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    box-sizing: border-box;
+  }
   html body #root .reports-page .report-filters.filters-open .report-filter-search { grid-column: 1 / -1 !important; }
 }
 
@@ -3339,30 +3360,20 @@ html[data-theme="dark"] .party-statement-modal .document-detail-lines thead th {
   }
 }
 
-/* 1440px invoice register: dates and status pills must stay on one line. */
+/* 1440px invoice register: keep the primary columns plus status/actions
+   visible, with dates and status pills on one line. Return and payment
+   status detail remains available in the row-detail dialog. */
 @media (min-width: 1101px) and (max-width: 1500px) {
+  .invoice-register-table th:nth-child(7), .invoice-register-table td:nth-child(7),
+  .invoice-register-table th:nth-child(9), .invoice-register-table td:nth-child(9),
+  .invoice-register-table th:nth-child(11), .invoice-register-table td:nth-child(11),
+  .invoice-register-table th:nth-child(12), .invoice-register-table td:nth-child(12) {
+    display: none;
+  }
   .invoice-register-table th:nth-child(3), .invoice-register-table td:nth-child(3),
   .invoice-register-table th:nth-child(10), .invoice-register-table td:nth-child(10) {
     white-space: nowrap !important;
     overflow-wrap: normal !important;
   }
   .invoice-register-table .status { white-space: nowrap; }
-}
-
-/* At 1440px hide the low-priority journal/notes columns so status and
-   actions remain visible without a horizontal scrollbar. */
-@media (min-width: 1101px) and (max-width: 1500px) {
-  .invoice-register-table th:nth-child(11), .invoice-register-table td:nth-child(11),
-  .invoice-register-table th:nth-child(12), .invoice-register-table td:nth-child(12) {
-    display: none;
-  }
-}
-
-/* 1440px: keep the primary invoice columns plus status/actions visible.
-   Return and payment-status detail remains available in the row detail. */
-@media (min-width: 1101px) and (max-width: 1500px) {
-  .invoice-register-table th:nth-child(7), .invoice-register-table td:nth-child(7),
-  .invoice-register-table th:nth-child(9), .invoice-register-table td:nth-child(9) {
-    display: none;
-  }
 }

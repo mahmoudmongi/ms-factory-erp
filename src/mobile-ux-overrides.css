@@ -152,6 +152,7 @@
   .layout { grid-template-columns:260px minmax(0,1fr); }
   .layout.sidebar-hidden { grid-template-columns:0 minmax(0,1fr); }
   .layout.sidebar-collapsed { grid-template-columns:76px minmax(0,1fr); }
+  .layout.sidebar-hidden .content { grid-column:2; }
   .sidebar { width:100%; min-width:0; }
 }
 @media (min-width:761px) and (max-width:1024px) {
@@ -222,10 +223,4 @@
 
 @media(max-width:760px) {
   .modal-backdrop { overflow-x:hidden; overflow-y:auto; -webkit-overflow-scrolling:touch; overscroll-behavior:contain; touch-action:pan-y pinch-zoom; }
-}
-
-/* Desktop hidden sidebar: keep the content in the full-width grid column
-   even though the sidebar element no longer occupies a grid cell. */
-@media (min-width: 761px) {
-  .layout.sidebar-hidden .content { grid-column: 2; }
 }
