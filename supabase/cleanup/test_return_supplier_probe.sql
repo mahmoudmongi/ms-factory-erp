@@ -3,8 +3,8 @@
 select p.name_ar as product, d.document_number, d.document_date, d.status,
        pt.name_ar as supplier, pt.id as party_id,
        round(sum(pil.quantity), 4) as qty, round(sum(pil.line_total), 2) as total
-from public.purchase_invoice_lines pil
-join public.purchase_invoices pi on pi.document_id = pil.purchase_invoice_document_id
+from public.document_lines pil
+join public.purchase_invoices pi on pi.document_id = pil.document_id
 join public.documents d on d.id = pi.document_id
 join public.products p on p.id = pil.product_id
 join public.parties pt on pt.id = pi.party_id
