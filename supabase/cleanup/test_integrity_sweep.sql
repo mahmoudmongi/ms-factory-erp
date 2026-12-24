@@ -33,7 +33,7 @@ with movements as (
 ), tot as (
   select mv_party_id as party_id, sum(mv_amount) as bal from movements where mv_party_id is not null group by 1
 )
-select p.party_type, count(*) as parties, round(sum(t.bal),2) as party_side_sum
+select p.party_kind, count(*) as parties, round(sum(t.bal),2) as party_side_sum
 from public.parties p join tot t on t.party_id = p.id
 group by 1 order by 1;
 
