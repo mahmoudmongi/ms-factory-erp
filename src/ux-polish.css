@@ -1251,6 +1251,14 @@ html body #root .catalog-modal .catalog-form-actions { position: static; z-index
 .user-modal .user-permissions-grid { max-height: 230px; }
 .party-editor-modal { width: min(720px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow-y: auto; }
 .party-editor-modal .catalog-form { gap: 9px; }
+.party-editor-modal .catalog-form label { align-content: start; }
+.catalog-form input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+.catalog-form select { height: 40px; }
+.subcontract-create-footer { gap: 10px; }
+.subcontract-add-material-row { display: flex; justify-content: flex-start; }
+.subcontract-create-footer textarea { min-height: 72px; }
+.production-bom-footer { margin-top: 8px; }
+.production-bom-footer .catalog-actions { justify-content: flex-start; }
 .excel-import-form { grid-template-columns: minmax(0, .8fr) minmax(0, 2.2fr); align-items: start; }
 .excel-import-form .catalog-actions { gap: 6px; }
 .excel-import-form .catalog-button { padding: 6px 9px; }
