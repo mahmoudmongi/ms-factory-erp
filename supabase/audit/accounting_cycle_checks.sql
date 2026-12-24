@@ -50,6 +50,7 @@ select o.id as organization_id,
        coalesce(gl.balance, 0) as gl_inventory_1300_1330,
        coalesce(fifo.value, 0) as fifo_layers_value,
        round(coalesce(gl.balance, 0) - coalesce(fifo.value, 0), 2) as diff,
+       abs(coalesce(gl.balance, 0) - coalesce(fifo.value, 0)) <= 0.05 as within_tolerance,
        coalesce(wip.balance, 0) as wip_1310
 from public.organizations o
 left join lateral (
@@ -61,10 +62,11 @@ left join lateral (
     and a.account_code in ('1300','1320','1330')
 ) gl on true
 left join lateral (
+  -- Rebuilt layers can have source_movement_id = NULL, so value them by
+  -- their own organization_id instead of joining stock_movements.
   select sum(l.quantity_remaining * l.unit_cost) as value
   from public.stock_cost_layers l
-  join public.stock_movements m on m.id = l.source_movement_id
-  where m.organization_id = o.id
+  where l.organization_id = o.id
 ) fifo on true
 left join lateral (
   select sum(l.debit - l.credit) as balance
