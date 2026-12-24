@@ -40,21 +40,21 @@ never open PRs/branches.
   balances (balances are derived from `stock_movements` only).
 
 ## Manager reconciliation facts (learned 2026-12-24)
-- `MGR-ADJ-MANAGER-FINAL` (journal id 06fccdfd-…) forced every P&L/stock account to Manager's
-  figures; its line «تخفيض خسائر فروق الجرد إلى 1,029.04» (credit 7,187.52) means **6400 must stay
-  at 1,029.04**. Never credit 6400 again for a reclassification — move the counterpart to 3900
-  «معلق» (suspense) instead, otherwise net profit drifts above Manager's 570,908.49.
-- Stock-count imports created `purchase_return` movements with `purchase_return_id is null` and
-  journals debiting 6400. Genuine write-offs were relabelled `stock_write_off`
-  (labels in `src/lib/labels.ts` + `ReportsPage.movementLabel`); genuine supplier returns were
-  reclassified with `JV-PRET-MGR-20261224` (debit 2100 per supplier / credit 6400) plus
-  `JV-PRET-MGR-20261224-FIX` (debit 6400 / credit 3900).
-- A write-off (`stock_write_off`) never moves goods into the SCR scrap warehouse; it just exits the
-  source warehouse and charges 6400. Moving to SCR would need a transfer pair and would break the
-  Manager stock total (4,422.03).
-- `party_balances()` needs `auth.uid()`; in repair SQL compute 1200/2100 balances directly from
-  `journal_lines`.
-- `purchase_invoices` has **no** `party_id`; the supplier lives on `documents.party_id`, and lines
-  live in `document_lines` (there is no `purchase_invoice_lines`).
-- `financial_periods` column is `period_code`, not `period_name`; `min(uuid)` does not exist — use a
-  scalar subquery.
+- **Before any manual 2100 journal, check `purchase_returns`.** Manager debit notes were imported as
+  posted `purchase_returns` (MGR-PR-1..9) whose journals (MGR-MJ-DN2-*) debit 2100 and credit 4900.
+  `party_balances` excludes those journals and counts the return totals instead, so an extra manual
+  2100 debit double-reduces the supplier.
+- `purchase_return_lines` came from the import with `receipt_line_id` and `stock_movement_id` NULL and
+  no `purchase_receipts` at all (0 rows) — so imported returns never moved stock; the stock import
+  produced separate stock-count shortage movements. Fix = link the movement to the return line
+  (`purchase_return_id`, `purchase_return_line_id`, `stock_movement_id`, `journal_id = null`), never
+  post a new AP journal.
+- `MGR-ADJ-MANAGER-FINAL` forced every P&L/stock account to Manager's figures; «تخفيض خسائر فروق
+  الجرد إلى 1,029.04» means 6400 must stay at 1,029.04 (suspense is 3900 «معلق»).
+- Genuine write-offs stay `stock_write_off` (labels in `src/lib/labels.ts` + `ReportsPage.movementLabel`);
+  a write-off never moves goods to the SCR scrap warehouse (that would break the Manager stock total).
+- `party_balances()` needs `auth.uid()`; in repair SQL compute 1200/2100 balances from `journal_lines`
+  plus `purchase_returns`/`documents`, excluding journals whose id is a return's `journal_id`.
+- `purchase_invoices` has **no** `party_id`; the supplier is on `documents.party_id`, lines in
+  `document_lines`. `financial_periods` uses `period_code`. `min(uuid)` does not exist — use a scalar
+  subquery. `purchase_receipts` has `purchase_order_id`, not `document_id`.
