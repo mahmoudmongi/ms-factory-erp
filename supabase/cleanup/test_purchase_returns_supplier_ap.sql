@@ -26,9 +26,10 @@ declare
   v_periods int;
   v_currency char(3);
 begin
-  select count(distinct branch_id), min(organization_id) into v_branches, v_org
+  select count(distinct branch_id) into v_branches
   from public.stock_movements
   where id in ('b516b3e3-f026-495a-8e28-25524ed0e489','b7e2c849-b922-4cfb-b201-02294b4cf5ae','59f9c4ab-3531-4e71-80cd-58e778a36c63');
+  select organization_id into v_org from public.stock_movements where id = 'b516b3e3-f026-495a-8e28-25524ed0e489';
   if v_branches <> 1 then
     raise exception 'The three movements span % branches', v_branches;
   end if;
