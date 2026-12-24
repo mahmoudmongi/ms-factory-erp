@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { ExternalLink } from "lucide-react";
-import { cleanDisplayNote, currencyLabel, formatDate, shortDocumentNumber } from "../lib/format";
+import { originalNote, currencyLabel, formatDate, shortDocumentNumber } from "../lib/format";
 import { supabase } from "../lib/supabase";
 import { fetchRowsInChunks, getDatabaseError, getErpScope } from "../lib/erp";
 import { reportSourceKindLabel, type ReportSourceTarget } from "../lib/reportSource";
@@ -372,7 +372,7 @@ export default function ReportSourceDetail({
             title: shortDocumentNumber(doc.document_number),
             subtitle: formatDate(doc.document_date),
             meta,
-            notes: cleanDisplayNote(doc.notes) || undefined,
+            notes: originalNote(doc.notes) || undefined,
             tables: [{ title: t.lines, columns, rows, footer: footerRow }],
             totals,
           };
@@ -446,7 +446,7 @@ export default function ReportSourceDetail({
             title: shortDocumentNumber(head.return_number),
             subtitle: formatDate(head.return_date),
             meta,
-            notes: cleanDisplayNote(head.notes) || undefined,
+            notes: originalNote(head.notes) || undefined,
             tables: [{ title: t.lines, columns, rows, footer: footerRow }],
             totals: [{ label: t.total, value: moneyText(head.total_amount, currency, ar) }],
           };
@@ -498,7 +498,7 @@ export default function ReportSourceDetail({
               columns: [t.account, t.allocation, t.notes],
               rows: accountAllocations.map((a) => {
                 const account = accounts.get(a.account_id);
-                return [account ? `${account.account_code} · ${ar ? account.name_ar : account.name_en || account.name_ar}` : "—", moneyText(a.allocated_amount, currency, ar), cleanDisplayNote(a.memo) || "—"];
+                return [account ? `${account.account_code} · ${ar ? account.name_ar : account.name_en || account.name_ar}` : "—", moneyText(a.allocated_amount, currency, ar), originalNote(a.memo)];
               }),
               footer: [`${ar ? "الإجمالي" : "Total"}: ${accountAllocations.length}`, moneyText(accountAllocations.reduce((sum, a) => sum + Number(a.allocated_amount || 0), 0), currency, ar), ""],
             });
@@ -527,7 +527,7 @@ export default function ReportSourceDetail({
             title: shortDocumentNumber(voucher.document_number),
             subtitle: formatDate(voucher.document_date),
             meta,
-            notes: cleanDisplayNote(voucher.notes) || undefined,
+            notes: originalNote(voucher.notes) || undefined,
             tables,
             totals: [{ label: t.amount, value: moneyText(voucher.amount, currency, ar) }],
           };
@@ -595,7 +595,7 @@ export default function ReportSourceDetail({
                 numberText(r.accepted_quantity),
                 numberText(r.rejected_quantity),
                 numberText(r.unit_cost, 2),
-                cleanDisplayNote(r.notes) || "—",
+                originalNote(r.notes),
               ]),
             });
           }
@@ -682,7 +682,7 @@ export default function ReportSourceDetail({
                 numberText(r.accepted_quantity),
                 numberText(r.rejected_quantity),
                 numberText(r.unit_cost, 2),
-                cleanDisplayNote(r.notes) || "—",
+                originalNote(r.notes),
               ]),
             });
           }

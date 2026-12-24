@@ -1,4 +1,4 @@
-import { shortDocumentNumber, formatDate, currencyLabel, shortJournalNumber, cleanDisplayNote } from "../../lib/format";
+import { shortDocumentNumber, formatDate, currencyLabel, shortJournalNumber, originalNote } from "../../lib/format";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { CheckCircle2, Plus, X, FileSpreadsheet, XCircle, HandCoins, Printer, Camera, Pencil, Save } from "lucide-react";
 import BarcodeCameraScanner from "../../components/BarcodeCameraScanner";
@@ -234,7 +234,7 @@ export default function ReturnsPage({language,kind,canWrite=false,canTreasuryVie
       discount: 0,
       total: Number(line.line_total) || 0,
     })),
-    notes: [selectedReturn.reason, selectedReturn.notes].map(cleanDisplayNote).filter(Boolean).join(" | ") || undefined,
+    notes: [selectedReturn.reason, selectedReturn.notes].map(originalNote).filter(Boolean).join(" | ") || undefined,
     metaFields: originalInvoice ? [[ar ? "الفاتورة الأصلية" : "Original Invoice", shortDocumentNumber(originalInvoice.document_number)]] : undefined,
   };
  }

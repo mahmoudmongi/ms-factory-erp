@@ -8,7 +8,7 @@ import { useErpRealtimeRefresh } from "../../lib/realtime";
 import SearchSelect from "../../components/SearchSelect";
 import PlaceholderSelect from "../../components/PlaceholderSelect";
 import DateInput from "../../components/DateInput";
-import {shortDocumentNumber, shortJournalNumber, currencyLabel, formatDate, cleanDisplayNote } from "../../lib/format";
+import {shortDocumentNumber, shortJournalNumber, currencyLabel, formatDate, originalNote } from "../../lib/format";
 import { movementTypeLabel } from "../../lib/labels";
 
 type SourceType = "production_order" | "subcontract_job";
@@ -276,7 +276,7 @@ export default function QualityPage({language,isActive=true}:{language:Language;
      {!rows.length&&<tr><td colSpan={5}><div className="empty-state">{text("لا توجد حركات خامات بعد.","No material transactions yet.")}</div></td></tr>}</tbody><tfoot><tr><th>{text("الإجمالي","Total")}: {rows.length}</th><th/><th>{rows.reduce((s,x)=>s+Number(x.quantity||0),0).toLocaleString("en-US")}</th><th/><th/></tr></tfoot></table></div></div>
     
     <h4>{text("تكاليف الإصلاح المسجلة","Recorded repair costs")}</h4><div className="panel catalog-table-panel"><div className="table-wrap"><table><thead><tr><th>{text("الوصف","Description")}</th><th>{text("المبلغ","Amount")}</th><th>{text("سعر الصرف","Exchange rate")}</th><th>{text("بالعملة الأساسية","Base amount")}</th><th>{text("التاريخ","Date")}</th><th>{text("القيد","Journal")}</th></tr></thead><tbody>
-     {reworkCosts.filter(x=>x.production_rework_order_id===rw.id).map(x=><tr key={x.id}><td>{cleanDisplayNote(x.description)||"—"}</td><td>{x.amount} {currencyLabel(x.currency_code,ar)}</td><td>{x.exchange_rate}</td><td>{(Number(x.amount)*Number(x.exchange_rate)).toLocaleString(undefined,{maximumFractionDigits:2})} {currencyLabel(baseCurrency,ar)}</td><td>{formatDate(x.cost_date)}</td><td>{x.journal_id?shortJournalNumber(reworkJournalNumbers.get(x.journal_id))||"—":"—"}</td></tr>)}
+     {reworkCosts.filter(x=>x.production_rework_order_id===rw.id).map(x=><tr key={x.id}><td>{originalNote(x.description)}</td><td>{x.amount} {currencyLabel(x.currency_code,ar)}</td><td>{x.exchange_rate}</td><td>{(Number(x.amount)*Number(x.exchange_rate)).toLocaleString(undefined,{maximumFractionDigits:2})} {currencyLabel(baseCurrency,ar)}</td><td>{formatDate(x.cost_date)}</td><td>{x.journal_id?shortJournalNumber(reworkJournalNumbers.get(x.journal_id))||"—":"—"}</td></tr>)}
      {!reworkCosts.some(x=>x.production_rework_order_id===rw.id)&&<tr><td colSpan={6}><div className="empty-state">{text("لا توجد تكاليف مسجلة بعد.","No repair costs recorded yet.")}</div></td></tr>}</tbody><tfoot><tr><th>{text("الإجمالي","Total")}: {reworkCosts.filter(x=>x.production_rework_order_id===rw.id).length}</th><th>{new Set(reworkCosts.filter(x=>x.production_rework_order_id===rw.id).map(x=>x.currency_code)).size<=1?reworkCosts.filter(x=>x.production_rework_order_id===rw.id).reduce((s,x)=>s+Number(x.amount||0),0).toLocaleString("en-US",{maximumFractionDigits:2})+" "+currencyLabel(reworkCosts.filter(x=>x.production_rework_order_id===rw.id)[0]?.currency_code||"",ar):"—"}</th><th/><th>{reworkCosts.filter(x=>x.production_rework_order_id===rw.id).reduce((s,x)=>s+Number(x.amount||0)*Number(x.exchange_rate||0),0).toLocaleString("en-US",{maximumFractionDigits:2})} {currencyLabel(baseCurrency,ar)}</th><th/><th/></tr></tfoot></table></div></div>
     
     <form onSubmit={addReworkCost}>
