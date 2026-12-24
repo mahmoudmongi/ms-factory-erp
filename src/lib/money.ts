@@ -4,7 +4,8 @@ import { currencyLabel } from "./format";
  * Unified money/balance presentation (Manager-style).
  *
  * Rules adopted project-wide:
- * - Amounts always render with exactly two fraction digits.
+ * - Amounts render with at most one fraction digit and no trailing zeros
+ *   (1000 -> "1,000", 1000.5 -> "1,000.5").
  * - Party balances render as a SIGNED number by party nature (no
  *   side-word wording): the raw ledger balance is debit-positive
  *   (customer receivable +, supplier payable -). For display, suppliers
@@ -20,15 +21,15 @@ import { currencyLabel } from "./format";
 export function fmtMoney(value: number | null | undefined): string {
   const n = Number(value ?? 0);
   return (Number.isFinite(n) ? n : 0).toLocaleString("en-US", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 1,
   });
 }
 
 /**
  * Quantity formatting with trimmed trailing zeros (up to 4 fraction digits):
  * 10 -> "10", 10.50 -> "10.5", 10.2500 -> "10.25". Quantities are not money;
- * monetary amounts keep exactly two decimals via fmtMoney above.
+ * monetary amounts use fmtMoney above (max one decimal, no trailing zeros).
  */
 export function fmtQty(value: number | null | undefined): string {
   const n = Number(value ?? 0);
@@ -51,12 +52,12 @@ export function fmtMoneyTrimmed(value: number | null | undefined): string {
   });
 }
 
-/** Absolute amount with two decimals (for the amount part of a balance). */
+/** Absolute amount with the shared money format. */
 export function fmtAbsMoney(value: number | null | undefined): string {
   return fmtMoney(Math.abs(Number(value ?? 0)));
 }
 
-/** Debit/credit statement cell: dash when zero, two decimals otherwise. */
+/** Debit/credit statement cell: dash when zero, shared money format otherwise. */
 export function fmtMovement(value: number | null | undefined): string {
   const n = Number(value ?? 0);
   if (!Number.isFinite(n) || Math.abs(n) < 0.005) return "—";
@@ -75,7 +76,7 @@ export function partyDisplayBalance(balance: number | null | undefined, partyKin
   return partyKind === "supplier" || partyKind === "subcontractor" ? -n : n;
 }
 
-/** Signed amount: minus prefix only when negative, two decimals always. */
+/** Signed amount: minus prefix only when negative. */
 function fmtSigned(value: number): string {
   const n = Number.isFinite(value) ? value : 0;
   if (Math.abs(n) < 0.005) return fmtAbsMoney(0);

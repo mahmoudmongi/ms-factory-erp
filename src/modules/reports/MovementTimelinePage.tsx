@@ -59,7 +59,7 @@ export default function MovementTimelinePage({ language, canSalesWrite, canPurch
     : (ar ? "سند خزنة" : "Cash voucher");
   const statusLabel = (s: string) => s === "posted" ? t.posted : s === "cancelled" ? t.cancelled : s === "approved" ? (ar ? "معتمد" : "Approved") : (ar ? "مسودة" : "Draft");
   const writerFor = (kind: Kind) => kind === "sales_invoice" ? canSalesWrite : kind === "purchase_invoice" ? canPurchasesWrite : canTreasuryWrite;
-  const fmt = (v: number) => v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const fmt = (v: number) => v.toLocaleString("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 1 });
 
   async function load() {
     if (!supabase) return;

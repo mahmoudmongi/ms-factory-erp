@@ -191,6 +191,7 @@ button, input, select, textarea { font: inherit; }
 .auth-submit:disabled { opacity:.65; cursor:wait; }
 .auth-switch { margin:17px 0 0; padding:0; border:0; color:#2457c5; background:transparent; font:inherit; font-size:13px; }
 .auth-security { margin:20px 0 0; padding-top:15px; border-top:1px solid #edf0f4; color:#8792a5; font-size:11px; line-height:1.8; }
+.auth-help { margin:0 0 12px; padding:9px 11px; border:1px solid #dbe5f3; border-radius:9px; background:#f5f8fd; color:#52627a; font-size:12px; line-height:1.7; }
 .auth-message { padding:10px 12px; border-radius:8px; font-size:12px; line-height:1.6; }
 .auth-message.error { color:#c01f28; background:transparent; padding:2px 0; font-weight:700; }
 .auth-message.success { color:#18764f; background:#eaf8f0; }
@@ -880,7 +881,8 @@ html[data-theme="dark"] .auth-heading h2,
 html[data-theme="dark"] .one-step-lines-head,
 html[data-theme="dark"] .reconciliation-summary strong { color:#edf3fc; }
 html[data-theme="dark"] .auth-subtitle,
-html[data-theme="dark"] .auth-heading p,
+html[data-theme="dark"] .auth-heading p { color:#b7c5da; }
+html[data-theme="dark"] .auth-help { background:#162033; border-color:#2a3a55; color:#b7c5da; }
 html[data-theme="dark"] .auth-security,
 html[data-theme="dark"] .treasury-modal-head p,
 html[data-theme="dark"] .company-logo-setting p,

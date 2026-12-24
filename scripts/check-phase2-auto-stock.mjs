@@ -38,9 +38,11 @@ assert.match(migration, /if v_auto_stock and \(/);
 assert.match(migration, /Direct sales invoice \(draft, no stock effect\)/);
 assert.match(migration, /Direct purchase invoice \(draft, no stock effect\)/);
 
-// 4) UI: default ON, checkbox above the warehouse, flag passed to the RPC, distinct draft notice.
-assert.match(sales, /auto_stock_effect:true/);
-assert.match(purchase, /auto_stock_effect:true/);
+// 4) UI: default ON (while remembering the user's last explicit choice), checkbox above the warehouse, flag passed to the RPC, distinct draft notice.
+assert.match(sales, /auto_stock_effect:readInvoicePostImmediately\(true\)/);
+assert.match(purchase, /auto_stock_effect:readInvoicePostImmediately\(true\)/);
+assert.match(sales, /rememberInvoicePostImmediately\(checked\)/);
+assert.match(purchase, /rememberInvoicePostImmediately\(checked\)/);
 assert.match(sales, /p_auto_stock_effect:oneStepDraft\.auto_stock_effect/);
 assert.match(purchase, /p_auto_stock_effect:oneStepDraft\.auto_stock_effect/);
 assert.match(sales, /one-step-auto-stock/);

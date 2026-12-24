@@ -122,7 +122,7 @@ export function buildInvoiceDocumentElement(data: InvoiceDocumentData, options?:
   // documents (otherwise bidi renders "-1,234.00" as "1,234.00-").
   const isolate = (s: string) => (s.startsWith("-") ? `\u2066${s}\u2069` : s);
   const money = (value: number) =>
-    isolate(new Intl.NumberFormat(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value || 0));
+    isolate(new Intl.NumberFormat(locale, { minimumFractionDigits: 0, maximumFractionDigits: 1 }).format(value || 0));
   const qty = (value: number) =>
     isolate(new Intl.NumberFormat(locale, { maximumFractionDigits: 3 }).format(value || 0));
   const curr = currencyLabel(data.currency, ar);
@@ -497,7 +497,7 @@ export function buildStatementDocumentElement(data: StatementDocumentData, optio
   // documents (otherwise bidi renders "-1,234.00" as "1,234.00-").
   const isolate = (s: string) => (s.startsWith("-") ? `\u2066${s}\u2069` : s);
   const money = (value: number) =>
-    isolate(new Intl.NumberFormat(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value || 0));
+    isolate(new Intl.NumberFormat(locale, { minimumFractionDigits: 0, maximumFractionDigits: 1 }).format(value || 0));
   const ACCENT = "#2f6fb2";
   const ACCENT_DARK = "#1d4e79";
   const ACCENT_TINT_STRONG = "#d9e4f0";

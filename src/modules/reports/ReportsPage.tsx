@@ -325,7 +325,7 @@ if(request===reportRequestRef.current)loadedReportKeyRef.current=cacheKey;
   :report==="dailyCashFlow"?[{field:"amountRange",label:t.inflow,kind:"amountRange"}]
   :report==="returns"||report==="treasury"||report==="payroll"?[{field:"category",label:t.category,kind:"select"},{field:"amountRange",label:t.amount,kind:"amountRange"}]
   :[{field:"document",label:t.document,kind:"text"},{field:"amountRange",label:t.amount,kind:"amountRange"}];
- const fmt=(n:number)=>n.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
+ const fmt=(n:number)=>n.toLocaleString("en-US",{minimumFractionDigits:0,maximumFractionDigits:1});
  const money=(n:number)=>fmt(n)+" "+currencyLabel(baseCurrency,ar);
  const rowMoney=(n:number,currency?:string)=>fmt(n)+" "+currencyLabel(currency||baseCurrency,ar);
   const moneyNode=(n:number)=><><span className={n<0?"negative-value":""}>{fmtMoneyTrimmed(n)}</span> <span className="currency-suffix">{currencyLabel(baseCurrency,ar)}</span></>;

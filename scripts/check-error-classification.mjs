@@ -16,10 +16,10 @@ assert.match(errorLog, /context: \{ \.\.\.context, category: classification\.cat
 assert.match(errorPage, /context\?\.fingerprint/, "Error log page must group by fingerprint");
 assert.match(errorPage, /categoryLabel/, "Error log page must show the category column");
 
-// Quantity trim formatting exists alongside fixed-2dp money formatting.
+// Quantity trim formatting exists alongside trimmed money formatting.
 assert.match(money, /export function fmtQty/, "fmtQty must exist");
 assert.match(money, /minimumFractionDigits: 0,\s*maximumFractionDigits: 4/, "fmtQty must trim trailing zeros up to 4dp");
-assert.match(money, /minimumFractionDigits: 2,\s*maximumFractionDigits: 2/, "fmtMoney must keep fixed 2dp");
+assert.match(money, /minimumFractionDigits: 0,\s*maximumFractionDigits: 1/, "fmtMoney must keep max 1dp without trailing zeros");
 
 // Inactive / non-posting accounts never reach pickers (history views may still resolve them by id).
 const preload = readFileSync("src/lib/referencePreload.ts", "utf8").replace(/\s+/g, " ");

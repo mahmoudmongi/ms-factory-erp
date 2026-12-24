@@ -21,7 +21,7 @@ const copy = {
     login: "تسجيل الدخول",
     forgot: "استعادة كلمة المرور",
     introLogin: "سجّل الدخول للمتابعة إلى نظام الشركة",
-    introForgot: "أدخل بريدك الإلكتروني وسنرسل لك رابطاً آمناً لاختيار كلمة مرور جديدة.",
+    introForgot: "أدخل بريدك الإلكتروني وسنرسل لك رابطاً آمناً لاختيار كلمة مرور جديدة. إذا لم يكن لحسابك بريد مسجل، اطلب من مدير النظام إعادة تعيين كلمة المرور.",
     email: "البريد الإلكتروني",
     username: "اسم المستخدم",
     password: "كلمة المرور",
@@ -33,7 +33,7 @@ const copy = {
     forgotLink: "نسيت كلمة المرور؟",
     backLogin: "العودة لتسجيل الدخول",
     language: "English",
-    recoverySent: "إذا كان البريد مسجلاً، فسيصلك رابط استعادة كلمة المرور. افتح الرابط لاختيار كلمة مرور جديدة.",
+    recoverySent: "إذا كان البريد مسجلاً، فسيصلك رابط استعادة كلمة المرور. افتح الرابط لاختيار كلمة مرور جديدة. وإن لم يكن لديك بريد مسجل، فاطلب من مدير النظام إعادة التعيين.",
     error: "تعذر إكمال العملية. راجع البيانات وحاول مرة أخرى.",
     invalidCredentials: "اسم المستخدم أو كلمة المرور غير صحيحة. تأكد من اسم المستخدم المسجل حرفيًا، واكتب كلمة المرور يدويًا بدل تعبئة المتصفح التلقائية.",
     security: "يتم تأمين الدخول والتحقق من صلاحيات المستخدم والفرع قبل إتاحة بيانات النظام.",
@@ -44,7 +44,7 @@ const copy = {
     login: "Sign in",
     forgot: "Reset password",
     introLogin: "Sign in to continue to the factory system",
-    introForgot: "Enter your email and we will send a secure link to choose a new password.",
+    introForgot: "Enter your email and we will send a secure link to choose a new password. If your account has no registered email, ask the system administrator to reset your password.",
     email: "Email",
     username: "Username",
     password: "Password",
@@ -56,7 +56,7 @@ const copy = {
     forgotLink: "Forgot password?",
     backLogin: "Back to sign in",
     language: "العربية",
-    recoverySent: "If the email is registered, a password recovery link will arrive. Open the link to choose a new password.",
+    recoverySent: "If the email is registered, a password recovery link will arrive. Open the link to choose a new password. If you have no registered email, ask the system administrator to reset it.",
     error: "The request could not be completed. Check your details and try again.",
     invalidCredentials: "Invalid username or password. Check the registered username exactly, and type the password manually instead of browser autofill.",
     security: "Sign-in is secured, and user and branch permissions are checked before system data is available.",
@@ -167,6 +167,7 @@ export default function AuthPage({ client, language, onLanguageChange, logoUrl, 
         </div>
         <form className="auth-form" onSubmit={submit}>
           <label>{mode === "login" ? t.username : t.email}<input type={mode === "login" ? "text" : "email"} autoComplete={mode === "login" ? "username" : "email"} value={identifier} onChange={(event) => setIdentifier(event.target.value)} required /></label>
+          {mode === "forgot" && <p className="auth-help">{language === "ar"?"لا تملك بريداً مسجلاً؟ اطلب من مدير النظام إعادة تعيين كلمة المرور من شاشة المستخدمين.":"No registered email? Ask the system administrator to reset your password from the Users screen."}</p>}
           {mode === "login" && (
             <>
               <label>{t.password}
