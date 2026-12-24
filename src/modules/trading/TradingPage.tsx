@@ -50,12 +50,12 @@ export default function TradingPage({language,kind,canWrite=false,canTreasuryVie
  const [documentLineEdits,setDocumentLineEdits]=useState<Record<string,DocumentLineDraft>>({}),[documentLineSaving,setDocumentLineSaving]=useState(""),[documentLineErrors,setDocumentLineErrors]=useState<Record<string,string>>({}),[documentDirtyLineIds,setDocumentDirtyLineIds]=useState<string[]>([]),[documentDetailEditing,setDocumentDetailEditing]=useState(false),[documentReason,setDocumentReason]=useState("");
  const [purchaseView,setPurchaseView]=useState<"orders"|"receipts"|"invoices"|"returns">("invoices"),[salesView,setSalesView]=useState<"orders"|"deliveries"|"invoices"|"returns"|"quotations">("invoices"),[approvingId,setApprovingId]=useState(""),[approvingSalesId,setApprovingSalesId]=useState(""),[intentDocumentId,setIntentDocumentId]=useState(""),[intentReturnId,setIntentReturnId]=useState("");
  function productSearchLabel(product:Product){return ar?product.name_ar:(product.name_en||product.name_ar);}
- function closeOrderForm(){
+ async function closeOrderForm(){
   if(saving)return;
   const firstParty=availableParties[0]?.id||"";
   const firstProduct=products[0]?.id||"";
   const dirty=Boolean((draftParty&&draftParty!==firstParty)||draftLines.length>1||draftLines.some(line=>line.product!==firstProduct||line.quantity!=="1"||Number(line.price)!==0||Number(line.discount)!==0));
-  if(!confirmDiscard(dirty,ar))return;
+  if(!(await confirmDiscard(dirty,ar)))return;
   setShow(false);
  }
  function updateDraftProductSearch(index:number,value:string){const match=products.find(p=>productSearchLabel(p).normalize("NFKC").toLocaleLowerCase()===value.normalize("NFKC").toLocaleLowerCase()||p.sku.normalize("NFKC").toLocaleLowerCase()===value.normalize("NFKC").toLocaleLowerCase());updateDraftLine(index,{productSearch:value,product:match?.id||"",variant:match?.variants[0]?.id||"",unit:match?.base_unit||""});}

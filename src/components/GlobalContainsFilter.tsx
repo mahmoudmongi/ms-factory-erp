@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Search, X } from "lucide-react";
 import type { Language } from "../i18n";
 
@@ -11,11 +12,38 @@ const normalize = (value: string) => value.normalize("NFKC").toLocaleLowerCase()
 export default function GlobalContainsFilter({ language, activePage }: { language: Language; activePage: string }) {
   const ar = language === "ar";
   const [query, setQuery] = useState("");
+  const [portalTarget, setPortalTarget] = useState<HTMLElement | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     setQuery("");
+  }, [activePage]);
+
+  useEffect(() => {
+    const main = document.querySelector<HTMLElement>("main.content");
+    if (!main) return;
+    let cancelled = false;
+    const sync = () => {
+      if (cancelled) return;
+      // Pages that already have their own search field must not get a second
+      // row filter. Otherwise the row filter goes beside Today/Month/Year so it
+      // never consumes a full row above the page.
+      const hasNativeSearch = Array.from(main.querySelectorAll<HTMLElement>('input[type="search"], input.catalog-search, input[placeholder*="ابحث"], input[placeholder*="بحث"], input[placeholder*="search"]'))
+        .some(element => !element.closest(".global-filter-bar") && element.getClientRects().length > 0);
+      const next = hasNativeSearch ? null : Array.from(main.querySelectorAll<HTMLElement>(".erp-period-bar"))
+        .find(element => element.getClientRects().length > 0) || null;
+      setPortalTarget(current => current === next ? current : next);
+    };
+    const observer = new MutationObserver(() => window.requestAnimationFrame(sync));
+    observer.observe(main, { childList: true, subtree: true });
+    sync();
+    const timers = [0, 80, 250, 700].map(delay => window.setTimeout(sync, delay));
+    return () => {
+      cancelled = true;
+      observer.disconnect();
+      timers.forEach(timer => window.clearTimeout(timer));
+    };
   }, [activePage]);
 
   useEffect(() => {
@@ -84,12 +112,13 @@ export default function GlobalContainsFilter({ language, activePage }: { languag
     inputRef.current?.focus();
   };
 
-  return (
-    <div ref={rootRef} className="global-filter-bar" role="search">
+  const bar = (
+    <div ref={rootRef} className={`global-filter-bar${portalTarget ? " global-filter-inline" : ""}`} role="search" dir={ar ? "rtl" : "ltr"}>
       <span className="global-filter-icon" aria-hidden="true"><Search size={16} /></span>
       <input
         ref={inputRef}
-        type="search"
+        type="text"
+        inputMode="search"
         value={query}
         onChange={event => setQuery(event.target.value)}
         placeholder={ar ? "ابحث في الصفوف المعروضة — يحتوي على…" : "Filter visible rows — contains…"}
@@ -98,4 +127,5 @@ export default function GlobalContainsFilter({ language, activePage }: { languag
       {query && <button type="button" className="global-filter-clear" onClick={clear} aria-label={ar ? "مسح البحث" : "Clear search"} title={ar ? "مسح البحث" : "Clear search"}><X size={15} /></button>}
     </div>
   );
+  return portalTarget ? createPortal(bar, portalTarget) : null;
 }

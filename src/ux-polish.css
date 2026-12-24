@@ -814,18 +814,20 @@ textarea {
 /* === Lively section icons + maximum space density (final layer) === */
 /* One friendly hue per module, keyed by data-navkey so user reordering or
    hiding entries in Settings never recolors a section. */
-.sidebar nav .nav-item[data-navkey="dashboard"], .mobile-bottom-nav button[data-navkey="dashboard"] { --nav-color:#2563eb; --nav-tint:#dbeafe; }
-.sidebar nav .nav-item[data-navkey="sales"], .mobile-bottom-nav button[data-navkey="sales"] { --nav-color:#059669; --nav-tint:#d1fae5; }
-.sidebar nav .nav-item[data-navkey="purchases"], .mobile-bottom-nav button[data-navkey="purchases"] { --nav-color:#d97706; --nav-tint:#fef3c7; }
-.sidebar nav .nav-item[data-navkey="warehouses"], .mobile-bottom-nav button[data-navkey="warehouses"] { --nav-color:#7c3aed; --nav-tint:#ede9fe; }
-.sidebar nav .nav-item[data-navkey="manufacturing"], .mobile-bottom-nav button[data-navkey="manufacturing"] { --nav-color:#db2777; --nav-tint:#fce7f3; }
-.sidebar nav .nav-item[data-navkey="parties"], .mobile-bottom-nav button[data-navkey="parties"] { --nav-color:#0891b2; --nav-tint:#cffafe; }
-.sidebar nav .nav-item[data-navkey="accounting"], .mobile-bottom-nav button[data-navkey="accounting"] { --nav-color:#4f46e5; --nav-tint:#e0e7ff; }
-.sidebar nav .nav-item[data-navkey="treasury"], .mobile-bottom-nav button[data-navkey="treasury"] { --nav-color:#16a34a; --nav-tint:#dcfce7; }
-.sidebar nav .nav-item[data-navkey="reports"], .mobile-bottom-nav button[data-navkey="reports"] { --nav-color:#ea580c; --nav-tint:#ffedd5; }
-.sidebar nav .nav-item[data-navkey="hr"], .mobile-bottom-nav button[data-navkey="hr"] { --nav-color:#0d9488; --nav-tint:#ccfbf1; }
-.sidebar nav .nav-item[data-navkey="users"], .mobile-bottom-nav button[data-navkey="users"] { --nav-color:#9333ea; --nav-tint:#f3e8ff; }
-.sidebar nav .nav-item[data-navkey="settings"], .mobile-bottom-nav button[data-navkey="settings"] { --nav-color:#475569; --nav-tint:#e2e8f0; }
+.sidebar nav .nav-item[data-navkey="dashboard"], .mobile-bottom-nav button[data-navkey="dashboard"] { --nav-color:#4f6f9f; --nav-tint:#e8eef7; }
+.sidebar nav .nav-item[data-navkey="sales"], .mobile-bottom-nav button[data-navkey="sales"] { --nav-color:#4f8069; --nav-tint:#e8f1ec; }
+.sidebar nav .nav-item[data-navkey="purchases"], .mobile-bottom-nav button[data-navkey="purchases"] { --nav-color:#a97742; --nav-tint:#f6efe5; }
+.sidebar nav .nav-item[data-navkey="warehouses"], .mobile-bottom-nav button[data-navkey="warehouses"] { --nav-color:#77699d; --nav-tint:#eeebf5; }
+.sidebar nav .nav-item[data-navkey="manufacturing"], .mobile-bottom-nav button[data-navkey="manufacturing"] { --nav-color:#a86681; --nav-tint:#f5eaf0; }
+.sidebar nav .nav-item[data-navkey="parties"], .mobile-bottom-nav button[data-navkey="parties"] { --nav-color:#4f8195; --nav-tint:#e7f1f4; }
+.sidebar nav .nav-item[data-navkey="accounting"], .mobile-bottom-nav button[data-navkey="accounting"] { --nav-color:#59619b; --nav-tint:#ececf5; }
+.sidebar nav .nav-item[data-navkey="treasury"], .mobile-bottom-nav button[data-navkey="treasury"] { --nav-color:#4f8060; --nav-tint:#e8f1ea; }
+.sidebar nav .nav-item[data-navkey="reports"], .mobile-bottom-nav button[data-navkey="reports"] { --nav-color:#a9704c; --nav-tint:#f6eee8; }
+.sidebar nav .nav-item[data-navkey="timeline"], .mobile-bottom-nav button[data-navkey="timeline"] { --nav-color:#697b8f; --nav-tint:#ebf0f4; }
+.sidebar nav .nav-item[data-navkey="vouchers"], .mobile-bottom-nav button[data-navkey="vouchers"] { --nav-color:#8a6b4c; --nav-tint:#f3ece6; }
+.sidebar nav .nav-item[data-navkey="hr"], .mobile-bottom-nav button[data-navkey="hr"] { --nav-color:#4f857f; --nav-tint:#e7f2f0; }
+.sidebar nav .nav-item[data-navkey="users"], .mobile-bottom-nav button[data-navkey="users"] { --nav-color:#82609a; --nav-tint:#f1ebf5; }
+.sidebar nav .nav-item[data-navkey="settings"], .mobile-bottom-nav button[data-navkey="settings"] { --nav-color:#5d6b7e; --nav-tint:#e9eef3; }
 .sidebar nav .nav-item svg {
   box-sizing: content-box;
   padding: 4px;
@@ -3168,12 +3170,93 @@ html[data-theme="dark"] .global-filter-clear { background: var(--surface-soft); 
   .table-wrap:not(.document-detail-lines) tbody td .table-wrap { width: 100%; }
 }
 
-/* Calm single-hue navigation: module tints stay available for data viz only. */
-.sidebar nav .nav-item[data-navkey],
-.mobile-bottom-nav button[data-navkey] { --nav-color:#64748b; --nav-tint:#eef2f7; }
-.sidebar nav .nav-item.active[data-navkey],
-.mobile-bottom-nav button.active[data-navkey] { --nav-color:#2457c5; --nav-tint:#eaf0ff; }
-html[data-theme="dark"] .sidebar nav .nav-item[data-navkey],
-html[data-theme="dark"] .mobile-bottom-nav button[data-navkey] { --nav-color:#a9b8cd; --nav-tint:#1c2a3f; }
-html[data-theme="dark"] .sidebar nav .nav-item.active[data-navkey],
-html[data-theme="dark"] .mobile-bottom-nav button.active[data-navkey] { --nav-color:#3b6fd8; --nav-tint:#263b5c; }
+/* Search stays in the date chip row and never spans the whole page. */
+.global-filter-bar.global-filter-inline {
+  flex: 0 1 280px;
+  width: min(280px, 100%);
+  min-width: 180px;
+  max-width: 320px;
+  margin: 0 0 0 auto;
+  padding-inline: 9px;
+}
+.global-filter-bar input::-webkit-search-cancel-button,
+.global-filter-bar input::-webkit-search-decoration { display: none; -webkit-appearance: none; }
+@media (max-width: 760px) {
+  .global-filter-bar.global-filter-inline {
+    flex: 1 1 100%;
+    width: 100%;
+    max-width: none;
+    margin: 5px 0 0;
+  }
+}
+
+/* Optional advanced invoice filters: basic search/status stays visible. */
+.advanced-filters-toggle { display: inline-flex; align-items: center; gap: 5px; }
+.advanced-filter-count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 99px;
+  background: var(--erp-primary);
+  color: #fff;
+  font-size: 10px;
+  line-height: 1;
+}
+.advanced-filters-panel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px;
+  margin: 0 0 8px;
+  padding: 9px 10px;
+  border: 1px solid var(--erp-border);
+  border-radius: 10px;
+  background: var(--erp-surface-soft);
+}
+.advanced-filters-panel > * { flex: 1 1 150px; min-width: 0; }
+.advanced-filter-field { display: flex; flex-direction: column; gap: 4px; color: var(--erp-muted); font-size: 12px; font-weight: 600; }
+.advanced-filter-field input { width: 100%; }
+@media (max-width: 760px) {
+  .advanced-filters-panel { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 8px; }
+  .advanced-filters-panel > * { flex: none; }
+}
+
+/* In-app unsaved-changes confirmation, centered like other ERP modals. */
+.confirm-dialog-backdrop { z-index: 1200; }
+.confirm-dialog { width: min(460px, calc(100vw - 32px)); text-align: center; }
+.confirm-dialog h2 { margin: 0 0 8px; }
+.confirm-dialog p { margin: 0 0 18px; color: var(--erp-muted); line-height: 1.7; }
+.confirm-dialog .catalog-form-actions { justify-content: center; flex-wrap: wrap; }
+html[data-theme="dark"] .confirm-dialog { background: var(--surface-raised); border-color: var(--border); }
+
+/* Pointer-based reordering works with mouse and touch. */
+.settings-order-list .order-drag-handle {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  cursor: grab;
+  touch-action: none;
+}
+.settings-order-list .order-drag-handle:active { cursor: grabbing; }
+
+/* Analytics: ordered aging buckets and alert KPIs. */
+.bucket-chart {
+  display: grid;
+  grid-auto-flow: column;
+  align-items: end;
+  gap: 12px;
+  min-height: 180px;
+  padding: 8px 10px 0;
+}
+.bucket-column { display: flex; min-width: 0; flex-direction: column; align-items: center; gap: 5px; text-align: center; }
+.bucket-column > strong { color: var(--erp-text); font-size: 12px; font-variant-numeric: tabular-nums; }
+.bucket-column > small { color: var(--erp-muted); font-size: 11px; line-height: 1.2; }
+.bucket-track { display: flex; align-items: flex-end; width: 100%; height: 120px; border-bottom: 1px solid var(--erp-border); }
+.bucket-track > span { display: block; width: 100%; min-height: 3px; border-radius: 5px 5px 0 0; }
+.analytics-kpi-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 8px 0; }
+.analytics-kpi-grid article { padding: 12px; border: 1px solid var(--erp-border); border-radius: 10px; background: var(--erp-surface-soft); }
+.analytics-kpi-grid span { display: block; color: var(--erp-muted); font-size: 12px; line-height: 1.35; }
+.analytics-kpi-grid strong { display: block; margin-top: 8px; color: var(--erp-text); font-size: 24px; font-variant-numeric: tabular-nums; }
+html[data-theme="dark"] .analytics-kpi-grid article { background: var(--surface-soft); border-color: var(--border); }

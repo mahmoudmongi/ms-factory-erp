@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type PointerEvent } from "react";
 import { ArrowDown, ArrowUp, GripVertical } from "lucide-react";
 import type { Language } from "../i18n";
 
@@ -43,34 +43,47 @@ export default function SortableOrderList({
     setOverKey(null);
   };
 
+  const startPointerDrag = (event: PointerEvent<HTMLElement>, key: string) => {
+    event.preventDefault();
+    event.stopPropagation();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    setDraggingKey(key);
+    setOverKey(null);
+  };
+
+  const movePointerDrag = (event: PointerEvent<HTMLElement>) => {
+    if (!draggingKey) return;
+    const element = document.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLElement>("[data-order-key]");
+    const key = element?.dataset.orderKey;
+    if (key && items.some(item => item.key === key)) setOverKey(key);
+  };
+
+  const endPointerDrag = (event: PointerEvent<HTMLElement>, key: string) => {
+    if (!draggingKey) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
+    drop(overKey || key);
+  };
+
   return (
     <div className="settings-order-list">
       {items.map((item, index) => (
         <div
           key={item.key}
-          draggable
+          data-order-key={item.key}
           className={`${draggingKey === item.key ? "is-dragging" : ""}${overKey === item.key && draggingKey && draggingKey !== item.key ? " is-drag-over" : ""}`}
-          onDragStart={event => {
-            event.dataTransfer.effectAllowed = "move";
-            event.dataTransfer.setData("text/plain", item.key);
-            setDraggingKey(item.key);
-          }}
-          onDragOver={event => {
-            event.preventDefault();
-            event.dataTransfer.dropEffect = "move";
-            setOverKey(item.key);
-          }}
-          onDragLeave={() => setOverKey(current => current === item.key ? null : current)}
-          onDrop={event => {
-            event.preventDefault();
-            drop(event.dataTransfer.getData("text/plain") || item.key);
-          }}
-          onDragEnd={() => {
-            setDraggingKey(null);
-            setOverKey(null);
-          }}
+          onPointerMove={movePointerDrag}
+          onPointerUp={event => endPointerDrag(event, item.key)}
+          onPointerCancel={() => { setDraggingKey(null); setOverKey(null); }}
         >
-          <span className="order-drag-handle" aria-hidden="true"><GripVertical size={15} /></span>
+          <button
+            type="button"
+            className="order-drag-handle"
+            aria-label={ar ? "اسحب لإعادة الترتيب" : "Drag to reorder"}
+            title={ar ? "اسحب لإعادة الترتيب" : "Drag to reorder"}
+            onPointerDown={event => startPointerDrag(event, item.key)}
+          ><GripVertical size={15} /></button>
           <span className="order-label" title={item.label}>{item.label}</span>
           <div className="order-actions">
             <button

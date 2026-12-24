@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "rea
 import WorkspaceErrorBoundary from "./components/WorkspaceErrorBoundary";
 import TableColumnPicker from "./components/TableColumnPicker";
 import GlobalContainsFilter from "./components/GlobalContainsFilter";
+import { ConfirmDialogHost } from "./lib/confirmDialog";
 import NotificationBell from "./components/NotificationBell";
 import type { Session } from "@supabase/supabase-js";
 import {
@@ -1021,6 +1022,7 @@ export default function App() {
       {shortcutOverlay&&<div ref={shortcutOverlayRef} className={`shortcut-overlay${["newPurchaseInvoice","newSalesInvoice","newReceiptVoucher","newPaymentVoucher","newTransfer","purchaseOrder","salesOrder","goodsReceipt","salesReturn","purchaseReturn","newProduct","productionOrder","stockCount"].includes(shortcutOverlay.action)?" shortcut-overlay-form":""}`} role="dialog" aria-modal="true" aria-label={t[shortcutOverlay.page]}>{!["newPurchaseInvoice","newSalesInvoice","newReceiptVoucher","newPaymentVoucher","newTransfer","purchaseOrder","salesOrder","goodsReceipt","salesReturn","purchaseReturn","newProduct","productionOrder","stockCount"].includes(shortcutOverlay.action)&&<div className="shortcut-overlay-head"><strong>{t[shortcutOverlay.page]}</strong><button type="button" className="catalog-button" onClick={closeShortcutOverlay} aria-label={isArabic?"إغلاق والعودة للوحة التحكم":"Close and return to dashboard"}>× {isArabic?"إغلاق":"Close"}</button></div>}<div className="shortcut-overlay-body"><WorkspaceErrorBoundary title={isArabic?"مساحة العمل":"Workspace"} language={language}><Suspense fallback={<div className="page-loading"><img src={companyLogoSrc(companyBranding)} alt=""/><span>{isArabic?"جارٍ تجهيز الصفحة…":"Preparing page…"}</span><span className="page-loading-bar"><i/></span></div>}>{renderShortcutOverlayPage()}</Suspense></WorkspaceErrorBoundary></div></div>}
       {signOutConfirmModal}{exitConfirmOpen&&<div className="modal-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget)setExitConfirmOpen(false);}}><div className="catalog-modal" role="dialog" aria-modal="true" aria-label={isArabic?"تأكيد الخروج":"Confirm exit"}><h2>{isArabic?"الخروج من التطبيق؟":"Leave the app?"}</h2><p>{isArabic?"أنت الآن في الشاشة الرئيسية. هل تريد الخروج من نظام MS Factory؟":"You are on the home screen. Do you want to exit MS Factory?"}</p><div className="catalog-form-actions"><button type="button" className="catalog-button" onClick={()=>setExitConfirmOpen(false)}>{isArabic?"إلغاء":"Cancel"}</button><button type="button" className="catalog-button signout-button" onClick={confirmExitApp}>{isArabic?"خروج":"Exit"}</button></div></div></div>}
       {showPasswordUpdate && supabase && session && <PasswordUpdateModal client={supabase} language={language} onClose={() => setShowPasswordUpdate(false)} />}
+      <ConfirmDialogHost language={language} />
     </div>
   );
 }

@@ -396,19 +396,33 @@ export default function DashboardPage({language,onNavigate,widgetKeys,chartKeys,
 
  const chartColors=["#3b82f6","#10b981","#f59e0b","#a78bfa","#f472b6","#06b6d4","#f97316","#94a3b8"];
  const chartNumber=(value:number)=>value.toLocaleString("en-US",{maximumFractionDigits:2});
+ const compactNumber=(value:number)=>new Intl.NumberFormat("en-US",{notation:"compact",maximumFractionDigits:1}).format(value);
  const renderChart=(key:string)=>{
   const ranking=(title:string,rows:RankRow[],showCurrency=true)=>{
    const max=Math.max(1,...rows.map(row=>row.value));
    return <article className="panel analytics-panel"><div className="panel-heading"><div><h2>{title}</h2><p>{t.period}{showCurrency?" · "+currencyLabel(baseCurrency,ar):""}</p></div><BarChart3 size={20}/></div>{rows.length===0?<div className="empty-state">{t.noChart}</div>:<div className="ranking-chart">{rows.map((row,i)=><div className="ranking-row" key={row.label}><div className="ranking-label"><span>{row.label}</span><strong>{chartNumber(row.value)}</strong></div><div className="ranking-track"><span style={{width:`${Math.max(0,row.value/max*100)}%`,background:chartColors[i%chartColors.length]}}/></div></div>)}</div>}</article>;
   };
+  const compositionChart=(key:string,rows:RankRow[],icon:ReactNode)=>{
+   const total=rows.reduce((sum,row)=>sum+Math.max(0,row.value),0);
+   const circumference=2*Math.PI*48;
+   let offset=0;
+   const title=key==="expenses"?t.expensesChart:t.purchasesTypeChart;
+   const subtitle=key==="expenses"?(ar?"توزيع المصروفات حسب الحساب":"Expenses by account"):(ar?"توزيع المشتريات حسب نوع المخزن":"Purchases by warehouse type");
+   return <article className="panel analytics-panel"><div className="panel-heading"><div><h2>{title}</h2><p>{subtitle} · {currencyLabel(baseCurrency,ar)}</p></div>{icon}</div>{!total?<div className="empty-state">{t.noChart}</div>:<div className="donut-chart-layout"><div className="donut-chart-wrap"><svg viewBox="0 0 140 140" className="donut-chart" role="img" aria-label={title}><circle cx="70" cy="70" r="48" fill="none" stroke="var(--chart-track)" strokeWidth="18"/>{rows.map((row,i)=>{const length=Math.max(0,row.value)/total*circumference;const current=offset;offset+=length;return <circle key={row.label} cx="70" cy="70" r="48" fill="none" stroke={chartColors[i%chartColors.length]} strokeWidth="18" strokeDasharray={`${length} ${circumference-length}`} strokeDashoffset={-current} transform="rotate(-90 70 70)"><title>{row.label}: {chartNumber(row.value)}</title></circle>;})}<text x="70" y="66" textAnchor="middle" className="donut-total">{compactNumber(total)}</text><text x="70" y="83" textAnchor="middle" className="donut-caption">{currencyLabel(baseCurrency,ar)}</text></svg></div><div className="donut-legend">{rows.map((row,i)=><div key={row.label}><span><i style={{background:chartColors[i%chartColors.length]}}/>{row.label}</span><strong>{chartNumber(row.value)}</strong></div>)}</div></div>}</article>;
+  };
+  const orderedColumns=(key:string,rows:RankRow[],icon:ReactNode)=>{
+   const title=key==="aging"?t.agingChart:t.alertsChart;
+   const max=Math.max(1,...rows.map(row=>Math.max(0,row.value)));
+   return <article className="panel analytics-panel"><div className="panel-heading"><div><h2>{title}</h2><p>{key==="aging"?(ar?"توزيع الأرصدة على شرائح التأخير":"Receivables by aging bucket"):(ar?"تنبيهات تحتاج متابعة":"Items needing attention")}</p></div>{icon}</div>{!rows.length?<div className="empty-state">{t.noChart}</div>:key==="alerts"?<div className="analytics-kpi-grid">{rows.map(row=><article key={row.label}><span>{row.label}</span><strong>{chartNumber(row.value)}</strong></article>)}</div>:<div className="bucket-chart">{rows.map((row,i)=>{const height=Math.max(3,Math.max(0,row.value)/max*104);return <div className="bucket-column" key={row.label}><strong>{chartNumber(row.value)}</strong><div className="bucket-track"><span style={{height,background:chartColors[i%chartColors.length]}}/></div><small>{row.label}</small></div>;})}</div>}</article>;
+  };
   const outputChart=(title:string,data:OutputSnapshot|null,icon:ReactNode)=>{
    const max=Math.max(1,data?.planned||0,data?.accepted||0);
    return <article className="panel analytics-panel"><div className="panel-heading"><div><h2>{title}</h2><p>{t.period}</p></div>{icon}</div>{!data?<div className="empty-state">{t.noChart}</div>:<div className="output-chart">{[{label:t.planned,value:data.planned,color:"#64748b"},{label:t.accepted,value:data.accepted,color:"#10b981"}].map(row=><div className="output-chart-row" key={row.label}><div><span>{row.label}</span><strong>{chartNumber(row.value)}</strong></div><div className="output-chart-track"><span style={{width:`${row.value/max*100}%`,background:row.color}}/></div></div>)}</div>}</article>;
   };
-  if(key==="expenses")return ranking(t.expensesChart,expensesByAccount);
-   if(key==="aging")return ranking(t.agingChart,agingRows);
-   if(key==="purchasesByWarehouseType")return ranking(t.purchasesTypeChart,purchasesByWarehouseType);
-   if(key==="alerts")return ranking(t.alertsChart,[{label:t.overdueDocsLabel,value:(dueSnapshot?.overdueSalesCount||0)+(dueSnapshot?.overduePurchasesCount||0)},{label:t.dueSoonDocsLabel,value:dueSnapshot?.dueSoonCount||0},{label:t.lowStock,value:lowStockCount||0},{label:t.openOrders,value:openOrdersCount||0}],false);
+  if(key==="expenses")return compositionChart("expenses",expensesByAccount,<Package size={20}/>);
+   if(key==="aging")return orderedColumns("aging",agingRows,<BarChart3 size={20}/>);
+   if(key==="purchasesByWarehouseType")return compositionChart("purchasesByWarehouseType",purchasesByWarehouseType,<ShoppingBag size={20}/>);
+   if(key==="alerts")return orderedColumns("alerts",[{label:t.overdueDocsLabel,value:(dueSnapshot?.overdueSalesCount||0)+(dueSnapshot?.overduePurchasesCount||0)},{label:t.dueSoonDocsLabel,value:dueSnapshot?.dueSoonCount||0},{label:t.lowStock,value:lowStockCount||0},{label:t.openOrders,value:openOrdersCount||0}],<ClipboardList size={20}/>);
    if(key==="cashMovement"){
      const values=monthly.slice(-6).map(m=>{const row=cashMonthly.find(c=>c.key===m.key);return {label:m.label,balance:row?.balance??null};});
      const known=values.filter(v=>v.balance!==null) as {label:string;balance:number}[];

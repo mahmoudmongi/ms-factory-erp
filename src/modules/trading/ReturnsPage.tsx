@@ -393,10 +393,10 @@ export default function ReturnsPage({language,kind,canWrite=false,canTreasuryVie
   setReturnDate(localDateString());setReason("");setNotes("");setLineDrafts({});
   setError("");setNotice("");setShow(true);
  }
- function closeCreateReturn(){
+ async function closeCreateReturn(){
   if(saving)return;
   const dirty=Boolean(reason.trim()||notes.trim()||Object.values(lineDrafts).some(line=>Number(line.quantity)>0||Number(line.accepted)>0));
-  if(!confirmDiscard(dirty,ar))return;
+  if(!(await confirmDiscard(dirty,ar)))return;
   setShow(false);
  }
  function updateLine(id:string,patch:Partial<DraftLine>){

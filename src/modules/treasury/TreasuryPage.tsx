@@ -450,14 +450,14 @@ export default function TreasuryPage({language,canWrite=false,canSetup=false,vou
   setTenders([{id:crypto.randomUUID(),payment_method:"",account_id:"",amount:"",reference_number:""}]);
   setError("");setNotice("");setModal("voucher");
  }
- function closeTreasuryModal(){
+ async function closeTreasuryModal(){
   if(saving)return;
   let dirty=false;
   if(modal==="voucher")dirty=Boolean(draft.party_id||draft.invoice_id||draft.cost_order_id||draft.amount||draft.reference_number||draft.notes||tenders.some(t=>t.account_id||t.amount||t.reference_number)||expenseAllocations.some(line=>line.account_id||line.amount||line.memo));
   else if(modal==="cashBox")dirty=Boolean(cashDraft.account_code||cashDraft.name_ar||cashDraft.name_en);
   else if(modal==="bank")dirty=Boolean(bankDraft.bank_code||bankDraft.bank_name_ar||bankDraft.bank_name_en||bankDraft.account_name);
   else if(modal==="wallet")dirty=Boolean(walletDraft.wallet_code||walletDraft.name_ar||walletDraft.name_en||walletDraft.wallet_number);
-  if(!confirmDiscard(dirty,ar))return;
+  if(!(await confirmDiscard(dirty,ar)))return;
   setModal(null);
  }
  function changeCostOrderMode(on:boolean){
