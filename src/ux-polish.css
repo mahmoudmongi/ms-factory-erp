@@ -491,10 +491,11 @@ html body #root .erp-period-filter>button.selected {
 
 
 /* Treasury overview cards are navigable summaries, not static labels. */
-.catalog-summary { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.catalog-summary { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 /* Registers with exactly three totals (count / posted / draft) fill the row
    instead of leaving an empty fourth track. Four-card summaries (treasury)
-   keep the contract above unchanged. */
+   keep the contract above unchanged; parties use five role totals. */
+.catalog-summary:has(> article:nth-child(5):last-child) { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .catalog-summary:has(> article:nth-child(3):last-child) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .catalog-summary .treasury-summary-card {
   display:flex;
