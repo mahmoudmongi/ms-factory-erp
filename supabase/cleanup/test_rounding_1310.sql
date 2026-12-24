@@ -48,10 +48,10 @@ begin
   returning id into v_journal;
 
   insert into public.journal_lines(journal_id, account_code, account_id, description, debit, credit, currency_code, exchange_rate)
-  select v_journal, '1310', (select id from public.chart_of_accounts where code = '1310'), 'تقريب 0.01',
+  select v_journal, '1310', (select id from public.chart_of_accounts where organization_id = v_org and account_code = '1310'), 'تقريب 0.01',
          case when v_diff < 0 then 0 else v_amount end, case when v_diff < 0 then v_amount else 0 end, 'EGP', 1
   union all
-  select v_journal, '3900', (select id from public.chart_of_accounts where code = '3900'), 'تقريب 0.01',
+  select v_journal, '3900', (select id from public.chart_of_accounts where organization_id = v_org and account_code = '3900'), 'تقريب 0.01',
          case when v_diff < 0 then v_amount else 0 end, case when v_diff < 0 then 0 else v_amount end, 'EGP', 1;
 
   update public.journals set status = 'posted', posted_at = now() where id = v_journal;
