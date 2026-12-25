@@ -5,7 +5,7 @@ import DateInput from "./DateInput";
 import { FileSpreadsheet } from "lucide-react";
 
 type Period="today"|"week"|"month"|"year"|"custom"|"all";
-export default function DateRangeFilter({language,onChange,onExport,onClearAll,clearAllLabel,exportPosition="start",value,initialFrom,initialTo,hideClear}:{language:Language;onChange:(from:string,to:string)=>void;onExport?:()=>void;onClearAll?:()=>void;clearAllLabel?:string;exportPosition?:"start"|"end";value?:{from:string;to:string};initialFrom?:string;initialTo?:string;hideClear?:boolean}){
+export default function DateRangeFilter({language,onChange,onExport,onClearAll,clearAllLabel,value,initialFrom,initialTo,hideClear}:{language:Language;onChange:(from:string,to:string)=>void;onExport?:()=>void;onClearAll?:()=>void;clearAllLabel?:string;value?:{from:string;to:string};initialFrom?:string;initialTo?:string;hideClear?:boolean}){
  const ar=language==="ar";
  const [period,setPeriod]=useState<Period>("all");
  const [from,setFrom]=useState("");
@@ -56,15 +56,14 @@ export default function DateRangeFilter({language,onChange,onExport,onClearAll,c
  function update(a:string,b:string){setFrom(a);setTo(b);emit(a,b);}
  return <div className="erp-period-filter" dir="ltr">
   <div className="erp-period-bar">
-  {onExport&&exportPosition!=="end"&&<button type="button" className="catalog-button export-excel-button" onClick={onExport}><FileSpreadsheet size={15}/>{ar?"تصدير Excel":"Export Excel"}</button>}
+  {onExport&&<button type="button" className="catalog-button export-excel-button" onClick={onExport}><FileSpreadsheet size={15}/>{ar?"تصدير Excel":"Export Excel"}</button>}
   {!hideClear&&<button type="button" className={period==="all"?"catalog-button selected clear-filters-button":"catalog-button clear-filters-button"} onClick={()=>choose("all")}>{ar?"مسح الفترة":"Clear period"}</button>}
-  <button type="button" className={period==="custom"?"selected":""} onClick={()=>choose("custom")}>{ar?"تحديد الفترة":"Select period"}</button>
   {onClearAll&&<button type="button" className="catalog-button clear-filters-button" onClick={onClearAll}>{clearAllLabel||(ar?"مسح الفلاتر":"Clear filters")}</button>}
+  <button type="button" className={period==="custom"?"selected":""} onClick={()=>choose("custom")}>{ar?"تحديد الفترة":"Select period"}</button>
   <button type="button" className={period==="year"?"selected":""} onClick={()=>choose("year")} title={ar?"اضغط مرة أخرى للسنة السابقة":"Click again for the previous year"}>{ar?"السنة":"Year"}</button>
   <button type="button" className={period==="month"?"selected":""} onClick={()=>choose("month")} title={ar?"اضغط مرة أخرى للشهر السابق":"Click again for the previous month"}>{ar?"الشهر":"Month"}</button>
   <button type="button" className={period==="week"?"selected":""} onClick={()=>choose("week")} title={ar?"اضغط مرة أخرى للأسبوع السابق":"Click again for the previous week"}>{ar?"الأسبوع":"Week"}</button>
   <button type="button" className={period==="today"?"selected":""} onClick={()=>choose("today")} title={ar?"اضغط مرة أخرى لليوم السابق":"Click again for the previous day"}>{ar?"اليوم":"Today"}</button>
-  {onExport&&exportPosition==="end"&&<button type="button" className="catalog-button export-excel-button" onClick={onExport}><FileSpreadsheet size={15}/>{ar?"تصدير Excel":"Export Excel"}</button>}
   </div>
   {period==="custom"&&<><div className="erp-period-dates"><label dir={ar?"rtl":"ltr"}>{ar?"من":"From"}<DateInput type="date" value={from} onChange={e=>update(e.target.value,to)}/></label><label dir={ar?"rtl":"ltr"}>{ar?"إلى":"To"}<DateInput type="date" value={to} min={from||undefined} onChange={e=>update(from,e.target.value)}/></label></div>{invalidRange&&<div className="auth-message error" role="alert">{ar?"تاريخ «إلى» يجب أن يكون في نفس يوم «من» أو بعده.":"The end date must be on or after the start date."}</div>}</>}
  </div>;
