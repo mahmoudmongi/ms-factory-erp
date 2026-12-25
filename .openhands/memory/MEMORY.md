@@ -138,3 +138,25 @@ never open PRs/branches.
   (posting rejects at >0.02 inventory-vs-invoice difference instead).
 - `production_orders = 0`, `boms = 0`: in-house manufacturing is code+tested only; subcontracting (27 completed
   jobs) is the only proven manufacturing path.
+
+## Accounting cycle review 2026-12-25 (`docs/project-knowledge/16-ACCOUNTING-CYCLE-REVIEW.md`)
+- Ledger structure is clean: 0 unbalanced journals, TB 20,265,230.66 both sides, GL 1200=130,779.00 and
+  GL 2100=70,703.72 tie exactly to the party subledgers.
+- **Time bomb: no financial period covers 2027** and `private.renew_open_financial_periods` only *shortens*
+  open periods (never creates). Every posting fails with 23514 from 2027-01-01.
+- **COA gaps that hard-fail posting:** `1210` (input VAT, purchase), `2240` (freight payable), `7350`
+  (production scrap in cash-cost vouchers) are referenced by code but absent from `chart_of_accounts`.
+- `7300` exists but has zero lines — the 5 `stock_write_off` movements were booked to 6400/4900 via stock-count
+  journals (misclassification).
+- Sales returns (11 docs / 174,280) post only 1200/4200: no COGS reversal, no stock re-entry.
+- Subcontracting custody is not operational: 27 completed jobs, `subcontract_job_materials` sent 15,397.41 with
+  consumed/returned/waste = 0 and `subcontract_operation_custody_transactions` empty.
+- No voucher uses tenders (0 rows for 519 vouchers) → `assert_treasury_source_balance` never runs; account
+  1110 hit a −130,327 running balance on 2026-12-23.
+- Settlement: invoice-level outstanding from vouchers (583,414) minus manual-journal pool (452,635) = GL 1200 —
+  i.e. 78% of AR and 97% of AP are settled by unlinked manual journals and FIFO is computed on the fly.
+  8 sales invoices + 1 purchase invoice are over-allocated (−161,330 / −19,250) and the view clamps it silently.
+- 328 journal lines carry >2 decimals (0.8237 drift) — explains every 0.01 discrepancy between FIFO 522,718.21
+  and GL 522,718.22 and in the balance-sheet check.
+- Inventory GL accounts do not follow product kinds: 1330 nets to 0 while purchased_good stock is 40,612.
+- 106 of 266 SECURITY DEFINER functions use `search_path = public, private, pg_temp` instead of `''`.

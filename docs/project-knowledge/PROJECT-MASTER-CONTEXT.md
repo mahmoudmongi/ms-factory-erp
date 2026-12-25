@@ -91,6 +91,7 @@ Edge: `deno install --config supabase/functions/deno.json` ثم `deno check --co
 | [13-DEPENDENCY-MAP](13-DEPENDENCY-MAP.md) | من يعتمد على من |
 | [14-GLOSSARY](14-GLOSSARY.md) | المصطلحات |
 | [15-OPEN-ITEMS](15-OPEN-ITEMS.md) | غير المحسوم ويحتاج قرارًا/صلاحية |
+| [16-ACCOUNTING-CYCLE-REVIEW](16-ACCOUNTING-CYCLE-REVIEW.md) | **مراجعة تسليم الدورة المحاسبية (حاجز/مؤثر/تحصين + خطة)** |
 
 ## 9) ملفات الاستمرارية القائمة (لم تُحذف ولم تُستبدل)
 `README.md` · `PROJECT_RULES.md` · `AGENTS.md` · `PROJECT_LOG.md` · `docs/DELIVERY_ROADMAP.md` · `docs/EXECUTION-CONTINUITY.md` · `docs/project-context/MASTER_CONTEXT.md` — وثائق سلطة/قرار. **`docs/project-knowledge/`** هي مرجع الدراسة الهندسية (هذا الملف مدخلها).
