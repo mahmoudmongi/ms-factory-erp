@@ -2884,6 +2884,11 @@ html[data-density="compact"] .subcontracting-page .subcontracting-filters {
 html[data-density="compact"] .subcontracting-page .subcontracting-filters .catalog-search { flex: 0 1 260px; min-width: 180px; }
 html[data-density="compact"] .subcontracting-page .subcontracting-filters .erp-period-filter { flex: 1 1 auto; margin: 0; }
 html[data-density="compact"] .subcontracting-page .subcontracting-filters .erp-period-bar { gap: 5px; }
+.subcontracting-jobs-filters { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 0 0 8px; }
+.subcontracting-jobs-filters .catalog-search { flex: 0 1 300px; min-width: 200px; }
+.subcontracting-jobs-filters > .catalog-button { flex: 0 0 auto; white-space: nowrap; }
+.subcontracting-jobs-filters .erp-period-filter { flex: 1 1 auto; margin: 0; }
+@media (max-width: 760px) { .subcontracting-jobs-filters { display: grid; grid-template-columns: minmax(0, 1fr); } .subcontracting-jobs-filters .catalog-search { width: 100%; min-width: 0; } }
 
 @media (max-width: 760px) {
   html[data-density="compact"] .content .catalog-search { width: 100%; min-width: 0; }
