@@ -68,6 +68,7 @@
 ## 5) الفترات المالية
 - فتح/إغلاق: `create_financial_period`, `close_financial_period`, `reopen_financial_period`, `renew_open_financial_periods` و`merge_open_financial_periods`.
 - **دورة الفترة (قرار المالك 2026-12-25، هجرة `20261225110000`):** فترة واحدة مفتوحة متجددة باحتياطي **90 يومًا** (`end_date = least(today+90, بداية الفترة التالية − 1)` بتوقيت القاهرة)، تُجدَّد يوميًا 03:00 UTC (05:00 القاهرة شتاءً) ويصونها `financial_period_health_watchdog` كل 30 دقيقة: يعيد التجديد إن تأخر، ويكتب تنبيهًا في `error_logs` (source=`financial_period_watchdog`) إذا لم تبقَ فترة مفتوحة أو فقدت الاحتياطي. الإغلاق يدوي فقط، وعند الإغلاق تُقصّ `end_date` على تاريخ اليوم (`financial_period.end_date_trimmed` في `audit_log`) حتى تبقى القيود الختامية بتاريخ اليوم.
+- **قابلية الضبط (هجرة `20261225120000`):** عدد أيام الاحتياطي في عمود `organizations.financial_period_headroom_days` (0..1825، الافتراضي 90) ويُحرَّر من **الإعدادات ← بيانات الشركة**؛ أي تغيير يُسجَّل في `audit_log` (`organization.financial_period_headroom_changed`) ويُعاد حساب `end_date` فورًا عبر زناد `organizations_apply_period_headroom`.
 - قواعد: لا تداخل بين الفترات (`renew_periods_no_overlap`)، الإقفال ينشئ قيد إقفال (`closing_journal_id`)، وإعادة الفتح مسجّلة.
 - حيًّا: فترة واحدة `MGR-2025-2026` (2025-01-01..2026-12-31, open) — أي أن **كل** تاريخ تشغيلي حتى نهاية 2026 مقبول؛ لا اختبار لسلوك الإقفال على بيانات حقيقية.
 

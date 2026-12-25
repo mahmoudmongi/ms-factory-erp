@@ -50,7 +50,7 @@ const WEIGHTS = {
   'external-production-stage-guards.test.mjs': 5.6,
   'manager-cost-import-review.test.mjs': 5.5,
   'final-parity-contracts.test.mjs': 5.2,
-  'financial-period-renewal.test.mjs': 18.0,
+  'financial-period-renewal.test.mjs': 21.0,
 };
 
 function parseArgs(argv) {

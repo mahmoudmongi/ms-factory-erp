@@ -1,3 +1,15 @@
+## 2026-12-25 (تكملة 2) — احتياطي الفترة المالية صار قابلًا للتعديل من الإعدادات
+
+- **قرار المالك:** بدل رقم ثابت 90 يومًا، حقل في الإعدادات يتغيّر في أي وقت.
+- **هجرة `20261225120000_financial_period_headroom_setting.sql`** (مطبّقة على `zscquw`):
+  - عمود `organizations.financial_period_headroom_days integer not null default 90` + قيد `organizations_headroom_days_range` (0..1825).
+  - `private.renew_open_financial_periods` تقرأ الاحتياطي لكل منشأة: `least(today[Cairo] + headroom, next open start − 1)`.
+  - `private.ensure_financial_period_health` تقارن كل منشأة باحتياطيها هي (لا برقم عام).
+  - زناد `organizations_apply_period_headroom` (AFTER UPDATE OF العمود) يسجّل `organization.financial_period_headroom_changed` في `audit_log` ويعيد حساب `end_date` فورًا.
+- **الواجهة:** `src/modules/settings/SettingsPage.tsx` — حقل رقمي في تبويب «بيانات الشركة» بعد «العملة الأساسية» مع نص مساعد عربي/إنجليزي وتحقق 0..1825؛ الحفظ عبر زر «حفظ التغييرات» القائم (لا زر ولا صفحة جديدة، لا تغيير في الصلاحيات: `settings.manage` كما هي).
+- **إثبات حيّ (Production، 2026-12-25):** headroom=90 → الفترة `2027-03-25`؛ تغيير إلى **120** ⇒ `2027-04-24` فورًا؛ رجوع إلى **90** ⇒ `2027-03-25`؛ سطرا تدقيق مسجّلان (90→120 ثم 120→90). القيود 1392 ومدين=دائن 21,971,991.75 والمخزون 4,422.03 بلا أي تغيير، والـwatchdog يبلّغ `periods_below_target=0` بلا تنبيهات.
+- **اختبارات:** `tests/db/financial-period-renewal.test.mjs` صار 7 اختبارات (أُضيف: الاحتياطي إعداد لكل منشأة، يُطبَّق فورًا، يُسجَّل في التدقيق، ويرفض 5000 بـ`organizations_headroom_days_range`) — 7/7. `check:all` 74/74، `tsc` نظيف.
+
 ## 2026-12-25 (تكملة) — الفترة المالية باحتياطي 90 يومًا + ضمان التجديد + تنبيه SEC-01 عمليًا
 
 - **قرار المالك:** احتياطي **90 يومًا** للمستندات المستقبلية + ضمان أن التجديد لا يفشل صامتًا.

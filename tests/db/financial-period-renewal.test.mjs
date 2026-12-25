@@ -21,10 +21,14 @@ function cairoToday() {
   return new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' });
 }
 
-function cairoTarget() {
+function cairoTargetDays(days) {
   const date = new Date(`${cairoToday()}T00:00:00Z`);
-  date.setUTCDate(date.getUTCDate() + HEADROOM_DAYS);
+  date.setUTCDate(date.getUTCDate() + days);
   return date.toISOString().slice(0, 10);
+}
+
+function cairoTarget() {
+  return cairoTargetDays(HEADROOM_DAYS);
 }
 
 async function seed(db) {
@@ -212,5 +216,33 @@ test('closing a period trims the headroom so closing entries stay dated today', 
     select after_data from public.audit_log
     where action='financial_period.end_date_trimmed' order by created_at desc limit 1`);
   assert.equal(audit.rows[0].after_data.reason, 'manual close');
+  await db.close();
+});
+
+test('headroom is a per-organization setting applied through the settings screen', async () => {
+  const db = await createTestDb();
+  await seed(db);
+  await db.exec(`
+    insert into public.financial_periods(organization_id,period_code,start_date,end_date,status)
+    values ('${ORG}','REN-1','2025-01-01','2025-06-30','open');
+  `);
+  await asSuperuser(db);
+
+  await db.exec(`update public.organizations set financial_period_headroom_days=30 where id='${ORG}'`);
+  assert.equal((await periodRows(db))[0].end_date, cairoTargetDays(30), 'new headroom applies immediately');
+
+  const audit = await db.query(`
+    select before_data, after_data from public.audit_log
+    where action='organization.financial_period_headroom_changed' order by created_at desc limit 1`);
+  assert.equal(Number(audit.rows[0].before_data.financial_period_headroom_days), 90);
+  assert.equal(Number(audit.rows[0].after_data.financial_period_headroom_days), 30);
+
+  await db.exec(`update public.organizations set financial_period_headroom_days=0 where id='${ORG}'`);
+  assert.equal((await periodRows(db))[0].end_date, cairoToday(), '0 keeps the period ending today');
+
+  await assert.rejects(
+    () => db.exec(`update public.organizations set financial_period_headroom_days=5000 where id='${ORG}'`),
+    /organizations_headroom_days_range/,
+    'out-of-range headroom is rejected by the database');
   await db.close();
 });

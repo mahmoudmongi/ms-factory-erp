@@ -218,5 +218,9 @@ never open PRs/branches.
   Production — check the project ref before writing, always.
 - The `/tmp/pgq` probe client opens READ-ONLY transactions; use `apply.mjs`/`run.mjs` (same folder) with
   `set default_transaction_read_only=off` only for approved writes.
-- Regression tests: `tests/db/financial-period-renewal.test.mjs` (6 tests, ~18s).
+- Headroom is **configurable**: `organizations.financial_period_headroom_days` (0..1825, default 90),
+  edited in Settings → Company Profile (`saveCompany` in `src/modules/settings/SettingsPage.tsx`).
+  Trigger `organizations_apply_period_headroom` audits the change and re-runs the renewal immediately;
+  the watchdog compares each org against its own value. Migration `20261225120000`.
+- Regression tests: `tests/db/financial-period-renewal.test.mjs` (7 tests, ~21s).
 
