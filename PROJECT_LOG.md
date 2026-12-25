@@ -1,3 +1,29 @@
+### 2026-12-24 — المرحلة 1 من تبديل البيئتين: إغلاق ثغرة `security_invoker` وسحب `anon`
+
+**الهدف:** القاعدة `zscquwqjcjdzswbwzvsc` ستصبح Production، فلا يجوز ترقيتها وفيها views تعمل بصلاحيات المالك.
+
+**نُفِّذ:**
+1. هجرة جديدة `supabase/migrations/20261224150000_restore_view_security_invoker_and_revoke_anon.sql`:
+   - تعيد `security_invoker` للست views التي صفّرتها `20261223150000_schema_parity_union` (`inventory_valuation`, `product_register`, `invoice_register`, `invoice_settlement_status`, `purchase_returnable_allocations`, `sales_returnable_allocations`) مع `security_barrier` حيث كان أصلًا.
+   - تسحب `anon` (وPUBLIC) من `public.purchase_invoice_additional_cost_for_document(uuid,uuid)` وتبقي `authenticated`/`service_role`.
+   - `ALTER VIEW ... SET` و`REVOKE/GRANT` فقط: لا تعريف view ولا صف ولا منح جدول تغيّر.
+2. حارس انحدار دائم في `tests/db/table-privileges.test.mjs`: يفشل إذا فقد أي view عام `security_invoker` أو صار أي روتين قابلًا لتنفيذ `anon`.
+3. تصحيح أرقام README/AGENTS إلى 480 هجرة و106 جدولًا و254 دالة (250 لـauthenticated).
+
+**التحقق:**
+- `npm run check:migrations` ✅ (480 ملفًا، طوابع فريدة).
+- `npm run test:db` ✅ **152/152** (شاملًا الحارس الجديد).
+- تطبيق حي على Test داخل معاملة واحدة عبر `TEST_DATABASE_URL`:
+  - قبل: 5/11 view بـ`security_invoker`، 1 دالة قابلة لتنفيذ `anon`.
+  - بعد: **11/11** view، **0** دالة لـ`anon`، `anon` لا يستطيع نداء الدالة و`authenticated` يستطيع.
+  - البيانات لم تتغير: 252 مستندًا، 1,389 قيدًا، 492 حركة، 191 سياسة، 106 جدولًا قبل وبعد.
+- لم يُسجَّل صف في `supabase_migrations` لأن التطبيق جرى مباشرة (نمط الـworkflows الحالي أيضًا) — انحراف السجل القائم (445 صفًا) مستمر ويحتاج مصالحة موثقة.
+
+**انحراف مكتشف أثناء التنفيذ (لم يُصلح):** Test تحمل كائنات غير موجودة في المستودع — جدول `login_rate_limits` و5 دوال عامة إضافية (254 مقابل 249 في جرد الصباح)، وقيدان جديدان. أي عمل جارٍ من جلسة أخرى أو تطبيق غير ملتزم؛ يجب مصالحته قبل ترقية البيئة.
+
+**لم يُنفَّذ:** أي مساس بـProduction، أو نشر، أو تبديل أسرار، أو push.
+
+
 ### 2026-12-24 — تصحيح أرقام الوثائق واستعادة ذاكرة المشروع + عيب أمني مكتشف
 
 **نُفِّذ (توثيق فقط — لا تغيير في المخطط أو الكود أو البيانات):**

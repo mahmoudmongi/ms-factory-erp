@@ -33,5 +33,19 @@ test('table privileges: cost centers usable by authenticated, no anon-executable
     assert.equal(ok, true, `${name} must stay executable by authenticated`);
   }
 
+  // 3. 20261223150000_schema_parity_union recreated every view without its WITH
+  //    options, silently dropping security_invoker (owner-rights execution that
+  //    bypasses RLS). Every public view must keep the caller's rights.
+  const views = (await db.query(`
+    select c.relname, array_to_string(coalesce(c.reloptions,'{}'),',') opts
+    from pg_class c join pg_namespace n on n.oid = c.relnamespace
+    where n.nspname = 'public' and c.relkind = 'v'
+    order by 1
+  `)).rows;
+  assert.ok(views.length > 0, 'public views must exist');
+  for (const view of views) {
+    assert.match(view.opts, /security_invoker=true/, `${view.relname} must stay security_invoker (RLS must apply to the caller)`);
+  }
+
   await db.close();
 });

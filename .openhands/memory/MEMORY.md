@@ -65,24 +65,25 @@ never open PRs/branches.
   `document_lines`. `financial_periods` uses `period_code`. `min(uuid)` does not exist — use a scalar
   subquery. `purchase_receipts` has `purchase_order_id`, not `document_id`.
 
-## Doc baseline + open security finding (verified 2026-12-24)
-- Test live catalog (read-only): 105 public tables (all RLS), 191 policies, 249 non-trigger
-  public functions (248 authenticated-executable), 11 views, 0 float/double columns,
-  0 anon table grants. Repo has 479 migration files but Test ledger has only 445 rows
-  (post-2026-12-21 migrations applied outside the ledger; their objects DO exist).
-- **Open security bug on Test:** only 5/11 views still have `security_invoker`.
-  `20261223150000_schema_parity_union` drops/recreates all views with `create or replace view`
-  and no `with (security_invoker=true)`; PostgreSQL resets reloptions when the WITH clause is
-  omitted. Views that lost it: `inventory_valuation`, `product_register`, `invoice_register`,
-  `invoice_settlement_status`, `purchase_returnable_allocations`,
-  `sales_returnable_allocations` (four have no permission predicate at all → owner-rights read,
-  branch isolation broken). Fix = new migration re-applying the options; not applied yet.
-- Also on Test: `public.purchase_invoice_additional_cost_for_document(uuid,uuid)` is the only
-  anon-executable public function (SECURITY INVOKER; anon has no table grants, so no live leak).
-- `README.md` counts were stale (472/103/190/123/65/11-of-11) and are now the verified snapshot;
-  `AGENTS.md` and the architect skill reference were corrected to 479 files / 74 checks.
+## Doc baseline + security fix (verified 2026-12-24)
+- Test live catalog (read-only): 106 public tables (all RLS), 191 policies, 254 non-trigger
+  public functions (250 authenticated-executable), 11 views ALL `security_invoker`,
+  0 anon-executable routines, 0 float/double columns, 0 anon table grants.
+- **Fixed on Test:** `20261223150000_schema_parity_union` had recreated six views without
+  `with (security_invoker=...)`; `CREATE OR REPLACE VIEW` resets reloptions when WITH is
+  omitted. Migration `20261224150000_restore_view_security_invoker_and_revoke_anon` restored
+  them (11/11) and revoked `anon` from
+  `purchase_invoice_additional_cost_for_document`. Applied live; rows unchanged.
+  Permanent guard: `tests/db/table-privileges.test.mjs` now fails on any view without
+  `security_invoker` or any anon-executable routine.
+- **Repo ≠ live:** Test carries `login_rate_limits` + 5 extra functions that no migration in
+  `supabase/migrations` owns, and the migration ledger has 445 rows for 480 files. Reconcile
+  before promoting the environment; never hand-edit the ledger.
 - `.openhands/memory/MEMORY.md` had been overwritten with MS Factory **card** content; restored
   from HEAD on 2026-12-24 (the card copy is preserved in `archive-ms-factory-card-2026-12-22.md`).
+- **Environment swap is in progress (owner-approved):** `zscquw…` becomes Production and
+  `kgnucuz…` becomes Test; phase 1 (security fix) is done, repo/workflow/secret swap not yet.
+
 
 ## Audit findings on Test (2026-12-24)
 - **`documents.document_type` for sales invoices is `sales_invoice`, not `sales`.** A probe using
