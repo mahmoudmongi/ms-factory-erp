@@ -160,3 +160,26 @@ never open PRs/branches.
   and GL 522,718.22 and in the balance-sheet check.
 - Inventory GL accounts do not follow product kinds: 1330 nets to 0 while purchased_good stock is 40,612.
 - 106 of 266 SECURITY DEFINER functions use `search_path = public, private, pg_temp` instead of `''`.
+
+## Accounting hardening shipped 2026-12-25 (migrations 20261225100000..103000)
+- **COA control accounts must not be derived from a parent row.** `insert ... from chart_of_accounts t
+  where t.account_code='1200'` silently matched nothing when the parent was absent, so 1210/2240/7350
+  never reached Production although `post_purchase_invoice_impl`/`post_cash_document_impl` hard-require
+  them. Fix pattern used: `private.ensure_control_accounts(uuid)` + AFTER INSERT trigger on
+  `organizations` + backfill. Any new required account should follow this pattern.
+- **`assert_treasury_source_balance` runs on journal lines, not on `cash_document_tenders`.**
+  It is injected just before `create_journal_draft_impl` and loops `jsonb_array_elements(v_lines)`
+  where credit>0, so zero tenders does not disable it. The -130,327 on 1110 came from `REV-*`
+  journals (reversals bypass the guard by design). Residual hole was `post_journal_impl`
+  (manual journals) — now guarded for non-reversal, non-closing journals.
+- `sales_return_lines.unit_cost` is **NOT NULL**; legacy "no cost" returns are 0, so guards must test
+  `unit_cost <= 0`, not `is null`.
+- `receive_subcontract_output_impl` absorbs `(sent - returned) * unit_cost` into FG cost but never wrote
+  `consumed`; custody stayed open for completed jobs. Now the final receipt records the remaining
+  dispatched qty as `consumed`.
+- Test-suite side effect: tests that seed 1210/2240/7350 explicitly must use
+  `on conflict (organization_id, account_code) do nothing` because the org trigger creates them.
+- Production `supabase_migrations.schema_migrations` has 445 rows vs 491 repo files (313 repo versions
+  unrecorded, 267 ledger versions with no file) — the ledger is **not** a mirror of state; function
+  bodies are current. Compare objects, not rows, before any promotion.
+- Verification baseline after these changes: `npm run test:db` 160/160, `npm run check:all` 74/74.

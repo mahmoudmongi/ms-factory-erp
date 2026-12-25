@@ -53,7 +53,8 @@ async function seed(db) {
            ('${FG_ID}','${ORG_ID}','1320','مخزون تام الصنع','Finished Goods','asset','debit'),
            ('${WASTE_ID}','${ORG_ID}','7300','هالك التصنيع','Manufacturing Waste','expense','debit'),
            ('${VARIANCE_ID}','${ORG_ID}','7350','تباين تكلفة المبيعات','Late Cost Variance','expense','debit'),
-           ('${AP_ID}','${ORG_ID}','2210','مستحقات التعهيد','Subcontract Accrual','liability','credit');
+           ('${AP_ID}','${ORG_ID}','2210','مستحقات التعهيد','Subcontract Accrual','liability','credit')
+    on conflict (organization_id,account_code) do nothing;
     insert into public.cash_boxes(id,branch_id,account_code,name_ar,name_en,currency_code,gl_account_id)
     values ('${CASH_BOX}','${BRANCH_ID}','CASH-EXP','خزينة مصروف','Expense Cash','EGP','${CASH_ID}');
     insert into public.financial_periods(organization_id,period_code,start_date,end_date,status)

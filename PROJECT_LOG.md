@@ -1,3 +1,18 @@
+## 2026-12-25 — تنفيذ بنود مراجعة الدورة المحاسبية (2–5) بهجرات إضافية بلا مساس بالبيانات
+
+- **قيود المستخدم:** الفترة المالية الحالية تبقى مفتوحة (لم تُلمس `financial_periods`) ⇒ ACC-R01 مؤجل؛ التنفيذ بلا أي تغيير على البيانات القائمة.
+- **هجرات جديدة (إضافية، forward-only):**
+  - `20261225100000_ensure_required_control_accounts.sql` — `private.ensure_control_accounts(uuid)` تُنشئ `1210`/`2240`/`7350` لكل منشأة بلا اعتماد على الحساب الأب (السبب الجذري: الإدراج القديم اشتق من `1200`/`7300` ولم يطابق شيئًا)، + backfill + زناد `organizations_ensure_control_accounts` + فحص يرفض دليلًا ناقصًا + إعادة تفعيل `7300`.
+  - `20261225101000_journal_posting_treasury_overdraft_guard.sql` — حارس في `private.post_journal_impl`: قيد غير عكسي/غير إقفال يخفض حساب خزينة أو بنك أو محفظة تحت رصيده المرحّل في تاريخه يُرفض `23514`. **تصحيح للعيب TRE-R01:** حارس `assert_treasury_source_balance` كان يعمل فعلًا في مسار السندات (يدور على سطور القيد لا على جدول `cash_document_tenders`)، والرصيد السالب −130,327.00 جاء من قيود عكس مستثناة.
+  - `20261225102000_sales_return_requires_saved_cost.sql` — `private.post_sales_return_impl` ترفض مردودًا بسطر مقبول `unit_cost = 0` بدل ترحيل إيراد بلا عكس تكلفة.
+  - `20261225103000_close_subcontract_custody_on_completion.sql` — عند الاستلام النهائي تُسجَّل الكمية المتبقية بالعهدة `consumed` في `subcontract_job_materials` + `subcontract_job_material_transactions` ⇒ `sent = consumed + returned + waste` (forward-only؛ الـ27 مهمة التاريخية لم تُمس).
+- **اختبارات جديدة (4):** ACC-R02 (حسابات المنشأة الجديدة) · TRE-R01 (رفض قيد على صندوق فارغ ثم نجاحه بعد التمويل) · ACC-R03 (مردود بلا تكلفة يبقى draft) · INV-R01 (إغلاق العهدة عند الاستلام النهائي) — في `tests/db/accounting.test.mjs`.
+- **تعديلات اختبارات قائمة:** إدراج `1210`/`2240`/`7350` في `tests/db/accounting.test.mjs` و`tests/db/expense-voucher.test.mjs` صار `on conflict (organization_id,account_code) do nothing` لأن الزناد الجديد يُنشئها مع المنشأة.
+- **التحقق:** `npm run test:db` ✅ **160/160** (`EXIT=0`) · `npm run check:all` ✅ **74/74** (`EXIT=0`) · `npm run check:migrations` ✅ 495 ملفًا · `npm run typecheck` ✅.
+- **انحراف سجل الهجرات (مُحدَّث):** Production فيه 445 صفًا مقابل 491 ملفًا: 313 نسخة بلا صف و267 صفًا بلا ملف — لكن أجسام الدوال حديثة فعلًا، فالسجل غير موثوق كمرآة ويجب مقارنة الكائنات لا الصفوف.
+- **لم يُطبَّق شيء على Production** — تطبيق الهجرات الأربع يحتاج موافقة صريحة منفصلة (`AGENTS.md`).
+- **المراجع:** `docs/project-knowledge/16-ACCOUNTING-CYCLE-REVIEW.md` (القسم 8)، `docs/project-knowledge/15-OPEN-ITEMS.md` (4.2).
+
 ## 2026-12-25 — مراجعة تسليم الدورة المحاسبية (18 عيبًا موثّقًا + خطة إصلاح)
 
 - أُنتج `docs/project-knowledge/16-ACCOUNTING-CYCLE-REVIEW.md` (لقطة `main` @ `2ba73dc`): مراجعة منطقية لأجسام دوال الترحيل من `pg_get_functiondef` الحيّ + مطابقات رياضية على بيانات التشغيل بقراءة فقط + إعادة تشغيل الاختبارات. المهارات: `ms-factory-accounting-expert`, `ms-factory-inventory-expert`, `metric-reconciliation`.
