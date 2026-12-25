@@ -1,3 +1,16 @@
+## 2026-12-25 (تكملة) — الفترة المالية باحتياطي 90 يومًا + ضمان التجديد + تنبيه SEC-01 عمليًا
+
+- **قرار المالك:** احتياطي **90 يومًا** للمستندات المستقبلية + ضمان أن التجديد لا يفشل صامتًا.
+- **هجرة جديدة `20261225110000_financial_periods_90_day_buffer_and_watchdog.sql`** (مطبّقة على `zscquw`):
+  1) `private.renew_open_financial_periods` → `end_date = greatest(start, least(today[Cairo] + 90, next open start − 1))`، idempotent، تُعيد عدد الصفوف المعدّلة.
+  2) `private.ensure_financial_period_health()` → تُعيد JSONB وتشمل: `renewed / open_periods / periods_below_target / organizations_without_open_period / organization_ids`. تُصلح التأخير بنفسها، وتكتب تنبيهًا في `error_logs` (source=`financial_period_watchdog`، مع شرح عربي في `context.explanation_ar`) عند غياب فترة مفتوحة أو فقد الاحتياطي، بمنع تكرار 24 ساعة.
+  3) الإغلاق اليدوي يقصّ `end_date` على تاريخ اليوم قبل الإغلاق (سطر `financial_period.end_date_trimmed` في `audit_log`) حتى تبقى القيود الختامية بتاريخ اليوم ولا تتعطل `close_financial_period_with_closing` (كانت ترفض فترة نهايتها مستقبلية بـ`23514`).
+  4) pg_cron: `renew-open-financial-periods` صار **يوميًا `0 3 * * *` UTC** (=05:00 القاهرة شتاءً، 06:00 صيفًا) + وظيفة `financial-period-health-watchdog` كل 30 دقيقة.
+- **أدلة حيّة (Production `zscquw`، 2026-12-25):** الفترة صارت `MGR-2025-2026 | 2025-01-01..2027-03-25 | open` (اليوم+90)؛ نافذة الترحيل: 2026-12-25 ✅ 1، 2027-01-15 ✅ 1، 2027-03-25 ✅ 1، 2027-04-01 = 0. `cron.job`: الوظيفتان نشطتان. `ensure_financial_period_health()` ⇒ `periods_below_target=0`، `organizations_without_open_period=0`، وصفر صفوف تنبيه.
+- **لا أثر محاسبي/مخزني:** قبل/بعد متطابقان — 1392 قيدًا، 3245 سطرًا، مدين=دائن=21,971,991.75، 492 حركة مخزنية بصافي 4,422.03، `error_logs` = 22 صفًا كما هي، صف فترة واحد.
+- **اختبارات:** `tests/db/financial-period-renewal.test.mjs` أُعيد كتابته بـ6 اختبارات (احتياطي 90، عدم ابتلاع الفترة التالية، idempotency، إصلاح الـwatchdog، التنبيه وعدم تكراره، قصّ الإغلاق) — 6/6. حُدِّث `final-parity-contracts` لعقد الدالة الجديد. تحقق: `check:all` 74/74، `typecheck` نظيف، و5 ملفات test:db (accounting + accounting-2 + accounting-3 + rls-permissions + parity) 40/40.
+- **⚠️ SEC-01 حدث فعليًا:** `TEST_DATABASE_URL` = نفس `production` (`postgres.zscquw…`)، و`kgnuc…` غير موجود على الـpooler. لذلك خطوة «Test أولًا» سقطت عمليًا وطُبِّقت الهجرة على `zscquw` مباشرة (النتيجة المطلوبة نفسها، لكن بلا تحقق مسبق على بيئة اختبار). **مطلوب من المالك:** إصلاح `TEST_DATABASE_URL` (GitHub secret + بيئة العمل) وإعادة تفعيل مشروع Test قبل أي هجرة قادمة.
+
 ## 2026-12-25 — الفترة المحاسبية: تأكيد «مفتوحة حتى الإغلاق اليدوي» وإغلاق ACC-R01
 
 - **قرار المالك:** الفترة تبقى مفتوحة وتُجدَّد يوميًا إلى **تاريخ اليوم** حتى يغلقها يدويًا من شاشة «الفترات المالية». لا فترات 2027 ولا أفق بعيد.

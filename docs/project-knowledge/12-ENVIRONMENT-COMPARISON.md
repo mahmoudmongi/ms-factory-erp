@@ -32,7 +32,7 @@
 | أعمدة float/real | 0 |
 | منح `anon` | 0 (جداول ودوال) |
 | Realtime | 37 جدولًا |
-| pg_cron | `renew-open-financial-periods` كل ساعة |
+| pg_cron | `renew-open-financial-periods` يوميًا 03:00 UTC + `financial-period-health-watchdog` كل 30 دقيقة (البيئتان بعد `20261225110000`) |
 | Storage | `ms-factory-attachments` (خاص)، `ms-factory-branding` (عام) |
 | مخططات إضافية | `maintenance_archive` (فيه `test_reset_snapshot`) |
 | سجل الهجرات | 445 صفًا / 430 اسمًا |

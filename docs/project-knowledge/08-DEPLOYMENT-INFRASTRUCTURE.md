@@ -20,7 +20,7 @@
 | Worker التطوير | `ms-factory-erp-dev` آخر تعديل 12:43Z (بُني من `ca0c359`) |
 | Worker إضافي | `ms-factory-card` (مشروع بطاقات مستقل، آخر تعديل 2026-12-22) |
 | Realtime | 37 جدولًا في `supabase_realtime` |
-| pg_cron | `renew-open-financial-periods` كل ساعة |
+| pg_cron | `renew-open-financial-periods` يوميًا 03:00 UTC (05:00 القاهرة شتاءً/06:00 صيفًا) + `financial-period-health-watchdog` كل 30 دقيقة |
 | Storage | `ms-factory-attachments` (خاص) · `ms-factory-branding` (عام) |
 | الامتدادات | plpgsql, pg_stat_statements, uuid-ossp, pgcrypto, supabase_vault, pg_cron |
 | Auth | تسجيل عام مغلق، كلمة مرور ≥8، JWT 3600s، مزوّد بريد فقط، مستخدم واحد |

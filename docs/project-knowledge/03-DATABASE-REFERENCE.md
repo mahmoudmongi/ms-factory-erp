@@ -15,7 +15,7 @@
 | منح `anon` (جداول/دوال) | **0** |
 | مخططات | `public, private, auth, storage, realtime, cron, vault, extensions, graphql, graphql_public, maintenance_archive, supabase_migrations` |
 | امتدادات | `plpgsql, pg_stat_statements, uuid-ossp, pgcrypto, supabase_vault, pg_cron` |
-| pg_cron | `renew-open-financial-periods` كل ساعة (`5 * * * *`) |
+| pg_cron | `renew-open-financial-periods` يوميًا `0 3 * * *` UTC (05:00 القاهرة شتاءً) + `financial-period-health-watchdog` كل 30 دقيقة |
 
 > ⚠️ `maintenance_archive.test_reset_snapshot` موجود على المشروع المتاح: أثر تشغيل `test-reset-defaults` (المخصص لـTest) على مشروع أصبح اسمه Production بعد تبديل البيئتين. لا يُحذف بلا موافقة، لكن يجب معرفة أصله.
 
