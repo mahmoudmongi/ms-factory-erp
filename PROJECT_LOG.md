@@ -51,6 +51,7 @@
 - السبب: فلتر البحث العام يضيف `data-global-filter-hidden` ويخفي الصف، لكن قاعدة كروت الهاتف اللاحقة تفرض `display:grid !important` على `tbody tr`، فكانت تتغلب على `[hidden]` ويظل الصف ظاهراً.
 - الإصلاح في `src/ux-polish.css`: قاعدة مخفية أقوى `html body #root [data-global-filter-hidden="true"]` و`[data-global-filter-group-hidden="true"]` بـ`display:none !important`، تغلب تخطيط الكروت دون تغيير منطق البحث.
 - التحقق: `npm run check:css-conflicts` ✅، `npm run typecheck` ✅، `npm run build` ✅ (ببيئة QA المؤقتة ثم أُعيد `.env.local`).
+- النشر: Preview Deploy `51812798061` ✅ وProduction Deploy `51813003527` ✅ من `main` at `1c6193d`؛ الأصل الحي `/assets/index-AvmCn8F1.js` وHTTP 200.
 
 ## 2026-12-25 — نشر الإنتاج `06a1e29` وتحديث ملفات السياق
 
