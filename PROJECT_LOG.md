@@ -35,6 +35,11 @@
   - **ACC-03 (🟠):** قاعدة «فرق > 0.01 ⇒ needs_review» الموثقة غير منفّذة: لا عمود ولا علم في المخطط، والكود يرفض بـ`23514` عند فرق > 0.02 بين قيمة المخزون والفاتورة.
   - **DB-01 (🟡):** `documents.document_type` بلا قيد CHECK ⇒ خطر قيم نصية منحرفة تُخفي مستندات من التقارير.
 - **لم يُنفَّذ أي تغيير** على قاعدة البيانات أو الإعدادات أو Worker أو Edge Functions. نطاق التغيير: ملفات التوثيق أعلاه فقط.
+## 2026-12-25 — إصلاح فلترة البحث لجدول لوحة التحكم على الهاتف
+
+- السبب: فلتر البحث العام يضيف `data-global-filter-hidden` ويخفي الصف، لكن قاعدة كروت الهاتف اللاحقة تفرض `display:grid !important` على `tbody tr`، فكانت تتغلب على `[hidden]` ويظل الصف ظاهراً.
+- الإصلاح في `src/ux-polish.css`: قاعدة مخفية أقوى `html body #root [data-global-filter-hidden="true"]` و`[data-global-filter-group-hidden="true"]` بـ`display:none !important`، تغلب تخطيط الكروت دون تغيير منطق البحث.
+- التحقق: `npm run check:css-conflicts` ✅، `npm run typecheck` ✅، `npm run build` ✅ (ببيئة QA المؤقتة ثم أُعيد `.env.local`).
 
 ## 2026-12-25 — نشر الإنتاج `06a1e29` وتحديث ملفات السياق
 

@@ -3138,7 +3138,10 @@ html[data-theme="dark"] .global-filter-clear { background: var(--surface-soft); 
   .settings-order-list > div { gap: 6px; padding: 6px 7px; }
   .settings-order-list .order-actions .catalog-button { min-width: 28px; padding: 3px 5px; }
 }
-[data-global-filter-hidden="true"] { display: none !important; }
+/* The row/card hidden flags must beat the mobile card layout, which sets
+   display:grid !important on every table row later in this file. */
+html body #root [data-global-filter-hidden="true"],
+html body #root [data-global-filter-group-hidden="true"] { display: none !important; }
 @media (min-width: 761px) {
   .party-statement-modal .document-detail-lines table { width: 100%; table-layout: fixed; }
   .party-statement-modal .document-detail-lines th:nth-child(1) { width: 10%; }
