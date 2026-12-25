@@ -283,7 +283,7 @@ export default function MovementTimelinePage({ language, canSalesWrite, canPurch
             {!isConfirm && <>
               {cancelAvailable(row) && <button type="button" className="catalog-button" disabled={busyKey === key} onClick={() => setConfirm({ key, action: "cancel" })} title={t.cancelOp} aria-label={t.cancelOp}><Ban size={15}/>{t.cancelOp}</button>}
               {restoreAvailable(row) && <button type="button" className="catalog-button" disabled={busyKey === key} onClick={() => setConfirm({ key, action: "restore" })} title={t.restore} aria-label={t.restore}><RotateCcw size={15}/>{t.restore}</button>}
-              {writer && <button type="button" className="catalog-button icon-only-action" disabled={busyKey === key} onClick={() => setConfirm({ key, action: "delete" })} title={t.deleteFinal} aria-label={t.deleteFinal}><Trash2 size={15}/></button>}
+              {writer && (row.status === "draft" || row.status === "cancelled") && <button type="button" className="catalog-button icon-only-action" disabled={busyKey === key} onClick={() => setConfirm({ key, action: "delete" })} title={t.deleteFinal} aria-label={t.deleteFinal}><Trash2 size={15}/></button>}
               {!writer && "—"}
             </>}
             {isConfirm && <>
