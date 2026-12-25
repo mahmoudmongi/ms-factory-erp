@@ -414,20 +414,23 @@ export default function ProductsPage({ language,canWrite=false,isActive=true }: 
     popup.document.open();popup.document.write(html);popup.document.close();setError("");
   }
 
+  function exportProducts(){
+    downloadExcelFile("Products",[t.sku,t.name,t.kind,t.unit,t.barcode,t.reorder,ar?"الرصيد الحالي":"Current Balance",t.active],sorted.map(p=>[shortDocumentNumber(p.sku),ar?p.name_ar:(p.name_en||p.name_ar),kindLabel(p.product_kind),units.find(u=>u.code===p.base_unit)?.[ar?"name_ar":"name_en"]||p.base_unit,p.barcode||"",Number(p.reorder_level||0),p.product_kind==="service"?0:Number(productBalances[p.id]||0),p.is_active?t.activeLabel:t.inactiveLabel]));
+  }
   return <section>
     <div className="module-toolbar">
       <div><h2>{t.title}</h2><p>{t.subtitle}</p></div>
-      <div className="catalog-actions">
-        <div className="user-search">
-          <Search size={16}/>
-          <input type="search" className="catalog-search" value={query} onChange={e=>setQuery(e.target.value)} placeholder={t.search}/><button type="button" className="catalog-button icon-only-action" style={{marginInlineStart:6}} onClick={()=>setSearchCameraOpen(true)} title={ar?"مسح باركود بكاميرا الموبايل للبحث":"Scan barcode with phone camera to search"} aria-label={ar?"مسح باركود بكاميرا الموبايل للبحث":"Scan barcode with phone camera to search"}><Camera size={16}/></button>
-        </div>
-        {canWrite&&<ProductExcelImport language={language} canWrite={canWrite} warehouses={warehouses} units={units} productTypes={productTypes} onImported={()=>void load(true)}/>}
-        <button type="button" className="catalog-button export-excel-button" onClick={()=>downloadExcelFile("Products",[t.sku,t.name,t.kind,t.unit,t.barcode,t.reorder,ar?"الرصيد الحالي":"Current Balance",t.active],sorted.map(p=>[shortDocumentNumber(p.sku),ar?p.name_ar:(p.name_en||p.name_ar),kindLabel(p.product_kind),units.find(u=>u.code===p.base_unit)?.[ar?"name_ar":"name_en"]||p.base_unit,p.barcode||"",Number(p.reorder_level||0),p.product_kind==="service"?0:Number(productBalances[p.id]||0),p.is_active?t.activeLabel:t.inactiveLabel]))}>{ar?"تصدير Excel":"Export Excel"}</button>
-        {canWrite&&<button className="catalog-button primary" onClick={openCreate}><Plus size={16}/>{t.add}</button>}
-      </div>
     </div>
-    <DateRangeFilter language={language} onChange={(from,to)=>setDateRange({from,to})}/>
+    <div className="production-filter-row">
+      <div className="user-search">
+        <Search size={16}/>
+        <input type="search" className="catalog-search" value={query} onChange={e=>setQuery(e.target.value)} placeholder={t.search}/><button type="button" className="catalog-button icon-only-action" style={{marginInlineStart:6}} onClick={()=>setSearchCameraOpen(true)} title={ar?"مسح باركود بكاميرا الموبايل للبحث":"Scan barcode with phone camera to search"} aria-label={ar?"مسح باركود بكاميرا الموبايل للبحث":"Scan barcode with phone camera to search"}><Camera size={16}/></button>
+      </div>
+      <span className="production-filter-spacer"/>
+      {canWrite&&<ProductExcelImport language={language} canWrite={canWrite} warehouses={warehouses} units={units} productTypes={productTypes} onImported={()=>void load(true)}/>}
+      {canWrite&&<button className="catalog-button primary" onClick={openCreate}><Plus size={16}/>{t.add}</button>}
+      <DateRangeFilter language={language} onChange={(from,to)=>setDateRange({from,to})} onExport={exportProducts}/>
+    </div>
     <div className="catalog-summary">
       <article><span>{ar?"أصناف مطابقة للفلتر":"Items matching filters"}</span><strong>{productTotal}</strong></article>
       <article><span>{ar?"أصناف نشطة (الكل)":"Active Items (all)"}</span><strong>{activeProductTotal}</strong></article>
