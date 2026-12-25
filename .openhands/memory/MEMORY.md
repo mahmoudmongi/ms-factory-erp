@@ -300,6 +300,8 @@ never open PRs/branches.
   `context` for truthiness never detects a network failure - require `context instanceof Response`.
 - `scripts/check-contrast.mjs` is now part of `check:all` (75 checks): 22 token pairs >= 4.5:1 in both themes.
   Three light tokens had to be darkened (muted #5f6e84, success #127a53, warning #96600f).
-- **Open bug F9:** `close_financial_period` trims with `current_date` (UTC) while everything else uses
-  Africa/Cairo, so `tests/db/financial-period-renewal.test.mjs` fails between 22:00 and 24:00 UTC. Needs a new
-  migration on Test+Production; it is the only reason CI is red on e05a30f/44121f8.
+- **F9 fixed (2026-12-25):** `close_financial_period*` trimmed with `current_date` (UTC) while everything else
+  uses Africa/Cairo, so `financial-period-renewal.test.mjs` failed between 22:00 and 24:00 UTC.
+  `20261225230000_close_financial_period_cairo_today.sql` adds `private.erp_today()` and rewires both close
+  functions; `test:db` 167/0 and CI green on aeb0c93. Applied to Test only - **Production still on
+  `current_date`** until `production-migrate` is approved and run.
