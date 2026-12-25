@@ -164,6 +164,9 @@ button:disabled { opacity: .58; cursor: not-allowed; }
 .treasury-tabs { align-items: center; }
 .treasury-tab-actions { display: flex; align-items: center; gap: 8px; margin-inline-start: auto; }
 .treasury-tab-actions .user-search { flex: 0 1 300px; min-width: 220px; }
+.treasury-tab-actions .catalog-button,
+.vouchers-filter-row > .catalog-button,
+.register-filter-actions .catalog-button { flex: 0 0 auto; white-space: nowrap; }
 .vouchers-filter-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 0 0 10px; }
 .vouchers-filter-row .inventory-tabs { margin: 0; }
 .vouchers-filter-row .user-search { flex: 0 1 300px; min-width: 220px; }
