@@ -2519,7 +2519,7 @@ html body #root .settings-panel td select { width: 100%; min-width: 0; box-sizin
 /* Product editor: four short fields per row on desktop, with the image
    controls grouped in one compact panel instead of splitting the barcode row. */
 html body #root .product-editor-modal.wide { width: min(1040px, calc(100vw - 32px)); }
-html body #root .product-editor-modal .catalog-form { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px 14px; align-items: start; }
+html body #root .product-editor-modal.wide .catalog-form { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px 14px; align-items: start; }
 .product-editor-modal .product-field { align-content: start; gap: 4px; }
 .product-editor-modal .product-field-span2 { grid-column: span 2; }
 .product-editor-modal .product-field-barcode { grid-column: span 3; }
@@ -2537,7 +2537,7 @@ html body #root .product-editor-modal .catalog-form { grid-template-columns: rep
 html[data-theme="dark"] .product-image-panel { background: #111c30; }
 html[data-theme="dark"] .product-image-preview { background: #0d1526; }
 @media (max-width: 900px) {
-  html body #root .product-editor-modal .catalog-form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  html body #root .product-editor-modal.wide .catalog-form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .product-editor-modal .product-field-barcode { grid-column: 1 / -1; }
 }
 @media (max-width: 650px) {
