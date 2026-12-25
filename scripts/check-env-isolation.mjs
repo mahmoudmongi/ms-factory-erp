@@ -2,8 +2,8 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-const PRODUCTION_PROJECT = 'kgnucuzqiauufyiageez';
-const QA_TEST_PROJECT = 'zscquwqjcjdzswbwzvsc';
+const PRODUCTION_PROJECT = 'zscquwqjcjdzswbwzvsc';
+const QA_TEST_PROJECT = 'kgnucuzqiauufyiageez';
 const root = process.cwd();
 const examplePath = join(root, '.env.example');
 const localPath = join(root, '.env.local');

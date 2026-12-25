@@ -5,7 +5,7 @@ import { chmodSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, wr
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-const projectRef = 'kgnucuzqiauufyiageez';
+const projectRef = 'zscquwqjcjdzswbwzvsc';
 const script = new URL('./backup-db.mjs', import.meta.url);
 const node = process.execPath;
 
@@ -41,7 +41,7 @@ const spoofedHost = runBackup({
 assert.notEqual(spoofedHost.status, 0, 'A hostname that merely contains the project ref must be rejected');
 
 const wrongProject = runBackup({
-  databaseUrl: 'postgresql://postgres:dummy@db.zscquwqjcjdzswbwzvsc.supabase.co:5432/postgres',
+  databaseUrl: 'postgresql://postgres:dummy@db.kgnucuzqiauufyiageez.supabase.co:5432/postgres',
 });
 assert.notEqual(wrongProject.status, 0, 'A connection string for another Supabase project must be rejected');
 

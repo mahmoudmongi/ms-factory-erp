@@ -81,8 +81,10 @@ never open PRs/branches.
   before promoting the environment; never hand-edit the ledger.
 - `.openhands/memory/MEMORY.md` had been overwritten with MS Factory **card** content; restored
   from HEAD on 2026-12-24 (the card copy is preserved in `archive-ms-factory-card-2026-12-22.md`).
-- **Environment swap is in progress (owner-approved):** `zscquw…` becomes Production and
-  `kgnucuz…` becomes Test; phase 1 (security fix) is done, repo/workflow/secret swap not yet.
+- **Environment swap (owner-approved, in progress):** target mapping is Production=`zscquw…`
+  (key `Ju3…`), Test=`kgnuc…` (key `eF8…`). Phase 1 (security fix) and phase 2 (repo-wide
+  ref/key swap in 14 workflows + 3 scripts + docs, `docs/ENVIRONMENT_SWAP_2026-12-24.md`)
+  are committed locally. Still pending: GitHub secret swap, Supabase dashboard, Worker deploy.
 
 
 ## Audit findings on Test (2026-12-24)

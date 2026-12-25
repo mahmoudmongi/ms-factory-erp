@@ -38,16 +38,16 @@ jobs:
           [ "$code" = "200" ] || [ "$code" = "204" ] || { head -c 300 /tmp/worker.json; echo; exit 1; }
       - name: Build with Test Supabase config
         env:
-          VITE_SUPABASE_URL: https://zscquwqjcjdzswbwzvsc.supabase.co
-          VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_Ju3OXU8yxb1r7n5BRbft9Q_MvN-pVC1
+          VITE_SUPABASE_URL: https://kgnucuzqiauufyiageez.supabase.co
+          VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_eF8ZQkbFkVgLkSqgfcvRPA_KOgbt-m_
         run: |
           set -euo pipefail
           npm run build
-          if grep -rl "kgnucuzqiauufyiageez" dist/assets/*.js; then
+          if grep -rl "zscquwqjcjdzswbwzvsc" dist/assets/*.js; then
             echo "Refusing: Production project reference found in the preview bundle."
             exit 1
           fi
-          grep -rl "zscquwqjcjdzswbwzvsc" dist/assets/*.js > /dev/null
+          grep -rl "kgnucuzqiauufyiageez" dist/assets/*.js > /dev/null
       - name: Deploy preview Worker
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

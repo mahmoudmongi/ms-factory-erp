@@ -40,12 +40,14 @@ npm run test:db
 
 | البيئة | Supabase project | Worker |
 |---|---|---|
-| Production | `kgnucuzqiauufyiageez` | `ms-factory-erp` |
-| Test | `zscquwqjcjdzswbwzvsc` | `ms-factory-erp-dev` |
+| Production | `zscquwqjcjdzswbwzvsc` | `ms-factory-erp` |
+| Test | `kgnucuzqiauufyiageez` | `ms-factory-erp-dev` |
 
 - التطوير والاختبار والهجرات التجريبية على **Test فقط**.
 - Production لا تُلمس إلا بموافقة صريحة ونسخة احتياطية ناجحة.
 - لا يوضع `service_role` أو أي سر في `VITE_*` أو المتصفح.
+
+> **حالة تبديل البيئتين (2026-12-24):** قُلبت المعرّفات في المستودع (14 workflow + 3 سكربتات + الوثائق) وأُضيفت خطة في `docs/ENVIRONMENT_SWAP_2026-12-24.md`. **لم تُنفَّذ بعد** خطوات GitHub Secrets وSupabase Dashboard ونشر Cloudflare؛ حتى تنفيذها يظل Worker الإنتاج الحالي متصلًا بالمشروع القديم (`kgnucuz…`). لا تعتمد هذا الجدول للتشغيل قبل إغلاق تلك الخطوات.
 
 ## الوحدات الحالية
 

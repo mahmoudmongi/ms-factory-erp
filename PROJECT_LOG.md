@@ -1,3 +1,25 @@
+### 2026-12-24 — المرحلة 2: قلب معرّفات البيئتين في المستودع (بدون push)
+
+**المبدأ:** تبديل مزدوج للمعرّفين في ملفات التشغيل فقط، وعدم إعادة كتابة السجلات التاريخية. لا نقل بيانات.
+
+**نُفِّذ:**
+1. **14 workflow**: `production-deploy`, `preview-deploy`, `backup`, `production-migrate`, `production-audit`, `production-parity-dryrun`, `deploy-username-login`, `test-migrate`, `test-import-mj56`, `test-cleanup`, `test-reset-defaults`, `test-sql-read`, `test-data-repair`, `perf-test`.
+   - `production-deploy`: يبني على `zscquw…` بمفتاح `Ju3…`، ويرفض أي أثر لـ`kgnuc…`.
+   - `preview-deploy`: يبني على `kgnuc…` بمفتاح `eF8…`، ويرفض `zscquw…`.
+   - `backup.yml`: `EXPECTED_SUPABASE_PROJECT_REF=zscquw…`.
+   - `test-*`: كلها تستهدف `kgnuc…` وترفض `zscquw…` (أخطر نقطة: حواجز الحذف).
+2. **3 سكربتات**: `check-env-isolation.mjs` (PRODUCTION=`zscquw…`، TEST=`kgnuc…`)، `check-env-isolation-tests.mjs` (قلب الحالات الثماني)، `check-backup-db.mjs` (`projectRef`=`zscquw…`، `wrongProject`=`kgnuc…`).
+3. **الوثائق الحالية**: README، AGENTS، ARCHITECTURE، DATABASE_ENVIRONMENTS، BACKUP_RUNBOOK، MASTER_CONTEXT، DECISIONS_LOG، EXECUTION_STATE، مهارة Supabase — كلها تعكس الخريطة الجديدة مع تنبيه أن الخطوات الخارجية لم تُنفَّذ بعد.
+4. **وثيقة جديدة**: `docs/ENVIRONMENT_SWAP_2026-12-24.md` (الخريطة، ما تغيّر، الخطوات الخارجية، التحقق، التراجع، المخاطر).
+
+**التحقق:**
+- فحص دلالي آلي: حاجز الرفض في كل ملف يشير للمشروع الصحيح، ولا يوجد معرّف قديم في موضع البناء.
+- `npm run check:env-isolation-tests` ✅ و`npm run check:backup-db` ✅ و`npm run typecheck` ✅ و`npm run check:all` ✅.
+- `test:db` لم يُعَد لأن المرحلة 2 لا تمس المخطط (آخر تشغيل أخضر 152/152 في المرحلة 1).
+
+**لم يُنفَّذ:** تبديل أسرار GitHub، إعدادات Supabase، نشر Cloudflare، أي push. حتى إتمامها يظل Worker الإنتاج الحالي متصلًا بالمشروع `kgnucuz…`.
+
+
 ### 2026-12-24 — المرحلة 1 من تبديل البيئتين: إغلاق ثغرة `security_invoker` وسحب `anon`
 
 **الهدف:** القاعدة `zscquwqjcjdzswbwzvsc` ستصبح Production، فلا يجوز ترقيتها وفيها views تعمل بصلاحيات المالك.

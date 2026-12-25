@@ -44,8 +44,9 @@
 
 ## البيئات والأسرار (خطأ واحد مكلف)
 
-- **Production — MS-Factory-ERP:** Supabase `kgnucuzqiauufyiageez` وWorker الإنتاج `ms-factory-erp`. بيانات التشغيل الفعلية؛ لا تُجرَ عليه migrations أو اختبارات أو تعديلات دون موافقة منفصلة وصريحة.
-- **Test — ms-factory-erp-Test:** Supabase `zscquwqjcjdzswbwzvsc`؛ هو المشروع الوحيد المسموح للتطوير المحلي والاختبار وmigrations التجريبية.
+- **Production — MS-Factory-ERP:** Supabase `zscquwqjcjdzswbwzvsc` وWorker الإنتاج `ms-factory-erp`. بيانات التشغيل الفعلية؛ لا تُجرَ عليه migrations أو اختبارات أو تعديلات دون موافقة منفصلة وصريحة.
+- **Test — ms-factory-erp-Test:** Supabase `kgnucuzqiauufyiageez`؛ هو المشروع الوحيد المسموح للتطوير المحلي والاختبار وmigrations التجريبية.
+- **تبديل البيئتين 2026-12-24:** قُلبت المعرّفات في المستودع فقط. تبقى خطوات GitHub Secrets وSupabase Dashboard ونشر Cloudflare مطلوبة؛ الخطة في `docs/ENVIRONMENT_SWAP_2026-12-24.md`، ولا يُعلن التبديل مكتملًا قبل تحقق حي.
 - `check:env-isolation` يفشل إذا أشار `.env.example`/`.env.local` إلى Production أو إلى أي مشروع غير Test (وُضع بعد حادثة تطبيق 26 migration على الإنتاج بالخطأ 2026-12-09). شغّله قبل أي migration أو نشر.
 - انسخ `.env.example` إلى `.env.local` (قيمه الافتراضية تشير إلى Test). **يُمنع منعاً باتاً** وضع `service_role`/أي سر في `VITE_*` أو المتصفح.
 - نشر التطوير فقط: `npx wrangler deploy --config wrangler.dev.jsonc` (Worker `ms-factory-erp-dev`)؛ **يُمنع** `wrangler.jsonc` في دورة التطوير. نجاح النشر/CI يثبت بناء الحزمة فقط، لا جاهزية العمل.
@@ -90,7 +91,7 @@
 
 ## قاعدة البيانات والهجرات
 
-- افحص الـ schema الحالي (`supabase/migrations/` والأحدث في `PROJECT_LOG.md`) قبل أي جدول/عمود/دالة. **أعداد الجداول/السياسات/الهجرات في README/docs التاريخية متجاوَزة** (480 ملف migration حالياً، وسجل Test 445 صفًا — تحقق حياً) — لا تعتمد رقماً منقولاً.
+- افحص الـ schema الحالي (`supabase/migrations/` والأحدث في `PROJECT_LOG.md`) قبل أي جدول/عمود/دالة. **أعداد الجداول/السياسات/الهجرات في README/docs التاريخية متجاوَزة** (480 ملف migration حالياً، وسجل Production 445 صفًا وسجل Test مختلف — تحقق حياً) — لا تعتمد رقماً منقولاً.
 - الهجرات بختم 14 رقماً **فريد لا يُعاد** (`check-migrations` يفحص version+name)؛ تصاعدي كاصطلاح؛ تصادم الختم يمنع إعادة `test:db`.
 - كل هجرة تُعاد على قاعدة نظيفة: `npm run test:db`. الاستثناء الوحيد `DATA_DEPENDENT_MIGRATIONS` في `tests/db/harness.mjs` (تعتمد بيانات Manager.io الحية وتُتخطّى). شيمز `tests/db/shims.sql`/`shims-post.sql` فقط للأشياء الحية خارج تاريخ الهجرات (أدوار Supabase و`auth`/`storage`) — لا تُضف shim قبل التحقق أن الكائن لا يملك هجرة حقيقية (مثل `wallet_accounts` و`fixed_assets`)؛ الشيمز تخفي الانحراف.
 - كل اختبار داخل `BEGIN/ROLLBACK` بلا أثر. RLS إلزامية على كل جدول `public` بسياسات مبنية على الصلاحية ونطاق الفرع؛ `anon` محظور على الجداول/views العامة؛ دوال `SECURITY DEFINER` بـ `search_path` صريح وغير قابلة للتنفيذ من `anon`.

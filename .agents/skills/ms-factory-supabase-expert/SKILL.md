@@ -26,7 +26,7 @@ Read `AGENTS.md` (Database and Migrations, Permissions and Security) and `docs/a
 
 ## Hard rules
 
-- Do not touch Production (`kgnucuzqiauufyiageez`) or Test (`zscquwqjcjdzswbwzvsc`) without separate explicit approval. Local work targets Test only, with `MSF_ALLOW_QA_TEST_DATABASE=1` opt-in enforced by `npm run check:env-isolation`.
+- Do not touch Production (`zscquwqjcjdzswbwzvsc`) or Test (`kgnucuzqiauufyiageez`) without separate explicit approval. Local work targets Test only, with `MSF_ALLOW_QA_TEST_DATABASE=1` opt-in enforced by `npm run check:env-isolation`. (Roles were swapped on 2026-12-24; see `docs/ENVIRONMENT_SWAP_2026-12-24.md`.)
 - Never put `service_role` or any secret in `VITE_*` or browser code.
 - Do not edit a migration that is already applied. Add a new migration.
 - Do not bypass RLS/RPCs with direct writes from the client for stock, journals, or posting.

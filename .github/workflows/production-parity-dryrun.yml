@@ -23,7 +23,7 @@ jobs:
           test -n "${DB_URL:-}"
           python3 - "$DB_URL" <<'PY'
           import re, sys, urllib.parse
-          project = "kgnucuzqiauufyiageez"
+          project = "zscquwqjcjdzswbwzvsc"
           u = urllib.parse.urlsplit(sys.argv[1])
           if u.scheme not in ("postgres", "postgresql"):
               raise SystemExit("Refusing: invalid PostgreSQL URL scheme.")

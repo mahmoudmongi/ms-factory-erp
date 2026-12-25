@@ -4,7 +4,7 @@
 
 ## قرارات حاكمة سارية
 1. **main فقط:** لا تنشئ أو تستخدم أي branch غير `main`، ولا worktree أو PR. التعديلات والـ commits مباشرة على main وبخطوات صغيرة متتابعة.
-2. **فصل البيئات:** Production Supabase هو `kgnucuzqiauufyiageez`، وTest هو `zscquwqjcjdzswbwzvsc`. لا تخلطهما ولا تستخدم مشروع HR القديم.
+2. **فصل البيئات:** Production Supabase هو `zscquwqjcjdzswbwzvsc`، وTest هو `kgnucuzqiauufyiageez` (تبديل معتمد 2026-12-24؛ كان العكس قبله). لا تخلطهما ولا تستخدم مشروع HR القديم.
 3. **حماية Production:** لا تطبق migrations أو تغيّر إعدادات/بيانات Production أو تنشر Worker/Edge Function دون موافقة صريحة مستقلة وخطة تحقق ورجوع مناسبة.
 4. **توافق النشر:** لا تنشر واجهة main التي ترسل `inherit` إلى Production قبل أن تدعم Edge Function Production `admin-create-user` هذه القيمة ويتم اختبارها.
 5. **سلامة المخزون:** أرصدة المخزون مشتقة من `stock_movements`؛ لا تحديث مباشر للأرصدة.

@@ -23,6 +23,6 @@ jobs:
           set -euo pipefail
           if [ -z "${SUPABASE_ACCESS_TOKEN:-}" ]; then echo "Missing SUPABASE_ACCESS_TOKEN secret"; exit 1; fi
           npx --yes supabase@latest functions deploy username-login \
-            --project-ref kgnucuzqiauufyiageez \
+            --project-ref zscquwqjcjdzswbwzvsc \
             --use-api \
             --yes

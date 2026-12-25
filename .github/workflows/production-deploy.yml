@@ -40,16 +40,16 @@ jobs:
           fi
       - name: Build with Production Supabase config
         env:
-          VITE_SUPABASE_URL: https://kgnucuzqiauufyiageez.supabase.co
-          VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_eF8ZQkbFkVgLkSqgfcvRPA_KOgbt-m_
+          VITE_SUPABASE_URL: https://zscquwqjcjdzswbwzvsc.supabase.co
+          VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_Ju3OXU8yxb1r7n5BRbft9Q_MvN-pVC1
         run: |
           set -euo pipefail
           npm run build
-          if grep -rl "zscquwqjcjdzswbwzvsc" dist/assets/*.js; then
+          if grep -rl "kgnucuzqiauufyiageez" dist/assets/*.js; then
             echo "Refusing: Test project reference found in the production bundle."
             exit 1
           fi
-          grep -rl "kgnucuzqiauufyiageez" dist/assets/*.js > /dev/null
+          grep -rl "zscquwqjcjdzswbwzvsc" dist/assets/*.js > /dev/null
       - name: Deploy
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

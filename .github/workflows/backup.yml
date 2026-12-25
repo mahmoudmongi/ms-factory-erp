@@ -56,7 +56,7 @@ jobs:
       - name: Dump Production database and upload to Backblaze B2
         env:
           DATABASE_URL: ${{ secrets.PRODUCTION_DATABASE_URL }}
-          EXPECTED_SUPABASE_PROJECT_REF: kgnucuzqiauufyiageez
+          EXPECTED_SUPABASE_PROJECT_REF: zscquwqjcjdzswbwzvsc
           BACKUP_LABEL: production
           B2_BUCKET: ${{ secrets.B2_BUCKET }}
           B2_KEY_ID: ${{ secrets.B2_KEY_ID }}

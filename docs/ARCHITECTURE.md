@@ -102,8 +102,8 @@ MS Factory ERP تطبيق ERP عربي/إنجليزي لإدارة تجارة و
 
 | البيئة | Supabase | Worker |
 |---|---|---|
-| Production | `kgnucuzqiauufyiageez` | `ms-factory-erp` |
-| Test | `zscquwqjcjdzswbwzvsc` | `ms-factory-erp-dev` |
+| Production | `zscquwqjcjdzswbwzvsc` | `ms-factory-erp` |
+| Test | `kgnucuzqiauufyiageez` | `ms-factory-erp-dev` |
 
 - التطوير والاختبار والهجرات التجريبية على Test فقط.
 - Production تتطلب موافقة صريحة ونسخة احتياطية ناجحة.

@@ -13,16 +13,18 @@
 ## Supabase — متحقق حيًا
 | البيئة | Project ref | الحالة | المحرك |
 |---|---|---|---|
-| Test | `zscquwqjcjdzswbwzvsc` | ACTIVE_HEALTHY | PostgreSQL 17.12 |
-| Production | `kgnucuzqiauufyiageez` | ACTIVE_HEALTHY | PostgreSQL 17.12 |
+| Production | `zscquwqjcjdzswbwzvsc` | ACTIVE_HEALTHY | PostgreSQL 17.12 |
+| Test | `kgnucuzqiauufyiageez` | ACTIVE_HEALTHY | PostgreSQL 17.12 |
 
-- Test migration ledger: 440 entries؛ آخر migration `20261220154857 / lock_down_user_access_table_writes`.
-- Production migration ledger: 452 entries؛ آخر migration `20261220190828 / lock_down_user_access_table_writes`.
+> تسميات البيئتين انقلبت في 2026-12-24؛ الأرقام أدناه أُعيد ربطها بمشروعها الأصلي.
+
+- Production (`zscquw…`) migration ledger: 445 entries؛ آخر مسجل `20261221151501`. كائنات 2026-12-22 وما بعدها مطبقة خارج السجل (quotations، `document_net_amount`، `login_rate_limits`) — يلزم مصالحة موثقة دون تعديل السجل يدويًا.
+- Test (`kgnucuz…`) migration ledger: 452 entries؛ آخر `20261220190828 / lock_down_user_access_table_writes`.
 - اختلاف العدد والتوقيتات بين السجلين مؤكد؛ لا تستنتج أن قاعدة البيانات متطابقة. يلزم مصالحة migration history ومحتوى SQL على حدة، دون migration repair أو تعديل ledger يدوي.
-- Test Edge Function `admin-create-user`: ACTIVE، version 10، verify_jwt=true، SHA256 `45db8948bf953d9f9b5b1d768f89eac1a77a5a1e9d378280f2dfae09b8b04e9d`.
-- Production Edge Function `admin-create-user`: ACTIVE، version 5، verify_jwt=true، SHA256 `002cc9688ae342703608a757a3916cd8723273dce33f5f188a1374e8ad4d925e`.
-- Test `username-login`: version 4؛ Production `username-login`: version 5. لا يوجد إثبات parity لمصدري الدالتين.
-- نسخ Edge Function وأرقام SHA أعلاه لقطة حية وقت هذا التحقق فقط؛ لا تنشر أو تستبدل دوال الإنتاج ضمن مهمة الاستمرارية.
+- Production (`zscquw…`) Edge Function `admin-create-user`: ACTIVE، version 10، verify_jwt=true، SHA256 `45db8948bf953d9f9b5b1d768f89eac1a77a5a1e9d378280f2dfae09b8b04e9d`.
+- Test (`kgnucuz…`) Edge Function `admin-create-user`: ACTIVE، version 5، verify_jwt=true، SHA256 `002cc9688ae342703608a757a3916cd8723273dce33f5f188a1374e8ad4d925e`.
+- `username-login`: Production (`zscquw…`) version 4؛ Test (`kgnucuz…`) version 5. لا يوجد إثبات parity لمصدري الدالتين.
+- نسخ Edge Function وأرقام SHA أعلاه لقطة حية وقت التحقق فقط؛ لا تنشر أو تستبدل دوال الإنتاج ضمن مهمة الاستمرارية.
 
 ## Cloudflare — متحقق حيًا
 - Worker الإنتاج: `ms-factory-erp`.

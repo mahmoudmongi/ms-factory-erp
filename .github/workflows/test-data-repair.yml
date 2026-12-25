@@ -1,6 +1,6 @@
 name: Test Data Repair (manual, Test only)
 # TEST only: runs a reviewed SQL repair file under supabase/cleanup against
-# zscquwqjcjdzswbwzvsc. The target project is validated before any connection.
+# kgnucuzqiauufyiageez. The target project is validated before any connection.
 on:
   workflow_dispatch:
     inputs:
@@ -34,7 +34,7 @@ jobs:
           test -n "${DB_URL:-}"
           python3 - "$DB_URL" <<'PY'
           import re, sys, urllib.parse
-          project = "zscquwqjcjdzswbwzvsc"
+          project = "kgnucuzqiauufyiageez"
           parsed = urllib.parse.urlsplit(sys.argv[1])
           if parsed.scheme not in ("postgres", "postgresql"):
               raise SystemExit("Refusing: invalid PostgreSQL URL scheme.")
@@ -55,7 +55,7 @@ jobs:
       - name: Backup Test before repair
         env:
           DATABASE_URL: ${{ secrets.TEST_DATABASE_URL }}
-          EXPECTED_SUPABASE_PROJECT_REF: zscquwqjcjdzswbwzvsc
+          EXPECTED_SUPABASE_PROJECT_REF: kgnucuzqiauufyiageez
           BACKUP_LABEL: test-pre-repair
         run: node scripts/backup-db.mjs --local-only --out-dir backups-test
       - name: Upload pre-repair backup

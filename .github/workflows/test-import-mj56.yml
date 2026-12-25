@@ -2,7 +2,7 @@ name: Test Import MJ56 (manual, Test only)
 # TEST only: imports the one remaining Manager journal (MJ56) that the normal
 # manual-journal direction guard rejects. The SQL creates a system journal via
 # private.create_journal_draft_impl/post_journal_impl after setting the import
-# user's JWT claims. TEST_DATABASE_URL must target zscquwqjcjdzswbwzvsc.
+# user's JWT claims. TEST_DATABASE_URL must target kgnucuzqiauufyiageez.
 on:
   workflow_dispatch:
     inputs:
@@ -30,7 +30,7 @@ jobs:
           test -n "${DB_URL:-}"
           python3 - "$DB_URL" <<'PY'
           import re, sys, urllib.parse
-          project = "zscquwqjcjdzswbwzvsc"
+          project = "kgnucuzqiauufyiageez"
           parsed = urllib.parse.urlsplit(sys.argv[1])
           if parsed.scheme not in ("postgres", "postgresql"):
               raise SystemExit("Refusing: invalid PostgreSQL URL scheme.")
@@ -49,7 +49,7 @@ jobs:
       - name: Backup Test before import
         env:
           DATABASE_URL: ${{ secrets.TEST_DATABASE_URL }}
-          EXPECTED_SUPABASE_PROJECT_REF: zscquwqjcjdzswbwzvsc
+          EXPECTED_SUPABASE_PROJECT_REF: kgnucuzqiauufyiageez
           BACKUP_LABEL: test-pre-mj56
         run: node scripts/backup-db.mjs --local-only --out-dir backups-test
       - name: Upload pre-import backup

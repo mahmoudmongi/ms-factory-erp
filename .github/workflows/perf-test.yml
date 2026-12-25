@@ -13,7 +13,7 @@ jobs:
           DB_URL: ${{ secrets.TEST_DATABASE_URL }}
         run: |
           set -euo pipefail
-          case "${DB_URL:-}" in *zscquwqjcjdzswbwzvsc*) ;; *) echo "Refusing: not Test"; exit 1 ;; esac
+          case "${DB_URL:-}" in *kgnucuzqiauufyiageez*) ;; *) echo "Refusing: not Test"; exit 1 ;; esac
           export PGSSLMODE=require
           psql "$DB_URL" -v ON_ERROR_STOP=1 <<'SQL'
           begin;

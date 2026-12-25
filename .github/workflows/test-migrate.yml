@@ -1,5 +1,5 @@
 name: Test Migration (manual)
-# TEST only: TEST_DATABASE_URL must target zscquwqjcjdzswbwzvsc.
+# TEST only: TEST_DATABASE_URL must target kgnucuzqiauufyiageez.
 on:
   workflow_dispatch:
     inputs:
@@ -34,7 +34,7 @@ jobs:
           if [ -z "$DB_URL" ]; then echo "Missing TEST_DATABASE_URL secret."; exit 1; fi
           python3 - "$DB_URL" <<'PY'
           import re, sys, urllib.parse
-          project = "zscquwqjcjdzswbwzvsc"
+          project = "kgnucuzqiauufyiageez"
           parsed = urllib.parse.urlsplit(sys.argv[1])
           if parsed.scheme not in ("postgres", "postgresql"):
               raise SystemExit("Refusing: invalid PostgreSQL URL scheme.")

@@ -17,13 +17,13 @@ function run(name, url, key, optIn = false, example = template) {
 }
 try {
   assert.equal(run('no-local', null).status, 0);
-  assert.notEqual(run('production', 'https://kgnucuzqiauufyiageez.supabase.co', 'sb_publishable_12345678901234567890', true).status, 0);
-  assert.notEqual(run('test-no-optin', 'https://zscquwqjcjdzswbwzvsc.supabase.co', 'sb_publishable_12345678901234567890').status, 0);
-  assert.equal(run('test-optin', 'https://zscquwqjcjdzswbwzvsc.supabase.co', 'sb_publishable_12345678901234567890', true).status, 0);
+  assert.notEqual(run('production', 'https://zscquwqjcjdzswbwzvsc.supabase.co', 'sb_publishable_12345678901234567890', true).status, 0);
+  assert.notEqual(run('test-no-optin', 'https://kgnucuzqiauufyiageez.supabase.co', 'sb_publishable_12345678901234567890').status, 0);
+  assert.equal(run('test-optin', 'https://kgnucuzqiauufyiageez.supabase.co', 'sb_publishable_12345678901234567890', true).status, 0);
   assert.notEqual(run('other-project', 'https://abcdefghijklmnopqrst.supabase.co', 'sb_publishable_12345678901234567890', true).status, 0);
   assert.notEqual(run('spoofed-host', 'https://abcdefghijklmnopqrst.supabase.co.attacker.example', 'sb_publishable_12345678901234567890', true).status, 0);
-  assert.notEqual(run('credential-url', 'https://user:pass@zscquwqjcjdzswbwzvsc.supabase.co', 'sb_publishable_12345678901234567890', true).status, 0);
-  assert.notEqual(run('secret-key', 'https://zscquwqjcjdzswbwzvsc.supabase.co', 'service_role_secret_12345678901234567890', true).status, 0);
-  assert.notEqual(run('live-template', null, null, false, 'VITE_SUPABASE_URL=https://kgnucuzqiauufyiageez.supabase.co\nVITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_livevalue\n').status, 0);
+  assert.notEqual(run('credential-url', 'https://user:pass@kgnucuzqiauufyiageez.supabase.co', 'sb_publishable_12345678901234567890', true).status, 0);
+  assert.notEqual(run('secret-key', 'https://kgnucuzqiauufyiageez.supabase.co', 'service_role_secret_12345678901234567890', true).status, 0);
+  assert.notEqual(run('live-template', null, null, false, 'VITE_SUPABASE_URL=https://zscquwqjcjdzswbwzvsc.supabase.co\nVITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_livevalue\n').status, 0);
   console.log('Environment isolation tests passed.');
 } finally { rmSync(root, { recursive: true, force: true }); }

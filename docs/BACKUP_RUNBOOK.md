@@ -1,6 +1,8 @@
 # النسخ الاحتياطي الآلي لقاعدة البيانات — دليل الإعداد والتشغيل والاستعادة
 
-النطاق الحالي: النسخ الاحتياطي لقاعدة **Production — MS-Factory-ERP** (`kgnucuzqiauufyiageez`) فقط. قاعدة **Test — ms-factory-erp-Test** (`zscquwqjcjdzswbwzvsc`) منفصلة ولا تُستخدم كهدف لهذا الـworkflow.
+النطاق الحالي: النسخ الاحتياطي لقاعدة **Production — MS-Factory-ERP** (`zscquwqjcjdzswbwzvsc`) فقط. قاعدة **Test — ms-factory-erp-Test** (`kgnucuzqiauufyiageez`) منفصلة ولا تُستخدم كهدف لهذا الـworkflow.
+
+> بعد تبديل البيئتين في 2026-12-24 صار هدف النسخ هو المشروع `zscquwqjcjdzswbwzvsc` (حامل بيانات التشغيل). يجب تحديث السرّ `PRODUCTION_DATABASE_URL` ليشير إليه قبل الاعتماد على الـworkflow.
 
 الآلية: `scripts/backup-db.mjs` يأخذ نسخة منطقية (`pg_dump` بصيغة custom) من Postgres، ويكتب بجانبها manifest فيه SHA-256 والحجم وGit SHA وعدد عناصر TOC، ثم يرفع الاثنين إلى باكت **Backblaze B2** خاص عبر S3-compatible API، ويحذف من الباكت ما تجاوز عمره `RETAIN_DAYS` (افتراضي 30 يوماً). التشغيل الآلي عبر `.github/workflows/backup.yml` (يومياً 02:17 UTC + تشغيل يدوي + عند تعديل ملف الـworkflow على `main`).
 
@@ -8,7 +10,7 @@
 
 ## الإعداد مرة واحدة فقط
 
-الـworkflow يفرض أيضاً `EXPECTED_SUPABASE_PROJECT_REF=kgnucuzqiauufyiageez`، ويرفض أي connection string لا تشير إلى مشروع Production المحدد.
+الـworkflow يفرض أيضاً `EXPECTED_SUPABASE_PROJECT_REF=zscquwqjcjdzswbwzvsc`، ويرفض أي connection string لا تشير إلى مشروع Production المحدد.
 
 ### 1) سر اتصال قاعدة Production — `PRODUCTION_DATABASE_URL`
 1. افتح Supabase Dashboard لمشروع Production.
