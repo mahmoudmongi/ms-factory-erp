@@ -183,3 +183,11 @@ never open PRs/branches.
   unrecorded, 267 ledger versions with no file) — the ledger is **not** a mirror of state; function
   bodies are current. Compare objects, not rows, before any promotion.
 - Verification baseline after these changes: `npm run test:db` 160/160, `npm run check:all` 74/74.
+- **Applied on Production 2026-12-25** (owner-approved): COA 54→57, journals/lines/movements/custody rows unchanged,
+  TB 20,265,230.66 = 20,265,230.66, GL 1200 130,779.00 / 2100 −70,703.72 / 1110 28,742.00, stock 4,422.03.
+  The 4 versions are now rows in `supabase_migrations.schema_migrations`.
+- Useful live-verification technique (no data left behind): run the posting RPC inside `BEGIN ... ROLLBACK`
+  with `set_config('request.jwt.claim.sub', <profile id>, true)`; e.g. proving the treasury guard rejects
+  Dr 6100 / Cr 1100 on an empty cash box with 23514, and that `reverse_journal` stays exempt.
+  Connect with the `pg` client from `/tmp/pgq` (no `psql` in the image) and `set default_transaction_read_only=off`
+  only for the applying session.
