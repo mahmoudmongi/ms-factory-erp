@@ -1,3 +1,21 @@
+## 2026-12-25 — تصحيح إعدادات Auth للمشروعين (بدون أي مساس بالمستخدمين)
+
+**السياق:** بعد تبديل البيئتين كان مشروع الإنتاج يقبل التسجيل العام وطول كلمة المرور 6، ومشروع الاختبار يشير إلى `http://localhost:3000`.
+
+**نُفِّذ عبر workflow محكوم جديد** `.github/workflows/supabase-auth-config.yml` (`confirm=APPLY_AUTH_CONFIG`، من `main` فقط، خريطة target→ref):
+| الإعداد | Production (zscquw) | Test (kgnuc) |
+|---|---|---|
+| site_url | `https://ms-factory-erp.msfsys.workers.dev` (كان صحيحًا) | `https://ms-factory-erp-dev.msfsys.workers.dev` (كان localhost:3000) |
+| uri_allow_list | `…/**` | `…/**` (كان فارغًا) |
+| disable_signup | `false` → **`true`** | `false` → **`true`** |
+| password_min_length | 6 → **8** | 6 → **8** |
+
+**تحقق:** `PATCH http=200` ثم قراءة تحقق داخل الـworkflow (run 51721475170 للإنتاج، 51721324554 للاختبار)، و`auth/v1/settings` العام يُظهر `disable_signup=true`.
+
+**المستخدمون لم يُمسّوا:** عدّاد `auth.users` = 1 (المعرّف `bb66d16a…`، مؤكد) قبل وبعد التغيير، ولم تُنفَّذ أي كتابة على `auth.*`. لاحظ: العدد كان 3 في قراءة سابقة ثم 1 في قراءة لاحقة **بينهما** — تغيير خارجي من اللوحة، وليس من هذه الجلسة (كل استعلاماتنا `begin read only` + rollback).
+
+**لم يُنفَّذ:** نشر `admin-create-user` على الإنتاج (نسخته المنشورة v10 تختلف عن المستودع) — ينتظر قرارًا صريحًا.
+
 ## 2026-12-25 — نشر Dev ثم Production بعد تبديل البيئتين
 
 **الأسماء الرسمية:** Production = **`MS-Factory-ERP`** (`zscquwqjcjdzswbwzvsc`) · Test = **`MS-Factory-ERP-QA`** (`kgnucuzqiauufyiageez`).

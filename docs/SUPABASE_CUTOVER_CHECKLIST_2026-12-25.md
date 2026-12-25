@@ -8,8 +8,11 @@
 | العنصر | Production (`zscquw`) | Test (`kgnuc`) |
 |---|---|---|
 | مفتاح `sb_publishable` | ✅ صالح (`auth/v1/health` = 200) | ✅ صالح (200) |
+| Site URL | ✅ `https://ms-factory-erp.msfsys.workers.dev` | ✅ `https://ms-factory-erp-dev.msfsys.workers.dev` |
+| Redirect URLs | ✅ `/**` | ✅ `/**` |
+| طول كلمة المرور | ✅ 8 | ✅ 8 |
 | مزوّدو الدخول | email فقط | email فقط |
-| التسجيل العام | ⚠️ **مفتوح** (`disable_signup=false`) | ⚠️ **مفتوح** |
+| التسجيل العام | ✅ **مغلق** (`disable_signup=true`) | ✅ **مغلق** |
 | تأكيد البريد تلقائيًا | `mailer_autoconfirm=false` | `false` |
 | `username-login` | ✅ منشورة (401 على جسم فارغ) | ✅ منشورة |
 | `admin-create-user` | ✅ منشورة (401) | ✅ منشورة |
@@ -19,27 +22,28 @@
 | الامتدادات | pg_cron, pg_stat_statements, pgcrypto, supabase_vault, uuid-ossp | يحتاج مطابقة (§7) |
 | مستخدمو Auth | 3 (كلهم مؤكدون) | بيانات QA |
 
-## 1) Auth — لوحة `MS-Factory-ERP` (Production)
+## 1) Auth — `MS-Factory-ERP` (Production) — ✅ مُطبَّق 2026-12-25
 
 Authentication → URL Configuration:
 - **Site URL:** `https://ms-factory-erp.msfsys.workers.dev`
 - **Redirect URLs:** `https://ms-factory-erp.msfsys.workers.dev/**` و`https://ms-factory-erp.msfsys.workers.dev/?page=*`
 
 Authentication → Providers → Email:
-- Email مفعّل (كما هو)، و**أوقف `Allow new users to sign up`**. إنشاء المستخدمين يجب أن يبقى عبر `admin-create-user` (service role) فقط؛ ترك التسجيل مفتوحًا يسمح بإنشاء حسابات Auth بلا إذن إداري.
+- ✅ `disable_signup=true` مُطبَّق (إنشاء المستخدمين عبر `admin-create-user` فقط). إنشاء المستخدمين يجب أن يبقى عبر `admin-create-user` (service role) فقط؛ ترك التسجيل مفتوحًا يسمح بإنشاء حسابات Auth بلا إذن إداري.
 - أبقِ `Confirm email` متسقًا مع الدالة: `admin-create-user` تنشئ المستخدم مؤكدًا، فلا حاجة لتأكيد يدوي.
 
 Authentication → Sessions / Security:
-- JWT expiry = 3600 ثانية، وتدوير refresh token مفعّل.
-- الحد الأدنى لكلمة المرور 8، وتفعيل **Leaked password protection**.
+- ✅ JWT expiry = 3600 ثانية.
+- ✅ الحد الأدنى لكلمة المرور = 8.
+- ⬜ تفعيل **Leaked password protection** (يحتاج خطة Pro) — غير مطبّق.
 - (مستحسن) تفعيل MFA/TOTP للمديرين.
 - SMTP مخصص مطلوب لوصول روابط إعادة تعيين كلمة المرور بموثوقية.
 
-## 2) Auth — لوحة `MS-Factory-ERP-QA` (Test)
+## 2) Auth — `MS-Factory-ERP-QA` (Test) — ✅ مُطبَّق 2026-12-25
 
 - **Site URL:** `https://ms-factory-erp-dev.msfsys.workers.dev`
 - **Redirect URLs:** `https://ms-factory-erp-dev.msfsys.workers.dev/**`
-- أوقف التسجيل العام هنا أيضًا، وأبقِ SMTP معطّلًا (بيئة اختبار).
+- ✅ `disable_signup=true` و`password_min_length=8` مطبّقان، وSMTP يبقى معطّلًا (بيئة اختبار).
 
 ## 3) Edge Functions — توحيد النسخ
 
