@@ -53,6 +53,7 @@ jobs:
                 -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
                 "https://api.supabase.com/v1/projects/$ref/functions/$fn/body")
               if [ "$code" = "200" ]; then
+                cp /tmp/body.ts "/tmp/${ref}-${fn}.ts"
                 remote_sha=$(sha256sum /tmp/body.ts | cut -d' ' -f1)
                 if [ "$remote_sha" = "$local_sha" ]; then verdict="MATCH"; else verdict="DIFFERS"; fi
                 echo "$fn $ref http=200 sha256=$remote_sha $verdict"
@@ -61,3 +62,9 @@ jobs:
               fi
             done
           done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: function-bodies
+          path: /tmp/*.ts
+          retention-days: 3
