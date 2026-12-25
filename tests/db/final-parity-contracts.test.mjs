@@ -61,7 +61,7 @@ test('critical accounting, manufacturing, settlement, and RPC parity contracts',
     assert.match(d.cash_edit, /production_order_id is not null or subcontract_job_id is not null/);
     assert.equal((d.period_renewal.match(/nx\.status = 'open'/g) || []).length, 1);
     assert.match(d.period_renewal, /Africa\/Cairo/);
-    assert.match(d.period_renewal, /\+ 90/);
+    assert.match(d.period_renewal, /financial_period_headroom_days/);
 
     const lookup = d.sales_return.match(/select a\.quantity as allocated_quantity[\s\S]*?into v_alloc/i)?.[0] || '';
     assert.ok(lookup, 'sales-return invoice-line lookup must exist');
