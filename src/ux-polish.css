@@ -153,6 +153,24 @@ button:disabled { opacity: .58; cursor: not-allowed; }
   scrollbar-width: thin;
   scrollbar-color: var(--erp-border) transparent;
 }
+.journals-filter-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 0 0 10px; }
+.journals-filter-row .user-search { flex: 0 1 320px; min-width: 220px; }
+.journals-filter-row .erp-period-filter { flex: 1 1 auto; margin: 0; }
+.report-filters.timeline-filters { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 6px; padding: 10px 12px; margin: 8px 0; }
+.report-filters.timeline-filters .report-filter-fields { display: flex; flex: 1 1 auto; align-items: flex-end; flex-wrap: wrap; gap: 6px; }
+.report-filters.timeline-filters .report-filter-fields > label { flex: 0 1 auto; }
+.report-filters.timeline-filters .timeline-period { flex: 0 1 auto; }
+.report-filters.timeline-filters .timeline-period .erp-period-filter { margin: 0; }
+.treasury-tabs { align-items: center; }
+.treasury-tab-actions { display: flex; align-items: center; gap: 8px; margin-inline-start: auto; }
+.treasury-tab-actions .user-search { flex: 0 1 300px; min-width: 220px; }
+.vouchers-filter-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 0 0 10px; }
+.vouchers-filter-row .inventory-tabs { margin: 0; }
+.vouchers-filter-row .user-search { flex: 0 1 300px; min-width: 220px; }
+.vouchers-filter-row .erp-period-filter { flex: 1 1 auto; margin: 0; }
+.register-filter-actions { display: flex; align-items: center; gap: 8px; margin-inline-start: auto; }
+.parties-tabs .parties-filter-search { flex: 0 1 320px; min-width: 220px; margin-inline-start: auto; }
+.parties-tabs .parties-filter-search .catalog-search { width: 100%; }
 .inventory-tabs button, .settings-nav button {
   min-height: 40px;
   border-radius: 10px;
