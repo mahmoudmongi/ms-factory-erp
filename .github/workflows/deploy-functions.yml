@@ -1,0 +1,99 @@
+name: Deploy Edge Functions (manual, target-guarded)
+
+# Deploys supabase/functions/* from main to the chosen project.
+# Test -> kgnucuzqiauufyiageez (MS-Factory-ERP-QA)
+# Production -> zscquwqjcjdzswbwzvsc (MS-Factory-ERP)
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: "Deployment target"
+        required: true
+        type: choice
+        options: [test, production]
+      functions:
+        description: "Comma-separated function directory names"
+        required: true
+        default: "admin-create-user,username-login"
+      confirm:
+        description: "Type DEPLOY_FUNCTIONS to confirm"
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-functions-${{ inputs.target }}
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Validate request
+        env:
+          TARGET: ${{ inputs.target }}
+          FUNCTIONS: ${{ inputs.functions }}
+          CONFIRM: ${{ inputs.confirm }}
+          REF_NAME: ${{ github.ref }}
+        run: |
+          set -euo pipefail
+          [ "$CONFIRM" = "DEPLOY_FUNCTIONS" ] || { echo "Refusing: confirm must be DEPLOY_FUNCTIONS."; exit 1; }
+          [ "$REF_NAME" = "refs/heads/main" ] || { echo "Refusing: dispatch from main only."; exit 1; }
+          case "$TARGET" in
+            test) ref="kgnucuzqiauufyiageez" ;;
+            production) ref="zscquwqjcjdzswbwzvsc" ;;
+            *) echo "Refusing: unknown target '$TARGET'."; exit 1 ;;
+          esac
+          echo "target=$TARGET project=$ref"
+          IFS=',' read -ra list <<< "$FUNCTIONS"
+          for fn in "${list[@]}"; do
+            echo "$fn" | grep -Eq '^[a-z0-9][a-z0-9-]*$' || { echo "Refusing: invalid function name '$fn'."; exit 1; }
+          done
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Verify sources exist
+        env:
+          FUNCTIONS: ${{ inputs.functions }}
+        run: |
+          set -euo pipefail
+          IFS=',' read -ra list <<< "$FUNCTIONS"
+          for fn in "${list[@]}"; do
+            [ -f "supabase/functions/$fn/index.ts" ] || { echo "Refusing: supabase/functions/$fn/index.ts is missing."; exit 1; }
+          done
+      - name: Deploy functions
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          TARGET: ${{ inputs.target }}
+          FUNCTIONS: ${{ inputs.functions }}
+        run: |
+          set -euo pipefail
+          [ -n "${SUPABASE_ACCESS_TOKEN:-}" ] || { echo "Missing SUPABASE_ACCESS_TOKEN secret."; exit 1; }
+          if [ "$TARGET" = "test" ]; then ref="kgnucuzqiauufyiageez"; else ref="zscquwqjcjdzswbwzvsc"; fi
+          IFS=',' read -ra list <<< "$FUNCTIONS"
+          for fn in "${list[@]}"; do
+            echo "Deploying $fn -> $ref"
+            npx --yes supabase@latest functions deploy "$fn" --project-ref "$ref" --use-api --yes
+          done
+      - name: Verify live endpoints
+        env:
+          TARGET: ${{ inputs.target }}
+          FUNCTIONS: ${{ inputs.functions }}
+        run: |
+          set -euo pipefail
+          if [ "$TARGET" = "test" ]; then
+            ref="kgnucuzqiauufyiageez"; key="sb_publishable_eF8ZQkbFkVgLkSqgfcvRPA_KOgbt-m_"
+          else
+            ref="zscquwqjcjdzswbwzvsc"; key="sb_publishable_Ju3OXU8yxb1r7n5BRbft9Q_MvN-pVC1"
+          fi
+          IFS=',' read -ra list <<< "$FUNCTIONS"
+          for fn in "${list[@]}"; do
+            code=$(curl -s -o /tmp/fn.json -w "%{http_code}" -X POST \
+              "https://$ref.supabase.co/functions/v1/$fn" \
+              -H "apikey: $key" -H "Content-Type: application/json" -d '{}')
+            echo "$fn -> HTTP $code $(head -c 120 /tmp/fn.json)"
+            [ "$code" != "404" ] || { echo "Refusing: $fn not reachable after deploy."; exit 1; }
+          done
