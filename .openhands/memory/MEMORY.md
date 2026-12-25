@@ -223,4 +223,13 @@ never open PRs/branches.
   Trigger `organizations_apply_period_headroom` audits the change and re-runs the renewal immediately;
   the watchdog compares each org against its own value. Migration `20261225120000`.
 - Regression tests: `tests/db/financial-period-renewal.test.mjs` (7 tests, ~21s).
+- Company form geometry: `.catalog-form .settings-pair` / `.settings-field` / `.settings-check`
+  (320px column cap, stacks under 760px) live at the end of `src/ux-polish.css`; the tax pair and the
+  currency+headroom pair use them. `catalog-form label:has(> input[type=checkbox])` (styles.css) beats a
+  plain `.settings-field .settings-check`, so scoped rules need the `.catalog-form` prefix.
+- Deploy paths verified 2026-12-25: preview = `preview-deploy` workflow (Test bundle, Worker
+  `ms-factory-erp-dev`, refuses `zscquw` in dist); production = `production-deploy` workflow (Worker
+  `ms-factory-erp`, refuses `kgnuc`). URLs: `https://ms-factory-erp[-dev].msfsys.workers.dev`.
+  Verify a deploy by checking the asset hash in `index.html` plus grepping the settings chunk for a new
+  string (SettingsPage is a lazy chunk, not in the main bundle).
 
