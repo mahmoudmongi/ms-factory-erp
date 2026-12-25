@@ -315,9 +315,10 @@ const registerKey=operationalKey+"register:"+filterKey;
  },[isActive,language,invoicePage,invoiceSearch,invoiceStatus,invoiceParty,invoiceCurrency,invoiceWarehouse,invoiceMin,invoiceMax,dateRange.from,dateRange.to,invoiceSortKey,invoiceSortDirection]);
  function scanBarcode(raw?:string){
   const code=(raw??barcodeInput).trim();if(!code)return;
-  const product=products.find(p=>p.barcode===code||p.variants.some(v=>v.barcode===code));
-  if(!product){setError(ar?"الباركود غير مسجل في دليل الأصناف.":"Barcode was not found in the item catalog.");return;}
-  const variant=product.variants.find(v=>v.barcode===code);
+  const needle=code.toUpperCase();
+  const product=products.find(p=>p.barcode?.toUpperCase()===needle||p.sku.toUpperCase()===needle||p.variants.some(v=>v.barcode?.toUpperCase()===needle));
+  if(!product){setError(ar?"الباركود أو كود الصنف غير مسجل في دليل الأصناف.":"Barcode or item code was not found in the item catalog.");return;}
+  const variant=product.variants.find(v=>v.barcode?.toUpperCase()===needle);
   setOneStepLines(lines=>{
    const variantId=variant?.id||"";
    const existing=lines.find(line=>line.product_id===product.id&&line.variant_id===variantId);

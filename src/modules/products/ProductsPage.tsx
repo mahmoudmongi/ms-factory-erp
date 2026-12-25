@@ -42,7 +42,7 @@ const copy = {
     loadError:"تعذر تحميل الأصناف. تحقق من صلاحيات الحساب والاتصال.",
     config:"إعدادات الاتصال بقاعدة البيانات غير مكتملة.",
     activeLabel:"نشط", inactiveLabel:"موقوف", noUnits:"لا توجد وحدات قياس نشطة. أضف الوحدات أولاً من الإعدادات.",
-    notCalculated:"يُحسب بعد تفعيل حركات المخزون", variantsHint:"لإنشاء المقاسات والألوان، اكتب القيم وافصل بينها بفواصل.", printLabels:"طباعة باركود", barcodeMissing:"لا يوجد باركود لهذا الصنف. أضف باركود الصنف أولاً."
+    notCalculated:"يُحسب بعد تفعيل حركات المخزون", variantsHint:"لإنشاء المقاسات والألوان، اكتب القيم وافصل بينها بفواصل.", printLabels:"طباعة باركود", barcodeMissing:"لا يوجد باركود لهذا الصنف. أضف باركود الصنف أولاً.", barcodePrintError:"تعذر فتح نافذة الطباعة. حاول مرة أخرى أو اسمح بالطباعة في المتصفح."
   },
   en: {
     title:"Item Catalog", subtitle:"Manage raw materials, accessories, manufactured and purchased goods",
@@ -58,7 +58,7 @@ const copy = {
     loadError:"Could not load items. Check account permissions and connection.",
     config:"Database connection is not configured.",
     activeLabel:"Active", inactiveLabel:"Inactive", noUnits:"No active units. Add units in settings first.",
-    notCalculated:"Calculated after inventory movements are enabled", variantsHint:"Enter sizes and colors separated by commas.", printLabels:"Print barcode", barcodeMissing:"No barcode exists for this item. Add the item barcode first."
+    notCalculated:"Calculated after inventory movements are enabled", variantsHint:"Enter sizes and colors separated by commas.", printLabels:"Print barcode", barcodeMissing:"No barcode exists for this item. Add the item barcode first.", barcodePrintError:"Could not open the print view. Try again or allow printing in your browser."
   }
 };
 
@@ -402,16 +402,28 @@ export default function ProductsPage({ language,canWrite=false,isActive=true }: 
     setUnitSaving(false);
   }
 
+  function printLabelHtml(html:string){
+    const frame=document.createElement("iframe");
+    frame.setAttribute("aria-hidden","true");
+    frame.style.cssText="position:fixed;width:1px;height:1px;border:0;opacity:0;pointer-events:none";
+    document.body.appendChild(frame);
+    const doc=frame.contentDocument;
+    if(!doc){frame.remove();setError(t.barcodePrintError);return;}
+    doc.open();doc.write(html);doc.close();
+    const win=frame.contentWindow;
+    const cleanup=()=>window.setTimeout(()=>frame.remove(),500);
+    win?.addEventListener("afterprint",cleanup,{once:true});
+    window.setTimeout(()=>{try{win?.focus();win?.print();}catch{setError(t.barcodePrintError);cleanup();}},300);
+  }
   function printLabels(item:ProductView){
     const labels=item.barcode?.trim()?[{barcode:item.barcode.trim(),detail:""}]:[];
-    const supported=labels.filter(label=>code39Svg(label.barcode));
+    const printable=labels.length?labels:[{barcode:item.sku,detail:""}];
+    const supported=printable.filter(label=>code39Svg(label.barcode));
     if(!supported.length){setError(ar?"لا يوجد باركود صالح للطباعة. يدعم الملصق Code 39: الأرقام والحروف الإنجليزية الكبيرة وبعض الرموز.":"No printable barcode. Code 39 supports digits, uppercase English letters and selected symbols.");return;}
-    const popup=window.open("","_blank","width=1000,height=750");
-    if(!popup){setError(ar?"اسمح بفتح النوافذ المنبثقة لطباعة الملصقات.":"Allow pop-ups to print barcode labels.");return;}
     const title=escapePrintText(ar?item.name_ar:(item.name_en||item.name_ar));
     const cards=supported.map(label=>'<article class="label"><strong>'+title+'</strong><small>'+escapePrintText(shortDocumentNumber(item.sku))+(label.detail?' · '+escapePrintText(label.detail):'')+'</small>'+code39Svg(label.barcode)+'<b>'+escapePrintText(label.barcode)+'</b></article>').join("");
-    const html='<!doctype html><html lang="'+(ar?'ar':'en')+'" dir="'+(ar?'rtl':'ltr')+'"><head><meta charset="utf-8"><title>'+escapePrintText(t.printLabels)+' - '+escapePrintText(shortDocumentNumber(item.sku))+'</title><style>@page{size:A4;margin:7mm}*{box-sizing:border-box}body{margin:0;font-family:"Times New Roman",serif;color:#111}.sheet{display:grid;grid-template-columns:repeat(3,50mm);grid-auto-rows:30mm;gap:2mm;justify-content:center;align-content:start}.label{width:50mm;height:30mm;border:1px dashed #aaa;padding:2mm 2.5mm;display:flex;flex-direction:column;align-items:center;justify-content:space-between;overflow:hidden;break-inside:avoid}.label strong{font-size:9pt;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.label small{font-size:7pt;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.label svg{width:100%;height:13mm;display:block}.label b{font-family:Arial,sans-serif;font-size:8pt;letter-spacing:1px}@media screen{body{background:#eee;padding:12px}.sheet{background:white;padding:7mm;width:210mm;min-height:297mm;margin:auto;box-shadow:0 2px 12px #0002}.print{position:fixed;top:12px;inset-inline-end:12px;padding:9px 18px}}@media print{.print{display:none!important}.label{border-color:#ddd}}</style></head><body><button class="print" onclick="window.print()">'+(ar?'طباعة':'Print')+'</button><main class="sheet">'+cards+'</main><script>window.onload=()=>setTimeout(()=>window.print(),250);</script></body></html>';
-    popup.document.open();popup.document.write(html);popup.document.close();setError("");
+    const html='<!doctype html><html lang="'+(ar?'ar':'en')+'" dir="'+(ar?'rtl':'ltr')+'"><head><meta charset="utf-8"><title>'+escapePrintText(t.printLabels)+' - '+escapePrintText(shortDocumentNumber(item.sku))+'</title><style>@page{size:A4;margin:7mm}*{box-sizing:border-box}body{margin:0;font-family:"Times New Roman",serif;color:#111}.sheet{display:grid;grid-template-columns:repeat(3,50mm);grid-auto-rows:30mm;gap:2mm;justify-content:center;align-content:start}.label{width:50mm;height:30mm;border:1px dashed #aaa;padding:2mm 2.5mm;display:flex;flex-direction:column;align-items:center;justify-content:space-between;overflow:hidden;break-inside:avoid}.label strong{font-size:9pt;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.label small{font-size:7pt;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.label svg{width:100%;height:13mm;display:block}.label b{font-family:Arial,sans-serif;font-size:8pt;letter-spacing:1px}@media screen{body{background:#eee;padding:12px}.sheet{background:white;padding:7mm;width:210mm;min-height:297mm;margin:auto;box-shadow:0 2px 12px #0002}.print{position:fixed;top:12px;inset-inline-end:12px;padding:9px 18px}}@media print{.print{display:none!important}.label{border-color:#ddd}}</style></head><body><button class="print" onclick="window.print()">'+(ar?'طباعة':'Print')+'</button><main class="sheet">'+cards+'</main></body></html>';
+    setError("");printLabelHtml(html);
   }
 
   function exportProducts(){
@@ -427,9 +439,8 @@ export default function ProductsPage({ language,canWrite=false,isActive=true }: 
         <input type="search" className="catalog-search" value={query} onChange={e=>setQuery(e.target.value)} placeholder={t.search}/><button type="button" className="catalog-button icon-only-action" style={{marginInlineStart:6}} onClick={()=>setSearchCameraOpen(true)} title={ar?"مسح باركود بكاميرا الموبايل للبحث":"Scan barcode with phone camera to search"} aria-label={ar?"مسح باركود بكاميرا الموبايل للبحث":"Scan barcode with phone camera to search"}><Camera size={16}/></button>
       </div>
       <span className="production-filter-spacer"/>
-      {canWrite&&<ProductExcelImport language={language} canWrite={canWrite} warehouses={warehouses} units={units} productTypes={productTypes} onImported={()=>void load(true)}/>}
       {canWrite&&<button className="catalog-button primary" onClick={openCreate}><Plus size={16}/>{t.add}</button>}
-      <DateRangeFilter language={language} onChange={(from,to)=>setDateRange({from,to})} onExport={exportProducts}/>
+      <DateRangeFilter language={language} onChange={(from,to)=>setDateRange({from,to})} onExport={exportProducts} afterExport={canWrite?<ProductExcelImport language={language} canWrite={canWrite} warehouses={warehouses} units={units} productTypes={productTypes} onImported={()=>void load(true)}/>:null}/>
     </div>
     <div className="catalog-summary">
       <article><span>{ar?"أصناف مطابقة للفلتر":"Items matching filters"}</span><strong>{productTotal}</strong></article>
