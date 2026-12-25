@@ -256,3 +256,21 @@ never open PRs/branches.
 - CI wiring done (commit fb863b7): the db-invariants job passes `TEST_DATABASE_URL`/`PRODUCTION_DATABASE_URL`
   secrets into `check:env-isolation`. Verified in run 51846956368 — both secrets resolve to distinct
   Supabase refs (no "does not resolve" note), so the GitHub secrets are correct.
+
+## UI review environment facts (2026-12-25)
+- **`TEST_DATABASE_URL` now works** (read-only queries fine on `postgres.kgnucuzqiauufyiageez`); the old
+  "pooler tenant not found" note is stale.
+- **Test Edge Function `APP_ORIGIN` = the preview worker origin only** (`https://ms-factory-erp-dev.msfsys.workers.dev`),
+  so logging in from `localhost` fails with a generic "تعذر إكمال العملية" (CORS, no response). Review the UI on the
+  deployed preview or add the localhost origin to Test's `APP_ORIGIN`.
+- **`invoice_register` counts are slow**: a `HEAD` count with `Prefer: count=exact` takes 5.0-6.3s (5 measurements),
+  and three of them fired together intermittently return **500**, so the register KPIs ("posted 0") are wrong for
+  ~6s and pagination says 1/1 instead of 1/4. Counting from `documents` directly is the cheap fix.
+- UI review tooling in this sandbox: `npm i --prefix /tmp/pw playwright-core@1` + `executablePath:'/usr/bin/chromium'`
+  (system Chromium exists; no Playwright browser download needed). Full audit script pattern: 14 pages x 4 viewports,
+  collecting console errors, >=400 responses, `scrollWidth-innerWidth`, unnamed controls, tiny fonts.
+- Repeated logins trigger `429 Too many login attempts` on both projects (limit works); reuse a `storageState`
+  instead of logging in per viewport.
+- Test is missing `parties.address` (20261224130000) and `organizations.financial_period_headroom_days` (20261225120000)
+  => preview shows an empty parties list with 400s; Production has both.
+- Report: `docs/UI_REVIEW_2026-12-25.md`; log section "2026-12-25 (تكملة 5)".
