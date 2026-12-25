@@ -236,3 +236,20 @@ never open PRs/branches.
   Verify a deploy by checking the asset hash in `index.html` plus grepping the settings chunk for a new
   string (SettingsPage is a lazy chunk, not in the main bundle).
 
+
+## Environment guard + sandbox quirks (2026-12-25, commit a650959)
+- `scripts/check-env-isolation.mjs` now also compares `TEST_DATABASE_URL` vs `PRODUCTION_DATABASE_URL`
+  project refs (pooler user `postgres.<ref>` or host `db.<ref>.supabase.co`) and fails on: Test on
+  Production, Production on Test, or both equal. Local/self-hosted Postgres URLs are skipped with a
+  note (no false failures), and missing vars keep the old behaviour — which is why `ci.yml` (no secrets
+  passed to that step) cannot catch GitHub-secret drift yet; wiring the secrets needs owner approval.
+- `scripts/check-env-isolation-tests.mjs` spawns the script in temp dirs; always blank
+  `TEST_DATABASE_URL`/`PRODUCTION_DATABASE_URL` in the inherited env or the fixture inherits the real
+  sandbox values.
+- Fresh sandbox: `node_modules` may be empty, so `npm run test:db` fails *every* file in ~50ms with
+  `ERR_MODULE_NOT_FOUND: @electric-sql/pglite`. Run `npm ci` first. `check:all` still passes without deps.
+- Baseline after the guard: `check:all` 74/74, `test:db` 167/167 (~272s).
+- The checked-out `.openhands/memory/MEMORY.md` can be an OLDER copy than `origin/main` (its working-tree
+  edit deleted the Environments section and said 479 migrations). Check `git diff HEAD origin/main`
+  before trusting or keeping local memory edits; reset --hard origin/main is the safe move when the
+  local tree has no own commits (shallow grafted clone blocks `merge --ff-only` with unrelated histories).
