@@ -60,9 +60,16 @@ jobs:
     # Replays every Supabase migration on a disposable in-process Postgres
     # (PGlite) and asserts accounting balances and branch-scoped RLS.
     # Never connects to a real QA or Production Supabase project.
-    # Costs ~14 min of CPU (160 end-to-end posting tests), so documentation-only
-    # pushes skip the suite; any DB-, RPC-, script- or frontend-contract change runs it.
+    # Costs ~15 min of CPU (160 end-to-end posting tests), so the files are split into
+    # four balanced shards (scripts/test-db-shard.mjs) run as parallel jobs, keeping the
+    # default 3-way file concurrency inside each shard for the 4 vCPU runner.
+    # Documentation-only pushes skip the suite; any DB-, RPC-, script-, src- or workflow
+    # change runs it.
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [1, 2, 3, 4]
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -95,9 +102,9 @@ jobs:
       - name: Verify environment isolation (no Production Supabase URL)
         if: steps.changes.outputs.db == 'true'
         run: npm run check:env-isolation
-      - name: Run database accounting + RLS invariants
+      - name: Run database accounting + RLS invariants (shard ${{ matrix.group }}/4)
         if: steps.changes.outputs.db == 'true'
-        run: npm run test:db
+        run: node scripts/test-db-shard.mjs --of 4 --group ${{ matrix.group }}
       - name: Report skipped suite
         if: steps.changes.outputs.db != 'true'
         run: echo "No database-relevant files changed; skipping the full PGlite suite."
