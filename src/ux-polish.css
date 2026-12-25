@@ -2543,6 +2543,35 @@ html[data-theme="dark"] .product-image-preview { background: #0d1526; }
 @media (max-width: 650px) {
   .product-editor-modal .product-field-span2, .product-editor-modal .product-field-barcode { grid-column: 1 / -1; }
 }
+
+/* Variants dialog: summary cards, a compact chip grid, and a separate
+   add-variant strip so the empty state no longer leaves a tall blank body. */
+html body #root .catalog-modal.variants-modal { width: min(720px, calc(100vw - 24px)); padding: 18px 20px; }
+.variants-heading { margin-bottom: 14px; }
+.variants-overview { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 14px; }
+.variants-overview article { padding: 8px 10px; border: 1px solid var(--erp-border); border-radius: 10px; background: var(--erp-surface-soft); }
+.variants-overview span { display: block; color: var(--erp-muted); font-size: 11px; }
+.variants-overview strong { display: block; margin-top: 2px; color: var(--erp-text); font-size: 17px; font-variant-numeric: tabular-nums; }
+.variants-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; max-height: 220px; overflow: auto; padding: 2px; }
+.variant-chip { display: flex; align-items: center; gap: 9px; min-width: 0; padding: 8px 10px; border: 1px solid var(--erp-border); border-radius: 10px; background: var(--erp-surface-raised); }
+.variant-chip-icon { display: grid; place-items: center; width: 30px; height: 30px; flex: 0 0 30px; border-radius: 8px; background: var(--erp-surface-soft); color: var(--erp-muted); }
+.variant-chip strong { display: block; overflow: hidden; color: var(--erp-text); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.variant-chip small { display: block; overflow: hidden; color: var(--erp-muted); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+.variants-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 124px; padding: 18px; border: 1px dashed var(--erp-border); border-radius: 12px; color: var(--erp-muted); text-align: center; }
+.variants-empty strong { color: var(--erp-text); font-size: 13px; }
+.variants-empty span { max-width: 42ch; font-size: 11px; line-height: 1.55; }
+.variants-add { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--erp-border); }
+.variants-add-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+.variants-add-heading strong { color: var(--erp-text); font-size: 13px; }
+.variants-add-heading small { color: var(--erp-muted); font-size: 11px; }
+html body #root .variants-modal .variants-form { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+html body #root .variants-modal .catalog-form-actions { margin-top: 10px; }
+@media (max-width: 650px) {
+  .variants-overview { grid-template-columns: 1fr 1fr; }
+  .variants-overview article:first-child { grid-column: 1 / -1; }
+  .variants-grid { grid-template-columns: 1fr; max-height: none; }
+  html body #root .variants-modal .variants-form { grid-template-columns: 1fr; }
+}
 .product-name-link, .balance-value-link { background: none; border: 0; padding: 0; margin: 0; min-height: 0; font: inherit; color: inherit; cursor: pointer; text-align: start; }
 .product-name-link:hover strong, .balance-value-link:hover { text-decoration: underline; }
 @media (max-width: 760px) {
