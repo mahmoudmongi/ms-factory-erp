@@ -25,7 +25,7 @@
 **الهدف:** القاعدة `zscquwqjcjdzswbwzvsc` ستصبح Production، فلا يجوز ترقيتها وفيها views تعمل بصلاحيات المالك.
 
 **نُفِّذ:**
-1. هجرة جديدة `supabase/migrations/20261224150000_restore_view_security_invoker_and_revoke_anon.sql`:
+1. هجرة جديدة `supabase/migrations/20261224170000_restore_view_security_invoker_and_revoke_anon.sql`:
    - تعيد `security_invoker` للست views التي صفّرتها `20261223150000_schema_parity_union` (`inventory_valuation`, `product_register`, `invoice_register`, `invoice_settlement_status`, `purchase_returnable_allocations`, `sales_returnable_allocations`) مع `security_barrier` حيث كان أصلًا.
    - تسحب `anon` (وPUBLIC) من `public.purchase_invoice_additional_cost_for_document(uuid,uuid)` وتبقي `authenticated`/`service_role`.
    - `ALTER VIEW ... SET` و`REVOKE/GRANT` فقط: لا تعريف view ولا صف ولا منح جدول تغيّر.

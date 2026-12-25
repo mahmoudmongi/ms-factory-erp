@@ -71,7 +71,7 @@ never open PRs/branches.
   0 anon-executable routines, 0 float/double columns, 0 anon table grants.
 - **Fixed on Test:** `20261223150000_schema_parity_union` had recreated six views without
   `with (security_invoker=...)`; `CREATE OR REPLACE VIEW` resets reloptions when WITH is
-  omitted. Migration `20261224150000_restore_view_security_invoker_and_revoke_anon` restored
+  omitted. Migration `20261224170000_restore_view_security_invoker_and_revoke_anon` restored
   them (11/11) and revoked `anon` from
   `purchase_invoice_additional_cost_for_document`. Applied live; rows unchanged.
   Permanent guard: `tests/db/table-privileges.test.mjs` now fails on any view without

@@ -75,7 +75,7 @@ npm run test:db
 - **106** جدولًا عامًا، جميعها بـRLS (صفر جدول بلا RLS). القاعدة حيّة وتتغير: 106 الآن مقابل 105 في جرد الصباح (جدول `login_rate_limits` موجود عليها وليس في المستودع بعد).
 - **191** سياسة وصول.
 - **254** دالة عامة (بعد استثناء دوال trigger)، منها **250** قابلة للتنفيذ بـ`authenticated`.
-- **11** view عامة، جميعها بـ`security_invoker` (أُصلحت في 2026-12-24 بهجرة `20261224150000`؛ كانت 5/11 قبلها).
+- **11** view عامة، جميعها بـ`security_invoker` (أُصلحت في 2026-12-24 بهجرة `20261224170000`؛ كانت 5/11 قبلها).
 - **0** أعمدة `float/double` للمبالغ.
 - **0** صلاحيات جدول لـ`anon` و**0** دالة قابلة للتنفيذ بـ`anon` (بعد سحبها في الهجرة نفسها).
 - **152/152** اختبار قاعدة بيانات ناجح (PGlite، آخر تشغيل 2026-12-24، ويشمل الآن حارسًا يرفض أي view بلا `security_invoker`).
@@ -84,7 +84,7 @@ npm run test:db
 
 ## حالة الأمان (تحقق 2026-12-24)
 
-- **أُغلقت:** هجرة `20261224150000_restore_view_security_invoker_and_revoke_anon` أعادت `security_invoker` للست views التي فقدتها في `20261223150000_schema_parity_union`، وسحبت `anon` من `purchase_invoice_additional_cost_for_document`. طُبّقت على Test وتحققت حيًا: **11/11** view و**0** دالة لـanon، وبقيت البيانات كما هي (252 مستندًا / 1,389 قيدًا / 492 حركة قبل وبعد). الهجرة metadata-only ولا تغيّر تعريف أي view أو صفًا واحدًا.
+- **أُغلقت:** هجرة `20261224170000_restore_view_security_invoker_and_revoke_anon` أعادت `security_invoker` للست views التي فقدتها في `20261223150000_schema_parity_union`، وسحبت `anon` من `purchase_invoice_additional_cost_for_document`. طُبّقت على Test وتحققت حيًا: **11/11** view و**0** دالة لـanon، وبقيت البيانات كما هي (252 مستندًا / 1,389 قيدًا / 492 حركة قبل وبعد). الهجرة metadata-only ولا تغيّر تعريف أي view أو صفًا واحدًا.
 - **حرّاس دائمون:** `tests/db/table-privileges.test.mjs` يفشل الآن إذا فقد أي view عام `security_invoker` أو صار أي روتين قابلًا لتنفيذ `anon` — أي تكرار لهذه الهجرة سيكسر `npm run test:db`.
 - **متبقٍ على القاعدة التي ستصبح Test (`kgnucuz…`):** انحرافات أمنية قديمة موثقة (view `invoice_settlement_status` بلا `security_invoker` ودوال SECURITY DEFINER) — تُصلح قبل استخدامها للتطوير، ولا تؤثر على الإنتاج.
 - **انحراف خارج المستودع:** Test تحمل جدولًا ودوالًا غير موجودة في `supabase/migrations` (منها `login_rate_limits`) — يجب مصالحتها قبل أي "ترقية" لضمان أن المستودع هو مالك المخطط.
