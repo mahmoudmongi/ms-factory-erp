@@ -96,3 +96,4 @@
 - النوع: `input type="number" min=0 max=1825 step=1`، بجانبه نص مساعد (`headroomHelp`) في `words.ar`/`words.en` داخل `src/modules/settings/SettingsPage.tsx`.
 - الحفظ: نفس زر «حفظ التغييرات» في نموذج الشركة (`saveCompany`) — يتحقق من 0..1825 ثم يحدّث `organizations.financial_period_headroom_days`، والزناد يطبّق التغيير فورًا على الفترة المفتوحة.
 - لا يظهر أي عنصر جديد خارج التبويب؛ لا تغيير في التنقل أو الصلاحيات (الحفظ يتطلب `settings.manage` كبقية حقول الشركة).
+- **التخطيط (2026-12-25):** أزواج مضغوطة في صف واحد بعرض أقصى 320px للعمود عبر `.catalog-form .settings-pair`/`.settings-field`/`.settings-check`/`.settings-hint` في `src/ux-polish.css`؛ تحت كل حقل خانته: «الرقم الضريبي + تفعيل الضريبة» و«نسبة الضريبة + الأسعار شاملة الضريبة» في صف، و«العملة الأساسية + أيام الاحتياطي» في صف، وتُكدَّس عموديًا تحت 760px.
