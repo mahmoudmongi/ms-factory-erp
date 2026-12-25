@@ -1,5 +1,8 @@
 # MS Factory ERP — project memory
 
+> **Resume point for a new session:** `docs/project-knowledge/17-WORK-HANDOVER.md` — current state,
+> open items (P1 = verify the `TEST_DATABASE_URL` project ref before any DB write), rules, ready tools.
+
 ## Repo shape
 React 19 + Vite SPA (`src/`), Supabase/Postgres backend (`supabase/migrations/`, 491 files),
 manual `?page=` routing in `src/App.tsx`, no state library. Branch rule: work on `main` only,
