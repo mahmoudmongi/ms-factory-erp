@@ -6,7 +6,7 @@
 - **إثبات سلبي حيّ:** تمرير رابط مشروع الإنتاج في `TEST_DATABASE_URL` ⇒ `exit=1` مع `FAIL TEST_DATABASE_URL: targets the Production project (zscquwqjcjdzswbwzvsc)`.
 - **التحقق الموثَّق:** `npm run check:env-isolation` ✅ · `npm run check:env-isolation-tests` ✅ · `npm run check:all` ✅ (74) · `npm run test:db` ✅ **167/167** (`fail 0`، `duration_ms` 271,977).
 - **ملاحظة بيئية:** `node_modules` كانت فارغة فأول تشغيل لـ`test:db` فشل بـ`ERR_MODULE_NOT_FOUND: @electric-sql/pglite` (34/34 ملفًا)؛ بعد `npm ci` صار التشغيل 167/167.
-- **لم يُنفَّذ (يحتاج موافقة):** تمرير سرّي `TEST_DATABASE_URL`/`PRODUCTION_DATABASE_URL` إلى خطوة `check:env-isolation` في CI — بدونه الحارس فعّال في بيئة العمل فقط، وسرّ GitHub لا يُقرأ من هنا (`403`). لا تعديل على migrations أو بيانات أو نشر.
+- **ربط CI (بموافقة المالك، 2026-12-25):** خطوة `Verify environment isolation` في `.github/workflows/ci.yml` صارت تستقبل `TEST_DATABASE_URL` و`PRODUCTION_DATABASE_URL` من أسرار المستودع، فأصبح الحارس يلتقط انحراف الأسرار تلقائيًا بدل الاكتفاء ببيئة العمل. الأسرار اختيارية في القاعدة (PR من fork = بلا أسرار ⇒ فحص ملفات env فقط)، والسكربت لا يطبع أي رابط أو كلمة مرور. لا تعديل على migrations أو بيانات أو نشر.
 
 ## 2026-12-25 (تكملة 3) — تخطيط حقول الشركة بعرض مضغوط + نشر المعاينة والإنتاج
 

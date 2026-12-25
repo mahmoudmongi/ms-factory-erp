@@ -25,7 +25,7 @@
 - **العَرَض السابق:** كان `TEST_DATABASE_URL` يشير إلى مشروع الإنتاج `zscquwqjcjdzswbwzvsc` (نفس `PRODUCTION_DATABASE_URL`)، ومشروع Test `kgnucuzqiauufyiageez` غير قابل للاتصال عبر الـpooler (`tenant/user not found`) رغم أن واجهته `https://kgnuc….supabase.co/auth/v1/health` ترجع 200.
 - **إعادة التحقق:** `TEST: postgres.kgnucuzqiauufyiageez` · `PROD: postgres.zscquwqjcjdzswbwzvsc` ⇒ ✅ مُصلَح (لم تُنفَّذ أي كتابة/DDL في هذه الدفعة).
 - **الحارس الموسّع (منفَّذ ومُختبَر):** `scripts/check-env-isolation.mjs` يفشل إذا: `TEST_DATABASE_URL` على مشروع الإنتاج، أو `PRODUCTION_DATABASE_URL` على مشروع Test، أو تطابق المشروعين — بمقارنة مرجع المشروع فقط بلا طباعة أي رابط/كلمة مرور. 8 حالات اختبار في `scripts/check-env-isolation-tests.mjs`. تحقق: `check:all` 74/74 و`test:db` 167/167.
-- **متبقٍّ يحتاج موافقة:** تمرير سرّي `TEST_DATABASE_URL`/`PRODUCTION_DATABASE_URL` إلى خطوة `check:env-isolation` في `ci.yml` حتى يلتقط الحارس انحراف أسرار GitHub (لا تُقرأ من بيئة العمل: `403`).
+- **ربط CI (منفَّذ بموافقة المالك):** خطوة `Verify environment isolation` في `ci.yml` تستقبل السرّين، فيلتقط الحارس انحراف أسرار GitHub تلقائيًا (الأسرار اختيارية؛ PR من fork بلا أسرار يفحص ملفات env فقط).
 - **مرجع:** `PROJECT_LOG.md` قسم «2026-12-25 (تكملة 4)».
 
 ### P2 ⚪ قرار المالك: «نموذج Manager» الكامل (غير معتمد)
@@ -57,4 +57,4 @@
 
 ## 5) أول رسالة مقترحة للجلسة الجديدة
 
-> اقرأ `docs/project-knowledge/17-WORK-HANDOVER.md` ثم أول أقسام `PROJECT_LOG.md`. **P1 مُغلق** (2026-12-25 تكملة 4): تحقّقت أن `TEST_DATABASE_URL` على `kgnuc…` ووسّعت `check:env-isolation` ليفشل عند تطابق مشروعي Test/Production مع 8 حالات اختبار (`check:all` 74 · `test:db` 167). ابدأ بالبند المتبقي: تمرير سرّي `TEST_DATABASE_URL`/`PRODUCTION_DATABASE_URL` إلى خطوة `check:env-isolation` في `ci.yml` (يحتاج موافقة المالك)، ثم قرار P2، وأي نشر يحتاج موافقة جديدة.
+> اقرأ `docs/project-knowledge/17-WORK-HANDOVER.md` ثم أول أقسام `PROJECT_LOG.md`. **P1 مُغلق** (2026-12-25 تكملة 4): تحقّقت أن `TEST_DATABASE_URL` على `kgnuc…` ووسّعت `check:env-isolation` ليفشل عند تطابق مشروعي Test/Production مع 8 حالات اختبار (`check:all` 74 · `test:db` 167). ربط CI صار منفَّذًا أيضًا. البند التالي: قرار P2، وأي نشر يحتاج موافقة جديدة.
