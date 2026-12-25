@@ -125,9 +125,12 @@ export default function AuthPage({ client, language, onLanguageChange, logoUrl, 
             const context = (invokeError as { context?: Response }).context;
             if (context?.json) serverMessage = String((await context.json())?.error ?? "");
           } catch { /* fall through to the localized generic message */ }
-          // No server body means the request never completed (offline, DNS, CORS),
-          // so telling the user to re-check the credentials would mislead them.
-          const networkFailure = !serverMessage && !(invokeError as { context?: Response }).context;
+          // No Response on the error means no HTTP status was ever received
+          // (offline, DNS, CORS); telling the user to re-check the credentials
+          // would mislead them. FunctionsFetchError puts the fetch error itself
+          // on `context`, so the value must be tested, not just its presence.
+          const invokeContext = (invokeError as { context?: unknown }).context;
+          const networkFailure = !serverMessage && !(typeof Response !== "undefined" && invokeContext instanceof Response);
           const localizedError =
             serverMessage === "Invalid username or password" ? t.invalidCredentials :
             serverMessage === "Too many login attempts. Try again later." ? translations[language].tooManyAttempts :
