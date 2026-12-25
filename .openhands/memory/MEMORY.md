@@ -203,3 +203,19 @@ never open PRs/branches.
   369s → 111s; slowest shard 102s.
 - CI `db-invariants` also skips entirely on documentation-only pushes (git diff against
   `github.event.before`, DB-relevant prefixes only) — 6s instead of 344s.
+## Financial periods = one rolling open period (owner decision 2026-12-25)
+- `private.renew_open_financial_periods()` (cron jobid=2, `5 * * * *`, active on BOTH Production and
+  Test) extends an expired open period to `least(today Cairo, next open start - 1)`. So posting never
+  breaks at a year boundary; `end_date` tracks today. An earlier claim that "all posting fails from
+  2027-01-01" was WRONG — the WHERE clause `fp.end_date < v_today` is an extension, not only an
+  overlap cap.
+- Owner wants it to stay like this: one open period, renewed daily, closed only by hand from the
+  Accounting → Financial Periods tab (`close_financial_period`, `reopen_financial_period` refuses
+  overlaps with 23P01). Do NOT pre-create future periods and do NOT widen end_date to a sentinel.
+- Known limits (accepted): future-dated documents are rejected until their date arrives; ≤5 min window
+  after Cairo midnight before the hourly job runs.
+- Regression tests: `tests/db/financial-period-renewal.test.mjs` (renewal never closes, never touches
+  journals/audit, doesn't swallow the next period, closed periods untouched).
+- The `/tmp/pgq` probe client opens READ-ONLY transactions, so live write simulations fail by design;
+  prove posting/renewal behaviour in PGlite instead.
+
