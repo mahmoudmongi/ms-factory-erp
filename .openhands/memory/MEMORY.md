@@ -274,3 +274,17 @@ never open PRs/branches.
 - Test is missing `parties.address` (20261224130000) and `organizations.financial_period_headroom_days` (20261225120000)
   => preview shows an empty parties list with 400s; Production has both.
 - Report: `docs/UI_REVIEW_2026-12-25.md`; log section "2026-12-25 (تكملة 5)".
+
+## UI fixes executed 2026-12-25 (commits 056803c, bf064bf, 9e8352b, 9086101)
+- Register KPI counts now read `documents` (0.57s) and keep `invoice_register` only for search-text/
+  warehouse/min-max filters; count parity verified for 8 sales filter combos + 2 purchase ones.
+- Currency labels are joined to amounts with U+00A0 at 133 sites (114 JSX, 11 export/print strings,
+  8 template literals). Chromium splits "{n} {label}" below ~70px but never splits with nbsp; a word
+  joiner (U+2060) after a normal space does NOT prevent the break.
+- My first a11y count (17 unnamed inputs) was wrong: counting only `aria-label` ignores wrapping
+  `<label>`, `placeholder` and `title`. Correct runtime audit = 1 unnamed control (accounting report select).
+- The icon-only sidebar at 761-1024px is a documented design decision in `mobile-ux-overrides.css:159`
+  (a 232px rail leaves ~670px for a 13-column register) - not a defect.
+- **Local builds without `.env.local` carry no Supabase URL** (Vite only loads `.env*`, not `.env.example`),
+  so `npm run build` output must not be deployed; visual verification needs the `preview-deploy.yml`
+  workflow (workflow_dispatch) which builds with repo secrets.
