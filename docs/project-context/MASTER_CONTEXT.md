@@ -55,3 +55,10 @@
 - لا تعتبر مجرد إنشاء ملفات السياق أو نجاح CI إغلاقًا لمهام ERP الوظيفية.
 
 - `docs/project-context/NEW_CHAT_PROMPT.md`: نص جاهز لاستعادة السياق عند بدء أي محادثة جديدة.
+
+## مرجع الدراسة الهندسية (مُضاف 2026-12-25)
+- `docs/project-knowledge/` هو **مرجع الدراسة الهندسية المعتمد** (Reverse Engineering مقيس من المصدر + القراءة الحية + CI). مدخله `PROJECT-MASTER-CONTEXT.md` ثم `00-MASTER-OVERVIEW.md`.
+- أي Agent جديد: اقرأ `docs/project-knowledge/PROJECT-MASTER-CONTEXT.md` قبل أي تعديل؛ فهو يلخّص المعمارية والأوامر الصحيحة والثوابت وأكبر المخاطر وفهرس بقية الملفات.
+- هذه الملفات **مرجع وصفي**؛ لا تتقدم على `PROJECT_RULES.md`/`AGENTS.md` ولا على `docs/DELIVERY_ROADMAP.md` في حال التعارض.
+- عند تغيير جوهري في المخطط/الدوال/البيئات/النشر: حدّث الملف المعني في `docs/project-knowledge/` في نفس الـcommit، مع تحديث `00-MASTER-OVERVIEW.md` و`PROJECT-MASTER-CONTEXT.md` إن تغيّرت الأرقام المرجعية.
+- لقطة الدراسة: `main` @ `26782c8` بتاريخ 2026-12-25. أي رقم فيها صحيح عند هذا الـCommit فقط.

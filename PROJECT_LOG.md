@@ -1,3 +1,16 @@
+## 2026-12-25 — دراسة هندسية شاملة (Reverse Engineering) — مرجع `docs/project-knowledge/`
+
+- أُنشئ مرجع الدراسة الهندسية `docs/project-knowledge/` (17 ملفًا، مدخله `PROJECT-MASTER-CONTEXT.md`) عند `main` @ `26782c8`، وأُشير إليه من `docs/EXECUTION-CONTINUITY.md` و`docs/project-context/MASTER_CONTEXT.md` و`AGENTS.md`. لم يُحذف أو يُستبدل أي ملف استمرارية قديم.
+- **التحقق المنفَّذ:** `npm ci` ✅ · `npm run typecheck` ✅ (بلا أخطاء) · `npm run test:db` ✅ **156/156** في 261.5s · `npm run check:all` ✅ **74/74** · `npm run build` ✅ (`built in 3.90s`، تحذير `index-*.js` 554.76 kB / gzip 155.62 kB) · CI على HEAD `26782c8` ✅. **لم يُشغَّل** `deno check` (Deno غير مثبّت في بيئة الجلسة) — موثّق كعائق.
+- **قراءة حية للقراءة فقط** على مشروع التشغيل (`zscquw…`، `default_transaction_read_only`): 106 جدولًا كلها RLS · 191 سياسة (SELECT 104/INSERT 42/UPDATE 41/DELETE 4) · 256 دالة `public` + 265 `private` · 11 view كلها `security_invoker` · 641 فهرسًا · 464 FK · 37 جدول Realtime · 0 منح `anon` · 0 عمود float · 0 قيد غير متوازن · ميزان 20,265,230.66 = 20,265,230.66 · `1200`=130,779.00 و`2100`=70,703.72 · مخزون 4,422.03 كمية وقيمة FIFO 522,718.21 (22 صنفًا valued/51 zero) · 252 مستندًا · 1,392 قيدًا · 492 حركة · 519 سندًا · 27 مهمة تعهيد · 0 أمر إنتاج · مستخدم واحد.
+- **انحراف سجل الهجرات:** 445 صفًا/430 اسمًا مقابل 491 ملفًا · 11 اسمًا مكررًا · 8 أسماء في السجل بلا ملف · 69 ملفًا بلا صف، تحقّقت كائناتها: 68 مطبّقة فعلًا و**واحد غير مطبّق**: `20261224090000_document_notes_placeholder_guard` (لا `private.normalize_document_notes` ولا زنادها على `documents`).
+- **اكتشافات تحتاج موافقة (تفصيلها في `docs/project-knowledge/11-ISSUES-RISKS.md` و`15-OPEN-ITEMS.md`):**
+  - **SEC-01 (🔴):** `TEST_DATABASE_URL` و`PRODUCTION_DATABASE_URL` في بيئة العمل يشيران إلى **نفس** مشروع الإنتاج `zscquw…`؛ مشروع Test `kgnuc…` غير قابل للاتصال ⇒ عزل البيئات مكسور محليًا رغم حواجز الـworkflows.
+  - **ACC-01 (🔴):** `1210` (ضريبة مدخلات) و`2240` (شحن مستحق) و`7350` مطلوبة نصًّا في `post_purchase_invoice_impl`/`post_cash_document_impl` وغير موجودة في دليل الحسابات الحيّ ولا في أي سطر قيد ⇒ فشل ترحيل الشحن/الضريبة/سند تكلفة الأمر عند أول استخدام.
+  - **ACC-03 (🟠):** قاعدة «فرق > 0.01 ⇒ needs_review» الموثقة غير منفّذة: لا عمود ولا علم في المخطط، والكود يرفض بـ`23514` عند فرق > 0.02 بين قيمة المخزون والفاتورة.
+  - **DB-01 (🟡):** `documents.document_type` بلا قيد CHECK ⇒ خطر قيم نصية منحرفة تُخفي مستندات من التقارير.
+- **لم يُنفَّذ أي تغيير** على قاعدة البيانات أو الإعدادات أو Worker أو Edge Functions. نطاق التغيير: ملفات التوثيق أعلاه فقط.
+
 ## 2026-12-25 — نشر الإنتاج `06a1e29` وتحديث ملفات السياق
 
 - نُشرت الواجهة على Production من `main` عند `06a1e29` عبر `Production Deploy` run `51787800045` ✅، والأصل `/assets/index-_Q-0Fexx.js` يرد HTTP 200 ومطابق للحزمة.

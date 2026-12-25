@@ -118,3 +118,23 @@ never open PRs/branches.
   `/assets/index-_Q-0Fexx.js`, HTTP 200).
 - Environment swap: both Workers now serve the correct project and Auth is configured for both;
   remaining Test setup is Storage/Realtime/pg_cron plus QA-data cleanup.
+
+## Engineering study reference 2026-12-25 (`docs/project-knowledge/`)
+- A full reverse-engineering reference (17 files) now lives in `docs/project-knowledge/`; entry point
+  `PROJECT-MASTER-CONTEXT.md`, index in `00-MASTER-OVERVIEW.md`. Read it before changing schema/RPC/UI.
+  It is descriptive only — `PROJECT_RULES.md`/`AGENTS.md` still win.
+- Measured at `26782c8`: `test:db` 156/156 (261s), `check:all` 74/74, `typecheck` and `build` clean
+  (main chunk 554.76 kB / gzip 155.62 kB → Vite size warning). `deno check` not run (Deno absent locally).
+- Live project (reachable via both `TEST_DATABASE_URL` and `PRODUCTION_DATABASE_URL`!): 106 tables all
+  RLS, 191 policies, 256 public + 265 private functions, 11 views all `security_invoker`, 0 anon grants,
+  0 float columns, 0 unbalanced journals, TB 20,265,230.66 balanced, stock 4,422.03 qty / 522,718.21 FIFO.
+- **`TEST_DATABASE_URL` currently points at the Production project `zscquw…`** — never assume a local
+  "test" script is safe; check the ref first.
+- **Missing COA accounts referenced by code:** `1210` (input VAT), `2240` (freight payable), `7350`.
+  Any freight/VAT purchase invoice or cost-order voucher will fail with `23514` until they are created.
+- **`20261224090000_document_notes_placeholder_guard` is NOT applied live** (no `private.normalize_document_notes`,
+  no trigger on `documents`); every other repo migration out of the ledger was verified to exist by object.
+- **No `needs_review` flag exists anywhere**; the documented "0.01 ⇒ needs_review" rule is not implemented
+  (posting rejects at >0.02 inventory-vs-invoice difference instead).
+- `production_orders = 0`, `boms = 0`: in-house manufacturing is code+tested only; subcontracting (27 completed
+  jobs) is the only proven manufacturing path.

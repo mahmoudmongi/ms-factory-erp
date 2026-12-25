@@ -1097,3 +1097,15 @@ Runtime limitations: this session has no Supabase Edge Function invoke/HTTP acti
 - Inventory UI: purchase price/total cost columns added to item catalog and inventory balances; table cards and warehouse cards compacted on mobile/tablet.
 - Production deployed from `main` at `06a1e29`; run `51787800045`, asset `/assets/index-_Q-0Fexx.js` verified HTTP 200.
 - Open: real-user login test, UAT/R8/R10, Test QA cleanup + Storage/Realtime/pg_cron, migration-ledger reconciliation, and a tested Production backup/restore.
+
+## 2026-12-25 — دراسة هندسية شاملة (Reverse Engineering)
+
+- أُنشئ مرجع الدراسة `docs/project-knowledge/` (17 ملفًا)؛ المدخل `PROJECT-MASTER-CONTEXT.md`. اللقطة: `main` @ `26782c8`.
+- ما شُغّل فعليًا: `npm ci` ✅ · `npm run typecheck` ✅ · `npm run test:db` ✅ **156/156** (261s) · `npm run check:all` ✅ **74/74** · `npm run build` ✅ (تحذير حجم: `index-*.js` 554.76 kB / gzip 155.62 kB) · CI على HEAD ✅. `deno check` لم يُشغَّل (Deno غير مثبّت في بيئة الجلسة).
+- قراءة حية (SELECT فقط) على مشروع التشغيل: 106 جدولًا كلها RLS · 191 سياسة · 256 دالة `public` + 265 `private` · 11 view كلها `security_invoker` · 0 منح `anon` · 0 أعمدة float · 0 قيد غير متوازن · ميزان المراجعة 20,265,230.66 = 20,265,230.66 · مخزون 4,422.03 كمية / 522,718.21 قيمة FIFO · 445 صف سجل هجرات مقابل 491 ملفًا.
+- اكتشافات تحتاج قرارًا/موافقة (تفصيلها في `docs/project-knowledge/11-ISSUES-RISKS.md` و`15-OPEN-ITEMS.md`):
+  - **SEC-01:** `TEST_DATABASE_URL` و`PRODUCTION_DATABASE_URL` يشيران إلى نفس مشروع الإنتاج (`zscquw…`)، ومشروع Test (`kgnuc…`) غير قابل للاتصال من الجلسة.
+  - **ACC-01:** الحسابات `1210` (ضريبة مدخلات) و`2240` (شحن مستحق) و`7350` مطلوبة في الكود وغير موجودة في دليل الحسابات الحيّ ⇒ فشل ترحيل الشحن/الضريبة/سند تكلفة الأمر عند أول استخدام.
+  - **MIG-01:** `20261224090000_document_notes_placeholder_guard` غير مطبّق (لا دالة `private.normalize_document_notes` ولا زنادها على `documents`).
+  - **ACC-03:** قاعدة «0.01 ⇒ needs_review» الموثقة غير منفّذة (لا عمود ولا علم).
+- لم يُغيَّر أي كود أو قاعدة بيانات أو إعداد. التعديلات: ملفات `docs/project-knowledge/` + سطور مرجعية في `docs/EXECUTION-CONTINUITY.md` و`docs/project-context/MASTER_CONTEXT.md`.
