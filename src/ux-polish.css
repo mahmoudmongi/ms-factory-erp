@@ -3585,3 +3585,29 @@ html body #root .unit-mappings-modal .unit-mapping-form { grid-template-columns:
   html body #root .unit-mapping-card > .icon-only-action { justify-self: end; }
   html body #root .unit-mappings-modal .unit-mapping-form { grid-template-columns: 1fr 1fr; }
 }
+
+/* Warehouse cards: phones and tablets keep each warehouse in a short card.
+   On phones the actions sit in a slim vertical rail so the card is roughly
+   one name row plus one meta row tall instead of four stacked sections. */
+@media (max-width: 1024px) {
+  .warehouse-grid { gap: 9px; margin: 10px 0; }
+  .warehouse-card { padding: 9px 11px; }
+  .warehouse-card-head strong { font-size: 13px; line-height: 1.3; }
+  .warehouse-card-head svg { width: 17px; height: 17px; }
+  .warehouse-card p { margin: 2px 0 5px; font-size: 11px; line-height: 1.35; }
+  .warehouse-meta { padding-top: 5px; gap: 6px; font-size: 10.5px; line-height: 1.3; }
+  .warehouse-card .catalog-actions { margin-top: 6px !important; gap: 6px; }
+  .warehouse-card .catalog-actions .catalog-button { min-height: 32px; padding: 4px 9px; font-size: 12px; }
+}
+@media (max-width: 760px) {
+  .warehouse-grid { gap: 7px; margin: 8px 0; }
+  .warehouse-card { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 8px; align-items: center; padding: 8px 10px; }
+  .warehouse-card-head, .warehouse-card p, .warehouse-meta { grid-column: 1; min-width: 0; }
+  .warehouse-card-head strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .warehouse-card p { margin: 1px 0 3px; }
+  .warehouse-meta { padding-top: 3px; }
+  .warehouse-meta > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .warehouse-meta .warehouse-status { flex: 0 0 auto; }
+  .warehouse-card .catalog-actions { grid-column: 2; grid-row: 1 / span 3; flex-direction: column; margin: 0 !important; gap: 4px; }
+  .warehouse-card .catalog-actions .catalog-button { min-height: 30px; padding: 3px 8px; font-size: 11px; white-space: nowrap; }
+}
