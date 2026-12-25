@@ -1,3 +1,10 @@
+## 2026-12-25 (تكملة 9) — تطبيق F9 على Production والتحقق
+
+- **نسخة احتياطية أولًا:** `backup.yml` (run 51864426565) = success، ثم `production-migrate.yml` (run 51864843161) للهجرة `20261225230000_close_financial_period_cairo_today.sql` = success.
+- **تحقق حي على Production:** `private.erp_today()` موجودة وتُرجع **2026-12-26** بينما UTC = **2026-12-25**؛ الدالتان `close_financial_period_impl` و`close_financial_period_with_closing_impl` تستخدمانها، و**صفر** مرجع لـ`current_date`؛ `anon` لا يستطيع تنفيذها. لم تُمسّ بيانات.
+- **قبل التطبيق تحقّقنا أن الدلتا هي التاريخ فقط:** جسم الدالتين الحيّ على Production كان يحتوي مسبقًا `end_date_trimmed` وحارس القيود المسودة، فالتغيير الوحيد هو مصدر التاريخ.
+- **عيب أدوات مكتشف (F10):** `production-migrate.yml` يطبّق SQL دون تسجيل الصف في `supabase_migrations.schema_migrations` — لذلك بدت Production «متأخرة» عن `20261225110000`/`20261225120000` بينما كائناتهما موجودة فعلًا. لا يُعدّل السجل يدويًا؛ المطلوب لاحقًا إضافة إدراج النسخة داخل الـworkflow أو الاعتماد على Supabase CLI.
+
 ## 2026-12-25 (تكملة 8) — إصلاح F9 (إقفال الفترة بتاريخ القاهرة)
 
 - **الهجرة:** `20261225230000_close_financial_period_cairo_today.sql` — تُنشئ `private.erp_today()` (تاريخ `Africa/Cairo`) وتستبدل `private.close_financial_period_impl` و`private.close_financial_period_with_closing_impl` بحيث تقصّ `end_date` على تاريخ القاهرة بدل `current_date` (UTC). لم يُمسّ منطق الإقفال/القيود، فقط مصدر التاريخ.

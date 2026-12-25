@@ -303,5 +303,8 @@ never open PRs/branches.
 - **F9 fixed (2026-12-25):** `close_financial_period*` trimmed with `current_date` (UTC) while everything else
   uses Africa/Cairo, so `financial-period-renewal.test.mjs` failed between 22:00 and 24:00 UTC.
   `20261225230000_close_financial_period_cairo_today.sql` adds `private.erp_today()` and rewires both close
-  functions; `test:db` 167/0 and CI green on aeb0c93. Applied to Test only - **Production still on
-  `current_date`** until `production-migrate` is approved and run.
+  functions; `test:db` 167/0 and CI green on aeb0c93. Applied to Test and then to Production
+  (backup run 51864426565, migrate run 51864843161); live check: `erp_today()` = 2026-12-26 while UTC = 2026-12-25.
+- **`production-migrate.yml` never writes `supabase_migrations.schema_migrations`**, so Production's ledger
+  stops at 20261225103000 even though 20261225110000/120000 objects are live. Trust `pg_proc`/`information_schema`
+  over the ledger when judging what Production has; do not hand-edit the ledger.
