@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { shortDocumentNumber, formatDate } from "../../lib/format";
+import { shortDocumentNumber, formatDate, currencyLabel } from "../../lib/format";
 import { fmtQty } from "../../lib/money";
 import { AlertTriangle, Camera, Package, Plus, Search, X, Pencil, Power, ArrowLeftRight, Printer, Layers, Save, Trash2 } from "lucide-react";
 import type { Language } from "../../i18n";
@@ -33,7 +33,7 @@ const copy = {
     add:"إضافة صنف", edit:"تعديل الصنف", actions:"الإجراءات", deactivate:"إيقاف", activate:"تفعيل", update:"حفظ التعديلات", search:"ابحث بالكود أو الاسم أو الباركود...", all:"كل الأنواع",
     raw:"خامة", accessory:"إكسسوار", finished:"منتج مصنع", purchased:"بضاعة مشتراة",
     sku:"كود الصنف", warehouse:"المخزن الأساسي", autoSku:"سيتم توليد كود الصنف تلقائياً من كود الفرع والمخزن عند الحفظ.",autoSkuLocked:"كود الصنف يُنشأ تلقائياً ولا يمكن تعديله.", name:"اسم الصنف", kind:"النوع", unit:"الوحدة الأساسية", barcode:"الباركود",
-    reorder:"حد إعادة الطلب", canManufacture:"قابل للتصنيع", canPurchaseReady:"قابل للشراء جاهزاً", unclassified:"غير مصنّف", yesOpt:"نعم", noOpt:"لا", variants:"المقاسات والألوان", unitMappings:"وحدات التحويل", conversion:"معامل التحويل إلى الوحدة الأساسية",purchaseUnit:"وحدة شراء",salesUnit:"وحدة بيع",addUnit:"إضافة وحدة",saveUnit:"حفظ التحويل",noMappings:"لا توجد وحدات تحويل إضافية.", unitMappingsHint:"أضف وحدة فرعية وحدد معامل التحويل إلى الوحدة الأساسية.", total:"إجمالي الأصناف", active:"أصناف نشطة",
+    reorder:"حد إعادة الطلب", canManufacture:"قابل للتصنيع", canPurchaseReady:"قابل للشراء جاهزاً", unclassified:"غير مصنّف", yesOpt:"نعم", noOpt:"لا", variants:"المقاسات والألوان", unitMappings:"وحدات التحويل", conversion:"معامل التحويل إلى الوحدة الأساسية",purchaseUnit:"وحدة شراء",salesUnit:"وحدة بيع",addUnit:"إضافة وحدة",saveUnit:"حفظ التحويل",noMappings:"لا توجد وحدات تحويل إضافية.", purchasePrice:"سعر الشراء", totalCost:"إجمالي التكلفة", unitMappingsHint:"أضف وحدة فرعية وحدد معامل التحويل إلى الوحدة الأساسية.", total:"إجمالي الأصناف", active:"أصناف نشطة",
     create:"حفظ الصنف", cancel:"إلغاء", nameAr:"الاسم بالعربية", nameEn:"الاسم بالإنجليزية", basicDetails:"البيانات الأساسية", imageSection:"صورة الصنف",
     sizes:"المقاسات (افصل بفاصلة)", colors:"الألوان (افصل بفاصلة)", variantCount:"متغير",size:"المقاس",color:"اللون",addVariant:"إضافة متغير",saveBarcode:"حفظ الباركود",movement:"حركة الصنف",movements:"الحركات",movementReport:"تقرير حركة الصنف",runningBalance:"الرصيد التراكمي",sourceDocument:"المستند المصدر",noMovements:"لا توجد حركات لهذا الصنف.",
     noVariants:"لا توجد متغيرات", required:"أدخل كود الصنف والاسم العربي والوحدة.",
@@ -49,7 +49,7 @@ const copy = {
     add:"Add Item", edit:"Edit Item", actions:"Actions", deactivate:"Deactivate", activate:"Activate", update:"Save Changes", search:"Search code, name or barcode...", all:"All types",
     raw:"Raw material", accessory:"Accessory", finished:"Manufactured", purchased:"Purchased good",
     sku:"Item Code", warehouse:"Default Warehouse", autoSku:"The item code is generated automatically from the branch and warehouse codes when saved.",autoSkuLocked:"The item code is generated automatically and cannot be edited.", name:"Item Name", kind:"Type", unit:"Base Unit", barcode:"Barcode",
-    reorder:"Reorder Level", canManufacture:"Can be manufactured", canPurchaseReady:"Can be purchased ready", unclassified:"Unclassified", yesOpt:"Yes", noOpt:"No", variants:"Size / Color Variants", unitMappings:"Unit Conversions", conversion:"Conversion to base unit",purchaseUnit:"Purchase unit",salesUnit:"Sales unit",addUnit:"Add Unit",saveUnit:"Save Conversion",noMappings:"No additional units configured.", unitMappingsHint:"Add a secondary unit and set its conversion factor to the base unit.", total:"Total Items", active:"Active Items",
+    reorder:"Reorder Level", canManufacture:"Can be manufactured", canPurchaseReady:"Can be purchased ready", unclassified:"Unclassified", yesOpt:"Yes", noOpt:"No", variants:"Size / Color Variants", unitMappings:"Unit Conversions", conversion:"Conversion to base unit",purchaseUnit:"Purchase unit",salesUnit:"Sales unit",addUnit:"Add Unit",saveUnit:"Save Conversion",noMappings:"No additional units configured.", purchasePrice:"Purchase price", totalCost:"Total cost", unitMappingsHint:"Add a secondary unit and set its conversion factor to the base unit.", total:"Total Items", active:"Active Items",
     create:"Save Item", cancel:"Cancel", nameAr:"Arabic Name", nameEn:"English Name", basicDetails:"Basic details", imageSection:"Item image",
     sizes:"Sizes (comma separated)", colors:"Colors (comma separated)", variantCount:"variant(s)",size:"Size",color:"Color",addVariant:"Add Variant",saveBarcode:"Save Barcode",movement:"Item Movement",movements:"Movements",movementReport:"Item Movement Report",runningBalance:"Running Balance",sourceDocument:"Source Document",noMovements:"No movements for this item.",
     noVariants:"No variants", required:"Enter item code, Arabic name and base unit.",
@@ -94,13 +94,15 @@ export default function ProductsPage({ language,canWrite=false,isActive=true }: 
   const productPageSize=100;
   const [units, setUnits] = useState<UnitRow[]>([]);
   const [productTypes,setProductTypes]=useState<ProductTypeOption[]>([]);
+ const [productCosts,setProductCosts]=useState<Record<string,{unitCost:number;totalCost:number}>>({});
+ const [baseCurrency,setBaseCurrency]=useState("EGP");
   const [warehouses,setWarehouses]=useState<WarehouseOption[]>([]);
   const [query, setQuery] = useState("");
   const [dateRange,setDateRange]=useState({from:"",to:""});
   const [filter, setFilter] = useState("all");
   const [sortKey,setSortKey]=useState("balance");
   const [sortDirection,setSortDirection]=useState<"asc"|"desc">("desc");
-  const [visibleColumns,setVisibleColumns]=useState<Record<string,boolean>>({image:true,sku:true,name:true,kind:true,unit:true,barcode:true,reorder:true,balance:true,variants:true,unitMappings:true,active:true,actions:true});
+  const [visibleColumns,setVisibleColumns]=useState<Record<string,boolean>>({image:true,sku:true,name:true,kind:true,unit:true,barcode:true,reorder:true,balance:true,purchasePrice:true,totalCost:true,variants:true,unitMappings:true,active:true,actions:true});
   const [showColumnPicker,setShowColumnPicker]=useState(false);
   const [showForm, setShowForm] = useState(false);
   const [selected, setSelected] = useState<ProductView | null>(null);
@@ -192,6 +194,8 @@ export default function ProductsPage({ language,canWrite=false,isActive=true }: 
     setLoading(true); setError("");
     try {
       const scope=await getErpScope();
+      const orgResult=await client.from("organizations").select("base_currency").eq("id",scope.organizationId).single();
+      if(!orgResult.error)setBaseCurrency(orgResult.data?.base_currency||"EGP");
       const needle=query.trim().replace(/[,%()]/g," ").trim();
       const cacheKey="products:"+scope.userId+":"+scope.organizationId+":"+scope.branchId+":"+JSON.stringify({needle,filter,dateRange,sortKey,sortDirection});
       const snapshot=await getOrLoadCached(cacheKey,async()=>{
@@ -214,16 +218,22 @@ export default function ProductsPage({ language,canWrite=false,isActive=true }: 
         for (const result of [p,u,w,pt,activeCount,variantCount]) if(result.error) throw result.error;
         const productRows=(p.data||[]) as Array<ProductRow & {variant_count:number}>;
         const productIds=productRows.map(item=>item.id);
-        const [variants,balanceRows]=await Promise.all([
+        const [variants,balanceRows,costRows]=await Promise.all([
           productIds.length
             ? fetchRowsInChunks<VariantRow>((chunk)=>client.from("product_variants").select("id,product_id,size_code,color_code,barcode,attributes").in("product_id",chunk),productIds)
             : {data:[],error:null},
-          productIds.length?(client as any).rpc("product_branch_balances",{p_branch_id:scope.branchId,p_product_ids:productIds}):{data:[],error:null}
+          productIds.length?(client as any).rpc("product_branch_balances",{p_branch_id:scope.branchId,p_product_ids:productIds}):{data:[],error:null},
+          productIds.length?fetchRowsInChunks<any>((chunk)=>(client as any).from("inventory_valuation").select("product_id,quantity_on_hand,average_unit_cost,inventory_value").eq("branch_id",scope.branchId).in("product_id",chunk),productIds):{data:[],error:null}
         ]);
         if(variants.error)throw variants.error;
         if(balanceRows.error)throw balanceRows.error;
+        if(costRows.error)throw costRows.error;
         const balances:Record<string,number>={};
         for(const row of balanceRows.data||[])balances[row.product_id]=(balances[row.product_id]||0)+Number(row.quantity_on_hand||0);
+        const costBuckets:Record<string,{qty:number;value:number}>={};
+        for(const row of costRows.data||[]){const bucket=costBuckets[row.product_id]||{qty:0,value:0};bucket.qty+=Number(row.quantity_on_hand||0);bucket.value+=Number(row.inventory_value||0);costBuckets[row.product_id]=bucket;}
+        const costs:Record<string,{unitCost:number;totalCost:number}>={};
+        for(const [id,bucket] of Object.entries(costBuckets))costs[id]={unitCost:bucket.qty>0?bucket.value/bucket.qty:0,totalCost:bucket.value};
         const variantsByProduct=new Map<string,VariantRow[]>();
         for(const variant of variants.data||[]){
           const rows=variantsByProduct.get(variant.product_id)||[];
@@ -232,13 +242,13 @@ export default function ProductsPage({ language,canWrite=false,isActive=true }: 
         return {
           products:productRows.map(item=>({...item,variants:variantsByProduct.get(item.id)||[]})),
           productTotal:p.count||0,activeProductTotal:activeCount.count||0,variantTotal:variantCount.count||0,
-          units:u.data||[],productTypes:pt.data||[],warehouses:w.data||[],balances
+          units:u.data||[],productTypes:pt.data||[],warehouses:w.data||[],balances,costs
         };
       },{force,ttlMs:5*60*1000});
       setProducts(snapshot.products);
       setProductTotal(snapshot.productTotal);setActiveProductTotal(snapshot.activeProductTotal);setVariantTotal(snapshot.variantTotal);
       setProductOffset(snapshot.products.length);setHasMoreProducts(snapshot.productTotal>snapshot.products.length);
-      setUnits(snapshot.units);setProductTypes(snapshot.productTypes);setWarehouses(snapshot.warehouses);setProductBalances(snapshot.balances||{});
+      setUnits(snapshot.units);setProductTypes(snapshot.productTypes);setWarehouses(snapshot.warehouses);setProductBalances(snapshot.balances||{});setProductCosts(snapshot.costs||{});
     } catch(loadError) {
       setError(getDatabaseError(loadError,language));
     } finally {
@@ -265,7 +275,8 @@ export default function ProductsPage({ language,canWrite=false,isActive=true }: 
       const variantPage=ids.length?await fetchRowsInChunks<VariantRow>((chunk)=>(supabase as any).from("product_variants").select("id,product_id,size_code,color_code,barcode,attributes").in("product_id",chunk),ids):{data:[],error:null};
       if(variantPage.error)throw variantPage.error;
       const moreBalances:Record<string,number>={};
-      if(ids.length){const scope=await getErpScope();const balancePage=await (supabase as any).rpc("product_branch_balances",{p_branch_id:scope.branchId,p_product_ids:ids});if(balancePage.error)throw balancePage.error;for(const row of balancePage.data||[])moreBalances[row.product_id]=(moreBalances[row.product_id]||0)+Number(row.quantity_on_hand||0);setProductBalances(current=>({...current,...moreBalances}));}
+      const moreCosts:Record<string,{unitCost:number;totalCost:number}>={};
+      if(ids.length){const scope=await getErpScope();const [balancePage,costPage]=await Promise.all([(supabase as any).rpc("product_branch_balances",{p_branch_id:scope.branchId,p_product_ids:ids}),fetchRowsInChunks<any>((chunk)=>(supabase as any).from("inventory_valuation").select("product_id,quantity_on_hand,average_unit_cost,inventory_value").eq("branch_id",scope.branchId).in("product_id",chunk),ids)]);if(balancePage.error)throw balancePage.error;if(costPage.error)throw costPage.error;for(const row of balancePage.data||[])moreBalances[row.product_id]=(moreBalances[row.product_id]||0)+Number(row.quantity_on_hand||0);const buckets:Record<string,{qty:number;value:number}>={};for(const row of costPage.data||[]){const bucket=buckets[row.product_id]||{qty:0,value:0};bucket.qty+=Number(row.quantity_on_hand||0);bucket.value+=Number(row.inventory_value||0);buckets[row.product_id]=bucket;}for(const [id,bucket] of Object.entries(buckets))moreCosts[id]={unitCost:bucket.qty>0?bucket.value/bucket.qty:0,totalCost:bucket.value};setProductBalances(current=>({...current,...moreBalances}));setProductCosts(current=>({...current,...moreCosts}));}
       const byProduct=new Map<string,VariantRow[]>();
       for(const variant of variantPage.data||[]){const list=byProduct.get(variant.product_id)||[];list.push(variant);byProduct.set(variant.product_id,list);}
       setProducts(current=>{const existing=new Set(current.map(row=>row.id));return [...current,...rows.filter(row=>!existing.has(row.id)).map(row=>({...row,variants:byProduct.get(row.id)||[]}))];});
@@ -281,13 +292,20 @@ export default function ProductsPage({ language,canWrite=false,isActive=true }: 
   useEffect(()=>()=>{ if(pendingImageUrl) URL.revokeObjectURL(pendingImageUrl); },[pendingImageUrl]);
 
   const filtered=products;
-  const sorted=useMemo(()=>sortKey==="balance"?[...products].sort((a,b)=>{const diff=Number(productBalances[a.id]||0)-Number(productBalances[b.id]||0);return (sortDirection==="asc"?diff:-diff)||a.sku.localeCompare(b.sku);}):products,[products,sortKey,sortDirection,productBalances]);
+  const sorted=useMemo(()=>{
+    if(sortKey!=="balance"&&sortKey!=="purchasePrice"&&sortKey!=="totalCost")return products;
+    return [...products].sort((a,b)=>{
+      const left=sortKey==="balance"?Number(productBalances[a.id]||0):sortKey==="purchasePrice"?Number(productCosts[a.id]?.unitCost||0):Number(productCosts[a.id]?.totalCost||0);
+      const right=sortKey==="balance"?Number(productBalances[b.id]||0):sortKey==="purchasePrice"?Number(productCosts[b.id]?.unitCost||0):Number(productCosts[b.id]?.totalCost||0);
+      const diff=left-right;return (sortDirection==="asc"?diff:-diff)||a.sku.localeCompare(b.sku);
+    });
+  },[products,sortKey,sortDirection,productBalances,productCosts]);
    const [shownRows,setShownRows]=useState(100);
    useEffect(()=>{setShownRows(100);},[query,filter,dateRange,sortKey,sortDirection]);
    const visibleProducts=useMemo(()=>sorted.slice(0,shownRows),[sorted,shownRows]);
   const kindLabel = (kind: string) => productTypes.find(type=>type.code===kind)?.[ar?"name_ar":"name_en"]||productTypes.find(type=>type.code===kind)?.name_ar||kind;
 
-  const labels:Record<string,string>={image:ar?"الصورة":"Image",sku:t.sku,name:t.name,kind:t.kind,unit:t.unit,barcode:t.barcode,reorder:t.reorder,balance:ar?"الرصيد الحالي":"Current Balance",variants:t.variants,unitMappings:t.unitMappings,active:t.active,actions:t.actions};
+  const labels:Record<string,string>={image:ar?"الصورة":"Image",sku:t.sku,name:t.name,kind:t.kind,unit:t.unit,barcode:t.barcode,reorder:t.reorder,balance:ar?"الرصيد الحالي":"Current Balance",purchasePrice:t.purchasePrice,totalCost:t.totalCost,variants:t.variants,unitMappings:t.unitMappings,active:t.active,actions:t.actions};
   function toggleSort(key:string){if(sortKey!==key){setSortKey(key);setSortDirection("desc");}else if(sortDirection==="desc")setSortDirection("asc");else{setSortKey("balance");setSortDirection("desc");}}
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -454,18 +472,18 @@ export default function ProductsPage({ language,canWrite=false,isActive=true }: 
           <option value="all">{t.all}</option>{productTypes.map(type=><option key={type.code} value={type.code}>{ar?type.name_ar:(type.name_en||type.name_ar)}</option>)}
         </select>
       </div>
-      <div className="table-wrap"><table><thead><tr>{visibleColumns.image!==false&&<th aria-label={ar?"صورة الصنف":"Item image"}/>}{(["sku","name","kind","unit","barcode","reorder","balance","variants","unitMappings","active"] as const).filter(key=>visibleColumns[key]).map(key=><th key={key}><button type="button" className={`table-sort-button${sortKey===key?" active":""}`} onClick={()=>toggleSort(key)} aria-label={`${labels[key]}: ${sortKey===key?(sortDirection==="asc"?"ascending":"descending"):"sort"}`}>{labels[key]}</button></th>)}{visibleColumns.actions&&<th>{t.actions}</th>}</tr></thead>
+      <div className="table-wrap"><table><thead><tr>{visibleColumns.image!==false&&<th aria-label={ar?"صورة الصنف":"Item image"}/>}{(["sku","name","kind","unit","barcode","reorder","balance","purchasePrice","totalCost","variants","unitMappings","active"] as const).filter(key=>visibleColumns[key]).map(key=><th key={key}><button type="button" className={`table-sort-button${sortKey===key?" active":""}`} onClick={()=>toggleSort(key)} aria-label={`${labels[key]}: ${sortKey===key?(sortDirection==="asc"?"ascending":"descending"):"sort"}`}>{labels[key]}</button></th>)}{visibleColumns.actions&&<th>{t.actions}</th>}</tr></thead>
         <tbody>{visibleProducts.map(p=><tr key={p.id} title={t.movement} style={{cursor:"pointer"}} onClick={e=>{if((e.target as HTMLElement).closest("button,a,input,select,textarea,label,[role='button']"))return;setMovementProduct(p);}}>
           <td data-label={labels.image}>{visibleColumns.image!==false&&productImages[p.id]&&<ProductImageButton label={`${ar?"عرض صورة":"View image of"} ${ar?p.name_ar:(p.name_en||p.name_ar)}`} onOpen={()=>setImageViewer({url:productImages[p.id],title:ar?p.name_ar:(p.name_en||p.name_ar),mime:"image/jpeg"})}/>}</td>
           {visibleColumns.sku&&<td data-label={t.sku} className="document-number">{shortDocumentNumber(p.sku)}</td>}
           {visibleColumns.name&&<td data-label={t.name} className="product-name-cell">{canWrite?<button type="button" className="product-name-link" title={t.edit} aria-label={`${t.edit}: ${ar?p.name_ar:(p.name_en||p.name_ar)}`} onClick={e=>{e.stopPropagation();openEdit(p);}}><strong>{ar?p.name_ar:(p.name_en||p.name_ar)}</strong></button>:<strong>{ar?p.name_ar:(p.name_en||p.name_ar)}</strong>}</td>}
           {visibleColumns.kind&&<td data-label={t.kind}><span className="type-chip" title={`${t.canManufacture}: ${p.can_manufacture===null||p.can_manufacture===undefined?t.unclassified:p.can_manufacture?t.yesOpt:t.noOpt} · ${t.canPurchaseReady}: ${p.can_purchase_ready===null||p.can_purchase_ready===undefined?t.unclassified:p.can_purchase_ready?t.yesOpt:t.noOpt}`}>{kindLabel(p.product_kind)}</span></td>}
           {visibleColumns.unit&&<td data-label={t.unit}>{units.find(u=>u.code===p.base_unit)?.[ar?"name_ar":"name_en"] ?? p.base_unit}</td>}
-          {visibleColumns.barcode&&<td data-label={t.barcode}>{p.barcode||"—"}</td>}{visibleColumns.reorder&&<td data-label={t.reorder} className={((Number(p.reorder_level))<0?"negative-value":"")}>{Number(p.reorder_level).toLocaleString("en-US")}</td>}{visibleColumns.balance&&<td data-label={labels.balance} className={((Number(productBalances[p.id]||0))<0?"negative-value":"")}>{p.product_kind==="service"?"—":<button type="button" className="balance-value-link" title={t.movementReport} aria-label={`${t.movementReport}: ${ar?p.name_ar:(p.name_en||p.name_ar)}`} onClick={e=>{e.stopPropagation();setMovementProduct(p);}}>{Number(productBalances[p.id]||0).toLocaleString("en-US",{maximumFractionDigits:3})}</button>}</td>}
+          {visibleColumns.barcode&&<td data-label={t.barcode}>{p.barcode||"—"}</td>}{visibleColumns.reorder&&<td data-label={t.reorder} className={((Number(p.reorder_level))<0?"negative-value":"")}>{Number(p.reorder_level).toLocaleString("en-US")}</td>}{visibleColumns.balance&&<td data-label={labels.balance} className={((Number(productBalances[p.id]||0))<0?"negative-value":"")}>{p.product_kind==="service"?"—":<button type="button" className="balance-value-link" title={t.movementReport} aria-label={`${t.movementReport}: ${ar?p.name_ar:(p.name_en||p.name_ar)}`} onClick={e=>{e.stopPropagation();setMovementProduct(p);}}>{Number(productBalances[p.id]||0).toLocaleString("en-US",{maximumFractionDigits:3})}</button>}</td>}{visibleColumns.purchasePrice&&<td data-label={labels.purchasePrice} className={((Number(productCosts[p.id]?.unitCost||0))<0?"negative-value":"")}>{p.product_kind==="service"?"—":`${Number(productCosts[p.id]?.unitCost||0).toLocaleString("en-US",{minimumFractionDigits:0,maximumFractionDigits:2})} ${currencyLabel(baseCurrency,ar)}`}</td>}{visibleColumns.totalCost&&<td data-label={labels.totalCost} className={((Number(productCosts[p.id]?.totalCost||0))<0?"negative-value":"")}>{p.product_kind==="service"?"—":`${Number(productCosts[p.id]?.totalCost||0).toLocaleString("en-US",{minimumFractionDigits:0,maximumFractionDigits:2})} ${currencyLabel(baseCurrency,ar)}`}</td>}
           {visibleColumns.variants&&<td data-label={t.variants}>{p.product_kind==="finished_good"?<button className="catalog-button icon-only-action" onClick={()=>{setSelected(p);setVariantDraft({size:"",color:""});setError("");}} title={p.variant_count?`${p.variant_count} ${t.variantCount}`:t.variants} aria-label={p.variant_count?`${p.variant_count} ${t.variantCount}`:t.variants}><Layers size={15}/></button>:p.variant_count?<button className="catalog-button icon-only-action" onClick={()=>setSelected(p)} title={`${p.variant_count} ${t.variantCount}`} aria-label={`${p.variant_count} ${t.variantCount}`}><Layers size={15}/></button>:"—"}</td>}
           {visibleColumns.unitMappings&&<td data-label={t.unitMappings}><button className="catalog-button icon-only-action" onClick={()=>void openUnitMappings(p)} title={t.unitMappings} aria-label={t.unitMappings}><ArrowLeftRight size={15}/></button></td>}
           {visibleColumns.active&&<td data-label={t.active}><span className={`stock-pill ${p.is_active?"":"low"}`}>{p.is_active?t.activeLabel:t.inactiveLabel}</span></td>}{visibleColumns.actions&&<td data-label={t.actions}><div className="catalog-actions"><button type="button" className="catalog-button icon-only-action primary" onClick={e=>{e.stopPropagation();printLabels(p);}} title={t.printLabels} aria-label={t.printLabels}><Printer size={15}/></button>{canWrite&&<><button className="catalog-button icon-only-action" disabled={busy} onClick={()=>openEdit(p)} title={t.edit} aria-label={t.edit}><Pencil size={15}/></button><button className="catalog-button icon-only-action" disabled={busy} onClick={()=>void toggleActive(p)} title={p.is_active?t.deactivate:t.activate} aria-label={p.is_active?t.deactivate:t.activate}><Power size={15}/></button></>}</div></td>}
-        </tr>)}</tbody><tfoot><tr>{visibleColumns.image!==false&&<th/>}{visibleColumns.sku&&<th>{ar?"الإجمالي":"Total"}: {sorted.length}</th>}{visibleColumns.name&&<th/>}{visibleColumns.kind&&<th/>}{visibleColumns.unit&&<th/>}{visibleColumns.barcode&&<th/>}{visibleColumns.reorder&&<th>—</th>}{visibleColumns.balance&&<th/>}{visibleColumns.variants&&<th/>}{visibleColumns.unitMappings&&<th/>}{visibleColumns.active&&<th/>}{visibleColumns.actions&&<th/>}</tr></tfoot></table>{visibleProducts.length<sorted.length&&<div className="load-more"><button type="button" className="catalog-button" onClick={()=>setShownRows(v=>v+100)}>{ar?"عرض المزيد":"Show more"} ({visibleProducts.length} / {sorted.length})</button></div>}<div style={{display:"flex",justifyContent:"flex-end",padding:"8px"}}><button type="button" className="catalog-button" onClick={()=>setShowColumnPicker(v=>!v)}>{ar?"اختيار الأعمدة":"Choose columns"}</button></div>{showColumnPicker&&<div style={{display:"flex",flexWrap:"wrap",gap:12,padding:"8px 12px"}}>{Object.entries(labels).map(([key,label])=><label key={key} style={{display:"inline-flex",alignItems:"center",gap:5}}><input type="checkbox" checked={!!visibleColumns[key]} onChange={e=>setVisibleColumns(v=>({...v,[key]:e.target.checked}))}/>{label}</label>)}</div>}
+        </tr>)}</tbody><tfoot><tr>{visibleColumns.image!==false&&<th/>}{visibleColumns.sku&&<th>{ar?"الإجمالي":"Total"}: {sorted.length}</th>}{visibleColumns.name&&<th/>}{visibleColumns.kind&&<th/>}{visibleColumns.unit&&<th/>}{visibleColumns.barcode&&<th/>}{visibleColumns.reorder&&<th>—</th>}{visibleColumns.balance&&<th/>}{visibleColumns.purchasePrice&&<th/>}{visibleColumns.totalCost&&<th/>}{visibleColumns.variants&&<th/>}{visibleColumns.unitMappings&&<th/>}{visibleColumns.active&&<th/>}{visibleColumns.actions&&<th/>}</tr></tfoot></table>{visibleProducts.length<sorted.length&&<div className="load-more"><button type="button" className="catalog-button" onClick={()=>setShownRows(v=>v+100)}>{ar?"عرض المزيد":"Show more"} ({visibleProducts.length} / {sorted.length})</button></div>}<div style={{display:"flex",justifyContent:"flex-end",padding:"8px"}}><button type="button" className="catalog-button" onClick={()=>setShowColumnPicker(v=>!v)}>{ar?"اختيار الأعمدة":"Choose columns"}</button></div>{showColumnPicker&&<div style={{display:"flex",flexWrap:"wrap",gap:12,padding:"8px 12px"}}>{Object.entries(labels).map(([key,label])=><label key={key} style={{display:"inline-flex",alignItems:"center",gap:5}}><input type="checkbox" checked={!!visibleColumns[key]} onChange={e=>setVisibleColumns(v=>({...v,[key]:e.target.checked}))}/>{label}</label>)}</div>}
       {hasMoreProducts&&<div className="table-pagination"><span>{ar?`تم تحميل ${products.length} من ${productTotal} صنف`:`Loaded ${products.length} of ${productTotal} items`}</span><button type="button" className="catalog-button" onClick={loadMoreProducts} disabled={loadingMore}>{loadingMore?(ar?"جارٍ التحميل...":"Loading..."):(ar?"تحميل المزيد":"Load more")}</button></div>}
       {loading&&<div className="empty-state">{t.loading}</div>}
       {!loading&&filtered.length===0&&<div className="empty-state"><AlertTriangle size={19}/><div>{t.empty}</div></div>}
