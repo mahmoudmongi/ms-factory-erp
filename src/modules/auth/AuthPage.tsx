@@ -125,10 +125,14 @@ export default function AuthPage({ client, language, onLanguageChange, logoUrl, 
             const context = (invokeError as { context?: Response }).context;
             if (context?.json) serverMessage = String((await context.json())?.error ?? "");
           } catch { /* fall through to the localized generic message */ }
+          // No server body means the request never completed (offline, DNS, CORS),
+          // so telling the user to re-check the credentials would mislead them.
+          const networkFailure = !serverMessage && !(invokeError as { context?: Response }).context;
           const localizedError =
             serverMessage === "Invalid username or password" ? t.invalidCredentials :
             serverMessage === "Too many login attempts. Try again later." ? translations[language].tooManyAttempts :
             serverMessage === "Authentication service is temporarily unavailable" ? translations[language].loginUnavailable :
+            networkFailure ? translations[language].loginNetwork :
             serverMessage || t.error;
           throw new Error(localizedError);
         }
