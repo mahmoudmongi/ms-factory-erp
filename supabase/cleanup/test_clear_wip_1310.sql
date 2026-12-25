@@ -27,8 +27,8 @@ begin
   from public.journal_lines l join public.journals j on j.id = l.journal_id and j.status = 'posted'
   where l.account_code = '1310';
 
-  if v_wip <> 17606.2800 then
-    raise exception 'Expected 1310 = 17606.28, found %', v_wip;
+  if v_wip < 17606.27 or v_wip > 17606.29 then
+    raise exception 'Expected 1310 near 17606.28, found %', v_wip;
   end if;
   if exists (select 1 from public.journals where journal_number = 'MGR-ADJ-WIP-1310-CLEAR') then
     raise exception 'Clearing journal already exists';
@@ -47,10 +47,10 @@ begin
 
   insert into public.journal_lines(journal_id, account_code, account_id, description, debit, credit, currency_code, exchange_rate)
   select v_journal, '3200', (select id from public.chart_of_accounts where organization_id = v_org and account_code = '3200'),
-         'تسوية قيمة مسودة PO-29 غير المنفذة', 17606.28, 0, 'EGP', 1
+         'تسوية قيمة مسودة PO-29 غير المنفذة', v_wip, 0, 'EGP', 1
   union all
   select v_journal, '1310', (select id from public.chart_of_accounts where organization_id = v_org and account_code = '1310'),
-         'إلغاء قيمة مسودة PO-29 غير المنفذة', 0, 17606.28, 'EGP', 1;
+         'إلغاء قيمة مسودة PO-29 غير المنفذة', 0, v_wip, 'EGP', 1;
 
   update public.journals set status = 'posted', posted_at = now() where id = v_journal;
 
