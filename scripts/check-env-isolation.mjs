@@ -8,6 +8,56 @@ const root = process.cwd();
 const examplePath = join(root, '.env.example');
 const localPath = join(root, '.env.local');
 
+// Connection URLs are never printed: only the 20-char project ref is compared.
+function projectRefFromDatabaseUrl(raw) {
+  let parsed;
+  try {
+    parsed = new URL(raw);
+  } catch {
+    return '';
+  }
+  if (parsed.protocol !== 'postgres:' && parsed.protocol !== 'postgresql:') return '';
+  const host = parsed.hostname.toLowerCase();
+  const fromHost = host.match(/^(?:db\.)?([a-z0-9]{20})\.supabase\.co$/)?.[1];
+  if (fromHost) return fromHost;
+  // Pooler style: postgres.<ref>@...pooler.supabase.com
+  let user = '';
+  try {
+    user = decodeURIComponent(parsed.username || '');
+  } catch {
+    return '';
+  }
+  return user.toLowerCase().match(/^[a-z_][a-z0-9_]*\.([a-z0-9]{20})$/)?.[1] ?? '';
+}
+
+function databaseProject(envName) {
+  const raw = (process.env[envName] ?? '').trim();
+  if (!raw) return { name: envName, ref: '' };
+  const ref = projectRefFromDatabaseUrl(raw);
+  if (!ref) {
+    // Local or self-hosted Postgres is legitimate; nothing to compare against.
+    console.log(`Note: ${envName} does not resolve to a Supabase project ref; project comparison skipped.`);
+  }
+  return { name: envName, ref };
+}
+
+const testTarget = databaseProject('TEST_DATABASE_URL');
+const productionTarget = databaseProject('PRODUCTION_DATABASE_URL');
+const targetProblems = [];
+if (testTarget.ref === PRODUCTION_PROJECT) {
+  targetProblems.push(`FAIL TEST_DATABASE_URL: targets the Production project (${PRODUCTION_PROJECT}). Test writes would hit real data.`);
+}
+if (productionTarget.ref === QA_TEST_PROJECT) {
+  targetProblems.push(`FAIL PRODUCTION_DATABASE_URL: targets the QA/Test project (${QA_TEST_PROJECT}); environments are swapped.`);
+}
+if (testTarget.ref && testTarget.ref === productionTarget.ref) {
+  targetProblems.push(`FAIL TEST_DATABASE_URL and PRODUCTION_DATABASE_URL: both resolve to the same project (${testTarget.ref}).`);
+}
+if (targetProblems.length > 0) {
+  for (const problem of targetProblems) console.error(problem);
+  process.exit(1);
+}
+
 if (existsSync(examplePath)) {
   const example = readFileSync(examplePath, 'utf8');
   const url = example.match(/^\s*VITE_SUPABASE_URL\s*=\s*(.+)$/m)?.[1]?.trim();

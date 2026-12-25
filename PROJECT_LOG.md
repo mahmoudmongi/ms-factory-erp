@@ -1,3 +1,13 @@
+## 2026-12-25 (تكملة 4) — إغلاق P1: حارس عزل البيئتين يقارن مشروعي قاعدة البيانات
+
+- **التحقق أولًا (شرط بند P1):** `TEST_DATABASE_URL` ⇒ `postgres.kgnucuzqiauufyiageez` و`PRODUCTION_DATABASE_URL` ⇒ `postgres.zscquwqjcjdzswbwzvsc` — أي أن ثغرة SEC-01 (Test على الإنتاج) **مُصلَحة فعلًا**، فلم تُنفَّذ أي خطوة DDL بلا تحقق، ولم يُكتب شيء على قاعدة البيانات في هذه الدفعة.
+- **الحارس الموسّع `scripts/check-env-isolation.mjs`:** كان يفحص `.env.example`/`.env.local` فقط. أُضيف فحص لمتغيّري الاتصال: يستخرج مرجع المشروع (20 حرفًا) من النطاق `db.<ref>.supabase.co` أو من اسم مستخدم الـpooler `postgres.<ref>@…pooler.supabase.com`، و**يفشل** في ثلاث حالات: `TEST_DATABASE_URL` على مشروع الإنتاج، `PRODUCTION_DATABASE_URL` على مشروع Test (بيئتان مقلوبتان)، أو تطابق المشروعين. لا يُطبع أي رابط اتصال أو كلمة مرور — المقارنة بالمرجع فقط. رابط Postgres محلي/غير Supabase يُتخطّى برسالة توضيحية (لا يعطّل التطوير المحلي)، وغياب المتغيّرين يُبقي السلوك القديم (وهذا حال CI حاليًا).
+- **الاختبارات `scripts/check-env-isolation-tests.mjs`:** 8 حالات جديدة (تطابق المشروعين، Test على الإنتاج، بيئتان مقلوبتان، اتصال مباشر `db.<ref>`، Production على Test، Postgres محلي يمر، وعدم تسرّب الرابط/كلمة المرور في المخرجات) وأصبحت معزولة عن `TEST_DATABASE_URL`/`PRODUCTION_DATABASE_URL` الموروثة من بيئة التشغيل.
+- **إثبات سلبي حيّ:** تمرير رابط مشروع الإنتاج في `TEST_DATABASE_URL` ⇒ `exit=1` مع `FAIL TEST_DATABASE_URL: targets the Production project (zscquwqjcjdzswbwzvsc)`.
+- **التحقق الموثَّق:** `npm run check:env-isolation` ✅ · `npm run check:env-isolation-tests` ✅ · `npm run check:all` ✅ (74) · `npm run test:db` ✅ **167/167** (`fail 0`، `duration_ms` 271,977).
+- **ملاحظة بيئية:** `node_modules` كانت فارغة فأول تشغيل لـ`test:db` فشل بـ`ERR_MODULE_NOT_FOUND: @electric-sql/pglite` (34/34 ملفًا)؛ بعد `npm ci` صار التشغيل 167/167.
+- **لم يُنفَّذ (يحتاج موافقة):** تمرير سرّي `TEST_DATABASE_URL`/`PRODUCTION_DATABASE_URL` إلى خطوة `check:env-isolation` في CI — بدونه الحارس فعّال في بيئة العمل فقط، وسرّ GitHub لا يُقرأ من هنا (`403`). لا تعديل على migrations أو بيانات أو نشر.
+
 ## 2026-12-25 (تكملة 3) — تخطيط حقول الشركة بعرض مضغوط + نشر المعاينة والإنتاج
 
 - **طلب المالك:** الحقول في «بيانات الشركة» كانت مفرودة بعرض الشاشة والـcheckbox بعيد عن حقله. المطلوب: صف واحد، مربعات أصغر، والـcheckbox تحت كل حقل.
