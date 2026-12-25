@@ -288,3 +288,18 @@ never open PRs/branches.
 - **Local builds without `.env.local` carry no Supabase URL** (Vite only loads `.env*`, not `.env.example`),
   so `npm run build` output must not be deployed; visual verification needs the `preview-deploy.yml`
   workflow (workflow_dispatch) which builds with repo secrets.
+
+## Post-fix verification 2026-12-25 (F7/F8 live)
+- Test now owns `parties.address` + `organizations.financial_period_headroom_days` (applied one-by-one with
+  `test-migrate.yml`; `private.ensure_financial_period_health` and trigger `organizations_apply_period_headroom`
+  were created by the headroom migration even though `20261225110000` was never applied to Test).
+- The amount/currency join needed three more patterns beyond `currencyLabel(`: `</span> <span
+  className="currency-suffix">` (24), `} <span className="currency-suffix">` (25) and the compact
+  `" "+currencyLabel(` (14). Verified on the preview: 693 amount+currency pairs, 0 split, at 390/902/1440.
+- `supabase-js` puts the fetch error itself on `FunctionsHttpError`/`FunctionsFetchError.context`, so testing
+  `context` for truthiness never detects a network failure - require `context instanceof Response`.
+- `scripts/check-contrast.mjs` is now part of `check:all` (75 checks): 22 token pairs >= 4.5:1 in both themes.
+  Three light tokens had to be darkened (muted #5f6e84, success #127a53, warning #96600f).
+- **Open bug F9:** `close_financial_period` trims with `current_date` (UTC) while everything else uses
+  Africa/Cairo, so `tests/db/financial-period-renewal.test.mjs` fails between 22:00 and 24:00 UTC. Needs a new
+  migration on Test+Production; it is the only reason CI is red on e05a30f/44121f8.
