@@ -2512,14 +2512,37 @@ html body #root .settings-panel td select { width: 100%; min-width: 0; box-sizin
 .attachment-viewer-actions { display: inline-flex; align-items: center; gap: 6px; flex: 0 0 auto; }
 .attachment-viewer-image { display: block; width: 100%; height: auto; max-height: calc(100dvh - 150px); object-fit: contain; border-radius: 8px; background: #fff; }
 .attachment-viewer-frame { display: block; width: 100%; height: min(74dvh, 900px); border: 1px solid var(--erp-border); border-radius: 8px; background: #fff; }
-.product-image-field { display: flex; flex-direction: column; gap: 8px; }
-.product-image-field img { width: 120px; height: 120px; object-fit: cover; border-radius: 10px; border: 1px solid var(--erp-border); background: #fff; }
 .product-image-check { display: inline-flex !important; flex-direction: row; align-items: center; gap: 7px; }
-.product-barcode-row { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 14px; }
-.product-barcode-field { flex: 1 1 260px; min-width: 0; }
 .product-barcode-input-row { display: flex; align-items: center; gap: 8px; }
 .product-barcode-input-row input { flex: 1; min-width: 0; }
-.product-image-inline { flex: 1 1 260px; min-width: 0; }
+
+/* Product editor: four short fields per row on desktop, with the image
+   controls grouped in one compact panel instead of splitting the barcode row. */
+html body #root .product-editor-modal.wide { width: min(1040px, calc(100vw - 32px)); }
+html body #root .product-editor-modal .catalog-form { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px 14px; align-items: start; }
+.product-editor-modal .product-field { align-content: start; gap: 4px; }
+.product-editor-modal .product-field-span2 { grid-column: span 2; }
+.product-editor-modal .product-field-barcode { grid-column: span 3; }
+.product-editor-modal .product-field-hint { color: var(--erp-muted); font-size: 10.5px; line-height: 1.45; }
+.product-image-panel { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border: 1px solid var(--erp-border); border-radius: 10px; background: var(--erp-surface-2, #f7f9fc); }
+.product-image-copy { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.product-image-copy strong { color: var(--erp-text); font-size: 13px; }
+.product-image-copy small { max-width: 72ch; color: var(--erp-muted); font-size: 11px; line-height: 1.5; }
+.product-image-body { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.product-image-preview { display: grid; place-items: center; width: 76px; height: 76px; border: 1px solid var(--erp-border); border-radius: 9px; background: #fff; color: var(--erp-muted); overflow: hidden; }
+.product-image-preview img { width: 100%; height: 100%; object-fit: cover; }
+.product-image-actions { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+.product-image-actions .catalog-button { min-height: 34px; }
+.product-image-field .product-image-delete { padding: 5px 9px; line-height: 1; }
+html[data-theme="dark"] .product-image-panel { background: #111c30; }
+html[data-theme="dark"] .product-image-preview { background: #0d1526; }
+@media (max-width: 900px) {
+  html body #root .product-editor-modal .catalog-form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .product-editor-modal .product-field-barcode { grid-column: 1 / -1; }
+}
+@media (max-width: 650px) {
+  .product-editor-modal .product-field-span2, .product-editor-modal .product-field-barcode { grid-column: 1 / -1; }
+}
 .product-name-link, .balance-value-link { background: none; border: 0; padding: 0; margin: 0; min-height: 0; font: inherit; color: inherit; cursor: pointer; text-align: start; }
 .product-name-link:hover strong, .balance-value-link:hover { text-decoration: underline; }
 @media (max-width: 760px) {
@@ -2527,10 +2550,6 @@ html body #root .settings-panel td select { width: 100%; min-width: 0; box-sizin
   .attachment-viewer-frame { height: 72dvh; }
   .attachment-viewer-image { max-height: 70dvh; }
 }
-
-/* Small trash icon beside the product image in the product editor:
-   compact padding so the icon button stays beside the thumbnail. */
-.product-image-field .product-image-delete { padding: 5px 9px; line-height: 1; }
 
 /* Dashboard quick-action shortcuts: compact wrapping row of buttons under
    the page heading; which shortcuts appear and their order come from the
