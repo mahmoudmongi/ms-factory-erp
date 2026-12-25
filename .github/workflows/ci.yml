@@ -60,17 +60,44 @@ jobs:
     # Replays every Supabase migration on a disposable in-process Postgres
     # (PGlite) and asserts accounting balances and branch-scoped RLS.
     # Never connects to a real QA or Production Supabase project.
+    # Costs ~14 min of CPU (160 end-to-end posting tests), so documentation-only
+    # pushes skip the suite; any DB-, RPC-, script- or frontend-contract change runs it.
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - name: Detect database-relevant changes
+        id: changes
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.before }}
+          HEAD_SHA: ${{ github.sha }}
+        run: |
+          if [ "$EVENT" != "push" ] || [ -z "$BASE_SHA" ]; then echo "db=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          base="$BASE_SHA"
+          if [ "$base" = "0000000000000000000000000000000000000000" ] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then base="HEAD^"; fi
+          git diff --name-only "$base" "$HEAD_SHA"
+          if git diff --name-only "$base" "$HEAD_SHA" | grep -Eq '^(supabase/|tests/db/|scripts/|src/|package\.json$|package-lock\.json$|vite\.config\.ts$|tsconfig[^/]*\.json$|wrangler[^/]*\.jsonc$|\.github/workflows/ci\.yml$)'; then
+            echo "db=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "db=false" >> "$GITHUB_OUTPUT"
+          fi
       - name: Setup Node
+        if: steps.changes.outputs.db == 'true'
         uses: actions/setup-node@v4
         with:
           node-version: 20
       - name: Install dependencies
+        if: steps.changes.outputs.db == 'true'
         run: npm ci
       - name: Verify environment isolation (no Production Supabase URL)
+        if: steps.changes.outputs.db == 'true'
         run: npm run check:env-isolation
       - name: Run database accounting + RLS invariants
+        if: steps.changes.outputs.db == 'true'
         run: npm run test:db
+      - name: Report skipped suite
+        if: steps.changes.outputs.db != 'true'
+        run: echo "No database-relevant files changed; skipping the full PGlite suite."
