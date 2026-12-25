@@ -95,3 +95,6 @@ Edge: `deno install --config supabase/functions/deno.json` ثم `deno check --co
 
 ## 9) ملفات الاستمرارية القائمة (لم تُحذف ولم تُستبدل)
 `README.md` · `PROJECT_RULES.md` · `AGENTS.md` · `PROJECT_LOG.md` · `docs/DELIVERY_ROADMAP.md` · `docs/EXECUTION-CONTINUITY.md` · `docs/project-context/MASTER_CONTEXT.md` — وثائق سلطة/قرار. **`docs/project-knowledge/`** هي مرجع الدراسة الهندسية (هذا الملف مدخلها).
+
+## نقطة الاستئناف بين الجلسات
+- `17-WORK-HANDOVER.md` — أحدث حالة تنفيذ + البنود المفتوحة + قواعد + أدوات جاهزة. **اقرأه أولًا في أي جلسة جديدة**.
