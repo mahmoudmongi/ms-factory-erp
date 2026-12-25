@@ -327,9 +327,9 @@ if(request===reportRequestRef.current)loadedReportKeyRef.current=cacheKey;
   :report==="returns"||report==="treasury"||report==="payroll"?[{field:"category",label:t.category,kind:"select"},{field:"amountRange",label:t.amount,kind:"amountRange"}]
   :[{field:"document",label:t.document,kind:"text"},{field:"amountRange",label:t.amount,kind:"amountRange"}];
  const fmt=(n:number)=>n.toLocaleString("en-US",{minimumFractionDigits:0,maximumFractionDigits:1});
- const money=(n:number)=>fmt(n)+" "+currencyLabel(baseCurrency,ar);
- const rowMoney=(n:number,currency?:string)=>fmt(n)+" "+currencyLabel(currency||baseCurrency,ar);
-  const moneyNode=(n:number)=><><span className={n<0?"negative-value":""}>{fmtMoneyTrimmed(n)}</span> <span className="currency-suffix">{currencyLabel(baseCurrency,ar)}</span></>;
+ const money=(n:number)=>fmt(n)+"\u00A0"+currencyLabel(baseCurrency,ar);
+ const rowMoney=(n:number,currency?:string)=>fmt(n)+"\u00A0"+currencyLabel(currency||baseCurrency,ar);
+  const moneyNode=(n:number)=><><span className={n<0?"negative-value":""}>{fmtMoneyTrimmed(n)}</span>{"\u00A0"}<span className="currency-suffix">{currencyLabel(baseCurrency,ar)}</span></>;
  const statusText=(s:string)=>s==="posted"?t.posted:s==="released"?t.released:s==="pending"?(ar?"متأخر":"Overdue"):s==="completed"?t.completed:s==="cancelled"?t.cancelled:s==="in_progress"?t.inProgress:s==="sent"?t.inProgress:s==="draft"?(ar?"مسودة":"Draft"):s==="approved"?(ar?"معتمد":"Approved"):s==="open"?(ar?"مفتوح":"Open"):s==="settled"?t.settled:s==="partial"?t.partial:s==="unpaid"?t.unpaid:"—";
  const heading=t[report];
  const asOfReport=report==="inventory"||report==="balanceSheet"||report==="financialPosition"||report==="arAging"||report==="apAging"||report==="partyAging"||report==="lowStock"||report==="treasuryBalances";
