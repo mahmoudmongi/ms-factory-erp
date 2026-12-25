@@ -609,7 +609,14 @@ export default function App() {
           if (legacyCards) setDashboardCardKeys(legacyCards);
         }
         if (Array.isArray(prefs.dashboardChartKeys)) setDashboardChartKeys(prefs.dashboardChartKeys);
-        if (Array.isArray(prefs.dashboardShortcutKeys)) setDashboardShortcutKeys(prefs.dashboardShortcutKeys);
+        if (Array.isArray(prefs.dashboardShortcutKeys)) {
+          const migrationKey = "ms-factory-shortcuts-subcontracting-v1";
+          const stored = prefs.dashboardShortcutKeys;
+          if (localStorage.getItem(migrationKey) !== "1" && !stored.includes("subcontractingOrder")) {
+            setDashboardShortcutKeys([...stored, "subcontractingOrder"]);
+            localStorage.setItem(migrationKey, "1");
+          } else setDashboardShortcutKeys(stored);
+        }
         if (Array.isArray(prefs.workflowVisibleKeys)) setWorkflowVisibleKeys(prefs.workflowVisibleKeys);
         if (Array.isArray(prefs.navigationOrder)) setNavigationOrder(prefs.navigationOrder);
         if (Array.isArray(prefs.navigationVisibleKeys)) setNavigationVisibleKeys(prefs.navigationVisibleKeys);
