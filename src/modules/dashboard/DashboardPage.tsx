@@ -376,7 +376,7 @@ export default function DashboardPage({language,onNavigate,widgetKeys,chartKeys,
  const finOrder=(key:string)=>{const i=(financialKeys||[]).indexOf(key);return i<0?999:i;};
   const FinCard=({k,icon:Icon,label,sub,value,order,ready=true,settled=true}:{k:string;icon:any;label:string;sub?:string;value:ReactNode;order?:number;ready?:boolean;settled?:boolean})=>(
     <article className="metric-card metric-card-clickable" role="button" tabIndex={0} aria-busy={!ready} style={order!==undefined?{order}:undefined} onClick={()=>void openDrilldown(k)} onKeyDown={e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();void openDrilldown(k);}}}>
-      <div className="metric-top"><span>{label}</span><div className="metric-icon"><Icon size={19}/></div></div>
+      <div className="metric-top"><span>{label}</span><div className="metric-icon"><Icon size={17}/></div></div>
       <strong>{ready?value:settled?<span className="metric-missing" aria-hidden="true">—</span>:<span className="metric-pending" aria-hidden="true"/>}</strong>
       {sub&&<small>{sub}</small>}
     </article>);
