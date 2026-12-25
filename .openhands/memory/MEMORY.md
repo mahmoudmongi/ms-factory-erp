@@ -253,3 +253,6 @@ never open PRs/branches.
   edit deleted the Environments section and said 479 migrations). Check `git diff HEAD origin/main`
   before trusting or keeping local memory edits; reset --hard origin/main is the safe move when the
   local tree has no own commits (shallow grafted clone blocks `merge --ff-only` with unrelated histories).
+- CI wiring done (commit fb863b7): the db-invariants job passes `TEST_DATABASE_URL`/`PRODUCTION_DATABASE_URL`
+  secrets into `check:env-isolation`. Verified in run 51846956368 — both secrets resolve to distinct
+  Supabase refs (no "does not resolve" note), so the GitHub secrets are correct.
