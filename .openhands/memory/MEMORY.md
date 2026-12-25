@@ -308,3 +308,10 @@ never open PRs/branches.
 - **`production-migrate.yml` never writes `supabase_migrations.schema_migrations`**, so Production's ledger
   stops at 20261225103000 even though 20261225110000/120000 objects are live. Trust `pg_proc`/`information_schema`
   over the ledger when judging what Production has; do not hand-edit the ledger.
+
+## Production rollout of the UI pass (2026-12-25)
+- `production-deploy.yml` run 51866451469 deployed a409ac7; live assets `index-B3VRGaxR.js` / `index-DVAXrueo.css`.
+- Live acceptance: 387 amount+currency pairs across 7 pages x 3 viewports, 0 split; sales register KPIs 155/155/0
+  (matches `documents`) in ~11s; `--erp-muted` computed `#5f6e84`; `.currency-suffix` floor 11px.
+- The entry chunk (`index-*.js`) carries no page code (pages are lazy chunks), so verify built strings by scanning
+  every chunk the page loaded (`performance.getEntriesByType("resource")`), not just the entry asset.

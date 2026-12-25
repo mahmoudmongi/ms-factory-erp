@@ -1,3 +1,11 @@
+## 2026-12-25 (تكملة 10) — نشر الواجهة على Production وقبول حي
+
+- **النشر:** `production-deploy.yml` (run 51866451469) من `a409ac7` = success؛ الحزمة الحية `/assets/index-B3VRGaxR.js` و`/assets/index-DVAXrueo.css`. الـworkflow تحقق أن الحزمة تشير إلى `zscquwqjcjdzswbwzvsc` ولا تحتوي `kgnucuzqiauufyiageez`.
+- **فحص الحزمة المنشورة:** 18 chunkًا — 25 موضع U+00A0 (`DashboardPage` 24، `money` 1)؛ `--erp-muted` المحسوب = `#5f6e84`؛ `.currency-suffix{font-size:max(11px,.68em)}` موجود.
+- **قبول حي بحساب حقيقي (7 صفحات × 390/902/1440):** 387 زوج «مبلغ+رمز» → **0 انفصال**، لا تجاوز أفقي، لا أخطاء JS (سوى 401 للمسبار المجهول).
+- **عدادات سجل المبيعات على Production:** **155 / 155 / 0** بعد 11.1s — مطابقة للقاعدة (155 فاتورة، كلها مرحّلة)، بدل الصفر الدائم قبل F1.
+- **لم تُمسّ بيانات Production** (نشر واجهة فقط).
+
 ## 2026-12-25 (تكملة 9) — تطبيق F9 على Production والتحقق
 
 - **نسخة احتياطية أولًا:** `backup.yml` (run 51864426565) = success، ثم `production-migrate.yml` (run 51864843161) للهجرة `20261225230000_close_financial_period_cairo_today.sql` = success.
