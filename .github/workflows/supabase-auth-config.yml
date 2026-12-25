@@ -1,0 +1,91 @@
+name: Supabase Auth Config (manual, target-guarded)
+
+# Applies the approved auth settings for one project. It never touches auth.users:
+# existing users, passwords and sessions are untouched; only future sign-ups and
+# password rules change.
+#   test       -> kgnucuzqiauufyiageez (MS-Factory-ERP-QA)
+#   production -> zscquwqjcjdzswbwzvsc (MS-Factory-ERP)
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: "Deployment target"
+        required: true
+        type: choice
+        options: [test, production]
+      confirm:
+        description: "Type APPLY_AUTH_CONFIG to confirm"
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: supabase-auth-config-${{ inputs.target }}
+  cancel-in-progress: false
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Validate request
+        env:
+          TARGET: ${{ inputs.target }}
+          CONFIRM: ${{ inputs.confirm }}
+          REF_NAME: ${{ github.ref }}
+        run: |
+          set -euo pipefail
+          [ "$CONFIRM" = "APPLY_AUTH_CONFIG" ] || { echo "Refusing: confirm must be APPLY_AUTH_CONFIG."; exit 1; }
+          [ "$REF_NAME" = "refs/heads/main" ] || { echo "Refusing: dispatch from main only."; exit 1; }
+          case "$TARGET" in
+            test|production) echo "target=$TARGET" ;;
+            *) echo "Refusing: unknown target '$TARGET'."; exit 1 ;;
+          esac
+      - name: Read current configuration
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          TARGET: ${{ inputs.target }}
+        run: |
+          set -euo pipefail
+          [ -n "${SUPABASE_ACCESS_TOKEN:-}" ] || { echo "Missing SUPABASE_ACCESS_TOKEN secret."; exit 1; }
+          if [ "$TARGET" = "test" ]; then ref="kgnucuzqiauufyiageez"; else ref="zscquwqjcjdzswbwzvsc"; fi
+          echo "--- before ($ref) ---"
+          curl -sS -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+            "https://api.supabase.com/v1/projects/$ref/config/auth" \
+            | jq '{site_url, uri_allow_list, disable_signup, password_min_length, jwt_exp, mailer_autoconfirm}'
+      - name: Apply configuration
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          TARGET: ${{ inputs.target }}
+        run: |
+          set -euo pipefail
+          if [ "$TARGET" = "test" ]; then
+            ref="kgnucuzqiauufyiageez"
+            site="https://ms-factory-erp-dev.msfsys.workers.dev"
+          else
+            ref="zscquwqjcjdzswbwzvsc"
+            site="https://ms-factory-erp.msfsys.workers.dev"
+          fi
+          body=$(jq -n --arg site "$site" '{site_url: $site, uri_allow_list: ($site + "/**"), disable_signup: true, password_min_length: 8}')
+          code=$(curl -sS -o /tmp/patch.json -w "%{http_code}" -X PATCH \
+            -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+            -H "Content-Type: application/json" \
+            -d "$body" \
+            "https://api.supabase.com/v1/projects/$ref/config/auth")
+          echo "PATCH http=$code"
+          [ "$code" = "200" ] || { head -c 400 /tmp/patch.json; echo; exit 1; }
+      - name: Verify configuration
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          TARGET: ${{ inputs.target }}
+        run: |
+          set -euo pipefail
+          if [ "$TARGET" = "test" ]; then ref="kgnucuzqiauufyiageez"; site="https://ms-factory-erp-dev.msfsys.workers.dev";
+          else ref="zscquwqjcjdzswbwzvsc"; site="https://ms-factory-erp.msfsys.workers.dev"; fi
+          echo "--- after ($ref) ---"
+          curl -sS -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+            "https://api.supabase.com/v1/projects/$ref/config/auth" -o /tmp/after.json
+          jq '{site_url, uri_allow_list, disable_signup, password_min_length}' /tmp/after.json
+          jq -e --arg site "$site" '.site_url == $site and .disable_signup == true and .password_min_length == 8' /tmp/after.json > /dev/null \
+            || { echo "Refusing: configuration did not apply as expected."; exit 1; }
