@@ -32,7 +32,7 @@ const copy = {
     title:"دليل الأصناف", subtitle:"إدارة الخامات والإكسسوارات والمنتجات المصنعة والبضاعة المشتراة",
     add:"إضافة صنف", edit:"تعديل الصنف", actions:"الإجراءات", deactivate:"إيقاف", activate:"تفعيل", update:"حفظ التعديلات", search:"ابحث بالكود أو الاسم أو الباركود...", all:"كل الأنواع",
     raw:"خامة", accessory:"إكسسوار", finished:"منتج مصنع", purchased:"بضاعة مشتراة",
-    sku:"كود الصنف", warehouse:"المخزن الأساسي", autoSku:"سيتم توليد كود الصنف تلقائياً من كود الفرع والمخزن عند الحفظ.", name:"اسم الصنف", kind:"النوع", unit:"الوحدة الأساسية", barcode:"الباركود",
+    sku:"كود الصنف", warehouse:"المخزن الأساسي", autoSku:"سيتم توليد كود الصنف تلقائياً من كود الفرع والمخزن عند الحفظ.",autoSkuLocked:"كود الصنف يُنشأ تلقائياً ولا يمكن تعديله.", name:"اسم الصنف", kind:"النوع", unit:"الوحدة الأساسية", barcode:"الباركود",
     reorder:"حد إعادة الطلب", canManufacture:"قابل للتصنيع", canPurchaseReady:"قابل للشراء جاهزاً", unclassified:"غير مصنّف", yesOpt:"نعم", noOpt:"لا", variants:"المقاسات والألوان", unitMappings:"وحدات التحويل", conversion:"معامل التحويل إلى الوحدة الأساسية",purchaseUnit:"وحدة شراء",salesUnit:"وحدة بيع",addUnit:"إضافة وحدة",saveUnit:"حفظ التحويل",noMappings:"لا توجد وحدات تحويل إضافية.", unitMappingsHint:"أضف وحدة فرعية وحدد معامل التحويل إلى الوحدة الأساسية.", total:"إجمالي الأصناف", active:"أصناف نشطة",
     create:"حفظ الصنف", cancel:"إلغاء", nameAr:"الاسم بالعربية", nameEn:"الاسم بالإنجليزية", basicDetails:"البيانات الأساسية", imageSection:"صورة الصنف",
     sizes:"المقاسات (افصل بفاصلة)", colors:"الألوان (افصل بفاصلة)", variantCount:"متغير",size:"المقاس",color:"اللون",addVariant:"إضافة متغير",saveBarcode:"حفظ الباركود",movement:"حركة الصنف",movements:"الحركات",movementReport:"تقرير حركة الصنف",runningBalance:"الرصيد التراكمي",sourceDocument:"المستند المصدر",noMovements:"لا توجد حركات لهذا الصنف.",
@@ -48,7 +48,7 @@ const copy = {
     title:"Item Catalog", subtitle:"Manage raw materials, accessories, manufactured and purchased goods",
     add:"Add Item", edit:"Edit Item", actions:"Actions", deactivate:"Deactivate", activate:"Activate", update:"Save Changes", search:"Search code, name or barcode...", all:"All types",
     raw:"Raw material", accessory:"Accessory", finished:"Manufactured", purchased:"Purchased good",
-    sku:"Item Code", warehouse:"Default Warehouse", autoSku:"The item code is generated automatically from the branch and warehouse codes when saved.", name:"Item Name", kind:"Type", unit:"Base Unit", barcode:"Barcode",
+    sku:"Item Code", warehouse:"Default Warehouse", autoSku:"The item code is generated automatically from the branch and warehouse codes when saved.",autoSkuLocked:"The item code is generated automatically and cannot be edited.", name:"Item Name", kind:"Type", unit:"Base Unit", barcode:"Barcode",
     reorder:"Reorder Level", canManufacture:"Can be manufactured", canPurchaseReady:"Can be purchased ready", unclassified:"Unclassified", yesOpt:"Yes", noOpt:"No", variants:"Size / Color Variants", unitMappings:"Unit Conversions", conversion:"Conversion to base unit",purchaseUnit:"Purchase unit",salesUnit:"Sales unit",addUnit:"Add Unit",saveUnit:"Save Conversion",noMappings:"No additional units configured.", unitMappingsHint:"Add a secondary unit and set its conversion factor to the base unit.", total:"Total Items", active:"Active Items",
     create:"Save Item", cancel:"Cancel", nameAr:"Arabic Name", nameEn:"English Name", basicDetails:"Basic details", imageSection:"Item image",
     sizes:"Sizes (comma separated)", colors:"Colors (comma separated)", variantCount:"variant(s)",size:"Size",color:"Color",addVariant:"Add Variant",saveBarcode:"Save Barcode",movement:"Item Movement",movements:"Movements",movementReport:"Item Movement Report",runningBalance:"Running Balance",sourceDocument:"Source Document",noMovements:"No movements for this item.",
@@ -293,7 +293,7 @@ export default function ProductsPage({ language,canWrite=false,isActive=true }: 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!supabase) { setError(t.config); return; }
-    if ((editingId&&!draft.sku.trim()) || (!editingId&&!draft.warehouseId) || !draft.nameAr.trim() || !draft.unit) { setError(t.required); return; }
+    if ((!editingId&&!draft.warehouseId) || !draft.nameAr.trim() || !draft.unit) { setError(t.required); return; }
     const wantsImage = draft.kind==="finished_good"||draft.kind==="purchased_good";
     if (pendingImage && (!wantsImage || !isImageMime(pendingImage.type) || pendingImage.size<1 || pendingImage.size>20*1024*1024)) { setError(ar?"صورة الصنف يجب أن تكون ملف صورة بحجم لا يتجاوز 20 ميجابايت.":"The item image must be an image file up to 20 MB."); return; }
     const sizes = draft.sizes.split(",").map(v=>v.trim()).filter(Boolean);
@@ -307,7 +307,7 @@ export default function ProductsPage({ language,canWrite=false,isActive=true }: 
     let savedProductId=editingId;
     if(editingId){
       const result=await (supabase as any).from("products").update({
-        sku:draft.sku.trim().toUpperCase(),name_ar:draft.nameAr.trim(),name_en:draft.nameEn.trim()||null,
+        name_ar:draft.nameAr.trim(),name_en:draft.nameEn.trim()||null,
         product_kind:draft.kind,base_unit:draft.unit,
         barcode:draft.barcode.trim()||null,reorder_level:Math.max(0,Number(draft.reorder)||0),
         can_manufacture:draft.canManufacture===""?null:draft.canManufacture==="true",
@@ -495,7 +495,7 @@ export default function ProductsPage({ language,canWrite=false,isActive=true }: 
     {showForm&&<div className="modal-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget)setShowForm(false);}}><div className="catalog-modal product-editor-modal wide" role="dialog" aria-modal="true" aria-labelledby="product-modal-title">
       <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12}}><div><h2 id="product-modal-title">{editingId?t.edit:t.add}</h2><p>{t.subtitle}</p></div><button className="catalog-button icon-only-action" onClick={()=>setShowForm(false)} title={ar?"إغلاق":"Close"} aria-label={ar?"إغلاق":"Close"}><X size={17}/></button></div>
       <form onSubmit={submit}><div className="catalog-form">
-        {editingId?<label className="product-field product-field-span2">{t.sku}<input autoFocus dir="ltr" value={draft.sku} onChange={e=>setDraft({...draft,sku:e.target.value})}/></label>:<label className="product-field product-field-span2">{t.warehouse}<PlaceholderSelect value={draft.warehouseId} required hint={ar?"اختر المخزن":"Select warehouse"} label={t.warehouse} onChange={e=>setDraft({...draft,warehouseId:e.target.value})}>{warehouses.map(w=><option key={w.id} value={w.id}>{ar?w.name_ar:(w.name_en||w.name_ar)}</option>)}</PlaceholderSelect><small className="product-field-hint">{t.autoSku}</small></label>}
+        {editingId?<label className="product-field product-field-span2">{t.sku}<input dir="ltr" value={draft.sku} readOnly aria-readonly="true"/><small className="product-field-hint">{t.autoSkuLocked}</small></label>:<label className="product-field product-field-span2">{t.warehouse}<PlaceholderSelect value={draft.warehouseId} required hint={ar?"اختر المخزن":"Select warehouse"} label={t.warehouse} onChange={e=>setDraft({...draft,warehouseId:e.target.value})}>{warehouses.map(w=><option key={w.id} value={w.id}>{ar?w.name_ar:(w.name_en||w.name_ar)}</option>)}</PlaceholderSelect><small className="product-field-hint">{t.autoSku}</small></label>}
         <label className="product-field">{t.kind}<select value={draft.kind} onChange={e=>{const kind=e.target.value as ProductKind;setDraft({...draft,kind});if(kind!=="finished_good"&&kind!=="purchased_good"){setPendingImage(null);setPendingImageUrl("");}}}>{productTypes.map(type=><option key={type.code} value={type.code}>{ar?type.name_ar:(type.name_en||type.name_ar)}</option>)}</select></label>
         <label className="product-field">{t.canManufacture}<select value={draft.canManufacture} onChange={e=>setDraft({...draft,canManufacture:e.target.value})}><option value="">{t.unclassified}</option><option value="true">{t.yesOpt}</option><option value="false">{t.noOpt}</option></select></label>
         <label className="product-field">{t.canPurchaseReady}<select value={draft.canPurchaseReady} onChange={e=>setDraft({...draft,canPurchaseReady:e.target.value})}><option value="">{t.unclassified}</option><option value="true">{t.yesOpt}</option><option value="false">{t.noOpt}</option></select></label>
