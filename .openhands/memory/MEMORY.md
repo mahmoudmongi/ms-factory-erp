@@ -79,10 +79,16 @@ never open PRs/branches.
   before promoting the environment; never hand-edit the ledger.
 - `.openhands/memory/MEMORY.md` had been overwritten with MS Factory **card** content; restored
   from HEAD on 2026-12-24 (the card copy is preserved in `archive-ms-factory-card-2026-12-22.md`).
-- **Environment swap (owner-approved, in progress):** target mapping is Production=`zscquw…`
-  (key `Ju3…`), Test=`kgnuc…` (key `eF8…`). Phase 1 (security fix) and phase 2 (repo-wide
-  ref/key swap in 14 workflows + 3 scripts + docs, `docs/ENVIRONMENT_SWAP_2026-12-24.md`)
-  are committed locally. Still pending: GitHub secret swap, Supabase dashboard, Worker deploy.
+- **Environment swap (owner-approved, DONE 2026-12-25):** Production = `MS-Factory-ERP` =
+  `zscquw…` (key `Ju3…`) served by Worker `ms-factory-erp`; Test = `MS-Factory-ERP-QA` =
+  `kgnuc…` (key `eF8…`) served by `ms-factory-erp-dev`. Both Workers redeployed and verified
+  (bundles contain only their own ref). See `docs/ENVIRONMENT_SWAP_2026-12-24.md`.
+- **Auth config (2026-12-25):** public signup disabled and `password_min_length=8` on both
+  projects; QA `site_url` moved off `localhost:3000` to the dev Worker domain. Applied by
+  `supabase-auth-config.yml` (confirm=APPLY_AUTH_CONFIG); state is read by
+  `supabase-config-report.yml`. `auth.users` untouched.
+- **Production `admin-create-user` is v10 and differs from the repo build** (repo build = what
+  QA runs, v8). Never overwrite it without an explicit owner decision; `username-login` matches.
 
 
 ## Audit findings on Test (2026-12-24)
