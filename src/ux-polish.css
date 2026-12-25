@@ -156,6 +156,7 @@ button:disabled { opacity: .58; cursor: not-allowed; }
 .journals-filter-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 0 0 10px; }
 .journals-filter-row .user-search { flex: 0 1 320px; min-width: 220px; }
 .journals-filter-row .erp-period-filter { flex: 1 1 auto; margin: 0; }
+.journals-filter-row > .catalog-button { flex: 0 0 auto; white-space: nowrap; }
 .report-filters.timeline-filters { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 6px; padding: 10px 12px; margin: 8px 0; }
 .report-filters.timeline-filters .report-filter-fields { display: flex; flex: 1 1 auto; align-items: flex-end; flex-wrap: wrap; gap: 6px; }
 .report-filters.timeline-filters .report-filter-fields > label { flex: 0 1 auto; }
