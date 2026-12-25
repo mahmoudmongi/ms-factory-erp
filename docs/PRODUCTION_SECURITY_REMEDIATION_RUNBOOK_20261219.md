@@ -6,6 +6,8 @@ This is a preparation document only. It does not authorize or perform a Producti
 
 - Production: `MS-Factory-ERP`, project ref `kgnucuzqiauufyiageez`.
 - Approved Test: `ms-factory-erp-Test`, project ref `zscquwqjcjdzswbwzvsc`.
+
+> Roles were swapped on 2026-12-24: Production is now `zscquwqjcjdzswbwzvsc` and Test is now `kgnucuzqiauufyiageez`. The two lines above are the historical 2026-12-19 scope; apply any remediation to the project that currently holds live data.
 - Both projects were observed as `ACTIVE_HEALTHY` on 2026-12-19, PostgreSQL 17.12.0.002.
 - Production remains read-only for this work. Do not run migrations, DDL, DML, Auth-setting changes, or deployment against it without a separate explicit release authorization.
 - Do not reset, truncate, reseed, or replace Test. Use isolated fixtures and rollback-only tests.

@@ -1,6 +1,6 @@
 # تبديل البيئتين Test ⇄ Production — خطة التنفيذ والتحقق
 
-**التاريخ:** 2026-12-24 · **الحالة:** المستودع مُعدّ ومُلتزم محليًا؛ خطوات GitHub/Supabase/Cloudflare لم تُنفَّذ بعد.
+**التاريخ:** 2026-12-24 (تحديث 2026-12-25) · **الحالة:** المستودع مدفوع؛ **أسرار GitHub مُبدّلة**؛ إعدادات Supabase ونشر الـWorkers لم تُنفَّذ بعد.
 **السبب:** بيانات التشغيل الصحيحة موجودة على المشروع `zscquwqjcjdzswbwzvsc` (كان اسمه Test)، والمشروع `kgnucuzqiauufyiageez` (كان Production) يحمل بيانات QA قديمة. المطلوب قلب الدورين دون نقل بيانات.
 
 > هذا التبديل **لا ينقل صفًا واحدًا**. الذي يتغيّر: أي مشروع يسمّى Production، وأي مفتاح/سرّ/Worker يشير إليه.
@@ -24,6 +24,8 @@
   - مفتاحا publishable تبدّلا بين ملفَي النشر.
   - `schema-compare.yml` و`schema-parity-dump.yml` لم يتغيرا لأنهما يقرآن الأسرار فقط.
 - **3 سكربتات**: `check-env-isolation.mjs` (PRODUCTION=zscquw، TEST=kgnuc)، `check-env-isolation-tests.mjs` (الحالات الثماني)، `check-backup-db.mjs` (projectRef=zscquw، wrongProject=kgnuc).
+- **15 workflow** بعد ضم دفعة 2026-12-24 البعيدة: أُضيف `test-deploy-username-login.yml` (كان ينشر على zscquw) وحُوّل إلى kgnuc.
+- **دمج بعيد:** دُمجت ~100 commit من جلسة أخرى (دورة المحاسبة، تحديد معدل الدخول، 11 هجرة، واجهة)؛ هجرة الأمان أُعيد ترقيمها إلى `20261224170000` لتصادم الختم مع `20261224150000_party_code_single_word_prefix.sql`، ولتبقى الأخيرة في الترتيب بعد كل ما قد يعيد إنشاء views.
 - **الوثائق الحالية**: README، AGENTS، ARCHITECTURE، DATABASE_ENVIRONMENTS، BACKUP_RUNBOOK، MASTER_CONTEXT، DECISIONS_LOG، EXECUTION_STATE، مهارة Supabase.
 - **لم تُمس** السجلات التاريخية (`PROJECT_LOG` القديم، `docs/audit/*`، `FINAL_*`، بنود DELIVERY_ROADMAP المؤرخة، UAT).
 
@@ -90,7 +92,9 @@ npm run test:db                   # 152/152 على PGlite
 
 - [x] هجرة إصلاح `security_invoker` + سحب `anon` (zscquw) وتحقّق حي.
 - [x] قلب المعرّفات في المستودع + الوثائق الحالية.
-- [ ] تبديل أسرار GitHub.
+- [x] دمج دفعة 2026-12-24 البعيدة وتحويل الـworkflow الجديد إلى kgnuc.
+- [x] تبديل أسرار GitHub (أقرّه المالك 2026-12-25).
+- [ ] التحقق من الأسرار بتشغيل قراءة فقط (`production-audit` و`test-sql-read`).
 - [ ] إعدادات Supabase (تسمية/Auth/دوال/Storage/Realtime/cron).
 - [ ] نشر Worker التطوير ثم الإنتاج.
 - [ ] تحقق حي وقبول.

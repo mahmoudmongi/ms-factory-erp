@@ -91,7 +91,7 @@
 
 ## قاعدة البيانات والهجرات
 
-- افحص الـ schema الحالي (`supabase/migrations/` والأحدث في `PROJECT_LOG.md`) قبل أي جدول/عمود/دالة. **أعداد الجداول/السياسات/الهجرات في README/docs التاريخية متجاوَزة** (480 ملف migration حالياً، وسجل Production 445 صفًا وسجل Test مختلف — تحقق حياً) — لا تعتمد رقماً منقولاً.
+- افحص الـ schema الحالي (`supabase/migrations/` والأحدث في `PROJECT_LOG.md`) قبل أي جدول/عمود/دالة. **أعداد الجداول/السياسات/الهجرات في README/docs التاريخية متجاوَزة** (491 ملف migration حالياً، وسجل Production 445 صفًا وسجل Test مختلف — تحقق حياً) — لا تعتمد رقماً منقولاً.
 - الهجرات بختم 14 رقماً **فريد لا يُعاد** (`check-migrations` يفحص version+name)؛ تصاعدي كاصطلاح؛ تصادم الختم يمنع إعادة `test:db`.
 - كل هجرة تُعاد على قاعدة نظيفة: `npm run test:db`. الاستثناء الوحيد `DATA_DEPENDENT_MIGRATIONS` في `tests/db/harness.mjs` (تعتمد بيانات Manager.io الحية وتُتخطّى). شيمز `tests/db/shims.sql`/`shims-post.sql` فقط للأشياء الحية خارج تاريخ الهجرات (أدوار Supabase و`auth`/`storage`) — لا تُضف shim قبل التحقق أن الكائن لا يملك هجرة حقيقية (مثل `wallet_accounts` و`fixed_assets`)؛ الشيمز تخفي الانحراف.
 - كل اختبار داخل `BEGIN/ROLLBACK` بلا أثر. RLS إلزامية على كل جدول `public` بسياسات مبنية على الصلاحية ونطاق الفرع؛ `anon` محظور على الجداول/views العامة؛ دوال `SECURITY DEFINER` بـ `search_path` صريح وغير قابلة للتنفيذ من `anon`.

@@ -5,6 +5,8 @@
 **Source commit used for tree:** `cbaf40bd177a2e79aa3ef18584d807685e108e4c`  
 **Projects:** Test `zscquwqjcjdzswbwzvsc`; Production `kgnucuzqiauufyiageez`
 
+> Roles were swapped on 2026-12-24: `zscquw…` is now Production and `kgnuc…` is now Test. The project lines above and every count in this document describe the 2026-12-21 snapshot, not the current mapping.
+
 ## Matching rule
 
 Names are normalized by:

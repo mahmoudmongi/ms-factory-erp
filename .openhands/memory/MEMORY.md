@@ -1,7 +1,7 @@
 # MS Factory ERP — project memory
 
 ## Repo shape
-React 19 + Vite SPA (`src/`), Supabase/Postgres backend (`supabase/migrations/`, 482 files),
+React 19 + Vite SPA (`src/`), Supabase/Postgres backend (`supabase/migrations/`, 491 files),
 manual `?page=` routing in `src/App.tsx`, no state library. Branch rule: work on `main` only,
 never open PRs/branches.
 
@@ -21,7 +21,7 @@ never open PRs/branches.
   then strip the timestamp prefix with `sed 's/^[0-9T:.Z-]* //'`.
 
 ## Verification commands that matter
-- `npm run test:db` = replay of every migration on PGlite + 154 tests, ~10–12 min, writes
+- `npm run test:db` = replay of every migration on PGlite + 156 tests, ~10–12 min, writes
   nothing to QA/Prod. `npm run check:all` = 65 contract checks, ~2 min. `npm run typecheck`.
 - `npm run build` runs `check:all` first via `prebuild`.
 

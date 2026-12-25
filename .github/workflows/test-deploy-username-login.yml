@@ -23,7 +23,7 @@ jobs:
       - name: Validate Test target
         run: |
           set -euo pipefail
-          test "zscquwqjcjdzswbwzvsc" = "zscquwqjcjdzswbwzvsc"
+          test "kgnucuzqiauufyiageez" = "kgnucuzqiauufyiageez"
           test "$GITHUB_REF" = "refs/heads/main"
       - name: Deploy username-login to Test
         env:
@@ -34,6 +34,6 @@ jobs:
             echo "Missing SUPABASE_ACCESS_TOKEN secret"; exit 1
           fi
           npx --yes supabase@latest functions deploy username-login \
-            --project-ref zscquwqjcjdzswbwzvsc \
+            --project-ref kgnucuzqiauufyiageez \
             --use-api \
             --yes
