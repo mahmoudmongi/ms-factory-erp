@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 const app = readFileSync("src/App.tsx", "utf8");
 const shortcuts = readFileSync("src/lib/dashboardShortcuts.ts", "utf8");
 const production = readFileSync("src/modules/production/InternalProductionPage.tsx", "utf8");
+const subcontracting = readFileSync("src/modules/production/SubcontractingPage.tsx", "utf8");
 
 assert.match(shortcuts, /key:\s*"productionOrder",\s*page:\s*"manufacturing",\s*action:\s*"productionOrder"/,
   "Dashboard production shortcut must target manufacturing with the productionOrder intent");
@@ -20,4 +21,10 @@ assert.match(production, /createOnly\?supabase\.from\("production_orders"\)\.sel
   "Create-only mode must count orders without downloading the full production history");
 assert.match(production, /nextDocumentNumber\("MO"\)/,
   "The new order number must use the branch-scoped short number sequence");
+assert.match(shortcuts, /key:\s*"subcontractingOrder",\s*page:\s*"manufacturing",\s*action:\s*"subcontractingOrder"/,
+  "Dashboard subcontracting shortcut must target manufacturing with the subcontractingOrder intent");
+assert.match(app, /if\(shortcutKey==="subcontractingOrder"\)\{setProductionTab\("subcontracting"\)/,
+  "Subcontracting shortcut must select the subcontracting tab");
+assert.match(subcontracting, /useCreateIntent\("subcontractingOrder",\s*\(\)\s*=>\s*\{\s*if\(!canWrite\)\s*return;\s*if\(!isActive\)\s*return\s*false;\s*void\s*openCreate\(\);/,
+  "Subcontracting page must consume the subcontractingOrder intent and open the job form");
 console.log("Dashboard production shortcut routing: PASS");
