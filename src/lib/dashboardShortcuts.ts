@@ -19,7 +19,8 @@ export const DASHBOARD_SHORTCUTS: DashboardShortcut[] = [
   { key: "salesReturn", page: "sales", action: "salesReturn", labelAr: "مرتجع بيع جديد", labelEn: "New Sales Return" },
   { key: "purchaseReturn", page: "purchases", action: "purchaseReturn", labelAr: "مرتجع شراء جديد", labelEn: "New Purchase Return" },
   { key: "newProduct", page: "products", action: "newProduct", labelAr: "صنف جديد", labelEn: "New Item" },
-  { key: "productionOrder", page: "manufacturing", action: "productionOrder", labelAr: "طلب إنتاج جديد", labelEn: "New Production Order" },
+  { key: "productionOrder", page: "manufacturing", action: "productionOrder", labelAr: "أمر إنتاج جديد", labelEn: "New Production Order" },
+  { key: "subcontractingOrder", page: "manufacturing", action: "subcontractingOrder", labelAr: "أمر تصنيع جديد", labelEn: "New Subcontracting Order" },
   { key: "stockCount", page: "inventory", action: "stockCount", labelAr: "جرد المخزون", labelEn: "Stock Count" },
   { key: "partyStatement", page: "parties", labelAr: "كشف حساب طرف", labelEn: "Party Statement" },
   { key: "reports", page: "reports", labelAr: "التقارير", labelEn: "Reports" },
@@ -33,6 +34,7 @@ export const DEFAULT_DASHBOARD_SHORTCUTS: string[] = [
   "newPaymentVoucher",
   "newProduct",
   "productionOrder",
+  "subcontractingOrder",
 ];
 
 export function dashboardShortcutLabel(key: string, arabic: boolean): string {

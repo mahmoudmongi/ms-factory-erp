@@ -6,6 +6,7 @@ import type { Language } from "../../i18n";
 import type { Tables, Json } from "../../lib/database.types";
 import { supabase } from "../../lib/supabase";
 import { getErpScope, getDatabaseError, localDateString, fetchRowsInChunks, fetchAllRows } from "../../lib/erp";
+import { financialReports } from "../../lib/financialReports";
 import { nextDocumentNumber } from "../../lib/documentNumber";
 import DateRangeFilter from "../../components/DateRangeFilter";
 import SearchSelect from "../../components/SearchSelect";
@@ -37,6 +38,7 @@ export default function InventoryPage({language,canWrite=false,isActive=true}:{l
  const [tab,setTab]=useState<Tab>("balances"),[query,setQuery]=useState(""),[dateRange,setDateRange]=useState({from:"",to:""}),[sortKey,setSortKey]=useState("qty"),[sortDirection,setSortDirection]=useState<"asc"|"desc">("desc"),[products,setProducts]=useState<Product[]>([]),[warehouses,setWarehouses]=useState<Warehouse[]>([]),[movements,setMovements]=useState<Movement[]>([]),[transfers,setTransfers]=useState<Transfer[]>([]);
  const [stockCounts,setStockCounts]=useState<StockCount[]>([]),[countLines,setCountLines]=useState<CountLine[]>([]),[variants,setVariants]=useState<Variant[]>([]),[valuationRows,setValuationRows]=useState<ValuationRow[]>([]),[fifoRows,setFifoRows]=useState<FifoRow[]>([]),[baseCurrency,setBaseCurrency]=useState("EGP"),[movementSources,setMovementSources]=useState<Record<string,string>>({});
   const [productMovements,setProductMovements]=useState<Movement[]>([]),[productMovementsLoading,setProductMovementsLoading]=useState(false);
+ const [ledgerInventoryValue,setLedgerInventoryValue]=useState<number|null>(null);
   const [movementsHasMore,setMovementsHasMore]=useState(false),[movementsLoadingMore,setMovementsLoadingMore]=useState(false),[movementsTotal,setMovementsTotal]=useState(0);
   const sourceLookupRef=useRef<{receiptNumbers:Map<string,string>;salesReturnNumbers:Map<string,string>;purchaseReturnNumbers:Map<string,string>;productionNumbers:Map<string,string>;subcontractNumbers:Map<string,string>;transferNumbers:Map<string,string>;countNumbers:Map<string,string>;documentsById:Map<string,any>}>({receiptNumbers:new Map(),salesReturnNumbers:new Map(),purchaseReturnNumbers:new Map(),productionNumbers:new Map(),subcontractNumbers:new Map(),transferNumbers:new Map(),countNumbers:new Map(),documentsById:new Map()});
  const [selectedCountId,setSelectedCountId]=useState(""),[lineEdits,setLineEdits]=useState<Record<string,{quantity:string;unitCost:string;notes:string}>>({});
@@ -175,7 +177,13 @@ export default function InventoryPage({language,canWrite=false,isActive=true}:{l
     const sourceMap:Record<string,string>={};
     for(const movement of ((m?.data||[]) as Movement[])){const label=movementLabelFor(movement);if(label)sourceMap[movement.id]=label;}
     setMovementSources(sourceMap);
-    setProducts(productRowsWithUnits);setWarehouses((w.data||[]) as Warehouse[]);setMovements((m?.data||[]) as Movement[]);setVariants(variantRows);setValuationRows((valuation||[]) as ValuationRow[]);setFifoRows((fifoResult.data||[]) as FifoRow[]);setBaseCurrency(o.data?.base_currency||"EGP");
+    setProducts(productRowsWithUnits);setWarehouses((w.data||[]) as Warehouse[]);setMovements((m?.data||[]) as Movement[]);setVariants(variantRows);setValuationRows((valuation||[]) as ValuationRow[]);
+   try{
+     const tb:any=await financialReports.reportTableDisplay({p_branch_id:scope.branchId,p_kind:"trialBalance",p_from:null,p_to:null,p_as_of:localDateString(),p_from_ts:null,p_to_ts:null,p_as_of_ts:new Date().toISOString(),p_currency:(o.data?.base_currency||"EGP")});
+     const rows:any[]=(tb.data?.[0]?.rows||[]) as any[];
+     const ledgerRows=rows.filter(r=>["1300","1310","1320"].includes(String(r.account_code)));
+     setLedgerInventoryValue(ledgerRows.length?ledgerRows.reduce((n,r)=>n+Number(r.amount||0),0):null);
+   }catch{setLedgerInventoryValue(null);}setFifoRows((fifoResult.data||[]) as FifoRow[]);setBaseCurrency(o.data?.base_currency||"EGP");
    const productMap=new Map((p.data||[]).map(x=>[x.id,x]));const transferRows:Transfer[]=[];
    for(const header of tr||[]){const lines=lineRows.filter((x:any)=>x.transfer_id===header.id);for(const line of lines){if(productMap.has(line.product_id))transferRows.push({...header,...line});}}
    setTransfers(transferRows);setStockCounts((sc||[]) as StockCount[]);setCountLines((countLineRows||[]) as CountLine[]);
@@ -237,7 +245,8 @@ export default function InventoryPage({language,canWrite=false,isActive=true}:{l
  const productMovementRows=selectedMovementProduct?productMovements.filter(m=>m.product_id===selectedMovementProduct.id&&(!selectedMovementWarehouseId||m.warehouse_id===selectedMovementWarehouseId)).sort((a,b)=>a.movement_date.localeCompare(b.movement_date)||(Number(b.quantity_in)>0?1:0)-(Number(a.quantity_in)>0?1:0)||a.id.localeCompare(b.id)).reduce((rows,m)=>{const previous=rows.length?rows[rows.length-1].running:0;return [...rows,{...m,running:previous+Number(m.quantity_in||0)-Number(m.quantity_out||0)}];},[] as (Movement&{running:number})[]):[];
  const productMovementTotals=productMovementRows.reduce((acc,m)=>({incoming:acc.incoming+Number(m.quantity_in||0),outgoing:acc.outgoing+Number(m.quantity_out||0)}),{incoming:0,outgoing:0});
  const total=balances.reduce((n,x)=>n+x.quantity,0);
- const totalInventoryValue=valuationRows.reduce((n,x)=>n+Number(x.inventory_value||0),0);
+ const itemInventoryValue=valuationRows.reduce((n,x)=>n+Number(x.inventory_value||0),0);
+ const totalInventoryValue=ledgerInventoryValue??itemInventoryValue;
  const activeCount=stockCounts.find(x=>x.id===selectedCountId);
  const activeCountLines=countLines.filter(x=>x.stock_count_id===selectedCountId);
  const selectedProductVariants=variants.filter(v=>v.product_id===newCountLine.product);

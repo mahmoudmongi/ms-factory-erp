@@ -7,7 +7,7 @@ const migration = readFileSync("supabase/migrations/20261208150000_treasury_vouc
 
 assert.match(treasury, /function sortableTh\(label:string,key:string\)/, "Treasury headers must share a click-to-sort control");
 assert.match(treasury, /function sortTableRows<T>\(rows:T\[\],getters:Record<string,\(row:T\)=>unknown>\)/, "Treasury rows must be sorted in React state-derived data, not by mutating the DOM");
-for (const token of ["cashBoxes", "wallets", "banks", "activeReconLines"]) {
+for (const token of ["activeCashBoxes", "wallets", "banks", "activeReconLines"]) {
   assert.match(treasury, new RegExp("sortTableRows\\(" + token + ","), token + " table must support sorting");
 }
 assert.match(treasury, /function buildVoucherRegisterQuery\(branchId:string,selectFields:string,head=false\)/, "Voucher register must build a server-side query");

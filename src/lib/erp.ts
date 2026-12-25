@@ -554,3 +554,46 @@ export async function fetchCachedRowsInChunks<T = any>(
   }, options);
   return { data, error: null };
 }
+
+/** PostgREST OR filter for invoice registers: text columns plus exact
+ *  numeric/date/status matches, so the visible "contains" search box works
+ *  across every column instead of invoice number and party name only. */
+export function buildInvoiceRegisterSearchFilter(search: string): string {
+  const raw = search.trim();
+  const clean = (value: string) => value.replace(/[%_,()\\]/g, "").trim();
+  const term = clean(raw);
+  const conditions: string[] = [];
+  const add = (condition: string) => conditions.push(condition);
+  if (term) add(`search_text.ilike.%${term}%`);
+  const suffix = term.split("-").pop() || term;
+  if (suffix && suffix !== term) {
+    add(`document_number.ilike.%${suffix}%`);
+    add(`party_code.ilike.%${suffix}%`);
+  }
+  if (term && /[^\d\s,.\/-]/.test(term)) {
+    add(`notes.ilike.%${term}%`);
+    add(`warehouse_name_ar.ilike.%${term}%`);
+    add(`warehouse_name_en.ilike.%${term}%`);
+    add(`currency_code.ilike.%${term}%`);
+  }
+  const numericText = raw.replace(/[,\s]/g, "");
+  if (/^\d+(\.\d+)?$/.test(numericText)) {
+    const amount = Number(numericText);
+    add(`invoice_total.eq.${amount}`);
+    add(`paid_amount.eq.${amount}`);
+    add(`returned_amount.eq.${amount}`);
+    add(`outstanding_amount.eq.${amount}`);
+  }
+  const dateMatch = raw.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})$/);
+  const isoDate = raw.match(/^\d{4}-\d{2}-\d{2}$/);
+  if (dateMatch) add(`document_date.eq.${dateMatch[3]}-${dateMatch[2].padStart(2, "0")}-${dateMatch[1].padStart(2, "0")}`);
+  else if (isoDate) add(`document_date.eq.${raw}`);
+  const normalized = term.toLocaleLowerCase();
+  if (["مرحلة", "مرحل", "posted"].includes(normalized)) add("status.eq.posted");
+  else if (["مسودة", "draft"].includes(normalized)) add("status.eq.draft");
+  else if (["ملغاة", "ملغي", "cancelled", "canceled"].includes(normalized)) add("status.eq.cancelled");
+  if (["مسددة", "settled"].includes(normalized)) add("payment_status.eq.settled");
+  else if (["مسددة جزئياً", "مسددة جزئيا", "partial"].includes(normalized)) add("payment_status.eq.partial");
+  else if (["غير مسددة", "unpaid"].includes(normalized)) add("payment_status.eq.unpaid");
+  return conditions.join(",");
+}

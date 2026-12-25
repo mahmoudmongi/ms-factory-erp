@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Eye, EyeOff } from "lucide-react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "../../lib/database.types";
-import type { Language } from "../../i18n";
+import { translations, type Language } from "../../i18n";
 import { companyBrandTitle, companyDisplayName, companyLogoSrc, getCachedBranding } from "../../lib/branding";
 import { getDatabaseError } from "../../lib/erp";
 
@@ -125,7 +125,12 @@ export default function AuthPage({ client, language, onLanguageChange, logoUrl, 
             const context = (invokeError as { context?: Response }).context;
             if (context?.json) serverMessage = String((await context.json())?.error ?? "");
           } catch { /* fall through to the localized generic message */ }
-          throw new Error(serverMessage === "Invalid username or password" ? t.invalidCredentials : serverMessage || t.error);
+          const localizedError =
+            serverMessage === "Invalid username or password" ? t.invalidCredentials :
+            serverMessage === "Too many login attempts. Try again later." ? translations[language].tooManyAttempts :
+            serverMessage === "Authentication service is temporarily unavailable" ? translations[language].loginUnavailable :
+            serverMessage || t.error;
+          throw new Error(localizedError);
         }
         if (!data?.access_token || !data?.refresh_token) throw new Error(data?.error || t.error);
         const { error: sessionError } = await client.auth.setSession({ access_token: data.access_token, refresh_token: data.refresh_token });

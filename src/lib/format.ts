@@ -86,6 +86,25 @@ export function cleanDisplayNote(value: string | null | undefined): string {
   return text;
 }
 
+/** User-facing statement text only: the source note/description, never a
+ *  generated journal label. Missing text stays empty so callers can leave the
+ *  cell blank instead of inventing a fallback. */
+export function originalNote(value: string | null | undefined): string {
+  const text = cleanDisplayNote(value);
+  if (!text) return "";
+  if (/^manager\s+(?:manual\s+)?journal\b/i.test(text)) return "";
+  if (/^(?:cash|bank|wallet)\s+(?:receipt|payment|refund)\b.*\b(?:MGR|JV|RV|PV|SI|PI|CN|DN)-/i.test(text)) return "";
+  if (/^(?:sales|purchase)\s+(?:invoice|return)\b.*\b(?:MGR|JV|SI|PI|CN|DN)-/i.test(text)) return "";
+  if (/^(?:customer|supplier)\s+refund\b.*\b(?:MGR|JV|RV|PV)-/i.test(text)) return "";
+  if (/^(?:journal|entry)\b.*\b(?:MGR|JV)-/i.test(text)) return "";
+  if (/^(?:MGR|JV|RV|PV|SI|PI|CN|DN)-[A-Z0-9-]+$/i.test(text)) return "";
+  if (/^(?:سند|قيد)\s+(?:قبض|صرف|محاسبي|يدوي)\b.*\b(?:MGR|JV|RV|PV)-/i.test(text)) return "";
+  const withoutManagerPrefix = text
+    .replace(/^manager\s+(?:manual\s+)?(?:journal|payment|receipt|refund|invoice|entry)\s*[:：-]?\s*/i, "")
+    .trim();
+  return withoutManagerPrefix;
+}
+
 /** Shortens a real journal number for display in journal columns. Journal
  *  numbers are built by prefixing the source document number, which repeats
  *  the type: purchase invoice PI-2026-000123 posts journal

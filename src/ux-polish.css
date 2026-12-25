@@ -153,6 +153,28 @@ button:disabled { opacity: .58; cursor: not-allowed; }
   scrollbar-width: thin;
   scrollbar-color: var(--erp-border) transparent;
 }
+.journals-filter-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 0 0 10px; }
+.journals-filter-row .user-search { flex: 0 1 320px; min-width: 220px; }
+.journals-filter-row .erp-period-filter { flex: 1 1 auto; margin: 0; }
+.journals-filter-row > .catalog-button { flex: 0 0 auto; white-space: nowrap; }
+.report-filters.timeline-filters { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 6px; padding: 10px 12px; margin: 8px 0; }
+.report-filters.timeline-filters .report-filter-fields { display: flex; flex: 1 1 auto; align-items: flex-end; flex-wrap: wrap; gap: 6px; }
+.report-filters.timeline-filters .report-filter-fields > label { flex: 0 1 auto; }
+.report-filters.timeline-filters .timeline-period { flex: 0 1 auto; }
+.report-filters.timeline-filters .timeline-period .erp-period-filter { margin: 0; }
+.treasury-tabs { align-items: center; }
+.treasury-tab-actions { display: flex; align-items: center; gap: 8px; margin-inline-start: auto; }
+.treasury-tab-actions .user-search { flex: 0 1 300px; min-width: 220px; }
+.treasury-tab-actions .catalog-button,
+.vouchers-filter-row > .catalog-button,
+.register-filter-actions .catalog-button { flex: 0 0 auto; white-space: nowrap; }
+.vouchers-filter-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 0 0 10px; }
+.vouchers-filter-row .inventory-tabs { margin: 0; }
+.vouchers-filter-row .user-search { flex: 0 1 300px; min-width: 220px; }
+.vouchers-filter-row .erp-period-filter { flex: 1 1 auto; margin: 0; }
+.register-filter-actions { display: flex; align-items: center; gap: 8px; margin-inline-start: auto; }
+.parties-tabs .parties-filter-search { flex: 0 1 320px; min-width: 220px; margin-inline-start: auto; }
+.parties-tabs .parties-filter-search .catalog-search { width: 100%; }
 .inventory-tabs button, .settings-nav button {
   min-height: 40px;
   border-radius: 10px;
@@ -494,7 +516,8 @@ html body #root .erp-period-filter>button.selected {
 .catalog-summary { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 /* Registers with exactly three totals (count / posted / draft) fill the row
    instead of leaving an empty fourth track. Four-card summaries (treasury)
-   keep the contract above unchanged. */
+   keep the contract above unchanged; parties use five role totals. */
+.catalog-summary:has(> article:nth-child(5):last-child) { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .catalog-summary:has(> article:nth-child(3):last-child) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .catalog-summary .treasury-summary-card {
   display:flex;
@@ -814,42 +837,51 @@ textarea {
 /* === Lively section icons + maximum space density (final layer) === */
 /* One friendly hue per module, keyed by data-navkey so user reordering or
    hiding entries in Settings never recolors a section. */
-.sidebar nav .nav-item[data-navkey="dashboard"], .mobile-bottom-nav button[data-navkey="dashboard"] { --nav-color:#4f6f9f; --nav-tint:#e8eef7; }
-.sidebar nav .nav-item[data-navkey="sales"], .mobile-bottom-nav button[data-navkey="sales"] { --nav-color:#4f8069; --nav-tint:#e8f1ec; }
-.sidebar nav .nav-item[data-navkey="purchases"], .mobile-bottom-nav button[data-navkey="purchases"] { --nav-color:#a97742; --nav-tint:#f6efe5; }
-.sidebar nav .nav-item[data-navkey="warehouses"], .mobile-bottom-nav button[data-navkey="warehouses"] { --nav-color:#77699d; --nav-tint:#eeebf5; }
-.sidebar nav .nav-item[data-navkey="manufacturing"], .mobile-bottom-nav button[data-navkey="manufacturing"] { --nav-color:#a86681; --nav-tint:#f5eaf0; }
-.sidebar nav .nav-item[data-navkey="parties"], .mobile-bottom-nav button[data-navkey="parties"] { --nav-color:#4f8195; --nav-tint:#e7f1f4; }
-.sidebar nav .nav-item[data-navkey="accounting"], .mobile-bottom-nav button[data-navkey="accounting"] { --nav-color:#59619b; --nav-tint:#ececf5; }
-.sidebar nav .nav-item[data-navkey="treasury"], .mobile-bottom-nav button[data-navkey="treasury"] { --nav-color:#4f8060; --nav-tint:#e8f1ea; }
-.sidebar nav .nav-item[data-navkey="reports"], .mobile-bottom-nav button[data-navkey="reports"] { --nav-color:#a9704c; --nav-tint:#f6eee8; }
-.sidebar nav .nav-item[data-navkey="timeline"], .mobile-bottom-nav button[data-navkey="timeline"] { --nav-color:#697b8f; --nav-tint:#ebf0f4; }
-.sidebar nav .nav-item[data-navkey="vouchers"], .mobile-bottom-nav button[data-navkey="vouchers"] { --nav-color:#8a6b4c; --nav-tint:#f3ece6; }
-.sidebar nav .nav-item[data-navkey="hr"], .mobile-bottom-nav button[data-navkey="hr"] { --nav-color:#4f857f; --nav-tint:#e7f2f0; }
-.sidebar nav .nav-item[data-navkey="users"], .mobile-bottom-nav button[data-navkey="users"] { --nav-color:#82609a; --nav-tint:#f1ebf5; }
-.sidebar nav .nav-item[data-navkey="settings"], .mobile-bottom-nav button[data-navkey="settings"] { --nav-color:#5d6b7e; --nav-tint:#e9eef3; }
+.sidebar nav .nav-item[data-navkey="dashboard"], .mobile-bottom-nav button[data-navkey="dashboard"] { --nav-color:#2563eb; --nav-tint:#dbeafe; }
+.sidebar nav .nav-item[data-navkey="sales"], .mobile-bottom-nav button[data-navkey="sales"] { --nav-color:#059669; --nav-tint:#d1fae5; }
+.sidebar nav .nav-item[data-navkey="purchases"], .mobile-bottom-nav button[data-navkey="purchases"] { --nav-color:#d97706; --nav-tint:#fef3c7; }
+.sidebar nav .nav-item[data-navkey="warehouses"], .mobile-bottom-nav button[data-navkey="warehouses"] { --nav-color:#7c3aed; --nav-tint:#ede9fe; }
+.sidebar nav .nav-item[data-navkey="manufacturing"], .mobile-bottom-nav button[data-navkey="manufacturing"] { --nav-color:#db2777; --nav-tint:#fce7f3; }
+.sidebar nav .nav-item[data-navkey="parties"], .mobile-bottom-nav button[data-navkey="parties"] { --nav-color:#0891b2; --nav-tint:#cffafe; }
+.sidebar nav .nav-item[data-navkey="accounting"], .mobile-bottom-nav button[data-navkey="accounting"] { --nav-color:#4f46e5; --nav-tint:#e0e7ff; }
+.sidebar nav .nav-item[data-navkey="treasury"], .mobile-bottom-nav button[data-navkey="treasury"] { --nav-color:#0d9488; --nav-tint:#ccfbf1; }
+.sidebar nav .nav-item[data-navkey="reports"], .mobile-bottom-nav button[data-navkey="reports"] { --nav-color:#ea580c; --nav-tint:#ffedd5; }
+.sidebar nav .nav-item[data-navkey="timeline"], .mobile-bottom-nav button[data-navkey="timeline"] { --nav-color:#64748b; --nav-tint:#e2e8f0; }
+.sidebar nav .nav-item[data-navkey="vouchers"], .mobile-bottom-nav button[data-navkey="vouchers"] { --nav-color:#b45309; --nav-tint:#fef3c7; }
+.sidebar nav .nav-item[data-navkey="hr"], .mobile-bottom-nav button[data-navkey="hr"] { --nav-color:#0f766e; --nav-tint:#ccfbf1; }
+.sidebar nav .nav-item[data-navkey="users"], .mobile-bottom-nav button[data-navkey="users"] { --nav-color:#9333ea; --nav-tint:#f3e8ff; }
+.sidebar nav .nav-item[data-navkey="settings"], .mobile-bottom-nav button[data-navkey="settings"] { --nav-color:#475569; --nav-tint:#e2e8f0; }
 .sidebar nav .nav-item svg {
   box-sizing: content-box;
-  padding: 4px;
-  border-radius: 9px;
-  background: var(--nav-tint, var(--erp-surface-soft));
+  padding: 5px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, var(--nav-tint, var(--erp-surface-soft)), color-mix(in srgb, var(--nav-color, var(--erp-primary)) 14%, #fff));
   color: var(--nav-color, var(--erp-primary));
-  transition: background-color .18s ease, color .18s ease, transform .18s ease;
+  filter: drop-shadow(0 2px 4px color-mix(in srgb, var(--nav-color, var(--erp-primary)) 18%, transparent));
+  transition: background .18s ease, color .18s ease, transform .18s ease, box-shadow .18s ease;
 }
-.sidebar nav .nav-item.active svg { background: var(--nav-color, var(--erp-primary)); color: #fff; }
-.sidebar nav .nav-item:hover svg { transform: translateY(-1px); }
+.sidebar nav .nav-item.active svg {
+  background: linear-gradient(135deg, var(--nav-color, var(--erp-primary)), color-mix(in srgb, var(--nav-color, var(--erp-primary)) 72%, #000));
+  color: #fff;
+  box-shadow: 0 4px 10px color-mix(in srgb, var(--nav-color, var(--erp-primary)) 30%, transparent);
+}
+.sidebar nav .nav-item:hover svg { transform: translateY(-1px) scale(1.03); }
 .mobile-bottom-nav button svg {
   box-sizing: content-box;
-  padding: 3px 7px;
+  padding: 4px 8px;
   border-radius: 999px;
-  background: var(--nav-tint, transparent);
+  background: linear-gradient(135deg, var(--nav-tint, transparent), color-mix(in srgb, var(--nav-color, var(--erp-primary)) 12%, #fff));
   color: var(--nav-color, inherit);
 }
-.mobile-bottom-nav button.active svg { background: var(--nav-color, var(--erp-primary)); color: #fff; }
-html[data-theme="dark"] .sidebar nav .nav-item svg { background: color-mix(in srgb, var(--nav-color, var(--erp-primary)) 24%, transparent); }
-html[data-theme="dark"] .mobile-bottom-nav button svg { background: color-mix(in srgb, var(--nav-color, var(--erp-primary)) 24%, transparent); }
+.mobile-bottom-nav button.active svg {
+  background: linear-gradient(135deg, var(--nav-color, var(--erp-primary)), color-mix(in srgb, var(--nav-color, var(--erp-primary)) 72%, #000));
+  color: #fff;
+  box-shadow: 0 3px 8px color-mix(in srgb, var(--nav-color, var(--erp-primary)) 28%, transparent);
+}
+html[data-theme="dark"] .sidebar nav .nav-item svg { background: linear-gradient(135deg, color-mix(in srgb, var(--nav-color, var(--erp-primary)) 30%, transparent), color-mix(in srgb, var(--nav-color, var(--erp-primary)) 12%, transparent)); }
+html[data-theme="dark"] .mobile-bottom-nav button svg { background: linear-gradient(135deg, color-mix(in srgb, var(--nav-color, var(--erp-primary)) 30%, transparent), color-mix(in srgb, var(--nav-color, var(--erp-primary)) 12%, transparent)); }
 html[data-theme="dark"] .sidebar nav .nav-item.active svg,
-html[data-theme="dark"] .mobile-bottom-nav button.active svg { background: var(--nav-color, var(--erp-primary)); color: #fff; }
+html[data-theme="dark"] .mobile-bottom-nav button.active svg { background: linear-gradient(135deg, var(--nav-color, var(--erp-primary)), color-mix(in srgb, var(--nav-color, var(--erp-primary)) 65%, #000)); color: #fff; }
 /* Dashboard metric tiles share the same section palette. */
 .metric-card[data-metric="products"] { --metric-color:#7c3aed; --metric-tint:#ede9fe; }
 .metric-card[data-metric="warehouses"] { --metric-color:#2563eb; --metric-tint:#dbeafe; }
@@ -858,10 +890,12 @@ html[data-theme="dark"] .mobile-bottom-nav button.active svg { background: var(-
 .metric-card[data-metric="salesInvoices"] { --metric-color:#059669; --metric-tint:#d1fae5; }
 .metric-card[data-metric="purchaseInvoices"] { --metric-color:#d97706; --metric-tint:#fef3c7; }
 .metric-card .metric-icon {
-  background: var(--metric-tint, var(--erp-surface-soft));
+  width: 38px;
+  height: 38px;
+  background: linear-gradient(135deg, var(--metric-tint, var(--erp-surface-soft)), color-mix(in srgb, var(--metric-color, var(--erp-primary)) 16%, #fff));
   color: var(--metric-color, var(--erp-primary));
   border-radius: 12px;
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--metric-color, var(--erp-primary)) 18%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--metric-color, var(--erp-primary)) 22%, transparent), 0 3px 8px color-mix(in srgb, var(--metric-color, var(--erp-primary)) 14%, transparent);
 }
 html[data-theme="dark"] .metric-card .metric-icon { background: color-mix(in srgb, var(--metric-color, var(--erp-primary)) 24%, transparent); }
 /* Friendly touches: colored heading/action icons and gentle hover motion. */
@@ -1078,8 +1112,21 @@ html body #root .erp-period-dates .erp-date-shell input { width: 100% !important
 @media (min-width: 1101px) {
   /* Wide desktop registers: the wrapping grid fits every control. */
   .catalog-filters { display: grid !important; grid-template-columns: repeat(auto-fit, minmax(132px, 1fr)) !important; gap: 7px !important; margin-bottom: 7px !important; }
+  .catalog-filters.register-filters { display: flex !important; flex-wrap: wrap; align-items: center; gap: 8px !important; }
+  .catalog-filters.register-filters > input { flex: 1 1 360px; width: auto !important; }
+  .catalog-filters.register-filters > select { flex: 0 0 190px; width: auto !important; }
+  .catalog-filters.register-filters > button { flex: 0 0 auto; width: auto !important; }
 }
 @media (min-width: 761px) and (max-width: 1100px) {
+  /* The icon rail gives the tablet workspace more width, but a long title
+     and a dense action group still collide. Give the title its own line and
+     let actions wrap underneath instead of clipping the heading. */
+  .page-heading { flex-wrap: wrap; align-items: flex-start; }
+  .page-heading > div:first-child { flex: 1 1 100%; min-width: 0; }
+  .page-heading .dashboard-actions { width: 100%; }
+  .module-toolbar { align-items: flex-start; }
+  .module-toolbar > div:first-child { flex: 1 1 100%; min-width: 0; }
+  .module-toolbar .catalog-actions { flex: 1 1 100%; justify-content: flex-start; }
   /* Tablet registers (e.g. 816px): one swipeable row like phones, instead
      of the grid wrapping controls onto a second row that pushes the
      register table well down the page. */
@@ -1205,10 +1252,46 @@ html body #root .catalog-modal .catalog-form-actions { position: static; z-index
 /* Compact dashboard financial cards: less scroll, amounts on one line. */
 .dashboard-financial-summary { margin-top: 10px; }
 .dashboard-financial-summary .panel-heading { margin-bottom: 5px; }
-.dashboard-financial-card { min-height: 0; padding: 7px 10px; gap: 2px; }
-.dashboard-financial-card > strong { font-size: 11.5px; }
+.dashboard-financial-card { min-height: 0; padding: 8px 11px; gap: 2px; }
+.dashboard-financial-card > strong { font-size: 12.5px; font-weight: 650; letter-spacing: 0; color: var(--erp-text, #202b40); }
 .dashboard-financial-card > div { margin-top: 1px; }
 .dashboard-financial-card b { white-space: nowrap; }
+.dashboard-financial-summary .metric-icon { width: 31px; height: 31px; }
+@media (min-width: 1100px) {
+  .dashboard-financial-summary { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 7px; }
+  .dashboard-financial-summary > .panel-heading { grid-column: 1 / -1; }
+  .dashboard-financial-group, .dashboard-financial-grid { display: contents; }
+  .dashboard-financial-group-label { display: none; }
+  .dashboard-financial-summary .metric-card { order: 0 !important; }
+}
+@media (min-width: 761px) and (max-width: 1099px) {
+  .dashboard-financial-summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+  .dashboard-financial-summary > .panel-heading { grid-column: 1 / -1; }
+  .dashboard-financial-group, .dashboard-financial-grid { display: contents; }
+  .dashboard-financial-group-label { display: none; }
+  .dashboard-financial-summary .metric-card { order: 0 !important; }
+}
+/* Dense editors: keep long setup forms inside the viewport instead of
+   stretching the page, and keep their internal lists scrollable. */
+.user-modal { max-height: calc(100vh - 32px); overflow-y: auto; }
+.user-modal .catalog-form { gap: 9px; }
+.user-modal .user-permissions-grid { max-height: 230px; }
+.party-editor-modal { width: min(720px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow-y: auto; }
+.party-editor-modal .catalog-form { gap: 9px; }
+.party-editor-modal .catalog-form label { align-content: start; }
+.catalog-form input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+.catalog-form select { height: 40px; }
+.subcontract-create-footer { gap: 10px; }
+.subcontract-add-material-row { display: flex; justify-content: flex-start; }
+.subcontract-create-footer textarea { min-height: 72px; }
+.production-bom-footer { margin-top: 8px; }
+.production-bom-footer .catalog-actions { justify-content: flex-start; }
+.excel-import-form { grid-template-columns: minmax(0, .8fr) minmax(0, 2.2fr); align-items: start; }
+.excel-import-form .catalog-actions { gap: 6px; }
+.excel-import-form .catalog-button { padding: 6px 9px; }
+@media (max-width: 760px) {
+  .excel-import-form { grid-template-columns: minmax(0, 1fr); }
+}
 .dashboard-financial-card-clickable { cursor: pointer; transition: transform .15s ease, box-shadow .15s ease, border-color .15s ease; }
 .dashboard-financial-card-clickable:hover { transform: translateY(-2px); box-shadow: 0 9px 24px #17203312; border-color: #cfd9e8; }
 .dashboard-financial-card-clickable:focus-visible { outline: 2px solid var(--erp-primary); outline-offset: 2px; }
@@ -1599,16 +1682,20 @@ html body #root .catalog-actions input.catalog-search {
     flex: 1 1 150px;
     min-width: 0;
   }
-  /* Section tab rows wrap onto neat chip rows on phones instead of
-     clipping the partially-visible tab's label mid-word. The reports
-     tab strip (23 reports) keeps its single-row swipe. */
+  /* Section tab rows stay on one swipeable line like the workspace tabs.
+     Wrapping 6–9 modules into three chip rows pushed registers far below
+     the fold; labels keep their natural width and scroll horizontally. */
   html body #root .inventory-tabs:not(.report-tabs) {
-    flex-wrap: wrap !important;
-    overflow: visible !important;
+    flex-wrap: nowrap !important;
+    overflow-x: auto !important;
+    overscroll-behavior-inline: contain;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: thin;
+    padding-bottom: 4px;
   }
   html body #root .inventory-tabs:not(.report-tabs) > * {
-    flex: 0 1 auto;
-    min-width: 0;
+    flex: 0 0 auto !important;
+    min-width: max-content !important;
   }
   /* The sort-direction toggle must stay a small square button beside
      its select, not stretch across a whole filter row. */
@@ -1714,7 +1801,7 @@ html body #root .one-step-line .one-step-discount input { width: 100%; min-width
     display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 2px 12px; align-items: start; width: 100%;
     background: var(--erp-surface); border: 1px solid var(--erp-border);
-    border-radius: 10px; padding: 8px 11px;
+    border-radius: 12px; padding: 10px 12px;
   }
   .table-wrap:not(.document-detail-lines) tbody td,
   .table-container tbody td, .report-table-wrap tbody td, .data-grid-wrap tbody td {
@@ -1813,7 +1900,7 @@ html body #root .one-step-line .one-step-discount input { width: 100%; min-width
   html body #root .table-container tbody td > .catalog-actions,
   html body #root .report-table-wrap tbody td > .catalog-actions,
   html body #root .data-grid-wrap tbody td > .catalog-actions {
-    display: flex; flex-wrap: nowrap !important; align-items: stretch;
+    display: flex; flex-wrap: nowrap !important; align-items: stretch; justify-content: space-between; gap: 8px;
     width: 100%; max-width: 100%; min-width: 0;
   }
   html body #root .table-wrap:not(.document-detail-lines) tbody td > .catalog-actions > *,
@@ -1826,7 +1913,9 @@ html body #root .one-step-line .one-step-discount input { width: 100%; min-width
   html body #root .table-container tbody td > .catalog-actions > .icon-only-action,
   html body #root .report-table-wrap tbody td > .catalog-actions > .icon-only-action,
   html body #root .data-grid-wrap tbody td > .catalog-actions > .icon-only-action {
-    flex: 0 0 auto !important;
+    width: 48px !important; min-width: 48px !important;
+    height: 48px !important; min-height: 48px !important;
+    flex: 0 0 48px !important;
   }
   html body #root .table-wrap:not(.document-detail-lines) tbody td > .catalog-actions > select,
   html body #root .table-container tbody td > .catalog-actions > select { flex: 1 1 0 !important; min-width: 0 !important; }
@@ -2045,7 +2134,7 @@ html body #root .one-step-line .one-step-discount input { width: 100%; min-width
     display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 2px 12px; align-items: start; width: 100%;
     background: var(--erp-surface); border: 1px solid var(--erp-border);
-    border-radius: 10px; padding: 8px 11px;
+    border-radius: 12px; padding: 10px 12px;
   }
   .catalog-table-panel .table-wrap tbody td {
     display: block !important; padding: 1px 0; border: 0;
@@ -2060,6 +2149,14 @@ html body #root .one-step-line .one-step-discount input { width: 100%; min-width
   .catalog-table-panel .table-wrap tbody td[colspan],
   .catalog-table-panel .table-wrap tbody td.product-name-cell,
   .catalog-table-panel .table-wrap tbody td:has(> .product-name-link) { grid-column: 1 / -1; }
+  .catalog-table-panel .table-wrap tbody td.product-name-cell,
+  .table-wrap:not(.document-detail-lines) tbody td.product-name-cell {
+    padding-bottom: 6px !important; border-bottom: 1px dashed var(--erp-border) !important;
+  }
+  html body #root .catalog-table-panel .table-wrap tbody td:has(> .catalog-actions),
+  html body #root .table-wrap:not(.document-detail-lines) tbody td:has(> .catalog-actions) {
+    margin-top: 4px; padding-top: 8px !important; border-top: 1px solid var(--erp-border) !important;
+  }
   .catalog-table-panel .table-wrap tbody td::before {
     content: attr(data-label) ": ";
     font-size: 11px; font-weight: 700; color: var(--erp-muted); overflow-wrap: anywhere;
@@ -2088,14 +2185,16 @@ html body #root .one-step-line .one-step-discount input { width: 100%; min-width
     grid-template-columns: minmax(0, 1fr);
   }
   html body #root .catalog-table-panel .table-wrap tbody td > .catalog-actions {
-    display: flex; flex-wrap: nowrap !important; align-items: stretch;
+    display: flex; flex-wrap: nowrap !important; align-items: stretch; justify-content: space-between; gap: 8px;
     width: 100%; max-width: 100%; min-width: 0;
   }
   html body #root .catalog-table-panel .table-wrap tbody td > .catalog-actions > * {
     flex: 1 1 0 !important; width: auto !important; max-width: 100%; min-width: 0 !important;
   }
   html body #root .catalog-table-panel .table-wrap tbody td > .catalog-actions > .icon-only-action {
-    flex: 0 0 auto !important;
+    width: 48px !important; min-width: 48px !important;
+    height: 48px !important; min-height: 48px !important;
+    flex: 0 0 48px !important;
   }
   html body #root .catalog-table-panel .table-wrap tbody td > .catalog-actions .catalog-button:not(.icon-only-action),
   html body #root .catalog-table-panel .table-wrap tbody td > .catalog-button:not(.icon-only-action) {
@@ -2425,14 +2524,66 @@ html body #root .settings-panel td select { width: 100%; min-width: 0; box-sizin
 .attachment-viewer-actions { display: inline-flex; align-items: center; gap: 6px; flex: 0 0 auto; }
 .attachment-viewer-image { display: block; width: 100%; height: auto; max-height: calc(100dvh - 150px); object-fit: contain; border-radius: 8px; background: #fff; }
 .attachment-viewer-frame { display: block; width: 100%; height: min(74dvh, 900px); border: 1px solid var(--erp-border); border-radius: 8px; background: #fff; }
-.product-image-field { display: flex; flex-direction: column; gap: 8px; }
-.product-image-field img { width: 120px; height: 120px; object-fit: cover; border-radius: 10px; border: 1px solid var(--erp-border); background: #fff; }
 .product-image-check { display: inline-flex !important; flex-direction: row; align-items: center; gap: 7px; }
-.product-barcode-row { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 14px; }
-.product-barcode-field { flex: 1 1 260px; min-width: 0; }
 .product-barcode-input-row { display: flex; align-items: center; gap: 8px; }
 .product-barcode-input-row input { flex: 1; min-width: 0; }
-.product-image-inline { flex: 1 1 260px; min-width: 0; }
+
+/* Product editor: four short fields per row on desktop, with the image
+   controls grouped in one compact panel instead of splitting the barcode row. */
+html body #root .product-editor-modal.wide { width: min(1040px, calc(100vw - 32px)); }
+html body #root .product-editor-modal.wide .catalog-form { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px 14px; align-items: start; }
+.product-editor-modal .product-field { align-content: start; gap: 4px; }
+.product-editor-modal .product-field-span2 { grid-column: span 2; }
+.product-editor-modal .product-field-barcode { grid-column: span 3; }
+.product-editor-modal .product-field-hint { color: var(--erp-muted); font-size: 10.5px; line-height: 1.45; }
+.product-image-panel { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border: 1px solid var(--erp-border); border-radius: 10px; background: var(--erp-surface-2, #f7f9fc); }
+.product-image-copy { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.product-image-copy strong { color: var(--erp-text); font-size: 13px; }
+.product-image-copy small { max-width: 72ch; color: var(--erp-muted); font-size: 11px; line-height: 1.5; }
+.product-image-body { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.product-image-preview { display: grid; place-items: center; width: 76px; height: 76px; border: 1px solid var(--erp-border); border-radius: 9px; background: #fff; color: var(--erp-muted); overflow: hidden; }
+.product-image-preview img { width: 100%; height: 100%; object-fit: cover; }
+.product-image-actions { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+.product-image-actions .catalog-button { min-height: 34px; }
+.product-image-field .product-image-delete { padding: 5px 9px; line-height: 1; }
+html[data-theme="dark"] .product-image-panel { background: #111c30; }
+html[data-theme="dark"] .product-image-preview { background: #0d1526; }
+@media (max-width: 900px) {
+  html body #root .product-editor-modal.wide .catalog-form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .product-editor-modal .product-field-barcode { grid-column: 1 / -1; }
+}
+@media (max-width: 650px) {
+  .product-editor-modal .product-field-span2, .product-editor-modal .product-field-barcode { grid-column: 1 / -1; }
+}
+
+/* Variants dialog: summary cards, a compact chip grid, and a separate
+   add-variant strip so the empty state no longer leaves a tall blank body. */
+html body #root .catalog-modal.variants-modal { width: min(720px, calc(100vw - 24px)); padding: 18px 20px; }
+.variants-heading { margin-bottom: 14px; }
+.variants-overview { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 14px; }
+.variants-overview article { padding: 8px 10px; border: 1px solid var(--erp-border); border-radius: 10px; background: var(--erp-surface-soft); }
+.variants-overview span { display: block; color: var(--erp-muted); font-size: 11px; }
+.variants-overview strong { display: block; margin-top: 2px; color: var(--erp-text); font-size: 17px; font-variant-numeric: tabular-nums; }
+.variants-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; max-height: 220px; overflow: auto; padding: 2px; }
+.variant-chip { display: flex; align-items: center; gap: 9px; min-width: 0; padding: 8px 10px; border: 1px solid var(--erp-border); border-radius: 10px; background: var(--erp-surface-raised); }
+.variant-chip-icon { display: grid; place-items: center; width: 30px; height: 30px; flex: 0 0 30px; border-radius: 8px; background: var(--erp-surface-soft); color: var(--erp-muted); }
+.variant-chip strong { display: block; overflow: hidden; color: var(--erp-text); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.variant-chip small { display: block; overflow: hidden; color: var(--erp-muted); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+.variants-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 124px; padding: 18px; border: 1px dashed var(--erp-border); border-radius: 12px; color: var(--erp-muted); text-align: center; }
+.variants-empty strong { color: var(--erp-text); font-size: 13px; }
+.variants-empty span { max-width: 42ch; font-size: 11px; line-height: 1.55; }
+.variants-add { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--erp-border); }
+.variants-add-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+.variants-add-heading strong { color: var(--erp-text); font-size: 13px; }
+.variants-add-heading small { color: var(--erp-muted); font-size: 11px; }
+html body #root .variants-modal .variants-form { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+html body #root .variants-modal .catalog-form-actions { margin-top: 10px; }
+@media (max-width: 650px) {
+  .variants-overview { grid-template-columns: 1fr 1fr; }
+  .variants-overview article:first-child { grid-column: 1 / -1; }
+  .variants-grid { grid-template-columns: 1fr; max-height: none; }
+  html body #root .variants-modal .variants-form { grid-template-columns: 1fr; }
+}
 .product-name-link, .balance-value-link { background: none; border: 0; padding: 0; margin: 0; min-height: 0; font: inherit; color: inherit; cursor: pointer; text-align: start; }
 .product-name-link:hover strong, .balance-value-link:hover { text-decoration: underline; }
 @media (max-width: 760px) {
@@ -2441,10 +2592,6 @@ html body #root .settings-panel td select { width: 100%; min-width: 0; box-sizin
   .attachment-viewer-image { max-height: 70dvh; }
 }
 
-/* Small trash icon beside the product image in the product editor:
-   compact padding so the icon button stays beside the thumbnail. */
-.product-image-field .product-image-delete { padding: 5px 9px; line-height: 1; }
-
 /* Dashboard quick-action shortcuts: compact wrapping row of buttons under
    the page heading; which shortcuts appear and their order come from the
    per-user preference configured in Settings (Appearance tab). */
@@ -2452,14 +2599,20 @@ html body #root .settings-panel td select { width: 100%; min-width: 0; box-sizin
 .dashboard-shortcuts > strong { display: block; margin-bottom: 8px; font-size: 14px; }
 .dashboard-shortcuts-row { display: flex; flex-wrap: wrap; gap: 8px; }
 .dashboard-shortcuts-row .dashboard-shortcut { display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; }
-.dashboard-shortcuts-row .dashboard-shortcut:nth-child(1) svg { color:#64748b; }
-.dashboard-shortcuts-row .dashboard-shortcut:nth-child(2) svg { color:#64748b; }
-.dashboard-shortcuts-row .dashboard-shortcut:nth-child(3) svg { color:#64748b; }
-.dashboard-shortcuts-row .dashboard-shortcut:nth-child(4) svg { color:#64748b; }
-.dashboard-shortcuts-row .dashboard-shortcut:nth-child(5) svg { color:#64748b; }
-.dashboard-shortcuts-row .dashboard-shortcut:nth-child(6) svg { color:#64748b; }
-.dashboard-shortcuts-row .dashboard-shortcut:nth-child(7) svg { color:#64748b; }
-.dashboard-shortcuts-row .dashboard-shortcut:nth-child(n+8) svg { color:#64748b; }
+.dashboard-shortcut-icon { display:inline-grid; place-items:center; width:26px; height:26px; border-radius:8px; flex:0 0 auto; color:#2563eb; background:#eaf1ff; }
+.dashboard-shortcuts-row .dashboard-shortcut:nth-child(6n+1) .dashboard-shortcut-icon { color:#2563eb; background:#eaf1ff; }
+.dashboard-shortcuts-row .dashboard-shortcut:nth-child(6n+2) .dashboard-shortcut-icon { color:#0f8a70; background:#e6f7f1; }
+.dashboard-shortcuts-row .dashboard-shortcut:nth-child(6n+3) .dashboard-shortcut-icon { color:#9a5a13; background:#fff3df; }
+.dashboard-shortcuts-row .dashboard-shortcut:nth-child(6n+4) .dashboard-shortcut-icon { color:#7c4fc4; background:#f2eaff; }
+.dashboard-shortcuts-row .dashboard-shortcut:nth-child(6n+5) .dashboard-shortcut-icon { color:#c2410c; background:#fff1e6; }
+.dashboard-shortcuts-row .dashboard-shortcut:nth-child(6n) .dashboard-shortcut-icon { color:#be185d; background:#fdeef6; }
+html[data-theme="dark"] .dashboard-shortcut-icon { color:#a9c3ff; background:#253b5f; }
+html[data-theme="dark"] .dashboard-shortcuts-row .dashboard-shortcut:nth-child(6n+1) .dashboard-shortcut-icon { color:#a9c3ff; background:#253b5f; }
+html[data-theme="dark"] .dashboard-shortcuts-row .dashboard-shortcut:nth-child(6n+2) .dashboard-shortcut-icon { color:#8ce0c7; background:#1d493f; }
+html[data-theme="dark"] .dashboard-shortcuts-row .dashboard-shortcut:nth-child(6n+3) .dashboard-shortcut-icon { color:#ffd49a; background:#4a3824; }
+html[data-theme="dark"] .dashboard-shortcuts-row .dashboard-shortcut:nth-child(6n+4) .dashboard-shortcut-icon { color:#d2b4ff; background:#3b2b54; }
+html[data-theme="dark"] .dashboard-shortcuts-row .dashboard-shortcut:nth-child(6n+5) .dashboard-shortcut-icon { color:#ffb38a; background:#4d2c17; }
+html[data-theme="dark"] .dashboard-shortcuts-row .dashboard-shortcut:nth-child(6n) .dashboard-shortcut-icon { color:#ffa8d2; background:#4d1a38; }
 @media (max-width: 760px) {
   .dashboard-shortcuts-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
   .dashboard-shortcuts-row .dashboard-shortcut { min-width: 0; justify-content: center; gap: 4px; padding: 7px 5px; font-size: 11.5px; line-height: 1.25; text-align: center; white-space: normal; }
@@ -2682,17 +2835,16 @@ html body #root .catalog-modal .acct-stmt-filters > input:not([type="checkbox"])
 /* Keep invoice filters visible at tablet widths without horizontal scrolling. */
 @media (min-width: 761px) and (max-width: 1100px) {
   html body #root .catalog-filters.register-filters {
-    display: grid !important;
-    grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)) !important;
+    display: flex !important;
+    flex-wrap: wrap !important;
     align-items: center;
     gap: 8px !important;
     overflow: visible !important;
     padding-bottom: 0;
   }
-  html body #root .catalog-filters.register-filters > * {
-    width: 100% !important;
-    min-width: 0 !important;
-  }
+  html body #root .catalog-filters.register-filters > input { flex: 1 1 260px; width: auto !important; min-width: 0 !important; }
+  html body #root .catalog-filters.register-filters > select { flex: 0 0 170px; width: auto !important; min-width: 0 !important; }
+  html body #root .catalog-filters.register-filters > button { flex: 0 0 auto; width: auto !important; min-width: 0 !important; }
   html body #root .catalog-filters.register-filters > .product-picker input {
     width: 100%;
     min-width: 0;
@@ -2793,6 +2945,12 @@ html[data-density="compact"] .subcontracting-page .subcontracting-filters {
 html[data-density="compact"] .subcontracting-page .subcontracting-filters .catalog-search { flex: 0 1 260px; min-width: 180px; }
 html[data-density="compact"] .subcontracting-page .subcontracting-filters .erp-period-filter { flex: 1 1 auto; margin: 0; }
 html[data-density="compact"] .subcontracting-page .subcontracting-filters .erp-period-bar { gap: 5px; }
+.production-filter-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 0 0 8px; }
+.production-filter-row .catalog-search { flex: 0 1 300px; min-width: 200px; }
+.production-filter-row > .catalog-button { flex: 0 0 auto; white-space: nowrap; }
+.production-filter-row .erp-period-filter { flex: 0 1 auto; margin: 0; }
+.production-filter-spacer { flex: 1 1 auto; }
+@media (max-width: 760px) { .production-filter-row { display: grid; grid-template-columns: minmax(0, 1fr); } .production-filter-row .catalog-search { width: 100%; min-width: 0; } .production-filter-spacer { display: none; } }
 
 @media (max-width: 760px) {
   html[data-density="compact"] .content .catalog-search { width: 100%; min-width: 0; }
@@ -3111,8 +3269,8 @@ html[data-theme="dark"] .global-filter-clear { background: var(--surface-soft); 
   html body #root .table-container tbody td > .catalog-actions,
   html body #root .report-table-wrap tbody td > .catalog-actions,
   html body #root .data-grid-wrap tbody td > .catalog-actions {
-    display: flex; flex-wrap: nowrap !important; align-items: stretch;
-    width: 100%; max-width: 100%; min-width: 0;
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(48px, 1fr)); gap: 8px;
+    align-items: stretch; width: 100%; max-width: 100%; min-width: 0;
   }
   html body #root .table-wrap:not(.document-detail-lines) tbody td > .catalog-actions > *,
   html body #root .table-container tbody td > .catalog-actions > *,
@@ -3124,7 +3282,9 @@ html[data-theme="dark"] .global-filter-clear { background: var(--surface-soft); 
   html body #root .table-container tbody td > .catalog-actions > .icon-only-action,
   html body #root .report-table-wrap tbody td > .catalog-actions > .icon-only-action,
   html body #root .data-grid-wrap tbody td > .catalog-actions > .icon-only-action {
-    flex: 0 0 auto !important;
+    width: 100% !important; min-width: 48px !important;
+    height: 48px !important; min-height: 48px !important;
+    flex: none !important;
   }
   html body #root .table-wrap:not(.document-detail-lines) tbody td > .catalog-actions > select,
   html body #root .table-container tbody td > .catalog-actions > select { flex: 1 1 0 !important; min-width: 0 !important; }
@@ -3260,3 +3420,159 @@ html[data-theme="dark"] .confirm-dialog { background: var(--surface-raised); bor
 .analytics-kpi-grid span { display: block; color: var(--erp-muted); font-size: 12px; line-height: 1.35; }
 .analytics-kpi-grid strong { display: block; margin-top: 8px; color: var(--erp-text); font-size: 24px; font-variant-numeric: tabular-nums; }
 html[data-theme="dark"] .analytics-kpi-grid article { background: var(--surface-soft); border-color: var(--border); }
+
+/* Party statement: a readable identity block, compact meta cards and a
+   two-level filter toolbar instead of six loose controls in one row. */
+.statement-heading { align-items: flex-start; padding-bottom: 12px; margin-bottom: 12px; border-bottom: 1px solid var(--erp-border, #e5eaf2); }
+html body #root .party-statement-modal .statement-heading .icon-only-action { border: 1px solid #e2e8f2; background: #f8fafc; color: #64748b; }
+.statement-identity { display: flex; align-items: flex-start; gap: 11px; min-width: 0; }
+.statement-avatar { display: grid; place-items: center; flex: 0 0 auto; width: 44px; height: 44px; border-radius: 13px; background: #eaf1ff; color: #2457c5; font-size: 20px; font-weight: 700; line-height: 1; }
+.statement-identity > div { display: grid; gap: 2px; min-width: 0; }
+.statement-subtitle { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; margin: 0; }
+.statement-code { display: inline-flex; align-items: center; padding: 2px 7px; border: 1px solid #dbe4f2; border-radius: 6px; background: #f8faff; color: #526078; font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: .2px; }
+.statement-meta { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); grid-auto-flow: dense; gap: 8px; margin-bottom: 12px; }
+.statement-meta > div { gap: 3px; padding: 8px 10px; border-color: #e4eaf3; border-radius: 10px; background: #fbfcfe; }
+.statement-meta > div:nth-child(4) { grid-column: 1 / -1; }
+.statement-meta small { font-size: 10.5px; }
+.statement-meta strong { font-size: 12px; line-height: 1.45; }
+.statement-toolbar { display: grid; gap: 9px; margin: 0 0 10px; padding: 10px 12px; border: 1px solid #e2e8f2; border-radius: 12px; background: #f7f9fd; }
+.statement-toolbar-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.statement-toolbar-head > strong { flex: 0 0 auto; color: #26334a; font-size: 13px; }
+.statement-visibility { display: inline-flex; align-items: center; min-height: 28px; margin-inline-start: auto; padding: 3px 9px; border: 1px solid #e1e8f2; border-radius: 999px; background: #fff; color: #526078; font-size: 11.5px; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.statement-toolbar-head > .clear-filters-button { flex: 0 0 auto; min-height: 32px !important; padding: 4px 10px !important; font-size: 11.5px; }
+.statement-filter-grid { display: grid; grid-template-columns: minmax(130px, .9fr) minmax(130px, .9fr) minmax(150px, 1fr) minmax(220px, 1.5fr); align-items: end; gap: 8px; }
+.statement-filter-grid > label { display: grid; gap: 4px; min-width: 0; color: #5d6b82; font-size: 11.5px; font-weight: 600; }
+.statement-filter-grid input,
+.statement-filter-grid select { width: 100%; min-width: 0; min-height: 36px; padding: 6px 10px; border: 1px solid #d7dfea; border-radius: 9px; background: #fff; color: #26334a; font: inherit; font-size: 12.5px; }
+.statement-filter-grid .erp-date-shell { width: 100%; }
+.party-statement-modal .document-detail-lines thead th { position: sticky; top: 0; z-index: 2; background: #f7f9fd; }
+@media (max-width: 900px) {
+  .statement-filter-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .statement-filter-grid > label:nth-child(3),
+  .statement-search-field { grid-column: 1 / -1; }
+}
+@media (max-width: 650px) {
+  .statement-avatar { width: 38px; height: 38px; border-radius: 11px; font-size: 17px; }
+  .statement-heading { padding-bottom: 10px; margin-bottom: 10px; }
+  .statement-meta { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .statement-meta > div:nth-child(4) { grid-column: 1 / -1; }
+  .statement-toolbar { padding: 9px 10px; }
+  .statement-toolbar-head { flex-wrap: wrap; }
+  .statement-toolbar-head > .clear-filters-button { margin-inline-start: auto; }
+  .statement-filter-grid { grid-template-columns: 1fr; }
+  .statement-search-field { grid-column: auto; }
+}
+html[data-theme="dark"] .statement-avatar { background: rgba(37, 99, 235, .22); color: #93b4ff; }
+html[data-theme="dark"] body #root .party-statement-modal .statement-heading .icon-only-action { border-color: #344258; background: #172236; color: #c3cede; }
+html[data-theme="dark"] .statement-code { border-color: #344258; background: #172236; color: #b6c2d6; }
+html[data-theme="dark"] .statement-meta > div { border-color: #2a3850; background: #141f32; }
+html[data-theme="dark"] .statement-toolbar { border-color: #2a3850; background: #121d2f; }
+html[data-theme="dark"] .statement-toolbar-head > strong { color: #e2e8f0; }
+html[data-theme="dark"] .statement-visibility { border-color: #344258; background: #172236; color: #c3cede; }
+html[data-theme="dark"] .statement-filter-grid > label { color: #b6c2d6; }
+html[data-theme="dark"] .statement-filter-grid input,
+html[data-theme="dark"] .statement-filter-grid select { border-color: #344258; background: #0f1929; color: #e2e8f0; }
+html[data-theme="dark"] .party-statement-modal .document-detail-lines thead th { background: #172236; }
+
+/* Responsive report filters and register tables (2026-12-22). */
+.report-filter-toggle { display: none; }
+@media (max-width: 1000px) {
+  .reports-page .report-filter-toggle { display: inline-flex; align-items: center; justify-content: center; }
+  html body #root .reports-page .report-filters.filters-open { display: block !important; width: 100%; }
+  html body #root .reports-page .report-filters:not(.filters-open) .report-filter-fields { display: none !important; }
+  html body #root .reports-page .report-filters.filters-open .report-filter-fields { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  html body #root .reports-page .report-filters.filters-open .report-filter-fields > label {
+    display: flex !important;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
+    min-width: 0;
+    grid-column: auto !important;
+    color: var(--erp-muted, #64748b);
+    font-size: 11.5px;
+    line-height: 1.4;
+    white-space: normal;
+  }
+  html body #root .reports-page .report-filters.filters-open .report-filter-fields > label > input,
+  html body #root .reports-page .report-filters.filters-open .report-filter-fields > label > select,
+  html body #root .reports-page .report-filters.filters-open .report-filter-fields > label > .erp-date-shell,
+  html body #root .reports-page .report-filters.filters-open .report-filter-fields > label > .product-picker {
+    flex: 0 0 auto !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    box-sizing: border-box;
+  }
+  html body #root .reports-page .report-filters.filters-open .report-filter-search { grid-column: 1 / -1 !important; }
+}
+
+/* Tablet cards: use three field columns once there is room, so a long
+   register does not become a two-column list of very tall cards. */
+@media (min-width: 901px) and (max-width: 1024px) {
+  .table-wrap:not(.document-detail-lines) tbody tr,
+  .table-container tbody tr, .report-table-wrap tbody tr, .data-grid-wrap tbody tr {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  }
+}
+
+/* 1440px invoice register: keep the primary columns plus status/actions
+   visible, with dates and status pills on one line. Return and payment
+   status detail remains available in the row-detail dialog. */
+@media (min-width: 1101px) and (max-width: 1500px) {
+  .invoice-register-table th:nth-child(7), .invoice-register-table td:nth-child(7),
+  .invoice-register-table th:nth-child(9), .invoice-register-table td:nth-child(9),
+  .invoice-register-table th:nth-child(11), .invoice-register-table td:nth-child(11),
+  .invoice-register-table th:nth-child(12), .invoice-register-table td:nth-child(12) {
+    display: none;
+  }
+  .invoice-register-table th:nth-child(3), .invoice-register-table td:nth-child(3),
+  .invoice-register-table th:nth-child(10), .invoice-register-table td:nth-child(10) {
+    white-space: nowrap !important;
+    overflow-wrap: normal !important;
+  }
+  .invoice-register-table .status { white-space: nowrap; }
+}
+
+/* Tablet filter panel: three compact columns use the available width and
+   keep the open panel from becoming a tall list of two-column rows. */
+@media (min-width: 761px) and (max-width: 1000px) {
+  html body #root .reports-page .report-filters.filters-open .report-filter-fields {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  }
+}
+
+/* Compact register rows: one-line names and 30px icon actions keep the
+   parties/products/orders tables short without shrinking text on phones. */
+@media (min-width: 761px) {
+  html body #root .table-wrap:not(.document-detail-lines) table thead th { padding-block: 6px; }
+  html body #root .table-wrap:not(.document-detail-lines) table tbody td { padding-block: 4px; line-height: 1.3; vertical-align: middle; }
+  html body #root .table-wrap:not(.document-detail-lines) td .catalog-button.icon-only-action {
+    width: 30px !important; min-width: 30px !important; height: 30px !important; min-height: 30px !important;
+  }
+  html body #root .table-wrap:not(.document-detail-lines) td .catalog-actions { gap: 4px; flex-wrap: nowrap; }
+  html body #root .table-wrap:not(.document-detail-lines) td .stock-pill { padding-block: 1px; }
+}
+
+/* Unit conversion dialog: one compact card per mapped unit, with the
+   conversion and purchase/sales flags editable in place. */
+html body #root .catalog-modal.unit-mappings-modal { width: min(780px, calc(100vw - 24px)); padding: 18px 20px; }
+.unit-mapping-list { display: grid; gap: 8px; max-height: 260px; overflow: auto; padding: 2px; }
+.unit-mapping-card { display: grid; grid-template-columns: minmax(0, 1.5fr) 110px auto auto 34px; align-items: center; gap: 10px; padding: 9px 11px; border: 1px solid var(--erp-border); border-radius: 10px; background: var(--erp-surface-raised); }
+.unit-mapping-main { display: flex; align-items: center; gap: 9px; min-width: 0; }
+.unit-mapping-icon { display: grid; place-items: center; width: 30px; height: 30px; flex: 0 0 30px; border-radius: 8px; background: var(--erp-surface-soft); color: var(--erp-muted); }
+.unit-mapping-main strong { display: block; overflow: hidden; color: var(--erp-text); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.unit-mapping-main small { display: block; overflow: hidden; color: var(--erp-muted); font-size: 10.5px; text-overflow: ellipsis; white-space: nowrap; }
+.unit-mapping-factor { display: grid; gap: 3px; color: var(--erp-muted); font-size: 10.5px; }
+.unit-mapping-factor input { width: 100%; min-height: 30px; }
+.unit-mapping-flag { display: inline-flex !important; align-items: center; gap: 5px; color: var(--erp-muted); font-size: 11px; white-space: nowrap; }
+.unit-mapping-flag input { margin: 0; }
+html body #root .unit-mapping-card > .icon-only-action { width: 32px !important; min-width: 32px !important; height: 32px !important; min-height: 32px !important; }
+html body #root .unit-mappings-modal .unit-mapping-form { grid-template-columns: minmax(0, 1.4fr) minmax(0, .7fr) auto auto; align-items: end; gap: 10px; }
+.unit-mapping-check { display: inline-flex !important; align-items: center; gap: 6px; min-height: 38px; white-space: nowrap; }
+.unit-mapping-check input { width: auto; }
+@media (max-width: 650px) {
+  .unit-mapping-card { grid-template-columns: 1fr 1fr; gap: 8px; }
+  .unit-mapping-main { grid-column: 1 / -1; }
+  html body #root .unit-mapping-card > .icon-only-action { justify-self: end; }
+  html body #root .unit-mappings-modal .unit-mapping-form { grid-template-columns: 1fr 1fr; }
+}

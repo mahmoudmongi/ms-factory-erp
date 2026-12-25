@@ -8,7 +8,7 @@ assert.equal((trading.match(/workflowVisibleKeys\.includes\("salesReturns"\)/g) 
 assert.equal((trading.match(/workflowVisibleKeys\.includes\("purchaseReturns"\)/g) || []).length, 0, "Purchase returns must not disappear behind workflow visibility settings");
 assert.match(trading, /salesView==="returns"\?"selected":""/);
 assert.match(trading, /purchaseView==="returns"\?"selected":""/);
-assert.match(treasury, /\["cash","banks","wallets","transfers","reconciliation"\]/, "Internal transfers must remain a first-class treasury tab");
+assert.match(treasury, /\["wallets","banks","cash","transfers","reconciliation"\]/, "Internal transfers must remain a first-class treasury tab");
 assert.match(treasury, /vouchersOnly/, "Receipt/payment vouchers must live on their own vouchers-only screen");
 assert.match(treasury, /voucherSide==="receipt"\?"selected":""/, "The vouchers screen must have a receipts tab");
 assert.match(treasury, /voucherSide==="payment"\?"selected":""/, "The vouchers screen must have a payments tab");

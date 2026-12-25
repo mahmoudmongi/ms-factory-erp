@@ -67,7 +67,7 @@ assert.doesNotMatch(source, /acct-opening-row/, "No opening-balance row inside t
 assert.doesNotMatch(source, /style=\{\{padding:"2px 5px",flex:"0 0 auto"\}\}/, "Clear-filters compact sizing must live in the scoped CSS class, not an inline style");
 assert.doesNotMatch(source, /style=\{\{flex:"0 0 120px",minWidth:0,fontSize:11,padding:"3px 5px"\}\}/, "Direction select compact sizing must live in the scoped CSS class, not an inline style");
 assert.match(source, /acct-stmt-filters/, "Statement filter row must carry the scoped class that wins over the wide-desktop grid rule");
-assert.match(source, /const sourceNotes=\(s\?\.notes\|\|""\)\.trim\(\);return sourceNotes\|\|cleanDisplayNote\(r\.journal_desc\|\|r\.description\)/, "Statement البيان must show the source document's own notes verbatim (not cleaned away) before the generated journal description");
+assert.match(source, /const acctDescOf=\(r:any\)=>\{const s=acctStmtSources\.get\(r\.journal_id\);return \(s\?\.notes\|\|""\)\.trim\(\);\}/, "Statement البيان must show only the source document's own notes and stay blank when absent");
 
 assert.match(source, /acct-stmt-table/, "Statement table must carry the scoped class keeping the date column compact");
 // Mobile: the shared .catalog-filters > * rule forces 44% widths and crushed

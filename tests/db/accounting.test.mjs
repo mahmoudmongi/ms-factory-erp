@@ -2215,6 +2215,13 @@ test('purchase freight is capitalized into inventory cost and accrued to 2240, n
   assert.equal(Number(jlines.find(r => r.account_code === '2240').credit), 50);
   totals = jlines.reduce((acc, r) => ({ d: acc.d + Number(r.debit), c: acc.c + Number(r.credit) }), { d: 0, c: 0 });
   assert.equal(totals.d, totals.c, 'draft-posted freight journal must balance');
+
+  await asUser(db, USER_A);
+  const noted = await db.query(`select public.create_purchase_invoice_one_step_with_notes('${ORG_ID}','${BRANCH_A}','${PARTY}','${WAREHOUSE}','PI-NOTE-1','2026-12-07','EGP',1,'${line(2, 50)}'::jsonb,false,0,0,'[]'::jsonb,'ملاحظة فاتورة') as id`);
+  await asSuperuser(db);
+  const notedDoc = (await db.query(`select status,notes from public.documents where id='${noted.rows[0].id}'`)).rows[0];
+  assert.equal(notedDoc.status, 'draft');
+  assert.equal(notedDoc.notes, 'ملاحظة فاتورة');
   await db.close();
 });
 
@@ -2298,5 +2305,146 @@ test('quality receipt links are written only through a private permission-checke
   `);
   assert.equal(tableAccess.rows[0].authenticated_insert, false, 'do not expose direct quality link insertion');
   assert.equal(tableAccess.rows[0].anon_insert, false, 'anon must never insert quality links');
+  await db.close();
+});
+
+test('editing a posted sales invoice recognises the 6120 discount account (ACC-H01b)', async () => {
+  const db = await openDb();
+  const PARTY = randomUUID();
+  const PRODUCT = randomUUID();
+  const LINE = randomUUID();
+  const INVOICE = randomUUID();
+  const JOURNAL = randomUUID();
+  const ACCT = Object.fromEntries(
+    ['1200', '4100', '6120', '5100', '1320'].map(code => [code, randomUUID()]),
+  );
+  await asSuperuser(db);
+  await db.exec(`
+    update public.financial_periods set end_date = '2027-12-31' where organization_id = '${ORG_ID}';
+    insert into public.units_of_measure(code,name_ar,name_en)
+    values ('piece','قطعة','Piece') on conflict (code) do nothing;
+    insert into public.product_types(organization_id,code,name_ar,name_en,is_system)
+    values ('${ORG_ID}','finished_good','منتج تام','Finished Good',true)
+    on conflict (organization_id,code) do nothing;
+    insert into public.parties(id,organization_id,party_code,name_ar,name_en,party_kind,credit_limit)
+    values ('${PARTY}','${ORG_ID}','CUST-H01B','عميل اختبار','Test Customer','customer',0);
+    insert into public.products(id,organization_id,sku,name_ar,product_kind,base_unit)
+    values ('${PRODUCT}','${ORG_ID}','FG-H01B','منتج اختبار','finished_good','piece');
+    insert into public.chart_of_accounts(id,organization_id,account_code,name_ar,name_en,account_type,normal_balance)
+    values ('${ACCT['1200']}','${ORG_ID}','1200','عملاء','AR','asset','debit'),
+           ('${ACCT['4100']}','${ORG_ID}','4100','مبيعات','Sales','revenue','credit'),
+           ('${ACCT['6120']}','${ORG_ID}','6120','خصومات مبيعات','Sales Discounts','expense','debit'),
+           ('${ACCT['5100']}','${ORG_ID}','5100','تكلفة بضاعة مباعة','COGS','cost_of_sales','debit'),
+           ('${ACCT['1320']}','${ORG_ID}','1320','مخزون إنتاج تام','Finished Goods','asset','debit');
+    insert into public.documents(id,organization_id,branch_id,document_type,document_number,document_date,party_id,currency_code,exchange_rate,status,header_discount_amount)
+    values ('${INVOICE}','${ORG_ID}','${BRANCH_A}','sales_invoice','SI-H01B-1','2026-12-05','${PARTY}','EGP',1,'posted',20);
+    insert into public.document_lines(id,document_id,product_id,quantity,unit_price,discount_amount,line_total)
+    values ('${LINE}','${INVOICE}','${PRODUCT}',10,100,50,950);
+    insert into public.journals(id,organization_id,branch_id,journal_number,journal_date,description,status)
+    values ('${JOURNAL}','${ORG_ID}','${BRANCH_A}','SI-JV-SI-H01B-1','2026-12-05','Sales invoice SI-H01B-1','posted');
+    insert into public.journal_lines(journal_id,account_code,account_id,debit,credit,currency_code,exchange_rate,description)
+    values ('${JOURNAL}','1200','${ACCT['1200']}',930,0,'EGP',1,'Accounts receivable'),
+           ('${JOURNAL}','4100','${ACCT['4100']}',0,1000,'EGP',1,'Sales revenue'),
+           ('${JOURNAL}','6120','${ACCT['6120']}',70,0,'EGP',1,'Sales discounts given'),
+           ('${JOURNAL}','5100','${ACCT['5100']}',400,0,'EGP',1,'Cost of goods sold'),
+           ('${JOURNAL}','1320','${ACCT['1320']}',0,400,'EGP',1,'Inventory issued');
+    insert into public.sales_invoices(document_id,journal_id,posted_at)
+    values ('${INVOICE}','${JOURNAL}',now());
+    insert into public.permissions(code,description_ar,description_en)
+    values ('sales.post','ترحيل المبيعات','Post sales') on conflict (code) do nothing;
+    insert into public.role_permissions(role_id,permission_id)
+    select r.id, p.id from public.roles r cross join public.permissions p
+    where r.code = 'dbtest_accountant' and p.code = 'sales.post'
+    on conflict do nothing;
+  `);
+  await asUser(db, USER_A);
+  await db.exec(`
+    select public.edit_posted_sales_invoice(
+      '${INVOICE}',
+      '[{"id":"${LINE}","unit_price":120,"discount_amount":50}]'::jsonb,
+      'price correction'
+    )
+  `);
+  await asSuperuser(db);
+  const adjusted = await db.query(`
+    select jl.account_code, jl.debit, jl.credit
+    from public.sales_invoices si
+    join public.journal_lines jl on jl.journal_id = si.journal_id
+    where si.document_id = '${INVOICE}'
+    order by jl.account_code, jl.id
+  `);
+  const byCode = code => adjusted.rows.find(r => r.account_code === code);
+  assert.equal(Number(byCode('1200').debit), 1130);
+  assert.equal(Number(byCode('4100').credit), 1200);
+  assert.equal(Number(byCode('6120').debit), 70);
+  const totals = adjusted.rows.reduce(
+    (acc, r) => ({ d: acc.d + Number(r.debit), c: acc.c + Number(r.credit) }),
+    { d: 0, c: 0 },
+  );
+  assert.equal(totals.d, totals.c, 'adjusted journal must balance');
+  await db.close();
+});
+
+test('editing a tax-bearing posted sales invoice is refused (ACC-H01c)', async () => {
+  const db = await openDb();
+  const PARTY = randomUUID();
+  const PRODUCT = randomUUID();
+  const LINE = randomUUID();
+  const INVOICE = randomUUID();
+  const JOURNAL = randomUUID();
+  const ACCT = Object.fromEntries(
+    ['1200', '4100', '2200', '5100', '1320'].map(code => [code, randomUUID()]),
+  );
+  await asSuperuser(db);
+  await db.exec(`
+    update public.financial_periods set end_date = '2027-12-31' where organization_id = '${ORG_ID}';
+    insert into public.units_of_measure(code,name_ar,name_en)
+    values ('piece','قطعة','Piece') on conflict (code) do nothing;
+    insert into public.product_types(organization_id,code,name_ar,name_en,is_system)
+    values ('${ORG_ID}','finished_good','منتج تام','Finished Good',true)
+    on conflict (organization_id,code) do nothing;
+    insert into public.parties(id,organization_id,party_code,name_ar,name_en,party_kind,credit_limit)
+    values ('${PARTY}','${ORG_ID}','CUST-H01C','عميل اختبار','Test Customer','customer',0);
+    insert into public.products(id,organization_id,sku,name_ar,product_kind,base_unit)
+    values ('${PRODUCT}','${ORG_ID}','FG-H01C','منتج اختبار','finished_good','piece');
+    insert into public.chart_of_accounts(id,organization_id,account_code,name_ar,name_en,account_type,normal_balance)
+    values ('${ACCT['1200']}','${ORG_ID}','1200','عملاء','AR','asset','debit'),
+           ('${ACCT['4100']}','${ORG_ID}','4100','مبيعات','Sales','revenue','credit'),
+           ('${ACCT['2200']}','${ORG_ID}','2200','ضريبة مبيعات','VAT','liability','credit'),
+           ('${ACCT['5100']}','${ORG_ID}','5100','تكلفة بضاعة مباعة','COGS','cost_of_sales','debit'),
+           ('${ACCT['1320']}','${ORG_ID}','1320','مخزون إنتاج تام','Finished Goods','asset','debit');
+    insert into public.documents(id,organization_id,branch_id,document_type,document_number,document_date,party_id,currency_code,exchange_rate,status,header_discount_amount,tax_amount)
+    values ('${INVOICE}','${ORG_ID}','${BRANCH_A}','sales_invoice','SI-H01C-1','2026-12-05','${PARTY}','EGP',1,'posted',0,140);
+    insert into public.document_lines(id,document_id,product_id,quantity,unit_price,discount_amount,line_total)
+    values ('${LINE}','${INVOICE}','${PRODUCT}',10,100,0,1000);
+    insert into public.journals(id,organization_id,branch_id,journal_number,journal_date,description,status)
+    values ('${JOURNAL}','${ORG_ID}','${BRANCH_A}','SI-JV-SI-H01C-1','2026-12-05','Sales invoice SI-H01C-1','posted');
+    insert into public.journal_lines(journal_id,account_code,account_id,debit,credit,currency_code,exchange_rate,description)
+    values ('${JOURNAL}','1200','${ACCT['1200']}',1140,0,'EGP',1,'Accounts receivable'),
+           ('${JOURNAL}','4100','${ACCT['4100']}',0,1000,'EGP',1,'Sales revenue'),
+           ('${JOURNAL}','2200','${ACCT['2200']}',0,140,'EGP',1,'Output VAT payable'),
+           ('${JOURNAL}','5100','${ACCT['5100']}',400,0,'EGP',1,'Cost of goods sold'),
+           ('${JOURNAL}','1320','${ACCT['1320']}',0,400,'EGP',1,'Inventory issued');
+    insert into public.sales_invoices(document_id,journal_id,posted_at)
+    values ('${INVOICE}','${JOURNAL}',now());
+    insert into public.permissions(code,description_ar,description_en)
+    values ('sales.post','ترحيل المبيعات','Post sales') on conflict (code) do nothing;
+    insert into public.role_permissions(role_id,permission_id)
+    select r.id, p.id from public.roles r cross join public.permissions p
+    where r.code = 'dbtest_accountant' and p.code = 'sales.post'
+    on conflict do nothing;
+  `);
+  await asUser(db, USER_A);
+  await expectReject(
+    () => db.exec(`
+      select public.edit_posted_sales_invoice(
+        '${INVOICE}',
+        '[{"id":"${LINE}","unit_price":120,"discount_amount":0}]'::jsonb,
+        'price correction'
+      )
+    `),
+    'tax-bearing sales invoice edit must be refused',
+    '23514',
+  );
   await db.close();
 });

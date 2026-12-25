@@ -27,6 +27,9 @@ npm run test:db
   functions pin a `search_path`.
 - Returns and payroll RPCs are not executable by `anon`; RLS is enabled on
   their tables; return lines enforce `accepted + rejected = returned`.
+- Login rate limiting is service-only: an HMAC username+IP key is incremented
+  atomically, blocks after five failed attempts, returns retry seconds, resets on
+  success, and purges hashed IP rows older than 24 hours after block expiry.
 
 ## Why `shims.sql` / `shims-post.sql` exist
 

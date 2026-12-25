@@ -152,12 +152,26 @@
   .layout { grid-template-columns:260px minmax(0,1fr); }
   .layout.sidebar-hidden { grid-template-columns:0 minmax(0,1fr); }
   .layout.sidebar-collapsed { grid-template-columns:76px minmax(0,1fr); }
+  .layout.sidebar-hidden .content { grid-column:2; }
+  .layout.sidebar-hidden .sidebar { display:none; }
   .sidebar { width:100%; min-width:0; }
 }
 @media (min-width:761px) and (max-width:1024px) {
-  .layout { grid-template-columns:232px minmax(0,1fr); }
+  /* Tablet portrait: a fixed 232px rail left only ~670px for a 13-column
+     register and clipped section titles. Keep the rail icon-only so the
+     workspace keeps its data width. */
+  .layout { grid-template-columns:76px minmax(0,1fr); }
   .layout.sidebar-hidden { grid-template-columns:0 minmax(0,1fr); }
-  .layout.sidebar-collapsed { grid-template-columns:70px minmax(0,1fr); }
+  .layout.sidebar-collapsed { grid-template-columns:76px minmax(0,1fr); }
+  .sidebar { width:76px; padding-inline:10px; }
+  .sidebar-caption,
+  .sidebar .nav-item span,
+  .sidebar-footer span,
+  .sidebar-signout span { display:none; }
+  .sidebar .nav-item,
+  .sidebar-collapse { justify-content:center; padding-inline:8px; }
+  .sidebar .nav-item svg { flex:0 0 auto; }
+  .sidebar-footer { justify-content:center; }
 }
 @media (prefers-reduced-motion:reduce) {
   .sidebar,.layout { transition:none !important; }
@@ -187,12 +201,12 @@
    The brand keeps its full name; the subtitle and the "branch" caption are
    redundant on a phone and are removed so the branch value stays readable. */
 @media (max-width:480px) {
-  .topbar { gap:6px; padding-inline:10px; }
+  .topbar { gap:3px; padding-inline:6px; }
   .brand-copy { min-width:0; flex:1 1 auto; }
-  .brand-copy strong { max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:13px; }
+  .brand-copy strong { max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:11.5px; letter-spacing:-.5px; }
   .brand-copy span { display:none; }
-  .topbar-spacer { min-width:0; }
-  .branch-selector-wrap { min-width:0; max-width:92px; gap:0; }
+  .topbar-spacer { display:none; }
+  .branch-selector-wrap { min-width:0; max-width:78px; gap:0; }
   .branch-selector-wrap>span { display:none; }
   .branch-selector-wrap>strong { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:11px; }
   .branch-selector { width:100%; min-width:0; max-width:100%; padding:6px; font-size:11px; }
