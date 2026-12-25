@@ -1,3 +1,10 @@
+## 2026-12-25 — CI: تخطي حزمة PGlite في الدفعات التوثيقية فقط
+
+- **قياس فعلي**: وظيفة `db-invariants` تكلّف **331 ثانية** من زمن الـrunner، منها **330 ثانية** خطوة `npm run test:db` وحدها؛ ومجموع زمن الاختبارات تسلسليًا **778 ثانية** لـ160 اختبارًا (متوسط 4.9 ث/اختبار) تُوزَّع على ثلاثة مسارات متوازية في 4 vCPU. إعادة تشغيل الهجرات ليست السبب: **3.7 ثانية** لكل ملف (28 ملفًا).
+- **التغيير** (`.github/workflows/ci.yml`): خطوة `Detect database-relevant changes` تقارن `github.event.before..github.sha` وتتخطى `npm ci` + `check:env-isolation` + `test:db` عندما لا يتغير أي من `supabase/`, `tests/db/`, `scripts/`, `src/`, `package.json`, `package-lock.json`, `vite.config.ts`, `tsconfig*.json`, `wrangler*.jsonc`, `.github/workflows/ci.yml`. أي `pull_request` أو أساس مجهول (SHA صفري/غير موجود) يشغّل الحزمة كاملة.
+- **التحقق**: منطق الكشف اختُبر محليًا على فروق حقيقية — `dffe55b..1c6193d` (توثيق فقط) ⇒ `db=false`، و`4edd30d..6a07b7a` (هجرات) ⇒ `db=true`. لا سكربت في `scripts/` يقرأ `ci.yml` فلا تعارض مع `check:all`.
+- **لم تتغير التغطية**: الحزمة 160 اختبارًا كما هي على أي تغيير كود؛ التخطي يخصّ الدفعات التي لا تمسّ الكود/المخطط.
+
 ## 2026-12-25 — تطبيق هجرات مراجعة الدورة المحاسبية على Production (بموافقة المالك)
 
 - **طُبِّقت أربع هجرات على `MS-Factory-ERP` (`zscquw…`)** كل واحدة في معاملة مستقلة، بعد فحص صلاحية DDL وحفظ أجسام الدوال الثلاث السابقة في `/tmp/apply/before-*.sql`: `20261225100000` (حسابات مرجعية 1210/2240/7350 + `private.ensure_control_accounts` + زناد `organizations_ensure_control_accounts`) · `20261225101000` (حارس سحب على المكشوف في `post_journal_impl`) · `20261225102000` (رفض مردود مبيعات بلا تكلفة) · `20261225103000` (إغلاق عهدة التعهيد عند الاستلام النهائي). سُجِّلت النسخ الأربع في `supabase_migrations.schema_migrations`.
