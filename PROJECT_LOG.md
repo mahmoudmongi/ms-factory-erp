@@ -1,3 +1,11 @@
+## 2026-12-25 — نشر الإنتاج `06a1e29` وتحديث ملفات السياق
+
+- نُشرت الواجهة على Production من `main` عند `06a1e29` عبر `Production Deploy` run `51787800045` ✅، والأصل `/assets/index-_Q-0Fexx.js` يرد HTTP 200 ومطابق للحزمة.
+- شمل النشر: أعمدة سعر الشراء/إجمالي التكلفة في الأصناف وأرصدة المخزون، ضغط كروت الجداول والمخازن على الموبايل/التابلت.
+- حُدّثت ملفات السياق: `AGENTS.md`، `README.md`، `docs/ARCHITECTURE.md`، `docs/DELIVERY_ROADMAP.md`، `docs/DESIGN_FOUNDATION.md`، `docs/EXECUTION-CONTINUITY.md`، `docs/DATABASE_ENVIRONMENTS.md`، `docs/ENVIRONMENT_SWAP_2026-12-24.md`، `docs/UI_UNIFICATION_TRACKER.md`، `docs/project-context/*`، و`.openhands/memory/MEMORY.md`.
+- صُححت حقائق قديمة: 491 هجرة، 74 فحص عقد، 156/156 اختبار DB، البيئات Production=`zscquw`/Test=`kgnuc`، واكتمال نشر الـWorkerين وضبط Auth بعد التبديل.
+- التحقق: `npm run typecheck` ✅، `MSF_ALLOW_QA_TEST_DATABASE=1 npm run check:all` ✅ (74)، `npm run test:db` ✅ **156/156** (248 ثانية). أُعيد `.env.local` كما كان بعد الفحص.
+
 ## 2026-12-25 — تطبيق هجرتي حد تسجيل الدخول على Production
 
 - نُفّذ `Production Migration (manual)` بالهجرتين `20261224152000_login_rate_limit.sql` و`20261224153000_login_rate_limit_five_cleanup.sql` بعد نسخة احتياطية ناجحة `51717332962`.

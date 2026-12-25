@@ -1,6 +1,6 @@
 # MS Factory ERP — Master Context
 
-آخر تحديث: 2026-12-20
+آخر تحديث: 2026-12-25
 
 ## هوية المشروع
 - المستودع: https://github.com/mahmoudmongi/ms-factory-erp
@@ -19,10 +19,10 @@
 لا تستخدم أي مشروع أو بيانات اعتماد غير مؤكدة تخص MS Factory ERP. لا تضع service_role أو أي سر في الواجهة أو متغير VITE_.
 
 ## نشر Cloudflare
-- Worker الإنتاج: `ms-factory-erp`.
-- آخر حالة موثقة: rollback deployment يوجه 100% من الحركة إلى Worker version 346، version ID `7efd8c37-6ae9-4fea-b056-fd5595eaf0b6`، عبر deployment ID `0958e856-dc62-4716-99c1-533dcb1c754a`.
-- لا تنشر UI الحالية إلى Production قبل معالجة توافق Edge Function `admin-create-user` مع قيمة `inherit` والتحقق الوظيفي.
-- لا تفترض أن معلومات النشر القديمة ما زالت حية؛ أعد التحقق قبل أي نشر.
+- Worker الإنتاج: `ms-factory-erp` (Supabase `zscquw…`) — Worker التطوير: `ms-factory-erp-dev` (Supabase `kgnuc…`).
+- آخر نشر إنتاجي متحقق: 2026-12-25 من `main` عند `06a1e29`، run `51787800045`، asset `index-_Q-0Fexx.js`، HTTP 200.
+- نشر الـWorkerين بعد تبديل البيئتين مكتمل. لا تفترض أن معلومات النشر القديمة (مثل version 346) ما زالت حية؛ أعد التحقق قبل أي نشر.
+- المتبقي على Test: Storage/Realtime/pg_cron وتنظيف بيانات QA.
 
 ## قواعد تشغيل حاكمة
 راجع `PROJECT_RULES.md` قبل أي تغيير. من أهمها:

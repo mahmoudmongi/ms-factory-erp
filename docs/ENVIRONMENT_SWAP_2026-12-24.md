@@ -1,6 +1,6 @@
 # تبديل البيئتين Test ⇄ Production — خطة التنفيذ والتحقق
 
-**التاريخ:** 2026-12-24 (تحديث 2026-12-25) · **الحالة:** المستودع مدفوع؛ **أسرار GitHub مُبدّلة**؛ إعدادات Supabase ونشر الـWorkers لم تُنفَّذ بعد.
+**التاريخ:** 2026-12-24 (تحديث 2026-12-25) · **الحالة:** منفَّذ للمسار الحرج — المستودع مدفوع، أسرار GitHub مُبدّلة، إعدادات Auth مضبوطة للمشروعين، والـWorkerان منشوران (Production على `zscquw`، التطوير على `kgnuc`). **المتبقي:** Storage/Realtime/pg_cron على Test وتنظيف بيانات QA؛ راجع `docs/SUPABASE_CUTOVER_CHECKLIST_2026-12-25.md`.
 **السبب:** بيانات التشغيل الصحيحة موجودة على المشروع `zscquwqjcjdzswbwzvsc` (كان اسمه Test)، والمشروع `kgnucuzqiauufyiageez` (كان Production) يحمل بيانات QA قديمة. المطلوب قلب الدورين دون نقل بيانات.
 
 > هذا التبديل **لا ينقل صفًا واحدًا**. الذي يتغيّر: أي مشروع يسمّى Production، وأي مفتاح/سرّ/Worker يشير إليه.
@@ -64,7 +64,7 @@
 ```bash
 npm run typecheck
 npm run check:all                 # يشمل check:env-isolation وcheck:env-isolation-tests وcheck:backup-db
-npm run test:db                   # 152/152 على PGlite
+npm run test:db                   # 156/156 على PGlite
 ```
 
 - بناء الإنتاج: `grep` على `dist/assets/*.js` ⇒ يجب أن يوجد `zscquw…` ولا يوجد `kgnuc…` (والعكس للتطوير).

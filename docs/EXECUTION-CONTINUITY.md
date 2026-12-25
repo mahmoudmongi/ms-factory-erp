@@ -1,9 +1,9 @@
 # Execution Continuity — MS Factory ERP
 
-آخر تحديث: 2026-12-21 (UTC+02:00)
+آخر تحديث: 2026-12-25 (UTC+02:00)
 المستودع: https://github.com/mahmoudmongi/ms-factory-erp
 الفرع المعتمد: `main` فقط
-آخر Commit موثق قبل هذه الإضافة: `72eac53584c7c69007daea022ee7ba3f1b0a8661` (CI Run `50673155327` — success في jobs الثلاثة).
+آخر Commit موثق قبل هذه الإضافة: `06a1e29` (Production Deploy `51787800045` — success، asset `index-_Q-0Fexx.js`).
 
 ## قرار مالك النظام — 2026-12-21
 - تم اعتماد تحذير Supabase Auth `auth_leaked_password_protection` كمخاطرة مقبولة وغير مانعة للإغلاق؛ تفعيلها يتطلب خطة مدفوعة.
@@ -22,7 +22,9 @@
 - لا تعتبر نجاح البناء وحده دليلاً على السلامة الوظيفية.
 
 ## المهمة الحالية
-المهمة 5 — إدارة المستخدمين والصلاحيات (In Progress).
+لا توجد مهمة تنفيذ مفتوحة في هذه الجلسة. آخر عمل: إغلاق تحديثات المخزون/الواجهة، إصلاح حد تسجيل الدخول على Test وتأكيده على Production، ونشر الإنتاج من `06a1e29` (2026-12-25).
+
+> الجدول التالي لقطة تاريخية من 2026-12-21؛ لا يُقرأ كحالة حالية. الحالة الحالية في `README.md` و`docs/DELIVERY_ROADMAP.md`.
 
 ## حالة المهام
 | المهمة | الحالة | ملاحظات |
@@ -1087,3 +1089,11 @@ Runtime limitations: this session has no Supabase Edge Function invoke/HTTP acti
 - 5 ERP skills copied to `~/.agents/skills`; total 33.
 - Verified 33/33 user-only, no duplicates.
 - Installer updated to include all 33.
+
+## 2026-12-25 — Checkpoint: Login, Inventory UI, Production Deploy
+
+- Test login outage fixed: applied `20261224152000_login_rate_limit.sql` and `20261224153000_login_rate_limit_five_cleanup.sql`; `username-login` moved from 503 to 401 for a fake user.
+- Production migrations applied with prior successful backup `51717332962`; `login_rate_limits` and its index already existed, so the idempotent migrations only re-asserted functions/grants. Run `51787307368` succeeded; Production fake-user login returns 401.
+- Inventory UI: purchase price/total cost columns added to item catalog and inventory balances; table cards and warehouse cards compacted on mobile/tablet.
+- Production deployed from `main` at `06a1e29`; run `51787800045`, asset `/assets/index-_Q-0Fexx.js` verified HTTP 200.
+- Open: real-user login test, UAT/R8/R10, Test QA cleanup + Storage/Realtime/pg_cron, migration-ledger reconciliation, and a tested Production backup/restore.

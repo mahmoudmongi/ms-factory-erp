@@ -1,8 +1,12 @@
 # MS Factory ERP — Execution State
 
-آخر تحقق حي: 2026-12-20 (UTC+02:00)
+آخر تحقق حي: 2026-12-25 (UTC+02:00)
 
-## GitHub — متحقق حيًا
+> **اللقطة الحالية (2026-12-25):** `main` عند `06a1e29`؛ Production Deploy `51787800045` ناجح والأصل `index-_Q-0Fexx.js` يرد HTTP 200. Production=`zscquw…` والـWorker `ms-factory-erp`، Test=`kgnuc…` والـWorker `ms-factory-erp-dev`. هجرتا حد الدخول `20261224152000`/`20261224153000` مطبقتان على البيئتين، و`username-login` يرد 401 لمستخدم وهمي. المخزون: 491 هجرة، 106 جداول عامة بـRLS، 191 سياسة، 254 دالة غير trigger (250 لـauthenticated)، 11 view كلها `security_invoker`، 0 anon. الاختبارات: `test:db` 156/156، `check:all` 74. المتبقي: اختبار دخول حقيقي، UAT/R8/R10، Storage/Realtime/pg_cron وتنظيف QA على Test، مصالحة السجل، ونسخة استعادة إنتاجية.
+
+> كل ما يلي بعد هذا التنبيه سجل تاريخي من 2026-12-20 وما بعده، ولا يُقرأ كحالة حالية.
+
+## GitHub — متحقق حيًا (سجل تاريخي)
 - المستودع: `mahmoudmongi/ms-factory-erp`.
 - الفرع الافتراضي/التشغيلي: `main` فقط.
 - أحدث commit ظاهر قبل هذا التحديث: `3bcc3fa2ec34e5cde01d0918ab07178ff77104d7` — `docs: link new chat startup prompt` — 2026-12-20T20:01:46Z. أضيف بعده تحديث توثيقي لهذه اللقطة؛ راجع أحدث main SHA عند بدء كل جلسة.

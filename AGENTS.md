@@ -1,8 +1,8 @@
 # AGENTS.md — MS Factory ERP
 
 > **الأولوية عند التعارض:** `PROJECT_RULES.md` → هذا الملف → `docs/DELIVERY_ROADMAP.md` → بقية `docs/`. تفاصيل التصميم في `docs/DESIGN_FOUNDATION.md`، واختبارات DB في `tests/db/README.md` — لا تُكرَّر هنا.
-> **المشروع غير جاهز للإنتاج.** وجود شاشة/جدول/دالة أو نجاح بناء ≠ اكتمال قواعد العمل. الحالة في `docs/DELIVERY_ROADMAP.md`، وآخر تحقق موثق في `PROJECT_LOG.md`. مشروع HR القديم خارج النطاق تماماً: لا يُستخدم ولا تُجلب منه بيانات.
-> آخر تحديث: 2026-12-22 (عملة الفرع افتراضيًا في الفواتير، وتحديث الوصف الحالي وحذف التفاصيل القديمة من README/ARCHITECTURE).
+> **الواجهة منشورة على Production وتعمل، لكن بوابة الجاهزية الرسمية ما زالت NOT READY.** وجود شاشة/جدول/دالة أو نجاح بناء ≠ اكتمال قواعد العمل. الحالة في `docs/DELIVERY_ROADMAP.md`، وآخر تحقق موثق في `PROJECT_LOG.md`. مشروع HR القديم خارج النطاق تماماً: لا يُستخدم ولا تُجلب منه بيانات.
+> آخر تحديث: 2026-12-25 (تثبيت أرصدة المخزون بسعر الشراء وإجمالي التكلفة، ضغط كروت الموبايل/التابلت والمخازن، إصلاح حد تسجيل الدخول على Test وتأكيده على Production، ونشر الإنتاج من `06a1e29`).
 
 ## سياسة أولوية المهارات (إلزامية — تُقرأ قبل اختيار أي مهارة)
 
@@ -36,7 +36,7 @@
 - `npm ci` (Node 20+) · `npm run dev` (Vite) · `npm run preview`. **لا يوجد `lint` ولا اختبارات وحدة أمامية** — لا تخترع `npm run lint`/`npm test`.
 - `npm run typecheck` = `tsc -b --pretty` صارم (`strict` + `noUnusedLocals`/`noUnusedParameters`).
 - `npm run build` = `tsc -b && vite build`، لكن `prebuild` يشغّل `check:all` أولاً — أي خرق عقد يفشل البناء.
-- `npm run check:all` = **74** فحص عقد متسلسلاً (`scripts/check-*.mjs`، آخر تحقق 2026-12-24)؛ للفحص المفرد: `npm run check:<name>` بالاسم من `package.json`.
+- `npm run check:all` = **74** فحص عقد متسلسلاً (`scripts/check-*.mjs`، آخر تحقق 2026-12-25)؛ للفحص المفرد: `npm run check:<name>` بالاسم من `package.json`.
 - `npm run test:db` = `node --test tests/db/*.test.mjs` (PGlite): يعيد تشغيل كل `supabase/migrations/` على Postgres مؤقت، ولا يتصل بـ QA/Prod أبداً.
 - Edge Functions (Deno): `deno install --config supabase/functions/deno.json` ثم `deno check --config supabase/functions/deno.json supabase/functions/admin-create-user/index.ts supabase/functions/username-login/index.ts`. CI يفحص هذين الملفين فقط； أي دالة جديدة لا تُفحص حتى يُحدَّث `.github/workflows/ci.yml`.
 - CI: وظيفة `build` تشغّل `check:all` ← `npm audit --audit-level=high` ← `build`؛ ووظيفتان منفصلتان: Deno، و`check:env-isolation`+`test:db`.
@@ -46,13 +46,14 @@
 
 - **Production — MS-Factory-ERP:** Supabase `zscquwqjcjdzswbwzvsc` وWorker الإنتاج `ms-factory-erp`. بيانات التشغيل الفعلية؛ لا تُجرَ عليه migrations أو اختبارات أو تعديلات دون موافقة منفصلة وصريحة.
 - **Test — MS-Factory-ERP-QA:** Supabase `kgnucuzqiauufyiageez`؛ هو المشروع الوحيد المسموح للتطوير المحلي والاختبار وmigrations التجريبية.
-- **تبديل البيئتين 2026-12-24:** قُلبت المعرّفات في المستودع فقط. تبقى خطوات GitHub Secrets وSupabase Dashboard ونشر Cloudflare مطلوبة؛ الخطة في `docs/ENVIRONMENT_SWAP_2026-12-24.md`، ولا يُعلن التبديل مكتملًا قبل تحقق حي.
+- **تبديل البيئتين 2026-12-24/25:** قُلبت المعرّفات في المستودع والأسرار، ونُشر الـWorkerان: الإنتاج `ms-factory-erp` على `zscquw` والتطوير `ms-factory-erp-dev` على `kgnuc`. ضُبط Auth للمشروعين (Site/Redirects، إغلاق التسجيل، كلمة مرور 8). تبقى خطوات Storage/Realtime/pg_cron على Test وتنظيف بيانات QA قبل استخدامه كبيئة نظيفة؛ الخطة في `docs/ENVIRONMENT_SWAP_2026-12-24.md` و`docs/SUPABASE_CUTOVER_CHECKLIST_2026-12-25.md`.
 - `check:env-isolation` يفشل إذا أشار `.env.example`/`.env.local` إلى Production أو إلى أي مشروع غير Test (وُضع بعد حادثة تطبيق 26 migration على الإنتاج بالخطأ 2026-12-09). شغّله قبل أي migration أو نشر.
 - انسخ `.env.example` إلى `.env.local` (قيمه الافتراضية تشير إلى Test). **يُمنع منعاً باتاً** وضع `service_role`/أي سر في `VITE_*` أو المتصفح.
 - نشر التطوير فقط: `npx wrangler deploy --config wrangler.dev.jsonc` (Worker `ms-factory-erp-dev`)؛ **يُمنع** `wrangler.jsonc` في دورة التطوير. نجاح النشر/CI يثبت بناء الحزمة فقط، لا جاهزية العمل.
 - تطهير بيانات Test التشغيلية: `.github/workflows/test-cleanup.yml` يدوي فقط (`confirm=CLEAN_TEST`)، يتحقق من project ref، ويأخذ `pg_dump` ثم dry-run قبل التنفيذ. **لا يُشغّل على Production**؛ نطاقه محدد في `supabase/cleanup/test_cleanup.sql`.
 - إعادة ضبط Test إلى الافتراضي: `.github/workflows/test-reset-defaults.yml` يدوي فقط (`confirm=RESET_TEST_DEFAULTS`)، يحذف كل الحركات وبيانات الأعمال ويعيد `supabase/seed.sql` والمخازن وأنواع الأصناف وأكواد العيوب الافتراضية، مع الحفاظ على المنشأة/المستخدمين/دليل الحسابات. **لا يُشغّل على Production.**
-- هجرتا الصلاحيات `20261221162500` (منح `cost_centers`) و`20261221162600` (سحب `anon` من دوال العرض) مطبّقتان على Test وProduction في 2026-12-21؛ راجع `PROJECT_LOG.md` قبل أي migration جديدة.
+- هجرتا الصلاحيات `20261221162500` (منح `cost_centers`) و`20261221162600` (سحب `anon` من دوال العرض) مطبّقتان على Test وProduction في 2026-12-21.
+- هجرتا حد تسجيل الدخول `20261224152000` و`20261224153000` مطبّقتان على Test في 2026-12-25 (أُنشئ الجدول والدوال) وعلى Production في 2026-12-25 (الجدول كان موجوداً وأُعيد تأكيد الدوال والصلاحيات). راجع `PROJECT_LOG.md` قبل أي migration جديدة.
 - نشر الإنتاج عبر `.github/workflows/production-deploy.yml` (workflow_dispatch فقط، بيئة `production`) ويحتاج سرّي المستودع `CLOUDFLARE_API_TOKEN` و`CLOUDFLARE_ACCOUNT_ID`؛ يتحقق من وجود Worker `ms-factory-erp` قبل النشر ويرفض أي حزمة تشير إلى Test.
 
 ## Git والفروع — قاعدة حاكمة

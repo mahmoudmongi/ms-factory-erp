@@ -5,8 +5,14 @@ React 19 + Vite SPA (`src/`), Supabase/Postgres backend (`supabase/migrations/`,
 manual `?page=` routing in `src/App.tsx`, no state library. Branch rule: work on `main` only,
 never open PRs/branches.
 
+## Environments (authoritative, changed 2026-12-25)
+- Production = `MS-Factory-ERP` = `zscquwqjcjdzswbwzvsc`; Worker `ms-factory-erp`.
+- Test = `MS-Factory-ERP-QA` = `kgnucuzqiauufyiageez`; Worker `ms-factory-erp-dev`.
+- Never treat `zscquw` as Test and never point local `.env.local` at it. Do not keep database URLs or
+  passwords in this file.
+
 ## Test-data surgery (how changes reach the Test DB)
-- No direct DB credentials in the sandbox. Changes run through GitHub workflows:
+- Writes/repairs have no local credentials and run through GitHub workflows:
   - `.github/workflows/test-data-repair.yml` — inputs `sql_file` + `confirm=RUN_TEST_REPAIR`;
     takes a `pg_dump` backup, uploads it, then applies the file. Whole run ≈ 2–8 min but the
     Actions API often reports `in_progress` for several extra minutes after the job finished;
@@ -21,9 +27,9 @@ never open PRs/branches.
   then strip the timestamp prefix with `sed 's/^[0-9T:.Z-]* //'`.
 
 ## Verification commands that matter
-- `npm run test:db` = replay of every migration on PGlite + 156 tests, ~10–12 min, writes
-  nothing to QA/Prod. `npm run check:all` = 65 contract checks, ~2 min. `npm run typecheck`.
-- `npm run build` runs `check:all` first via `prebuild`.
+- `npm run test:db` = replay of every migration on PGlite + 156 tests, ~4 min (measured
+  2026-12-24), writes nothing to QA/Prod. `npm run check:all` = 74 contract checks (not 65),
+  ~2 min. `npm run typecheck`. `npm run build` runs `check:all` first via `prebuild`.
 
 ## Data quirks learned the hard way
 - Imported Manager invoices carried placeholder notes (`Direct sales invoice`); the real
@@ -39,57 +45,43 @@ never open PRs/branches.
   fix is moving the purchase movements to the warehouse the item is sold from, not adjusting
   balances (balances are derived from `stock_movements` only).
 
-## Detail logs
-- Manager reconciliation facts + Test audit findings: `2026-12-24.md`.
+## Manager reconciliation facts (learned 2026-12-24)
+- **Before any manual 2100 journal, check `purchase_returns`.** Manager debit notes were imported as
+  posted `purchase_returns` (MGR-PR-1..9) whose journals (MGR-MJ-DN2-*) debit 2100 and credit 4900.
+  `party_balances` excludes those journals and counts the return totals instead, so an extra manual
+  2100 debit double-reduces the supplier.
+- `purchase_return_lines` came from the import with `receipt_line_id` and `stock_movement_id` NULL and
+  no `purchase_receipts` at all (0 rows) — so imported returns never moved stock; the stock import
+  produced separate stock-count shortage movements. Fix = link the movement to the return line
+  (`purchase_return_id`, `purchase_return_line_id`, `stock_movement_id`, `journal_id = null`), never
+  post a new AP journal.
+- `MGR-ADJ-MANAGER-FINAL` forced every P&L/stock account to Manager's figures; «تخفيض خسائر فروق
+  الجرد إلى 1,029.04» means 6400 must stay at 1,029.04 (suspense is 3900 «معلق»).
+- Owner decisions (2026-12-24): all 8 shortage movements (228.2 units, incl. اكسفورد 51 / بنجالين 5 /
+  قماش بسكوتة 2.2) are `stock_write_off` (هالك), NOT purchase returns — the imported MGR-PR-* documents
+  stay without stock movements by design.
+- Genuine write-offs stay `stock_write_off` (labels in `src/lib/labels.ts` + `ReportsPage.movementLabel`);
+  a write-off never moves goods to the SCR scrap warehouse (that would break the Manager stock total).
+- `party_balances()` needs `auth.uid()`; in repair SQL compute 1200/2100 balances from `journal_lines`
+  plus `purchase_returns`/`documents`, excluding journals whose id is a return's `journal_id`.
+- `purchase_invoices` has **no** `party_id`; the supplier is on `documents.party_id`, lines in
+  `document_lines`. `financial_periods` uses `period_code`. `min(uuid)` does not exist — use a scalar
+  subquery. `purchase_receipts` has `purchase_order_id`, not `document_id`.
 
-## Accounting cycle (2026-12-24)
-- Applying migrations to Test: `.github/workflows/test-migrate.yml`, `workflow_dispatch` with
-  `migration=<filename>`; it validates the URL targets `zscquwqjcjdzswbwzvsc`. `TEST_DATABASE_URL`
-  is **not** injected into the agent shell even when the owner says it exists — probe with
-  `[ -n "$TEST_DATABASE_URL" ]` and use the workflow instead.
-- `private.edit_posted_sales_invoice_impl` knew only the retired 4110 discount; since 20261223145500
-  posts discounts to 6120, reversal+replacement was unbalanced. 20261224140000 detects 4110+6120,
-  derives discount as gross-net and refuses tax-bearing invoices. The purchase edit (20261213160000)
-  already handled header discount/4910/FIFO; it now also refuses VAT (1210) and freight (2240/6200).
-- Cash-flow categories were all `unclassified`; 20261224141000 + 20261224142000 classify every
-  posting account (2300/3000/3100 financing, expenses operating, cash excluded). Live: 0 unclassified.
-- `supabase/audit/accounting_cycle_checks.sql` = 9 SELECT-only checks (balanced journals, missing
-  journals, returns without stock movements, GL-vs-FIFO with 1310 separate, unclassified cash flow,
-  overlapping periods, negative stock, returns without journals).
-- Live totals after the fixes: assets 841,612.21 = liabilities 76,036.02 + equity 765,576.19; net profit
-  570,908.49; stock 4,422.03 / 505,111.93 and 0 negatives; single open period `MGR-2025-2026`.
-- WIP 17,606.28 on 1310 = raw materials reserved for external order 29 (never executed); owner says
-  exclude it and create a new order — do not touch that balance.
-- Returns VAT (H3) deferred: tax is dormant; enabling it changes credit-note totals and needs an
-  inclusive/exclusive price decision first.
-
-## Doc baseline + security fix (verified 2026-12-24)
-- Test live catalog (read-only): 106 public tables (all RLS), 191 policies, 254 non-trigger
-  public functions (250 authenticated-executable), 11 views ALL `security_invoker`,
-  0 anon-executable routines, 0 float/double columns, 0 anon table grants.
-- **Fixed on Test:** `20261223150000_schema_parity_union` had recreated six views without
-  `with (security_invoker=...)`; `CREATE OR REPLACE VIEW` resets reloptions when WITH is
-  omitted. Migration `20261224170000_restore_view_security_invoker_and_revoke_anon` restored
-  them (11/11) and revoked `anon` from
-  `purchase_invoice_additional_cost_for_document`. Applied live; rows unchanged.
-  Permanent guard: `tests/db/table-privileges.test.mjs` now fails on any view without
-  `security_invoker` or any anon-executable routine.
-- **Repo ≠ live:** Test carries `login_rate_limits` + 5 extra functions that no migration in
-  `supabase/migrations` owns, and the migration ledger has 445 rows for 480 files. Reconcile
-  before promoting the environment; never hand-edit the ledger.
+## Doc baseline (verified 2026-12-25)
+- Repo: 491 migration files, 74 `check:*` contracts, 156 PGlite DB tests.
+- Live catalog snapshot: 106 public tables (all RLS), 191 policies, 254 non-trigger public
+  functions (250 authenticated-executable), 11 views all with `security_invoker`, 0 float/double
+  columns, 0 anon table grants and 0 anon-executable public functions.
+- The earlier `security_invoker` regression is fixed and verified after `20261224170000`; do not
+  repeat the old "5/11 views" warning without a fresh query.
+- `public.login_rate_limits` exists on Test and Production; both use the 5-attempt/15-minute
+  `consume_login_attempt`/`reset_login_attempts` functions.
+- Migration ledgers still diverge from the repo (Test 445 / Production 455 vs 491 files); objects
+  exist, but do not edit `supabase_migrations` by hand.
+- `README.md` carries the current verified counts; `AGENTS.md` is at 491 files / 74 checks.
 - `.openhands/memory/MEMORY.md` had been overwritten with MS Factory **card** content; restored
   from HEAD on 2026-12-24 (the card copy is preserved in `archive-ms-factory-card-2026-12-22.md`).
-- **Environment swap (owner-approved, DONE 2026-12-25):** Production = `MS-Factory-ERP` =
-  `zscquw…` (key `Ju3…`) served by Worker `ms-factory-erp`; Test = `MS-Factory-ERP-QA` =
-  `kgnuc…` (key `eF8…`) served by `ms-factory-erp-dev`. Both Workers redeployed and verified
-  (bundles contain only their own ref). See `docs/ENVIRONMENT_SWAP_2026-12-24.md`.
-- **Auth config (2026-12-25):** public signup disabled and `password_min_length=8` on both
-  projects; QA `site_url` moved off `localhost:3000` to the dev Worker domain. Applied by
-  `supabase-auth-config.yml` (confirm=APPLY_AUTH_CONFIG); state is read by
-  `supabase-config-report.yml`. `auth.users` untouched.
-- **Production `admin-create-user` is v10 and differs from the repo build** (repo build = what
-  QA runs, v8). Never overwrite it without an explicit owner decision; `username-login` matches.
-
 
 ## Audit findings on Test (2026-12-24)
 - **`documents.document_type` for sales invoices is `sales_invoice`, not `sales`.** A probe using
@@ -111,3 +103,18 @@ never open PRs/branches.
 - Inventory review 2026-12-24: 73 items match Manager quantity-wise (4,422.03) and the 22 stocked items match
   value-wise (505,111.93 + 17,606.28 WIP). Only six items differ in movement *classification*
   (debit/credit-note pairs vs stock-count adjustments), all quantity-neutral.
+
+## Operations log 2026-12-25
+- Test login outage: missing `login_rate_limits` caused `username-login` 503. Applied
+  `20261224152000_login_rate_limit.sql` + `20261224153000_login_rate_limit_five_cleanup.sql`;
+  fake-user call now returns 401. Verification run `51786436184` showed table, RLS and function
+  grants correct.
+- Production: applied the same two migrations after backup run `51717332962`; table and index
+  already existed, so the idempotent run only re-asserted functions/grants (`51787307368`).
+  Production fake-user login returns 401; a real-user login test is still owed.
+- UI: item catalog and inventory balances show purchase price / total cost (source
+  `inventory_valuation`); table cards and warehouse cards are compacted for ≤1024px and ≤760px.
+- Production deployed from `main` at `06a1e29` (run `51787800045`, asset
+  `/assets/index-_Q-0Fexx.js`, HTTP 200).
+- Environment swap: both Workers now serve the correct project and Auth is configured for both;
+  remaining Test setup is Storage/Realtime/pg_cron plus QA-data cleanup.
