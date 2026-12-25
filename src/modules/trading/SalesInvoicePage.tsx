@@ -247,10 +247,27 @@ const registerKey=operationalKey+"register:"+filterKey;
    setInvoiceTotalCount(mergedRows.length);
    setInvoices(mergedRows);
    setLoading(false);
+   // Counting the register view costs 4-6s per evaluation and intermittently hits the
+   // PostgREST statement timeout, so the counters read documents directly whenever the
+   // active filters are expressible there; the view is only needed for search text,
+   // warehouse and amount filters.
+   const countSourceNeedsView=!!invoiceSearch.trim()||!!invoiceWarehouse||invoiceMin!==""||invoiceMax!=="";
+   const countQuery=(statusOverride?:string)=>{
+    if(countSourceNeedsView)return buildInvoiceRegisterQuery("document_id",true,statusOverride).eq("branch_id",scope.branchId).eq("document_type","sales_invoice");
+    let query=(supabase as any).from("documents").select("id",{count:"exact",head:true}).eq("branch_id",scope.branchId).eq("document_type","sales_invoice");
+    const effectiveStatus=statusOverride??invoiceStatus;
+    if(effectiveStatus!=="all")query=query.eq("status",effectiveStatus);
+    if(statusOverride&&invoiceStatus!=="all"&&invoiceStatus!==statusOverride)query=query.eq("status","__no_matching_status__");
+    if(dateRange.from)query=query.gte("document_date",dateRange.from);
+    if(dateRange.to)query=query.lte("document_date",dateRange.to);
+    if(invoiceParty)query=query.eq("party_id",invoiceParty);
+    if(invoiceCurrency)query=query.eq("currency_code",invoiceCurrency);
+    return query;
+   };
    const [postedCountResult,draftCountResult,totalCountResult]=await Promise.all([
-    cachedResult<any>(buildInvoiceRegisterQuery("document_id",true,"posted").eq("branch_id",scope.branchId).eq("document_type","sales_invoice"),operationalKey+"posted-count:"+filterKey,force),
-    cachedResult<any>(buildInvoiceRegisterQuery("document_id",true,"draft").eq("branch_id",scope.branchId).eq("document_type","sales_invoice"),operationalKey+"draft-count:"+filterKey,force),
-    cachedResult<any>(buildInvoiceRegisterQuery("document_id",true).eq("branch_id",scope.branchId).eq("document_type","sales_invoice"),operationalKey+"total-count:"+filterKey,force),
+    cachedResult<any>(countQuery("posted"),operationalKey+"posted-count:"+filterKey,force),
+    cachedResult<any>(countQuery("draft"),operationalKey+"draft-count:"+filterKey,force),
+    cachedResult<any>(countQuery(),operationalKey+"total-count:"+filterKey,force),
    ]);
    if(token!==loadTokenRef.current)return;
    if(localFallback){setPostedInvoiceCount(mergedRows.filter(invoice=>invoice.status==="posted").length);setDraftInvoiceCount(mergedRows.filter(invoice=>invoice.status==="draft").length);}

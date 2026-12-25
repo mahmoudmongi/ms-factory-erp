@@ -264,10 +264,27 @@ const registerKey=operationalKey+"register:"+filterKey;
    setInvoiceTotalCount(registerRows.length);
    setInvoices(registerRows);
    setLoading(false);
+   // Counting the register view costs 4-6s per evaluation and intermittently hits the
+   // PostgREST statement timeout, so the counters read documents directly whenever the
+   // active filters are expressible there; the view is only needed for search text,
+   // warehouse and amount filters.
+   const countSourceNeedsView=!!invoiceSearch.trim()||!!invoiceWarehouse||invoiceMin!==""||invoiceMax!=="";
+   const countQuery=(statusOverride?:string)=>{
+    if(countSourceNeedsView)return buildInvoiceRegisterQuery("document_id",true,statusOverride).eq("branch_id",scope.branchId).eq("document_type","purchase_invoice");
+    let query=(supabase as any).from("documents").select("id",{count:"exact",head:true}).eq("branch_id",scope.branchId).eq("document_type","purchase_invoice");
+    const effectiveStatus=statusOverride??invoiceStatus;
+    if(effectiveStatus!=="all")query=query.eq("status",effectiveStatus);
+    if(statusOverride&&invoiceStatus!=="all"&&invoiceStatus!==statusOverride)query=query.eq("status","__no_matching_status__");
+    if(dateRange.from)query=query.gte("document_date",dateRange.from);
+    if(dateRange.to)query=query.lte("document_date",dateRange.to);
+    if(invoiceParty)query=query.eq("party_id",invoiceParty);
+    if(invoiceCurrency)query=query.eq("currency_code",invoiceCurrency);
+    return query;
+   };
    const [totalCountResult,postedCountResult,draftCountResult,p,party,w,cur,unitResult,org,coa,period,inventoryStock]=await Promise.all([
-    cachedResult<any>(buildInvoiceRegisterQuery("document_id",true).eq("branch_id",scope.branchId).eq("document_type","purchase_invoice"),operationalKey+"total-count:"+filterKey,force),
-    cachedResult<any>(buildInvoiceRegisterQuery("document_id",true,"posted").eq("branch_id",scope.branchId).eq("document_type","purchase_invoice"),operationalKey+"posted-count:"+filterKey,force),
-    cachedResult<any>(buildInvoiceRegisterQuery("document_id",true,"draft").eq("branch_id",scope.branchId).eq("document_type","purchase_invoice"),operationalKey+"draft-count:"+filterKey,force),
+    cachedResult<any>(countQuery(),operationalKey+"total-count:"+filterKey,force),
+    cachedResult<any>(countQuery("posted"),operationalKey+"posted-count:"+filterKey,force),
+    cachedResult<any>(countQuery("draft"),operationalKey+"draft-count:"+filterKey,force),
        cachedRows<Pick<Tables<"products">,"id"|"name_ar"|"name_en"|"sku"|"barcode"|"default_warehouse_id"|"base_unit"|"product_kind">>(supabase.from("products").select("id,sku,name_ar,name_en,barcode,base_unit,product_kind,default_warehouse_id,can_manufacture,can_purchase_ready").eq("organization_id",scope.organizationId).eq("is_active",true).order("sku"),referenceKey+"products",force),
     cachedRows<Party>(supabase.from("parties").select("id,party_code,name_ar,name_en,party_kind,phone").eq("organization_id",scope.organizationId).eq("is_active",true).order("party_code"),referenceKey+"parties",force),
     cachedRows<Warehouse>(supabase.from("warehouses").select("id,code,name_ar,name_en,warehouse_type").eq("branch_id",scope.branchId).eq("is_active",true).order("code"),referenceKey+"warehouses",force),
