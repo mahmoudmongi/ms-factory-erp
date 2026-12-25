@@ -1,3 +1,11 @@
+## 2026-12-25 (تكملة 8) — إصلاح F9 (إقفال الفترة بتاريخ القاهرة)
+
+- **الهجرة:** `20261225230000_close_financial_period_cairo_today.sql` — تُنشئ `private.erp_today()` (تاريخ `Africa/Cairo`) وتستبدل `private.close_financial_period_impl` و`private.close_financial_period_with_closing_impl` بحيث تقصّ `end_date` على تاريخ القاهرة بدل `current_date` (UTC). لم يُمسّ منطق الإقفال/القيود، فقط مصدر التاريخ.
+- **الدليل:** `npm run test:db` = **167 pass / 0 fail** (قبل الإصلاح: فشل `financial-period-renewal.test.mjs:213` بنفس ساعة التشغيل).
+- **Test:** طُبّقت عبر `test-migrate.yml` (run 51862794093). تحقق حي: `private.erp_today()` = 2026-12-26 بينما UTC = 2026-12-25، والدالتان تحتويان `erp_today`.
+- **CI:** أخضر على `aeb0c93` (كل الوظائف: check:all ‏75 فحصًا، build، Deno، env-isolation، test:db).
+- **Production:** لم تُطبّق (بانتظار موافقة منفصلة). الحالة الحية: `erp_today` غير موجودة، والدالتان ما زالتا على `current_date` — أي أن نافذة 22:00–24:00 UTC ما زالت قائمة هناك.
+
 ## 2026-12-25 (تكملة 7) — F7/F8 والتحقق البصري على المعاينة
 
 - **F7:** طُبّقت هجرتا Test (`20261224130000_party_address_auto_code`, `20261225120000_financial_period_headroom_setting`) عبر `test-migrate.yml` منفصلتين. تحقق: `parties.address` و`organizations.financial_period_headroom_days` موجودان، `private.ensure_financial_period_health` أُنشئت، وترigger `organizations_apply_period_headroom` قائم.
