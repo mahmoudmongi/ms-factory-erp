@@ -45,7 +45,7 @@
 ## البيئات والأسرار (خطأ واحد مكلف)
 
 - **Production — MS-Factory-ERP:** Supabase `zscquwqjcjdzswbwzvsc` وWorker الإنتاج `ms-factory-erp`. بيانات التشغيل الفعلية؛ لا تُجرَ عليه migrations أو اختبارات أو تعديلات دون موافقة منفصلة وصريحة.
-- **Test — ms-factory-erp-Test:** Supabase `kgnucuzqiauufyiageez`؛ هو المشروع الوحيد المسموح للتطوير المحلي والاختبار وmigrations التجريبية.
+- **Test — MS-Factory-ERP-QA:** Supabase `kgnucuzqiauufyiageez`؛ هو المشروع الوحيد المسموح للتطوير المحلي والاختبار وmigrations التجريبية.
 - **تبديل البيئتين 2026-12-24:** قُلبت المعرّفات في المستودع فقط. تبقى خطوات GitHub Secrets وSupabase Dashboard ونشر Cloudflare مطلوبة؛ الخطة في `docs/ENVIRONMENT_SWAP_2026-12-24.md`، ولا يُعلن التبديل مكتملًا قبل تحقق حي.
 - `check:env-isolation` يفشل إذا أشار `.env.example`/`.env.local` إلى Production أو إلى أي مشروع غير Test (وُضع بعد حادثة تطبيق 26 migration على الإنتاج بالخطأ 2026-12-09). شغّله قبل أي migration أو نشر.
 - انسخ `.env.example` إلى `.env.local` (قيمه الافتراضية تشير إلى Test). **يُمنع منعاً باتاً** وضع `service_role`/أي سر في `VITE_*` أو المتصفح.

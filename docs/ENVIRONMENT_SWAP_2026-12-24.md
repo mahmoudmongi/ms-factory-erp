@@ -41,7 +41,7 @@
 7. تحقق من الحواجز: `test-reset-defaults` و`test-cleanup` يجب أن **يرفضا** أي رابط zscquw.
 
 ### ب) Supabase — المشروعان
-1. أعد تسمية العرض: zscquw ← `MS-Factory-ERP`، وkgnuc ← `ms-factory-erp-Test` (تسمية فقط).
+1. أعد تسمية العرض: zscquw ← `MS-Factory-ERP`، وkgnuc ← `MS-Factory-ERP-QA` (تسمية فقط).
 2. Auth لكل مشروع: Site URL وRedirect URLs (الإنتاج ← `https://ms-factory-erp.msfsys.workers.dev`، التجربة ← `https://ms-factory-erp-dev.msfsys.workers.dev` + localhost)، ومدة JWT، وSMTP، وسياسة كلمات المرور المسربة.
 3. Edge Functions: `admin-create-user` و`username-login` على zscquw (الموجود v10/v4) — تحقق أن المصدر مطابق للمستودع؛ وعلى kgnuc انشر النسخة الحالية من المستودع (الموجود v5/v5 أقدم). اضبط `APP_ORIGIN` لكل مشروع (الافتراضي يضم الـWorkerين، فالخطوة اختيارية لكنها أفضل).
 4. Storage: تحقق من `ms-factory-branding` (عام) و`ms-factory-attachments` (خاص) على المشروعين؛ انقل الكائن الوحيد الموجود إن لزم.
@@ -99,3 +99,5 @@ npm run test:db                   # 152/152 على PGlite
 - [ ] نشر Worker التطوير ثم الإنتاج.
 - [ ] تحقق حي وقبول.
 - [ ] تحديث `PROJECT_LOG` بحالة الاكتمال.
+
+> **الأسماء بعد التبديل:** Production = `MS-Factory-ERP` (zscquw)، Test = `MS-Factory-ERP-QA` (kgnuc).

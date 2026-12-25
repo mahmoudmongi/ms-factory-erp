@@ -1,3 +1,18 @@
+## 2026-12-25 — نشر Dev ثم Production بعد تبديل البيئتين
+
+**الأسماء الرسمية:** Production = **`MS-Factory-ERP`** (`zscquwqjcjdzswbwzvsc`) · Test = **`MS-Factory-ERP-QA`** (`kgnucuzqiauufyiageez`).
+
+**فحص قبل النشر:** مفاتيح `sb_publishable` للمشروعين ترجع `auth/v1/health` = 200 (المفتاح مطابق للمشروع).
+
+**النشر:**
+1. `Preview Deploy` (run 51719107715) ✅ → `ms-factory-erp-dev` يخدم **kgnuc**: الحزمة `index-DsU_y0AC.js` تحوي `kgnuc` فقط.
+2. `Production Deploy` (run 51719599937، environment `production`) ✅ → `ms-factory-erp` يخدم **zscquw**: الحزمة `index-B34BZqUy.js` تحوي `zscquw` فقط ولا تحوي `kgnuc`.
+3. تحقق متصفح: صفحة الدخول تُعرض على النطاقين بعد النشر.
+
+**أثر تشغيلي:** من الآن `zscquw` هي الإنتاج فعليًا؛ أي نسخ احتياطي/اختبار/تنظيف يجب أن يفترض ذلك، وحواجز الـworkflows المقلوبة تمنع الخلط.
+
+**متبقٍ:** ضبط Auth URL/Redirects في لوحة Supabase، parity للـEdge Functions (`admin-create-user` v10 على zscquw مقابل v5 على kgnuc)، Storage/Realtime/pg_cron على kgnuc، وتنظيف بيانات QA من kgnuc قبل استخدامه كـTest نظيف.
+
 ## 2026-12-25 — دمج دفعة 2026-12-24 البعيدة + فحص تعارضات الهجرات
 
 **السياق:** الريبو البعيد تقدّم بـ~100 commit من جلسة أخرى بينما كانت جلسة تبديل البيئتين تعمل محليًا، فرفض `git push` أولًا.

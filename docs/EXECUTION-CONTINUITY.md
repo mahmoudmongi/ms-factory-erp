@@ -94,7 +94,7 @@
 - لم يتم تنفيذ أي كتابة بيانات على Test أو Production؛ migration تغيّر privileges/policies فقط. لم يتم تغيير بيانات المستخدمين أو الحسابات المالية.
 
 ## المهمة 4 — مراجعة API والأمان (Completed — نتائج على Test فقط)
-- المشروع المتصل بالاختبار هو ms-factory-erp-Test؛ جميع استعلامات قاعدة البيانات في هذه المراجعة كانت SELECT فقط على Test. لم يتم تنفيذ أي كتابة أو Migration على Production أو Test.
+- المشروع المتصل بالاختبار هو MS-Factory-ERP-QA؛ جميع استعلامات قاعدة البيانات في هذه المراجعة كانت SELECT فقط على Test. لم يتم تنفيذ أي كتابة أو Migration على Production أو Test.
 - Edge Functions الموجودة على Test: admin-create-user (verify_jwt=true, version 8) وusername-login (verify_jwt=false, version 4). تمت مقارنة محتوى index.ts المنشور على Test مع ملفات main؛ تطابق المصدر في الاثنين.
 - admin-create-user: يتحقق من JWT عبر auth.getUser, active profile, users.manage، نطاق الفرع/المنشأة، شكل username/password، ولا يقبل تعيين super_admin لغير Super Admin. لكنه لا يمنع المدير العادي من تعديل حساب Super Admin القائم، ولا يفرض أن الصلاحيات الممنوحة لا تتجاوز صلاحيات المنفذ؛ تُعالج في المهمة 5.
 - username-login: تعطيل verify_jwt صحيح لأنه مسار ما قبل المصادقة؛ يتحقق من username/password ويعيد رسالة فشل موحدة، ثم يطلب password grant بمفتاح anon. لا يوجد في handler rate limit تطبيقي خاص بعنوان IP/اسم المستخدم؛ يلزم تقييم ذلك كخطر إساءة استخدام، وأي إعداد Cloudflare/Production محظور دون موافقة.
@@ -172,7 +172,7 @@
 - تم تصحيح حالة السجل بعد اكتشاف commits أحدث من SHA المذكور في رأسه. آخر commit مرئي على main وقت التحقق: `44c20aaeccbea6134fe8b3f8b12f0f81c869a824` (`test: reflect reduced users permissions query footprint`).
 - CI Run `50646815427` على هذا SHA مكتمل بنجاح، وجميع الوظائف الثلاث نجحت: `build` (contract suite + dependency audit + typecheck/build)، و`edge-functions`، و`db-invariants` (بما فيها environment isolation وdatabase accounting/RLS invariants).
 - المهمة 5 — إدارة المستخدمين والصلاحيات: **Completed على Test**:
-  - Edge Function `admin-create-user` على مشروع `ms-factory-erp-Test` نشطة، version 10، و`verify_jwt=true`.
+  - Edge Function `admin-create-user` على مشروع `MS-Factory-ERP-QA` نشطة، version 10، و`verify_jwt=true`.
   - تمت مقارنة المصدر المنشور كاملاً مع `supabase/functions/admin-create-user/index.ts` على main عند SHA `44c20aae`؛ تطابق بايت-مقابل-بايت (19,649 حرفاً).
   - migration `20261220154857_lock_down_user_access_table_writes` مسجلة على Test.
   - استعلامات تحقق read-only على Test أكدت أن `authenticated` يحتفظ بـ SELECT ويفتقد INSERT/UPDATE/DELETE على الجداول الستة: roles, permissions, role_permissions, user_roles, user_branch_access, user_module_access؛ و`service_role` يحتفظ بـ INSERT.

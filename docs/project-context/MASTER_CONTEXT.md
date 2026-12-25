@@ -14,7 +14,7 @@
 | البيئة | Supabase project ref | الاستخدام |
 |---|---|---|
 | Production — MS-Factory-ERP | `zscquwqjcjdzswbwzvsc` | الإنتاج فقط |
-| Test — ms-factory-erp-Test | `kgnucuzqiauufyiageez` | التطوير والاختبار |
+| Test — MS-Factory-ERP-QA | `kgnucuzqiauufyiageez` | التطوير والاختبار |
 
 لا تستخدم أي مشروع أو بيانات اعتماد غير مؤكدة تخص MS Factory ERP. لا تضع service_role أو أي سر في الواجهة أو متغير VITE_.
 

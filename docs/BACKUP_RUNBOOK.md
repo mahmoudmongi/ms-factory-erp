@@ -1,6 +1,6 @@
 # النسخ الاحتياطي الآلي لقاعدة البيانات — دليل الإعداد والتشغيل والاستعادة
 
-النطاق الحالي: النسخ الاحتياطي لقاعدة **Production — MS-Factory-ERP** (`zscquwqjcjdzswbwzvsc`) فقط. قاعدة **Test — ms-factory-erp-Test** (`kgnucuzqiauufyiageez`) منفصلة ولا تُستخدم كهدف لهذا الـworkflow.
+النطاق الحالي: النسخ الاحتياطي لقاعدة **Production — MS-Factory-ERP** (`zscquwqjcjdzswbwzvsc`) فقط. قاعدة **Test — MS-Factory-ERP-QA** (`kgnucuzqiauufyiageez`) منفصلة ولا تُستخدم كهدف لهذا الـworkflow.
 
 > بعد تبديل البيئتين في 2026-12-24 صار هدف النسخ هو المشروع `zscquwqjcjdzswbwzvsc` (حامل بيانات التشغيل). يجب تحديث السرّ `PRODUCTION_DATABASE_URL` ليشير إليه قبل الاعتماد على الـworkflow.
 

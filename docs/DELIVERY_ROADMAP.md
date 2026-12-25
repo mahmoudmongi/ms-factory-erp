@@ -1131,7 +1131,7 @@
 هذا القسم هو المرجع التشغيلي الحالي، ويصحح تسميات QA/Production القديمة دون تغيير السجلات التاريخية المؤرخة:
 
 - **Production — MS-Factory-ERP:** Supabase project ref `kgnucuzqiauufyiageez`، وهو مشروع التشغيل الفعلي. Worker الإنتاج `ms-factory-erp` وبيئة Preview الخاصة به يجب أن يستخدما هذا المشروع.
-- **Test — ms-factory-erp-Test:** Supabase project ref `zscquwqjcjdzswbwzvsc`، وهو المشروع القديم الذي أصبح بيئة الاختبار. التطوير المحلي وWorker التطوير `ms-factory-erp-dev` يجب أن يستخدماه فقط.
+- **Test — MS-Factory-ERP-QA:** Supabase project ref `zscquwqjcjdzswbwzvsc`، وهو المشروع القديم الذي أصبح بيئة الاختبار. التطوير المحلي وWorker التطوير `ms-factory-erp-dev` يجب أن يستخدماه فقط.
 - تم التحقق من أن اسمي المشروعين الظاهرين في Supabase Dashboard مضبوطين بالفعل كما سبق؛ لم تتغير project refs أو عناوين API.
 - تم تحديث `.env.example` ومفتاحه العام ليشيرا إلى Test، وتقوية `check:env-isolation` لرفض Production وأي مشروع غير Test.
 - تم فصل GitHub Actions: `.github/workflows/test-migrate.yml` يقبل `TEST_DATABASE_URL` ويمنع أي اتصال إلا إلى Test؛ و`.github/workflows/backup.yml` يستخدم `PRODUCTION_DATABASE_URL` مع حارس project ref للإنتاج.
@@ -1177,7 +1177,7 @@
 
 ## تحقق حي من سجلات الترحيل وSecurity Advisor — 2026-12-19 (قراءة فقط)
 
-- [x] Test `ms-factory-erp-Test` (`zscquwqjcjdzswbwzvsc`) نشطة. سجل Supabase يعرض آخر migration `20261219163139_fix_invoice_settlement_tax_inclusion`، وإجمالي 350 سجل ترحيل في القائمة الحالية. هذا العدد يشمل تاريخ تأسيس/ترحيلات البيئة ولا يمثل عدد ملفات PR #26 المطبقة.
+- [x] Test `MS-Factory-ERP-QA` (`zscquwqjcjdzswbwzvsc`) نشطة. سجل Supabase يعرض آخر migration `20261219163139_fix_invoice_settlement_tax_inclusion`، وإجمالي 350 سجل ترحيل في القائمة الحالية. هذا العدد يشمل تاريخ تأسيس/ترحيلات البيئة ولا يمثل عدد ملفات PR #26 المطبقة.
 - [x] Production `MS-Factory-ERP` (`kgnucuzqiauufyiageez`) يعرض آخر migration `20261219120000_fix_sales_return_draft_delivery_units`، وإجمالي 391 سجل ترحيل في القائمة الحالية. لم تُنفذ أي كتابة أو migration على Production.
 - [x] Security Advisor على Test: لا توجد Critical أو Warnings وظيفية ظاهرة حالياً باستثناء تحذير Leaked Password Protection؛ وتوجد 5 INFO لجداول استيراد داخل `private` عليها RLS دون policies. هذه الجداول يجب أن تبقى غير مكشوفة، ويجب مراجعة grants/schema usage قبل أي تغيير.
 - [x] Security Advisor على Production ما زال يعرض 1 Critical: view `public.invoice_settlement_status` يعمل بصلاحيات المالك؛ و7 Warnings لدوال SECURITY DEFINER قابلة للاستدعاء من authenticated؛ وتحذير Leaked Password Protection. أسماء الدوال السبعة مثبتة في تقرير الفحص الحي: `create_expense_voucher_draft`, `create_journal_draft`, `edit_draft_purchase_return`, `edit_draft_sales_return`, `invoice_settlement_for_branch`, `update_draft_invoice_line_with_reason`, `update_draft_trade_document_line_with_reason`.

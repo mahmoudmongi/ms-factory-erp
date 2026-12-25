@@ -3,7 +3,7 @@
 | Role | Display name | Immutable Supabase project ref | API URL | Allowed use |
 |---|---|---|---|---|
 | Production | `MS-Factory-ERP` | `zscquwqjcjdzswbwzvsc` | `https://zscquwqjcjdzswbwzvsc.supabase.co` | Live production operations and backups |
-| Test | `ms-factory-erp-Test` | `kgnucuzqiauufyiageez` | `https://kgnucuzqiauufyiageez.supabase.co` | Local development, previews, tests and experimental migrations |
+| Test | `MS-Factory-ERP-QA` | `kgnucuzqiauufyiageez` | `https://kgnucuzqiauufyiageez.supabase.co` | Local development, previews, tests and experimental migrations |
 
 - Production Worker `ms-factory-erp` must use Production only.
 - Development Worker `ms-factory-erp-dev`, local `.env.local`, and previews must use Test only.
