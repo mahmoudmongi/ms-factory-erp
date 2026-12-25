@@ -191,3 +191,15 @@ never open PRs/branches.
   Dr 6100 / Cr 1100 on an empty cash box with 23514, and that `reverse_journal` stays exempt.
   Connect with the `pg` client from `/tmp/pgq` (no `psql` in the image) and `set default_transaction_read_only=off`
   only for the applying session.
+## DB test suite performance (measured 2026-12-25)
+- `npm run test:db` = 160 tests ≈ 778s of sequential test time + 28×3.7s migration replay. It is CPU,
+  not the migrations: replaying all 491 migrations takes only ~3.7s per file.
+- One file dominated: `accounting.test.mjs` was 227s. Tests open their own DB (`openDb()` per test),
+  so files can be split freely — but helpers declared *between* tests (e.g. `seedTaxSalesInvoice`) must
+  be hoisted into every split file, and the splitter must keep the import prelude (lines before the
+  first `const`).
+- `scripts/test-db-shard.mjs --of 4 --group N` does LPT over measured per-file weights
+  (+3.7s replay, 8s default for unmeasured files); CI runs 4 parallel jobs. Result: total run
+  369s → 111s; slowest shard 102s.
+- CI `db-invariants` also skips entirely on documentation-only pushes (git diff against
+  `github.event.before`, DB-relevant prefixes only) — 6s instead of 344s.
