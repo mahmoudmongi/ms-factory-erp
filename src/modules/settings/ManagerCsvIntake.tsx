@@ -252,9 +252,9 @@ export default function ManagerCsvIntake({language,canWrite,canPreparePurchases=
       <tr><th>{ar?"الصفوف":"Rows"}</th><td className={((summary.rows)<0?"negative-value":"")}>{summary.rows.toLocaleString("en-US")}</td></tr>
       <tr><th>{ar?"مجموعات المعاملات":"Transaction groups"}</th><td className={((summary.groups)<0?"negative-value":"")}>{summary.groups.toLocaleString("en-US")}</td></tr>
       <tr><th>{ar?"صفوف بلا مرجع مستندي":"Rows without a document reference"}</th><td className={((summary.unreferencedRows)<0?"negative-value":"")}>{summary.unreferencedRows.toLocaleString("en-US")}</td></tr>
-      <tr><th>{ar?"إجمالي المدين":"Total debit"}</th><td>{summary.debit.toLocaleString("en-US",{minimumFractionDigits:0,maximumFractionDigits:1})} {currencyLabel("EGP", ar)}</td></tr>
-      <tr><th>{ar?"إجمالي الدائن":"Total credit"}</th><td>{summary.credit.toLocaleString("en-US",{minimumFractionDigits:0,maximumFractionDigits:1})} {currencyLabel("EGP", ar)}</td></tr>
-      <tr><th>{ar?"فرق المدين والدائن":"Debit-credit difference"}</th><td>{summary.balanceDifference.toLocaleString("en-US",{minimumFractionDigits:0,maximumFractionDigits:1})} {currencyLabel("EGP", ar)}</td></tr>
+      <tr><th>{ar?"إجمالي المدين":"Total debit"}</th><td>{summary.debit.toLocaleString("en-US",{minimumFractionDigits:0,maximumFractionDigits:1})}{"\u00A0"}{currencyLabel("EGP", ar)}</td></tr>
+      <tr><th>{ar?"إجمالي الدائن":"Total credit"}</th><td>{summary.credit.toLocaleString("en-US",{minimumFractionDigits:0,maximumFractionDigits:1})}{"\u00A0"}{currencyLabel("EGP", ar)}</td></tr>
+      <tr><th>{ar?"فرق المدين والدائن":"Debit-credit difference"}</th><td>{summary.balanceDifference.toLocaleString("en-US",{minimumFractionDigits:0,maximumFractionDigits:1})}{"\u00A0"}{currencyLabel("EGP", ar)}</td></tr>
       <tr><th>{ar?"الصفوف المتطابقة المكررة":"Exact duplicate rows"}</th><td>{summary.duplicates}</td></tr>
     </tbody></table></div>}
     {summary&&summary.unreferencedRows>0&&<div className="notice"><span className="notice-dot"/>{ar?`${summary.unreferencedRows.toLocaleString("en-US")} صفًا بلا مرجع رقمي؛ جرى تجميعها بالطابع الزمني للمصدر، ويجب مراجعة هذه المطابقة قبل إنشاء المستندات.`:`${summary.unreferencedRows.toLocaleString("en-US")} rows have no numeric reference. They are grouped by source timestamp and must be reviewed before document creation.`}</div>}

@@ -179,7 +179,7 @@ function numberText(value: unknown, digits = 0) {
 }
 
 function moneyText(value: unknown, currency: string | undefined, ar: boolean) {
-  return `${numberText(value, 2)}${currency ? " " + currencyLabel(currency, ar) : ""}`;
+  return `${numberText(value, 2)}${currency ? "\u00A0" + currencyLabel(currency, ar) : ""}`;
 }
 
 export default function ReportSourceDetail({

@@ -99,7 +99,7 @@ export function formatPartyBalance(
   partyKind?: string | null,
 ): string {
   const display = partyDisplayBalance(balance, partyKind);
-  return `${fmtSigned(display)} ${currencyLabel(currency, arabic)}`;
+  return `${fmtSigned(display)}\u00A0${currencyLabel(currency, arabic)}`;
 }
 
 /**

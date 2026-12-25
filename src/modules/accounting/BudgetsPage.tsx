@@ -136,9 +136,9 @@ export default function BudgetsPage({language,canWrite=false}:{language:Language
    <div className="module-toolbar"><div><h3>{selected.budget_code} · {ar?selected.name_ar:selected.name_en}</h3><p>{formatDate(selected.start_date)} — {formatDate(selected.end_date)} · {statusLabel(selected.status)}</p></div>
    <div className="catalog-actions">{canWrite&&selected.status==="draft"&&<button type="button" className="catalog-button primary" onClick={()=>{setError("");setLineDraft({accountId:accounts.find(a=>a.account_type!=="revenue")?.id||accounts[0]?.id||"",costCenterId:"",month:selected.start_date.slice(0,7),amount:""});setLineOpen(true);}}><Plus size={15}/>{t.addLine}</button>}</div></div>
    <div className="catalog-summary">
-    <article><span>{t.totalBudget}</span><strong className={(totals.budget<0?"negative-value":"")}>{fmt(totals.budget)} {currencyLabel(currency,ar)}</strong></article>
-    <article><span>{t.totalActual}</span><strong className={(totals.actual<0?"negative-value":"")}>{fmt(totals.actual)} {currencyLabel(currency,ar)}</strong></article>
-    <article><span>{t.totalVariance}</span><strong className={(totalVariance<0?"negative-value":"")}>{fmt(totalVariance)} {currencyLabel(currency,ar)}</strong></article>
+    <article><span>{t.totalBudget}</span><strong className={(totals.budget<0?"negative-value":"")}>{fmt(totals.budget)}{"\u00A0"}{currencyLabel(currency,ar)}</strong></article>
+    <article><span>{t.totalActual}</span><strong className={(totals.actual<0?"negative-value":"")}>{fmt(totals.actual)}{"\u00A0"}{currencyLabel(currency,ar)}</strong></article>
+    <article><span>{t.totalVariance}</span><strong className={(totalVariance<0?"negative-value":"")}>{fmt(totalVariance)}{"\u00A0"}{currencyLabel(currency,ar)}</strong></article>
    </div>
    <div className="panel catalog-table-panel"><div className="table-wrap"><table>
     <thead><tr><th>{t.month}</th><th>{t.account}</th><th>{t.costCenter}</th><th>{t.budgetAmt}</th><th>{t.actualAmt}</th><th>{t.variance}</th><th>{t.variancePct}</th></tr></thead>
