@@ -1,3 +1,35 @@
+## 2026-12-26 — قرارا المالك على P3: تأجيل تدقيق القراءات + تنفيذ سياسة إخفاء هوية PII
+
+**قرارا المالك (صريحان):**
+- **P3-4 تدقيق قراءات التقارير: أُجّل** بقرار موثّق (يُفتح عند احتياج/متطلب امتثال). لا عمل برمجي.
+- **P3-5 سياسة PII: موافقة وتنفيذ.** مسار إخفاء هوية يدوي يحفظ المحاسبة.
+
+**التنفيذ:**
+- `supabase/migrations/20261226100000_pii_anonymization.sql`:
+  - أعمدة `anonymized_at`/`anonymized_by`/`anonymization_reason` على `parties` و`hr_employees`.
+  - `private.anonymize_party_impl(uuid,text)` و`private.anonymize_employee_impl(uuid,text)` (definer،
+    `search_path=public,private,pg_temp`، فحص `auth.uid()` و`private.has_org_permission` على
+    `parties.manage`/`hr.manage`، سبب مكتوب ≥10 أحرف، `for update`، idempotent).
+  - `public.anonymize_party`/`public.anonymize_employee` — أغلفة `security invoker`.
+  - **درس مهم:** الأغلفة invoker ⇒ المستدعي يحتاج `EXECUTE` على `private.*_impl`، فسحبها من
+    `authenticated` (كما في قاعدة الموجة 1 لغير المغلفات) **يكسر** النداء — الصحيح: revoke من
+    `public, anon` + grant لـ`authenticated` لأن الفحص داخل الدالة.
+  - `audit_log`: `party.anonymized`/`hr_employee.anonymized` مع السبب **وأسماء الحقول الممسوحة فقط**
+    (لا القيم — وإلا نكون نقلنا البيانات لا حذفناها).
+- `tests/db/pii-anonymization.test.mjs` (5 اختبارات): المسح الكامل مع بقاء الكود/حد الائتمان/رقم
+  الفاتورة وقيمتها الضريبية/الراتب/تاريخ التعيين · التدقيق بلا قيم · تكرار النداء آمن · رفض بلا
+  صلاحية (`42501`) وبرفض سبب قصير (`22023`) · مسح الموظف.
+- `docs/PII_ANONYMIZATION_POLICY_2026-12-26.md` — السياسة والحدود (نسخ احتياطية قديمة، PDF مطبوع،
+  أسماء مستوردة من Manager.io، `profiles` خارج النطاق) وأن زر الواجهة خطوة تالية بموافقة منفصلة.
+
+**التحقق:**
+- `npm run test:db` = **184/184** · `check:all` = **78/78** · `typecheck` نظيف.
+- الهجرة: Test (نجاح) ← Production بعد نسخة احتياطية `52002358265` (`52002975400` نجاح).
+- تحقق حيّ على Production داخل معاملة مُرجَعة (سجل اختباري `ZZ-VERIFY` ثم `rollback`، والتأكد أن
+  الصف غير موجود بعدها): الاسم أصبح «طرف محذوف ZZ-VERIFY» · الهاتف/الإيميل/العنوان `null` ·
+  `is_active=false` · `anonymized_at` مضبوط · سجل التدقيق **خالٍ من أي قيمة شخصية** · النداء الثاني
+  رجع `already_anonymized=true`. `anon` لا ينفّذ أي دالة `anonymize*` (`anon_exec=0`).
+
 ## 2026-12-26 — تنفيذ الموجة 3 من المراجعة الأمنية (P3: 4 مغلقة + 2 بقرار مالك)
 
 **القرارات قبل التنفيذ:**

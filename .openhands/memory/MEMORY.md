@@ -102,4 +102,11 @@ React 19 + Vite SPA (`src/`), Supabase/Postgres (`supabase/migrations/`, 498 fil
 - Client roles hold **no CREATE** on `public`/`private`, so `search_path` shadowing is not exploitable and the
   91 definer functions with `public, private, pg_temp` are fine (pg_temp last is the safe pattern).
 - `document_number_sequences` and `login_rate_limits` have RLS enabled and **zero policies** by design.
-- Wave 3 shipped 2026-12-26 (4/6; P3-4 read-auditing and P3-5 PII retention await an owner decision).
+- Wave 3 shipped 2026-12-26 (5/6): P3-4 read-auditing deferred by the owner; P3-5 shipped as
+  `anonymize_party`/`anonymize_employee` (migration `20261226100000`) — clears name/tax/phone/email/address
+  (notes for employees), keeps id, code, credit limit, salary, invoices and journals; audit stores field
+  names + reason, never values; second call returns `already_anonymized`. Policy:
+  `docs/PII_ANONYMIZATION_POLICY_2026-12-26.md`. UI button still missing (needs separate approval).
+- **Wrapper/impl grants:** a `security invoker` public wrapper calls `private.*_impl` with the caller's
+  rights, so revoking EXECUTE on the impl from `authenticated` breaks it. Revoke from `public, anon` and
+  grant to `authenticated` when the impl checks `auth.uid()` + permission inline.
