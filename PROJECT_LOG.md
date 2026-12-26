@@ -1,3 +1,12 @@
+## 2026-12-26 — المراجعة الأمنية الشاملة (قراءة فقط) وخطة الإغلاق
+
+- **المنهجية:** مهارة `security-and-hardening` (threat model + OWASP) + قواعد عزل Supabase في المشروع + Semgrep `p/security-audit`/`p/secrets` + استعلامات كتالوج حيّة على Production (كلها SELECT).
+- **التقرير:** `docs/SECURITY_REVIEW_2026-12-26.md` — 4 بنود P1، 8 بنود P2، 6 بنود P3، مع دليل حيّ وإصلاح مقترح لكل بند.
+- **أهم النتائج الإيجابية:** 106/106 جدولًا بـRLS · 0 صلاحية/دالة لـ`anon` · 11/11 view بـ`security_invoker` · 0 سياسة `using(true)` · الكتابة على المستندات/القيود مشروطة بالمسودة + الصلاحية · `post_journal_impl` يفحص التوازن/الفترة/الصلاحية/الاتجاه · Edge Functions محصّنة (حد محاولات HMAC + منع التصعيد) · Storage خاص + MIME/حجم · لا `innerHTML`/`eval` · SW لا يخزّن API · `npm audit`=0 · Semgrep=0.
+- **P1 المفتوحة:** (1) `authenticated` يملك `TRUNCATE` على 69 جدولًا (RLS لا تحمي TRUNCATE) — `has_table_privilege` مؤكد على `journals`/`journal_lines`/`stock_movements`/`audit_log`؛ (2) لا مشغّل يمنع تعديل/حذف قيد مرحَّل (`journals` بلا triggers، الحماية RLS فقط)؛ (3) `APP_ORIGIN` غير مضبوط على Production — `OPTIONS` بأصل `http://localhost:5173` يُردّ؛ (4) بنود الرواتب قابلة للتعديل بعد الترحيل (سياسة `hr_payroll_items` لا تفحص حالة الفترة).
+- **P2:** جلسة في localStorage + CSP `unsafe-inline`؛ 220 دالة `private.*` ممنوحة لـ`authenticated` (مخطط غير مكشوف عبر REST — 404)؛ حقن صيغ CSV في تصدير لوحة التحكم؛ `ci.yml` بلا `permissions:`؛ سياسة كلمة مرور غير متسقة (8 مقابل 10)؛ لا HSTS؛ لا rate limiting على واجهات البيانات؛ حقول `profiles` قابلة للتعديل الذاتي.
+- **لم يُنفَّذ أي تغيير** على القاعدة أو الإنتاج. الخطة في 3 موجات داخل التقرير، وتنتظر موافقة صريحة على 3 هجرات + `APP_ORIGIN` + سياسة كلمة المرور + رؤوس CSP/HSTS.
+
 ## 2026-12-25 (تكملة 12) — مطابقة السجل مع الواقع وإغلاق فجوتين حقيقيتين
 
 - **أداة قياس (قراءة فقط):** `scripts/migration-drift-report.mjs` (`npm run report:migration-drift`) تصنّف كل هجرة إلى applied/absent/partial/unverifiable حسب وجود كائناتها في الكتالوج الحي. التقرير الكامل في `docs/MIGRATION_LEDGER_RECONCILIATION_2026-12-25.md`.
