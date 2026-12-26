@@ -1,3 +1,47 @@
+## 2026-12-26 — تنفيذ الموجة 2 من المراجعة الأمنية (P2: 7 من 8 مغلقة)
+
+**القرارات قبل التنفيذ:**
+- **P2-2 لم يُنفَّذ كما هو مقترح.** فحص حيّ على Production: 220 دالة `private.*` قابلة للتنفيذ بـ`authenticated`،
+  لكن 181 منها تُنادى من أغلفة `public` بـ`SECURITY INVOKER` أو من سياسات RLS تعمل بحقوق المستدعي ⇒ سحبها الشامل
+  يعطّل الترحيل والقراءة. البديل المنفَّذ: حارس `tests/db/private-schema-surface.test.mjs` يثبّت بالاسم الـ30 دالة
+  التي لا تحوي فحص صلاحية داخلي (triggers/مساعدات نقية/مفوِّضة واحدة) ويفشل عند أي إضافة غير مراجعة، ويتحقق أن
+  `post_journal_impl` و`post_sales_invoice_impl` و`post_purchase_invoice_impl` و`delete_operation_permanently_impl`
+  تفحص `auth.uid()` وصلاحية. المخطط `private` غير مكشوف عبر PostgREST أصلًا (404).
+- **P2-7 مؤجّلة بقرار موثّق:** نطاق `*.workers.dev` بلا zone ⇒ لا قواعد Rate limiting، وطلبات البيانات تذهب إلى
+  `supabase.co` خارج نطاقنا. يلزم دومين مخصص + قاعدة `rate limit` على `/functions/v1/*` أو بوابة API.
+- **`style-src 'unsafe-inline'` باقٍ بقصد:** React يكتب `style` على العناصر في كل الشاشات؛ الخطر الفعلي (تنفيذ سكربت)
+  أُغلق بسحب `unsafe-inline` من `script-src` وحده.
+
+**التغييرات:**
+- `public/_headers` — `script-src 'self' 'sha256-lNvh4wVbcYPhrqsw8mWS7Qc1C+3HtVupMPQN3vVbemw='` (تجزئة الـscript
+  المضمّن في `index.html`) + `Strict-Transport-Security: max-age=31536000; includeSubDomains`.
+- `scripts/check-csp-hash.mjs` (جديد) — يعيد حساب التجزئة من `index.html`، ويفشل إن تغيّر السكربت أو عاد `unsafe-inline`.
+- `src/lib/csv.mjs` + `src/lib/csv.d.mts` (جديد) — `csvCell` يحيّد `= + - @ tab CR` ويُبقي الأرقام الموقّعة أرقامًا،
+  `toCsv` يضيف BOM. `DashboardPage` يستخدمه بدل التهريب اليدوي.
+- `scripts/check-export-safety.mjs` (جديد) — يختبر الحالات (بما فيها `-12.5` و`+30.25`)، ويفشل إن كتب أي ملف CSV يدويًا.
+  **ملاحظة تنفيذية:** النسخة الأولى استوردت `src/lib/csv.ts` مباشرة فسقط نشر المعاينة (`ERR_UNKNOWN_FILE_EXTENSION`)
+  لأن CI على Node 20 ولا يدعم type-stripping؛ الحل: الملف `.mjs` + تعريف `.d.mts`.
+- `src/modules/auth/PasswordUpdateModal.tsx` — 10 أحرف + حرف + رقم (كانت 8).
+- `.github/workflows/supabase-auth-config.yml` — `password_min_length: 10` (طُبِّق على Test وProduction، والـworkflow يؤكد القيمة).
+- `.github/workflows/ci.yml` — `permissions: contents: read`.
+- `supabase/migrations/20261226094000_profiles_write_surface.sql` — `REVOKE INSERT` على `profiles`، وقصر `UPDATE`
+  على `display_name/preferred_language/ui_preferences` (التطبيق يكتب `ui_preferences` فقط).
+- `tests/db/private-schema-surface.test.mjs` (جديد) + توسيع `tests/db/table-privileges.test.mjs` بأعمدة `profiles`.
+- `package.json` — `check:export-safety` و`check:csp-hash` مضافتان إلى `check:all` (77 فحصًا).
+
+**التحقق (موثَّق):**
+- `npm run test:db` = **173/173** · `npm run check:all` = **77/77** · `typecheck` نظيف · `npm run build` ناجح · CI أخضر على `123440a`.
+- **الهجرة:** Test عبر `test-migrate.yml` (نجاح) ثم Production بعد نسخة احتياطية `51922213636` عبر `production-migrate.yml`
+  (`51922657145`). تحقق حيّ على المشروعين: `INSERT=false`, `UPDATE` جدول=false، `ui_preferences=true`، `is_active=false`،
+  `username=false`، `delete=false`، وسجل الهجرات 5 صفوف لسلسلة `2026122609*`.
+- **الرؤوس الحيّة:** `curl -D -` على Worker التطوير ثم الإنتاج ⇒ `script-src 'self' 'sha256-…'` + HSTS + `x-frame-options: DENY`.
+- **تحقق بصري:** صفحة الدخول تُقلع وتُصيَّر تحت السياسة الصارمة على `ms-factory-erp-dev` ثم على `ms-factory-erp`
+  (لقطتان، HTTP 200) — أي أن الـmodule bundle والـbootstrap يعملان بلا `unsafe-inline`.
+- **النشر:** `preview-deploy.yml` (نجاح) ← تحقق ← `production-deploy.yml` (`51924358303`، نجاح).
+
+**ما لم يُختبر:** تصدير CSV من داخل النظام بحساب حقيقي (اختُبرت الدالة والمسار نصيًا واختبارًا وحديًا فقط)،
+ورفض كلمة مرور من 8 أحرف عبر شاشة تغيير كلمة المرور (تحتاج حسابًا فعليًا).
+
 ## 2026-12-26 — تنفيذ الموجة 1 من المراجعة الأمنية (إغلاق P1-1…P1-4)
 
 **الهجرات (Test ثم Production، مسجَّلة في سجل الهجرات — 4 صفوف):**

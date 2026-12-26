@@ -6,6 +6,12 @@
 > يُسجَّل في `audit_log`، `TRUNCATE/TRIGGER/REFERENCES` لـ`authenticated` = 0 جدولًا، وأصل `localhost` لم يعد
 > يُردّ في CORS. التفاصيل في `PROJECT_LOG.md` (بند 2026-12-26 — تنفيذ الموجة 1).
 
+> **تحديث 2026-12-26 (الموجة 2 مُنفَّذة — 7 من 8):** `script-src` بلا `unsafe-inline` (تجزئة للـscript المضمّن) + HSTS،
+> تصدير CSV محيَّد ضد الصيغ، `permissions` في CI، كلمة مرور موحّدة 10 أحرف + حرف + رقم على المشروعين، و`profiles`
+> مقيّد بأعمدة العرض فقط (`20261226094000` على Test وProduction، نسخة احتياطية `51922213636`). P2-2 حُسم بالتحقق
+> والحرس بدل السحب الأعمى (181 دالة تُنادى من أغلفة/سياسات)، وP2-7 مؤجّلة حتى اعتماد دومين مخصص.
+> الحراس الجديدة: `check:csp-hash` · `check:export-safety` · `tests/db/private-schema-surface.test.mjs` — 173 اختبارًا و77 فحصًا أخضر.
+
 > **التاريخ:** 2026-12-26 (القاهرة) · **النطاق:** الإنتاج `zscquw…` قراءةً حيّة + الكود المصدر + الـworkflows + التبعيات
 > **المنهجية:** `security-and-hardening` (Threat model + OWASP) · قواعد `ms-factory-supabase-expert` (RLS/definer/anon) · فحص ثابت Semgrep
 
@@ -82,18 +88,20 @@
 - **الإصلاح:** `20261226092000` + `20261226093000`: البنود والفترات قابلة للكتابة المباشرة في حالة `draft` فقط (الاعتماد والترحيل عبر RPC).
 - **تحقق:** `tests/db/hr_payroll.test.mjs` 7/7 + الحزمة الكاملة 170/170.
 
-## 4) الملاحظات P2 (مفتوحة)
+## 4) الملاحظات P2 — **مغلقة (عدا P2-7 مؤجلة بقرار)**
 
-| # | الملاحظة | الإصلاح |
-|---|---|---|
-| P2-1 | الجلسة في `localStorage` + CSP `script-src 'unsafe-inline'` | إزالة `unsafe-inline` عبر hash للـscript المضمّن؛ لاحقًا كوكي HttpOnly |
-| P2-2 | 220 دالة `private.*` قابلة للتنفيذ بـ`authenticated` (المخطط غير مكشوف عبر REST — 404) | `revoke execute on all functions in schema private from authenticated, anon` |
-| P2-3 | حقن صيغ في تصدير CSV للوحة التحكم | تحييد `= + - @` |
-| P2-4 | `ci.yml` بلا `permissions:` | `permissions: contents: read` |
-| P2-5 | سياسة كلمة المرور غير متسقة (8 مقابل 10) | توحيد على 10 + تعقيد |
-| P2-6 | لا HSTS في `public/_headers` | إضافة `Strict-Transport-Security` |
-| P2-7 | لا تحديد معدل على واجهات البيانات | Rate limiting على Cloudflare |
-| P2-8 | حقول `profiles` قابلة للتعديل الذاتي | منح UPDATE على أعمدة محددة |
+| # | الملاحظة | ما نُفِّذ | الحالة |
+|---|---|---|---|
+| P2-1 | CSP بـ`script-src 'unsafe-inline'` | حُذف `'unsafe-inline'` من `script-src` واستُبدل بـ`sha256-lNvh4wVbcYPhrqsw8mWS7Qc1C+3HtVupMPQN3vVbemw=` للـscript الوحيد المضمّن. `check:csp-hash` يعيد حساب التجزئة ويفشل البناء إن تغيّر السكربت. `style-src` بقي `'unsafe-inline'` لأن React يكتب `style` على العناصر في كل الشاشات | ✅ |
+| P2-2 | 220 دالة `private.*` قابلة للتنفيذ بـ`authenticated` | **لم يُنفَّذ السحب الشامل** — 181 منها تُنادى من أغلفة `public` بـ`SECURITY INVOKER` أو من سياسات RLS تعمل بحقوق المستدعي، فسحبها يُعطّل الترحيل والقراءة. البديل: `tests/db/private-schema-surface.test.mjs` يثبّت بالاسم كل دالة بلا فحص صلاحية داخلي (30) ويفشل عند أي إضافة غير مراجعة، ويتحقق أن `post_journal_impl`/`post_sales_invoice_impl`/`post_purchase_invoice_impl`/`delete_operation_permanently_impl` تفحص `auth.uid()` وصلاحية | ✅ (مُتحقَّق ومحروس) |
+| P2-3 | حقن صيغ في CSV | `src/lib/csv.mjs` + اختبار `check:export-safety` يتحقق أن `= + - @ tab CR` تُحيَّد بينما تبقى المبالغ الموقّعة أرقامًا (`-12.5` لم تُلمس) | ✅ |
+| P2-4 | `ci.yml` بلا `permissions` | `permissions: contents: read` | ✅ |
+| P2-5 | كلمة مرور 8 مقابل 10 | 10 أحرف + حرف + رقم في `PasswordUpdateModal` و`admin-create-user` و`supabase-auth-config.yml` (طُبِّق على المشروعين، والـworkflow يؤكد `password_min_length == 10`) | ✅ |
+| P2-6 | لا HSTS | `Strict-Transport-Security: max-age=31536000; includeSubDomains` مؤكد على الإنتاج | ✅ |
+| P2-7 | لا تحديد معدل على واجهات البيانات | **مؤجّلة بقرار:** نطاق `*.workers.dev` بلا zone ⇒ لا قواعد Rate limiting، وطلبات البيانات تذهب إلى `supabase.co` خارج نطاقنا. المتوفر حاليًا: حد دخول 5/15د، RLS، سقوف PostgREST، حماية Cloudflare للـDDoS. الخطة: دومين مخصص + قاعدة `rate limit` على مسارات `/functions/v1/*`، أو بوابة API | ⏸️ |
+| P2-8 | حقول `profiles` قابلة للتعديل الذاتي | هجرة `20261226094000`: سحب `INSERT` كاملًا، وقصر `UPDATE` على `display_name/preferred_language/ui_preferences`. مُتحقَّق حيًّا: `is_active`/`username`/`email` = false | ✅ |
+
+**أدلة الموجة 2 (2026-12-26):** `test:db` 173/173 · `check:all` 77/77 · `typecheck` نظيف · CI أخضر على `123440a` · الهجرتان مطبّقتان على Test وProduction (نسخة احتياطية `51922213636`) · الرؤوس الحيّة على الإنتاج: `script-src 'self' 'sha256-…'` + HSTS · الصفحة تُقلع وتُسجّل الدخول تحت السياسة الصارمة (تحقق بصري على Worker التطوير ثم الإنتاج).
 
 ## 5) الملاحظات P3
 
@@ -124,24 +132,25 @@
 ### الموجة 1 — P1 ✅ مُنفَّذة 2026-12-26
 هجرات `20261226090000`…`20261226093000` + `APP_ORIGIN` + حراس اختبار. نسخة احتياطية `51879681068`.
 
-### الموجة 2 — P2 (2–3 أيام)
-| # | العمل | معيار القبول |
-|---|---|---|
-| 2.1 | سحب `EXECUTE` على `private` من `authenticated`/`anon` | 0 دالة `private.*` قابلة للتنفيذ |
-| 2.2 | تحييد صيغ CSV + اختبار | اسم يبدأ بـ`=` لا يُنفَّذ في Excel |
-| 2.3 | `permissions` في `ci.yml` | CI أخضر |
-| 2.4 | CSP بلا `unsafe-inline` + HSTS | الصفحة تعمل بلا أخطاء CSP |
-| 2.5 | سياسة كلمة مرور موحّدة (10 + تعقيد) | كلمة 8 تُرفض |
-| 2.6 | تقييد أعمدة `profiles` | تعديل `username`/`is_active` ذاتيًا يُرفض |
-| 2.7 | Rate limiting على Cloudflare | 429 بعد العتبة |
+### الموجة 2 — P2 ✅ مُنفَّذة 2026-12-26 (عدا P2-7)
+| # | العمل | معيار القبول | النتيجة |
+|---|---|---|---|
+| 2.1 | سطح `private` | 0 دالة `private.*` غير محروسة | 30 دالة مثبتة بالاسم (triggers/مساعدات/مفوِّضة)، وحارس يفشل عند أي إضافة |
+| 2.2 | تحييد CSV | اسم يبدأ بـ`=` لا يُنفَّذ | `check:export-safety` يختبر الحالات الست + يمنع أي كاتب CSV يدوي |
+| 2.3 | `permissions` في `ci.yml` | CI أخضر | ✅ |
+| 2.4 | CSP بلا `unsafe-inline` + HSTS | الصفحة تعمل بلا أخطاء CSP | ✅ (تحقق بصري على التطوير ثم الإنتاج) |
+| 2.5 | كلمة مرور موحّدة | كلمة 8 تُرفض | ✅ |
+| 2.6 | أعمدة `profiles` | تعديل `username`/`is_active` يُرفض | ✅ (اختبار + تحقق حيّ) |
+| 2.7 | Rate limiting | 429 بعد العتبة | ⏸️ يحتاج دومين مخصص |
 
 ### الموجة 3 — P3 (أسبوع)
 تثبيت الإجراءات بـSHA · توحيد `search_path` · تقييد `error_logs` · سياسة PII · فحص دوري (audit + semgrep).
 
 ## 8) بوابة «التسليم النهائي»
 - [x] P1-1…P1-4 مغلقة ومُثبتة باختبار سلبي حيّ على Production.
-- [x] `test:db` 170/170 · `check:all` 75/75 · CI أخضر.
+- [x] `test:db` 173/173 · `check:all` 77/77 · CI أخضر.
 - [x] اختبار حيّ: تعديل قيد مرحّل يُرفض، تعديل سطر يُدقَّق.
 - [x] توثيق التشغيلات في `PROJECT_LOG.md`.
+- [x] الموجة 2 مغلقة (7/8) ومنشورة على الإنتاج؛ P2-7 مؤجّلة بقرار موثّق.
 - [ ] إغلاق P2 (الموجة 2) — يحتاج موافقة.
 - [ ] توقيع المالك على UAT.
