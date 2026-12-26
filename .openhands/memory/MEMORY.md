@@ -94,3 +94,12 @@ React 19 + Vite SPA (`src/`), Supabase/Postgres (`supabase/migrations/`, 498 fil
   wrappers or RLS policies; `tests/db/private-schema-surface.test.mjs` freezes the 30 functions without an
   inline auth check instead. Rate limiting is deferred — `*.workers.dev` has no zone for Cloudflare rules.
 - Wave 2 shipped 2026-12-26 (7/8 P2 closed); details in `.openhands/memory/2026-12-26.md`.
+- **Workflows pin actions by SHA** (48 refs) + `check:workflow-pinning`; no Dependabot (it needs PRs, which
+  this repo forbids) — `actions-audit.yml` runs weekly, read-only, and fails when upstream moved.
+- `error_logs` keeps `user_id is null` in its insert policy on purpose (errors before the scope resolves must
+  still be logged); `error_logs_attribute_actor` fills it from `auth.uid()`. Length constraints: msg 4000,
+  stack/context 20000 — the client already truncates to 2000/8000.
+- Client roles hold **no CREATE** on `public`/`private`, so `search_path` shadowing is not exploitable and the
+  91 definer functions with `public, private, pg_temp` are fine (pg_temp last is the safe pattern).
+- `document_number_sequences` and `login_rate_limits` have RLS enabled and **zero policies** by design.
+- Wave 3 shipped 2026-12-26 (4/6; P3-4 read-auditing and P3-5 PII retention await an owner decision).

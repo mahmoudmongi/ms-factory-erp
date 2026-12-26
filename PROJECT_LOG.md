@@ -1,3 +1,43 @@
+## 2026-12-26 — تنفيذ الموجة 3 من المراجعة الأمنية (P3: 4 مغلقة + 2 بقرار مالك)
+
+**القرارات قبل التنفيذ:**
+- **P3-3 لم يُنفَّذ كما هو مقترح.** قياس حيّ: `authenticated` و`anon` **لا يملكان `CREATE`** على `public` ولا
+  `private` ⇒ لا يمكن تظليل الأسماء عبر `search_path`، و`pg_temp` مذكور آخر المسار في الـ91 دالة (وهو النمط
+  الموصى به لمنع هجوم الجدول المؤقت). تحويلها إلى مسار فارغ يحتاج تأهيل مئات المراجع ويخاطر بالترحيل.
+  المثبَّت: اختبار يفشل إن مُنح `CREATE` لأي دور عميل أو ظهر definer بلا `pg_temp` في آخر المسار.
+- **P3-2 بلا Dependabot:** الأداة لا تعمل إلا عبر Pull Requests، وقاعدة المشروع تمنعها. البديل:
+  تثبيت الـSHA + فحص `check:workflow-pinning` + تقرير `actions-audit.yml` أسبوعي (قراءة فقط) يفشل عند
+  وجود إصدار أحدث على الوسم الأعلى.
+- **P3-4 وP3-5 لا تُغلق تقنيًا:** تدقيق قراءات التقارير وسياسة احتفاظ/إخفاء هوية PII قرار مالك/امتثال،
+  والمقترح مكتوب في `docs/SECURITY_REVIEW_2026-12-26.md`.
+
+**التغييرات:**
+- `supabase/migrations/20261226095000_error_logs_attribution_and_limits.sql` — مشغّل
+  `private.error_logs_attribute_actor` (definer، `search_path=''`، مسحوب من public/anon/authenticated)
+  يملأ `user_id` من `auth.uid()` لكل إدراج من العميل؛ وقيود `error_logs_message_length` (4000)،
+  `error_logs_stack_length` (20000)، `error_logs_context_length` (20000) مضافة كـ`NOT VALID` ثم `VALIDATE`.
+  السياسة بقيت تقبل `user_id is null` لأن الخطأ قبل تجهيز النطاق (دخول/تجديد جلسة) يجب أن يُسجَّل.
+- `.github/workflows/*.yml` (20 ملفًا) — 48 مرجع إجراء مثبّت على SHA كامل مع تعليق `# vN`
+  (checkout `11d5960`, setup-node `49933ea`, upload-artifact `ea165f8`, setup-deno `22d081f` = v2.0.5).
+- `.github/workflows/actions-audit.yml` (جديد) — أسبوعي + يدوي، `permissions: contents: read`، يفشل عند وجود تحديث.
+- `scripts/check-workflow-pinning.mjs` + `scripts/actions-audit.mjs` (جديدان).
+- `tests/db/security-surface-hardening.test.mjs` (جديد، 6 حالات): نسبة صفوف الأخطاء، منع الانتحال،
+  حد الطول، منع `CREATE` على `public`/`private`، `pg_temp` آخرًا في كل definer، وجداول الخادم فقط.
+- `package.json` — `check:workflow-pinning` مضافة إلى `check:all` (78 فحصًا).
+
+**التحقق (موثَّق):**
+- `npm run test:db` = **179/179** · `npm run check:all` = **78/78** · `typecheck` نظيف · CI أخضر على `3f30d7f`
+  (أي أن الـSHAs المثبّتة تعمل فعليًا في كل الوظائف).
+- الهجرة: Test عبر `test-migrate.yml` (نجاح) ← Production بعد نسخة احتياطية `51936118810` عبر
+  `production-migrate.yml` (`51936958924`). تحقق حيّ على المشروعين: المشغّل موجود، القيود الأربعة موجودة،
+  `anon` لا يُدرج في `error_logs`.
+- **تحقق سلبي حيّ على Production (معاملة مُرجَعة):** إدراج بلا `user_id` ⇒ نُسب إلى `auth.uid()` ·
+  رسالة 4001 حرف ⇒ `23514` · إدراج باسم مستخدم آخر ⇒ `42501`.
+- `node scripts/actions-audit.mjs` ⇒ الأربعة `current` (لا تحديثات معلّقة).
+
+**ملاحظة على التصميم:** `login_rate_limits` و`document_number_sequences` بلا سياسات **بقصد** (RLS مفعّلة
+⇒ منع كامل للعملاء، والاستخدام داخل دوال definer). لا تُضف سياسة لهما.
+
 ## 2026-12-26 — تنفيذ الموجة 2 من المراجعة الأمنية (P2: 7 من 8 مغلقة)
 
 **القرارات قبل التنفيذ:**
