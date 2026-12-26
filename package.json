@@ -73,6 +73,7 @@
     "check:login-performance": "node scripts/check-login-performance.mjs",
     "check:manager-code-display": "node scripts/check-manager-code-display.mjs",
     "check:css-conflicts": "node scripts/check-css-conflicts.mjs",
+    "report:migration-drift": "node scripts/migration-drift-report.mjs",
     "check:contrast": "node scripts/check-contrast.mjs",
     "check:table-column-picker": "node scripts/check-table-column-picker.mjs",
     "check:error-log": "node scripts/check-error-log.mjs",

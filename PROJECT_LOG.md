@@ -1,3 +1,14 @@
+## 2026-12-25 (تكملة 12) — مطابقة السجل مع الواقع وإغلاق فجوتين حقيقيتين
+
+- **أداة قياس (قراءة فقط):** `scripts/migration-drift-report.mjs` (`npm run report:migration-drift`) تصنّف كل هجرة إلى applied/absent/partial/unverifiable حسب وجود كائناتها في الكتالوج الحي. التقرير الكامل في `docs/MIGRATION_LEDGER_RECONCILIATION_2026-12-25.md`.
+- **Production بعد المعالجة:** applied 391، partial 18 (كلها كائنات مُستبدلة لاحقًا — سياسات موحّدة تشمل quality/reports، ودوال `_impl` أعيدت تسميتها)، absent 8 (استيراد Manager المؤقت + سياسات مُستبدلة + إنذار كاذب في فهرس حلقة ديناميكية)، unverifiable 81.
+- **فجوة 1:** `private.normalize_document_notes()` + مشغّل `documents_normalize_notes` كانا **غائبين على Test وProduction** ⇒ طُبّقت `20261224090000` على Test (run 51870580265) ثم Production (run 51871185990).
+- **فجوة 2:** فهرس `documents_invoice_register_branch_date_idx` غائب ⇒ `20261208140000` طُبّق على البيئتين.
+- **فجوة 3 (Test فقط):** دالتا `create_*_invoice_one_step_with_notes` غائبتان على Test ⇒ `20261224162000` طُبّق (run 51870425007)؛ قبلها كانت الواجهة تسقط إلى RPC أقدم فتفقد ملاحظة رأس الفاتورة.
+- **إثبات سلوكي (Test وProduction، rollback):** الملاحظة البديلة `Direct sales invoice` ⇒ `NULL`، والملاحظة العربية الحقيقية تُحفظ. لا ملاحظات بديلة محفوظة في البيانات (0 صف).
+- **تحقق أن F10 يعمل على Production:** الهجرتان كتبتا صفيهما في السجل تلقائيًا (455 صفًا الآن بعد 453).
+- ملاحظة تشغيلية: `test-migrate.yml` لديه concurrency يلغي التشغيل الجاري؛ إطلاق ثلاثة تشغيلات متتابعة بسرعة ألغى الأوسط — تُشغَّل الهجرات واحدًا بعد الآخر بفاصل.
+
 ## 2026-12-25 (تكملة 11) — F10: تسجيل الهجرات في السجل داخل الـworkflows
 
 - **السبب:** `production-migrate.yml` و`test-migrate.yml` يطبّقان الـSQL بـ`psql` ولا يكتبان صفًا في `supabase_migrations.schema_migrations`، فالسجل لا يستطيع الإجابة «ما المطبّق؟».

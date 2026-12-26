@@ -318,3 +318,14 @@ never open PRs/branches.
   (matches `documents`) in ~11s; `--erp-muted` computed `#5f6e84`; `.currency-suffix` floor 11px.
 - The entry chunk (`index-*.js`) carries no page code (pages are lazy chunks), so verify built strings by scanning
   every chunk the page loaded (`performance.getEntriesByType("resource")`), not just the entry asset.
+
+## Migration reconciliation (2026-12-25)
+- `npm run report:migration-drift` (`scripts/migration-drift-report.mjs`, needs `pg`: `npm install --no-save pg`)
+  classifies each migration as applied/absent/partial/unverifiable from live catalog objects. **`absent` is not proof**:
+  later migrations drop and recreate objects, so 18 of Production's 26 flagged items were superseded role policies
+  (`production_orders_select`, `products_select`, `sales_returns_select`, `cost_centers_select` already cover
+  quality/reports) or renamed `private.*_impl` functions.
+- Real gaps closed: `20261224090000` notes guard (missing on both envs), `20261208140000` register sort index,
+  `20261224162000` notes RPCs (missing on Test only - the UI silently fell back and dropped the invoice header note).
+- `test-migrate.yml` has a concurrency group that cancels the in-flight run: queue migrations one at a time with a gap.
+- Placeholder notes (`Direct sales invoice` etc.) were never persisted in either environment, so no data cleanup.
