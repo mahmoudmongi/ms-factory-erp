@@ -62,3 +62,25 @@ React 19 + Vite SPA (`src/`), Supabase/Postgres (`supabase/migrations/`, 498 fil
 - Engineering study: `docs/project-knowledge/` (entry `PROJECT-MASTER-CONTEXT.md`) — descriptive only.
 - UI review: `docs/UI_REVIEW_2026-12-25.md`; ledger reconciliation: `docs/MIGRATION_LEDGER_RECONCILIATION_2026-12-25.md`.
 - Session detail and dead ends: `.openhands/memory/2026-12-25.md`, `.openhands/memory/2026-12-24.md`.
+
+## Security wave 1 (applied to Test + Production 2026-12-26)
+- Supabase's default grants give `authenticated` ALL incl. **TRUNCATE**, and **RLS does not apply to
+  TRUNCATE** — that was the biggest hole (69 tables). `20261226090000` revokes TRUNCATE/REFERENCES/TRIGGER
+  from `authenticated`/`anon` and fixes the default privileges. Re-check with
+  `has_table_privilege('authenticated', oid, 'TRUNCATE')` → must be 0.
+- **Do not block UPDATE/DELETE on `journal_lines` of a posted journal.** The approved `edit_posted_*` RPCs
+  (permission `sales.post`/`purchases.post`, they write `audit_log`) edit those lines in place; a hard guard
+  fails 37 tests. The shipped design: `journals_guard_posted` rejects header UPDATE/DELETE (`42501`) and
+  `journal_lines_audit_posted` writes an `audit_log` row for every line change on a posted journal.
+  Escape hatch for audited admin deletion: `set_config('erp.allow_posted_edit','on',true)`.
+- **Every new function in `private`/`public` inherits PUBLIC EXECUTE ⇒ becomes anon-callable.** Always
+  `revoke all on function … from public, anon, authenticated` right after creating it;
+  `tests/db/final-parity-contracts.test.mjs` counts anon-executable definer functions and fails otherwise.
+- `APP_ORIGIN` is now set on both projects by `.github/workflows/supabase-function-secrets.yml`
+  (inputs: `target`, `confirm=SET_FUNCTION_SECRETS`); localhost was removed from `DEFAULT_ORIGINS`.
+  Verify CORS with `curl -X OPTIONS …/functions/v1/username-login -H "Origin: http://localhost:5173"`.
+- Applying migrations: `test-migrate.yml` (one file per run) or `production-migrate.yml`, which **requires a
+  successful `backup.yml` run id** first. Both record `supabase_migrations.schema_migrations` — never insert
+  ledger rows by hand. Production needs `-f migrations="a.sql,b.sql"`.
+- `docs/SECURITY_REVIEW_2026-12-26.md` holds the P1 closures + P2 (8) / P3 (6) backlog with acceptance
+  criteria; wave 2 starts with revoking EXECUTE on `private` from `authenticated`.
