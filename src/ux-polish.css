@@ -1150,6 +1150,35 @@ html body #root .catalog-button.icon-only-action {
   flex: 0 0 auto !important;
 }
 html body #root .catalog-button.icon-only-action > svg { flex: 0 0 auto; }
+/* Destructive actions (erase personal data) never use the primary style. */
+html body #root .catalog-button.danger {
+  border-color: #e8a0a6 !important;
+  background: #fdecec !important;
+  color: #a3232b !important;
+}
+html body #root .catalog-button.danger:hover:not(:disabled) { background: #fbdcdc !important; }
+html body #root .catalog-button.danger:disabled { opacity: .55 !important; }
+html[data-theme="dark"] body #root .catalog-button.danger {
+  border-color: #7f2b2b !important;
+  background: #3a1618 !important;
+  color: #fecaca !important;
+}
+html[data-theme="dark"] body #root .catalog-button.danger:hover:not(:disabled) { background: #4a1b1d !important; }
+html body #root .anonymize-warning {
+  margin: 10px 0 6px;
+  padding: 10px 12px;
+  border-radius: 9px;
+  border: 1px solid #f0c8cb;
+  background: #fff6f6;
+  color: #7a2229;
+  font-size: 12.5px;
+  line-height: 1.7;
+}
+html[data-theme="dark"] body #root .anonymize-warning {
+  border-color: #5c2326;
+  background: #2a1416;
+  color: #f3c9c9;
+}
 /* Gap only here: one-line nowrap row actions belong to the min-width:761px
    rule above; on phones this must NOT force nowrap, or labeled action
    buttons overflow/clip inside mobile cards (flex-wrap: wrap at line ~807

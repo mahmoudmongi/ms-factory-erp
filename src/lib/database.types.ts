@@ -1548,6 +1548,9 @@ export type Database = {
       parties: {
         Row: {
           address: string | null
+          anonymization_reason: string | null
+          anonymized_at: string | null
+          anonymized_by: string | null
           created_at: string
           credit_limit: number
           email: string | null
@@ -1565,6 +1568,9 @@ export type Database = {
         ComputedFields: never
         Insert: {
           address?: string | null
+          anonymization_reason?: string | null
+          anonymized_at?: string | null
+          anonymized_by?: string | null
           created_at?: string
           credit_limit?: number
           email?: string | null
@@ -1581,6 +1587,9 @@ export type Database = {
         }
         Update: {
           address?: string | null
+          anonymization_reason?: string | null
+          anonymized_at?: string | null
+          anonymized_by?: string | null
           created_at?: string
           credit_limit?: number
           email?: string | null
