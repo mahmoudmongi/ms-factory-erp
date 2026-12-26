@@ -5,7 +5,9 @@ name: Production Deploy (manual)
 on:
   workflow_dispatch:
 permissions:
-  contents: read
+  # write is needed only to push the prod-* tag after a successful deploy, so a
+  # known-good production point can be found without trusting memory.
+  contents: write
 concurrency:
   group: production-deploy
   cancel-in-progress: false
@@ -69,3 +71,14 @@ jobs:
             sleep 2
           done
           [ "$ok" = "1" ]
+      - name: Tag the deployed commit
+        run: |
+          set -euo pipefail
+          TAG="prod-$(date -u +%Y%m%d-%H%M)"
+          if git ls-remote --tags origin "refs/tags/$TAG" | grep -q .; then
+            echo "Tag $TAG already exists; nothing to do."
+            exit 0
+          fi
+          git tag -a "$TAG" -m "Production deploy of ${GITHUB_SHA} verified live"
+          git push origin "$TAG"
+          echo "Tagged ${GITHUB_SHA} as $TAG"

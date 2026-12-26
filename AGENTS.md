@@ -45,7 +45,7 @@
 - `npm run report:migration-drift` = تقرير قراءة فقط يصنّف كل هجرة (applied/absent/partial/unverifiable) حسب كائناتها الحيّة؛ «غائبة» لا تعني «غير مطبّقة» لأن هجرات لاحقة تحذف وتعيد الإنشاء.
 - `npm run test:db` = `node --test tests/db/*.test.mjs` (PGlite): يعيد تشغيل كل `supabase/migrations/` على Postgres مؤقت، ولا يتصل بـ QA/Prod أبداً.
 - Edge Functions (Deno): `deno install --config supabase/functions/deno.json` ثم `deno check --config supabase/functions/deno.json supabase/functions/admin-create-user/index.ts supabase/functions/username-login/index.ts`. CI يفحص هذين الملفين فقط； أي دالة جديدة لا تُفحص حتى يُحدَّث `.github/workflows/ci.yml`.
-- CI: وظيفة `build` تشغّل `check:all` ← `npm audit --audit-level=high` ← `build`؛ ووظيفتان منفصلتان: Deno، و`check:env-isolation`+`test:db`.
+- CI: وظيفة `build` تشغّل `check:all` ← `npm audit --audit-level=high` ← `build`؛ ووظيفتان منفصلتان: Deno، و`check:env-isolation`+`test:db`. فحص المكتبات لا يعمل إلا عند الدفع، لذا `dependency-audit.yml` أسبوعي (قراءة فقط) يطبع الحالة ويفشل عند ثغرة high/critical؛ `actions-audit.yml` أسبوعي لتثبيت الـSHA. تنبيهات Dependabot (بلا فروع/PRs) تُفعّل من إعدادات المستودع، لا من الشيفرة.
 - لا تطبع مخرجات build/test كاملة — آخر ~40 سطراً أو الأخطاء فقط. معاينة على دومين خارجي تحتاج `server.allowedHosts` (`vite.config.ts` يضبط `host: "0.0.0.0"` فقط) وإلا 403.
 
 ## البيئات والأسرار (خطأ واحد مكلف)
@@ -60,7 +60,7 @@
 - إعادة ضبط Test إلى الافتراضي: `.github/workflows/test-reset-defaults.yml` يدوي فقط (`confirm=RESET_TEST_DEFAULTS`)، يحذف كل الحركات وبيانات الأعمال ويعيد `supabase/seed.sql` والمخازن وأنواع الأصناف وأكواد العيوب الافتراضية، مع الحفاظ على المنشأة/المستخدمين/دليل الحسابات. **لا يُشغّل على Production.**
 - هجرتا الصلاحيات `20261221162500` (منح `cost_centers`) و`20261221162600` (سحب `anon` من دوال العرض) مطبّقتان على Test وProduction في 2026-12-21.
 - هجرتا حد تسجيل الدخول `20261224152000` و`20261224153000` مطبّقتان على Test في 2026-12-25 (أُنشئ الجدول والدوال) وعلى Production في 2026-12-25 (الجدول كان موجوداً وأُعيد تأكيد الدوال والصلاحيات). راجع `PROJECT_LOG.md` قبل أي migration جديدة.
-- نشر الإنتاج عبر `.github/workflows/production-deploy.yml` (workflow_dispatch فقط، بيئة `production`) ويحتاج سرّي المستودع `CLOUDFLARE_API_TOKEN` و`CLOUDFLARE_ACCOUNT_ID`؛ يتحقق من وجود Worker `ms-factory-erp` قبل النشر ويرفض أي حزمة تشير إلى Test.
+- نشر الإنتاج عبر `.github/workflows/production-deploy.yml` (workflow_dispatch فقط، بيئة `production`) ويحتاج سرّي المستودع `CLOUDFLARE_API_TOKEN` و`CLOUDFLARE_ACCOUNT_ID`؛ يتحقق من وجود Worker `ms-factory-erp` قبل النشر ويرفض أي حزمة تشير إلى Test. بعد نجاح النشر يُنشئ الوسم `prod-YYYYMMDD-HHMM` على الـcommit المنشور (صلاحية `contents: write` لهذا الملف فقط ولهذا السبب) — نقاط الرجوع المعروفة تُقرأ من الوسوم، لا من الذاكرة.
 
 ## Git والفروع — قاعدة حاكمة
 

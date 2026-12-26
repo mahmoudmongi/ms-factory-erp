@@ -110,3 +110,9 @@ React 19 + Vite SPA (`src/`), Supabase/Postgres (`supabase/migrations/`, 498 fil
 - **Wrapper/impl grants:** a `security invoker` public wrapper calls `private.*_impl` with the caller's
   rights, so revoking EXECUTE on the impl from `authenticated` breaks it. Revoke from `public, anon` and
   grant to `authenticated` when the impl checks `auth.uid()` + permission inline.
+- No Dependabot: version updates need PRs (forbidden). `dependency-audit.yml` (weekly, read-only) runs
+  `scripts/dependency-report.mjs` — `npm audit` in CI only fires on push, so quiet weeks were unchecked.
+  Dependabot *alerts* need repo admin; the available token gets 403 — the owner enables them in Settings.
+- Production deploys push a `prod-YYYYMMDD-HHMM` tag (only `production-deploy.yml` holds `contents: write`);
+  `prod-2026-12-26` = commit `123440a`. Known-good points come from tags, not memory.
+- Dependency gap 2026-12-26 (no CVEs): Vite 6→8, TypeScript 5.7→7, React 19.0→19.3, supabase-js 2.89→2.121.
