@@ -1,6 +1,8 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-const DEFAULT_ORIGINS="https://ms-factory-erp.msfsys.workers.dev,https://ms-factory-erp-dev.msfsys.workers.dev,http://127.0.0.1:5173,http://localhost:5173";
+// No localhost fallback: a page served from the developer machine must never be
+// able to call these functions in a deployed project. Local runs set APP_ORIGIN.
+const DEFAULT_ORIGINS="https://ms-factory-erp.msfsys.workers.dev,https://ms-factory-erp-dev.msfsys.workers.dev";
 const ALLOWED_ORIGINS=(Deno.env.get("APP_ORIGIN")??DEFAULT_ORIGINS).split(",").map(x=>x.trim()).filter(Boolean);
 const BASE_HEADERS={"Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type","Access-Control-Allow-Methods":"POST, OPTIONS","Vary":"Origin","Content-Type":"application/json"} as Record<string,string>;
 function corsFor(req:Request):Record<string,string>{
