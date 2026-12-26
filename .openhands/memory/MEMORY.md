@@ -116,9 +116,13 @@ React 19 + Vite SPA (`src/`), Supabase/Postgres (`supabase/migrations/`, 498 fil
 - Production deploys push a `prod-YYYYMMDD-HHMM` tag (only `production-deploy.yml` holds `contents: write`);
   `prod-2026-12-26` = commit `123440a`. Known-good points come from tags, not memory.
 - Dependency gap 2026-12-26 (no CVEs): Vite 6→8, TypeScript 5.7→7, React 19.0→19.3, supabase-js 2.89→2.121.
-- PII UI (2026-12-26): `UserX` action in `PartiesPage` and `HRPage` opens a reason-required dialog and
-  calls `anonymize_party`/`anonymize_employee`. `anonymized_at` is part of the frozen `PARTY_COLS`
-  contract — update `referencePreload.ts` **and** `scripts/check-reference-preload.mjs` together.
+- PII UI (2026-12-26, owner-corrected): **no per-row erase button** — the owner rejected it as a
+  misclick risk. Single entry point is the Settings tab `privacy` (`PrivacyDataSection.tsx`, rendered
+  only when `canManageSettings`): entity switch → search → pick → reason ≥10 chars → danger button →
+  final confirm modal → RPC. Rows keep only the "data erased" chip. `anonymized_at` is part of the
+  frozen `PARTY_COLS` contract — update `referencePreload.ts` **and**
+  `scripts/check-reference-preload.mjs` together. `check-manager-code-display` rejects raw
+  `${row.party_code}` in template literals (use `[a,b].join(" ")` for search keys).
   New CSS `.catalog-button.danger`/`.anonymize-warning` lives in `ux-polish.css` with dark variants.
 - Deps are **exact-pinned** in package.json, so `npm update` barely moves anything; real upgrades mean
   editing the manifest. Toolchain-only bumps (typescript/@types/pglite) cannot affect the shipped bundle.
