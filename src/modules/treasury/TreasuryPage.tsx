@@ -333,7 +333,7 @@ export default function TreasuryPage({language,canWrite=false,canSetup=false,vou
   // Display order only: newest first by default (header click toggles).
   // Running balances stay chronological (acctStmtRunning), never reordered.
   const dirFactor=acctSort.dir==="asc"?1:-1;
-  const valueOf=(r:any):string|number=>acctSort.key==="date"?r.journal_date:acctSort.key==="journal"?String(r.journal_number):acctSort.key==="description"?acctDescOf(r):acctSort.key==="type"?acctTypeLabelOf(r):acctSort.key==="party"?acctPartyOf(r):acctSort.key==="balance"?(acctStmtRunning.get(r.id)||0):Number(r[acctSort.key]||0);
+  const valueOf=(r:any):string|number=>acctSort.key==="date"?r.journal_date:acctSort.key==="journal"?String(r.journal_number):acctSort.key==="description"?acctDescOf(r):acctSort.key==="type"?acctTypeLabelOf(r):acctSort.key==="party"?(acctPartyOf(r)??""):acctSort.key==="balance"?(acctStmtRunning.get(r.id)||0):Number(r[acctSort.key] ?? 0);
   rows.sort((a,b)=>{
    const av=valueOf(a),bv=valueOf(b);
    const primary=typeof av==="number"&&typeof bv==="number"?av-bv:String(av).localeCompare(String(bv),undefined,{numeric:true});
