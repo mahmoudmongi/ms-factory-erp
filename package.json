@@ -90,7 +90,8 @@
     "check:manager-cost-accounting": "node scripts/check-manager-cost-accounting.mjs",
     "check:export-safety": "node scripts/check-export-safety.mjs",
     "check:csp-hash": "node scripts/check-csp-hash.mjs",
-    "check:workflow-pinning": "node scripts/check-workflow-pinning.mjs"
+    "check:workflow-pinning": "node scripts/check-workflow-pinning.mjs",
+    "dependencies:report": "node scripts/dependency-report.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.89.0",

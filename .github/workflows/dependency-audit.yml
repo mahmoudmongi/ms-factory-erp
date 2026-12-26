@@ -1,0 +1,32 @@
+name: Dependency Audit (read-only)
+# `npm audit` only runs inside CI, and CI only runs when something is pushed. This
+# weekly report covers the quiet periods: it prints the audit counts and the outdated
+# list, and fails when a high or critical advisory is present.
+on:
+  schedule:
+    - cron: "30 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dependency-audit
+  cancel-in-progress: true
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Setup Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 20
+          cache: npm
+      - name: Install exactly the lockfile
+        run: npm ci
+      - name: Report audit and outdated packages
+        run: node scripts/dependency-report.mjs
