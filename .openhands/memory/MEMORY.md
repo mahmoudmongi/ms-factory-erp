@@ -305,9 +305,12 @@ never open PRs/branches.
   `20261225230000_close_financial_period_cairo_today.sql` adds `private.erp_today()` and rewires both close
   functions; `test:db` 167/0 and CI green on aeb0c93. Applied to Test and then to Production
   (backup run 51864426565, migrate run 51864843161); live check: `erp_today()` = 2026-12-26 while UTC = 2026-12-25.
-- **`production-migrate.yml` never writes `supabase_migrations.schema_migrations`**, so Production's ledger
-  stops at 20261225103000 even though 20261225110000/120000 objects are live. Trust `pg_proc`/`information_schema`
-  over the ledger when judging what Production has; do not hand-edit the ledger.
+- **Both `*-migrate.yml` workflows applied SQL with psql and never wrote the ledger.** Fixed 2026-12-25:
+  `supabase/tools/record_migration_ledger.sql` is called after each file (14-digit stamp check, idempotent insert).
+  `supabase/tools/backfill_migration_ledger.sql` backfilled 4 verified rows on Production only.
+- **The ledger is structurally divergent from the repo** (renumbered history): Production 453 rows, 186 matching
+  repo stamps, 267 stamps absent from the repo; Test 455 rows, 49 matching. Never judge "what is applied" from the
+  ledger - use `pg_proc`/`information_schema`/`pg_trigger`. A full reconciliation needs a separate decision.
 
 ## Production rollout of the UI pass (2026-12-25)
 - `production-deploy.yml` run 51866451469 deployed a409ac7; live assets `index-B3VRGaxR.js` / `index-DVAXrueo.css`.

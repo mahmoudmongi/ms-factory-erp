@@ -1,3 +1,11 @@
+## 2026-12-25 (تكملة 11) — F10: تسجيل الهجرات في السجل داخل الـworkflows
+
+- **السبب:** `production-migrate.yml` و`test-migrate.yml` يطبّقان الـSQL بـ`psql` ولا يكتبان صفًا في `supabase_migrations.schema_migrations`، فالسجل لا يستطيع الإجابة «ما المطبّق؟».
+- **الإصلاح:** `supabase/tools/record_migration_ledger.sql` (إدخال idempotent بـ`where not exists` + طباعة الصف)، ويُستدعى بعد نجاح كل ملف في الـworkflowين مع تحقق أن الختم 14 رقمًا. اختُبر على Test داخل معاملة ثم rollback: الإدخال ينجح، والنسخة الموجودة لا تُلمس.
+- **Backfill محكوم:** `supabase/tools/backfill_migration_ledger.sql` — كل صف مشروط بوجود كائنات هجرته. نُفّذ على **Production** فقط: أُضيفت 4 صفوف (`20261224130000`, `20261225110000`, `20261225120000`, `20261225230000`) بعد التحقق من الكائنات (عمود `parties.address`، مشغّل `parties_set_code`، وظيفتا الفترة + مهمتا cron، عمود/مشغّل الاحتياطي، و`private.erp_today`). لم تُمسّ أي بيانات أعمال.
+- **حجم الانحراف الحقيقي (مقاس):** Production — السجل 453 صفًا، منها **186** فقط تطابق أختام المستودع و**267** ختمًا غير موجود في المستودع (تاريخ مُعاد الترقيم). Test — 455 صفًا، **49** فقط تطابق. ⇒ الحكم على «ما هو مطبّق» يجب أن يكون من الكائنات لا من السجل؛ إعادة مطابقة كاملة تحتاج قرارًا مستقلًا.
+- **`npm run check:all`** = 75 فحصًا، exit 0.
+
 ## 2026-12-25 (تكملة 10) — نشر الواجهة على Production وقبول حي
 
 - **النشر:** `production-deploy.yml` (run 51866451469) من `a409ac7` = success؛ الحزمة الحية `/assets/index-B3VRGaxR.js` و`/assets/index-DVAXrueo.css`. الـworkflow تحقق أن الحزمة تشير إلى `zscquwqjcjdzswbwzvsc` ولا تحتوي `kgnucuzqiauufyiageez`.

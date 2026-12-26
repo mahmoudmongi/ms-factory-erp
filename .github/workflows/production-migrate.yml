@@ -78,4 +78,12 @@ jobs:
             [ -n "$migration" ] || continue
             echo "Applying $migration"
             psql "$DB_URL" -v ON_ERROR_STOP=1 -1 -f "supabase/migrations/$migration"
+            version="${migration%%_*}"
+            name="${migration#*_}"; name="${name%.sql}"
+            if ! printf '%s' "$version" | grep -qE '^[0-9]{14}$'; then
+              echo "Refusing to record a non-numeric migration stamp: $version"; exit 1
+            fi
+            echo "Recording $version / $name in the migration ledger"
+            psql "$DB_URL" -v ON_ERROR_STOP=1 -v version="$version" -v name="$name" \
+              -f supabase/tools/record_migration_ledger.sql
           done

@@ -75,5 +75,15 @@ jobs:
               if probe.returncode == 0: connected = password; break
           if connected is None: raise SystemExit("Test database authentication failed.")
           env = os.environ.copy(); env["PGPASSWORD"] = connected
-          raise SystemExit(subprocess.call(cmd + ["-v", "ON_ERROR_STOP=1", "-f", f"supabase/migrations/{migration}"], env=env))
+          applied = subprocess.call(cmd + ["-v", "ON_ERROR_STOP=1", "-f", f"supabase/migrations/{migration}"], env=env)
+          if applied != 0:
+              raise SystemExit(applied)
+          version, _, name = migration.partition("_")
+          if not (version.isdigit() and len(version) == 14):
+              raise SystemExit(f"Refusing to record a non-numeric migration stamp: {version}")
+          name = name[:-4] if name.endswith(".sql") else name
+          print(f"Recording {version} / {name} in the migration ledger")
+          raise SystemExit(subprocess.call(
+              cmd + ["-v", "ON_ERROR_STOP=1", "-v", f"version={version}", "-v", f"name={name}",
+                     "-f", "supabase/tools/record_migration_ledger.sql"], env=env))
           PY
