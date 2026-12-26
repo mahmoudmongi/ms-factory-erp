@@ -1,0 +1,29 @@
+name: Actions Audit (read-only)
+# Actions are pinned to commit SHAs, and this repository works without pull
+# requests, so nothing bumps them automatically. This weekly report resolves each
+# pinned action's major tag upstream and fails when a newer release exists.
+on:
+  schedule:
+    - cron: "0 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: actions-audit
+  cancel-in-progress: true
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Setup Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 20
+      - name: Report pinned action versions
+        run: node scripts/actions-audit.mjs
