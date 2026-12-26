@@ -23,9 +23,9 @@ ERP لمصنع/تاجر ملابس جاهزة (عربي RTL + إنجليزي): �
 ```bash
 npm ci
 npm run typecheck      # tsc -b --pretty (strict)
-npm run check:all      # 74 فحص عقد  ← مطلوب قبل أي commit
+npm run check:all      # 75 فحص عقد  ← مطلوب قبل أي commit
 npm run check:<name>   # فحص مفرد (الاسم من package.json)
-npm run test:db        # 156 اختبارًا على PGlite (≈4.5 دقيقة)
+npm run test:db        # 167 اختبارًا على PGlite (≈4.5 دقيقة)
 npm run build          # prebuild = check:all ثم tsc + vite
 npm run dev / preview
 # لا يوجد: npm test / npm run lint
@@ -45,8 +45,8 @@ Edge: `deno install --config supabase/functions/deno.json` ثم `deno check --co
 |---|---|
 | CI على HEAD | ✅ نجاح |
 | آخر نشر إنتاج | من `06a1e29` (12:50Z) |
-| `typecheck` / `check:all` / `build` | ✅ / ✅ 74 / ✅ (تحذير حجم 554KB) |
-| `test:db` | ✅ 156/156 (261s) |
+| `typecheck` / `check:all` / `build` | ✅ / ✅ 75 / ✅ (تحذير حجم 554KB) |
+| `test:db` | ✅ 167/167 (~272s) |
 | قيود غير متوازنة | 0 |
 | ميزان المراجعة | 20,265,230.66 = 20,265,230.66 |
 | العملاء/الموردون | 130,779.00 / 70,703.72 |
@@ -55,7 +55,7 @@ Edge: `deno install --config supabase/functions/deno.json` ثم `deno check --co
 | الضريبة | معطّلة |
 | المستخدمون | 1 (super_admin, كل الوحدات write) |
 | الجداول/السياسات/الدوال/Views | 106 / 191 / 256+265 / 11 |
-| سجل الهجرات | 445 صفًا مقابل 491 ملفًا (69 بلا صف، 1 غير مطبّق) |
+| سجل الهجرات | Production 455 / Test 456 لـ498 ملفًا — انحراف تاريخي؛ الحكم من الكائنات (`npm run report:migration-drift`) |
 
 ## 6) أكبر 5 مخاطر يجب معرفتها قبل أي عمل
 1. **SEC-01** عزل البيئات مكسور (سرّان لنفس المشروع).

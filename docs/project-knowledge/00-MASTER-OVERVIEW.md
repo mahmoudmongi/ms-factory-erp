@@ -22,7 +22,7 @@
 ## 3) أرقام مرجعية (مُتحقَّقة في 2026-12-25)
 | المؤشر | القيمة | المصدر |
 |---|---|---|
-| ملفات هجرات | **491** | `ls supabase/migrations` |
+| ملفات هجرات | **498** | `ls supabase/migrations` |
 | فحوص عقود | **74** | `scripts/check-*.mjs` + `package.json` |
 | ملفات اختبار DB | 28 · **156** اختبارًا | `tests/db/*.test.mjs` |
 | Workflows | 22 | `.github/workflows/` |

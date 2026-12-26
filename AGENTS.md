@@ -2,7 +2,7 @@
 
 > **الأولوية عند التعارض:** `PROJECT_RULES.md` → هذا الملف → `docs/DELIVERY_ROADMAP.md` → بقية `docs/`. تفاصيل التصميم في `docs/DESIGN_FOUNDATION.md`، واختبارات DB في `tests/db/README.md` — لا تُكرَّر هنا.
 > **الواجهة منشورة على Production وتعمل، لكن بوابة الجاهزية الرسمية ما زالت NOT READY.** وجود شاشة/جدول/دالة أو نجاح بناء ≠ اكتمال قواعد العمل. الحالة في `docs/DELIVERY_ROADMAP.md`، وآخر تحقق موثق في `PROJECT_LOG.md`. مشروع HR القديم خارج النطاق تماماً: لا يُستخدم ولا تُجلب منه بيانات.
-> آخر تحديث: 2026-12-25 (تثبيت أرصدة المخزون بسعر الشراء وإجمالي التكلفة، ضغط كروت الموبايل/التابلت والمخازن، إصلاح حد تسجيل الدخول على Test وتأكيده على Production، ونشر الإنتاج من `06a1e29`).
+> آخر تحديث: 2026-12-25 (جولة مراجعة الواجهة F1–F8 منشورة على Production، إقفال الفترة بتاريخ القاهرة F9 على Test/Production، تسجيل الهجرات داخل الـworkflows F10 + أداة مطابقة السجل، وإغلاق 3 هجرات ناقصة فعليًا: حارس ملاحظات المستندات، فهرس سجل المبيعات، ودالتي الإنشاء بملاحظة على Test).
 > **مرجع الدراسة الهندسية:** `docs/project-knowledge/` (المدخل `PROJECT-MASTER-CONTEXT.md`) — Reverse Engineering مقيس من المصدر + قراءة حية للقراءة فقط + CI في 2026-12-25 عند `26782c8`. يوصف الواقع ولا يتقدم على هذا الملف أو `PROJECT_RULES.md`؛ حدّثه مع أي تغيير جوهري في المخطط/الدوال/البيئات.
 
 ## سياسة أولوية المهارات (إلزامية — تُقرأ قبل اختيار أي مهارة)
@@ -38,6 +38,7 @@
 - `npm run typecheck` = `tsc -b --pretty` صارم (`strict` + `noUnusedLocals`/`noUnusedParameters`).
 - `npm run build` = `tsc -b && vite build`، لكن `prebuild` يشغّل `check:all` أولاً — أي خرق عقد يفشل البناء.
 - `npm run check:all` = **75** فحص عقد متسلسلاً (`scripts/check-*.mjs`، آخر تحقق 2026-12-25)؛ للفحص المفرد: `npm run check:<name>` بالاسم من `package.json`.
+- `npm run report:migration-drift` = تقرير قراءة فقط يصنّف كل هجرة (applied/absent/partial/unverifiable) حسب كائناتها الحيّة؛ «غائبة» لا تعني «غير مطبّقة» لأن هجرات لاحقة تحذف وتعيد الإنشاء.
 - `npm run test:db` = `node --test tests/db/*.test.mjs` (PGlite): يعيد تشغيل كل `supabase/migrations/` على Postgres مؤقت، ولا يتصل بـ QA/Prod أبداً.
 - Edge Functions (Deno): `deno install --config supabase/functions/deno.json` ثم `deno check --config supabase/functions/deno.json supabase/functions/admin-create-user/index.ts supabase/functions/username-login/index.ts`. CI يفحص هذين الملفين فقط； أي دالة جديدة لا تُفحص حتى يُحدَّث `.github/workflows/ci.yml`.
 - CI: وظيفة `build` تشغّل `check:all` ← `npm audit --audit-level=high` ← `build`؛ ووظيفتان منفصلتان: Deno، و`check:env-isolation`+`test:db`.
@@ -93,7 +94,8 @@
 
 ## قاعدة البيانات والهجرات
 
-- افحص الـ schema الحالي (`supabase/migrations/` والأحدث في `PROJECT_LOG.md`) قبل أي جدول/عمود/دالة. **أعداد الجداول/السياسات/الهجرات في README/docs التاريخية متجاوَزة** (491 ملف migration حالياً، وسجل Production 445 صفًا وسجل Test مختلف — تحقق حياً) — لا تعتمد رقماً منقولاً.
+- افحص الـ schema الحالي (`supabase/migrations/` والأحدث في `PROJECT_LOG.md`) قبل أي جدول/عمود/دالة. **أعداد الجداول/السياسات/الهجرات في README/docs التاريخية متجاوَزة** (498 ملف migration حالياً) — **ولا تعتمد على `supabase_migrations.schema_migrations` للحكم على «ما هو مطبَّق»**: أختامه انحرفت عن المستودع (Production 453 صفًا منها 186 فقط تطابق، Test 455 منها 49). الحكم من الكائنات نفسها، والأداة: `npm run report:migration-drift` (تحتاج `npm install --no-save pg`) — لا تعتمد رقماً منقولاً.
+- **كل هجرة تُطبَّق عبر `test-migrate.yml`/`production-migrate.yml` تُسجَّل تلقائيًا** في `supabase_migrations.schema_migrations` عبر `supabase/tools/record_migration_ledger.sql` (تحقق ختم 14 رقمًا + إدخال idempotent). لا تكتب في السجل يدويًا إلا عبر `supabase/tools/backfill_migration_ledger.sql` (كل صف مشروط بوجود كائنات هجرته).
 - الهجرات بختم 14 رقماً **فريد لا يُعاد** (`check-migrations` يفحص version+name)؛ تصاعدي كاصطلاح؛ تصادم الختم يمنع إعادة `test:db`.
 - كل هجرة تُعاد على قاعدة نظيفة: `npm run test:db`. الاستثناء الوحيد `DATA_DEPENDENT_MIGRATIONS` في `tests/db/harness.mjs` (تعتمد بيانات Manager.io الحية وتُتخطّى). شيمز `tests/db/shims.sql`/`shims-post.sql` فقط للأشياء الحية خارج تاريخ الهجرات (أدوار Supabase و`auth`/`storage`) — لا تُضف shim قبل التحقق أن الكائن لا يملك هجرة حقيقية (مثل `wallet_accounts` و`fixed_assets`)؛ الشيمز تخفي الانحراف.
 - كل اختبار داخل `BEGIN/ROLLBACK` بلا أثر. RLS إلزامية على كل جدول `public` بسياسات مبنية على الصلاحية ونطاق الفرع؛ `anon` محظور على الجداول/views العامة؛ دوال `SECURITY DEFINER` بـ `search_path` صريح وغير قابلة للتنفيذ من `anon`.

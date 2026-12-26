@@ -105,8 +105,8 @@ SalesInvoicePage (form + allocations)
 
 ## 9) واجهات التعاقد (Contracts) التي تحرس المعمارية
 - `npm run typecheck` = `tsc -b --pretty` بـ`strict` + `noUnusedLocals`/`noUnusedParameters`.
-- `npm run check:all` = 74 فحصًا يُشغَّل قبل `build` (`prebuild`).
-- `tests/db/*.test.mjs` تعيد تشغيل 491 هجرة على PGlite ثم تختبر RLS والتوازن والرفض.
+- `npm run check:all` = 75 فحصًا يُشغَّل قبل `build` (`prebuild`).
+- `tests/db/*.test.mjs` تعيد تشغيل 498 هجرة على PGlite ثم تختبر RLS والتوازن والرفض.
 - `deno check` لملفّي الحافة فقط (أي دالة جديدة لا تُفحص حتى تُضاف إلى `ci.yml`).
 
 ## 10) ما لا يوجد في المعمارية (تصريحًا)

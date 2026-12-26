@@ -15,7 +15,7 @@
 | `.env.example` | قالب متغيرات عامة (URL + publishable key) | `check:env-isolation` يمنع الإشارة إلى Production |
 | `PROJECT_RULES.md` | القواعد الحاكمة (الفرع `main` فقط، لا PRs) | يتقدم على كل الوثائق |
 | `AGENTS.md` | تعليمات الوكلاء + ثوابت محاسبية/مخزنية | — |
-| `PROJECT_LOG.md` | سجل تنفيذ تاريخي (184KB) | 445/455 صفوف سجل، 491 هجرة، 156 اختبارًا |
+| `PROJECT_LOG.md` | سجل تنفيذ تاريخي (184KB) | 455/456 صفوف سجل، 498 هجرة، 156 اختبارًا |
 | `README.md` | نظرة تقنية وتشغيلية | أرقام قديمة (جداول/سياسات) لا تُعتمد |
 | `FINAL_*`, `PRODUCTION_READINESS_*` | تقارير جاهزية تاريخية | وثائق تاريخية، ليست حالة حالية |
 | `vat-preview.html` | معاينة ضريبة مستقلة (ليست جزءًا من الحزمة) | — |
@@ -69,7 +69,7 @@
 ## 3) `supabase/`
 | المسار | المحتوى | العدد |
 |---|---|---|
-| `migrations/` | الهجرات (ختم 14 رقمًا + اسم) | **491** |
+| `migrations/` | الهجرات (ختم 14 رقمًا + اسم) | **498** |
 | `functions/username-login/` | Deno: دخول بالاسم + حد محاولات + CORS allowlist | — |
 | `functions/admin-create-user/` | Deno: إنشاء/تعديل مستخدم بصلاحية خادمية + rollback | — |
 | `functions/deno.json`, `deno.lock` | تبعيات Deno | — |
@@ -78,7 +78,7 @@
 | `cleanup/` | سكربتات تشخيص/تنظيف يدوية (test_*.sql) | ~100 ملف |
 | `tests/*.sql`, `tests/purchase-invoice-manual-pool.test.mjs` | بوابات قبول يدوية + اختبار CI إضافي | 8 |
 
-## 4) `scripts/` — 74 فحص عقد + أدوات
+## 4) `scripts/` — 75 فحص عقد + أدوات
 | الفئة | أمثلة |
 |---|---|
 | أمان/بيئة | `check-env-isolation`, `check-env-isolation-tests`, `check-user-management-security`, `check-migrations` |

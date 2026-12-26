@@ -153,10 +153,15 @@
 ## 12) سجل الهجرات الحيّ مقابل المستودع
 | البند | القيمة |
 |---|---|
-| ملفات المستودع | 491 |
-| صفوف السجل الحيّ | 445 (430 اسمًا مميزًا) |
-| أسماء مكررة في السجل | 11 (`accounting_*` ×2، `purchase_invoice_display` ×4، `purchase_invoice_register_display` ×4، `enforce_positive_one_sided_journal_lines` ×2، `report_table_display` ×2، `dashboard_drilldown_display` ×2، `revoke_public_execute_from_draft_mutation_impls` ×2، `purchase_invoice_companion_settlement_parity` ×2) |
-| أسماء في السجل وليست في المستودع | 8 (`coa_posting_guards_reviewed_test`, `link_subcontract_sheet_invoices`, `manager_purchase_import_review_wording`, `manager_purchase_missing_quantity_hold`, `party_balances_tax_inclusion`, `restore_branch_safe_invoice_settlement_after_dashboard_sync`, `restore_tax_inclusive_invoice_settlement_after_security_sync`, `restrict_subcontract_dispatch_rpc_grants`) |
-| ملفات مستودع بلا صف سجل | 69 — تحقّقت الكائنات: **68 منها مطبّقة فعليًا** (بقايا أسماء قديمة/DML/تنظيف)، وواحد غير مطبّق: `20261224090000_document_notes_placeholder_guard` (الدالة/الزناد `private.normalize_document_notes` غير موجودة، و`documents` يحمل زنادين فقط) |
+| ملفات المستودع | 498 |
+| صفوف السجل الحيّ | Production 455، Test 456 |
+| أختام السجل التي تطابق المستودع | Production 186، Test 49 |
+| أختام في السجل بلا مقابل في المستودع | Production 267، Test 406 (تاريخ أُعيد ترقيمه) |
+| تصنيف الهجرات بالكائنات الحيّة (Production) | applied 391 · partial 18 (كائنات مُستبدلة) · absent 8 (استيراد مؤقت/سياسات مُستبدلة/إنذار كاذب) · unverifiable 81 |
+
+**منذ 2026-12-25:** `test-migrate.yml` و`production-migrate.yml` يسجّلان كل هجرة تلقائيًا بعد نجاحها
+(`supabase/tools/record_migration_ledger.sql`)، و`supabase/tools/backfill_migration_ledger.sql` يملأ الصفوف
+الماضية المحققة فقط. الأداة المرجعية للحكم على «ما هو مطبّق» هي `npm run report:migration-drift`
+(تفاصيل: `docs/MIGRATION_LEDGER_RECONCILIATION_2026-12-25.md`).
 
 **كيف تُقارن مستقبلًا:** طابق **بالاسم** لا بالإصدار (أختام السجل الحيّة تختلف عن أسماء ملفات المستودع، مثل `20261206072817 direct_purchase_invoice_unit_conversion` مقابل `20261206120000_…`)، ثم تحقّق من وجود الكائنات لا من الصف.

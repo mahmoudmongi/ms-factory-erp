@@ -55,7 +55,7 @@
 | `npm run test:db` | إعادة تشغيل كل الهجرات على PGlite — لا يتصل بأي مشروع |
 | `check:migrations` | تفرّد الختم (14 رقمًا) + الاسم |
 
-**ملاحظة جوهرية:** كل الـworkflows الحالية تُطبّق الهجرة بـ`psql` مباشرة ⇒ **لا تُسجَّل في `supabase_migrations.schema_migrations`**، ولهذا السجل الحيّ 445 صفًا فقط لـ491 ملفًا. هذا انحراف معروف ومقصود تاريخيًا.
+**التسجيل (أُصلح 2026-12-25):** الـworkflowان يطبّقان الهجرة بـ`psql` ثم يستدعيان `supabase/tools/record_migration_ledger.sql` (`-v version -v name`، تحقق ختم 14 رقمًا، إدخال idempotent، يطبع الصف). أُثبت من الطرف للطرف: تشغيل `test-migrate.yml` سجّل `20261225230000` تلقائيًا، وهجرتا 2026-12-25 على Production كتبتا صفيهما. الأختام القديمة تبقى منحرفة (إعادة ترقيم تاريخية) ⇒ للحكم على «ما هو مطبّق» استخدم `npm run report:migration-drift`.
 
 ## 5) النسخ الاحتياطي والاستعادة (`backup.yml` + `docs/BACKUP_RUNBOOK.md`)
 - جدولة `17 2 * * *` (يوميًا 02:17Z) على قاعدة **Production** فقط (`EXPECTED_SUPABASE_PROJECT_REF=zscquw…`).
