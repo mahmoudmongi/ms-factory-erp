@@ -87,7 +87,7 @@
 | RLS | أمن على مستوى الصف |
 | PGlite | Postgres داخل WASM يُستخدم في الاختبارات |
 | `check:*` | فحوص عقود نصية/بنية تعمل قبل البناء |
-| `check:all` | 74 فحصًا متسلسلًا |
+| `check:all` | 75 فحصًا متسلسلًا |
 | keepalive | ping دوري لمنع إيقاف مشروع QA المجاني |
 | `prebuild` | تشغيل `check:all` قبل `build` |
 | `Wrangler` | أداة نشر Cloudflare Workers |

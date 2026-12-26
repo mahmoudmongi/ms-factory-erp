@@ -32,8 +32,8 @@
 | الحزمة | النتيجة | الزمن |
 |---|---|---|
 | `node --test tests/db/accounting.test.mjs tests/db/settlement-rpc.test.mjs tests/db/returns.test.mjs tests/db/full-cost.test.mjs` | ✅ **59/59** | ~3 دقائق |
-| `npm run test:db` (كل الهجرات على PGlite) | ✅ **156/156** | 261s |
-| `npm run check:all` | ✅ **74/74** | — |
+| `npm run test:db` (كل الهجرات على PGlite) | ✅ **167/167** | ~272s |
+| `npm run check:all` | ✅ **75/75** | — |
 
 ### 1.2 فحوص بنية القيود على البيانات الحية
 
@@ -248,7 +248,7 @@
 ### نتائج الاختبار بعد التنفيذ
 
 - `npm run test:db` ✅ **160/160** (`EXIT=0`) — ارتفعت من 156 بفضل 4 اختبارات جديدة.
-- `npm run check:all` ✅ **74/74** (`EXIT=0`) · `npm run check:migrations` ✅ **495 ملفًا** · `npm run typecheck` ✅.
+- `npm run check:all` ✅ **75/75** (`EXIT=0`) · `npm run check:migrations` ✅ **495 ملفًا** · `npm run typecheck` ✅.
 - تعديلات الاختبارات القائمة: إدراج`1210`/`2240`/`7350` في `accounting.test.mjs` و`expense-voucher.test.mjs` صار `on conflict (organization_id,account_code) do nothing` لأن الزناد الجديد يُنشئها مع المنشأة.
 
 ### لم يُنفَّذ (يحتاج قرارًا/موافقة)
