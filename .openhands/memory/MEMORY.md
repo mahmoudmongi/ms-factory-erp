@@ -84,3 +84,13 @@ React 19 + Vite SPA (`src/`), Supabase/Postgres (`supabase/migrations/`, 498 fil
   ledger rows by hand. Production needs `-f migrations="a.sql,b.sql"`.
 - `docs/SECURITY_REVIEW_2026-12-26.md` holds the P1 closures + P2 (8) / P3 (6) backlog with acceptance
   criteria; wave 2 starts with revoking EXECUTE on `private` from `authenticated`.
+- **CSP is hash-pinned:** `public/_headers` carries `script-src 'self' 'sha256-…'` for the single inline
+  bootstrap in `index.html`; `check:csp-hash` recomputes it, so editing that script fails the build. Keep
+  `style-src 'unsafe-inline'` (React writes style attributes) and never re-add script `unsafe-inline`.
+- **CSV exports must use `src/lib/csv.mjs`** (`csvCell`/`toCsv`): `check:export-safety` fails if any
+  `new Blob(..., text/csv)` producer hand-rolls escaping. The helper stays `.mjs` + `.d.mts` because CI runs
+  Node 20, which cannot import `.ts` directly (that is what broke preview-deploy once).
+- **`private` schema grants cannot be revoked wholesale:** 181 of 220 are called by public SECURITY INVOKER
+  wrappers or RLS policies; `tests/db/private-schema-surface.test.mjs` freezes the 30 functions without an
+  inline auth check instead. Rate limiting is deferred — `*.workers.dev` has no zone for Cloudflare rules.
+- Wave 2 shipped 2026-12-26 (7/8 P2 closed); details in `.openhands/memory/2026-12-26.md`.

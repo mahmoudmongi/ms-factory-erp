@@ -37,7 +37,7 @@
 - `npm ci` (Node 20+) · `npm run dev` (Vite) · `npm run preview`. **لا يوجد `lint` ولا اختبارات وحدة أمامية** — لا تخترع `npm run lint`/`npm test`.
 - `npm run typecheck` = `tsc -b --pretty` صارم (`strict` + `noUnusedLocals`/`noUnusedParameters`).
 - `npm run build` = `tsc -b && vite build`، لكن `prebuild` يشغّل `check:all` أولاً — أي خرق عقد يفشل البناء.
-- `npm run check:all` = **75** فحص عقد متسلسلاً (`scripts/check-*.mjs`، آخر تحقق 2026-12-25)؛ للفحص المفرد: `npm run check:<name>` بالاسم من `package.json`.
+- `npm run check:all` = **77** فحص عقد متسلسلاً (`scripts/check-*.mjs`، آخر تحقق 2026-12-26)؛ للفحص المفرد: `npm run check:<name>` بالاسم من `package.json`.
 - `npm run report:migration-drift` = تقرير قراءة فقط يصنّف كل هجرة (applied/absent/partial/unverifiable) حسب كائناتها الحيّة؛ «غائبة» لا تعني «غير مطبّقة» لأن هجرات لاحقة تحذف وتعيد الإنشاء.
 - `npm run test:db` = `node --test tests/db/*.test.mjs` (PGlite): يعيد تشغيل كل `supabase/migrations/` على Postgres مؤقت، ولا يتصل بـ QA/Prod أبداً.
 - Edge Functions (Deno): `deno install --config supabase/functions/deno.json` ثم `deno check --config supabase/functions/deno.json supabase/functions/admin-create-user/index.ts supabase/functions/username-login/index.ts`. CI يفحص هذين الملفين فقط； أي دالة جديدة لا تُفحص حتى يُحدَّث `.github/workflows/ci.yml`.
