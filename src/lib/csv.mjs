@@ -5,12 +5,12 @@ const PLAIN_NUMBER = /^[+-]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?$/;
 // typed as "=HYPERLINK(...)" would run on the accountant's machine. Numbers must
 // stay numbers (a negative amount is not a formula), so only non-numeric cells
 // get the text marker.
-export function csvCell(value: unknown): string {
+export function csvCell(value) {
   const text = String(value ?? "");
   const guarded = text && !PLAIN_NUMBER.test(text) && FORMULA_START.test(text) ? "'" + text : text;
   return '"' + guarded.replace(/"/g, '""') + '"';
 }
 
-export function toCsv(rows: unknown[][]): string {
+export function toCsv(rows) {
   return "\uFEFF" + rows.map(row => row.map(csvCell).join(",")).join("\r\n");
 }

@@ -1,5 +1,5 @@
 import { currencyLabel, formatDate, shortDocumentNumber, originalNote } from "../../lib/format";
-import { toCsv } from "../../lib/csv";
+import { toCsv } from "../../lib/csv.mjs";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useErpRealtimeRefresh } from "../../lib/realtime";
 import { Activity, Boxes, Package, Users, ClipboardList, BarChart3, X, ShoppingCart, ShoppingBag, Printer, ExternalLink, Pencil, Receipt, Banknote, ArrowRightLeft, Undo2, PackagePlus, Factory, History, Wallet, Landmark, AlertTriangle, Clock, LoaderCircle } from "lucide-react";

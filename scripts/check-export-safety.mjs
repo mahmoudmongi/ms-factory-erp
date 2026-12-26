@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
-import { csvCell, toCsv } from "../src/lib/csv.ts";
+import { csvCell, toCsv } from "../src/lib/csv.mjs";
 
 // A spreadsheet runs any cell that starts with = + - @, so an exported customer
 // name like "=cmd|'/c calc'!A1" would execute on the accountant's machine.
@@ -34,7 +34,7 @@ const csvProducers = files.filter(path => /new Blob\([^)]*text\/csv/.test(readFi
 assert.ok(csvProducers.length > 0, "expected at least one CSV export");
 for (const path of csvProducers) {
   const source = readFileSync(path, "utf8");
-  assert.match(source, /from "(\.\.\/)+(lib\/)?csv"/, `${path} builds a CSV without the csvCell/toCsv helper`);
+  assert.match(source, /from "(\.\.\/)+(lib\/)?csv(\.mjs)?"/, `${path} builds a CSV without the csvCell/toCsv helper`);
   assert.doesNotMatch(source, /row\.map\(value=>'"'\+String/, `${path} still escapes CSV cells by hand`);
 }
 console.log(`Export safety: ${csvProducers.length} CSV producer(s) use the guarded helper.`);
