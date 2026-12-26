@@ -10,6 +10,9 @@ on:
 # Keep only the newest validation run for a given branch/ref. This avoids
 # wasting runners on superseded documentation-only pushes while preserving
 # independent PR runs.
+permissions:
+  contents: read
+
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true

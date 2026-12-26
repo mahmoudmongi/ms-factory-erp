@@ -46,6 +46,28 @@ test('table privileges: cost centers usable by authenticated, no anon-executable
     assert.equal(ok, true, `${name} must stay executable by authenticated`);
   }
 
+  // 8. Security review 2026-12-26 (P2-8): the user may change only presentation
+  //    fields on their own profile; username, email and is_active belong to the
+  //    admin RPCs, and no client path inserts profile rows at all.
+  const profileWrites = (await db.query(`
+    select has_table_privilege('authenticated','public.profiles','INSERT') ins,
+           has_table_privilege('authenticated','public.profiles','DELETE') del,
+           has_column_privilege('authenticated','public.profiles','ui_preferences','UPDATE') ui,
+           has_column_privilege('authenticated','public.profiles','display_name','UPDATE') display_name,
+           has_column_privilege('authenticated','public.profiles','preferred_language','UPDATE') lang,
+           has_column_privilege('authenticated','public.profiles','is_active','UPDATE') active,
+           has_column_privilege('authenticated','public.profiles','username','UPDATE') uname,
+           has_column_privilege('authenticated','public.profiles','email','UPDATE') email
+  `)).rows[0];
+  assert.equal(profileWrites.ins, false, 'clients must not insert profile rows');
+  assert.equal(profileWrites.del, false, 'clients must not delete profile rows');
+  assert.equal(profileWrites.ui, true, 'the user must keep saving UI preferences');
+  assert.equal(profileWrites.display_name, true, 'the user must keep editing their display name');
+  assert.equal(profileWrites.lang, true, 'the user must keep switching language');
+  assert.equal(profileWrites.active, false, 'is_active is an admin field');
+  assert.equal(profileWrites.uname, false, 'username is the sign-in ID and must not change from the client');
+  assert.equal(profileWrites.email, false, 'email is an admin field');
+
   // 3. 20261223150000_schema_parity_union recreated every view without its WITH
   //    options, silently dropping security_invoker (owner-rights execution that
   //    bypasses RLS). Every public view must keep the caller's rights.

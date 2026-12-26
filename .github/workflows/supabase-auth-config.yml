@@ -67,7 +67,7 @@ jobs:
             ref="zscquwqjcjdzswbwzvsc"
             site="https://ms-factory-erp.msfsys.workers.dev"
           fi
-          body=$(jq -n --arg site "$site" '{site_url: $site, uri_allow_list: ($site + "/**"), disable_signup: true, password_min_length: 8}')
+          body=$(jq -n --arg site "$site" '{site_url: $site, uri_allow_list: ($site + "/**"), disable_signup: true, password_min_length: 10}')
           code=$(curl -sS -o /tmp/patch.json -w "%{http_code}" -X PATCH \
             -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
             -H "Content-Type: application/json" \
@@ -87,5 +87,5 @@ jobs:
           curl -sS -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
             "https://api.supabase.com/v1/projects/$ref/config/auth" -o /tmp/after.json
           jq '{site_url, uri_allow_list, disable_signup, password_min_length}' /tmp/after.json
-          jq -e --arg site "$site" '.site_url == $site and .disable_signup == true and .password_min_length == 8' /tmp/after.json > /dev/null \
+          jq -e --arg site "$site" '.site_url == $site and .disable_signup == true and .password_min_length == 10' /tmp/after.json > /dev/null \
             || { echo "Refusing: configuration did not apply as expected."; exit 1; }

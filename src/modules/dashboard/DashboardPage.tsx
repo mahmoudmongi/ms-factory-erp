@@ -1,4 +1,5 @@
 import { currencyLabel, formatDate, shortDocumentNumber, originalNote } from "../../lib/format";
+import { toCsv } from "../../lib/csv";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useErpRealtimeRefresh } from "../../lib/realtime";
 import { Activity, Boxes, Package, Users, ClipboardList, BarChart3, X, ShoppingCart, ShoppingBag, Printer, ExternalLink, Pencil, Receipt, Banknote, ArrowRightLeft, Undo2, PackagePlus, Factory, History, Wallet, Landmark, AlertTriangle, Clock, LoaderCircle } from "lucide-react";
@@ -403,7 +404,7 @@ export default function DashboardPage({language,onNavigate,widgetKeys,chartKeys,
   for(const total of financeTotals)rows.push([t.salesValue,total.sales,total.currency],[t.purchaseValue,total.purchases,total.currency]);
   rows.push([], [t.recent,t.number,t.type,t.date,t.party,t.warehouse,t.total,t.paidAmt,t.outstandingAmt,t.paymentStatus,t.status]);
   for(const doc of recent){const meta=recentMeta[doc.id];rows.push(["",shortDocumentNumber(doc.document_number),documentName(doc.document_type),doc.document_date,meta?.party||"",meta?.warehouse||"",meta?.total??"",meta?.paid??"",meta?.outstanding??"",meta?.paymentStatus||"",statusName(doc.status)]);}
-  const csv="\uFEFF"+rows.map(row=>row.map(value=>'"'+String(value??"").replace(/"/g,'""')+'"').join(",")).join("\r\n");
+  const csv=toCsv(rows);
   const url=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));
   const link=document.createElement("a");link.href=url;link.download="ms-factory-dashboard-"+(dateRange.from||"all")+"-"+(dateRange.to||"today")+".csv";
   document.body.appendChild(link);link.click();link.remove();window.setTimeout(()=>URL.revokeObjectURL(url),1000);

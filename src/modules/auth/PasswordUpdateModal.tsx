@@ -21,8 +21,8 @@ export default function PasswordUpdateModal({ client, language, onClose }: Props
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
-    if (password.length < 8) {
-      setError(ar ? "كلمة المرور يجب ألا تقل عن 8 أحرف." : "Password must be at least 8 characters.");
+    if (password.length < 10 || !/[A-Za-z]/.test(password) || !/[0-9]/.test(password)) {
+      setError(ar ? "كلمة المرور يجب ألا تقل عن 10 أحرف وتشمل حرفاً ورقماً." : "Password must be at least 10 characters and include a letter and a digit.");
       return;
     }
     if (password !== confirmPassword) {
@@ -53,8 +53,8 @@ export default function PasswordUpdateModal({ client, language, onClose }: Props
           </>
         ) : (
           <form className="catalog-form password-update-form" onSubmit={submit}>
-            <label className="full">{ar ? "كلمة المرور الجديدة" : "New password"}<input type="password" autoComplete="new-password" minLength={8} value={password} onChange={event => setPassword(event.target.value)} required /></label>
-            <label className="full">{ar ? "تأكيد كلمة المرور" : "Confirm password"}<input type="password" autoComplete="new-password" minLength={8} value={confirmPassword} onChange={event => setConfirmPassword(event.target.value)} required /></label>
+            <label className="full">{ar ? "كلمة المرور الجديدة" : "New password"}<input type="password" autoComplete="new-password" minLength={10} value={password} onChange={event => setPassword(event.target.value)} required /></label>
+            <label className="full">{ar ? "تأكيد كلمة المرور" : "Confirm password"}<input type="password" autoComplete="new-password" minLength={10} value={confirmPassword} onChange={event => setConfirmPassword(event.target.value)} required /></label>
             {error && <div className="auth-message error full" role="alert">{error}</div>}
             <div className="catalog-form-actions full">
               <button type="button" className="catalog-button" onClick={onClose} disabled={busy}>{ar ? "إلغاء" : "Cancel"}</button>
