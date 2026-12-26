@@ -1,3 +1,30 @@
+## 2026-12-26 — تنفيذ الموجة 1 من المراجعة الأمنية (إغلاق P1-1…P1-4)
+
+**الهجرات (Test ثم Production، مسجَّلة في سجل الهجرات — 4 صفوف):**
+- `20261226090000_revoke_truncate_from_authenticated.sql` — سحب `TRUNCATE/REFERENCES/TRIGGER` من `authenticated` و`anon`
+  على كل جداول `public` ومن `ALTER DEFAULT PRIVILEGES`. **قبل:** 69 جدولًا بـTRUNCATE لـ`authenticated`؛ **بعد:** 0.
+- `20261226091000_guard_posted_journals.sql` — `journals_guard_posted` يرفض UPDATE/DELETE على قيد `posted` (42501)،
+  و`journal_lines_audit_posted` يسجّل كل تعديل سطر في قيد مرحَّل في `audit_log`، و`public.delete_operation_permanently`
+  يفتح `erp.allow_posted_edit` حول المسار الإداري المُدقَّق فقط. **قرار نطاق:** حظر تعديل السطور لم يُطبَّق لأن دوال
+  `edit_posted_*` المعتمدة (بصلاحية `sales.post`/`purchases.post` + تدقيق) تعمل عبر تعديل سطور القيد؛ حظرها أسقط 37 اختبارًا.
+- `20261226092000_payroll_items_locked_after_posting.sql` — سياسات `hr_payroll_items` (INSERT/UPDATE) و`hr_payroll_periods`
+  UPDATE تشترط `status='draft'`، مطابقةً لـ`hr_update_payroll_item_impl`.
+- `20261226093000_payroll_period_insert_draft_only.sql` — إدراج فترة رواتب مباشرةً مسودة فقط.
+
+**التحقق (موثَّق):**
+- `npm run test:db` = **170/170** · `check:all` = 75/75 · `typecheck` نظيف · CI أخضر على `d874792`.
+- **فحص حيّ على Production (داخل معاملة مُرجَعة):** تعديل ترويسة قيد مرحَّل ⇒ `42501 Posted journals are immutable…`،
+  الحذف ⇒ `42501 Posted journals cannot be deleted…`، تعديل سطر ⇒ مسموح + صف `audit_log` واحد.
+- **الترتيب الأمني:** نسخة احتياطية ناجحة `51879681068` ← `production-migrate.yml` (يدوي، `backup_run_id` مطلوب) ← تحقق حيّ.
+- **P1-3:** `supabase-function-secrets.yml` (يدوي، هدف محدد + `SET_FUNCTION_SECRETS`) يضبط `APP_ORIGIN` على
+  `zscquw…` = `https://ms-factory-erp.msfsys.workers.dev` و`kgnuc…` = `https://ms-factory-erp-dev.msfsys.workers.dev`؛
+  وأُزيل `localhost` من `DEFAULT_ORIGINS` في الدالتين. **الدليل:** `OPTIONS` بأصل `http://localhost:5173` لم يعد يُردّ
+  في `access-control-allow-origin` (يُعاد أصل الإنتاج فيمنعه المتصفح).
+- **انحراف مقصود:** كود الدالتين المُنشَر يسبق تعديل `DEFAULT_ORIGINS`؛ الأثر صفر لأن `APP_ORIGIN` مضبوط، وسيُحمَّل
+  التعديل مع أول نشر وظائف (`deploy-functions.yml`).
+- **ملاحظة تصميم:** تعديل سطور قيد مرحَّل يبقى مسموحًا (ميزة معتمدة) لكنه الآن مُدقَّق بالكامل؛ تحويله إلى حظر كامل
+  يحتاج قرار مالك وإعادة تصميم مسارات `edit_posted_*`.
+
 ## 2026-12-26 — المراجعة الأمنية الشاملة (قراءة فقط) وخطة الإغلاق
 
 - **المنهجية:** مهارة `security-and-hardening` (threat model + OWASP) + قواعد عزل Supabase في المشروع + Semgrep `p/security-audit`/`p/secrets` + استعلامات كتالوج حيّة على Production (كلها SELECT).
