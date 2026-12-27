@@ -150,3 +150,7 @@ React 19 + Vite SPA (`src/`), Supabase/Postgres (`supabase/migrations/`, 498 fil
   (in `check:all`) enforces all of this plus "never hide a write button, disable it".
 - Contract scripts assert on exact source strings: changing a guarded JSX expression (e.g. the payroll
   post button) breaks `check:payroll-accounting`. Update the assertion to the new shape, keep the intent.
+- **Reports split (2026-12-26):** `reports.export` is now its own permission (migration
+  `20261226140000`), granted to every role holding `reports.view` so nothing changed for users;
+  the export/print buttons fade without it. Production screens gate on `production.manage`
+  (internal) and `subcontracting.manage` (external), including the stage row actions.

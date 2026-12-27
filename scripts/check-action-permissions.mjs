@@ -34,7 +34,11 @@ const pages = {
   "src/modules/warehouses/WarehousesPage.tsx": ["warehouses.manage"],
   "src/modules/inventory/InventoryPage.tsx": ["inventory.move", "inventory.adjust"],
   "src/modules/hr/HRPage.tsx": ["hr.manage", "hr.payroll.post"],
-  "src/modules/accounting/AccountingPage.tsx": ["accounting.journal.create", "accounting.journal.post"]
+  "src/modules/accounting/AccountingPage.tsx": ["accounting.journal.create", "accounting.journal.post"],
+  "src/modules/reports/ReportsPage.tsx": ["reports.export"],
+  "src/modules/production/InternalProductionPage.tsx": ["production.manage"],
+  "src/modules/production/SubcontractingPage.tsx": ["subcontracting.manage"],
+  "src/modules/production/ProductionStagesPage.tsx": ["production.manage", "subcontracting.manage"]
 };
 for (const [path, codes] of Object.entries(pages)) {
   const source = read(path);
@@ -50,6 +54,11 @@ const css = read("src/ux-polish.css");
 assert.ok(css.includes("button:disabled { opacity: .58; cursor: not-allowed; pointer-events: none; }"), "disabled buttons must ignore stray taps");
 assert.ok(css.includes("min-height: 44px"), "phone action buttons must be at least 44px tall");
 assert.ok(css.includes("touch-action: manipulation"), "phone taps must not trigger double-tap zoom");
+
+const exportMigration = read("supabase/migrations/20261226140000_reports_export_permission.sql");
+assert.ok(exportMigration.includes("'reports.export'"), "reports.export must exist as its own permission");
+assert.ok(exportMigration.includes("where view_permission.code = 'reports.view'"), "roles that can read reports keep exporting");
+assert.ok(read("src/modules/reports/ReportsPage.tsx").includes("disabled={exportLocked}"), "export and print must fade instead of vanish");
 
 const touch = read("src/lib/touchConfirm.ts");
 assert.ok(touch.includes("(max-width: 760px)"), "the touch confirmation must target the phone breakpoint");

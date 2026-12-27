@@ -183,3 +183,28 @@ test('the matrix returns the effective level and the raw override', async () => 
   assert.equal(rows[1].level, 'read');
   assert.equal(rows[1].override_level, null);
 });
+
+test('exporting a report is its own decision, and reports stay readable without it', async () => {
+  const db = await createTestDb();
+  await seed(db);
+  await asSuperuser(db);
+  const permission = await db.query("select id from public.permissions where code = 'reports.export'");
+  assert.equal(permission.rows.length, 1, 'reports.export must exist as its own permission');
+
+  // A reader keeps the screen and loses the export button; a writer keeps both.
+  await db.exec(`insert into public.roles(code,name_ar,name_en) values ('dbtest_reports_reader','قارئ تقارير','Reports reader') on conflict (code) do nothing;
+    insert into public.role_permissions(role_id,permission_id)
+    select r.id, p.id from public.roles r, public.permissions p
+    where r.code='dbtest_reports_reader' and p.code='reports.view';
+    insert into public.user_roles(user_id,role_id) select '${OWNER}', id from public.roles where code='dbtest_reports_reader';
+    insert into public.user_module_access(user_id,branch_id,module_code,access_level)
+    values ('${CLERK}','${BRANCH_ID}','reports','write')`);
+
+  await asUser(db, CLERK);
+  assert.equal(await level(db, 'reports.view'), 'read');
+  assert.equal(await level(db, 'reports.export'), 'write', 'module write covers the new export action');
+
+  await asUser(db, OWNER);
+  assert.equal(await level(db, 'reports.view'), 'read');
+  assert.equal(await level(db, 'reports.export'), 'none', 'a role that only reads reports cannot export them');
+});

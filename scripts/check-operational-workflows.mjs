@@ -397,11 +397,11 @@ assert.ok(subcontracting.includes('new:"New Manufacturing Order"') && subcontrac
 assert.ok(!subcontracting.includes("أمر تعهيد") && !subcontracting.includes("أمر التعهيد"), "Visible subcontracting copy must not keep the obsolete custody-based document name.");
 assert.ok(!stages.includes("تعهيد") && !treasury.includes("أمر تعهيد"), "Cross-screen cost-order labels must use manufacturing-order wording.");
 assert.ok(
-  subcontracting.includes('["in_progress","ready_to_receive","completed"].includes(j.status)&&canWrite&&<button type="button" className="catalog-button" onClick={()=>void action(j.id,"cost")}'),
+  subcontracting.includes('["in_progress","ready_to_receive","completed"].includes(j.status)&&<button type="button" className="catalog-button" disabled={subcontractingLocked} onClick={()=>void action(j.id,"cost")}'),
   "Manufacturing order details must expose lump-sum add-cost for in-progress, ready and completed jobs."
 );
 assert.ok(
-  internalProduction.includes('["in_progress","ready_to_receive","completed"].includes(o.status)&&canWrite&&<button type="button" className="catalog-button" onClick={()=>void runAction(o.id,"cost")}'),
+  internalProduction.includes('["in_progress","ready_to_receive","completed"].includes(o.status)&&<button disabled={productionLocked} type="button" className="catalog-button" onClick={()=>void runAction(o.id,"cost")}'),
   "Production order details must expose lump-sum add-cost for in-progress, ready and completed orders."
 );
 assert.ok(subcontracting.includes("تُسجَّل التكلفة كمبلغ إجمالي") && internalProduction.includes("تُسجَّل التكلفة كمبلغ إجمالي"), "Lump-sum cost modals must explain that the amount is recorded like an external stage total.");
