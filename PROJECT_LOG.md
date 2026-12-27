@@ -1,3 +1,32 @@
+## 2026-12-27 (تكملة 2) — المؤشرات المالية وفتح المستندات: قياس قبل/بعد ونشر
+
+**القياس (Production، `EXPLAIN ANALYZE` على نفس الحساب/الفرع/التاريخ، لا شبكة):**
+
+| الدالة | قبل | بعد |
+|---|---|---|
+| `party_balances` | 358 ms | 136 ms |
+| `private.invoice_manual_settlement_pools()` | 195 ms | 128 ms |
+| `dashboard_invoice_outstanding` | 243 ms | 105 ms |
+| `dashboard_invoice_aging` | 236 ms | 104 ms |
+| `dashboard_receivables_display` | 544 ms | 186 ms |
+
+**السبب:** `party_balances` كانت تستدعي `private.document_net_amount()` لكل مستند (N+1)، ودالة مجمّع التسوية اليدوية كانت تربط كل قيود الفرع بمفتاح (طرف، حساب) مع ست استعلامات `NOT EXISTS` لكل زوج فتنمو تربيعيًا، ودالة أرصدة الفواتير كانت تكرر دوال المدفوع/المرتجع/المسترد لكل سطر.
+
+**الإصلاح:** migration `20261227150000_fast_party_balances_and_outstanding.sql`:
+`private.document_net_amounts(org,date)` مجموعة واحدة تغذي `party_balances`؛ المجمّع يجمع سطور القيود المؤهلة مرة واحدة؛ `dashboard_invoice_outstanding` يقرأ المجمّعين بدل N+1. بقة الصلاحية في `invoice_settlement_amounts()` وُسّعت لنفس مجموعة صلاحيات لوحة التحكم (العروض تحتفظ ببوابتها الضيقة لكل مستند، فلا يظهر صف جديد).
+
+**فتح تفاصيل المستند (الواجهة):** كان المسار ١١ طلبًا متتاليًا (الطرف ثم الأصناف ثم الوحدات ثم التسوية ثم السندات…). أُعيد ترتيبه إلى ثلاث موجات: كل ما يعتمد على المستند المطلوب مرة واحدة، ثم ما يعتمد على الترويسة/السطور، ثم الأمر والمخازن. ملف `src/modules/dashboard/DashboardPage.tsx`.
+
+**التحقق:**
+- تساوي القيم على Production بـ `EXCEPT ALL` في الاتجاهين: `party_balances` 0 اختلافات، المجمّع 0، `dashboard_invoice_outstanding` 0 (252 فاتورة).
+- `node --test tests/db/settlement-rpc.test.mjs` ✅ (10 اختبارات، منها حارس جديد يثبّت تطابق دالة المجمّع المفردة مع المجموعة).
+- `node --test tests/db/final-parity-contracts.test.mjs` ✅ بعد تحويل حارس مصدر `dashboard_invoice_outstanding` إلى الدالة المجموعة.
+- `npm run typecheck` ✅، `npm run check:all` ✅ (74 فحصًا)، و`npm run test:db` كاملًا: 193/194 ناجح. الفشل الوحيد كان حارس `private-schema-surface` الذي يرفض دالة خاصة جديدة بلا فحص صلاحية داخلي؛ أُضيف `document_net_amounts` إلى القائمة المجمّدة بجوار `document_net_amount` (دالة مساعدة نقية يستدعيها مُتحقِّق)، ثم نجح الملف 3/3.
+
+**النشر:** نسخة احتياطية `Database Backup (Production)` = `52093932216` (success) ← `production-migrate` = `52094417215` (success) ← `production-deploy` = `52094535120` (success، الحزمة `index-hCCUmOXU.js` و`DashboardPage-CWAE0HK3.js` تحمل المسار الجديد).
+
+**انحراف مكتشف:** نسخة `dashboard_invoice_outstanding` على Test كانت أقدم من Production (و`private.document_net_amount` غير موجودة على Test أصلًا)؛ الفرق ظهر في فاتورة اختبارية بمبلغ 7400 مقابل 7200. المرجع المعتمد هو Production (بيانات المالك)، والهجرة وحّدت النسختين.
+
 ## 2026-12-27 (تكملة) — نشر ترقية الحزم، تسريع سجل الفواتير، وتقسيم الحزم
 
 **نشر الإنتاج:** `production-deploy.yml` نجح (وسم `prod-20261227-0918` ثم `prod-20261227-0942`).

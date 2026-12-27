@@ -12,7 +12,7 @@ import { createTestDb } from './harness.mjs';
 
 const NO_INLINE_CHECK = new Set([
   'create_production_order_impl', // delegator: forwards to create_production_order_with_variant_impl
-  'document_net_amount', 'fifo_unit_cost', 'erp_today', 'normalize_document_notes',
+  'document_net_amount', 'document_net_amounts', 'fifo_unit_cost', 'erp_today', 'normalize_document_notes',
   'ensure_control_accounts', 'fill_document_line_unit_defaults', 'set_invoice_due_date_default',
   // trigger functions
   'guard_organization_base_currency_change', 'guard_unmapped_manager_sales_invoice_posting',
