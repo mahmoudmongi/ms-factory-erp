@@ -1,3 +1,17 @@
+## 2026-12-27 — تنبيهات Dependabot: مفتاح على GitHub لا يملكه الوكيل
+
+**السؤال:** «Dependabot alerts رجعت off تاني، ليه؟»
+**الحقيقة المقيسة:** `GET` و`PUT` على `/repos/mahmoudmongi/ms-factory-erp/vulnerability-alerts`
+يرجّعان **403 «Resource not accessible by integration»** — أي أن توكن الجلسة (تركيب GitHub App)
+لا يملك صلاحية **Administration** على المستودع. الحساب نفسه أدمن (`permissions.admin=true`)، لكن
+الصلاحية ناقصة في التطبيق. لذلك **لا أستطيع قراءة الحالة ولا تشغيلها**، وليس في المستودع ولا في CI
+أي شيء يطفئها (لا `dependabot.yml`، ولا سكربت يمسّ `vulnerability-alerts`).
+**السبب المرجّح:** إعداد على جهة GitHub يغيّره أدمن فقط (أو إعادة ضبط افتراضي). المرجع القاطع:
+`github.com/settings/security-log` وابحث عن `repo.vulnerability_alerts.disable` — يعطي الفاعل والتاريخ.
+**التغطية البديلة العاملة الآن:** `npm audit --audit-level=high` داخل CI +
+`dependency-audit.yml` أسبوعي (آخر تشغيل 2026-12-26 ناجح) + `actions-audit.yml` لتثبيت الـActions.
+**يلزم من المالك:** Settings → Code security → Dependabot alerts = Enable (+ Dependabot security updates).
+
 ## 2026-12-26 — المرحلة ٢، الدفعة الثالثة: التقارير والتصنيع
 
 **التقارير:** صلاحية `reports.view` كانت تغطي القراءة والتصدير معًا. أُضيف كود مستقل

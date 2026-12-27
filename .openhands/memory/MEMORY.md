@@ -112,7 +112,11 @@ React 19 + Vite SPA (`src/`), Supabase/Postgres (`supabase/migrations/`, 498 fil
   grant to `authenticated` when the impl checks `auth.uid()` + permission inline.
 - No Dependabot: version updates need PRs (forbidden). `dependency-audit.yml` (weekly, read-only) runs
   `scripts/dependency-report.mjs` — `npm audit` in CI only fires on push, so quiet weeks were unchecked.
-  Dependabot *alerts* need repo admin; the available token gets 403 — the owner enables them in Settings.
+  Dependabot *alerts* are a server-side repo toggle: the session token is a GitHub App installation token and
+  `GET/PUT /vulnerability-alerts` returns 403 "Resource not accessible by integration" (app lacks the
+  Administration permission) even though the account is repo admin — so it cannot be read or flipped here;
+  the owner must use Settings → Code security, and `github.com/settings/security-log` (event
+  `repo.vulnerability_alerts.disable`) shows who turned it off.
 - Production deploys push a `prod-YYYYMMDD-HHMM` tag (only `production-deploy.yml` holds `contents: write`);
   `prod-2026-12-26` = commit `123440a`. Known-good points come from tags, not memory.
 - Dependency gap 2026-12-26 (no CVEs): Vite 6→8, TypeScript 5.7→7, React 19.0→19.3, supabase-js 2.89→2.121.
