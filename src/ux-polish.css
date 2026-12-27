@@ -3652,3 +3652,24 @@ html body #root .unit-mappings-modal .unit-mapping-form { grid-template-columns:
 .catalog-form .settings-field .settings-check input[type="checkbox"] { flex: 0 0 auto; margin: 0; }
 .catalog-form .settings-field .settings-hint { font-size: 11px; line-height: 1.5; color: var(--erp-muted); }
 @media (max-width: 760px) { .catalog-form .settings-pair { grid-template-columns: minmax(0, 1fr); } }
+
+/* Action permissions matrix (Users → Permissions): one card per section, one row per action. */
+html body #root .permission-sections { display: grid; gap: 12px; margin: 12px 0; max-height: 58vh; overflow: auto; padding-inline-end: 4px; }
+html body #root .permission-section { border: 1px solid var(--erp-border); border-radius: 12px; padding: 10px 12px; background: var(--erp-surface, #fff); }
+html body #root .permission-section > header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+html body #root .permission-section > header h3 { margin: 0; font-size: 14px; }
+html body #root .permission-section > header small { display: block; font-size: 11px; color: var(--erp-muted); }
+html body #root .permission-section > header .catalog-actions { flex-wrap: wrap; gap: 6px; }
+html body #root .permission-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 8px; margin-top: 10px; }
+html body #root .permission-actions > label { display: grid; grid-template-columns: minmax(0, 1fr) 132px; align-items: center; gap: 4px 8px; font-size: 12px; }
+html body #root .permission-actions > label em { grid-column: 1 / -1; font-style: normal; font-size: 11px; color: var(--erp-muted); }
+html body #root .permission-actions > label em[data-level="none"] { color: #b42318; }
+html body #root .permission-actions > label em[data-level="write"] { color: #067647; }
+html body #root .row-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+html[data-theme="dark"] body #root .permission-section { background: #1b2432; border-color: #344258; }
+html[data-theme="dark"] body #root .permission-actions > label em[data-level="none"] { color: #ff9a92; }
+html[data-theme="dark"] body #root .permission-actions > label em[data-level="write"] { color: #7ee2b8; }
+@media (max-width: 760px) {
+  html body #root .permission-sections { max-height: none; }
+  html body #root .permission-actions { grid-template-columns: minmax(0, 1fr); }
+}

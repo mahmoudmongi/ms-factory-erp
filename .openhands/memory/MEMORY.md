@@ -128,3 +128,12 @@ React 19 + Vite SPA (`src/`), Supabase/Postgres (`supabase/migrations/`, 498 fil
   editing the manifest. Toolchain-only bumps (typescript/@types/pglite) cannot affect the shipped bundle.
   TS 5.9's stricter index access caught 2 spots in `TreasuryPage` account-statement sort (`?? ""`, `?? 0`).
 - Preview worker = `https://ms-factory-erp-dev.msfsys.workers.dev` (Test env, needs login to inspect).
+- **Permissions are two layers (2026-12-26):** `user_module_access` (14 modules × none/read/write)
+  decides whether a screen exists; `user_action_access` (46 permission codes × none/read/write, branch
+  row wins over global) decides what happens inside it. `private.permission_level_for(user, code, branch)`
+  is the single owner of the resolved level; `private.has_permission` is only a wrapper over it, so
+  never re-implement the order elsewhere. Module `none` beats any action override. `*.view` = read;
+  every other code is a write action, and an action override of `read` on a non-view code resolves to
+  `none` (read is not a grant). Saves go through `save_user_action_permissions`, which refuses
+  self-edits (42501) and writes `audit_log` `user.permissions.updated`. Admin UI = Users → «الصلاحيات»
+  (`UserPermissionsDialog.tsx`); the module grid stays in the create/edit modal.
