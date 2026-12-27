@@ -320,3 +320,30 @@ test('cash_voucher_register_page: cross-branch access and anon execution are rej
   assert.equal(rows[0].allowed, false);
   await db.close();
 });
+
+test('manual settlement pool: the scalar helper and the set-based helper agree', async () => {
+  const db = await openDb();
+  await asUser(db, USER_A);
+  const { rows } = await db.query(`
+    select k.branch_id, k.party_id, k.account_code,
+           private.invoice_manual_settlement_pool(k.branch_id, k.party_id, k.account_code) as scalar_pool,
+           coalesce(p.pool_base, 0) as set_based_pool
+    from (
+      select d.branch_id, d.party_id,
+             case when d.document_type = 'sales_invoice' then '1200' else '2100' end as account_code
+      from public.documents d
+      where d.status = 'posted' and d.document_type in ('sales_invoice','purchase_invoice')
+      group by 1, 2, 3
+    ) k
+    left join private.invoice_manual_settlement_pools() p
+      on p.branch_id = k.branch_id and p.party_id = k.party_id and p.account_code = k.account_code`);
+  assert.ok(rows.length > 0, 'the seed must produce invoice keys to compare');
+  let nonZero = 0;
+  for (const row of rows) {
+    assert.equal(Number(row.scalar_pool), Number(row.set_based_pool),
+      `manual pool parity for ${row.account_code} at branch ${row.branch_id}`);
+    if (Number(row.scalar_pool) > 0) nonZero += 1;
+  }
+  assert.ok(nonZero > 0, 'the manual-settlement scenario must keep a non-zero pool');
+  await db.close();
+});
