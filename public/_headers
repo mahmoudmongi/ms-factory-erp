@@ -5,3 +5,16 @@
   Strict-Transport-Security: max-age=31536000; includeSubDomains
   Permissions-Policy: camera=(self), microphone=(), geolocation=()
   Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-lNvh4wVbcYPhrqsw8mWS7Qc1C+3HtVupMPQN3vVbemw='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.supabase.co; font-src 'self' data:; connect-src 'self' https://*.supabase.co wss://*.supabase.co; media-src 'self' data: blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
+
+# Filenames under /assets carry a content hash, so a cached copy can never go stale.
+# Without this rule Workers Static Assets answers with max-age=0, must-revalidate and every
+# navigation revalidates each chunk before it can paint.
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# The service worker and its manifest must be revalidated or the app never updates.
+/sw.js
+  Cache-Control: no-cache
+
+/manifest.webmanifest
+  Cache-Control: public, max-age=3600
