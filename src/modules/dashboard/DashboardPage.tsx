@@ -7,7 +7,7 @@ import { DASHBOARD_SHORTCUTS } from "../../lib/dashboardShortcuts";
 import { printInvoiceDocument, shareInvoiceDocument, type InvoiceDocumentData } from "../../lib/invoiceDocument";
 import type { Language, TranslationKey } from "../../i18n";
 import { supabase } from "../../lib/supabase";
-import { getErpScope, getDatabaseError, fetchRowsInChunks, localDateString } from "../../lib/erp";
+import { getErpScope, getDatabaseError, localDateString } from "../../lib/erp";
 import { prefetchInvoiceRegister } from "../../lib/invoiceRegisterPrefetch";
 import { getOrLoadCached, invalidateQueryCache } from "../../lib/queryCache";
 import DateRangeFilter from "../../components/DateRangeFilter";
@@ -227,53 +227,30 @@ export default function DashboardPage({language,onNavigate,widgetKeys,chartKeys,
  async function openDocument(row:DocumentRow){
   if(!supabase)return;setSelectedDocument(row);setDocumentDetail(null);setDetailError("");setDetailLoading(true);
   const client=supabase;
-  const isInvoice=row.document_type==="sales_invoice"||row.document_type==="purchase_invoice";
-  const isSalesDoc=row.document_type==="sales_invoice";
   try{
-   // Opening a document used to walk eleven dependent requests (party, then products,
-   // then units, then the settlement, …). Each query answers in tens of milliseconds,
-   // so a phone spent seconds on round trips. Everything keyed by the clicked row now
-   // starts together; header-dependent lookups form a second wave and the order /
-   // warehouse names a third.
-   const [doc,lines,scope,movementRows,allocRes,retRes]=await Promise.all([
-    client.from("documents").select("id,document_number,document_type,document_date,due_date,status,party_id,currency_code,exchange_rate,notes,header_discount_amount,header_discount_rate").eq("id",row.id).single(),
-    client.from("document_lines").select("id,product_id,variant_id,quantity,unit_price,discount_amount,line_total,unit_code,conversion_to_base,received_quantity,accepted_quantity,rejected_quantity,legacy_source_item_name").eq("document_id",row.id),
-    getErpScope(),
-    client.from("stock_movements").select("warehouse_id").eq("source_document_id",row.id),
-    isInvoice&&row.status==="posted"?(client as any).from("cash_document_allocations").select("cash_document_id,allocated_amount").eq("invoice_document_id",row.id):Promise.resolve({data:[],error:null}),
-    isInvoice&&row.status==="posted"?(client as any).from(isSalesDoc?"sales_returns":"purchase_returns").select("return_number,return_date,total_amount,currency_code,status").eq(isSalesDoc?"sales_invoice_document_id":"purchase_invoice_document_id",row.id):Promise.resolve({data:[],error:null})
-   ]);
-   if(doc.error)throw doc.error;if(lines.error&&lines.error.code!=="42P01")throw lines.error;
-   const lineRows=lines.data||[];
-   const productIds=[...new Set(lineRows.map(x=>x.product_id))];
-   const variantIds=[...new Set(lineRows.map(x=>x.variant_id).filter(Boolean))];
-   const unitCodes=[...new Set(lineRows.map(x=>x.unit_code).filter(Boolean))];
-   const allocationRows=(((allocRes as any).data)||[]) as any[];
-   const cashIds=[...new Set(allocationRows.map(x=>x.cash_document_id).filter(Boolean))] as string[];
+   // One round trip: the bundle RPC resolves the header, party, lines with product/variant/unit
+   // names, the settlement, allocations, returns, the source order and the warehouses. Opening a
+   // document used to need two waves of small queries (party, products, units, settlement, meta,
+   // cash vouchers, order, warehouses), and on a phone each wave is a full round trip.
+   const scope=await getErpScope();
+   const bundleRes=await (client as any).rpc("document_detail_bundle",{p_document_id:row.id,p_branch_id:scope.branchId});
+   if(bundleRes.error)throw bundleRes.error;
+   const bundle:any=bundleRes.data;
+   if(!bundle?.document)throw new Error(ar?"المستند غير موجود أو غير مصرح بعرضه.":"Document not found or not permitted.");
+   const doc={data:bundle.document as any};
+   const lineRows=(bundle.lines||[]) as any[];
+   const allocationRows=(bundle.allocations||[]) as any[];
    const metaTable=doc.data.document_type==="sales_invoice"?"sales_invoices":doc.data.document_type==="purchase_invoice"?"purchase_invoices":null;
-   const metaSelect=metaTable==="sales_invoices"?"warehouse_id,sales_order_id":metaTable==="purchase_invoices"?"warehouse_id,purchase_order_id":"warehouse_id";
-   const [partyRes,products,variants,unitRows,settleRes,metaRes,cashRes]=await Promise.all([
-    doc.data.party_id?client.from("parties").select("name_ar,name_en,party_code,phone,tax_number").eq("id",doc.data.party_id).maybeSingle():Promise.resolve({data:null,error:null} as any),
-    productIds.length?fetchRowsInChunks<any>((chunk)=>(client as any).from("products").select("id,sku,name_ar,name_en").in("id",chunk),productIds):Promise.resolve({data:[],error:null}),
-    variantIds.length?fetchRowsInChunks<any>((chunk)=>(client as any).from("product_variants").select("id,size_code,color_code").in("id",chunk),variantIds as string[]):Promise.resolve({data:[],error:null}),
-    unitCodes.length?fetchRowsInChunks<any>((chunk)=>(client as any).from("units_of_measure").select("code,name_ar,name_en").in("code",chunk),unitCodes as string[]):Promise.resolve({data:[],error:null} as any),
-    (client as any).rpc("invoice_settlement_for_branch",{p_branch_id:scope.branchId,p_invoice_ids:[row.id]}),
-    metaTable?client.from(metaTable).select(metaSelect).eq("document_id",row.id).maybeSingle():Promise.resolve({data:null,error:null} as any),
-    cashIds.length?fetchRowsInChunks<any>((chunk)=>(client as any).from("cash_documents").select("id,document_number,document_date,status").in("id",chunk),cashIds):Promise.resolve({data:[],error:null})
-   ]);
-   if(products.error)throw products.error;if(variants.error)throw variants.error;
-   const productMap=new Map((products.data||[]).map(x=>[x.id,x])),variantMap=new Map((variants.data||[]).map(x=>[x.id,x]));
-   const unitNames:Record<string,string>={};for(const unit of (((unitRows as any).data)||[]) as any[])unitNames[unit.code]=ar?unit.name_ar:(unit.name_en||unit.name_ar);
-   const party=((partyRes as any).error?null:((partyRes as any).data??null)) as any;
-   const settlement=settleRes.error?null:((settleRes.data as any)?.[0]??null);
-   const meta=((metaRes as any)?.data||null) as any;
+   const productMap=new Map(((bundle.products||[]) as any[]).map((x:any)=>[x.id,x])),variantMap=new Map(((bundle.variants||[]) as any[]).map((x:any)=>[x.id,x]));
+   const unitNames:Record<string,string>={};for(const unit of ((bundle.units||[]) as any[]))unitNames[unit.code]=ar?unit.name_ar:(unit.name_en||unit.name_ar);
+   const party=(bundle.party??null) as any;
+   const settlement=(bundle.settlement??null) as any;
+   const meta=(bundle.meta??null) as any;
    const metaWhId=meta?.warehouse_id||null;
-   const orderId=meta?(doc.data.document_type==="sales_invoice"?meta.sales_order_id:meta.purchase_order_id):null;
-   const warehouseIds=[...new Set([...((((movementRows as any).data)||[]) as any[]).map(x=>x.warehouse_id),metaWhId].filter(Boolean))];
-   const [orderRes,warehouseRows]=await Promise.all([
-    orderId?client.from("documents").select("document_number,document_date,status").eq("id",orderId).maybeSingle():Promise.resolve({data:null,error:null} as any),
-    warehouseIds.length?fetchRowsInChunks<any>((chunk)=>(client as any).from("warehouses").select("id,code,name_ar,name_en").in("id",chunk),warehouseIds as string[]):Promise.resolve({data:[],error:null} as any)
-   ]);
+   const orderRes={data:(bundle.order??null) as any};
+   const cashRes={data:(bundle.cash_documents||[]) as any[]};
+   const retRes={data:(bundle.returns||[]) as any[]};
+   const warehouseRows={data:(bundle.warehouses||[]) as any[]};
    const relatedDocs:any[]=[];
    if(metaTable&&doc.data.status==="posted"){
     try{
