@@ -137,3 +137,9 @@ React 19 + Vite SPA (`src/`), Supabase/Postgres (`supabase/migrations/`, 498 fil
   `none` (read is not a grant). Saves go through `save_user_action_permissions`, which refuses
   self-edits (42501) and writes `audit_log` `user.permissions.updated`. Admin UI = Users → «الصلاحيات»
   (`UserPermissionsDialog.tsx`); the module grid stays in the create/edit modal.
+- **Client-side action gating (stage 2):** `src/lib/actionPermissions.ts` exposes
+  `useActionPermissions()` → `{can(code), canRead(code), level(code)}`, backed by
+  `get_my_permission_levels` cached as `action-permissions:<user>:<org>:<branch>` (120s TTL). While
+  loading/failing it returns **write**, so a network hiccup never blanks a screen — the server remains
+  the only gate. Wired: TradingPage (create/approve), TreasuryPage vouchers (treasury.manage + banner),
+  WarehousesPage (warehouses.manage). Still unwired: hr.payroll.post, inventory.move/adjust, accounting.
