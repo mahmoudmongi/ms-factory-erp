@@ -1,3 +1,28 @@
+## 2026-12-27 — نشر الإنتاج: الخصوصية + صلاحيات الأفعال + التقارير/التصنيع
+
+**قبل النشر** تحقّقت من سجل Production: آخر هجرة مطبّقة كانت `20261226100000 pii_anonymization`،
+والناقص هجرتان فقط: `20261226130000 action_level_permissions` و`20261226140000 reports_export_permission`.
+**نسخة احتياطية أولاً:** `backup.yml` run **52077301263** = success (شرط `production-migrate.yml`).
+**الهجرات:** `production-migrate.yml` run **52077632073** = success، ثم تحقق قراءة-فقط على Production:
+سجل الهجرات ٢/٢ · `reports.export` موجود وممنوح لـ**٧ أدوار** (٤٥ صلاحية إجمالاً) ·
+`user_action_access` = ٠ صفوف (التجاوزات اختيارية، فلا تغيير سلوك لأحد) ·
+الدوال `get_my_permission_levels` و`get_user_permission_matrix` و`save_user_action_permissions`
+و`anonymize_party` و`anonymize_employee` كلها موجودة.
+
+**النشر:** `production-deploy.yml` — المحاولة الأولى (52077823088) نجحت في كل الخطوات حتى
+`Verify live deployment` ثم فشلت في خطوة الوسم: `Committer identity unknown` (الـrunner بلا هوية git).
+أُصلح العيب في نفس الملف (ضبط `user.name`/`user.email` قبل الوسم) ونُشر مرة ثانية
+run **52078174438** = **success** كامل، وأُنشئ الوسم **`prod-20261227-0758`** على `3df3c5d`.
+
+**تحقق حي (قراءة فقط):** `https://ms-factory-erp.msfsys.workers.dev` → HTTP 200،
+والحزمة المقدَّمة `index-BUqRSGHX.js` مطابقة تمامًا لبناء محلي بإعدادات الإنتاج،
+و`assets/ReportsPage--1EWlLtW.js` على الخادم يحتوي `reports.export` ونص «لا تملك صلاحية تصدير»،
+ولا وجود لمرجع مشروع Test `kgnuc…` في أي حزمة إنتاج.
+CI على `3df3c5d` = success.
+
+**الخطوة التالية المقترحة:** فتح الشاشات بحساب محدود الصلاحية على الإنتاج للتأكد من الباهت/اللافتات،
+ثم ترقية الحزم القديمة (Vite 6→8، TypeScript 5.7→7) كدفعة منفصلة.
+
 ## 2026-12-27 — تنبيهات Dependabot: مفتاح على GitHub لا يملكه الوكيل
 
 **السؤال:** «Dependabot alerts رجعت off تاني، ليه؟»
