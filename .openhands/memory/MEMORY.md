@@ -199,3 +199,25 @@ React 19 + Vite SPA (`src/`), Supabase/Postgres (`supabase/migrations/`, 498 fil
   46 kB. First load 178 kB gzip (+3%) but a deploy now only invalidates the 46 kB app chunk.
   Real production entry before the split was 625 kB raw / 173 kB gzip — the "386 kB/113 kB" figure in
   the earlier note came from a build without `VITE_SUPABASE_*`, where Vite drops the Supabase path.
+
+## Dashboard/RPC performance pass (2026-12-27)
+- Measured rule that worked: take `EXPLAIN (ANALYZE, FORMAT JSON)` **as the real user's JWT claims**
+  inside `begin/rollback` with `set local role authenticated`; the reported `Execution Time` is the
+  server cost, the difference to wall clock (≈107 ms here) is the local RTT. Never quote wall-clock as
+  server time.
+- Per-row `SECURITY DEFINER` helpers are the recurring cost: `party_balances` called
+  `private.document_net_amount()` per document (358 ms), `dashboard_invoice_outstanding` called
+  paid/returned/refunded per row, and `private.invoice_manual_settlement_pools()` joined every journal
+  of a branch to every (party, account) key with six `NOT EXISTS` probes per pair (quadratic in
+  parties × documents). Set-based replacements: `private.document_net_amounts(org,date)` +
+  one aggregated `journal_lines` scan → 136 / 105 / 128 ms, `dashboard_receivables_display` 544 → 186 ms.
+- Guards that must be updated whenever a settlement/private helper changes: `tests/db/final-parity-contracts.test.mjs`
+  asserts the source text of `dashboard_invoice_outstanding`, and `tests/db/private-schema-surface.test.mjs`
+  keeps a frozen list of private helpers without inline permission checks (any new pure helper must be added).
+- Opening a document in the dashboard was 11 sequential PostgREST hops (party → products → units →
+  settlement → vouchers → returns → order → warehouses). Restructured into 3 waves in
+  `DashboardPage.openDocument`; keep new lookups inside a wave instead of appending awaits.
+- **Test ≠ Production drift confirmed again:** Test's `dashboard_invoice_outstanding` was an older
+  revision and `private.document_net_amount` did not exist there at all, so a Test before/after diff
+  showed 7400 vs 7200 on one invoice. Production is the behavioural reference; prove parity on
+  Production with `EXCEPT ALL` both ways before promoting.
