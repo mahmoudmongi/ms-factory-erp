@@ -158,3 +158,9 @@ React 19 + Vite SPA (`src/`), Supabase/Postgres (`supabase/migrations/`, 498 fil
   `20261226140000`), granted to every role holding `reports.view` so nothing changed for users;
   the export/print buttons fade without it. Production screens gate on `production.manage`
   (internal) and `subcontracting.manage` (external), including the stage row actions.
+- **Vulnerability check without Dependabot access (verified 2026-12-27):** the app token cannot read
+  `/vulnerability-alerts` or `/dependabot/alerts` (403) but **`/dependency-graph/sbom` returns 200**
+  and `/security-advisories` too. So the working recipe is: download the SBOM, post its
+  `{ecosystem:"npm", name, version}` list to `POST https://api.osv.dev/v1/querybatch`, and read back
+  `results[].vulns`. Measured on 2026-12-27: 135 resolved packages, 0 hits, and `npm audit` agreed
+  (0 vulnerabilities) — use this whenever the owner asks whether we are actually exposed.
