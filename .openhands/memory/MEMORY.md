@@ -164,3 +164,24 @@ React 19 + Vite SPA (`src/`), Supabase/Postgres (`supabase/migrations/`, 498 fil
   `{ecosystem:"npm", name, version}` list to `POST https://api.osv.dev/v1/querybatch`, and read back
   `results[].vulns`. Measured on 2026-12-27: 135 resolved packages, 0 hits, and `npm audit` agreed
   (0 vulnerabilities) — use this whenever the owner asks whether we are actually exposed.
+
+## Toolchain + load performance (measured 2026-12-27)
+- **Upgraded and verified:** react/react-dom 19.3.1, supabase-js 2.121.0, vite 8.4.6 (rolldown),
+  @vitejs/plugin-react 6.4.0, typescript 7.1.2. All exact pins, `npm audit`/OSV clean before and after.
+  Entry chunk 544 kB raw / 155 kB gzip → 386 kB / 113 kB; build 4 s → 0.4 s.
+  TS 7 is the native compiler and still honours strict + noUnusedLocals: a probe file with an unused
+  local and a wrong type both fail, so "tsc -b clean" is trustworthy.
+- **Vite 8 CLI dropped `--allowedHosts`** (it is config-only now); `vite preview --allowedHosts ...`
+  dies with CACError. Use `preview.allowedHosts` in the config, or test on localhost.
+- **Workers Static Assets default is `cache-control: public, max-age=0, must-revalidate`** for every
+  file, including hashed ones, so each navigation revalidated all 76 chunks. `public/_headers` is
+  honoured (rules merge with `/*`); `/assets/*` is now `max-age=31536000, immutable`, `/sw.js` is
+  `no-cache`, and `/*` deliberately carries no Cache-Control so index.html stays revalidated.
+  Guard: `scripts/check-asset-caching.mjs` (in `check:all`).
+- **Load slowness is the data layer, not the download.** Production TTFB is ~70 ms and the critical
+  path is 2 requests (JS + CSS). `pg_stat_statements` (available on Production) shows the real cost:
+  `invoice_register` page reads 2.4–5.5 s (mean 5.5 s over 172 calls) because the view calls
+  `private.has_any_permission()` per document row over a `NOT MATERIALIZED` CTE chain and the count
+  query repeats it; `dashboard_party_balance_totals` 1.37 s × 1,316 calls;
+  `invoice_settlement_for_branch` 2.1 s × 599; `treasury_invoice_picker_display` ~0.9 s. Indexes on
+  documents/journal_lines are already good, so the fix is view/RPC design, not an index.
