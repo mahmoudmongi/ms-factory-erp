@@ -239,12 +239,15 @@ test('dashboard summary RPCs: inventory totals and party kinds are server-side',
   await asUser(db, USER_A);
   const { rows } = await db.query(`select * from public.dashboard_inventory_summary('${BRANCH_A}')`);
   assert.equal(rows.length, 1);
-  assert.equal(Number(rows[0].total_value), 50);
+  // The card includes work in progress (1310) on top of stocked value, which is what Production
+  // has been showing; the repo definition had drifted and only counted stocked rows.
+  assert.equal(Number(rows[0].total_value), 250);
   assert.equal(Number(rows[0].item_count), 1);
   assert.equal(Number(rows[0].total_units), 10);
   assert.equal(Number(rows[0].low_stock_count), 0);
-  assert.equal(rows[0].warehouses.length, 1);
-  assert.equal(Number(rows[0].warehouses[0].value), 50);
+  assert.equal(rows[0].warehouses.length, 2);
+  assert.ok(rows[0].warehouses.some((row) => row.label_en === 'Work in Progress' && Number(row.value) === 200));
+  assert.ok(rows[0].warehouses.some((row) => Number(row.value) === 50));
 
   const { rows: kinds } = await db.query(`select * from public.dashboard_party_kind_counts('${ORG_ID}')`);
   assert.equal(Number(kinds[0].customers), 1);

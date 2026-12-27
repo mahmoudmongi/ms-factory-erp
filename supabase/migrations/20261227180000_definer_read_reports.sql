@@ -11,6 +11,17 @@
 -- allowed to read, without re-checking the policy per row. Grants stay explicit: anon and public are
 -- revoked, authenticated keeps execute.
 
+-- Documentation checked before writing this (PostgreSQL 17):
+--   * Row security and the table owner — https://www.postgresql.org/docs/17/ddl-rowsecurity.html
+--     "Superusers and roles with the BYPASSRLS attribute always bypass the row security system when
+--      accessing a table. Table owners normally bypass row security as well, though a table owner
+--      can choose to be subject to row security with ALTER TABLE ... FORCE ROW LEVEL SECURITY."
+--     That is exactly the mechanism used here, and why these functions keep their own permission
+--     gate: the policy is no longer the guard for these reads.
+--   * SECURITY DEFINER and search_path — https://www.postgresql.org/docs/17/sql-createfunction.html
+--     "For security, search_path should be set to exclude any schemas writable by untrusted users."
+--     Every function keeps SET search_path = ''.
+
 CREATE OR REPLACE FUNCTION public.report_invoice_remaining(p_branch_id uuid, p_document_type text, p_as_of date)
  RETURNS TABLE(id uuid, document_number text, document_date date, due_date date, party_id uuid, party_name_ar text, party_name_en text, currency_code text, exchange_rate numeric, remaining_base numeric)
  LANGUAGE plpgsql

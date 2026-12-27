@@ -12,6 +12,18 @@
 -- view gates branches in a single subquery. Values are unchanged — verified with EXCEPT ALL in
 -- both directions against the previous definitions on Production before the migration was applied.
 
+-- Documentation checked before writing this (PostgreSQL 17, the version Supabase runs):
+--   * MATERIALIZED CTEs — https://www.postgresql.org/docs/17/queries-with.html
+--     "You can override that decision by specifying MATERIALIZED to force separate calculation of
+--      the WITH query, or by specifying NOT MATERIALIZED to force it to be merged into the parent
+--      query." The opening balance must be computed once, so it is now MATERIALIZED.
+--   * security_invoker views — https://www.postgresql.org/docs/17/sql-createview.html
+--     "This option causes the underlying base relations to be checked against the privileges of the
+--      user of the view rather than the view owner." Kept on cash_invoice_allocation_reservations.
+--   * SECURITY DEFINER and search_path — https://www.postgresql.org/docs/17/sql-createfunction.html
+--     "For security, search_path should be set to exclude any schemas writable by untrusted users."
+--     Every function here keeps SET search_path = ''.
+
 create or replace function public.treasury_statement_display(p_branch_id uuid, p_account_id uuid, p_from date, p_to date)
 returns table(row_data jsonb, running_balance numeric, opening_balance numeric)
 language sql
