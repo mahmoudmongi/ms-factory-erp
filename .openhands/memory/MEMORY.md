@@ -185,3 +185,17 @@ React 19 + Vite SPA (`src/`), Supabase/Postgres (`supabase/migrations/`, 498 fil
   query repeats it; `dashboard_party_balance_totals` 1.37 s × 1,316 calls;
   `invoice_settlement_for_branch` 2.1 s × 599; `treasury_invoice_picker_display` ~0.9 s. Indexes on
   documents/journal_lines are already good, so the fix is view/RPC design, not an index.
+- **Settlement/register rewrite (2026-12-27, migration `20261227100000`):** both views used to call
+  `private.has_any_permission()` per document and `invoice_paid_amount`/`invoice_returned_amount`/
+  `invoice_refunded_amount`/`purchase_invoice_additional_cost_for_document` per row plus
+  `invoice_manual_settlement_pool` per party. They now resolve permission once per branch and read two
+  set-based SECURITY DEFINER helpers (`private.invoice_settlement_amounts()`,
+  `private.invoice_manual_settlement_pools()`) — definer rights are what keep a narrow role's settled
+  amounts identical; inlining the same aggregates as the invoker silently zeroed them (caught by
+  `tests/db/settlement-rpc.test.mjs`). Production: count 1165→271 ms, page 870→245 ms, settlement
+  762→428 ms. Equality proven with `EXCEPT ALL` both ways on Production and Test; the only column that
+  ever differs is `invoice_register.search_text` (its `string_agg` has no ORDER BY).
+- **Vendor chunk split (vite `manualChunks`):** react 67 kB gzip, supabase 57 kB, vendor 8 kB, app entry
+  46 kB. First load 178 kB gzip (+3%) but a deploy now only invalidates the 46 kB app chunk.
+  Real production entry before the split was 625 kB raw / 173 kB gzip — the "386 kB/113 kB" figure in
+  the earlier note came from a build without `VITE_SUPABASE_*`, where Vite drops the Supabase path.
