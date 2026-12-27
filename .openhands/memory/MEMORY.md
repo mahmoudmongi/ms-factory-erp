@@ -142,4 +142,11 @@ React 19 + Vite SPA (`src/`), Supabase/Postgres (`supabase/migrations/`, 498 fil
   `get_my_permission_levels` cached as `action-permissions:<user>:<org>:<branch>` (120s TTL). While
   loading/failing it returns **write**, so a network hiccup never blanks a screen — the server remains
   the only gate. Wired: TradingPage (create/approve), TreasuryPage vouchers (treasury.manage + banner),
-  WarehousesPage (warehouses.manage). Still unwired: hr.payroll.post, inventory.move/adjust, accounting.
+  WarehousesPage (warehouses.manage). Also wired: HR payroll (hr.manage + hr.payroll.post), inventory move/adjust, accounting journal create/post, treasury new voucher.
+- **Phone safety rules (owner asked after a mis-tap):** disabled buttons must be `pointer-events: none`
+  (never rely on opacity alone), action buttons are >=44px with 10px gaps at <=760px,
+  `touch-action: manipulation` on buttons, and irreversible postings (payroll, voucher, journal) ask via
+  `confirmOnTouch()` — a helper that only prompts on narrow screens. `scripts/check-action-permissions.mjs`
+  (in `check:all`) enforces all of this plus "never hide a write button, disable it".
+- Contract scripts assert on exact source strings: changing a guarded JSX expression (e.g. the payroll
+  post button) breaks `check:payroll-accounting`. Update the assertion to the new shape, keep the intent.

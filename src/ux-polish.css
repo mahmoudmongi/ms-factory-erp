@@ -47,7 +47,7 @@ html[data-theme="dark"] { color-scheme: dark; }
 body, #root, .app { background: var(--erp-bg); color: var(--erp-text); }
 button, input, select, textarea { font-size: 14px; }
 button { transition: background-color .16s ease, border-color .16s ease, color .16s ease, box-shadow .16s ease, transform .16s ease; }
-button:disabled { opacity: .58; cursor: not-allowed; }
+button:disabled { opacity: .58; cursor: not-allowed; pointer-events: none; }
 ::selection { background: #bcd0ff; color: #13213b; }
 
 /* Application shell */
@@ -3672,4 +3672,15 @@ html[data-theme="dark"] body #root .permission-actions > label em[data-level="wr
 @media (max-width: 760px) {
   html body #root .permission-sections { max-height: none; }
   html body #root .permission-actions { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Phone thumb-safety: 44px targets, wider gaps, and no hover/double-tap zoom on actions.
+   Locked buttons keep their place (see button:disabled) but can never take a stray tap. */
+@media (max-width: 760px) {
+  html body #root button { touch-action: manipulation; }
+  html body #root .catalog-actions { gap: 10px; flex-wrap: wrap; }
+  html body #root .catalog-actions > button,
+  html body #root .catalog-button { min-height: 44px; }
+  html body #root .table-wrap td .catalog-actions > button { min-width: 44px; }
+  html body #root .document-detail-modal .catalog-form-actions > button { min-height: 46px; }
 }

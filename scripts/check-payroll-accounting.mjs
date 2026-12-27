@@ -25,7 +25,9 @@ for (const fragment of [
 
 assert.ok(hr.includes('db.rpc(rpc,{p_period_id:id})'), "HR UI must invoke the payroll posting RPC");
 assert.ok(hr.includes('payrollJournals.filter(j=>j.payroll_period_id===p.id)'), "HR UI must show linked journals");
-assert.ok(hr.includes('canPostPayroll&&p.status==="approved"'), "Only approved payroll can expose the posting action");
+assert.ok(hr.includes('p.status==="approved"&&<button'), "Only approved payroll can expose the posting action");
+assert.ok(hr.includes('payrollPostLocked=!canPostPayroll||!perms.can("hr.payroll.post")'), "Posting stays locked without the payroll-post action permission");
+assert.ok(hr.includes('confirmOnTouch(ar?"\u062a\u0623\u0643\u064a\u062f \u062a\u0631\u062d\u064a\u0644'), "Posting a payroll must ask for confirmation on a phone");
 assert.ok(app.includes('canPostPayroll={moduleAccessLevels.hr==="write"&&moduleAccessLevels.accounting==="write"}'), "Posting action must require HR and accounting write access in the UI");
 
 console.log("Payroll accounting posting contract checks passed. Database transaction tests are still required before production migration.");
