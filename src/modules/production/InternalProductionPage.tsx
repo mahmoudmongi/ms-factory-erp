@@ -74,19 +74,19 @@ export default function InternalProductionPage({language,canWrite=false,createOn
  const [newMaterialDraft,setNewMaterialDraft]=useState({product_id:"",variant_id:"",unit_code:"",conversion_to_base:"1",planned_quantity:""});
  const [receiptEditDrafts,setReceiptEditDrafts]=useState<Record<string,{received_quantity:string;accepted_quantity:string;rejected_quantity:string;notes:string}>>({});
 
- async function load(force=false){
+ async function load(force=false,silent=false,refreshReferences=true){
   if(!supabase){setError(ar?"اتصال قاعدة البيانات غير مهيأ. تحقق من إعدادات الاتصال ثم حاول مرة أخرى.":"Supabase is not configured.");setLoading(false);return;}
-  setLoading(true);setError("");
+  if(!silent){setLoading(true);setError("");}
   try{
    const scope=await getErpScope();
    const referenceKey=`erp-reference:${scope.userId}:${scope.organizationId}:${scope.branchId}:`;
    const [p,w,b,o,org,u]=await Promise.all([
-    cachedRows<Product>(supabase.from("products").select("id,sku,name_ar,name_en,barcode,base_unit,product_kind,default_warehouse_id,can_manufacture,can_purchase_ready").eq("organization_id",scope.organizationId).eq("is_active",true).order("sku"),referenceKey+"products",force),
-    cachedRows<Warehouse>(supabase.from("warehouses").select("id,code,name_ar,name_en,warehouse_type").eq("branch_id",scope.branchId).eq("is_active",true).order("code"),referenceKey+"warehouses",force),
+    cachedRows<Product>(supabase.from("products").select("id,sku,name_ar,name_en,barcode,base_unit,product_kind,default_warehouse_id,can_manufacture,can_purchase_ready").eq("organization_id",scope.organizationId).eq("is_active",true).order("sku"),referenceKey+"products",refreshReferences&&force),
+    cachedRows<Warehouse>(supabase.from("warehouses").select("id,code,name_ar,name_en,warehouse_type").eq("branch_id",scope.branchId).eq("is_active",true).order("code"),referenceKey+"warehouses",refreshReferences&&force),
     fetchAllRows(supabase.from("boms").select("id,product_id,variant_id,version,output_quantity,is_active")),
     createOnly?supabase.from("production_orders").select("id",{count:"exact",head:true}).eq("branch_id",scope.branchId):fetchAllRows(supabase.from("production_orders").select("id,order_number,product_id,variant_id,bom_id,planned_quantity,produced_quantity,rejected_quantity,status,planned_start,planned_end,notes,manufacturing_unit_cost,created_at").eq("branch_id",scope.branchId).order("created_at",{ascending:false})),
     supabase.from("organizations").select("base_currency").eq("id",scope.organizationId).single(),
-    cachedRows<Unit>(supabase.from("units_of_measure").select("code,name_ar,name_en").eq("is_active",true).order("code"),referenceKey+"units",force)
+    cachedRows<Unit>(supabase.from("units_of_measure").select("code,name_ar,name_en").eq("is_active",true).order("code"),referenceKey+"units",refreshReferences&&force)
    ]);
    if(p.error)throw p.error;if(w.error)throw w.error;if(b.error)throw b.error;if(o.error)throw o.error;if(org.error)throw org.error;if(u.error)throw u.error;
    const orderRows=(createOnly?[]:(o.data||[])) as Order[];
@@ -94,16 +94,16 @@ export default function InternalProductionPage({language,canWrite=false,createOn
    setBaseCurrency(org.data.base_currency||"EGP");setCostDraft(v=>({...v,currency_code:v.currency_code||org.data.base_currency||"EGP"}));
    const bomIds=(b.data||[]).map(x=>x.id),productIds=(p.data||[]).map(x=>x.id);
    const [vr,pu,bl]=await Promise.all([
-    productIds.length?fetchCachedRowsInChunks<ProductVariant>((chunk)=>(supabase as any).from("product_variants").select("id,product_id,size_code,color_code,barcode").in("product_id",chunk),productIds,referenceKey+"product-variants",{force}):{data:[],error:null},
-    productIds.length?fetchCachedRowsInChunks<ProductUnit>((chunk)=>(supabase as any).from("product_units").select("id,product_id,unit_code,conversion_to_base,is_base,is_purchase_unit,is_sales_unit").in("product_id",chunk),productIds,referenceKey+"product-units",{force}):{data:[],error:null},
+    productIds.length?fetchCachedRowsInChunks<ProductVariant>((chunk)=>(supabase as any).from("product_variants").select("id,product_id,size_code,color_code,barcode").in("product_id",chunk),productIds,referenceKey+"product-variants",{force:refreshReferences&&force}):{data:[],error:null},
+    productIds.length?fetchCachedRowsInChunks<ProductUnit>((chunk)=>(supabase as any).from("product_units").select("id,product_id,unit_code,conversion_to_base,is_base,is_purchase_unit,is_sales_unit").in("product_id",chunk),productIds,referenceKey+"product-units",{force:refreshReferences&&force}):{data:[],error:null},
     bomIds.length?fetchRowsInChunks<any>((chunk)=>(supabase as any).from("bom_lines").select("id,bom_id,material_product_id,variant_id,quantity,expected_waste_percent,source_unit_code,conversion_to_base").in("bom_id",chunk),bomIds):{data:[],error:null}
    ]);
    if(vr.error)throw vr.error;if(pu.error)throw pu.error;if(bl.error)throw bl.error;
-   orderChildrenLoadedRef.current.clear();orderChildrenPendingRef.current.clear();orderChildrenDataRef.current={materials:[],receipts:[],costs:[],reworkMaterials:[]};
+   if(!silent){orderChildrenLoadedRef.current.clear();orderChildrenPendingRef.current.clear();orderChildrenDataRef.current={materials:[],receipts:[],costs:[],reworkMaterials:[]};}
    setProducts((p.data||[]) as Product[]);setVariants((vr.data||[]) as ProductVariant[]);setProductUnits((pu.data||[]) as ProductUnit[]);setWarehouses((w.data||[]) as Warehouse[]);setUnits((u.data||[]) as Unit[]);setBoms((b.data||[]) as Bom[]);
-   setBomLines((bl.data||[]) as BomLine[]);setOrders(orderRows);setOrderCount(nextOrderCount);setMaterials([]);
-   setReceipts([]);setCosts([]);setReworkMaterials([]);
-  }catch(e){setError(getDatabaseError(e,language));}finally{setLoading(false);}
+   setBomLines((bl.data||[]) as BomLine[]);setOrders(orderRows);setOrderCount(nextOrderCount);setMaterials(orderChildrenDataRef.current.materials);
+   setReceipts(orderChildrenDataRef.current.receipts);setCosts(orderChildrenDataRef.current.costs);setReworkMaterials(orderChildrenDataRef.current.reworkMaterials);
+  }catch(e){if(!silent)setError(getDatabaseError(e,language));}finally{if(!silent)setLoading(false);}
  }
  const orderChildrenLoadedRef=useRef<Set<string>>(new Set());
  const orderChildrenPendingRef=useRef<Map<string,Promise<void>>>(new Map());
@@ -153,7 +153,18 @@ export default function InternalProductionPage({language,canWrite=false,createOn
   if(failed)throw (failed as PromiseRejectedResult).reason;
   return orderChildrenDataRef.current;
  }
- useErpRealtimeRefresh(() => { invalidateQueryCache("erp-reference:"); void load(true); }, ["production_orders","production_receipts","production_cost_entries","stock_movements","products","product_variants","product_units","warehouses","units_of_measure","boms","bom_lines","production_rework_orders","quality_rework_material_transactions"], isActive);
+ useErpRealtimeRefresh((changes) => {
+  const touched=new Set((changes||[]).flatMap(c=>c.tables?.length?c.tables:[c.table]));
+  const referencesTouched=["products","product_variants","product_units","warehouses","units_of_measure","boms","bom_lines"].some(table=>touched.has(table));
+  if(referencesTouched)invalidateQueryCache("erp-reference:");
+  const changedOrderIds=new Set((changes||[]).flatMap(change=>change.recordIds?.production_orders||[]));
+  if(changedOrderIds.size){
+   for(const id of changedOrderIds)orderChildrenLoadedRef.current.delete(id);
+   const children=orderChildrenDataRef.current;
+   orderChildrenDataRef.current={materials:children.materials.filter(row=>!changedOrderIds.has(row.production_order_id)),receipts:children.receipts.filter(row=>!changedOrderIds.has(row.production_order_id)),costs:children.costs.filter(row=>!changedOrderIds.has(row.production_order_id)),reworkMaterials:children.reworkMaterials.filter(row=>!changedOrderIds.has(row.source_id))};
+  }
+  void load(true,true,referencesTouched);
+ }, ["production_orders","production_receipts","production_cost_entries","stock_movements","products","product_variants","product_units","warehouses","units_of_measure","boms","bom_lines","production_rework_orders","quality_rework_material_transactions"], isActive);
  useEffect(()=>{ if(isActive) void load(); },[language,isActive]);
  useEffect(()=>{
   if(!isActive||!initialOrderId)return;

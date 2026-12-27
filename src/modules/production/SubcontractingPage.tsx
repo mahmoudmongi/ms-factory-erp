@@ -70,9 +70,9 @@ export default function SubcontractingPage({language,canWrite=false,isActive=tru
  const [newMaterialDraft,setNewMaterialDraft]=useState({product_id:"",variant_id:"",unit_code:"",conversion_to_base:"1",planned_quantity:""});
  const [receiptEditDrafts,setReceiptEditDrafts]=useState<Record<string,{received_quantity:string;accepted_quantity:string;rejected_quantity:string;notes:string}>>({});
 
- async function load(force=false){
+ async function load(force=false,silent=false,refreshReferences=true){
   if(!supabase){setLoading(false);setError(ar?"اتصال قاعدة البيانات غير مهيأ. تحقق من إعدادات الاتصال ثم حاول مرة أخرى.":"Supabase is not configured.");return;}
-  setLoading(true);setError("");setCustodyError("");
+  if(!silent){setLoading(true);setError("");setCustodyError("");}
   try{
    const scope=await getErpScope();
    const referenceKey=`erp-reference:${scope.userId}:${scope.organizationId}:${scope.branchId}:`;
@@ -84,27 +84,27 @@ export default function SubcontractingPage({language,canWrite=false,isActive=tru
    setJobs(jobRows);
    const ids=jobRows.map(x=>x.id);
    const [p,pa,w,org,c,cs,u]=await Promise.all([
-    cachedRows<Product>(supabase.from("products").select("id,sku,name_ar,name_en,barcode,base_unit,product_kind,default_warehouse_id,can_manufacture,can_purchase_ready").eq("organization_id",scope.organizationId).eq("is_active",true).order("sku"),referenceKey+"products",force),
-    cachedRows<Party>(supabase.from("parties").select("id,party_code,name_ar,name_en,party_kind,phone").eq("organization_id",scope.organizationId).eq("is_active",true).order("party_code"),referenceKey+"parties",force),
-    cachedRows<Warehouse>(supabase.from("warehouses").select("id,code,name_ar,name_en,warehouse_type").eq("branch_id",scope.branchId).eq("is_active",true).order("code"),referenceKey+"warehouses",force),
+    cachedRows<Product>(supabase.from("products").select("id,sku,name_ar,name_en,barcode,base_unit,product_kind,default_warehouse_id,can_manufacture,can_purchase_ready").eq("organization_id",scope.organizationId).eq("is_active",true).order("sku"),referenceKey+"products",refreshReferences&&force),
+    cachedRows<Party>(supabase.from("parties").select("id,party_code,name_ar,name_en,party_kind,phone").eq("organization_id",scope.organizationId).eq("is_active",true).order("party_code"),referenceKey+"parties",refreshReferences&&force),
+    cachedRows<Warehouse>(supabase.from("warehouses").select("id,code,name_ar,name_en,warehouse_type").eq("branch_id",scope.branchId).eq("is_active",true).order("code"),referenceKey+"warehouses",refreshReferences&&force),
     supabase.from("organizations").select("base_currency").eq("id",scope.organizationId).single(),
     fetchAllRows(supabase.from("subcontractor_custody_valuation").select("subcontract_job_id,job_number,production_operation_id,operation_code,operation_name_ar,operation_name_en,contractor_party_id,contractor_code,contractor_name_ar,contractor_name_en,product_id,sku,product_name_ar,product_name_en,variant_id,size_code,color_code,currency_code,quantity_in_custody,inventory_value,average_unit_cost,total_dispatched,total_returned,rejected_value,last_movement_date,movement_count,valuation_status").eq("branch_id",scope.branchId).order("job_number")),
     fetchAllRows(supabase.from("subcontractor_custody_statement").select("transaction_id,job_number,operation_code,operation_name_ar,operation_name_en,movement_type,transaction_date,sku,product_name_ar,product_name_en,size_code,color_code,source_party_code,source_party_name_ar,destination_party_code,destination_party_name_ar,source_warehouse_code,destination_warehouse_code,quantity,accepted_quantity,rejected_quantity,unit_cost,total_cost,signed_custody_quantity,signed_custody_value,base_currency").eq("branch_id",scope.branchId).order("transaction_date",{ascending:false})),
-    cachedRows<Unit>(supabase.from("units_of_measure").select("code,name_ar,name_en").eq("is_active",true).order("code"),referenceKey+"units",force)
+    cachedRows<Unit>(supabase.from("units_of_measure").select("code,name_ar,name_en").eq("is_active",true).order("code"),referenceKey+"units",refreshReferences&&force)
    ]);
    if(p.error)throw p.error;if(pa.error)throw pa.error;if(w.error)throw w.error;if(org.error)throw org.error;if(u.error)throw u.error;setCustodyError(c.error||cs.error?getDatabaseError(c.error||cs.error,language):"");
    setBaseCurrency(org.data.base_currency||"EGP");setCostDraft(v=>({...v,currency_code:v.currency_code||org.data.base_currency||"EGP"}));
    const productIds=(p.data||[]).map(x=>x.id);
    const [vr,pu,r]=await Promise.all([
-    productIds.length?fetchCachedRowsInChunks<ProductVariant>((chunk)=>(supabase as any).from("product_variants").select("id,product_id,size_code,color_code,barcode").in("product_id",chunk),productIds,referenceKey+"product-variants",{force}):{data:[],error:null},
-    productIds.length?fetchCachedRowsInChunks<ProductUnit>((chunk)=>(supabase as any).from("product_units").select("id,product_id,unit_code,conversion_to_base,is_base,is_purchase_unit,is_sales_unit").in("product_id",chunk),productIds,referenceKey+"product-units",{force}):{data:[],error:null},
+    productIds.length?fetchCachedRowsInChunks<ProductVariant>((chunk)=>(supabase as any).from("product_variants").select("id,product_id,size_code,color_code,barcode").in("product_id",chunk),productIds,referenceKey+"product-variants",{force:refreshReferences&&force}):{data:[],error:null},
+    productIds.length?fetchCachedRowsInChunks<ProductUnit>((chunk)=>(supabase as any).from("product_units").select("id,product_id,unit_code,conversion_to_base,is_base,is_purchase_unit,is_sales_unit").in("product_id",chunk),productIds,referenceKey+"product-units",{force:refreshReferences&&force}):{data:[],error:null},
     ids.length?fetchRowsInChunks<any>((chunk)=>(supabase as any).from("subcontract_job_receipts").select("id,subcontract_job_id,variant_id,received_quantity,accepted_quantity,rejected_quantity,unit_cost,receipt_date,notes,stock_movement_id,journal_id,manufacturing_cost_journal_id,waste_journal_id").in("subcontract_job_id",chunk),ids):{data:[],error:null}
    ]);
    if(vr.error)throw vr.error;if(pu.error)throw pu.error;if(r.error)throw r.error;
-   jobChildrenLoadedRef.current.clear();jobChildrenPendingRef.current.clear();
+   if(!silent){jobChildrenLoadedRef.current.clear();jobChildrenPendingRef.current.clear();}
    setJobs(jobRows);setProducts((p.data||[]) as Product[]);setVariants((vr.data||[]) as ProductVariant[]);setProductUnits((pu.data||[]) as ProductUnit[]);setUnits((u.data||[]) as Unit[]);setParties((pa.data||[]) as Party[]);setWarehouses((w.data||[]) as Warehouse[]);
-   setMaterials([]);setReceipts((r.data||[]) as Receipt[]);setCosts([]);setReworkMaterials([]);setCustodyRows((c.error?[]:c.data||[]) as CustodyValuationRow[]);setCustodyStatementRows((cs.error?[]:cs.data||[]) as CustodyStatementRow[]);
-  }catch(e){setError(getDatabaseError(e,language));}finally{setLoading(false);}
+   if(!silent){setMaterials([]);setCosts([]);setReworkMaterials([]);}setReceipts((r.data||[]) as Receipt[]);setCustodyRows((c.error?[]:c.data||[]) as CustodyValuationRow[]);setCustodyStatementRows((cs.error?[]:cs.data||[]) as CustodyStatementRow[]);
+  }catch(e){if(!silent)setError(getDatabaseError(e,language));}finally{if(!silent)setLoading(false);}
  }
  const jobChildrenLoadedRef=useRef<Set<string>>(new Set());
  const jobChildrenPendingRef=useRef<Set<string>>(new Set());
@@ -135,7 +135,19 @@ export default function SubcontractingPage({language,canWrite=false,isActive=tru
    }finally{for(const id of missing)jobChildrenPendingRef.current.delete(id);}
   }
  }
- useErpRealtimeRefresh(() => { invalidateQueryCache("erp-reference:"); void load(true); }, ["subcontract_jobs","subcontract_job_materials","subcontract_job_receipts","subcontract_job_costs","stock_movements","products","product_variants","product_units","parties","warehouses","units_of_measure","production_rework_orders","quality_rework_material_transactions"], isActive);
+ useErpRealtimeRefresh((changes) => {
+  const touched=new Set((changes||[]).flatMap(c=>c.tables?.length?c.tables:[c.table]));
+  const referencesTouched=["products","product_variants","product_units","parties","warehouses","units_of_measure"].some(table=>touched.has(table));
+  if(referencesTouched)invalidateQueryCache("erp-reference:");
+  const changedJobIds=new Set((changes||[]).flatMap(change=>change.recordIds?.subcontract_jobs||[]));
+  if(changedJobIds.size){
+   for(const id of changedJobIds)jobChildrenLoadedRef.current.delete(id);
+   setMaterials(prev=>prev.filter(row=>!changedJobIds.has(row.subcontract_job_id)));
+   setCosts(prev=>prev.filter(row=>!changedJobIds.has(row.subcontract_job_id)));
+   setReworkMaterials(prev=>prev.filter(row=>!changedJobIds.has(row.source_id)));
+  }
+  void load(true,true,referencesTouched);
+ }, ["subcontract_jobs","subcontract_job_materials","subcontract_job_receipts","subcontract_job_costs","stock_movements","products","product_variants","product_units","parties","warehouses","units_of_measure","production_rework_orders","quality_rework_material_transactions"], isActive);
  useEffect(()=>{ if(isActive) void load(); },[language,isActive]);
  useEffect(()=>{
   if(!isActive||!initialJobId)return;

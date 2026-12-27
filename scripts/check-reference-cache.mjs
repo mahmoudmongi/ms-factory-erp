@@ -71,7 +71,9 @@ for (const [name, source, keys] of [
   assert.match(source, /erp-reference:\$\{scope\.userId\}:\$\{scope\.organizationId\}:\$\{scope\.branchId\}:/, name + " cache must be isolated by user, organization and branch");
   for (const key of keys) assert.ok(source.includes('referenceKey+"' + key + '"'), name + " missing cached reference " + key);
   assert.match(source, /invalidateQueryCache\("erp-reference:"\)/, name + " must invalidate reference data on realtime changes");
-  assert.match(source, /load\(force=false\)/, name + " must support explicit forced refresh");
+  // The manufacturing loaders take extra optional arguments (silent background refresh and
+  // whether reference tables must be refetched); the contract is that a forced refresh is supported.
+  assert.match(source, /load\(force=false[,)]/, name + " must support explicit forced refresh");
   assert.match(source, /useErpRealtimeRefresh/, name + " must refresh on relevant changes");
 }
 console.log("Manufacturing reference-cache contracts passed.");
