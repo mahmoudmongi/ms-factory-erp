@@ -221,3 +221,27 @@ React 19 + Vite SPA (`src/`), Supabase/Postgres (`supabase/migrations/`, 498 fil
   revision and `private.document_net_amount` did not exist there at all, so a Test before/after diff
   showed 7400 vs 7200 on one invoice. Production is the behavioural reference; prove parity on
   Production with `EXCEPT ALL` both ways before promoting.
+
+## Row-by-row sweep: where the remaining latency lives (2026-12-27)
+- `pg_stat_statements` on Production is the only honest source for "which RPC is slow in real use":
+  the PostgREST wrapper hides the function name, so regex the statement text for `"public"."<name>"`.
+  A 2-minute delta (calls/total_exec_time before vs after) shows current usage; warm EXPLAIN as the
+  user's claims shows current cost. Old means are blended with pre-fix versions.
+- Three recurring shapes:
+  1. correlated per-row aggregates (six in `report_invoice_remaining`) → one aggregated CTE + join;
+  2. CTE with a scalar function in a cross join that the planner pulls up
+     (`treasury_statement_display`): mark it `as materialized` or the helper runs once per row;
+  3. **RLS as the residual cost**: branch policies call `private.has_any_permission()` once per
+     scanned row (~0.15 ms × hundreds of rows = 0.1–0.2 s). Converting a read-only, self-gating,
+     branch-filtered function to SECURITY DEFINER removes it (101 → 5 ms on the same data).
+- **Never** make a function SECURITY DEFINER if it reads a *view* that relies on RLS: the view has
+  no branch column of its own, so the definer sees every organization. `dashboard_inventory_summary`
+  reads `inventory_valuation` and returned 250 instead of 50. Keep such functions invoker.
+- Repo drift found: the repo's `dashboard_inventory_summary` never added WIP (1310) to the card while
+  Production does (total 522,718.21 includes 17,606.28 WIP). Repo now matches Production and the seed
+  test asserts 250 = 200 WIP + 50 stocked.
+- `production-migrate.yml` reads the migration file from the **remote** `main`: always `git push`
+  before `gh workflow run`, otherwise the validation step fails in 2 s with "Missing migration".
+- context7 is not installed in this environment (no MCP server, no skill). For "latest code" use
+  `source-driven-development` + fetch the official docs page with curl (postgresql.org page per
+  construct: sql-createfunction, ddl-rowsecurity, sql-createview, queries-with) and quote it.
