@@ -74,6 +74,9 @@ jobs:
       - name: Tag the deployed commit
         run: |
           set -euo pipefail
+          # The runner has no git identity, and an annotated tag needs one.
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           TAG="prod-$(date -u +%Y%m%d-%H%M)"
           if git ls-remote --tags origin "refs/tags/$TAG" | grep -q .; then
             echo "Tag $TAG already exists; nothing to do."
