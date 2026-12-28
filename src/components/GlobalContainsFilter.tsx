@@ -13,6 +13,10 @@ export default function GlobalContainsFilter({ language, activePage }: { languag
   const ar = language === "ar";
   const [query, setQuery] = useState("");
   const [portalTarget, setPortalTarget] = useState<HTMLElement | null>(null);
+  // "hidden" until the first scan finishes, so a page with its own search field
+  // never flashes a second bar; "inline" keeps the bar on its own full-width row
+  // when the page has no period chip row to host it.
+  const [mode, setMode] = useState<"hidden" | "inline" | "portal">("hidden");
   const inputRef = useRef<HTMLInputElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
 
@@ -34,6 +38,7 @@ export default function GlobalContainsFilter({ language, activePage }: { languag
       const next = hasNativeSearch ? null : Array.from(main.querySelectorAll<HTMLElement>(".erp-period-bar"))
         .find(element => element.getClientRects().length > 0) || null;
       setPortalTarget(current => current === next ? current : next);
+      setMode(hasNativeSearch ? "hidden" : next ? "portal" : "inline");
     };
     const observer = new MutationObserver(() => window.requestAnimationFrame(sync));
     observer.observe(main, { childList: true, subtree: true });
@@ -113,7 +118,7 @@ export default function GlobalContainsFilter({ language, activePage }: { languag
   };
 
   const bar = (
-    <div ref={rootRef} className={`global-filter-bar${portalTarget ? " global-filter-inline" : ""}`} role="search" dir={ar ? "rtl" : "ltr"}>
+    <div ref={rootRef} className={`global-filter-bar${mode === "portal" ? " global-filter-inline" : " global-filter-own-row"}`} role="search" dir={ar ? "rtl" : "ltr"}>
       <span className="global-filter-icon" aria-hidden="true"><Search size={16} /></span>
       <input
         ref={inputRef}
@@ -127,5 +132,6 @@ export default function GlobalContainsFilter({ language, activePage }: { languag
       {query && <button type="button" className="global-filter-clear" onClick={clear} aria-label={ar ? "مسح البحث" : "Clear search"} title={ar ? "مسح البحث" : "Clear search"}><X size={15} /></button>}
     </div>
   );
-  return portalTarget ? createPortal(bar, portalTarget) : null;
+  if (mode === "hidden") return null;
+  return mode === "portal" && portalTarget ? createPortal(bar, portalTarget) : bar;
 }

@@ -44,7 +44,7 @@ type Currency={code:string;name_ar:string;name_en:string;decimal_places:number};
 type Account={id:string;account_code:string;name_ar:string;name_en:string;account_type:string;allow_posting:boolean;is_active:boolean};
 type Invoice={id:string;document_number:string;document_date:string;document_type:string;party_id:string;currency_code:string;exchange_rate:number;due_date:string|null;notes:string|null;total:number;reserved:number};
 type Voucher={id:string;document_number:string;document_date:string;document_type:"receipt"|"payment"|"customer_refund"|"supplier_refund";party_id:string;payment_method:string;cash_box_id:string|null;bank_account_id:string|null;currency_code:string;exchange_rate:number;amount:number;reference_number:string|null;notes:string|null;status:string;journal_id:string|null;posted_at:string|null;production_order_id:string|null;subcontract_job_id:string|null;production_order_number?:string|null;subcontract_job_number?:string|null};
-type CostOrder={id:string;kind:"production"|"subcontract";number:string;status:string;planned_quantity:number};
+type CostOrder={id:string;kind:"production"|"subcontract";number:string;status:string;planned_quantity:number;productName:string;createdAt:string};
 type Allocation={cash_document_id:string;invoice_document_id:string;allocated_amount:number};
 type VoucherAccountAllocation={id:string;cash_document_id:string;account_id:string;allocated_amount:number;memo:string|null};
 type VoucherInvoiceMatchDraft={invoice_document_id:string;allocated_amount:string};
@@ -246,10 +246,16 @@ export default function TreasuryPage({language,canWrite=false,canSetup=false,vou
    // whole treasury page. Each order type is isolated on its own.
    void cachedValue<CostOrder[]>(referenceKey+"cost-orders",async()=>{
     const [prod,sub]=await Promise.all([
-     (async():Promise<CostOrder[]>=>{try{const r=await fetchAllRows<any>(db.from("production_orders").select("id,order_number,planned_quantity,status").eq("organization_id",scope.organizationId).eq("branch_id",scope.branchId).in("status",["in_progress","ready_to_receive","completed"]).order("order_number"));if(r.error)throw r.error;return ((r.data||[]) as any[]).map(x=>({id:x.id,kind:"production" as const,number:x.order_number,status:x.status,planned_quantity:Number(x.planned_quantity)}));}catch{return [];}})(),
-     (async():Promise<CostOrder[]>=>{try{const r=await fetchAllRows<any>(db.from("subcontract_jobs").select("id,job_number,planned_quantity,status").eq("organization_id",scope.organizationId).eq("branch_id",scope.branchId).in("status",["in_progress","ready_to_receive","completed"]).order("job_number"));if(r.error)throw r.error;return ((r.data||[]) as any[]).map(x=>({id:x.id,kind:"subcontract" as const,number:x.job_number,status:x.status,planned_quantity:Number(x.planned_quantity)}));}catch{return [];}})()
+     (async():Promise<(CostOrder&{productId:string|null})[]>=>{try{const r=await fetchAllRows<any>(db.from("production_orders").select("id,order_number,planned_quantity,status,product_id,created_at").eq("organization_id",scope.organizationId).eq("branch_id",scope.branchId).in("status",["in_progress","ready_to_receive","completed"]).order("created_at",{ascending:false}));if(r.error)throw r.error;return ((r.data||[]) as any[]).map(x=>({id:x.id,kind:"production" as const,number:x.order_number,status:x.status,planned_quantity:Number(x.planned_quantity),productId:x.product_id as string|null,productName:"",createdAt:x.created_at||""}));}catch{return [];}})(),
+     (async():Promise<(CostOrder&{productId:string|null})[]>=>{try{const r=await fetchAllRows<any>(db.from("subcontract_jobs").select("id,job_number,planned_quantity,status,product_id,created_at").eq("organization_id",scope.organizationId).eq("branch_id",scope.branchId).in("status",["in_progress","ready_to_receive","completed"]).order("created_at",{ascending:false}));if(r.error)throw r.error;return ((r.data||[]) as any[]).map(x=>({id:x.id,kind:"subcontract" as const,number:x.job_number,status:x.status,planned_quantity:Number(x.planned_quantity),productId:x.product_id as string|null,productName:"",createdAt:x.created_at||""}));}catch{return [];}})()
     ]);
-    return [...prod,...sub];
+    // The picker reads as "code — finished product", newest order first, so a
+    // payment can be aimed at the right order without memorising codes.
+    const productIds=[...new Set([...prod,...sub].map(order=>(order as {productId?:string|null}).productId).filter(Boolean))] as string[];
+    const names=new Map<string,string>();
+    if(productIds.length){try{const products=await fetchRowsInChunks<any>((chunk)=>db.from("products").select("id,name_ar,name_en").in("id",chunk),productIds);for(const product of ((products.data||[]) as any[]))names.set(product.id,language==="ar"?product.name_ar:(product.name_en||product.name_ar));}catch{/* names are cosmetic */}}
+    const withNames=[...prod,...sub].map(({productId,...order})=>({...order,productName:names.get(productId||"")||""}));
+    return withNames.sort((a,b)=>(b.createdAt||"").localeCompare(a.createdAt||"")||b.number.localeCompare(a.number));
    },force).then(result=>{if(!result.error)setCostOrders(result.data||[]);}).catch(()=>undefined);
 
    // Load only the active tab's working set; the rest remains cached in state.
@@ -303,7 +309,7 @@ export default function TreasuryPage({language,canWrite=false,canSetup=false,vou
   if(sjId)return (ar?"أمر تصنيع: ":"Manufacturing order: ")+(sjNumber||String(sjId).slice(0,8));
   return "—";
  };
- const costOrderOptionLabel=(o:CostOrder)=>`${o.kind==="production"?(ar?"أمر إنتاج":"Production order"):(ar?"أمر تصنيع":"Manufacturing order")} · ${o.number}`;
+ const costOrderOptionLabel=(o:CostOrder)=>`${o.kind==="production"?(ar?"أمر إنتاج":"Production order"):(ar?"أمر تصنيع":"Manufacturing order")} · ${o.number}${o.productName?` — ${o.productName}`:""}`;
  const transferAccountName=(walletId:string|null,cashId:string|null,bankId:string|null,type:string)=>walletId?(ar?wallets.find(x=>x.id===walletId)?.name_ar:wallets.find(x=>x.id===walletId)?.name_en):type==="cash"?(ar?cashBoxes.find(x=>x.id===cashId)?.name_ar:cashBoxes.find(x=>x.id===cashId)?.name_en):(ar?banks.find(x=>x.id===bankId)?.bank_name_ar:banks.find(x=>x.id===bankId)?.bank_name_en)||"—";
  const voucherPartyLabel=(v:Voucher)=>v.party_id?partyName(v.party_id):((v.production_order_id||v.subcontract_job_id)?costOrderLabel(v.production_order_id,v.subcontract_job_id,v.production_order_number,v.subcontract_job_number):"—");
  const voucherShareParty=(v:Voucher)=>{if(!v.party_id)return "";const p=parties.find(x=>x.id===v.party_id);return p?(ar?p.name_ar:(p.name_en||p.name_ar)):"";};

@@ -70,6 +70,17 @@ const defaultLeaves:DefaultLeaf[]=[
  ["4900","أرباح فروق الجرد","Inventory Count Gains","revenue","credit","4000"],["6400","خسائر فروق الجرد","Inventory Count Losses","expense","debit","6000"]
 ];
 
+/** "Contains" search folded to the shapes users actually type: alef/ya/ta
+ *  marbuta variants and diacritics must not break a match on part of a name. */
+function foldSearchText(value:string| null | undefined):string{
+ return (value||"").normalize("NFKC").toLowerCase()
+  .replace(/[\u064B-\u0652\u0670\u0640]/g,"")
+  .replace(/[\u0623\u0625\u0622]/g,"\u0627")
+  .replace(/\u0649/g,"\u064A")
+  .replace(/\u0629/g,"\u0647")
+  .trim();
+}
+
 export default function AccountingPage({language,canWrite=false,canManageSettings=false,accountsOnly=false,hideAccounts=false,isActive=true}:{language:Language;canWrite?:boolean;canManageSettings?:boolean;accountsOnly?:boolean;hideAccounts?:boolean;isActive?:boolean}){
  const ar=language==="ar",t=words[language];
  const perms=useActionPermissions();
@@ -265,10 +276,10 @@ export default function AccountingPage({language,canWrite=false,canManageSetting
   function costCenterSortHeader(label:string,key:typeof costCenterSortKey){return <th><button type="button" className={`table-sort-trigger${costCenterSortKey===key?" active":""}`} onClick={()=>toggleCostCenterSort(key)} aria-label={`${label}: ${costCenterSortKey===key?(costCenterSortDirection==="asc"?"ascending":"descending"):"sort"}`}>{label}</button></th>;}
   function togglePeriodSort(key:typeof periodSortKey){if(periodSortKey!==key){setPeriodSortKey(key);setPeriodSortDirection("desc");}else setPeriodSortDirection(v=>v==="asc"?"desc":"asc");}
   function periodSortHeader(label:string,key:typeof periodSortKey){return <th><button type="button" className={`table-sort-trigger${periodSortKey===key?" active":""}`} onClick={()=>togglePeriodSort(key)} aria-label={`${label}: ${periodSortKey===key?(periodSortDirection==="asc"?"ascending":"descending"):"sort"}`}>{label}</button></th>;}
- const filtered=useMemo(()=>accounts.filter(a=>[a.account_code,a.name_ar,a.name_en].some(x=>x.toLowerCase().includes(query.trim().toLowerCase()))),[accounts,query]);
+ const filtered=useMemo(()=>{const needle=foldSearchText(query);return accounts.filter(a=>[a.account_code,a.name_ar,a.name_en].some(x=>foldSearchText(x).includes(needle)));},[accounts,query]);
  const sortedAccounts=useMemo(()=>[...filtered].sort((x,y)=>{const value=(row:Account):string=>accountSortKey==="name"?(ar?row.name_ar:(row.name_en||row.name_ar)):accountSortKey==="type"?row.account_type:accountSortKey==="posting"?(row.allow_posting?"1":"0"):row.account_code;const result=value(x).localeCompare(value(y),ar?"ar":"en",{numeric:true,sensitivity:"base"});return result*(accountSortDirection==="asc"?1:-1)||x.id.localeCompare(y.id);}),[filtered,accountSortKey,accountSortDirection,language]);
  const treasuryByAccount=new Map(treasuryLinks.map(l=>[l.gl_account_id,l]));
- const sortedCostCenters=useMemo(()=>[...costCenters.filter(c=>[c.code,c.name_ar,c.name_en||""] .some(v=>v.toLowerCase().includes(query.trim().toLowerCase())))].sort((x,y)=>{const value=(row:CostCenter):string=>costCenterSortKey==="name"?(ar?row.name_ar:(row.name_en||row.name_ar)):costCenterSortKey==="parent"?(costCenters.find(p=>p.id===row.parent_id)?.code||""):costCenterSortKey==="status"?(row.is_active?"1":"0"):row.code;const result=value(x).localeCompare(value(y),ar?"ar":"en",{numeric:true,sensitivity:"base"});return result*(costCenterSortDirection==="asc"?1:-1)||x.id.localeCompare(y.id);}),[costCenters,query,costCenterSortKey,costCenterSortDirection,language]);
+ const sortedCostCenters=useMemo(()=>[...costCenters.filter(c=>{const needle=foldSearchText(query);return [c.code,c.name_ar,c.name_en||""].some(v=>foldSearchText(v).includes(needle));})].sort((x,y)=>{const value=(row:CostCenter):string=>costCenterSortKey==="name"?(ar?row.name_ar:(row.name_en||row.name_ar)):costCenterSortKey==="parent"?(costCenters.find(p=>p.id===row.parent_id)?.code||""):costCenterSortKey==="status"?(row.is_active?"1":"0"):row.code;const result=value(x).localeCompare(value(y),ar?"ar":"en",{numeric:true,sensitivity:"base"});return result*(costCenterSortDirection==="asc"?1:-1)||x.id.localeCompare(y.id);}),[costCenters,query,costCenterSortKey,costCenterSortDirection,language]);
  const sortedPeriods=useMemo(()=>[...periods].sort((x,y)=>{const value=(row:Period):string=>periodSortKey==="code"?row.period_code:periodSortKey==="to"?row.end_date:periodSortKey==="status"?row.status:row.start_date;const result=value(x).localeCompare(value(y),ar?"ar":"en",{numeric:true,sensitivity:"base"});return result*(periodSortDirection==="asc"?1:-1)||x.id.localeCompare(y.id);}),[periods,periodSortKey,periodSortDirection,language]);
  const reversedJournalIds=new Set(journals.map(j=>j.reversal_of).filter((id):id is string=>!!id));
  const filteredJournals=useMemo(()=>{const term=journalSearch.trim().toLowerCase();return journals.filter(j=>(!dateRange.from||j.journal_date>=dateRange.from)&&(!dateRange.to||j.journal_date<=dateRange.to)&&(!term||[j.journal_number,shortDocumentNumber(j.journal_number),j.description||"",j.status].some(v=>String(v).toLowerCase().includes(term))));},[journals,dateRange,journalSearch]);
@@ -486,7 +497,7 @@ export default function AccountingPage({language,canWrite=false,canManageSetting
 
 
  return <section>
-  <div className="module-toolbar"><div><h2>{t.title}</h2><p>{t.subtitle}</p></div><div className="catalog-actions">{tab==="accounts"&&canManageSettings&&<><button className="catalog-button" disabled={saving} onClick={()=>void seedChart()}><BookOpen size={15}/>{t.seed}</button><button className="catalog-button primary" onClick={()=>{setError("");setEditingAccountId(null);setAccountDraft({code:"",nameAr:"",nameEn:"",type:"asset",normal:"debit",posting:true});setAccountModal(true);}}><Plus size={15}/>{t.addAccount}</button></>}</div></div>
+  <div className="module-toolbar"><div><h2>{t.title}</h2><p>{t.subtitle}</p></div></div>
   <div className="catalog-summary"><article><span>{t.countAccounts}</span><strong>{accounts.length}</strong></article><article><span>{t.countJournals}</span><strong>{journalTotals.totalCount||journals.length}</strong></article><article><span>{t.countPeriods}</span><strong>{periods.length}</strong></article></div>
   {notice&&<div className="auth-message success">{notice}</div>}{error&&<div className="auth-message error" role="alert">{error}</div>}
   {!accountsOnly&&<div className="inventory-tabs">{!accountsOnly&&<button className={tab==="reports"?"selected":""} onClick={()=>setTab("reports")}><BookOpen size={15} style={{verticalAlign:"middle",marginInlineEnd:6}}/>{t.reports}</button>}{!accountsOnly&&<button className={tab==="journals"?"selected":""} onClick={()=>setTab("journals")}><Calculator size={15} style={{verticalAlign:"middle",marginInlineEnd:6}}/>{t.journals}</button>}{!accountsOnly&&<button className={tab==="cost_centers"?"selected":""} onClick={()=>setTab("cost_centers")}><Calculator size={15} style={{verticalAlign:"middle",marginInlineEnd:6}}/>{t.costCenters}</button>}{!accountsOnly&&<button className={tab==="fixed_assets"?"selected":""} onClick={()=>setTab("fixed_assets")}><Calculator size={15} style={{verticalAlign:"middle",marginInlineEnd:6}}/>{ar?"الأصول الثابتة":"Fixed Assets"}</button>}{!accountsOnly&&<button className={tab==="periods"?"selected":""} onClick={()=>setTab("periods")}><CalendarDays size={15} style={{verticalAlign:"middle",marginInlineEnd:6}}/>{t.periods}</button>}{!accountsOnly&&<button className={tab==="budgets"?"selected":""} onClick={()=>setTab("budgets")}><Calculator size={15} style={{verticalAlign:"middle",marginInlineEnd:6}}/>{ar?"الموازنات التقديرية":"Budgets"}</button>}{(!hideAccounts)&&<button className={tab==="accounts"?"selected":""} onClick={()=>setTab("accounts")}><BookOpen size={15} style={{verticalAlign:"middle",marginInlineEnd:6}}/>{t.accounts}</button>}</div>}
