@@ -182,3 +182,6 @@ order by d.document_type, d.status;
 
 \echo 'DIAG receipt notes edit (temporary, read-only)'
 \ir diag_receipt_notes_edit.sql
+
+\echo 'DIAG2 receipt notes edit (temporary, read-only)'
+\ir diag_receipt_notes_edit.sql
