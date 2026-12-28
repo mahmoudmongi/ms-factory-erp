@@ -42,6 +42,14 @@ React 19 + Vite SPA (`src/`), Supabase/Postgres (`supabase/migrations/`, 498 fil
 - Amount + currency must be joined with U+00A0 (a normal space splits below ~70px in Chromium; U+2060 does not).
 - Pages are lazy chunks: verifying a built string means scanning every chunk the page loaded, not the entry asset.
 - Local `npm run build` has no Supabase URL without `.env.local` — visual checks need `preview-deploy.yml`.
+- `npx tsc -b` can pass falsely after a previous success (incremental, emits nothing): use `tsc -b --force`.
+- `React.lazy` receiving an undefined module namespace throws "reading 'default'", and the payload stays
+  resolved-with-undefined, so the boundary retry never recovers. All page imports now go through
+  `src/lib/lazyPage.ts`, which throws a `chunk-load` error naming the loader.
+- `dashboard_recent_document_display` took `total` from lines (ignoring tax + purchase additional cost) while
+  paid/outstanding came from `invoice_settlement_for_branch`; `20261227205000` makes the settlement engine the
+  single owner.
+- `check:party-balances-vouchers` requires the literal «قيد يومية» in the party statement labels.
 
 ## Financial periods (owner decision 2026-12-25)
 - Exactly one open period; `renew_open_financial_periods` extends it to `Cairo today + headroom` (default 90 days,
