@@ -1,7 +1,6 @@
 ---
 description: مراجعة منطق المحاسبة والقيود المزدوجة وأمان الصلاحيات قبل الـ commit
 mode: subagent
-model: openrouter/nvidia/nemotron-3-ultra-550b-a55b:free
 temperature: 0
 tools:
   write: false

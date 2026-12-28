@@ -1,7 +1,6 @@
 ---
 description: بناء وتعديل شاشات الإدخال وجداول القيود وفلاتر التقارير مع دعم RTL العربي
 mode: subagent
-model: openrouter/meta/muse-ember-1.1:free
 temperature: 0.1
 tools:
   write: true
