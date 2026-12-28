@@ -161,3 +161,23 @@ test('fifo allocation: ledger-account vouchers and posted vouchers are refused',
   );
   await db.close();
 });
+
+test('fifo allocation: the approved allocation passes the posting validator', async () => {
+  const db = await createTestDb();
+  await seed(db);
+  await asUser(db, USER_ID);
+  await db.exec(`select public.post_journal('${FUND_JOURNAL}')`);
+  const id = await draftReceipt(db, 'CR-FIFO-5', 6000);
+  await db.query(`select public.allocate_cash_document_fifo('${id}')`);
+  await db.query(`select public.approve_cash_document('${id}')`);
+  const { rows } = await db.query(`select public.post_cash_document('${id}') as journal`);
+  const { rows: doc } = await db.query(`select status, journal_id from public.cash_documents where id='${id}'`);
+  assert.equal(doc[0].status, 'posted');
+  assert.ok(doc[0].journal_id, 'posting wrote the journal');
+  const { rows: balanced } = await db.query(
+    `select coalesce(sum(debit),0) as debit, coalesce(sum(credit),0) as credit
+     from public.journal_lines where journal_id='${doc[0].journal_id}'`);
+  assert.equal(Number(balanced[0].debit), Number(balanced[0].credit));
+  assert.equal(Number(balanced[0].debit), 6000);
+  await db.close();
+});
