@@ -1,3 +1,15 @@
+## Layout facts that keep biting (2026-12-28)
+- `@media (min-width:761px)` used to force `td > .catalog-actions` to `flex-wrap: nowrap`,
+  which stretched tables with many row actions to ~2,100px inside `.panel.catalog-table-panel`
+  (`overflow-x:hidden`) — columns and buttons were unreachable at 902px. Fixed to `wrap`.
+- The owner rejects sideways scrolling to reach controls: phone section tab strips
+  (`.inventory-tabs:not(.report-tabs)`) now wrap into 2–4 compact rows, and
+  `.treasury-tab-actions` takes a full row (its search went 106px → 370px).
+- A bare `<small>` in a 12px table cell renders at 10px (browser `smaller`); card layers
+  now floor table-cell `small` at 11px (phone + tablet blocks, desktop untouched).
+- Playwright sweep of 14 screens × 390/430/902/1440 on Test: after the fixes only 30–32px
+  desktop-density action buttons remain flagged; zero console errors, zero HTTP ≥ 400.
+
 # MS Factory ERP — project memory
 
 > **Resume point for a new session:** `docs/project-knowledge/17-WORK-HANDOVER.md` (state, open items, rules).
