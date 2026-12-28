@@ -53,8 +53,12 @@ test('line edits on a posted journal stay allowed but are audited', async () => 
   const db = await createTestDb();
   await seed(db, 'posted');
 
-  await db.exec(`update public.journal_lines set debit=150, credit=0
-                  where journal_id='55555555-5555-5555-5555-555555555555' and debit=100`);
+  await db.exec(`
+    update public.journal_lines set debit=150, credit=0
+     where journal_id='55555555-5555-5555-5555-555555555555' and debit=100;
+    update public.journal_lines set credit=150
+     where journal_id='55555555-5555-5555-5555-555555555555' and credit=100;
+  `);
   const audited = (await db.query(`
     select count(*)::int n from public.audit_log
      where entity_type = 'journal_lines' and action = 'journal_line.update.posted_journal'
@@ -67,7 +71,10 @@ test('draft journals stay editable and the approved flag still allows the admin 
   await seed(db, 'draft');
 
   await db.exec(`update public.journals set description='تعديل مسودة' where id='55555555-5555-5555-5555-555555555555'`);
-  await db.exec(`update public.journal_lines set debit=150 where journal_id='55555555-5555-5555-5555-555555555555' and debit=100`);
+  await db.exec(`
+    update public.journal_lines set debit=150 where journal_id='55555555-5555-5555-5555-555555555555' and debit=100;
+    update public.journal_lines set credit=150 where journal_id='55555555-5555-5555-5555-555555555555' and credit=100;
+  `);
 
   // Flip to posted, then prove the documented escape hatch works inside one
   // transaction (this is how public.delete_operation_permanently removes an

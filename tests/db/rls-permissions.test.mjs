@@ -76,7 +76,8 @@ async function seed(db) {
     values ('${JOURNAL_A}','${ORG_ID}','${BRANCH_A}','J-RLS-A','2026-12-05','a','posted'),
            ('${JOURNAL_B}','${ORG_ID}','${BRANCH_B}','J-RLS-B','2026-12-05','b','posted');
     insert into public.journal_lines(journal_id,account_code,debit,credit,currency_code)
-    values ('${JOURNAL_A}','1000',100,0,'EGP'), ('${JOURNAL_B}','1000',100,0,'EGP');
+    values ('${JOURNAL_A}','1000',100,0,'EGP'), ('${JOURNAL_A}','3000',0,100,'EGP'),
+           ('${JOURNAL_B}','1000',100,0,'EGP'), ('${JOURNAL_B}','3000',0,100,'EGP');
     insert into public.stock_movements(organization_id,branch_id,warehouse_id,product_id,movement_date,movement_type,quantity_in,quantity_out,unit_cost,entered_quantity,unit_code,conversion_to_base)
     values ('${ORG_ID}','${BRANCH_A}','${WH_A}','${PRODUCT}','2026-12-01T10:00:00Z','purchase_in',10,0,5,10,'piece',1),
            ('${ORG_ID}','${BRANCH_B}','${WH_B}','${PRODUCT}','2026-12-01T10:00:00Z','purchase_in',20,0,5,20,'piece',1);
@@ -146,7 +147,7 @@ test('RLS semi-join policies: journal lines and movements follow their module ga
   const db = await openDb();
   await asUser(db, USERS.allPerms);
   const { rows: jl } = await db.query(`select count(*)::int as c from public.journal_lines`);
-  assert.equal(jl[0].c, 2);
+  assert.equal(jl[0].c, 4, 'all-perms user reads both journals, two balanced lines each');
   const { rows: sm } = await db.query(`select count(*)::int as c from public.stock_movements`);
   assert.equal(sm[0].c, 2);
   const { rows: cd } = await db.query(`select count(*)::int as c from public.cash_documents`);

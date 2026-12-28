@@ -66,7 +66,11 @@ async function seed(db) {
     values ('${INVOICE}','${ORG_ID}','${BRANCH_ID}','sales_invoice','SA-0002','2026-12-26','${PARTY}','EGP',1,'posted',0,'3 أطقم');
     insert into public.document_lines(id,document_id,product_id,quantity,unit_price,discount_amount,line_total)
     values ('${LINE}','${INVOICE}','${PRODUCT}',10,100,0,1000);
-    -- Production-style journal: AR line carries no party_id.
+    -- Legacy shape: a journal written before the attribution guard existed. The guard
+    -- now rejects this, so the fixture switches it off for the seed only.
+    alter table public.journal_lines disable trigger journal_lines_assert_integrity;
+    alter table public.sales_invoices disable trigger sales_invoices_assert_link;
+    alter table public.journals disable trigger journals_assert_integrity;
     insert into public.journals(id,organization_id,branch_id,journal_number,journal_date,description,status)
     values ('${JOURNAL}','${ORG_ID}','${BRANCH_ID}','SI-JV-SA-0002','2026-12-26','Sales invoice SA-0002','posted');
     insert into public.journal_lines(journal_id,account_code,account_id,party_id,debit,credit,currency_code,exchange_rate,description)
@@ -76,6 +80,9 @@ async function seed(db) {
            ('${JOURNAL}','1320','${ACCT['1320']}',null,0,400,'EGP',1,'Inventory issued');
     insert into public.sales_invoices(document_id,journal_id,posted_at)
     values ('${INVOICE}','${JOURNAL}',now());
+    alter table public.journal_lines enable trigger journal_lines_assert_integrity;
+    alter table public.sales_invoices enable trigger sales_invoices_assert_link;
+    alter table public.journals enable trigger journals_assert_integrity;
   `);
 }
 
@@ -119,5 +126,40 @@ test('editing only the notes of a posted invoice keeps it unpaid and keeps the c
   const original = await db.query(
     `select party_id from public.journal_lines where journal_id = '${JOURNAL}' and account_code = '1200'`);
   assert.equal(original.rows[0].party_id, PARTY, 'legacy AR line gains the invoice party');
+  await db.close();
+});
+
+test('a notes-only edit through the details path posts no journal at all', async () => {
+  const db = await createTestDb();
+  await seed(db);
+  await asSuperuser(db);
+  const before = await db.query(`select count(*)::int as n from public.journals`);
+
+  await asUser(db, USER_ID);
+  await db.exec(`
+    select public.edit_posted_sales_invoice_details(
+      p_invoice_id => '${INVOICE}',
+      p_due_date => '2027-01-25',
+      p_notes => 'ملاحظة عبر المسار الخفيف',
+      p_reason => 'تصحيح ملاحظة'
+    )
+  `);
+
+  const settle = await db.query(
+    `select payment_status, outstanding_amount from public.invoice_settlement_status where invoice_document_id = '${INVOICE}'`);
+  const audit = await db.query(
+    `select action from public.audit_log where entity_id = '${INVOICE}' and action = 'sales_invoice.details_edited_in_place'`);
+  assert.equal(settle.rows[0].payment_status, 'unpaid');
+  assert.equal(Number(settle.rows[0].outstanding_amount), 1000);
+  assert.equal(audit.rows.length, 1, 'the in-place edit must be audited');
+
+  await asSuperuser(db);
+  const after = await db.query(`select count(*)::int as n from public.journals`);
+  assert.equal(after.rows[0].n, before.rows[0].n, 'no reversal and no replacement journal may be created');
+
+  const doc = await db.query(`select notes, due_date from public.documents where id = '${INVOICE}'`);
+  assert.equal(doc.rows[0].notes, 'ملاحظة عبر المسار الخفيف');
+  assert.equal(new Date(doc.rows[0].due_date).toISOString().slice(0, 10), '2027-01-25');
+
   await db.close();
 });

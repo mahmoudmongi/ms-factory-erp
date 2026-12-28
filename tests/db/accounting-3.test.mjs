@@ -302,12 +302,12 @@ test('editing a posted sales invoice honours the header discount (ACC-H01)', asy
     values ('${LINE}','${INVOICE}','${PRODUCT}',10,100,50,950);
     insert into public.journals(id,organization_id,branch_id,journal_number,journal_date,description,status)
     values ('${JOURNAL}','${ORG_ID}','${BRANCH_A}','SI-JV-SI-H01-1','2026-12-05','Sales invoice SI-H01-1','posted');
-    insert into public.journal_lines(journal_id,account_code,account_id,debit,credit,currency_code,exchange_rate,description)
-    values ('${JOURNAL}','1200','${ACCT['1200']}',930,0,'EGP',1,'Accounts receivable'),
-           ('${JOURNAL}','4100','${ACCT['4100']}',0,1000,'EGP',1,'Sales revenue'),
-           ('${JOURNAL}','4110','${ACCT['4110']}',70,0,'EGP',1,'Sales discounts given'),
-           ('${JOURNAL}','5100','${ACCT['5100']}',400,0,'EGP',1,'Cost of goods sold'),
-           ('${JOURNAL}','1320','${ACCT['1320']}',0,400,'EGP',1,'Inventory issued');
+    insert into public.journal_lines(journal_id,account_code,account_id,party_id,debit,credit,currency_code,exchange_rate,description)
+    values ('${JOURNAL}','1200','${ACCT['1200']}','${PARTY}',930,0,'EGP',1,'Accounts receivable'),
+           ('${JOURNAL}','4100','${ACCT['4100']}',null,0,1000,'EGP',1,'Sales revenue'),
+           ('${JOURNAL}','4110','${ACCT['4110']}',null,70,0,'EGP',1,'Sales discounts given'),
+           ('${JOURNAL}','5100','${ACCT['5100']}',null,400,0,'EGP',1,'Cost of goods sold'),
+           ('${JOURNAL}','1320','${ACCT['1320']}',null,0,400,'EGP',1,'Inventory issued');
     insert into public.sales_invoices(document_id,journal_id,posted_at)
     values ('${INVOICE}','${JOURNAL}',now());
   `);

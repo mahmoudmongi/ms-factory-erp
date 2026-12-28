@@ -637,9 +637,9 @@ test('editing a posted purchase invoice honours the header discount (ACC-H02)', 
     values ('${LINE}','${INVOICE}','${PRODUCT}',10,100,50,950,10,10,0,'piece',1);
     insert into public.journals(id,organization_id,branch_id,journal_number,journal_date,description,status)
     values ('${JOURNAL}','${ORG_ID}','${BRANCH_A}','PI-JV-PI-H02E-1','2026-12-05','Supplier invoice','posted');
-    insert into public.journal_lines(journal_id,account_code,account_id,debit,credit,currency_code,exchange_rate,description)
-    values ('${JOURNAL}','1300','${ACCT['1300']}',930,0,'EGP',1,'Accepted inventory received'),
-           ('${JOURNAL}','2100','${ACCT['2100']}',0,930,'EGP',1,'Accounts payable');
+    insert into public.journal_lines(journal_id,account_code,account_id,party_id,debit,credit,currency_code,exchange_rate,description)
+    values ('${JOURNAL}','1300','${ACCT['1300']}',null,930,0,'EGP',1,'Accepted inventory received'),
+           ('${JOURNAL}','2100','${ACCT['2100']}','${PARTY}',0,930,'EGP',1,'Accounts payable');
     insert into public.purchase_invoices(document_id,purchase_order_id,warehouse_id,journal_id,posted_at)
     values ('${INVOICE}',null,'${WAREHOUSE}','${JOURNAL}',now());
     insert into public.purchase_invoice_allocations(invoice_line_id,receipt_line_id,quantity,unit_cost,unit_code,conversion_to_base)
@@ -782,9 +782,9 @@ test('posted purchase invoice warehouse edit succeeds when the stock is unconsum
     values ('${LINE}','${INVOICE}','${PRODUCT}',10,100,0,1000,10,10,0,'piece',1);
     insert into public.journals(id,organization_id,branch_id,journal_number,journal_date,description,status)
     values ('${JOURNAL}','${ORG_ID}','${BRANCH_A}','PI-JV-PI-WH-1','2026-12-05','Supplier invoice','posted');
-    insert into public.journal_lines(journal_id,account_code,account_id,debit,credit,currency_code,exchange_rate,description)
-    values ('${JOURNAL}','1300','${ACCT['1300']}',1000,0,'EGP',1,'Inventory'),
-           ('${JOURNAL}','2100','${ACCT['2100']}',0,1000,'EGP',1,'Accounts payable');
+    insert into public.journal_lines(journal_id,account_code,account_id,party_id,debit,credit,currency_code,exchange_rate,description)
+    values ('${JOURNAL}','1300','${ACCT['1300']}',null,1000,0,'EGP',1,'Inventory'),
+           ('${JOURNAL}','2100','${ACCT['2100']}','${PARTY}',0,1000,'EGP',1,'Accounts payable');
     insert into public.purchase_invoices(document_id,purchase_order_id,warehouse_id,journal_id,posted_at)
     values ('${INVOICE}',null,'${WH_A}','${JOURNAL}',now());
     insert into public.stock_movements(organization_id,branch_id,warehouse_id,product_id,movement_date,movement_type,quantity_in,quantity_out,unit_cost,source_document_id,created_by,entered_quantity,unit_code,conversion_to_base,journal_id)

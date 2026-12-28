@@ -49,6 +49,14 @@ const TRANSFER = randomUUID();
 async function seed(db) {
   await asSuperuser(db);
   await db.exec(`
+    -- Marker journals for aggregation only: single-sided lines are the fixture's point,
+    -- so the balance and attribution guards are off while the seed is written.
+    alter table public.journals disable trigger journals_assert_integrity;
+    alter table public.journal_lines disable trigger journal_lines_assert_integrity;
+    alter table public.sales_invoices disable trigger sales_invoices_assert_link;
+    alter table public.purchase_invoices disable trigger purchase_invoices_assert_link;
+  `);
+  await db.exec(`
     insert into public.organizations(id,code,name_ar,name_en,base_currency)
     values ('${ORG_ID}','C3TEST','اختبار تجميع','C3 Test','EGP'),
            ('${ORG_B}','C3OTHER','منظمة أخرى','Other Org','EGP');
@@ -142,6 +150,10 @@ async function seed(db) {
       ('${CD_PAY}','${ORG_ID}','${BRANCH_A}','payment','PAY-C3-1','2026-12-11','cash','${BOX1}','${SUPPLIER}','EGP',1,40,'draft',null);
     insert into public.cash_transfers(id,organization_id,branch_id,transfer_number,transfer_date,source_type,source_cash_box_id,destination_type,destination_cash_box_id,currency_code,exchange_rate,amount,status)
     values ('${TRANSFER}','${ORG_ID}','${BRANCH_A}','TR-C3-1','2026-12-12','cash','${BOX1}','cash','${BOX2}','EGP',1,60,'posted');
+    alter table public.journals enable trigger journals_assert_integrity;
+    alter table public.journal_lines enable trigger journal_lines_assert_integrity;
+    alter table public.sales_invoices enable trigger sales_invoices_assert_link;
+    alter table public.purchase_invoices enable trigger purchase_invoices_assert_link;
   `);
 }
 

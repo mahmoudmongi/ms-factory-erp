@@ -49,12 +49,15 @@ async function seed(db) {
       ('${WALLET_JOURNAL_ID}','${ORG_ID}','${BRANCH_ID}','JV-WALLET','2026-12-24','posted'),
       ('${CASH_JOURNAL_ID}','${ORG_ID}','${BRANCH_ID}','JV-CASH','2026-12-24','posted');
 
-    insert into public.journal_lines(journal_id,account_code,account_id,debit,credit,currency_code)
+    insert into public.parties(id,organization_id,party_code,name_ar,name_en,party_kind,credit_limit)
+    values ('11111111-1111-1111-1111-111111111111','${ORG_ID}','WALLET-P','طرف محفظة','Wallet party','customer',0);
+
+    insert into public.journal_lines(journal_id,account_code,account_id,party_id,debit,credit,currency_code)
     values
-      ('${WALLET_JOURNAL_ID}','1100','${CASH_GL}',500,0,'EGP'),
-      ('${WALLET_JOURNAL_ID}','1200','${RECEIVABLE_GL}',0,500,'EGP'),
-      ('${CASH_JOURNAL_ID}','1100','${CASH_GL}',100,0,'EGP'),
-      ('${CASH_JOURNAL_ID}','1200','${RECEIVABLE_GL}',0,100,'EGP');
+      ('${WALLET_JOURNAL_ID}','1100','${CASH_GL}',null,500,0,'EGP'),
+      ('${WALLET_JOURNAL_ID}','1200','${RECEIVABLE_GL}','11111111-1111-1111-1111-111111111111',0,500,'EGP'),
+      ('${CASH_JOURNAL_ID}','1100','${CASH_GL}',null,100,0,'EGP'),
+      ('${CASH_JOURNAL_ID}','1200','${RECEIVABLE_GL}','11111111-1111-1111-1111-111111111111',0,100,'EGP');
 
     insert into public.cash_documents(
       id,organization_id,branch_id,document_type,document_number,document_date,

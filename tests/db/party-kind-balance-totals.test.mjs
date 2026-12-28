@@ -56,7 +56,14 @@ async function openDb() {
            ('${J.c}','2100',200,0,'EGP','${SUPPLIER}'),
            ('${J.d}','2100',0,90,'EGP','${BOTH}'),
            ('${J.e}','1200',30,0,'EGP','${BOTH}'),
-           ('${J.f}','2100',0,50,'EGP','${SUB}');
+           ('${J.f}','2100',0,50,'EGP','${SUB}'),
+           -- offsetting suspense lines keep every marker journal balanced (the balance guard)
+           ('${J.a}','3900',0,400,'EGP',null),
+           ('${J.b}','3900',500,0,'EGP',null),
+           ('${J.c}','3900',0,200,'EGP',null),
+           ('${J.d}','3900',90,0,'EGP',null),
+           ('${J.e}','3900',0,30,'EGP',null),
+           ('${J.f}','3900',50,0,'EGP',null);
   `);
   return db;
 }

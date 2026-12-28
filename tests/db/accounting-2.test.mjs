@@ -150,10 +150,13 @@ test('journal posting succeeds for a balanced journal in an open period', async 
 test('manual journal direction is enforced, supplier debit stays allowed (ACC-H10)', async () => {
   const db = await openDb();
   const AP = randomUUID();
+  const SUPPLIER = randomUUID();
   await asSuperuser(db);
   await db.exec(`
     insert into public.chart_of_accounts(id,organization_id,account_code,name_ar,name_en,account_type,normal_balance)
     values ('${AP}','${ORG_ID}','2100','موردون','AP','liability','credit');
+    insert into public.parties(id,organization_id,party_code,name_ar,name_en,party_kind)
+    values ('${SUPPLIER}','${ORG_ID}','SUP-DIR','مورد اتجاه','Direction supplier','supplier');
   `);
   await asUser(db, USER_A);
   const mk = (number, debitId, creditId) => db.query(`
@@ -168,7 +171,11 @@ test('manual journal direction is enforced, supplier debit stays allowed (ACC-H1
     '23514',
   );
   // Debit to 2100 (settling/advancing a supplier) remains allowed (Q5).
-  const ok = await mk('JV-DIR-OK', AP, CASH_ID);
+  // 2100 is a control account: the line must name the supplier the debit advances.
+  const ok = await db.query(`
+    select public.create_journal_draft('${ORG_ID}','${BRANCH_A}','JV-DIR-OK','2026-12-09','direction test',
+      '[{"account_id":"${AP}","party_id":"${SUPPLIER}","debit":100,"credit":0},{"account_id":"${CASH_ID}","debit":0,"credit":100}]'::jsonb) as id
+  `);
   await db.exec(`select public.post_journal('${ok.rows[0].id}')`);
   await asSuperuser(db);
   const { rows } = await db.query(`select status,is_manual_entry from public.journals where id='${ok.rows[0].id}'`);
@@ -232,13 +239,14 @@ test('sales return credits only the net-of-header-discount share (ACC-H02)', asy
   await db.exec(`select public.post_sales_return('${rows[0].id}')`);
   await asSuperuser(db);
   const j = await db.query(`
-    select jl.account_code, jl.debit, jl.credit from public.sales_returns sr
+    select jl.account_code, jl.debit, jl.credit, jl.party_id from public.sales_returns sr
     join public.journal_lines jl on jl.journal_id = sr.journal_id
     where sr.id = '${rows[0].id}' order by jl.account_code, jl.id
   `);
   const byCode = code => j.rows.find(r => r.account_code === code);
   assert.equal(Number(byCode('4200').debit), 930, 'returns debit must be net of header discount');
   assert.equal(Number(byCode('1200').credit), 930, 'AR credit must be net of header discount');
+  assert.equal(byCode('1200').party_id, PARTY, 'the customer credit note must name the customer');
   assert.equal(Number(byCode('1320').debit), 400);
   assert.equal(Number(byCode('5100').credit), 400);
   await db.close();
@@ -423,12 +431,12 @@ test('editing a posted sales invoice recognises the 6120 discount account (ACC-H
     values ('${LINE}','${INVOICE}','${PRODUCT}',10,100,50,950);
     insert into public.journals(id,organization_id,branch_id,journal_number,journal_date,description,status)
     values ('${JOURNAL}','${ORG_ID}','${BRANCH_A}','SI-JV-SI-H01B-1','2026-12-05','Sales invoice SI-H01B-1','posted');
-    insert into public.journal_lines(journal_id,account_code,account_id,debit,credit,currency_code,exchange_rate,description)
-    values ('${JOURNAL}','1200','${ACCT['1200']}',930,0,'EGP',1,'Accounts receivable'),
-           ('${JOURNAL}','4100','${ACCT['4100']}',0,1000,'EGP',1,'Sales revenue'),
-           ('${JOURNAL}','6120','${ACCT['6120']}',70,0,'EGP',1,'Sales discounts given'),
-           ('${JOURNAL}','5100','${ACCT['5100']}',400,0,'EGP',1,'Cost of goods sold'),
-           ('${JOURNAL}','1320','${ACCT['1320']}',0,400,'EGP',1,'Inventory issued');
+    insert into public.journal_lines(journal_id,account_code,account_id,party_id,debit,credit,currency_code,exchange_rate,description)
+    values ('${JOURNAL}','1200','${ACCT['1200']}','${PARTY}',930,0,'EGP',1,'Accounts receivable'),
+           ('${JOURNAL}','4100','${ACCT['4100']}',null,0,1000,'EGP',1,'Sales revenue'),
+           ('${JOURNAL}','6120','${ACCT['6120']}',null,70,0,'EGP',1,'Sales discounts given'),
+           ('${JOURNAL}','5100','${ACCT['5100']}',null,400,0,'EGP',1,'Cost of goods sold'),
+           ('${JOURNAL}','1320','${ACCT['1320']}',null,0,400,'EGP',1,'Inventory issued');
     insert into public.sales_invoices(document_id,journal_id,posted_at)
     values ('${INVOICE}','${JOURNAL}',now());
     insert into public.permissions(code,description_ar,description_en)
@@ -691,12 +699,12 @@ test('editing a tax-bearing posted sales invoice is refused (ACC-H01c)', async (
     values ('${LINE}','${INVOICE}','${PRODUCT}',10,100,0,1000);
     insert into public.journals(id,organization_id,branch_id,journal_number,journal_date,description,status)
     values ('${JOURNAL}','${ORG_ID}','${BRANCH_A}','SI-JV-SI-H01C-1','2026-12-05','Sales invoice SI-H01C-1','posted');
-    insert into public.journal_lines(journal_id,account_code,account_id,debit,credit,currency_code,exchange_rate,description)
-    values ('${JOURNAL}','1200','${ACCT['1200']}',1140,0,'EGP',1,'Accounts receivable'),
-           ('${JOURNAL}','4100','${ACCT['4100']}',0,1000,'EGP',1,'Sales revenue'),
-           ('${JOURNAL}','2200','${ACCT['2200']}',0,140,'EGP',1,'Output VAT payable'),
-           ('${JOURNAL}','5100','${ACCT['5100']}',400,0,'EGP',1,'Cost of goods sold'),
-           ('${JOURNAL}','1320','${ACCT['1320']}',0,400,'EGP',1,'Inventory issued');
+    insert into public.journal_lines(journal_id,account_code,account_id,party_id,debit,credit,currency_code,exchange_rate,description)
+    values ('${JOURNAL}','1200','${ACCT['1200']}','${PARTY}',1140,0,'EGP',1,'Accounts receivable'),
+           ('${JOURNAL}','4100','${ACCT['4100']}',null,0,1000,'EGP',1,'Sales revenue'),
+           ('${JOURNAL}','2200','${ACCT['2200']}',null,0,140,'EGP',1,'Output VAT payable'),
+           ('${JOURNAL}','5100','${ACCT['5100']}',null,400,0,'EGP',1,'Cost of goods sold'),
+           ('${JOURNAL}','1320','${ACCT['1320']}',null,0,400,'EGP',1,'Inventory issued');
     insert into public.sales_invoices(document_id,journal_id,posted_at)
     values ('${INVOICE}','${JOURNAL}',now());
     insert into public.permissions(code,description_ar,description_en)

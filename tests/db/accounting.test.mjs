@@ -268,12 +268,12 @@ test('full edit of a posted direct sales invoice: quantity delta and header disc
     values ('${LINE}','${INVOICE}','${PRODUCT}',10,100,50,950,'piece',1);
     insert into public.journals(id,organization_id,branch_id,journal_number,journal_date,description,status)
     values ('${JOURNAL}','${ORG_ID}','${BRANCH_A}','SI-JV-SI-H15-1','2026-12-05','Sales invoice SI-H15-1','posted');
-    insert into public.journal_lines(journal_id,account_code,account_id,debit,credit,currency_code,exchange_rate,description)
-    values ('${JOURNAL}','1200','${ACCT['1200']}',930,0,'EGP',1,'Accounts receivable'),
-           ('${JOURNAL}','4100','${ACCT['4100']}',0,1000,'EGP',1,'Sales revenue'),
-           ('${JOURNAL}','4110','${ACCT['4110']}',70,0,'EGP',1,'Sales discounts given'),
-           ('${JOURNAL}','5100','${ACCT['5100']}',400,0,'EGP',1,'Cost of goods sold'),
-           ('${JOURNAL}','1320','${ACCT['1320']}',0,400,'EGP',1,'Inventory issued');
+    insert into public.journal_lines(journal_id,account_code,account_id,party_id,debit,credit,currency_code,exchange_rate,description)
+    values ('${JOURNAL}','1200','${ACCT['1200']}','${PARTY}',930,0,'EGP',1,'Accounts receivable'),
+           ('${JOURNAL}','4100','${ACCT['4100']}',null,0,1000,'EGP',1,'Sales revenue'),
+           ('${JOURNAL}','4110','${ACCT['4110']}',null,70,0,'EGP',1,'Sales discounts given'),
+           ('${JOURNAL}','5100','${ACCT['5100']}',null,400,0,'EGP',1,'Cost of goods sold'),
+           ('${JOURNAL}','1320','${ACCT['1320']}',null,0,400,'EGP',1,'Inventory issued');
     insert into public.sales_invoices(document_id,warehouse_id,journal_id,posted_at)
     values ('${INVOICE}','${WAREHOUSE}','${JOURNAL}',now());
     insert into public.sales_invoice_allocations(invoice_line_id,delivery_line_id,quantity,unit_cost)
@@ -518,9 +518,9 @@ test('full edit of a posted purchase invoice: product change, added line, header
     values ('${LINE}','${INVOICE}','${PRODUCT_A}',10,100,0,1000,10,10,0,'piece',1);
     insert into public.journals(id,organization_id,branch_id,journal_number,journal_date,description,status)
     values ('${JOURNAL}','${ORG_ID}','${BRANCH_A}','PI-JV-PI-H14-1','2026-12-05','Supplier invoice','posted');
-    insert into public.journal_lines(journal_id,account_code,account_id,debit,credit,currency_code,exchange_rate,description)
-    values ('${JOURNAL}','1300','${ACCT['1300']}',980,0,'EGP',1,'Accepted inventory received'),
-           ('${JOURNAL}','2100','${ACCT['2100']}',0,980,'EGP',1,'Accounts payable');
+    insert into public.journal_lines(journal_id,account_code,account_id,party_id,debit,credit,currency_code,exchange_rate,description)
+    values ('${JOURNAL}','1300','${ACCT['1300']}',null,980,0,'EGP',1,'Accepted inventory received'),
+           ('${JOURNAL}','2100','${ACCT['2100']}','${PARTY}',0,980,'EGP',1,'Accounts payable');
     insert into public.purchase_invoices(document_id,purchase_order_id,warehouse_id,journal_id,posted_at)
     values ('${INVOICE}',null,'${WAREHOUSE}','${JOURNAL}',now());
     insert into public.purchase_invoice_allocations(invoice_line_id,receipt_line_id,quantity,unit_cost,unit_code,conversion_to_base)
