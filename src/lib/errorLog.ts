@@ -40,7 +40,7 @@ export type ErrorCategory = "network" | "chunk-load" | "validation" | "database"
 
 export function classifyError(message: string): { category: ErrorCategory; level: string } {
   if (/ResizeObserver loop|AbortError|aborted/i.test(message)) return { category: "runtime", level: "warning" };
-  if (/ChunkLoadError|dynamically imported module|Importing a module script failed|Failed to fetch dynamically/i.test(message)) return { category: "chunk-load", level: "warning" };
+  if (/ChunkLoadError|dynamically imported module|Importing a module script failed|Failed to fetch dynamically|Page module is empty or has no default export/i.test(message)) return { category: "chunk-load", level: "warning" };
   if (/Failed to fetch|NetworkError|Load failed|Network request failed|fetch.*network/i.test(message)) return { category: "network", level: "warning" };
   if (/42501|permission denied|not authorized|forbidden/i.test(message)) return { category: "permission", level: "error" };
   if (/PGRST|PostgREST|23503|23505|23514|foreign key|violates/i.test(message)) return { category: "database", level: "error" };

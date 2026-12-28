@@ -177,9 +177,15 @@ test('display metrics: recent documents and party aging expose server totals', a
   await asUser(db, USER_A);
   const { rows: recent } = await db.query(`select * from public.dashboard_recent_document_display('${BRANCH_A}',array['${SI1}'::uuid])`);
   const { rows: lines } = await db.query(`select sum(line_total) as total from public.document_lines where document_id='${SI1}'`);
-  const { rows: doc } = await db.query(`select header_discount_amount from public.documents where id='${SI1}'`);
+  const { rows: doc } = await db.query(`select header_discount_amount, tax_amount from public.documents where id='${SI1}'`);
   assert.equal(recent.length,1);
-  assert.equal(Number(recent[0].total),Math.max(0,Number(lines[0].total)-Number(doc[0].header_discount_amount||0)));
+  // The dashboard total is the settlement amount (tax included), not the pre-tax line net.
+  assert.equal(Number(recent[0].total),Math.max(0,Number(lines[0].total)-Number(doc[0].header_discount_amount||0)+Number(doc[0].tax_amount||0)));
+  // The row must not contradict itself: total and outstanding come from the same
+  // settlement engine, so a settled invoice can never show a total below the remaining.
+  const { rows: settlement } = await db.query(`select invoice_total from public.invoice_settlement_for_branch('${BRANCH_A}',p_invoice_ids=>array['${SI1}'::uuid])`);
+  if (settlement.length) assert.equal(Number(recent[0].total), Number(settlement[0].invoice_total));
+  assert.ok(Number(recent[0].total) >= Number(recent[0].outstanding ?? 0));
   const { rows: display } = await db.query(`select * from public.report_party_aging_display('${BRANCH_A}','2026-12-31')`);
   const { rows: source } = await db.query(`select * from public.report_party_aging_summary('${BRANCH_A}','2026-12-31')`);
   assert.equal(Number(display[0].metrics.count),source.length);
