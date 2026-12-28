@@ -1,7 +1,6 @@
 ---
 description: بديل بصري لقراءة الفواتير المصوّرة والمائلة والجداول المتداخلة ومراجعة لقطات شاشة الواجهة
 mode: subagent
-model: openrouter/nvidia/nemotron-3.5-super-vl:free
 temperature: 0
 tools:
   write: false
