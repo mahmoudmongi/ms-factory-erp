@@ -966,14 +966,19 @@ html[data-theme="dark"] .metric-card .metric-icon { background: color-mix(in srg
    labeled widths — never stacked or squeezed into a narrow column. */
 @media (min-width: 761px) {
   html body #root .table-wrap td > .catalog-actions {
-    display: inline-flex !important; flex-wrap: wrap !important;
-    gap: 6px; align-items: center; justify-content: flex-end;
+    display: inline-flex !important; flex-wrap: nowrap !important;
+    gap: 6px; align-items: center;
   }
   html body #root .table-wrap td > .catalog-actions > * {
     flex: 0 0 auto !important; width: auto !important; min-width: 0;
   }
   html body #root .table-wrap td:has(> .catalog-actions),
   html body #root .table-wrap td:has(> .catalog-button) { white-space: nowrap; }
+}
+/* Tablets only (761–1099px): narrow landscape viewports cannot hold the
+   longest action groups on one line; let them wrap so buttons stay reachable. */
+@media (min-width: 761px) and (max-width: 1099px) {
+  html body #root .table-wrap td > .catalog-actions { flex-wrap: wrap !important; justify-content: flex-end; }
 }
 
 /* Compact filter bars (final layer): filters must never eat the screen.
