@@ -1,6 +1,6 @@
 -- Read-only diagnostic for the owner report (2026-12-28): editing notes on a
 -- receipt voucher marked an unpaid invoice as settled (example: مكتب Hero).
--- SELECT only. Safe to run on Production.
+-- SELECT only. Runs on Test through test-sql-read.yml.
 
 \echo '== 1. parties matching hero =='
 select id, party_code, name_ar, name_en, party_kind
@@ -9,9 +9,13 @@ where name_ar ilike '%hero%' or name_en ilike '%hero%'
 limit 10;
 
 \echo '== 2. recent posted-voucher edits (audit log) =='
-select a.created_at, a.action, a.entity_id, a.actor_id,
+select a.created_at, a.action, a.entity_id,
+       p.name_ar as party_name,
+       cd.document_number,
        a.before_data, a.after_data
 from public.audit_log a
+left join public.cash_documents cd on cd.id = a.entity_id
+left join public.parties p on p.id = cd.party_id
 where a.entity_type = 'cash_documents'
   and a.action in ('treasury.voucher.edited', 'treasury.voucher.header.updated')
 order by a.created_at desc
