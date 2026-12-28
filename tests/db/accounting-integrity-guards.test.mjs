@@ -194,3 +194,28 @@ test('a valid invoice posting and allocation still commit', async () => {
   assert.equal(Number(check.rows[0].links), 1);
   await db.close();
 });
+
+test('a sales invoice cannot be posted with a zero or negative line price', async () => {
+  const db = await createTestDb();
+  const ctx = await seed(db);
+  const { invoice } = await invoiceFixture(db, ctx, { number: 'SI-ZERO', party: ctx.customer, controlParty: ctx.customer, journalNumber: 'J-ZERO' });
+  await asSuperuser(db);
+  await db.exec(`update public.documents set status = 'draft' where id = '${invoice}'`);
+  await db.exec(`update public.document_lines set unit_price = 0, line_total = 0 where document_id = '${invoice}'`);
+  await expectReject(() => db.exec(`update public.documents set status = 'posted' where id = '${invoice}'`), 'posting a zero-price sales invoice', '23514');
+});
+
+test('a draft sales invoice keeps its zero price placeholder', async () => {
+  const db = await createTestDb();
+  const ctx = await seed(db);
+  const invoice = randomUUID();
+  await asSuperuser(db);
+  await db.exec(`
+    insert into public.documents(id,organization_id,branch_id,document_type,document_number,document_date,party_id,currency_code,exchange_rate,status,header_discount_amount)
+    values ('${invoice}','${ORG_ID}','${BRANCH_ID}','sales_invoice','SI-DRAFTZERO','2026-12-05','${ctx.customer}','EGP',1,'draft',0);
+    insert into public.document_lines(id,document_id,product_id,quantity,unit_price,discount_amount,line_total)
+    values ('${randomUUID()}','${invoice}','${ctx.product}',5,0,0,0);
+  `);
+  const { rows } = await db.query(`select status from public.documents where id = '${invoice}'`);
+  assert.equal(rows[0].status, 'draft');
+});
