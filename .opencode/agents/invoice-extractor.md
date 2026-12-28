@@ -1,7 +1,6 @@
 ---
 description: استخراج بيانات الفواتير وكشوف الحساب بصيغة JSON ثابتة
 mode: subagent
-model: openrouter/meta/muse-ember-1.1:free
 temperature: 0
 tools:
   write: false
