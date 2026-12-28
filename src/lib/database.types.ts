@@ -1563,6 +1563,7 @@ export type Database = {
           party_kind: string
           payment_terms_days: number
           phone: string | null
+          phones: string[]
           tax_number: string | null
         }
         ComputedFields: never
@@ -1583,6 +1584,7 @@ export type Database = {
           party_kind: string
           payment_terms_days?: number
           phone?: string | null
+          phones?: string[]
           tax_number?: string | null
         }
         Update: {
@@ -1602,6 +1604,7 @@ export type Database = {
           party_kind?: string
           payment_terms_days?: number
           phone?: string | null
+          phones?: string[]
           tax_number?: string | null
         }
         Relationships: [

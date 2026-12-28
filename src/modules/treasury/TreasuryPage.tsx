@@ -126,7 +126,7 @@ export default function TreasuryPage({language,canWrite=false,canSetup=false,vou
   if(query.trim())q=q.ilike("search_text","%"+query.trim()+"%");
   if(dateRange.from)q=q.gte("document_date",dateRange.from);
   if(dateRange.to)q=q.lte("document_date",dateRange.to);
-  return q.order(voucherSortColumn(),{ascending:voucherSortAscending(),nullsFirst:false}).order("id",{ascending:true});
+  return q.order(voucherSortColumn(),{ascending:voucherSortAscending(),nullsFirst:false}).order("document_date",{ascending:false}).order("document_number",{ascending:false});
  }
  async function loadVoucherRegisterPage(scope:{branchId:string}){
   const types=vouchersOnly?(voucherSide==="receipt"?["receipt","supplier_refund"]:["payment","customer_refund"]):null;

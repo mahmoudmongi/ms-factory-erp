@@ -38,7 +38,7 @@ export default function MovementTimelinePage({ language, canSalesWrite, canPurch
     subtitle: ar ? "كل الفواتير والسندات والتحويلات مرتبة من الأحدث للأقدم. افتح أي حركة لعرض تفاصيلها، وألغِها أو استعدها وفق حالتها، أو احذفها نهائياً عند الحاجة." : "All invoices, vouchers and transfers newest first. Open any operation for its details, cancel or restore it according to its status, or delete it permanently when needed.",
     total: ar ? "إجمالي الحركات" : "Total operations", posted: ar ? "مرحّلة" : "Posted", cancelled: ar ? "ملغية" : "Cancelled", drafts: ar ? "مسودات / معتمدة" : "Drafts / approved",
     kind: ar ? "النوع" : "Type", date: ar ? "التاريخ" : "Date", number: ar ? "الرقم" : "Number", party: ar ? "الطرف" : "Party", amount: ar ? "المبلغ" : "Amount", status: ar ? "الحالة" : "Status", actions: ar ? "الإجراءات" : "Actions",
-    all: ar ? "الكل" : "All", search: ar ? "بحث برقم المستند أو الطرف" : "Search document number or party",
+    all: ar ? "الكل" : "All", search: ar ? "بحث بالرقم أو الطرف أو التاريخ أو المبلغ" : "Search number, party, date or amount",
     cancelOp: ar ? "إلغاء الحركة" : "Cancel operation", restore: ar ? "استعادة" : "Restore", deleteFinal: ar ? "حذف نهائي" : "Delete permanently",
     confirmCancel: ar ? "تأكيد الإلغاء" : "Confirm cancel", confirmRestore: ar ? "تأكيد الاستعادة" : "Confirm restore", confirmDelete: ar ? "تأكيد الحذف النهائي" : "Confirm permanent deletion",
     deleteWarning: ar ? "ستُحذف هذه الحركة نهائياً مع كل آثارها المحاسبية والمخزنية والنقدية المرتبطة بها، ولا يمكن التراجع عن الحذف.": "This operation will be permanently deleted with all its accounting, stock and cash effects. Deletion cannot be undone.",
@@ -101,7 +101,8 @@ export default function MovementTimelinePage({ language, canSalesWrite, canPurch
     return rows.filter(row =>
       (kindFilter === "all" || row.kind === kindFilter) &&
       (statusFilter === "all" || row.status === statusFilter) &&
-      (!q || row.number.toLowerCase().includes(q) || shortDocumentNumber(row.number).toLowerCase().includes(q) || row.party.toLowerCase().includes(q)));
+      (!q || row.number.toLowerCase().includes(q) || shortDocumentNumber(row.number).toLowerCase().includes(q) || row.party.toLowerCase().includes(q)
+        || row.date.includes(q) || (row.amount !== null && Math.abs(row.amount).toFixed(2).includes(q)) || (row.subType || "").toLowerCase().includes(q)));
   }, [rows, kindFilter, statusFilter, search]);
 
   function cancelAvailable(row: Row) {
