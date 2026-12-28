@@ -1,7 +1,6 @@
 ---
 description: كتابة الـ API واستعلامات SQL ومنطق القيود وتصليح الأخطاء في نظام الـ ERP
 mode: subagent
-model: openrouter/recursive/flint-v1.1:free
 temperature: 0
 tools:
   write: true
