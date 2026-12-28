@@ -326,3 +326,28 @@ React 19 + Vite SPA (`src/`), Supabase/Postgres (`supabase/migrations/`, 498 fil
   first. `cash_documents` CHECK forces `payment_method='cash' ⇒ cash_box_id set, bank NULL`.
   Call `create_cash_document_draft` **as the authenticated user** (auth.uid() required), not as
   superuser. `min(uuid)` does not exist.
+
+## Invoice party attribution is the root of "invoice became settled" (learned 2026-12-28)
+- The AR (1200) / AP (2100) line of an invoice journal **must carry `party_id` at posting**.
+  `private.invoice_manual_settlement_pools()` treats every posted, party-tagged 1200/2100 line
+  that is not a document's current journal (and is not a voucher/return journal) as a **manual
+  settlement**, and `party_balances()` adds the same lines as movements. A party-less original
+  journal plus a party-tagged edit reversal therefore credits the customer the invoice amount:
+  the invoice is FIFO-settled as paid and the party balance drops to 0.
+- Owner report 2026-12-28 (SA-0002 / «حسام مكتب Hero», 18,360): fixed at the source by
+  `20261228180000_invoice_party_attribution_fix` (data repair of null party on 1200/2100 invoice
+  journals + attribution in `post_sales_invoice_impl`/`post_purchase_invoice_impl` + defensive
+  set inside the posted-edit impls) and `20261228190000_fix_sales_posting_party_values` (the first
+  migration added a column to one row of a multi-row VALUES list and broke posting).
+  Both applied to Test and Production 2026-12-28.
+- Rejected alternative (do not resurrect): excluding edit reversals from the two readers via
+  `audit_log.before_data.journal_id`. One owner per value — attribute at posting.
+- `public.dashboard_party_balance_totals` now splits by `parties.party_kind` (customers → 1200 side,
+  suppliers/subcontractors → 2100 side), not by balance sign; it is SECURITY DEFINER because the
+  parties RLS hides rows from dashboard.view-only roles. `20261228160000`.
+- After that repair Production ties exactly: GL 1200 155,219.00 = customer balances;
+  GL 2100 −59,703.72 = suppliers −167.52 + subcontractors −59,536.20. The dashboard «مستحق
+  الموردين» shows **gross** 65,378.70, i.e. it does not net 5,674.98 of supplier *debit*
+  (advance) balances (فلاير اكسبريس 5,000 + مصنع Hook 674.98) — owner decision pending.
+- Open refinement, not a duplicate fix: invoice journals written *before* this migration for
+  documents whose number does not follow `SI-JV-<number>` stay party-less.
