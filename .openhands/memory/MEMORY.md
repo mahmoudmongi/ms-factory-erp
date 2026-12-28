@@ -301,3 +301,28 @@ React 19 + Vite SPA (`src/`), Supabase/Postgres (`supabase/migrations/`, 498 fil
 - Party statement load: 7 sequential round trips → 3 (independent reads together, journal
   fallback only for posted documents without lines; Production has 0 such documents) plus a
   `party-statement:<user>:<org>:<branch>:<party>` cache (TTL 30s) invalidated by realtime.
+
+## Voucher settlement + invoice outstanding (learned 2026-12-28)
+- **Invoice open amount has one owner: `public.dashboard_invoice_outstanding(branch_id, as_of_date)`**
+  (columns: invoice_id, document_type, party_id, document_date, due_date, exchange_rate,
+  invoice_total, remaining, paid_amount, returned_amount, refunded_amount, document_number,
+  currency_code; **no branch_id in the output**). It nets voucher allocations **plus** posted
+  returns, refunds and manual-journal FIFO settlements. Recomputing "lines − discount −
+  allocations" overstates it: `private.validate_cash_document_allocations_impl` then rejects
+  approval with «Invoice outstanding balance changed after returns or settlements».
+- `private.document_net_amount` does **not** exist on Test; the real helpers are
+  `private.document_net_amounts(org, date)`, `private.invoice_settlement_amounts()`,
+  `private.invoice_manual_settlement_pools()`, `private.invoice_paid_amount(uuid)`.
+- Voucher FIFO settlement: `public.allocate_cash_document_fifo(uuid)` deletes and rebuilds the
+  voucher's allocations oldest-first (document_date, document_number, id) and returns
+  `{allocated, invoices, leftover}`; refuses account-matched, posted, and party-less vouchers.
+- Posting a voucher does **not** require allocations equal to the amount — `post_cash_document_impl`
+  only posts the control account (1200 receipt / 2100 payment), so a receipt without invoices is a
+  legitimate advance. `voucherHasValidMatch` in the UI agrees.
+- `npm run build` fails without `MSF_ALLOW_QA_TEST_DATABASE=1` because `prebuild` runs `check:all`
+  and `check:env-isolation` treats `.env.local` pointing at Test as an error.
+- DB test seeding facts: `document_lines` has **no** `line_no`/`description`/`warehouse_id` and
+  `product_id` is NOT NULL → seed `units_of_measure` + `product_types` (org+code FK) + `products`
+  first. `cash_documents` CHECK forces `payment_method='cash' ⇒ cash_box_id set, bank NULL`.
+  Call `create_cash_document_draft` **as the authenticated user** (auth.uid() required), not as
+  superuser. `min(uuid)` does not exist.
