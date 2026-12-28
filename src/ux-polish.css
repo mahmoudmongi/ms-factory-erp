@@ -966,8 +966,8 @@ html[data-theme="dark"] .metric-card .metric-icon { background: color-mix(in srg
    labeled widths — never stacked or squeezed into a narrow column. */
 @media (min-width: 761px) {
   html body #root .table-wrap td > .catalog-actions {
-    display: inline-flex !important; flex-wrap: nowrap !important;
-    gap: 6px; align-items: center;
+    display: inline-flex !important; flex-wrap: wrap !important;
+    gap: 6px; align-items: center; justify-content: flex-end;
   }
   html body #root .table-wrap td > .catalog-actions > * {
     flex: 0 0 auto !important; width: auto !important; min-width: 0;
@@ -1727,20 +1727,39 @@ html body #root .catalog-actions input.catalog-search {
     flex: 1 1 150px;
     min-width: 0;
   }
-  /* Section tab rows stay on one swipeable line like the workspace tabs.
-     Wrapping 6–9 modules into three chip rows pushed registers far below
-     the fold; labels keep their natural width and scroll horizontally. */
+  /* Section tab rows wrap on phones: a sideways swipe to reach a chip that
+     sits off screen is not an affordance the owner accepts, and the hidden
+     scroller made the last tabs look missing. Labels keep their own width and
+     stack into two to four compact rows. */
   html body #root .inventory-tabs:not(.report-tabs) {
-    flex-wrap: nowrap !important;
-    overflow-x: auto !important;
-    overscroll-behavior-inline: contain;
-    -webkit-overflow-scrolling: touch;
-    scrollbar-width: thin;
-    padding-bottom: 4px;
+    flex-wrap: wrap !important;
+    overflow-x: visible !important;
+    row-gap: 5px;
+    padding-bottom: 2px;
   }
   html body #root .inventory-tabs:not(.report-tabs) > * {
     flex: 0 0 auto !important;
     min-width: max-content !important;
+  }
+  /* Keep wrapped chips compact so nine modules cost three rows, not four,
+     while every chip stays a 34px touch target. */
+  html body #root .inventory-tabs:not(.report-tabs) > button {
+    padding: 6px 9px !important;
+    font-size: 12.5px !important;
+    min-height: 34px !important;
+  }
+  /* The treasury tab strip ends with its own action group; once the chips wrap
+     that group needs a full row of its own instead of being pushed off screen. */
+  html body #root .inventory-tabs .treasury-tab-actions {
+    flex: 1 1 100% !important;
+    min-width: 0 !important;
+    margin-inline-start: 0;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+  }
+  html body #root .inventory-tabs .treasury-tab-actions .user-search {
+    flex: 1 1 100%;
+    min-width: 0;
   }
   /* The sort-direction toggle must stay a small square button beside
      its select, not stretch across a whole filter row. */
@@ -1877,6 +1896,10 @@ html body #root .one-step-line .one-step-discount input { width: 100%; min-width
     min-width: 0;
     max-width: 100%;
   }
+  /* A bare <small> inherits the browser's 0.833em and lands at 10px inside a
+     12px card cell — below the 11px floor this layout promises. */
+  .table-wrap tbody small, .table-container tbody small,
+  .report-table-wrap tbody small, .data-grid-wrap tbody small { font-size: 11px; }
   /* Plain-text code cells clip instead of ever pushing the card sideways;
      cells holding buttons/controls keep their natural one-line layout. */
   .table-wrap:not(.document-detail-lines) tbody td.document-number:not(:has(button, input, select, .catalog-actions)),
@@ -3270,6 +3293,8 @@ html body #root [data-global-filter-group-hidden="true"] { display: none !import
     min-width: 0;
     max-width: 100%;
   }
+  .table-wrap tbody small, .table-container tbody small,
+  .report-table-wrap tbody small, .data-grid-wrap tbody small { font-size: 11px; }
   /* Plain-text code cells clip instead of ever pushing the card sideways;
      cells holding buttons/controls keep their natural one-line layout. */
   .table-wrap:not(.document-detail-lines) tbody td.document-number:not(:has(button, input, select, .catalog-actions)),
