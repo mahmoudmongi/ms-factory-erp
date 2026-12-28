@@ -561,7 +561,7 @@ export default function TreasuryPage({language,canWrite=false,canSetup=false,vou
    }
    if(result.error)throw result.error;
    const createdId=String(result.data??"");
-   const outcome=intent==="post"&&createdId?await allocateAndPostVoucher(createdId,!accountMode&&!orderMode):"";
+   const outcome=intent==="post"&&createdId?await allocateAndPostVoucher(createdId,!accountMode&&!orderMode&&!draft.invoice_id):"";
    setModal(null);setNotice(outcome||t.saved);invalidateQueryCache("treasury-reference:");await load(true);
   }catch(e){setError(getDatabaseError(e,language));}finally{setSaving(false);}
  }
