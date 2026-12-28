@@ -26,7 +26,10 @@ Every entry carries evidence. Nothing here is inferred from a build result.
 - **Evidence:** `has_function_privilege('anon', …, 'EXECUTE')` = true (Test) / false (Production).
 - **Impact:** an unauthenticated caller can reach a cost helper; it fails inside for lack of auth, but the
   surface should not exist.
-- **Fix:** `revoke execute … from anon`; re-run `test:db`.
+- **STATUS: FIXED (2026-12-28) — production workflow `52242790546`, Test workflow `52242022487`.**
+  Migration `20261227204500_revoke_anon_additional_cost_helper.sql` revokes from `anon` and `public` and
+  grants `authenticated` explicitly. Live check after apply: Test and Production both report
+  **0 anon-executable routines** while `authenticated` keeps EXECUTE. Guard: `tests/db/table-privileges.test.mjs`.
 
 ## ISSUE-003 — `private` schema is EXECUTE-able by `authenticated`
 - **Severity:** P2 (defence in depth)
@@ -73,15 +76,27 @@ Every entry carries evidence. Nothing here is inferred from a build result.
 - **Where:** `public.error_logs`: `Cannot read properties of undefined (reading 'default')` ×16 in 30 days,
   plus `{"message":""}` ×7.
 - **Impact:** an unhandled client exception on some screen; the user may see an empty panel.
-- **Next step:** pull the full rows (url/user-agent/metadata columns) to identify the screen, reproduce
-  on Test, then fix with a guard.
-- **Tests:** regression check on the identified screen after the fix.
+- **Diagnosis (2026-12-28):** the full rows resolve the source — stack starts inside React at
+  `react-vendor-*.js` with componentStack `Lazy > Suspense`, page `?page=dashboard` (also `?page=warehouses`),
+  Android Chrome. So a **lazy page chunk resolved to a module without a component**: React reads
+  `module.default` off an undefined namespace and throws. The cached promise stays resolved-with-undefined,
+  so the boundary "try again" button could never recover — the section stayed dead until a manual reload.
+- **STATUS: FIXED (2026-12-28) — deployed in `index-Buu_aO5v.js` (production deploy `52242920280`).**
+  `src/lib/lazyPage.ts` wraps every page import, validates the module, and throws
+  «Page module is empty or has no default export (…loader…)» — classified as `chunk-load`, so the boundary
+  shows «إعادة تحميل التطبيق», the existing `vite:preloadError` recovery also fires, and the log names the
+  page that failed. The underlying asset corruption itself was not reproducible (no error after
+  2026-12-27T23:16), so this removes the dead end instead of guessing at the transport.
+- **Tests:** `typecheck` + `check:all` + `build`; live bundle contains the guard string.
 
 ## ISSUE-009 — Test frontend runtime error `ClipboardCheck is not defined`
 - **Severity:** P2
 - **Where:** `public.error_logs` on Test, ×10.
 - **Impact:** a missing import breaks a copy/share action at runtime.
-- **Next step:** `grep -rn "ClipboardCheck" src` to find the file that uses it without importing it.
+- **STATUS: NOT REPRODUCIBLE / ALREADY FIXED (2026-12-28).** All 10 rows are from a single 49-minute window on
+  **2026-12-17** (08:21–09:10) and none since; `src/modules/production/QualityPage.tsx` imports
+  `ClipboardCheck` from `lucide-react` and there is no other reference in `src`. Production never logged it.
+  Left closed as a stale-deployment artefact — no code change needed, re-open only if a new row appears.
 
 ## ISSUE-010 — One production statement timeout
 - **Severity:** P3
@@ -150,8 +165,11 @@ Every entry carries evidence. Nothing here is inferred from a build result.
 - **Cause:** 25 parties carry 169 orphan 1200/2100 lines (net +164,274.00); most are legitimate
   Manager-imported manual journals, but they are indistinguishable from defects on screen.
 - **Impact:** the owner cannot tell a real balance from a bookkeeping artefact.
-- **Fix:** expose the orphan/manual part on the statement (label «تسويات يدوية / مستورد») and reconcile
-  the largest gaps one by one with the owner.
+- **PARTIAL (2026-12-28):** the statement now shows the composition of the balance — «فواتير / سندات /
+  قيود يدوية» totals in the statement toolbar (reusing existing classes, ar+en) — and manual journals are
+  labelled «قيد يومية يدوي/مستورد» instead of a generic «قيد يومية». The owner can therefore see, per party,
+  which part of the balance no document explains. Reconciliation of the largest gaps is still open and needs
+  the owner's decision; the guard `check:party-balances-vouchers` stays green (it requires the «قيد يومية» label).
 
 ## ISSUE-018 — Settlement total ≠ document total on Test (P3, TEST ONLY)
 - **Severity:** P3 (Test data; Production verified clean: 252 invoices, 0 differences)
@@ -160,8 +178,16 @@ Every entry carries evidence. Nothing here is inferred from a build result.
   Visible symptom: dashboard row «فاتورة شراء 101» shows total 500 with remaining 3,125.
 - **Impact:** on Test only; but it proves the UI mixes two sources (total from lines, remaining from the
   settlement engine) and can show a contradictory row whenever they disagree.
-- **Fix:** display the total from the same source as the remaining (single owner), and classify the
-  companion-journal cost as a separate visible line.
+- **STATUS: FIXED (2026-12-28) — production `52242790546`, Test `52242134145`.** Migration
+  `20261227205000_recent_document_total_single_source.sql`: `dashboard_recent_document_display` takes the
+  amount from `invoice_settlement_for_branch` and only falls back to lines for documents the settlement
+  engine does not cover. Side effect that mattered more: the old expression also ignored **tax** and
+  purchase additional cost, so a VAT invoice displayed a pre-tax total (Test fixture: 950 lines − 20 discount
+  + 70 tax now shows 1,000, not 930).
+- **Verification (live, authenticated):** Production 50 recent rows → 0 rows with `total < remaining` and
+  0 rows where `total ≠ paid + remaining`; Test 40 rows → same, 0.
+- **Test:** `tests/db/report-aggregates-2.test.mjs` now asserts total = lines − discount + tax and that it
+  never falls below the remaining.
 
 ---
 
