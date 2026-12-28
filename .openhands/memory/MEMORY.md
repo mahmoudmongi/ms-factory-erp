@@ -268,3 +268,24 @@ React 19 + Vite SPA (`src/`), Supabase/Postgres (`supabase/migrations/`, 498 fil
   the journal it replaces, so check `journals.reversal_of` before claiming a double posting.
 - Verify such fixes with a `tests/db` case that asserts `party_balances` follows the revised invoice;
   production check = GL 1200 total unchanged + the affected party balances.
+
+## Mobile/CSS verification without a login (learned 2026-12-28)
+- Chromium lives at `/usr/bin/chromium`. `--window-size=390` is clamped to a 500px
+  viewport, so measure through CDP instead: launch with `--remote-debugging-port=9222`,
+  drive it from Node (built-in `WebSocket`), call `Emulation.setDeviceMetricsOverride`
+  and `Runtime.evaluate`. A copied-CSS harness in `/tmp` plus the real markup from a
+  component is enough to measure overflow/tap targets/font sizes.
+- Harness pages MUST carry `<meta name="viewport" content="width=device-width,initial-scale=1">`;
+  without it mobile emulation keeps a 980px layout viewport and `(max-width:760px)` never matches.
+- Card text overlap root cause: a nested `white-space:nowrap` span inside a card cell
+  overflows horizontally and paints over the neighbouring field (measured 289px spill at
+  390px). Guard lives in both card layers (`max-width:760px` and `761–1024px`): every
+  descendant of a non-`.document-number` cell wraps with `overflow-wrap:anywhere`.
+- `.hint-select.is-empty::after` renders the empty hint with `nowrap` + ellipsis; long hints
+  (e.g. «اختر أمر إنتاج أو أمر تصنيع») are clipped in narrow fields — phones now clamp to 2 lines.
+- The global "contains" row filter only rendered when a page had `.erp-period-bar`; it now has
+  three modes (hidden / portaled into the chip row / own full-width row) so it is never inside
+  a horizontally scrolling strip.
+- Party statement load: 7 sequential round trips → 3 (independent reads together, journal
+  fallback only for posted documents without lines; Production has 0 such documents) plus a
+  `party-statement:<user>:<org>:<branch>:<party>` cache (TTL 30s) invalidated by realtime.
