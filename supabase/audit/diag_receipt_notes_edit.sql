@@ -3,7 +3,7 @@
 
 \echo 'A) all documents of Hero party'
 select d.id, d.document_type, d.document_number, d.document_date, d.status,
-       d.amount, d.notes, d.created_at
+       d.notes, d.created_at
 from public.documents d
 join public.parties p on p.id = d.party_id
 where p.name_ar ilike '%hero%' or p.name_en ilike '%hero%'
