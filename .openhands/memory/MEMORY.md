@@ -245,3 +245,18 @@ React 19 + Vite SPA (`src/`), Supabase/Postgres (`supabase/migrations/`, 498 fil
 - context7 is not installed in this environment (no MCP server, no skill). For "latest code" use
   `source-driven-development` + fetch the official docs page with curl (postgresql.org page per
   construct: sql-createfunction, ddl-rowsecurity, sql-createview, queries-with) and quote it.
+
+## Posted-invoice edits and party balances (learned 2026-12-27)
+- `party_balances()` counts invoice amounts from `private.document_net_amounts` **plus** every posted
+  1200/2100 line that carries a `party_id` and is not the current journal of a document. So an edit flow
+  that leaves the original journal party-tagged but writes its reversal/replacement without `party_id`
+  makes the invoice count twice — a fully paid invoice shows a balance equal to the invoice.
+- Both edit paths had this gap: `private.edit_posted_sales_invoice_impl` (reversal insert missing the
+  `party_id` column, replacement JSON missing the key) and `private.edit_posted_purchase_invoice_impl`
+  (2100). Fixed in `20261227203000_posted_edit_preserve_party_attribution.sql`; that migration also
+  repairs rows already written. Note `pg_get_functiondef()` returns no trailing `;` — append it when
+  copying a live body into a migration.
+- A second `-ADJ-` journal for the same invoice is **not** automatically a duplicate: each edit reverses
+  the journal it replaces, so check `journals.reversal_of` before claiming a double posting.
+- Verify such fixes with a `tests/db` case that asserts `party_balances` follows the revised invoice;
+  production check = GL 1200 total unchanged + the affected party balances.
