@@ -351,3 +351,23 @@ React 19 + Vite SPA (`src/`), Supabase/Postgres (`supabase/migrations/`, 498 fil
   (advance) balances (فلاير اكسبريس 5,000 + مصنع Hook 674.98) — owner decision pending.
 - Open refinement, not a duplicate fix: invoice journals written *before* this migration for
   documents whose number does not follow `SI-JV-<number>` stay party-less.
+
+## Accounting integrity guards (2026-12-28)
+- `supabase/migrations/20261228200000_accounting_integrity_guards.sql` installs **deferred constraint
+  triggers** (`journals_assert_integrity`, `journal_lines_assert_integrity`, `sales_invoices_assert_link`,
+  `purchase_invoices_assert_link`, `cash_document_allocations_assert_integrity`). They only inspect rows
+  written in the same transaction, so existing legacy rows are never re-validated and nothing blocks a
+  deploy. They reject: unbalanced posted journal (>0.01), a 1200/2100 line with `party_id is null`, an
+  invoice whose journal control line lacks the invoice party or the document net, an allocation whose
+  invoice belongs to another party.
+- Consequence: any writer must now set `party_id` on control lines — including manual journals
+  (`AccountingPage` gained a per-line party picker) and reversals of old party-less journals. Four
+  Manager-era posted 2100 lines still have no party and cannot be reversed from the UI until attributed:
+  `MF-584E12F185F741`, `MGR-ADJ-DUP-RV-77`, `MGR-ADJ-EMB-COST-REV`, `MGR-RV-77`.
+- Notes-only edits of a posted **sales** invoice now go through `public.edit_posted_sales_invoice_details`
+  (in place, no journal) — the reversal path `edit_posted_sales_invoice` must not be used for note/date
+  only changes, because a reversal credit on 1200 used to be counted as a payment.
+- `parties.phones text[]` (primary stays `phone`); the trimmed party column list is duplicated in
+  `src/lib/referencePreload.ts` and `scripts/check-reference-preload.mjs` and both must stay identical.
+- `cash_voucher_register_page` now tie-breaks same-day vouchers by `document_number desc` (was uuid) and
+  searches amount + date; production DB is ~40 MB total (audit_log 1.9 MB is the largest table).
