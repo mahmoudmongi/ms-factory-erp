@@ -1008,25 +1008,49 @@ html body #root .erp-period-filter { display: block; margin: 8px 0; }
    one swipeable strip (see the max-width:760px block below). */
 .report-filter-fields { display: contents; }
 html body #root .erp-period-dates input:not([type="checkbox"]):not([type="radio"]) { width: 165px; min-height: 36px !important; padding: 6px 10px !important; }
-/* Date controls always read dd/mm/yyyy while keeping the native picker. */
-.erp-date-shell { position: relative; display: block; width: 100%; min-width: 0; }
-.erp-date-shell > input[type="date"] { width: 100%; }
-.erp-date-shell .erp-date-face {
-  position: absolute;
-  left: 10px;
-  top: 50%;
-  transform: translateY(-50%);
+/* Date controls always read dd/mm/yyyy — including while editing, which the
+   native field could not guarantee because Chromium follows the browser locale.
+   A masked text field is the visible control; the real date input stays in the
+   shell (invisible) so the calendar button can open the native picker. */
+.erp-date-shell { position: relative; display: flex; align-items: center; gap: 2px; width: 100%; min-width: 0; }
+.erp-date-shell > input.erp-date-text {
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
   direction: ltr;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+}
+.erp-date-shell > input.erp-date-text::placeholder { color: var(--erp-muted); }
+.erp-date-shell > input.erp-date-native {
+  position: absolute;
+  inset-inline-end: 2px;
+  bottom: 2px;
+  width: 1px;
+  min-width: 0;
+  height: 1px;
+  padding: 0;
+  border: 0;
+  opacity: 0;
   pointer-events: none;
-  font: inherit;
-  color: var(--erp-text);
-  white-space: nowrap;
 }
-.erp-date-shell[data-empty="true"] .erp-date-face { color: var(--erp-muted); }
-.erp-date-shell:not(.is-focused) > input[type="date"]::-webkit-datetime-edit { color: transparent; }
-@media (max-width: 380px) {
-  .erp-date-shell .erp-date-face { left: 6px; font-size: 12px; }
+.erp-date-shell > .erp-date-pick {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--erp-muted);
+  cursor: pointer;
 }
+.erp-date-shell > .erp-date-pick:hover:not(:disabled) { color: var(--erp-text); background: color-mix(in srgb, currentColor 12%, transparent); }
+.erp-date-shell > .erp-date-pick:disabled { opacity: 0.5; cursor: default; }
+.erp-date-shell > .erp-date-pick > svg { width: 15px; height: 15px; }
 html body #root .erp-period-dates .erp-date-shell { flex: 1; min-width: 0; }
 html body #root .erp-period-dates .erp-date-shell input { width: 100% !important; }
 @media (max-width: 760px) {

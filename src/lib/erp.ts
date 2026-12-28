@@ -405,6 +405,12 @@ export function getDatabaseError(error: unknown, language: "ar" | "en"): string 
   if (/only posted purchase invoices can be edited/i.test(diagnostic)) {
     return language === "ar" ? "يمكن تعديل الفاتورة المرحلة فقط من هذا المسار. حدّث الشاشة لرؤية حالة الفاتورة الحالية." : "Only a posted purchase invoice can be edited this way. Refresh the screen to see the invoice's current status.";
   }
+  if (/voucher amount must equal total allocations|mixed-source voucher total cannot change/i.test(diagnostic)) {
+    return language === "ar" ? "مبلغ السند لا يطابق مجموع توزيعه على الفواتير أو الحسابات. أعد توزيع السند من شاشة التوزيع بحيث يساوي المبلغ، أو اترك المبلغ كما هو وعدّل الملاحظات فقط." : "The voucher amount does not match its allocation across invoices/accounts. Re-match the voucher so the totals agree, or keep the amount and edit the notes only.";
+  }
+  if (/tender total does not match the voucher amount|posted voucher journal link is missing/i.test(diagnostic)) {
+    return language === "ar" ? "بيانات السند غير متسقة مع قيده المحاسبي: مجموع بنود الدفع لا يساوي المبلغ، أو السند مرحّل بلا قيد مرتبط (سندات مستوردة غالباً). لا يمكن تعديل المبلغ أو المصدر من هنا؛ عدّل الملاحظات أو راجع القيد أولاً." : "The voucher does not agree with its journal: tender lines do not add up to the amount, or the posted voucher has no journal link (usually imported). The amount/source cannot be changed here; edit the notes or review the journal first.";
+  }
   if (code === "23514") {
     return language === "ar" ? "البيانات المدخلة لا تستوفي قواعد التحقق (مثل قيم سالبة أو كمية أو سعر غير منطقي أو حالة غير مسموحة). راجع الحقول المدخلة ثم حاول مرة أخرى." : "The entered data violates a validation rule (such as a negative value, an invalid quantity/price or a disallowed state). Review the fields and try again.";
   }
