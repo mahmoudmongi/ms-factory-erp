@@ -41,7 +41,7 @@ export default function MovementTimelinePage({ language, canSalesWrite, canPurch
     all: ar ? "الكل" : "All", search: ar ? "بحث بالرقم أو الطرف أو التاريخ أو المبلغ" : "Search number, party, date or amount",
     cancelOp: ar ? "إلغاء الحركة" : "Cancel operation", restore: ar ? "استعادة" : "Restore", deleteFinal: ar ? "حذف نهائي" : "Delete permanently",
     confirmCancel: ar ? "تأكيد الإلغاء" : "Confirm cancel", confirmRestore: ar ? "تأكيد الاستعادة" : "Confirm restore", confirmDelete: ar ? "تأكيد الحذف النهائي" : "Confirm permanent deletion",
-    deleteWarning: ar ? "ستُحذف هذه الحركة نهائياً مع كل آثارها المحاسبية والمخزنية والنقدية المرتبطة بها، ولا يمكن التراجع عن الحذف.": "This operation will be permanently deleted with all its accounting, stock and cash effects. Deletion cannot be undone.",
+    deleteWarning: ar ? "ستُحذف هذه الحركة نهائياً مع كل آثارها المحاسبية والمخزنية والنقدية المرتبطة بها، ولا يمكن التراجع عن الحذف.": "This operation will be permanently deleted with all its accounting, stock and cash effects. Deletion cannot be undone.", deletePostedHint: ar ? "الحركة المرحّلة لا تُحذف ولا تُعدّل. صحّحها بمستند عكسي: مرتجع كامل لنفس الفاتورة (مبيعات أو مشتريات) أو قيد عكسي من شاشة الحسابات." : "A posted operation cannot be deleted or edited. Correct it with a reversing document: a full return for the same invoice (sales or purchase) or a reversing journal from the accounting screen.",
     shareL: ar ? "مشاركة PDF" : "Share PDF",
     cancel: ar ? "إلغاء" : "Cancel", empty: ar ? "لا توجد حركات مطابقة." : "No matching operations.", loading: ar ? "جارٍ تحميل الحركات…" : "Loading operations…",
     done: ar ? "تم تنفيذ الإجراء بنجاح." : "Operation completed successfully.",
@@ -285,6 +285,7 @@ export default function MovementTimelinePage({ language, canSalesWrite, canPurch
               {cancelAvailable(row) && <button type="button" className="catalog-button" disabled={busyKey === key} onClick={() => setConfirm({ key, action: "cancel" })} title={t.cancelOp} aria-label={t.cancelOp}><Ban size={15}/>{t.cancelOp}</button>}
               {restoreAvailable(row) && <button type="button" className="catalog-button" disabled={busyKey === key} onClick={() => setConfirm({ key, action: "restore" })} title={t.restore} aria-label={t.restore}><RotateCcw size={15}/>{t.restore}</button>}
               {writer && (row.status === "draft" || row.status === "cancelled") && <button type="button" className="catalog-button icon-only-action" disabled={busyKey === key} onClick={() => setConfirm({ key, action: "delete" })} title={t.deleteFinal} aria-label={t.deleteFinal}><Trash2 size={15}/></button>}
+              {writer && row.status === "posted" && <button type="button" className="catalog-button icon-only-action" disabled title={t.deletePostedHint} aria-label={t.deletePostedHint}><Trash2 size={15}/></button>}
               {!writer && "—"}
             </>}
             {isConfirm && <>

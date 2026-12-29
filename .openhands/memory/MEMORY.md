@@ -371,3 +371,18 @@ React 19 + Vite SPA (`src/`), Supabase/Postgres (`supabase/migrations/`, 498 fil
   `src/lib/referencePreload.ts` and `scripts/check-reference-preload.mjs` and both must stay identical.
 - `cash_voucher_register_page` now tie-breaks same-day vouchers by `document_number desc` (was uuid) and
   searches amount + date; production DB is ~40 MB total (audit_log 1.9 MB is the largest table).
+
+## Owner's "why was this reversed?" questions (2026-12-29)
+- Two Manager-era reversal pairs look like unexplained reversals in the UI but net to zero:
+  embroidery subcontract cost `MF-584E12F185F741` (Dr 1310/Cr 2100, 5,664, شكري اسعد, MGR-PO-28)
+  vs `MGR-ADJ-EMB-COST-REV` (Manager reversed an unapproved automatic embroidery cost), and
+  duplicate receipt `MGR-RV-77` (605) vs `MGR-ADJ-DUP-RV-77`. The four 2100 lines were party-less;
+  `20261229090000_attribute_legacy_party_less_control_lines` attributes them (balances unchanged).
+- `JV-PRET-MGR-20261224` was created 2026-12-24 to move imported return cost 6400→2100 and reversed the
+  next day (`REV-JV-PRET-MGR-20261224`, "المرتجع مسجل في مستندات Manager") because `MGR-PR-3` already
+  carries its own journal `MGR-MJ-DN2-3`. Do not "fix" that pair again.
+- Visual-review path on Test that works without the edge function (CORS blocks localhost):
+  create a temp `auth.users`+`auth.identities`+`profiles`+`user_roles` row with a bcrypt password,
+  sign in from a `public/dev-*.html` helper page using supabase-js `signInWithPassword` (session lands in
+  the same localStorage key), and add `server.allowedHosts: [".all-hands.dev"]` to `vite.config.ts`.
+  Delete the helper page and the temp user afterwards.
