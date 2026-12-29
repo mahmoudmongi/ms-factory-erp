@@ -84,20 +84,30 @@ export default function DateInput({ value, onChange, onFocus, onBlur, onKeyDown,
   };
 
   const typeText = (event: ChangeEvent<HTMLInputElement>) => {
-    const masked = maskOf(event.target.value);
-    setText(masked);
-    if (!masked) {
-      pickDate("");
-      return;
-    }
-    const next = isoFromMask(masked);
-    if (next) pickDate(next);
+    const input = event.target;
+    const raw = input.value.replace(/[^\d/]/g, "").slice(0, 10);
+    const atEnd = (input.selectionStart ?? raw.length) >= input.value.length;
+    // Appending to a well-formed value (or typing digits only) keeps the mask;
+    // any edit inside the value keeps the characters and separators exactly as
+    // typed. Re-deriving the mask from all digits on every keystroke used to
+    // shift the segments left, so editing "12" silently rewrote the year.
+    const appending = atEnd && raw.length > text.length && raw.startsWith(text);
+    const next = appending || !raw.includes("/") ? maskOf(raw) : raw;
+    setText(next);
+    const nextIso = isoFromMask(next);
+    if (nextIso) pickDate(nextIso);
+    else if (!next) pickDate("");
   };
 
   const finish = () => {
     setOpen(false);
-    if (!text) pickDate("");
-    else if (!isoFromMask(text)) setText(elementValue(iso));
+    if (!text) {
+      pickDate("");
+      return;
+    }
+    const parsed = isoFromMask(text);
+    if (!parsed) setText(elementValue(iso));
+    else if (parsed !== iso) pickDate(parsed);
   };
 
   return (
