@@ -2061,3 +2061,10 @@ Dependabot alerts → Enable (لا تُفعّل Dependabot security updates لأ
 - المتبقي: `documents` 232 · `document_lines` 350 · `journals` 1244 · `stock_movements` 464 · `parties` 38 · `products` 73 · `subcontract_jobs` 29.
 - السبب: **مراجع دائرية** بين `documents`/`stock_movements`/`sales_invoices`/`purchase_returns` تمنع الحذف حتى بعد 12 دورة، و`DISABLE TRIGGER ALL` ممنوع (triggers نظام المفاتيح)، و`TRUNCATE ... CASCADE` يجرف المنشأة/الفروع/المستخدمين.
 - الحل المعتمد للخطوة القادمة: (1) تصدير الجداول الأساسية (organizations, branches, chart_of_accounts, warehouses, units_of_measure, product_types, cash_boxes, bank_accounts, wallet_accounts, profiles, user_roles) إلى JSON، (2) `TRUNCATE` لكل جداول public بـ CASCADE، (3) إعادة إدخال الأساسيات، (4) بدء الاستيراد. البديل الأضيق: تعطيل قيود FK عبر `session_replication_role = replica` (مسموح للمالك) وهذا هو الأسرع.
+
+## 2026-12-29 — Test نظيف تمامًا وجاهز للاستيراد ✅
+- الحل: `set session_replication_role = replica` ثم حذف كل جداول الحركة (تجاوز المراجع الدائرية)، ثم `origin` وإعادة التحقق.
+- النتيجة: documents 0 · journals 0 · journal_lines 0 · cash_documents 0 · stock_movements 0 · parties 0 · products 0 · subcontract_jobs 0.
+- البيانات الأساسية محفوظة: organizations 2 · chart_of_accounts 78 (+3 حسابات Manager ناقصة) · warehouses · units_of_measure · cash_boxes/bank/wallet · profiles.
+- ملاحظة تقنية: `chart_of_accounts.name_en` عمود NOT NULL — أي حساب جديد لازم name_ar و name_en معًا.
+- التالي: استيراد البيانات الأساسية (أطراف وأصناف) ثم المستندات على Test.
