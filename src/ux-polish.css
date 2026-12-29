@@ -1707,7 +1707,7 @@ html body #root td .catalog-actions > .catalog-button:not(.icon-only-action) {
 /* Search inputs with a leading icon: the text must clear the icon.
    Specificity must beat the global input padding !important rule
    (html body #root input:not(...) pads every input 10px 12px). */
-html body #root .catalog-actions .user-search .catalog-search,
+html body #root .user-search .catalog-search.catalog-search,
 html body #root .catalog-actions input.catalog-search {
   padding-inline-start: 34px !important;
 }

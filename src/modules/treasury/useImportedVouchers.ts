@@ -38,6 +38,13 @@ export function useImportedVouchers({ language, side, dateRange, search, isActiv
         const lines = await fetchRowsInChunks<any>((chunk) => (supabase as any).from("journal_lines").select("journal_id,account_code,debit,credit,party_id,currency_code").in("journal_id", chunk), heads.map((head) => head.id));
         if (cancelled || lines.error) return;
         const allLines = (lines.data || []) as any[];
+        const partyIds = [...new Set(allLines.map((line) => line.party_id).filter(Boolean))] as string[];
+        const partiesResult = partyIds.length
+          ? await fetchRowsInChunks<any>((chunk) => (supabase as any).from("parties").select("id,name_ar,name_en").in("id", chunk), partyIds)
+          : { data: [], error: null };
+        if (cancelled) return;
+        const partyNames = new Map<string, string>(((partiesResult.data || []) as any[]).map((party) => [party.id, `${party.name_ar || ""} ${party.name_en || ""}`.trim()]));
+        const term = search.trim().toLowerCase();
         setRows(heads.map((head) => {
           const journalLines = allLines.filter((line) => line.journal_id === head.id);
           const cashLine = journalLines.find((line) => line.account_code === "1100") || journalLines[0];
@@ -63,7 +70,14 @@ export function useImportedVouchers({ language, side, dateRange, search, isActiv
             subcontract_job_id: null,
             imported: true as const,
           };
-        }).filter((row) => row.amount > 0 && (!search.trim() || [row.document_number, row.notes].some((value) => value.toLowerCase().includes(search.trim().toLowerCase())))));
+        }).filter((row) => row.amount > 0 && (!term || [
+          row.document_number,
+          row.notes,
+          row.party_id ? partyNames.get(row.party_id) || "" : "",
+          row.document_date,
+          row.document_date.split("-").reverse().join("/"),
+          String(row.amount),
+        ].some((value) => value.toLowerCase().includes(term)))));
       } catch { if (!cancelled) setRows([]); }
     })();
     return () => { cancelled = true; };
