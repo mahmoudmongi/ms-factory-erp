@@ -3802,4 +3802,4 @@ html[data-theme="dark"] body #root .permission-actions > label em[data-level="wr
   html body #root .document-detail-modal .catalog-form-actions > button { min-height: 46px; }
 }
 
-.statement-account-tag { display: block; margin-top: 2px; font-size: 0.78rem; color: var(--muted-text, #6b7280); }
+.statement-account-cell { font-size: 0.8rem; color: var(--muted-text, #6b7280); white-space: nowrap; }
