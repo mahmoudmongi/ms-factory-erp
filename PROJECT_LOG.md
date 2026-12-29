@@ -2055,3 +2055,9 @@ Dependabot alerts → Enable (لا تُفعّل Dependabot security updates لأ
 ## 2026-12-29 — قرارات المالك لخطة إعادة البناء + محاولة تنظيف Test
 - القرارات: (1) أوامر الإنتاج الـ28 كلها **تصنيع لدى الغير** وتظهر في شاشة التصنيع (subcontract_jobs) — لا أوامر إنتاج داخلي. (2) فواتير الخدمات الـ27 تُستورد **قيودًا محاسبية** مرتبطة بأوامر التصنيع لدى الغير (المسار الأنسب: تكلفة تصنيع لدى الغير + مراحل تشغيل خارجية، بلا مستند شراء وهمي). (3) تُضاف حسابات Manager الناقصة إلى دليل الحسابات بنفس الأسماء لتسهيل المطابقة. (4) التنفيذ يبدأ على **Test** بعد تنظيفه بالكامل، ثم يُنقل للإنتاج بعد المطابقة.
 - محاولة تنظيف Test: `DELETE` فشل لسببين — **قيد الحماية على القيود المرحّلة** (`guard_posted_journal` يرفض DELETE) و**قيود المفاتيح الأجنبية** بالترتيب. المطلوب: `ALTER TABLE ... DISABLE TRIGGER ALL` + ترتيب الأبناء قبل الآباء. لم يُحذف أي صف (before == after) فـTest سليم كما هو.
+
+## 2026-12-29 — تنظيف Test: تقدم جزئي + سبب التوقف
+- تم حذف: `journal_lines` (0) و`cash_documents` (0) مبدئيًا، مع الإبقاء على المنشأة/الفروع/المستخدمين/دليل الحسابات/المخازن/الوحدات.
+- المتبقي: `documents` 232 · `document_lines` 350 · `journals` 1244 · `stock_movements` 464 · `parties` 38 · `products` 73 · `subcontract_jobs` 29.
+- السبب: **مراجع دائرية** بين `documents`/`stock_movements`/`sales_invoices`/`purchase_returns` تمنع الحذف حتى بعد 12 دورة، و`DISABLE TRIGGER ALL` ممنوع (triggers نظام المفاتيح)، و`TRUNCATE ... CASCADE` يجرف المنشأة/الفروع/المستخدمين.
+- الحل المعتمد للخطوة القادمة: (1) تصدير الجداول الأساسية (organizations, branches, chart_of_accounts, warehouses, units_of_measure, product_types, cash_boxes, bank_accounts, wallet_accounts, profiles, user_roles) إلى JSON، (2) `TRUNCATE` لكل جداول public بـ CASCADE، (3) إعادة إدخال الأساسيات، (4) بدء الاستيراد. البديل الأضيق: تعطيل قيود FK عبر `session_replication_role = replica` (مسموح للمالك) وهذا هو الأسرع.
