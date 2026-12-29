@@ -90,7 +90,7 @@ button:disabled { opacity: .58; cursor: not-allowed; pointer-events: none; }
 .eyebrow { color: var(--erp-muted); font-weight: 650; }
 .module-toolbar {
   align-items: center;
-  margin: 2px 0 10px;
+  margin: 2px 0 8px;
 }
 .module-toolbar h2 { color: var(--erp-text); font-size: clamp(20px, 1.5vw, 24px); letter-spacing: -.2px; }
 /* Section heading inside a table panel (registered items, unit list, sales
@@ -120,7 +120,7 @@ button:disabled { opacity: .58; cursor: not-allowed; pointer-events: none; }
 .settings-nav button {
   box-shadow: var(--erp-shadow);
 }
-.panel { padding: clamp(14px, 1.6vw, 21px); }
+.panel { padding: clamp(10px, 1vw, 14px); }
 .panel-heading h2 { color: var(--erp-text); }
 .panel-heading p, .metric-top, .metric-card small { color: var(--erp-muted); }
 .metric-card strong, .catalog-summary strong { color: var(--erp-text); font-variant-numeric: tabular-nums; }
@@ -1237,7 +1237,7 @@ html body #root .catalog-summary article span { font-size: 12px !important; line
 html body #root .catalog-summary article strong { font-size: 16px !important; margin-top: 1px !important; line-height: 1.2 !important; }
 html body #root .catalog-summary article strong span { font-size: 16px !important; display: inline !important; color: inherit; }
 /* Dashboard metric boxes follow the same compact rhythm. */
-html body #root .metric-card { padding: 14px 16px !important; min-height: 0 !important; border-radius: 11px !important; }
+html body #root .metric-card { padding: 9px 12px !important; min-height: 0 !important; border-radius: 11px !important; }
 html body #root .metric-card > span, html body #root .metric-card > small { font-size: 11px !important; line-height: 1.35 !important; }
 html body #root .metric-card strong { font-size: 16px !important; margin-top: 2px !important; line-height: 1.25 !important; }
 .metric-card .metric-pending{display:inline-block;width:64px;height:.95em;border-radius:6px;background:linear-gradient(90deg,var(--erp-surface-soft,#eef2f7) 25%,#dfe6ef 37%,var(--erp-surface-soft,#eef2f7) 63%);background-size:400% 100%;animation:metricPendingSweep 1.3s ease-in-out infinite;}
