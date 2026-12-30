@@ -2101,7 +2101,15 @@ html body #root .one-step-line .one-step-discount input { width: 100%; min-width
     padding: 8px 10px; margin: 0 0 6px; border: 1px solid var(--erp-border);
     border-radius: 11px; background: var(--erp-surface);
   }
-  .document-detail-lines tbody td { border: 0; padding: 1px 0; min-width: 0; overflow-wrap: anywhere; font-size: 12px; line-height: 1.5; }
+  /* table{white-space:nowrap} in styles.css still reaches these cells, and
+     overflow-wrap cannot break a nowrap line: a long بيان/account painted over
+     the neighbouring card field (owner report 2026-12-30). Ordinary cells own
+     wrapping here; code cells keep their one-line identity. */
+  .document-detail-lines tbody td { border: 0; padding: 1px 0; min-width: 0; white-space: normal; overflow-wrap: anywhere; font-size: 12px; line-height: 1.5; }
+  .document-detail-lines tbody td.document-number { white-space: nowrap; overflow-wrap: normal; overflow: hidden; text-overflow: ellipsis; }
+  .document-detail-lines tbody td:not(.document-number) :where(span, strong, small, em, b, i, a, p, div, bdi, label) {
+    white-space: normal; overflow-wrap: anywhere; min-width: 0; max-width: 100%;
+  }
   .document-detail-lines tbody td:first-child,
   .document-detail-lines tbody td[colspan] { grid-column: 1 / -1; }
   .document-detail-lines tbody td[data-label]::before {
@@ -2141,7 +2149,7 @@ html body #root .one-step-line .one-step-discount input { width: 100%; min-width
     display: flex; flex-wrap: wrap; gap: 3px 12px; padding: 6px 10px;
     border: 1px solid var(--erp-border); border-radius: 12px; background: var(--erp-surface-soft);
   }
-  .document-detail-lines tfoot th { display: block; width: auto; border: 0; padding: 2px 0; text-align: start; }
+  .document-detail-lines tfoot th { display: block; width: auto; border: 0; padding: 2px 0; text-align: start; white-space: normal; overflow-wrap: anywhere; }
   .document-detail-lines tfoot th:empty { display: none; }
   .document-detail-lines tfoot th[data-label]::before, .document-detail-lines tfoot td[data-label]::before {
     content: attr(data-label) ": "; font-weight: 600;
@@ -2171,8 +2179,17 @@ html body #root .one-step-line .one-step-discount input { width: 100%; min-width
     border-radius: 11px; background: var(--erp-surface);
   }
   .document-detail-modal tbody td, .party-statement-modal tbody td {
-    border: 0; padding: 1px 0; min-width: 0; overflow-wrap: anywhere;
+    border: 0; padding: 1px 0; min-width: 0; white-space: normal; overflow-wrap: anywhere;
     font-size: 12px; line-height: 1.5;
+  }
+  /* Same nowrap leak as the line cards above: without this the statement
+     بيان runs past its half-card and prints over the account field. */
+  .document-detail-modal tbody td.document-number, .party-statement-modal tbody td.document-number {
+    white-space: nowrap; overflow-wrap: normal; overflow: hidden; text-overflow: ellipsis;
+  }
+  .document-detail-modal tbody td:not(.document-number) :where(span, strong, small, em, b, i, a, p, div, bdi, label),
+  .party-statement-modal tbody td:not(.document-number) :where(span, strong, small, em, b, i, a, p, div, bdi, label) {
+    white-space: normal; overflow-wrap: anywhere; min-width: 0; max-width: 100%;
   }
   .document-detail-modal tbody td:first-child, .party-statement-modal tbody td:first-child { grid-column: 1 / -1; }
   .document-detail-modal tbody td[data-label]::before,
@@ -2202,6 +2219,10 @@ html body #root .one-step-line .one-step-discount input { width: 100%; min-width
   .party-statement-modal td input, .party-statement-modal td select {
     width: 100%; min-width: 0; box-sizing: border-box;
   }
+  /* The statement بيان is the widest field of the card; give it the whole
+     row so amounts written inside the text (1050+5000+...) never split
+     across lines inside a half-width column. */
+  .party-statement-modal .statement-description-cell { grid-column: 1 / -1; }
   /* Any action cell inside a document/statement card spans the card width
      in one row — labeled buttons are never clipped by a half-width cell. */
   html body #root .document-detail-modal tbody td:has(> .catalog-actions),
@@ -2231,6 +2252,7 @@ html body #root .one-step-line .one-step-discount input { width: 100%; min-width
   }
   .document-detail-modal tfoot th, .party-statement-modal tfoot th {
     display: block; width: auto; border: 0; padding: 2px 0; text-align: start;
+    white-space: normal; overflow-wrap: anywhere;
   }
   .document-detail-modal tfoot th:empty, .party-statement-modal tfoot th:empty { display: none; }
   .document-detail-modal tfoot th[data-label]::before, .party-statement-modal tfoot th[data-label]::before,
@@ -3831,3 +3853,36 @@ html[data-theme="dark"] body #root .permission-actions > label em[data-level="wr
 }
 
 .statement-account-cell { font-size: 0.8rem; color: var(--muted-text, #6b7280); white-space: normal; overflow-wrap: anywhere; }
+
+/* table{white-space:nowrap} also reaches these detail tables, so a squeezed
+   statement table (tablet width, eight columns) painted a long type or بيان
+   over the next column. Only the two free-text statement columns wrap; dates,
+   document codes and amounts keep their one-line identity. */
+.party-statement-modal tbody td.statement-description-cell,
+.party-statement-modal tbody td.statement-type-cell,
+.document-detail-modal tbody td:not(.document-number):not(.statement-account-cell) {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.party-statement-modal tbody td.statement-date-cell { white-space: nowrap; }
+
+/* Return document statement block: the owner enters a بيان on the invoice and
+   expects to read it on the return itself, so the note is shown under the meta
+   boxes and printed with the document. */
+.document-detail-note {
+  display: grid;
+  gap: 3px;
+  margin: 8px 0;
+  padding: 7px 10px;
+  border: 1px solid var(--erp-border);
+  border-radius: 10px;
+  background: var(--erp-surface-soft);
+}
+.document-detail-note small { color: var(--erp-muted); font-size: .76rem; }
+.document-detail-note p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.note-cell {
+  max-width: 240px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
