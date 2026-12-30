@@ -676,3 +676,12 @@ React 19 + Vite SPA (`src/`), Supabase/Postgres (`supabase/migrations/`, 498 fil
   `sb-<ref>-auth-token` in localStorage; `npm install --no-save` prunes previously installed
   no-save packages (it removed `pg`).
 
+## Purchase invoice / journal schema facts (2026-12-30)
+- The direct supplier invoice form keeps only quantity + accepted; the save path derives
+  `received = quantity` and `rejected = quantity - accepted`, because
+  `create_purchase_invoice_one_step*` rejects any line where received <> accepted + rejected.
+- `documents` has no total/amount column — invoice totals are computed from `document_lines` plus
+  header discounts. The posted purchase-invoice journal link is `purchase_invoices.journal_id`
+  (`documents.journal_id` stays null), journal numbers are `PI-JV-<document_number>`.
+- Journal tables: `journals` + `journal_lines` (line carries `account_code`); stock movements link
+  documents through `source_document_id`, not `document_id`.
