@@ -401,3 +401,44 @@ React 19 + Vite SPA (`src/`), Supabase/Postgres (`supabase/migrations/`, 498 fil
   vouchers to our 767 cash_documents rows.
 - The RAR parts sit in the repo root; `*.rar` is now gitignored (owner approved), deletion deferred
   until reconciliation is verified.
+
+## Sandbox handover (2026-12-30)
+- A fresh sandbox contains **only git-tracked files**. The ignored `*.rar` Manager backup is absent
+  (searched `/`; repo 25 MB; largest Git blob 823 KB), so checkpoint items 1–3 are blocked until the
+  owner re-uploads the parts. Never invent the voucher date or account mapping.
+- Verified live Test state matches the checkpoint: 500 movements, qty 4,374.03, value 505,036.33,
+  net 0.00, zero unbalanced journals, links 381/255/365/66, 670 cash docs (all `cash`, all on 1100),
+  767 lines on 1100, 0 on 112% accounts.
+- **Item 4 done:** Production (the 2026-12-11 Manager import) still holds the real per-order material
+  detail: 66 rows / 27 jobs / 15,397.41. `supabase/repairs/manager_job_materials_20261230.py` maps
+  MGR-PO-N -> SPO-N-MMDD, matches the 66 Test `production_issue` movements by product+qty+date,
+  inserts `subcontract_job_materials` (planned=sent, consumed=0, unit_cost from the Test movement)
+  and re-links the movements. Result: 66 rows, value 897,463.09, stock/journal totals unchanged.
+  Only `SPO-22-0823` (34 pcs) has no materials because Production has no matching job.
+- The old Test job links were wrong for shared dates: all 10 Jan movements sat on SPO-8, and the
+  10/12/13 May movements were split across SPO-11/14/15 instead of their real jobs.
+- **Items 2–3 done for 598/670 docs:** Production's cash lines are ledger-derived (every doc's
+  journal has one matching 112xxx/1110 line), so the mapping is authoritative per voucher even
+  though the aggregate differs from the 403 decode. `manager_cash_wallet_split_20261230.py`
+  backfilled `journal_lines.account_id` on all 2,959 lines (they were NULL, so every statement was
+  empty), moved 598 1100 lines to 112004/112003/112005/112001/111002, and set the cash_documents
+  fields. Balances: Mahmoud 528,490 / Samah 39,500 / Mahmoud-2 18,720 / CIB −120,092 / cash −9,733 /
+  1100 −199,330. 72 docs stay on 1100 (67 no Production match + 5 shared/unequal journals) pending
+  the archive.
+- `cash_documents.document_number` is not a reliable join key (many duplicates like "13", "90");
+  join through `journal_id` instead — all 670 docs have one, and 690 rows match the 1100-line
+  journals because some vouchers carry multiple cash lines.
+
+## Info-box strips are five/six per row, flex-fill (2026-12-30)
+- `.document-detail-meta` (all document detail modals) and `.catalog-summary` (module summary cards) are
+  `display:flex; flex-wrap:wrap` with `> * { flex:1 1 calc(20% - 5px) }` (five per line, last row still
+  grows to fill) + `.full { flex-basis:100% }`. A `:has(... :nth-child(5n+1 of div:not(.full)):nth-last-child(1 of div:not(.full)))`
+  rule widens the basis to `calc(100%/6 - 6px)` for 6/11/16-item groups so no box is left alone on the
+  last line. Phone ≤650px = two per line, owned by `html body #root .document-detail-meta > div` in
+  ux-polish (the #root id beats the `:has` rule). Any `grid-template-columns` on these is dead code;
+  `scripts/check-treasury-wallets.mjs` asserts the flex contract in `styles.css`, so reintroducing the
+  old 4-column grid fails `npm run build`.
+- A `.full` box must stay LAST in its meta group (a `.full` in the middle breaks the row math and can
+  orphan the boxes after it); `PartiesPage` statement was reordered so address is the trailing `.full`.
+- Verifying app CSS in a static page requires wrapping the markup in `<div id="root">`, otherwise the
+  `html body #root …` rules in `ux-polish.css` do not apply and the preview lies.
