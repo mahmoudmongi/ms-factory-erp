@@ -15,3 +15,5 @@ backups-local/
 # Python bytecode from one-off repair scripts
 __pycache__/
 *.pyc
+
+manager_exports/
