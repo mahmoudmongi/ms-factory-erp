@@ -8,3 +8,6 @@ supabase/.temp/
 backups-local/
 .DS_Store
 .tools-venv/
+
+# Manager business backups — never commit real company data
+*.rar
