@@ -26,11 +26,21 @@ const words={
 };
 /**
  * Builds every movement of a party statement from its five sources.
- * Round trips are grouped so a statement needs three hops instead of seven:
- * the independent reads start together, and the expensive journal fallback
- * only runs for posted documents that carry no lines of their own.
+ * A statement costs two round trips: the party's documents arrive with their
+ * lines, invoice journals and payment allocations embedded, then the manual
+ * journal lookups run together. The journals table's own manual-entry flag is
+ * not usable on imported data, so "linked to a source document" is still read
+ * from the five document tables.
  */
 const STATEMENT_REFERENCE_TTL={ttlMs:5*60_000,staleMs:60*60_000};
+const STATEMENT_LINK_TABLES=["sales_invoices","purchase_invoices","cash_documents","sales_returns","purchase_returns"];
+const STATEMENT_DOCUMENT_SELECT="id,document_number,document_date,document_type,status,currency_code,header_discount_amount,notes,"
+ +"document_lines(line_total,product_id,quantity,legacy_source_item_name),"
+ +"sales_invoices!sales_invoices_document_id_fkey(journal_id),"
+ +"purchase_invoices!purchase_invoices_document_id_fkey(journal_id),"
+ +"cash_document_allocations(invoice_document_id,allocated_amount)";
+const STATEMENT_JOURNAL_LINE_SELECT="id,journal_id,debit,credit,currency_code,"
+ +"journal:journals!journal_lines_journal_id_fkey(id,journal_number,journal_date,description,status)";
 
 /** Account names for the statement labels; cached because they change rarely. */
 async function loadStatementReferences(db:any,scope:{userId:string;organizationId:string;branchId:string}):Promise<any[][]>{
@@ -50,42 +60,42 @@ async function loadPartyMovements(party:PartyRow,scope:{userId:string;organizati
  if(!db)return [];
  const references:Promise<any[][]>=loadStatementReferences(db,scope);
  const [docs,cash,salesReturns,purchaseReturns,attributedLines]=await Promise.all([
-  fetchAllRows(db.from("documents").select("id,document_number,document_date,document_type,status,currency_code,header_discount_amount,notes").eq("organization_id",scope.organizationId).eq("party_id",party.id).order("document_date",{ascending:false})),
-  fetchAllRows(db.from("cash_documents").select("id,document_number,document_date,document_type,amount,currency_code,status,payment_method,notes,reference_number,cash_box_id,wallet_account_id,bank_account_id").eq("organization_id",scope.organizationId).eq("party_id",party.id).order("document_date",{ascending:false})),
-  fetchAllRows(db.from("sales_returns").select("id,return_number,return_date,total_amount,currency_code,status,reason,notes,sales_invoice_document_id").eq("organization_id",scope.organizationId).eq("party_id",party.id).eq("status","posted").order("return_date",{ascending:false})),
-  fetchAllRows(db.from("purchase_returns").select("id,return_number,return_date,total_amount,currency_code,status,reason,notes,purchase_invoice_document_id").eq("organization_id",scope.organizationId).eq("party_id",party.id).eq("status","posted").order("return_date",{ascending:false})),
-  fetchAllRows(db.from("journal_lines").select("id,journal_id,debit,credit,currency_code").eq("party_id",party.id).in("account_code",["1200","2100"]))
+  fetchAllRows(db.from("documents").select(STATEMENT_DOCUMENT_SELECT).eq("organization_id",scope.organizationId).eq("party_id",party.id).order("document_date",{ascending:false})),
+  fetchAllRows(db.from("cash_documents").select("id,document_number,document_date,document_type,amount,currency_code,status,payment_method,notes,reference_number,cash_box_id,wallet_account_id,bank_account_id,journal_id").eq("organization_id",scope.organizationId).eq("party_id",party.id).order("document_date",{ascending:false})),
+  fetchAllRows(db.from("sales_returns").select("id,return_number,return_date,total_amount,currency_code,status,reason,notes,sales_invoice_document_id,journal_id").eq("organization_id",scope.organizationId).eq("party_id",party.id).eq("status","posted").order("return_date",{ascending:false})),
+  fetchAllRows(db.from("purchase_returns").select("id,return_number,return_date,total_amount,currency_code,status,reason,notes,purchase_invoice_document_id,journal_id").eq("organization_id",scope.organizationId).eq("party_id",party.id).eq("status","posted").order("return_date",{ascending:false})),
+  fetchAllRows(db.from("journal_lines").select(STATEMENT_JOURNAL_LINE_SELECT).eq("party_id",party.id).in("account_code",["1200","2100"]))
  ]);
  for(const result of [docs,cash,salesReturns,purchaseReturns,attributedLines])if(result.error)throw result.error;
  const docRows=((docs.data||[]) as any[]);
- const ids=docRows.map(x=>x.id);
- const attributedJournalIds=[...new Set(((attributedLines.data||[]) as any[]).map((l:any)=>l.journal_id))];
- const documentLineRows=ids.length?fetchRowsInChunks<any>((chunk)=>db.from("document_lines").select("document_id,line_total,product_id,quantity,legacy_source_item_name").in("document_id",chunk),ids):Promise.resolve({data:[] as any[],error:null});
- const invoiceJournalRows=ids.length?Promise.all(["sales_invoices","purchase_invoices"].map(table=>fetchRowsInChunks<any>((chunk)=>db.from(table).select("document_id,journal_id").in("document_id",chunk).not("journal_id","is",null),ids))):Promise.resolve([]);
- const allocationRows=ids.length?fetchRowsInChunks<any>((chunk)=>db.from("cash_document_allocations").select("invoice_document_id,allocated_amount").in("invoice_document_id",chunk),ids):Promise.resolve({data:[] as any[],error:null});
- const linkedJournalRows=attributedJournalIds.length?Promise.all([
-   fetchRowsInChunks<any>((chunk)=>db.from("journals").select("id,journal_number,journal_date,description,status").in("id",chunk),attributedJournalIds),
-   fetchRowsInChunks<any>((chunk)=>db.from("sales_invoices").select("journal_id").in("journal_id",chunk),attributedJournalIds),
-   fetchRowsInChunks<any>((chunk)=>db.from("purchase_invoices").select("journal_id").in("journal_id",chunk),attributedJournalIds),
-   fetchRowsInChunks<any>((chunk)=>db.from("cash_documents").select("journal_id").eq("organization_id",scope.organizationId).in("journal_id",chunk),attributedJournalIds),
-   fetchRowsInChunks<any>((chunk)=>db.from("sales_returns").select("journal_id").eq("organization_id",scope.organizationId).in("journal_id",chunk),attributedJournalIds),
-   fetchRowsInChunks<any>((chunk)=>db.from("purchase_returns").select("journal_id").eq("organization_id",scope.organizationId).in("journal_id",chunk),attributedJournalIds)
-  ]):Promise.resolve(null);
- const [lineResult,invoiceJournalResults,journalBundle,allocationResult,accountReferences]=await Promise.all([documentLineRows,invoiceJournalRows,linkedJournalRows,allocationRows,references]);
- if(lineResult.error)throw lineResult.error;
- if(allocationResult.error)throw allocationResult.error;
- const totals=new Map<string,number>();
- for(const line of ((lineResult.data||[]) as any[]))totals.set(line.document_id,(totals.get(line.document_id)||0)+Number(line.line_total||0));
- const invoiceJournal=new Map<string,string>();
- for(const result of invoiceJournalResults){const typed=result as {data?:any[];error:unknown};if(typed.error)throw typed.error;for(const row of (typed.data||[]))if(row.journal_id)invoiceJournal.set(row.document_id,row.journal_id);}
- const journalControl=new Map<string,number>();
- const missingAmounts=docRows.filter(d=>d.status==="posted"&&!totals.has(d.id)&&invoiceJournal.has(d.id));
- if(missingAmounts.length){
-  const journalIds=[...new Set(missingAmounts.map(d=>invoiceJournal.get(d.id) as string))];
-  const jl=await fetchRowsInChunks<any>((chunk)=>db.from("journal_lines").select("journal_id,debit,credit").in("journal_id",chunk).in("account_code",["1200","2100"]),journalIds);
-  if(jl.error)throw jl.error;
-  for(const l of ((jl.data||[]) as any[]))journalControl.set(l.journal_id,(journalControl.get(l.journal_id)||0)+Number(l.debit||0)-Number(l.credit||0));
+ const cashRows=((cash.data||[]) as any[]),salesReturnRows=((salesReturns.data||[]) as any[]),purchaseReturnRows=((purchaseReturns.data||[]) as any[]);
+ const attributedRows=((attributedLines.data||[]) as any[]);
+ const totals=new Map<string,number>(),invoiceJournal=new Map<string,string>(),paidByDoc=new Map<string,number>();
+ const ownJournalIds=new Set<string>();
+ for(const d of docRows){
+  for(const line of (d.document_lines||[]))totals.set(d.id,(totals.get(d.id)||0)+Number(line.line_total||0));
+  for(const invoice of [...(d.sales_invoices||[]),...(d.purchase_invoices||[])])if(invoice.journal_id){invoiceJournal.set(d.id,invoice.journal_id);ownJournalIds.add(invoice.journal_id);}
+  for(const allocation of (d.cash_document_allocations||[]))paidByDoc.set(d.id,(paidByDoc.get(d.id)||0)+Number(allocation.allocated_amount||0));
  }
+ for(const row of [...cashRows,...salesReturnRows,...purchaseReturnRows])if(row.journal_id)ownJournalIds.add(row.journal_id);
+ const candidateJournalIds=[...new Set(attributedRows.map((line:any)=>line.journal_id).filter((id:string)=>Boolean(id)&&!ownJournalIds.has(id)))];
+ const missingAmounts=docRows.filter(d=>d.status==="posted"&&!totals.has(d.id)&&invoiceJournal.has(d.id));
+ const controlJournalIds=[...new Set(missingAmounts.map(d=>invoiceJournal.get(d.id) as string))];
+ const chunked=(build:(chunk:string[])=>any,ids:string[])=>ids.length?fetchRowsInChunks<any>(build,ids,100):Promise.resolve({data:[] as any[],error:null});
+ const [linkedResults,controlRows,labelRows,accountReferences]=await Promise.all([
+  Promise.all(STATEMENT_LINK_TABLES.map((table,index)=>{
+   const base=db.from(table).select("journal_id");
+   const query=index<2?base:base.eq("organization_id",scope.organizationId);
+   return chunked((chunk:string[])=>query.in("journal_id",chunk),candidateJournalIds);
+  })),
+  chunked((chunk:string[])=>db.from("journal_lines").select("journal_id,debit,credit").in("journal_id",chunk).in("account_code",["1200","2100"]),controlJournalIds),
+  chunked((chunk:string[])=>db.from("journal_lines").select("journal_id,account_code").in("journal_id",chunk).like("account_code","11%"),candidateJournalIds),
+  references
+ ]);
+ const linkedJournals=new Set<string>(ownJournalIds);
+ for(const result of linkedResults){if(result.error)throw result.error;for(const row of ((result.data||[]) as any[]))if(row.journal_id)linkedJournals.add(row.journal_id);}
+ const journalControl=new Map<string,number>();
+ for(const line of ((controlRows.data||[]) as any[]))journalControl.set(line.journal_id,(journalControl.get(line.journal_id)||0)+Number(line.debit||0)-Number(line.credit||0));
  const journalAmount=(docId:string)=>{const j=invoiceJournal.get(docId);return j?Math.abs(journalControl.get(j)||0):0;};
  const [boxes,wallets,banks,coa]=accountReferences as any[][];
  const codeById=new Map<string,string>(coa.map((x:any)=>[x.id,x.account_code]));
@@ -96,8 +106,6 @@ async function loadPartyMovements(party:PartyRow,scope:{userId:string;organizati
  for(const x of boxes){const c=codeById.get(x.gl_account_id);if(c)labelByCode.set(c,x.name_ar||x.name_en||"خزينة");}
  for(const x of wallets){const c=codeById.get(x.gl_account_id);if(c)labelByCode.set(c,x.name_ar||x.name_en||x.wallet_number||"");}
  for(const x of banks){const c=codeById.get(x.gl_account_id);if(c)labelByCode.set(c,x.bank_name_ar||x.bank_name_en||"");}
- const paidByDoc=new Map<string,number>();
- for(const a of ((allocationResult.data||[]) as any[]))paidByDoc.set(a.invoice_document_id,(paidByDoc.get(a.invoice_document_id)||0)+Number(a.allocated_amount||0));
  const docItems=docRows.filter(d=>d.status==="posted").map(d=>{
   const amount=totals.has(d.id)?Math.max(0,(totals.get(d.id)||0)-Number(d.header_discount_amount||0)):journalAmount(d.id);const type=d.document_type;
   const debit=type==="sales_invoice"||type==="sales"?amount:type==="purchase_return"?amount:0;
@@ -106,30 +114,25 @@ async function loadPartyMovements(party:PartyRow,scope:{userId:string;organizati
   const remaining=(type==="sales_invoice"||type==="sales"||type==="purchase_invoice"||type==="purchase")?Math.max(0,amount-paid):undefined;
   return {id:d.id,date:d.document_date,number:d.document_number,type,description:originalNote(d.notes),status:d.status,currency:d.currency_code,debit,credit,remaining};
  });
- const cashItems=((cash.data||[]) as any[]).filter(x=>x.status==="posted").map(x=>({id:x.id,date:x.document_date,number:x.document_number,type:x.document_type,status:x.status,currency:x.currency_code,debit:x.document_type==="payment"||x.document_type==="customer_refund"?Number(x.amount):0,credit:x.document_type==="receipt"||x.document_type==="supplier_refund"?Number(x.amount):0,
+ const cashItems=cashRows.filter(x=>x.status==="posted").map(x=>({id:x.id,date:x.document_date,number:x.document_number,type:x.document_type,status:x.status,currency:x.currency_code,debit:x.document_type==="payment"||x.document_type==="customer_refund"?Number(x.amount):0,credit:x.document_type==="receipt"||x.document_type==="supplier_refund"?Number(x.amount):0,
   description:originalNote(x.notes)||x.reference_number||"",
   account:x.wallet_account_id?walletName.get(x.wallet_account_id):x.bank_account_id?bankName.get(x.bank_account_id):x.cash_box_id?boxName.get(x.cash_box_id):undefined}));
- const salesReturnItems=((salesReturns.data||[]) as any[]).map(r=>{const amount=Number(r.total_amount||0);return {id:r.id,date:r.return_date,number:r.return_number,type:"sales_return",description:originalNote(r.notes)||originalNote(r.reason),status:r.status,currency:r.currency_code,debit:0,credit:amount};});
- const purchaseReturnItems=((purchaseReturns.data||[]) as any[]).map(r=>({id:r.id,date:r.return_date,number:r.return_number,type:"purchase_return",description:originalNote(r.notes)||originalNote(r.reason),status:r.status,currency:r.currency_code,debit:Number(r.total_amount||0),credit:0}));
+ const salesReturnItems=salesReturnRows.map(r=>{const amount=Number(r.total_amount||0);return {id:r.id,date:r.return_date,number:r.return_number,type:"sales_return",description:originalNote(r.notes)||originalNote(r.reason),status:r.status,currency:r.currency_code,debit:0,credit:amount};});
+ const purchaseReturnItems=purchaseReturnRows.map(r=>({id:r.id,date:r.return_date,number:r.return_number,type:"purchase_return",description:originalNote(r.notes)||originalNote(r.reason),status:r.status,currency:r.currency_code,debit:Number(r.total_amount||0),credit:0}));
  // Manual journals attributed to this party on the control accounts
  // (settlements/discounts recorded as journals, journal_lines.party_id):
  // shown as movements so the running statement balance ends at the same
  // figure as the parties list. Journals linked to a source document are
  // already represented by that document and are excluded.
  let journalItems:any[]=[];
- if(journalBundle){
-  const [journalRows,...linkedResults]=journalBundle as {data?:any[]|null;error:unknown}[];
-  if(journalRows.error)throw journalRows.error;
-  const linkedJournals=new Set<string>();
-  for(const r of linkedResults)for(const row of (r.data||[]))if(row.journal_id)linkedJournals.add(row.journal_id);
-  const journalById=new Map<string,any>((journalRows.data||[]).map((j:any)=>[j.id,j]));
-  journalItems=((attributedLines.data||[]) as any[]).filter((l:any)=>{const j=journalById.get(l.journal_id);return j&&j.status==="posted"&&!linkedJournals.has(l.journal_id);}).map((l:any)=>{const j=journalById.get(l.journal_id);const signed=Number(l.debit||0)-Number(l.credit||0);return {id:j.id,date:j.journal_date,number:j.journal_number,type:"journal",description:originalNote(j.description),status:j.status,currency:l.currency_code,debit:Math.max(0,signed),credit:Math.max(0,-signed)};});
+ for(const line of attributedRows){const journal=line.journal;if(!journal||journal.status!=="posted"||linkedJournals.has(line.journal_id))continue;
+  const signed=Number(line.debit||0)-Number(line.credit||0);
+  journalItems.push({id:journal.id,date:journal.journal_date,number:journal.journal_number,type:"journal",description:originalNote(journal.description),status:journal.status,currency:line.currency_code,debit:Math.max(0,signed),credit:Math.max(0,-signed)});
  }
  if(journalItems.length){
-  const jids=[...new Set(journalItems.map(i=>i.id))];
-  const jl=await fetchRowsInChunks<any>((chunk)=>db.from("journal_lines").select("journal_id,account_code").in("journal_id",chunk).like("account_code","11%"),jids);
-  if(!jl.error){const codeOf=new Map<string,string>();for(const l of ((jl.data||[]) as any[]))if(!codeOf.has(l.journal_id))codeOf.set(l.journal_id,l.account_code);
-   for(const it of journalItems){const label=labelByCode.get(codeOf.get(it.id)||"");if(label)it.account=label;}}
+  const codeOf=new Map<string,string>();
+  for(const l of ((labelRows.data||[]) as any[]))if(!codeOf.has(l.journal_id))codeOf.set(l.journal_id,l.account_code);
+  for(const it of journalItems){const label=labelByCode.get(codeOf.get(it.id)||"");if(label)it.account=label;}
  }
  const all=[...docItems,...cashItems,...salesReturnItems,...purchaseReturnItems,...journalItems].sort((a,b)=>a.date.localeCompare(b.date)||a.number.localeCompare(b.number));
  const balances=new Map<string,number>();
