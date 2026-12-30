@@ -485,3 +485,15 @@ React 19 + Vite SPA (`src/`), Supabase/Postgres (`supabase/migrations/`, 498 fil
   otherwise the cost trigger tries to post a second journal.
 - `tests/db/party-kind-balance-totals.test.mjs` now expects payables `-90` (net supplier advance) per
   `20261230233000`; full `npm run test:db` = 217/217 after this alignment.
+
+## Voucher-form discount (2026-12-30)
+- `20261230241000_cash_voucher_draft_discount.sql` adds `set_cash_document_discount` (draft/approved only) and stores
+  `cash_documents.discount_amount`; the voucher form now has a discount field and computed total due.
+- The form amount remains **net cash**. On post, invoice/party vouchers call `record_cash_document_discount` to add the
+  invoice allocation and post 4910/4110. Cost-order vouchers **skip** that call: their cost entry is already the net paid
+  amount, so applying the discount again would double-reduce the order cost.
+- Cost-order discount must not exceed the paid amount; expense vouchers without a party reject discounts.
+- `20261230242000_apply_voucher_discount_on_post.sql` makes `public.post_cash_document` apply the stored discount after posting
+  for invoice/party vouchers (so direct API posts are covered too). It is `security definer` with a pinned search_path,
+  clears `discount_amount` before calling `record_cash_document_discount_impl` (which adds to it), and skips cost orders.
+  A failed discount journal rolls the whole post back, because both run in the same transaction.
