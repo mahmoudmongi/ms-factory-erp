@@ -428,3 +428,19 @@ React 19 + Vite SPA (`src/`), Supabase/Postgres (`supabase/migrations/`, 498 fil
 - `cash_documents.document_number` is not a reliable join key (many duplicates like "13", "90");
   join through `journal_id` instead — all 670 docs have one, and 690 rows match the 1100-line
   journals because some vouchers carry multiple cash lines.
+
+## Handover close (2026-12-30, Test)
+- `party_balances()` now sums posted 1200/2100 journal lines only (migration
+  `20261230230000_party_balances_from_control_accounts.sql`), so it ties to GL exactly:
+  customers 79,759.00, suppliers −16,412.52, subcontractors −59,417.00, total 3,929.48.
+  The old document-based semantics were retired; `tests/db/accounting-4.test.mjs` was updated.
+- Inventory suspense account **1390** holds **1,039.96**; 1300=161,630.33, 1310=0,
+  1320=302,793.99, 1330=40,612.01. Inventory accounts total 505,036.33 = stock value.
+- 43 invoice-payment allocations (127,330.00) added; 741 allocations total 4,937,883.00;
+  0 over-allocated vouchers/invoices, 0 party mismatches.
+- Manager `.rar` archive is **not present** in this workspace (`/workspace`, `/tmp` searched);
+  the date field cannot be re-extracted here. Dates were confirmed earlier from
+  `receipts_payments.xlsx` (622/623; only the 33,500 capital voucher differs).
+- Test cash: 670 vouchers all have wallet/bank/cashbox; 767 cash lines split across
+  111002/112001/112003/112004/112005; 0 lines on 1100; 0 null `account_id`.
+- `npm run test:db` = 217/217; `check:migrations` = 534 files.
