@@ -469,3 +469,19 @@ React 19 + Vite SPA (`src/`), Supabase/Postgres (`supabase/migrations/`, 498 fil
 - `dashboard_party_balance_totals` used sign filters: payables summed only negative supplier/subcontractor balances, ignoring supplier debit advances. Supplier `فلاير اكسبريس` has +5,000 debit, so payables showed 80,829.52 instead of net 2100 = 75,829.52; working card showed −1,070.52 instead of 3,929.48.
 - Fixed by netting supplier/subcontractor balances regardless of sign (both parties still split by sign). Migration `20261230233000_net_supplier_advances_in_dashboard_payables.sql` applied on Test.
 - Verified as authenticated: receivables 79,759.00, payables 75,829.52, net 3,929.48.
+
+## Settlement discount after posting (2026-12-30)
+- Migration `20261230240000_cash_voucher_settlement_discount.sql` adds `cash_documents.discount_amount` and
+  `public.record_cash_document_discount` / `private.record_cash_document_discount_impl`.
+- Purchase invoice or party-only payment: **Dr 2100 / Cr 4910**. Sales receipt/invoice: **Dr 4110 / Cr 1200**.
+  Cash amount is unchanged; an optional invoice allocation is increased by the discount.
+- Payment linked to a production/subcontract order reduces the order cost instead: **Dr 2100 / Cr 1310 WIP,
+  1320 on-hand, 7350 sold or 7300 rejected**, and reduces the linked `production_cost_entries` /
+  `subcontract_job_costs` row (`amount >= 0`; reject a discount above it). `stock_movements.unit_cost` for the
+  on-hand share is reduced too; triggers `stock_cost_layers_tg` rebuild layers.
+- `CREATE OR REPLACE VIEW` cannot insert a column in the middle; `cash_voucher_register.discount_amount` was
+  appended at the end. UI `voucherRegisterFields` selects it explicitly.
+- Cost-order test needs `set_config('erp.voucher_cost_journal', <journal>, true)` before inserting the cost row,
+  otherwise the cost trigger tries to post a second journal.
+- `tests/db/party-kind-balance-totals.test.mjs` now expects payables `-90` (net supplier advance) per
+  `20261230233000`; full `npm run test:db` = 217/217 after this alignment.

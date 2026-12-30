@@ -646,6 +646,7 @@ export type Database = {
       cash_documents: {
         Row: {
           amount: number
+          discount_amount: number
           approved_at: string | null
           approved_by: string | null
           bank_account_id: string | null
@@ -673,6 +674,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           amount: number
+          discount_amount?: number
           approved_at?: string | null
           approved_by?: string | null
           bank_account_id?: string | null
@@ -699,6 +701,7 @@ export type Database = {
         }
         Update: {
           amount?: number
+          discount_amount?: number
           approved_at?: string | null
           approved_by?: string | null
           bank_account_id?: string | null
@@ -4974,6 +4977,7 @@ export type Database = {
       cash_voucher_register: {
         Row: {
           amount: number
+          discount_amount: number
           bank_account_id: string | null
           branch_id: string
           cash_box_id: string | null

@@ -72,15 +72,16 @@ test('party-kind balance totals exclude supplier debit balances from receivables
   const db = await openDb();
   await asUser(db, USER_A);
   // Expected: receivables = customer 400 (supplier debit 200 ignored, customer
-  // credit -500 ignored, both party is net credit -60); payables = both 60 + subcontractor 50 = 110.
+  // credit -500 ignored, both party is net credit -60); payables = both 60 +
+  // subcontractor 50 - supplier advance 200 = -90 (the 2100 control balance).
   const { rows: totals } = await db.query(`select * from public.dashboard_party_balance_totals('${ORG_ID}','2026-12-31')`);
   assert.equal(Number(totals[0].receivables), 400);
-  assert.equal(Number(totals[0].payables), 110);
+  assert.equal(Number(totals[0].payables), -90);
   // The dashboard card reads the same numbers through dashboard_receivables_display.
   const { rows: display } = await db.query(`select * from public.dashboard_receivables_display('${BRANCH_A}','2026-12-31')`);
   assert.equal(Number(display[0].result.receivables), 400);
-  assert.equal(Number(display[0].result.payables), 110);
-  assert.equal(Number(display[0].result.net), 290);
+  assert.equal(Number(display[0].result.payables), -90);
+  assert.equal(Number(display[0].result.net), 490);
   await db.close();
 });
 
