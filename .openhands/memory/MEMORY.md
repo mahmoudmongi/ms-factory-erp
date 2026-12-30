@@ -386,3 +386,18 @@ React 19 + Vite SPA (`src/`), Supabase/Postgres (`supabase/migrations/`, 498 fil
   sign in from a `public/dev-*.html` helper page using supabase-js `signInWithPassword` (session lands in
   the same localStorage key), and add `server.allowedHosts: [".all-hands.dev"]` to `vite.config.ts`.
   Delete the helper page and the temp user afterwards.
+
+## Manager .manager backup decoding (learned 2026-12-30)
+- Format: SQLite (`Objects`: Key=GUID text, ContentType=GUID text, Content=binary). Content is protobuf
+  wire format without a .proto; refs to other objects are encoded as a 2-field message of two fixed64
+  halves. The working GUID byte order is one of: raw, reversed 8-byte halves swapped, or
+  `u[:4][::-1]+u[4:6][::-1]+u[6:8][::-1]+u[8:]` (.NET Guid layout) — keep all candidates in the keymap
+  and match by lookup, do not guess a single transform.
+- Decoded facts: transaction objects reference **both** the party and the cash/bank account, so the
+  per-voucher account IS recoverable. Account distribution of 403 vouchers: `01016661837 (محمود)` 217,
+  `نقدي` 117, `100066151829` 52, `01011550189 (سامح)` 11, `(01022829288) محمود` 6.
+- Amount lives at `11.18.1` of a line message; label/description at field 19. The date field is still
+  unidentified (no serial ints 40k–60k, no .NET ticks in the fixed64 pairs) — needed before matching
+  vouchers to our 767 cash_documents rows.
+- The RAR parts sit in the repo root; `*.rar` is now gitignored (owner approved), deletion deferred
+  until reconciliation is verified.
