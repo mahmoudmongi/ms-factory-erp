@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { ChevronDown, X } from "lucide-react";
 import type { Language } from "../i18n";
+import { dedupeOptions, filterOptions, noResultsText, stepHighlight, tabCommitTarget } from "./comboboxCore";
 
 export type SearchSelectOption = { id: string; name: string; searchText?: string; meta?: string };
 
@@ -10,6 +11,10 @@ export type SearchSelectOption = { id: string; name: string; searchText?: string
  * filters the list to options containing the text. Picking emits the id;
  * free text that does not exactly match an option emits "" so a stale
  * selection can never be submitted silently.
+ *
+ * Keyboard: arrows move the highlight, Enter picks it, Tab picks the
+ * highlighted row (or the single remaining match) and then moves on to the
+ * next field, Escape closes the list and restores the committed value.
  */
 export default function SearchSelect({ value, onChange, options, placeholder, emptyText, required, disabled, ariaLabel, clearLabel, language }: {
   value: string;
@@ -24,35 +29,31 @@ export default function SearchSelect({ value, onChange, options, placeholder, em
   language?: Language;
 }) {
   const defaultClearLabel = language === "en" ? "Clear selection" : "إفراغ الاختيار";
-  const defaultEmptyText = language === "en" ? "No matching results" : "لا توجد نتائج مطابقة";
   const listboxId = useId();
   const [open, setOpen] = useState(false);
   const [highlight, setHighlight] = useState(0);
+  const [highlightTouched, setHighlightTouched] = useState(false);
   const [text, setText] = useState(() => options.find(o => o.id === value)?.name || "");
   const focusedRef = useRef(false);
   const inputRef = useRef<HTMLInputElement>(null);
+  // Blur restores the field after a short delay; read the committed id from a
+  // ref so a pick made in the same keystroke (Tab) is not overwritten by the
+  // stale value captured when the timeout was scheduled.
+  const committedRef = useRef(value);
+  committedRef.current = value;
 
   useEffect(() => {
     if (!focusedRef.current) setText(options.find(o => o.id === value)?.name || "");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [value]);
 
-  const query = text.trim().toLowerCase();
-  const uniqueOptions: SearchSelectOption[] = [];
-  const seenOptionIds = new Set<string>();
-  for (const option of options) {
-    if (seenOptionIds.has(option.id)) continue;
-    seenOptionIds.add(option.id);
-    uniqueOptions.push(option);
-  }
-  const filtered = (query
-    ? uniqueOptions.filter(o => `${o.name} ${o.searchText || ""}`.toLowerCase().includes(query))
-    : uniqueOptions).slice(0, 12);
+  const filtered = filterOptions(dedupeOptions(options), text);
 
   function pick(option: SearchSelectOption) {
     setText(option.name);
     onChange(option.id);
     setOpen(false);
+    setHighlightTouched(false);
   }
 
   function handleText(next: string) {
@@ -61,6 +62,16 @@ export default function SearchSelect({ value, onChange, options, placeholder, em
     onChange(exact?.id || "");
     setOpen(true);
     setHighlight(0);
+    setHighlightTouched(false);
+  }
+
+  function restoreCommitted() {
+    setText(options.find(o => o.id === committedRef.current)?.name || "");
+  }
+
+  function closeList() {
+    setOpen(false);
+    setHighlightTouched(false);
   }
 
   function clearSelection() {
@@ -68,6 +79,7 @@ export default function SearchSelect({ value, onChange, options, placeholder, em
     onChange("");
     setOpen(true);
     setHighlight(0);
+    setHighlightTouched(false);
     inputRef.current?.focus();
   }
 
@@ -88,7 +100,7 @@ export default function SearchSelect({ value, onChange, options, placeholder, em
         required={required}
         disabled={disabled}
         autoComplete="off"
-        onFocus={() => { focusedRef.current = true; setOpen(true); setHighlight(0); }}
+        onFocus={() => { focusedRef.current = true; setOpen(true); setHighlight(0); setHighlightTouched(false); }}
         onChange={e => handleText(e.target.value)}
         onBlur={() => {
           focusedRef.current = false;
@@ -97,23 +109,36 @@ export default function SearchSelect({ value, onChange, options, placeholder, em
             // Some mobile browsers fire a transient blur while opening the
             // keyboard; keep the list if the field still owns focus.
             if (input && document.activeElement === input) return;
-            setOpen(false);
-            setText(options.find(o => o.id === value)?.name || "");
+            closeList();
+            restoreCommitted();
           }, 140);
         }}
         onKeyDown={e => {
           if (e.key === "ArrowDown") {
             e.preventDefault();
             if (!open) { setOpen(true); setHighlight(0); }
-            else setHighlight(h => Math.min(h + 1, Math.max(filtered.length - 1, 0)));
+            else setHighlight(h => stepHighlight(h, filtered.length, 1));
+            setHighlightTouched(true);
           }
           else if (e.key === "ArrowUp") {
             e.preventDefault();
             if (!open) { setOpen(true); setHighlight(Math.max(filtered.length - 1, 0)); }
-            else setHighlight(h => Math.max(h - 1, 0));
+            else setHighlight(h => stepHighlight(h, filtered.length, -1));
+            setHighlightTouched(true);
           }
           else if (e.key === "Enter" && open && filtered[highlight]) { e.preventDefault(); pick(filtered[highlight]); }
-          else if (e.key === "Escape") setOpen(false);
+          else if (e.key === "Tab" && open) {
+            // No preventDefault: focus keeps moving to the next field.
+            const target = tabCommitTarget(filtered, highlight, highlightTouched, text);
+            if (target) pick(target);
+            else closeList();
+          }
+          else if (e.key === "Escape" && open) {
+            // Only the list is dismissed; the surrounding dialog stays open.
+            e.stopPropagation();
+            closeList();
+            restoreCommitted();
+          }
         }}
       />
       {!text && (
@@ -123,6 +148,7 @@ export default function SearchSelect({ value, onChange, options, placeholder, em
         <button
           type="button"
           className="search-select-clear"
+          tabIndex={-1}
           aria-label={clearLabel || defaultClearLabel}
           title={clearLabel || defaultClearLabel}
           onMouseDown={e => e.preventDefault()}
@@ -137,11 +163,11 @@ export default function SearchSelect({ value, onChange, options, placeholder, em
             <button id={`${listboxId}-option-${i}`} key={o.id} type="button" role="option" aria-selected={i === highlight}
               className={i === highlight ? "active" : ""}
               onMouseDown={e => { e.preventDefault(); pick(o); }}
-              onMouseEnter={() => setHighlight(i)}>
+              onMouseEnter={() => { setHighlight(i); setHighlightTouched(true); }}>
               <span>{o.name}</span>
               {o.meta && <small className="search-select-meta">{o.meta}</small>}
             </button>
-          )) : <div className="product-picker-empty">{emptyText || defaultEmptyText}</div>}
+          )) : <div className="product-picker-empty" role="status" aria-live="polite">{noResultsText(language, emptyText)}</div>}
         </div>
       )}
     </div>

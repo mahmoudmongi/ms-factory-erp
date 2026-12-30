@@ -22,6 +22,12 @@ for (const [path, component, optionName] of [
   assert.match(source, /e\.key === "Escape"/, `${component} Escape must close the popup.`);
   assert.match(source, /onBlur=/, `${component} must close after focus leaves.`);
   assert.match(source, /onMouseDown=\{e => \{ e\.preventDefault\(\); pick\(/, `${component} pointer selection must preserve input focus during option click.`);
+  assert.match(source, /e\.key === "Tab" && open/, `${component} Tab must commit the highlighted option before focus moves on.`);
+  assert.ok(source.includes("tabCommitTarget(filtered, highlight, highlightTouched, "), `${component} Tab must use the shared rule so an unhighlighted multi-result list is never auto-picked.`);
+  assert.match(source, /e\.stopPropagation\(\);/, `${component} Escape must not bubble to the surrounding dialog.`);
+  assert.match(source, /className="search-select-clear"[\s\S]{0,80}tabIndex=\{-1\}/, `${component} clear button must stay out of the tab order so Tab reaches the next field.`);
+  assert.match(source, /placeholder=\{t\.searchPlaceholder\}|placeholder=\{placeholder\}/, `${component} must keep its placeholder contract.`);
+  assert.match(source, /autoComplete="off"/, `${component} must disable native autocomplete so the listbox owns suggestions.`);
 }
 
-console.log("Picker accessibility contracts passed: combobox/listbox relationships, active descendant ids, keyboard opening/selection/dismissal, and focus-safe pointer selection.");
+console.log("Picker accessibility contracts passed: combobox/listbox relationships, active descendant ids, keyboard opening/selection/dismissal, focus-safe pointer selection, and Tab-order hygiene.");

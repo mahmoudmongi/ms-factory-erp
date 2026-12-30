@@ -2841,13 +2841,14 @@ html[data-theme="dark"] .dashboard-shortcuts-row .dashboard-shortcut:nth-child(6
   }
   html body #root .invoice-entry-modal .one-step-line > label:first-child { grid-column: auto; }
   /* Purchase lines add unit (always) and variant (when the item has sizes) to
-     the sales layout — received/accepted/rejected/price stay on the same row
-     instead of wrapping under the item picker. */
-  html body #root .invoice-entry-modal.purchase-entry-modal .one-step-line:has(> button:nth-child(8)) {
-    grid-template-columns: minmax(180px, 2fr) minmax(96px, .8fr) repeat(4, minmax(0, .75fr)) minmax(118px, 1fr) minmax(96px, auto);
-  }
+     the sales layout — quantity/accepted/price/line total stay on the same row
+     instead of wrapping under the item picker. The last two tracks are the
+     compact add/remove squares, pinned at 30px so they hug the row. */
   html body #root .invoice-entry-modal.purchase-entry-modal .one-step-line:has(> button:nth-child(9)) {
-    grid-template-columns: minmax(170px, 1.9fr) minmax(90px, .75fr) minmax(110px, .9fr) repeat(4, minmax(0, .7fr)) minmax(112px, 1fr) minmax(92px, auto);
+    grid-template-columns: minmax(170px, 1.9fr) minmax(90px, .75fr) minmax(110px, .9fr) repeat(3, minmax(0, .7fr)) minmax(112px, 1fr) 30px 30px;
+  }
+  html body #root .invoice-entry-modal.purchase-entry-modal .one-step-line:has(> button:nth-child(10)) {
+    grid-template-columns: minmax(150px, 1.7fr) minmax(80px, .7fr) minmax(96px, .85fr) repeat(4, minmax(0, .62fr)) minmax(104px, 1fr) 30px 30px;
   }
   /* Manufacturing order entry and returns entry reuse the invoice one-step
      row with their own cell counts: item, [variant], qty, price, discount,
@@ -3886,3 +3887,101 @@ html[data-theme="dark"] body #root .permission-actions > label em[data-level="wr
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* Compact row controls (+ / ×) shared by invoice lines and voucher sources.
+   They replace the wide text buttons so the amount columns keep their width;
+   the label lives in an accessible tooltip instead of the button face. */
+html body #root .catalog-button.row-icon-button {
+  width: 30px !important;
+  min-width: 30px !important;
+  height: 30px !important;
+  min-height: 30px !important;
+  padding: 0 !important;
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  border-radius: 8px;
+  color: var(--erp-muted);
+  background: var(--erp-surface);
+  border: 1px solid var(--erp-border);
+  flex: 0 0 auto;
+}
+html body #root .catalog-button.row-icon-button > svg { flex: 0 0 auto; }
+html body #root .catalog-button.row-icon-button:hover:not(:disabled) {
+  color: var(--erp-primary);
+  border-color: var(--erp-primary);
+  background: var(--erp-primary-soft);
+}
+html body #root .catalog-button.row-icon-button:focus-visible {
+  outline: 2px solid var(--erp-primary);
+  outline-offset: 2px;
+}
+html body #root .catalog-button.row-icon-button:disabled { opacity: .45; cursor: not-allowed; }
+html body #root .catalog-button.row-icon-button[data-tooltip]::after {
+  content: attr(data-tooltip);
+  position: absolute;
+  bottom: calc(100% + 6px);
+  inset-inline-start: 50%;
+  transform: translateX(-50%) translateY(2px);
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: #1f2b3f;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 1.6;
+  white-space: nowrap;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity .12s ease, transform .12s ease;
+  z-index: 80;
+}
+html body #root .catalog-button.row-icon-button[data-tooltip]:hover::after,
+html body #root .catalog-button.row-icon-button[data-tooltip]:focus-visible::after {
+  opacity: 1;
+  visibility: visible;
+  transform: translateX(-50%) translateY(0);
+}
+@media (prefers-reduced-motion: reduce) {
+  html body #root .catalog-button.row-icon-button[data-tooltip]::after { transition: none; }
+}
+html[data-theme="dark"] body #root .catalog-button.row-icon-button { background: var(--erp-surface-soft); color: var(--erp-muted); }
+html[data-theme="dark"] body #root .catalog-button.row-icon-button:hover:not(:disabled) { background: var(--erp-primary-soft); color: var(--erp-primary); }
+html[data-theme="dark"] body #root .catalog-button.row-icon-button[data-tooltip]::after { background: #0d1524; color: #e8eef8; }
+
+/* Supplier invoice line: the item cell gets the extra width the removed
+   "new material" button and the removed rejected column used to occupy. */
+html body #root .one-step-line.purchase-line > button.row-icon-button { justify-self: center; }
+html body #root .one-step-line .line-total-cell {
+  display: grid;
+  gap: 5px;
+  align-content: end;
+  color: #64718a;
+  font-size: 11px;
+}
+html body #root .one-step-line .line-total-cell strong {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  min-height: 36px;
+  padding: 0 8px;
+  border: 1px dashed var(--erp-border);
+  border-radius: 7px;
+  background: var(--erp-surface-soft);
+  color: var(--erp-text);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+html[data-theme="dark"] body #root .one-step-line .line-total-cell { color: var(--erp-muted); }
+
+/* Voucher source rows: the two compact controls sit in fixed 30px tracks right
+   after the last field instead of drifting across an auto-sized column. */
+@media (min-width: 701px) {
+  html body #root .tender-line { grid-template-columns: repeat(3, minmax(0, 1fr)) 30px 30px; }
+  html body #root .tender-line:has(> label:nth-of-type(4)) { grid-template-columns: repeat(4, minmax(0, 1fr)) 30px 30px; }
+  html body #root .tender-line:has(> label:nth-of-type(5)) { grid-template-columns: repeat(5, minmax(0, 1fr)) 30px 30px; }
+}
+html body #root .tender-line > button.row-icon-button { justify-self: center; }

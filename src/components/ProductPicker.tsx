@@ -1,9 +1,18 @@
 import { useId, useRef, useState } from "react";
 import { ChevronDown, X } from "lucide-react";
 import type { Language } from "../i18n";
+import { dedupeOptions, filterOptions, noResultsText, stepHighlight, tabCommitTarget } from "./comboboxCore";
 
 export type ProductPickerOption = { id: string; name: string; searchText?: string };
 
+/**
+ * Product/material combobox. The input text is the search value; picking a row
+ * also emits its id so the form keeps the real product, not just the label.
+ *
+ * Keyboard: arrows move the highlight, Enter picks it, Tab picks the
+ * highlighted row (or the single remaining match) and then moves on to the
+ * next field, Escape closes the list without changing the typed text.
+ */
 export default function ProductPicker({ products, value, onChange, onPick, placeholder, emptyText, required, disabled, ariaLabel, clearLabel, language }: {
   products: ProductPickerOption[];
   value: string;
@@ -18,33 +27,25 @@ export default function ProductPicker({ products, value, onChange, onPick, place
   language?: Language;
 }) {
   const defaultClearLabel = clearLabel || (language === "en" ? "Clear selection" : "إفراغ الاختيار");
-  const defaultEmptyText = emptyText || (language === "en" ? "No matching results" : "لا توجد نتائج مطابقة");
   const listboxId = useId();
   const [open, setOpen] = useState(false);
   const [highlight, setHighlight] = useState(0);
+  const [highlightTouched, setHighlightTouched] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
-  const query = value.trim().toLowerCase();
-  const uniqueProducts: ProductPickerOption[] = [];
-  const seenProductIds = new Set<string>();
-  for (const product of products) {
-    if (seenProductIds.has(product.id)) continue;
-    seenProductIds.add(product.id);
-    uniqueProducts.push(product);
-  }
-  const filtered = (query
-    ? uniqueProducts.filter(p => `${p.name} ${p.searchText || ""}`.toLowerCase().includes(query))
-    : uniqueProducts).slice(0, 12);
+  const filtered = filterOptions(dedupeOptions(products), value);
 
-  function pick(p: ProductPickerOption) {
-    onChange(p.name);
-    onPick?.(p.id);
+  function pick(product: ProductPickerOption) {
+    onChange(product.name);
+    onPick?.(product.id);
     setOpen(false);
+    setHighlightTouched(false);
   }
 
   function clearSelection() {
     onChange("");
     setOpen(true);
     setHighlight(0);
+    setHighlightTouched(false);
     inputRef.current?.focus();
   }
 
@@ -65,8 +66,8 @@ export default function ProductPicker({ products, value, onChange, onPick, place
         required={required}
         disabled={disabled}
         autoComplete="off"
-        onFocus={() => { setOpen(true); setHighlight(0); }}
-        onChange={e => { onChange(e.target.value); setOpen(true); setHighlight(0); }}
+        onFocus={() => { setOpen(true); setHighlight(0); setHighlightTouched(false); }}
+        onChange={e => { onChange(e.target.value); setOpen(true); setHighlight(0); setHighlightTouched(false); }}
         onBlur={() => {
           const input = inputRef.current;
           window.setTimeout(() => {
@@ -74,21 +75,35 @@ export default function ProductPicker({ products, value, onChange, onPick, place
             // keyboard; keep the list if the field still owns focus.
             if (input && document.activeElement === input) return;
             setOpen(false);
+            setHighlightTouched(false);
           }, 140);
         }}
         onKeyDown={e => {
           if (e.key === "ArrowDown") {
             e.preventDefault();
             if (!open) { setOpen(true); setHighlight(0); }
-            else setHighlight(h => Math.min(h + 1, Math.max(filtered.length - 1, 0)));
+            else setHighlight(h => stepHighlight(h, filtered.length, 1));
+            setHighlightTouched(true);
           }
           else if (e.key === "ArrowUp") {
             e.preventDefault();
             if (!open) { setOpen(true); setHighlight(Math.max(filtered.length - 1, 0)); }
-            else setHighlight(h => Math.max(h - 1, 0));
+            else setHighlight(h => stepHighlight(h, filtered.length, -1));
+            setHighlightTouched(true);
           }
           else if (e.key === "Enter" && open && filtered[highlight]) { e.preventDefault(); pick(filtered[highlight]); }
-          else if (e.key === "Escape") setOpen(false);
+          else if (e.key === "Tab" && open) {
+            // No preventDefault: focus keeps moving to the next field.
+            const target = tabCommitTarget(filtered, highlight, highlightTouched, value);
+            if (target) pick(target);
+            else { setOpen(false); setHighlightTouched(false); }
+          }
+          else if (e.key === "Escape" && open) {
+            // Only the list is dismissed; the surrounding dialog stays open.
+            e.stopPropagation();
+            setOpen(false);
+            setHighlightTouched(false);
+          }
         }}
       />
       {!value && (
@@ -98,6 +113,7 @@ export default function ProductPicker({ products, value, onChange, onPick, place
         <button
           type="button"
           className="search-select-clear"
+          tabIndex={-1}
           aria-label={defaultClearLabel}
           title={defaultClearLabel}
           onMouseDown={e => e.preventDefault()}
@@ -112,10 +128,10 @@ export default function ProductPicker({ products, value, onChange, onPick, place
             <button id={`${listboxId}-option-${i}`} key={p.id} type="button" role="option" aria-selected={i === highlight}
               className={i === highlight ? "active" : ""}
               onMouseDown={e => { e.preventDefault(); pick(p); }}
-              onMouseEnter={() => setHighlight(i)}>
+              onMouseEnter={() => { setHighlight(i); setHighlightTouched(true); }}>
               {p.name}
             </button>
-          )) : <div className="product-picker-empty">{defaultEmptyText}</div>}
+          )) : <div className="product-picker-empty" role="status" aria-live="polite">{noResultsText(language, emptyText)}</div>}
         </div>
       )}
     </div>

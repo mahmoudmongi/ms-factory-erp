@@ -17,3 +17,6 @@ __pycache__/
 *.pyc
 
 manager_exports/
+
+# Local UI verification harness (Playwright scripts, screenshots, build logs)
+.scratch/
