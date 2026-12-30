@@ -25,20 +25,26 @@ const words={
  en:{title:"Customers, Suppliers & Subcontractors",subtitle:"Unified party records with role, contact details and credit limits",add:"Add Party",edit:"Edit Party",actions:"Actions",deactivate:"Deactivate",activate:"Activate",search:"Search code, name or phone...",all:"All Parties",customer:"Customer",supplier:"Supplier",both:"Customer & Supplier",subcontractor:"Subcontractor",code:"Party Code",name:"Party Name",kind:"Role",phone:"Phone",email:"Email",tax:"Tax Number",address:"Address",autoCodeHint:"Generated automatically when saved",credit:"Credit Limit",paymentTerms:"Payment terms (days)",paymentTermsHelp:"Used as the default invoice due date. 30 days is the default.",status:"Status",active:"Active",inactive:"Inactive",total:"Total Parties",customers:"Customers",suppliers:"Suppliers",subcontractors:"Subcontractors",nameAr:"Arabic Name",nameEn:"English Name",create:"Save Party",update:"Save Changes",cancel:"Cancel",required:"Enter the Arabic name.",duplicate:"Party code already exists.",saved:"Party saved to the database.",empty:"No matching parties.",loading:"Loading parties...",loadError:"Could not load parties. Check account permissions.",config:"Database connection is not configured.",balance:"Balance",balanceNote:"Balances are not entered manually; they will be calculated from posted invoices and journals.",anonymized:"Data erased"}
 };
 /**
- * Builds every movement of a party statement from its five sources.
- * A statement costs two round trips: the party's documents arrive with their
- * lines, invoice journals and payment allocations embedded, then the manual
- * journal lookups run together. The journals table's own manual-entry flag is
- * not usable on imported data, so "linked to a source document" is still read
- * from the five document tables.
+ * The statement is the party's own subledger: one row per posted journal that
+ * carries this party on a settlement control account (1200 customers / 2100
+ * suppliers), debit positive, with the source document attached for context.
+ *
+ * Amounts come from the journal lines, never from document headers, because
+ * only the control line moves the party balance: a receipt whose header says
+ * 18,800 can settle 28,000 through 1200 (discount or split settlement), and a
+ * payment of 10,100 may post 10,000 against the supplier plus 100 of bank fee.
+ * Reading headers instead shifted the closing balance away from the ledger —
+ * this is why the parties list and the statement disagreed.
+ *
+ * Documents posted without a journal never touched the ledger, so they are
+ * listed separately (exceptions) instead of being silently added to a balance
+ * the trial balance does not contain.
  */
 const STATEMENT_REFERENCE_TTL={ttlMs:5*60_000,staleMs:60*60_000};
-const STATEMENT_LINK_TABLES=["sales_invoices","purchase_invoices","cash_documents","sales_returns","purchase_returns"];
 const STATEMENT_DOCUMENT_SELECT="id,document_number,document_date,document_type,status,currency_code,header_discount_amount,notes,"
- +"document_lines(line_total,product_id,quantity,legacy_source_item_name),"
+ +"document_lines(line_total),"
  +"sales_invoices!sales_invoices_document_id_fkey(journal_id),"
- +"purchase_invoices!purchase_invoices_document_id_fkey(journal_id),"
- +"cash_document_allocations(invoice_document_id,allocated_amount)";
+ +"purchase_invoices!purchase_invoices_document_id_fkey(journal_id)";
 const STATEMENT_JOURNAL_LINE_SELECT="id,journal_id,debit,credit,currency_code,"
  +"journal:journals!journal_lines_journal_id_fkey(id,journal_number,journal_date,description,status)";
 /** PostgREST returns a one-to-one embed as an object (null when absent) and a
@@ -47,7 +53,6 @@ const asRows=(value:any):any[]=>Array.isArray(value)?value:value?[value]:[];
 
 /** Account names for the statement labels; cached because they change rarely. */
 async function loadStatementReferences(db:any,scope:{userId:string;organizationId:string;branchId:string}):Promise<any[][]>{
- // Nested under the statement prefix so the realtime invalidation drops both.
  const key=`party-statement:refs:${scope.userId}:${scope.organizationId}:${scope.branchId}:`;
  const cached=(suffix:string,query:any)=>getOrLoadCached<any[]>(key+suffix,async()=>{const result=await fetchAllRows<any>(query);if(result.error)throw result.error;return result.data||[];},STATEMENT_REFERENCE_TTL);
  return Promise.all([
@@ -58,88 +63,100 @@ async function loadStatementReferences(db:any,scope:{userId:string;organizationI
  ]);
 }
 
-async function loadPartyMovements(party:PartyRow,scope:{userId:string;organizationId:string;branchId:string}):Promise<PartyMovement[]>{
+type StatementException={id:string;date:string;number:string;type:string;amount:number};
+type StatementData={movements:PartyMovement[];exceptions:StatementException[]};
+
+async function loadPartyMovements(party:PartyRow,scope:{userId:string;organizationId:string;branchId:string}):Promise<StatementData>{
  const db=supabase as any;
- if(!db)return [];
+ if(!db)return {movements:[],exceptions:[]};
  const references:Promise<any[][]>=loadStatementReferences(db,scope);
- const [docs,cash,salesReturns,purchaseReturns,attributedLines]=await Promise.all([
+ const [docs,cash,salesReturns,purchaseReturns,controlLines]=await Promise.all([
   fetchAllRows(db.from("documents").select(STATEMENT_DOCUMENT_SELECT).eq("organization_id",scope.organizationId).eq("party_id",party.id).order("document_date",{ascending:false})),
-  fetchAllRows(db.from("cash_documents").select("id,document_number,document_date,document_type,amount,currency_code,status,payment_method,notes,reference_number,cash_box_id,wallet_account_id,bank_account_id,journal_id").eq("organization_id",scope.organizationId).eq("party_id",party.id).order("document_date",{ascending:false})),
-  fetchAllRows(db.from("sales_returns").select("id,return_number,return_date,total_amount,currency_code,status,reason,notes,sales_invoice_document_id,journal_id").eq("organization_id",scope.organizationId).eq("party_id",party.id).eq("status","posted").order("return_date",{ascending:false})),
-  fetchAllRows(db.from("purchase_returns").select("id,return_number,return_date,total_amount,currency_code,status,reason,notes,purchase_invoice_document_id,journal_id").eq("organization_id",scope.organizationId).eq("party_id",party.id).eq("status","posted").order("return_date",{ascending:false})),
+  fetchAllRows(db.from("cash_documents").select("id,document_number,document_date,document_type,amount,currency_code,status,notes,reference_number,cash_box_id,wallet_account_id,bank_account_id,journal_id").eq("organization_id",scope.organizationId).eq("party_id",party.id).order("document_date",{ascending:false})),
+  fetchAllRows(db.from("sales_returns").select("id,return_number,return_date,total_amount,currency_code,status,reason,notes,journal_id").eq("organization_id",scope.organizationId).eq("party_id",party.id).order("return_date",{ascending:false})),
+  fetchAllRows(db.from("purchase_returns").select("id,return_number,return_date,total_amount,currency_code,status,reason,notes,journal_id").eq("organization_id",scope.organizationId).eq("party_id",party.id).order("return_date",{ascending:false})),
   fetchAllRows(db.from("journal_lines").select(STATEMENT_JOURNAL_LINE_SELECT).eq("party_id",party.id).in("account_code",["1200","2100"]))
  ]);
- for(const result of [docs,cash,salesReturns,purchaseReturns,attributedLines])if(result.error)throw result.error;
+ for(const result of [docs,cash,salesReturns,purchaseReturns,controlLines])if(result.error)throw result.error;
  const docRows=((docs.data||[]) as any[]);
  const cashRows=((cash.data||[]) as any[]),salesReturnRows=((salesReturns.data||[]) as any[]),purchaseReturnRows=((purchaseReturns.data||[]) as any[]);
- const attributedRows=((attributedLines.data||[]) as any[]);
- const totals=new Map<string,number>(),invoiceJournal=new Map<string,string>(),paidByDoc=new Map<string,number>();
- const ownJournalIds=new Set<string>();
- for(const d of docRows){
-  for(const line of asRows(d.document_lines))totals.set(d.id,(totals.get(d.id)||0)+Number(line.line_total||0));
-  for(const invoice of [...asRows(d.sales_invoices),...asRows(d.purchase_invoices)])if(invoice.journal_id){invoiceJournal.set(d.id,invoice.journal_id);ownJournalIds.add(invoice.journal_id);}
-  for(const allocation of asRows(d.cash_document_allocations))paidByDoc.set(d.id,(paidByDoc.get(d.id)||0)+Number(allocation.allocated_amount||0));
- }
- for(const row of [...cashRows,...salesReturnRows,...purchaseReturnRows])if(row.journal_id)ownJournalIds.add(row.journal_id);
- const candidateJournalIds=[...new Set(attributedRows.map((line:any)=>line.journal_id).filter((id:string)=>Boolean(id)&&!ownJournalIds.has(id)))];
- const missingAmounts=docRows.filter(d=>d.status==="posted"&&!totals.has(d.id)&&invoiceJournal.has(d.id));
- const controlJournalIds=[...new Set(missingAmounts.map(d=>invoiceJournal.get(d.id) as string))];
- const chunked=(build:(chunk:string[])=>any,ids:string[])=>ids.length?fetchRowsInChunks<any>(build,ids,100):Promise.resolve({data:[] as any[],error:null});
- const [linkedResults,controlRows,labelRows,accountReferences]=await Promise.all([
-  Promise.all(STATEMENT_LINK_TABLES.map((table,index)=>{
-   const base=db.from(table).select("journal_id");
-   const query=index<2?base:base.eq("organization_id",scope.organizationId);
-   return chunked((chunk:string[])=>query.in("journal_id",chunk),candidateJournalIds);
-  })),
-  chunked((chunk:string[])=>db.from("journal_lines").select("journal_id,debit,credit").in("journal_id",chunk).in("account_code",["1200","2100"]),controlJournalIds),
-  chunked((chunk:string[])=>db.from("journal_lines").select("journal_id,account_code").in("journal_id",chunk).like("account_code","11%"),candidateJournalIds),
-  references
- ]);
- const linkedJournals=new Set<string>(ownJournalIds);
- for(const result of linkedResults){if(result.error)throw result.error;for(const row of ((result.data||[]) as any[]))if(row.journal_id)linkedJournals.add(row.journal_id);}
- const journalControl=new Map<string,number>();
- for(const line of ((controlRows.data||[]) as any[]))journalControl.set(line.journal_id,(journalControl.get(line.journal_id)||0)+Number(line.debit||0)-Number(line.credit||0));
- const journalAmount=(docId:string)=>{const j=invoiceJournal.get(docId);return j?Math.abs(journalControl.get(j)||0):0;};
- const [boxes,wallets,banks,coa]=accountReferences as any[][];
+ const controlRows=((controlLines.data||[]) as any[]);
+ const [boxes,wallets,banks,coa]=await references as any[][];
  const codeById=new Map<string,string>(coa.map((x:any)=>[x.id,x.account_code]));
- const boxName=new Map<string,string>(boxes.map((x:any)=>[x.id,x.name_ar||x.name_en||"خزينة"]));
- const walletName=new Map<string,string>(wallets.map((x:any)=>[x.id,x.name_ar||x.name_en||x.wallet_number||""]));
- const bankName=new Map<string,string>(banks.map((x:any)=>[x.id,x.bank_name_ar||x.bank_name_en||""]));
  const labelByCode=new Map<string,string>();
  for(const x of boxes){const c=codeById.get(x.gl_account_id);if(c)labelByCode.set(c,x.name_ar||x.name_en||"خزينة");}
  for(const x of wallets){const c=codeById.get(x.gl_account_id);if(c)labelByCode.set(c,x.name_ar||x.name_en||x.wallet_number||"");}
  for(const x of banks){const c=codeById.get(x.gl_account_id);if(c)labelByCode.set(c,x.bank_name_ar||x.bank_name_en||"");}
- const docItems=docRows.filter(d=>d.status==="posted").map(d=>{
-  const amount=totals.has(d.id)?Math.max(0,(totals.get(d.id)||0)-Number(d.header_discount_amount||0)):journalAmount(d.id);const type=d.document_type;
-  const debit=type==="sales_invoice"||type==="sales"?amount:type==="purchase_return"?amount:0;
-  const credit=type==="purchase_invoice"||type==="purchase"||type==="sales_return"?amount:0;
-  const paid=paidByDoc.get(d.id)||0;
-  const remaining=(type==="sales_invoice"||type==="sales"||type==="purchase_invoice"||type==="purchase")?Math.max(0,amount-paid):undefined;
-  return {id:d.id,date:d.document_date,number:d.document_number,type,description:originalNote(d.notes),status:d.status,currency:d.currency_code,debit,credit,remaining};
- });
- const cashItems=cashRows.filter(x=>x.status==="posted").map(x=>({id:x.id,date:x.document_date,number:x.document_number,type:x.document_type,status:x.status,currency:x.currency_code,debit:x.document_type==="payment"||x.document_type==="customer_refund"?Number(x.amount):0,credit:x.document_type==="receipt"||x.document_type==="supplier_refund"?Number(x.amount):0,
-  description:originalNote(x.notes)||x.reference_number||"",
-  account:x.wallet_account_id?walletName.get(x.wallet_account_id):x.bank_account_id?bankName.get(x.bank_account_id):x.cash_box_id?boxName.get(x.cash_box_id):undefined}));
- const salesReturnItems=salesReturnRows.map(r=>{const amount=Number(r.total_amount||0);return {id:r.id,date:r.return_date,number:r.return_number,type:"sales_return",description:originalNote(r.notes)||originalNote(r.reason),status:r.status,currency:r.currency_code,debit:0,credit:amount};});
- const purchaseReturnItems=purchaseReturnRows.map(r=>({id:r.id,date:r.return_date,number:r.return_number,type:"purchase_return",description:originalNote(r.notes)||originalNote(r.reason),status:r.status,currency:r.currency_code,debit:Number(r.total_amount||0),credit:0}));
- // Manual journals attributed to this party on the control accounts
- // (settlements/discounts recorded as journals, journal_lines.party_id):
- // shown as movements so the running statement balance ends at the same
- // figure as the parties list. Journals linked to a source document are
- // already represented by that document and are excluded.
- let journalItems:any[]=[];
- for(const line of attributedRows){const journal=line.journal;if(!journal||journal.status!=="posted"||linkedJournals.has(line.journal_id))continue;
-  const signed=Number(line.debit||0)-Number(line.credit||0);
-  journalItems.push({id:journal.id,date:journal.journal_date,number:journal.journal_number,type:"journal",description:originalNote(journal.description),status:journal.status,currency:line.currency_code,debit:Math.max(0,signed),credit:Math.max(0,-signed)});
+ const boxName=new Map<string,string>(boxes.map((x:any)=>[x.id,x.name_ar||x.name_en||"خزينة"]));
+ const walletName=new Map<string,string>(wallets.map((x:any)=>[x.id,x.name_ar||x.name_en||x.wallet_number||""]));
+ const bankName=new Map<string,string>(banks.map((x:any)=>[x.id,x.bank_name_ar||x.bank_name_en||""]));
+ const exceptions:StatementException[]=[];
+ const sourceByJournal=new Map<string,{id:string;date:string;number:string;type:string;description:string;currency:string;account?:string}>();
+ const docNet=(d:any)=>Math.max(0,asRows(d.document_lines).reduce((sum:number,line:any)=>sum+Number(line.line_total||0),0)-Number(d.header_discount_amount||0));
+ for(const d of docRows){
+  if(d.status!=="posted")continue;
+  const journalId=[...asRows(d.sales_invoices),...asRows(d.purchase_invoices)].map((invoice:any)=>invoice.journal_id).find(Boolean);
+  if(!journalId){exceptions.push({id:d.id,date:d.document_date,number:d.document_number,type:d.document_type,amount:docNet(d)});continue;}
+  if(!sourceByJournal.has(journalId))sourceByJournal.set(journalId,{id:d.id,date:d.document_date,number:d.document_number,type:d.document_type,description:originalNote(d.notes),currency:d.currency_code});
  }
- if(journalItems.length){
-  const codeOf=new Map<string,string>();
-  for(const l of ((labelRows.data||[]) as any[]))if(!codeOf.has(l.journal_id))codeOf.set(l.journal_id,l.account_code);
-  for(const it of journalItems){const label=labelByCode.get(codeOf.get(it.id)||"");if(label)it.account=label;}
+ for(const x of cashRows){
+  if(x.status!=="posted")continue;
+  if(!x.journal_id)continue;
+  const account=x.wallet_account_id?walletName.get(x.wallet_account_id):x.bank_account_id?bankName.get(x.bank_account_id):x.cash_box_id?boxName.get(x.cash_box_id):undefined;
+  if(!sourceByJournal.has(x.journal_id))sourceByJournal.set(x.journal_id,{id:x.id,date:x.document_date,number:x.document_number,type:x.document_type,description:originalNote(x.notes)||x.reference_number||"",currency:x.currency_code,account});
  }
- const all=[...docItems,...cashItems,...salesReturnItems,...purchaseReturnItems,...journalItems].sort((a,b)=>a.date.localeCompare(b.date)||a.number.localeCompare(b.number));
- const balances=new Map<string,number>();
- return all.map(x=>{const balance=(balances.get(x.currency)||0)+x.debit-x.credit;balances.set(x.currency,balance);return {...x,balance};});
+ for(const [rows,type,numberField,dateField] of [[salesReturnRows,"sales_return","return_number","return_date"],[purchaseReturnRows,"purchase_return","return_number","return_date"]] as any[][]){
+  for(const r of rows as any[]){
+   if(r.status!=="posted")continue;
+   if(!r.journal_id){exceptions.push({id:r.id,date:r[dateField],number:r[numberField],type,amount:Number(r.total_amount||0)});continue;}
+   if(!sourceByJournal.has(r.journal_id))sourceByJournal.set(r.journal_id,{id:r.id,date:r[dateField],number:r[numberField],type,description:originalNote(r.notes)||originalNote(r.reason),currency:r.currency_code});
+  }
+ }
+ // One movement per journal: sum the party's own control lines (debit positive).
+ const groups=new Map<string,{debit:number;credit:number;journal:any;currency:string}>();
+ for(const line of controlRows){
+  const journal=asRows(line.journal)[0];
+  if(!journal||journal.status!=="posted")continue;
+  const group=groups.get(line.journal_id)||{debit:0,credit:0,journal,currency:""};
+  group.debit+=Number(line.debit||0);
+  group.credit+=Number(line.credit||0);
+  if(!group.currency&&line.currency_code)group.currency=line.currency_code;
+  groups.set(line.journal_id,group);
+ }
+ // Manual journals have no document to name their money side; read it off 11xx.
+ const manualJournalIds=[...groups.keys()].filter(id=>!sourceByJournal.has(id));
+ const codeByJournal=new Map<string,string>();
+ if(manualJournalIds.length){
+  const labelRows=await fetchRowsInChunks<any>((chunk:string[])=>db.from("journal_lines").select("journal_id,account_code").in("journal_id",chunk).like("account_code","11%"),manualJournalIds,100);
+  if(labelRows.error)throw labelRows.error;
+  for(const row of (labelRows.data||[]) as any[])if(!codeByJournal.has(row.journal_id))codeByJournal.set(row.journal_id,row.account_code);
+ }
+  // Posting order, not document number: two documents of one day keep the
+ // order in which they actually hit the ledger.
+ const dated:{movement:PartyMovement;journalNumber:string}[]=[];
+ for(const [journalId,group] of groups){
+  const source=sourceByJournal.get(journalId);
+  const net=group.debit-group.credit;
+  dated.push({journalNumber:String(group.journal.journal_number||""),movement:{
+   id:source?.id||journalId,
+   date:source?.date||group.journal.journal_date,
+   number:source?.number||group.journal.journal_number,
+   type:source?.type||"journal",
+   description:source?.description||originalNote(group.journal.description),
+   status:"posted",
+   currency:source?.currency||group.currency,
+   debit:net>0.005?net:0,
+   credit:net<-0.005?-net:0,
+   balance:0,
+   account:source?.account||labelByCode.get(codeByJournal.get(journalId)||"")||undefined
+  }});
+ }
+ dated.sort((a,b)=>String(a.movement.date).localeCompare(String(b.movement.date))||a.journalNumber.localeCompare(b.journalNumber,undefined,{numeric:true}));
+ const movements=dated.map(entry=>entry.movement);
+ let running=0;
+ for(const movement of movements){running+=movement.debit-movement.credit;movement.balance=running;}
+ exceptions.sort((a,b)=>String(a.date).localeCompare(String(b.date)));
+ return {movements,exceptions};
 }
 
 export default function PartiesPage({language,canWrite=false,isActive=true}:{language:Language;canWrite?:boolean;isActive?:boolean}){
@@ -149,13 +166,21 @@ export default function PartiesPage({language,canWrite=false,isActive=true}:{lan
  const [pdfBusy,setPdfBusy]=useState(false);
  const [sourceOpen,setSourceOpen]=useState(false),[sourceLoading,setSourceLoading]=useState(false),[sourceError,setSourceError]=useState(""),[sourceDoc,setSourceDoc]=useState<any>(null);
  const [rows,setRows]=useState<PartyRow[]>([]),[query,setQuery]=useState(""),[filter,setFilter]=useState("all"),[show,setShow]=useState(false),[selectedParty,setSelectedParty]=useState<PartyRow|null>(null),[movements,setMovements]=useState<PartyMovement[]>([]),[statementLoading,setStatementLoading]=useState(false),[statementError,setStatementError]=useState(""),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState("");
- const [statementFrom,setStatementFrom]=useState(""),[statementTo,setStatementTo]=useState(""),[statementType,setStatementType]=useState("all"),[statementSearch,setStatementSearch]=useState("");
+ const [statementFrom,setStatementFrom]=useState(""),[statementTo,setStatementTo]=useState(""),[statementType,setStatementType]=useState("all"),[statementSearch,setStatementSearch]=useState(""),[statementExceptions,setStatementExceptions]=useState<StatementException[]>([]);
  const filteredMovements=useMemo(()=>movements.filter(m=>(!statementFrom||m.date>=statementFrom)&&(!statementTo||m.date<=statementTo)&&(statementType==="all"||m.type===statementType)&&(!statementSearch.trim()||`${m.number} ${m.description} ${statementTypeLabel(m.type)}`.toLowerCase().includes(statementSearch.trim().toLowerCase()))),[movements,statementFrom,statementTo,statementType,statementSearch,ar]);
  // Why the balance differs from the invoice outstanding: the owner needs to see
  // which part of the statement is invoices, which is vouchers, and which is a
  // manual/imported journal that no document explains.
  const statementComposition=useMemo(()=>{const voucherTypes=new Set(["receipt","payment","customer_refund","supplier_refund"]);const buckets={invoices:0,vouchers:0,manual:0};for(const m of filteredMovements){const net=Number(m.debit||0)-Number(m.credit||0);if(m.type==="journal")buckets.manual+=net;else if(voucherTypes.has(m.type))buckets.vouchers+=net;else buckets.invoices+=net;}return buckets;},[filteredMovements]);
  const [organizationId,setOrganizationId]=useState(""),[baseCurrency,setBaseCurrency]=useState(""),[editingId,setEditingId]=useState(""),[partyBalances,setPartyBalances]=useState<Map<string,number>>(new Map());
+ const statementExceptionNotice=useMemo(()=>{
+  if(!statementExceptions.length)return "";
+  const total=statementExceptions.reduce((sum,x)=>sum+x.amount,0);
+  const numbers=statementExceptions.slice(0,5).map(x=>shortDocumentNumber(x.number)).join(" · ")+(statementExceptions.length>5?" …":"");
+  return ar
+   ?`${statementExceptions.length.toLocaleString("en-US")} مستندًا مرحّلًا غير مرتبط بقيد محاسبي (${fmtMoney(total)} ${currencyLabel(baseCurrency,ar)}): ${numbers} — الرصيد أعلاه محسوب من الأستاذ فقط؛ راجع ترحيل هذه المستندات.`
+   :`${statementExceptions.length.toLocaleString("en-US")} posted documents are not linked to a journal entry (${fmtMoney(total)} ${currencyLabel(baseCurrency,ar)}): ${numbers}. The balance above is the ledger only; review their posting.`;
+ },[statementExceptions,ar,baseCurrency]);
  const [companyInfo,setCompanyInfo]=useState<{nameAr:string;nameEn:string;address:string;tax:string;logoUrl:string}>({nameAr:"",nameEn:"",address:"",tax:"",logoUrl:""});
  useEffect(()=>{const handler=(event:Event)=>setCompanyInfo(v=>({...v,logoUrl:(event as CustomEvent<string>).detail||""}));window.addEventListener("ms-company-logo-updated",handler);return ()=>window.removeEventListener("ms-company-logo-updated",handler);},[]);
  const [draft,setDraft]=useState({code:"",nameAr:"",nameEn:"",kind:"customer" as PartyKind,phone:"",extraPhones:"",email:"",tax:"",address:"",creditLimit:"0",paymentTerms:"30"});
@@ -228,14 +253,14 @@ export default function PartiesPage({language,canWrite=false,isActive=true}:{lan
  function openCreate(){setEditingId("");setDraft({code:"",nameAr:"",nameEn:"",kind:"customer",phone:"",extraPhones:"",email:"",tax:"",address:"",creditLimit:"0",paymentTerms:"30"});setError("");setNotice("");setShow(true);}
  function openEdit(p:PartyRow){setEditingId(p.id);setDraft({code:p.party_code,nameAr:p.name_ar,nameEn:p.name_en||"",kind:p.party_kind as PartyKind,phone:p.phone||"",extraPhones:(p.phones||[]).filter(x=>x&&x!==p.phone).join("\n"),email:p.email||"",tax:p.tax_number||"",address:p.address||"",creditLimit:String(p.credit_limit),paymentTerms:String(p.payment_terms_days??30)});setError("");setNotice("");setShow(true);}
   async function openStatement(party:PartyRow){
-  if(!supabase)return;setSelectedParty(party);setMovements([]);setStatementError("");setStatementLoading(true);setStatementFrom("");setStatementTo("");setStatementType("all");setStatementSearch("");
+  if(!supabase)return;setSelectedParty(party);setMovements([]);setStatementExceptions([]);setStatementError("");setStatementLoading(true);setStatementFrom("");setStatementTo("");setStatementType("all");setStatementSearch("");
   try{
    const scope=await getErpScope();
    const cacheKey=`party-statement:${scope.userId}:${scope.organizationId}:${scope.branchId}:${party.id}`;
    // Re-opening the same party re-runs nothing for five minutes; the realtime
    // hook drops this prefix on any document or voucher change.
-   const all=await getOrLoadCached(cacheKey,()=>loadPartyMovements(party,scope),{ttlMs:5*60_000,staleMs:15*60_000});
-   setMovements(all);
+   const data=await getOrLoadCached(cacheKey,()=>loadPartyMovements(party,scope),{ttlMs:5*60_000,staleMs:15*60_000});
+   setMovements(data.movements);setStatementExceptions(data.exceptions);
   }catch(e){setStatementError(getDatabaseError(e,language));}
   finally{setStatementLoading(false);}
  }
@@ -315,7 +340,7 @@ export default function PartiesPage({language,canWrite=false,isActive=true}:{lan
   </tr>)}</tbody><tfoot><tr><th>{t.total}: {filtered.length}</th><th/><th/><th/><th/><th>{fmtMoney(filtered.reduce((s,p)=>s+Number(p.credit_limit||0),0))}{"\u00A0"}{currencyLabel(baseCurrency,ar)}</th><th className={filteredBalance<0?"negative-value":""}>{fmtMoney(filteredBalance)}{"\u00A0"}{currencyLabel(baseCurrency,ar)}</th><th/>{canWrite&&<th/>}</tr></tfoot></table>{visibleParties.length<filtered.length&&<div className="load-more"><button type="button" className="catalog-button" onClick={()=>setShownRows(v=>v+100)}>{ar?"عرض المزيد":"Show more"} ({visibleParties.length} / {filtered.length})</button></div>}{loading&&<div className="empty-state">{t.loading}</div>}{!loading&&!filtered.length&&<div className="empty-state">{t.empty}</div>}</div></div>
   <div className="notice"><span className="notice-dot"/>{t.balanceNote}</div>
   {notice&&<div className="notice"><span className="notice-dot"/>{notice}</div>}{error&&<div className="auth-message error" role="alert">{error}</div>}
-  {selectedParty&&<div className="modal-backdrop document-detail-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget&&!statementLoading)setSelectedParty(null);}}><div ref={statementPdfRef} className="catalog-modal wide party-statement-modal" role="dialog" aria-modal="true"><div className="document-detail-heading statement-heading"><div className="statement-identity"><span className="statement-avatar" aria-hidden="true">{(ar?selectedParty.name_ar:(selectedParty.name_en||selectedParty.name_ar)).trim().charAt(0)}</span><div><span className="eyebrow">{ar?"كشف حساب الطرف":"Party account statement"}</span><h2>{ar?selectedParty.name_ar:(selectedParty.name_en||selectedParty.name_ar)}</h2><p className="statement-subtitle"><span className="statement-code">{shortDocumentNumber(selectedParty.party_code)}</span><span className="type-chip">{kindLabel(selectedParty.party_kind)}</span></p></div></div><button className="catalog-button icon-only-action" onClick={()=>setSelectedParty(null)} disabled={statementLoading} title={ar?"إغلاق":"Close"} aria-label={ar?"إغلاق":"Close"}><X size={17}/></button></div><div className="document-detail-meta statement-meta"><div><small>{t.phone}</small><strong>{(selectedParty.phones||[]).filter(Boolean).join(" · ")||selectedParty.phone||"—"}</strong></div><div><small>{t.email}</small><strong>{selectedParty.email||"—"}</strong></div><div><small>{t.tax}</small><strong>{selectedParty.tax_number||"—"}</strong></div><div><small>{t.credit}</small><strong>{Number(selectedParty.credit_limit)>0?`${Number(selectedParty.credit_limit).toLocaleString("en-US")}\u00A0${currencyLabel(baseCurrency,ar)}`:(ar?"بلا حد":"Unlimited")}</strong></div><div className="full"><small>{t.address}</small><strong>{selectedParty.address||"—"}</strong></div></div>{statementError&&<div className="auth-message error">{statementError}</div>}{!statementLoading&&<div className="statement-toolbar"><div className="statement-toolbar-head"><strong>{ar?"فلاتر كشف الحساب":"Statement filters"}</strong><span className="statement-visibility" aria-live="polite">{ar?`عرض ${filteredMovements.length.toLocaleString("en-US")} من ${movements.length.toLocaleString("en-US")} حركة`:`Showing ${filteredMovements.length.toLocaleString("en-US")} of ${movements.length.toLocaleString("en-US")} movements`}</span><span className="statement-visibility">{ar?"فواتير":"Invoices"} <strong>{fmtMoney(statementComposition.invoices)}</strong></span><span className="statement-visibility">{ar?"سندات":"Vouchers"} <strong>{fmtMoney(statementComposition.vouchers)}</strong></span><span className="statement-visibility">{ar?"قيود يدوية":"Manual entries"} <strong>{fmtMoney(statementComposition.manual)}</strong></span><button type="button" className="catalog-button clear-filters-button" onClick={()=>{setStatementFrom("");setStatementTo("");setStatementType("all");setStatementSearch("");}}>{ar?"مسح الفلاتر":"Clear filters"}</button></div><div className="statement-filter-grid"><label>{ar?"من تاريخ":"From"}<DateInput value={statementFrom} onChange={e=>setStatementFrom(e.target.value)}/></label><label>{ar?"إلى تاريخ":"To"}<DateInput value={statementTo} onChange={e=>setStatementTo(e.target.value)}/></label><label>{ar?"النوع":"Type"}<select value={statementType} onChange={e=>setStatementType(e.target.value)}><option value="all">{ar?"كل الأنواع":"All types"}</option>{Array.from(new Set(movements.map(m=>m.type))).map(type=><option key={type} value={type}>{statementTypeLabel(type)}</option>)}</select></label><label className="statement-search-field">{ar?"بحث":"Search"}<input value={statementSearch} onChange={e=>setStatementSearch(e.target.value)} placeholder={ar?"رقم المستند أو البيان...":"Document number or description..."}/></label></div></div>}{statementLoading?<div className="empty-state">{ar?"جارٍ تحميل كشف الحساب...":"Loading account statement..."}</div>:<div className="table-wrap document-detail-lines"><table><thead><tr><th>{ar?"التاريخ":"Date"}</th><th>{ar?"المستند":"Document"}</th><th>{ar?"النوع":"Type"}</th><th>{ar?"البيان":"Description"}</th><th>{ar?"الحساب":"Account"}</th><th>{ar?"مدين":"Debit"}</th><th>{ar?"دائن":"Credit"}</th><th>{ar?"الرصيد":"Balance"}</th>{new Set(filteredMovements.map(m=>m.currency)).size>1&&<th>{ar?"العملة":"Currency"}</th>}</tr></thead><tbody>{[...filteredMovements].reverse().map(m=><tr key={m.id} className="clickable-document-row" title={ar?"عرض المستند الأصلي":"Open source document"} onClick={()=>void openSource(m)} tabIndex={0} onKeyDown={e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();void openSource(m);}}}><td data-label={ar?"التاريخ":"Date"}>{formatDate(m.date)}</td><td data-label={ar?"المستند":"Document"} className="document-number">{shortDocumentNumber(m.number)}</td><td data-label={ar?"النوع":"Type"}>{statementTypeLabel(m.type)}</td><td data-label={ar?"البيان":"Description"}>{originalNote(m.description)||"—"}</td><td data-label={ar?"الحساب":"Account"} className="statement-account-cell" title={m.account||undefined}>{m.account||"—"}</td><td data-label={ar?"مدين":"Debit"}>{fmtMovement(m.debit)}</td><td data-label={ar?"دائن":"Credit"}>{fmtMovement(m.credit)}</td><td data-label={ar?"الرصيد":"Balance"} className={(partyDisplayBalance(m.balance,selectedParty.party_kind)<0?"negative-value":"")}>{formatRunningBalance(m.balance,ar,true,selectedParty.party_kind)}</td>{new Set(filteredMovements.map(x=>x.currency)).size>1&&<td data-label={ar?"العملة":"Currency"}>{currencyLabel(m.currency,ar)}</td>}</tr>)}</tbody><tfoot><tr><th>{ar?"الإجمالي":"Total"}: {filteredMovements.length}</th><th/><th/><th/><th/><th className={filteredMovements.reduce((s,m)=>s+Number(m.debit||0),0)<0?"negative-value":""}>{new Set(filteredMovements.map(m=>m.currency)).size<=1?fmtMoney(filteredMovements.reduce((s,m)=>s+Number(m.debit||0),0)):"—"}</th><th className={filteredMovements.reduce((s,m)=>s+Number(m.credit||0),0)<0?"negative-value":""}>{new Set(filteredMovements.map(m=>m.currency)).size<=1?fmtMoney(filteredMovements.reduce((s,m)=>s+Number(m.credit||0),0)):"—"}</th><th className={(filteredMovements.length?partyDisplayBalance(filteredMovements[filteredMovements.length-1].balance,selectedParty.party_kind):0)<0?"negative-value":""}>{new Set(filteredMovements.map(m=>m.currency)).size<=1&&filteredMovements.length?formatRunningBalance(filteredMovements[filteredMovements.length-1].balance,ar,true,selectedParty.party_kind):"—"}</th>{new Set(filteredMovements.map(m=>m.currency)).size>1&&<th/>}</tr></tfoot></table>{!filteredMovements.length&&<div className="empty-state">{movements.length?(ar?"لا توجد حركات مطابقة للفلاتر.":"No movements match the filters."):(ar?"لا توجد حركات مالية مرحلة لهذا الطرف.":"No posted financial activity for this party.")}</div>}</div>}<div className="catalog-form-actions invoice-print-actions"><button className="catalog-button primary" onClick={()=>void printStatementA4()} disabled={statementLoading||!filteredMovements.length}><Printer size={15}/>{ar?"طباعة":"Print"}</button><ShareDocumentMenu language={language} onShare={shareStatementPdf} busy={pdfBusy} disabled={statementLoading||!filteredMovements.length} /><button className="catalog-button export-excel-button" onClick={exportStatement} disabled={statementLoading||!filteredMovements.length}><FileSpreadsheet size={15}/>{ar?"تصدير Excel":"Export Excel"}</button><button className="catalog-button" onClick={()=>setSelectedParty(null)} disabled={statementLoading}>{ar?"إغلاق":"Close"}</button></div></div></div>}
+  {selectedParty&&<div className="modal-backdrop document-detail-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget&&!statementLoading)setSelectedParty(null);}}><div ref={statementPdfRef} className="catalog-modal wide party-statement-modal" role="dialog" aria-modal="true"><div className="document-detail-heading statement-heading"><div className="statement-identity"><span className="statement-avatar" aria-hidden="true">{(ar?selectedParty.name_ar:(selectedParty.name_en||selectedParty.name_ar)).trim().charAt(0)}</span><div><span className="eyebrow">{ar?"كشف حساب الطرف":"Party account statement"}</span><h2>{ar?selectedParty.name_ar:(selectedParty.name_en||selectedParty.name_ar)}</h2><p className="statement-subtitle"><span className="statement-code">{shortDocumentNumber(selectedParty.party_code)}</span><span className="type-chip">{kindLabel(selectedParty.party_kind)}</span></p></div></div><button className="catalog-button icon-only-action" onClick={()=>setSelectedParty(null)} disabled={statementLoading} title={ar?"إغلاق":"Close"} aria-label={ar?"إغلاق":"Close"}><X size={17}/></button></div><div className="document-detail-meta statement-meta"><div><small>{t.phone}</small><strong>{(selectedParty.phones||[]).filter(Boolean).join(" · ")||selectedParty.phone||"—"}</strong></div><div><small>{t.email}</small><strong>{selectedParty.email||"—"}</strong></div><div><small>{t.tax}</small><strong>{selectedParty.tax_number||"—"}</strong></div><div><small>{t.credit}</small><strong>{Number(selectedParty.credit_limit)>0?`${Number(selectedParty.credit_limit).toLocaleString("en-US")}\u00A0${currencyLabel(baseCurrency,ar)}`:(ar?"بلا حد":"Unlimited")}</strong></div><div className="full"><small>{t.address}</small><strong>{selectedParty.address||"—"}</strong></div></div>{statementError&&<div className="auth-message error">{statementError}</div>}{!statementLoading&&statementExceptionNotice&&<div className="notice statement-exceptions" role="status"><span className="statement-exceptions-text">{statementExceptionNotice}</span></div>}{!statementLoading&&<div className="statement-toolbar"><div className="statement-toolbar-head"><strong>{ar?"فلاتر كشف الحساب":"Statement filters"}</strong><span className="statement-visibility" aria-live="polite">{ar?`عرض ${filteredMovements.length.toLocaleString("en-US")} من ${movements.length.toLocaleString("en-US")} حركة`:`Showing ${filteredMovements.length.toLocaleString("en-US")} of ${movements.length.toLocaleString("en-US")} movements`}</span><span className="statement-visibility">{ar?"فواتير":"Invoices"} <strong>{fmtMoney(statementComposition.invoices)}</strong></span><span className="statement-visibility">{ar?"سندات":"Vouchers"} <strong>{fmtMoney(statementComposition.vouchers)}</strong></span><span className="statement-visibility">{ar?"قيود يدوية":"Manual entries"} <strong>{fmtMoney(statementComposition.manual)}</strong></span><button type="button" className="catalog-button clear-filters-button" onClick={()=>{setStatementFrom("");setStatementTo("");setStatementType("all");setStatementSearch("");}}>{ar?"مسح الفلاتر":"Clear filters"}</button></div><div className="statement-filter-grid"><label>{ar?"من تاريخ":"From"}<DateInput value={statementFrom} onChange={e=>setStatementFrom(e.target.value)}/></label><label>{ar?"إلى تاريخ":"To"}<DateInput value={statementTo} onChange={e=>setStatementTo(e.target.value)}/></label><label>{ar?"النوع":"Type"}<select value={statementType} onChange={e=>setStatementType(e.target.value)}><option value="all">{ar?"كل الأنواع":"All types"}</option>{Array.from(new Set(movements.map(m=>m.type))).map(type=><option key={type} value={type}>{statementTypeLabel(type)}</option>)}</select></label><label className="statement-search-field">{ar?"بحث":"Search"}<input value={statementSearch} onChange={e=>setStatementSearch(e.target.value)} placeholder={ar?"رقم المستند أو البيان...":"Document number or description..."}/></label></div></div>}{statementLoading?<div className="empty-state">{ar?"جارٍ تحميل كشف الحساب...":"Loading account statement..."}</div>:<div className="table-wrap document-detail-lines"><table><thead><tr><th>{ar?"التاريخ":"Date"}</th><th>{ar?"المستند":"Document"}</th><th>{ar?"النوع":"Type"}</th><th>{ar?"البيان":"Description"}</th><th>{ar?"الحساب":"Account"}</th><th>{ar?"مدين":"Debit"}</th><th>{ar?"دائن":"Credit"}</th><th>{ar?"الرصيد":"Balance"}</th>{new Set(filteredMovements.map(m=>m.currency)).size>1&&<th>{ar?"العملة":"Currency"}</th>}</tr></thead><tbody>{[...filteredMovements].reverse().map(m=><tr key={m.id} className="clickable-document-row" title={ar?"عرض المستند الأصلي":"Open source document"} onClick={()=>void openSource(m)} tabIndex={0} onKeyDown={e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();void openSource(m);}}}><td data-label={ar?"التاريخ":"Date"}>{formatDate(m.date)}</td><td data-label={ar?"المستند":"Document"} className="document-number">{shortDocumentNumber(m.number)}</td><td data-label={ar?"النوع":"Type"}>{statementTypeLabel(m.type)}</td><td data-label={ar?"البيان":"Description"}>{originalNote(m.description)||"—"}</td><td data-label={ar?"الحساب":"Account"} className="statement-account-cell" title={m.account||undefined}>{m.account||"—"}</td><td data-label={ar?"مدين":"Debit"}>{fmtMovement(m.debit)}</td><td data-label={ar?"دائن":"Credit"}>{fmtMovement(m.credit)}</td><td data-label={ar?"الرصيد":"Balance"} className={(partyDisplayBalance(m.balance,selectedParty.party_kind)<0?"negative-value":"")}>{formatRunningBalance(m.balance,ar,true,selectedParty.party_kind)}</td>{new Set(filteredMovements.map(x=>x.currency)).size>1&&<td data-label={ar?"العملة":"Currency"}>{currencyLabel(m.currency,ar)}</td>}</tr>)}</tbody><tfoot><tr><th>{ar?"الإجمالي":"Total"}: {filteredMovements.length}</th><th/><th/><th/><th/><th className={filteredMovements.reduce((s,m)=>s+Number(m.debit||0),0)<0?"negative-value":""}>{new Set(filteredMovements.map(m=>m.currency)).size<=1?fmtMoney(filteredMovements.reduce((s,m)=>s+Number(m.debit||0),0)):"—"}</th><th className={filteredMovements.reduce((s,m)=>s+Number(m.credit||0),0)<0?"negative-value":""}>{new Set(filteredMovements.map(m=>m.currency)).size<=1?fmtMoney(filteredMovements.reduce((s,m)=>s+Number(m.credit||0),0)):"—"}</th><th className={(filteredMovements.length?partyDisplayBalance(filteredMovements[filteredMovements.length-1].balance,selectedParty.party_kind):0)<0?"negative-value":""}>{new Set(filteredMovements.map(m=>m.currency)).size<=1&&filteredMovements.length?formatRunningBalance(filteredMovements[filteredMovements.length-1].balance,ar,true,selectedParty.party_kind):"—"}</th>{new Set(filteredMovements.map(m=>m.currency)).size>1&&<th/>}</tr></tfoot></table>{!filteredMovements.length&&<div className="empty-state">{movements.length?(ar?"لا توجد حركات مطابقة للفلاتر.":"No movements match the filters."):(ar?"لا توجد حركات مالية مرحلة لهذا الطرف.":"No posted financial activity for this party.")}</div>}</div>}<div className="catalog-form-actions invoice-print-actions"><button className="catalog-button primary" onClick={()=>void printStatementA4()} disabled={statementLoading||!filteredMovements.length}><Printer size={15}/>{ar?"طباعة":"Print"}</button><ShareDocumentMenu language={language} onShare={shareStatementPdf} busy={pdfBusy} disabled={statementLoading||!filteredMovements.length} /><button className="catalog-button export-excel-button" onClick={exportStatement} disabled={statementLoading||!filteredMovements.length}><FileSpreadsheet size={15}/>{ar?"تصدير Excel":"Export Excel"}</button><button className="catalog-button" onClick={()=>setSelectedParty(null)} disabled={statementLoading}>{ar?"إغلاق":"Close"}</button></div></div></div>}
   {sourceOpen&&<div className="modal-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget)setSourceOpen(false);}}><div className="catalog-modal wide" role="dialog" aria-modal="true"><div className="document-detail-heading"><div><span className="eyebrow">{ar?"المستند الأصلي":"Source document"}</span><h2>{sourceDoc?shortDocumentNumber(sourceDoc.header.document_number||""):"—"} · {sourceDoc?statementTypeLabel(sourceDoc.header.document_type):""}</h2></div><button className="catalog-button icon-only-action" onClick={()=>setSourceOpen(false)} title={ar?"إغلاق":"Close"} aria-label={ar?"إغلاق":"Close"}><X size={17}/></button></div>{sourceError&&<div className="auth-message error" role="alert">{sourceError}</div>}{sourceLoading?<div className="empty-state">{ar?"جارٍ تحميل المستند...":"Loading document..."}</div>:sourceDoc&&<div><div className="document-detail-meta"><div><small>{ar?"التاريخ":"Date"}</small><strong>{formatDate(sourceDoc.header.document_date)}</strong></div><div><small>{t.status}</small><strong>{sourceDoc.header.status}</strong></div><div><small>{ar?"العملة":"Currency"}</small><strong>{currencyLabel(sourceDoc.header.currency_code,ar)}</strong></div>{sourceDoc.kind==="cash"&&<div><small>{ar?"المبلغ":"Amount"}</small><strong>{fmtMoney(sourceDoc.header.amount)}{"\u00A0"}{currencyLabel(sourceDoc.header.currency_code,ar)}</strong></div>}{sourceDoc.kind==="cash"&&<div><small>{ar?"نوع السند":"Voucher type"}</small><strong>{statementTypeLabel(sourceDoc.header.document_type)}</strong></div>}{sourceDoc.kind==="cash"&&<div><small>{ar?"الطرف":"Party"}</small><strong>{sourceDoc.header.party_label||"—"}</strong></div>}{sourceDoc.kind==="cash"&&<div><small>{ar?"طريقة الدفع":"Payment method"}</small><strong>{sourceDoc.header.payment_method==="cash"?(ar?"نقدية":"Cash"):sourceDoc.header.payment_method==="check"?(ar?"شيك":"Cheque"):sourceDoc.header.payment_method==="wallet"?(ar?"محفظة إلكترونية":"E-wallet"):sourceDoc.header.payment_method==="mixed"?(ar?"مختلط":"Mixed"):(ar?"تحويل بنكي":"Bank transfer")}</strong></div>}{sourceDoc.kind==="cash"&&<div><small>{ar?"الخزنة / البنك":"Cash box / bank"}</small><strong>{sourceDoc.header.account_label||"—"}</strong></div>}{sourceDoc.kind==="cash"&&<div><small>{ar?"المرجع":"Reference"}</small><strong>{sourceDoc.header.reference_number||"—"}</strong></div>}{sourceDoc.kind==="cash"&&<div><small>{ar?"قيد اليومية":"Journal entry"}</small><strong>{sourceDoc.header.journal_number?shortDocumentNumber(sourceDoc.header.journal_number):"—"}</strong></div>}</div><div className="statement-note-block"><small>{ar?"البيان / الملاحظات":"Description / notes"}</small><p>{originalNote(sourceDoc.header.notes)||"—"}</p></div>{sourceDoc.kind==="document"&&<div className="table-wrap document-detail-lines"><table><thead><tr><th>{ar?"الصنف":"Item"}</th><th>{ar?"الكمية":"Qty"}</th><th>{ar?"سعر الوحدة":"Unit Price"}</th><th>{ar?"الخصم":"Discount"}</th><th>{ar?"الإجمالي":"Total"}</th></tr></thead><tbody>{sourceDoc.lines.map((l:any)=><tr key={l.id}><td>{l.productName}</td><td>{fmtMoney(l.quantity)}</td><td>{fmtMoney(l.unit_price)}</td><td>{fmtMovement(l.discount_amount)}</td><td>{fmtMoney(l.line_total)}</td></tr>)}</tbody><tfoot><tr><th>{ar?"الإجمالي":"Total"}: {sourceDoc.lines.length}</th><th>{fmtMoney(sourceDoc.lines.reduce((s:number,l:any)=>s+Number(l.quantity||0),0))}</th><th/><th>{fmtMoney(sourceDoc.lines.reduce((s:number,l:any)=>s+Number(l.discount_amount||0),0)+Number(sourceDoc.header.header_discount_amount||0))}</th><th>{fmtMoney(Math.max(0,sourceDoc.lines.reduce((s:number,l:any)=>s+Number(l.line_total||0),0)-Number(sourceDoc.header.header_discount_amount||0)))}{"\u00A0"}{currencyLabel(sourceDoc.header.currency_code,ar)}</th></tr></tfoot></table></div>}</div>}<div className="catalog-form-actions"><button className="catalog-button" onClick={()=>setSourceOpen(false)}>{ar?"إغلاق":"Close"}</button></div></div></div>}
    {show&&<div className="modal-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget)setShow(false);}}><div className="catalog-modal party-editor-modal" role="dialog" aria-modal="true"><div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}><div><h2>{editingId?t.edit:t.add}</h2><p>{t.subtitle}</p></div><button className="catalog-button icon-only-action" onClick={()=>setShow(false)} title={ar?"إغلاق":"Close"} aria-label={ar?"إغلاق":"Close"}><X size={17}/></button></div>
    <form onSubmit={submit}><div className="catalog-form">

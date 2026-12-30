@@ -498,3 +498,17 @@ React 19 + Vite SPA (`src/`), Supabase/Postgres (`supabase/migrations/`, 498 fil
 - Detail modals are `.catalog-modal.wide.document-detail-modal`; `.catalog-modal.wide` wins on width over
   `.document-detail-modal{width:min(900px,100%)}` because it has two classes, so measure the real modal
   width before reasoning about column counts.
+
+## Party balance vs statement: one owner (2026-12-30)
+- The parties list and the trial balance read `party_balances` (posted `1200`/`2100` lines grouped by
+  `party_id`). The statement used to be built from document headers of five sources — two owners, two
+  numbers. Returns imported from Manager exist as BOTH a document and a manual `MGR-CN/DN-*` journal, so
+  the header-based statement counted them twice (مكتب خوليو closed at −138,610.6 instead of 26,306).
+- The statement now lists one row per attributed posted journal, summing the party's `1200`/`2100`
+  lines, ordered by `journal_date` then **`journal_number`** (posting order; doc number is display only
+  and is not unique — many docs are numbered "13", "90"). Verified 46/46 parties closing == list balance.
+- Posted documents with no linked journal are shown as a notice, never in the balance: 19 today, of
+  which 9 match a manual journal by party+amount+date (linkage gap) and 10 have no journal at all.
+- When the parties screen shows every balance as 0 for a test account, check `getErpScope()`: it takes
+  the `user_branch_access` row with the lowest `branch_id`, so an account granted the placeholder branch
+  `2222…` resolves organization `1111…` and every RPC returns nothing. Real branch is `614f90b7…`.
