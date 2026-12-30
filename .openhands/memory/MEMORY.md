@@ -450,3 +450,9 @@ React 19 + Vite SPA (`src/`), Supabase/Postgres (`supabase/migrations/`, 498 fil
 - After excluding them, Test matched Manager account by account on 2026-12-30: revenue 2,960,986.74 · COGS 2,353,956.97 · write-off 1,237.43 · sales discounts 18,912.74 · purchase discounts −1,697.21 · inventory 505,036.29 · suspense 1,040.00 · cash 257,555.00 · customers 79,759.00 · suppliers −75,829.52 · net profit 579,420.77.
 - Import had parked **sales + purchase discounts in 4900** and **COGS + write-off in 5100**; 4110/4910/6540 were zero. Repair `reclassify_discounts_and_writeoff_20261230.py` moves 41 lines (25 sales-discount debits to 4110, 14 purchase-discount lines incl. 120 debit to 4910, 2 write-off lines to 6540) and 0.04 rounding between 1300/1390. No amount changed; every journal balanced.
 - `3200` stays 0 because current profit is not closed; total equity (3100 + P&L) matches Manager when the P&L result is included.
+
+## Cash balance fix (2026-12-30, final)
+- Do **not** solve cash distribution with a plug journal; owner rejected it. Remove any `ADJ-CASH-BALANCES-*` and fix the voucher cash lines.
+- `MGR-JV-00345` (loan repayment 14,360) had all 15,910 on CIB. Correct split: CIB 910 + cash 6,590 + Mahmoud wallet 8,410, less 1,550 wallet payment = 14,360. Voucher is `payment_method='mixed'` with tenders bank 910 / cash 6,590 / wallet 6,860.
+- Final cash balances: 111002=0, 112001=23,742, 112003=39,500, 112004=171,268, 112005=23,045; total 257,555. Trial balance 16,844,387.74 balanced.
+- Posted-journal guard can be bypassed for an explicitly requested repair with `set local erp.allow_posted_edit='on'`; use only for the named correction.
