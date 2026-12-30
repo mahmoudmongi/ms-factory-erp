@@ -289,6 +289,9 @@ html[data-theme="dark"] tbody tr:hover { background: #26364e; }
 
 /* Dialogs and overlays */
 .modal-backdrop { backdrop-filter: blur(3px); }
+/* The 3px scrim blur forces a full-screen repaint per frame on phones, and the
+   statement re-renders several times while it loads; the scrim alone reads the same. */
+@media (max-width: 760px) { .modal-backdrop { backdrop-filter: none; } }
 .catalog-modal, .auth-card {
   border: 1px solid var(--erp-border);
   border-radius: 16px;
