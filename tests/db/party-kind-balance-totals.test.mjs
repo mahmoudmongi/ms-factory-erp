@@ -17,7 +17,7 @@ const CUSTOMER_CREDIT = randomUUID();
 const SUPPLIER = randomUUID();
 const BOTH = randomUUID();
 const SUB = randomUUID();
-const J = { a: randomUUID(), b: randomUUID(), c: randomUUID(), d: randomUUID(), e: randomUUID(), f: randomUUID() };
+const J = { a: randomUUID(), b: randomUUID(), c: randomUUID(), d: randomUUID(), e: randomUUID(), f: randomUUID(), g: randomUUID() };
 
 async function openDb() {
   const db = await createTestDb();
@@ -49,7 +49,8 @@ async function openDb() {
            ('${J.c}','${ORG_ID}','${BRANCH_A}','J-PBK-3','2026-12-05','supplier debit 200','posted'),
            ('${J.d}','${ORG_ID}','${BRANCH_A}','J-PBK-4','2026-12-05','both credit 90','posted'),
            ('${J.e}','${ORG_ID}','${BRANCH_A}','J-PBK-5','2026-12-05','both debit 30','posted'),
-           ('${J.f}','${ORG_ID}','${BRANCH_A}','J-PBK-6','2026-12-05','subcontractor credit 50','posted');
+           ('${J.f}','${ORG_ID}','${BRANCH_A}','J-PBK-6','2026-12-05','subcontractor credit 50','posted'),
+           ('${J.g}','${ORG_ID}','${BRANCH_A}','J-PBK-7','2026-12-05','purchase discount 40','posted');
     insert into public.journal_lines(journal_id,account_code,debit,credit,currency_code,party_id)
     values ('${J.a}','1200',400,0,'EGP','${CUSTOMER}'),
            ('${J.b}','1200',0,500,'EGP','${CUSTOMER_CREDIT}'),
@@ -57,13 +58,17 @@ async function openDb() {
            ('${J.d}','2100',0,90,'EGP','${BOTH}'),
            ('${J.e}','1200',30,0,'EGP','${BOTH}'),
            ('${J.f}','2100',0,50,'EGP','${SUB}'),
+           -- A purchase-discount line carries the supplier for reporting, but it
+           -- is not a settlement control line and must not move the payable.
+           ('${J.g}','4910',0,40,'EGP','${SUPPLIER}'),
            -- offsetting suspense lines keep every marker journal balanced (the balance guard)
            ('${J.a}','3900',0,400,'EGP',null),
            ('${J.b}','3900',500,0,'EGP',null),
            ('${J.c}','3900',0,200,'EGP',null),
            ('${J.d}','3900',90,0,'EGP',null),
            ('${J.e}','3900',0,30,'EGP',null),
-           ('${J.f}','3900',50,0,'EGP',null);
+           ('${J.f}','3900',50,0,'EGP',null),
+           ('${J.g}','3900',40,0,'EGP',null);
   `);
   return db;
 }
@@ -76,6 +81,10 @@ test('party-kind balance totals exclude supplier debit balances from receivables
   // subcontractor 50 - supplier advance 200 = -90 (the 2100 control balance).
   const { rows: totals } = await db.query(`select * from public.dashboard_party_balance_totals('${ORG_ID}','2026-12-31')`);
   assert.equal(Number(totals[0].receivables), 400);
+  // The 40 purchase discount on the supplier is not a 2100 line: the payable
+  // stays at the control-account figure, not -40 lower.
+  const { rows: partyRows } = await db.query(`select * from public.party_balances('${ORG_ID}','2026-12-31') where party_id='${SUPPLIER}'`);
+  assert.equal(Number(partyRows[0].balance), 200);
   assert.equal(Number(totals[0].payables), -90);
   // The dashboard card reads the same numbers through dashboard_receivables_display.
   const { rows: display } = await db.query(`select * from public.dashboard_receivables_display('${BRANCH_A}','2026-12-31')`);
