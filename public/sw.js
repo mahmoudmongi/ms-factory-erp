@@ -1,4 +1,4 @@
-const CACHE_NAME = "ms-factory-shell-v2";
+const CACHE_NAME = "ms-factory-shell-v3";
 const APP_SHELL = ["/", "/index.html", "/manifest.webmanifest", "/icons/ms-factory.svg"];
 
 self.addEventListener("install", (event) => {
@@ -39,12 +39,17 @@ self.addEventListener("fetch", (event) => {
   }
 
   // Cache only versioned build assets and the explicit public app shell.
-  if (url.pathname.startsWith("/assets/") || APP_SHELL.includes(url.pathname)) {
+  // A missing asset is answered with the SPA fallback (200 text/html); caching
+  // that under a .js URL poisons the entry forever and the page module then
+  // imports as empty, so HTML is never stored for (or served from) an asset.
+  const isAsset = url.pathname.startsWith("/assets/");
+  if (isAsset || APP_SHELL.includes(url.pathname)) {
     event.respondWith(
       caches.match(request).then((cached) => {
-        if (cached) return cached;
+        if (cached && !(isAsset && (cached.headers.get("content-type") || "").includes("text/html"))) return cached;
         return fetch(request).then((response) => {
-          if (response.ok) {
+          const html = (response.headers.get("content-type") || "").includes("text/html");
+          if (response.ok && !(isAsset && html)) {
             const copy = response.clone();
             void caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
           }
