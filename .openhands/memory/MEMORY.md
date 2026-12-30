@@ -575,9 +575,10 @@ React 19 + Vite SPA (`src/`), Supabase/Postgres (`supabase/migrations/`, 498 fil
   `party_id`). The statement used to be built from document headers of five sources — two owners, two
   numbers. Returns imported from Manager exist as BOTH a document and a manual `MGR-CN/DN-*` journal, so
   the header-based statement counted them twice (مكتب خوليو closed at −138,610.6 instead of 26,306).
-- The statement now lists one row per attributed posted journal, summing the party's `1200`/`2100`
-  lines, ordered by `journal_date` then **`journal_number`** (posting order; doc number is display only
-  and is not unique — many docs are numbered "13", "90"). Verified 46/46 parties closing == list balance.
+- The statement lists one row per attributed posted journal, summing the party's `1200`/`2100`
+  lines, ordered by `journal_date` then **source document number** (Manager's journal numbers do not
+  follow voucher numbers: 34 has journal 00775, 33 has 00776). The screen shows newest date first but
+  same-day rows keep doc order; the running balance is still accumulated oldest-first.
 - Posted documents with no linked journal are shown as a notice, never in the balance: 19 today, of
   which 9 match a manual journal by party+amount+date (linkage gap) and 10 have no journal at all.
 - When the parties screen shows every balance as 0 for a test account, check `getErpScope()`: it takes
@@ -598,3 +599,19 @@ React 19 + Vite SPA (`src/`), Supabase/Postgres (`supabase/migrations/`, 498 fil
   amount within 3 days and is not linked to any document. `ReturnsPage.tsx` renders such rows read-only
   («مستورد من Manager — للعرض فقط») and reads their lines from `document_lines`.
 - Live on Test: sales returns 10 rows / 161,944.64, purchase returns 9 rows / 70,512.00.
+
+## Vouchers, discounts, Test env (2026-12-30)
+- Five imported receipts were cross-linked: 328↔00234, 329↔00219, 330↔00233, 333↔00226, and 314
+  shared 00397 with 280. Fixed on Test by `20261230250000_fix_mislinked_manager_vouchers.sql`; live
+  check: 0 posted cash documents whose date differs from their journal.
+- `party_balances` must use only `1200`/`2100` lines. A 4910 purchase-discount line carries the party
+  for reporting but must not move the payable; علاء صفار and مستلزمات both close at 0 despite 40 /
+  350.21 discounts. A regression test now inserts a 4910 party line.
+- `MGR-JV-00345` is a compound loan repayment split over 112004/111002/112001/1230/1231; it is the one
+  posted cash document intentionally left without a single wallet.
+- `.env.local` is ignored and can vanish between sessions. Without it `npm run build` embeds no
+  Supabase URL and the deployed app shows «إعدادات الاتصال بقاعدة البيانات غير مكتملة». Recreate it
+  with the Test URL/key and build with `MSF_ALLOW_QA_TEST_DATABASE=1`; verify the built bundle contains
+  `kgnucuzqiauufyiageez.supabase.co`.
+- Manager RAR: `bsdtar` silently produced a corrupt SQLite (`integrity_check` failed); `unar` extracted
+  it correctly. Use `unar` for these archives.
