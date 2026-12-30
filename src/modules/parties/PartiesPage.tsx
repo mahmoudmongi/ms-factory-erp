@@ -41,6 +41,9 @@ const STATEMENT_DOCUMENT_SELECT="id,document_number,document_date,document_type,
  +"cash_document_allocations(invoice_document_id,allocated_amount)";
 const STATEMENT_JOURNAL_LINE_SELECT="id,journal_id,debit,credit,currency_code,"
  +"journal:journals!journal_lines_journal_id_fkey(id,journal_number,journal_date,description,status)";
+/** PostgREST returns a one-to-one embed as an object (null when absent) and a
+ * one-to-many embed as an array; the statement has to survive both shapes. */
+const asRows=(value:any):any[]=>Array.isArray(value)?value:value?[value]:[];
 
 /** Account names for the statement labels; cached because they change rarely. */
 async function loadStatementReferences(db:any,scope:{userId:string;organizationId:string;branchId:string}):Promise<any[][]>{
@@ -73,9 +76,9 @@ async function loadPartyMovements(party:PartyRow,scope:{userId:string;organizati
  const totals=new Map<string,number>(),invoiceJournal=new Map<string,string>(),paidByDoc=new Map<string,number>();
  const ownJournalIds=new Set<string>();
  for(const d of docRows){
-  for(const line of (d.document_lines||[]))totals.set(d.id,(totals.get(d.id)||0)+Number(line.line_total||0));
-  for(const invoice of [...(d.sales_invoices||[]),...(d.purchase_invoices||[])])if(invoice.journal_id){invoiceJournal.set(d.id,invoice.journal_id);ownJournalIds.add(invoice.journal_id);}
-  for(const allocation of (d.cash_document_allocations||[]))paidByDoc.set(d.id,(paidByDoc.get(d.id)||0)+Number(allocation.allocated_amount||0));
+  for(const line of asRows(d.document_lines))totals.set(d.id,(totals.get(d.id)||0)+Number(line.line_total||0));
+  for(const invoice of [...asRows(d.sales_invoices),...asRows(d.purchase_invoices)])if(invoice.journal_id){invoiceJournal.set(d.id,invoice.journal_id);ownJournalIds.add(invoice.journal_id);}
+  for(const allocation of asRows(d.cash_document_allocations))paidByDoc.set(d.id,(paidByDoc.get(d.id)||0)+Number(allocation.allocated_amount||0));
  }
  for(const row of [...cashRows,...salesReturnRows,...purchaseReturnRows])if(row.journal_id)ownJournalIds.add(row.journal_id);
  const candidateJournalIds=[...new Set(attributedRows.map((line:any)=>line.journal_id).filter((id:string)=>Boolean(id)&&!ownJournalIds.has(id)))];
