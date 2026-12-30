@@ -199,11 +199,17 @@ button:disabled { opacity: .58; cursor: not-allowed; pointer-events: none; }
   background: var(--erp-primary-soft);
 }
 
-/* Actions and inputs */
-.primary-button, .catalog-button, .auth-submit, .catalog-form-actions button {
-  min-height: 38px;
+/* Action buttons: height comes from the geometry lock at the end of this file. */
+.primary-button, .catalog-button, .auth-submit, .catalog-form-actions button,
+.export-excel-button, .clear-filters-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  line-height: 1.15;
   border-radius: 10px;
   font-weight: 650;
+  white-space: nowrap;
 }
 .primary-button, .catalog-button.primary, .auth-submit {
   color: #fff;
@@ -334,7 +340,10 @@ html[data-theme="dark"] .catalog-modal h2, html[data-theme="dark"] .catalog-moda
 /* Final control normalization: native selects and text inputs must share one
    component geometry across every module, not only report/catalog forms. */
 :root {
-  --erp-control-height: 38px;
+  /* One geometry for every text field, select, date picker and row control.
+     The invoice "الإجمالي" cell is the reference height: 36px keeps the value
+     readable at 14px/21px line-height while every screen lines up. */
+  --erp-control-height: 36px;
   --erp-control-radius: 10px;
   --erp-control-bg: #fff;
 }
@@ -371,6 +380,12 @@ input:disabled, select:disabled, textarea:disabled {
   background: var(--erp-surface-soft) !important;
 }
 input[type="date"], input[type="time"] { min-height: var(--erp-control-height); }
+/* Field wrappers follow the control height so a picker box and a plain input
+   in the same row end on the same baseline. */
+html body #root .search-select,
+html body #root .product-picker,
+html body #root .hint-select,
+html body #root .money-input { min-height: var(--erp-control-height); }
 input[type="checkbox"], input[type="radio"] { accent-color: var(--erp-primary); }
 html body #root .one-step-auto-stock { display: flex; flex-direction: row; align-items: center; gap: 8px; }
 html body #root .one-step-auto-stock input { width: 16px; height: 16px; min-height: 0; flex: 0 0 16px; margin: 0; padding: 0; }
@@ -448,8 +463,9 @@ html body #root textarea {
   appearance: none !important;
   box-sizing: border-box !important;
   min-width: 0 !important;
-  min-height: 38px !important;
-  padding: 7px 12px !important;
+  height: var(--erp-control-height) !important;
+  min-height: var(--erp-control-height) !important;
+  padding: 0 12px !important;
   border: 1px solid var(--erp-border) !important;
   border-radius: 10px !important;
   outline: 0 !important;
@@ -506,7 +522,7 @@ html body #root .erp-period-filter>button.selected {
 @media(max-width:760px) {
   html body #root input:not([type="checkbox"]):not([type="radio"]),
   html body #root select,
-  html body #root textarea { min-height:38px !important; font-size:16px !important; }
+  html body #root textarea { min-height:var(--erp-control-height) !important; font-size:16px !important; }
   html body #root .erp-period-filter { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
   html body #root .erp-period-filter>button { min-width:0; padding-inline:8px !important; }
 }
@@ -764,7 +780,7 @@ textarea {
   td button { min-height: 32px; padding: 5px 7px; font-size: 12px; }
   /* Touch targets on phones stay comfortable even though desktop row
      actions are compact (30px global rule below in the cascade order). */
-  html body #root td .catalog-button:not(.icon-only-action) { min-height: 38px !important; padding: 6px 10px !important; }
+  html body #root td .catalog-button:not(.icon-only-action) { min-height: var(--erp-control-height) !important; padding: 4px 10px !important; }
 
   /* Summary cards and charts keep a stable two-column rhythm. */
   .metric-card, .catalog-summary article { min-width: 0; }
@@ -1065,7 +1081,7 @@ html body #root .erp-period-dates .erp-date-shell input { width: 100% !important
     overflow-x: visible;
     padding-bottom: 2px;
   }
-  .erp-period-bar > button { min-height: 38px; padding: 5px 11px; font-size: 12.5px; }
+  .erp-period-bar > button { min-height: var(--erp-control-height); padding: 0 11px; font-size: 12.5px; }
   .erp-period-dates { flex-wrap: nowrap; margin-top: 5px; }
   .erp-period-dates label { flex: 1 1 0; min-width: 0; }
   html body #root .erp-period-dates input:not([type="checkbox"]):not([type="radio"]) { width: auto; flex: 1; min-width: 0; min-height: 38px !important; padding: 5px 8px !important; }
@@ -1311,7 +1327,7 @@ html body #root .catalog-modal .catalog-form-actions { position: static; z-index
    this desktop rule must not leak into that breakpoint. */
 @media (min-width: 761px) {
   .module-toolbar .catalog-actions { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-  .module-toolbar .catalog-actions .catalog-button { height: 38px; }
+  .module-toolbar .catalog-actions .catalog-button { height: var(--erp-control-height); }
 }
 .catalog-button.export-excel-button {
   border-color: #bfe6cf;
@@ -1537,7 +1553,7 @@ html[data-theme="dark"] body #root button.selected:not(.clear-filters-button):no
   gap: 8px;
 }
 .catalog-form-actions.invoice-print-actions .catalog-button,
-.document-detail-actions .catalog-button { min-height: 38px; }
+.document-detail-actions .catalog-button { min-height: var(--erp-control-height); }
 .document-detail-heading .catalog-actions.invoice-print-actions {
   display: flex;
   align-items: center;
@@ -1841,8 +1857,9 @@ html body #root .one-step-line > button { justify-self: end; padding: 5px 10px; 
    stacking and stretching the invoice line to double height. */
 html body #root .one-step-line .one-step-discount {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(46px, .55fr);
+  grid-template-columns: minmax(0, 1fr) 58px;
   gap: 6px;
+  align-items: center;
 }
 html body #root .one-step-line .one-step-discount input { width: 100%; min-width: 0; }
 
@@ -2844,11 +2861,11 @@ html[data-theme="dark"] .dashboard-shortcuts-row .dashboard-shortcut:nth-child(6
      the sales layout — quantity/accepted/price/line total stay on the same row
      instead of wrapping under the item picker. The last two tracks are the
      compact add/remove squares, pinned at 30px so they hug the row. */
-  html body #root .invoice-entry-modal.purchase-entry-modal .one-step-line:has(> button:nth-child(9)) {
-    grid-template-columns: minmax(170px, 1.9fr) minmax(90px, .75fr) minmax(110px, .9fr) repeat(3, minmax(0, .7fr)) minmax(112px, 1fr) 30px 30px;
+  html body #root .invoice-entry-modal.purchase-entry-modal .one-step-line:has(> button:nth-child(8)) {
+    grid-template-columns: minmax(170px, 1.9fr) minmax(92px, .8fr) minmax(84px, .72fr) minmax(96px, .82fr) minmax(186px, 1.5fr) minmax(112px, 1fr) var(--erp-control-height) var(--erp-control-height);
   }
-  html body #root .invoice-entry-modal.purchase-entry-modal .one-step-line:has(> button:nth-child(10)) {
-    grid-template-columns: minmax(150px, 1.7fr) minmax(80px, .7fr) minmax(96px, .85fr) repeat(4, minmax(0, .62fr)) minmax(104px, 1fr) 30px 30px;
+  html body #root .invoice-entry-modal.purchase-entry-modal .one-step-line:has(> button:nth-child(9)) {
+    grid-template-columns: minmax(150px, 1.7fr) minmax(84px, .72fr) minmax(92px, .8fr) minmax(78px, .68fr) minmax(88px, .76fr) minmax(186px, 1.5fr) minmax(104px, .95fr) var(--erp-control-height) var(--erp-control-height);
   }
   /* Manufacturing order entry and returns entry reuse the invoice one-step
      row with their own cell counts: item, [variant], qty, price, discount,
@@ -2875,7 +2892,9 @@ html[data-theme="dark"] .dashboard-shortcuts-row .dashboard-shortcut:nth-child(6
   html body #root .invoice-entry-modal .barcode-scan-controls .catalog-button { flex: 0 0 auto; padding-inline: 10px; }
   html body #root .invoice-entry-modal .invoice-total-row { display: grid; gap: 10px; }
   /* Remove-line action spans the row and aligns to the card edge. */
-  html body #root .invoice-entry-modal .one-step-line > button { grid-column: 1 / -1; }
+  /* The add and remove squares share one line at the end of the card instead
+     of stacking as two full-width bars. */
+  html body #root .invoice-entry-modal .one-step-line > button { grid-column: auto; justify-self: stretch; }
   /* Returns lines start with a product text block (not a label): it spans
      the card like the invoice item picker on phones. */
   html body #root .invoice-entry-modal.return-entry-modal .one-step-line > div:first-child { grid-column: 1 / -1; }
@@ -3105,7 +3124,7 @@ html[data-density="compact"] .subcontracting-page .subcontracting-filters .erp-p
 
 @media (max-width: 760px) {
   html[data-density="compact"] .content .catalog-search { width: 100%; min-width: 0; }
-  html[data-density="compact"] body #root .content .erp-period-bar > button { min-height: 38px !important; }
+  html[data-density="compact"] body #root .content .erp-period-bar > button { min-height: var(--erp-control-height) !important; }
   html[data-density="compact"] .content .catalog-summary { gap: 8px; margin: 8px 0; }
   html[data-density="compact"] .content .catalog-summary article { padding: 8px 10px; }
   html[data-density="compact"] .content .inventory-tabs { margin: 6px 0; }
@@ -3892,64 +3911,80 @@ html[data-theme="dark"] body #root .permission-actions > label em[data-level="wr
    They replace the wide text buttons so the amount columns keep their width;
    the label lives in an accessible tooltip instead of the button face. */
 html body #root .catalog-button.row-icon-button {
-  width: 30px !important;
-  min-width: 30px !important;
-  height: 30px !important;
-  min-height: 30px !important;
+  width: var(--erp-control-height) !important;
+  min-width: var(--erp-control-height) !important;
+  height: var(--erp-control-height) !important;
+  min-height: var(--erp-control-height) !important;
   padding: 0 !important;
   display: inline-flex !important;
   align-items: center;
   justify-content: center;
   position: relative;
-  border-radius: 8px;
-  color: var(--erp-muted);
+  border-radius: 9px;
+  color: var(--erp-primary);
   background: var(--erp-surface);
   border: 1px solid var(--erp-border);
   flex: 0 0 auto;
+  transition: color .15s ease, background-color .15s ease, border-color .15s ease;
 }
-html body #root .catalog-button.row-icon-button > svg { flex: 0 0 auto; }
+html body #root .catalog-button.row-icon-button > svg { flex: 0 0 auto; display: block; margin: auto; }
 html body #root .catalog-button.row-icon-button:hover:not(:disabled) {
   color: var(--erp-primary);
   border-color: var(--erp-primary);
   background: var(--erp-primary-soft);
 }
+/* Destructive twin: the × reads as a warning even before it is hovered. */
+html body #root .catalog-button.row-icon-button.is-danger { color: var(--erp-danger-text); }
+html body #root .catalog-button.row-icon-button.is-danger:hover:not(:disabled) {
+  color: #fff;
+  border-color: var(--erp-danger-text);
+  background: var(--erp-danger-text);
+}
+html[data-theme="dark"] body #root .catalog-button.row-icon-button.is-danger:hover:not(:disabled) { color: #2a1218; }
 html body #root .catalog-button.row-icon-button:focus-visible {
   outline: 2px solid var(--erp-primary);
   outline-offset: 2px;
 }
 html body #root .catalog-button.row-icon-button:disabled { opacity: .45; cursor: not-allowed; }
-html body #root .catalog-button.row-icon-button[data-tooltip]::after {
-  content: attr(data-tooltip);
-  position: absolute;
-  bottom: calc(100% + 6px);
-  inset-inline-start: 50%;
-  transform: translateX(-50%) translateY(2px);
-  padding: 4px 8px;
-  border-radius: 6px;
+/* Module-level button sizing (toolbars, cards, table cells) all lands on the
+   shared control height, so no screen shows a button two pixels taller than
+   the field beside it. */
+html body #root .catalog-button,
+html body #root .primary-button,
+html body #root .export-excel-button,
+html body #root .clear-filters-button {
+  height: var(--erp-control-height);
+  min-height: var(--erp-control-height);
+  padding-block: 0;
+  align-items: center;
+}
+/* One tooltip surface for the whole app. The position comes from
+   src/components/TooltipLayer.tsx, which flips and clamps it inside the window
+   so a hint on the last row of a modal never leaves the screen. */
+html body #root .erp-tooltip {
+  position: fixed;
+  z-index: 6000;
+  max-width: min(260px, calc(100vw - 16px));
+  padding: 5px 9px;
+  border-radius: 7px;
   background: #1f2b3f;
   color: #fff;
-  font-size: 11px;
+  font-size: 11.5px;
   font-weight: 400;
   line-height: 1.6;
-  white-space: nowrap;
-  opacity: 0;
-  visibility: hidden;
+  text-align: center;
+  white-space: normal;
+  overflow-wrap: anywhere;
   pointer-events: none;
-  transition: opacity .12s ease, transform .12s ease;
-  z-index: 80;
+  box-shadow: 0 6px 18px rgba(12, 20, 34, .25);
 }
-html body #root .catalog-button.row-icon-button[data-tooltip]:hover::after,
-html body #root .catalog-button.row-icon-button[data-tooltip]:focus-visible::after {
-  opacity: 1;
-  visibility: visible;
-  transform: translateX(-50%) translateY(0);
-}
+html[data-theme="dark"] body #root .erp-tooltip { background: #0d1524; color: #e8eef8; }
 @media (prefers-reduced-motion: reduce) {
-  html body #root .catalog-button.row-icon-button[data-tooltip]::after { transition: none; }
+  html body #root .erp-tooltip { transition: none; }
 }
-html[data-theme="dark"] body #root .catalog-button.row-icon-button { background: var(--erp-surface-soft); color: var(--erp-muted); }
+html[data-theme="dark"] body #root .catalog-button.row-icon-button { background: var(--erp-surface-soft); color: var(--erp-primary); }
 html[data-theme="dark"] body #root .catalog-button.row-icon-button:hover:not(:disabled) { background: var(--erp-primary-soft); color: var(--erp-primary); }
-html[data-theme="dark"] body #root .catalog-button.row-icon-button[data-tooltip]::after { background: #0d1524; color: #e8eef8; }
+html[data-theme="dark"] body #root .catalog-button.row-icon-button.is-danger { color: var(--erp-danger-text); }
 
 /* Supplier invoice line: the item cell gets the extra width the removed
    "new material" button and the removed rejected column used to occupy. */
@@ -3977,11 +4012,39 @@ html body #root .one-step-line .line-total-cell strong {
 }
 html[data-theme="dark"] body #root .one-step-line .line-total-cell { color: var(--erp-muted); }
 
-/* Voucher source rows: the two compact controls sit in fixed 30px tracks right
+/* Voucher source rows: the two compact controls sit in fixed tracks right
    after the last field instead of drifting across an auto-sized column. */
 @media (min-width: 701px) {
-  html body #root .tender-line { grid-template-columns: repeat(3, minmax(0, 1fr)) 30px 30px; }
-  html body #root .tender-line:has(> label:nth-of-type(4)) { grid-template-columns: repeat(4, minmax(0, 1fr)) 30px 30px; }
-  html body #root .tender-line:has(> label:nth-of-type(5)) { grid-template-columns: repeat(5, minmax(0, 1fr)) 30px 30px; }
+  html body #root .tender-line { grid-template-columns: repeat(3, minmax(0, 1fr)) var(--erp-control-height) var(--erp-control-height); }
+  html body #root .tender-line:has(> label:nth-of-type(4)) { grid-template-columns: repeat(4, minmax(0, 1fr)) var(--erp-control-height) var(--erp-control-height); }
+  html body #root .tender-line:has(> label:nth-of-type(5)) { grid-template-columns: repeat(5, minmax(0, 1fr)) var(--erp-control-height) var(--erp-control-height); }
 }
 html body #root .tender-line > button.row-icon-button { justify-self: center; }
+/* Phones: the row becomes a two-column card, so the two squares share the last
+   line instead of each taking a full-width line of its own. */
+@media (max-width: 700px) {
+  /* The reference field takes the full card width, which leaves the two
+     squares side by side on the closing line instead of one per line. */
+  html body #root .tender-line > label:last-of-type { grid-column: 1 / -1; }
+  html body #root .tender-line > button.row-icon-button { justify-self: center; }
+}
+
+/* Geometry lock — the last word on control height.
+   Modules used to size their own fields and buttons (36/38/40px, with
+   !important), so a toolbar could end up three heights at once. Everything
+   that is a single-line control now resolves to one token; textareas keep
+   their own auto height. */
+html body #root :is(
+  input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):not([type="hidden"]):not([type="submit"]):not([type="button"]),
+  select,
+  .catalog-button,
+  .primary-button,
+  .export-excel-button,
+  .clear-filters-button,
+  .row-icon-button
+) {
+  height: var(--erp-control-height) !important;
+  min-height: var(--erp-control-height) !important;
+  padding-block: 0 !important;
+  box-sizing: border-box !important;
+}

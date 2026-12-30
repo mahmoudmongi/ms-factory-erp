@@ -23,6 +23,7 @@ const ProductionPage = lazyPage(() => import("./modules/production/ProductionPag
 const ProductionStagesPage = lazyPage(() => import("./modules/production/ProductionStagesPage"));
 const AccountingPage = lazyPage(() => import("./modules/accounting/AccountingPage"));
 const TreasuryPage = lazyPage(() => import("./modules/treasury/TreasuryPage"));
+import TooltipLayer from "./components/TooltipLayer";
 const UsersPage = lazyPage(() => import("./modules/users/UsersPage"));
 const HRPage = lazyPage(() => import("./modules/hr/HRPage"));
 const SettingsPage = lazyPage(() => import("./modules/settings/SettingsPage"));
@@ -964,6 +965,7 @@ export default function App() {
 
   return (
     <div className="app" dir={isArabic ? "rtl" : "ltr"} lang={language}>
+      <TooltipLayer/>
       <header className="topbar">
         <div className="sidebar-menu-control"><button className="menu-toggle" data-mobile-drawer-toggle aria-expanded={isMobileViewport?mobileDrawerOpen:sidebarOpen} aria-controls="erp-sidebar" aria-label={isMobileViewport?(mobileDrawerOpen?(isArabic?"إغلاق القائمة الجانبية":"Close navigation"):(isArabic?"فتح القائمة الجانبية":"Open navigation")):nextSidebarModeLabel} title={isMobileViewport?(isArabic?"فتح أو إغلاق القائمة الجانبية":"Open or close navigation"):nextSidebarModeLabel} onClick={()=>{if(isMobileViewport){setMobileDrawerOpen(v=>!v);}else{cycleDesktopSidebarMode();}}}><Menu size={20}/></button></div>
         <div className="brand-mark"><img src={companyLogoSrc(companyBranding)} alt={companyName}/></div>
