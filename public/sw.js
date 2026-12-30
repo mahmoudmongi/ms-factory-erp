@@ -1,4 +1,4 @@
-const CACHE_NAME = "ms-factory-shell-v3";
+const CACHE_NAME = "ms-factory-shell-v4";
 const APP_SHELL = ["/", "/index.html", "/manifest.webmanifest", "/icons/ms-factory.svg"];
 
 self.addEventListener("install", (event) => {
