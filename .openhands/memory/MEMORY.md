@@ -457,3 +457,18 @@ React 19 + Vite SPA (`src/`), Supabase/Postgres (`supabase/migrations/`, 498 fil
 - Diagnose statement slowness by counting round-trips, not rows: Test data is tiny (max 47 documents
   per party). Waves: documents/vouchers/returns + references (parallel) -> lines/journals/allocations
   -> conditional journal fallback.
+
+## Party statement loading (2026-12-30, commit 36f3a3d)
+- The statement now costs two round trips: `documents` is fetched with
+  `document_lines(...)`, `sales_invoices!sales_invoices_document_id_fkey(journal_id)`,
+  `purchase_invoices!...` and `cash_document_allocations(...)` embedded (the invoice embeds MUST
+  carry the FK hint or PostgREST answers PGRST201), and `journal_lines` carries
+  `journal:journals!journal_lines_journal_id_fkey(...)`. Vouchers/returns also select `journal_id`
+  so "journal already shown by a document" is known without the five-table lookup.
+- `journals.is_manual_entry` and `journals.source_type` are USELESS on this data: all 1049 journals
+  are `is_manual_entry=true` with `source_type=null`, while 950 of them are referenced by a document.
+  Never replace the five-table link check with those flags.
+- Parity proof without a login: replay the old and new fetch sets with `pg` on Test, feed both into one
+  copy of the movement builder, and diff rows (nine parties matched exactly).
+- PostgREST select syntax can be validated with the public `sb_publishable_*` key from the bundle:
+  a 401 "permission denied" means the relationships resolved; PGRST200/201 means they did not.
