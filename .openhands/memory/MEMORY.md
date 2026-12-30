@@ -444,3 +444,9 @@ React 19 + Vite SPA (`src/`), Supabase/Postgres (`supabase/migrations/`, 498 fil
 - Test cash: 670 vouchers all have wallet/bank/cashbox; 767 cash lines split across
   111002/112001/112003/112004/112005; 0 lines on 1100; 0 null `account_id`.
 - `npm run test:db` = 217/217; `check:migrations` = 534 files.
+
+## Manager GL export parsing + account balances (2026-12-30)
+- `manager_exports/قيود دفتر الاستاذ العام.xlsx` has an **`الإجمالي — <account>` total row inside each account section**, plus an `الأرباح (الخسائر) خلال الفترة` summary row after the last account. Summing them as transactions doubles the account (sales showed 5.92M instead of 2.96M) and inflates `هالك مخزن` by 579,420.77. Exclude rows whose description starts `الإجمالي` / `الأرباح`.
+- After excluding them, Test matched Manager account by account on 2026-12-30: revenue 2,960,986.74 · COGS 2,353,956.97 · write-off 1,237.43 · sales discounts 18,912.74 · purchase discounts −1,697.21 · inventory 505,036.29 · suspense 1,040.00 · cash 257,555.00 · customers 79,759.00 · suppliers −75,829.52 · net profit 579,420.77.
+- Import had parked **sales + purchase discounts in 4900** and **COGS + write-off in 5100**; 4110/4910/6540 were zero. Repair `reclassify_discounts_and_writeoff_20261230.py` moves 41 lines (25 sales-discount debits to 4110, 14 purchase-discount lines incl. 120 debit to 4910, 2 write-off lines to 6540) and 0.04 rounding between 1300/1390. No amount changed; every journal balanced.
+- `3200` stays 0 because current profit is not closed; total equity (3100 + P&L) matches Manager when the P&L result is included.
