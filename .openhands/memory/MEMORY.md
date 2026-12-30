@@ -662,3 +662,17 @@ React 19 + Vite SPA (`src/`), Supabase/Postgres (`supabase/migrations/`, 498 fil
   organizations. `branches`/`organizations` FKs are mostly NO ACTION, so leftovers block the delete.
 - Both envs now hold exactly one org (MSF) and one branch (MAIN): 62 accounts, 1,049 journals,
   Dr = Cr = 16,499,941.74, stock qty 4,374.030.
+
+## Bank fees on vouchers (2026-12-30, Test + Production live)
+- `cash_documents.bank_fees` + `bank_fees_account_id`; fee posts as a separate 6130 expense and
+  never changes the voucher amount (receipt: bank debited net; payment: bank credited amount+fee).
+  Cash vouchers reject a fee (RPC + column check); `set_cash_document_bank_fees` is draft-only.
+- `public.edit_posted_cash_document` gained a trailing `p_bank_fees numeric` argument — the parity
+  test pins that signature. Shipped to Production 2026-12-30 (backup 52831530435, migrate
+  52832190531, deploy 52832348061, tag prod-20261230-2020); all 670 existing vouchers have fee 0.
+- Recreating a view with `create or replace view` loses `security_invoker`/`security_barrier`
+  unless re-declared in `with (...)`; `pg_get_viewdef` never shows reloptions.
+- Browser UI probes: `npm i --no-save playwright-core` + `/usr/bin/chromium`, session injected as
+  `sb-<ref>-auth-token` in localStorage; `npm install --no-save` prunes previously installed
+  no-save packages (it removed `pg`).
+
