@@ -199,3 +199,7 @@
   - حدّثت أيضًا صفحة المعاينة لتظهر على 390px (بطاقات) بلا تغيير (قاعدة الهاتف قائمة من التغيير السابق).
   - **لم يُجرَ قبول حي بحساب حقيقي** (يحتاج تسجيل دخول على Test) — الوظيفة المحاسبية لم تُمسّ: نفس الاستعلامات ونفس الحساب، والفرق ترتيب/تخزين مؤقت + CSS.
 - **للنشر:** لا migration ولا تغيير بيانات؛ نشر الواجهة المعتاد بعد موافقة.
+
+- **نُشر على المعاينة:** commitا `5891eef` + `54ca102` على `main` ← `preview-deploy.yml` (run 52749669010) نجح كاملًا (Build Test ✅ + Deploy `ms-factory-erp-dev` ✅ + Verify live ✅).
+  - فحص الحزمة الحيّة: `index-BU_IsVCL.css` يحمل `party-statement-modal .document-detail-lines table{table-layout:fixed;width:100%}` و`td:nth-child(4){width:23%}` و`nth-child(8){width:9%}` و`th:nth-child(9)) th:first-child`، و`statement-account-cell{white-space:normal;overflow-wrap:anywhere}`.
+  - شريحة `PartiesPage-Ch6Mu_pD.js` تحمل مفتاح `party-statement:refs:` الجديد، وحزمة `index` تشير إلى مشروع Test `kgnuc…` وليس Production.
