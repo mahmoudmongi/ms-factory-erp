@@ -47,7 +47,9 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(
       caches.match(request).then((cached) => {
         if (cached && !(isAsset && (cached.headers.get("content-type") || "").includes("text/html"))) return cached;
-        return fetch(request).then((response) => {
+        // "reload" keeps a poisoned HTTP-cache copy from coming back on the
+        // retry; a cache miss is rare, so bypassing the browser cache costs little.
+        return fetch(request, isAsset ? { cache: "reload" } : {}).then((response) => {
           const html = (response.headers.get("content-type") || "").includes("text/html");
           if (response.ok && !(isAsset && html)) {
             const copy = response.clone();
