@@ -42,7 +42,9 @@ async function journalShape(journalId, kind) {
     lines,
     partyLine: kind === "sales" ? sum("1200", "credit") : sum("2100", "debit"),
     revenueLine: kind === "sales" ? sum("4100", "debit") : 0,
-    costLines: lines.filter((line) => line.account_code === "1300" && Number(line.debit) > 0).map((line) => Number(line.debit)),
+    costLines: lines
+      .filter((line) => line.account_code === "1300" && Number(kind === "sales" ? line.debit : line.credit) > 0)
+      .map((line) => Number(kind === "sales" ? line.debit : line.credit)),
     saleLines: lines.filter((line) => line.account_code === "4100" && Number(line.debit) > 0).map((line) => Number(line.debit)),
   };
 }
@@ -89,8 +91,8 @@ const plan = [];
 for (const document of documents) {
   const kind = document.document_type === "sales_return" ? "sales" : "purchase";
   const table = kind === "sales" ? "sales_returns" : "purchase_returns";
-  const existing = kind === "sales" ? document.sales_return_rows : document.purchase_return_rows;
-  if (existing) continue;
+  const existing = Number(kind === "sales" ? document.sales_return_rows : document.purchase_return_rows);
+  if (existing > 0) continue;
 
   const movements = await q(
     `select id, product_id, variant_id, warehouse_id, quantity_in, quantity_out, unit_cost,
@@ -116,8 +118,10 @@ for (const document of documents) {
   }
   const shape = await journalShape(journal.id, kind);
   const lines = await q(
-    `select id, product_id, variant_id, quantity, unit_price, line_total, unit_code, conversion_to_base
-       from document_lines where document_id = $1 order by id`,
+    `select dl.id, dl.product_id, dl.variant_id, dl.quantity, dl.unit_price, dl.line_total,
+            dl.unit_code, dl.conversion_to_base, p.base_unit
+       from document_lines dl join products p on p.id = dl.product_id
+      where dl.document_id = $1 order by dl.id`,
     [document.id]
   );
   if (!lines.length) {
@@ -234,8 +238,14 @@ try {
   for (const entry of plan) {
     if (entry.skip) continue;
     const { document, kind, journal, movements, values } = entry;
-    const warehouseId = movements[0].warehouse_id;
-    if (movements.some((movement) => movement.warehouse_id !== warehouseId)) throw new Error(`اختلاف مخازن في ${document.document_number}`);
+    // A return voucher carries one warehouse; the movements keep their own.
+    const byWarehouse = new Map();
+    for (const movement of movements) {
+      const quantity = Number(movement.quantity_in || movement.quantity_out || 0);
+      byWarehouse.set(movement.warehouse_id, (byWarehouse.get(movement.warehouse_id) || 0) + quantity);
+    }
+    const warehouseId = [...byWarehouse.entries()].sort((a, b) => b[1] - a[1])[0][0];
+    const mixedWarehouses = byWarehouse.size > 1;
 
     // Correct the imported document lines from cost to the real sale value.
     for (const row of values) {
@@ -246,11 +256,14 @@ try {
         `update document_lines set unit_price = $2, line_total = $3 where id = $1`,
         [row.line.id, unitPrice, row.amount]
       );
-      if (kind === "sales") {
-        const movement = movements.find((item) => item.product_id === row.line.product_id && Math.abs(Number(item.quantity_in) - Number(row.line.quantity) * conversion) < 0.0005);
-        if (!movement) throw new Error(`لا توجد حركة مطابقة للبند في ${document.document_number}`);
-        row.movement = movement;
-      }
+      const side = kind === "sales" ? "quantity_in" : "quantity_out";
+      const movement = movements.find(
+        (item) =>
+          item.product_id === row.line.product_id &&
+          Math.abs(Number(item[side]) - Number(row.line.quantity) * conversion) < 0.0005
+      );
+      if (!movement) throw new Error(`لا توجد حركة مطابقة للبند في ${document.document_number}`);
+      row.movement = movement;
     }
 
     // Allocations mirror the batch import: one allocation per returned invoice
@@ -295,9 +308,10 @@ try {
           document.currency_code,
           document.exchange_rate,
           entry.value,
-          "مستورد من Manager",
+          mixedWarehouses ? "مستورد من Manager — بنوده موزعة على أكثر من مخزن" : "مستورد من Manager",
           document.notes,
           journal.id,
+          null,
           document.id,
         ]
       )
@@ -306,19 +320,27 @@ try {
     for (const row of values) {
       const movement = row.movement;
       const unitCost = Number(movement?.unit_cost ?? 0);
-      const conversion = Number(row.line.conversion_to_base || 1);
+      const conversion = Number(row.line.conversion_to_base || movement?.conversion_to_base || 1);
       const quantity = Number(row.line.quantity);
-      const baseQuantity = Number(movement?.quantity_in ?? quantity * conversion);
+      const movedQuantity = Number(kind === "sales" ? movement?.quantity_in : movement?.quantity_out);
+      const baseQuantity = movedQuantity > 0 ? movedQuantity : round2(quantity * conversion);
+      const unitCode = row.line.unit_code || movement?.unit_code || row.line.base_unit || "PCS";
       const lineId = (
         await client.query(
-          `insert into ${kind === "sales" ? "sales_return_lines" : "purchase_return_lines"}(
-             ${kind === "sales" ? "sales_return_id" : "purchase_return_id"},
-             ${kind === "sales" ? "sales_invoice_allocation_id" : "purchase_invoice_allocation_id"},
-             product_id, variant_id, returned_quantity, ${kind === "sales" ? "accepted_quantity, rejected_quantity," : "base_quantity,"}
-             unit_price, unit_cost, line_total, unit_code, conversion_to_base${kind === "sales" ? ", base_quantity" : ""},
-             stock_movement_id)
-           values ($1,$2,$3,$4,$5,${kind === "sales" ? "$6,$7," : "$6,"}$8,$9,$10,$11,$12${kind === "sales" ? ",$13" : ""},$13)
-           returning id`,
+          kind === "sales"
+            ? `insert into sales_return_lines(
+                 sales_return_id, sales_invoice_allocation_id, product_id, variant_id,
+                 returned_quantity, accepted_quantity, rejected_quantity,
+                 unit_price, unit_cost, line_total, unit_code, conversion_to_base, base_quantity,
+                 stock_movement_id)
+               values ($1,$2,$3,$4,$5,$5,0,$6,$7,$8,$9,$10,$11,$12)
+               returning id`
+            : `insert into purchase_return_lines(
+                 purchase_return_id, purchase_invoice_allocation_id, product_id, variant_id,
+                 returned_quantity, base_quantity, unit_price, unit_cost, line_total,
+                 unit_code, conversion_to_base, stock_movement_id)
+               values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
+               returning id`,
           kind === "sales"
             ? [
                 returnId,
@@ -326,12 +348,10 @@ try {
                 row.line.product_id,
                 row.line.variant_id,
                 quantity,
-                quantity,
-                0,
                 round2(row.amount / quantity),
                 unitCost,
                 row.amount,
-                row.line.unit_code || movement?.unit_code || "قطعة",
+                unitCode,
                 conversion,
                 baseQuantity,
                 movement?.id ?? null,
@@ -346,7 +366,7 @@ try {
                 round2(row.amount / quantity),
                 unitCost,
                 row.amount,
-                row.line.unit_code || movement?.unit_code || "قطعة",
+                unitCode,
                 conversion,
                 movement?.id ?? null,
               ]

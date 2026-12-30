@@ -98,12 +98,15 @@ async function loadPartyMovements(party:PartyRow,scope:{userId:string;organizati
  // and date. The owner wants the return document named on the row, not the
  // journal that carried it.
  const pendingReturns:{id:string;date:string;number:string;type:string;amount:number;currency:string;description:string}[]=[];
+ // A return document whose return record already owns a posted journal is not
+ // waiting for anything; keeping it here would report it as unposted.
+ const linkedReturnNumbers=new Set([...salesReturnRows,...purchaseReturnRows].filter(r=>r.status==="posted"&&r.journal_id).map(r=>String(r.return_number)));
  for(const d of docRows){
   if(d.status!=="posted")continue;
   const journalId=[...asRows(d.sales_invoices),...asRows(d.purchase_invoices)].map((invoice:any)=>invoice.journal_id).find(Boolean);
   const isReturn=d.document_type==="sales_return"||d.document_type==="purchase_return";
   if(!journalId){
-   if(isReturn)pendingReturns.push({id:d.id,date:d.document_date,number:d.document_number,type:d.document_type,amount:docNet(d),currency:d.currency_code,description:originalNote(d.notes)});
+   if(isReturn){if(!linkedReturnNumbers.has(String(d.document_number)))pendingReturns.push({id:d.id,date:d.document_date,number:d.document_number,type:d.document_type,amount:docNet(d),currency:d.currency_code,description:originalNote(d.notes)});}
    else exceptions.push({id:d.id,date:d.document_date,number:d.document_number,type:d.document_type,amount:docNet(d)});
    continue;
   }
