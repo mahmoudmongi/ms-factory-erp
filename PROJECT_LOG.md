@@ -566,3 +566,10 @@
 ## 2026-12-30 — ترقية كاش الـService Worker بعد نشر المعاينة
 - بعد نشر حزمة الخصم على `ms-factory-erp-dev` ظهرت شاشة البداية عالقة عند من كان لديه Service Worker قديم: الكاش كان يخدم `/` القديم الذي يشير إلى أصل محذوف. رُفع اسم الكاش إلى `ms-factory-shell-v4` لتفريغ الكاش القديم فور تثبيت العامل الجديد. لا تغيير في منطق التطبيق.
 - **النشر:** `main` على `6355a20` ← Worker `ms-factory-erp-dev` version `d892e30e-b7e6-4a73-9c8a-1825dfde9585`. الحزمة الحيّة `index-C4sEC2e0.js` مبنية بمشروع Test `kgnucuzqiauufyiageez`، وشاشة الدخول تظهر من الرابط `https://ms-factory-erp-dev.msfsys.workers.dev/` بعد تحديث الـService Worker. `test:db` بعد الدمج **218/218** ✅.
+
+## 2026-12-30 — تنفيذ الهجرات على Test
+- الهدف: مشروع Test فقط `kgnucuzqiauufyiageez` (تم التحقق من ref قبل التنفيذ).
+- نُفِّذت `20261225100000_ensure_required_control_accounts.sql` فعليًا: أُنشئت `private.ensure_control_accounts` و`private.trg_organizations_ensure_control_accounts` وtrigger `organizations_ensure_control_accounts`، وتأكد أن 1210/2240/7350 موجودة وقابلة للترحيل.
+- سُجّلت في سجل الهجرات (كانت الكائنات موجودة لكن السجل ناقص): `20261230210000` و`20261230220000` و`20261230233000`، إضافة إلى `20261225100000`.
+- تحقق حي: `cash_documents.discount_amount` موجود، `public.post_cash_document(uuid)` يستدعي `record_cash_document_discount_impl` و`clear_cash_document_discount_impl`، و`dashboard_party_balance_totals` يخصم أرصدة الموردين المدينة (صافي السلف).
+- تقرير الانحراف بعد التنفيذ: 425 مطبّقة، 8 «غائبة» تاريخية استبدلتها هجرات لاحقة (لا تُعاد)، 19 «جزئية» تاريخية، ولا هجرة ناقصة تخص ميزة الخصم.
