@@ -489,3 +489,12 @@ React 19 + Vite SPA (`src/`), Supabase/Postgres (`supabase/migrations/`, 498 fil
   `ms-factory-active-branch` into localStorage for `http://localhost:5173` with `browser_set_storage`.
   `check:env-isolation` then needs `MSF_ALLOW_QA_TEST_DATABASE=1` in the process env for `npm run build`;
   delete `.env.local` afterwards so local builds stay green.
+- **`%`-based flex rows with 1px borders always overflow by a hair.** The document detail meta boxes used
+  `flex:1 1 calc(20% - 5px)` plus borders and `gap`, so the fifth box dropped alone onto a half-empty
+  row (an owner-reported layout bug). They are now `display:grid` with
+  `repeat(auto-fit, minmax(136px,1fr))` and `>div:last-child{grid-column-end:-1}` so a lone last box
+  stretches; `.full` cells keep `grid-column:1/-1`. Same fix pattern applies to any 5-per-row strip in
+  `ux-polish.css` (see `.catalog-summary`, still flex with the same hazard).
+- Detail modals are `.catalog-modal.wide.document-detail-modal`; `.catalog-modal.wide` wins on width over
+  `.document-detail-modal{width:min(900px,100%)}` because it has two classes, so measure the real modal
+  width before reasoning about column counts.
