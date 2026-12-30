@@ -1656,8 +1656,21 @@ html body #root .document-detail-meta > div {
   gap: 1px;
 }
 html body #root .document-detail-meta strong { line-height: 1.4; }
+/* The boxes used to lay out as flex items at "20% - 5px" each; the borders
+   and gaps pushed the fifth box past the line, so it dropped alone onto a
+   half-empty row (the owner's "boxes hanging on their own line" report).
+   Auto-fit grid tracks always fill the whole line, whatever the count. */
+html body #root .document-detail-meta {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(136px, 1fr));
+  gap: 6px;
+}
+html body #root .document-detail-meta > div.full { grid-column: 1 / -1; }
+/* A last box left alone on a short row stretches to the end of that row
+   instead of leaving an empty half-line. */
+html body #root .document-detail-meta > div:not(.full):last-child { grid-column-end: -1; }
 @media (max-width: 650px) {
-  html body #root .document-detail-meta > div { flex-basis: calc(50% - 4px); }
+  html body #root .document-detail-meta { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
 }
 html body #root .document-detail-meta .full > small {
   flex: 0 0 auto;
