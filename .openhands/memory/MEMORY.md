@@ -650,3 +650,15 @@ React 19 + Vite SPA (`src/`), Supabase/Postgres (`supabase/migrations/`, 498 fil
   on `journals.description` (`MGR-DN-*`). Migration `20261230280000` backfills both; the return
   document prints `document-detail-note`, the register gained a notes column, and the create form
   prefills from the invoice.
+
+## QA test organization removed (2026-12-30)
+- `organizations` code `QAAUDITT` + `branches` code `QA` were a Test fixture that reached Production
+  with the clone. Migration `20261230290000_remove_qa_test_organization` deletes them on both envs
+  after a guard that counts every public table with `organization_id`/`branch_id` and raises when a
+  single business row remains. It removed 20 QA chart accounts, 1 cash box, 2 warehouses, 2 product
+  types, 1 closed QA period and 2 branch-access rows; journals/stock/balances untouched.
+- Deleting a whole organization needs this order: user_branch_access -> cash_boxes -> warehouses ->
+  product_types -> financial_periods -> chart_of_accounts (self-FK, one statement) -> branches ->
+  organizations. `branches`/`organizations` FKs are mostly NO ACTION, so leftovers block the delete.
+- Both envs now hold exactly one org (MSF) and one branch (MAIN): 62 accounts, 1,049 journals,
+  Dr = Cr = 16,499,941.74, stock qty 4,374.030.
