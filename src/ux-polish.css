@@ -3251,15 +3251,34 @@ html body #root [data-global-filter-hidden="true"],
 html body #root [data-global-filter-group-hidden="true"] { display: none !important; }
 @media (min-width: 761px) {
   .party-statement-modal .document-detail-lines table { width: 100%; table-layout: fixed; }
+  .party-statement-modal .document-detail-lines th,
+  .party-statement-modal .document-detail-lines td { box-sizing: border-box; padding-inline: 6px; }
+  /* Widths must total 100%: the old set totalled 110%, which pushed the account
+     column over the debit column on narrow desktop windows. */
+  /* The document line editors set a 22% first column; the statement owns its own split. */
+  html body #root .party-statement-modal .document-detail-lines th:first-child,
   .party-statement-modal .document-detail-lines th:nth-child(1) { width: 10%; }
-  .party-statement-modal .document-detail-lines th:nth-child(2) { width: 12%; }
-  .party-statement-modal .document-detail-lines th:nth-child(3) { width: 13%; }
-  .party-statement-modal .document-detail-lines th:nth-child(4) { width: 31%; }
-  .party-statement-modal .document-detail-lines th:nth-child(5),
-  .party-statement-modal .document-detail-lines th:nth-child(6) { width: 10%; }
-  .party-statement-modal .document-detail-lines th:nth-child(7) { width: 14%; }
-  .party-statement-modal .document-detail-lines th:nth-child(8) { width: 10%; }
+  .party-statement-modal .document-detail-lines th:nth-child(2) { width: 10%; }
+  .party-statement-modal .document-detail-lines th:nth-child(3) { width: 10%; }
+  .party-statement-modal .document-detail-lines th:nth-child(4) { width: 23%; }
+  .party-statement-modal .document-detail-lines th:nth-child(5) { width: 18%; }
+  .party-statement-modal .document-detail-lines th:nth-child(6),
+  .party-statement-modal .document-detail-lines th:nth-child(7) { width: 10%; }
+  .party-statement-modal .document-detail-lines th:nth-child(8) { width: 9%; }
+  html body #root .party-statement-modal .document-detail-lines table:has(thead th:nth-child(9)) th:first-child,
+  .party-statement-modal .document-detail-lines table:has(thead th:nth-child(9)) th:nth-child(1) { width: 10%; }
+  .party-statement-modal .document-detail-lines table:has(thead th:nth-child(9)) th:nth-child(2),
+  .party-statement-modal .document-detail-lines table:has(thead th:nth-child(9)) th:nth-child(3) { width: 9%; }
+  .party-statement-modal .document-detail-lines table:has(thead th:nth-child(9)) th:nth-child(4) { width: 20%; }
+  .party-statement-modal .document-detail-lines table:has(thead th:nth-child(9)) th:nth-child(5) { width: 16%; }
+  .party-statement-modal .document-detail-lines table:has(thead th:nth-child(9)) th:nth-child(6),
+  .party-statement-modal .document-detail-lines table:has(thead th:nth-child(9)) th:nth-child(7),
+  .party-statement-modal .document-detail-lines table:has(thead th:nth-child(9)) th:nth-child(8),
+  .party-statement-modal .document-detail-lines table:has(thead th:nth-child(9)) th:nth-child(9) { width: 9%; }
   .party-statement-modal .document-detail-lines td:nth-child(4) { white-space: normal; overflow-wrap: anywhere; }
+  .party-statement-modal .document-detail-lines td:nth-child(6),
+  .party-statement-modal .document-detail-lines td:nth-child(7),
+  .party-statement-modal .document-detail-lines td:nth-child(8) { white-space: nowrap; font-variant-numeric: tabular-nums; }
 }
 
 /* Tablet: the same no-sideways-scroll card layout for registers and report tables. */
@@ -3795,4 +3814,4 @@ html[data-theme="dark"] body #root .permission-actions > label em[data-level="wr
   html body #root .document-detail-modal .catalog-form-actions > button { min-height: 46px; }
 }
 
-.statement-account-cell { font-size: 0.8rem; color: var(--muted-text, #6b7280); white-space: nowrap; }
+.statement-account-cell { font-size: 0.8rem; color: var(--muted-text, #6b7280); white-space: normal; overflow-wrap: anywhere; }
