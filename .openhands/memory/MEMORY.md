@@ -632,3 +632,21 @@ React 19 + Vite SPA (`src/`), Supabase/Postgres (`supabase/migrations/`, 498 fil
   duplicate product types + no defect codes; Production = 58 accounts + 6 warehouses (`FG/PUR/RAW/SCR/SUB/WIP`)
   + 9 defect codes. Map or unify before loading Test data into Production.
 - `maintenance_archive.test_reset_snapshot` holds 503 Test rows inside Production.
+
+## Mobile card overlap root cause (2026-12-30)
+- `src/styles.css` line 61 sets `table { white-space: nowrap }` globally. Any phone/tablet card
+  block in `ux-polish.css` that adds only `overflow-wrap: anywhere` **cannot** wrap — `overflow-wrap`
+  does not apply to a `nowrap` line, so long text paints over the neighbouring card field/column.
+  The generic register card blocks already set `white-space: normal` (fixed 2026-12-28); the
+  `.document-detail-lines` and `.document-detail-modal`/`.party-statement-modal` blocks did not
+  (fixed 2026-12-30). When adding a card layout, always declare `white-space: normal` on cells and
+  keep `.document-number`/date cells `nowrap`.
+- Reproducing UI without logging in: serve the repo root with `python3 -m http.server`, put a
+  throwaway HTML in the repo that links `/src/styles.css` + `/src/mobile-ux-overrides.css` +
+  `/src/ux-polish.css` with the real classes/data-labels, and open it inside `<iframe width=390>`
+  (media queries follow the iframe viewport). Add a script that dumps `getComputedStyle` for the
+  suspicious cells. Delete the harness afterwards.
+- Returns carried no بيان: it lives on the source invoice `documents.notes`, or for Manager imports
+  on `journals.description` (`MGR-DN-*`). Migration `20261230280000` backfills both; the return
+  document prints `document-detail-note`, the register gained a notes column, and the create form
+  prefills from the invoice.
