@@ -176,3 +176,4 @@
   - `npm run typecheck` ✅ · `npm run check:all` (داخل `prebuild`) ✅ · `npm run build` ✅ (407ms).
   - لم يُجرَ قبول حي على Test/Production (يحتاج تسجيل دخول) — التغيير CSS + ترتيب حقلين في كشف الحساب، بلا أي مساس بمنطق أو بيانات أو قاعدة بيانات.
 - **للنشر:** لا migration ولا تغيير بيانات؛ نشر الواجهة المعتاد بعد موافقة.
+- **نُشر على المعاينة:** commit `7f3c4fa` على `main` ← `preview-deploy.yml` (run 52705814699) نجح كاملًا (Build Test + Deploy `ms-factory-erp-dev` + Verify live asset) · CI على نفس الـcommit نجح · تحقق يدوي: `https://ms-factory-erp-dev.msfsys.workers.dev` يعيد 200، وملف CSS الحيّ يحتوي قاعدة `nth-child(5n+1 of div:not(.full))`، وحزمة JS تحمل مشروع Test `kgnucuzqiauufyiageez` وليس Production.
