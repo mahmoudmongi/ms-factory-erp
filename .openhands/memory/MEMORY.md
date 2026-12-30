@@ -472,3 +472,20 @@ React 19 + Vite SPA (`src/`), Supabase/Postgres (`supabase/migrations/`, 498 fil
   copy of the movement builder, and diff rows (nine parties matched exactly).
 - PostgREST select syntax can be validated with the public `sb_publishable_*` key from the bundle:
   a 401 "permission denied" means the relationships resolved; PGRST200/201 means they did not.
+- **PostgREST one-to-one embeds break array spreading.** `sales_invoices.document_id` and
+  `purchase_invoices.document_id` are UNIQUE, so `select=...,sales_invoices!fk(...)` comes back as an
+  **object or null**, not an array; `...(row.sales_invoices||[])` throws `not iterable` and the whole
+  workspace shows the generic "حدث خطأ أثناء تنفيذ العملية". Normalise with one `asRows()` helper
+  (`PartiesPage.tsx`) before merging embedded rows.
+- **Failed chunk loads are not always cache-random: the Worker answers a missing asset with the SPA
+  fallback (200 text/html).** The service worker used to cache any `ok` response under `/assets/*.js`,
+  so an HTML body lived at a JS URL forever and `lazyPage` reported "Page module is empty or has no
+  default export" (it logs to `public.error_logs` on Test — read it to see which chunk failed).
+  `public/sw.js` now refuses HTML for asset URLs, refetches with `cache:"reload"`, and the shell cache
+  is `ms-factory-shell-v3`. A browser that was already poisoned heals after two reloads.
+- **Live statement check without the login edge function (CORS blocks localhost):** write `.env.local`
+  with the Test URL + `sb_publishable_*` key, `npm run dev`, then inject
+  `sb-kgnucuzqiauufyiageez-auth-token` (password-grant JSON from `/auth/v1/token`) plus
+  `ms-factory-active-branch` into localStorage for `http://localhost:5173` with `browser_set_storage`.
+  `check:env-isolation` then needs `MSF_ALLOW_QA_TEST_DATABASE=1` in the process env for `npm run build`;
+  delete `.env.local` afterwards so local builds stay green.
