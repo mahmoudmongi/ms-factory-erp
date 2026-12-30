@@ -3,6 +3,7 @@ import { strict as assert } from "node:assert";
 
 const treasury = readFileSync("src/modules/treasury/TreasuryPage.tsx", "utf8");
 const styles = readFileSync("src/ux-polish.css", "utf8");
+const baseStyles = readFileSync("src/styles.css", "utf8");
 
 assert.match(treasury, /from\("wallet_accounts"\)[\s\S]*?wallet_code[\s\S]*?legacy_bank_account_id/, "Treasury must load dedicated wallet accounts");
 // Legacy wallet cash boxes are inactive; the cash tab must show only active
@@ -30,7 +31,11 @@ assert.match(treasury, /source_type==="wallet"\?"bank":transferDraft\.source_typ
 assert.match(treasury, /destination_type==="wallet"\?"bank":transferDraft\.destination_type/, "Wallet transfer destinations must map through the existing ledger-compatible bank RPC contract");
 assert.match(treasury, /source_wallet_account_id\?\(ar\?wallets\.find/, "Transfer register must display wallet source names");
 assert.match(treasury, /destination_wallet_account_id\?\(ar\?wallets\.find/, "Transfer register must display wallet destination names");
-assert.match(styles, /\.catalog-summary\s*\{\s*grid-template-columns:\s*repeat\(4, minmax\(0, 1fr\)\)/, "Treasury summary must show four distinct totals");
+// Summary cards share one row and fill it whatever the count: four treasury
+// totals sit side by side (no empty track, no card dropped alone on a new line).
+assert.match(baseStyles, /\.catalog-summary \{ display:flex; flex-wrap:wrap;/, "Treasury summary must show its totals in one wrapping row");
+assert.match(baseStyles, /\.catalog-summary>\* \{ flex:1 1 calc\(20% - 7px\); min-width:0; \}/, "Summary cards must share the row width equally");
+assert.match(baseStyles, /\.catalog-summary:has\(>\*:nth-child\(5n\+1\):last-child\)>\* \{ flex-basis:calc\(100%\/6 - 8px\); \}/, "A sixth total must not drop alone onto its own row");
 assert.match(styles, /\.catalog-summary \.treasury-summary-card:hover/, "Summary cards must visibly communicate navigation");
 
 console.log("Dedicated wallet UI, ledger mapping, and balance separation checks passed.");

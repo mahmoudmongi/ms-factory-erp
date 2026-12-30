@@ -497,3 +497,104 @@ React 19 + Vite SPA (`src/`), Supabase/Postgres (`supabase/migrations/`, 498 fil
   for invoice/party vouchers (so direct API posts are covered too). It is `security definer` with a pinned search_path,
   clears `discount_amount` before calling `record_cash_document_discount_impl` (which adds to it), and skips cost orders.
   A failed discount journal rolls the whole post back, because both run in the same transaction.
+
+---
+
+## Info-box strips are five/six per row, flex-fill (2026-12-30)
+- `.document-detail-meta` (all document detail modals) and `.catalog-summary` (module summary cards) are
+  `display:flex; flex-wrap:wrap` with `> * { flex:1 1 calc(20% - 5px) }` (five per line, last row still
+  grows to fill) + `.full { flex-basis:100% }`. A `:has(... :nth-child(5n+1 of div:not(.full)):nth-last-child(1 of div:not(.full)))`
+  rule widens the basis to `calc(100%/6 - 6px)` for 6/11/16-item groups so no box is left alone on the
+  last line. Phone ≤650px = two per line, owned by `html body #root .document-detail-meta > div` in
+  ux-polish (the #root id beats the `:has` rule). Any `grid-template-columns` on these is dead code;
+  `scripts/check-treasury-wallets.mjs` asserts the flex contract in `styles.css`, so reintroducing the
+  old 4-column grid fails `npm run build`.
+- A `.full` box must stay LAST in its meta group (a `.full` in the middle breaks the row math and can
+  orphan the boxes after it); `PartiesPage` statement was reordered so address is the trailing `.full`.
+- Verifying app CSS in a static page requires wrapping the markup in `<div id="root">`, otherwise the
+  `html body #root …` rules in `ux-polish.css` do not apply and the preview lies.
+
+## Party statement (2026-12-30, commit 5891eef)
+- The statement table owns its column widths inside `@media (min-width:761px)` in `ux-polish.css`;
+  8 cols 10/10/10/23/18/10/10/9 and 9 cols (with currency) 10/9/9/20/16/9/9/9/9, summing to exactly 100.
+  Cell padding is counted via `box-sizing:border-box` + `padding-inline:6px`; the account cell wraps.
+- Anything that sets `width` on `.document-detail-lines th:first-child` with the `html body #root`
+  prefix (line-editor rules) beats the statement's plain selectors — the statement needs its own
+  `html body #root .party-statement-modal ... th:first-child` override, otherwise the 22% rule
+  reintroduces the overlap.
+- Statement caches: `party-statement:<user>:<org>:<branch>:<partyId>` (5 min) plus
+  `party-statement:refs:...` — the refs key must keep the `party-statement:` prefix because the
+  realtime hook invalidates by that prefix and `party-statement-refs:` does not match it.
+- Diagnose statement slowness by counting round-trips, not rows: Test data is tiny (max 47 documents
+  per party). Waves: documents/vouchers/returns + references (parallel) -> lines/journals/allocations
+  -> conditional journal fallback.
+
+## Party statement loading (2026-12-30, commit 36f3a3d)
+- The statement now costs two round trips: `documents` is fetched with
+  `document_lines(...)`, `sales_invoices!sales_invoices_document_id_fkey(journal_id)`,
+  `purchase_invoices!...` and `cash_document_allocations(...)` embedded (the invoice embeds MUST
+  carry the FK hint or PostgREST answers PGRST201), and `journal_lines` carries
+  `journal:journals!journal_lines_journal_id_fkey(...)`. Vouchers/returns also select `journal_id`
+  so "journal already shown by a document" is known without the five-table lookup.
+- `journals.is_manual_entry` and `journals.source_type` are USELESS on this data: all 1049 journals
+  are `is_manual_entry=true` with `source_type=null`, while 950 of them are referenced by a document.
+  Never replace the five-table link check with those flags.
+- Parity proof without a login: replay the old and new fetch sets with `pg` on Test, feed both into one
+  copy of the movement builder, and diff rows (nine parties matched exactly).
+- PostgREST select syntax can be validated with the public `sb_publishable_*` key from the bundle:
+  a 401 "permission denied" means the relationships resolved; PGRST200/201 means they did not.
+- **PostgREST one-to-one embeds break array spreading.** `sales_invoices.document_id` and
+  `purchase_invoices.document_id` are UNIQUE, so `select=...,sales_invoices!fk(...)` comes back as an
+  **object or null**, not an array; `...(row.sales_invoices||[])` throws `not iterable` and the whole
+  workspace shows the generic "حدث خطأ أثناء تنفيذ العملية". Normalise with one `asRows()` helper
+  (`PartiesPage.tsx`) before merging embedded rows.
+- **Failed chunk loads are not always cache-random: the Worker answers a missing asset with the SPA
+  fallback (200 text/html).** The service worker used to cache any `ok` response under `/assets/*.js`,
+  so an HTML body lived at a JS URL forever and `lazyPage` reported "Page module is empty or has no
+  default export" (it logs to `public.error_logs` on Test — read it to see which chunk failed).
+  `public/sw.js` now refuses HTML for asset URLs, refetches with `cache:"reload"`, and the shell cache
+  is `ms-factory-shell-v3`. A browser that was already poisoned heals after two reloads.
+- **Live statement check without the login edge function (CORS blocks localhost):** write `.env.local`
+  with the Test URL + `sb_publishable_*` key, `npm run dev`, then inject
+  `sb-kgnucuzqiauufyiageez-auth-token` (password-grant JSON from `/auth/v1/token`) plus
+  `ms-factory-active-branch` into localStorage for `http://localhost:5173` with `browser_set_storage`.
+  `check:env-isolation` then needs `MSF_ALLOW_QA_TEST_DATABASE=1` in the process env for `npm run build`;
+  delete `.env.local` afterwards so local builds stay green.
+- **`%`-based flex rows with 1px borders always overflow by a hair.** The document detail meta boxes used
+  `flex:1 1 calc(20% - 5px)` plus borders and `gap`, so the fifth box dropped alone onto a half-empty
+  row (an owner-reported layout bug). They are now `display:grid` with
+  `repeat(auto-fit, minmax(136px,1fr))` and `>div:last-child{grid-column-end:-1}` so a lone last box
+  stretches; `.full` cells keep `grid-column:1/-1`. Same fix pattern applies to any 5-per-row strip in
+  `ux-polish.css` (see `.catalog-summary`, still flex with the same hazard).
+- Detail modals are `.catalog-modal.wide.document-detail-modal`; `.catalog-modal.wide` wins on width over
+  `.document-detail-modal{width:min(900px,100%)}` because it has two classes, so measure the real modal
+  width before reasoning about column counts.
+
+## Party balance vs statement: one owner (2026-12-30)
+- The parties list and the trial balance read `party_balances` (posted `1200`/`2100` lines grouped by
+  `party_id`). The statement used to be built from document headers of five sources — two owners, two
+  numbers. Returns imported from Manager exist as BOTH a document and a manual `MGR-CN/DN-*` journal, so
+  the header-based statement counted them twice (مكتب خوليو closed at −138,610.6 instead of 26,306).
+- The statement now lists one row per attributed posted journal, summing the party's `1200`/`2100`
+  lines, ordered by `journal_date` then **`journal_number`** (posting order; doc number is display only
+  and is not unique — many docs are numbered "13", "90"). Verified 46/46 parties closing == list balance.
+- Posted documents with no linked journal are shown as a notice, never in the balance: 19 today, of
+  which 9 match a manual journal by party+amount+date (linkage gap) and 10 have no journal at all.
+- When the parties screen shows every balance as 0 for a test account, check `getErpScope()`: it takes
+  the `user_branch_access` row with the lowest `branch_id`, so an account granted the placeholder branch
+  `2222…` resolves organization `1111…` and every RPC returns nothing. Real branch is `614f90b7…`.
+
+## Imported returns (2026-12-30)
+- The Manager import created sales/purchase returns **only** as `documents` rows; `sales_returns`,
+  `purchase_returns` and their line tables are empty on Test (Production has 20 real return records
+  and zero imported return documents). The returns screens read `return_register_page`, so they showed
+  nothing, and the sales/purchases registers are invoices-only by design.
+- Creating real return records is blocked by NOT NULL `sales_invoice_document_id`/`warehouse_id` and
+  NOT NULL `sales_invoice_allocation_id` on the lines: the imported documents carry no invoice link and
+  no allocation, so a real record would mean inventing the invoice chain.
+- `20261230230000_return_register_includes_imported_returns.sql` replaces `return_register_page` only
+  (read-only): it unions posted return documents with no return record of the same number, flags them
+  `imported=true`, and attaches a journal only when exactly one posted journal matches the party control
+  amount within 3 days and is not linked to any document. `ReturnsPage.tsx` renders such rows read-only
+  («مستورد من Manager — للعرض فقط») and reads their lines from `document_lines`.
+- Live on Test: sales returns 10 rows / 161,944.64, purchase returns 9 rows / 70,512.00.

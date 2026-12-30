@@ -22,39 +22,36 @@ const walletNameMigration = read("supabase/migrations/20261212110000_wallet_bank
 const journalPartyMigration = read("supabase/migrations/20261212170000_journal_line_party_attribution.sql");
 const journalExportMigration = read("supabase/migrations/20261212171000_journal_line_party_from_manager_export.sql");
 
-// Unified party balances: posted documents + posted cash documents in the
-// base currency, with the statement sign convention (debit +, credit -).
+// One owner for a party balance: the settlement ledger. Both the parties list
+// and the account statement read the party's 1200/2100 journal lines, so the
+// closing balance of the statement is the balance of the list and of the trial
+// balance. Document headers are not a balance source.
 assert.match(balances, /export async function fetchPartyBalancesMap/, "Shared party-balance loader must exist");
 assert.match(balances, /export function usePartyBalances/, "Selector hook must exist for party pickers");
-assert.match(balances, /partyMovementSign/, "Movement sign mapping must be shared");
 assert.match(balances, /rpc\("party_balances"/, "Party balances must prefer the server aggregate function");
 assert.match(balances, /42883[\s\S]*PGRST202/, "Party balances must fall back to the client aggregation only when the RPC migration is not applied yet");
-assert.match(balances, /from\("documents"\)/, "Balances must include posted documents");
-assert.match(balances, /from\("cash_documents"\)/, "Balances must include posted cash documents");
-assert.match(balances, /\.eq\("status", "posted"\)/, "Only posted movements may affect balances");
-assert.match(balances, /\.eq\("organization_id", scope\.organizationId\)/, "Party balances must aggregate posted movements across the organization (same ledger principle as item balances)");
-assert.doesNotMatch(balances, /\.eq\("branch_id", scope\.branchId\)/, "Party balances must not be limited to the current branch");
-assert.match(balances, /case "sales_return":[\s\S]*?return -1;/, "A sales return must always credit the customer (1200), whatever the party kind");
+assert.match(balances, /from\("journal_lines"\)/, "Party balances must be read from the party journal lines");
+assert.match(balances, /\.not\("party_id", "is", null\)/, "Only lines attributed to a party may enter its balance");
+assert.match(balances, /\.in\("account_code", \["1200", "2100"\]\)/, "Only the 1200/2100 control accounts may enter party balances");
+assert.match(balances, /journal\.status !== "posted"/, "Only posted journals may affect balances");
+assert.doesNotMatch(balances, /from\("documents"\)/, "Balances must not be aggregated from document headers");
+assert.doesNotMatch(balances, /from\("cash_documents"\)/, "Balances must not be aggregated from voucher headers");
 assert.match(money, /partyDisplayBalance/, "Party balances must render signed by party nature (supplier/subcontractor flipped)");
 assert.doesNotMatch(money, /لنا|علينا/, "Money formatting must not use receivable/payable side wording for parties");
 assert.doesNotMatch(invoiceDocument, /لنا|علينا/, "Printed statements must not use receivable/payable side wording for parties");
 
-// Manual journals attributed per line (Manager.io style): posted journal
-// lines on 1200/2100 carrying journal_lines.party_id count in the balance
-// with their raw debit-positive sign; journals linked to a source document
-// are excluded so nothing double counts; the statement shows them too.
+// The statement is the same subledger row by row: one movement per posted
+// journal, amount read from the party control line (never the header), with
+// unjournaled posted documents surfaced as exceptions instead of a balance.
+assert.match(parties, /group\.debit\+=Number\(line\.debit/, "Statement amounts must come from the control lines");
+assert.doesNotMatch(parties, /debit=type==="sales_invoice"/, "Statement must not derive amounts from document types");
+assert.match(parties, /journal\.status!=="posted"\)continue/, "Statement must only show posted journals");
+assert.match(parties, /statementExceptions/, "Documents posted without a journal must be reported, not silently balanced");
 assert.match(journalPartyMigration, /add column if not exists party_id/, "Journal lines must carry an optional party attribution column");
 assert.match(journalPartyMigration, /قيد مصاحب لفاتورة \(بيع\|شراء\) رقم/, "Companion import journals must be attributed to their invoice party by number");
 assert.match(journalPartyMigration, /Reversal of/, "Companion reversals must inherit the original line attribution");
 assert.match(journalPartyMigration, /MGR-C69396F7938E/, "Named Khoulio settlement journals must be attributed to Khoulio");
 assert.match(journalPartyMigration, /not exists \(select 1 from public\.sales_invoices/, "Attribution backfill must never touch journals linked to source documents");
-assert.match(balances, /from\("journal_lines"\)\.select\("journal_id,party_id,debit,credit"\)/, "Balances must read attributed journal lines on the control accounts");
-assert.match(balances, /\.in\("account_code", \["1200", "2100"\]\)/, "Only 1200/2100 journal lines may enter party balances");
-assert.match(balances, /linkedJournals\.has\(line\.journal_id\)/, "Journals already represented by a source document must be excluded from balances");
-assert.match(balances, /"journal_lines"/, "Party balances must refresh live when attributed journal lines change");
-assert.match(parties, /قيد يومية/, "Party statement must label manual journal movements");
-assert.match(parties, /\.eq\("party_id",party\.id\)\.in\("account_code",\["1200","2100"\]\)/, "Party statement must load the party's attributed journal lines");
-assert.match(parties, /m\.type==="journal"/, "Party statement source viewer must open attributed journals");
 assert.match(journalExportMigration, /jp_party_stage/, "Manager-export attribution must stage the exported manual-journal lines");
 assert.match(journalExportMigration, /file_n = 1 and db_n = 1/, "Export attribution must apply only on unique date/account/amount keys");
 assert.match(journalExportMigration, /مصنع MS Factory/, "Export attribution must cover the factory party named in the export");
@@ -195,7 +192,7 @@ assert.match(drilldown, /p_from:ctx\.from\|\|null/, "Drilldowns must respect the
 assert.match(dashboard, /from:dateRange\.from/, "Dashboard must pass the period into drilldowns");
 assert.match(dashboard, /indicators\.receivablesDisplay\(/, "Dashboard must use the server receivables display service");
 assert.match(dashboard, /row\.net/, "Working balance must come from the server");
-assert.match(balances, /asOf\?\.lte|asOf \? .*\.lte\("document_date", asOf\)/, "Party ledger must support an inclusive as-of cutoff for historical snapshots");
+assert.match(balances, /asOf && String\(journal\.journal_date \|\| ""\) > asOf/, "Party ledger must support an inclusive as-of cutoff on the journal date");
 assert.ok(reports.includes("financialReports.reportTableDisplay(") && read("supabase/migrations/20261220123000_report_table_display.sql").includes("public.report_party_aging_display"), "Party aging must use its display service");
 
 assert.match(dashboard, /metrics\.sales_returns/, "Sales returns must come from the server");

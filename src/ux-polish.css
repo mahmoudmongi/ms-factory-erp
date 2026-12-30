@@ -289,6 +289,9 @@ html[data-theme="dark"] tbody tr:hover { background: #26364e; }
 
 /* Dialogs and overlays */
 .modal-backdrop { backdrop-filter: blur(3px); }
+/* The 3px scrim blur forces a full-screen repaint per frame on phones, and the
+   statement re-renders several times while it loads; the scrim alone reads the same. */
+@media (max-width: 760px) { .modal-backdrop { backdrop-filter: none; } }
 .catalog-modal, .auth-card {
   border: 1px solid var(--erp-border);
   border-radius: 16px;
@@ -529,12 +532,6 @@ html body #root .erp-period-filter>button.selected {
 
 
 /* Treasury overview cards are navigable summaries, not static labels. */
-.catalog-summary { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-/* Registers with exactly three totals (count / posted / draft) fill the row
-   instead of leaving an empty fourth track. Four-card summaries (treasury)
-   keep the contract above unchanged; parties use five role totals. */
-.catalog-summary:has(> article:nth-child(5):last-child) { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-.catalog-summary:has(> article:nth-child(3):last-child) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .catalog-summary .treasury-summary-card {
   display:flex;
   min-width:0;
@@ -814,7 +811,6 @@ textarea {
     padding: 20px 16px calc(16px + env(safe-area-inset-bottom));
     border-radius: 16px;
   }
-  .document-detail-meta { grid-template-columns: repeat(2, minmax(0, 1fr));  }
   .document-detail-meta > * { min-width: 0; overflow-wrap: anywhere; }
   .one-step-line { min-width: 0; }
   .one-step-line input, .one-step-line select { min-width: 0; }
@@ -1651,16 +1647,30 @@ html body #root .document-detail-meta .full .catalog-actions .catalog-button {
 }
 
 /* Document-detail details, verified on desktop and phone widths:
-   compact meta boxes (no tall empty cards), two columns even on very
-   narrow phones, warehouse label/select/button at one height on one
-   line, and footer actions two abreast on phones instead of stacked. */
+   compact meta boxes that always fill their row (no orphan box on a half
+   empty line), two boxes per phone row, warehouse label/select/button at
+   one height on one line, and footer actions two abreast on phones
+   instead of stacked. */
 html body #root .document-detail-meta > div {
   padding: 5px 8px;
   gap: 1px;
 }
 html body #root .document-detail-meta strong { line-height: 1.4; }
-@media (max-width: 380px) {
-  html body #root .document-detail-meta { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+/* The boxes used to lay out as flex items at "20% - 5px" each; the borders
+   and gaps pushed the fifth box past the line, so it dropped alone onto a
+   half-empty row (the owner's "boxes hanging on their own line" report).
+   Auto-fit grid tracks always fill the whole line, whatever the count. */
+html body #root .document-detail-meta {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(136px, 1fr));
+  gap: 6px;
+}
+html body #root .document-detail-meta > div.full { grid-column: 1 / -1; }
+/* A last box left alone on a short row stretches to the end of that row
+   instead of leaving an empty half-line. */
+html body #root .document-detail-meta > div:not(.full):last-child { grid-column-end: -1; }
+@media (max-width: 650px) {
+  html body #root .document-detail-meta { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
 }
 html body #root .document-detail-meta .full > small {
   flex: 0 0 auto;
@@ -3257,15 +3267,34 @@ html body #root [data-global-filter-hidden="true"],
 html body #root [data-global-filter-group-hidden="true"] { display: none !important; }
 @media (min-width: 761px) {
   .party-statement-modal .document-detail-lines table { width: 100%; table-layout: fixed; }
+  .party-statement-modal .document-detail-lines th,
+  .party-statement-modal .document-detail-lines td { box-sizing: border-box; padding-inline: 6px; }
+  /* Widths must total 100%: the old set totalled 110%, which pushed the account
+     column over the debit column on narrow desktop windows. */
+  /* The document line editors set a 22% first column; the statement owns its own split. */
+  html body #root .party-statement-modal .document-detail-lines th:first-child,
   .party-statement-modal .document-detail-lines th:nth-child(1) { width: 10%; }
-  .party-statement-modal .document-detail-lines th:nth-child(2) { width: 12%; }
-  .party-statement-modal .document-detail-lines th:nth-child(3) { width: 13%; }
-  .party-statement-modal .document-detail-lines th:nth-child(4) { width: 31%; }
-  .party-statement-modal .document-detail-lines th:nth-child(5),
-  .party-statement-modal .document-detail-lines th:nth-child(6) { width: 10%; }
-  .party-statement-modal .document-detail-lines th:nth-child(7) { width: 14%; }
-  .party-statement-modal .document-detail-lines th:nth-child(8) { width: 10%; }
+  .party-statement-modal .document-detail-lines th:nth-child(2) { width: 10%; }
+  .party-statement-modal .document-detail-lines th:nth-child(3) { width: 10%; }
+  .party-statement-modal .document-detail-lines th:nth-child(4) { width: 23%; }
+  .party-statement-modal .document-detail-lines th:nth-child(5) { width: 18%; }
+  .party-statement-modal .document-detail-lines th:nth-child(6),
+  .party-statement-modal .document-detail-lines th:nth-child(7) { width: 10%; }
+  .party-statement-modal .document-detail-lines th:nth-child(8) { width: 9%; }
+  html body #root .party-statement-modal .document-detail-lines table:has(thead th:nth-child(9)) th:first-child,
+  .party-statement-modal .document-detail-lines table:has(thead th:nth-child(9)) th:nth-child(1) { width: 10%; }
+  .party-statement-modal .document-detail-lines table:has(thead th:nth-child(9)) th:nth-child(2),
+  .party-statement-modal .document-detail-lines table:has(thead th:nth-child(9)) th:nth-child(3) { width: 9%; }
+  .party-statement-modal .document-detail-lines table:has(thead th:nth-child(9)) th:nth-child(4) { width: 20%; }
+  .party-statement-modal .document-detail-lines table:has(thead th:nth-child(9)) th:nth-child(5) { width: 16%; }
+  .party-statement-modal .document-detail-lines table:has(thead th:nth-child(9)) th:nth-child(6),
+  .party-statement-modal .document-detail-lines table:has(thead th:nth-child(9)) th:nth-child(7),
+  .party-statement-modal .document-detail-lines table:has(thead th:nth-child(9)) th:nth-child(8),
+  .party-statement-modal .document-detail-lines table:has(thead th:nth-child(9)) th:nth-child(9) { width: 9%; }
   .party-statement-modal .document-detail-lines td:nth-child(4) { white-space: normal; overflow-wrap: anywhere; }
+  .party-statement-modal .document-detail-lines td:nth-child(6),
+  .party-statement-modal .document-detail-lines td:nth-child(7),
+  .party-statement-modal .document-detail-lines td:nth-child(8) { white-space: nowrap; font-variant-numeric: tabular-nums; }
 }
 
 /* Tablet: the same no-sideways-scroll card layout for registers and report tables. */
@@ -3576,9 +3605,8 @@ html body #root .party-statement-modal .statement-heading .icon-only-action { bo
 .statement-identity > div { display: grid; gap: 2px; min-width: 0; }
 .statement-subtitle { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; margin: 0; }
 .statement-code { display: inline-flex; align-items: center; padding: 2px 7px; border: 1px solid #dbe4f2; border-radius: 6px; background: #f8faff; color: #526078; font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: .2px; }
-.statement-meta { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); grid-auto-flow: dense; gap: 8px; margin-bottom: 12px; }
+.statement-meta { gap: 8px; margin-bottom: 12px; }
 .statement-meta > div { gap: 3px; padding: 8px 10px; border-color: #e4eaf3; border-radius: 10px; background: #fbfcfe; }
-.statement-meta > div:nth-child(4) { grid-column: 1 / -1; }
 .statement-meta small { font-size: 11px; }
 .statement-meta strong { font-size: 12px; line-height: 1.45; }
 .statement-toolbar { display: grid; gap: 9px; margin: 0 0 10px; padding: 10px 12px; border: 1px solid #e2e8f2; border-radius: 12px; background: #f7f9fd; }
@@ -3802,4 +3830,4 @@ html[data-theme="dark"] body #root .permission-actions > label em[data-level="wr
   html body #root .document-detail-modal .catalog-form-actions > button { min-height: 46px; }
 }
 
-.statement-account-cell { font-size: 0.8rem; color: var(--muted-text, #6b7280); white-space: nowrap; }
+.statement-account-cell { font-size: 0.8rem; color: var(--muted-text, #6b7280); white-space: normal; overflow-wrap: anywhere; }

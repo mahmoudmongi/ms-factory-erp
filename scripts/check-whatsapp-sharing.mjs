@@ -80,7 +80,11 @@ assert.ok(returns.includes("ShareDocumentMenu"), "Return action must expose the 
 assert.ok(parties.includes("shareStatementDocument(data,format)"), "Party account statements must share the actual PDF/image file directly");
 assert.ok(!parties.includes("مرفق كشف الحساب بتاريخ"), "Party statement sharing must not build a message");
 assert.ok(parties.includes("exportStatement()"), "Party account statements must be exportable");
-assert.ok(parties.includes('x.document_type==="customer_refund"')&&parties.includes('x.document_type==="supplier_refund"'),"Customer and supplier refund vouchers must be reflected in party statements");
+assert.ok(parties.includes('customer_refund:["رد نقدي للعميل"')&&parties.includes('supplier_refund:["تحصيل رد مورد"'),"Refund vouchers must keep their own statement label");
+// Refunds reach the statement like every other voucher: through the party
+// control lines of their journal, so one ledger drives both the statement and
+// the parties list.
+assert.ok(parties.includes('from("cash_documents")')&&parties.includes('if(!x.journal_id)continue;'),"Every posted voucher (receipts, payments and refunds) must reach the party statement through its journal");
 assert.ok(parties.includes("downloadExcelFile("), "Party lists and statements must export an Excel workbook");
 assert.ok(treasury.includes("downloadExcelFile("), "Treasury voucher/transfer lists must export Excel workbooks");
 assert.ok(accounting.includes("downloadExcelFile("), "General ledger journals must export Excel workbooks");
