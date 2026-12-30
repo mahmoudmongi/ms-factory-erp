@@ -565,3 +565,4 @@
 
 ## 2026-12-30 — ترقية كاش الـService Worker بعد نشر المعاينة
 - بعد نشر حزمة الخصم على `ms-factory-erp-dev` ظهرت شاشة البداية عالقة عند من كان لديه Service Worker قديم: الكاش كان يخدم `/` القديم الذي يشير إلى أصل محذوف. رُفع اسم الكاش إلى `ms-factory-shell-v4` لتفريغ الكاش القديم فور تثبيت العامل الجديد. لا تغيير في منطق التطبيق.
+- **النشر:** `main` على `6355a20` ← Worker `ms-factory-erp-dev` version `d892e30e-b7e6-4a73-9c8a-1825dfde9585`. الحزمة الحيّة `index-C4sEC2e0.js` مبنية بمشروع Test `kgnucuzqiauufyiageez`، وشاشة الدخول تظهر من الرابط `https://ms-factory-erp-dev.msfsys.workers.dev/` بعد تحديث الـService Worker. `test:db` بعد الدمج **218/218** ✅.
