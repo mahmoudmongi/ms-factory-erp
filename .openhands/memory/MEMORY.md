@@ -464,3 +464,8 @@ React 19 + Vite SPA (`src/`), Supabase/Postgres (`supabase/migrations/`, 498 fil
   - `MGR-PI-00333` 1330 40,612.01 + 1300 11,747.99
 - Deleted `ADJ-INV-RECLASS-20261230` and `ADJ-INV-SUSPENSE-20261230`; `ADJ%` count is 0.
 - Final inventory: 1300=161,630.29, 1320=302,793.99, 1330=40,612.01, 1390=1,040.00; total 505,036.29. Cash total 257,555.00. Trial balance 16,499,941.74 balanced; profit 579,420.77 unchanged.
+
+## Dashboard party net fix (2026-12-30)
+- `dashboard_party_balance_totals` used sign filters: payables summed only negative supplier/subcontractor balances, ignoring supplier debit advances. Supplier `فلاير اكسبريس` has +5,000 debit, so payables showed 80,829.52 instead of net 2100 = 75,829.52; working card showed −1,070.52 instead of 3,929.48.
+- Fixed by netting supplier/subcontractor balances regardless of sign (both parties still split by sign). Migration `20261230233000_net_supplier_advances_in_dashboard_payables.sql` applied on Test.
+- Verified as authenticated: receivables 79,759.00, payables 75,829.52, net 3,929.48.
