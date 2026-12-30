@@ -93,10 +93,20 @@ async function loadPartyMovements(party:PartyRow,scope:{userId:string;organizati
  const exceptions:StatementException[]=[];
  const sourceByJournal=new Map<string,{id:string;date:string;number:string;type:string;description:string;currency:string;account?:string}>();
  const docNet=(d:any)=>Math.max(0,asRows(d.document_lines).reduce((sum:number,line:any)=>sum+Number(line.line_total||0),0)-Number(d.header_discount_amount||0));
+ // Return documents imported alongside their journal keep no link in the
+ // returns tables, so they are held here until a journal claims one by amount
+ // and date. The owner wants the return document named on the row, not the
+ // journal that carried it.
+ const pendingReturns:{id:string;date:string;number:string;type:string;amount:number;currency:string;description:string}[]=[];
  for(const d of docRows){
   if(d.status!=="posted")continue;
   const journalId=[...asRows(d.sales_invoices),...asRows(d.purchase_invoices)].map((invoice:any)=>invoice.journal_id).find(Boolean);
-  if(!journalId){exceptions.push({id:d.id,date:d.document_date,number:d.document_number,type:d.document_type,amount:docNet(d)});continue;}
+  const isReturn=d.document_type==="sales_return"||d.document_type==="purchase_return";
+  if(!journalId){
+   if(isReturn)pendingReturns.push({id:d.id,date:d.document_date,number:d.document_number,type:d.document_type,amount:docNet(d),currency:d.currency_code,description:originalNote(d.notes)});
+   else exceptions.push({id:d.id,date:d.document_date,number:d.document_number,type:d.document_type,amount:docNet(d)});
+   continue;
+  }
   if(!sourceByJournal.has(journalId))sourceByJournal.set(journalId,{id:d.id,date:d.document_date,number:d.document_number,type:d.document_type,description:originalNote(d.notes),currency:d.currency_code});
  }
  for(const x of cashRows){
@@ -108,7 +118,7 @@ async function loadPartyMovements(party:PartyRow,scope:{userId:string;organizati
  for(const [rows,type,numberField,dateField] of [[salesReturnRows,"sales_return","return_number","return_date"],[purchaseReturnRows,"purchase_return","return_number","return_date"]] as any[][]){
   for(const r of rows as any[]){
    if(r.status!=="posted")continue;
-   if(!r.journal_id){exceptions.push({id:r.id,date:r[dateField],number:r[numberField],type,amount:Number(r.total_amount||0)});continue;}
+   if(!r.journal_id){pendingReturns.push({id:r.id,date:r[dateField],number:r[numberField],type,amount:Number(r.total_amount||0),currency:r.currency_code,description:originalNote(r.notes)||originalNote(r.reason)});continue;}
    if(!sourceByJournal.has(r.journal_id))sourceByJournal.set(r.journal_id,{id:r.id,date:r[dateField],number:r[numberField],type,description:originalNote(r.notes)||originalNote(r.reason),currency:r.currency_code});
   }
  }
@@ -123,6 +133,23 @@ async function loadPartyMovements(party:PartyRow,scope:{userId:string;organizati
   if(!group.currency&&line.currency_code)group.currency=line.currency_code;
   groups.set(line.journal_id,group);
  }
+ // Name a manual journal after the return document it settles, but only when
+ // exactly one posted return of this party matches its amount and sits within
+ // three days of it; anything ambiguous keeps the journal number.
+ const dayGap=(left:string,right:string)=>Math.abs(new Date(String(left).slice(0,10)).getTime()-new Date(String(right).slice(0,10)).getTime())/86_400_000;
+ const claimedReturns=new Set<string>();
+ for(const [journalId,group] of groups){
+  if(sourceByJournal.has(journalId))continue;
+  const net=group.debit-group.credit;
+  const matches=pendingReturns.filter(r=>!claimedReturns.has(r.id)&&Math.abs(r.amount)>0.005
+   &&(r.type==="sales_return"?Math.abs(net+Number(r.amount))<0.005:Math.abs(net-Number(r.amount))<0.005)
+   &&dayGap(group.journal.journal_date,r.date)<=3);
+  if(matches.length!==1)continue;
+  const match=matches[0];
+  claimedReturns.add(match.id);
+  sourceByJournal.set(journalId,{id:match.id,date:match.date,number:match.number,type:match.type,description:match.description,currency:match.currency});
+ }
+ for(const r of pendingReturns)if(!claimedReturns.has(r.id))exceptions.push({id:r.id,date:r.date,number:r.number,type:r.type,amount:r.amount});
  // Manual journals have no document to name their money side; read it off 11xx.
  const manualJournalIds=[...groups.keys()].filter(id=>!sourceByJournal.has(id));
  const codeByJournal=new Map<string,string>();
