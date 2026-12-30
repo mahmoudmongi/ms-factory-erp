@@ -23,6 +23,7 @@ const NO_INLINE_CHECK = new Set([
   'assert_sales_invoice_prices',
   // pure helpers (code generation, variant validation, scope validation)
   'generate_party_code', 'party_code_letter', 'party_code_prefix',
+  'refresh_subcontract_job_labor_cost',
   'validate_bom_material_variant', 'validate_bom_output_variant', 'validate_cash_document_allocations_impl',
   'validate_hr_branch_scope', 'validate_production_material_variant',
   'validate_production_order_variant', 'validate_subcontract_job_variant',
