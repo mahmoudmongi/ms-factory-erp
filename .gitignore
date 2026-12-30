@@ -11,3 +11,7 @@ backups-local/
 
 # Manager business backups — never commit real company data
 *.rar
+
+# Python bytecode from one-off repair scripts
+__pycache__/
+*.pyc
