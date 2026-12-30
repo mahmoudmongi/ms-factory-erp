@@ -456,3 +456,11 @@ React 19 + Vite SPA (`src/`), Supabase/Postgres (`supabase/migrations/`, 498 fil
 - `MGR-JV-00345` (loan repayment 14,360) had all 15,910 on CIB. Correct split: CIB 910 + cash 6,590 + Mahmoud wallet 8,410, less 1,550 wallet payment = 14,360. Voucher is `payment_method='mixed'` with tenders bank 910 / cash 6,590 / wallet 6,860.
 - Final cash balances: 111002=0, 112001=23,742, 112003=39,500, 112004=171,268, 112005=23,045; total 257,555. Trial balance 16,844,387.74 balanced.
 - Posted-journal guard can be bypassed for an explicitly requested repair with `set local erp.allow_posted_edit='on'`; use only for the named correction.
+
+## No adjustment journals (2026-12-30, final)
+- Owner requires zero `ADJ%` journals. Inventory classification now lives inside source purchase invoices:
+  - `MGR-PI-01038` 1320 192,600.19 + 1390 1,040 + 1300 39,872.31
+  - `MGR-PI-00082` 1320 110,193.80 + 1300 34,286.20
+  - `MGR-PI-00333` 1330 40,612.01 + 1300 11,747.99
+- Deleted `ADJ-INV-RECLASS-20261230` and `ADJ-INV-SUSPENSE-20261230`; `ADJ%` count is 0.
+- Final inventory: 1300=161,630.29, 1320=302,793.99, 1330=40,612.01, 1390=1,040.00; total 505,036.29. Cash total 257,555.00. Trial balance 16,499,941.74 balanced; profit 579,420.77 unchanged.
