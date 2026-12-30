@@ -512,3 +512,18 @@ React 19 + Vite SPA (`src/`), Supabase/Postgres (`supabase/migrations/`, 498 fil
 - When the parties screen shows every balance as 0 for a test account, check `getErpScope()`: it takes
   the `user_branch_access` row with the lowest `branch_id`, so an account granted the placeholder branch
   `2222…` resolves organization `1111…` and every RPC returns nothing. Real branch is `614f90b7…`.
+
+## Imported returns (2026-12-30)
+- The Manager import created sales/purchase returns **only** as `documents` rows; `sales_returns`,
+  `purchase_returns` and their line tables are empty on Test (Production has 20 real return records
+  and zero imported return documents). The returns screens read `return_register_page`, so they showed
+  nothing, and the sales/purchases registers are invoices-only by design.
+- Creating real return records is blocked by NOT NULL `sales_invoice_document_id`/`warehouse_id` and
+  NOT NULL `sales_invoice_allocation_id` on the lines: the imported documents carry no invoice link and
+  no allocation, so a real record would mean inventing the invoice chain.
+- `20261230230000_return_register_includes_imported_returns.sql` replaces `return_register_page` only
+  (read-only): it unions posted return documents with no return record of the same number, flags them
+  `imported=true`, and attaches a journal only when exactly one posted journal matches the party control
+  amount within 3 days and is not linked to any document. `ReturnsPage.tsx` renders such rows read-only
+  («مستورد من Manager — للعرض فقط») and reads their lines from `document_lines`.
+- Live on Test: sales returns 10 rows / 161,944.64, purchase returns 9 rows / 70,512.00.
