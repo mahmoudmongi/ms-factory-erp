@@ -442,3 +442,18 @@ React 19 + Vite SPA (`src/`), Supabase/Postgres (`supabase/migrations/`, 498 fil
   orphan the boxes after it); `PartiesPage` statement was reordered so address is the trailing `.full`.
 - Verifying app CSS in a static page requires wrapping the markup in `<div id="root">`, otherwise the
   `html body #root …` rules in `ux-polish.css` do not apply and the preview lies.
+
+## Party statement (2026-12-30, commit 5891eef)
+- The statement table owns its column widths inside `@media (min-width:761px)` in `ux-polish.css`;
+  8 cols 10/10/10/23/18/10/10/9 and 9 cols (with currency) 10/9/9/20/16/9/9/9/9, summing to exactly 100.
+  Cell padding is counted via `box-sizing:border-box` + `padding-inline:6px`; the account cell wraps.
+- Anything that sets `width` on `.document-detail-lines th:first-child` with the `html body #root`
+  prefix (line-editor rules) beats the statement's plain selectors — the statement needs its own
+  `html body #root .party-statement-modal ... th:first-child` override, otherwise the 22% rule
+  reintroduces the overlap.
+- Statement caches: `party-statement:<user>:<org>:<branch>:<partyId>` (5 min) plus
+  `party-statement:refs:...` — the refs key must keep the `party-statement:` prefix because the
+  realtime hook invalidates by that prefix and `party-statement-refs:` does not match it.
+- Diagnose statement slowness by counting round-trips, not rows: Test data is tiny (max 47 documents
+  per party). Waves: documents/vouchers/returns + references (parallel) -> lines/journals/allocations
+  -> conditional journal fallback.
