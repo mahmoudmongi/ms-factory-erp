@@ -190,7 +190,7 @@ test('system journals are exempt from manual direction (ACC-H10)', async () => {
   await db.close();
 });
 
-test('dashboard server aggregates match the previous client aggregation semantics', async () => {
+test('dashboard server aggregates use control-account party balances', async () => {
   const db = await openDb();
   const AR = randomUUID(); const AP = randomUUID(); const EXP = randomUUID(); const COGS = randomUUID(); const BANK = randomUUID();
   const CUSTOMER = randomUUID(); const SUPPLIER = randomUUID(); const SUB = randomUUID();
@@ -309,8 +309,10 @@ test('dashboard server aggregates match the previous client aggregation semantic
   await asUser(db, USER_A);
   const balances = await db.query(`select * from public.party_balances('${ORG_ID}','2026-12-31')`);
   const balanceByParty = Object.fromEntries(balances.rows.map(r => [r.party_id, Number(r.balance)]));
-  assert.equal(balanceByParty[CUSTOMER], 645, 'customer: 1000 (950 lines -20 header +70 tax) -200 -100 +25 +20 manual debit -100 manual credit settlement, linked 999 excluded');
-  assert.equal(balanceByParty[SUPPLIER], -200, 'supplier: -420 +100 +60 return +60 manual debit settlement');
+  // Party balances now come from the 1200/2100 control accounts, so they tie
+  // to GL even when an imported voucher amount differs from its journal line.
+  assert.equal(balanceByParty[CUSTOMER], 1849, 'GL 1200: 930 sale +999 linked receipt +20 manual debit -100 manual credit settlement');
+  assert.equal(balanceByParty[SUPPLIER], 60, 'GL 2100: 60 manual debit settlement');
   const outstanding = await db.query(`select * from public.dashboard_invoice_outstanding('${BRANCH_A}','2026-12-31')`);
   const si = outstanding.rows.find(r => r.invoice_id === SI); const pi = outstanding.rows.find(r => r.invoice_id === PI);
   assert.equal(Number(si.invoice_total), 1000, 'net total includes tax_amount (dormant-zero on live data)');
