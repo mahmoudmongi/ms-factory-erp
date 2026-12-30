@@ -615,3 +615,20 @@ React 19 + Vite SPA (`src/`), Supabase/Postgres (`supabase/migrations/`, 498 fil
   `kgnucuzqiauufyiageez.supabase.co`.
 - Manager RAR: `bsdtar` silently produced a corrupt SQLite (`integrity_check` failed); `unar` extracted
   it correctly. Use `unar` for these archives.
+
+## Production purge tooling (2026-12-30)
+- `scripts/purge-production-business-data.mjs` + `supabase/cleanup/production_purge_business_data.sql`
+  + `.github/workflows/production-purge-business.yml` (manual, `confirm=PURGE_PRODUCTION`, runs the B2
+  backup first) remove all business rows from Production and keep org/branch/users/roles/COA/treasury/
+  reference/periods. Dry run = delete inside one transaction then `ROLLBACK`; defaults to purging
+  products/variants/BOMs/parties (`--keep-catalog` keeps them).
+- `postgres` role here is **not** superuser but has `bypassrls`; `set local session_replication_role=replica`
+  works and is what lets DELETE bypass the posted-journal immutability trigger. TRUNCATE needs CASCADE,
+  which would also truncate the kept `financial_periods` (FK `closing_journal_id`) — use DELETE.
+- Production holds **ERP-native documents that are not in Manager/Test**: SA-0001/0002/0003, PU-0001,
+  CR-0001..0006, CP-0001..0002 (+15 journals, 42 lines). Exported to
+  `backups-local/rescue-native-docs-20261230.json` (gitignored; the repo is public, never commit data).
+- Environment master data diverges: Test `MSF` = 62 accounts + 8 warehouses (`001`,`002`,`WH-QA*`) +
+  duplicate product types + no defect codes; Production = 58 accounts + 6 warehouses (`FG/PUR/RAW/SCR/SUB/WIP`)
+  + 9 defect codes. Map or unify before loading Test data into Production.
+- `maintenance_archive.test_reset_snapshot` holds 503 Test rows inside Production.

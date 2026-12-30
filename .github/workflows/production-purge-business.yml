@@ -1,0 +1,90 @@
+name: Production Purge Business Data (manual, destructive)
+
+# Removes every business/transaction row from the Production Supabase project and
+# keeps the company setup only (organization, branch, users/roles, chart of accounts,
+# currencies, units of measure, product types, warehouses, defect codes, treasury
+# accounts, financial periods). Used to prepare Production for a clean data load.
+#
+# Order of operations: full verified backup to Backblaze B2 -> reference/row snapshot
+# -> single transaction (commit or rollback) -> post-commit verification.
+# See docs/PRODUCTION_PURGE_2026-12-30.md.
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: 'Type PURGE_PRODUCTION to confirm removing all Production business data'
+        required: true
+        type: string
+      dry_run:
+        description: 'Dry run (rolls back) or real purge'
+        required: true
+        default: true
+        type: boolean
+      keep_catalog:
+        description: 'Keep products / variants / BOMs / parties (skip catalog purge)'
+        required: true
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: production-purge
+  cancel-in-progress: false
+
+jobs:
+  purge:
+    if: inputs.confirm == 'PURGE_PRODUCTION'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment: production
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 20
+      - name: Install PostgreSQL client, AWS CLI and pg
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-client awscli
+          npm install --no-save pg
+      - name: Validate Production target
+        env:
+          DB_URL: ${{ secrets.PRODUCTION_DATABASE_URL }}
+        run: |
+          set -euo pipefail
+          test -n "${DB_URL:-}"
+          case "$DB_URL" in
+            *kgnucuzqiauufyiageez*) echo "Refusing: Test project reference found."; exit 1 ;;
+            *zscquwqjcjdzswbwzvsc*) ;;
+            *) echo "Refusing: connection does not identify the Production project."; exit 1 ;;
+          esac
+      - name: Verified backup to Backblaze B2
+        if: inputs.dry_run == false
+        env:
+          DATABASE_URL: ${{ secrets.PRODUCTION_DATABASE_URL }}
+          EXPECTED_SUPABASE_PROJECT_REF: zscquwqjcjdzswbwzvsc
+          BACKUP_LABEL: production-pre-purge
+          B2_BUCKET: ${{ secrets.B2_BUCKET }}
+          B2_KEY_ID: ${{ secrets.B2_KEY_ID }}
+          B2_APP_KEY: ${{ secrets.B2_APP_KEY }}
+          B2_REGION: ${{ secrets.B2_REGION }}
+        run: node scripts/backup-db.mjs
+      - name: Purge Production business data
+        env:
+          PRODUCTION_DATABASE_URL: ${{ secrets.PRODUCTION_DATABASE_URL }}
+          CONFIRM: PURGE_PRODUCTION_BUSINESS_DATA
+          KEEP_CATALOG: ${{ inputs.keep_catalog }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          set -euo pipefail
+          flags=""
+          if [ "$DRY_RUN" = "true" ]; then flags="--dry-run"; else flags="--execute --backup-verified"; fi
+          if [ "$KEEP_CATALOG" = "true" ]; then flags="$flags --keep-catalog"; fi
+          node scripts/purge-production-business-data.mjs $flags
+      - name: Post-run state
+        if: always()
+        run: echo "See the job log for before/after row counts and the reference-data check." >> "$GITHUB_STEP_SUMMARY"
