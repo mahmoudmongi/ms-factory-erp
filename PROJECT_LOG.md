@@ -835,3 +835,4 @@
 - **الإصلاح:** `useImportedVouchers` يستبعد الآن أي قيد له `cash_documents.journal_id` مطابق، ولا يضيف صفوفًا مستوردة إلا للقيود التي لا سند لها. لا حذف ولا تعديل على أي قيد أو سند.
 - **الاختبارات:** `npm run typecheck` ✅ · `MSF_ALLOW_QA_TEST_DATABASE=1 npm run check:all` ✅ · `npm run build` ✅.
 - **النشر:** لم يُنشر بعد؛ الإصلاح واجهة ويحتاج نشر الحزمة على البيئة التي تظهر فيها الشاشة.
+- **تحديث النشر:** نُشرت الحزمة على **معاينة التطوير** فقط: Worker `ms-factory-erp-dev`، Version ID `7831a275-b8d3-451c-8383-34d38aa10c44`، والحزمة `assets/TreasuryPage-BHTQEBiI.js` تحتوي استعلام `cash_documents` الجديد. **الإنتاج لم يُنشر بعد** وما زال على الحزمة القديمة، ويحتاج موافقة صريحة لتشغيل `production-deploy.yml`.
