@@ -737,3 +737,22 @@ React 19 + Vite SPA (`src/`), Supabase/Postgres (`supabase/migrations/`, 498 fil
   fresh `dist`, then playwright-core + `/usr/bin/chromium` with `.scratch/state.json` (supabase-js
   localStorage session) replayed under `http://127.0.0.1:12000` (`.scratch/lib.mjs` rewrites the
   origin). `vite.config.ts` already allows `.all-hands.dev` hosts.
+
+## Touch tap-vs-scroll (design system §17, 2026-12-31)
+- Root cause of "dropdowns open while scrolling": `src/lib/searchableSelect.ts` opened the list in a
+  capture-phase `pointerdown` listener AND called `preventDefault()` there (blocking the scroll), while
+  `SearchSelect`/`ProductPicker` opened on `onFocus` (the browser focuses text inputs at touch start).
+- Fix lives in `src/lib/tapIntent.ts` (`TAP_MOVE_LIMIT` 10px, `TAP_TIME_LIMIT` 700ms, `isTapAborted`,
+  `useTapGesture`). Open on `pointerup`/tap only; `pointercancel` drops the pending tap. The native
+  picker is cancelled on `touchend` (iOS opens it there) via a 500ms `pickerGuardUntil` window set on
+  the tap that opened the list — do not move `preventDefault` back to pointerdown.
+- `useTapGesture().focusedByPointer()` is what keeps keyboard focus opening the list while touch
+  focus does not; `onBlur` in both components also skips closing while `document.activeElement` is
+  inside the list.
+- Testing recipe that actually works in this sandbox: Playwright context with `hasTouch:true,
+  isMobile:true`, then CDP `Input.dispatchTouchEvent` sequences for drags (touchStart → N touchMove →
+  touchEnd, 16ms apart). `Input.synthesizeScrollGesture` does NOT scroll the `.content` element here,
+  and `page.touchscreen.tap` is fine for taps. The scroller is `main.content`, not the document.
+- Tapping an already-open native select cannot toggle it closed: the select gets `erp-select-hidden`
+  and the popup's search input covers the same box, so the second tap lands on the popup (pre-existing
+  behaviour). Tapping outside closes it.
