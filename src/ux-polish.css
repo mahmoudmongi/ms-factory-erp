@@ -594,6 +594,14 @@ html body #root .erp-period-filter>button.selected {
   border-color: color-mix(in srgb, var(--erp-primary) 45%, var(--erp-border)) !important;
   background: var(--erp-primary-soft) !important;
 }
+/* iOS/iPadOS zooms the whole page when a focused control is below 16px; the
+   zoom shrinks the CSS viewport below 760px, so the toolbar reflows and the
+   buttons jump under the search box. Keep touch controls at 16px. */
+@media (hover: none) and (pointer: coarse) {
+  html body #root input:not([type="checkbox"]):not([type="radio"]),
+  html body #root select,
+  html body #root textarea { font-size: 16px !important; }
+}
 @media(max-width:760px) {
   html body #root input:not([type="checkbox"]):not([type="radio"]),
   html body #root select,
