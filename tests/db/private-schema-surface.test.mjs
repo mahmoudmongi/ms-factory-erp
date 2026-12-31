@@ -27,6 +27,13 @@ const NO_INLINE_CHECK = new Set([
   'validate_bom_material_variant', 'validate_bom_output_variant', 'validate_cash_document_allocations_impl',
   'validate_hr_branch_scope', 'validate_production_material_variant',
   'validate_production_order_variant', 'validate_subcontract_job_variant',
+  // CRM (20261230310000 + 20261230320000): normalisers, score band, numbering and
+  // assignee pickers are pure helpers; the report/duplicate impls guard themselves
+  // (crm_report_guard / has_org_permission) and the RLS helper is policy-only.
+  'crm_ensure_settings', 'crm_lead_child_visible', 'crm_next_lead_number',
+  'crm_norm_name', 'crm_norm_phone', 'crm_pick_assignee', 'crm_recompute_score_impl',
+  'crm_report_collectors_impl', 'crm_report_loss_reasons_impl', 'crm_report_sources_impl',
+  'crm_report_summary_impl', 'crm_report_telesales_impl', 'crm_score_band', 'crm_user_receives_leads',
 ]);
 
 const AUTH_CHECK = /has_permission|has_any_permission|auth\.uid|is_super|require_|can_view|can_manage|erp_today|assert_/i;

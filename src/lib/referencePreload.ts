@@ -80,6 +80,7 @@ const CHUNK_LOADERS: Partial<Record<TranslationKey, () => Promise<unknown>>> = {
   reports: () => import("../modules/reports/ReportsPage"),
   timeline: () => import("../modules/reports/MovementTimelinePage"),
   hr: () => import("../modules/hr/HRPage"),
+  crm: () => import("../modules/crm/CrmPage"),
   users: () => import("../modules/users/UsersPage"),
   settings: () => import("../modules/settings/SettingsPage"),
 };
