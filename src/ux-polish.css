@@ -171,7 +171,9 @@ button:disabled { opacity: .62; cursor: not-allowed; pointer-events: none; color
 .report-filters.timeline-filters { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 6px; padding: 10px 12px; margin: 8px 0; }
 .report-filters.timeline-filters .report-filter-fields { display: flex; flex: 1 1 auto; align-items: flex-end; flex-wrap: wrap; gap: 6px; }
 .report-filters.timeline-filters .report-filter-fields > label { flex: 0 1 auto; }
-.report-filters.timeline-filters .timeline-period { flex: 0 1 auto; }
+/* Period filter sits alone on the far left (inline-end in RTL); every other
+   filter stays on the right (inline-start) — docs/DESIGN_FOUNDATION.md §14. */
+.report-filters.timeline-filters .timeline-period { flex: 0 1 auto; margin-inline-start: auto; }
 .report-filters.timeline-filters .timeline-period .erp-period-filter { margin: 0; }
 .treasury-tabs { align-items: center; }
 .treasury-tab-actions { display: flex; align-items: center; gap: 8px; margin-inline-start: auto; }
@@ -197,7 +199,7 @@ button:disabled { opacity: .62; cursor: not-allowed; pointer-events: none; color
    standard 38-40px buttons (design-foundation button basis), split from
    the grouped tab rule above so only .dashboard-tabs changes. */
 .dashboard-tabs button {
-  min-height: 32px;
+  min-height: var(--erp-control-height);
   border-radius: 10px;
   color: var(--erp-muted);
   border: 1px solid var(--erp-border);
@@ -293,12 +295,10 @@ table { border-collapse: separate; border-spacing: 0; }
 th { color: var(--erp-muted); font-weight: 700; background: var(--erp-surface-soft); }
 td { color: var(--erp-text); }
 tbody tr:nth-child(even) { background: rgba(120, 140, 170, .035); }
-tbody tr:hover { background: rgba(70, 112, 190, .07); }
 .empty-state { color: var(--erp-muted); line-height: 1.7; }
 .notice, .read-only-banner { border-radius: 11px; line-height: 1.65; }
 html[data-theme="dark"] th { background: var(--erp-surface-soft); }
 html[data-theme="dark"] tbody tr:nth-child(even) { background: rgba(180, 195, 220, .025); }
-html[data-theme="dark"] tbody tr:hover { background: #26364e; }
 
 /* Dialogs and overlays */
 .modal-backdrop { backdrop-filter: blur(3px); }
@@ -361,6 +361,8 @@ html[data-theme="dark"] .catalog-modal h2, html[data-theme="dark"] .catalog-moda
   --erp-icon-size: 13px;
   --erp-row-icon-size: 14px;
   --erp-button-weight: 600;
+  /* One notes box for every form (docs/DESIGN_FOUNDATION.md §13). */
+  --erp-notes-height: 64px;
 }
 html[data-theme="dark"] {
   --erp-control-bg: #172438;
@@ -538,6 +540,16 @@ html body #root a:focus-visible,
 html body #root [role="button"]:focus-visible,
 html body #root input:focus-visible,
 html body #root select:focus-visible,
+/* Design System §6 — the notes field closes every form: same width, same
+   minimum height, same spacing on every screen (one owner: .form-notes). */
+html body #root .form-notes {
+  grid-column: 1 / -1;
+  width: 100%;
+}
+html body #root .form-notes textarea.form-notes-input {
+  min-height: var(--erp-notes-height) !important;
+  resize: vertical;
+}
 html body #root textarea:focus-visible {
   outline: 2px solid var(--erp-focus);
   outline-offset: 2px;
@@ -626,6 +638,8 @@ html body #root .erp-period-filter>button.selected {
   cursor:pointer;
   font:inherit;
 }
+/* Navigation card: the hover is the only signal that the total opens its tab
+   (docs/DESIGN_FOUNDATION.md §12 exception for interactive navigation cards). */
 .catalog-summary .treasury-summary-card:hover {
   border-color:var(--erp-primary);
   background:var(--erp-primary-soft);
@@ -921,7 +935,6 @@ textarea {
   cursor:pointer;
   white-space:nowrap;
 }
-.table-sort-button:hover { color:var(--erp-primary); }
 .table-sort-button.active { color:var(--erp-primary); text-decoration:underline; text-underline-offset:3px; }
 .table-sort-button:focus-visible { outline:2px solid var(--erp-primary); outline-offset:2px; border-radius:4px; }
 
@@ -1085,7 +1098,7 @@ html body #root .erp-period-filter { display: block; margin: 8px 0; }
 /* Reports labels stay direct flex children on desktop; phones turn them into
    one swipeable strip (see the max-width:760px block below). */
 .report-filter-fields { display: contents; }
-html body #root .erp-period-dates input:not([type="checkbox"]):not([type="radio"]) { width: 165px; min-height: 36px !important; padding: 6px 10px !important; }
+html body #root .erp-period-dates input:not([type="checkbox"]):not([type="radio"]) { width: 165px; min-height: var(--erp-control-height) !important; padding: 6px 10px !important; }
 /* Date controls always read dd/mm/yyyy — including while editing, which the
    native field could not guarantee because Chromium follows the browser locale.
    A masked text field is the visible control; the real date input stays in the
@@ -1145,7 +1158,7 @@ html body #root .erp-period-dates .erp-date-shell input { width: 100% !important
   .erp-period-bar > button { min-height: var(--erp-control-height); padding: 0 11px; font-size: 12.5px; }
   .erp-period-dates { flex-wrap: nowrap; margin-top: 5px; }
   .erp-period-dates label { flex: 1 1 0; min-width: 0; }
-  html body #root .erp-period-dates input:not([type="checkbox"]):not([type="radio"]) { width: auto; flex: 1; min-width: 0; min-height: 38px !important; padding: 5px 8px !important; }
+  html body #root .erp-period-dates input:not([type="checkbox"]):not([type="radio"]) { width: auto; flex: 1; min-width: 0; min-height: var(--mobile-control-height) !important; padding: 5px 8px !important; }
   /* Reports period chips: wrap so the last chips are never cut off. */
   .period-filter-actions {
     display: flex !important;
@@ -1156,6 +1169,11 @@ html body #root .erp-period-dates .erp-date-shell input { width: 100% !important
   }
   html body #root .reports-page .period-filter-actions button { flex: 0 0 auto !important; min-height: var(--erp-control-height) !important; padding: 0 11px !important; white-space: nowrap; }
   .report-filters { display: block !important; margin: 6px 0; padding: 8px 10px; }
+  /* Timeline on phones: the period takes its own full-width row first, then
+     the remaining filters wrap in two columns — never horizontally clipped. */
+  .report-filters.timeline-filters { display: flex !important; flex-direction: column; align-items: stretch; gap: 8px; }
+  .report-filters.timeline-filters .report-filter-fields { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .report-filters.timeline-filters .timeline-period { order: -1; margin-inline-start: 0; width: 100%; min-width: 0; }
   /* Reports filter fields: a readable two-column card on phones. The old
      nowrap/overflow-x row clipped date inputs outside the card and lost the
      labels; each field now stacks its label over a full-width control. */
@@ -1197,10 +1215,10 @@ html body #root .erp-period-dates .erp-date-shell input { width: 100% !important
   /* The free-text results search deserves the whole row (long placeholder). */
   html body #root .reports-page .report-filter-fields > .report-filter-search { grid-column: 1 / -1; }
   html body #root .report-filters input:not([type="checkbox"]):not([type="radio"]),
-  html body #root .report-filters select { min-height: 38px !important; padding: 5px 9px !important; }
+  html body #root .report-filters select { min-height: var(--mobile-control-height) !important; padding: 5px 9px !important; }
   /* Phones: one grouped native select replaces the desktop report sidebar. */
   html body #root .report-mobile-picker { display: flex; flex-direction: column; gap: 4px; margin: 6px 0 0; color: var(--erp-muted, #64748b); font-size: 11.5px; font-weight: 600; }
-  html body #root .report-mobile-picker > select { width: 100%; min-height: 38px; padding: 6px 10px; border: 1px solid var(--erp-border); border-radius: 10px; background: var(--erp-surface); color: var(--erp-text); font: inherit; font-size: 13px; font-weight: 600; }
+  html body #root .report-mobile-picker > select { width: 100%; min-height: var(--mobile-control-height); padding: 6px 10px; border: 1px solid var(--erp-border); border-radius: 10px; background: var(--erp-surface); color: var(--erp-text); font: inherit; font-size: 13px; font-weight: 600; }
   html body #root .report-sidebar,
   html body #root .report-sidebar-toggle { display: none !important; }
   /* General catalog filters: one swipeable row, fixed control widths.
@@ -1217,15 +1235,16 @@ html body #root .erp-period-dates .erp-date-shell input { width: 100% !important
   .catalog-filters:not(.register-filters) > * { width: auto !important; }
   .catalog-filters:not(.register-filters) > button { white-space: nowrap; }
   html body #root .catalog-filters input:not([type="checkbox"]):not([type="radio"]),
-  html body #root .catalog-filters select { min-height: 38px !important; padding: 5px 10px !important; }
+  html body #root .catalog-filters select { min-height: var(--mobile-control-height) !important; padding: 5px 10px !important; }
   .catalog-filters:not(.register-filters) > button { min-height: var(--erp-control-height); padding: 0 11px; }
 }
 @media (min-width: 761px) {
-  /* Register/report inputs keep the taller desktop hit area at every width. */
+  /* Register/report inputs resolve to the approved control height like every
+     other field (docs/DESIGN_FOUNDATION.md §11) — never a bespoke 36/38px tier. */
   html body #root .catalog-filters input:not([type="checkbox"]):not([type="radio"]),
-  html body #root .catalog-filters select { min-height: 36px !important; padding: 6px 10px !important; }
+  html body #root .catalog-filters select { min-height: var(--erp-control-height) !important; padding: 6px 10px !important; }
   html body #root .report-filters input:not([type="checkbox"]):not([type="radio"]),
-  html body #root .report-filters select { min-height: 36px !important; padding: 6px 10px !important; }
+  html body #root .report-filters select { min-height: var(--erp-control-height) !important; padding: 6px 10px !important; }
 }
 @media (min-width: 1101px) {
   /* Wide desktop registers: the wrapping grid fits every control. */
@@ -1437,8 +1456,10 @@ html body #root .catalog-modal .catalog-form-actions { position: static; z-index
 @media (max-width: 760px) {
   .excel-import-form { grid-template-columns: minmax(0, 1fr); }
 }
+/* Navigation card that opens its report: hover marks the click target
+   (docs/DESIGN_FOUNDATION.md §12 exception for interactive navigation cards). */
 .dashboard-financial-card-clickable { cursor: pointer; transition: transform .15s ease, box-shadow .15s ease, border-color .15s ease; }
-.dashboard-financial-card-clickable:hover { border-color: #cfd9e8; }
+.dashboard-financial-card-clickable:hover { border-color: var(--erp-primary); }
 .dashboard-financial-card-clickable:focus-visible { outline: 2px solid var(--erp-primary); outline-offset: 2px; }
 @media (max-width: 760px) {
   .dashboard-financial-summary { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
@@ -1743,7 +1764,7 @@ html body #root .document-detail-meta .full .catalog-actions .catalog-button {
   }
 }
 html body #root td .catalog-actions .catalog-button:not(.icon-only-action) {
-  min-height: 30px;
+  min-height: var(--erp-control-height-sm);
   padding: 4px 10px;
   white-space: nowrap;
 }
@@ -1759,7 +1780,7 @@ html body #root td button.catalog-button:not(.icon-only-action) {
 }
 html body #root td .catalog-button:not(.icon-only-action) {
   flex: 0 0 auto !important;
-  min-height: 30px;
+  min-height: var(--erp-control-height-sm);
   white-space: nowrap;
 }
 html body #root td .catalog-actions > .catalog-button:not(.icon-only-action) {
@@ -1837,7 +1858,7 @@ html body #root .catalog-actions input.catalog-search {
   html body #root .inventory-tabs:not(.report-tabs) > button {
     padding: 6px 9px !important;
     font-size: 12.5px !important;
-    min-height: 34px !important;
+    min-height: var(--mobile-control-height) !important;
   }
   /* The treasury tab strip ends with its own action group; once the chips wrap
      that group needs a full row of its own instead of being pushed off screen. */
@@ -2662,7 +2683,7 @@ html body #root .settings-panel td select { width: 100%; min-width: 0; box-sizin
   padding: 3px 8px 0;
 }
 .table-col-picker-button {
-  min-height: 28px;
+  min-height: var(--erp-control-height-sm);
   padding: 3px 10px;
   font-size: 12px;
 }
@@ -2879,8 +2900,6 @@ html[data-theme="dark"] .dashboard-shortcuts-row .dashboard-shortcut:nth-child(6
   }
   html body #root .invoice-entry-modal .invoice-tools-row > label { min-width: 0; }
   html body #root .invoice-entry-modal .one-step-auto-stock { align-self: stretch; }
-  /* The note is a short remark, not a page: two rows, then the lines table. */
-  html body #root .invoice-entry-modal textarea { min-height: 46px !important; }
   html body #root .invoice-entry-modal .one-step-lines-head { margin-block: 4px 0; }
   /* Subtotal and net total sit side by side instead of stacking. */
   html body #root .invoice-entry-modal .invoice-total-row {
@@ -3197,7 +3216,7 @@ html[data-density="compact"] .subcontracting-page .subcontracting-filters .erp-p
   align-items: center;
   gap: 8px;
   width: 100%;
-  min-height: 36px;
+  min-height: var(--erp-control-height);
   padding: 7px 10px;
   border: 0;
   border-radius: 7px;
@@ -3696,7 +3715,7 @@ html body #root .party-statement-modal .statement-heading .icon-only-action { bo
 .statement-filter-grid { display: grid; grid-template-columns: minmax(130px, .9fr) minmax(130px, .9fr) minmax(150px, 1fr) minmax(220px, 1.5fr); align-items: end; gap: 8px; }
 .statement-filter-grid > label { display: grid; gap: 4px; min-width: 0; color: #5d6b82; font-size: 11.5px; font-weight: 600; }
 .statement-filter-grid input,
-.statement-filter-grid select { width: 100%; min-width: 0; min-height: 36px; padding: 6px 10px; border: 1px solid #d7dfea; border-radius: 9px; background: #fff; color: #26334a; font: inherit; font-size: 12.5px; }
+.statement-filter-grid select { width: 100%; min-width: 0; min-height: var(--erp-control-height); padding: 6px 10px; border: 1px solid #d7dfea; border-radius: 9px; background: #fff; color: #26334a; font: inherit; font-size: 12.5px; }
 .statement-filter-grid .erp-date-shell { width: 100%; }
 .party-statement-modal .document-detail-lines thead th { position: sticky; top: 0; z-index: 2; background: #f7f9fd; }
 .statement-note-block { display: grid; gap: 3px; margin: 0 0 10px; padding: 8px 11px; border: 1px solid #e4eaf3; border-radius: 10px; background: #fbfcfe; }
@@ -3744,7 +3763,9 @@ html[data-theme="dark"] .party-statement-modal .document-detail-lines thead th {
 @media (max-width: 1000px) {
   .reports-page .report-filter-toggle { display: inline-flex; align-items: center; justify-content: center; }
   html body #root .reports-page .report-filters.filters-open { display: block !important; width: 100%; }
-  html body #root .reports-page .report-filters:not(.filters-open) .report-filter-fields { display: none !important; }
+  /* Reports collapse their long filter lists behind a toggle; the timeline has
+     only three filters and no toggle, so its fields stay visible. */
+  html body #root .reports-page .report-filters:not(.filters-open):not(.timeline-filters) .report-filter-fields { display: none !important; }
   html body #root .reports-page .report-filters.filters-open .report-filter-fields { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
   html body #root .reports-page .report-filters.filters-open .report-filter-fields > label {
     display: flex !important;
@@ -3828,7 +3849,7 @@ html body #root .catalog-modal.unit-mappings-modal { width: min(780px, calc(100v
 .unit-mapping-main strong { display: block; overflow: hidden; color: var(--erp-text); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
 .unit-mapping-main small { display: block; overflow: hidden; color: var(--erp-muted); font-size: 10.5px; text-overflow: ellipsis; white-space: nowrap; }
 .unit-mapping-factor { display: grid; gap: 3px; color: var(--erp-muted); font-size: 10.5px; }
-.unit-mapping-factor input { width: 100%; min-height: 30px; }
+.unit-mapping-factor input { width: 100%; min-height: var(--erp-control-height-sm); }
 .unit-mapping-flag { display: inline-flex !important; align-items: center; gap: 5px; color: var(--erp-muted); font-size: 11px; white-space: nowrap; }
 .unit-mapping-flag input { margin: 0; }
 html body #root .unit-mapping-card > .icon-only-action { width: 32px !important; min-width: 32px !important; height: 32px !important; min-height: 32px !important; }
@@ -4213,6 +4234,8 @@ html body #root .crm-column > header strong { font-size: 12.5px; }
 html body #root .crm-column-meta { color: var(--erp-muted); font-size: 11px; font-variant-numeric: tabular-nums; }
 html body #root .crm-column-body { display: grid; gap: 8px; padding: 8px; }
 html body #root .crm-column-empty { color: var(--erp-muted); font-size: 12px; text-align: center; padding: 12px 0; }
+/* Clickable lead card: hover marks it as the navigation target
+   (docs/DESIGN_FOUNDATION.md §12 exception for interactive navigation cards). */
 html body #root .crm-card { display: grid; gap: 6px; padding: 9px 10px; border: 1px solid var(--erp-border); border-radius: 11px; background: var(--erp-surface); cursor: pointer; }
 html body #root .crm-card:hover { border-color: var(--erp-primary); }
 html body #root .crm-card header { display: flex; align-items: center; gap: 6px; }

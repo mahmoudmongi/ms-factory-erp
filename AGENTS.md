@@ -41,7 +41,7 @@
 - `npm ci` (Node 20+) · `npm run dev` (Vite) · `npm run preview`. **لا يوجد `lint` ولا اختبارات وحدة أمامية** — لا تخترع `npm run lint`/`npm test`.
 - `npm run typecheck` = `tsc -b --pretty` صارم (`strict` + `noUnusedLocals`/`noUnusedParameters`).
 - `npm run build` = `tsc -b && vite build`، لكن `prebuild` يشغّل `check:all` أولاً — أي خرق عقد يفشل البناء.
-- `npm run check:all` = **78** فحص عقد متسلسلاً (`scripts/check-*.mjs`، آخر تحقق 2026-12-26)؛ للفحص المفرد: `npm run check:<name>` بالاسم من `package.json`.
+- `npm run check:all` = **81** فحص عقد متسلسلاً (`scripts/check-*.mjs`، آخر تحقق 2026-12-31)؛ للفحص المفرد: `npm run check:<name>` بالاسم من `package.json`.
 - `npm run report:migration-drift` = تقرير قراءة فقط يصنّف كل هجرة (applied/absent/partial/unverifiable) حسب كائناتها الحيّة؛ «غائبة» لا تعني «غير مطبّقة» لأن هجرات لاحقة تحذف وتعيد الإنشاء.
 - `npm run test:db` = `node --test tests/db/*.test.mjs` (PGlite): يعيد تشغيل كل `supabase/migrations/` على Postgres مؤقت، ولا يتصل بـ QA/Prod أبداً.
 - Edge Functions (Deno): `deno install --config supabase/functions/deno.json` ثم `deno check --config supabase/functions/deno.json supabase/functions/admin-create-user/index.ts supabase/functions/username-login/index.ts`. CI يفحص هذين الملفين فقط； أي دالة جديدة لا تُفحص حتى يُحدَّث `.github/workflows/ci.yml`.
@@ -112,8 +112,10 @@
 - تحقق على الخادم من الكمية/المبلغ/التاريخ/العملة/نطاق الفرع/ملكية السجل؛ لا تكشف بيانات غير مصرح بها في الاستعلامات/الأخطاء/السجلات/التصدير. احترم `data-readonly` عند غياب صلاحية الكتابة، وسجّل الترحيل/الاعتماد في سجل التدقيق. أقل صلاحية لكل دور — لا ترفع دوراً لتجاوز قيد تقني.
 - Edge Functions: اضبط `APP_ORIGIN` في بيئة Supabase؛ الافتراض `*` يسمح لأي أصل — لا يُترك في الإنتاج.
 
-## الواجهة (اقرأ `docs/DESIGN_FOUNDATION.md` قبل أي تغيير)
+## الواجهة (اقرأ `docs/DESIGN_FOUNDATION.md` — نظام التصميم الرسمي — قبل أي تغيير)
 
+- **`docs/DESIGN_FOUNDATION.md` هو نظام التصميم المعتمد رسميًا** (§§11–16: رموز الارتفاعات، سياسة Hover، مكوّن الملاحظات، الفلاتر وترتيب الأقسام، الحراسة الآلية). أي قرار تصميم جديد يُوثَّق فيه أولًا ثم يُنفَّذ، و`npm run check:design-system` (داخل `check:all` وقبل كل بناء) يفشل عند أي خروج عنه: ارتفاع حقل/زر برقم خام، Hover على زر نصي أو بطاقة، `<textarea>` ملاحظات مكتوب يدويًا، أو إعادة تعريف رمز ارتفاع خارج `src/ux-polish.css`. لا تُضِف Override لإلغاء نمط قديم — أصلح تعريفه الأصلي.
+- الارتفاعات من رموز فقط: `--erp-control-height` (35.2px) · `--erp-control-height-sm` (28px) · `--mobile-control-height` (30.4px) · `--erp-notes-height` (64px). Hover مسموح للأزرار ذات الأيقونة بلا نص وعناصر التنقل فقط.
 - شاشات مرجعية: لوحة التحكم، سجل المبيعات، نموذج فاتورة العميل الجديدة (`.invoice-entry-modal`).
 - أزرار دلالية موحّدة: تصدير Excel أخضر فاتح (`.export-excel-button`)، مسح الفلاتر وردي (`.clear-filters-button`)، الخروج وردي نهاراً/أحمر ليلاً (`.signout-button`)، المحدد النشط أزرق صلب بنص أبيض (`.selected`)، حفظ/إضافة/ترحيل (`.primary`). المستندات: طباعة ← مشاركة PDF ← إغلاق بنصوص صريحة لا أيقونة فقط.
 - **CSS مالك واحد** لكل (`@media`+selector+property): لا إعلان مظلَّل ولا تكرار داخل `src/ux-polish.css`، ولا طبقة رابعة. ترتيب التحميل: `styles.css` ← `mobile-ux-overrides.css` ← `ux-polish.css`. `check:css-conflicts` شرط للدمج.

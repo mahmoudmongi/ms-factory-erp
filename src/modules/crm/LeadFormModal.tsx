@@ -4,6 +4,7 @@ import type { Language } from "../../i18n";
 import { supabase } from "../../lib/supabase";
 import { getDatabaseError, localDateString } from "../../lib/erp";
 import DateInput from "../../components/DateInput";
+import FormNotes from "../../components/FormNotes";
 import MoneyInput from "../../components/MoneyInput";
 import PlaceholderSelect from "../../components/PlaceholderSelect";
 import { statusLabel, words, type DuplicateCandidate, type Lead, type LeadSource } from "./crmShared";
@@ -214,7 +215,7 @@ export default function LeadFormModal({ language, organizationId, branchId, sour
         </label>
         <label>{t.expectedValue}<MoneyInput suffix="" type="number" min="0" step="0.01" placeholder="0.00" value={draft.expected_value} onChange={(event) => patch({ expected_value: event.target.value })}/></label>
         <label>{t.competitor}<input value={draft.competitor} onChange={(event) => patch({ competitor: event.target.value })}/></label>
-        <label className="full">{t.notes}<textarea rows={3} value={draft.notes} onChange={(event) => patch({ notes: event.target.value })}/></label>
+        <FormNotes value={draft.notes} onChange={(notes) => patch({ notes })} label={t.notes} maxLength={2000}/>
       </div>
 
       {!!duplicates.length && <div className="crm-duplicate-panel" role="alert">

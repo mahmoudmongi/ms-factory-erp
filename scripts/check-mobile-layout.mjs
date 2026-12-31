@@ -175,7 +175,9 @@ assert.match(mobilePolish, /html body #root \.catalog-table-panel \.table-wrap t
 assert.match(mobile, /\.layout\.sidebar-hidden \.content \{ grid-column:2; \}/, "Hidden desktop sidebar must place content in the second grid column");
 assert.match(reportsSource, /className="catalog-button report-filter-toggle"[\s\S]{0,220}aria-expanded=\{filtersOpen\}[\s\S]{0,120}aria-controls="report-filter-fields"/, "Reports filter toggle must expose expanded state and its controlled panel");
 assert.match(reportsSource, /className=\{filtersOpen\?"report-filters filters-open":"report-filters"\}/, "Reports filter panel must reflect the toggle state");
-assert.match(mobilePolish, /\.reports-page \.report-filters:not\(\.filters-open\) \.report-filter-fields \{ display:\s*none !important; \}/, "Closed report filters must not render their fields");
+// The timeline bar has no collapse toggle, so hiding its fields would make them
+// unreachable on phones: the collapse rule must exclude it explicitly.
+assert.match(mobilePolish, /\.reports-page \.report-filters:not\(\.filters-open\):not\(\.timeline-filters\) \.report-filter-fields \{ display:\s*none !important; \}/, "Closed report filters must not render their fields (timeline excluded: it has no toggle)");
 assert.match(mobilePolish, /\.reports-page \.report-filters\.filters-open \.report-filter-fields \{[\s\S]{0,120}display:\s*grid !important;[\s\S]{0,80}grid-template-columns:\s*repeat\(2, minmax\(0, 1fr\)\)/, "Open report filters must use a two-column grid");
 assert.match(mobilePolish, /@media \(min-width: 901px\) and \(max-width: 1024px\)[\s\S]{0,220}grid-template-columns:\s*repeat\(3, minmax\(0, 1fr\)\) !important/, "Tablet registers must use three-column cards");
 assert.match(mobilePolish, /\.invoice-register-table th:nth-child\(11\)[\s\S]{0,240}display:\s*none/, "1440px invoice register must hide low-priority columns");

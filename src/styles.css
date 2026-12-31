@@ -67,7 +67,6 @@ th, td { padding: 7px 8px; border-bottom: 1px solid #edf0f4; text-align: start; 
 .status-cancelled, .status-closed { color: var(--erp-danger-text,#b23b46); background: var(--erp-danger-bg,#fff0f0); }
 .shortcuts-panel { display: flex; flex-direction: column; }
 .shortcut { display: flex; align-items: center; gap: 11px; width: 100%; padding: 12px 10px; border: 1px solid #edf0f4; border-radius: 9px; margin-top: 8px; text-align: start; color: #45536b; background: #fff; }
-.shortcut:hover { border-color: #cbd8f5; background: #f8faff; }
 .shortcut svg { width: 17px; height: 17px; color: #5275c5; }
 .shortcut-arrow { margin-inline-start: auto; }
 @media (min-width: 761px) and (max-width: 1100px) { .metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); } .lower-grid { grid-template-columns: 1fr; } }
@@ -923,7 +922,6 @@ html[data-theme="dark"] .auth-switch { color:#a9c3ff; }
 html[data-theme="dark"] .branch-selector { color:#edf3fc; background:#26364d; border-color:#40516b; }
 html[data-theme="dark"] .branch-selector option { color:#edf3fc; background:#1b2638; }
 html[data-theme="dark"] .warehouse-hub-tabs { background:#111827; }
-html[data-theme="dark"] .shortcut:hover { color:#e8eef8; background:#25364e; border-color:#46628e; }
 html[data-theme="dark"] .company-logo-preview { background:#111b2a; border-color:#40516b; }
 html[data-theme="dark"] .dashboard-output-grid>div { color:#b9c6d8; background:#202d42; border-color:#344258; }
 html[data-theme="dark"] .dashboard-output-grid strong { color:#edf3fc; }
