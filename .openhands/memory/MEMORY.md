@@ -709,3 +709,31 @@ React 19 + Vite SPA (`src/`), Supabase/Postgres (`supabase/migrations/`, 498 fil
 - Cash voucher bank fees are per tender (`cash_document_tenders.bank_fees`) with the document value as
   a sum mirror; posting nets each row and emits one 6130 line per row, and ignores the document fee
   whenever any row carries one.
+
+## Design system is now enforced, not just documented (2026-12-31)
+- The binding design standard is `docs/DESIGN_FOUNDATION.md` §§11–16 (control-height tokens with a
+  recorded-exception list, hover policy, form/notes order, filters + warehouse section order, the
+  enforcement chapter, changelog). AGENTS.md and PROJECT_RULES.md both point at it and
+  `check:design-system` asserts they keep doing so.
+- `npm run check:design-system` is inside `check:all` (81 steps now). It fails on: missing doc
+  chapters, a §11 token not declared exactly once in `ux-polish.css`, a height token redefined in
+  another layer, a raw `min-height: 28–48px` on a control outside the exception list, any `:hover`
+  outside the allowlist, a hand-written notes `<textarea>`, or rule files losing the reference.
+- Hover allowlist (all 21 remaining `:hover` rules fit it): workspace-tab-close, search-select-clear,
+  erp-select-option, product-picker-list, erp-date-pick, notification-delete, global-filter-clear,
+  row-icon-button, nav-order-actions, menu-toggle, account-action, clickable-document-row,
+  product-name-link/balance-value-link, and the three navigation cards (treasury-summary-card,
+  crm-card, dashboard-financial-card-clickable). Those three must keep their hover — `check-treasury-wallets`
+  requires it, and it is their only click affordance. `tbody tr:hover`, `.shortcut:hover` and
+  `.table-sort-button:hover` were deleted at source.
+- Mobile trap: `.reports-page .report-filters:not(.filters-open) .report-filter-fields` hides filter
+  fields on phones; pages without a `report-filter-toggle` (the movement timeline) must be excluded
+  from that rule, otherwise their filters are unreachable at 390px.
+- Warehouse hub order is Items → Movements & Balances → Warehouses and the permission-based landing
+  tab priority in `App.tsx` (products before inventory) must match it, or the first tab is not selected.
+- Tooling quirk: `npm run check:all` and `npm run build` fail on the ignored `.env.local` unless
+  `MSF_ALLOW_QA_TEST_DATABASE=1` is exported (check:env-isolation demands the explicit opt-in).
+- Live read-only UI verification without touching the DB: `npm run preview -- --port 12000` on the
+  fresh `dist`, then playwright-core + `/usr/bin/chromium` with `.scratch/state.json` (supabase-js
+  localStorage session) replayed under `http://127.0.0.1:12000` (`.scratch/lib.mjs` rewrites the
+  origin). `vite.config.ts` already allows `.all-hands.dev` hosts.
