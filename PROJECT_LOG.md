@@ -862,3 +862,4 @@
 - **بحث الحسابات:** أُضيف `autoComplete="off"` و`spellCheck={false}` لحقل البحث لمنع قائمة اقتراحات المتصفح التي كانت تفتح عند الكتابة وتغيّر تخطيط الشريط.
 - **الاختبارات:** `typecheck` ✅ · `check:all` ✅ · `build` ✅. فحص RLS قراءة فقط على Test: سياسات `chart_of_accounts`/`cash_boxes`/`bank_accounts`/`wallet_accounts` تسمح بالتحديث لمن لديه `settings.manage`؛ وسياسة `product_types` تمنع `is_system=true` كما هو مقصود.
 - **النشر:** لم يُنشر بعد.
+- **تحديث النشر:** نُشرت الحزمة على معاينة التطوير فقط: Worker `ms-factory-erp-dev`، Version ID `bb4d3afc-9f28-4c52-939b-f4b0ac3482ca`، وحزمة الحسابات `AccountingPage-BRIDQxnW.js` تحتوي «تعديل الحساب»، وحزمة الإعدادات `SettingsPage-BgCzwMir.js` تحتوي «نوع أساسي — ثابت». الإنتاج لم يُنشر بعد.
