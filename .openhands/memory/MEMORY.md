@@ -1,3 +1,13 @@
+## CRM module (2026-12-30)
+- `src/modules/crm/` (7 tabs) + migrations `20261230310000_crm_leads_telesales` (applied on Test) and
+  `20261230320000_crm_helper_privileges` (written, **not applied anywhere yet** — needs owner approval).
+  The second one revokes the implicit PUBLIC grant on `private.crm_norm_*` and adds the missing
+  `has_org_permission` guard to the duplicate search (any authenticated user could read another
+  organization's lead names/phones before it).
+- Guard contract: a private function whose body contains `auth.uid()`/`has_permission` must NOT be in
+  the frozen list of `tests/db/private-schema-surface.test.mjs`.
+- Local state: commit `e5565631` on `main`, not pushed. Local suite = 233 db tests, 80 checks, all green.
+
 ## Layout facts that keep biting (2026-12-28)
 - `@media (min-width:761px)` used to force `td > .catalog-actions` to `flex-wrap: nowrap`,
   which stretched tables with many row actions to ~2,100px inside `.panel.catalog-table-panel`
