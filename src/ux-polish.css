@@ -3012,14 +3012,21 @@ html body #root .settings-collapsible.is-collapsed > :not(.settings-section-togg
 .acct-stmt-period .erp-period-filter { flex-wrap: nowrap; margin: 0; }
 .acct-stmt-period .erp-period-bar { display: flex; flex-wrap: nowrap; gap: 7px; }
 html body #root .catalog-modal .acct-stmt-filters { display: flex !important; flex-wrap: nowrap !important; overflow-x: auto !important; }
-.acct-stmt-table { table-layout: fixed; }
-.acct-stmt-table th:first-child, .acct-stmt-table td:first-child { width: 68px !important; white-space: nowrap; }
-.acct-stmt-table th:nth-child(2), .acct-stmt-table td:nth-child(2) { width: 108px !important; }
-.acct-stmt-table th:nth-child(4), .acct-stmt-table td:nth-child(4) { width: 78px !important; }
-.acct-stmt-table th:nth-child(5), .acct-stmt-table td:nth-child(5) { width: 112px !important; }
-.acct-stmt-table th:nth-child(6), .acct-stmt-table td:nth-child(6) { width: 94px !important; }
-.acct-stmt-table th:nth-child(7), .acct-stmt-table td:nth-child(7) { width: 94px !important; }
-.acct-stmt-table th:nth-child(8), .acct-stmt-table td:nth-child(8) { width: 106px !important; }
+html body #root .catalog-modal.account-statement-modal { width: min(1240px, calc(100vw - 48px)); }
+.acct-stmt-table { table-layout: fixed; width: 100%; min-width: 980px; }
+.acct-stmt-table th, .acct-stmt-table td { vertical-align: middle; }
+.acct-stmt-table th:first-child, .acct-stmt-table td:first-child { width: 96px !important; white-space: nowrap; }
+.acct-stmt-table th:nth-child(2), .acct-stmt-table td:nth-child(2) { width: 92px !important; white-space: nowrap; }
+.acct-stmt-table th:nth-child(3), .acct-stmt-table td:nth-child(3) { white-space: normal; overflow-wrap: anywhere; }
+.acct-stmt-table th:nth-child(4), .acct-stmt-table td:nth-child(4) { width: 100px !important; white-space: nowrap; }
+.acct-stmt-table th:nth-child(5), .acct-stmt-table td:nth-child(5) { width: 150px !important; white-space: normal; overflow-wrap: anywhere; }
+.acct-stmt-table th:nth-child(6), .acct-stmt-table td:nth-child(6),
+.acct-stmt-table th:nth-child(7), .acct-stmt-table td:nth-child(7) { width: 118px !important; }
+.acct-stmt-table th:nth-child(8), .acct-stmt-table td:nth-child(8) { width: 126px !important; }
+.acct-stmt-table th:nth-child(6), .acct-stmt-table th:nth-child(7), .acct-stmt-table th:nth-child(8) { text-align: right; }
+.acct-stmt-nowrap { white-space: nowrap !important; }
+.acct-stmt-description { white-space: normal; overflow-wrap: anywhere; }
+.acct-stmt-amount { direction: ltr; text-align: right; white-space: nowrap !important; font-variant-numeric: tabular-nums; }
 html body #root .catalog-modal .acct-stmt-filters > select { flex: 0 0 120px !important; }
 html body #root .catalog-modal .acct-stmt-filters > button { flex: 0 0 auto !important; }
 html body #root .catalog-modal .acct-stmt-filters > input:not([type="checkbox"]):not([type="radio"]) { flex: 1 1 140px !important; min-width: 0 !important; }

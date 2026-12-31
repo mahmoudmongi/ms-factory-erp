@@ -31,7 +31,7 @@ assert.match(source, /className="clickable-document-row" tabIndex=\{0\} onClick=
 assert.match(source, /db\.from\("wallet_accounts"\)\.update/, "Wallet activate/deactivate must remain");
 assert.match(source, /e\.stopPropagation\(\);setSaving\(true\);setError\(""\)/, "Wallet toggle must stop propagation so row click does not open the statement");
 
-assert.match(source, /<DateRangeFilter key=\{acctFilterKey\} language=\{language\} hideClear onChange=\{\(from,to\)=>setAcctRange\(\{from,to\}\)\}\/>/, "Statement must have a period filter row (DateRangeFilter, hideClear)");
+assert.match(source, /<DateRangeFilter key=\{acctFilterKey\} language=\{language\} onChange=\{\(from,to\)=>setAcctRange\(\{from,to\}\)\}\/>/, "Statement must have a period filter row (DateRangeFilter) with its own clear-period button");
 assert.match(source, /acctDir/, "Statement must filter by direction (debit/credit/all)");
 assert.match(source, /className="catalog-button clear-filters-button"/, "Statement filters must include the shared clear-filters button");
 assert.match(source, /downloadExcelFile\("Account-Statement-/, "Statement must export Excel");
@@ -40,12 +40,12 @@ assert.match(source, /رصيد أول الفترة|Opening balance for the perio
 
 assert.match(source, /catalog-modal wide document-detail-modal/, "Statement must use the shared document-detail modal surface");
 assert.match(source, /document-detail-meta/, "Statement must show the shared summary meta strip (opening/debit/credit/current)");
-assert.match(source, /hideClear/, "Statement period filter must hide its own clear (the shared clear-filters button owns clearing)");
+assert.doesNotMatch(source, /hideClear/, "Statement period filter must keep its own clear-period button (first in the period row)");
 assert.match(source, /toggleJournalLines\(r\.journal_id\)/, "Clicking a statement row must expand that transaction's journal lines");
 assert.match(source, /<th>\{fmt\(acctStmtFiltered\.reduce/, "Statement footer amounts must be proper th cells (bare spans under tr distort layout)");
 assert.match(source, /className="catalog-filters register-filters acct-stmt-filters"/, "Statement filters must sit in ONE compact row (search + direction + clear + period) to save vertical space");
 assert.doesNotMatch(source, /acct-stmt-filters" style=\{\{/, "Statement filter row layout must come from the scoped CSS class, not inline styles");
-assert.match(source, /<DateRangeFilter key=\{acctFilterKey\} language=\{language\} hideClear/, "Statement period filter must share the single filter row with hideClear");
+assert.doesNotMatch(source, /<DateRangeFilter key=\{acctFilterKey\} language=\{language\} hideClear/, "Statement period filter must expose its clear-period button");
 
 assert.match(source, /useState<\{key:"date"\|"journal"\|"description"\|"type"\|"party"\|"debit"\|"credit"\|"balance";dir:"asc"\|"desc"\}>\(\{key:"date",dir:"desc"\}\)/, "Statement must default to newest-first (date desc)");
 assert.match(source, /table-sort-trigger\$\{active\?" active":""\}/, "Statement headers must be clickable sort triggers like the registers");
@@ -70,6 +70,8 @@ assert.match(source, /acct-stmt-filters/, "Statement filter row must carry the s
 assert.match(source, /const acctDescOf=\(r:any\)=>\{const s=acctStmtSources\.get\(r\.journal_id\);return \(s\?\.notes\|\|""\)\.trim\(\);\}/, "Statement البيان must show only the source document's own notes and stay blank when absent");
 
 assert.match(source, /acct-stmt-table/, "Statement table must carry the scoped class keeping the date column compact");
+assert.match(source, /className="acct-stmt-nowrap"/, "Statement date/journal cells must not wrap");
+assert.match(source, /className="acct-stmt-amount"/, "Statement amount cells must use tabular numeric alignment");
 // Mobile: the shared .catalog-filters > * rule forces 44% widths and crushed
 // the period wrapper, pushing the chip row out of the clipped modal.
 const styles = readFileSync("src/ux-polish.css", "utf8");
