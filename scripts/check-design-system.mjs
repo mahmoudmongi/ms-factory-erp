@@ -189,6 +189,7 @@ for (const file of LAYERS) {
 }
 const shortcutChips = (readFileSync(POLISH, "utf8").match(/\.dashboard-shortcuts-row \.dashboard-shortcut \{([^}]*)\}/g) || []).pop();
 assert.ok(shortcutChips, "dashboard quick-action chips must be styled in the final layer");
-assert.ok(!/grid-template-columns/.test(shortcutChips), "quick-action chips must not sit in fixed columns — long labels would leave the button (§18)");
+assert.ok(!/(^|;)\s*height\s*:/.test(shortcutChips), "a quick-action chip must not lock its height — a wrapped label must grow the box (§18)");
+assert.match(readFileSync(POLISH, "utf8"), /@media \(max-width: 760px\) \{[\s\S]{0,700}?\.dashboard-shortcuts-row \{ display: grid; grid-template-columns: repeat\(2, minmax\(0, 1fr\)\); gap: 6px; \}/, "dashboard quick actions are two equal columns on phones, sized by the widest label (§18)");
 
 console.log("Design System contract passed: tokens, control heights, hover policy, FormNotes, mobile touch standards, button text containment and rule references are all in line.");

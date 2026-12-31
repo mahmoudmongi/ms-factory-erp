@@ -2833,13 +2833,12 @@ html[data-theme="dark"] .dashboard-shortcuts-row .dashboard-shortcut:nth-child(6
 html[data-theme="dark"] .dashboard-shortcuts-row .dashboard-shortcut:nth-child(6n+5) .dashboard-shortcut-icon { color:#ffb38a; background:#4d2c17; }
 html[data-theme="dark"] .dashboard-shortcuts-row .dashboard-shortcut:nth-child(6n) .dashboard-shortcut-icon { color:#ffa8d2; background:#4d1a38; }
 @media (max-width: 760px) {
-  /* Quick actions size themselves to their label and wrap to the next line
-     (docs/DESIGN_FOUNDATION.md §18). A fixed 3-across cell squeezed long labels
-     to a second/third line while the control kept its one-line height, so the
-     text was drawn outside the button; shrinking the font or clipping the label
-     is not allowed either. */
-  .dashboard-shortcuts-row { display: flex; flex-wrap: wrap; gap: 6px; }
-  .dashboard-shortcuts-row .dashboard-shortcut { flex: 0 0 auto; max-width: 100%; justify-content: center; gap: 4px; padding: 7px 11px; font-size: 11.5px; line-height: 1.25; text-align: center; white-space: nowrap; }
+  /* Two equal columns sized by the widest label; an odd last chip takes the
+     whole row (docs/DESIGN_FOUNDATION.md §18). The chip box must be free to grow
+     when a long label wraps — a locked height drew the text outside the button. */
+  .dashboard-shortcuts-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+  .dashboard-shortcuts-row .dashboard-shortcut { min-width: 0; max-width: 100%; justify-content: center; gap: 4px; padding: 6px 8px; font-size: 11.5px; line-height: 1.25; text-align: center; white-space: normal; overflow-wrap: anywhere; }
+  .dashboard-shortcuts-row .dashboard-shortcut:last-child:nth-child(odd) { grid-column: 1 / -1; }
   .dashboard-shortcuts-row .dashboard-shortcut svg { flex: 0 0 auto; width: 14px; height: 14px; }
 }
 .warehouse-grid .warehouse-card:nth-child(1) svg { color:#2563eb !important; }
