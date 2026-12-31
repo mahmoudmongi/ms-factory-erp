@@ -12,10 +12,10 @@ export type ImportedVoucherRow = {
   imported: true;
 };
 
-/** Manager payments/receipts were imported as posted journals only, so they never
- *  exist in `cash_documents` and the voucher register cannot list them. This hook
- *  returns them as register-shaped rows (read-only) so the single vouchers table
- *  shows every voucher the business actually has — one screen, one list. */
+/** Manager payments/receipts that were imported as posted journals but have no
+ *  cash document are returned as read-only register rows. Journals already linked
+ *  to a cash document are excluded so the register never shows the same voucher
+ *  twice. */
 export function useImportedVouchers({ language, side, dateRange, search, isActive = true }: { language: Language; side: "receipt" | "payment"; dateRange: { from: string; to: string }; search: string; isActive?: boolean }) {
   const [rows, setRows] = useState<ImportedVoucherRow[]>([]);
 
@@ -35,7 +35,12 @@ export function useImportedVouchers({ language, side, dateRange, search, isActiv
         if (cancelled || journals.error) return;
         const heads = (journals.data || []) as any[];
         if (!heads.length) { setRows([]); return; }
-        const lines = await fetchRowsInChunks<any>((chunk) => (supabase as any).from("journal_lines").select("journal_id,account_code,debit,credit,party_id,currency_code").in("journal_id", chunk), heads.map((head) => head.id));
+        const linked = await fetchRowsInChunks<any>((chunk) => (supabase as any).from("cash_documents").select("journal_id").in("journal_id", chunk), heads.map((head) => head.id));
+        if (cancelled || linked.error) return;
+        const linkedIds = new Set(((linked.data || []) as any[]).map((row) => row.journal_id));
+        const unlinkedHeads = heads.filter((head) => !linkedIds.has(head.id));
+        if (!unlinkedHeads.length) { setRows([]); return; }
+        const lines = await fetchRowsInChunks<any>((chunk) => (supabase as any).from("journal_lines").select("journal_id,account_code,debit,credit,party_id,currency_code").in("journal_id", chunk), unlinkedHeads.map((head) => head.id));
         if (cancelled || lines.error) return;
         const allLines = (lines.data || []) as any[];
         const partyIds = [...new Set(allLines.map((line) => line.party_id).filter(Boolean))] as string[];
@@ -45,7 +50,7 @@ export function useImportedVouchers({ language, side, dateRange, search, isActiv
         if (cancelled) return;
         const partyNames = new Map<string, string>(((partiesResult.data || []) as any[]).map((party) => [party.id, `${party.name_ar || ""} ${party.name_en || ""}`.trim()]));
         const term = search.trim().toLowerCase();
-        setRows(heads.map((head) => {
+        setRows(unlinkedHeads.map((head) => {
           const journalLines = allLines.filter((line) => line.journal_id === head.id);
           const cashLine = journalLines.find((line) => line.account_code === "1100") || journalLines[0];
           const partyLine = journalLines.find((line) => line.party_id);
