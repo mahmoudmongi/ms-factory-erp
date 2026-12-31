@@ -849,3 +849,9 @@
 - **الاختبارات:** `typecheck` ✅ · `check:treasury-account-statement` ✅ · `check:all` ✅ · `build` ✅. معاينة ثابتة للجدول على 1440px: لا التفاف للتاريخ، لا شريط تمرير أفقي، وترتيب الفلاتر يبدأ بـ«مسح الفترة» من الشمال.
 - **النشر:** لم يُنشر بعد؛ التغيير واجهة فقط.
 - **تحديث النشر:** نُشرت الحزمة على **معاينة التطوير** فقط: Worker `ms-factory-erp-dev`، Version ID `39e4f79d-eb0d-40f2-929e-e28977e8517a`، وحزمة الخزينة `TreasuryPage-BUXhl1Yw.js` تحتوي `wallet_account_id`، وCSS تحتوي `account-statement-modal`. الإنتاج لم يُنشر بعد.
+
+## 2026-12-31 — نشر تحسينات الخزينة على الإنتاج (بموافقة المالك)
+- **الأمر:** `production-deploy.yml` (workflow_dispatch على `main`) — Run `53024149662` = **success**.
+- **الوسم:** `prod-20261231-1919` على `317f771c`.
+- **الحزمة الحية:** `assets/index--b1MhQGe.js` و`assets/index-CsLdSv-E.css`؛ حزمة الخزينة `TreasuryPage-DN_I1uox.js` تحتوي `wallet_account_id`، وCSS تحتوي `account-statement-modal`. لا تحتوي الحزمة مشروع Test.
+- **الأثر:** عمود طريقة الدفع يعرض الحساب الفعلي (خزينة/بنك/محفظة)، وكشف حركات الحساب أوسع بأعمدة ثابتة وزر «مسح الفترة» أولًا من الشمال مع تصدير Excel. لم تُجرَ أي هجرة أو تعديل بيانات على الإنتاج.
