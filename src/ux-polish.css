@@ -4344,3 +4344,10 @@ html body #root .crm-task-late { background: var(--erp-danger-bg); }
   html body #root .crm-summary { grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); }
   html body #root .crm-timeline dl { grid-template-columns: 1fr; }
 }
+
+/* ── Colour catalogue (§19): one swatch style, one inline picker layout. ── */
+.color-dot { display: inline-block; width: 14px; height: 14px; flex: 0 0 14px; border: 1px solid var(--erp-border); border-radius: 50%; background: var(--erp-surface-soft); }
+.color-select { display: inline-flex; min-width: 0; flex-direction: column; gap: 4px; }
+.color-select-row { display: inline-flex; min-width: 0; align-items: center; gap: 6px; }
+.variant-color-field { display: inline-flex; min-width: 0; flex-direction: column; gap: 4px; }
+.color-catalog-table { max-height: 46vh; overflow: auto; }

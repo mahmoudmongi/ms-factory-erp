@@ -1061,6 +1061,61 @@ export type Database = {
           },
         ]
       }
+      colors: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          hex_code: string | null
+          id: string
+          is_active: boolean
+          name_ar: string
+          name_en: string | null
+          notes: string | null
+          organization_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          hex_code?: string | null
+          id?: string
+          is_active?: boolean
+          name_ar: string
+          name_en?: string | null
+          notes?: string | null
+          organization_id: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          hex_code?: string | null
+          id?: string
+          is_active?: boolean
+          name_ar?: string
+          name_en?: string | null
+          notes?: string | null
+          organization_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "colors_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "colors_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       currencies: {
         Row: {
           code: string
@@ -1693,6 +1748,7 @@ export type Database = {
           attributes: NonNullable<Json>
           barcode: string | null
           color_code: string | null
+          color_id: string | null
           id: string
           product_id: string
           size_code: string | null
@@ -1702,6 +1758,7 @@ export type Database = {
           attributes?: NonNullable<Json>
           barcode?: string | null
           color_code?: string | null
+          color_id?: string | null
           id?: string
           product_id: string
           size_code?: string | null
@@ -1710,6 +1767,7 @@ export type Database = {
           attributes?: NonNullable<Json>
           barcode?: string | null
           color_code?: string | null
+          color_id?: string | null
           id?: string
           product_id?: string
           size_code?: string | null
@@ -1720,6 +1778,13 @@ export type Database = {
             columns: ["product_id"]
             isOneToOne: false
             referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "product_variants_color_id_fkey"
+            columns: ["color_id"]
+            isOneToOne: false
+            referencedRelation: "colors"
             referencedColumns: ["id"]
           },
         ]
@@ -2403,6 +2468,7 @@ export type Database = {
           base_unit: string
           created_at: string
           default_warehouse_id: string | null
+          has_colors: boolean
           id: string
           is_active: boolean
           name_ar: string
@@ -2418,6 +2484,7 @@ export type Database = {
           base_unit: string
           created_at?: string
           default_warehouse_id?: string | null
+          has_colors?: boolean
           id?: string
           is_active?: boolean
           name_ar: string
@@ -2432,6 +2499,7 @@ export type Database = {
           base_unit?: string
           created_at?: string
           default_warehouse_id?: string | null
+          has_colors?: boolean
           id?: string
           is_active?: boolean
           name_ar?: string
@@ -5071,6 +5139,24 @@ export type Database = {
         ComputedFields: never
         Relationships: []
       }
+      stock_balances_by_color: {
+        Row: {
+          branch_id: string
+          color_id: string | null
+          color_name_ar: string | null
+          color_name_en: string | null
+          color_source: string | null
+          hex_code: string | null
+          last_movement_date: string | null
+          movement_count: number | null
+          organization_id: string
+          product_id: string
+          quantity: number | null
+          warehouse_id: string
+        }
+        ComputedFields: never
+        Relationships: []
+      }
       subcontractor_custody_statement: {
         Row: {
           accepted_quantity: number
@@ -5484,6 +5570,31 @@ export type Database = {
       create_bom_with_variant: {
         Args: { p_lines: Json; p_output_quantity: number; p_product_id: string; p_variant_id: string | null }
         Returns: string
+      }
+      create_color: {
+        Args: {
+          p_hex_code?: string | null
+          p_name_ar: string
+          p_name_en?: string | null
+          p_notes?: string | null
+          p_organization_id: string
+        }
+        Returns: string
+      }
+      ensure_product_color_variant: {
+        Args: { p_color_id: string; p_product_id: string; p_size_code?: string | null }
+        Returns: string
+      }
+      set_color_active: { Args: { p_color_id: string; p_is_active: boolean }; Returns: undefined }
+      update_color: {
+        Args: {
+          p_color_id: string
+          p_hex_code?: string | null
+          p_name_ar: string
+          p_name_en?: string | null
+          p_notes?: string | null
+        }
+        Returns: undefined
       }
       create_return_cash_document_draft: {
         Args: {
