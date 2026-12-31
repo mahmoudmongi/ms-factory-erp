@@ -51,7 +51,7 @@ for (const [path, codes] of Object.entries(pages)) {
 }
 
 const css = read("src/ux-polish.css");
-assert.ok(css.includes("button:disabled { opacity: .58; cursor: not-allowed; pointer-events: none; }"), "disabled buttons must ignore stray taps");
+assert.match(css, /button:disabled \{[^}]*opacity: \.6\d?;[^}]*cursor: not-allowed;[^}]*pointer-events: none;/, "disabled buttons must ignore stray taps and stay readable");
 assert.ok(css.includes("min-height: 44px"), "phone action buttons must be at least 44px tall");
 assert.ok(css.includes("touch-action: manipulation"), "phone taps must not trigger double-tap zoom");
 

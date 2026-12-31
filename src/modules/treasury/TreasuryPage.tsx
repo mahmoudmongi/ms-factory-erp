@@ -52,7 +52,7 @@ type VoucherAccountAllocation={id:string;cash_document_id:string;account_id:stri
 type VoucherInvoiceMatchDraft={invoice_document_id:string;allocated_amount:string};
 type VoucherAccountMatchDraft={account_id:string;allocated_amount:string;memo:string};
 type VoucherMatchDraft={party_id:string;invoice_allocations:VoucherInvoiceMatchDraft[];account_allocations:VoucherAccountMatchDraft[];production_order_id:string;subcontract_job_id:string};
-type TenderDraft={id:string;payment_method:""|"cash"|"bank"|"check"|"wallet";account_id:string;amount:string;reference_number:string};
+type TenderDraft={id:string;payment_method:""|"cash"|"bank"|"check"|"wallet";account_id:string;amount:string;reference_number:string;bank_fees:string};
 type TenderRow={id:string;payment_method:string;cash_box_id:string|null;bank_account_id:string|null;wallet_account_id:string|null;currency_code:string;exchange_rate:number;amount:number;reference_number:string|null};
 type Reconciliation={id:string;bank_account_id:string;statement_date:string;statement_opening_balance:number;statement_closing_balance:number;status:string;notes:string|null;book_closing_balance:number|null;reconciliation_difference:number|null};
 type ReconciliationLine={id:string;reconciliation_id:string;cash_document_id:string|null;cash_transfer_id:string|null;transaction_date:string;description:string|null;statement_debit:number;statement_credit:number;matched:boolean;statement_reference:string|null};
@@ -466,19 +466,15 @@ export default function TreasuryPage({language,canWrite=false,canSetup=false,vou
  const discountTotal=Number.isFinite(Number(draft.discount))?Math.max(0,Number(draft.discount)):0;
  const expenseAllocationTotal=expenseAllocations.reduce((sum,row)=>sum+(Number(row.amount)||0),0);
  const expenseAllocationsValid=expenseAllocations.length>0&&expenseAllocations.every(row=>!!row.account_id&&Number(row.amount)>0)&&new Set(expenseAllocations.map(row=>row.account_id)).size===expenseAllocations.length&&Math.abs(expenseAllocationTotal-tenderTotal)<=0.005;
- // The fee lives on the voucher and the posting engine nets it off the first
- // non-cash source, so that row owns the input: adding another source must not
- // hide or drop a fee the user already entered.
- const feeSourceTenders=tenders.filter(line=>line.payment_method==="bank"||line.payment_method==="check"||line.payment_method==="wallet");
- const feeTender=feeSourceTenders[0];
- const feeTenderId=feeTender?.id||"";
- const feeTenderAccountName=feeTender?(feeTender.payment_method==="wallet"
-   ?(ar?wallets.find(a=>a.id===feeTender.account_id)?.name_ar:wallets.find(a=>a.id===feeTender.account_id)?.name_en)
-   :(ar?banks.find(a=>a.id===feeTender.account_id)?.bank_name_ar:banks.find(a=>a.id===feeTender.account_id)?.bank_name_en))||"":"";
-
- const bankFeesValue=feeTenderId&&draft.bank_fees!==""?Number(draft.bank_fees):0;
- const bankFeesValid=!feeTenderId||draft.bank_fees===""||(Number.isFinite(bankFeesValue)&&bankFeesValue>=0&&bankFeesValue<=(Number(feeTender?.amount)||0)+0.0001);
- const effectiveBankFees=feeTenderId?Math.max(0,bankFeesValue||0):0;
+ // Every bank, cheque and wallet source owns its own fee: the account type
+ // decides whether a fee field appears, never a specific account. Cash sources
+ // never carry one. The document value stays the sum, which is what the register
+ // and the posting mirror show.
+ const isFeeSource=(line:{payment_method:string})=>line.payment_method==="bank"||line.payment_method==="check"||line.payment_method==="wallet";
+ const feeValueOf=(line:TenderDraft)=>Math.max(0,Number(line.bank_fees)||0);
+ const feeRowInvalid=(line:TenderDraft)=>isFeeSource(line)&&line.bank_fees!==""&&(!Number.isFinite(Number(line.bank_fees))||Number(line.bank_fees)<0||Number(line.bank_fees)>(Number(line.amount)||0)+0.0001);
+ const bankFeesValid=!tenders.some(feeRowInvalid);
+ const effectiveBankFees=tenders.reduce((sum,line)=>isFeeSource(line)?sum+feeValueOf(line):sum,0);
  // What actually leaves/enters the bank: the voucher amount plus the fee on a
  // payment, minus it on a receipt. The voucher itself never changes.
  const feeNetAmount=kind==="payment"?tenderTotal+effectiveBankFees:tenderTotal-effectiveBankFees;
@@ -513,7 +509,7 @@ export default function TreasuryPage({language,canWrite=false,canSetup=false,vou
   setKind(v);
   setDraft({party_id:"",invoice_id:"",cost_order_id:"",payment_method:"",account_id:"",currency_code:baseCurrency,exchange_rate:"",amount:"",discount:"",bank_fees:"",document_date:localDateString(),reference_number:"",notes:""});
   setExpenseMode(false);setCostOrderMode(false);setExpenseAllocations([{id:crypto.randomUUID(),account_id:"",amount:"",memo:""}]);
-  setTenders([{id:crypto.randomUUID(),payment_method:"",account_id:"",amount:"",reference_number:""}]);
+  setTenders([{id:crypto.randomUUID(),payment_method:"",account_id:"",amount:"",reference_number:"",bank_fees:""}]);
   setError("");setNotice("");setModal("voucher");
  }
  async function closeTreasuryModal(){
@@ -544,34 +540,38 @@ export default function TreasuryPage({language,canWrite=false,canSetup=false,vou
  });
  function changeParty(id:string){
   setDraft(v=>({...v,party_id:id,invoice_id:"",account_id:"",amount:""}));
-  setTenders([{id:crypto.randomUUID(),payment_method:"",account_id:"",amount:"",reference_number:""}]);
+  setTenders([{id:crypto.randomUUID(),payment_method:"",account_id:"",amount:"",reference_number:"",bank_fees:""}]);
  }
  function changeInvoice(id:string){
-  if(!id){setDraft(v=>({...v,invoice_id:"",amount:""}));setTenders([{id:crypto.randomUUID(),payment_method:"",account_id:"",amount:"",reference_number:""}]);return;}
+  if(!id){setDraft(v=>({...v,invoice_id:"",amount:""}));setTenders([{id:crypto.randomUUID(),payment_method:"",account_id:"",amount:"",reference_number:"",bank_fees:""}]);return;}
    const inv=invoices.find(x=>x.id===id);if(!inv)return;
   const amount=String(Math.max(0,inv.total-inv.reserved));
   setDraft(v=>({...v,invoice_id:id,currency_code:inv.currency_code,exchange_rate:String(inv.exchange_rate),amount,account_id:""}));
-  setTenders([{id:crypto.randomUUID(),payment_method:"",account_id:"",amount,reference_number:""}]);
+  setTenders([{id:crypto.randomUUID(),payment_method:"",account_id:"",amount,reference_number:"",bank_fees:""}]);
+ }
+ function tenderFeeSum(rows:TenderDraft[]){
+  const total=rows.reduce((sum,line)=>sum+(isFeeSource(line)?Math.max(0,Number(line.bank_fees)||0):0),0);
+  return total>0?String(Math.round(total*100)/100):"";
  }
  function updateTender(id:string,patch:Partial<TenderDraft>){
   const next=tenders.map(line=>line.id===id?{...line,...patch}:line);setTenders(next);
-  setDraft(v=>({...v,amount:String(next.reduce((sum,line)=>sum+(Number(line.amount)||0),0))}));
+  setDraft(v=>({...v,amount:String(next.reduce((sum,line)=>sum+(Number(line.amount)||0),0)),bank_fees:tenderFeeSum(next)}));
  }
- // Fees stay while the voucher keeps at least one non-cash source; they are
- // cleared only when every source became cash, where the database rejects them.
- function feesForTenders(next:{payment_method:string}[]){
-  const sources=next.filter(line=>line.payment_method==="bank"||line.payment_method==="check"||line.payment_method==="wallet");
-  return sources.length>0?draft.bank_fees:"";
+ function updateTenderFee(id:string,value:string){
+  const next=tenders.map(line=>line.id===id?{...line,bank_fees:value}:line);setTenders(next);
+  setDraft(v=>({...v,bank_fees:tenderFeeSum(next)}));
  }
  function addTender(){
-  const row:TenderDraft={id:crypto.randomUUID(),payment_method:"",account_id:"",amount:"",reference_number:""};
+  const row:TenderDraft={id:crypto.randomUUID(),payment_method:"",account_id:"",amount:"",reference_number:"",bank_fees:""};
+  // A fee already typed on the only source stays there when a second source is
+  // added, so nothing the user entered is silently dropped.
   const next=[...tenders,row];
   setTenders(next);
-  setDraft(v=>({...v,bank_fees:feesForTenders(next)}));
+  setDraft(v=>({...v,bank_fees:tenderFeeSum(next)}));
  }
  function removeTender(id:string){
   const next=tenders.filter(line=>line.id!==id);setTenders(next);
-  setDraft(v=>({...v,amount:String(next.reduce((sum,line)=>sum+(Number(line.amount)||0),0)),bank_fees:feesForTenders(next)}));
+  setDraft(v=>({...v,amount:String(next.reduce((sum,line)=>sum+(Number(line.amount)||0),0)),bank_fees:tenderFeeSum(next)}));
  }
  function syncExpenseAllocationTotal(rows:{account_id:string;amount:string}[]){
   const total=rows.reduce((sum,row)=>sum+(Number(row.amount)||0),0);
@@ -590,9 +590,9 @@ export default function TreasuryPage({language,canWrite=false,canSetup=false,vou
   setExpenseAllocations(next);syncExpenseAllocationTotal(next);
  }
  function changeTenderMethod(id:string,method:TenderDraft["payment_method"]){
-  const next=tenders.map(line=>line.id===id?{...line,payment_method:method,account_id:"",reference_number:""}:line);
+  const next=tenders.map(line=>line.id===id?{...line,payment_method:method,account_id:"",reference_number:"",bank_fees:method==="cash"?"":line.bank_fees}:line);
   setTenders(next);
-  setDraft(v=>({...v,amount:String(next.reduce((sum,line)=>sum+(Number(line.amount)||0),0)),bank_fees:feesForTenders(next)}));
+  setDraft(v=>({...v,amount:String(next.reduce((sum,line)=>sum+(Number(line.amount)||0),0)),bank_fees:tenderFeeSum(next)}));
  }
  const voucherSubmitIntent=useRef<"draft"|"post">("draft");
  async function submitVoucher(e:FormEvent<HTMLFormElement>){
@@ -607,7 +607,7 @@ export default function TreasuryPage({language,canWrite=false,canSetup=false,vou
   if(orderMode&&discount>amount+0.005){setError(ar?"خصم أمر التصنيع لا يتجاوز المبلغ المدفوع.":"The cost-order discount cannot exceed the paid amount.");return;}
   if(accountMode&&discount>0){setError(ar?"الخصم متاح لسندات الطرف/الفاتورة فقط.":"Discounts are available on party/invoice vouchers only.");return;}
   if(!bankFeesValid){setError(t.bankFeesTooHigh);return;}
-  const bankFees=feeTenderId?Math.max(0,bankFeesValue):0;
+  const bankFees=Math.round(effectiveBankFees*100)/100;
   if(accountMode||orderMode){
    if(!draft.document_date||tenders.length!==1||!tendersValid||!Number.isFinite(amount)||amount<=0||!Number.isFinite(rate)||rate<=0||(accountMode&&!expenseAllocationsValid)){setError(t.required);return;}
   }else if(!draft.party_id||!draft.document_date||!tendersValid||!Number.isFinite(amount)||amount<=0||amount+discount>outstanding+0.005||!Number.isFinite(rate)||rate<=0){setError(t.required);return;}
@@ -615,7 +615,7 @@ export default function TreasuryPage({language,canWrite=false,canSetup=false,vou
   try{
    const scope=await getErpScope();
    const number=await nextDocumentNumber(kind==="receipt"?"CR":"CP");
-   const p_tenders=tenders.map(line=>({payment_method:line.payment_method,cash_box_id:line.payment_method==="cash"?line.account_id:null,bank_account_id:line.payment_method==="cash"?null:line.payment_method==="wallet"?(wallets.find(w=>w.id===line.account_id)?.legacy_bank_account_id||null):line.account_id,currency_code:draft.currency_code,exchange_rate:rate,amount:Number(line.amount),reference_number:(line.payment_method==="bank"||line.payment_method==="check")?line.reference_number||null:null}));
+   const p_tenders=tenders.map(line=>({payment_method:line.payment_method,cash_box_id:line.payment_method==="cash"?line.account_id:null,bank_account_id:line.payment_method==="cash"?null:line.payment_method==="wallet"?(wallets.find(w=>w.id===line.account_id)?.legacy_bank_account_id||null):line.account_id,currency_code:draft.currency_code,exchange_rate:rate,amount:Number(line.amount),reference_number:(line.payment_method==="bank"||line.payment_method==="check")?line.reference_number||null:null,bank_fees:isFeeSource(line)?feeValueOf(line):0}));
    // The cheque/reference number belongs to the payment row; the document header
    // copies it so registers, statements and reconciliation still see it.
    const rowReference=tenders.find(line=>line.payment_method==="bank"||line.payment_method==="check")?.reference_number?.trim()||"";
@@ -633,6 +633,8 @@ export default function TreasuryPage({language,canWrite=false,canSetup=false,vou
    if(result.error)throw result.error;
    const createdId=String(result.data??"");
    if(createdId&&bankFees>0){
+    // The sources carry their own fees; the document keeps the sum so a
+    // register row and an older posting path still see the total.
     const savedFees=await db.rpc("set_cash_document_bank_fees",{p_cash_document_id:createdId,p_bank_fees:bankFees});
     if(savedFees.error)throw savedFees.error;
    }
@@ -1118,12 +1120,12 @@ export default function TreasuryPage({language,canWrite=false,canSetup=false,vou
       <label>{t.method}<PlaceholderSelect value={line.payment_method} required hint={t.chooseMethod} onChange={e=>changeTenderMethod(line.id,e.target.value as TenderDraft["payment_method"])}><option value="cash">{t.cashMethod}</option><option value="bank">{t.bankMethod}</option><option value="check">{t.checkMethod}</option><option value="wallet">{t.walletMethod}</option></PlaceholderSelect></label>
       <label>{t.chooseAccount}<PlaceholderSelect value={line.account_id} required disabled={!line.payment_method} hint={t.chooseAccount} onChange={e=>updateTender(line.id,{account_id:e.target.value})}>{accountList.filter(a=>a.currency_code===draft.currency_code).map(a=><option key={a.id} value={a.id}>{("name_ar" in a?(ar?a.name_ar:a.name_en):(ar?a.bank_name_ar:a.bank_name_en))}</option>)}</PlaceholderSelect></label>
       <label>{t.amount}<MoneyInput suffix={currencyLabel(draft.currency_code,ar)} type="number" min="0.01" step="0.01" placeholder="0.00" value={line.amount} onChange={e=>updateTender(line.id,{amount:e.target.value})} required/></label>
-      {line.id===feeTenderId&&<label className={bankFeesValid?"":"has-error"} data-tooltip={t.bankFeesHint}>{t.bankFees}<MoneyInput suffix={currencyLabel(draft.currency_code,ar)} type="number" min="0" step="0.01" max={feeTender?.amount||undefined} placeholder="0.00" value={draft.bank_fees} onChange={e=>setDraft(v=>({...v,bank_fees:e.target.value}))}/>{!bankFeesValid&&<small className="field-error" role="alert">{t.bankFeesTooHigh}</small>}</label>}
+      {isFeeSource(line)&&<label className={feeRowInvalid(line)?"has-error":""} data-tooltip={t.bankFeesHint}>{t.bankFees}<MoneyInput suffix={currencyLabel(draft.currency_code,ar)} type="number" min="0" step="0.01" max={line.amount||undefined} placeholder="0.00" value={line.bank_fees} onChange={e=>updateTenderFee(line.id,e.target.value)}/>{feeRowInvalid(line)&&<small className="field-error" role="alert">{t.bankFeesTooHigh}</small>}</label>}
       {(line.payment_method==="bank"||line.payment_method==="check")&&<label>{t.paymentRef}<input value={line.reference_number} onChange={e=>updateTender(line.id,{reference_number:e.target.value})}/></label>}
       <button type="button" className="catalog-button row-icon-button" data-tooltip={t.addTender} aria-label={t.addTender} onClick={addTender} disabled={expenseMode||costOrderMode}><Plus size={14}/></button><button type="button" className="catalog-button row-icon-button is-danger" data-tooltip={t.removeTender} aria-label={t.removeTender} disabled={tenders.length<=1} onClick={()=>removeTender(line.id)}><X size={14}/></button>
     </div>;})}
     <div className="tender-total"><span>{t.tenderTotal}</span><strong>{fmt(tenderTotal,draft.currency_code)}</strong>{effectiveBankFees>0&&<><span className="tender-fee-line">{t.bankFees}</span><strong className="tender-fee-value">{fmt(effectiveBankFees,draft.currency_code)}</strong><span className="tender-fee-line">{kind==="payment"?(ar?"إجمالي المسحوب من الحساب":"Total debited from the account"):(ar?"صافي المقبوض في الحساب":"Net received in the account")}</span><strong className="tender-fee-value">{fmt(feeNetAmount,draft.currency_code)}</strong></>}</div>
-    {effectiveBankFees>0&&feeTenderAccountName&&<div className="notice"><span className="notice-dot"/>{ar?`الرسوم تُخصم من أول مصدر غير نقدي في السند: ${feeTenderAccountName}. مبلغ السند لا يتغيّر، وتُرحَّل الرسوم مصروفاً مستقلاً على حساب 6130.`:`The fee is charged to the first non-cash source on the voucher: ${feeTenderAccountName}. The voucher amount does not change and the fee posts as a separate 6130 expense.`}</div>}</div>
+    {effectiveBankFees>0&&<div className="notice"><span className="notice-dot"/>{ar?"كل رسوم مصرفية تُخصم من مصدرها هي فقط، ويظهر أثرها على ذلك الحساب وحده. مبلغ السند لا يتغيّر، وتُرحَّل الرسوم مصروفاً مستقلاً على حساب 6130.":"Each bank fee is charged to its own source only and shows on that account alone. The voucher amount does not change and every fee posts as a separate 6130 expense."}</div>}</div>
     <div className="full voucher-amount-row">
      <label>{t.amount}<MoneyInput suffix={currencyLabel(draft.currency_code,ar)} value={tenderTotal.toLocaleString("en-US",{minimumFractionDigits:0,maximumFractionDigits:1})} readOnly/></label>
      {!expenseMode&&<label>{t.discount}<MoneyInput suffix={currencyLabel(draft.currency_code,ar)} type="number" min="0" step="0.01" placeholder="0.00" value={draft.discount} onChange={e=>setDraft(v=>({...v,discount:e.target.value}))}/></label>}

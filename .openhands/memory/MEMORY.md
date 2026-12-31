@@ -695,3 +695,17 @@ React 19 + Vite SPA (`src/`), Supabase/Postgres (`supabase/migrations/`, 498 fil
   (`documents.journal_id` stays null), journal numbers are `PI-JV-<document_number>`.
 - Journal tables: `journals` + `journal_lines` (line carries `account_code`); stock movements link
   documents through `source_document_id`, not `document_id`.
+
+## UI conventions locked in 2026-12-30
+- One control height: `--erp-control-height` 44px desktop / `--mobile-control-height` 38px phone.
+  Any new field/button must resolve to it, or `check:css-conflicts`/visual walk will show drift.
+- Invoice one-step line template keys on label count (`:has(> label:nth-of-type(7))`), because the
+  same row carries 1-2 buttons depending on context. Do not reintroduce button-count selectors.
+- Voucher fee UI: fee belongs to a bank/wallet tender row; totals box reads gross / fee / net.
+
+- UI control height is a single token (`--erp-control-height`, currently 35.2px) but compact-density
+  rules and vertical paddings silently override it — always grep for `min-height: 3xpx !important`
+  and `padding: <n>px <n>px` on controls after changing it. `textarea` must keep its own CSS owner.
+- Cash voucher bank fees are per tender (`cash_document_tenders.bank_fees`) with the document value as
+  a sum mirror; posting nets each row and emits one 6130 line per row, and ignores the document fee
+  whenever any row carries one.

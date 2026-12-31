@@ -6,8 +6,16 @@
   --erp-surface-soft: #f8faff;
   --erp-surface-raised: #ffffff;
   --erp-text: #17243a;
-  --erp-muted: #5f6e84;
-  --erp-border: #dce3ed;
+  /* Inactive text, labels and secondary copy: 6.3:1 on white, so a muted row
+     is quiet but still readable (WCAG AA body text). */
+  --erp-muted: #52617a;
+  /* Decorative separators stay light; form controls and button outlines use
+     --erp-border-strong so a field edge reaches the 3:1 UI contrast bar. */
+  --erp-border: #d5dde9;
+  --erp-border-strong: #8695ab;
+  --erp-placeholder: #5b6a80;
+  --erp-disabled-text: #6b7891;
+  --erp-focus: #1f4fa8;
   --erp-primary: #2859bd;
   --erp-primary-soft: #eaf1ff;
   --erp-success-text: #127a53;
@@ -27,8 +35,12 @@ html[data-theme="dark"] {
   --erp-surface-soft: #202d42;
   --erp-surface-raised: #24334b;
   --erp-text: #e8eef8;
-  --erp-muted: #a9b7ca;
+  --erp-muted: #b6c3d4;
   --erp-border: #3a4a62;
+  --erp-border-strong: #617695;
+  --erp-placeholder: #a3b1c6;
+  --erp-disabled-text: #93a1b6;
+  --erp-focus: #9dbcff;
   --erp-primary: #83aaff;
   --erp-primary-soft: #263b5c;
   --erp-success-text: #8ee0bd;
@@ -47,7 +59,7 @@ html[data-theme="dark"] { color-scheme: dark; }
 body, #root, .app { background: var(--erp-bg); color: var(--erp-text); }
 button, input, select, textarea { font-size: 14px; }
 button { transition: background-color .16s ease, border-color .16s ease, color .16s ease, box-shadow .16s ease, transform .16s ease; }
-button:disabled { opacity: .58; cursor: not-allowed; pointer-events: none; }
+button:disabled { opacity: .62; cursor: not-allowed; pointer-events: none; color: var(--erp-disabled-text); }
 ::selection { background: #bcd0ff; color: #13213b; }
 
 /* Application shell */
@@ -64,12 +76,11 @@ button:disabled { opacity: .58; cursor: not-allowed; pointer-events: none; }
 }
 .sidebar-caption { color: var(--erp-muted); font-weight: 700; letter-spacing: .04em; }
 .sidebar .nav-item {
-  min-height: 44px;
+  min-height: var(--erp-control-height);
   border-radius: 10px;
   color: var(--erp-muted);
   transition: background-color .16s ease, color .16s ease, transform .16s ease;
 }
-.sidebar .nav-item:hover { color: var(--erp-primary); background: var(--erp-primary-soft); }
 .sidebar .nav-item.active {
   color: var(--erp-primary);
   background: var(--erp-primary-soft);
@@ -176,7 +187,7 @@ button:disabled { opacity: .58; cursor: not-allowed; pointer-events: none; }
 .parties-tabs .parties-filter-search { flex: 0 1 320px; min-width: 220px; margin-inline-start: auto; }
 .parties-tabs .parties-filter-search .catalog-search { width: 100%; }
 .inventory-tabs button, .settings-nav button {
-  min-height: 40px;
+  min-height: var(--erp-control-height);
   border-radius: 10px;
   color: var(--erp-muted);
   border-color: var(--erp-border);
@@ -216,21 +227,18 @@ button:disabled { opacity: .58; cursor: not-allowed; pointer-events: none; }
   background: #2859bd;
   box-shadow: 0 3px 9px rgba(40, 89, 189, .18);
 }
-.primary-button:hover, .catalog-button.primary:hover, .auth-submit:hover { background: #214da7; transform: translateY(-1px); }
 .catalog-button:not(.primary) {
   color: var(--erp-text);
   border-color: var(--erp-border);
   background: var(--erp-surface);
 }
-.catalog-button:not(.primary):hover { border-color: #91a9d4; background: var(--erp-surface-soft); }
 /* Destructive confirmation actions (permanent delete): solid danger in both themes. */
 .catalog-button.danger { color: #fff; background: #b23b46; border-color: #8f1d38; }
-.catalog-button.danger:hover { background: #8f1d38; border-color: #8f1d38; }
 /* Inline form error text: theme token instead of hardcoded light-mode red. */
 .field-error { margin-top: 12px; color: var(--erp-danger-text); font-size: 12px; }
 
 .catalog-form textarea {
-  min-height: 42px;
+  min-height: 72px;
   color: var(--erp-text);
   border-color: var(--erp-border);
   background: var(--erp-surface);
@@ -248,7 +256,6 @@ html[data-theme="dark"] select, html[data-theme="dark"] textarea {
 }
 html[data-theme="dark"] input::placeholder, html[data-theme="dark"] textarea::placeholder { color: #91a1b8; }
 html[data-theme="dark"] .catalog-button:not(.primary) { color: var(--erp-text); background: var(--erp-surface-soft); border-color: var(--erp-border); }
-html[data-theme="dark"] .catalog-button:not(.primary):hover { background: var(--erp-surface-raised); }
 html[data-theme="dark"] .primary-button, html[data-theme="dark"] .catalog-button.primary { color: #fff; background: #315fae; border-color: #527cc4; }
 html[data-theme="dark"] .workspace-tab { color: #c4cede; background: #202d42; border-color: #40516b; }
 html[data-theme="dark"] .workspace-tab>button { color: inherit; }
@@ -340,13 +347,20 @@ html[data-theme="dark"] .catalog-modal h2, html[data-theme="dark"] .catalog-moda
 /* Final control normalization: native selects and text inputs must share one
    component geometry across every module, not only report/catalog forms. */
 :root {
-  /* One geometry for every text field, select, date picker, button and row
-     control. The invoice total box ("الإجمالي") is the reference: both it and
-     every field now resolve to this single height, so no screen can show a
-     field taller or shorter than its neighbour. */
-  --erp-control-height: 44px;
-  --erp-control-radius: 10px;
+  /* Control geometry scale. The base tier is the ONE height every text field,
+     select, date/number picker, searchable dropdown, action button, tab and
+     sidebar row resolves to; the compact tier is for controls that live inside
+     a table row or a chip strip. Both are 80% of the previous 44/36 scale so
+     the whole shell got 20% tighter without changing the visual language. */
+  --erp-control-height: 35.2px;
+  --erp-control-height-sm: 28px;
+  --erp-control-radius: 8px;
+  --erp-control-radius-sm: 6px;
   --erp-control-bg: #fff;
+  /* Icons track the control height instead of keeping pre-shrink sizes. */
+  --erp-icon-size: 13px;
+  --erp-row-icon-size: 14px;
+  --erp-button-weight: 600;
 }
 html[data-theme="dark"] {
   --erp-control-bg: #172438;
@@ -354,11 +368,11 @@ html[data-theme="dark"] {
 html, body, button, input, select, textarea {
   font-family: "Times New Roman", "Noto Naskh Arabic", "Traditional Arabic", serif;
 }
-input::placeholder, textarea::placeholder { color: var(--erp-muted); opacity: .88; }
+input::placeholder, textarea::placeholder { color: var(--erp-placeholder); opacity: 1; }
 .hint-select { position: relative; display: block; min-width: 0; }
 .hint-select > select { width: 100%; }
 .hint-select.is-empty > select { -webkit-text-fill-color: transparent; }
-.hint-select.is-empty::after { content: attr(data-hint); position: absolute; top: 50%; inset-inline-start: 12px; transform: translateY(-50%); max-width: calc(100% - 50px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; pointer-events: none; color: var(--erp-muted); opacity: .88; font: inherit; line-height: 1.35; }
+.hint-select.is-empty::after { content: attr(data-hint); position: absolute; top: 50%; inset-inline-start: 12px; transform: translateY(-50%); max-width: calc(100% - 50px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; pointer-events: none; color: var(--erp-placeholder); opacity: 1; font: inherit; line-height: 1.35; }
 @media (max-width: 760px) {
   /* On phones a long empty-state hint ("no cost order is ready yet…") was
      clipped to one line with an ellipsis, so the reason never appeared in
@@ -391,30 +405,30 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--erp-primary); 
 html body #root .one-step-auto-stock { display: flex; flex-direction: row; align-items: center; gap: 8px; }
 html body #root .one-step-auto-stock input { width: 16px; height: 16px; min-height: 0; flex: 0 0 16px; margin: 0; padding: 0; }
 .product-picker { position: relative; min-width: 0; }
-.product-picker > input { width: 100%; padding-inline-end: 34px; }
+.product-picker > input { width: 100%; padding-inline-end: 30px; }
 .product-picker-list { position: absolute; inset-inline: 0; top: calc(100% + 4px);  max-height: 248px; overflow-y: auto; padding: 4px; border: 1px solid var(--erp-border); border-radius: 10px; background: var(--erp-surface); box-shadow: 0 14px 34px rgba(15, 25, 45, .20); }
-.product-picker-list button { display: flex; align-items: center; width: 100%; min-height: 36px; padding: 6px 10px; border: 0; border-radius: 7px; background: transparent; color: var(--erp-text); font: inherit; text-align: start; cursor: pointer; }
+.product-picker-list button { display: flex; align-items: center; width: 100%; min-height: var(--erp-control-height-sm); padding: 4px 9px; border: 0; border-radius: 7px; background: transparent; color: var(--erp-text); font: inherit; text-align: start; cursor: pointer; }
 .product-picker-list button.active, .product-picker-list button:hover { background: var(--erp-surface-soft); }
 .product-picker-list .search-select-meta { margin-inline-start: auto; padding-inline-start: 12px; color: var(--erp-muted); font-size: 12px; white-space: nowrap; }
 .product-picker-empty { padding: 10px; color: var(--erp-muted); font-size: 12.5px; }
-.search-select-clear { position: absolute; top: 50%; inset-inline-end: 6px; transform: translateY(-50%); display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 999px; background: transparent; color: var(--erp-muted); cursor: pointer; }
+.search-select-clear { position: absolute; top: 50%; inset-inline-end: 5px; transform: translateY(-50%); display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 999px; background: transparent; color: var(--erp-muted); cursor: pointer; }
 .search-select-clear:hover { background: var(--erp-surface-soft); color: var(--erp-text); }
-.search-select-chevron { position: absolute; top: 50%; inset-inline-end: 10px; transform: translateY(-50%); display: inline-flex; align-items: center; color: var(--erp-muted); pointer-events: none; }
+.search-select-chevron { position: absolute; top: 50%; inset-inline-end: 8px; transform: translateY(-50%); display: inline-flex; align-items: center; color: var(--erp-muted); pointer-events: none; }
 /* Global searchable dropdown for every native <select> (enhanced in
    src/lib/searchableSelect.ts). Portaled to <body>, so it owns its type and
    colors instead of inheriting the #root control skin. */
 .erp-select-popup { position: fixed; z-index: 4000; color: var(--erp-text); font-family: "Times New Roman", "Noto Naskh Arabic", "Traditional Arabic", serif; box-sizing: border-box; }
 .erp-select-search-wrap { display: flex; }
-.erp-select-search { width: 100%; min-width: 0; min-height: 36px; padding: 7px 10px; border: 1px solid var(--erp-border); border-radius: 8px; background: var(--erp-surface); color: var(--erp-text); font: inherit; font-size: 14px; line-height: 1.4; outline: 0; box-sizing: border-box; }
+.erp-select-search { width: 100%; min-width: 0; min-height: var(--erp-control-height-sm); padding: 4px 9px; border: 1px solid var(--erp-border); border-radius: 8px; background: var(--erp-surface); color: var(--erp-text); font: inherit; font-size: 14px; line-height: 1.4; outline: 0; box-sizing: border-box; }
 .erp-select-popup .erp-select-search { min-height: 0; }
 .erp-select-search:focus { border-color: #7899d7; box-shadow: 0 0 0 3px rgba(55, 105, 195, .14); }
-.erp-select-search::placeholder { color: var(--erp-muted); opacity: .88; }
+.erp-select-search::placeholder { color: var(--erp-placeholder); opacity: 1; }
 .erp-select-options { position: absolute; inset-inline: 0; top: calc(100% + 4px); z-index: 1; display: flex; flex-direction: column; gap: 2px; max-height: var(--erp-select-list-max, 330px); padding: 4px; overflow-y: auto; overscroll-behavior: contain; border: 1px solid var(--erp-border); border-radius: 10px; background: var(--erp-surface); box-shadow: 0 14px 34px rgba(15, 25, 45, .20); box-sizing: border-box; }
 .erp-select-popup.is-above .erp-select-options { top: auto; bottom: calc(100% + 4px); }
-.erp-select-option { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 36px; padding: 6px 10px; border: 0; border-radius: 7px; background: transparent; color: var(--erp-text); font: inherit; font-size: 14px; line-height: 1.35; text-align: start; cursor: pointer; }
+.erp-select-option { display: flex; align-items: center; gap: 8px; width: 100%; min-height: var(--erp-control-height-sm); padding: 4px 9px; border: 0; border-radius: 7px; background: transparent; color: var(--erp-text); font: inherit; font-size: 14px; line-height: 1.35; text-align: start; cursor: pointer; }
 .erp-select-option.is-highlighted, .erp-select-option:hover { background: var(--erp-surface-soft); }
 .erp-select-option.is-selected { background: var(--erp-primary-soft); font-weight: 700; }
-.erp-select-option.is-disabled { opacity: .45; cursor: not-allowed; }
+.erp-select-option.is-disabled { opacity: .62; cursor: not-allowed; }
 .erp-select-option-label { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .erp-select-option small { flex: 0 0 auto; margin-inline-start: auto; color: var(--erp-muted); font-size: 11.5px; font-weight: 400; white-space: nowrap; }
 .erp-select-empty { position: absolute; inset-inline: 0; top: calc(100% + 4px); z-index: 1; padding: 10px; border: 1px solid var(--erp-border); border-radius: 10px; background: var(--erp-surface); box-shadow: 0 14px 34px rgba(15, 25, 45, .20); color: var(--erp-muted); font-family: "Times New Roman", "Noto Naskh Arabic", "Traditional Arabic", serif; font-size: 12.5px; text-align: center; box-sizing: border-box; }
@@ -422,11 +436,11 @@ html body #root .one-step-auto-stock input { width: 16px; height: 16px; min-heig
 .erp-select-hidden { opacity: 0 !important; }
 .money-input { position: relative; display: block; min-width: 0; }
 .money-input > input { width: 100%; }
-html body #root .money-input > input:not([type="checkbox"]):not([type="radio"]) { padding-inline-end: 56px !important; }
-.money-input::after { content: attr(data-suffix); position: absolute; top: 50%; inset-inline-end: 12px; transform: translateY(-50%); pointer-events: none; white-space: nowrap; color: var(--erp-muted); opacity: .88; font-size: .85em; line-height: 1.35; }
+html body #root .money-input > input:not([type="checkbox"]):not([type="radio"]) { padding-inline-end: 48px !important; }
+.money-input::after { content: attr(data-suffix); position: absolute; top: 50%; inset-inline-end: 10px; transform: translateY(-50%); pointer-events: none; white-space: nowrap; color: var(--erp-muted); opacity: 1; font-size: .85em; line-height: 1.35; }
 input[type="number"]::-webkit-outer-spin-button, input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
 input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
-.table-wrap td .catalog-button, .table-wrap td .primary-button { min-height: 30px; padding: 4px 10px; font-size: 12.5px; white-space: nowrap; }
+.table-wrap td .catalog-button, .table-wrap td .primary-button { min-height: var(--erp-control-height-sm); padding: 3px 9px; font-size: 12.5px; white-space: nowrap; }
 
 /* Code cells (document numbers, SKUs, journal/return/receipt codes…) always
    stay on ONE line on desktop: the base table already inherits nowrap, and
@@ -458,16 +472,15 @@ html[data-theme="dark"] .period-filter-actions button {
 /* Last-mile override: legacy module selectors were outranking the generic
    control rules. Scope to the app root and force a single shared control skin. */
 html body #root input:not([type="checkbox"]):not([type="radio"]),
-html body #root select,
-html body #root textarea {
+html body #root select {
   -webkit-appearance: none !important;
   appearance: none !important;
   box-sizing: border-box !important;
   min-width: 0 !important;
   height: var(--erp-control-height) !important;
   min-height: var(--erp-control-height) !important;
-  padding: 0 12px !important;
-  border: 1px solid var(--erp-border) !important;
+  padding: 0 10px !important;
+  border: 1px solid var(--erp-border-strong) !important;
   border-radius: 10px !important;
   outline: 0 !important;
   color: var(--erp-text) !important;
@@ -478,15 +491,15 @@ html body #root textarea {
   line-height: 1.4 !important;
 }
 html body #root select {
-  padding-inline-end: 38px !important;
+  padding-inline-end: 30px !important;
 }
 html body #root select:not([data-filled]) {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23647891' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") !important;
   background-repeat: no-repeat !important;
-  background-position: right 12px center !important;
-  background-size: 16px 16px !important;
+  background-position: right 10px center !important;
+  background-size: 13px 13px !important;
 }
-html[dir="rtl"] body #root select:not([data-filled]) { background-position: left 12px center !important; }
+html[dir="rtl"] body #root select:not([data-filled]) { background-position: left 10px center !important; }
 html body #root input:not([type="checkbox"]):not([type="radio"]):focus,
 html body #root select:focus,
 html body #root textarea:focus {
@@ -501,6 +514,55 @@ html[data-theme="dark"] body #root textarea {
   background-color: var(--erp-surface-soft) !important;
   border-color: var(--erp-border) !important;
 }
+/* Button typography: every labelled button carries the same 600 weight, so a
+   secondary action reads as clearly as a primary one instead of fading out.
+   The active/selected state keeps the heavier 700 to stay distinguishable. */
+html body #root button,
+html body #root .catalog-button,
+html body #root .nav-item,
+html body #root .auth-submit,
+html body #root .icon-only-action {
+  font-weight: var(--erp-button-weight);
+}
+html body #root .primary-button,
+html body #root .catalog-button.primary,
+html body #root .nav-item.active,
+html body #root .catalog-button.selected,
+html body #root button.selected,
+html body #root button.active {
+  font-weight: 700;
+}
+/* Focus is keyboard-only feedback and stays distinct from hover. */
+html body #root button:focus-visible,
+html body #root a:focus-visible,
+html body #root [role="button"]:focus-visible,
+html body #root input:focus-visible,
+html body #root select:focus-visible,
+html body #root textarea:focus-visible {
+  outline: 2px solid var(--erp-focus);
+  outline-offset: 2px;
+}
+/* A textarea is a multi-line box by nature: it takes the same skin as a field
+   but keeps its own height instead of collapsing to one row. */
+html body #root textarea {
+  -webkit-appearance: none !important;
+  appearance: none !important;
+  box-sizing: border-box !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  height: auto !important;
+  min-height: 72px !important;
+  padding: 7px 10px !important;
+  border: 1px solid var(--erp-border-strong) !important;
+  border-radius: 8px !important;
+  outline: 0 !important;
+  color: var(--erp-text) !important;
+  background-color: var(--erp-surface) !important;
+  box-shadow: none !important;
+  font-family: "Times New Roman", "Noto Naskh Arabic", "Traditional Arabic", serif !important;
+  font-size: 15px !important;
+  line-height: 1.5 !important;
+}
 html body #root .erp-period-filter {
   
   flex-wrap: wrap;
@@ -508,8 +570,8 @@ html body #root .erp-period-filter {
   gap: 8px;
 }
 html body #root .erp-period-filter>button {
-  min-height: 42px !important;
-  padding: 8px 13px !important;
+  min-height: var(--erp-control-height) !important;
+  padding: 0 11px !important;
   border: 1px solid var(--erp-border) !important;
   border-radius: 10px !important;
   color: var(--erp-text) !important;
@@ -647,7 +709,7 @@ html body #root .erp-period-filter>button.selected {
 /* Mobile UX quality pass — compact controls, clear hierarchy and no accidental overflow.
    This block is intentionally last in the stylesheet cascade. */
 @media (max-width: 760px) {
-  :root { --mobile-control-height: 38px; --mobile-control-radius: 9px; }
+  :root { --mobile-control-height: 30.4px; --mobile-control-radius: 8px; --mobile-touch-target: 38px; }
   html, body, #root { max-width: 100%; }
   body { font-size: 14px; line-height: 1.55; }
   .content { box-sizing: border-box; padding-inline: 12px; }
@@ -679,14 +741,14 @@ html body #root .erp-period-filter>button.selected {
     font-weight: 600;
     white-space: normal;
   }
-  button svg, .catalog-button svg, .primary-button svg { width: 16px; height: 16px; flex: 0 0 auto; }
+  button svg, .catalog-button svg, .primary-button svg { width: var(--erp-icon-size); height: var(--erp-icon-size); flex: 0 0 auto; }
   .menu-toggle, .theme-toggle, .icon-button,
   .table-action, .row-action, .workspace-tab-close {
-    width: 38px;
-    min-width: 38px;
-    height: 38px;
-    min-height: 38px;
-    padding: 7px;
+    width: var(--mobile-touch-target);
+    min-width: var(--mobile-touch-target);
+    height: var(--mobile-touch-target);
+    min-height: var(--mobile-touch-target);
+    padding: 6px;
     flex: 0 0 auto;
   }
   .mobile-bottom-nav > button, .bottom-more-wrap > button {
@@ -743,7 +805,7 @@ html body #root .erp-period-filter>button.selected {
   box-sizing: border-box;
   width: 100%;
   min-width: 0;
-  min-height: 40px;
+  min-height: var(--mobile-control-height);
   font-size: 16px;
 }
 textarea {
@@ -778,10 +840,10 @@ textarea {
   /* Anywhere-breaks are for names/notes only — never code cells, which stay
      on one line (see the document-number rules in the card blocks below). */
   td:not(.document-number) { overflow-wrap: anywhere; }
-  td button { min-height: 32px; padding: 5px 7px; font-size: 12px; }
+  td button { min-height: var(--erp-control-height-sm); padding: 3px 7px; font-size: 12px; }
   /* Touch targets on phones stay comfortable even though desktop row
      actions are compact (30px global rule below in the cascade order). */
-  html body #root td .catalog-button:not(.icon-only-action) { min-height: var(--erp-control-height) !important; padding: 4px 10px !important; }
+  html body #root td .catalog-button:not(.icon-only-action) { min-height: var(--mobile-touch-target) !important; padding: 3px 10px !important; }
 
   /* Summary cards and charts keep a stable two-column rhythm. */
   .metric-card, .catalog-summary article { min-width: 0; }
@@ -789,12 +851,12 @@ textarea {
   .panel, .catalog-table-panel, .report-filters { border-radius: 11px; }
   .workspace-tabs, .inventory-tabs, .settings-nav, .dashboard-tabs,
   .report-tabs { max-width: 100%; overflow-x: auto; overscroll-behavior-inline: contain; }
-  .dashboard-tabs button { min-height: 38px; }
+  .dashboard-tabs button { min-height: var(--mobile-touch-target); }
   .workspace-tabs { scroll-snap-type: x proximity; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
   .workspace-tabs::-webkit-scrollbar { display: none; }
   .workspace-tab { flex: 0 0 auto; scroll-snap-align: start; }
-  .workspace-tab > button { min-height: 40px; padding: 8px 10px; font-size: 12px; }
-  .workspace-tab .workspace-tab-close { min-width: 36px; min-height: 36px; }
+  .workspace-tab > button { min-height: var(--mobile-touch-target); padding: 0 10px; font-size: 12px; }
+  .workspace-tab .workspace-tab-close { min-width: var(--mobile-touch-target); min-height: var(--mobile-touch-target); }
 
   /* Dialogs are flush bottom sheets: full width, anchored to the bottom
      edge, rounded only at the top so no floating gap is left below. */
@@ -894,7 +956,6 @@ textarea {
   color: #fff;
   box-shadow: 0 4px 10px color-mix(in srgb, var(--nav-color, var(--erp-primary)) 30%, transparent);
 }
-.sidebar nav .nav-item:hover svg { transform: translateY(-1px) scale(1.03); }
 .mobile-bottom-nav button svg {
   box-sizing: content-box;
   padding: 4px 8px;
@@ -939,7 +1000,6 @@ html[data-theme="dark"] .metric-card .metric-icon { background: color-mix(in srg
 .catalog-button.primary svg { color: #fff; }
 @media (prefers-reduced-motion: no-preference) {
   .nav-item, .metric-card { transition: background-color .18s ease, color .18s ease, transform .18s ease, box-shadow .18s ease; }
-  .metric-card:hover { transform: translateY(-2px); box-shadow: 0 10px 24px rgba(15, 25, 45, .12); }
   .catalog-button { transition: background-color .15s ease, border-color .15s ease, transform .15s ease; }
   .catalog-button:active { transform: translateY(1px); }
 }
@@ -1003,8 +1063,8 @@ html body #root .erp-period-filter { display: block; margin: 8px 0; }
 .erp-period-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .erp-period-bar > button {
   flex: 0 0 auto;
-  min-height: 36px;
-  padding: 6px 12px;
+  min-height: var(--erp-control-height);
+  padding: 0 11px;
   border: 1px solid var(--erp-border);
   border-radius: 10px;
   color: var(--erp-text);
@@ -1094,7 +1154,7 @@ html body #root .erp-period-dates .erp-date-shell input { width: 100% !important
     gap: 6px !important;
     padding-bottom: 2px;
   }
-  html body #root .reports-page .period-filter-actions button { flex: 0 0 auto !important; min-height: 38px !important; padding: 5px 11px !important; white-space: nowrap; }
+  html body #root .reports-page .period-filter-actions button { flex: 0 0 auto !important; min-height: var(--erp-control-height) !important; padding: 0 11px !important; white-space: nowrap; }
   .report-filters { display: block !important; margin: 6px 0; padding: 8px 10px; }
   /* Reports filter fields: a readable two-column card on phones. The old
      nowrap/overflow-x row clipped date inputs outside the card and lost the
@@ -1158,7 +1218,7 @@ html body #root .erp-period-dates .erp-date-shell input { width: 100% !important
   .catalog-filters:not(.register-filters) > button { white-space: nowrap; }
   html body #root .catalog-filters input:not([type="checkbox"]):not([type="radio"]),
   html body #root .catalog-filters select { min-height: 38px !important; padding: 5px 10px !important; }
-  .catalog-filters:not(.register-filters) > button { min-height: 38px; padding: 5px 11px; }
+  .catalog-filters:not(.register-filters) > button { min-height: var(--erp-control-height); padding: 0 11px; }
 }
 @media (min-width: 761px) {
   /* Register/report inputs keep the taller desktop hit area at every width. */
@@ -1193,16 +1253,16 @@ html body #root .erp-period-dates .erp-date-shell input { width: 100% !important
   .catalog-filters > input { flex-basis: 175px !important; }
   .catalog-filters > input[type="number"] { flex-basis: 118px !important; }
   .catalog-filters > select { flex-basis: 152px !important; }
-  .catalog-filters > button { flex-basis: auto !important; white-space: nowrap; min-height: 36px; }
+  .catalog-filters > button { flex-basis: auto !important; white-space: nowrap; min-height: var(--erp-control-height-sm); }
 }
 /* Close (×) buttons only are icon-only and compact; every action button
    (edit/post/approve/save/print/share...) carries a visible text label
    beside its icon. */
 html body #root .catalog-button.icon-only-action {
-  width: 38px !important;
-  min-width: 38px !important;
-  height: 38px !important;
-  min-height: 38px !important;
+  width: var(--erp-control-height) !important;
+  min-width: var(--erp-control-height) !important;
+  height: var(--erp-control-height) !important;
+  min-height: var(--erp-control-height) !important;
   padding: 0 !important;
   justify-content: center !important;
   flex: 0 0 auto !important;
@@ -1214,14 +1274,12 @@ html body #root .catalog-button.danger {
   background: #fdecec !important;
   color: #a3232b !important;
 }
-html body #root .catalog-button.danger:hover:not(:disabled) { background: #fbdcdc !important; }
 html body #root .catalog-button.danger:disabled { opacity: .55 !important; }
 html[data-theme="dark"] body #root .catalog-button.danger {
   border-color: #7f2b2b !important;
   background: #3a1618 !important;
   color: #fecaca !important;
 }
-html[data-theme="dark"] body #root .catalog-button.danger:hover:not(:disabled) { background: #4a1b1d !important; }
 html body #root .anonymize-warning {
   margin: 10px 0 6px;
   padding: 10px 12px;
@@ -1367,7 +1425,7 @@ html body #root .catalog-modal .catalog-form-actions { position: static; z-index
 .party-editor-modal .catalog-form { gap: 9px; }
 .party-editor-modal .catalog-form label { align-content: start; }
 .catalog-form input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
-.catalog-form select { height: 40px; }
+.catalog-form select { height: var(--erp-control-height); }
 .subcontract-create-footer { gap: 10px; }
 .subcontract-add-material-row { display: flex; justify-content: flex-start; }
 .subcontract-create-footer textarea { min-height: 72px; }
@@ -1380,7 +1438,7 @@ html body #root .catalog-modal .catalog-form-actions { position: static; z-index
   .excel-import-form { grid-template-columns: minmax(0, 1fr); }
 }
 .dashboard-financial-card-clickable { cursor: pointer; transition: transform .15s ease, box-shadow .15s ease, border-color .15s ease; }
-.dashboard-financial-card-clickable:hover { transform: translateY(-2px); box-shadow: 0 9px 24px #17203312; border-color: #cfd9e8; }
+.dashboard-financial-card-clickable:hover { border-color: #cfd9e8; }
 .dashboard-financial-card-clickable:focus-visible { outline: 2px solid var(--erp-primary); outline-offset: 2px; }
 @media (max-width: 760px) {
   .dashboard-financial-summary { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
@@ -1415,8 +1473,8 @@ html body #root .catalog-modal .catalog-form-actions { position: static; z-index
 .catalog-button.export-excel-button,
 .erp-period-bar > button.catalog-button.export-excel-button,
 .period-filter-actions > button.catalog-button.export-excel-button {
-  min-height: 38px;
-  padding: 6px 12px;
+  min-height: var(--erp-control-height);
+  padding: 0 12px;
   border-radius: 10px;
   color: #11703c;
   border: 1px solid #bfe6cf;
@@ -1429,9 +1487,6 @@ html body #root .catalog-modal .catalog-form-actions { position: static; z-index
   gap: 6px;
   white-space: nowrap;
 }
-.catalog-button.export-excel-button:hover,
-.erp-period-bar > button.catalog-button.export-excel-button:hover,
-.period-filter-actions > button.catalog-button.export-excel-button:hover { background: #dcf2e5; }
 html[data-theme="dark"] .catalog-button.export-excel-button,
 html[data-theme="dark"] .erp-period-bar > button.catalog-button.export-excel-button,
 html[data-theme="dark"] .period-filter-actions > button.catalog-button.export-excel-button {
@@ -1439,7 +1494,6 @@ html[data-theme="dark"] .period-filter-actions > button.catalog-button.export-ex
   border-color: #21563a;
   background: rgba(22, 101, 52, .25);
 }
-html[data-theme="dark"] .catalog-button.export-excel-button:hover { background: rgba(22, 101, 52, .4); }
 
 .catalog-button.clear-filters-button,
 .erp-period-bar > button.clear-filters-button,
@@ -1449,9 +1503,6 @@ html[data-theme="dark"] .catalog-button.export-excel-button:hover { background: 
   background: #fce4ec;
   font-weight: 650;
 }
-.catalog-button.clear-filters-button:hover,
-.erp-period-bar > button.clear-filters-button:hover,
-.period-filter-actions > button.clear-filters-button:hover { background: #f8bbd0; }
 .erp-period-bar > button.clear-filters-button.selected,
 .period-filter-actions > button.clear-filters-button.selected {
   color: #ad1457;
@@ -1466,29 +1517,23 @@ html[data-theme="dark"] .period-filter-actions > button.clear-filters-button {
   border-color: #6d2c46;
   background: rgba(194, 24, 91, .25);
 }
-html[data-theme="dark"] .catalog-button.clear-filters-button:hover,
-html[data-theme="dark"] .erp-period-bar > button.clear-filters-button:hover,
-html[data-theme="dark"] .period-filter-actions > button.clear-filters-button:hover { background: rgba(194, 24, 91, .4); }
 
 html body #root .sidebar-signout .signout-button {
   color: #c2185b;
   background: #fce4ec;
   border: 1px solid #f8bbd0;
 }
-html body #root .sidebar-signout .signout-button:hover { background: #f8bbd0; }
 html[data-theme="dark"] body #root .sidebar-signout .signout-button {
   color: #ff8a80;
   background: rgba(211, 47, 47, .22);
   border: 1px solid #8e2424;
 }
-html[data-theme="dark"] body #root .sidebar-signout .signout-button:hover { background: rgba(211, 47, 47, .38); }
 html body #root .auth-submit.signout-button {
   color: #c2185b;
   background: #fce4ec;
   border: 1px solid #f8bbd0;
   box-shadow: none;
 }
-html body #root .auth-submit.signout-button:hover { background: #f8bbd0; }
 html[data-theme="dark"] body #root .auth-submit.signout-button {
   color: #ff8a80;
   background: rgba(211, 47, 47, .25);
@@ -1499,22 +1544,19 @@ html[data-theme="dark"] body #root .auth-submit.signout-button {
   background: #d32f2f;
   border: 1px solid #b71c1c;
 }
-.catalog-modal .catalog-button.signout-button:hover { background: #b71c1c; }
 html[data-theme="dark"] .catalog-modal .catalog-button.signout-button {
   color: #ffffff;
   background: #c62828;
   border-color: #8e2424;
 }
-html[data-theme="dark"] .catalog-modal .catalog-button.signout-button:hover { background: #d32f2f; }
 
 @media (max-width: 760px) {
   html body #root .reports-page .period-filter-actions > button.export-excel-button,
   html body #root .erp-period-bar > button.export-excel-button {
-    min-height: 42px !important;
-    padding: 8px 14px !important;
-    border-radius: 10px !important;
-    font-size: 13.5px !important;
-    font-weight: 650 !important;
+    min-height: var(--mobile-touch-target) !important;
+    padding: 0 12px !important;
+    border-radius: var(--mobile-control-radius) !important;
+    font-size: 13px !important;
   }
 }
 
@@ -1529,17 +1571,10 @@ html body #root button.selected:not(.clear-filters-button):not(.export-excel-but
   border-color: #2859bd;
   font-weight: 700;
 }
-html body #root button.selected:not(.clear-filters-button):not(.export-excel-button):hover {
-  background: #214da7;
-  border-color: #214da7;
-}
 html[data-theme="dark"] body #root button.selected:not(.clear-filters-button):not(.export-excel-button) {
   color: #fff;
   background: #315fae;
   border-color: #527cc4;
-}
-html[data-theme="dark"] body #root button.selected:not(.clear-filters-button):not(.export-excel-button):hover {
-  background: #2a549f;
 }
 
 /* Document action bars (invoice/voucher/return/statement modals and the
@@ -1694,12 +1729,12 @@ html body #root .document-detail-meta .full > small {
   white-space: nowrap;
 }
 html body #root .document-detail-meta .full .catalog-actions select {
-  height: 38px;
-  min-height: 38px !important;
+  height: var(--erp-control-height);
+  min-height: var(--erp-control-height) !important;
 }
 html body #root .document-detail-meta .full .catalog-actions .catalog-button {
-  height: 38px;
-  min-height: 38px !important;
+  height: var(--erp-control-height);
+  min-height: var(--erp-control-height) !important;
 }
 @media (max-width: 640px) {
   html body #root .catalog-form-actions .catalog-button:not(.icon-only-action),
@@ -2054,9 +2089,9 @@ html body #root .one-step-line .one-step-discount input { width: 100%; min-width
   html body #root .table-container tbody td > .catalog-actions > .icon-only-action,
   html body #root .report-table-wrap tbody td > .catalog-actions > .icon-only-action,
   html body #root .data-grid-wrap tbody td > .catalog-actions > .icon-only-action {
-    width: 44px !important; min-width: 44px !important;
-    height: 44px !important; min-height: 44px !important;
-    flex: 0 0 44px !important;
+    width: var(--mobile-touch-target) !important; min-width: var(--mobile-touch-target) !important;
+    height: var(--mobile-touch-target) !important; min-height: var(--mobile-touch-target) !important;
+    flex: 0 0 var(--mobile-touch-target) !important;
   }
   html body #root .table-wrap:not(.document-detail-lines) tbody td > .catalog-actions > select,
   html body #root .table-container tbody td > .catalog-actions > select { flex: 1 1 0 !important; min-width: 0 !important; }
@@ -2356,9 +2391,9 @@ html body #root .one-step-line .one-step-discount input { width: 100%; min-width
     flex: 1 1 0 !important; width: auto !important; max-width: 100%; min-width: 0 !important;
   }
   html body #root .catalog-table-panel .table-wrap tbody td > .catalog-actions > .icon-only-action {
-    width: 44px !important; min-width: 44px !important;
-    height: 44px !important; min-height: 44px !important;
-    flex: 0 0 44px !important;
+    width: var(--mobile-touch-target) !important; min-width: var(--mobile-touch-target) !important;
+    height: var(--mobile-touch-target) !important; min-height: var(--mobile-touch-target) !important;
+    flex: 0 0 var(--mobile-touch-target) !important;
   }
   html body #root .catalog-table-panel .table-wrap tbody td > .catalog-actions .catalog-button:not(.icon-only-action),
   html body #root .catalog-table-panel .table-wrap tbody td > .catalog-button:not(.icon-only-action) {
@@ -2669,7 +2704,7 @@ html body #root .settings-panel td select { width: 100%; min-width: 0; box-sizin
 /* Attachments & product images: hidden image icon opens a properly sized
    viewer (image fits viewport, PDF full-width readable height). Scoped to
    attachment classes only; shared button/modal rules stay untouched. */
-.product-image-button { min-width: 32px; min-height: 32px; padding: 5px 7px; }
+.product-image-button { min-width: var(--erp-control-height-sm); min-height: var(--erp-control-height-sm); padding: 3px 6px; }
 .attachment-panel { margin-top: 16px; border-top: 1px solid var(--erp-border); padding-top: 12px; }
 .attachment-panel-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 .attachment-panel-head h3 { display: inline-flex; align-items: center; gap: 7px; margin: 0; font-size: 15px; color: var(--erp-text); }
@@ -2708,7 +2743,7 @@ html body #root .product-editor-modal.wide .catalog-form { grid-template-columns
 .product-image-preview { display: grid; place-items: center; width: 76px; height: 76px; border: 1px solid var(--erp-border); border-radius: 9px; background: #fff; color: var(--erp-muted); overflow: hidden; }
 .product-image-preview img { width: 100%; height: 100%; object-fit: cover; }
 .product-image-actions { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
-.product-image-actions .catalog-button { min-height: 34px; }
+.product-image-actions .catalog-button { min-height: var(--erp-control-height-sm); }
 .product-image-field .product-image-delete { padding: 5px 9px; line-height: 1; }
 html[data-theme="dark"] .product-image-panel { background: #111c30; }
 html[data-theme="dark"] .product-image-preview { background: #0d1526; }
@@ -2844,6 +2879,9 @@ html[data-theme="dark"] .dashboard-shortcuts-row .dashboard-shortcut:nth-child(6
   }
   html body #root .invoice-entry-modal .invoice-tools-row > label { min-width: 0; }
   html body #root .invoice-entry-modal .one-step-auto-stock { align-self: stretch; }
+  /* The note is a short remark, not a page: two rows, then the lines table. */
+  html body #root .invoice-entry-modal textarea { min-height: 46px !important; }
+  html body #root .invoice-entry-modal .one-step-lines-head { margin-block: 4px 0; }
   /* Subtotal and net total sit side by side instead of stacking. */
   html body #root .invoice-entry-modal .invoice-total-row {
     display: grid;
@@ -2855,11 +2893,16 @@ html[data-theme="dark"] .dashboard-shortcuts-row .dashboard-shortcut:nth-child(6
      price, discount (amount + %), line total, then the two square controls.
      Counting labels (not all children) keeps the template stable no matter how
      many buttons the row carries. */
+  /* Column widths follow what each cell holds: the item name takes the slack,
+     the numeric cells share a common width so figures line up, and the line
+     total is wide enough for a real amount instead of a bare digit. */
   html body #root .invoice-entry-modal .one-step-line {
-    grid-template-columns: minmax(196px, 2.1fr) minmax(96px, .82fr) minmax(84px, .72fr) minmax(96px, .84fr) minmax(224px, 1.5fr) minmax(104px, .95fr) var(--erp-control-height) var(--erp-control-height);
+    grid-template-columns: minmax(200px, 2.6fr) minmax(92px, .8fr) minmax(84px, .72fr) minmax(96px, .82fr) minmax(196px, 1.2fr) minmax(112px, .8fr) var(--erp-control-height) var(--erp-control-height);
+    gap: 8px;
   }
   html body #root .invoice-entry-modal .one-step-line:has(> label:nth-of-type(7)) {
-    grid-template-columns: minmax(168px, 1.8fr) minmax(88px, .74fr) minmax(84px, .7fr) minmax(78px, .66fr) minmax(88px, .74fr) minmax(214px, 1.45fr) minmax(100px, .9fr) var(--erp-control-height) var(--erp-control-height);
+    grid-template-columns: minmax(180px, 2.4fr) minmax(88px, .76fr) minmax(80px, .7fr) minmax(78px, .68fr) minmax(90px, .76fr) minmax(188px, 1.15fr) minmax(108px, .8fr) var(--erp-control-height) var(--erp-control-height);
+    gap: 8px;
   }
   html body #root .invoice-entry-modal .one-step-line > label:first-child { grid-column: auto; }
   /* Manufacturing order entry and returns entry reuse the invoice one-step
@@ -2935,7 +2978,6 @@ html body #root .report-sidebar button.selected { border-color: color-mix(in srg
 
 /* Settings: sections start folded; the +/- toggle (and only it) stays visible. */
 html body #root .settings-section-toggle { display: inline-flex; align-items: center; gap: 7px; padding: 7px 10px; border: 1px solid var(--erp-border); border-radius: 9px; background: var(--erp-surface); color: var(--erp-text); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
-html body #root .settings-section-toggle:hover { border-color: var(--erp-primary); color: var(--erp-primary); }
 html body #root .settings-collapsible.is-collapsed > :not(.settings-section-toggle) { display: none !important; }
 
 /* Treasury account statement: the whole filter row stays on one line
@@ -2989,7 +3031,7 @@ html body #root .catalog-modal .acct-stmt-filters > input:not([type="checkbox"])
   html body #root .balance-value-link {
     display: inline-flex; align-items: center; min-height: 38px;
   }
-  html body #root .table-col-picker-button { min-height: 38px; padding: 6px 12px; }
+  html body #root .table-col-picker-button { min-height: var(--mobile-touch-target); padding: 0 11px; }
   html body #root input[type="checkbox"],
   html body #root input[type="radio"] { min-width: 20px; min-height: 20px; }
   html body #root tbody td > .type-chip,
@@ -3034,8 +3076,8 @@ html body #root .catalog-modal .acct-stmt-filters > input:not([type="checkbox"])
   }
   html body #root .reports-page .report-mobile-picker > select {
     width: 100%;
-    min-height: 38px;
-    padding: 6px 10px;
+    min-height: var(--mobile-touch-target);
+    padding: 0 10px;
     border: 1px solid var(--erp-border);
     border-radius: 10px;
     background: var(--erp-surface);
@@ -3074,18 +3116,18 @@ html[data-density="compact"] .content .module-toolbar { margin: 2px 0 8px; gap: 
 html[data-density="compact"] .content .module-toolbar h2 { font-size: clamp(18px, 1.3vw, 21px); }
 html[data-density="compact"] .content .module-toolbar p { font-size: 11.5px; line-height: 1.45; }
 html[data-density="compact"] .content .inventory-tabs { margin: 6px 0 8px; gap: 6px; }
-html[data-density="compact"] .content .inventory-tabs button { padding: 7px 12px; }
+html[data-density="compact"] .content .inventory-tabs button { padding: 0 12px; }
 html[data-density="compact"] .content .catalog-summary { gap: 8px; margin: 0 0 8px; }
 html[data-density="compact"] .content .catalog-summary article { padding: 9px 12px; }
 html[data-density="compact"] .content .catalog-summary span { font-size: 11px; }
 html[data-density="compact"] .content .catalog-summary strong { margin-top: 1px; font-size: 15px; }
-html[data-density="compact"] .content .catalog-search { min-width: 200px; padding: 8px 11px; }
-html[data-density="compact"] .content .catalog-button { padding: 8px 12px; }
+html[data-density="compact"] .content .catalog-search { min-width: 200px; padding: 0 11px; }
+html[data-density="compact"] .content .catalog-button { padding: 0 12px; }
 html[data-density="compact"] .content .panel { padding: clamp(12px, 1.2vw, 17px); }
 html[data-density="compact"] .content .erp-period-filter { margin: 6px 0 8px; }
 html[data-density="compact"] body #root .content .erp-period-bar > button {
-  min-height: 38px !important;
-  padding: 5px 10px !important;
+  min-height: var(--erp-control-height) !important;
+  padding: 0 10px !important;
 }
 html[data-density="compact"] .content .notice { margin-top: 8px; padding: 8px 11px; }
 html[data-density="compact"] .content .catalog-table-panel .table-wrap { padding: 0 8px 6px; }
@@ -3165,15 +3207,13 @@ html[data-density="compact"] .subcontracting-page .subcontracting-filters .erp-p
   text-align: start;
   cursor: pointer;
 }
-.share-document-options button:hover,
 .share-document-options button:focus-visible { background: #eaf2fb; }
 html[data-theme="dark"] .share-document-options { background: #17212b; border-color: #34475a; box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45); }
 html[data-theme="dark"] .share-document-options button { color: #e6eef7; }
-html[data-theme="dark"] .share-document-options button:hover,
 html[data-theme="dark"] .share-document-options button:focus-visible { background: #223446; }
 @media (max-width: 760px) {
   .share-document-options { min-width: 156px; }
-  .share-document-options button { min-height: 42px; }
+  .share-document-options button { min-height: var(--erp-control-height); }
 }
 
 /* Notification center */
@@ -3476,7 +3516,7 @@ html body #root [data-global-filter-group-hidden="true"] { display: none !import
   html body #root .table-container tbody td > .catalog-actions,
   html body #root .report-table-wrap tbody td > .catalog-actions,
   html body #root .data-grid-wrap tbody td > .catalog-actions {
-    display: grid; grid-template-columns: repeat(auto-fit, minmax(44px, 1fr)); gap: 6px;
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(var(--mobile-touch-target), 1fr)); gap: 6px;
     align-items: stretch; width: 100%; max-width: 100%; min-width: 0;
   }
   html body #root .table-wrap:not(.document-detail-lines) tbody td > .catalog-actions > *,
@@ -3489,8 +3529,8 @@ html body #root [data-global-filter-group-hidden="true"] { display: none !import
   html body #root .table-container tbody td > .catalog-actions > .icon-only-action,
   html body #root .report-table-wrap tbody td > .catalog-actions > .icon-only-action,
   html body #root .data-grid-wrap tbody td > .catalog-actions > .icon-only-action {
-    width: 100% !important; min-width: 44px !important;
-    height: 44px !important; min-height: 44px !important;
+    width: 100% !important; min-width: var(--mobile-touch-target) !important;
+    height: var(--mobile-touch-target) !important; min-height: var(--mobile-touch-target) !important;
     flex: none !important;
   }
   html body #root .table-wrap:not(.document-detail-lines) tbody td > .catalog-actions > select,
@@ -3652,7 +3692,7 @@ html body #root .party-statement-modal .statement-heading .icon-only-action { bo
 .statement-toolbar-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .statement-toolbar-head > strong { flex: 0 0 auto; color: #26334a; font-size: 13px; }
 .statement-visibility { display: inline-flex; align-items: center; min-height: 28px; margin-inline-start: auto; padding: 3px 9px; border: 1px solid #e1e8f2; border-radius: 999px; background: #fff; color: #526078; font-size: 11.5px; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.statement-toolbar-head > .clear-filters-button { flex: 0 0 auto; min-height: 32px !important; padding: 4px 10px !important; font-size: 11.5px; }
+.statement-toolbar-head > .clear-filters-button { flex: 0 0 auto; min-height: var(--erp-control-height-sm) !important; padding: 3px 10px !important; font-size: 11.5px; }
 .statement-filter-grid { display: grid; grid-template-columns: minmax(130px, .9fr) minmax(130px, .9fr) minmax(150px, 1fr) minmax(220px, 1.5fr); align-items: end; gap: 8px; }
 .statement-filter-grid > label { display: grid; gap: 4px; min-width: 0; color: #5d6b82; font-size: 11.5px; font-weight: 600; }
 .statement-filter-grid input,
@@ -3683,7 +3723,7 @@ html[data-theme="dark"] .statement-note-block p { color: #e2e8f0; }
   }
   .statement-toolbar-head > strong { grid-column: 1 / -1; }
   .statement-visibility { margin-inline-start: 0; justify-content: space-between; white-space: normal; }
-  .statement-toolbar-head > .clear-filters-button { grid-column: 1 / -1; margin-inline-start: 0; min-height: 36px !important; font-size: 12px; }
+  .statement-toolbar-head > .clear-filters-button { grid-column: 1 / -1; margin-inline-start: 0; min-height: var(--mobile-touch-target) !important; font-size: 12px; }
   .statement-filter-grid { grid-template-columns: 1fr; }
   .statement-search-field { grid-column: auto; }
 }
@@ -3813,7 +3853,7 @@ html body #root .unit-mappings-modal .unit-mapping-form { grid-template-columns:
   .warehouse-card p { margin: 2px 0 5px; font-size: 11px; line-height: 1.35; }
   .warehouse-meta { padding-top: 5px; gap: 6px; font-size: 10.5px; line-height: 1.3; }
   .warehouse-card .catalog-actions { margin-top: 6px !important; gap: 6px; }
-  .warehouse-card .catalog-actions .catalog-button { min-height: 32px; padding: 4px 9px; font-size: 12px; }
+  .warehouse-card .catalog-actions .catalog-button { min-height: var(--erp-control-height-sm); padding: 3px 9px; font-size: 12px; }
 }
 @media (max-width: 760px) {
   .warehouse-grid { gap: 7px; margin: 8px 0; }
@@ -3825,7 +3865,7 @@ html body #root .unit-mappings-modal .unit-mapping-form { grid-template-columns:
   .warehouse-meta > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .warehouse-meta .warehouse-status { flex: 0 0 auto; }
   .warehouse-card .catalog-actions { grid-column: 2; grid-row: 1 / span 3; flex-direction: column; margin: 0 !important; gap: 4px; }
-  .warehouse-card .catalog-actions .catalog-button { min-height: 30px; padding: 3px 8px; font-size: 11px; white-space: nowrap; }
+  .warehouse-card .catalog-actions .catalog-button { min-height: var(--erp-control-height-sm); padding: 2px 8px; font-size: 11px; white-space: nowrap; }
 }
 
 /* Settings → Company form: paired fields share one row, each with its own checkbox/hint beneath. */
@@ -3864,9 +3904,9 @@ html[data-theme="dark"] body #root .permission-actions > label em[data-level="wr
   html body #root button { touch-action: manipulation; }
   html body #root .catalog-actions { gap: 10px; flex-wrap: wrap; }
   html body #root .catalog-actions > button,
-  html body #root .catalog-button { min-height: 44px; }
-  html body #root .table-wrap td .catalog-actions > button { min-width: 44px; }
-  html body #root .document-detail-modal .catalog-form-actions > button { min-height: 46px; }
+  html body #root .catalog-button { min-height: var(--mobile-touch-target); }
+  html body #root .table-wrap td .catalog-actions > button { min-width: var(--mobile-touch-target); }
+  html body #root .document-detail-modal .catalog-form-actions > button { min-height: var(--mobile-touch-target); }
 }
 
 .statement-account-cell { font-size: 0.8rem; color: var(--muted-text, #6b7280); white-space: normal; overflow-wrap: anywhere; }
@@ -3928,8 +3968,8 @@ html body #root .catalog-button.row-icon-button > svg {
   flex: 0 0 auto;
   display: block;
   margin: auto;
-  width: 18px;
-  height: 18px;
+  width: var(--erp-row-icon-size);
+  height: var(--erp-row-icon-size);
   stroke-width: 2.4;
 }
 /* Add reads as the primary action at rest, not only on hover. */
@@ -4017,7 +4057,8 @@ html body #root .one-step-line .line-total-cell {
 html body #root .one-step-line .line-total-cell strong {
   display: flex;
   align-items: center;
-  justify-content: flex-end;
+  justify-content: flex-start;
+  gap: 3px;
   min-height: var(--erp-control-height);
   padding: 0 10px;
   border: 1px dashed var(--erp-border);
@@ -4073,9 +4114,11 @@ html body #root .accepted-derived {
 /* Voucher source rows: the two compact controls sit in fixed tracks right
    after the last field instead of drifting across an auto-sized column. */
 @media (min-width: 701px) {
-  html body #root .tender-line { grid-template-columns: repeat(3, minmax(0, 1fr)) var(--erp-control-height) var(--erp-control-height); }
-  html body #root .tender-line:has(> label:nth-of-type(4)) { grid-template-columns: repeat(4, minmax(0, 1fr)) var(--erp-control-height) var(--erp-control-height); }
-  html body #root .tender-line:has(> label:nth-of-type(5)) { grid-template-columns: repeat(5, minmax(0, 1fr)) var(--erp-control-height) var(--erp-control-height); }
+  /* The account picker needs the room, the method and the amounts do not:
+     weighted tracks keep every source row aligned with the one above it. */
+  html body #root .tender-line { grid-template-columns: minmax(0, .95fr) minmax(0, 1.45fr) minmax(0, .85fr) var(--erp-control-height) var(--erp-control-height); }
+  html body #root .tender-line:has(> label:nth-of-type(4)) { grid-template-columns: minmax(0, .9fr) minmax(0, 1.3fr) minmax(0, .8fr) minmax(0, .8fr) var(--erp-control-height) var(--erp-control-height); }
+  html body #root .tender-line:has(> label:nth-of-type(5)) { grid-template-columns: minmax(0, .9fr) minmax(0, 1.2fr) minmax(0, .78fr) minmax(0, .78fr) minmax(0, .9fr) var(--erp-control-height) var(--erp-control-height); }
 }
 html body #root .tender-line > button.row-icon-button { justify-self: center; }
 /* Phones: the row becomes a two-column card, so the two squares share the last

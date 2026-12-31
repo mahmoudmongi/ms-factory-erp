@@ -93,9 +93,9 @@ assert.match(polish, /-webkit-overflow-scrolling:\s*touch/, "Tables must retain 
 
 
 const mobilePolish = readFileSync("src/ux-polish.css", "utf8");
-assert.match(mobilePolish, /--mobile-control-height:\s*38px/, "Mobile controls must use a compact consistent height");
+assert.match(mobilePolish, /--mobile-control-height:\s*30\.4px/, "Mobile controls must use the 20%-smaller compact height (38px -> 30.4px)");
 assert.match(mobilePolish, /button, \.primary-button, \.catalog-button[\s\S]*?min-height:\s*var\(--mobile-control-height\)/, "Primary and secondary actions must share compact mobile sizing");
-assert.match(mobilePolish, /\.menu-toggle, .theme-toggle, .icon-button[\s\S]*?width:\s*36px/, "Icon actions must not expand to full-width mobile buttons");
+assert.match(mobilePolish, /\.menu-toggle, .theme-toggle, .icon-button[\s\S]*?width:\s*var\(--mobile-touch-target\)/, "Icon actions must not expand to full-width mobile buttons");
 assert.doesNotMatch(mobilePolish, /button\[aria-label\][^{]*\{[^}]*width:\s*36px/, "Labeled buttons must never be squeezed to a fixed square width on mobile");
 assert.match(mobilePolish, /td button\.catalog-button:not\(\.icon-only-action\)\s*\{[^}]*width:\s*auto !important/, "Labeled table action buttons must keep their natural width");
 assert.match(mobilePolish, /\.catalog-form, \.form-grid[\s\S]*?grid-template-columns:\s*minmax\(0, 1fr\) !important/, "Complex forms must collapse into a readable mobile column");
@@ -129,7 +129,7 @@ assert.match(app, /el\.dataset\.mobileEmpty="true"/, "Empty body/footer cells mu
 assert.match(mobilePolish, /tfoot th\[data-label\]::before[\s\S]{0,120}content:\s*attr\(data-label\) ": "/, "Mobile footer cells must print their column label before the value");
 assert.match(mobilePolish, /td\[data-mobile-empty="true"\][\s\S]{0,80}display:\s*none !important/, "Flagged empty cells must be hidden on phones");
 assert.match(mobilePolish, /\.product-name-link,\s*html body #root \.balance-value-link \{[\s\S]{0,80}min-height:\s*38px/, "Row-opening name buttons must reach a 38px tap target on phones");
-assert.match(mobilePolish, /\.table-col-picker-button \{ min-height:\s*38px/, "The column chooser button must not stay a 28px tap target on phones");
+assert.match(mobilePolish, /\.table-col-picker-button \{ min-height:\s*var\(--mobile-touch-target\)/, "The column chooser button must not stay a 28px tap target on phones");
 assert.match(mobilePolish, /tbody td > \.type-chip[\s\S]{0,120}justify-self:\s*start/, "Status chips inside mobile cards must hug their text instead of stretching across the value column");
 assert.match(mobilePolish, /input\[type="radio"\] \{ min-width:\s*20px; min-height:\s*20px; \}/, "Checkboxes and radios must be at least 20px on phones");
 assert.match(mobilePolish, /\.report-tabs \{[\s\S]{0,80}scrollbar-width:\s*none/, "The reports tab strip must hide its horizontal scrollbar like the other swipe rows");
