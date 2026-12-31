@@ -769,6 +769,10 @@ React 19 + Vite SPA (`src/`), Supabase/Postgres (`supabase/migrations/`, 498 fil
 - Chromium lays out a wrapping label at its *one-line* height inside grid/flex lines, so
   "let the box grow" CSS (`height:auto`, `align-self:start`, `grid-auto-rows`, wrapping the
   label in a span) does not fix overflow. Only "never wrap inside the control" is stable.
+- Production deploy is only via `production-deploy.yml` (workflow_dispatch on main): it rebuilds with
+  the production Supabase env, refuses Test refs, verifies the live asset and tags `prod-YYYYMMDD-HHMM`.
+  Verify the result read-only by fetching the live `/assets/index-*.css` (the CSS is a separate asset,
+  not in the JS bundle) and grepping for the new rules; never sign in to production with Test creds.
 - Reusable verification trick: inject preferences via localStorage
   (`ms-factory-dashboard-shortcuts`, `ms-factory-language`, `ms-factory-density`) instead of
   writing `ui_preferences` on Test.
