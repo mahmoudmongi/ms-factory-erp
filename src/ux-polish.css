@@ -539,7 +539,10 @@ html body #root button:focus-visible,
 html body #root a:focus-visible,
 html body #root [role="button"]:focus-visible,
 html body #root input:focus-visible,
-html body #root select:focus-visible,
+html body #root select:focus-visible {
+  outline: 2px solid var(--erp-focus);
+  outline-offset: 2px;
+}
 /* Design System §6 — the notes field closes every form: same width, same
    minimum height, same spacing on every screen (one owner: .form-notes). */
 html body #root .form-notes {

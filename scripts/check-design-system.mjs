@@ -64,6 +64,15 @@ const ruleBlocks = (source) => {
   while ((match = re.exec(source))) blocks.push({ selector: match[1].trim().replace(/\s+/g, " "), body: match[2] });
   return blocks;
 };
+// ── 3b. .form-notes owns its full-width rule alone. A comma group with focus
+// selectors would give every focused input width:100% and reflow toolbars.
+for (const { selector, body } of ruleBlocks(css.replace(/\/\*[\s\S]*?\*\//g, ""))) {
+  const parts = selector.split(",").map((part) => part.trim()).filter(Boolean);
+  if (!parts.some((part) => /\.form-notes$/.test(part))) continue;
+  assert.equal(parts.length, 1, `"${selector}" groups .form-notes with other selectors — keep its layout rule separate`);
+  assert.match(body, /grid-column\s*:\s*1\s*\/\s*-1/, "the .form-notes rule must own grid-column: 1 / -1");
+  assert.match(body, /width\s*:\s*100%/, "the .form-notes rule must own width: 100%");
+}
 for (const file of LAYERS) {
   for (const { selector, body } of ruleBlocks(readFileSync(file, "utf8"))) {
     const heights = [...body.matchAll(/min-height\s*:\s*(\d+(?:\.\d+)?)px/g)].map((m) => Number(m[1]));
