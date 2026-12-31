@@ -836,3 +836,9 @@
 - **الاختبارات:** `npm run typecheck` ✅ · `MSF_ALLOW_QA_TEST_DATABASE=1 npm run check:all` ✅ · `npm run build` ✅.
 - **النشر:** لم يُنشر بعد؛ الإصلاح واجهة ويحتاج نشر الحزمة على البيئة التي تظهر فيها الشاشة.
 - **تحديث النشر:** نُشرت الحزمة على **معاينة التطوير** فقط: Worker `ms-factory-erp-dev`، Version ID `7831a275-b8d3-451c-8383-34d38aa10c44`، والحزمة `assets/TreasuryPage-BHTQEBiI.js` تحتوي استعلام `cash_documents` الجديد. **الإنتاج لم يُنشر بعد** وما زال على الحزمة القديمة، ويحتاج موافقة صريحة لتشغيل `production-deploy.yml`.
+
+## 2026-12-31 — نشر إصلاح تكرار السندات على الإنتاج (بموافقة المالك)
+- **الأمر:** `production-deploy.yml` (workflow_dispatch على `main` = `5751858`) — Run `53021651990` = **success**.
+- **الحزمة الحية:** `assets/index-B6mzojbx.js`، وشاشة الخزينة `assets/TreasuryPage-BJZOp-_8.js` تحتوي استعلام `cash_documents` الجديد. الحزمة تحتوي مشروع الإنتاج `zscquwqjcjdzswbwzvsc` ولا تحتوي `kgnucuzqiauufyiageez`.
+- **الوسم:** `prod-20261231-1901` على `5751858` (نقطة رجوع معروفة).
+- **الأثر:** شاشة السندات لا تعرض القيد المستورد كصف ثانٍ عندما يكون له سند `cash_documents`؛ لا حذف ولا تعديل على أي قيد أو سند. لم تُجرَ أي هجرة أو تعديل بيانات على الإنتاج.
