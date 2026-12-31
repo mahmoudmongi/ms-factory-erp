@@ -890,7 +890,7 @@
 - [x] `typecheck` ✅ · `check:all` (81) ✅ · `build` ✅ · فحص Chromium فعلي على 1440/1080/900/800/761.
 
 **متبقي (خارج هذه الجلسة):**
-- [ ] نشر Production لهذه الجلسة (ينفّذ في نهاية الجلسة عبر `production-deploy.yml` ويُسجّل Run/الوسم/الحزمة).
+- [x] نشر Production لهذه الجلسة عبر `production-deploy.yml` (Run `53048658061`، وسم `prod-20261231-2230`).
 - [ ] UAT وتوقيع المالك، مصالحة سجل الهجرات التاريخي، تنظيف QA، P2-7، وبوابة NOT READY.
 
 ### 4) تغييرات قاعدة البيانات
@@ -908,3 +908,11 @@
 - قائمة اقتراحات المتصفح في البحث **مطلوبة** ولا تُعطّل؛ الحل كان فصل قاعدة `.form-notes` عن `:focus-visible` وليس منع الاقتراحات.
 - حقول اللمس تبقى 16px دفاعيًا لمنع تكبير iOS/iPadOS، لكن سبب مشكلة الكمبيوتر كان CSS وليس التكبير.
 - نشر Production حصريًا عبر `production-deploy.yml` (workflow_dispatch) من `main`؛ لا نشر محلي بحزمة Test.
+
+### 7) نتيجة نشر Production
+- **Run:** `53048658061` — **success** على `main` = `7b3569aa` (workflow_dispatch).
+- **الوسم:** `prod-20261231-2230` على `7b3569aa` (نقطة رجوع).
+- **Worker:** `ms-factory-erp` — Version ID `6f03c4d0-56f4-40bd-94d0-74d4795961af`، Deployment ID `670bf22f-b97a-4e1f-a941-8a50c0a93c4d`.
+- **الحزمة الحية:** `assets/index-wqZ4pfWO.js` + `assets/index-OeftKIu9.css`؛ حزمة الحسابات `AccountingPage-BMdmX4wq.js` تحتوي «تعديل الحساب»، وحزمة الإعدادات `SettingsPage-DK55ehes.js` تحتوي «نوع أساسي — ثابت»، وCSS تحتوي فصل `.form-notes` وحدود `focus-visible`.
+- **فحص المشروع:** الحزمة تحتوي `zscquwqjcjdzswbwzvsc` مرة واحدة و0 إشارة إلى `kgnucuzqiauufyiageez`.
+- **قاعدة البيانات:** لا هجرة ولا تعديل بيانات على Production في هذه الجلسة.
