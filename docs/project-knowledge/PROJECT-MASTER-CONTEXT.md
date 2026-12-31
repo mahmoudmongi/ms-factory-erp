@@ -37,8 +37,9 @@ Edge: `deno install --config supabase/functions/deno.json` ثم `deno check --co
 |---|---|---|
 | ref | `zscquwqjcjdzswbwzvsc` | `kgnucuzqiauufyiageez` |
 | Worker | `ms-factory-erp` | `ms-factory-erp-dev` |
-| الحالة | بيانات تشغيل حقيقية · نسخ B2 يومي | ⚠️ غير قابل للاتصال من بيئة العمل الحالية |
-> ⚠️ **`TEST_DATABASE_URL` و`PRODUCTION_DATABASE_URL` يشيران حاليًا لنفس مشروع الإنتاج.** لا تشغّل أي سكربت «اختبار» محلي قبل إصلاح ذلك (`11-ISSUES-RISKS.md` SEC-01).
+| الحالة | بيانات تشغيل حقيقية · نسخ B2 يومي | قابل للاتصال من بيئة العمل (pooler) |
+> ✅ **تحقق 2026-12-31:** `TEST_DATABASE_URL` يشير إلى `kgnucuzqiauufyiageez` و`PRODUCTION_DATABASE_URL` إلى `zscquwqjcjdzswbwzvsc` (مشروعان مختلفان، عبر pooler). يبقى `check:env-isolation` شرطًا قبل أي migration.
+> **تحديث واجهة 2026-12-31:** محرر الحساب الكامل ومزامنة اسم الخزينة/البنك/المحفظة، وقفل الأنواع النظامية للأصناف، وإصلاح `focus-visible` الذي كان يوسّع حقول البحث. لا تغيير في المخطط أو الدوال في هذه الجلسة.
 
 ## 5) حالة مقيسة في 2026-12-25
 | البند | القيمة |
