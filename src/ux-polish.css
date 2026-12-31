@@ -340,10 +340,11 @@ html[data-theme="dark"] .catalog-modal h2, html[data-theme="dark"] .catalog-moda
 /* Final control normalization: native selects and text inputs must share one
    component geometry across every module, not only report/catalog forms. */
 :root {
-  /* One geometry for every text field, select, date picker and row control.
-     The invoice "الإجمالي" cell is the reference height: 36px keeps the value
-     readable at 14px/21px line-height while every screen lines up. */
-  --erp-control-height: 36px;
+  /* One geometry for every text field, select, date picker, button and row
+     control. The invoice total box ("الإجمالي") is the reference: both it and
+     every field now resolve to this single height, so no screen can show a
+     field taller or shorter than its neighbour. */
+  --erp-control-height: 44px;
   --erp-control-radius: 10px;
   --erp-control-bg: #fff;
 }
@@ -1857,7 +1858,7 @@ html body #root .one-step-line > button { justify-self: end; padding: 5px 10px; 
    stacking and stretching the invoice line to double height. */
 html body #root .one-step-line .one-step-discount {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 58px;
+  grid-template-columns: minmax(0, 1fr) 84px;
   gap: 6px;
   align-items: center;
 }
@@ -2850,23 +2851,17 @@ html[data-theme="dark"] .dashboard-shortcuts-row .dashboard-shortcut:nth-child(6
     gap: 12px;
   }
   html body #root .invoice-entry-modal .invoice-total-row .invoice-net-total { margin-top: 0; }
+  /* Sales and purchase lines share one shape: item, unit, [variant], qty,
+     price, discount (amount + %), line total, then the two square controls.
+     Counting labels (not all children) keeps the template stable no matter how
+     many buttons the row carries. */
   html body #root .invoice-entry-modal .one-step-line {
-    grid-template-columns: minmax(180px, 2.2fr) repeat(3, minmax(0, 1fr)) minmax(118px, 1.1fr) minmax(96px, auto);
+    grid-template-columns: minmax(196px, 2.1fr) minmax(96px, .82fr) minmax(84px, .72fr) minmax(96px, .84fr) minmax(224px, 1.5fr) minmax(104px, .95fr) var(--erp-control-height) var(--erp-control-height);
   }
-  html body #root .invoice-entry-modal .one-step-line:has(> button:nth-child(7)) {
-    grid-template-columns: minmax(170px, 1.9fr) repeat(4, minmax(0, 1fr)) minmax(118px, 1fr) minmax(96px, auto);
+  html body #root .invoice-entry-modal .one-step-line:has(> label:nth-of-type(7)) {
+    grid-template-columns: minmax(168px, 1.8fr) minmax(88px, .74fr) minmax(84px, .7fr) minmax(78px, .66fr) minmax(88px, .74fr) minmax(214px, 1.45fr) minmax(100px, .9fr) var(--erp-control-height) var(--erp-control-height);
   }
   html body #root .invoice-entry-modal .one-step-line > label:first-child { grid-column: auto; }
-  /* Purchase lines add unit (always) and variant (when the item has sizes) to
-     the sales layout — quantity/accepted/price/line total stay on the same row
-     instead of wrapping under the item picker. The last two tracks are the
-     compact add/remove squares, pinned at 30px so they hug the row. */
-  html body #root .invoice-entry-modal.purchase-entry-modal .one-step-line:has(> button:nth-child(8)) {
-    grid-template-columns: minmax(170px, 1.9fr) minmax(92px, .8fr) minmax(84px, .72fr) minmax(96px, .82fr) minmax(186px, 1.5fr) minmax(112px, 1fr) var(--erp-control-height) var(--erp-control-height);
-  }
-  html body #root .invoice-entry-modal.purchase-entry-modal .one-step-line:has(> button:nth-child(9)) {
-    grid-template-columns: minmax(150px, 1.7fr) minmax(84px, .72fr) minmax(92px, .8fr) minmax(78px, .68fr) minmax(88px, .76fr) minmax(186px, 1.5fr) minmax(104px, .95fr) var(--erp-control-height) var(--erp-control-height);
-  }
   /* Manufacturing order entry and returns entry reuse the invoice one-step
      row with their own cell counts: item, [variant], qty, price, discount,
      remove — and product text, qty, [accepted, rejected] or unit cost. */
@@ -2894,7 +2889,7 @@ html[data-theme="dark"] .dashboard-shortcuts-row .dashboard-shortcut:nth-child(6
   /* Remove-line action spans the row and aligns to the card edge. */
   /* The add and remove squares share one line at the end of the card instead
      of stacking as two full-width bars. */
-  html body #root .invoice-entry-modal .one-step-line > button { grid-column: auto; justify-self: stretch; }
+  html body #root .invoice-entry-modal .one-step-line > button.row-icon-button { grid-column: auto; justify-self: center; }
   /* Returns lines start with a product text block (not a label): it spans
      the card like the invoice item picker on phones. */
   html body #root .invoice-entry-modal.return-entry-modal .one-step-line > div:first-child { grid-column: 1 / -1; }
@@ -2902,7 +2897,9 @@ html[data-theme="dark"] .dashboard-shortcuts-row .dashboard-shortcut:nth-child(6
     flex-direction: row;
     align-items: center;
     margin-top: 0;
-    padding: 10px 12px;
+    padding: 0 12px;
+    height: var(--erp-control-height);
+    min-height: var(--erp-control-height);
   }
   html body #root .invoice-entry-modal .invoice-net-total strong { font-size: 16px; }
 }
@@ -3927,18 +3924,39 @@ html body #root .catalog-button.row-icon-button {
   flex: 0 0 auto;
   transition: color .15s ease, background-color .15s ease, border-color .15s ease;
 }
-html body #root .catalog-button.row-icon-button > svg { flex: 0 0 auto; display: block; margin: auto; }
-html body #root .catalog-button.row-icon-button:hover:not(:disabled) {
+html body #root .catalog-button.row-icon-button > svg {
+  flex: 0 0 auto;
+  display: block;
+  margin: auto;
+  width: 18px;
+  height: 18px;
+  stroke-width: 2.4;
+}
+/* Add reads as the primary action at rest, not only on hover. */
+html body #root .catalog-button.row-icon-button:not(.is-danger) {
   color: var(--erp-primary);
+  border-color: color-mix(in srgb, var(--erp-primary) 32%, var(--erp-border));
+  background: color-mix(in srgb, var(--erp-primary) 8%, var(--erp-surface));
+}
+html body #root .catalog-button.row-icon-button:hover:not(:disabled) {
+  color: #fff;
   border-color: var(--erp-primary);
-  background: var(--erp-primary-soft);
+  background: var(--erp-primary);
+  transform: translateY(-1px);
+  box-shadow: 0 4px 10px rgba(31, 84, 209, .22);
 }
 /* Destructive twin: the × reads as a warning even before it is hovered. */
-html body #root .catalog-button.row-icon-button.is-danger { color: var(--erp-danger-text); }
+html body #root .catalog-button.row-icon-button.is-danger {
+  color: var(--erp-danger-text);
+  border-color: color-mix(in srgb, var(--erp-danger-text) 34%, var(--erp-border));
+  background: color-mix(in srgb, var(--erp-danger-text) 8%, var(--erp-surface));
+}
 html body #root .catalog-button.row-icon-button.is-danger:hover:not(:disabled) {
   color: #fff;
   border-color: var(--erp-danger-text);
   background: var(--erp-danger-text);
+  transform: translateY(-1px);
+  box-shadow: 0 4px 10px rgba(190, 42, 60, .24);
 }
 html[data-theme="dark"] body #root .catalog-button.row-icon-button.is-danger:hover:not(:disabled) { color: #2a1218; }
 html body #root .catalog-button.row-icon-button:focus-visible {
@@ -4000,8 +4018,8 @@ html body #root .one-step-line .line-total-cell strong {
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  min-height: 36px;
-  padding: 0 8px;
+  min-height: var(--erp-control-height);
+  padding: 0 10px;
   border: 1px dashed var(--erp-border);
   border-radius: 7px;
   background: var(--erp-surface-soft);
@@ -4011,6 +4029,46 @@ html body #root .one-step-line .line-total-cell strong {
   white-space: nowrap;
 }
 html[data-theme="dark"] body #root .one-step-line .line-total-cell { color: var(--erp-muted); }
+
+/* Net movement under the gross total: quieter than the main total so the
+   voucher still reads "amount" first, with the bank deduction second. */
+html body #root .document-detail-total.voucher-net-total {
+  margin-top: 6px;
+  border-style: dashed;
+  font-size: 12.5px;
+}
+html body #root .document-detail-total.voucher-net-total strong { font-size: 15px; }
+
+/* Voucher totals: the fee and the net bank movement sit under the source
+   total as label/value pairs instead of stretching across one flex row. */
+html body #root .tender-total {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px 12px;
+}
+html body #root .tender-total .tender-fee-line { color: var(--erp-muted); font-size: 12.5px; }
+html body #root .tender-total .tender-fee-value {
+  color: var(--erp-text);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+/* Inline validation under a single field (fees above the source amount). */
+html body #root label.has-error > .field-error { margin-top: 4px; display: block; }
+html body #root label.has-error :is(input, select) { border-color: var(--erp-danger-text) !important; }
+/* Accepted quantity is derived from received − rejected, so it is shown as a
+   value rather than a third box the user could set inconsistently. */
+html body #root .accepted-derived {
+  display: flex;
+  align-items: center;
+  min-height: var(--erp-control-height);
+  padding: 0 10px;
+  border: 1px dashed var(--erp-border);
+  border-radius: 7px;
+  background: var(--erp-surface-soft);
+  font-variant-numeric: tabular-nums;
+}
 
 /* Voucher source rows: the two compact controls sit in fixed tracks right
    after the last field instead of drifting across an auto-sized column. */

@@ -52,14 +52,23 @@ export default function TooltipLayer() {
     };
 
     const onEnter = (event: Event) => {
-      const target = (event.target as HTMLElement | null)?.closest?.("[data-tooltip]") as HTMLElement | null;
+      const origin = (event.target as HTMLElement | null)?.closest?.("[data-tooltip], [title]") as HTMLElement | null;
+      if (!origin) return;
+      // Native `title` hints are drawn by the browser and cannot be clamped to
+      // the viewport, so the first hover adopts the text and removes it.
+      // Keyboard focus keeps the native title so assistive tech still reads it.
+      if (event.type === "pointerover" && !origin.dataset.tooltip && origin.title.trim()) {
+        origin.dataset.tooltip = origin.title;
+        origin.removeAttribute("title");
+      }
+      const target = origin.dataset.tooltip ? origin : null;
       if (!target || target === anchor) return;
       window.clearTimeout(timer);
       timer = window.setTimeout(() => show(target), event.type === "focusin" ? 0 : 260);
     };
 
     const onLeave = (event: Event) => {
-      const target = (event.target as HTMLElement | null)?.closest?.("[data-tooltip]");
+      const target = (event.target as HTMLElement | null)?.closest?.("[data-tooltip], [title]");
       if (!target) return;
       if (event.type === "focusout" || target === anchor) hide();
     };
