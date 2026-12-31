@@ -776,3 +776,16 @@ React 19 + Vite SPA (`src/`), Supabase/Postgres (`supabase/migrations/`, 498 fil
 - Reusable verification trick: inject preferences via localStorage
   (`ms-factory-dashboard-shortcuts`, `ms-factory-language`, `ms-factory-density`) instead of
   writing `ui_preferences` on Test.
+
+## UI fix session (2026-12-31)
+- Account edit is the full chart editor for every row; the old name-only treasury modal is gone.
+  Changing an account name also updates the linked `cash_boxes`/`bank_accounts`/`wallet_accounts`
+  name (bank columns are `bank_name_ar/en`, not `name_ar/en`).
+- `product_types` system rows are immutable by RLS (`is_system=true`); the UI labels them
+  «نوع أساسي — ثابت» and only custom rows get edit/toggle/delete. Do not offer edit on system rows
+  unless a migration adds a guarded rename path.
+- Search fields expanding on focus was a CSS grouping bug: `.form-notes { grid-column:1/-1;
+  width:100% }` was accidentally grouped with `:focus-visible` selectors. Keep `.form-notes`
+  standalone; `check-design-system` now guards it. Browser autocomplete suggestions are wanted.
+- Production deployed at tag `prod-20261231-2230` (commit 7b3569aa), live assets
+  `index-wqZ4pfWO.js` + `index-OeftKIu9.css`; no DB changes in this UI-only session.
