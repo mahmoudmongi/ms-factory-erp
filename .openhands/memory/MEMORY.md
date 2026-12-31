@@ -766,9 +766,9 @@ React 19 + Vite SPA (`src/`), Supabase/Postgres (`supabase/migrations/`, 498 fil
 - Phone dashboard quick actions sit in **two equal columns** (`repeat(2, minmax(0,1fr))`) with the
   lone last chip spanning the row (`:last-child:nth-child(odd)`); dashboard scoped only. The old
   fixed 3-across contract is gone on purpose — it squeezed labels into 119px cells.
-- Chromium lays out a wrapping label at its *one-line* height inside grid/flex lines, so
-  "let the box grow" CSS (`height:auto`, `align-self:start`, `grid-auto-rows`, wrapping the
-  label in a span) does not fix overflow. Only "never wrap inside the control" is stable.
+- Corrected 2026-12-31: a wrapped label only escapes the box while the control has a locked
+  `height`. With `min-height` only, a grid track DOES grow (measured: English chips 45px, text
+  inside). The earlier "box can never grow" conclusion was an artifact of the geometry lock.
 - Production deploy is only via `production-deploy.yml` (workflow_dispatch on main): it rebuilds with
   the production Supabase env, refuses Test refs, verifies the live asset and tags `prod-YYYYMMDD-HHMM`.
   Verify the result read-only by fetching the live `/assets/index-*.css` (the CSS is a separate asset,
@@ -789,3 +789,14 @@ React 19 + Vite SPA (`src/`), Supabase/Postgres (`supabase/migrations/`, 498 fil
   standalone; `check-design-system` now guards it. Browser autocomplete suggestions are wanted.
 - Production deployed at tag `prod-20261231-2230` (commit 7b3569aa), live assets
   `index-wqZ4pfWO.js` + `index-OeftKIu9.css`; no DB changes in this UI-only session.
+## Current state (2026-12-31, end of day)
+- Production latest: tag `prod-20261231-2230` (commit 7b3569aa), assets `index-wqZ4pfWO.js` +
+  `index-OeftKIu9.css`. Earlier the same day `prod-20261231-1637` shipped the §18 button-containment
+  + two-column quick actions (`index-Cv4E7iNq.js` + `index-DDSP-rDG.css`); tags `-1901` and `-1919`
+  followed it.
+- Preview `ms-factory-erp-dev` was last deployed by me with the §18 round (version `c6f31f9b…`,
+  `index-D9PZ322e.js`); later dev deploys exist (touch-zoom, treasury) — re-read the Worker version
+  before quoting one.
+- No migrations or data writes in any of these UI sessions; Test and Production schemas unchanged.
+- Open items: owner phone acceptance of the two-column quick actions; production write-UAT needs
+  explicit approval.
