@@ -120,6 +120,7 @@
 - أزرار دلالية موحّدة: تصدير Excel أخضر فاتح (`.export-excel-button`)، مسح الفلاتر وردي (`.clear-filters-button`)، الخروج وردي نهاراً/أحمر ليلاً (`.signout-button`)، المحدد النشط أزرق صلب بنص أبيض (`.selected`)، حفظ/إضافة/ترحيل (`.primary`). المستندات: طباعة ← مشاركة PDF ← إغلاق بنصوص صريحة لا أيقونة فقط.
 - **CSS مالك واحد** لكل (`@media`+selector+property): لا إعلان مظلَّل ولا تكرار داخل `src/ux-polish.css`، ولا طبقة رابعة. ترتيب التحميل: `styles.css` ← `mobile-ux-overrides.css` ← `ux-polish.css`. `check:css-conflicts` شرط للدمج.
 - واجهة مضغوطة: الجدول يبدأ ~280–380px على المكتب، الحقول 2–4 أعمدة، أرقام مالية `tabular-nums` بعشريات ثابتة. نقطة الهاتف 760px (كروت/إجماليات مثبتة/safe-area) — اختبر 390px و902px و1440px. الخط Times New Roman وبدائله؛ تغييره يحتاج موافقة صريحة.
+- **قوائم الاختيار على الهاتف (`docs/DESIGN_FOUNDATION.md` §17):** كل Combobox/Searchable Select يفتح على **لمسة مكتملة** فقط (حركة < 10px ومدة < 700ms عبر `src/lib/tapIntent.ts`)، لا على `pointerdown`/`touchstart` ولا على `focus` الناتج عن لمس، والتمرير فوقه لا يفتحه ولا يُمنع. أي مكوّن اختيار جديد يستخدم `useTapGesture`، و`check:design-system` يفشل عند مخالفة ذلك.
 - أي نص جديد يُضاف إلى `translations.ar` و`translations.en` معاً في `src/i18n.ts` (`TranslationKey = keyof typeof translations.ar`)؛ كل سطح جديد يُضاف لقواعد `html[data-theme="dark"]`؛ الثيم في `localStorage` تحت `ms-factory-theme`. لا تغيّر سلوك وظيفة أثناء تحسين شكلها ولا تحذف وظيفة قائمة لإعادة تصميمها.
 
 ## الوكلاء الفرعيون (`.opencode/agents/`)

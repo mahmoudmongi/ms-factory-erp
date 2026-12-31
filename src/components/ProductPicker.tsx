@@ -2,6 +2,7 @@ import { useId, useRef, useState } from "react";
 import { ChevronDown, X } from "lucide-react";
 import type { Language } from "../i18n";
 import { dedupeOptions, filterOptions, noResultsText, stepHighlight, tabCommitTarget } from "./comboboxCore";
+import { useTapGesture } from "../lib/tapIntent";
 
 export type ProductPickerOption = { id: string; name: string; searchText?: string };
 
@@ -32,6 +33,11 @@ export default function ProductPicker({ products, value, onChange, onPick, place
   const [highlight, setHighlight] = useState(0);
   const [highlightTouched, setHighlightTouched] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+  // Opening on focus meant a touch that was really a scroll opened the list and
+  // raised the keyboard (docs/DESIGN_FOUNDATION.md §17). The list now opens on
+  // the completed tap, or on keyboard focus that no pointer produced.
+  const tap = useTapGesture(() => { setOpen(true); setHighlight(0); setHighlightTouched(false); });
   const filtered = filterOptions(dedupeOptions(products), value);
 
   function pick(product: ProductPickerOption) {
@@ -66,7 +72,11 @@ export default function ProductPicker({ products, value, onChange, onPick, place
         required={required}
         disabled={disabled}
         autoComplete="off"
-        onFocus={() => { setOpen(true); setHighlight(0); setHighlightTouched(false); }}
+        onFocus={() => { if (!tap.focusedByPointer()) { setOpen(true); setHighlight(0); setHighlightTouched(false); } }}
+        onPointerDown={tap.onPointerDown}
+        onPointerMove={tap.onPointerMove}
+        onPointerUp={tap.onPointerUp}
+        onPointerCancel={tap.onPointerCancel}
         onChange={e => { onChange(e.target.value); setOpen(true); setHighlight(0); setHighlightTouched(false); }}
         onBlur={() => {
           const input = inputRef.current;
@@ -74,6 +84,8 @@ export default function ProductPicker({ products, value, onChange, onPick, place
             // Some mobile browsers fire a transient blur while opening the
             // keyboard; keep the list if the field still owns focus.
             if (input && document.activeElement === input) return;
+            // A touch inside the list must not dismiss it mid-gesture.
+            if (listRef.current?.contains(document.activeElement)) return;
             setOpen(false);
             setHighlightTouched(false);
           }, 140);
@@ -123,7 +135,7 @@ export default function ProductPicker({ products, value, onChange, onPick, place
         </button>
       )}
       {open && (
-        <div id={listboxId} className="product-picker-list" role="listbox" aria-label={ariaLabel}>
+        <div ref={listRef} id={listboxId} className="product-picker-list" role="listbox" aria-label={ariaLabel}>
           {filtered.length ? filtered.map((p, i) => (
             <button id={`${listboxId}-option-${i}`} key={p.id} type="button" role="option" aria-selected={i === highlight}
               className={i === highlight ? "active" : ""}

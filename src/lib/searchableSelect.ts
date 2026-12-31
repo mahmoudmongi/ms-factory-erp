@@ -16,8 +16,15 @@ type PopupItem = {
   disabled: boolean;
 };
 
+import { isTapAborted, tapStart, type TapStart } from "./tapIntent";
+
 let installed = false;
 let activeSelect: HTMLSelectElement | null = null;
+let tapBegin: TapStart | null = null;
+let tapSelect: HTMLSelectElement | null = null;
+// A tap opens the list on pointerup, but iOS opens its native picker on the
+// touchend that follows: keep cancelling it for a moment after the tap.
+let pickerGuardUntil = 0;
 let popup: HTMLDivElement | null = null;
 let searchInput: HTMLInputElement | null = null;
 let optionsBox: HTMLDivElement | null = null;
@@ -282,6 +289,7 @@ function stopObserver() {
 function close(restoreFocus: boolean) {
   const select = activeSelect;
   activeSelect = null;
+  forgetTap();
   queryActive = false;
   stopObserver();
   if (popup) {
@@ -350,23 +358,99 @@ function selectFromEvent(target: EventTarget | null) {
   return target;
 }
 
+function forgetTap() {
+  tapBegin = null;
+  tapSelect = null;
+}
+
+/** One deliberate tap on a select: open its list, or close it if already open. */
+function openFromTap(select: HTMLSelectElement, e: Event) {
+  // The browser's native picker must never open over the searchable list.
+  e.preventDefault();
+  e.stopPropagation();
+  if (activeSelect === select) close(true);
+  else open(select);
+}
+
 function onPointerDown(e: Event) {
   const target = e.target instanceof Element ? e.target : null;
   if (activeSelect && popup && target && popup.contains(target)) return;
   const select = selectFromEvent(e.target);
   if (!select) {
+    forgetTap();
     if (activeSelect) close(false);
     return;
   }
   if (select.disabled) return;
-  // The browser's native picker must never open over the searchable list.
-  e.preventDefault();
-  e.stopPropagation();
-  if (activeSelect === select) {
-    close(true);
+  // Record only. Opening here (the old behaviour) fired while the finger was
+  // still down, so a scroll gesture over the field popped the list open and
+  // `preventDefault` blocked the scroll. Nothing is prevented now: the page
+  // keeps scrolling, and the list opens on the completed tap below.
+  tapBegin = tapStart(e as PointerEvent);
+  tapSelect = select;
+}
+
+function onPointerMove(e: Event) {
+  if (tapBegin && isTapAborted(tapBegin, e as PointerEvent)) forgetTap();
+}
+
+function onPointerUp(e: Event) {
+  const select = selectFromEvent(e.target);
+  const tapped = select !== null && select === tapSelect && !select.disabled
+    && tapBegin !== null && !isTapAborted(tapBegin, e as PointerEvent);
+  forgetTap();
+  if (!select || !tapped) return;
+  pickerGuardUntil = Date.now() + 500;
+  openFromTap(select, e);
+}
+
+function onPointerCancel() {
+  forgetTap();
+}
+
+// iOS opens the native picker on touchend, where a pointerup preventDefault is
+// too early to cancel it. A tap is cancelable; a scroll gesture is not.
+function onTouchEnd(e: Event) {
+  if (!e.cancelable) return;
+  const select = selectFromEvent(e.target);
+  if (!select || select.disabled) return;
+  const touch = (e as TouchEvent).changedTouches[0];
+  const tapped = tapBegin !== null && select === tapSelect
+    && !!touch && !isTapAborted(tapBegin, touch);
+  forgetTap();
+  if (tapped || Date.now() < pickerGuardUntil) e.preventDefault();
+}
+
+function onTouchStart(e: Event) {
+  const select = selectFromEvent(e.target);
+  const touch = (e as TouchEvent).changedTouches[0];
+  if (!select || select.disabled || !touch) return;
+  tapBegin = tapStart(touch);
+  tapSelect = select;
+}
+
+/** Engines without PointerEvent: a mouse press is already a completed gesture. */
+function onLegacyMouseDown(e: Event) {
+  const target = e.target instanceof Element ? e.target : null;
+  if (activeSelect && popup && target && popup.contains(target)) return;
+  const select = selectFromEvent(e.target);
+  if (!select) {
+    forgetTap();
+    if (activeSelect) close(false);
     return;
   }
-  open(select);
+  if (select.disabled) return;
+  openFromTap(select, e);
+}
+
+function onLegacyTouchEnd(e: Event) {
+  if (!tapBegin) return;
+  const select = selectFromEvent(e.target);
+  const touch = (e as TouchEvent).changedTouches[0];
+  const tapped = select !== null && select === tapSelect && !select.disabled
+    && !!touch && !isTapAborted(tapBegin, touch);
+  forgetTap();
+  if (select && tapped && e.cancelable) openFromTap(select, e);
 }
 
 function onClick(e: Event) {
@@ -375,6 +459,8 @@ function onClick(e: Event) {
   if (select.disabled) return;
   e.preventDefault();
   e.stopPropagation();
+  // Fallback for engines without pointer events, and the only path for a
+  // keyboard-generated click. Already-open is a no-op, never a close.
   if (activeSelect !== select) open(select);
 }
 
@@ -401,9 +487,15 @@ function install() {
   installed = true;
   if ("PointerEvent" in window) {
     document.addEventListener("pointerdown", onPointerDown, true);
+    document.addEventListener("pointermove", onPointerMove, true);
+    document.addEventListener("pointerup", onPointerUp, true);
+    document.addEventListener("pointercancel", onPointerCancel, true);
+    document.addEventListener("touchend", onTouchEnd, true);
   } else {
-    document.addEventListener("mousedown", onPointerDown, true);
-    document.addEventListener("touchstart", onPointerDown, true);
+    document.addEventListener("mousedown", onLegacyMouseDown, true);
+    document.addEventListener("touchstart", onTouchStart, true);
+    document.addEventListener("touchmove", onPointerMove, true);
+    document.addEventListener("touchend", onLegacyTouchEnd, true);
   }
   document.addEventListener("click", onClick, true);
   document.addEventListener("keydown", onKeyDown, true);

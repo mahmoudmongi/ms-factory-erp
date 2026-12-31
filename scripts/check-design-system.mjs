@@ -1,7 +1,8 @@
-// Design System contract — docs/DESIGN_FOUNDATION.md §§11–14.
+// Design System contract — docs/DESIGN_FOUNDATION.md §§11–14 + §17.
 // The design decisions are only official if the build refuses to drift from
 // them: control heights resolve to one token, hover is limited to icon-only
-// controls and pointer-navigation rows, and every notes field uses FormNotes.
+// controls and pointer-navigation rows, every notes field uses FormNotes, and
+// no selection control opens on pointerdown or on touch-driven focus.
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
@@ -18,6 +19,7 @@ for (const section of [
   "## 13) النماذج والمودالات (ترتيب الحقول الإلزامي)",
   "## 14) الفلاتر وترتيب الأقسام",
   "## 15) الحراسة الآلية",
+  "## 17) Mobile Touch Interaction Standards",
 ]) {
   assert.ok(doc.includes(section), `Design System document is missing "${section}"`);
 }
@@ -127,4 +129,37 @@ for (const file of ["AGENTS.md", "PROJECT_RULES.md"]) {
   assert.ok(readFileSync(file, "utf8").includes("DESIGN_FOUNDATION.md"), `${file} must reference docs/DESIGN_FOUNDATION.md as the binding design standard`);
 }
 
-console.log("Design System contract passed: tokens, control heights, hover policy, FormNotes and rule references are all in line.");
+// ── 8. Mobile touch standards (§17): a selection list opens on a completed tap.
+const tapSource = readFileSync("src/lib/tapIntent.ts", "utf8");
+assert.match(tapSource, /TAP_MOVE_LIMIT\s*=\s*\d+/, "tapIntent must define the movement threshold");
+assert.match(tapSource, /TAP_TIME_LIMIT\s*=\s*\d+/, "tapIntent must define the press-time limit");
+assert.match(tapSource, /pointercancel/i, "tapIntent must drop a tap when the browser takes the gesture for scrolling");
+
+const selectSource = readFileSync("src/lib/searchableSelect.ts", "utf8");
+assert.ok(selectSource.includes('from "./tapIntent"'), "searchableSelect must use the shared tap guard");
+const pointerDownBody = selectSource.slice(selectSource.indexOf("function onPointerDown"), selectSource.indexOf("function onPointerMove"));
+assert.ok(!/\bopen\(select/.test(pointerDownBody), "searchableSelect must not open on pointerdown — open on the completed tap (§17)");
+assert.ok(!/e\.preventDefault\(/.test(pointerDownBody), "searchableSelect must not preventDefault on pointerdown: that blocks page scrolling (§17)");
+assert.ok(selectSource.includes("function onPointerUp"), "searchableSelect must open on pointerup (a completed tap)");
+assert.ok(/pointercancel/.test(selectSource), "searchableSelect must cancel the pending tap when scrolling starts");
+
+for (const file of ["src/components/SearchSelect.tsx", "src/components/ProductPicker.tsx"]) {
+  const source = readFileSync(file, "utf8");
+  assert.ok(source.includes("useTapGesture"), `${file} must open through the shared tap gesture (§17)`);
+  assert.match(source, /focusedByPointer\(\)/, `${file} must not open on focus that a pointer produced (§17)`);
+  assert.match(source, /onPointerUp=\{tap\.onPointerUp\}/, `${file} must open on the completed pointer tap (§17)`);
+}
+
+// No file may open a list from the raw start of a press.
+for (const file of walk("src")) {
+  const source = readFileSync(file, "utf8");
+  const rawOpen = source.match(/on(?:PointerDown|TouchStart|MouseDown)=\{[^}]*setOpen\(true\)/);
+  assert.equal(rawOpen, null, `${file}: opening a list on press-start is forbidden — open on a completed tap (docs/DESIGN_FOUNDATION.md §17)`);
+  assert.equal(
+    /touch-action\s*:\s*none/.test(source) && file.endsWith(".css"),
+    false,
+    `${file}: touch-action:none is forbidden on page/field level — it kills natural scrolling (§17)`,
+  );
+}
+
+console.log("Design System contract passed: tokens, control heights, hover policy, FormNotes, mobile touch standards and rule references are all in line.");

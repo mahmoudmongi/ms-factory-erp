@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { ChevronDown, X } from "lucide-react";
 import type { Language } from "../i18n";
 import { dedupeOptions, filterOptions, noResultsText, stepHighlight, tabCommitTarget } from "./comboboxCore";
+import { useTapGesture } from "../lib/tapIntent";
 
 export type SearchSelectOption = { id: string; name: string; searchText?: string; meta?: string };
 
@@ -36,11 +37,16 @@ export default function SearchSelect({ value, onChange, options, placeholder, em
   const [text, setText] = useState(() => options.find(o => o.id === value)?.name || "");
   const focusedRef = useRef(false);
   const inputRef = useRef<HTMLInputElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
   // Blur restores the field after a short delay; read the committed id from a
   // ref so a pick made in the same keystroke (Tab) is not overwritten by the
   // stale value captured when the timeout was scheduled.
   const committedRef = useRef(value);
   committedRef.current = value;
+  // Opening on focus meant a touch that was really a scroll opened the list and
+  // raised the keyboard (docs/DESIGN_FOUNDATION.md §17). The list now opens on
+  // the completed tap, or on keyboard focus that no pointer produced.
+  const tap = useTapGesture(() => { setOpen(true); setHighlight(0); setHighlightTouched(false); });
 
   useEffect(() => {
     if (!focusedRef.current) setText(options.find(o => o.id === value)?.name || "");
@@ -100,7 +106,11 @@ export default function SearchSelect({ value, onChange, options, placeholder, em
         required={required}
         disabled={disabled}
         autoComplete="off"
-        onFocus={() => { focusedRef.current = true; setOpen(true); setHighlight(0); setHighlightTouched(false); }}
+        onFocus={() => { focusedRef.current = true; if (!tap.focusedByPointer()) { setOpen(true); setHighlight(0); setHighlightTouched(false); } }}
+        onPointerDown={tap.onPointerDown}
+        onPointerMove={tap.onPointerMove}
+        onPointerUp={tap.onPointerUp}
+        onPointerCancel={tap.onPointerCancel}
         onChange={e => handleText(e.target.value)}
         onBlur={() => {
           focusedRef.current = false;
@@ -109,6 +119,8 @@ export default function SearchSelect({ value, onChange, options, placeholder, em
             // Some mobile browsers fire a transient blur while opening the
             // keyboard; keep the list if the field still owns focus.
             if (input && document.activeElement === input) return;
+            // A touch inside the list must not dismiss it mid-gesture.
+            if (listRef.current?.contains(document.activeElement)) return;
             closeList();
             restoreCommitted();
           }, 140);
@@ -158,7 +170,7 @@ export default function SearchSelect({ value, onChange, options, placeholder, em
         </button>
       )}
       {open && (
-        <div id={listboxId} className="product-picker-list" role="listbox" aria-label={ariaLabel}>
+        <div ref={listRef} id={listboxId} className="product-picker-list" role="listbox" aria-label={ariaLabel}>
           {filtered.length ? filtered.map((o, i) => (
             <button id={`${listboxId}-option-${i}`} key={o.id} type="button" role="option" aria-selected={i === highlight}
               className={i === highlight ? "active" : ""}
