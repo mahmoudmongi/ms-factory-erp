@@ -67,10 +67,19 @@ assert.match(dashboardAggregates, /as base_value/, "Server ranking totals must b
 assert.match(dashboardAggregates, /\* coalesce\(nullif\(d\.exchange_rate, 0\), 1\) as base_value/, "Server ranking totals must multiply document lines by exchange_rate (base-currency normalization)");
 assert.ok(dashboard.includes("baseCurrency"), "Ranking charts must identify the currency used");
 
-// Mobile dashboard layout: shortcuts form a compact 3-across grid and the
-// financial indicator groups flatten into one continuous 2-column grid so an
-// odd group never leaves an empty half-row slot on phones.
-assert.match(readFileSync("src/ux-polish.css", "utf8"), /@media \(max-width: 760px\) \{\s*\.dashboard-shortcuts-row \{ display: grid; grid-template-columns: repeat\(3, minmax\(0, 1fr\)\); gap: 6px; \}/, "Dashboard quick actions must be three across on phones");
+// Mobile dashboard layout: quick actions are content-sized chips that wrap to
+// the next line (never squeezed into a fixed cell, which drew long labels outside
+// the button — docs/DESIGN_FOUNDATION.md §18), and the financial indicator groups
+// flatten into one continuous 2-column grid so an odd group never leaves an empty
+// half-row slot on phones.
+const shortcutRow = readFileSync("src/ux-polish.css", "utf8").match(/@media \(max-width: 760px\) \{[\s\S]{0,600}?\.dashboard-shortcuts-row \{([^}]*)\}/);
+assert.ok(shortcutRow, "Mobile quick actions must stay inside a max-width:760px block");
+assert.match(shortcutRow[1], /display: flex/, "Dashboard quick actions must be a flex row on phones (a fixed grid cell clips long labels, §18)");
+assert.match(shortcutRow[1], /flex-wrap: wrap/, "Dashboard quick actions must wrap between chips on phones (§18)");
+const shortcutChip = readFileSync("src/ux-polish.css", "utf8").match(/\.dashboard-shortcuts-row \.dashboard-shortcut \{([^}]*)\}/g)?.pop() || "";
+assert.match(shortcutChip, /flex: 0 0 auto/, "A quick-action chip must size to its label, not to a fixed cell (§18)");
+assert.match(shortcutChip, /max-width: 100%/, "A quick-action chip may never be wider than the screen (§18)");
+assert.match(shortcutChip, /white-space: nowrap/, "A quick-action chip must not wrap its label inside a one-line-height control (§18)");
 assert.match(readFileSync("src/ux-polish.css", "utf8"), /@media \(max-width: 760px\) \{\s*\.dashboard-financial-summary \{ display: grid; grid-template-columns: repeat\(2, minmax\(0, 1fr\)\); gap: 7px; \}/, "Mobile financial indicators must flatten into one continuous two-column grid");
 assert.match(readFileSync("src/ux-polish.css", "utf8"), /\.dashboard-financial-group \{ display: contents; \}/, "Financial groups must dissolve on phones so no group leaves an empty slot");
 assert.match(readFileSync("src/ux-polish.css", "utf8"), /\.dashboard-financial-grid \{ display: contents; \}/, "Per-group grids must dissolve into the summary grid on phones");

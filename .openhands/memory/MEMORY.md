@@ -756,3 +756,18 @@ React 19 + Vite SPA (`src/`), Supabase/Postgres (`supabase/migrations/`, 498 fil
 - Tapping an already-open native select cannot toggle it closed: the select gets `erp-select-hidden`
   and the popup's search input covers the same box, so the second tap lands on the popup (pre-existing
   behaviour). Tapping outside closes it.
+
+## Button text containment (§18, 2026-12-31)
+- `src/ux-polish.css` "geometry lock" (the last CSS block) is the single owner of control
+  heights: text buttons get `min-height` only; inputs/select/`row-icon-button` keep `height`.
+  Do not reintroduce `height:` on `.catalog-button`/`.primary-button`/`.export-excel-button`/
+  `.clear-filters-button` — a wrapped label then paints outside the button (this was the
+  "كشف حساب طرف" phone bug). `check-design-system` fails on it.
+- Phone dashboard quick actions are content-sized chips (`flex: 0 0 auto; white-space:nowrap`)
+  that wrap between chips; the old fixed 3-column grid contract is gone on purpose.
+- Chromium lays out a wrapping label at its *one-line* height inside grid/flex lines, so
+  "let the box grow" CSS (`height:auto`, `align-self:start`, `grid-auto-rows`, wrapping the
+  label in a span) does not fix overflow. Only "never wrap inside the control" is stable.
+- Reusable verification trick: inject preferences via localStorage
+  (`ms-factory-dashboard-shortcuts`, `ms-factory-language`, `ms-factory-density`) instead of
+  writing `ui_preferences` on Test.

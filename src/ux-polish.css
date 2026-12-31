@@ -1405,7 +1405,7 @@ html body #root .catalog-modal .catalog-form-actions { position: static; z-index
    this desktop rule must not leak into that breakpoint. */
 @media (min-width: 761px) {
   .module-toolbar .catalog-actions { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-  .module-toolbar .catalog-actions .catalog-button { height: var(--erp-control-height); }
+  .module-toolbar .catalog-actions .catalog-button { min-height: var(--erp-control-height); }
 }
 .catalog-button.export-excel-button {
   border-color: #bfe6cf;
@@ -1754,7 +1754,6 @@ html body #root .document-detail-meta .full .catalog-actions select {
   min-height: var(--erp-control-height) !important;
 }
 html body #root .document-detail-meta .full .catalog-actions .catalog-button {
-  height: var(--erp-control-height);
   min-height: var(--erp-control-height) !important;
 }
 @media (max-width: 640px) {
@@ -2834,8 +2833,13 @@ html[data-theme="dark"] .dashboard-shortcuts-row .dashboard-shortcut:nth-child(6
 html[data-theme="dark"] .dashboard-shortcuts-row .dashboard-shortcut:nth-child(6n+5) .dashboard-shortcut-icon { color:#ffb38a; background:#4d2c17; }
 html[data-theme="dark"] .dashboard-shortcuts-row .dashboard-shortcut:nth-child(6n) .dashboard-shortcut-icon { color:#ffa8d2; background:#4d1a38; }
 @media (max-width: 760px) {
-  .dashboard-shortcuts-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
-  .dashboard-shortcuts-row .dashboard-shortcut { min-width: 0; justify-content: center; gap: 4px; padding: 7px 5px; font-size: 11.5px; line-height: 1.25; text-align: center; white-space: normal; }
+  /* Quick actions size themselves to their label and wrap to the next line
+     (docs/DESIGN_FOUNDATION.md §18). A fixed 3-across cell squeezed long labels
+     to a second/third line while the control kept its one-line height, so the
+     text was drawn outside the button; shrinking the font or clipping the label
+     is not allowed either. */
+  .dashboard-shortcuts-row { display: flex; flex-wrap: wrap; gap: 6px; }
+  .dashboard-shortcuts-row .dashboard-shortcut { flex: 0 0 auto; max-width: 100%; justify-content: center; gap: 4px; padding: 7px 11px; font-size: 11.5px; line-height: 1.25; text-align: center; white-space: nowrap; }
   .dashboard-shortcuts-row .dashboard-shortcut svg { flex: 0 0 auto; width: 14px; height: 14px; }
 }
 .warehouse-grid .warehouse-card:nth-child(1) svg { color:#2563eb !important; }
@@ -4032,7 +4036,6 @@ html body #root .catalog-button,
 html body #root .primary-button,
 html body #root .export-excel-button,
 html body #root .clear-filters-button {
-  height: var(--erp-control-height);
   min-height: var(--erp-control-height);
   padding-block: 0;
   align-items: center;
@@ -4155,17 +4158,26 @@ html body #root .tender-line > button.row-icon-button { justify-self: center; }
    Modules used to size their own fields and buttons (36/38/40px, with
    !important), so a toolbar could end up three heights at once. Everything
    that is a single-line control now resolves to one token; textareas keep
-   their own auto height. */
+   their own auto height.
+   Text buttons are locked with min-height only: a locked `height` kept the box
+   at one line while a long label wrapped to two or three, so the text was drawn
+   outside the button (docs/DESIGN_FOUNDATION.md §18). */
 html body #root :is(
   input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):not([type="hidden"]):not([type="submit"]):not([type="button"]),
   select,
-  .catalog-button,
-  .primary-button,
-  .export-excel-button,
-  .clear-filters-button,
   .row-icon-button
 ) {
   height: var(--erp-control-height) !important;
+  min-height: var(--erp-control-height) !important;
+  padding-block: 0 !important;
+  box-sizing: border-box !important;
+}
+html body #root :is(
+  .catalog-button,
+  .primary-button,
+  .export-excel-button,
+  .clear-filters-button
+) {
   min-height: var(--erp-control-height) !important;
   padding-block: 0 !important;
   box-sizing: border-box !important;

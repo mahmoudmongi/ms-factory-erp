@@ -20,6 +20,7 @@ for (const section of [
   "## 14) الفلاتر وترتيب الأقسام",
   "## 15) الحراسة الآلية",
   "## 17) Mobile Touch Interaction Standards",
+  "## 18) Mobile Button Content & Text Containment Standards",
 ]) {
   assert.ok(doc.includes(section), `Design System document is missing "${section}"`);
 }
@@ -162,4 +163,32 @@ for (const file of walk("src")) {
   );
 }
 
-console.log("Design System contract passed: tokens, control heights, hover policy, FormNotes, mobile touch standards and rule references are all in line.");
+// ── 9. Button text containment (§18): the label stays inside the control.
+const BUTTON_SELECTOR = /(\.catalog-button|\.dashboard-shortcut|\.primary-button|\.export-excel-button|\.clear-filters-button|\.signout-button|\.settings-section-toggle)/;
+const ICON_ONLY = /icon-only-action|row-icon-button|menu-toggle|theme-toggle/;
+for (const file of LAYERS) {
+  for (const { selector, body } of ruleBlocks(readFileSync(file, "utf8"))) {
+    for (const part of selector.split(",").map((s) => s.trim()).filter(Boolean)) {
+      if (!BUTTON_SELECTOR.test(part) || ICON_ONLY.test(part)) continue;
+      // Only the control itself: a descendant (icon, label span) owns its own box.
+      if (!/(\.catalog-button|\.dashboard-shortcut|\.primary-button|\.export-excel-button|\.clear-filters-button|\.signout-button|\.settings-section-toggle)(?::[a-z-]+(?:\([^)]*\))?)?$/.test(part)) continue;
+      assert.ok(
+        !/(^|;)\s*height\s*:/.test(body),
+        `${file}: "${part}" sets a fixed height — a text button must grow with its label, keep min-height from the token (docs/DESIGN_FOUNDATION.md §18)`,
+      );
+      assert.ok(
+        !/(^|;)\s*text-overflow\s*:/.test(body),
+        `${file}: "${part}" clips its label with text-overflow — clipping button text is forbidden (§18)`,
+      );
+      assert.ok(
+        !/(^|;)\s*overflow\s*:\s*hidden/.test(body),
+        `${file}: "${part}" hides overflow on a text button — the label must never be clipped (§18)`,
+      );
+    }
+  }
+}
+const shortcutChips = (readFileSync(POLISH, "utf8").match(/\.dashboard-shortcuts-row \.dashboard-shortcut \{([^}]*)\}/g) || []).pop();
+assert.ok(shortcutChips, "dashboard quick-action chips must be styled in the final layer");
+assert.ok(!/grid-template-columns/.test(shortcutChips), "quick-action chips must not sit in fixed columns — long labels would leave the button (§18)");
+
+console.log("Design System contract passed: tokens, control heights, hover policy, FormNotes, mobile touch standards, button text containment and rule references are all in line.");
