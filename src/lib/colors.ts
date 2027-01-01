@@ -136,3 +136,164 @@ export async function setProductColors(productId: string, colorIds: string[], tr
   invalidateQueryCache("erp-reference:");
   return Number(data || 0);
 }
+
+export type ColorIssueContext = "sales" | "production_issue" | "transfer" | "return" | "other";
+export type ColorIssueMode = "required" | "optional" | "automatic";
+export type ColorIssueStrategy = "fifo" | "proportional" | "default_color";
+
+export const COLOR_ISSUE_CONTEXTS: ColorIssueContext[] = ["sales", "production_issue", "transfer", "return", "other"];
+
+export type ColorIssuePolicy = {
+  id: string;
+  product_id: string | null;
+  context: ColorIssueContext;
+  mode: ColorIssueMode;
+  strategy: ColorIssueStrategy;
+  default_color_id: string | null;
+};
+
+export type ColorAllocationLine = {
+  variant_id: string | null;
+  color_id: string | null;
+  color_name_ar: string | null;
+  color_name_en: string | null;
+  hex_code: string | null;
+  quantity: number;
+};
+
+export type ColorAllocationPreview = {
+  mode: ColorIssueMode;
+  strategy: ColorIssueStrategy;
+  lines: ColorAllocationLine[];
+  error?: string;
+};
+
+const POLICY_COLS = "id,product_id,context,mode,strategy,default_color_id";
+
+/** Policies for one organization, keyed by context then by item id ("" = organization default). */
+export async function loadColorIssuePolicies(organizationId: string): Promise<ColorIssuePolicy[]> {
+  if (!supabase) return [];
+  return getOrLoadCached("colors:policies:" + organizationId, async () => {
+    const { data, error } = await (supabase as any)
+      .from("color_issue_policies")
+      .select(POLICY_COLS)
+      .eq("organization_id", organizationId)
+      .eq("is_active", true);
+    if (error) throw error;
+    return (data || []) as ColorIssuePolicy[];
+  });
+}
+
+export async function setColorIssuePolicy(input: {
+  organizationId: string;
+  context: ColorIssueContext;
+  mode: ColorIssueMode;
+  strategy?: ColorIssueStrategy;
+  productId?: string | null;
+  defaultColorId?: string | null;
+  isActive?: boolean;
+}): Promise<string> {
+  if (!supabase) throw new Error("Supabase is not configured.");
+  const { data, error } = await (supabase as any).rpc("set_color_issue_policy", {
+    p_organization_id: input.organizationId,
+    p_context: input.context,
+    p_mode: input.mode,
+    p_strategy: input.strategy || "fifo",
+    p_product_id: input.productId || null,
+    p_default_color_id: input.defaultColorId || null,
+    p_is_active: input.isActive ?? true,
+  });
+  if (error) throw error;
+  invalidateQueryCache("colors:policies:");
+  return String(data);
+}
+
+/**
+ * Ask the database how a quantity of this item would be taken from its colour balances.
+ * Read-only: it never writes stock, so it is safe to call while the operator is still typing.
+ */
+export async function previewColorAllocation(input: {
+  warehouseId: string;
+  productId: string;
+  quantity: number;
+  context?: ColorIssueContext;
+  variantId?: string | null;
+}): Promise<ColorAllocationPreview> {
+  if (!supabase) throw new Error("Supabase is not configured.");
+  const { data, error } = await (supabase as any).rpc("preview_color_allocation", {
+    p_warehouse_id: input.warehouseId,
+    p_product_id: input.productId,
+    p_quantity: input.quantity,
+    p_context: input.context || "sales",
+    p_variant_id: input.variantId || null,
+  });
+  if (error) throw error;
+  const payload = (data || {}) as ColorAllocationPreview;
+  return {
+    mode: payload.mode || "required",
+    strategy: payload.strategy || "fifo",
+    lines: Array.isArray(payload.lines) ? payload.lines.map(line => ({ ...line, quantity: Number(line.quantity) })) : [],
+    error: payload.error,
+  };
+}
+
+export const COLOR_ISSUE_MODE_LABEL: Record<ColorIssueMode, { ar: string; en: string }> = {
+  required: { ar: "إجباري", en: "Required" },
+  optional: { ar: "اختياري", en: "Optional" },
+  automatic: { ar: "تلقائي", en: "Automatic" },
+};
+
+export const COLOR_ISSUE_STRATEGY_LABEL: Record<ColorIssueStrategy, { ar: string; en: string }> = {
+  fifo: { ar: "الأقدم أولاً", en: "Oldest first" },
+  proportional: { ar: "توزيع نسبي", en: "Proportional" },
+  default_color: { ar: "لون افتراضي", en: "Default colour" },
+};
+
+/**
+ * Fill in the colour of lines the operator left blank, using the item's colour policy.
+ * Nothing is invented: every returned line carries the colour and quantity the database
+ * allocation returned. Lines that already have a colour, or items that do not track colours,
+ * come back untouched.
+ */
+export async function expandLinesByColorPolicy<L>(input: {
+  lines: L[];
+  warehouseId: string;
+  context?: ColorIssueContext;
+  productIdOf: (line: L) => string;
+  variantIdOf: (line: L) => string | null;
+  quantityOf: (line: L) => number;
+  withColor: (line: L, variantId: string, quantity: number) => L;
+  hasColors: (productId: string) => boolean;
+}): Promise<{ lines: L[]; expanded: { productId: string; colorName: string; quantity: number }[] }> {
+  const out: L[] = [];
+  const expanded: { productId: string; colorName: string; quantity: number }[] = [];
+  for (const line of input.lines) {
+    const productId = input.productIdOf(line);
+    const quantity = input.quantityOf(line);
+    if (input.variantIdOf(line) || !input.hasColors(productId) || !(quantity > 0)) {
+      out.push(line);
+      continue;
+    }
+    const preview = await previewColorAllocation({
+      warehouseId: input.warehouseId,
+      productId,
+      quantity,
+      context: input.context || "sales",
+    });
+    if (preview.error) throw Object.assign(new Error(preview.error), { code: "22023" });
+    const usable = preview.lines.filter(item => item.variant_id && item.quantity > 0);
+    if (!usable.length) {
+      out.push(line);
+      continue;
+    }
+    for (const item of usable) {
+      out.push(input.withColor(line, item.variant_id as string, item.quantity));
+      expanded.push({
+        productId,
+        colorName: (item.color_name_ar || item.color_name_en || "") as string,
+        quantity: item.quantity,
+      });
+    }
+  }
+  return { lines: out, expanded };
+}

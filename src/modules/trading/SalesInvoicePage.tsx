@@ -14,6 +14,7 @@ import type { Language } from "../../i18n";
 import type { Json, Tables } from "../../lib/database.types";
 import { supabase } from "../../lib/supabase";
 import { getErpScope, getDatabaseError, localDateString, fetchAllRows, fetchRowsInChunks, fetchCachedRowsInChunks, buildInvoiceRegisterSearchFilter } from "../../lib/erp";
+import { expandLinesByColorPolicy } from "../../lib/colors";
 import { nextDocumentNumber } from "../../lib/documentNumber";
 import { printInvoiceDocument, shareInvoiceDocument, type InvoiceDocumentData } from "../../lib/invoiceDocument";
 import { downloadExcelFile } from "../../lib/export";
@@ -550,7 +551,18 @@ const registerKey=operationalKey+"register:"+filterKey;
   e.preventDefault();if(!supabase||!canWrite)return;
   
   
-   const linePayload=oneStepLines.map(line=>{const product=products.find(p=>p.id===line.product_id);return {product_id:line.product_id,variant_id:line.variant_id||null,quantity:Number(line.quantity),unit_price:Number(line.price),discount_amount:Number(line.discount),unit_code:line.unit_code||product?.base_unit||"",conversion_to_base:Number(line.conversion_to_base||1)};} );
+   const rawLines=oneStepLines.map(line=>{const product=products.find(p=>p.id===line.product_id);return {product_id:line.product_id,variant_id:line.variant_id||null,quantity:Number(line.quantity),unit_price:Number(line.price),discount_amount:Number(line.discount),unit_code:line.unit_code||product?.base_unit||"",conversion_to_base:Number(line.conversion_to_base||1)};} );
+   let linePayload=rawLines;
+   if(oneStepDraft.warehouse_id){
+    try{
+     const expanded=await expandLinesByColorPolicy({lines:rawLines,warehouseId:oneStepDraft.warehouse_id,context:"sales",
+      productIdOf:line=>line.product_id,variantIdOf:line=>line.variant_id,quantityOf:line=>line.quantity,
+      withColor:(line,variantId,quantity)=>({...line,variant_id:variantId,quantity}),
+      hasColors:productId=>!!products.find(p=>p.id===productId)?.has_colors});
+     linePayload=expanded.lines;
+     if(expanded.expanded.length)setNotice(ar?`تم توزيع الكمية على الألوان: ${expanded.expanded.map(item=>`${item.colorName} ${item.quantity}`).join(" · ")}`:`Quantity allocated across colours: ${expanded.expanded.map(item=>`${item.colorName} ${item.quantity}`).join(" · ")}`);
+    }catch(caught){setError(getDatabaseError(caught,ar?"ar":"en"));return;}
+   }
    if(!oneStepDraft.party_id||!oneStepDraft.warehouse_id||!linePayload.length||linePayload.some(line=>!line.product_id||(!!products.find(p=>p.id===line.product_id)?.variants.length&&!line.variant_id)||!Number.isFinite(line.quantity)||line.quantity<=0||!Number.isFinite(line.unit_price)||line.unit_price<0||!Number.isFinite(line.discount_amount)||line.discount_amount<0||line.discount_amount>line.quantity*line.unit_price||!line.unit_code||!Number.isFinite(line.conversion_to_base)||line.conversion_to_base<=0)||!oneStepDraft.currency_code||(oneStepDraft.currency_code&&oneStepDraft.currency_code!==baseCurrency&&(!Number.isFinite(Number(oneStepDraft.exchange_rate))||Number(oneStepDraft.exchange_rate)<=0))||!oneStepDate){setError(t.required);return;}
    if(!Number.isFinite(oneStepHeaderDiscount)||oneStepHeaderDiscount<0||oneStepHeaderDiscount>=oneStepSubtotal){setError(ar?"خصم الفاتورة يجب أن يكون أقل من إجمالي البنود بعد خصم البنود.":"Invoice discount must be less than the subtotal after line discounts.");return;}
    setSaving(true);setError("");setNotice("");
