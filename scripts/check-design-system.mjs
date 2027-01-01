@@ -103,6 +103,8 @@ const HOVER_ALLOWED = [
   /account-action/,
   /clickable-document-row/,
   /product-name-link|balance-value-link/,
+  /color-swatch-option|color-palette-swatch/, // colour picker: option list + icon-only swatch buttons
+  /color-tracking-chip|color-swatch-trigger/, // colour chips are selection toggles inside the item card
   /treasury-summary-card|crm-card|financial-card-clickable/, // interactive navigation cards (no arrow of their own)
 ];
 for (const file of LAYERS) {

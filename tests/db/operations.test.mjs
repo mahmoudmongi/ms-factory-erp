@@ -54,7 +54,7 @@ async function seed(db) {
            ('${ORG}','2100','الموردون','Suppliers','liability','credit'),
            ('${ORG}','2210','تكاليف تصنيع مستحقة','Accrued Manufacturing Costs','liability','credit');
     insert into public.financial_periods(organization_id,period_code,start_date,end_date,status)
-    values ('${ORG}','OPS-2026-12','2026-12-01','2026-12-31','open');
+    values ('${ORG}','OPS-CURRENT',(date_trunc('month',current_date)-interval '2 months')::date,(date_trunc('month',current_date)+interval '1 month - 1 day')::date,'open');
 
     insert into public.production_orders(id,organization_id,branch_id,order_number,product_id,planned_quantity,status)
     values ('${ORDER}','${ORG}','${BRANCH_A}','PO-1','${PRODUCT}',100,'released');

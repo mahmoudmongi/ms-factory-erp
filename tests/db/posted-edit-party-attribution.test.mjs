@@ -83,7 +83,7 @@ test('editing a posted invoice keeps the customer on the reversal and replacemen
 
   await asUser(db, USER_ID);
   const before = await db.query(
-    `select coalesce(balance,0) as balance from public.party_balances('${ORG_ID}','2026-12-31') where party_id = '${fx.PARTY}'`,
+    `select coalesce(balance,0) as balance from public.party_balances('${ORG_ID}',current_date) where party_id = '${fx.PARTY}'`,
   );
   assert.equal(Number(before.rows[0]?.balance ?? 0), 1000, 'posted invoice starts at 1,000');
 
@@ -116,7 +116,7 @@ test('editing a posted invoice keeps the customer on the reversal and replacemen
 
   await asUser(db, USER_ID);
   const after = await db.query(
-    `select coalesce(balance,0) as balance from public.party_balances('${ORG_ID}','2026-12-31') where party_id = '${fx.PARTY}'`,
+    `select coalesce(balance,0) as balance from public.party_balances('${ORG_ID}',current_date) where party_id = '${fx.PARTY}'`,
   );
   assert.equal(
     Number(after.rows[0]?.balance ?? 0),

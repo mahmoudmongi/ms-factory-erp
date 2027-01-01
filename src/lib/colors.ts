@@ -117,3 +117,22 @@ export function colorErrorMessage(error: unknown, language: "ar" | "en"): string
 export function colorSwatchStyle(hex: string | null | undefined): { background: string } | undefined {
   return hex ? { background: hex } : undefined;
 }
+
+/**
+ * Turn colour tracking on (with the chosen colours) or off for any stocked item.
+ * The database creates one variant per colour, so the item stays a single item while its
+ * balance is split per colour.
+ */
+export async function setProductColors(productId: string, colorIds: string[], track = true): Promise<number> {
+  if (!supabase) throw new Error("Supabase is not configured.");
+  const { data, error } = await (supabase as any).rpc("set_product_colors", {
+    p_product_id: productId,
+    p_color_ids: colorIds.length ? colorIds : null,
+    p_track: track,
+  });
+  if (error) throw error;
+  invalidateColorsCache();
+  invalidateQueryCache("products:");
+  invalidateQueryCache("erp-reference:");
+  return Number(data || 0);
+}
