@@ -27,7 +27,7 @@ const words = {
     action: "إجراء",
     allocate: "توزيع",
     reverse: "عكس التوزيع",
-    noItems: "لا يوجد رصيد غير مصنّف في هذا المخزن — كل الأرصدة موزعة على ألوان.",
+    noItems: "لا يوجد صنف متتبِّع للألوان عليه رصيد غير مصنّف في هذا المخزن — إما أن أرصدة هذه الأصناف موزعة بالكامل، أو أن الأصناف غير معلَّمة بـ«يتتبع اللون» (فعّلها من بطاقة الصنف).",
     loading: "جارٍ تحميل الأرصدة…",
     pickColors: "حدّد كمية كل لون",
     remaining: "المتبقي غير المصنّف",
@@ -61,6 +61,7 @@ const words = {
     partialHint: "يمكنك توزيع جزء الآن واستكمال الباقي لاحقاً.",
     linkFirst: "لا لون مرتبط بهذا الصنف بعد. أضف لوناً من الزر أدناه ثم وزّع عليه.",
     noTracking: "هذا الصنف لا يتتبع الألوان. شغّل تتبع الألوان من بطاقة الصنف أولاً.",
+    trackedOnly: "تظهر هنا الأصناف المعلَّمة بـ«يتتبع اللون» فقط؛ الصنف غير المتتبِّع لا يظهر — شغّل العلامة من بطاقة الصنف في دليل الأصناف.",
   },
   en: {
     title: "Allocate Current Balances to Colours",
@@ -74,7 +75,7 @@ const words = {
     action: "Action",
     allocate: "Allocate",
     reverse: "Reverse",
-    noItems: "No unclassified balance in this warehouse — every balance is split by colour.",
+    noItems: "No colour-tracked item has an unclassified balance here — their balances are fully split by colour, or the items are not flagged as tracking colours (turn it on from the item card).",
     loading: "Loading balances…",
     pickColors: "Enter a quantity per colour",
     remaining: "Unclassified remainder",
@@ -108,6 +109,7 @@ const words = {
     partialHint: "You can allocate part now and complete the rest later.",
     linkFirst: "This item has no colour linked yet. Add one below, then allocate to it.",
     noTracking: "This item does not track colours. Turn colour tracking on from the item card first.",
+    trackedOnly: "Only items flagged as tracking colours are listed; an untracked item never appears — turn the flag on from its card in the item catalogue.",
   },
 };
 
@@ -184,7 +186,8 @@ export default function ColorAllocationPanel({ language, canWrite, isActive }: {
         buckets.set(row.product_id, bucket);
       }
       setItems([...buckets.entries()]
-        .map(([productId, bucket]) => ({ ...(productById.get(productId) || { id: productId, sku: "—", name_ar: "—", name_en: null, base_unit: "" }), ...bucket }))
+        .map(([productId, bucket]) => ({ ...(productById.get(productId) || { id: productId, sku: "—", name_ar: "—", name_en: null, base_unit: "", has_colors: false }), ...bucket }))
+        .filter(row => row.has_colors === true)
         .filter(row => Math.abs(row.unclassified) > 0.00005)
         .sort((a, b) => a.sku.localeCompare(b.sku)));
     } catch (caught) {
@@ -391,6 +394,8 @@ export default function ColorAllocationPanel({ language, canWrite, isActive }: {
 
       {!loading && warehouseId && items.length === 0 && <div className="empty-state">{t.noItems}</div>}
 
+      {!loading && items.length > 0 && <div className="caption">{t.trackedOnly}</div>}
+
       {!loading && items.length > 0 && (
         <div className="table-wrap">
           <table>
@@ -413,11 +418,9 @@ export default function ColorAllocationPanel({ language, canWrite, isActive }: {
                   <td data-label={t.allocated} className="tabular-nums">{fmt(item.allocated)}</td>
                   <td data-label={t.unclassified} className="tabular-nums">{fmt(item.unclassified)}</td>
                   <td data-label={t.action}>
-                    {item.has_colors === false
-                      ? <span className="caption">{t.noTracking}</span>
-                      : <button type="button" className="catalog-button primary" disabled={!canAllocate} onClick={() => openItem(item)}>
-                          <Palette size={15}/>{t.allocate}
-                        </button>}
+                    <button type="button" className="catalog-button primary" disabled={!canAllocate} onClick={() => openItem(item)}>
+                      <Palette size={15}/>{t.allocate}
+                    </button>
                   </td>
                 </tr>
               ))}
