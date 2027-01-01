@@ -1170,7 +1170,7 @@ html body #root .erp-period-dates .erp-date-shell input { width: 100% !important
      choice is visible without a sideways swipe and no row is left ragged with
      a hole. The account statement modal keeps its own single fitting row,
      because its base rule (.acct-stmt-period .erp-period-bar) owns display.
-     docs/DESIGN_FOUNDATION.md §19. */
+     docs/DESIGN_FOUNDATION.md §22. */
   .erp-period-bar, .period-filter-actions, html body #root .period-filter-actions {
     display: grid;
     grid-template-columns: repeat(6, minmax(0, 1fr));
@@ -1875,7 +1875,7 @@ html body #root .catalog-actions input.catalog-search {
   /* Section tab rows are a grid of three equal chips per row on phones: every
      tab is visible without a sideways swipe, and a short tail spreads instead of
      leaving a hole — one leftover chip takes the whole row, two share it in
-     halves (docs/DESIGN_FOUNDATION.md §19). Text wraps inside the chip; the chip
+     halves (docs/DESIGN_FOUNDATION.md §22). Text wraps inside the chip; the chip
      grows in height, never in width past its column. */
   html body #root .inventory-tabs:not(.report-tabs) {
     display: grid !important;
