@@ -539,18 +539,22 @@ React 19 + Vite SPA (`src/`), Supabase/Postgres (`supabase/migrations/`, 498 fil
 - `Supabase Keepalive (QA)` workflow fails on every run: its Supabase test URL secret is missing and it
   curls `YOUR_SUPABASE_PROJECT_REF.supabase.co` (curl 6). Pre-existing config gap, not a code regression.
 
-## Production is behind main (measured 2027-01-01)
-- Production (`zscquw…`) has **none** of the colour system: no `colors`, no `products.has_colors`,
-  no `product_variants.color_id`, no `stock_balances_by_color`, no colour RPCs; also no CRM lead tables,
-  no `cash_document_tenders.bank_fees`. 30 RPCs used by `main` are missing there.
-- Deploying `main` to Production without the DB first breaks products/inventory/production/treasury/CRM.
-  Required order: `20261230310000` → `20261230320000` → `20261230330000` → `20261231090000` →
-  `20261231153000` → `20261231170000` → `20261231180000` → `20261231190000` → `20270101090000`
-  (the CRM helper file needs `private.crm_norm_phone` from the leads file).
-- `production-parity-dryrun.yml` now accepts a comma-separated chain and replays it in one rolled-back
-  transaction on the real Production schema — use it before any production migrate. Whole chain passed
-  (run 53204318427). `production-migrate.yml` requires a successful `Database Backup (Production)` run id.
-- Production bundle is served at `https://ms-factory-erp.msfsys.workers.dev`; grep the deployed
-  `assets/index-*.js` for a feature marker to know what Production actually runs.
-- `npm run report:migration-drift` needs `DB_URL` in the env (not `PRODUCTION_DATABASE_URL`); run it from the
-  repo dir so `pg` resolves, e.g. `DB_URL="$PRODUCTION_DATABASE_URL" node scripts/migration-drift-report.mjs --json /tmp/x.json`.
+## Production state after 2027-01-01 cutover
+- Production (`zscquw…`) now matches `main`: 9 migrations applied (CRM leads, CRM helper privileges, cash-tender
+  bank fees, and the 6 colour ones in this order: `20261230310000` → `20261230320000` → `20261230330000` →
+  `20261231090000` → `20261231153000` → `20261231170000` → `20261231180000` → `20261231190000` →
+  `20270101090000`) and the UI deployed at tag `prod-20270101-2155` (backup run 53204764591, migrate run
+  53205238512, deploy run 53205438761). All 180 app RPCs exist there; `colors` is still empty and no product
+  has `has_colors = true`, so nothing changed for existing data.
+- Before any future production deploy: compare the deployed bundle's needs with the DB (30 RPCs were missing
+  once) — `production-parity-dryrun.yml` now accepts a comma-separated chain and replays it in one rolled-back
+  transaction on the real Production schema. `production-migrate.yml` requires a successful
+  `Database Backup (Production)` run id.
+- Verify a live deploy without a login: fetch `https://ms-factory-erp.msfsys.workers.dev`, take the
+  `assets/index-*.js` entry, grep it for `"assets/<chunk>.js"` names, download those from `/assets/…` and grep
+  for feature markers. Chunk URLs need the `assets/` prefix already present in the entry string (double
+  prefixing returns index.html with HTTP 200, which looks like success).
+- `anon` probing Production PostgREST is a cheap schema check: `42501 permission denied` proves the object
+  exists and is protected; `PGRST202` on an rpc proves it is not granted to anon.
+- Production still carries 5 negative stock balances from the Manager import (pre-existing, needs an approved
+  count/adjustment).
