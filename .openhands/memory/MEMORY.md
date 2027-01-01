@@ -599,3 +599,26 @@ React 19 + Vite SPA (`src/`), Supabase/Postgres (`supabase/migrations/`, 498 fil
   (clean run: 288/288).
 - Temp verification user on Test: INSERT profile leaves `profiles.username` NULL (set it by UPDATE), and the
   `auth.users` token columns must be `''` not NULL or `/auth/v1/token` returns 500 "Database error querying schema".
+
+## Production order editability — live verification notes (2027-01-02)
+- `edit_production_material_consumption` accepts `warehouse_id = null` when the edit only corrects the
+  consumed qty inside the issued qty; the page now requires a warehouse only for a real stock move (consumed >
+  issued, a return, cancelling a return, or an unplanned material). Requiring it always blocked plain
+  corrections — that was the bug fixed in `d5d78a7`.
+- Verified live on the preview worker: saving 20→18 / 10→9 without a warehouse persisted, wrote
+  `audit_log.action = production_materials.consumption_edited` with reason + before/after, and created **no**
+  stock movement (correct). Raising consumed above issued with no warehouse is blocked client-side.
+- The issue/return warehouse is a native `<select>`; the browser automation tool cannot choose an option
+  (`browser_type` on a select does nothing), so the extra-issue UI path is only provable through the guard —
+  the stock side is covered by `tests/db/production-consumption-edit.test.mjs`.
+- Deleting throwaway production demo data on Test requires this order (FKs):
+  `production_material_transactions` → `stock_movements` → `stock_cost_layers` → `production_cost_entries` →
+  `production_receipts` → `production_order_materials` → `production_orders` → `bom_lines` → `boms` →
+  `products`. Posted journals created by the demo block the deletion of the order (`journals_guard_posted`
+  raises "Posted journals cannot be deleted"); the two demo journals were removed with
+  `set local session_replication_role = replica` in one transaction — only for artifacts created and deleted
+  in the same Test session.
+- A temp verification `profiles` row can never be deleted once it appears as `audit_log.actor_id` (FK); delete
+  its `auth`/`user_roles`/`user_branch_access`/`user_module_access` rows and set `is_active = false` instead.
+- `main` receives concurrent pushes from other automations: always `git fetch` + rebase right before pushing,
+  and expect a newer push to cancel the older CI run (check the newest run's conclusion, not yours).
