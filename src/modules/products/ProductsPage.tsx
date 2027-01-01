@@ -587,7 +587,9 @@ export default function ProductsPage({ language,canWrite=false,isActive=true }: 
       <div className="variants-overview"><article><span>{t.variants}</span><strong>{selected.variants.length}</strong></article><article><span>{t.size}</span><strong>{new Set(selected.variants.map(v=>v.size_code).filter(Boolean)).size}</strong></article><article><span>{t.color}</span><strong>{new Set(selected.variants.map(v=>v.color_code).filter(Boolean)).size}</strong></article></div>
       {selected.variants.length?<div className="variants-grid">{(()=>{
         const cardFor=(v:typeof selected.variants[number])=>{const linkedColor=(v.color_id&&colorById.get(v.color_id))||(!v.color_id&&v.color_code?colorByName.get(v.color_code):undefined);return <div className="variant-chip" key={v.id}><span className="variant-chip-icon">{linkedColor?.hex_code?<span className="color-dot" style={{background:linkedColor.hex_code}} aria-hidden="true"/>:<Layers size={15}/>}</span><div className="variant-chip-text"><strong>{v.size_code||"—"}</strong><small>{linkedColor?colorLabel(linkedColor,ar):(v.color_code||"—")}</small></div></div>;};
-        if(!selected.has_colors) return selected.variants.map(cardFor);
+        // The register view this page reads does not carry `has_colors`, so a linked variant decides it too.
+        const tracksColours=!!selected.has_colors||selected.variants.some(v=>!!v.color_id);
+        if(!tracksColours) return selected.variants.map(cardFor);
         const groups=new Map<string,{sizes:Set<string>;active:boolean}>();
         for(const variant of selected.variants){
           if(!variant.color_id)continue;
