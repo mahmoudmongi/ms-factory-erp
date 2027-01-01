@@ -590,3 +590,12 @@ React 19 + Vite SPA (`src/`), Supabase/Postgres (`supabase/migrations/`, 498 fil
   exists and is protected; `PGRST202` on an rpc proves it is not granted to anon.
 - Production still carries 5 negative stock balances from the Manager import (pre-existing, needs an approved
   count/adjustment).
+
+## Colour reports + temp-login recipe (2027-01-02)
+- `report_table_display` builds the totals row from the column list it projects — a new report column must be
+  added there too or its total silently reads 0 (`20270101235000`). `colorFlow` has an explicit `other`
+  remainder bucket so the columns always sum to the net movement.
+- `npm run test:db` fails spuriously when two suites run at once (shared PGlite temp DB); run it alone
+  (clean run: 288/288).
+- Temp verification user on Test: INSERT profile leaves `profiles.username` NULL (set it by UPDATE), and the
+  `auth.users` token columns must be `''` not NULL or `/auth/v1/token` returns 500 "Database error querying schema".
