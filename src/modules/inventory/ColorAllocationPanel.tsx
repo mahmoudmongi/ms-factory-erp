@@ -298,12 +298,14 @@ export default function ColorAllocationPanel({ language, canWrite, isActive }: {
         if (!color) return { ...row, status: "color" as const, item };
         return { ...row, status: "ok" as const, item, colorId: color.id };
       });
+      // The server owns this rule: a file may allocate part of the unclassified balance (the rest
+      // stays unclassified); only over-allocating is refused.
       const totals = new Map<string, number>();
       for (const row of preview) if (row.status === "ok" && row.item) totals.set(row.item.id, (totals.get(row.item.id) || 0) + row.quantity);
       for (const row of preview) {
         if (row.status !== "ok" || !row.item) continue;
         const total = totals.get(row.item.id) || 0;
-        if (Math.abs(total - row.item.unclassified) > 0.00005) row.status = "mismatch";
+        if (total - row.item.unclassified > 0.00005) row.status = "mismatch";
       }
       setImportRows(preview);
     } catch (caught) {
@@ -319,22 +321,18 @@ export default function ColorAllocationPanel({ language, canWrite, isActive }: {
     if (!ready.length) { setError(t.importEmpty); return; }
     setImportBusy(true); setError("");
     try {
-      const grouped = new Map<string, Array<{ color_id: string; quantity: number }>>();
-      for (const row of ready) {
-        const list = grouped.get(row.item!.id) || [];
-        list.push({ color_id: row.colorId!, quantity: row.quantity });
-        grouped.set(row.item!.id, list);
-      }
-      for (const [productId, lines] of grouped) {
-        const { error: rpcError } = await (supabase as any).rpc("post_stock_color_allocation", {
-          p_warehouse_id: warehouseId,
-          p_product_id: productId,
-          p_lines: lines,
-          p_notes: ar ? "توزيع من ملف" : "Allocated from file",
-          p_keep_remainder_unclassified: false,
-        });
-        if (rpcError) throw rpcError;
-      }
+      // One call for the whole file: the server re-validates every row and posts all allocations
+      // in a single transaction, so a rejected row never leaves a half-imported file behind.
+      const { error: rpcError } = await (supabase as any).rpc("import_stock_color_allocations", {
+        p_rows: ready.map(row => ({
+          sku: row.sku,
+          color_id: row.colorId,
+          warehouse_id: warehouseId,
+          quantity: row.quantity,
+        })),
+        p_notes: ar ? "توزيع من ملف" : "Allocated from file",
+      });
+      if (rpcError) throw rpcError;
       setImportOpen(false);
       setImportRows([]);
       setNotice(t.importPosted);
