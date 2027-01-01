@@ -539,6 +539,25 @@ React 19 + Vite SPA (`src/`), Supabase/Postgres (`supabase/migrations/`, 498 fil
 - `Supabase Keepalive (QA)` workflow fails on every run: its Supabase test URL secret is missing and it
   curls `YOUR_SUPABASE_PROJECT_REF.supabase.co` (curl 6). Pre-existing config gap, not a code regression.
 
+## Production material consumption editing (2027-01-02)
+- Before this work the UI never recorded `consumed_quantity` at all: `record_production_material_usage`
+  exists in SQL but is not called from `src/` (a test asserts the legacy usage RPCs are dropped).
+  Only planned quantities, per-piece cost, material lines and receipts were editable.
+- `public.edit_production_material_consumption(order, lines, reason)` takes ABSOLUTE consumed/returned/waste
+  per line: extra quantity above `issued_quantity` is posted as a new `production_issue` movement (FIFO cost,
+  weighted into `unit_cost`), a new product becomes a material line (planned=issued=consumed), lowering
+  consumption writes `consumed_reversal`, increasing `returned_quantity` posts `production_return` to the
+  chosen warehouse, cancelling a return posts an opposite issue. Guarded by `production.manage` +
+  `inventory.move`, a mandatory reason, no receipts, and `pg_advisory_xact_lock` per (warehouse, product, variant).
+- Identity the reports rely on: `issued = consumed + returned + waste + workshop_remaining`; the order flips to
+  `ready_to_receive` only when every line is fully issued AND fully classified.
+- `production_material_transactions.movement_type` now also allows `consumed_reversal` / `waste_reversal`
+  (positive quantity = amount reversed, `stock_movement_id` stays NULL); `quantity > 0` is still enforced.
+- `public.edit_production_order_header(order, start, end, notes, number, reason)` edits dates/notes and the
+  number only while `status='draft'` (unique per organization).
+- UI: `InternalProductionPage` detail edit mode now renders consumed/returned/waste as inputs plus a
+  warehouse picker and an "unplanned consumed material" row; all saves go through one reason field.
+
 ## Units of measure catalogue (2027-01-01)
 - `public.units_of_measure` is global (no organization), keyed by `code`. A hand-added `piece` row duplicated the
   seeded `PCS` ("قطعة") and the units screen showed the unit twice on Test and Production.
