@@ -2805,7 +2805,7 @@ html body #root .catalog-modal.variants-modal { width: min(720px, calc(100vw - 2
 .variants-overview article { padding: 8px 10px; border: 1px solid var(--erp-border); border-radius: 10px; background: var(--erp-surface-soft); }
 .variants-overview span { display: block; color: var(--erp-muted); font-size: 11px; }
 .variants-overview strong { display: block; margin-top: 2px; color: var(--erp-text); font-size: 17px; font-variant-numeric: tabular-nums; }
-.variants-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; max-height: 220px; overflow: auto; padding: 2px; }
+.variants-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; max-height: 220px; overflow: auto; padding: 2px; }
 .variant-chip { display: flex; align-items: center; gap: 9px; min-width: 0; padding: 8px 10px; border: 1px solid var(--erp-border); border-radius: 10px; background: var(--erp-surface-raised); }
 .variant-chip-icon { display: grid; place-items: center; width: 30px; height: 30px; flex: 0 0 30px; border-radius: 8px; background: var(--erp-surface-soft); color: var(--erp-muted); }
 .variant-chip strong { display: block; overflow: hidden; color: var(--erp-text); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
