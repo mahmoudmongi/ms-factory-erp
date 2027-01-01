@@ -883,8 +883,27 @@ textarea {
   .metric-card, .catalog-summary article { min-width: 0; }
   .metric-card strong, .catalog-summary article strong { font-size: 17px; overflow-wrap: anywhere; }
   .panel, .catalog-table-panel, .report-filters { border-radius: 11px; }
-  .workspace-tabs, .inventory-tabs, .settings-nav, .dashboard-tabs,
-  .report-tabs { max-width: 100%; overflow-x: auto; overscroll-behavior-inline: contain; }
+  .workspace-tabs, .settings-nav, .dashboard-tabs { max-width: 100%; overflow-x: auto; overscroll-behavior-inline: contain; }
+  /* Module sub-tab rows show every tab at once on a phone: three equal columns per
+     row, text wraps inside the button (min-height, never a fixed height), and a
+     short last row spreads evenly so no ragged hole is left in the grid.
+     docs/DESIGN_FOUNDATION.md §19. */
+  .inventory-tabs, .crm-tabs, .crm-subtabs, .treasury-tabs, .report-tabs, .warehouse-hub-tabs {
+    flex-wrap: wrap;
+    max-width: 100%;
+    overflow: visible;
+    overscroll-behavior-inline: auto;
+  }
+  .inventory-tabs > button, .crm-tabs > button, .crm-subtabs > button, .treasury-tabs > button,
+  .report-tabs > button, .warehouse-hub-tabs > button {
+    flex: 1 1 calc(33.333% - 6px);
+    min-width: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    line-height: 1.25;
+    text-align: center;
+    padding: 5px 6px;
+  }
   .dashboard-tabs button { min-height: var(--mobile-touch-target); }
   .workspace-tabs { scroll-snap-type: x proximity; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
   .workspace-tabs::-webkit-scrollbar { display: none; }
