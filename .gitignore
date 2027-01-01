@@ -20,3 +20,4 @@ manager_exports/
 
 # Local UI verification harness (Playwright scripts, screenshots, build logs)
 .scratch/
+*.tmp.mjs
