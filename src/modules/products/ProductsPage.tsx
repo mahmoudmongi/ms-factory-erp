@@ -125,7 +125,6 @@ export default function ProductsPage({ language,canWrite=false,isActive=true }: 
   const [variantSaving,setVariantSaving]=useState(false);
   const [colourBusy,setColourBusy]=useState("");
   const [colourMessage,setColourMessage]=useState("");
-  const [linkColorId,setLinkColorId]=useState("");
   const [unitProduct,setUnitProduct]=useState<ProductView|null>(null);
   const [productUnits,setProductUnits]=useState<ProductUnitRow[]>([]);
   const [unitDraft,setUnitDraft]=useState({unit_code:"",conversion:"1",purchase:true,sales:true});
@@ -469,7 +468,7 @@ export default function ProductsPage({ language,canWrite=false,isActive=true }: 
       await linkProductColor(productId,colorId);
       await refreshSelectedVariants(productId);
       await reloadColors(true);
-      setColourMessage(t.colourRelinked);setLinkColorId("");
+      setColourMessage(t.colourRelinked);
     }catch(caught){setColourMessage(colorUnlinkBlockedMessage(caught,language));}
     setColourBusy("");
   }
@@ -586,8 +585,9 @@ export default function ProductsPage({ language,canWrite=false,isActive=true }: 
     {selected&&<div className="modal-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget)setSelected(null);}}><div className="catalog-modal variants-modal" role="dialog" aria-modal="true">
       <div className="document-detail-heading variants-heading"><div><span className="eyebrow">{t.variants}</span><h2>{ar?selected.name_ar:selected.name_en||selected.name_ar}</h2><p>{shortDocumentNumber(selected.sku)} · {selected.variants.length} {t.variantCount}</p></div><button type="button" className="catalog-button" onClick={()=>setSelected(null)} title={ar?"إغلاق":"Close"} aria-label={ar?"إغلاق":"Close"}><X size={15}/>{ar?"إغلاق":"Close"}</button></div>
       <div className="variants-overview"><article><span>{t.variants}</span><strong>{selected.variants.length}</strong></article><article><span>{t.size}</span><strong>{new Set(selected.variants.map(v=>v.size_code).filter(Boolean)).size}</strong></article><article><span>{t.color}</span><strong>{new Set(selected.variants.map(v=>v.color_code).filter(Boolean)).size}</strong></article></div>
-      {selected.variants.length?<div className="variants-grid">{selected.variants.map(v=>{const linkedColor=(v.color_id&&colorById.get(v.color_id))||(!v.color_id&&v.color_code?colorByName.get(v.color_code):undefined);return <div className="variant-chip" key={v.id}><span className="variant-chip-icon">{linkedColor?.hex_code?<span className="color-dot" style={{background:linkedColor.hex_code}} aria-hidden="true"/>:<Layers size={15}/>}</span><div><strong>{v.size_code||"—"}</strong><small>{linkedColor?colorLabel(linkedColor,ar):(v.color_code||"—")}</small></div></div>;})}</div>:<div className="variants-empty"><Layers size={26}/><strong>{t.noVariants}</strong><span>{t.variantsHint}</span></div>}
-      {selected.variants.some(v=>v.color_id)&&(()=>{
+      {selected.variants.length?<div className="variants-grid">{(()=>{
+        const cardFor=(v:typeof selected.variants[number])=>{const linkedColor=(v.color_id&&colorById.get(v.color_id))||(!v.color_id&&v.color_code?colorByName.get(v.color_code):undefined);return <div className="variant-chip" key={v.id}><span className="variant-chip-icon">{linkedColor?.hex_code?<span className="color-dot" style={{background:linkedColor.hex_code}} aria-hidden="true"/>:<Layers size={15}/>}</span><div className="variant-chip-text"><strong>{v.size_code||"—"}</strong><small>{linkedColor?colorLabel(linkedColor,ar):(v.color_code||"—")}</small></div></div>;};
+        if(!selected.has_colors) return selected.variants.map(cardFor);
         const groups=new Map<string,{sizes:Set<string>;active:boolean}>();
         for(const variant of selected.variants){
           if(!variant.color_id)continue;
@@ -596,32 +596,18 @@ export default function ProductsPage({ language,canWrite=false,isActive=true }: 
           if(variant.is_active!==false)entry.active=true;
           groups.set(variant.color_id,entry);
         }
-        const linked=new Set(groups.keys());
-        return <div className="item-colour-manager">
-          <div className="item-colour-head"><strong>{t.itemColours}</strong><small>{t.colourMgmtHint}</small></div>
-          {colourMessage&&<div className="item-colour-message" role="status">{colourMessage}</div>}
-          <div className="item-colour-chips">
-            {[...groups.entries()].map(([colorId,entry])=>{
-              const color=colorById.get(colorId);
-              const label=color?colorLabel(color,ar):"—";
-              return <div className={`item-colour-chip${entry.active?"":" inactive"}`} key={colorId}>
-                <span className="color-dot" style={color?.hex_code?{background:color.hex_code}:undefined} aria-hidden="true"/>
-                <span className="item-colour-name">{label}</span>
-                <small>{entry.sizes.size?`${entry.sizes.size} ${t.size}`:`${t.variantCount}`}{entry.active?"":` · ${t.colourHistory}`}</small>
-                {canWrite&&(entry.active
-                  ?<button type="button" className="catalog-button icon-only-action" disabled={colourBusy===colorId} title={t.removeColour} aria-label={`${t.removeColour} — ${label}`} onClick={()=>void removeItemColour(selected.id,colorId)}>{colourBusy===colorId?"…":<X size={13}/>}</button>
-                  :<button type="button" className="catalog-button" disabled={colourBusy===colorId} onClick={()=>void relinkItemColour(selected.id,colorId)}>{colourBusy===colorId?"…":t.relinkColour}</button>)}
-              </div>;
-            })}
-          </div>
-          {canWrite&&<div className="item-colour-link">
-            <ColorSelect colors={colors.filter(color=>color.is_active&&!linked.has(color.id))} value={linkColorId} onChange={setLinkColorId} onCreated={()=>void reloadColors(true)} canManage={canWrite} language={language} label={t.linkColour} hint={t.chooseColourToLink}/>
-            <button type="button" className="catalog-button" disabled={!linkColorId||colourBusy===linkColorId} onClick={()=>void relinkItemColour(selected.id,linkColorId)}>{t.linkColour}</button>
-          </div>}
-        </div>;
-      })()}
+        const colourCards=[...groups.entries()].map(([colorId,entry])=>{
+          const color=colorById.get(colorId);
+          const label=color?colorLabel(color,ar):"—";
+          return <div className={`variant-chip${entry.active?"":" inactive"}`} key={colorId}><span className="variant-chip-icon">{color?.hex_code?<span className="color-dot" style={{background:color.hex_code}} aria-hidden="true"/>:<Layers size={15}/>}</span><div className="variant-chip-text"><strong>{label}</strong><small>{entry.sizes.size?[...entry.sizes].join(" · "):t.variantCount}{entry.active?"":` · ${t.colourHistory}`}</small></div>{canWrite&&(entry.active
+            ?<button type="button" className="catalog-button icon-only-action" disabled={colourBusy===colorId} title={t.removeColour} aria-label={`${t.removeColour} — ${label}`} onClick={()=>void removeItemColour(selected.id,colorId)}>{colourBusy===colorId?"…":<X size={13}/>}</button>
+            :<button type="button" className="catalog-button" disabled={colourBusy===colorId} onClick={()=>void relinkItemColour(selected.id,colorId)}>{colourBusy===colorId?"…":t.relinkColour}</button>)}</div>;
+        });
+        return [...colourCards,...selected.variants.filter(v=>!v.color_id).map(cardFor)];
+      })()}</div>:<div className="variants-empty"><Layers size={26}/><strong>{t.noVariants}</strong><span>{t.variantsHint}</span></div>}
+      {colourMessage&&<div className="item-colour-message" role="status">{colourMessage}</div>}
       {selected.has_colors&&<ColorIssuePolicyEditor productId={selected.id} colors={colors} language={language} canManage={canWrite}/>}
-      {canWrite&&<form className="variants-add" onSubmit={addVariant}><div className="variants-add-heading"><strong>{t.addVariant}</strong><small>{t.variantsHint}</small></div><div className="catalog-form variants-form"><label>{t.size}<input value={variantDraft.size} onChange={e=>setVariantDraft(v=>({...v,size:e.target.value}))}/></label><label>{t.color}<ColorSelect colors={colors} value={variantDraft.colorId} onChange={colorId=>setVariantDraft(v=>({...v,colorId}))} onCreated={()=>void reloadColors(true)} canManage={canWrite} language={language} label={t.color}/></label><div className="variants-add-submit"><button type="submit" className="catalog-button primary" disabled={variantSaving}>{variantSaving?"…":t.addVariant}</button></div></div></form>}
+      {canWrite&&<form className="variants-add" onSubmit={addVariant}><div className="variants-add-heading"><strong>{t.addVariant}</strong><small>{t.variantsHint}</small></div><div className="catalog-form variants-form"><label>{t.size}<input value={variantDraft.size} onChange={e=>setVariantDraft(v=>({...v,size:e.target.value}))}/></label><label>{t.color}<ColorSelect colors={colors} value={variantDraft.colorId} onChange={colorId=>setVariantDraft(v=>({...v,colorId}))} onCreated={()=>void reloadColors(true)} canManage={canWrite} language={language} label={t.color}/></label></div><div className="catalog-form-actions"><button type="submit" className="catalog-button primary" disabled={variantSaving}>{variantSaving?"…":t.addVariant}</button></div></form>}
     </div></div>}
     {showForm&&<div className="modal-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget)setShowForm(false);}}><div className="catalog-modal product-editor-modal wide" role="dialog" aria-modal="true" aria-labelledby="product-modal-title">
       <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12}}><div><h2 id="product-modal-title">{editingId?t.edit:t.add}</h2><p>{t.subtitle}</p></div><button className="catalog-button icon-only-action" onClick={()=>setShowForm(false)} title={ar?"إغلاق":"Close"} aria-label={ar?"إغلاق":"Close"}><X size={17}/></button></div>
