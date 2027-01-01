@@ -1166,28 +1166,39 @@ html body #root .erp-period-dates .erp-date-shell { flex: 1; min-width: 0; }
 html body #root .erp-period-dates .erp-date-shell input { width: 100% !important; }
 @media (max-width: 760px) {
   html body #root .erp-period-filter { display: block; }
-  /* Period chips wrap instead of hiding behind a sideways swipe: on phones
-     the earlier nowrap strip clipped Year/Month/Week/Today with no scroll
-     affordance (the same complaint as the account statement chips). Every
-     choice stays visible; the statement modal keeps its own fitting row. */
-  .erp-period-bar {
-    flex-wrap: wrap;
+  /* Period chips form the same three-per-row grid as the module tabs: every
+     choice is visible without a sideways swipe and no row is left ragged with
+     a hole. The account statement modal keeps its own single fitting row,
+     because its base rule (.acct-stmt-period .erp-period-bar) owns display.
+     docs/DESIGN_FOUNDATION.md §19. */
+  .erp-period-bar, .period-filter-actions {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    align-items: stretch;
+    gap: 5px 6px;
     overflow-x: visible;
     padding-bottom: 2px;
   }
-  .erp-period-bar > button { min-height: var(--erp-control-height); padding: 0 11px; font-size: 12.5px; }
+  .erp-period-bar > button, .period-filter-actions > button {
+    grid-column: span 2;
+    min-height: var(--mobile-control-height);
+    padding: 4px 6px;
+    font-size: 12.5px;
+    line-height: 1.25;
+    white-space: normal;
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+  .erp-period-bar > button:last-of-type:nth-of-type(3n + 1),
+  .period-filter-actions > button:last-of-type:nth-of-type(3n + 1) { grid-column: span 6; }
+  .erp-period-bar > button:last-of-type:nth-of-type(3n + 2),
+  .erp-period-bar > button:nth-last-of-type(2):nth-of-type(3n + 1),
+  .period-filter-actions > button:last-of-type:nth-of-type(3n + 2),
+  .period-filter-actions > button:nth-last-of-type(2):nth-of-type(3n + 1) { grid-column: span 3; }
   .erp-period-dates { flex-wrap: nowrap; margin-top: 5px; }
   .erp-period-dates label { flex: 1 1 0; min-width: 0; }
   html body #root .erp-period-dates input:not([type="checkbox"]):not([type="radio"]) { width: auto; flex: 1; min-width: 0; min-height: var(--mobile-control-height) !important; padding: 5px 8px !important; }
-  /* Reports period chips: wrap so the last chips are never cut off. */
-  .period-filter-actions {
-    display: flex !important;
-    flex-wrap: wrap !important;
-    overflow-x: visible;
-    gap: 6px !important;
-    padding-bottom: 2px;
-  }
-  html body #root .reports-page .period-filter-actions button { flex: 0 0 auto !important; min-height: var(--erp-control-height) !important; padding: 0 11px !important; white-space: nowrap; }
+  html body #root .reports-page .period-filter-actions button { min-height: var(--erp-control-height) !important; }
   .report-filters { display: block !important; margin: 6px 0; padding: 8px 10px; }
   /* Timeline on phones: the period takes its own full-width row first, then
      the remaining filters wrap in two columns — never horizontally clipped. */

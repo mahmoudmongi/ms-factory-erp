@@ -119,14 +119,18 @@ assert.doesNotMatch(base, /(^|\n|,)\s*\.catalog-actions \{[^}]*flex-wrap:\s*wrap
 assert.doesNotMatch(mobile, /(^|\n|,)\s*\.catalog-actions \{ display:grid/, "Mobile overrides must not turn every .catalog-actions (incl. table row actions inside cells) into a two-column grid — scope the grid to .module-toolbar .catalog-actions");
 assert.doesNotMatch(mobilePolish, /^\.table-wrap td \.catalog-actions \{/m, "Legacy global td-action wrap rule must stay deleted: td actions are owned by desktop and mobile-card rules only");
 assert.match(mobilePolish, /\.modal-backdrop[\s\S]*?align-items:\s*flex-end/, "Mobile dialogs must anchor to the bottom and remain reachable");
+assert.match(mobilePolish, /html body #root \.inventory-tabs:not\(\.report-tabs\)\s*\{[^}]*display:\s*grid !important[^}]*repeat\(6, minmax\(0, 1fr\)\)/s, "Module sub-tab rows must be a three-column chip grid on phones, not a ragged wrap");
+assert.match(mobilePolish, /html body #root \.inventory-tabs:not\(\.report-tabs\) > button:last-of-type:nth-of-type\(3n \+ 1\)\s*\{[^}]*grid-column:\s*span 6/s, "A single leftover tab must take the whole row");
+assert.doesNotMatch(mobilePolish, /html body #root \.inventory-tabs:not\(\.report-tabs\) > \*\s*\{[^}]*flex:\s*0 0 auto/s, "Tab chips must not size themselves by their own text width (that produced ragged rows)");
 assert.match(mobilePolish, /@media \(max-width: 380px\)/, "Very narrow phones must receive an additional layout pass");
-assert.match(mobilePolish, /\.erp-period-bar\s*\{[^}]*flex-wrap:\s*wrap[^}]*overflow-x:\s*visible/s, "Period chips must wrap on phones so Year/Month/Week/Today are never hidden behind a clipped swipe row");
+assert.match(mobilePolish, /\.erp-period-bar, \.period-filter-actions\s*\{[^}]*grid-template-columns:\s*repeat\(6, minmax\(0, 1fr\)\)[^}]*overflow-x:\s*visible/s, "Period chips must form the phone grid (three equal chips per row, no clipped swipe row) so Year/Month/Week/Today are never hidden");
+assert.match(mobilePolish, /\.erp-period-bar > button:last-of-type:nth-of-type\(3n \+ 1\)[\s\S]*?grid-column:\s*span 6/, "A single leftover period chip must take the whole row instead of leaving a hole");
 // After CSS de-confliction the two declarations have separate single owners
 // (flex-wrap in the later register-filters block, overflow in the earlier
 // one) — assert each effective owner instead of same-block co-location.
 assert.match(mobilePolish, /\.catalog-filters[^{]*\{[^}]*flex-wrap:\s*wrap !important/s, "Register filters (search, selects, dates) must wrap neatly on phones instead of a clipped swipe row");
 assert.match(mobilePolish, /\.catalog-filters[^{]*\{[^}]*overflow:\s*visible !important/s, "Register filters must not clip as a swipe row on phones (overflow visible owner)");
-assert.match(mobilePolish, /\.period-filter-actions\s*\{[^}]*flex-wrap:\s*wrap !important[^}]*overflow-x:\s*visible/s, "Reports period actions must wrap on phones so the last chips are not cut off");
+assert.match(mobilePolish, /\.period-filter-actions > button\s*\{[^}]*grid-column:\s*span 2/s, "Reports period actions must use the same three-per-row chip grid so the last chips are not cut off");
 assert.match(mobilePolish, /\.report-filter-fields\s*\{[^}]*flex-wrap:\s*wrap !important[^}]*overflow:\s*visible !important/s, "Report date/search fields must wrap on phones instead of clipping the date inputs");
 assert.match(mobilePolish, /@media \(min-width: 761px\)[\s\S]*?\.table-wrap td input:not\(\[type="checkbox"\]\):not\(\[type="radio"\]\)[\s\S]*?width:\s*100%;\s*min-width:\s*0/, "Desktop editable tables must shrink cell controls to their cell (default-width numeric inputs squeezed the item column and forced sideways scrolling)");
 assert.match(mobilePolish, /\.table-container td input:not\(\[type="checkbox"\]\):not\(\[type="radio"\]\)/, "Desktop quality-style tables must get the same shrink-to-cell controls");
