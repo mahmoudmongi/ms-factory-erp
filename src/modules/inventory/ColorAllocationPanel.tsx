@@ -139,6 +139,7 @@ export default function ColorAllocationPanel({ language, canWrite, isActive }: {
   const [warehouses, setWarehouses] = useState<Warehouse[]>([]);
   const [warehouseId, setWarehouseId] = useState("");
   const [items, setItems] = useState<Array<Item & { unclassified: number; allocated: number }>>([]);
+  const untrackedSkus = useRef(new Set<string>());
   const [colors, setColors] = useState<ColorRow[]>([]);
   const [allocations, setAllocations] = useState<Allocation[]>([]);
   const [loading, setLoading] = useState(true);
@@ -154,7 +155,7 @@ export default function ColorAllocationPanel({ language, canWrite, isActive }: {
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [linkedColorIds, setLinkedColorIds] = useState<string[]>([]);
   const [importOpen, setImportOpen] = useState(false);
-  const [importRows, setImportRows] = useState<Array<ImportLine & { status: "ok" | "mismatch" | "sku" | "color"; item?: Item & { unclassified: number; allocated: number }; colorId?: string }>>([]);
+  const [importRows, setImportRows] = useState<Array<ImportLine & { status: "ok" | "mismatch" | "sku" | "color" | "noTracking"; item?: Item & { unclassified: number; allocated: number }; colorId?: string }>>([]);
   const [importBusy, setImportBusy] = useState(false);
   const fileRef = useRef<HTMLInputElement | null>(null);
 
@@ -185,11 +186,11 @@ export default function ColorAllocationPanel({ language, canWrite, isActive }: {
         else bucket.unclassified += num(row.quantity);
         buckets.set(row.product_id, bucket);
       }
-      setItems([...buckets.entries()]
+      const rows = [...buckets.entries()]
         .map(([productId, bucket]) => ({ ...(productById.get(productId) || { id: productId, sku: "—", name_ar: "—", name_en: null, base_unit: "", has_colors: false }), ...bucket }))
-        .filter(row => row.has_colors === true)
-        .filter(row => Math.abs(row.unclassified) > 0.00005)
-        .sort((a, b) => a.sku.localeCompare(b.sku)));
+        .filter(row => Math.abs(row.unclassified) > 0.00005);
+      untrackedSkus.current = new Set(rows.filter(row => row.has_colors !== true).map(row => row.sku.toLowerCase()));
+      setItems(rows.filter(row => row.has_colors === true).sort((a, b) => a.sku.localeCompare(b.sku)));
     } catch (caught) {
       setError(getDatabaseError(caught, language));
     } finally {
@@ -315,7 +316,7 @@ export default function ColorAllocationPanel({ language, canWrite, isActive }: {
       const preview: typeof importRows = rows.map(row => {
         const item = bySku.get(row.sku.toLowerCase());
         const color = byColor.get(row.colorName.toLowerCase());
-        if (!item) return { ...row, status: "sku" as const };
+        if (!item) return { ...row, status: untrackedSkus.current.has(row.sku.toLowerCase()) ? ("noTracking" as const) : ("sku" as const) };
         if (!color) return { ...row, status: "color" as const, item };
         return { ...row, status: "ok" as const, item, colorId: color.id };
       });
@@ -520,7 +521,7 @@ export default function ColorAllocationPanel({ language, canWrite, isActive }: {
                           <td data-label={t.color}>{row.colorName}</td>
                           <td data-label={t.quantity} className="tabular-nums">{fmt(row.quantity)}</td>
                           <td data-label={t.importPreview} className={row.status === "ok" ? "" : "negative-value"}>
-                            {row.status === "ok" ? t.importOk : row.status === "sku" ? t.importUnknownSku : row.status === "color" ? t.importUnknownColor : t.importMismatch}
+                            {row.status === "ok" ? t.importOk : row.status === "sku" ? t.importUnknownSku : row.status === "noTracking" ? t.noTracking : row.status === "color" ? t.importUnknownColor : t.importMismatch}
                           </td>
                         </tr>
                       ))}
