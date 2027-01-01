@@ -3,13 +3,13 @@ import { ArrowLeftRight, FileSpreadsheet, Palette, RotateCcw, Save, X } from "lu
 import type { Language } from "../../i18n";
 import ColorPickerDialog from "../../components/ColorPickerDialog";
 import FormNotes from "../../components/FormNotes";
-import { loadColors, type ColorRow } from "../../lib/colors";
+import { linkProductColor, loadColors, type ColorRow } from "../../lib/colors";
 import { getErpScope, getDatabaseError, fetchAllRows } from "../../lib/erp";
 import { shortDocumentNumber } from "../../lib/format";
 import { supabase } from "../../lib/supabase";
 import { readXlsxFirstSheet } from "../../lib/xlsxImport";
 
-type Item = { id: string; sku: string; name_ar: string; name_en: string | null; base_unit: string };
+type Item = { id: string; sku: string; name_ar: string; name_en: string | null; base_unit: string; has_colors?: boolean | null };
 type Warehouse = { id: string; code: string; name_ar: string; name_en: string | null; warehouse_type: string };
 type Allocation = { id: string; product_id: string; allocated_quantity: number; status: string; notes: string | null; created_at: string };
 type ImportLine = { sku: string; colorName: string; quantity: number };
@@ -59,6 +59,8 @@ const words = {
     chooseWarehouse: "اختر المخزن أولاً.",
     noPermission: "تحتاج صلاحية حركة المخزون للتوزيع.",
     partialHint: "يمكنك توزيع جزء الآن واستكمال الباقي لاحقاً.",
+    linkFirst: "لا لون مرتبط بهذا الصنف بعد. أضف لوناً من الزر أدناه ثم وزّع عليه.",
+    noTracking: "هذا الصنف لا يتتبع الألوان. شغّل تتبع الألوان من بطاقة الصنف أولاً.",
   },
   en: {
     title: "Allocate Current Balances to Colours",
@@ -104,6 +106,8 @@ const words = {
     chooseWarehouse: "Choose a warehouse first.",
     noPermission: "You need the stock-move permission to allocate.",
     partialHint: "You can allocate part now and complete the rest later.",
+    linkFirst: "This item has no colour linked yet. Add one below, then allocate to it.",
+    noTracking: "This item does not track colours. Turn colour tracking on from the item card first.",
   },
 };
 
@@ -146,6 +150,7 @@ export default function ColorAllocationPanel({ language, canWrite, isActive }: {
   const [reversing, setReversing] = useState("");
   const [reason, setReason] = useState("");
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [linkedColorIds, setLinkedColorIds] = useState<string[]>([]);
   const [importOpen, setImportOpen] = useState(false);
   const [importRows, setImportRows] = useState<Array<ImportLine & { status: "ok" | "mismatch" | "sku" | "color"; item?: Item & { unclassified: number; allocated: number }; colorId?: string }>>([]);
   const [importBusy, setImportBusy] = useState(false);
@@ -163,7 +168,7 @@ export default function ColorAllocationPanel({ language, canWrite, isActive }: {
       const [warehouseRows, balanceRows, productRows, allocationRows] = await Promise.all([
         fetchAllRows<Warehouse>((supabase as any).from("warehouses").select("id,code,name_ar,name_en,warehouse_type").eq("branch_id", scope.branchId).eq("is_active", true).order("code")),
         fetchAllRows<{ product_id: string; quantity: number; color_id: string | null }>((supabase as any).from("stock_balances_by_color").select("product_id,color_id,quantity").eq("warehouse_id", warehouseId || scope.branchId)),
-        fetchAllRows<Item>((supabase as any).from("products").select("id,sku,name_ar,name_en,base_unit").eq("organization_id", scope.organizationId)),
+        fetchAllRows<Item>((supabase as any).from("products").select("id,sku,name_ar,name_en,base_unit,has_colors").eq("organization_id", scope.organizationId)),
         fetchAllRows<Allocation>((supabase as any).from("stock_color_allocations").select("id,product_id,allocated_quantity,status,notes,created_at").order("created_at", { ascending: false })),
       ]);
       const warehouseList = (warehouseRows.data || []).filter(row => row.id !== scope.branchId);
@@ -214,11 +219,24 @@ export default function ColorAllocationPanel({ language, canWrite, isActive }: {
   function openItem(item: Item & { unclassified: number; allocated: number }) {
     setActiveItem(item);
     setQuantities({});
+    setLinkedColorIds([]);
+    void loadLinkedColors(item.id);
     setKeepRemainder(false);
     setNotes("");
     setReason("");
     setError("");
     setNotice("");
+  }
+
+  async function loadLinkedColors(productId: string) {
+    if (!supabase) return;
+    const { data } = await (supabase as any)
+      .from("product_variants")
+      .select("color_id")
+      .eq("product_id", productId)
+      .eq("is_active", true)
+      .not("color_id", "is_null");
+    setLinkedColorIds((data || []).map((row: { color_id: string | null }) => row.color_id).filter(Boolean) as string[]);
   }
 
   async function postAllocation() {
@@ -395,9 +413,11 @@ export default function ColorAllocationPanel({ language, canWrite, isActive }: {
                   <td data-label={t.allocated} className="tabular-nums">{fmt(item.allocated)}</td>
                   <td data-label={t.unclassified} className="tabular-nums">{fmt(item.unclassified)}</td>
                   <td data-label={t.action}>
-                    <button type="button" className="catalog-button primary" disabled={!canAllocate} onClick={() => openItem(item)}>
-                      <Palette size={15}/>{t.allocate}
-                    </button>
+                    {item.has_colors === false
+                      ? <span className="caption">{t.noTracking}</span>
+                      : <button type="button" className="catalog-button primary" disabled={!canAllocate} onClick={() => openItem(item)}>
+                          <Palette size={15}/>{t.allocate}
+                        </button>}
                   </td>
                 </tr>
               ))}
@@ -412,7 +432,7 @@ export default function ColorAllocationPanel({ language, canWrite, isActive }: {
             <h2>{t.allocate} — {shortDocumentNumber(activeItem.sku)} · {ar ? activeItem.name_ar : activeItem.name_en || activeItem.name_ar}</h2>
             <p className="caption">{t.pickColors} · {t.balance}: {fmt(activeItem.unclassified)} {activeItem.base_unit} · {t.partialHint}</p>
             <div className="color-allocation-lines">
-              {colors.filter(color => color.is_active).map(color => (
+              {colors.filter(color => color.is_active && linkedColorIds.includes(color.id)).map(color => (
                 <label key={color.id} className="color-allocation-line">
                   <span className="color-swatch-dot" style={color.hex_code ? { background: color.hex_code } : undefined} aria-hidden="true"/>
                   <span className="color-allocation-name">{ar ? color.name_ar : color.name_en || color.name_ar}</span>
@@ -428,6 +448,7 @@ export default function ColorAllocationPanel({ language, canWrite, isActive }: {
                 </label>
               ))}
             </div>
+            {!linkedColorIds.length && <p className="caption">{t.linkFirst}</p>}
             <div className="catalog-actions">
               <button type="button" className="catalog-button" onClick={() => setPaletteOpen(true)}><Palette size={14}/>{t.addColor}</button>
             </div>
@@ -521,7 +542,14 @@ export default function ColorAllocationPanel({ language, canWrite, isActive }: {
         canManage={canWrite}
         language={language}
         onClose={() => setPaletteOpen(false)}
-        onCreated={() => void reloadColors(true)}
+        onCreated={async color => {
+          await reloadColors(true);
+          if (!activeItem) return;
+          // The catalogue entry alone cannot receive stock: it has to be linked to this item first,
+          // which is also what the posting RPC verifies.
+          await linkProductColor(activeItem.id, color.id);
+          await loadLinkedColors(activeItem.id);
+        }}
       />
     </div>
   );
