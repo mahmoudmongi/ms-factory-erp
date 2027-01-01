@@ -52,9 +52,9 @@ jobs:
           for raw in "${files[@]}"; do
             f="$(echo "$raw" | xargs)"
             [ -n "$f" ] || continue
-            if [ "/" != "${f#*/}" ] || [ ".." = "${f#*..}" ]; then
-              echo "Refusing an invalid migration name: $f"; exit 1
-            fi
+            case "$f" in
+              */*|..*) echo "Refusing an invalid migration name: $f"; exit 1 ;;
+            esac
             test -f "supabase/migrations/$f"
             echo "-- $f" >> /tmp/parity_no_tx.sql
             sed -e '/^begin;$/d' -e '/^commit;$/d' "supabase/migrations/$f" >> /tmp/parity_no_tx.sql
