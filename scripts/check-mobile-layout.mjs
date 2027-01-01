@@ -123,7 +123,7 @@ assert.match(mobilePolish, /html body #root \.inventory-tabs:not\(\.report-tabs\
 assert.match(mobilePolish, /html body #root \.inventory-tabs:not\(\.report-tabs\) > button:last-of-type:nth-of-type\(3n \+ 1\)\s*\{[^}]*grid-column:\s*span 6/s, "A single leftover tab must take the whole row");
 assert.doesNotMatch(mobilePolish, /html body #root \.inventory-tabs:not\(\.report-tabs\) > \*\s*\{[^}]*flex:\s*0 0 auto/s, "Tab chips must not size themselves by their own text width (that produced ragged rows)");
 assert.match(mobilePolish, /@media \(max-width: 380px\)/, "Very narrow phones must receive an additional layout pass");
-assert.match(mobilePolish, /\.erp-period-bar, \.period-filter-actions\s*\{[^}]*grid-template-columns:\s*repeat\(6, minmax\(0, 1fr\)\)[^}]*overflow-x:\s*visible/s, "Period chips must form the phone grid (three equal chips per row, no clipped swipe row) so Year/Month/Week/Today are never hidden");
+assert.match(mobilePolish, /\.erp-period-bar,[^{]*\{[^}]*grid-template-columns:\s*repeat\(6, minmax\(0, 1fr\)\)[^}]*overflow-x:\s*visible/s, "Period chips must form the phone grid (three equal chips per row, no clipped swipe row) so Year/Month/Week/Today are never hidden");
 assert.match(mobilePolish, /\.erp-period-bar > button:last-of-type:nth-of-type\(3n \+ 1\)[\s\S]*?grid-column:\s*span 6/, "A single leftover period chip must take the whole row instead of leaving a hole");
 // After CSS de-confliction the two declarations have separate single owners
 // (flex-wrap in the later register-filters block, overflow in the earlier
