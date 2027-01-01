@@ -468,3 +468,24 @@ React 19 + Vite SPA (`src/`), Supabase/Postgres (`supabase/migrations/`, 498 fil
   the bundle has no Supabase URL. The public anon/publishable key can be read back from the deployed
   bundle if it is ever missing locally.
 - Test data from the verification: colours أسود/كحلي, variants on P-0005, posted invoice `PU-COLTEST-1`.
+
+## Browser-verifying UI on Test (learned 2027-01-01)
+- `/usr/bin/chromium` exists; drive it with `npm i --no-save pg puppeteer-core` (install BOTH together —
+  a `--no-save` install prunes the previous one). `headless: 'new'`, args `--no-sandbox --disable-dev-shm-usage`.
+- Fastest session injection: POST `{url}/auth/v1/token?grant_type=password` with the **publishable** key from
+  `.env.local` (`VITE_SUPABASE_PUBLISHABLE_KEY`, not `ANON_KEY`), then `page.evaluateOnNewDocument` set
+  `localStorage['sb-<ref>-auth-token'] = JSON.stringify(session)`.
+- Creating a temp Test user: a `handle_new_user` trigger already inserts the profile, so upsert
+  (`on conflict (id) do update`). `auth.users` needs the token columns set to `''` and
+  `instance_id` from `auth.instances`, otherwise sign-in fails 500 "Database error querying schema".
+  Without `user_module_access` rows copied from a real admin the UI is read-only ("وضع القراءة فقط").
+- Navigation is by clicks, not URL keys: `?page=products` lands elsewhere. Modules: المشتريات/المخازن/التصنيع…
+  Products live under المخازن ← الأصناف. Supplier invoice: المشتريات ← فواتير الموردين ← «فاتورة مورد جديدة».
+- Invoice line colour field only renders after picking a product that has variants/`has_colors`. All
+  `.product-picker` inputs share the class — the supplier one has placeholder «اختر المورد», the line one
+  «اسم الصنف». Options are `.product-picker-list [role="option"]` and search matches names, not SKUs.
+- Push target is `github.com/mahmoudmongi/ms-factory-erp` (login `mahmoudmongi`); the old
+  `mahmoudmongy` URL answers "Repository not found". `git remote set-url origin https://github.com/...`
+  (no token) still works — the git credential helper supplies it.
+- `Supabase Keepalive (QA)` workflow fails on every run: its Supabase test URL secret is missing and it
+  curls `YOUR_SUPABASE_PROJECT_REF.supabase.co` (curl 6). Pre-existing config gap, not a code regression.
