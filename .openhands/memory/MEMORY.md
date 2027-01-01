@@ -469,6 +469,16 @@ React 19 + Vite SPA (`src/`), Supabase/Postgres (`supabase/migrations/`, 498 fil
   bundle if it is ever missing locally.
 - Test data from the verification: colours أسود/كحلي, variants on P-0005, posted invoice `PU-COLTEST-1`.
 
+## Colour UI ownership (2027-01-01)
+- `src/components/ColorPalettePicker.tsx` is the single palette owner (13 families / 65 shades +
+  custom colour + manual HEX + preview). Both `ColorPickerDialog` (in-place add) and
+  `ColorCatalogDialog` (catalogue add/edit) render it — never reintroduce a bare HEX input.
+  Picking a shade fills the name fields only when they are empty, so editing keeps stored names.
+- The global field skin in `ux-polish.css` (`input:not([type="checkbox"]):not([type="radio"]),
+  .catalog-form input:not(...) { width: 100% }` plus `!important` box rules at `html body #root`) beats
+  ordinary class selectors: narrow inputs (HEX field 108px, colour chip 44px) need a
+  `html body #root .color-custom-row input…` selector, not a local `!important`.
+
 ## Browser-verifying UI on Test (learned 2027-01-01)
 - `/usr/bin/chromium` exists; drive it with `npm i --no-save pg puppeteer-core` (install BOTH together —
   a `--no-save` install prunes the previous one). `headless: 'new'`, args `--no-sandbox --disable-dev-shm-usage`.
@@ -477,8 +487,16 @@ React 19 + Vite SPA (`src/`), Supabase/Postgres (`supabase/migrations/`, 498 fil
   `localStorage['sb-<ref>-auth-token'] = JSON.stringify(session)`.
 - Creating a temp Test user: a `handle_new_user` trigger already inserts the profile, so upsert
   (`on conflict (id) do update`). `auth.users` needs the token columns set to `''` and
-  `instance_id` from `auth.instances`, otherwise sign-in fails 500 "Database error querying schema".
-  Without `user_module_access` rows copied from a real admin the UI is read-only ("وضع القراءة فقط").
+  `instance_id = '00000000-0000-0000-0000-000000000000'` — **`auth.instances` is empty**, so a
+  subquery for it yields NULL and sign-in answers "Invalid login credentials". Real column shapes:
+  `profiles(id, display_name, preferred_language, is_active, created_at, email, email_confirmed,
+  username, ui_preferences)` (no organization/branch/full_name), `user_roles(user_id, role_id)`,
+  `user_module_access(user_id, branch_id, module_code, access_level)`, `user_branch_access(user_id,
+  branch_id)`. Without module-access rows copied from an admin the UI is read-only.
+- `ui.probe@dbtest.local` owns rows in `documents`, so its profile cannot be deleted (FK
+  `documents_created_by_fkey`) — leave that probe user and its access rows intact.
+- Cloudflare edge caches `index.html` of `ms-factory-erp-dev`: right after a deploy the root may still
+  list the previous asset hashes; re-request with `?v=$(date +%s)` before judging a deploy.
 - Navigation is by clicks, not URL keys: `?page=products` lands elsewhere. Modules: المشتريات/المخازن/التصنيع…
   Products live under المخازن ← الأصناف. Supplier invoice: المشتريات ← فواتير الموردين ← «فاتورة مورد جديدة».
 - Invoice line colour field only renders after picking a product that has variants/`has_colors`. All
