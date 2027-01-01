@@ -883,27 +883,8 @@ textarea {
   .metric-card, .catalog-summary article { min-width: 0; }
   .metric-card strong, .catalog-summary article strong { font-size: 17px; overflow-wrap: anywhere; }
   .panel, .catalog-table-panel, .report-filters { border-radius: 11px; }
-  .workspace-tabs, .settings-nav, .dashboard-tabs { max-width: 100%; overflow-x: auto; overscroll-behavior-inline: contain; }
-  /* Module sub-tab rows show every tab at once on a phone: three equal columns per
-     row, text wraps inside the button (min-height, never a fixed height), and a
-     short last row spreads evenly so no ragged hole is left in the grid.
-     docs/DESIGN_FOUNDATION.md §19. */
-  .inventory-tabs, .crm-tabs, .crm-subtabs, .treasury-tabs, .report-tabs, .warehouse-hub-tabs {
-    flex-wrap: wrap;
-    max-width: 100%;
-    overflow: visible;
-    overscroll-behavior-inline: auto;
-  }
-  .inventory-tabs > button, .crm-tabs > button, .crm-subtabs > button, .treasury-tabs > button,
-  .report-tabs > button, .warehouse-hub-tabs > button {
-    flex: 1 1 calc(33.333% - 6px);
-    min-width: 0;
-    white-space: normal;
-    overflow-wrap: anywhere;
-    line-height: 1.25;
-    text-align: center;
-    padding: 5px 6px;
-  }
+  .workspace-tabs, .inventory-tabs, .settings-nav, .dashboard-tabs,
+  .report-tabs { max-width: 100%; overflow-x: auto; overscroll-behavior-inline: contain; }
   .dashboard-tabs button { min-height: var(--mobile-touch-target); }
   .workspace-tabs { scroll-snap-type: x proximity; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
   .workspace-tabs::-webkit-scrollbar { display: none; }
@@ -1877,26 +1858,38 @@ html body #root .catalog-actions input.catalog-search {
     flex: 1 1 150px;
     min-width: 0;
   }
-  /* Section tab rows wrap on phones: a sideways swipe to reach a chip that
-     sits off screen is not an affordance the owner accepts, and the hidden
-     scroller made the last tabs look missing. Labels keep their own width and
-     stack into two to four compact rows. */
+  /* Section tab rows are a grid of three equal chips per row on phones: every
+     tab is visible without a sideways swipe, and a short tail spreads instead of
+     leaving a hole — one leftover chip takes the whole row, two share it in
+     halves (docs/DESIGN_FOUNDATION.md §19). Text wraps inside the chip; the chip
+     grows in height, never in width past its column. */
   html body #root .inventory-tabs:not(.report-tabs) {
-    flex-wrap: wrap !important;
+    display: grid !important;
+    grid-template-columns: repeat(6, minmax(0, 1fr)) !important;
+    gap: 5px 6px;
     overflow-x: visible !important;
-    row-gap: 5px;
     padding-bottom: 2px;
   }
   html body #root .inventory-tabs:not(.report-tabs) > * {
-    flex: 0 0 auto !important;
-    min-width: max-content !important;
+    min-width: 0 !important;
+    grid-column: span 6;
   }
-  /* Keep wrapped chips compact so nine modules cost three rows, not four,
-     while every chip stays a 34px touch target. */
   html body #root .inventory-tabs:not(.report-tabs) > button {
-    padding: 6px 9px !important;
+    grid-column: span 2;
+    padding: 5px 6px !important;
     font-size: 12.5px !important;
+    line-height: 1.25;
     min-height: var(--mobile-control-height) !important;
+    white-space: normal !important;
+    overflow-wrap: anywhere;
+    text-align: center;
+  }
+  html body #root .inventory-tabs:not(.report-tabs) > button:last-child:nth-child(3n + 1) {
+    grid-column: span 6;
+  }
+  html body #root .inventory-tabs:not(.report-tabs) > button:last-child:nth-child(3n + 2),
+  html body #root .inventory-tabs:not(.report-tabs) > button:nth-last-child(2):nth-child(3n + 1) {
+    grid-column: span 3;
   }
   /* The treasury tab strip ends with its own action group; once the chips wrap
      that group needs a full row of its own instead of being pushed off screen. */
