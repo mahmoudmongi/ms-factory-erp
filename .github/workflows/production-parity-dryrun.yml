@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       migration:
-        description: 'Migration filename under supabase/migrations/'
+        description: 'Migration filename(s) under supabase/migrations/, comma-separated and applied in the given order'
         required: true
         type: string
 permissions:
@@ -43,8 +43,24 @@ jobs:
         run: |
           set -euo pipefail
           export PGSSLMODE=require
-          test -f "supabase/migrations/$MIGRATION"
-          sed -e '/^begin;$/d' -e '/^commit;$/d' "supabase/migrations/$MIGRATION" > /tmp/parity_no_tx.sql
+          # A chain of migrations must be rehearsed in the same order the real
+          # apply uses, inside one rolled-back transaction: a later file that
+          # depends on an earlier one then proves out instead of failing on a
+          # missing helper.
+          : > /tmp/parity_no_tx.sql
+          IFS=',' read -ra files <<< "$MIGRATION"
+          for raw in "${files[@]}"; do
+            f="$(echo "$raw" | xargs)"
+            [ -n "$f" ] || continue
+            if [ "/" != "${f#*/}" ] || [ ".." = "${f#*..}" ]; then
+              echo "Refusing an invalid migration name: $f"; exit 1
+            fi
+            test -f "supabase/migrations/$f"
+            echo "-- $f" >> /tmp/parity_no_tx.sql
+            sed -e '/^begin;$/d' -e '/^commit;$/d' "supabase/migrations/$f" >> /tmp/parity_no_tx.sql
+            echo >> /tmp/parity_no_tx.sql
+          done
+          test -s /tmp/parity_no_tx.sql
           psql "$DB_URL" -v ON_ERROR_STOP=1 <<'SQL'
           \set ON_ERROR_STOP on
           set lock_timeout = '20s';
