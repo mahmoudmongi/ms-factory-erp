@@ -402,3 +402,63 @@ test('the draft order number can be corrected and must stay unique', async () =>
   );
   await db.close();
 });
+
+test('material lines are editable in draft and ready_to_receive, never after a receipt', async () => {
+  const db = await openDb();
+  const orderId = await createOrder(db, 'MO-PCE-11');
+  await asSuperuser(db);
+  await db.exec(`update public.production_orders set status='draft' where id='${orderId}'`);
+  await asUser(db, USER);
+
+  const lineA = await materialRow(db, orderId, MAT_A);
+  const lineB = await materialRow(db, orderId, MAT_B);
+
+  // draft: raise A, drop the never-issued B, add C — no release required
+  await db.query(`select public.edit_production_order_materials(
+    p_order_id => '${orderId}',
+    p_lines => '${JSON.stringify([
+      { material_id: lineA.id, planned_quantity: 60 },
+      { material_id: lineB.id, remove: true },
+      { material_product_id: MAT_C, unit_code: 'PCS', conversion_to_base: 1, planned_quantity: 5 },
+    ])}'::jsonb,
+    p_reason => 'تصحيح خامات المسودة')`);
+  assert.equal(num((await materialRow(db, orderId, MAT_A)).planned_quantity), 60);
+  assert.equal(await materialRow(db, orderId, MAT_B), undefined, 'an unissued draft line can be removed');
+  assert.equal(num((await materialRow(db, orderId, MAT_C)).planned_quantity), 5);
+
+  // ready_to_receive: planned may grow above the issued quantity, never below it
+  await asSuperuser(db);
+  await db.exec(`update public.production_orders set status='ready_to_receive' where id='${orderId}';
+    update public.production_order_materials set issued_quantity=60, consumed_quantity=60 where id='${lineA.id}';`);
+  await asUser(db, USER);
+  await db.query(`select public.edit_production_order_materials(
+    p_order_id => '${orderId}',
+    p_lines => '${JSON.stringify([{ material_id: lineA.id, planned_quantity: 70 }])}'::jsonb,
+    p_reason => 'زيادة الخطة بعد الصرف')`);
+  assert.equal(num((await materialRow(db, orderId, MAT_A)).planned_quantity), 70);
+  await expectReject(
+    () => db.query(`select public.edit_production_order_materials(
+      p_order_id => '${orderId}',
+      p_lines => '${JSON.stringify([{ material_id: lineA.id, planned_quantity: 10 }])}'::jsonb,
+      p_reason => 'خفض أقل من المصروف')`),
+    'planned below the issued quantity',
+    '23514',
+  );
+
+  // a receipt closes the door, because receipt posting capitalises the cost
+  await asSuperuser(db);
+  await db.exec(`insert into public.production_receipts(
+      production_order_id, product_id, warehouse_id, receipt_date,
+      received_quantity, accepted_quantity, rejected_quantity)
+    values ('${orderId}','${FG}','${WH_FG}','2027-01-05',1,1,0)`);
+  await asUser(db, USER);
+  await expectReject(
+    () => db.query(`select public.edit_production_order_materials(
+      p_order_id => '${orderId}',
+      p_lines => '${JSON.stringify([{ material_id: lineA.id, planned_quantity: 80 }])}'::jsonb,
+      p_reason => 'تعديل بعد الاستلام')`),
+    'editing materials after a receipt',
+    '22023',
+  );
+  await db.close();
+});
