@@ -1,3 +1,27 @@
+## Colour dimension completion (2027-01-01)
+- Migration `20270101090000_color_allocation_workflow.sql` (Test only): `product_variants.is_active`,
+  `link_product_color` / `unlink_product_color` (refuse while balance, cost layers or an open production
+  order exist; deactivate instead of delete when history exists), `post_stock_color_allocation`,
+  `reverse_stock_color_allocation(p_reason)` (compensating movements, one reversal only),
+  `import_stock_color_allocations(p_rows jsonb, p_notes)` = whole file in one transaction.
+- `post_stock_color_allocation` returns a **bare uuid**; `import_stock_color_allocations` returns
+  `{rows, allocations[], quantity}`. Easy to mix up in probes.
+- One owner for the remainder rule: **the server**. Partial allocation is allowed (rest stays unclassified);
+  over-allocation is refused with the available quantity in the message. The UI preview must only block
+  over-allocation, never a shortfall.
+- The allocation dialog must list only the item's linked colours (`product_variants` where `color_id is not
+  null and is_active`), otherwise a user can type a quantity on an unlinked colour and the RPC rejects the
+  whole move. Items with `has_colors = false` show why they cannot be allocated instead of a button.
+  Test has items flagged `has_colors` with **no** colour variants — the dialog's `linkFirst` hint covers them.
+- Dropdown panels (`ColorSwatchSelect`, `SearchSelect`, `ProductPicker`) are `createPortal`-ed into
+  `document.body` and positioned by `src/lib/anchoredPanel.ts` (fixed + physical `top/left`, flip up when
+  short of room, recompute on scroll/resize/visualViewport). `position: fixed` with `inset-inline` silently
+  drops `left` in RTL. Rule documented as `docs/DESIGN_FOUNDATION.md` §21.
+- Live probing against Test: probe users cannot be deleted once they act — `audit_log.actor_id` has an FK to
+  `profiles`. Retire them (`is_active=false`, strip roles/access, rename email, `banned_until`), never delete.
+  Probe stock movements are identifiable by `movement_type='color_allocation'`, `journal_id is null` and their
+  timestamp; deleting them restores the ledger exactly (baseline 2027-01-01: 503 movements, 4,397.03 total).
+
 ## Colour system (2027-01-01)
 - Migrations: `20261231170000_color_tracking_all_items` (colors table, `products.has_colors`,
   `product_variants.color_id`, `stock_balances_by_color`, guard trigger), `20261231180000_opening_stock_color_allocation`
