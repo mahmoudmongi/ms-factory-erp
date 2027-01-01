@@ -1866,6 +1866,7 @@ html body #root .catalog-actions input.catalog-search {
   html body #root .inventory-tabs:not(.report-tabs) {
     display: grid !important;
     grid-template-columns: repeat(6, minmax(0, 1fr)) !important;
+    align-items: stretch;
     gap: 5px 6px;
     overflow-x: visible !important;
     padding-bottom: 2px;
@@ -1884,11 +1885,13 @@ html body #root .catalog-actions input.catalog-search {
     overflow-wrap: anywhere;
     text-align: center;
   }
-  html body #root .inventory-tabs:not(.report-tabs) > button:last-child:nth-child(3n + 1) {
+  /* Counting is by button (:nth-of-type), so a non-button child such as the
+     treasury action group cannot shift the tail arithmetic. */
+  html body #root .inventory-tabs:not(.report-tabs) > button:last-of-type:nth-of-type(3n + 1) {
     grid-column: span 6;
   }
-  html body #root .inventory-tabs:not(.report-tabs) > button:last-child:nth-child(3n + 2),
-  html body #root .inventory-tabs:not(.report-tabs) > button:nth-last-child(2):nth-child(3n + 1) {
+  html body #root .inventory-tabs:not(.report-tabs) > button:last-of-type:nth-of-type(3n + 2),
+  html body #root .inventory-tabs:not(.report-tabs) > button:nth-last-of-type(2):nth-of-type(3n + 1) {
     grid-column: span 3;
   }
   /* The treasury tab strip ends with its own action group; once the chips wrap
