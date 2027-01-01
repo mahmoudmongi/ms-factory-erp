@@ -13,6 +13,13 @@
   null and is_active`), otherwise a user can type a quantity on an unlinked colour and the RPC rejects the
   whole move. Items with `has_colors = false` show why they cannot be allocated instead of a button.
   Test has items flagged `has_colors` with **no** colour variants — the dialog's `linkFirst` hint covers them.
+- **The items page reads `product_register`, which has no `has_colors`** (only the `products` table does), so any
+  UI branch keyed on `p.has_colors` silently falls back to the legacy path (this hid the colour cards and the
+  colour-issue policy editor). Test with `!!p.has_colors || variants.some(v => v.color_id)`.
+- The item card shows each colour **once**: one card per colour in `.variants-grid`, delete `×` on the card,
+  `relink` on a deactivated colour, message under the grid, and the actions row under the add-variant fields is
+  `[إلغاء][إضافة متغير]` (the owner asked for the cancel back; do not remove it again). No separate "ألوان الصنف"
+  section and no "link an unlinked colour" picker — the colour field of the add-variant form covers that.
 - Dropdown panels (`ColorSwatchSelect`, `SearchSelect`, `ProductPicker`) are `createPortal`-ed into
   `document.body` and positioned by `src/lib/anchoredPanel.ts` (fixed + physical `top/left`, flip up when
   short of room, recompute on scroll/resize/visualViewport). `position: fixed` with `inset-inline` silently
