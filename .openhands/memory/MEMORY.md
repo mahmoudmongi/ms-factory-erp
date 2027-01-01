@@ -538,3 +538,19 @@ React 19 + Vite SPA (`src/`), Supabase/Postgres (`supabase/migrations/`, 498 fil
   (no token) still works — the git credential helper supplies it.
 - `Supabase Keepalive (QA)` workflow fails on every run: its Supabase test URL secret is missing and it
   curls `YOUR_SUPABASE_PROJECT_REF.supabase.co` (curl 6). Pre-existing config gap, not a code regression.
+
+## Production is behind main (measured 2027-01-01)
+- Production (`zscquw…`) has **none** of the colour system: no `colors`, no `products.has_colors`,
+  no `product_variants.color_id`, no `stock_balances_by_color`, no colour RPCs; also no CRM lead tables,
+  no `cash_document_tenders.bank_fees`. 30 RPCs used by `main` are missing there.
+- Deploying `main` to Production without the DB first breaks products/inventory/production/treasury/CRM.
+  Required order: `20261230310000` → `20261230320000` → `20261230330000` → `20261231090000` →
+  `20261231153000` → `20261231170000` → `20261231180000` → `20261231190000` → `20270101090000`
+  (the CRM helper file needs `private.crm_norm_phone` from the leads file).
+- `production-parity-dryrun.yml` now accepts a comma-separated chain and replays it in one rolled-back
+  transaction on the real Production schema — use it before any production migrate. Whole chain passed
+  (run 53204318427). `production-migrate.yml` requires a successful `Database Backup (Production)` run id.
+- Production bundle is served at `https://ms-factory-erp.msfsys.workers.dev`; grep the deployed
+  `assets/index-*.js` for a feature marker to know what Production actually runs.
+- `npm run report:migration-drift` needs `DB_URL` in the env (not `PRODUCTION_DATABASE_URL`); run it from the
+  repo dir so `pg` resolves, e.g. `DB_URL="$PRODUCTION_DATABASE_URL" node scripts/migration-drift-report.mjs --json /tmp/x.json`.
