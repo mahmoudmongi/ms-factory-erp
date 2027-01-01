@@ -481,3 +481,23 @@ npm run build        # يشغّل check:all كاملًا قبل البناء
 5. **الرسائل** في الأعلى (`role="alert"` للخطأ و`role="status"` للنجاح) بنفس نمط رسائل المصادقة، بلا Toast عائم.
 6. **التسميات** تأتي من `translations.ar`/`translations.en` أو من `COLOR_ISSUE_MODE_LABEL`/`COLOR_ISSUE_STRATEGY_LABEL`
    في `src/lib/colors.ts` — لا نص عربي مكتوب داخل المكوّن بلا نسخة إنجليزية.
+
+## 20) Colour Picker, Palette & Product Colour Block (ملزم)
+
+تطبق على `src/components/ColorSwatchSelect.tsx` و`ColorCatalogDialog.tsx` و`VariantColorField.tsx`
+وبطاقة الألوان في `ProductsPage`؛ القواعد في `src/ux-polish.css` (قسم الألوان) ويرفضها `check:design-system`
+عند الخروج عنها:
+
+1. **قائمة الألوان لا تُضغط أبدًا:** `.color-swatch-panel` بعرض أدنى `min(280px, calc(100vw - 24px))` وأقصى
+   `min(340px, calc(100vw - 24px))`، وتنمو نحو بداية السطر (`inset-inline-start: 0`) — لا تُطابق عرض عمود
+   الشبكة الضيق في بنود الفاتورة.
+2. **على الهاتف (≤760px)** تُصبح القائمة **صفيحة سفلية**: `position: fixed`، `inset-inline: 10px`،
+   `inset-block: auto 10px`، أقصى ارتفاع `62dvh`، `z-index: 220` فوق المودال — تُقرأ بالكامل ولا تُقص.
+3. **بطاقة ألوان الصنف** (محرر الصنف) تأخذ **عرض النموذج كاملاً** في كل المقاسات
+   (`.product-field:has(> .color-tracking-panel) { grid-column: 1 / -1 }`)، والزر «إضافة لون» في نهاية سطر العنوان،
+   والشرائح تلتف (`flex-wrap`) بلا قص ولا تصغير خط ولا تمرير أفقي.
+4. **دليل الألوان يُظهر اللون نفسه:** نقطة لون بجانب الاسم بالعربية في كل صف (تظهر أيضاً في كروت الهاتف)،
+   واللون بلا `HEX` يأخذ نقطة مخططة (`color-dot.empty`) ولا يختفي. حقل `HEX` في نموذج الإضافة يعرض
+   معاينة حية بجانبه.
+5. **لا ألوان تُخترع:** الشريحة بلا `HEX` لا تعرض لوناً مخمناً، والقائمة تُظهر اللون الموقوف فقط إذا كان
+   القيمة الحالية للمستند التاريخي.

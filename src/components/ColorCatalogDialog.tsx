@@ -123,7 +123,10 @@ export default function ColorCatalogDialog({
             </label>
             <label>
               {ar ? "كود HEX" : "HEX code"}
-              <input dir="ltr" value={draft.hex} maxLength={7} placeholder="#1A2B3C" onChange={event => setDraft(current => ({ ...current, hex: event.target.value }))} />
+              <span className="color-catalog-hex-row">
+                <span className={`color-dot${draft.hex.trim() ? "" : " empty"}`} style={draft.hex.trim() ? { background: draft.hex.trim() } : undefined} aria-hidden="true" />
+                <input dir="ltr" value={draft.hex} maxLength={7} placeholder="#1A2B3C" onChange={event => setDraft(current => ({ ...current, hex: event.target.value }))} />
+              </span>
             </label>
             <label>
               {ar ? "ملاحظات" : "Notes"}
@@ -144,7 +147,7 @@ export default function ColorCatalogDialog({
           <table>
             <thead>
               <tr>
-                <th aria-label={ar ? "اللون" : "Swatch"} />
+                <th aria-label={ar ? "اللون" : "Swatch"}>{ar ? "اللون" : "Colour"}</th>
                 <th>{ar ? "الاسم بالعربية" : "Arabic name"}</th>
                 <th>{ar ? "الاسم بالإنجليزية" : "English name"}</th>
                 <th>{ar ? "HEX" : "HEX"}</th>
@@ -156,8 +159,13 @@ export default function ColorCatalogDialog({
             <tbody>
               {colors.map(color => (
                 <tr key={color.id}>
-                  <td><span className="color-dot" style={color.hex_code ? { background: color.hex_code } : undefined} aria-hidden="true" /></td>
-                  <td data-label={ar ? "الاسم بالعربية" : "Arabic name"}>{color.name_ar}</td>
+                  <td className="color-catalog-swatch" data-label={ar ? "اللون" : "Colour"}>
+                    <span className={`color-dot${color.hex_code ? "" : " empty"}`} style={color.hex_code ? { background: color.hex_code } : undefined} aria-hidden="true" />
+                  </td>
+                  <td data-label={ar ? "الاسم بالعربية" : "Arabic name"}>
+                    <span className={`color-dot color-dot-inline${color.hex_code ? "" : " empty"}`} style={color.hex_code ? { background: color.hex_code } : undefined} aria-hidden="true" />
+                    {color.name_ar}
+                  </td>
                   <td data-label={ar ? "الاسم بالإنجليزية" : "English name"} dir="ltr">{color.name_en || "—"}</td>
                   <td data-label="HEX" dir="ltr">{color.hex_code || "—"}</td>
                   <td data-label={ar ? "ملاحظات" : "Notes"} className="register-notes">{color.notes || "—"}</td>
