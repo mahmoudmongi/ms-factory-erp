@@ -134,3 +134,12 @@ assert.ok(inventoryUi.includes('rpc("inventory_fifo_aging"'), "Inventory UI must
 assert.ok(inventoryUi.includes('tab==="fifo_aging"'), "Inventory UI must expose FIFO layer aging");
 assert.ok(databaseTypes.includes("inventory_fifo_aging:"), "Generated types must include FIFO aging RPC");
 console.log("FIFO inventory aging contract checks passed: layer consumption, aging buckets, protected RPC and UI integration.");
+
+// Colour entry points must stay limited to items that actually track colours: an item without the
+// flag has nothing to allocate or break down, so listing it only adds a dead row.
+const allocationPanelUi = readFileSync("src/modules/inventory/ColorAllocationPanel.tsx", "utf8");
+assert.ok(allocationPanelUi.includes(".filter(row => row.has_colors === true)"), "Allocation screen must list colour-tracked items only");
+assert.ok(!allocationPanelUi.includes("item.has_colors === false"), "Allocation screen must not render a dead row for an untracked item");
+assert.ok(inventoryUi.includes("colourTracked.has(x.product.id)"), "Balances must offer the colour breakdown only for a colour-tracked item");
+assert.ok(inventoryUi.includes('select("id,sku,name_ar,name_en,product_kind,base_unit,barcode,has_colors")'), "Inventory product query must read has_colors");
+console.log("Colour entry-point contract passed: the allocation list and the balance colour button exist only for colour-tracked items.");
