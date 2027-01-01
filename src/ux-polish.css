@@ -4383,8 +4383,12 @@ html body #root .crm-task-late { background: var(--erp-danger-bg); }
 .color-palette-swatch { display: inline-flex; align-items: center; justify-content: center; width: 30px; min-height: var(--erp-control-height-sm); padding: 0; border: 1px solid var(--erp-border); border-radius: 6px; color: #fff; cursor: pointer; }
 .color-palette-swatch:hover, .color-palette-swatch:focus-visible { box-shadow: 0 0 0 2px var(--erp-primary-soft); }
 .color-palette-swatch.selected { box-shadow: 0 0 0 2px var(--erp-primary); }
-.color-custom-row { display: inline-flex; align-items: center; gap: 8px; }
-.color-custom-row input[type="color"] { width: 44px; min-height: var(--erp-control-height); padding: 2px; border: 1px solid var(--erp-border); border-radius: var(--erp-radius); background: var(--erp-surface); cursor: pointer; }
+.color-palette-picker { display: flex; flex-direction: column; gap: 8px; }
+.color-custom-row { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+html body #root .color-custom-row input.color-hex-input { width: 108px; }
+/* The global field skin stretches every input to 100% and marks its box !important, so the
+   colour chip has to restate its own box at id-level specificity. */
+html body #root .color-custom-row input.color-chip-input { width: 44px; min-height: var(--erp-control-height); padding: 2px; border: 1px solid var(--erp-border); border-radius: var(--erp-radius); background: var(--erp-surface); cursor: pointer; }
 .color-custom-preview { width: 26px; height: 26px; border: 1px solid var(--erp-border); border-radius: 6px; }
 .color-custom-name { color: var(--erp-text); }
 .color-custom-hex { color: var(--erp-muted); font-size: 12px; }
@@ -4401,7 +4405,6 @@ html body #root .product-editor-modal .product-field:has(> .color-tracking-panel
 .color-tracking-hint { color: var(--erp-muted); font-size: 11.5px; line-height: 1.5; }
 .color-dot.empty { background: repeating-linear-gradient(45deg, var(--erp-surface-soft), var(--erp-surface-soft) 3px, var(--erp-border) 3px, var(--erp-border) 4px); }
 .color-dot-inline { margin-inline-end: 6px; vertical-align: -2px; }
-.color-catalog-hex-row { display: inline-flex; align-items: center; gap: 6px; width: 100%; }
 @media (max-width: 760px) {
   .color-swatch-trigger { min-height: var(--mobile-control-height); }
   .color-swatch-panel { position: fixed; inset-inline: 10px; inset-block: auto 10px; min-width: 0; max-width: none; max-height: 62dvh; z-index: 220; }

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Check, Pencil, Plus, Power, X } from "lucide-react";
 import type { Language } from "../i18n";
+import ColorPalettePicker from "./ColorPalettePicker";
 import { colorErrorMessage, createColor, setColorActive, updateColor, type ColorRow } from "../lib/colors";
 
 const emptyDraft = { nameAr: "", nameEn: "", hex: "", notes: "" };
@@ -121,13 +122,19 @@ export default function ColorCatalogDialog({
               {ar ? "الاسم بالإنجليزية" : "English name"}
               <input dir="ltr" value={draft.nameEn} maxLength={80} onChange={event => setDraft(current => ({ ...current, nameEn: event.target.value }))} />
             </label>
-            <label>
-              {ar ? "كود HEX" : "HEX code"}
-              <span className="color-catalog-hex-row">
-                <span className={`color-dot${draft.hex.trim() ? "" : " empty"}`} style={draft.hex.trim() ? { background: draft.hex.trim() } : undefined} aria-hidden="true" />
-                <input dir="ltr" value={draft.hex} maxLength={7} placeholder="#1A2B3C" onChange={event => setDraft(current => ({ ...current, hex: event.target.value }))} />
-              </span>
-            </label>
+            <div className="full">
+              <ColorPalettePicker
+                value={draft.hex}
+                language={language}
+                onChange={(hex, shade) => setDraft(current => ({
+                  ...current,
+                  hex,
+                  // A palette shade names the colour for you; a typed name is never overwritten.
+                  nameAr: shade && !current.nameAr.trim() ? shade.labelAr : current.nameAr,
+                  nameEn: shade && !current.nameEn.trim() ? shade.labelEn : current.nameEn,
+                }))}
+              />
+            </div>
             <label>
               {ar ? "ملاحظات" : "Notes"}
               <input value={draft.notes} maxLength={500} onChange={event => setDraft(current => ({ ...current, notes: event.target.value }))} />

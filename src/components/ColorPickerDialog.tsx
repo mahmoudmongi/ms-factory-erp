@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Check, Palette, X } from "lucide-react";
+import { X } from "lucide-react";
 import type { Language } from "../i18n";
 import FormNotes from "./FormNotes";
+import ColorPalettePicker from "./ColorPalettePicker";
 import { createColor, colorErrorMessage, type ColorRow } from "../lib/colors";
-import { COLOR_PALETTE, normalizeHex, type PaletteShade } from "../lib/colorPalette";
+import { normalizeHex } from "../lib/colorPalette";
 
 /**
  * One dialog for every "add a colour" entry point.
@@ -73,16 +74,6 @@ export default function ColorPickerDialog({
   }, [colors]);
 
   const hexTaken = knownByHex.get(normalizeHex(hex)) || null;
-
-  function pickShade(shade: PaletteShade) {
-    setHex(shade.hex);
-    setError("");
-    setDuplicate(null);
-    if (autoName) {
-      setNameAr(shade.labelAr);
-      setNameEn(shade.labelEn);
-    }
-  }
 
   function useExisting(color: ColorRow) {
     onCreated(color);
@@ -170,51 +161,20 @@ export default function ColorPickerDialog({
             />
           </label>
 
-          <div className="full color-palette-block">
-            <span className="color-palette-title"><Palette size={14} />{ar ? "لوحة الألوان" : "Colour palette"}</span>
-            <div className="color-palette-families">
-              {COLOR_PALETTE.map(family => (
-                <div className="color-palette-family" key={family.key}>
-                  <small>{ar ? family.nameAr : family.nameEn}</small>
-                  <div className="color-palette-swatches">
-                    {family.shades.map(shade => {
-                      const active = normalizeHex(shade.hex) === normalizeHex(hex);
-                      return (
-                        <button
-                          key={`${family.key}-${shade.tone}`}
-                          type="button"
-                          className={`color-palette-swatch${active ? " selected" : ""}`}
-                          style={{ background: shade.hex }}
-                          onClick={() => pickShade(shade)}
-                          title={ar ? shade.labelAr : shade.labelEn}
-                          aria-label={ar ? shade.labelAr : shade.labelEn}
-                          aria-pressed={active}
-                        >
-                          {active && <Check size={13} />}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-
           <div className="full color-custom-block">
-            <label className="color-custom-field">
-              {ar ? "لون مخصص" : "Custom colour"}
-              <span className="color-custom-row">
-                <input
-                  type="color"
-                  value={normalizeHex(hex) || "#FFFFFF"}
-                  onChange={event => { setHex(event.target.value.toUpperCase()); setError(""); setDuplicate(null); }}
-                  aria-label={ar ? "اختيار لون مخصص" : "Choose a custom colour"}
-                />
-                <span className="color-custom-preview" style={{ background: normalizeHex(hex) || "#FFFFFF" }} aria-hidden="true" />
-                <span className="color-custom-name">{nameAr.trim() || (ar ? "بدون اسم بعد" : "No name yet")}</span>
-                <code className="color-custom-hex" dir="ltr">{normalizeHex(hex) || "—"}</code>
-              </span>
-            </label>
+            <ColorPalettePicker
+              value={hex}
+              language={language}
+              onChange={(next, shade) => {
+                setHex(next);
+                setError("");
+                setDuplicate(null);
+                if (shade && autoName) {
+                  setNameAr(shade.labelAr);
+                  setNameEn(shade.labelEn);
+                }
+              }}
+            />
             {hexTaken && !duplicate && (
               <small className="caption">
                 {ar ? "هذه الدرجة موجودة باسم «" : "This shade already exists as “"}{ar ? hexTaken.name_ar : (hexTaken.name_en || hexTaken.name_ar)}
