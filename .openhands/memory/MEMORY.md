@@ -539,6 +539,19 @@ React 19 + Vite SPA (`src/`), Supabase/Postgres (`supabase/migrations/`, 498 fil
 - `Supabase Keepalive (QA)` workflow fails on every run: its Supabase test URL secret is missing and it
   curls `YOUR_SUPABASE_PROJECT_REF.supabase.co` (curl 6). Pre-existing config gap, not a code regression.
 
+## Units of measure catalogue (2027-01-01)
+- `public.units_of_measure` is global (no organization), keyed by `code`. A hand-added `piece` row duplicated the
+  seeded `PCS` ("قطعة") and the units screen showed the unit twice on Test and Production.
+  Migration `20270101130000_dedupe_units_of_measure.sql` deletes the duplicate only when `PCS` carries the same
+  Arabic name, **raises instead of deleting when any table still references it**, and adds
+  `units_of_measure_name_ar_key` (unique on `lower(btrim(name_ar))`). `UnitsPage.tsx` blocks a repeated Arabic name
+  before the insert. Only `UnitsPage` writes to that table.
+- Reference-check before deleting a catalogue row: `unit_code` columns are not the only ones — `products.base_unit`
+  has no FK and is easy to miss. Production products use `PCS` (63) and `M` (13).
+- Deploy verification detail: the entry chunk only lists *its own* static deps; page chunks referenced from a
+  sub-chunk (e.g. `UnitsPage-*.js` is imported by `SettingsPage-*.js`, not by `assets/index-*.js`) must be found by
+  grepping each downloaded chunk for `./<Name>-<hash>.js`. Searching only the entry produces false "feature missing".
+
 ## Production state after 2027-01-01 cutover
 - Production (`zscquw…`) now matches `main`: 9 migrations applied (CRM leads, CRM helper privileges, cash-tender
   bank fees, and the 6 colour ones in this order: `20261230310000` → `20261230320000` → `20261230330000` →
