@@ -213,6 +213,13 @@ test('colour flow separates purchases, sales, returns and production issues per 
   assert.equal(Number(row.returned), 1, 'the sales return comes back to the white colour');
   assert.equal(Number(row.consumed), 2, 'production issue is reported as consumption');
   assert.equal(Number(row.net), 6, 'net movement equals in minus out for the period');
+  assert.equal(Number(row.other), 0, 'no unnamed movement type, so the remainder bucket is zero');
+  assert.equal(
+    Number(row.purchased) + Number(row.received) + Number(row.returned)
+      - Number(row.sold) - Number(row.consumed) + Number(row.other),
+    Number(row.net),
+    'the named buckets plus the remainder add up to the net movement',
+  );
   assert.equal(Number(row.balance), 6, 'the closing colour balance matches the ledger');
   assert.equal(Number(flow.metrics.total), 3, 'the headline metric is the sold quantity');
   assert.equal(Number(flow.metrics.average), 2, 'the second metric is the consumed quantity');
