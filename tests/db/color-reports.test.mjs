@@ -223,6 +223,8 @@ test('colour flow separates purchases, sales, returns and production issues per 
   assert.equal(Number(row.balance), 6, 'the closing colour balance matches the ledger');
   assert.equal(Number(flow.metrics.total), 3, 'the headline metric is the sold quantity');
   assert.equal(Number(flow.metrics.average), 2, 'the second metric is the consumed quantity');
+  const flowTable = (await db.query(`select * from public.report_table_display('${BRANCH}','colorFlow',null,null,current_date,null,null,null,'EGP')`)).rows[0];
+  assert.equal(Number(flowTable.totals.other), 0, 'the totals row sums the remainder bucket as well');
   await db.close();
 });
 
