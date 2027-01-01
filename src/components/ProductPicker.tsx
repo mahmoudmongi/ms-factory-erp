@@ -1,8 +1,10 @@
 import { useId, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { ChevronDown, X } from "lucide-react";
 import type { Language } from "../i18n";
 import { dedupeOptions, filterOptions, noResultsText, stepHighlight, tabCommitTarget } from "./comboboxCore";
 import { useTapGesture } from "../lib/tapIntent";
+import { placementStyle, usePanelPlacement } from "../lib/anchoredPanel";
 
 export type ProductPickerOption = { id: string; name: string; searchText?: string };
 
@@ -34,6 +36,8 @@ export default function ProductPicker({ products, value, onChange, onPick, place
   const [highlightTouched, setHighlightTouched] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
+  const rootRef = useRef<HTMLDivElement | null>(null);
+  const placement = usePanelPlacement(rootRef, open, { maxHeight: 300, sheetOnMobile: false });
   // Opening on focus meant a touch that was really a scroll opened the list and
   // raised the keyboard (docs/DESIGN_FOUNDATION.md §17). The list now opens on
   // the completed tap, or on keyboard focus that no pointer produced.
@@ -56,7 +60,7 @@ export default function ProductPicker({ products, value, onChange, onPick, place
   }
 
   return (
-    <div className="product-picker">
+    <div className="product-picker" ref={rootRef}>
       <input
         ref={inputRef}
         type="text"
@@ -134,8 +138,8 @@ export default function ProductPicker({ products, value, onChange, onPick, place
           <X size={14} />
         </button>
       )}
-      {open && (
-        <div ref={listRef} id={listboxId} className="product-picker-list" role="listbox" aria-label={ariaLabel}>
+      {open && createPortal(
+        <div ref={listRef} id={listboxId} className="product-picker-list product-picker-list-floating" style={placementStyle(placement)} role="listbox" aria-label={ariaLabel}>
           {filtered.length ? filtered.map((p, i) => (
             <button id={`${listboxId}-option-${i}`} key={p.id} type="button" role="option" aria-selected={i === highlight}
               className={i === highlight ? "active" : ""}
@@ -144,7 +148,8 @@ export default function ProductPicker({ products, value, onChange, onPick, place
               {p.name}
             </button>
           )) : <div className="product-picker-empty" role="status" aria-live="polite">{noResultsText(language, emptyText)}</div>}
-        </div>
+        </div>,
+        document.body,
       )}
     </div>
   );

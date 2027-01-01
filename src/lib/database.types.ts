@@ -1750,6 +1750,7 @@ export type Database = {
           color_code: string | null
           color_id: string | null
           id: string
+          is_active: boolean
           product_id: string
           size_code: string | null
         }
@@ -1760,6 +1761,7 @@ export type Database = {
           color_code?: string | null
           color_id?: string | null
           id?: string
+          is_active?: boolean
           product_id: string
           size_code?: string | null
         }
@@ -1769,6 +1771,7 @@ export type Database = {
           color_code?: string | null
           color_id?: string | null
           id?: string
+          is_active?: boolean
           product_id?: string
           size_code?: string | null
         }

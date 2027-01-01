@@ -28,6 +28,15 @@
   --erp-info-bg: #edf2fb;
   --erp-shadow: 0 5px 18px rgba(22, 38, 65, .055);
   --erp-radius: 14px;
+  /* Overlay scale (§21): one order for every floating surface, so a list opened inside a
+     dialog can never hide behind that dialog and a confirm can never be covered by a list. */
+  --erp-z-nav: 30;
+  --erp-z-modal: 300;
+  --erp-z-popover: 350;
+  --erp-z-tooltip: 400;
+  --erp-z-toast: 500;
+  --erp-z-confirm: 1200;
+  --erp-z-shortcut: 6000;
 }
 html[data-theme="dark"] {
   --erp-bg: #111827;
@@ -1489,7 +1498,7 @@ html body #root .catalog-modal .catalog-form-actions { position: static; z-index
 
 /* Modals must cover the sticky topbar (z-index 30), the sidebar (42) and the
    mobile topbar-options state (also 60) without relying on DOM-order ties. */
-.modal-backdrop { z-index: 100; }
+.modal-backdrop { z-index: var(--erp-z-modal); }
 
 /* Keep the document-detail heading (and its × close button) pinned while the
    modal body scrolls, on every screen size and theme. */
@@ -1914,7 +1923,9 @@ html body #root .catalog-actions input.catalog-search {
 /* Purchase item picker row (search field + quick-create button). */
 .purchase-item-select { display: flex; gap: 8px; align-items: flex-end; }
 .purchase-item-select .product-picker { flex: 1; min-width: 0; }
-.product-picker-list { z-index: 120; }
+.product-picker-list { z-index: var(--erp-z-popover); }
+/* A portalled list is placed by inline geometry from src/lib/anchoredPanel.ts. */
+.product-picker-list-floating { position: fixed; top: auto; inset-inline-start: auto; }
 
 /* Space-saving: line action buttons (e.g. remove-item) sit compactly in
    their own grid cell at the row end — never a full-width row of their own. */
@@ -3260,7 +3271,7 @@ html[data-theme="dark"] .share-document-options button:focus-visible { backgroun
 .notification-wrap { position: relative; display: inline-flex; align-items: center; }
 .notification-bell { position: relative; }
 .notification-badge { position: absolute; inset-block-start: -5px; inset-inline-end: -5px; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 999px; background: #dc2626; color: #fff; font-size: 10px; font-weight: 700; line-height: 17px; text-align: center; font-variant-numeric: tabular-nums; }
-.notification-panel { position: absolute; inset-block-start: calc(100% + 8px); inset-inline-end: 0; z-index: 1200; width: min(390px, calc(100vw - 24px)); max-height: min(70vh, 580px); display: flex; flex-direction: column; background: #fff; color: #1f2937; border: 1px solid #e5e7eb; border-radius: 14px; box-shadow: 0 18px 50px rgba(15, 23, 42, .22); overflow: hidden; }
+.notification-panel { position: absolute; inset-block-start: calc(100% + 8px); inset-inline-end: 0; z-index: var(--erp-z-confirm); width: min(390px, calc(100vw - 24px)); max-height: min(70vh, 580px); display: flex; flex-direction: column; background: #fff; color: #1f2937; border: 1px solid #e5e7eb; border-radius: 14px; box-shadow: 0 18px 50px rgba(15, 23, 42, .22); overflow: hidden; }
 .notification-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px; border-block-end: 1px solid #eef1f6; }
 .notification-head > div:first-child { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .notification-head strong { font-size: 14px; }
@@ -3678,7 +3689,7 @@ html body #root [data-global-filter-group-hidden="true"] { display: none !import
 }
 
 /* In-app unsaved-changes confirmation, centered like other ERP modals. */
-.confirm-dialog-backdrop { z-index: 1200; }
+.confirm-dialog-backdrop { z-index: var(--erp-z-confirm); }
 .confirm-dialog { width: min(460px, calc(100vw - 32px)); text-align: center; }
 .confirm-dialog h2 { margin: 0 0 8px; }
 .confirm-dialog p { margin: 0 0 18px; color: var(--erp-muted); line-height: 1.7; }
@@ -4360,7 +4371,7 @@ html body #root .crm-task-late { background: var(--erp-danger-bg); }
 .color-swatch-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .color-swatch-dot { display: inline-block; width: 14px; height: 14px; flex: 0 0 14px; border: 1px solid var(--erp-border); border-radius: 4px; background: var(--erp-surface-soft); }
 .color-swatch-dot.empty { background: repeating-linear-gradient(45deg, var(--erp-surface-soft), var(--erp-surface-soft) 3px, var(--erp-border) 3px, var(--erp-border) 4px); }
-.color-swatch-panel { position: absolute; z-index: 40; inset-inline-start: 0; inset-inline-end: auto; top: calc(100% + 4px); min-width: min(280px, calc(100vw - 24px)); max-width: min(340px, calc(100vw - 24px)); display: flex; flex-direction: column; gap: 4px; max-height: 300px; padding: 6px; border: 1px solid var(--erp-border); border-radius: 10px; background: var(--erp-surface); box-shadow: 0 14px 34px rgba(15, 25, 45, .20); }
+.color-swatch-panel { position: absolute; z-index: var(--erp-z-popover); inset-inline-start: 0; inset-inline-end: auto; top: calc(100% + 4px); min-width: min(280px, calc(100vw - 24px)); max-width: min(340px, calc(100vw - 24px)); display: flex; flex-direction: column; gap: 4px; max-height: 300px; padding: 6px; border: 1px solid var(--erp-border); border-radius: 10px; background: var(--erp-surface); box-shadow: 0 14px 34px rgba(15, 25, 45, .20); }
 .color-swatch-search { display: inline-flex; align-items: center; gap: 6px; min-height: var(--erp-control-height-sm); padding: 0 8px; border: 1px solid var(--erp-border); border-radius: var(--erp-radius); background: var(--erp-surface-soft); color: var(--erp-muted); }
 .color-swatch-search input { width: 100%; min-width: 0; border: 0; background: transparent; color: var(--erp-text); font: inherit; outline: none; }
 .color-swatch-options { display: flex; flex-direction: column; overflow-y: auto; }
@@ -4373,6 +4384,20 @@ html body #root .crm-task-late { background: var(--erp-danger-bg); }
 .color-swatch-option-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .color-swatch-empty { padding: 8px; color: var(--erp-muted); font-size: 12.5px; }
 .color-swatch-add { align-self: stretch; }
+.item-colour-manager { display: flex; flex-direction: column; gap: 6px; margin-block: 6px; padding: 8px; border: 1px solid var(--erp-border); border-radius: var(--erp-radius); background: var(--erp-surface-soft); }
+.item-colour-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; }
+.item-colour-head strong { color: var(--erp-text); font-size: 13px; }
+.item-colour-head small { color: var(--erp-muted); font-size: 11.5px; line-height: 1.5; flex: 1 1 260px; }
+.item-colour-message { color: var(--erp-info-text); font-size: 12px; }
+.item-colour-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.item-colour-chip { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: var(--erp-control-height-sm); padding: 3px 6px; border: 1px solid var(--erp-border); border-radius: 999px; background: var(--erp-surface); }
+.item-colour-chip.inactive { border-style: dashed; color: var(--erp-muted); }
+.item-colour-name { color: var(--erp-text); font-size: 12.5px; }
+.item-colour-chip.inactive .item-colour-name { color: var(--erp-muted); }
+.item-colour-chip small { color: var(--erp-muted); font-size: 11px; }
+.item-colour-chip .catalog-button { min-height: var(--erp-control-height-sm); padding: 0 6px; }
+.item-colour-link { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 6px; }
+.item-colour-link .color-select { flex: 1 1 200px; min-width: 0; }
 .color-picker-modal { max-width: 620px; }
 .color-palette-block, .color-custom-block { display: flex; flex-direction: column; gap: 6px; }
 .color-palette-title { display: inline-flex; align-items: center; gap: 6px; color: var(--erp-muted); font-size: 12.5px; }
@@ -4407,7 +4432,7 @@ html body #root .product-editor-modal .product-field:has(> .color-tracking-panel
 .color-dot-inline { margin-inline-end: 6px; vertical-align: -2px; }
 @media (max-width: 760px) {
   .color-swatch-trigger { min-height: var(--mobile-control-height); }
-  .color-swatch-panel { position: fixed; inset-inline: 10px; inset-block: auto 10px; min-width: 0; max-width: none; max-height: 62dvh; z-index: 220; }
+  .color-swatch-panel { position: fixed; inset-inline: 10px; inset-block: auto 10px; min-width: 0; max-width: none; max-height: 62dvh; z-index: var(--erp-z-popover); }
   .color-swatch-options { max-height: 46dvh; }
   .color-catalog-swatch { display: none; }
   .color-tracking-head { flex-wrap: wrap; }
@@ -4421,7 +4446,15 @@ html body #root .product-editor-modal .product-field:has(> .color-tracking-panel
 .color-allocation-head h2 { margin: 0 0 4px; color: var(--erp-text); font-size: 16px; }
 .color-allocation-head p { margin: 0; max-width: 70ch; }
 .color-allocation .inline-field { display: inline-flex; align-items: center; gap: 6px; color: var(--erp-muted); font-size: 12.5px; }
+.color-allocation-modal { max-width: min(760px, calc(100vw - 24px)); }
+.color-allocation-sums { display: flex; flex-wrap: wrap; gap: 14px; color: var(--erp-muted); font-size: 12.5px; }
+.color-allocation-sums strong { color: var(--erp-text); }
+.color-allocation-search { display: inline-flex; align-items: center; gap: 6px; min-height: var(--erp-control-height-sm); padding: 0 8px; border: 1px solid var(--erp-border); border-radius: var(--erp-radius); background: var(--erp-surface-soft); color: var(--erp-muted); }
+.color-allocation-search input { width: 100%; min-width: 0; border: 0; background: transparent; color: var(--erp-text); font: inherit; outline: none; }
 .color-allocation-lines { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 6px; margin: 8px 0; }
+.color-allocation-group { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 6px; grid-column: 1 / -1; padding-block: 4px; border-block-start: 1px solid var(--erp-border); }
+.color-allocation-group:first-child { border-block-start: 0; padding-block-start: 0; }
+.color-allocation-group > strong { grid-column: 1 / -1; color: var(--erp-muted); font-size: 11.5px; font-weight: 600; }
 .color-allocation-line { display: inline-flex; align-items: center; gap: 6px; min-height: var(--erp-control-height); padding: 0 8px; border: 1px solid var(--erp-border); border-radius: var(--erp-radius); background: var(--erp-surface); }
 .color-allocation-line input { width: 92px; min-height: var(--erp-control-height-sm); padding: 0 6px; border: 1px solid var(--erp-border); border-radius: 6px; background: var(--erp-surface-soft); color: var(--erp-text); font: inherit; font-variant-numeric: tabular-nums; text-align: end; }
 .color-allocation-name { flex: 1 1 auto; min-width: 0; color: var(--erp-text); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -4437,6 +4470,8 @@ html body #root .product-editor-modal .product-field:has(> .color-tracking-panel
 .modal-head h2 { margin: 0; }
 @media (max-width: 760px) {
   .color-allocation-lines { grid-template-columns: 1fr; }
+  .color-allocation-group { grid-template-columns: 1fr; }
+  .color-allocation-search { width: 100%; }
   .color-allocation-line input { width: 100%; }
   .color-allocation-head .catalog-actions { width: 100%; }
 }

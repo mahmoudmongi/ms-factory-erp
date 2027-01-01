@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { ChevronDown, Plus, Search } from "lucide-react";
 import type { Language } from "../i18n";
 import { colorLabel, type ColorRow } from "../lib/colors";
+import { placementStyle, usePanelPlacement } from "../lib/anchoredPanel";
 
 /**
  * Colour picker that shows the colour itself, not its hex value.
@@ -39,7 +41,11 @@ export default function ColorSwatchSelect({
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const rootRef = useRef<HTMLSpanElement | null>(null);
+  const panelRef = useRef<HTMLSpanElement | null>(null);
   const searchRef = useRef<HTMLInputElement | null>(null);
+  const placement = usePanelPlacement(rootRef, open, { maxHeight: 320, minWidth: 240 });
+  // A panel opened from inside a dialog must sit above that dialog, not below it.
+  const inDialog = open && !!rootRef.current?.closest(".modal-backdrop");
 
   const selected = colors.find(color => color.id === value) || null;
 
@@ -48,7 +54,9 @@ export default function ColorSwatchSelect({
     setQuery("");
     const timer = window.setTimeout(() => searchRef.current?.focus(), 30);
     const onPointerDown = (event: PointerEvent) => {
-      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
+      const target = event.target as Node;
+      if (rootRef.current?.contains(target) || panelRef.current?.contains(target)) return;
+      setOpen(false);
     };
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") setOpen(false);
@@ -98,8 +106,14 @@ export default function ColorSwatchSelect({
         <ChevronDown size={14} aria-hidden="true" />
       </button>
 
-      {open && (
-        <span className="color-swatch-panel" role="listbox" aria-label={label || (ar ? "الألوان" : "Colours")}>
+      {open && createPortal(
+        <span
+          ref={panelRef}
+          className={`color-swatch-panel${inDialog ? " color-swatch-panel-in-dialog" : ""}`}
+          style={placementStyle(placement)}
+          role="listbox"
+          aria-label={label || (ar ? "الألوان" : "Colours")}
+        >
           <span className="color-swatch-search">
             <Search size={13} aria-hidden="true" />
             <input
@@ -119,6 +133,8 @@ export default function ColorSwatchSelect({
                   type="button"
                   role="option"
                   aria-selected={active}
+                  aria-disabled={!color.is_active && !active}
+                  disabled={!color.is_active && !active}
                   className={`color-swatch-option${active ? " selected" : ""}${color.is_active ? "" : " inactive"}`}
                   onClick={() => { onChange(color.id); setOpen(false); }}
                 >
@@ -135,7 +151,8 @@ export default function ColorSwatchSelect({
               <Plus size={14} />{ar ? "لون جديد" : "New colour"}
             </button>
           )}
-        </span>
+        </span>,
+        document.body,
       )}
     </span>
   );

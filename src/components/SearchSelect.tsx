@@ -1,8 +1,10 @@
+import { createPortal } from "react-dom";
 import { useEffect, useId, useRef, useState } from "react";
 import { ChevronDown, X } from "lucide-react";
 import type { Language } from "../i18n";
 import { dedupeOptions, filterOptions, noResultsText, stepHighlight, tabCommitTarget } from "./comboboxCore";
 import { useTapGesture } from "../lib/tapIntent";
+import { placementStyle, usePanelPlacement } from "../lib/anchoredPanel";
 
 export type SearchSelectOption = { id: string; name: string; searchText?: string; meta?: string };
 
@@ -38,6 +40,8 @@ export default function SearchSelect({ value, onChange, options, placeholder, em
   const focusedRef = useRef(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
+  const rootRef = useRef<HTMLDivElement | null>(null);
+  const placement = usePanelPlacement(rootRef, open, { maxHeight: 300, sheetOnMobile: false });
   // Blur restores the field after a short delay; read the committed id from a
   // ref so a pick made in the same keystroke (Tab) is not overwritten by the
   // stale value captured when the timeout was scheduled.
@@ -90,7 +94,7 @@ export default function SearchSelect({ value, onChange, options, placeholder, em
   }
 
   return (
-    <div className="product-picker">
+    <div className="product-picker" ref={rootRef}>
       <input
         ref={inputRef}
         type="text"
@@ -169,8 +173,8 @@ export default function SearchSelect({ value, onChange, options, placeholder, em
           <X size={14} />
         </button>
       )}
-      {open && (
-        <div ref={listRef} id={listboxId} className="product-picker-list" role="listbox" aria-label={ariaLabel}>
+      {open && createPortal(
+        <div ref={listRef} id={listboxId} className="product-picker-list product-picker-list-floating" style={placementStyle(placement)} role="listbox" aria-label={ariaLabel}>
           {filtered.length ? filtered.map((o, i) => (
             <button id={`${listboxId}-option-${i}`} key={o.id} type="button" role="option" aria-selected={i === highlight}
               className={i === highlight ? "active" : ""}
@@ -180,7 +184,8 @@ export default function SearchSelect({ value, onChange, options, placeholder, em
               {o.meta && <small className="search-select-meta">{o.meta}</small>}
             </button>
           )) : <div className="product-picker-empty" role="status" aria-live="polite">{noResultsText(language, emptyText)}</div>}
-        </div>
+        </div>,
+        document.body,
       )}
     </div>
   );

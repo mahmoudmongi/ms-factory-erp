@@ -169,9 +169,18 @@ test('a colour-tracked item cannot move stock without a colour, and imports stil
   const buy = (variant, number) => db.query(
     `select public.create_purchase_invoice_one_step('${ORG}','${BRANCH}','${SUPPLIER}','${WH_A}','${number}',current_date,'EGP',1,'${line(variant)}'::jsonb,true,0,0,'[]'::jsonb) as id`);
 
-  await expectReject(() => buy(null, 'PI-GUARD-1'), 'a purchase without the colour is refused', '23514');
+  // A purchase may arrive before its colours are known: the receipt lands unclassified and the
+  // allocation screen splits it later (20270101090000 makes the purchase context optional).
+  await buy(null, 'PI-GUARD-1');
+  assert.equal(await balanceOf(db, CLOTH, null), 10, 'the uncoloured purchase lands in the unclassified bucket');
+
   await buy(whiteVariant, 'PI-GUARD-2');
   assert.equal(await balanceOf(db, CLOTH, whiteVariant), 10);
+
+  // An issue still leaves by colour: selling this item without one stays refused.
+  await expectReject(
+    () => db.query(`select public.create_sales_invoice_one_step('${ORG}','${BRANCH}','${CUSTOMER}','${WH_A}','SI-GUARD-1',current_date,'EGP',1,'[{"product_id":"${CLOTH}","quantity":1,"unit_price":80,"discount_amount":0,"unit_code":"meter","conversion_to_base":1}]'::jsonb,true,0)`),
+    'a sale without the colour is still refused', '23514');
 
   // Imports and repairs run without a user session, so historical rows can still be loaded.
   await asSuperuser(db);
@@ -179,7 +188,7 @@ test('a colour-tracked item cannot move stock without a colour, and imports stil
     insert into public.stock_movements(organization_id,branch_id,warehouse_id,product_id,variant_id,
       movement_date,movement_type,quantity_in,quantity_out,unit_cost,entered_quantity,unit_code,conversion_to_base)
     values ('${ORG}','${BRANCH}','${WH_A}','${CLOTH}',null,current_date,'opening',5,0,5,5,'meter',1)`);
-  assert.equal(await balanceOf(db, CLOTH, null), 5, 'the import keeps its unclassified bucket');
+  assert.equal(await balanceOf(db, CLOTH, null), 15, 'the import keeps its unclassified bucket');
 
   await asUser(db, MANAGER);
   await expectReject(

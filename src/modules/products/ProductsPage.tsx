@@ -18,7 +18,7 @@ import { movementTypeLabel } from "../../lib/labels";
 import { downloadExcelFile } from "../../lib/export";
 import { useCreateIntent } from "../../lib/createIntent";
 import ColorIssuePolicyEditor from "../../components/ColorIssuePolicyEditor";
-import { colorLabel, ensureProductColorVariant, loadColors, setProductColors, type ColorRow } from "../../lib/colors";
+import { colorLabel, colorUnlinkBlockedMessage, ensureProductColorVariant, linkProductColor, loadColors, setProductColors, unlinkProductColor, type ColorRow } from "../../lib/colors";
 import ColorSelect from "../../components/ColorSelect";
 import ColorCatalogDialog from "../../components/ColorCatalogDialog";
 import ColorPickerDialog from "../../components/ColorPickerDialog";
@@ -40,6 +40,7 @@ const copy = {
     sku:"كود الصنف", warehouse:"المخزن الأساسي", autoSku:"سيتم توليد كود الصنف تلقائياً من كود الفرع والمخزن عند الحفظ.",autoSkuLocked:"كود الصنف يُنشأ تلقائياً ولا يمكن تعديله.", name:"اسم الصنف", kind:"النوع", unit:"الوحدة الأساسية", barcode:"الباركود",
     reorder:"حد إعادة الطلب", canManufacture:"قابل للتصنيع", canPurchaseReady:"قابل للشراء جاهزاً", unclassified:"غير مصنّف", yesOpt:"نعم", noOpt:"لا", variants:"المقاسات والألوان", unitMappings:"وحدات التحويل", conversion:"معامل التحويل إلى الوحدة الأساسية",purchaseUnit:"وحدة شراء",salesUnit:"وحدة بيع",addUnit:"إضافة وحدة",saveUnit:"حفظ التحويل",noMappings:"لا توجد وحدات تحويل إضافية.", purchasePrice:"سعر الشراء", totalCost:"إجمالي التكلفة", unitMappingsHint:"أضف وحدة فرعية وحدد معامل التحويل إلى الوحدة الأساسية.", total:"إجمالي الأصناف", active:"أصناف نشطة",
     create:"حفظ الصنف", cancel:"إلغاء", nameAr:"الاسم بالعربية", nameEn:"الاسم بالإنجليزية", basicDetails:"البيانات الأساسية", imageSection:"صورة الصنف",
+    itemColours:"ألوان الصنف", colourMgmtHint:"ألوان الصنف تبقى مرتبطة بالصنف الواحد. إزالة لون تُخفيه من الاختيارات الجديدة مع حفظ حركاته القديمة، ولا تُحذف من دليل الألوان أبداً.", removeColour:"إزالة", relinkColour:"إرجاع اللون", colourHistory:"مخفي (له حركات سابقة)", colourUnlinked:"تم فصل اللون عن الصنف.", colourRelinked:"تم ربط اللون بالصنف من جديد.", linkColour:"ربط لون بالصنف", colourInUse:"لا يمكن إزالة اللون الآن.", chooseColourToLink:"اختر لوناً غير مرتبط بعد.",
     sizes:"المقاسات (افصل بفاصلة)", colors:"الألوان (افصل بفاصلة)", variantCount:"متغير",size:"المقاس",color:"اللون",addVariant:"إضافة متغير",saveBarcode:"حفظ الباركود",movement:"حركة الصنف",movements:"الحركات",movementReport:"تقرير حركة الصنف",runningBalance:"الرصيد التراكمي",sourceDocument:"المستند المصدر",noMovements:"لا توجد حركات لهذا الصنف.",
     noVariants:"لا توجد متغيرات", required:"أدخل كود الصنف والاسم العربي والوحدة.",
     duplicate:"كود الصنف مستخدم بالفعل.", saved:"تم حفظ الصنف في قاعدة البيانات.",
@@ -56,6 +57,7 @@ const copy = {
     sku:"Item Code", warehouse:"Default Warehouse", autoSku:"The item code is generated automatically from the branch and warehouse codes when saved.",autoSkuLocked:"The item code is generated automatically and cannot be edited.", name:"Item Name", kind:"Type", unit:"Base Unit", barcode:"Barcode",
     reorder:"Reorder Level", canManufacture:"Can be manufactured", canPurchaseReady:"Can be purchased ready", unclassified:"Unclassified", yesOpt:"Yes", noOpt:"No", variants:"Size / Color Variants", unitMappings:"Unit Conversions", conversion:"Conversion to base unit",purchaseUnit:"Purchase unit",salesUnit:"Sales unit",addUnit:"Add Unit",saveUnit:"Save Conversion",noMappings:"No additional units configured.", purchasePrice:"Purchase price", totalCost:"Total cost", unitMappingsHint:"Add a secondary unit and set its conversion factor to the base unit.", total:"Total Items", active:"Active Items",
     create:"Save Item", cancel:"Cancel", nameAr:"Arabic Name", nameEn:"English Name", basicDetails:"Basic details", imageSection:"Item image",
+    itemColours:"Item colours", colourMgmtHint:"Item colours stay attached to the one item. Removing a colour hides it from new selections and keeps its old movements; the catalogue colour is never deleted.", removeColour:"Remove", relinkColour:"Link back", colourHistory:"Hidden (has history)", colourUnlinked:"Colour unlinked from the item.", colourRelinked:"Colour linked to the item again.", linkColour:"Link a colour", colourInUse:"The colour cannot be removed now.", chooseColourToLink:"Choose a colour that is not linked yet.",
     sizes:"Sizes (comma separated)", colors:"Colors (comma separated)", variantCount:"variant(s)",size:"Size",color:"Color",addVariant:"Add Variant",saveBarcode:"Save Barcode",movement:"Item Movement",movements:"Movements",movementReport:"Item Movement Report",runningBalance:"Running Balance",sourceDocument:"Source Document",noMovements:"No movements for this item.",
     noVariants:"No variants", required:"Enter item code, Arabic name and base unit.",
     duplicate:"Item code already exists.", saved:"Item saved to the database.",
@@ -121,6 +123,9 @@ export default function ProductsPage({ language,canWrite=false,isActive=true }: 
   const [draftTracksColors,setDraftTracksColors]=useState(false);
   const [paletteOpen,setPaletteOpen]=useState(false);
   const [variantSaving,setVariantSaving]=useState(false);
+  const [colourBusy,setColourBusy]=useState("");
+  const [colourMessage,setColourMessage]=useState("");
+  const [linkColorId,setLinkColorId]=useState("");
   const [unitProduct,setUnitProduct]=useState<ProductView|null>(null);
   const [productUnits,setProductUnits]=useState<ProductUnitRow[]>([]);
   const [unitDraft,setUnitDraft]=useState({unit_code:"",conversion:"1",purchase:true,sales:true});
@@ -230,7 +235,7 @@ export default function ProductsPage({ language,canWrite=false,isActive=true }: 
         const productIds=productRows.map(item=>item.id);
         const [variants,balanceRows,costRows]=await Promise.all([
           productIds.length
-            ? fetchRowsInChunks<VariantRow>((chunk)=>client.from("product_variants").select("id,product_id,size_code,color_code,color_id,barcode,attributes").in("product_id",chunk),productIds)
+            ? fetchRowsInChunks<VariantRow>((chunk)=>client.from("product_variants").select("id,product_id,size_code,color_code,color_id,barcode,attributes,is_active").in("product_id",chunk),productIds)
             : {data:[],error:null},
           productIds.length?(client as any).rpc("product_branch_balances",{p_branch_id:scope.branchId,p_product_ids:productIds}):{data:[],error:null},
           productIds.length?fetchRowsInChunks<any>((chunk)=>(client as any).from("inventory_valuation").select("product_id,quantity_on_hand,average_unit_cost,inventory_value").eq("branch_id",scope.branchId).in("product_id",chunk),productIds):{data:[],error:null}
@@ -282,7 +287,7 @@ export default function ProductsPage({ language,canWrite=false,isActive=true }: 
       if(page.error)throw page.error;
       const rows=(page.data||[]) as Array<ProductRow & {variant_count:number}>;
       const ids=rows.map(row=>row.id);
-      const variantPage=ids.length?await fetchRowsInChunks<VariantRow>((chunk)=>(supabase as any).from("product_variants").select("id,product_id,size_code,color_code,color_id,barcode,attributes").in("product_id",chunk),ids):{data:[],error:null};
+      const variantPage=ids.length?await fetchRowsInChunks<VariantRow>((chunk)=>(supabase as any).from("product_variants").select("id,product_id,size_code,color_code,color_id,barcode,attributes,is_active").in("product_id",chunk),ids):{data:[],error:null};
       if(variantPage.error)throw variantPage.error;
       const moreBalances:Record<string,number>={};
       const moreCosts:Record<string,{unitCost:number;totalCost:number}>={};
@@ -426,7 +431,7 @@ export default function ProductsPage({ language,canWrite=false,isActive=true }: 
     setVariantSaving(true);setError("");
     try{
       await ensureProductColorVariant(selected.id,variantDraft.colorId,size||null);
-      const {data,error}=await (supabase as any).from("product_variants").select("id,product_id,size_code,color_code,color_id,barcode,attributes").eq("product_id",selected.id).order("size_code");
+      const {data,error}=await (supabase as any).from("product_variants").select("id,product_id,size_code,color_code,color_id,barcode,attributes,is_active").eq("product_id",selected.id).order("size_code");
       if(error)throw error;
       invalidateQueryCache("products:");
       const next={...selected,variants:(data||[]) as VariantRow[]};
@@ -436,6 +441,37 @@ export default function ProductsPage({ language,canWrite=false,isActive=true }: 
       setNotice(ar?"تمت إضافة المتغير.":"Variant added.");
     }catch(caught){setError(getDatabaseError(caught,language));}
     setVariantSaving(false);
+  }
+  async function refreshSelectedVariants(productId:string){
+    if(!supabase)return;
+    const {data,error}=await (supabase as any).from("product_variants").select("id,product_id,size_code,color_code,color_id,barcode,attributes,is_active").eq("product_id",productId).order("size_code");
+    if(error)throw error;
+    invalidateQueryCache("products:");
+    const rows=(data||[]) as VariantRow[];
+    setProducts(list=>list.map(item=>item.id===productId?{...item,variants:rows}:item));
+    setSelected(current=>current&&current.id===productId?{...current,variants:rows}:current);
+  }
+  async function removeItemColour(productId:string,colorId:string){
+    if(!canWrite)return;
+    setColourBusy(colorId);setColourMessage("");
+    try{
+      await unlinkProductColor(productId,colorId);
+      await refreshSelectedVariants(productId);
+      await reloadColors(true);
+      setColourMessage(t.colourUnlinked);
+    }catch(caught){setColourMessage(colorUnlinkBlockedMessage(caught,language));}
+    setColourBusy("");
+  }
+  async function relinkItemColour(productId:string,colorId:string){
+    if(!canWrite)return;
+    setColourBusy(colorId);setColourMessage("");
+    try{
+      await linkProductColor(productId,colorId);
+      await refreshSelectedVariants(productId);
+      await reloadColors(true);
+      setColourMessage(t.colourRelinked);setLinkColorId("");
+    }catch(caught){setColourMessage(colorUnlinkBlockedMessage(caught,language));}
+    setColourBusy("");
   }
   async function openUnitMappings(item:ProductView){
     if(!supabase)return;setError("");setUnitProduct(item);setProductUnits([]);
@@ -551,6 +587,39 @@ export default function ProductsPage({ language,canWrite=false,isActive=true }: 
       <div className="document-detail-heading variants-heading"><div><span className="eyebrow">{t.variants}</span><h2>{ar?selected.name_ar:selected.name_en||selected.name_ar}</h2><p>{shortDocumentNumber(selected.sku)} · {selected.variants.length} {t.variantCount}</p></div><button className="catalog-button icon-only-action" onClick={()=>setSelected(null)} title={ar?"إغلاق":"Close"} aria-label={ar?"إغلاق":"Close"}><X size={17}/></button></div>
       <div className="variants-overview"><article><span>{t.variants}</span><strong>{selected.variants.length}</strong></article><article><span>{t.size}</span><strong>{new Set(selected.variants.map(v=>v.size_code).filter(Boolean)).size}</strong></article><article><span>{t.color}</span><strong>{new Set(selected.variants.map(v=>v.color_code).filter(Boolean)).size}</strong></article></div>
       {selected.variants.length?<div className="variants-grid">{selected.variants.map(v=>{const linkedColor=(v.color_id&&colorById.get(v.color_id))||(!v.color_id&&v.color_code?colorByName.get(v.color_code):undefined);return <div className="variant-chip" key={v.id}><span className="variant-chip-icon">{linkedColor?.hex_code?<span className="color-dot" style={{background:linkedColor.hex_code}} aria-hidden="true"/>:<Layers size={15}/>}</span><div><strong>{v.size_code||"—"}</strong><small>{linkedColor?colorLabel(linkedColor,ar):(v.color_code||"—")}</small></div></div>;})}</div>:<div className="variants-empty"><Layers size={26}/><strong>{t.noVariants}</strong><span>{t.variantsHint}</span></div>}
+      {selected.variants.some(v=>v.color_id)&&(()=>{
+        const groups=new Map<string,{sizes:Set<string>;active:boolean}>();
+        for(const variant of selected.variants){
+          if(!variant.color_id)continue;
+          const entry=groups.get(variant.color_id)||{sizes:new Set<string>(),active:false};
+          if(variant.size_code)entry.sizes.add(variant.size_code);
+          if(variant.is_active!==false)entry.active=true;
+          groups.set(variant.color_id,entry);
+        }
+        const linked=new Set(groups.keys());
+        return <div className="item-colour-manager">
+          <div className="item-colour-head"><strong>{t.itemColours}</strong><small>{t.colourMgmtHint}</small></div>
+          {colourMessage&&<div className="item-colour-message" role="status">{colourMessage}</div>}
+          <div className="item-colour-chips">
+            {[...groups.entries()].map(([colorId,entry])=>{
+              const color=colorById.get(colorId);
+              const label=color?colorLabel(color,ar):"—";
+              return <div className={`item-colour-chip${entry.active?"":" inactive"}`} key={colorId}>
+                <span className="color-dot" style={color?.hex_code?{background:color.hex_code}:undefined} aria-hidden="true"/>
+                <span className="item-colour-name">{label}</span>
+                <small>{entry.sizes.size?`${entry.sizes.size} ${t.size}`:`${t.variantCount}`}{entry.active?"":` · ${t.colourHistory}`}</small>
+                {canWrite&&(entry.active
+                  ?<button type="button" className="catalog-button icon-only-action" disabled={colourBusy===colorId} title={t.removeColour} aria-label={`${t.removeColour} — ${label}`} onClick={()=>void removeItemColour(selected.id,colorId)}>{colourBusy===colorId?"…":<X size={13}/>}</button>
+                  :<button type="button" className="catalog-button" disabled={colourBusy===colorId} onClick={()=>void relinkItemColour(selected.id,colorId)}>{colourBusy===colorId?"…":t.relinkColour}</button>)}
+              </div>;
+            })}
+          </div>
+          {canWrite&&<div className="item-colour-link">
+            <ColorSelect colors={colors.filter(color=>color.is_active&&!linked.has(color.id))} value={linkColorId} onChange={setLinkColorId} onCreated={()=>void reloadColors(true)} canManage={canWrite} language={language} label={t.linkColour} hint={t.chooseColourToLink}/>
+            <button type="button" className="catalog-button" disabled={!linkColorId||colourBusy===linkColorId} onClick={()=>void relinkItemColour(selected.id,linkColorId)}>{t.linkColour}</button>
+          </div>}
+        </div>;
+      })()}
       {selected.has_colors&&<ColorIssuePolicyEditor productId={selected.id} colors={colors} language={language} canManage={canWrite}/>}
       {canWrite&&<form className="variants-add" onSubmit={addVariant}><div className="variants-add-heading"><strong>{t.addVariant}</strong><small>{t.variantsHint}</small></div><div className="catalog-form variants-form"><label>{t.size}<input value={variantDraft.size} onChange={e=>setVariantDraft(v=>({...v,size:e.target.value}))}/></label><label>{t.color}<ColorSelect colors={colors} value={variantDraft.colorId} onChange={colorId=>setVariantDraft(v=>({...v,colorId}))} onCreated={()=>void reloadColors(true)} canManage={canWrite} language={language} label={t.color}/></label></div><div className="catalog-form-actions"><button type="button" className="catalog-button" onClick={()=>setSelected(null)}>{t.cancel}</button><button type="submit" className="catalog-button primary" disabled={variantSaving}>{variantSaving?"…":t.addVariant}</button></div></form>}{!canWrite&&<div className="catalog-form-actions"><button className="catalog-button" onClick={()=>setSelected(null)}>{t.cancel}</button></div>}
     </div></div>}

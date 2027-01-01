@@ -137,11 +137,66 @@ export async function setProductColors(productId: string, colorIds: string[], tr
   return Number(data || 0);
 }
 
-export type ColorIssueContext = "sales" | "production_issue" | "transfer" | "return" | "other";
+export type ColorLinkResult = {
+  color_id: string;
+  removed_variants: number;
+  deactivated_variants: number;
+  remaining_active_colours: number;
+  usage: { balances: Array<{ warehouse_id: string; warehouse: string; quantity: number }>; movements: number; cost_layers: number; open_orders: number };
+};
+
+/** Remove a colour from an item. The database refuses while stock, cost layers or orders still use it. */
+export async function unlinkProductColor(productId: string, colorId: string): Promise<ColorLinkResult> {
+  if (!supabase) throw new Error("Supabase is not configured.");
+  const { data, error } = await (supabase as any).rpc("unlink_product_color", { p_product_id: productId, p_color_id: colorId });
+  if (error) throw error;
+  invalidateQueryCache("products:");
+  invalidateQueryCache("erp-reference:");
+  return data as ColorLinkResult;
+}
+
+/** Link a catalogue colour to an item again (reuses the historical variant when there is one). */
+export async function linkProductColor(productId: string, colorId: string): Promise<string> {
+  if (!supabase) throw new Error("Supabase is not configured.");
+  const { data, error } = await (supabase as any).rpc("link_product_color", { p_product_id: productId, p_color_id: colorId });
+  if (error) throw error;
+  invalidateQueryCache("products:");
+  invalidateQueryCache("erp-reference:");
+  return String(data);
+}
+
+/** Explain why a colour cannot leave an item, in the operator's words. */
+export function colorUnlinkBlockedMessage(error: unknown, language: "ar" | "en"): string {
+  const code = String((error as { code?: string } | null)?.code || "");
+  const ar = language === "ar";
+  if (code === "42501") return ar ? "لا تملك صلاحية إدارة ألوان الأصناف." : "You cannot manage item colours.";
+  const raw = String((error as { message?: string } | null)?.message || "");
+  const detail = String((error as { detail?: string } | null)?.detail || "");
+  if (/still holds stock/i.test(raw)) {
+    try {
+      const usage = JSON.parse(detail) as { balances?: Array<{ warehouse: string; quantity: number }> };
+      const first = usage.balances?.[0];
+      if (first) return ar
+        ? `لا يمكن إزالة اللون: ما زال في المخزن «${first.warehouse}» رصيد ${first.quantity}. حوّل الكمية أو وزّعها على لون آخر أولاً.`
+        : `The colour cannot be removed: warehouse “${first.warehouse}” still holds ${first.quantity}.`;
+    } catch { /* fall through to the database text */ }
+    return ar ? "لا يمكن إزالة اللون: ما زال له رصيد في المخزن." : "The colour cannot be removed: it still holds stock.";
+  }
+  if (/cost layers/i.test(raw)) {
+    return ar ? "لا يمكن إزالة اللون: له طبقات تكلفة FIFO قائمة. اعكس التوزيع الذي أنشأها أولاً." : "The colour still has FIFO cost layers; reverse the allocation that created them first.";
+  }
+  if (/open production order/i.test(raw)) {
+    return ar ? "لا يمكن إزالة اللون: يوجد أمر تصنيع مفتوح يستخدمه." : "An open production order still uses this colour.";
+  }
+  if (/inactive/i.test(raw)) return ar ? "هذا اللون معطّل في الدليل؛ فعّله أولاً." : "This colour is inactive in the catalogue; activate it first.";
+  return getDatabaseError(error, language);
+}
+
+export type ColorIssueContext = "purchase" | "sales" | "production_issue" | "transfer" | "return" | "other";
 export type ColorIssueMode = "required" | "optional" | "automatic";
 export type ColorIssueStrategy = "fifo" | "proportional" | "default_color";
 
-export const COLOR_ISSUE_CONTEXTS: ColorIssueContext[] = ["sales", "production_issue", "transfer", "return", "other"];
+export const COLOR_ISSUE_CONTEXTS: ColorIssueContext[] = ["purchase", "sales", "production_issue", "transfer", "return", "other"];
 
 export type ColorIssuePolicy = {
   id: string;

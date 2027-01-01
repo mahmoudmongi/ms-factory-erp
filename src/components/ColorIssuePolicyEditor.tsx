@@ -17,11 +17,12 @@ import {
 import { getErpScope, getDatabaseError } from "../lib/erp";
 
 /** Movement types whose colour policy an item may override. */
-const CONTEXTS: ColorIssueContext[] = ["sales", "production_issue", "transfer"];
+const CONTEXTS: ColorIssueContext[] = ["purchase", "sales", "production_issue", "transfer", "return"];
 const MODES: ColorIssueMode[] = ["required", "optional", "automatic"];
 const STRATEGIES: ColorIssueStrategy[] = ["fifo", "proportional", "default_color"];
 
 const contextLabel: Record<ColorIssueContext, { ar: string; en: string }> = {
+  purchase: { ar: "المشتريات (بدون لون مسموح افتراضياً)", en: "Purchases (colour optional by default)" },
   sales: { ar: "المبيعات", en: "Sales" },
   production_issue: { ar: "صرف خامات التصنيع", en: "Production issue" },
   transfer: { ar: "التحويلات", en: "Transfers" },
