@@ -14,7 +14,7 @@ with b as (
          w.name_ar wh, w.warehouse_type, p.sku, p.product_kind kind,
          sm.quantity_in, sm.quantity_out, sm.unit_cost,
          round((sm.quantity_in-sm.quantity_out)*sm.unit_cost,2) value,
-         sm.source_document_id, sm.notes
+         sm.source_document_id
   from public.stock_movements sm
   join public.warehouses w on w.id=sm.warehouse_id
   join public.products p on p.id=sm.product_id
@@ -30,7 +30,7 @@ with b as (
 ), nojournal as (
   select m.id, m.movement_date::date d, m.movement_type t, m.wh, m.kind, m.sku,
          round(m.quantity_in-m.quantity_out,3) qty, m.unit_cost, m.value,
-         m.source_document_id, m.notes
+         m.source_document_id
   from sm m left join sm_gl g on g.id=m.id
   where m.journal_id is null or g.gl_net = 0
 )
@@ -38,6 +38,6 @@ select 'val_by_wh_kind' k, jsonb_agg(jsonb_build_object('wh',wh,'type',warehouse
 union all
 select 'movements_since', coalesce(jsonb_agg(jsonb_build_object('d',movement_date::date,'t',movement_type,'wh',wh,'wh_type',warehouse_type,'sku',sku,'kind',kind,'qty',round(quantity_in-quantity_out,3),'cost',unit_cost,'val',value,'jid',journal_id,'gl',(select gl_net from sm_gl g where g.id=sm.id)) order by movement_date,movement_type,sku),'[]'::jsonb)::text from sm
 union all
-select 'no_journal_since', coalesce(jsonb_agg(jsonb_build_object('d',d,'t',t,'wh',wh,'kind',kind,'sku',sku,'qty',qty,'cost',unit_cost,'val',val,'src',source_document_id,'notes',left(coalesce(notes,''),60)) order by d,t,sku),'[]'::jsonb)::text from nojournal
+select 'no_journal_since', coalesce(jsonb_agg(jsonb_build_object('d',d,'t',t,'wh',wh,'kind',kind,'sku',sku,'qty',qty,'cost',unit_cost,'val',val,'src',source_document_id) order by d,t,sku),'[]'::jsonb)::text from nojournal
 union all
 select 'no_journal_since_total', jsonb_build_object('n',count(*),'val',coalesce(round(sum(val),2),0))::text from nojournal;
