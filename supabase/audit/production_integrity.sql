@@ -262,3 +262,66 @@ select 'recent_movements_since_20261230', coalesce(jsonb_agg(jsonb_build_object(
                sm2.journal_id, j.status jstatus
         from public.stock_movements sm2 left join public.journals j on j.id=sm2.journal_id
         where sm2.movement_date::date > '2026-12-30') r;
+
+\echo '19) detail of stock movements without a posted journal (read-only)'
+with sm as (
+  select sm.movement_date::date d, sm.movement_type t, w.name_ar wh, p.sku, p.name_ar pn,
+         round(sm.quantity_in-sm.quantity_out,3) qty, sm.unit_cost cost,
+         round((sm.quantity_in-sm.quantity_out)*sm.unit_cost,2) val,
+         sm.source_document_id, doc.document_type dtype, doc.document_number dnum,
+         sm.journal_id, j.journal_number jnum, j.status jstatus
+  from public.stock_movements sm
+  join public.warehouses w on w.id=sm.warehouse_id
+  join public.products p on p.id=sm.product_id
+  left join public.documents doc on doc.id=sm.source_document_id
+  left join public.journals j on j.id=sm.journal_id
+  where sm.journal_id is null or j.status is distinct from 'posted'
+)
+select 'no_journal_by_type' k, coalesce(jsonb_agg(jsonb_build_object('t',t,'n',n,'val',val) order by val desc),'[]'::jsonb)::text
+  from (select t, count(*) n, round(sum(val),2) val from sm group by t) x
+union all
+select 'no_journal_by_year', coalesce(jsonb_agg(jsonb_build_object('y',y,'n',n,'val',val) order by y),'[]'::jsonb)::text
+  from (select extract(year from d)::int y, count(*) n, round(sum(val),2) val from sm group by 1) x
+union all
+select 'no_journal_has_document', jsonb_build_object(
+  'with_source_document', count(*) filter (where source_document_id is not null),
+  'without_source_document', count(*) filter (where source_document_id is null))::text from sm
+union all
+select 'no_journal_rows', coalesce(jsonb_agg(jsonb_build_object(
+  'd',d,'t',t,'wh',wh,'sku',sku,'item',pn,'qty',qty,'cost',cost,'val',val,
+  'doc_type',dtype,'doc_num',dnum,'jid',journal_id,'jnum',jnum,'jstatus',jstatus) order by d,t,sku),'[]'::jsonb)::text
+  from sm;
+
+\echo '20) origin of the 1,040.00 balance in account 1390 (read-only)'
+with a1390 as (
+  select account_code, name_ar, name_en from public.accounts where account_code='1390' limit 1
+), j1390 as (
+  select j.id, j.journal_number, j.journal_date, j.description, j.status, j.posted_at, j.created_by
+  from public.journals j
+  where j.status='posted'
+    and exists (select 1 from public.journal_lines jl where jl.journal_id=j.id and jl.account_code='1390')
+), lines as (
+  select jl.journal_id, jsonb_agg(jsonb_build_object('code',jl.account_code,'debit',jl.debit,'credit',jl.credit,'descr',jl.description) order by jl.account_code) lines
+  from public.journal_lines jl where jl.journal_id in (select id from j1390) group by jl.journal_id
+), links as (
+  select j.id journal_id,
+    (select coalesce(jsonb_agg(jsonb_build_object('doc_type',d.document_type,'doc_num',d.document_number,'doc_date',d.document_date,'notes',left(coalesce(d.notes,''),200))),'[]'::jsonb)
+       from public.purchase_invoices pi join public.documents d on d.id=pi.document_id where pi.journal_id=j.id) pi_docs,
+    (select coalesce(jsonb_agg(jsonb_build_object('doc_type',d.document_type,'doc_num',d.document_number,'doc_date',d.document_date)),'[]'::jsonb)
+       from public.sales_invoices si join public.documents d on d.id=si.document_id where si.journal_id=j.id) si_docs,
+    (select count(*) from public.stock_movements sm where sm.journal_id=j.id) sm_count
+  from j1390 j
+)
+select 'account_1390' k, coalesce((select jsonb_build_object('code',account_code,'name_ar',name_ar,'name_en',name_en)::text from a1390),'null') v
+union all
+select 'journals_with_1390', coalesce(jsonb_agg(jsonb_build_object(
+  'jid',j.id,'num',j.journal_number,'date',j.journal_date,'descr',left(coalesce(j.description,''),200),
+  'posted_at',j.posted_at,'created_by',j.created_by,'lines',l.lines,
+  'purchase_docs',k.pi_docs,'sales_docs',k.si_docs,'stock_movements',k.sm_count) order by j.journal_date),'[]'::jsonb)::text
+  from j1390 j left join lines l on l.journal_id=j.id left join links k on k.journal_id=j.id
+union all
+select 'mgr_import_docs_with_1390_line', coalesce(jsonb_agg(jsonb_build_object(
+  'doc_type',d.document_type,'doc_num',d.document_number,'doc_date',d.document_date,
+  'notes',left(coalesce(d.notes,''),300))),'[]'::jsonb)::text
+  from public.documents d
+  where d.notes ilike '%MGR-PI-01038%' or d.document_number ilike '%MGR-PI-01038%';
