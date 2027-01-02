@@ -1151,3 +1151,27 @@
 - **الحزمة الحية:** `assets/index-wqZ4pfWO.js` + `assets/index-OeftKIu9.css`؛ حزمة الحسابات `AccountingPage-BMdmX4wq.js` تحتوي «تعديل الحساب»، وحزمة الإعدادات `SettingsPage-DK55ehes.js` تحتوي «نوع أساسي — ثابت»، وCSS تحتوي فصل `.form-notes` وحدود `focus-visible`.
 - **فحص المشروع:** الحزمة تحتوي `zscquwqjcjdzswbwzvsc` مرة واحدة و0 إشارة إلى `kgnucuzqiauufyiageez`.
 - **قاعدة البيانات:** لا هجرة ولا تعديل بيانات على Production في هذه الجلسة.
+
+## 2027-01-02 — CP-0002: سند صرف محفوظ لم يظهر في حسابات المورد ولا المحافظ (جذر السبب + الإصلاح)
+
+### 1) ما حدث فعلياً على Production
+- السند `CP-0002` (دفعة 19,000 ج.م للمورد «المورد»، مصدران: محفظة 15,000 + محفظة 4,000، `payment_method='mixed'`) موجود في `cash_documents` بحالة **`draft`**، وبلا `journal_id` وبلا `approved_at`/`posted_at`.
+- سجل التدقيق يثبت التسلسل: `treasury.voucher.created` ثم `treasury.voucher.tenders.created` ثم `treasury.voucher.fifo_allocated` (توزيع 16,742.50 على فاتورة واحدة، والمتبقي 2,257.50)، **ولا يوجد أي سطر `treasury.voucher.approved` أو `treasury.voucher.posted`**. أي أن الحفظ نجح والاعتماد فشل.
+- الجذر: `private.validate_cash_document_allocations_impl` كان يشترط **تساوي** مجموع توزيع الفواتير مع مبلغ السند. التوزيع التلقائي (FIFO) يتوقف عند الفواتير المفتوحة ويترك الباقي «دفعة مقدمة» على حساب الطرف — وهذا سلوك مقصود وموثّق في واجهة السند نفسها — لكن التحقق كان يرفضه، فيفشل الاعتماد ولا يُرحَّل السند، فلا يظهر أثره في حساب المورد ولا في المحافظ.
+- سبب ثانٍ (عرضي): `submitVoucher` كان يعرض نتيجة فشل الاعتماد/الترحيل كأنها **إشعار نجاح** ويغلق النافذة، فلا يرى المستخدم أن شيئاً لم يُرحَّل.
+
+### 2) الإصلاح
+- هجرة `20270102130000_allow_partial_party_voucher_allocation.sql`: تُعيد تعريف `private.validate_cash_document_allocations_impl` بحيث يُقبل في **سندات القبض/الصرف** توزيع **أقل من أو يساوي** المبلغ (الباقي دفعة مقدمة على 1200/2100)، ويُرفض تجاوز المبلغ (`Voucher allocations exceed the voucher amount`)، وتبقى **سندات الرد/المرتجع** على شرط التساوي الصارم لأن توزيعها يجب أن يقابله رصيد دائن.
+- `src/modules/treasury/TreasuryPage.tsx`: `allocateAndPostVoucher` صار يُعيد `{ok,text}`؛ عند فشل الاعتماد/الترحيل يظهر **خطأ أحمر** نصه «تم حفظ السند كمسودة، لكن الاعتماد فشل فلم يُرحَّل…» أو «تم الاعتماد لكن الترحيل فشل…»، ولا يُعرض إشعار نجاح.
+- `src/lib/erp.ts`: رسائل عربية واضحة لأخطاء التوزيع (`voucher allocations do not equal/exceed…`, `invoice outstanding balance changed…`).
+- اختبارات: `tests/db/cash-fifo-allocation.test.mjs` أُضيف لها (أ) سند دفع/قبض أكبر من الفواتير المفتوحة يُعتمد ويُرحَّل ويظهر القيد كاملاً على حساب الطرف، (ب) حارس التوزيع يرفض تجاوز مبلغ السند. وحُدِّثت توقعات `tests/db/operations-2.test.mjs` لتطابق قاعدة المالك: مواد أمر التصنيع قابلة للتعديل حتى **أول استلام** (بما فيها `ready_to_receive`).
+
+### 3) التحقق
+- `node --test tests/db/cash-fifo-allocation.test.mjs` → 7/7 نجاح. `node --test tests/db/operations-2.test.mjs` → 10/10.
+- `npm run check:migrations` → **567** ملفاً صالحاً. `npm run typecheck` نجح. `npm run build` (مع `check:all`) نجح.
+- هجرة `20270102130000` طُبِّقت على **Test** عبر `test-migrate.yml` — Run `53220157677` **success** (بعد محاولة أولى فاشلة بسبب خطأ إملائي في اسم الملف في الأمر).
+- نشر المعاينة `preview-deploy.yml` — Run `53220521058` **success** (commit `688e897`).
+- **اختبار حي على Test عبر الـAPI المنشور نفسه** (توكن مستخدم حقيقي، نفس دوال الواجهة): إنشاء سند صرف مختلط 19,000 على مورد له فاتورة مفتوحة 10,000 → `allocate_cash_document_fifo` أعاد `allocated=10,000 / leftover=9,000` → `approve_cash_document` = 204 → `post_cash_document` = 200 مع قيد. السند `CP-LIVE-066087` صار `posted`، القيد متوازن 19,000/19,000: مدين 2100 (الطرف) 19,000، دائن محفظة 112004 12,000 و112005 7,000، والتوزيع على الفاتورة 10,000 فقط.
+- `CI` على `main` = `4fdc562` → **success**.
+- **لم يُمس Production**: لا هجرة ولا بيانات ولا أسرار. لتفعيل الإصلاح على Production يلزم نشر الحزمة + تطبيق الهجرة `20270102130000` بموافقة صريحة، ثم إعادة اعتماد/ترحيل `CP-0002` من شاشة السندات.
+- بيانات Test التي أنشأها الاختبار الحي: مورد `TEST-CP-LIVE`، فاتورة شراء `PI-LIVE-1` (10,000)، قيد تمويل `J-LIVE-FUND` وعكسه `J-LIVE-FUND-REV` (صافي صفر)، والسند `CP-LIVE-066087` المرحّل، ومستخدم `live.cp@dbtest.local` **معطَّل** وكلمة مروره مُستبدلة.

@@ -622,3 +622,14 @@ React 19 + Vite SPA (`src/`), Supabase/Postgres (`supabase/migrations/`, 498 fil
   its `auth`/`user_roles`/`user_branch_access`/`user_module_access` rows and set `is_active = false` instead.
 - `main` receives concurrent pushes from other automations: always `git fetch` + rebase right before pushing,
   and expect a newer push to cancel the older CI run (check the newest run's conclusion, not yours).
+
+## Cash voucher allocation rule (fixed 2027-01-02)
+- `private.validate_cash_document_allocations_impl` now allows an allocation **≤** the voucher amount for
+  receipt/payment vouchers (remainder = advance on 1200/2100 with the same party); exceeding it is rejected,
+  and refund/return vouchers still require exact equality. Migration `20270102130000` (Test applied;
+  Production pending approval).
+- A voucher that stays `draft` with `journal_id IS NULL` after the user clicked save+post is an **approval**
+  failure, not a save failure — read `audit_log` for `treasury.voucher.approved`/`posted` to confirm.
+- The treasury voucher modal shows approval/posting failures as red errors; never report them as success.
+- Preview UI login goes through the `username-login` edge function, which resolves `profiles.username`
+  (regex `[a-z0-9][._-]`, lowercase). A temp user with only an email cannot log in from the UI.
