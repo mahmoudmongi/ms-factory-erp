@@ -408,6 +408,12 @@ export function getDatabaseError(error: unknown, language: "ar" | "en"): string 
   if (/voucher amount must equal total allocations|mixed-source voucher total cannot change/i.test(diagnostic)) {
     return language === "ar" ? "مبلغ السند لا يطابق مجموع توزيعه على الفواتير أو الحسابات. أعد توزيع السند من شاشة التوزيع بحيث يساوي المبلغ، أو اترك المبلغ كما هو وعدّل الملاحظات فقط." : "The voucher amount does not match its allocation across invoices/accounts. Re-match the voucher so the totals agree, or keep the amount and edit the notes only.";
   }
+  if (/voucher allocations do not equal voucher amount|voucher allocations exceed the voucher amount|voucher allocations must be positive/i.test(diagnostic)) {
+    return language === "ar" ? "توزيع السند على الفواتير لا يساوي مبلغه (أو يتجاوزه). أعد مطابقة السند بحيث لا يتجاوز التوزيع المبلغ، ثم اعتمده ورحّله — المتبقي غير الموزَّع يبقى دفعة مقدمة على حساب الطرف." : "The voucher's invoice allocation does not match (or exceeds) its amount. Re-match so the allocation does not exceed the amount, then approve and post it — any unallocated remainder stays an advance on the party account.";
+  }
+  if (/invoice outstanding balance changed after returns or settlements/i.test(diagnostic)) {
+    return language === "ar" ? "رصيد إحدى الفواتير المختارة تغيّر (مرتجع أو سداد آخر)، فلم يعد مبلغ التوزيع صالحاً. حدّث الشاشة وأعد توزيع السند من جديد." : "One of the matched invoices changed (a return or another settlement), so the allocation is no longer valid. Refresh and re-match the voucher.";
+  }
   if (/tender total does not match the voucher amount|posted voucher journal link is missing/i.test(diagnostic)) {
     return language === "ar" ? "بيانات السند غير متسقة مع قيده المحاسبي: مجموع بنود الدفع لا يساوي المبلغ، أو السند مرحّل بلا قيد مرتبط (سندات مستوردة غالباً). لا يمكن تعديل المبلغ أو المصدر من هنا؛ عدّل الملاحظات أو راجع القيد أولاً." : "The voucher does not agree with its journal: tender lines do not add up to the amount, or the posted voucher has no journal link (usually imported). The amount/source cannot be changed here; edit the notes or review the journal first.";
   }

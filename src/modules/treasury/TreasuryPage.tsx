@@ -649,12 +649,15 @@ export default function TreasuryPage({language,canWrite=false,canSetup=false,vou
     const savedDiscount=await db.rpc("set_cash_document_discount",{p_cash_document_id:createdId,p_discount_amount:discount});
     if(savedDiscount.error)throw savedDiscount.error;
    }
-   const outcome=intent==="post"&&createdId?await allocateAndPostVoucher(createdId,!accountMode&&!orderMode&&!draft.invoice_id):"";
-   setModal(null);setNotice(outcome||t.saved);invalidateQueryCache("treasury-reference:");await load(true);
+   const outcome=intent==="post"&&createdId?await allocateAndPostVoucher(createdId,!accountMode&&!orderMode&&!draft.invoice_id):null;
+   setModal(null);
+   if(outcome&&!outcome.ok){setError(outcome.text);setNotice("");}
+   else setNotice(outcome?.text||t.saved);
+   invalidateQueryCache("treasury-reference:");await load(true);
   }catch(e){setError(getDatabaseError(e,language));}finally{setSaving(false);}
  }
- async function allocateAndPostVoucher(id:string,fifo:boolean){
-  if(!db)return "";
+ async function allocateAndPostVoucher(id:string,fifo:boolean):Promise<{ok:boolean;text:string}>{
+  if(!db)return {ok:false,text:t.required};
   let note="";
   if(fifo){
    const {data,error}=await db.rpc("allocate_cash_document_fifo",{p_cash_document_id:id});
@@ -669,10 +672,10 @@ export default function TreasuryPage({language,canWrite=false,canSetup=false,vou
    }
   }
   const approved=await db.rpc("approve_cash_document",{p_cash_document_id:id});
-  if(approved.error)return `${note} ${(ar?"تعذّر الاعتماد: ":"Approval failed: ")+getDatabaseError(approved.error,language)}`.trim();
+  if(approved.error)return {ok:false,text:`${ar?"تم حفظ السند كمسودة، لكن الاعتماد فشل فلم يُرحَّل ولم يصل أي مبلغ إلى الحسابات: ":"Saved as a draft, but approval failed so nothing was posted to the accounts: "}${getDatabaseError(approved.error,language)}${note?` — ${note}`:""}`};
   const posted=await db.rpc("post_cash_document",{p_cash_document_id:id});
-  if(posted.error)return `${note} ${(ar?"تم الاعتماد لكن الترحيل فشل: ":"Approved, but posting failed: ")+getDatabaseError(posted.error,language)}`.trim();
-  return `${ar?"تم الحفظ والاعتماد والترحيل.":"Saved, approved and posted."} ${note}`.trim();
+  if(posted.error)return {ok:false,text:`${ar?"تم الاعتماد لكن الترحيل فشل، والسند ما زال بلا قيد محاسبي: ":"Approved, but posting failed and the voucher still has no journal: "}${getDatabaseError(posted.error,language)}`};
+  return {ok:true,text:`${ar?"تم الحفظ والاعتماد والترحيل.":"Saved, approved and posted."} ${note}`.trim()};
  }
  async function loadStmtRows(glAccountId:string,from:string,to:string){
   const request=++acctStmtRequestRef.current;

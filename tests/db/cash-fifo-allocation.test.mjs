@@ -181,3 +181,53 @@ test('fifo allocation: the approved allocation passes the posting validator', as
   assert.equal(Number(balanced[0].debit), 6000);
   await db.close();
 });
+
+test('fifo allocation: an over-payment is approvable and posts the advance on the party account', async () => {
+  const db = await createTestDb();
+  await seed(db);
+  await asUser(db, USER_ID);
+  await db.exec(`select public.post_journal('${FUND_JOURNAL}')`);
+  const id = await draftReceipt(db, 'CR-FIFO-6', 20000);
+  const { rows: fifo } = await db.query(`select public.allocate_cash_document_fifo('${id}') as result`);
+  assert.equal(Number(fifo[0].result.leftover), 5000, 'the open invoices absorb 15,000 and 5,000 stays an advance');
+
+  await db.query(`select public.approve_cash_document('${id}')`);
+  await db.query(`select public.post_cash_document('${id}')`);
+  const { rows: doc } = await db.query(`select status, journal_id from public.cash_documents where id='${id}'`);
+  assert.equal(doc[0].status, 'posted', 'a partial allocation must not block approval and posting');
+  assert.ok(doc[0].journal_id);
+
+  const { rows: lines } = await db.query(
+    `select account_code, sum(debit) as debit, sum(credit) as credit, count(*)::int as rows
+     from public.journal_lines where journal_id='${doc[0].journal_id}' group by account_code order by account_code`);
+  const byCode = Object.fromEntries(lines.map((l) => [l.account_code, Number(l.debit) + Number(l.credit)]));
+  assert.deepEqual(byCode, { '1000': 20000, '1200': 20000 }, 'the whole receipt reaches cash and the customer control account');
+
+  const { rows: partyLine } = await db.query(
+    `select party_id from public.journal_lines where journal_id='${doc[0].journal_id}' and account_code='1200'`);
+  assert.equal(partyLine[0].party_id, CUSTOMER, 'the advance stays attributed to the customer');
+
+  const { rows: allocated } = await db.query(
+    `select coalesce(sum(allocated_amount),0) as total from public.cash_document_allocations where cash_document_id='${id}'`);
+  assert.equal(Number(allocated[0].total), 15000);
+  await db.close();
+});
+
+test('fifo allocation: the allocation guard refuses more than the voucher amount', async () => {
+  const db = await createTestDb();
+  await seed(db);
+  await asUser(db, USER_ID);
+  await db.exec(`select public.post_journal('${FUND_JOURNAL}')`);
+  const id = await draftReceipt(db, 'CR-FIFO-7', 6000);
+  await db.query(`select public.allocate_cash_document_fifo('${id}')`);
+  await asSuperuser(db);
+  await expectReject(
+    () => db.exec(`update public.cash_document_allocations set allocated_amount = 7000 where cash_document_id='${id}'`),
+    'allocation above the voucher amount',
+    '23514',
+  );
+  await asUser(db, USER_ID);
+  const { rows: doc } = await db.query(`select status from public.cash_documents where id='${id}'`);
+  assert.equal(doc[0].status, 'draft');
+  await db.close();
+});
