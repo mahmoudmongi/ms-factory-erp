@@ -240,3 +240,66 @@ test('settlement: guards reject a missing reason, an open job, a lower quantity 
     'an open job must use the plan editor, not the settlement', '22023');
   await db.close();
 });
+
+test('settlement: a colour-tracked material settles under a real catalogue colour', async () => {
+  const db = await openDb();
+  const color = randomUUID();
+  await asSuperuser(db);
+  await db.exec(`
+    insert into public.colors(id,organization_id,name_ar,name_en) values ('${color}','${ORG}','كحلي','Navy');
+  `);
+  await asUser(db, USER);
+  await db.exec(`select public.set_product_colors('${RAW_B}', array['${color}']::uuid[], true)`);
+  const variant = (await db.query(
+    `select id from public.product_variants where product_id='${RAW_B}' and color_id='${color}'`,
+  )).rows[0].id;
+  await asSuperuser(db);
+  await db.exec(`
+    insert into public.stock_movements(
+      organization_id,branch_id,warehouse_id,product_id,variant_id,movement_date,movement_type,
+      quantity_in,quantity_out,unit_cost,created_by,entered_quantity,unit_code,conversion_to_base
+    ) values ('${ORG}','${BRANCH}','${RAW_WH}','${RAW_B}','${variant}','2026-12-02','opening_balance',50,0,4,'${USER}',50,'piece',1);
+  `);
+
+  const job = await completedJob(db);
+  // The plan line for the colour-tracked material carries no colour (legacy shape).
+  await asSuperuser(db);
+  await db.exec(`
+    insert into public.subcontract_job_materials(subcontract_job_id,material_product_id,unit_code,planned_quantity,sent_quantity,consumed_quantity,unit_cost)
+    values ('${job}','${RAW_B}','piece',10,10,10,4);
+  `);
+  const line = (await db.query(
+    `select id from public.subcontract_job_materials where subcontract_job_id='${job}' and material_product_id='${RAW_B}'`,
+  )).rows[0];
+
+  await asUser(db, USER);
+  await expectReject(
+    () => db.exec(`select public.settle_subcontract_job_materials('${job}','${RAW_WH}','[{"material_id":"${line.id}","sent_quantity":15}]'::jsonb,'بدون لون')`),
+    'a colour-tracked material needs its colour', '23514');
+
+  await asUser(db, USER);
+  const result = (await db.query(
+    `select public.settle_subcontract_job_materials('${job}','${RAW_WH}','[
+       {"material_id":"${line.id}","sent_quantity":15,"variant_id":"${variant}"}
+     ]'::jsonb,'كمية إضافية بلون كحلي','2026-12-23') r`,
+  )).rows[0].r;
+  assert.equal(Number(result.total_value), 20, '5 extra pieces at 4');
+
+  await asSuperuser(db);
+  const unclassified = (await db.query(
+    `select sent_quantity from public.subcontract_job_materials where id='${line.id}'`,
+  )).rows[0];
+  assert.equal(Number(unclassified.sent_quantity), 10, 'the colour-less line keeps its history');
+  const colourLine = (await db.query(
+    `select sent_quantity, consumed_quantity, variant_id from public.subcontract_job_materials
+     where subcontract_job_id='${job}' and variant_id='${variant}'`,
+  )).rows[0];
+  assert.equal(Number(colourLine.sent_quantity), 5);
+  assert.equal(Number(colourLine.consumed_quantity), 5);
+  const movement = (await db.query(
+    `select variant_id from public.stock_movements
+     where subcontract_job_id='${job}' and movement_type='subcontract_sent' and product_id='${RAW_B}'`,
+  )).rows[0];
+  assert.equal(movement.variant_id, variant, 'the issue movement carries the catalogue colour');
+  await db.close();
+});
