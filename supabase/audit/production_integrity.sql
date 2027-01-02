@@ -255,7 +255,7 @@ union all
 select 'opening_balance_movements', jsonb_build_object('n',count(*),'val',coalesce(round(sum(value),2),0))::text
   from sm where movement_type='opening_balance'
 union all
-select 'recent_movements_since_20261230', coalesce(jsonb_agg(jsonb_build_object('d',d,'t',movement_type,'qty',qty,'val',val,'jid',journal_id,'jstatus',jstatus) order by d,t),'[]'::jsonb)::text
+select 'recent_movements_since_20261230', coalesce(jsonb_agg(jsonb_build_object('d',d,'t',movement_type,'qty',qty,'val',val,'jid',journal_id,'jstatus',jstatus) order by d,movement_type),'[]'::jsonb)::text
   from (select sm2.movement_date::date d, sm2.movement_type,
                round(sm2.quantity_in-sm2.quantity_out,3) qty,
                round((sm2.quantity_in-sm2.quantity_out)*sm2.unit_cost,2) val,
