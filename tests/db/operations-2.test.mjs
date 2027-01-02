@@ -375,13 +375,12 @@ test('production order materials edit: guarded planned changes, removals, additi
   assert.equal(dRow.source_unit_code, 'roll');
   assert.equal(Number(dRow.conversion_to_base), 10);
 
-  // ready_to_receive is outside the editable status allowlist.
+  // ready_to_receive stays editable until the first receipt is recorded.
   await db.exec(`update public.production_orders set status='ready_to_receive' where id='${ORDER}'`);
   await asUser(db, USER_A);
-  await expectReject(
-    () => db.exec(`select public.edit_production_order_materials('${ORDER}','[{"material_id":"${lineB.id}","planned_quantity":12}]'::jsonb,'جاهز')`),
-    'edit while ready_to_receive must be rejected', '22023');
+  await db.exec(`select public.edit_production_order_materials('${ORDER}','[{"material_id":"${lineB.id}","planned_quantity":12}]'::jsonb,'جاهز')`);
   await asSuperuser(db);
+  assert.equal(Number((await lineOf(MAT_B)).planned_quantity), 12, 'a ready_to_receive order still accepts a material plan change');
   await db.exec(`update public.production_orders set status='in_progress' where id='${ORDER}'`);
 
   // Once output is received, materials are locked.
