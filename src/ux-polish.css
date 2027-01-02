@@ -1096,7 +1096,6 @@ html body #root .erp-period-filter { display: block; margin: 8px 0; }
 .erp-period-compact { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .erp-period-panel { margin-top: 6px; }
 .erp-period-toggle { white-space: nowrap; }
-.catalog-form > .voucher-mode-toggle { order: 20; }
 .erp-period-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .erp-period-bar > button {
   flex: 0 0 auto;
