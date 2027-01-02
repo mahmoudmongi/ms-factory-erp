@@ -242,12 +242,13 @@ test('subcontract job materials edit: guarded planned changes, removals, additio
   assert.equal(await lineOf(MAT_A), undefined, 'never-dispatched line removed');
   assert.equal(Number((await lineOf(MAT_B)).sent_quantity), 5);
 
+  // ready_to_receive stays editable: the plan is corrected after dispatch and
+  // before the first output receipt.
   await db.exec(`update public.subcontract_jobs set status='ready_to_receive' where id='${JOB}'`);
   await asUser(db, USER_A);
-  await expectReject(
-    () => db.exec(`select public.edit_subcontract_job_materials('${JOB}','[{"material_id":"${lineB.id}","planned_quantity":12}]'::jsonb,'جاهز')`),
-    'edit while ready_to_receive must be rejected', '22023');
+  await db.exec(`select public.edit_subcontract_job_materials('${JOB}','[{"material_id":"${lineB.id}","planned_quantity":12}]'::jsonb,'جاهز')`);
   await asSuperuser(db);
+  assert.equal(Number((await lineOf(MAT_B)).planned_quantity), 12, 'a ready_to_receive job still accepts a material plan change');
   await db.exec(`update public.subcontract_jobs set status='in_progress' where id='${JOB}'`);
   await db.exec(`
     insert into public.subcontract_job_receipts(subcontract_job_id,product_id,warehouse_id,receipt_date,received_quantity,accepted_quantity)

@@ -290,7 +290,7 @@ export default function SubcontractingPage({language,canWrite=false,isActive=tru
   function cancelJobDetailEdit(j:Job){initJobDrafts(j);setError("");setNotice("");setDetailEditing(false);}
  const planEditable=(j:Job)=>canWrite&&j.status!=="cancelled";
  const unitCostEditable=(j:Job)=>canWrite&&j.status!=="cancelled"&&jobReceipts(j.id).length===0;
- const materialsEditable=(j:Job)=>canWrite&&["draft","in_progress"].includes(j.status)&&jobReceipts(j.id).length===0;
+ const materialsEditable=(j:Job)=>canWrite&&["draft","in_progress","ready_to_receive"].includes(j.status)&&jobReceipts(j.id).length===0;
  const receiptEditable=(j:Job)=>canWrite&&["ready_to_receive","completed"].includes(j.status);
  const materialDirty=(id:string)=>materialRemovals.length>0||newMaterialLines.length>0||jobMaterials(id).some(m=>Number(materialDrafts[m.id]??m.planned_quantity)!==Number(m.planned_quantity));
  const patchCost=(c:Cost,patch:Partial<{cost_type:string;description:string;amount:string;cost_date:string;currency_code:string;exchange_rate:string}>)=>setCostEditDrafts(v=>({...v,[c.id]:{...(v[c.id]||{cost_type:c.cost_type,description:c.description||"",amount:String(c.amount),cost_date:c.cost_date,currency_code:c.currency_code,exchange_rate:String(c.exchange_rate)}),...patch}}));
