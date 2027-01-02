@@ -192,13 +192,13 @@ test('posted cash receipt edit reverses and reposts with corrected party, source
   `);
   await asUser(db, USER_A);
   await expectReject(
-    () => db.exec(`select public.edit_posted_cash_document('${DOC2}','${CUST_B}',null,null,null,null,null,null,'تغيير الطرف مع توزيع فواتير')`),
+    () => db.exec(`select public.edit_posted_cash_document('${DOC2}','${CUST_B}',null,null,null,null,null,null,null,'تغيير الطرف مع توزيع فواتير')`),
     'party change on an invoice-allocated voucher must be rejected',
     'P0001',
   );
   await db.exec(`
     select public.edit_posted_cash_document(
-      '${DOC}','${CUST_B}','${CB_B}',null,'2026-12-06',120,'REF-2','corrected','تصحيح السند المرحل')
+      '${DOC}','${CUST_B}','${CB_B}',null,null,'2026-12-06',120,'REF-2','corrected','تصحيح السند المرحل')
   `);
   await asSuperuser(db);
   const doc = await db.query(`select party_id,cash_box_id,amount,document_date,journal_id,reference_number from public.cash_documents where id='${DOC}'`);

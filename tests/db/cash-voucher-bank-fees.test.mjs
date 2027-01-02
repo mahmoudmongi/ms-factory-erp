@@ -189,7 +189,7 @@ test('bank fees are validated, editable on drafts and re-applied when a posted v
     /posted voucher editor/);
 
   await db.exec(`select public.edit_posted_cash_document(
-    '${id}', null, null, null, '2026-12-20', 1000, null, null, 'fee corrected', 45)`);
+    '${id}', null, null, null, null, '2026-12-20', 1000, null, null, 'fee corrected', 45)`);
   doc = (await db.query(`select amount, bank_fees, journal_id from public.cash_documents where id='${id}'`)).rows[0];
   assert.equal(Number(doc.bank_fees), 45, 'the posted editor stores the new fee');
   assert.equal(Number(doc.amount), 1000);

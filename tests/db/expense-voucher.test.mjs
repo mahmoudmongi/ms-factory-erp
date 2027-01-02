@@ -297,7 +297,7 @@ test('cost-order voucher: production payment posts cost journal, ledger entry an
   assert.equal(register.rows[0].production_order_id, ORDER);
   assert.equal(register.rows[0].production_order_number, 'PO-COST-1');
   await expectReject(
-    () => db.exec(`select public.edit_posted_cash_document('${id}',null,'${CASH_BOX}',null,'2026-12-16',260,null,'x','reason')`),
+    () => db.exec(`select public.edit_posted_cash_document('${id}',null,'${CASH_BOX}',null,null,'2026-12-16',260,null,'x','reason')`),
     'posted cost-linked voucher must not be editable',
     '22023',
   );
