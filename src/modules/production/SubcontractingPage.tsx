@@ -287,7 +287,14 @@ export default function SubcontractingPage({language,canWrite=false,isActive=tru
   void ensureJobChildren([j.id]).then(()=>{initJobDrafts(j);}).catch(()=>undefined);
  }
  function closeJobDetail(){setExpandedId("");setDetailEditing(false);setDetailReason("");setMaterialRemovals([]);setNewMaterialLines([]);}
-  function beginJobDetailEdit(j:Job){initJobDrafts(j);setError("");setNotice("");setDetailEditing(true);}
+  function beginJobDetailEdit(j:Job){
+  initJobDrafts(j);setError("");setNotice("");
+  if(settlementEditable(j)&&!materialsEditable(j)){
+   const raw=warehouses.find(w=>w.warehouse_type==="raw_materials");
+   setSettleWarehouseId(settleWarehouseId||raw?.id||warehouses[0]?.id||"");
+  }
+  setDetailEditing(true);
+ }
   function cancelJobDetailEdit(j:Job){initJobDrafts(j);setError("");setNotice("");setDetailEditing(false);}
  const planEditable=(j:Job)=>canWrite&&j.status!=="cancelled";
  const unitCostEditable=(j:Job)=>canWrite&&j.status!=="cancelled"&&jobReceipts(j.id).length===0;
