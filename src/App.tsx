@@ -395,7 +395,7 @@ export default function App() {
     observer.observe(document.getElementById("root")||document.body,{childList:true,subtree:true,attributes:true,attributeFilter:["hidden"]});
     return ()=>{window.clearTimeout(timer);observer.disconnect();};
   },[active]);
-  const [warehouseTab, setWarehouseTab] = useState<"warehouses"|"products"|"inventory">("products");
+  const [warehouseTab, setWarehouseTab] = useState<"warehouses"|"products"|"inventory">("warehouses");
   // Manufacturing opens on the subcontracting workspace by default: that is
   // where the daily outsourced jobs live. Owners without the subcontracting
   // permission fall back to in-house below so the tab is never blank.
@@ -847,7 +847,7 @@ export default function App() {
         : moduleCodes.includes("reports") ? "reports"
         : moduleCodes.includes("users") ? "users" : moduleCodes.includes("hr") ? "hr" : "settings";
       setActive(current => moduleCodes.includes(current) || (current==="vouchers"&&moduleCodes.includes("treasury")) || (current==="timeline"&&["sales","purchases","treasury"].some(code=>moduleCodes.includes(code))) || (current==="warehouses"&&["warehouses","products","inventory"].some(code=>moduleCodes.includes(code))) || (current==="manufacturing"&&["production","subcontracting","quality"].some(code=>moduleCodes.includes(code))) ? current : nextActive);
-      if (moduleCodes.includes("products")) setWarehouseTab("products"); else if (moduleCodes.includes("inventory")) setWarehouseTab("inventory"); else if (moduleCodes.includes("warehouses")) setWarehouseTab("warehouses");
+      if (moduleCodes.includes("warehouses")) setWarehouseTab("warehouses"); else if (moduleCodes.includes("products")) setWarehouseTab("products"); else if (moduleCodes.includes("inventory")) setWarehouseTab("inventory");
       if (moduleCodes.includes("quality") && !moduleCodes.includes("production") && !moduleCodes.includes("subcontracting")) setProductionTab("quality");
       else if (!moduleCodes.includes("production") && moduleCodes.includes("subcontracting")) setProductionTab("subcontracting");
       setAccessState("allowed");
@@ -990,7 +990,7 @@ export default function App() {
         {mobileDrawerOpen && <button className="sidebar-scrim" aria-label={isArabic?"إغلاق القائمة":"Close menu"} onClick={()=>setMobileDrawerOpen(false)}/>}
         <aside id="erp-sidebar" className={`sidebar ${mobileDrawerOpen?"mobile-open":""}`}>
           <div className="sidebar-caption">{isArabic ? "القائمة الرئيسية" : "MAIN MENU"}</div>
-          <nav>{visibleNavigation.map(({key,icon:Icon})=><a key={key} data-navkey={key} href={`?page=${encodeURIComponent(key)}`} target="_blank" rel="noopener" title={t[key]} aria-label={t[key]} aria-current={active===key?"page":undefined} className={`nav-item ${active===key?"active":""}`} onMouseEnter={()=>preloadForNavigation(key)} onFocus={()=>preloadForNavigation(key)} onTouchStart={()=>startTabLongPress(key)} onTouchEnd={cancelTabLongPress} onTouchMove={cancelTabLongPress} onClick={e=>{if(e.button===0&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&!e.altKey){e.preventDefault();if(consumeTabLongPress())return;navigatePage(key);if(window.matchMedia("(max-width: 760px)").matches)setMobileDrawerOpen(false);}}} onAuxClick={e=>{if(e.button===1){e.preventDefault();openPageInTab(key);}}}><Icon size={20} strokeWidth={2.1}/><span>{t[key]}</span></a>)}</nav>
+          <nav>{visibleNavigation.map(({key,icon:Icon})=><a key={key} data-navkey={key} href={`?page=${encodeURIComponent(key)}`} target="_blank" rel="noopener" title={t[key]} aria-label={t[key]} aria-current={active===key?"page":undefined} className={`nav-item ${active===key?"active":""}`} onMouseEnter={()=>preloadForNavigation(key)} onFocus={()=>preloadForNavigation(key)} onTouchStart={()=>startTabLongPress(key)} onTouchEnd={cancelTabLongPress} onTouchMove={cancelTabLongPress} onClick={e=>{if(e.button===0&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&!e.altKey){e.preventDefault();if(consumeTabLongPress())return;if(key==="warehouses")setWarehouseTab("warehouses");navigatePage(key);if(window.matchMedia("(max-width: 760px)").matches)setMobileDrawerOpen(false);}}} onAuxClick={e=>{if(e.button===1){e.preventDefault();openPageInTab(key);}}}><Icon size={20} strokeWidth={2.1}/><span>{t[key]}</span></a>)}</nav>
           
           {session&&<div className="sidebar-signout"><button className="nav-item signout-button" onClick={()=>setSignOutConfirmOpen(true)}><LogOut size={19}/><span>{isArabic?"تسجيل الخروج":"Sign out"}</span></button></div>}
         </aside>

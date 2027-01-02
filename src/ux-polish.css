@@ -869,7 +869,7 @@ textarea {
   overflow-y: visible;
   overscroll-behavior-inline: contain;
 }
-  th, td { padding: 8px 9px; font-size: 12px; line-height: 1.45; }
+  th, td { padding: 10px 10px; font-size: 13px; line-height: 1.5; }
   th { white-space: nowrap; }
   /* Anywhere-breaks are for names/notes only — never code cells, which stay
      on one line (see the document-number rules in the card blocks below). */
