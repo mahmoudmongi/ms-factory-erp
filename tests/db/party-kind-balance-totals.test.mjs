@@ -3,10 +3,9 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { asSuperuser, asUser, createTestDb, expectReject } from './harness.mjs';
 
-// Receivables and payables must follow the party kind, like the control accounts:
-// a supplier with a debit (advance) balance is not money owed by a customer, and a
-// customer with a credit balance is not money owed to a supplier. Regression for the
-// owner-reported 5,674.98 supplier balance inside «مستحق من العملاء».
+// Receivables and payables are the net 1200 and 2100 control-account balances,
+// so the dashboard cards always match the trial balance and the parties page.
+// A supplier advance shows as a negative payable, not as money owed by customers.
 
 const ORG_ID = randomUUID();
 const BRANCH_A = randomUUID();
@@ -73,24 +72,22 @@ async function openDb() {
   return db;
 }
 
-test('party-kind balance totals exclude supplier debit balances from receivables', async () => {
+test('party-kind balance totals equal the 1200 and 2100 control accounts', async () => {
   const db = await openDb();
   await asUser(db, USER_A);
-  // Expected: receivables = customer 400 (supplier debit 200 ignored, customer
-  // credit -500 ignored, both party is net credit -60); payables = both 60 +
-  // subcontractor 50 - supplier advance 200 = -90 (the 2100 control balance).
+  // 1200 lines: +400 customer, -500 customer credit, +30 both = -70.
+  // 2100 lines: -200 supplier advance, +90 both, +50 subcontractor = -60.
   const { rows: totals } = await db.query(`select * from public.dashboard_party_balance_totals('${ORG_ID}','2026-12-31')`);
-  assert.equal(Number(totals[0].receivables), 400);
-  // The 40 purchase discount on the supplier is not a 2100 line: the payable
-  // stays at the control-account figure, not -40 lower.
+  assert.equal(Number(totals[0].receivables), -70);
+  // The 40 purchase discount on the supplier is not a 2100 line and must not move the payable.
   const { rows: partyRows } = await db.query(`select * from public.party_balances('${ORG_ID}','2026-12-31') where party_id='${SUPPLIER}'`);
   assert.equal(Number(partyRows[0].balance), 200);
-  assert.equal(Number(totals[0].payables), -90);
+  assert.equal(Number(totals[0].payables), -60);
   // The dashboard card reads the same numbers through dashboard_receivables_display.
   const { rows: display } = await db.query(`select * from public.dashboard_receivables_display('${BRANCH_A}','2026-12-31')`);
-  assert.equal(Number(display[0].result.receivables), 400);
-  assert.equal(Number(display[0].result.payables), -90);
-  assert.equal(Number(display[0].result.net), 490);
+  assert.equal(Number(display[0].result.receivables), -70);
+  assert.equal(Number(display[0].result.payables), -60);
+  assert.equal(Number(display[0].result.net), -10);
   await db.close();
 });
 

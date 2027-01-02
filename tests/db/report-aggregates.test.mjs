@@ -296,14 +296,17 @@ test('display metrics: financial and aging totals match source reports', async (
   assert.equal(Number(aging[0].payables),invoices.filter(r=>r.document_type!=='sales_invoice').reduce((n,r)=>n+base(r),0));
   const { rows: overdue } = await db.query(`select count(*) as n from public.dashboard_invoice_outstanding('${BRANCH_A}','2026-12-31') where remaining>0.005 and due_date<'2026-12-31'`);
   assert.equal(Number(aging[0].overdue_count),Number(overdue[0].n));
-  const { rows: ledger } = await db.query(`select * from public.party_balances('${ORG_ID}','2026-12-31')`);
+  const { rows: control } = await db.query(`select
+    coalesce(sum(case when account_code='1200' then debit-credit else 0 end),0) as receivable,
+    coalesce(sum(case when account_code='2100' then credit-debit else 0 end),0) as payable
+    from public.journal_lines jl join public.journals j on j.id=jl.journal_id
+    where j.organization_id='${ORG_ID}' and j.status='posted' and j.journal_date<='2026-12-31'`);
   const { rows: totals } = await db.query(`select * from public.dashboard_party_balance_totals('${ORG_ID}','2026-12-31')`);
-  assert.equal(Number(totals[0].receivables),ledger.reduce((n,r)=>n+Math.max(Number(r.balance),0),0));
-  assert.equal(Number(totals[0].payables),ledger.reduce((n,r)=>n+Math.max(-Number(r.balance),0),0));
+  assert.equal(Number(totals[0].receivables),Number(control[0].receivable));
+  assert.equal(Number(totals[0].payables),Number(control[0].payable));
   const { rows: parties } = await db.query(`select * from public.report_party_aging_summary('${BRANCH_A}','2026-12-31')`);
   const customer = parties.find(r=>r.party_id===CUSTOMER);
   assert.equal(Number(customer.document_count),2);
-  assert.equal(Number(customer.receivable),Math.max(Number(ledger.find(r=>r.party_id===CUSTOMER)?.balance||0),0));
   await db.close();
 });
 

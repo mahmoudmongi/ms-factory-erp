@@ -245,14 +245,14 @@ test('dashboard summary RPCs: inventory totals and party kinds are server-side',
   await asUser(db, USER_A);
   const { rows } = await db.query(`select * from public.dashboard_inventory_summary('${BRANCH_A}')`);
   assert.equal(rows.length, 1);
-  // The card includes work in progress (1310) on top of stocked value, which is what Production
-  // has been showing; the repo definition had drifted and only counted stocked rows.
-  assert.equal(Number(rows[0].total_value), 250);
+  // The card is stock only (inventory_valuation), matching the inventory report;
+  // work in progress (1310) is a cost account, not a warehouse balance.
+  assert.equal(Number(rows[0].total_value), 50);
   assert.equal(Number(rows[0].item_count), 1);
   assert.equal(Number(rows[0].total_units), 10);
   assert.equal(Number(rows[0].low_stock_count), 0);
-  assert.equal(rows[0].warehouses.length, 2);
-  assert.ok(rows[0].warehouses.some((row) => row.label_en === 'Work in Progress' && Number(row.value) === 200));
+  assert.equal(rows[0].warehouses.length, 1);
+  assert.ok(!rows[0].warehouses.some((row) => row.label_en === 'Work in Progress'));
   assert.ok(rows[0].warehouses.some((row) => Number(row.value) === 50));
 
   const { rows: kinds } = await db.query(`select * from public.dashboard_party_kind_counts('${ORG_ID}')`);
@@ -295,13 +295,14 @@ test('display metrics: operational reports supply headline totals', async () => 
   await db.close();
 });
 
-test('report RPCs: invoice remaining excludes tax and manual journals (aging math)', async () => {
+test('report RPCs: invoice remaining follows the settlement owner (aging math)', async () => {
   const db = await openDb();
   await asUser(db, USER_A);
   const { rows } = await db.query(`select * from public.report_invoice_remaining('${BRANCH_A}','sales_invoice','2026-12-31')`);
   const byId = new Map(rows.map(r => [r.id, r]));
-  // SI1: excl-tax net 930 - paid 150 - returned 100 + refunded 25 = 705
-  assert.equal(Number(byId.get(SI1).remaining_base), 705);
+  // SI1: settlement total 1000 (lines 950 - discount 20 + tax 70) - paid 150
+  // - returned 100 + refunded 25 = 775, the same figure as dashboard_invoice_outstanding.
+  assert.equal(Number(byId.get(SI1).remaining_base), 775);
   // SI2: 200 * rate 2 = 400
   assert.equal(Number(byId.get(SI2).remaining_base), 400);
   await expectReject(() => db.query(`select * from public.report_document_totals('${BRANCH_B}','sales_invoice')`),
@@ -318,7 +319,7 @@ test('display metrics: operational summaries match stock movement totals', async
   await asUser(db, USER_A);
   const { rows: display } = await db.query(`select * from public.dashboard_operational_display('${BRANCH_A}',null,null)`);
   const { rows: movements } = await db.query(`select * from public.dashboard_stock_movement_summary('${BRANCH_A}',null,null)`);
-  const production=movements.filter(r=>r.movement_type==='production_receipt');
+  const production=movements.filter(r=>['production_receipt','subcontract_receipt'].includes(r.movement_type));
   assert.equal(Number(display[0].metrics.manufactured),production.reduce((n,r)=>n+Number(r.total_value),0));
   assert.equal(Number(display[0].metrics.production_count),production.reduce((n,r)=>n+Number(r.movement_count),0));
   await db.close();
