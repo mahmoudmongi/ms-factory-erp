@@ -16,7 +16,7 @@ with b as (
     and j.posted_at::date > '2026-12-30'
   group by j.journal_number, j.journal_date, j.posted_at::date, jl.account_code, j.description
   having abs(sum(jl.debit-jl.credit)) > 0.001
-  order by j.posted_at, j.journal_number, jl.account_code
+  order by j.posted_at::date, j.journal_number, jl.account_code
 )
 select 'val_by_wh_kind' k, jsonb_agg(jsonb_build_object('wh',wh,'kind',kind,'value',value,'qty',qty) order by kind,wh)::text v from val
 union all
