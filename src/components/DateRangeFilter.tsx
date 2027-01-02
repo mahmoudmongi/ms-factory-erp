@@ -5,7 +5,7 @@ import DateInput from "./DateInput";
 import { FileSpreadsheet } from "lucide-react";
 
 type Period="today"|"week"|"month"|"year"|"custom"|"all";
-export default function DateRangeFilter({language,onChange,onExport,afterExport,onClearAll,clearAllLabel,value,initialFrom,initialTo,hideClear}:{language:Language;onChange:(from:string,to:string)=>void;onExport?:()=>void;afterExport?:ReactNode;onClearAll?:()=>void;clearAllLabel?:string;value?:{from:string;to:string};initialFrom?:string;initialTo?:string;hideClear?:boolean}){
+export default function DateRangeFilter({language,onChange,onExport,exportDisabled,exportTitle,afterExport,onClearAll,clearAllLabel,value,initialFrom,initialTo,hideClear}:{language:Language;onChange:(from:string,to:string)=>void;onExport?:()=>void;exportDisabled?:boolean;exportTitle?:string;afterExport?:ReactNode;onClearAll?:()=>void;clearAllLabel?:string;value?:{from:string;to:string};initialFrom?:string;initialTo?:string;hideClear?:boolean}){
  const ar=language==="ar";
  const [period,setPeriod]=useState<Period>("all");
  const [open,setOpen]=useState(false);
@@ -58,7 +58,7 @@ export default function DateRangeFilter({language,onChange,onExport,afterExport,
  const periodLabel=period==="all"?(ar?"كل الفترة":"All time"):period==="custom"&&from&&to?`${from} — ${to}`:period==="custom"?(ar?"فترة مخصصة":"Custom period"):period==="year"?(ar?"السنة":"Year"):period==="month"?(ar?"الشهر":"Month"):period==="week"?(ar?"الأسبوع":"Week"):(ar?"اليوم":"Today");
  return <div className="erp-period-filter" dir="ltr">
   <div className="erp-period-compact">
-  {onExport&&<button type="button" className="catalog-button export-excel-button" onClick={onExport}><FileSpreadsheet size={15}/>{ar?"تصدير Excel":"Export Excel"}</button>}
+  {onExport&&<button type="button" className="catalog-button export-excel-button" disabled={exportDisabled} title={exportTitle} onClick={onExport}><FileSpreadsheet size={15}/>{ar?"تصدير Excel":"Export Excel"}</button>}
   {afterExport}
   <button type="button" className={`catalog-button erp-period-toggle${open?" selected":""}`} aria-expanded={open} onClick={()=>setOpen(v=>!v)}>{ar?"الفترة":"Period"}: {periodLabel}</button>
   {onClearAll&&<button type="button" className="catalog-button clear-filters-button" onClick={onClearAll}>{clearAllLabel||(ar?"مسح الفلاتر":"Clear filters")}</button>}

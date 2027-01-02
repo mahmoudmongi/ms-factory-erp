@@ -293,24 +293,10 @@ assert.ok(productsPage.includes("DateRangeFilter") && productsPage.includes('pro
 assert.ok(partiesPage.includes("DateRangeFilter") && partiesPage.includes("p.created_at.slice(0,10)"), "Party directory must filter by creation date");
 
 const reportsPage = readFileSync("src/modules/reports/ReportsPage.tsx", "utf8");
-const reportPeriodRow = reportsPage.match(/<div className="period-filter-actions" dir="ltr">([\s\S]*?)<\/div>/)?.[1] || "";
-const reportActionOrder = [
-  'className="catalog-button export-excel-button"',
-  "onClick={clearPeriod}",
-  'periodType==="custom"',
-  'periodType==="year"',
-  'periodType==="month"',
-  'periodType==="week"',
-  'periodType==="today"'
-];
-let previousActionIndex = -1;
-for (const action of reportActionOrder) {
-  const actionIndex = reportPeriodRow.indexOf(action);
-  assert.ok(actionIndex > previousActionIndex, "Arabic reports action row must preserve left-to-right order: Export, Clear, Custom, Year, Month, Week, Today");
-  previousActionIndex = actionIndex;
-}
-assert.ok(/className="period-filter-actions" dir="ltr"/.test(reportsPage), "Reports period actions must be explicitly left-to-right regardless of Arabic RTL page direction");
-console.log("Reports filter order contract passed: Export → Clear → Select period → Year → Month → Week → Today.");
+assert.ok(reportsPage.includes('import DateRangeFilter from "../../components/DateRangeFilter"'), "Reports must use the shared compact period filter (one Period toggle like every other screen)");
+assert.ok(/<DateRangeFilter key=\{periodKey\} language=\{language\} value=\{\{from,to\}\} onChange=\{\(a,b\)=>\{setFrom\(a\);setTo\(b\);\}\} onExport=\{exportExcel\} exportDisabled=\{exportLocked\}/.test(reportsPage), "Reports period toggle must drive the report range and keep the permission-locked Excel export");
+assert.doesNotMatch(reportsPage, /className="period-filter-actions"/, "Reports must not render the old flat period action row");
+console.log("Reports period filter contract passed: shared compact Period toggle (Export → Period → chips) drives the report range.");
 
 const costCentersMigration = readFileSync("supabase/migrations/20261205203404_accounting_cost_centers.sql", "utf8");
 for (const policy of ["cost_centers_select_branch", "cost_centers_insert_branch", "cost_centers_update_branch", "cost_centers_delete_branch"]) {
