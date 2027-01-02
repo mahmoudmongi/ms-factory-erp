@@ -1,30 +1,3 @@
--- A closed subcontract job cannot use the material plan editor: at receipt the
--- material value was capitalized into the finished good and the receipts are
--- immutable. The factory still discovers late materials and corrected dispatched
--- quantities after that point, so settle them explicitly:
---   * issue the additional quantity now from the chosen raw warehouse at FIFO cost
---     (the movement trigger posts the usual WIP issue: 1310 debit / inventory credit)
---   * charge the value to the order retroactively: the share of the batch still in
---     stock is capitalized into its finished-good cost layer (1320), the share
---     already sold goes to the post-receipt variance account (7350)
---   * write only new rows - no posted movement, journal or receipt is edited
-create or replace function public.settle_subcontract_job_materials(
-  p_job_id uuid,
-  p_warehouse_id uuid,
-  p_lines jsonb,
-  p_reason text,
-  p_settlement_date date default null
-) returns jsonb
-language sql
-security invoker
-set search_path = ''
-as $function$
-  select private.settle_subcontract_job_materials_impl($1, $2, $3, $4, $5);
-$function$;
-
-revoke all on function public.settle_subcontract_job_materials(uuid,uuid,jsonb,text,date) from public, anon;
-grant execute on function public.settle_subcontract_job_materials(uuid,uuid,jsonb,text,date) to authenticated;
-
 create or replace function private.settle_subcontract_job_materials_impl(
   p_job_id uuid,
   p_warehouse_id uuid,
@@ -381,3 +354,20 @@ revoke all on function private.settle_subcontract_job_materials_impl(uuid,uuid,j
   from public, anon;
 grant execute on function private.settle_subcontract_job_materials_impl(uuid,uuid,jsonb,text,date)
   to authenticated;
+
+create or replace function public.settle_subcontract_job_materials(
+  p_job_id uuid,
+  p_warehouse_id uuid,
+  p_lines jsonb,
+  p_reason text,
+  p_settlement_date date default null
+) returns jsonb
+language sql
+security invoker
+set search_path = ''
+as $function$
+  select private.settle_subcontract_job_materials_impl($1, $2, $3, $4, $5);
+$function$;
+
+revoke all on function public.settle_subcontract_job_materials(uuid,uuid,jsonb,text,date) from public, anon;
+grant execute on function public.settle_subcontract_job_materials(uuid,uuid,jsonb,text,date) to authenticated;
