@@ -52,9 +52,9 @@ with b as (
   union all
   select 'dashboard_operational', (select metrics::text from public.dashboard_operational_display((select id from b),null,null))
   union all
-  select 'production_receipts_sum', (select jsonb_build_object('count',count(*),'accepted',sum(accepted_quantity),'value',sum(received_quantity*unit_cost))::text from public.subcontract_job_receipts r join public.subcontract_jobs j on j.id=r.subcontract_job_id cross join b where j.branch_id=b.id)
+  select 'production_receipts_sum', (select jsonb_build_object('count',count(*),'accepted',sum(r.accepted_quantity),'value',sum(r.received_quantity*r.unit_cost))::text from public.subcontract_job_receipts r join public.subcontract_jobs j on j.id=r.subcontract_job_id cross join b where j.branch_id=b.id)
   union all
-  select 'subcontract_movements_sum', (select jsonb_build_object('count',count(*),'qty',sum(quantity_in),'value',sum(quantity_in*unit_cost))::text from public.stock_movements sm cross join b where sm.branch_id=b.id and sm.movement_type='subcontract_receipt')
+  select 'subcontract_movements_sum', (select jsonb_build_object('count',count(*),'qty',sum(sm.quantity_in),'value',sum(sm.quantity_in*sm.unit_cost))::text from public.stock_movements sm cross join b where sm.branch_id=b.id and sm.movement_type='subcontract_receipt')
   union all
   select 'sales_report_metrics', (select metrics::text from public.report_operational_finance_display((select id from b),'sales',null,null))
   union all
