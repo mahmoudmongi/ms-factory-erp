@@ -21,5 +21,5 @@ select 'missing_by_type', coalesce((select jsonb_agg(jsonb_build_object('t',move
 union all
 select 'missing_total', jsonb_build_object('n',count(*),'val',round(sum(value),2))::text from missing
 union all
-select 'missing_recent', coalesce(jsonb_agg(jsonb_build_object('d',d,'t',movement_type,'val',value,'jid',journal_id,'jstatus',jstatus) order by d,t),'[]'::jsonb)::text
+select 'missing_recent', coalesce(jsonb_agg(jsonb_build_object('d',d,'t',movement_type,'val',value,'jid',journal_id,'jstatus',jstatus) order by d,movement_type),'[]'::jsonb)::text
   from missing where d > '2026-12-29';
