@@ -29,7 +29,7 @@ with b as (
   from sm m
 ), nojournal as (
   select m.id, m.movement_date::date d, m.movement_type t, m.wh, m.kind, m.sku,
-         round(m.quantity_in-m.quantity_out,3) qty, m.unit_cost, m.value,
+         round(m.quantity_in-m.quantity_out,3) qty, m.unit_cost, m.value val,
          m.source_document_id
   from sm m left join sm_gl g on g.id=m.id
   where m.journal_id is null or g.gl_net = 0
