@@ -294,7 +294,7 @@ select 'no_journal_rows', coalesce(jsonb_agg(jsonb_build_object(
 
 \echo '20) origin of the 1,040.00 balance in account 1390 (read-only)'
 with a1390 as (
-  select account_code, name_ar, name_en from public.accounts where account_code='1390' limit 1
+  select distinct on (account_code) account_code, name_ar, name_en from public.chart_of_accounts where account_code='1390' order by account_code limit 1
 ), j1390 as (
   select j.id, j.journal_number, j.journal_date, j.description, j.status, j.posted_at, j.created_by
   from public.journals j
