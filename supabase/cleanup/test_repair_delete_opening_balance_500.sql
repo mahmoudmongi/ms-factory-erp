@@ -9,7 +9,7 @@ declare
   v_n integer;
   v_layers integer;
 begin
-  select count(*), min(sm.id) into v_n, v_movement
+  select count(*), (array_agg(sm.id))[1] into v_n, v_movement
   from public.stock_movements sm
   join public.products p on p.id = sm.product_id
   where sm.movement_type = 'opening_balance'
