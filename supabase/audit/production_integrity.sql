@@ -179,3 +179,86 @@ select d.document_type, d.status, count(*) as documents,
 from public.documents d
 group by d.document_type, d.status
 order by d.document_type, d.status;
+
+\echo '18) stock valuation vs GL stock accounts (read-only)'
+with val as (
+  select v.branch_id, round(sum(v.inventory_value),2) value, round(sum(v.quantity_on_hand),4) qty
+  from public.inventory_valuation v group by v.branch_id
+), gl as (
+  select j.branch_id, jl.account_code, round(sum(jl.debit-jl.credit),2) bal
+  from public.journals j join public.journal_lines jl on jl.journal_id=j.id
+  where j.status='posted' and jl.account_code in ('1300','1310','1320','1330','1390')
+  group by j.branch_id, jl.account_code
+), gl_sum as (
+  select branch_id,
+         round(sum(bal) filter (where account_code in ('1300','1320','1330','1390')),2) stock_gl,
+         round(sum(bal) filter (where account_code='1310'),2) wip_gl,
+         round(sum(bal) filter (where account_code='1390'),2) suspense_gl
+  from gl group by branch_id
+), layers as (
+  select branch_id, round(sum(quantity_remaining*unit_cost),2) val, round(sum(quantity_remaining),4) qty
+  from public.stock_cost_layers group by branch_id
+), sm as (
+  select sm.id, sm.movement_type, sm.journal_id,
+         round((sm.quantity_in-sm.quantity_out)*sm.unit_cost,2) value, j.status jstatus
+  from public.stock_movements sm left join public.journals j on j.id=sm.journal_id
+)
+select 'production_branches' k, coalesce(jsonb_agg(jsonb_build_object(
+    'branch_id',b.id,'branch',b.name_ar,
+    'valuation',coalesce(v.value,0),'valuation_qty',coalesce(v.qty,0),
+    'gl_1300',coalesce(g.bal_1300,0),'gl_1310_wip',coalesce(gs.wip_gl,0),
+    'gl_1320',coalesce(g.bal_1320,0),'gl_1330',coalesce(g.bal_1330,0),
+    'gl_1390',coalesce(gs.suspense_gl,0),
+    'gl_stock_total',coalesce(gs.stock_gl,0),
+    'diff_valuation_minus_gl',round(coalesce(v.value,0)-coalesce(gs.stock_gl,0),2),
+    'layers_value',coalesce(l.val,0),'layers_qty',coalesce(l.qty,0)) order by b.id),'[]'::jsonb)::text v
+from public.branches b
+left join val v on v.branch_id=b.id
+left join layers l on l.branch_id=b.id
+left join gl_sum gs on gs.branch_id=b.id
+left join lateral (
+  select
+    coalesce(sum(gl.bal) filter (where gl.account_code='1300'),0) bal_1300,
+    coalesce(sum(gl.bal) filter (where gl.account_code='1320'),0) bal_1320,
+    coalesce(sum(gl.bal) filter (where gl.account_code='1330'),0) bal_1330
+  from gl where gl.branch_id=b.id
+) g on true
+union all
+select 'total_valuation', jsonb_build_object('val',coalesce(round(sum(inventory_value),2),0),'qty',coalesce(round(sum(quantity_on_hand),4),0))::text from public.inventory_valuation
+union all
+select 'total_gl_stock', jsonb_build_object('val',coalesce(round(sum(jl.debit-jl.credit),2),0))::text
+  from public.journals j join public.journal_lines jl on jl.journal_id=j.id
+  where j.status='posted' and jl.account_code in ('1300','1320','1330','1390')
+union all
+select 'total_gl_stock_by_account', coalesce(jsonb_agg(jsonb_build_object('code',account_code,'net',net) order by account_code),'[]'::jsonb)::text
+  from (select jl.account_code, round(sum(jl.debit-jl.credit),2) net
+        from public.journals j join public.journal_lines jl on jl.journal_id=j.id
+        where j.status='posted' and jl.account_code in ('1300','1310','1320','1330','1390')
+        group by jl.account_code) t
+union all
+select 'diff_valuation_minus_gl_total', coalesce(round(
+  (select sum(inventory_value) from public.inventory_valuation)
+  - (select sum(jl.debit-jl.credit) from public.journals j join public.journal_lines jl on jl.journal_id=j.id
+     where j.status='posted' and jl.account_code in ('1300','1320','1330','1390')),2),0)::text
+union all
+select 'layers_total', jsonb_build_object('val',coalesce(round(sum(quantity_remaining*unit_cost),2),0),'qty',coalesce(round(sum(quantity_remaining),4),0))::text from public.stock_cost_layers
+union all
+select 'movements_total', jsonb_build_object('val',coalesce(round(sum(value),2),0),'n',count(*))::text from sm
+union all
+select 'movements_without_posted_journal', jsonb_build_object('val',coalesce(round(sum(value),2),0),'n',count(*))::text
+  from sm where journal_id is null or jstatus is distinct from 'posted'
+union all
+select 'movements_without_posted_journal_by_type', coalesce(jsonb_agg(jsonb_build_object('t',movement_type,'n',n,'val',val) order by val desc),'[]'::jsonb)::text
+  from (select movement_type, count(*) n, round(sum(value),2) val from sm
+        where journal_id is null or jstatus is distinct from 'posted' group by movement_type) t
+union all
+select 'opening_balance_movements', jsonb_build_object('n',count(*),'val',coalesce(round(sum(value),2),0))::text
+  from sm where movement_type='opening_balance'
+union all
+select 'recent_movements_since_20261230', coalesce(jsonb_agg(jsonb_build_object('d',d,'t',movement_type,'qty',qty,'val',val,'jid',journal_id,'jstatus',jstatus) order by d,t),'[]'::jsonb)::text
+  from (select sm2.movement_date::date d, sm2.movement_type,
+               round(sm2.quantity_in-sm2.quantity_out,3) qty,
+               round((sm2.quantity_in-sm2.quantity_out)*sm2.unit_cost,2) val,
+               sm2.journal_id, j.status jstatus
+        from public.stock_movements sm2 left join public.journals j on j.id=sm2.journal_id
+        where sm2.movement_date::date > '2026-12-30') r;
