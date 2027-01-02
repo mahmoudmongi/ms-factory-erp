@@ -1,3 +1,13 @@
+## Production is at main after 2027-01-02 (settlement + colours)
+- 11 migrations applied in one guarded run (`53268298134`) after dry-run `53267478322` and backup `53267737972`;
+  UI deployed at `8218b39`, rollback tag `prod-20270102-0753`.
+- Production now really uses colours: 4 `colors` rows, `P-0043` (3 variants) and `P-0035` (4) tracked, 4
+  coloured movements — so the colour guard is live there, not theoretical.
+- The three jobs the owner wants corrected (`SPO-26-1118`, `SPO-27-1126`, `SPO-28-1203`) are `completed`
+  with `consumed_quantity = 0` on every material line; `SPO-28-1203` has **only fabric 600 m for 472
+  jackets** (missing the rest of its materials). Correct quantities per material/colour are still unknown —
+  do not invent them; settlement needs the owner's numbers.
+
 ## Subcontract material settlement after receipt (2027-01-02)
 - `public.settle_subcontract_job_materials(p_job_id, p_warehouse_id, p_lines jsonb, p_reason, p_date)`
   treats each `sent_quantity` as the **corrected cumulative dispatched total**, issues the difference at
