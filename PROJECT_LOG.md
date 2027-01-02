@@ -1197,3 +1197,18 @@
 - النشر: `CI` على `49ae67b` نجاح و`preview-deploy.yml` على نفس الالتزام نجاح.
 - **لم يُمس Production** (لا هجرة ولا بيانات). للتفعيل لاحقاً يلزم نشر الحزمة + هجرتي `20270102152000` و`20270102160000` بموافقة صريحة.
 - **متبقٍ**: الأوامر `SPO-26-1118` و`SPO-27-1126` و`SPO-28-1203` لم تُسوَّ بعد — لا تُخترع كميات؛ يلزم من المالك الكمية الصحيحة لكل خامة/لون ثم تُنفَّذ من نفس الشاشة.
+
+## 2027-01-02 — تنفيذ على Production (موافقة المالك الصريحة)
+
+- **الهدف:** إيصال Production إلى حالة `main` لتشغيل تسوية خامات التصنيع لدى الغير (مع الألوان) وبقية إصلاحات التصنيع/الألوان المعلّقة.
+- **التحقق المسبق:** `production-parity-dryrun.yml` على سلسلة الهجرات الـ11 داخل معاملة واحدة مع rollback — Run `53267478322` **success**.
+- **النسخة الاحتياطية:** `Database Backup (Production)` — Run `53267737972` **success** (شرط إلزامي في `production-migrate.yml`).
+- **الهجرات المطبَّقة بالترتيب (Run `53268298134` success):** `20270101130000` dedupe_units_of_measure → `20270101230000` color_reports → `20270101233000` color_flow_other_bucket → `20270101235000` color_flow_totals_other → `20270102090000` production_consumption_full_edit → `20270102100000` production_order_header_edit → `20270102120000` production_materials_edit_before_receipt → `20270102130000` allow_partial_party_voucher_allocation → `20270102140000` subcontract_materials_edit_before_receipt → `20270102152000` settle_closed_subcontract_materials → `20270102160000` settle_colour_tracked_subcontract_materials.
+- **النشر:** `production-deploy.yml` — Run `53268647395` **success** على الالتزام `8218b39`، وسم الرجوع `prod-20270102-0753`.
+- **التحقق بعد التنفيذ (قراءة فقط):**
+  - سجل الهجرات على Production يحمل الأختام الـ11 الجديدة.
+  - `public.settle_subcontract_job_materials(p_job_id, p_warehouse_id, p_lines, p_reason, p_settlement_date)` موجود، `anon` ممنوع و`authenticated` مسموح — و`post_stock_color_allocation` كذلك.
+  - **صفر** قيود غير متوازنة على Production بعد الهجرات.
+  - حزمة الإنتاج المنشورة تحتوي شاشة التصنيع لدى الغير مع نص التسوية ونداء الـRPC.
+  - Production الآن فيه 4 ألوان (`أسود`, `كحلي`, `أبيض`, `زيتي عمليات`) وصنفان متتبِّعان للألوان (`P-0043` بـ3 ألوان، `P-0035` بـ4) و4 حركات مخزون بالألوان — أي أن مسار الألوان مطلوب فعلاً على الإنتاج.
+- **لم تُسوَّ الأوامر الثلاثة بعد:** `SPO-26-1118` (6 خامات، 312 جاكت)، `SPO-27-1126` (6 خامات، 324)، `SPO-28-1203` (خامة واحدة فقط: قماش 600م لـ472 جاكت — ناقصة بقية الخامات). الكميات الصحيحة لكل خامة/لون لم تُحدَّد من المالك بعد، ولم تُخترع أي قيمة.
