@@ -1093,6 +1093,10 @@ html[data-theme="dark"] .metric-card .metric-icon { background: color-mix(in srg
    row underneath only when needed, and the register/report filter groups
    collapse into one swipeable row instead of stacked full-width rows. */
 html body #root .erp-period-filter { display: block; margin: 8px 0; }
+.erp-period-compact { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.erp-period-panel { margin-top: 6px; }
+.erp-period-toggle { white-space: nowrap; }
+.catalog-form > .voucher-mode-toggle { order: 20; }
 .erp-period-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .erp-period-bar > button {
   flex: 0 0 auto;
@@ -1432,7 +1436,7 @@ html[data-theme="dark"] .theme-toggle { color: #fbbf24; background: rgba(251,191
 html body #root .product-editor-modal .catalog-form-actions { position: static; border-top: none; background: transparent; padding: 0; }
 /* Dialog footers follow the dialog body in normal flow, never pinned over the
    table/lines above them (they covered the last rows on narrow screens). */
-html body #root .catalog-modal .catalog-form-actions { position: static; z-index: auto; margin-top: 10px; }
+html body #root .catalog-modal .catalog-form-actions { position: sticky; bottom: 0; z-index: 4; margin-top: 10px; padding: 10px 0 4px; background: var(--erp-surface); border-top: 1px solid var(--erp-border); }
 
 /* Header action bars and same-function buttons are unified everywhere.
    Phones own the same bar as a two-column grid in mobile-ux-overrides.css;
