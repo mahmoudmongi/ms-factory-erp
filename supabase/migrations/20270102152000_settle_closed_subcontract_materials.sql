@@ -1,3 +1,13 @@
+-- A closed subcontract job cannot use the material plan editor: at receipt the
+-- material value was capitalized into the finished good and the receipts are
+-- immutable. The factory still discovers late materials and corrected dispatched
+-- quantities after that point, so settle them explicitly:
+--   * issue the additional quantity now from the chosen raw warehouse at FIFO cost
+--     (the movement trigger posts the usual WIP issue: 1310 debit / inventory credit)
+--   * charge the value to the order retroactively: the share of the batch still in
+--     stock is capitalized into its finished-good cost layer (1320), the share
+--     already sold goes to the post-receipt variance account (7350)
+--   * write only new rows - no posted movement, journal or receipt is edited
 create or replace function private.settle_subcontract_job_materials_impl(
   p_job_id uuid,
   p_warehouse_id uuid,
