@@ -343,8 +343,9 @@ union all
 select 'invoice_lines_total', coalesce((select jsonb_build_object('n',count(*),'qty',sum(dl.quantity),'total',round(sum(dl.line_total),2))
   from public.document_lines dl where dl.document_id in (select id from doc)),'null'::jsonb)::text
 union all
-select 'journal_totals_by_account', coalesce((select jsonb_agg(jsonb_build_object('code',jl.account_code,'debit',round(sum(jl.debit),2),'credit',round(sum(jl.credit),2),'net',round(sum(jl.debit-jl.credit),2)) order by jl.account_code)
-  from public.journal_lines jl where jl.journal_id in (select id from j) group by jl.account_code),'[]'::jsonb)::text
+select 'journal_totals_by_account', coalesce((select jsonb_agg(jsonb_build_object('code',g.code,'debit',g.debit,'credit',g.credit,'net',g.net) order by g.code)
+  from (select jl.account_code code, round(sum(jl.debit),2) debit, round(sum(jl.credit),2) credit, round(sum(jl.debit-jl.credit),2) net
+        from public.journal_lines jl where jl.journal_id in (select id from j) group by jl.account_code) g),'[]'::jsonb)::text
 union all
 select 'invoice_stock_movements', coalesce((select jsonb_agg(jsonb_build_object('d',sm.movement_date::date,'t',sm.movement_type,'sku',p.sku,'qty',round(sm.quantity_in-sm.quantity_out,3),'cost',sm.unit_cost,'val',round((sm.quantity_in-sm.quantity_out)*sm.unit_cost,2)) order by p.sku)
   from public.stock_movements sm join public.products p on p.id=sm.product_id where sm.journal_id in (select id from j)),'[]'::jsonb)::text;
