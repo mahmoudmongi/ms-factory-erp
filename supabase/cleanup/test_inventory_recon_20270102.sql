@@ -14,15 +14,18 @@ with b as (
 ), names as (
   select a.account_code, a.name_ar, a.name_en
   from public.chart_of_accounts a cross join b
-  where a.organization_id=b.organization_id and a.account_code like '13%' or a.account_code in ('1300','1320','1330','1390')
+  where a.organization_id=b.organization_id
+    and (a.account_code like '13%' or a.account_code in ('1300','1320','1330','1390'))
 )
 select 'warehouse_value' k, jsonb_agg(jsonb_build_object('wh',warehouse_name_ar,'type',warehouse_type,'value',value,'qty',qty) order by value desc)::text v from val
 union all
 select 'stock_accounts', jsonb_agg(jsonb_build_object('code',account_code,'name',name_ar,'bal',bal) order by account_code)::text
 from (select distinct on (n.account_code) n.account_code,n.name_ar,gl.bal from names n left join gl on gl.account_code=n.account_code order by n.account_code) x
 union all
-select 'movement_types', jsonb_agg(jsonb_build_object('type',movement_type,'qty',sum(quantity_in-quantity_out),'value',sum((quantity_in-quantity_out)*unit_cost),'n',count(*)) order by movement_type)::text
-from public.stock_movements sm cross join b where sm.branch_id=b.id group by movement_type
+select 'movement_types', (select jsonb_agg(jsonb_build_object('type',movement_type,'qty',qty,'value',value,'n',n) order by movement_type)::text
+  from (select sm.movement_type, sum(sm.quantity_in-sm.quantity_out) qty,
+          sum((sm.quantity_in-sm.quantity_out)*sm.unit_cost) value, count(*) n
+        from public.stock_movements sm cross join b where sm.branch_id=b.id group by sm.movement_type) t)
 union all
 select 'valuation_total', (select jsonb_build_object('value',sum(value),'qty',sum(qty)))::text from val
 union all
