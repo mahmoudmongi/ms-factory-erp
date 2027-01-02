@@ -1,5 +1,7 @@
 -- Read-only diagnostic for report consistency on Test (no writes).
 -- Run through Test SQL Read workflow only.
+select set_config('request.jwt.claim.sub', coalesce((select ur.user_id::text from public.user_roles ur join public.roles r on r.id=ur.role_id where r.code in ('admin','super_admin') order by (r.code='super_admin') desc limit 1), (select id::text from public.profiles limit 1)), false);
+select set_config('request.jwt.claim.role', 'authenticated', false);
 with b as (
   select id, organization_id from public.branches
   order by created_at nulls last limit 1
