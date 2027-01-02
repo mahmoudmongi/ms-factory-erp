@@ -325,3 +325,26 @@ select 'mgr_import_docs_with_1390_line', coalesce(jsonb_agg(jsonb_build_object(
   'notes',left(coalesce(d.notes,''),300))),'[]'::jsonb)::text
   from public.documents d
   where d.notes ilike '%MGR-PI-01038%' or d.document_number ilike '%MGR-PI-01038%';
+
+\echo '21) detail of the imported purchase invoice behind the 1390 balance (read-only)'
+with j as (
+  select j.id from public.journals j where j.journal_number='MGR-PI-01038' limit 1
+), doc as (
+  select d.id, d.document_number, d.document_date, d.notes
+  from public.purchase_invoices pi join public.documents d on d.id=pi.document_id
+  where pi.journal_id in (select id from j)
+)
+select 'invoice_header' k, coalesce((select jsonb_build_object('doc_num',document_number,'date',document_date,'notes',notes)::text from doc),'null') v
+union all
+select 'invoice_lines', coalesce((select jsonb_agg(jsonb_build_object(
+  'sku',p.sku,'item',p.name_ar,'qty',dl.quantity,'price',dl.unit_price,'discount',dl.discount_amount,'line_total',dl.line_total) order by p.sku),'[]'::jsonb)::text
+  from public.document_lines dl join public.products p on p.id=dl.product_id where dl.document_id in (select id from doc))
+union all
+select 'invoice_lines_total', coalesce((select jsonb_build_object('n',count(*),'qty',sum(dl.quantity),'total',round(sum(dl.line_total),2))::text
+  from public.document_lines dl where dl.document_id in (select id from doc)),'null')
+union all
+select 'journal_totals_by_account', coalesce((select jsonb_agg(jsonb_build_object('code',jl.account_code,'debit',round(sum(jl.debit),2),'credit',round(sum(jl.credit),2),'net',round(sum(jl.debit-jl.credit),2)) order by jl.account_code)::text
+  from public.journal_lines jl where jl.journal_id in (select id from j) group by jl.account_code),'[]')
+union all
+select 'invoice_stock_movements', coalesce((select jsonb_agg(jsonb_build_object('d',sm.movement_date::date,'t',sm.movement_type,'sku',p.sku,'qty',round(sm.quantity_in-sm.quantity_out,3),'cost',sm.unit_cost,'val',round((sm.quantity_in-sm.quantity_out)*sm.unit_cost,2)) order by p.sku)::text
+  from public.stock_movements sm join public.products p on p.id=sm.product_id where sm.journal_id in (select id from j)),'[]');
