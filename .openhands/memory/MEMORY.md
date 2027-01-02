@@ -1,3 +1,22 @@
+## Subcontract material settlement after receipt (2027-01-02)
+- `public.settle_subcontract_job_materials(p_job_id, p_warehouse_id, p_lines jsonb, p_reason, p_date)`
+  treats each `sent_quantity` as the **corrected cumulative dispatched total**, issues the difference at
+  FIFO cost, capitalises the still-in-stock share into the finished-good cost layer (receipt unit cost
+  rises) and books the sold share to `7350`. Journal Dr `1320` / Cr `1310`, audit
+  `subcontract_job.materials_settled`. Migration `20270102152000` (Test applied).
+- Colour guard bites here: a movement for a `products.has_colors` item without a variant is refused
+  (`This item tracks colours: choose the colour of this movement`). `20270102160000` therefore requires
+  `variant_id` on a settlement line whose plan line has no colour and opens a **new colour line** instead
+  of mutating the colour-less one (history stays intact; the pair (product, variant) must be unused).
+- The UI preselects the raw-materials warehouse when edit mode opens — otherwise the RPC is never called
+  and the user sees only `t.required`. The colour picker (`VariantColorField`) is rendered only while
+  `detailEditing`.
+- Verification knob: Test org `23de778d…`, raw WH `60e2d163…`, product `P-0043` `68e39a1f…` (now colour
+  tracked, colour كحلي, variant `3336e41c…`), fixture job `SPO-TEST-SETTLE` `20bb8d78…`; after settling
+  100 → 110 the receipt unit cost goes 10 → 11 and a balanced 100/100 journal posts.
+- **Not done:** `SPO-26-1118`, `SPO-27-1126`, `SPO-28-1203` still need the owner's real corrected
+  quantities; never invent them.
+
 ## Colour dimension completion (2027-01-01)
 - Migration `20270101090000_color_allocation_workflow.sql` (Test only): `product_variants.is_active`,
   `link_product_color` / `unlink_product_color` (refuse while balance, cost layers or an open production
